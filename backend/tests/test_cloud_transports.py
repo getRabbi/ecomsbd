@@ -31,25 +31,7 @@ from app.notifications.transport import DeliveryOutcome, FcmPushTransport, PushM
     ],
 )
 async def test_fcm_http_and_failure_classification(settings, monkeypatch, status, code, outcome):
-    monkeypatch.setattr(settings, "fcm_project_id", "test-project")
-    monkeypatch.setattr(
-        settings,
-        "fcm_credentials_json",
-        SecretStr(
-            json.dumps(
-                {
-                    "type": "service_account",
-                    "project_id": "test-project",
-                    "token_uri": "https://oauth2.googleapis.com/token",
-                }
-            )
-        ),
-    )
-    credentials = SimpleNamespace(valid=True, token="test-oauth-token")
-    monkeypatch.setattr(
-        "app.notifications.transport.service_account.Credentials.from_service_account_info",
-        lambda *a, **kw: credentials,
-    )
+    configure_fcm(settings, monkeypatch)
 
     def handler(request):
         assert request.headers["Authorization"] == "Bearer test-oauth-token"
@@ -73,9 +55,67 @@ async def test_fcm_http_and_failure_classification(settings, monkeypatch, status
         )
         return httpx.Response(status, json=payload)
 
+    result = await _send_one(settings, handler)
+    assert result.outcome == outcome
+    assert "private" not in (result.detail or "")
+
+
+@pytest.mark.parametrize(
+    "response,outcome",
+    [
+        # Google's 404 for a token it no longer knows, without the FcmError detail.
+        (
+            httpx.Response(
+                404,
+                json={
+                    "error": {
+                        "code": 404,
+                        "message": "Requested entity was not found.",
+                        "status": "NOT_FOUND",
+                    }
+                },
+            ),
+            DeliveryOutcome.REJECTED,
+        ),
+        # A 404 that is not Google's error body (a proxy, an outage page) can pass.
+        (httpx.Response(404, text="<html>Not Found</html>"), DeliveryOutcome.FAILED),
+        (httpx.Response(404, json={"error": {"status": "UNAVAILABLE"}}), DeliveryOutcome.FAILED),
+    ],
+)
+async def test_fcm_404_not_found_is_a_dead_token(settings, monkeypatch, response, outcome):
+    configure_fcm(settings, monkeypatch)
+    result = await _send_one(settings, lambda request: response)
+    assert result.outcome == outcome
+    assert result.detail == "FCM request failed (HTTP 404)"
+
+
+def configure_fcm(settings, monkeypatch) -> None:
+    """FCM configured for project ``test-project`` with a stub OAuth token."""
+    monkeypatch.setattr(settings, "fcm_project_id", "test-project")
+    monkeypatch.setattr(
+        settings,
+        "fcm_credentials_json",
+        SecretStr(
+            json.dumps(
+                {
+                    "type": "service_account",
+                    "project_id": "test-project",
+                    "token_uri": "https://oauth2.googleapis.com/token",
+                }
+            )
+        ),
+    )
+    credentials = SimpleNamespace(valid=True, token="test-oauth-token")
+    monkeypatch.setattr(
+        "app.notifications.transport.service_account.Credentials.from_service_account_info",
+        lambda *a, **kw: credentials,
+    )
+
+
+async def _send_one(settings, handler):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         transport = FcmPushTransport(settings, client=client)
-        result = await transport.send(
+        return await transport.send(
             PushMessage(
                 token="a-valid-test-registration-token",
                 title="Order updated",
@@ -83,8 +123,6 @@ async def test_fcm_http_and_failure_classification(settings, monkeypatch, status
                 deep_link="/orders/test",
             )
         )
-    assert result.outcome == outcome
-    assert "private" not in (result.detail or "")
 
 
 def test_fcm_malformed_config_fails_safely(settings, monkeypatch):

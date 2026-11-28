@@ -4,15 +4,31 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import 'foreground_push.dart';
+
 bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Firebase reads android/app/google-services.json on Android and the
 /// GoogleService-Info.plist bundled into the iOS Runner on iOS.
+///
+/// FCM shows a push only while the app is in the background; one that arrives
+/// while the seller has the app open is shown by [ForegroundPush] on Android
+/// and by the presentation options on iOS.
 Future<void> initializePush() async {
   if (!kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS)) {
     await Firebase.initializeApp();
+    if (_isIos) {
+      await FirebaseMessaging.instance
+          .setForegroundNotificationPresentationOptions(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+    } else {
+      ForegroundPush.instance.listen(FirebaseMessaging.onMessage);
+    }
   }
 }
 
@@ -66,14 +82,18 @@ class PushRegistration {
   void dispose() => unawaited(_subscription?.cancel());
 }
 
-/// The data of each notification the seller tapped while the app was in the
-/// background. Empty where push is not set up (tests, the web).
+/// The data of each notification the seller tapped: one FCM showed while the
+/// app was in the background, or one [ForegroundPush] showed while it was
+/// open. Empty where push is not set up (tests, the web).
 Stream<Map<String, dynamic>> pushTaps() {
   try {
     if (Firebase.apps.isEmpty) {
       return const Stream<Map<String, dynamic>>.empty();
     }
-    return FirebaseMessaging.onMessageOpenedApp.map((message) => message.data);
+    return _merge(<Stream<Map<String, dynamic>>>[
+      FirebaseMessaging.onMessageOpenedApp.map((message) => message.data),
+      ForegroundPush.instance.taps,
+    ]);
   } on Object {
     return const Stream<Map<String, dynamic>>.empty();
   }
@@ -84,8 +104,26 @@ Future<Map<String, dynamic>?> initialPushTap() async {
   try {
     if (Firebase.apps.isEmpty) return null;
     final message = await FirebaseMessaging.instance.getInitialMessage();
-    return message?.data;
+    return message?.data ?? await ForegroundPush.instance.initialTap();
   } on Object {
     return null;
   }
+}
+
+Stream<T> _merge<T>(List<Stream<T>> sources) {
+  final subscriptions = <StreamSubscription<T>>[];
+  late final StreamController<T> merged;
+  merged = StreamController<T>(
+    onListen: () {
+      for (final source in sources) {
+        subscriptions.add(source.listen(merged.add, onError: (Object _) {}));
+      }
+    },
+    onCancel: () async {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    },
+  );
+  return merged.stream;
 }
