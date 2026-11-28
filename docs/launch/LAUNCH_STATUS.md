@@ -1,4 +1,4 @@
-# Launch status — what is live (written 2026-11-25, launch run 12; updated 2026-11-26, run 14)
+# Launch status — what is live (written 2026-11-25, launch run 12; updated 2026-11-29, run 17)
 
 Production: API `https://api.ecomsbd.com` (alias `https://api.scalemyprints.com`), web
 `https://app.ecomsbd.com` + `https://ecomsbd.com`, database migration `a48001`. Free Launch Mode:
@@ -26,7 +26,7 @@ every feature free, billing off. Exact flag changes, times and rollbacks: `docs/
 | Browser extension pairing + capture | `extension_enabled` (global, needs intake) | 2026-11-25 11:28 | installs the extension once the Chrome Web Store approves it (unpacked for testing) |
 | Confirmation call queue | `confirmation_engine_enabled` (global) | 2026-11-25 ~11:40 | picks "Confirm & call customer" per order; calls from their own phone (no automatic calls or SMS) |
 | SMS confirm link (after an unanswered call the customer gets a link to Confirm / Cancel) | `confirmation_sms_link_enabled` (global) + the shop's own switch | 2026-11-26 01:03 (run 14) | turns it on in Settings → SMS (default off; every link is an SMS from the SMS balance); nothing is sent during quiet hours |
-| Smart alerts (daily scan 09:30 + 15:30) | no flag; first full scan 2026-11-26 09:30 in quiet mode (`SMART_ALERTS_PUSH_FROM`) | 2026-11-26 | nothing; alerts are in the notification centre. **Push is not delivered yet:** the FCM key is refused (operator item) |
+| Smart alerts (daily scan 09:30 + 15:30) | no flag; first full scan 2026-11-26 09:30 in quiet mode (`SMART_ALERTS_PUSH_FROM`) | 2026-11-26 | nothing; alerts are in the notification centre. **Push delivered since 2026-11-26 ~14:50** (run 16, new FCM key). A push that arrives while the app is open is not shown yet: the handler (PR #68) ships with Android 3.1.0+314 |
 
 ## Seller opt-in, switched on per shop on request
 
@@ -53,10 +53,10 @@ every feature free, billing off. Exact flag changes, times and rollbacks: `docs/
 
 - **Steadfast has no webhook:** parcel status is polled about every 10 minutes.
 - **Steadfast bookings cannot be cancelled through the API:** cancel in the Steadfast panel; the next poll brings it back.
-- **Saving an order never books a courier;** booking is always the seller's tap.
+- **Saving an order never books a courier;** booking needs the seller's tap unless the seller turns on the Automation recipe "Order confirmed → book courier → send update" (or "Customer confirmed → book courier → send tracking") or Autopilot (not live yet). Both are the seller's own opt-in.
 - **Zone delivery charges** are added only to orders made from a chat message (paste, share, phone, extension); a COD the customer stated in chat is never replaced (a mismatch is flagged).
 - **Quiet hours** 21:00–09:00 (per shop, Settings → Delivery rules): no confirmation SMS is sent, and "call now" asks for an override (audited).
 - **SMS cost:** Alpha SMS returns no price per message; segments are estimated and recorded, money is the portal balance.
-- **Auto order detect** needs the Android 3.1 app (closed testing first) and reads only the chat apps the seller turns on; nothing leaves the phone before the seller taps Create.
+- **Auto order detect** needs the Android 3.1 app, build 3.1.0+314 (closed testing first; the run 14 AAB 3.1.0+313 must **not** be uploaded: it crashes on start) and reads only the chat apps the seller turns on; nothing leaves the phone before the seller taps Create.
 - **Chrome extension** works only after Chrome Web Store approval (or unpacked for testing).
 - **Email** (Resend) is not configured: no business emails are sent. **Backend Sentry** is off (no DSN); the Android build sends crash reports only if built with a DSN.
