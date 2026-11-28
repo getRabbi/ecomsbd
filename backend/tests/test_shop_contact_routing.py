@@ -2,8 +2,8 @@
 
 *   ``customer_contact_phone``: a shop setting (default the pickup phone),
     owner or manager only, stored encrypted.
-*   The confirm link and tracking SMS end with `` Call: <number>`` only while
-    the whole SMS stays one GSM segment.
+*   With ``sms_call_line_enabled``, the confirm link and tracking SMS end with
+    `` Call: <number>`` only while the whole SMS stays one GSM segment.
 *   Press 3: the seller push stays; with ``callback_sms_enabled`` the customer
     also gets the shop's number by SMS (one segment, metered, once).
 *   Voice routing behind ``voice_routing_enabled`` and the provider manifest
@@ -206,6 +206,7 @@ async def _link_sms(
 ) -> str:
     shop = await signed_in_shop(client, _phone(), shop_name=name)
     await _set_contact(client, shop, SHOP_NUMBER)
+    await _tenant_flag(shop, FlagKey.SMS_CALL_LINE_ENABLED)
     confirmation_id = await _unanswered(client, shop, _phone())
     monkeypatch.setattr(jobs, "utc_now", lambda: NOON)
     await jobs.follow_up_confirmations()
@@ -250,6 +251,10 @@ async def test_tracking_sms_carries_the_shop_number_only_when_it_fits(
     await _gateway(client, monkeypatch, [])
     shop, headers, order, contact = await _sms_shop(client, unique_phone)
     await _set_contact(client, shop, SHOP_NUMBER)
+
+    flag_off = await _queue(client, headers, order, contact)  # the default
+    assert "Call:" not in flag_off["body"]
+    await _tenant_flag(shop, FlagKey.SMS_CALL_LINE_ENABLED)
 
     short = await _queue(client, headers, order, contact)
     assert short["body"].endswith(f"is on its way. Call: {SHOP_NUMBER}")

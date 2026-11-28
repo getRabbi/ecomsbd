@@ -59,7 +59,7 @@ every feature free, billing off. Exact flag changes, times and rollbacks: `docs/
 - **Zone delivery charges** are added only to orders made from a chat message (paste, share, phone, extension); a COD the customer stated in chat is never replaced (a mismatch is flagged).
 - **Quiet hours** 21:00–09:00 (per shop, Settings → Delivery rules): no confirmation SMS is sent, and "call now" asks for an override (audited).
 - **SMS cost:** Alpha SMS returns no price per message; segments are estimated and recorded, money is the portal balance.
-- **Shop number in SMS:** the confirm link and order-update SMS end with "Call: <customer contact number>" (Settings → SMS, owner or manager; default the pickup phone) only when the whole SMS stays one GSM segment; a Bangla shop name or a long text leaves it out.
+- **Shop number in SMS** (`sms_call_line_enabled`, off until switched on): the confirm link and order-update SMS end with "Call: <customer contact number>" (Settings → SMS, owner or manager; default the pickup phone) only when the whole SMS stays one GSM segment; a Bangla shop name or a long text leaves it out.
 - **Auto order detect** needs the Android 3.1 app (closed testing first) and reads only the chat apps the seller turns on; nothing leaves the phone before the seller taps Create.
 - **Chrome extension** works only after Chrome Web Store approval (or unpacked for testing).
 - **Email** (Resend) is not configured: no business emails are sent. **Backend Sentry** is off (no DSN); the Android build sends crash reports only if built with a DSN.

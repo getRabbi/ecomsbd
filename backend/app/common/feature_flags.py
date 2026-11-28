@@ -88,6 +88,9 @@ class FlagKey(StrEnum):
     #: V4 WP0.6: the BD Courier (bdcourier.com) external risk lookup, with the
     #: shop's own BD Courier API key.
     BDCOURIER_ENABLED = "bdcourier_enabled"
+    #: Operator task 2026-11-29: the confirm link and tracking SMS end with
+    #: " Call: <shop contact number>" when the whole SMS stays one GSM segment.
+    SMS_CALL_LINE_ENABLED = "sms_call_line_enabled"
     #: Operator task 2026-11-29: after the customer presses 3 (callback), also
     #: SMS them the shop's contact number (shop's SMS on, allowance left).
     CALLBACK_SMS_ENABLED = "callback_sms_enabled"
@@ -147,6 +150,7 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.REFERRALS_ENABLED: False,
     FlagKey.ALPHA_SMS_ENABLED: False,
     FlagKey.BDCOURIER_ENABLED: False,
+    FlagKey.SMS_CALL_LINE_ENABLED: False,
     FlagKey.CALLBACK_SMS_ENABLED: False,
     FlagKey.VOICE_ROUTING_ENABLED: False,
 }

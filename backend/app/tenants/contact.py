@@ -31,6 +31,7 @@ __all__ = [
     "CONTACT_KEY",
     "ContactSource",
     "ShopContact",
+    "call_line_contact",
     "set_customer_contact",
     "shop_contact",
     "shop_contact_of",
@@ -107,6 +108,18 @@ def set_customer_contact(tenant: Tenant, phone: PhoneNumber | None) -> bool:
     # A new dict, so the JSON column is written.
     tenant.settings = settings
     return True
+
+
+async def call_line_contact(db: AsyncSession, tenant: Tenant | None) -> ShopContact | None:
+    """The contact for an SMS's Call line: ``None`` while ``sms_call_line_enabled``
+    is off for the shop (default), so the SMS stays as it was."""
+    from app.common.feature_flags import FeatureFlagService, FlagKey
+
+    if tenant is None or not await FeatureFlagService(db).is_enabled(
+        FlagKey.SMS_CALL_LINE_ENABLED, tenant_id=tenant.id
+    ):
+        return None
+    return shop_contact_of(tenant)
 
 
 def with_call_line(text: str, contact: ShopContact | None) -> str:
