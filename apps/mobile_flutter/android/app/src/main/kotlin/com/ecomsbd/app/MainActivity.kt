@@ -11,6 +11,7 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var intake: IntakeChannel? = null
+    private var push: PushChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // V4 WP1.4: one engine holds the seller's session at a time. The app is
@@ -24,10 +25,16 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // The Auto order detect settings screen and in-app quick order talk to the native intake.
         intake = IntakeChannel.register(flutterEngine, applicationContext)
+        // A push shown while the app was open (FCM shows only background ones).
+        push = PushChannel.register(flutterEngine, applicationContext, intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        PushChannel.dataOf(intent)?.let { data ->
+            push?.tapped(data)
+            return
+        }
         val conversation = intent.getStringExtra(OrderDetectNotifier.EXTRA_CONVERSATION) ?: return
         QuickOrderState.pendingConversationId = conversation
         intake?.openQuickOrder()
@@ -36,6 +43,7 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         alive -= 1
         intake = null
+        push = null
         super.onDestroy()
     }
 
