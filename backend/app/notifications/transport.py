@@ -503,13 +503,22 @@ class FcmPushTransport:
             # Only explicit token/payload rejections are permanent. Auth/configuration
             # and provider failures remain retryable; never persist raw response bodies.
             code = ""
+            status = ""
             try:
-                for detail in response.json().get("error", {}).get("details", []):
+                error = response.json().get("error", {})
+                status = str(error.get("status") or "")
+                for detail in error.get("details", []):
                     if detail.get("@type") == "type.googleapis.com/google.firebase.fcm.v1.FcmError":
                         code = detail.get("errorCode", "")
             except (ValueError, TypeError, AttributeError):
                 pass
-            permanent = code in {"UNREGISTERED", "INVALID_ARGUMENT", "SENDER_ID_MISMATCH"}
+            # A token FCM no longer knows is dead: UNREGISTERED, or Google's own
+            # 404 NOT_FOUND without that detail. REJECTED makes the dispatcher
+            # drop it from the device. A 404 that is not Google's error body
+            # (a proxy, an outage page) stays retryable.
+            permanent = code in {"UNREGISTERED", "INVALID_ARGUMENT", "SENDER_ID_MISMATCH"} or (
+                response.status_code == 404 and status == "NOT_FOUND"
+            )
             return TransportResult(
                 DeliveryOutcome.REJECTED if permanent else DeliveryOutcome.FAILED,
                 self.name,

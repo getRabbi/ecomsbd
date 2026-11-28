@@ -35,7 +35,7 @@
 
 ### ৬. কুরিয়ারে বুক করুন
 1. **অর্ডার** → কনফার্ম হওয়া অর্ডার সিলেক্ট → **কুরিয়ারে বুক করুন** (একটা বা একসাথে অনেকগুলো)।
-2. বুকিং শুধু আপনি চাপলেই হয়; অর্ডার সেভ করলে কুরিয়ারে কিছু যায় না।
+2. অর্ডার সেভ করলে কুরিয়ারে কিছু যায় না; বুকিং হয় আপনি চাপলে — তবে আপনি নিজে **অটোমেশন**-এ "অর্ডার নিশ্চিত → কুরিয়ার বুক → আপডেট পাঠান" রেসিপি বা অটোপাইলট চালু করলে নিশ্চিত অর্ডার নিজে থেকেই বুক হয়।
 3. Steadfast-এ বুকিং API দিয়ে বাতিল করা যায় না — দরকার হলে Steadfast প্যানেল থেকে বাতিল করুন।
 
 ### ৭. প্রিন্ট
@@ -58,7 +58,7 @@
 3. **Settings → Delivery rules**: three zone charges + default courier Steadfast. Orders made from a chat message get items + zone charge as COD.
 4. **Android 3.1 → Settings → Auto order detect → Link this phone** → Notification access → pick chat apps. Tap **Create** on the "order mone hocche" alert to make a draft; nothing is sent otherwise. Share-to-ecomsbd opens a quick order.
 5. **Call queue**: create orders with **Confirm & call customer**, call from your phone, mark confirmed / cancelled / Dhoreni. SMS confirm link: per shop, on request.
-6. **Orders → Book with courier** (single or bulk). Saving an order never books. Steadfast bookings cannot be cancelled through the API.
+6. **Orders → Book with courier** (single or bulk). Saving an order never books; booking needs your tap unless you turn on the **Automation** recipe "Order confirmed → book courier → send update" or Autopilot. Steadfast bookings cannot be cancelled through the API.
 7. **Print invoice** (A4) / **Print label** (4×6, barcode), single or bulk.
 8. **COD**: Steadfast status every ~10 min (no webhook); **Money overview** shows receivables; upload payout statements to reconcile. SMS order updates go out only after you switch SMS on in **Messaging → Channels**.
 9. **Browser extension** (coming to the Chrome Web Store): Settings → Browser extension → 6-digit code → Capture in WhatsApp Web / Messenger.

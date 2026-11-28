@@ -396,6 +396,52 @@ class TestDispatch:
         assert device is not None
         assert device.push_token is None
 
+    async def test_an_fcm_404_drops_the_token_from_the_device(
+        self,
+        client: AsyncClient,
+        unique_phone: str,
+        system_db: AsyncSession,
+        settings,
+        monkeypatch,
+    ) -> None:
+        """FCM answering 404 for a token (UNREGISTERED, or NOT_FOUND alone) ends it."""
+        import httpx
+
+        from app.auth.models import Device
+        from tests.test_cloud_transports import configure_fcm
+
+        session = await _tenant_with_device(client, unique_phone)
+        tenant_id = uuid.UUID(session["tenant_id"])
+        configure_fcm(settings, monkeypatch)
+        seen: list[str] = []
+
+        def fcm(request: httpx.Request) -> httpx.Response:
+            seen.append(str(request.url))
+            return httpx.Response(
+                404,
+                json={"error": {"code": 404, "message": "not found", "status": "NOT_FOUND"}},
+            )
+
+        notification = await _notify(system_db, tenant_id)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fcm)) as http:
+            push = FcmPushTransport(settings, client=http)
+            deliveries = await _dispatcher(system_db, settings, push=push).dispatch(notification)
+
+        assert len(seen) == 1
+        assert deliveries[0].state == str(DeliveryState.FAILED)
+        assert deliveries[0].next_attempt_at is None
+        device = (
+            (
+                await system_db.execute(
+                    sa.select(Device).where(Device.user_id == uuid.UUID(session["user_id"]))
+                )
+            )
+            .scalars()
+            .first()
+        )
+        assert device is not None
+        assert device.push_token is None
+
     async def test_a_transport_that_raises_does_not_break_the_job(
         self, client: AsyncClient, unique_phone: str, system_db: AsyncSession, settings
     ) -> None:
