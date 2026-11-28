@@ -59,6 +59,22 @@ test('a draft opens the composer with the Inbox mapping', () => {
   assert.deepEqual(two.items, [{ name: '', quantity: 1, unit_price_paisa: null, variant_label: null }]);
 });
 
+test('a catalogue draft keeps its matched price and zone charge', () => {
+  // The API nests a catalogue price under `match` (GET /v1/chat-orders/{id}).
+  const prefill = draftPrefill(
+    draft({
+      items: [{ name: 'Panjabi', quantity: 1, match: { status: 'MATCHED', unit_price_paisa: 120000 } }],
+      cod_amount_paisa: 126000,
+      delivery_fee_paisa: 6000,
+    }),
+  );
+  assert.equal(prefill.items[0].unit_price_paisa, 120000);
+  assert.equal(prefill.delivery_fee_paisa, 6000);
+  const [item] = prefill.items;
+  assert.equal(item.unit_price_paisa * item.quantity + prefill.delivery_fee_paisa, prefill.cod_amount_paisa, 'items + delivery = COD');
+  assert.equal(draftPrefill(draft()).delivery_fee_paisa, null, 'a COD from the chat carries no charge');
+});
+
 test('closed or converted drafts are not offered again', () => {
   assert.equal(isOpenDraft(draft()), true);
   assert.equal(isOpenDraft(draft({ status: 'NEEDS_INFO' })), true);
