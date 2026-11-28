@@ -123,6 +123,15 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="call_queue",
         ),
+        NotificationKind.INBOUND_CALL_ROUTED: AlertRule(
+            category=NotificationCategory.ORDERS,
+            severity=Severity.ACTION,
+            # One per inbound call (app.voice.routing).
+            cooldown=timedelta(days=3650),
+            audience=Permission.ORDER_CANCEL,
+            worsen_min_delta=10**9,
+            route="orders",
+        ),
         NotificationKind.BILLING_PAYMENT_REVIEWED: AlertRule(
             category=NotificationCategory.MONEY,
             severity=Severity.ACTION,

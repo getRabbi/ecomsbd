@@ -78,6 +78,7 @@ __all__ = [
     "build_push_transport",
     "build_sms_transport",
     "count_sms_segments",
+    "fits_one_gsm_segment",
 ]
 
 log = get_logger(__name__)
@@ -257,6 +258,24 @@ def count_sms_segments(body: str) -> int:
     if length <= 70:
         return 1
     return -(-length // 67)
+
+
+def fits_one_gsm_segment(body: str) -> bool:
+    """Whether ``body`` is GSM-03.38 only and fits one 160-septet segment.
+
+    The test for optional text (a shop's "Call: <number>" line): it is added
+    only when the whole SMS stays one GSM segment, so it never costs a second
+    segment or turns the message into UCS-2.
+    """
+    length = 0
+    for character in body:
+        if character in _GSM_BASIC:
+            length += 1
+        elif character in _GSM_EXTENDED:
+            length += 2
+        else:
+            return False
+    return 0 < length <= 160
 
 
 # --------------------------------------------------------------------------- #

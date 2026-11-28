@@ -41,8 +41,11 @@ __all__ = [
     "DisabledVoiceTransport",
     "DtmfAction",
     "DtmfOption",
+    "InboundCall",
     "MockVoiceTransport",
     "SegmentKind",
+    "VoiceActionOutcome",
+    "VoiceActionResult",
     "VoiceAudio",
     "VoiceAudioOutcome",
     "VoiceAudioResult",
@@ -53,6 +56,7 @@ __all__ = [
     "VoiceCallResult",
     "VoiceEvent",
     "VoiceEventKind",
+    "VoiceNotice",
     "VoiceSegment",
     "VoiceTransport",
     "build_voice_transport",
@@ -349,6 +353,75 @@ class VoiceEvent:
 
 
 # --------------------------------------------------------------------------- #
+# Routing (operator task 2026-11-29): transfers, notices, inbound calls
+# --------------------------------------------------------------------------- #
+
+
+class VoiceActionOutcome(StrEnum):
+    """What a provider said to a request about a call that is already live."""
+
+    #: Accepted: the call is being transferred / the notice is playing.
+    DONE = "DONE"
+    #: Refused for good (the call ended, the number): repeating is pointless.
+    REJECTED = "REJECTED"
+    #: Certainly not done (connection refused, breaker open).
+    FAILED = "FAILED"
+    #: May have happened (timeout, 5xx).
+    UNKNOWN = "UNKNOWN"
+    NOT_CONFIGURED = "NOT_CONFIGURED"
+
+
+@dataclass(frozen=True, slots=True)
+class VoiceActionResult:
+    outcome: VoiceActionOutcome
+    provider: str
+    #: A machine code only; never the provider's response body.
+    detail: str | None = None
+
+    @property
+    def done(self) -> bool:
+        return self.outcome is VoiceActionOutcome.DONE
+
+
+class VoiceNotice(StrEnum):
+    """Fixed recordings an inbound call to a platform number may hear, then
+    the call ends. The adapter maps each to the provider's own recording."""
+
+    #: "ei number e shudhu order confirmation; shop er number SMS e pathano holo"
+    NUMBERS_SENT_BY_SMS = "NUMBERS_SENT_BY_SMS"
+    #: "ei number e shudhu order confirmation" (no shop could be found).
+    CONFIRMATION_ONLY = "CONFIRMATION_ONLY"
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class InboundCall:
+    """A customer called a platform number (``inbound_calls``)."""
+
+    provider_ref: str
+    from_e164: str
+    #: The platform number that was called.
+    to_e164: str
+    occurred_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if not self.provider_ref or len(self.provider_ref) > 120:
+            raise ValueError("an inbound call names the provider's call (1-120 characters)")
+        for number in (self.from_e164, self.to_e164):
+            if not isinstance(number, str) or not _E164.fullmatch(number):
+                raise ValueError("inbound call numbers are E.164 (+ and 8-15 digits)")
+
+    def redacted(self) -> dict[str, Any]:
+        return {
+            "call": self.provider_ref,
+            "from": mask_phone(self.from_e164),
+            "to": mask_phone(self.to_e164),
+        }
+
+    def __repr__(self) -> str:
+        return f"InboundCall({self.redacted()!r})"
+
+
+# --------------------------------------------------------------------------- #
 # The port
 # --------------------------------------------------------------------------- #
 
@@ -377,6 +450,21 @@ class VoiceTransport(Protocol):
         """Events in a *verified* body. Raises ``ValueError`` on a malformed one."""
         ...
 
+    async def transfer_call(self, call_ref: str, to_e164: str) -> VoiceActionResult:
+        """Hand the live call ``call_ref`` to ``to_e164``. Called only where
+        the manifest verifies ``call_transfer``."""
+        ...
+
+    async def play_notice(self, call_ref: str, notice: VoiceNotice) -> VoiceActionResult:
+        """Play a fixed notice on a live inbound call, then end it. Called only
+        where the manifest verifies ``inbound_calls``."""
+        ...
+
+    def parse_inbound(self, body: bytes) -> list[InboundCall]:
+        """Inbound calls in a *verified* body. Raises ``ValueError`` on a
+        malformed one."""
+        ...
+
 
 class DisabledVoiceTransport:
     """The default: places nothing and says so (``NOT_CONFIGURED``)."""
@@ -401,6 +489,19 @@ class DisabledVoiceTransport:
         return False
 
     def parse_callback(self, body: bytes) -> list[VoiceEvent]:
+        return []
+
+    async def transfer_call(self, call_ref: str, to_e164: str) -> VoiceActionResult:
+        return VoiceActionResult(
+            VoiceActionOutcome.NOT_CONFIGURED, self.name, detail=CONTRACT_REQUIRED
+        )
+
+    async def play_notice(self, call_ref: str, notice: VoiceNotice) -> VoiceActionResult:
+        return VoiceActionResult(
+            VoiceActionOutcome.NOT_CONFIGURED, self.name, detail=CONTRACT_REQUIRED
+        )
+
+    def parse_inbound(self, body: bytes) -> list[InboundCall]:
         return []
 
 
@@ -430,6 +531,65 @@ class MockVoiceTransport:
     _placed: dict[str, str] = field(default_factory=dict)
     _audio_script: deque[VoiceAudioOutcome] = field(default_factory=deque)
     _audio: dict[str, str] = field(default_factory=dict)
+    #: Every ``transfer_call``: ``(call_ref, to_e164)``.
+    transfers: list[tuple[str, str]] = field(default_factory=list)
+    #: Every ``play_notice``: ``(call_ref, notice)``.
+    notices: list[tuple[str, VoiceNotice]] = field(default_factory=list)
+    _action_script: deque[VoiceActionOutcome] = field(default_factory=deque)
+
+    def script_actions(self, *outcomes: VoiceActionOutcome) -> None:
+        """The next ``transfer_call`` / ``play_notice`` answers; then ``DONE`` again."""
+        self._action_script.extend(outcomes)
+
+    def _action(self) -> VoiceActionResult:
+        outcome = self._action_script.popleft() if self._action_script else VoiceActionOutcome.DONE
+        detail = None if outcome is VoiceActionOutcome.DONE else f"MOCK_{outcome}"
+        return VoiceActionResult(outcome, self.name, detail=detail)
+
+    async def transfer_call(self, call_ref: str, to_e164: str) -> VoiceActionResult:
+        if not _E164.fullmatch(to_e164 or ""):
+            return VoiceActionResult(VoiceActionOutcome.REJECTED, self.name, detail="MOCK_NUMBER")
+        self.transfers.append((call_ref, to_e164))
+        return self._action()
+
+    async def play_notice(self, call_ref: str, notice: VoiceNotice) -> VoiceActionResult:
+        self.notices.append((call_ref, notice))
+        return self._action()
+
+    def inbound(self, *calls: InboundCall) -> tuple[dict[str, str], bytes]:
+        """A signed inbound-call webhook, as the mock provider sends it."""
+        body = json.dumps(
+            {
+                "inbound": [
+                    {
+                        "call_id": call.provider_ref,
+                        "from": call.from_e164,
+                        "to": call.to_e164,
+                        "at": call.occurred_at.isoformat() if call.occurred_at else None,
+                    }
+                    for call in calls
+                ]
+            },
+            separators=(",", ":"),
+        ).encode()
+        return {MOCK_SIGNATURE_HEADER: self.sign(body)}, body
+
+    def parse_inbound(self, body: bytes) -> list[InboundCall]:
+        try:
+            items = json.loads(body)["inbound"]
+            if not isinstance(items, list):
+                raise TypeError
+            return [
+                InboundCall(
+                    provider_ref=str(item["call_id"]),
+                    from_e164=str(item["from"]),
+                    to_e164=str(item["to"]),
+                    occurred_at=datetime.fromisoformat(item["at"]) if item.get("at") else None,
+                )
+                for item in items
+            ]
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise ValueError("malformed mock inbound call webhook") from exc
 
     def script_audio(self, *outcomes: VoiceAudioOutcome) -> None:
         """The next ``upload_audio`` answers, in order; then ``UPLOADED`` again."""

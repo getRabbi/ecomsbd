@@ -140,4 +140,84 @@ void main() {
       expect(widget.onChanged, isNull);
     }
   });
+
+  test('the contact number is normalised to 01XXXXXXXXX or refused', () {
+    expect(normaliseBdMobile('01712345678'), '01712345678');
+    expect(normaliseBdMobile('+880 1712-345678'), '01712345678');
+    expect(normaliseBdMobile('8801712345678'), '01712345678');
+    expect(normaliseBdMobile('০১৭১২৩৪৫৬৭৮'), '01712345678');
+    expect(normaliseBdMobile('01212345678'), isNull);
+    expect(normaliseBdMobile('12345'), isNull);
+  });
+
+  for (final language in ['en', 'bn']) {
+    testWidgets('the owner sets the customer contact number in $language', (
+      tester,
+    ) async {
+      final fake = buildFakeApi();
+      var contact = <String, dynamic>{
+        'customer_contact_phone': '01700000509',
+        'source': 'PICKUP',
+      };
+      fake.adapter.onJson('GET', '/shop/sms-settings', {
+        'confirmation_link': {'available': true, 'enabled': false},
+      });
+      fake.adapter.onJson('GET', '/messaging/channels', _channels());
+      fake.adapter.on(
+        'GET',
+        '/shop/customer-contact',
+        (_) => FakeReply(contact),
+      );
+      fake.adapter.on('PATCH', '/shop/customer-contact', (request) {
+        final phone = request.jsonBody['customer_contact_phone'] as String?;
+        contact = phone == null
+            ? {'customer_contact_phone': '01700000509', 'source': 'PICKUP'}
+            : {'customer_contact_phone': phone, 'source': 'SHOP'};
+        return FakeReply(contact);
+      });
+      await tester.pumpWidget(_app(fake, language));
+      await tester.pumpAndSettle();
+
+      final strings = language == 'bn' ? smsSettingsBn : smsSettingsEn;
+      expect(find.text(strings['ss.contactTitle']!), findsOneWidget);
+      expect(find.text(strings['ss.contactFromPickup']!), findsOneWidget);
+
+      final field = find.byKey(const ValueKey('sms.contactPhone'));
+      await tester.enterText(field, '12345');
+      await tester.tap(find.byKey(const ValueKey('sms.contactSave')));
+      await tester.pumpAndSettle();
+      expect(find.text(strings['ss.contactInvalid']!), findsOneWidget);
+      expect(fake.adapter.requests.where((r) => r.method == 'PATCH'), isEmpty);
+
+      await tester.enterText(field, '+880 1700-000501');
+      await tester.tap(find.byKey(const ValueKey('sms.contactSave')));
+      await tester.pumpAndSettle();
+      expect(
+        fake.adapter.requests.where((r) => r.method == 'PATCH').single.jsonBody,
+        {'customer_contact_phone': '01700000501'},
+      );
+      expect(find.byKey(const ValueKey('sms.contactReset')), findsOneWidget);
+    });
+  }
+
+  testWidgets('a member the API refuses sees no contact card; a manager sees '
+      'the switches as read-only', (tester) async {
+    final fake = buildFakeApi();
+    fake.adapter.on(
+      'GET',
+      '/shop/sms-settings',
+      (_) => const FakeReply({
+        'code': 'FORBIDDEN',
+        'message_bn': 'অনুমতি নেই।',
+        'message_en': 'Your role does not allow settings.manage',
+        'retryable': false,
+      }, statusCode: 403),
+    );
+    fake.adapter.onJson('GET', '/messaging/channels', _channels());
+    await tester.pumpWidget(_app(fake, 'en'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('sms.contact')), findsNothing);
+    expect(find.text(smsSettingsEn['ss.readOnly']!), findsOneWidget);
+  });
 }

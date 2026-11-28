@@ -88,6 +88,13 @@ class FlagKey(StrEnum):
     #: V4 WP0.6: the BD Courier (bdcourier.com) external risk lookup, with the
     #: shop's own BD Courier API key.
     BDCOURIER_ENABLED = "bdcourier_enabled"
+    #: Operator task 2026-11-29: after the customer presses 3 (callback), also
+    #: SMS them the shop's contact number (shop's SMS on, allowance left).
+    CALLBACK_SMS_ENABLED = "callback_sms_enabled"
+    #: Operator task 2026-11-29: provider-neutral call routing. Press 3 is
+    #: transferred to the shop where the provider verifies ``call_transfer``;
+    #: an inbound call to a platform number is routed to the caller's shop.
+    VOICE_ROUTING_ENABLED = "voice_routing_enabled"
 
 
 #: Which flag gates each built-in external risk provider adapter
@@ -140,6 +147,8 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.REFERRALS_ENABLED: False,
     FlagKey.ALPHA_SMS_ENABLED: False,
     FlagKey.BDCOURIER_ENABLED: False,
+    FlagKey.CALLBACK_SMS_ENABLED: False,
+    FlagKey.VOICE_ROUTING_ENABLED: False,
 }
 
 

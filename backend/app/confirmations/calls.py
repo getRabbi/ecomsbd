@@ -800,6 +800,21 @@ async def _ingest(
             stored.tenant_id = tenant_id
             stored.attempt_id = attempt.id
             await db.flush()
+        if (
+            result is VoiceEventResult.APPLIED
+            and event.kind is VoiceEventKind.DTMF
+            and _DTMF.get(event.digit or "") is DtmfAction.CALLBACK
+        ):
+            # Press 3, committed (the seller push is queued): hand the live call
+            # to the shop where the provider verifies call_transfer.
+            from app.voice.routing import route_callback
+
+            try:
+                await route_callback(
+                    provider, tenant_id, event.provider_ref, transport=voice_transport()
+                )
+            except Exception as exc:  # the press is applied; a transfer is a bonus
+                log.warning("press 3 transfer failed", extra={"error": type(exc).__name__})
         log.info(
             "voice event",
             extra={

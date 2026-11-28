@@ -40,6 +40,8 @@ every feature free, billing off. Exact flag changes, times and rollbacks: `docs/
 |---|---|---|
 | Autopilot | no courier has `live_verification` yet; G4 pilot | first real Steadfast parcel with a poller status (ledger WATCH item) |
 | Voice confirmation calls | no voice provider contract | provider docs (`docs/providers/voice/`) |
+| Callback SMS after press 3 (`callback_sms_enabled`) | off; press 3 needs voice calls first | turn on per shop once voice calls run (needs the shop's SMS on + allowance) |
+| Call routing: press 3 → shop, inbound calls to a platform number (`voice_routing_enabled`) | off; no provider has verified `call_transfer` / `inbound_calls` | the provider must answer call transfer, the inbound webhook and a hotline / masked number + price (`docs/providers/voice/README.md` §9–11) |
 | AI order parser | holdout has 8 messages (< 30 needed) | add 30–50 masked real messages, run the live eval |
 | Meta official path (Messenger / WhatsApp API) | Meta App Review | G6 |
 | BD Courier risk lookup | BD Courier's written OK + policy text | email support@bdcourier.com |
@@ -57,6 +59,7 @@ every feature free, billing off. Exact flag changes, times and rollbacks: `docs/
 - **Zone delivery charges** are added only to orders made from a chat message (paste, share, phone, extension); a COD the customer stated in chat is never replaced (a mismatch is flagged).
 - **Quiet hours** 21:00–09:00 (per shop, Settings → Delivery rules): no confirmation SMS is sent, and "call now" asks for an override (audited).
 - **SMS cost:** Alpha SMS returns no price per message; segments are estimated and recorded, money is the portal balance.
+- **Shop number in SMS:** the confirm link and order-update SMS end with "Call: <customer contact number>" (Settings → SMS, owner or manager; default the pickup phone) only when the whole SMS stays one GSM segment; a Bangla shop name or a long text leaves it out.
 - **Auto order detect** needs the Android 3.1 app (closed testing first) and reads only the chat apps the seller turns on; nothing leaves the phone before the seller taps Create.
 - **Chrome extension** works only after Chrome Web Store approval (or unpacked for testing).
 - **Email** (Resend) is not configured: no business emails are sent. **Backend Sentry** is off (no DSN); the Android build sends crash reports only if built with a DSN.

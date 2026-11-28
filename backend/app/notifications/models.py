@@ -137,6 +137,9 @@ class NotificationKind(StrEnum):
     #: On the confirmation call the customer pressed 3 to talk to the shop
     #: (V4 WP3.2).
     CHAT_CALLBACK_REQUESTED = "CHAT_CALLBACK_REQUESTED"
+    #: A customer called a platform number and was transferred to the shop's
+    #: contact number (operator task 2026-11-29, ``voice_routing_enabled``).
+    INBOUND_CALL_ROUTED = "INBOUND_CALL_ROUTED"
     #: A bKash / Nagad TrxID payment was approved or rejected (V4 WP2.5).
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
 
