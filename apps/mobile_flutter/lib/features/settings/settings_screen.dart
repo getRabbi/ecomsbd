@@ -28,6 +28,7 @@ import 'order_sources_screen.dart';
 import 'network_screen.dart';
 import 'delivery_rules_screen.dart';
 import 'sms_settings_screen.dart';
+import 'shop_switches_screen.dart';
 import '../autopilot/autopilot_screen.dart';
 import '../intake/auto_detect_screen.dart';
 import 'automation_screen.dart';
@@ -142,6 +143,17 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const SmsSettingsScreen(),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('settings.features'),
+                  leading: const Icon(Icons.toggle_on_outlined),
+                  title: Text(context.tr('sw.title')),
+                  subtitle: Text(context.tr('sw.subtitle')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ShopSwitchesScreen(),
                     ),
                   ),
                 ),

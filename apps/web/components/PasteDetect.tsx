@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { formatPaisa } from '@/lib/money';
 import { errorMessage, pastePrefill, type OrderPrefill, type ParseResult } from '@/lib/orders';
 import { useSession } from '@/lib/session';
+import { parseWarningKey } from '@/lib/shop-switches';
 
 /**
  * Paste → Detect: the mobile Inbox's manual fallback, on the desktop.
@@ -95,9 +96,10 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
             ) : null}
             {result.warnings.length > 0 ? (
               <ul className="card__hint" style={{ margin: '0 0 10px', paddingLeft: 18 }}>
-                {result.warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
+                {result.warnings.map((warning) => {
+                  const known = parseWarningKey(warning);
+                  return <li key={warning}>{known ? t(known) : warning}</li>;
+                })}
               </ul>
             ) : null}
             <Row label={<>{t('oc.name')} {confidence('name')}</>} value={result.customer_name ?? '—'} />
