@@ -39,8 +39,10 @@ __all__ = [
     "CheckItem",
     "checklist",
     "convert_draft",
+    "daily_cap",
     "device_upload_allowed",
     "is_paused",
+    "min_confirmed_orders",
     "pause",
     "resume",
     "run_reason",
@@ -49,8 +51,24 @@ __all__ = [
     "update",
 ]
 
-#: Confirmed orders a shop needs before Autopilot may run (spec, fixed).
-MIN_CONFIRMED_ORDERS = 20
+#: Confirmed orders a shop needs before Autopilot may run. The default of
+#: ``AUTOPILOT_MIN_CONFIRMED_ORDERS`` (launch run 19: 5, was a fixed 20).
+MIN_CONFIRMED_ORDERS = 5
+
+
+def min_confirmed_orders() -> int:
+    from app.core.config import get_settings
+
+    return get_settings().autopilot_min_confirmed_orders
+
+
+def daily_cap(row: ShopDeliveryRules) -> int:
+    """The shop's own daily cap, never above ``AUTOPILOT_DAILY_SHOP_CAP``."""
+    from app.core.config import get_settings
+
+    return min(row.autopilot_daily_cap, get_settings().autopilot_daily_shop_cap)
+
+
 #: "Pause 1 hour" on Home.
 PAUSE_FOR = timedelta(hours=1)
 #: The recipe key of the Autopilot workflow.
@@ -118,7 +136,11 @@ async def _courier_problem(
     if flag is None or not await _flag(db, flag, tenant_id):
         return "PROVIDER_OFF"
     manifest = load_manifest(provider)
-    if manifest is None or not manifest.is_live_verified:
+    from app.couriers.live_verification import live_verified
+
+    # The manifest's evidence, or the first real polled status the worker
+    # recorded in the database (launch run 19).
+    if manifest is None or not await live_verified(db, provider):
         return "NOT_LIVE_VERIFIED"
     accounts = (
         await db.scalars(
@@ -229,12 +251,13 @@ async def checklist(
         )
         or 0
     )
+    needed = min_confirmed_orders()
     items.append(
         CheckItem(
             "HISTORY",
-            confirmed >= MIN_CONFIRMED_ORDERS,
+            confirmed >= needed,
             "NOT_ENOUGH_CONFIRMED",
-            {"confirmed": confirmed, "needed": MIN_CONFIRMED_ORDERS},
+            {"confirmed": confirmed, "needed": needed},
         )
     )
 
@@ -532,7 +555,7 @@ async def _order_gate(
     decision, _reason = decide(facts, PolicyRules.from_values(rules))
     if decision is ConfirmationDecision.SELLER_REVIEW:
         return "POLICY_SELLER_REVIEW", None
-    if await _converted_today(db, draft.tenant_id) >= row.autopilot_daily_cap:
+    if await _converted_today(db, draft.tenant_id) >= daily_cap(row):
         return "DAILY_CAP_REACHED", None
     return None, _Payload(
         phone=phone,
@@ -650,7 +673,7 @@ async def status_view(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
         if row is not None and paused and row.autopilot_paused_until
         else None,
         "manual_queue": bool(row is not None and row.autopilot_manual_queue),
-        "daily_cap": row.autopilot_daily_cap if row is not None else None,
+        "daily_cap": daily_cap(row) if row is not None else None,
         "ready": all(item.ok for item in items),
         "checklist": [item.as_dict() for item in items],
         "reason": await run_reason(db, tenant_id, row),

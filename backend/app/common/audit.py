@@ -70,6 +70,9 @@ class AuditAction(StrEnum):
     #: Operator task 2026-11-29: the shop set or cleared its customer contact
     #: number (the context says which, never the number).
     SHOP_CONTACT_UPDATED = "shop.contact_updated"
+    #: Launch run 19: the shop turned one of its own opt-in switches on or off
+    #: (Settings → Features; the context names the switch).
+    SHOP_SWITCH_UPDATED = "shop.switch_updated"
     #: Operator task 2026-11-29: a call was handed to a shop's contact number
     #: (press 3, or an inbound call to a platform number).
     VOICE_CALL_ROUTED = "voice.call_routed"

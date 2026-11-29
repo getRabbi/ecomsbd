@@ -204,6 +204,8 @@ class EntitlementService:
             for key, value in plan.entitlements.items()
         }
         values[Entitlement.RISK_CHECKS_DAILY] = self._settings.risk_checks_daily_safety_limit
+        # Launch run 19: AI order reading has a per-shop month too (model spend).
+        values[Entitlement.AI_PARSE_MONTHLY] = self._settings.ai_parse_monthly_shop_cap
         return replace(plan, entitlements=values)
 
     # ------------------------------------------------------------ snapshot ---

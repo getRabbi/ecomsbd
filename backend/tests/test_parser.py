@@ -203,7 +203,9 @@ class TestParserContract:
         from app.orders.parser.enhanced import AI_PARSE_UNAVAILABLE, EnhancedOrderParser
         from app.tenants.models import Tenant
 
-        tenant = Tenant(name="Boundary Shop", business_category="CLOTHING")
+        tenant = Tenant(
+            name="Boundary Shop", business_category="CLOTHING", settings={"ai_parse": True}
+        )
         system_db.add(tenant)
         await system_db.flush()
         system_db.add(

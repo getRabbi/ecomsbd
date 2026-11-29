@@ -35,6 +35,7 @@ from app.orders.parser.ai_client import (
 )
 from app.orders.parser.base import FieldConfidence
 from app.orders.parser.enhanced import (
+    AI_PARSE_LIMIT_REACHED,
     AI_PARSE_UNAVAILABLE,
     EnhancedOrderParser,
     build_ai_parse_client,
@@ -387,7 +388,12 @@ def test_the_cache_key_is_per_shop_and_ignores_spacing_and_digit_script() -> Non
 async def _shop(system_db: AsyncSession, *, flag: bool = True) -> uuid.UUID:
     from app.tenants.models import Tenant
 
-    tenant = Tenant(name="AI Parse Shop", business_category="CLOTHING")
+    # Launch run 19: the shop's own "AI order reading" switch goes with the flag.
+    tenant = Tenant(
+        name="AI Parse Shop",
+        business_category="CLOTHING",
+        settings={"ai_parse": True} if flag else {},
+    )
     system_db.add(tenant)
     await system_db.flush()
     if flag:
@@ -516,7 +522,9 @@ class TestEnhancedParser:
         parser = EnhancedOrderParser(system_db, settings, client=fake, cache=InMemoryBackend())
         results = [await parser.parse(f"{LOOSE_TEXT} #{n}", tenant_id=tenant_id) for n in range(6)]
         assert len(fake.calls) == 5
-        assert AI_PARSE_UNAVAILABLE in results[-1].warnings
+        # Launch run 19: a used-up quota says so (the seller fills the rest).
+        assert AI_PARSE_LIMIT_REACHED in results[-1].warnings
+        assert AI_PARSE_UNAVAILABLE not in results[-1].warnings
         assert results[-1].phones == ["+8801700000012"], "order entry still works"
 
     async def test_text_over_the_cap_is_not_sent(
@@ -577,9 +585,21 @@ class TestEnhancedParser:
 
 
 @pytest_asyncio.fixture
-async def ai_parse_on(settings: Settings) -> AsyncIterator[None]:
-    """``ai_parse_enabled`` on globally, committed (routes use their own session)."""
+async def ai_parse_on(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
+    """``ai_parse_enabled`` on globally, committed (routes use their own session),
+    and every shop's own "AI order reading" switch read as on (launch run 19;
+    the switch itself is tested in tests/test_shop_switches.py)."""
     from app.db.session import get_sessionmaker
+    from app.tenants import switches
+
+    real = switches.shop_switch_on
+
+    async def ai_on(db: Any, tenant_id: Any, switch: Any) -> bool:
+        if switch is switches.ShopSwitch.AI_PARSE:
+            return True
+        return await real(db, tenant_id, switch)
+
+    monkeypatch.setattr(switches, "shop_switch_on", ai_on)
     from app.db.tenancy import install_tenancy_guards, mark_session_system
 
     install_tenancy_guards()

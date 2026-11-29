@@ -119,6 +119,9 @@ async def call_line_contact(db: AsyncSession, tenant: Tenant | None) -> ShopCont
         FlagKey.SMS_CALL_LINE_ENABLED, tenant_id=tenant.id
     ):
         return None
+    # Launch run 19: the shop's own switch too (Settings → Features).
+    if (tenant.settings or {}).get("sms_call_line") is not True:
+        return None
     return shop_contact_of(tenant)
 
 

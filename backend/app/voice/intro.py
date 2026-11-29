@@ -378,7 +378,8 @@ class IntroAudioService:
 
     async def shop_renamed(self, tenant: Tenant) -> int:
         """Retire every version made for another name; request a new one when a
-        TTS provider exists and the shop uses voice. Returns how many retired."""
+        TTS provider exists and the shop has calls on (flag + its own switch).
+        Returns how many retired."""
         from app.common.feature_flags import FeatureFlagService, FlagKey
 
         now = utc_now()
@@ -393,9 +394,11 @@ class IntroAudioService:
             row.retired_reason = "SHOP_RENAMED"
         if stale:
             await self._db.flush()
+            from app.tenants.switches import ShopSwitch, shop_switch_on
+
             enabled = await FeatureFlagService(self._db).is_enabled(
                 FlagKey.VOICE_CONFIRMATION_ENABLED, tenant_id=tenant.id
-            )
+            ) and await shop_switch_on(self._db, tenant.id, ShopSwitch.VOICE_CALLS)
             if enabled and tts_client().availability() is TtsAvailability.AVAILABLE:
                 await self.request(tenant.id)
         return len(stale)

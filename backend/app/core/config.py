@@ -549,6 +549,17 @@ class Settings(BaseSettings):
     #: shop together, and one shop. Not a plan allowance; unused outside it.
     voice_daily_global_cap: int = Field(default=300, ge=0)
     voice_daily_shop_cap: int = Field(default=30, ge=0)
+    #: Launch run 19 global limits (server-side, every mode). AI order reading:
+    #: model calls per Asia/Dhaka day across every shop, and per shop per month
+    #: (in Free Launch Mode this replaces the plan's unlimited ai_parse_monthly;
+    #: plans keep their own). Past either: the rules-only reading, and a message.
+    ai_parse_daily_global_cap: int = Field(default=2000, ge=0)
+    ai_parse_monthly_shop_cap: int = Field(default=300, ge=0)
+    #: Autopilot orders per shop per Asia/Dhaka day: the shop's own daily cap is
+    #: never above this.
+    autopilot_daily_shop_cap: int = Field(default=20, ge=0)
+    #: Confirmed orders a shop needs before Autopilot may run.
+    autopilot_min_confirmed_orders: int = Field(default=5, ge=0)
     #: Launch run 19, ``VOICE_TRANSPORT=twilio`` (docs/providers/voice/twilio/
     #: CONTRACT.md). The account's credentials and its verified caller ID, from
     #: the secret group only; never in the database or the console.

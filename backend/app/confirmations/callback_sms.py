@@ -35,6 +35,8 @@ _SHOP_MAX = 24
 class CallbackSms(StrEnum):
     SENT = "SENT"
     FLAG_OFF = "FLAG_OFF"
+    #: Launch run 19: the shop has not turned "Callback SMS" on.
+    SHOP_SWITCH_OFF = "SHOP_SWITCH_OFF"
     SMS_OFF = "SMS_OFF"
     NO_CONTACT = "NO_CONTACT"
     NO_CUSTOMER = "NO_CUSTOMER"
@@ -80,6 +82,10 @@ async def send_callback_sms(
         FlagKey.CALLBACK_SMS_ENABLED, tenant_id=tenant_id
     ):
         return CallbackSms.FLAG_OFF
+    from app.tenants.switches import ShopSwitch, shop_switch_on
+
+    if not await shop_switch_on(db, tenant_id, ShopSwitch.CALLBACK_SMS):
+        return CallbackSms.SHOP_SWITCH_OFF
     if await channel_blocker(db, "SMS") is not None:
         return CallbackSms.SMS_OFF
     tenant = await db.get(Tenant, tenant_id)

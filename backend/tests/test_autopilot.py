@@ -395,7 +395,10 @@ async def test_the_checklist_shows_each_condition_and_turning_on_needs_all_of_th
     await _confirmed(client, shop, autopilot.MIN_CONFIRMED_ORDERS - 1)
     status = await _status(client, shop)
     history = next(x for x in status["checklist"] if x["key"] == "HISTORY")
-    assert history["detail"] == {"confirmed": 19, "needed": 20} and not history["ok"]
+    # Launch run 19: AUTOPILOT_MIN_CONFIRMED_ORDERS, default 5 (was a fixed 20).
+    needed = autopilot.min_confirmed_orders()
+    assert history["detail"] == {"confirmed": needed - 1, "needed": needed}
+    assert not history["ok"] and needed == 5
     refused = await client.put(
         "/v1/autopilot", json={"on": True, "consent": True, "manual_queue": True}, headers=headers
     )
@@ -444,6 +447,12 @@ async def test_pause_holds_conversions_and_queued_calls_and_the_switches_stop_it
         token = set_context(RequestContext(trace_id="test", tenant_id=_tenant(shop)))
         try:
             async with session_scope() as db:
+                from app.tenants.models import Tenant
+
+                # Launch run 19: the shop's own "Automatic confirmation call" switch.
+                tenant = await db.get(Tenant, _tenant(shop))
+                tenant.settings = {**(tenant.settings or {}), "voice_calls": True}
+                await db.flush()
                 gate = await voice_gate(db, _tenant(shop))
                 assert (gate.on, gate.reason) == (False, "SHOP_PAUSED")
                 await autopilot.resume(db, _tenant(shop))
