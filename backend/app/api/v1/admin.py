@@ -286,6 +286,64 @@ async def provider_health(
     return [ProviderHealthResponse.model_validate(view.as_dict()) for view in views]
 
 
+@router.get(
+    "/courier-accounts",
+    response_model=list[dict],
+    summary="Courier accounts that cannot book, by reason",
+)
+async def courier_accounts_by_reason(
+    admin: CurrentAdmin,
+    db: AdminDb,
+    reason: Annotated[str | None, Query(max_length=40)] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 200,
+) -> list[dict[str, Any]]:
+    """Connected accounts carrying a reason, e.g. ``CREATE_NOT_PERMITTED``.
+
+    For support (SUPPORT_PLAYBOOK, "courier refuses creates"): which shop, which
+    courier, since when, and whether the seller has pressed Check again. Never a
+    credential or the provider's body; the identifier is the masked one.
+    """
+    import sqlalchemy as sa
+
+    from app.couriers import create_refused
+    from app.couriers.models import CourierAccount, CourierAccountStatus
+    from app.tenants.models import Tenant
+
+    admin.require(AdminPermission.TENANT_READ)
+    rows = await db.execute(
+        sa.select(CourierAccount, Tenant.name)
+        .join(Tenant, Tenant.id == CourierAccount.tenant_id)
+        .where(CourierAccount.status != str(CourierAccountStatus.DISCONNECTED))
+        .order_by(CourierAccount.updated_at.desc())
+    )
+    wanted = (reason or "").strip().upper() or None
+    found: list[dict[str, Any]] = []
+    for account, shop_name in rows:
+        account_reason = create_refused.reason_of(account)
+        if account_reason is None or (wanted is not None and account_reason != wanted):
+            continue
+        meta = account.metadata_json or {}
+        found.append(
+            {
+                "tenant_id": str(account.tenant_id),
+                "shop_name": shop_name,
+                "provider": account.provider,
+                "account_id": str(account.id),
+                "status": account.status,
+                "reason": account_reason,
+                "since": meta.get("status_reason_since"),
+                "last_refused_at": meta.get("status_reason_last_at"),
+                "rechecked_at": meta.get("status_reason_rechecked_at"),
+                "book_again_allowed": not create_refused.is_create_blocked(account),
+                "order_id": meta.get("status_reason_order_id"),
+                "masked_identifier": account.masked_identifier,
+            }
+        )
+        if len(found) >= limit:
+            break
+    return found
+
+
 @router.get("/ops/audit", response_model=list[dict], summary="Audit trail")
 async def audit_trail(
     service: AdminServiceDep,

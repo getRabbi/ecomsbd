@@ -13,6 +13,7 @@ import '../../../data/commerce/models.dart';
 import '../../../data/commerce/repository_support.dart';
 import '../../../data/couriers/courier_compare.dart';
 import '../../../data/couriers/courier_providers.dart';
+import '../../../data/couriers/models.dart';
 import '../../../design/components/badges.dart';
 import '../../../design/components/navigation.dart';
 import '../../../design/components/seller_blocks.dart';
@@ -187,6 +188,17 @@ class TodayAttention extends ConsumerWidget {
               ?.value
               .stock
               ?.lowStockItems;
+    // Launch run 18: a courier that accepts the key but refuses creates, for
+    // as long as the state lasts (a booking that lands clears it). Read after
+    // the queue, like stock; a member who cannot see accounts sees nothing.
+    final createRefused = queue == null
+        ? const <CourierAccount>[]
+        : <CourierAccount>[
+            for (final account
+                in ref.watch(courierAccountsProvider).valueOrNull ??
+                    const <CourierAccount>[])
+              if (account.createNotPermitted) account,
+          ];
     String count(int value) =>
         queue != null && queue.capped && value >= _queueLimit
         ? '$value+'
@@ -194,6 +206,16 @@ class TodayAttention extends ConsumerWidget {
     final hasUnderpaidAlert = metrics.alerts.any((a) => a.kind == 'UNDERPAID');
 
     final rows = <_ActionRowData>[
+      for (final account in createRefused)
+        _ActionRowData(
+          icon: Icons.local_shipping_outlined,
+          title: context.tr('today.createRefused', <String, Object?>{
+            'provider': account.displayName,
+          }),
+          detail: context.tr('today.createRefusedDetail'),
+          tone: Tone.bad,
+          onTap: () => _push(context, const CourierAccountsScreen()),
+        ),
       if (queue != null && queue.toBook > 0)
         _ActionRowData(
           icon: Icons.local_shipping_outlined,

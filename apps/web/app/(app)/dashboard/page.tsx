@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, type Tone } from '@/components/ui';
 import type { Page } from '@/lib/api';
-import type { CourierAccount } from '@/lib/couriers';
+import { courierName, createNotPermitted, type CourierAccount } from '@/lib/couriers';
 import type { StringKey } from '@/lib/i18n';
 import type { Overview, Trend } from '@/lib/insights';
 import { formatDate, formatPaisa } from '@/lib/money';
@@ -75,6 +75,7 @@ const ALERT_ROUTES: Record<string, string> = {
   PARTIAL_RECEIPT_PENDING: '/procurement',
   SUPPLIER_PAYMENT_OVERDUE: '/procurement/payables',
   COURIER_ACCOUNT_PROBLEM: '/couriers',
+  COURIER_CREATE_NOT_PERMITTED: '/couriers',
   FOLLOW_UP_DUE: '/customers?segment=FOLLOW_UP_DUE',
   CHAT_ORDER_READY: '/inbox',
   DEVICE_NEEDS_ATTENTION: '/integrations',
@@ -148,6 +149,9 @@ export default function DashboardPage() {
   for (const account of accounts.data ?? []) {
     if (account.needs_reconnect) {
       attention.push({ key: `courier-${account.provider}`, href: '/couriers', label: t('dash.reconnect', { courier: account.provider }), tone: 'warn' });
+    } else if (createNotPermitted(account)) {
+      // Shown for as long as the courier refuses creates (cleared by a booking that lands).
+      attention.push({ key: `courier-create-${account.provider}`, href: '/couriers', label: t('dash.createRefused', { courier: courierName(account.provider) }), tone: 'bad' });
     }
   }
 

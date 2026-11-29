@@ -753,6 +753,7 @@ class TestPushAndWording:
                 "row_count": 9,
             },
             NotificationKind.COURIER_ACCOUNT_PROBLEM: {"provider": "pathao"},
+            NotificationKind.COURIER_CREATE_NOT_PERMITTED: {"provider": "steadfast"},
             NotificationKind.RETURNED_NOT_RESTOCKED: {"count": 2},
             NotificationKind.FOLLOW_UP_DUE: {"count": 2},
             NotificationKind.PURCHASE_ORDER_OVERDUE: {"count": 2, "numbers": ["PO-00001"]},

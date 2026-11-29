@@ -45,6 +45,7 @@ from app.core.context import current_context
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from app.core.logging import get_logger
 from app.core.security import CredentialVault
+from app.couriers import create_refused
 from app.couriers.adapter import CourierAdapter, ValidationResult
 from app.couriers.capabilities import Capability, load_all_manifests, load_manifest
 from app.couriers.credentials import build_credentials, spec_for
@@ -291,6 +292,10 @@ class CourierAccountService:
         context = current_context()
         account.connected_by = context.user_id
 
+        if outcome.is_valid:
+            # A courier that refused creates: the new key reads, so one booking
+            # may go out again. The reason itself clears only when one lands.
+            create_refused.mark_rechecked(account, now=utc_now())
         await self._db.flush()
         if outcome.is_valid:
             await self._reconnect_alert(account)
@@ -345,8 +350,11 @@ class CourierAccountService:
         account.capabilities_json = {}
         account.last_validation_result = None
         account.last_validation_message = None
+        had_reason = create_refused.clear_reason(account)
         await self._db.flush()
         await self._reconnect_alert(account)
+        if had_reason:
+            await self.create_refused_alert(account)
 
         await record_audit(
             self._db,
@@ -368,12 +376,18 @@ class CourierAccountService:
 
     # ---------------------------------------------------------- validating --
 
-    async def test_connection(self, provider: str) -> ValidationOutcome:
+    async def test_connection(
+        self, provider: str, *, seller_check: bool = False
+    ) -> ValidationOutcome:
         """Re-check stored credentials against the provider.
 
         Used by the "Test connection" button and by the credential-health job.
         Updates the account's state, which is what lets a revoked key surface as
         ``NEEDS_RECONNECT`` before the seller discovers it mid-booking.
+
+        ``seller_check`` is the seller pressing **Check again** (the button):
+        after a refused create, a key that reads lets one booking go out again.
+        The daily job never does that on the seller's behalf.
         """
         account = await self.for_provider(provider)
         if account is None or not account.has_credentials:
@@ -382,6 +396,12 @@ class CourierAccountService:
         adapter = self._require_adapter(provider)
         outcome = await self._validate_with(adapter, self.credentials_for(account))
         await self.record_validation(account, outcome)
+        if (
+            seller_check
+            and outcome.is_valid
+            and create_refused.mark_rechecked(account, now=utc_now())
+        ):
+            await self._db.flush()
         return outcome
 
     async def record_validation(
@@ -446,6 +466,29 @@ class CourierAccountService:
         except Exception as exc:
             log.warning(
                 "courier reconnect alert failed",
+                extra={"provider": account.provider, "error": type(exc).__name__},
+            )
+
+    async def create_refused_alert(self, account: CourierAccount) -> None:
+        """Raise (or resolve) the "courier refuses creates" alert for this account.
+
+        At most one push per account per 24 hours (the rule's cooldown, and a
+        refusal soon after a resolved alert re-opens it silently). A failure
+        here is logged and never fails the booking, the check or the save.
+        """
+        from app.notifications.smart import courier_create_refused_changed
+
+        try:
+            async with self._db.begin_nested():
+                await courier_create_refused_changed(
+                    self._db,
+                    account_id=account.id,
+                    provider=account.provider,
+                    refused=create_refused.reason_of(account) is not None,
+                )
+        except Exception as exc:
+            log.warning(
+                "courier create-refused alert failed",
                 extra={"provider": account.provider, "error": type(exc).__name__},
             )
 
@@ -609,6 +652,11 @@ class CourierAccountService:
                 # no store_id, and discovering that at booking time wastes a
                 # seller's attempt on an order they were trying to ship.
                 results.append(_no(reason=BookableReason.NEEDS_PICKUP_STORE))
+                continue
+            if create_refused.is_create_blocked(account):
+                # The key reads but the courier refused the last create: the
+                # seller fixes their courier panel and presses Check again.
+                results.append(_no(reason=BookableReason.CREATE_NOT_PERMITTED))
                 continue
             if not await self._health.allows(
                 provider,
@@ -913,6 +961,9 @@ class BookableReason(StrEnum):
     #: Connected, but a mandatory pickup store has not been chosen. Pathao
     #: rejects every create without one, so this is not a cosmetic gap.
     NEEDS_PICKUP_STORE = "NEEDS_PICKUP_STORE"
+    #: The key reads, but the courier refused the last create for this account
+    #: and the seller has not pressed Check again (or reconnected) since.
+    CREATE_NOT_PERMITTED = "CREATE_NOT_PERMITTED"
     #: The circuit breaker is open: we already know the provider is failing.
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
 

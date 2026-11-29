@@ -112,6 +112,10 @@ class ErrorCode(StrEnum):
     #: not create orders through the API. Not a credentials failure, so the
     #: account is not sent to reconnect (launch run 18).
     COURIER_CREATE_REFUSED = "COURIER_CREATE_REFUSED"
+    #: A create was refused for credentials and the one safe re-check got no
+    #: answer (timeout, 5xx, network). Nothing says the key is wrong, so the
+    #: account is neither marked bad nor sent to reconnect. Retryable.
+    COURIER_CHECK_UNAVAILABLE = "COURIER_CHECK_UNAVAILABLE"
     ADDRESS_REJECTED = "ADDRESS_REJECTED"
     ORDER_NOT_BOOKABLE = "ORDER_NOT_BOOKABLE"
     #: The provider answered with something that is not its documented shape —
@@ -363,6 +367,12 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         "কুরিয়ার আপনার API key গ্রহণ করে, কিন্তু এই অ্যাকাউন্টে পার্সেল তৈরি করতে দেয়নি।",
         "The courier accepts the API key but refused to create the parcel for this account.",
         False,
+    ),
+    ErrorCode.COURIER_CHECK_UNAVAILABLE: (
+        503,
+        "কুরিয়ার এখন উত্তর দিচ্ছে না। কিছুক্ষণ পর আবার বুক করুন। কিছু বুক হয়নি।",
+        "The courier is not answering right now. Book again in a little while. Nothing was booked.",
+        True,
     ),
     ErrorCode.ADDRESS_REJECTED: (
         422,

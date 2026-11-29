@@ -888,6 +888,59 @@ async def test_an_ambiguous_booking_stops_and_is_never_retried(client, shop, hea
     assert len(steadfast.calls_to("POST", "/create_order")) == 1
 
 
+@pytest.mark.usefixtures("courier_flags_on")
+async def test_a_courier_that_refuses_creates_is_skipped_never_retried(
+    client, shop, headers, steadfast
+):
+    """Launch run 18: create 401 with a key that reads → SKIPPED, the order left for the seller."""
+    from tests.fixtures.steadfast import bodies
+
+    await workflow(
+        client,
+        headers,
+        "order.confirmed",
+        [action("book", "BOOK_COURIER", provider="steadfast"), notice()],
+    )
+    order = await _bookable(client, shop)
+    steadfast.enqueue(
+        "POST", "/create_order", status_code=401, body='{"message": "Unauthenticated."}'
+    )
+    steadfast.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    await confirm(client, headers, order["id"])
+    [row] = await runs(client, headers)
+    await run(shop, row["id"])
+    result = await detail(client, headers, row["id"])
+    assert (result["status"], result["last_error"]) == ("SKIPPED", "CREATE_NOT_PERMITTED")
+    assert result["steps"][0]["status"] == "SKIPPED"
+    assert result["steps"][0]["outcome"] == "CREATE_NOT_PERMITTED"
+    assert len(result["steps"]) == 1, "the step after booking never runs"
+    assert len(steadfast.calls_to("POST", "/create_order")) == 1
+    # Run again: nothing is re-sent into the refusal.
+    await run(shop, row["id"])
+    assert len(steadfast.calls_to("POST", "/create_order")) == 1
+
+    # The next confirmed order is skipped before anything is sent, even after
+    # the seller re-checked the key: automations wait for a booking to land.
+    async with system_session("test: rechecked") as db:
+        from app.couriers.models import CourierAccount
+
+        account = await db.scalar(
+            sa.select(CourierAccount).where(CourierAccount.tenant_id == tenant(shop))
+        )
+        account.metadata_json = {
+            **(account.metadata_json or {}),
+            "status_reason_rechecked_at": utc_now().isoformat(),
+        }
+    second = await _bookable(client, shop)
+    await confirm(client, headers, second["id"])
+    newest = [r for r in await runs(client, headers) if r["id"] != row["id"]]
+    assert len(newest) == 1
+    await run(shop, newest[0]["id"])
+    skipped = await detail(client, headers, newest[0]["id"])
+    assert (skipped["status"], skipped["last_error"]) == ("SKIPPED", "CREATE_NOT_PERMITTED")
+    assert len(steadfast.calls_to("POST", "/create_order")) == 1
+
+
 # --------------------------------------------------------- preview / test --
 
 

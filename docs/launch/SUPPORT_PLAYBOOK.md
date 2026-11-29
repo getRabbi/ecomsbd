@@ -1,4 +1,4 @@
-# Support playbook — the 10 most likely seller problems (launch, 2026-11)
+# Support playbook — the 11 most likely seller problems (launch, 2026-11)
 
 Admin API: `https://api.ecomsbd.com/v1/admin/…`, header `X-Admin-Token: <token>` (never paste it in a
 ticket). Phones in admin answers are masked; `admin.pii_reveal` is audited. Every flag change goes
@@ -32,6 +32,19 @@ GET /v1/admin/tenants/{tenant_id}/support-bundle        (one export for a hard c
 | 8 | "Customer got an SMS they did not want" / "SMS not arriving" | `GET /v1/admin/sms/providers` (account, health); shop flags `confirmation_sms_link_enabled`; messaging channel SMS on? Attempts: outcome `SENT` / `FAILED` / `UNKNOWN` | Per shop: `confirmation_sms_link_enabled` off, seller switches SMS off in Messaging → Channels. Gateway problem for all: `alpha_sms_enabled` off globally (links and SMS updates stop; nothing else changes). UNKNOWN is never re-sent automatically |
 | 9 | "Invoice / label prints wrong" | Reproduce with `GET /v1/orders/{id}/documents/label?size=4x6` as the seller; Bangla needs the embedded Noto Sans Bengali (print from the browser's dialog, scale 100 %) | Printer margins → seller's print dialog. Broken template → `order_documents_enabled` off for the shop |
 | 10 | "Extension won't link / capture fails" | `GET /v1/admin/flags?tenant_id=` (`extension_enabled` and `intake_device_enabled`, both needed); code expires in 10 min; claim limit per IP | New code from Settings → Browser extension; unlink + relink. Wide problem: `extension_enabled` off |
+| 11 | "Courier says no / can't book, but my key is right" | `GET /v1/admin/courier-accounts?reason=CREATE_NOT_PERMITTED` (support role): shop, courier, `since`, `book_again_allowed`, `order_id`. Means the courier accepted the saved key on a safe read (Steadfast `get_balance`) and refused the create. Account stays `CONNECTED` with the key saved; it is **not** a bad key (a bad key is `INVALID_COURIER_CREDENTIALS` → `NEEDS_RECONNECT`). `COURIER_CHECK_UNAVAILABLE` on a booking = the courier did not answer the re-check: nothing to fix, book again later | Nothing to change on our side, and no automatic retry exists. Send the seller the message below. Clears by itself when the next booking for that courier succeeds; until then new bookings with that courier wait for **Check again**, and Autopilot + the "confirmed → book" recipe skip it (`CREATE_NOT_PERMITTED`), leaving orders for the seller |
+
+Message for row 11 (replace `<Courier>`):
+
+> EN: <Courier> accepts your API key, but it refused to create parcels for your account, so nothing was
+> booked. Please open the API page of your <Courier> merchant panel (or ask <Courier> support) and make
+> sure order creation through the API is allowed for this account. Then open Couriers in ecomsbd, press
+> **Check again**, and book the order again. You don't need a new key.
+>
+> BN: আপনার API key <Courier> গ্রহণ করে, কিন্তু আপনার অ্যাকাউন্টে পার্সেল তৈরি করতে দেয়নি, তাই কিছু বুক
+> হয়নি। <Courier> মার্চেন্ট প্যানেলের API পেজে (বা <Courier> সাপোর্টে) দেখুন এই অ্যাকাউন্টে API দিয়ে অর্ডার
+> তৈরির অনুমতি আছে কিনা। তারপর ecomsbd-এর কুরিয়ার পেজে **আবার যাচাই করুন** চেপে অর্ডারটি আবার বুক করুন।
+> নতুন key লাগবে না।
 
 Queues to look at daily: `GET /v1/admin/ops/counts` (outbox / notification / webhook failures),
 `GET /v1/admin/ops/webhooks`, `GET /v1/admin/support-cases`. Repairs list: `GET /v1/admin/repairs`

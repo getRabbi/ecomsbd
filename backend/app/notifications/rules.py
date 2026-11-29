@@ -211,6 +211,16 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="courier_accounts",
         ),
+        NotificationKind.COURIER_CREATE_NOT_PERMITTED: AlertRule(
+            category=NotificationCategory.COURIER,
+            severity=Severity.CRITICAL,
+            # One push per account per 24 hours while the state lasts.
+            cooldown=_DAY,
+            # The fix is in the courier's panel and "Check again" here.
+            audience=Permission.COURIER_CREDENTIAL_MANAGE,
+            worsen_min_delta=10**9,
+            route="courier_accounts",
+        ),
         NotificationKind.RETURNED_NOT_RESTOCKED: AlertRule(
             category=NotificationCategory.INVENTORY,
             severity=Severity.ACTION,

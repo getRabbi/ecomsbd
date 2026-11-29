@@ -116,6 +116,46 @@ export interface CourierAccount {
   reported_balance_at: string | null;
   config: Record<string, unknown>;
   webhook_configured: boolean;
+  /**
+   * Why a connected account still cannot book. `CREATE_NOT_PERMITTED`: the
+   * courier accepts the saved key but refuses to create parcels (credentials
+   * stay saved; this is not "reconnect"). Absent on older API builds.
+   */
+  status_reason?: string | null;
+  status_reason_since?: string | null;
+  /** False until the seller presses Check again (or reconnects) after the latest refusal. */
+  book_again_allowed?: boolean;
+  status_reason_message?: string | null;
+  status_reason_message_bn?: string | null;
+  /** One line on where that courier keeps the API setting in its own panel. */
+  panel_hint?: string | null;
+  panel_hint_bn?: string | null;
+}
+
+export const CREATE_NOT_PERMITTED = 'CREATE_NOT_PERMITTED';
+
+/** Whether the courier refuses creates for this account although its key reads. */
+export function createNotPermitted(account: CourierAccount | undefined | null): boolean {
+  return account?.status_reason === CREATE_NOT_PERMITTED;
+}
+
+/** The account's reason copy and panel line, in the seller's language. */
+export function accountReasonCopy(account: CourierAccount, locale: 'en' | 'bn'): { message: string; hint: string } {
+  const bn = locale === 'bn';
+  return {
+    message: (bn ? account.status_reason_message_bn : null) ?? account.status_reason_message ?? '',
+    hint: (bn ? account.panel_hint_bn : null) ?? account.panel_hint ?? '',
+  };
+}
+
+/**
+ * Booking codes whose fix is on the Couriers page (a refused key, or a courier
+ * that refuses creates): the result offers a "Courier settings" button.
+ */
+export const COURIER_SETTINGS_CODES: readonly string[] = ['COURIER_CREATE_REFUSED', 'INVALID_COURIER_CREDENTIALS'];
+
+export function needsCourierSettings(code: string | null | undefined): boolean {
+  return code ? COURIER_SETTINGS_CODES.includes(code) : false;
 }
 
 export interface BookableCourier {
@@ -215,6 +255,7 @@ export const BOOKABLE_REASONS = [
   'NOT_CONNECTED',
   'NEEDS_RECONNECT',
   'NEEDS_PICKUP_STORE',
+  'CREATE_NOT_PERMITTED',
   'PROVIDER_UNAVAILABLE',
 ] as const;
 export type BookableReason = (typeof BOOKABLE_REASONS)[number];

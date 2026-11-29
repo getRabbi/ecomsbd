@@ -46,6 +46,19 @@ const Map<String, dynamic> _connectedAccount = <String, dynamic>{
   'reported_balance_at': '2026-09-11T06:00:00Z',
 };
 
+const Map<String, dynamic> _createRefusedAccount = <String, dynamic>{
+  ..._connectedAccount,
+  'status_reason': 'CREATE_NOT_PERMITTED',
+  'status_reason_since': '2026-11-29T10:00:00+00:00',
+  'book_again_allowed': false,
+  'status_reason_message':
+      'Steadfast accepts your API key but refused to create a parcel for this account.',
+  'status_reason_message_bn':
+      'আপনার API key Steadfast গ্রহণ করে, কিন্তু এই অ্যাকাউন্টে পার্সেল তৈরি করতে দেয়নি।',
+  'panel_hint': 'In Steadfast: open the API page of your merchant panel.',
+  'panel_hint_bn': 'Steadfast-এ: মার্চেন্ট প্যানেলের API পেজ খুলুন।',
+};
+
 const Map<String, dynamic> _evidence = <String, dynamic>{
   'provider': 'steadfast',
   'documentation_version': 'V1',
@@ -69,8 +82,11 @@ const Map<String, dynamic> _evidence = <String, dynamic>{
   'manual_fallback': 'Manual courier mode.',
 };
 
-SellerOrder _order({String status = 'PACKED'}) {
-  return SellerOrder.fromJson(<String, dynamic>{
+SellerOrder _order({String status = 'PACKED'}) =>
+    SellerOrder.fromJson(_orderJson(status: status));
+
+Map<String, dynamic> _orderJson({String status = 'PACKED'}) {
+  return <String, dynamic>{
     'id': 'order-1',
     'order_number': 'CP-20260911-0042',
     'client_id': 'client-1',
@@ -90,7 +106,7 @@ SellerOrder _order({String status = 'PACKED'}) {
     'fulfillment_state': 'NOT_BOOKED',
     'risk_state': 'NOT_CHECKED',
     'profit_state': 'PENDING',
-  });
+  };
 }
 
 /// The courier list the accounts screen renders from.
@@ -278,6 +294,39 @@ void main() {
       expect(find.text('Reconnect'), findsOneWidget);
     });
 
+    testWidgets('a courier that refuses creates shows a red banner and badge', (
+      tester,
+    ) async {
+      final harness = CommerceHarness();
+      _stubCourierLists(harness);
+      harness.adapter.onJson('GET', '/couriers/accounts', <dynamic>[
+        _createRefusedAccount,
+      ]);
+
+      await pumpCommerceScreen(
+        tester,
+        const CourierAccountsScreen(),
+        harness: harness,
+      );
+
+      expect(
+        find.byKey(const ValueKey('ca.createRefusedBanner.steadfast')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('ca.createRefusedBadge.steadfast')),
+        findsOneWidget,
+      );
+      expect(find.text('Courier permission'), findsOneWidget);
+      expect(find.text('Check again'), findsOneWidget);
+      expect(
+        find.textContaining('In Steadfast: open the API page'),
+        findsWidgets,
+      );
+      // Not a bad key: nothing says "reconnect".
+      expect(find.text('Needs reconnect'), findsNothing);
+    });
+
     testWidgets('shows the courier balance labelled as the courier\'s', (
       tester,
     ) async {
@@ -408,6 +457,50 @@ void main() {
       // Safe, because the provider answered and refused: nothing was created.
       expect(find.text('Change and try again'), findsOneWidget);
       expect(find.textContaining('safe to fix the details'), findsOneWidget);
+      // An address problem is not fixed in courier settings.
+      expect(find.byKey(const Key('booking-courier-settings')), findsNothing);
+    });
+
+    testWidgets('a courier-permission refusal offers Courier settings', (
+      tester,
+    ) async {
+      final harness = CommerceHarness();
+      _stubCourierLists(harness);
+      harness.adapter.on(
+        'POST',
+        '/couriers/orders/order-1/book',
+        (_) => const FakeReply(<String, dynamic>{
+          'provider': 'steadfast',
+          'batch_id': null,
+          'booked': 0,
+          'ambiguous': 0,
+          'failed': 1,
+          'items': <dynamic>[
+            <String, dynamic>{
+              'order_id': 'order-1',
+              'consignment_id': 'c-1',
+              'merchant_reference': 'CP-20260911-0042',
+              'outcome': 'NOT_BOOKED',
+              'error_code': 'COURIER_CREATE_REFUSED',
+              'message':
+                  'Steadfast accepts your API key but refused to create this parcel.',
+            },
+          ],
+        }),
+      );
+
+      await pumpCommerceScreen(
+        tester,
+        _SheetHost(child: CourierBookingSheet(order: _order())),
+        harness: harness,
+      );
+
+      await tester.tap(find.text('Confirm booking'));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+
+      expect(find.textContaining('accepts your API key'), findsOneWidget);
+      expect(find.byKey(const Key('booking-courier-settings')), findsOneWidget);
+      expect(find.text('Courier settings'), findsOneWidget);
     });
 
     testWidgets('a successful booking shows the tracking code', (tester) async {
@@ -886,6 +979,51 @@ void main() {
         'message': 'The courier rejected the address',
       });
       expect(english.displayMessage, 'The courier rejected the address');
+    });
+
+    test('the courier-permission state parses, in both languages', () {
+      final account = CourierAccount.fromJson(_createRefusedAccount);
+      expect(account.createNotPermitted, isTrue);
+      expect(account.bookAgainAllowed, isFalse);
+      expect(account.status, CourierAccountStatus.connected);
+      final before = activeAppLocale;
+      addTearDown(() => activeAppLocale = before);
+      activeAppLocale = AppLocale.bn;
+      expect(account.statusReasonMessage, startsWith('আপনার API key'));
+      expect(account.panelHint, startsWith('Steadfast-এ'));
+      activeAppLocale = AppLocale.en;
+      expect(account.statusReasonMessage, startsWith('Steadfast accepts'));
+      final plain = CourierAccount.fromJson(_connectedAccount);
+      expect(plain.createNotPermitted, isFalse);
+      expect(
+        plain.bookAgainAllowed,
+        isTrue,
+        reason: 'older servers send nothing',
+      );
+      expect(
+        BookableBlock.parse('CREATE_NOT_PERMITTED'),
+        BookableBlock.createNotPermitted,
+      );
+      expect(BookableBlock.createNotPermitted.isFixableInSettings, isTrue);
+      expect(needsCourierSettings('COURIER_CREATE_REFUSED'), isTrue);
+      expect(needsCourierSettings('INVALID_COURIER_CREDENTIALS'), isTrue);
+      expect(needsCourierSettings('COURIER_CHECK_UNAVAILABLE'), isFalse);
+      expect(needsCourierSettings(null), isFalse);
+    });
+
+    test('the order says why it was not booked and whether to book again', () {
+      final order = SellerOrder.fromJson(<String, dynamic>{
+        ..._orderJson(),
+        'courier_provider': 'steadfast',
+        'booking_error_code': 'COURIER_CREATE_REFUSED',
+        'book_again_allowed': false,
+      });
+      expect(order.bookingRefusedByCourier, isTrue);
+      expect(order.bookAgainAllowed, isFalse);
+      expect(order.courierProvider, 'steadfast');
+      final older = SellerOrder.fromJson(_orderJson());
+      expect(older.bookingRefusedByCourier, isFalse);
+      expect(older.bookAgainAllowed, isTrue);
     });
 
     test('an inconclusive credential check is not an invalid one', () {

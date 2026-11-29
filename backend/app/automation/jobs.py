@@ -52,7 +52,7 @@ from app.common.outbox import OutboxTopic, enqueue
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.clock import ensure_utc, tenant_now, utc_now
 from app.core.context import ActorType, RequestContext, clear_context, current_context, set_context
-from app.core.errors import AppError, ConflictError, NotFoundError, ValidationError
+from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from app.core.logging import get_logger
 from app.customers.crm_models import CustomerFollowUp
 from app.db.session import session_scope, system_session
@@ -535,6 +535,10 @@ async def _book(execution_id: uuid.UUID) -> str:
                 )
                 _log(db, execution, step["id"], "SUCCEEDED", "ALREADY_BOOKED")
                 return _advance_to(execution, step.get("next"))
+        if await _create_not_permitted(db, step["config"]["provider"]):
+            # The courier refuses creates with this shop's working key: the
+            # order is left for the seller, and this run ends (no retry loop).
+            return await _skip_booking(db, execution, step, receipt)
         if receipt is not None and receipt.status == "IN_FLIGHT":
             refused = [
                 p
@@ -591,6 +595,9 @@ async def _book(execution_id: uuid.UUID) -> str:
         if outcome == str(ConsignmentStatus.BOOKING_UNKNOWN):
             await _record(db, execution, step, "FAILED", outcome="BOOKING_UNKNOWN", receipt=receipt)
             return _fail(db, execution, step, "BOOKING_UNKNOWN", retryable=False)
+        if code == str(ErrorCode.COURIER_CREATE_REFUSED):
+            # Refused now, or refused earlier and not re-checked: never retried.
+            return await _skip_booking(db, execution, step, receipt)
         if outcome is not None or isinstance(failure, AppError):
             reason = (code or "BOOKING_FAILED")[:80]
             await _record(db, execution, step, "FAILED", outcome=reason, receipt=receipt)
@@ -600,6 +607,41 @@ async def _book(execution_id: uuid.UUID) -> str:
         # An unexpected error: the parcel check at the next attempt decides.
         execution.status = "QUEUED"
         return _transient(db, execution, step, failure or RuntimeError())
+
+
+#: Why a booking step was skipped: the courier refuses creates for this shop's
+#: account although its key reads (launch run 18).
+CREATE_NOT_PERMITTED = "CREATE_NOT_PERMITTED"
+
+
+async def _create_not_permitted(db: AsyncSession, provider: str) -> bool:
+    """Whether the shop's account with this courier carries ``CREATE_NOT_PERMITTED``.
+
+    Re-checked or not: an automation treats the account as not healthy until
+    a booking for it lands (the seller books by hand first).
+    """
+    from app.couriers.create_refused import AccountReason, reason_of
+    from app.couriers.models import CourierAccount
+
+    account = await db.scalar(sa.select(CourierAccount).where(CourierAccount.provider == provider))
+    return account is not None and reason_of(account) == AccountReason.CREATE_NOT_PERMITTED
+
+
+async def _skip_booking(
+    db: AsyncSession,
+    execution: AutomationExecution,
+    step: dict,
+    receipt: AutomationStepRun | None,
+) -> str:
+    """End the run without booking: the order stays NOT_BOOKED for the seller.
+
+    SKIPPED, not FAILED-retryable, so nothing ever re-sends into the refusal;
+    and the run stops here, so the tracking message after it is never sent.
+    """
+    await _record(db, execution, step, "SKIPPED", outcome=CREATE_NOT_PERMITTED, receipt=receipt)
+    _finish(execution, "SKIPPED", CREATE_NOT_PERMITTED)
+    _log(db, execution, step["id"], "SKIPPED", CREATE_NOT_PERMITTED)
+    return STOP
 
 
 def _booking_service(db: AsyncSession) -> Any:

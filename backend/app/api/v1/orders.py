@@ -42,7 +42,8 @@ from app.chat_orders.service import draft_delivery_fee, price_pasted
 from app.common.audit import AuditAction, record_audit
 from app.common.pagination import Page, decode_cursor
 from app.confirmations.service import start_for_new_order
-from app.consignments.models import Consignment
+from app.consignments.models import Consignment, ConsignmentStatus
+from app.core.errors import ErrorCode
 from app.customers.service import CustomerService
 from app.orders.duplicates import DuplicateCheck
 from app.orders.models import Order, OrderStatus
@@ -392,7 +393,30 @@ async def get_order(
         detail.courier_provider = parcel.provider
         detail.tracking_code = parcel.tracking_code
         detail.return_pending_units = sum(item.qty_return_pending for item in parcel.items)
+        if parcel.status == str(ConsignmentStatus.NOT_BOOKED):
+            await _booking_problem(db, detail, parcel)
     return detail
+
+
+async def _booking_problem(db: DbSession, detail: OrderDetailResponse, parcel: Consignment) -> None:
+    """Why a NOT_BOOKED parcel was refused, and whether it may be booked again now."""
+    from app.couriers import create_refused
+    from app.couriers.models import CourierAccount, CourierBookingAttempt
+
+    code = await db.scalar(
+        sa.select(CourierBookingAttempt.error_code)
+        .where(CourierBookingAttempt.consignment_id == parcel.id)
+        .order_by(CourierBookingAttempt.attempt_number.desc())
+        .limit(1)
+    )
+    detail.booking_error_code = code
+    if code == str(ErrorCode.COURIER_CREATE_REFUSED):
+        account = await db.scalar(
+            sa.select(CourierAccount).where(CourierAccount.provider == parcel.provider)
+        )
+        detail.book_again_allowed = account is not None and not create_refused.is_create_blocked(
+            account
+        )
 
 
 @router.delete(

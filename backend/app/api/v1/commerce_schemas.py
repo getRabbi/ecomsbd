@@ -420,6 +420,12 @@ class OrderDetailResponse(OrderResponse):
     #: The order's newest parcel, when it has one.
     consignment_id: uuid.UUID | None = None
     consignment_status: str | None = None
+    #: Why the newest parcel is NOT_BOOKED, from its last booking attempt
+    #: (``COURIER_CREATE_REFUSED``: "not booked — courier permission").
+    booking_error_code: str | None = None
+    #: For ``COURIER_CREATE_REFUSED``: false until the seller reconnects or
+    #: presses Check again for that courier; "Book again" waits on it.
+    book_again_allowed: bool = True
     #: Returned units the seller has not yet restocked or written off (V2.2).
     return_pending_units: int = 0
     #: Set by a workflow's "hold for review" step (V3.7); cleared by a person.

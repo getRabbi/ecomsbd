@@ -79,6 +79,12 @@ class CourierAccount {
     this.reportedBalanceAt,
     this.config = const <String, dynamic>{},
     this.webhookConfigured = false,
+    this.statusReason,
+    this.bookAgainAllowed = true,
+    this.statusReasonMessageEn,
+    this.statusReasonMessageBn,
+    this.panelHintEn,
+    this.panelHintBn,
   });
 
   factory CourierAccount.fromJson(Map<String, dynamic> json) {
@@ -110,6 +116,12 @@ class CourierAccount {
           (json['config'] as Map<String, dynamic>?) ??
           const <String, dynamic>{},
       webhookConfigured: (json['webhook_configured'] as bool?) ?? false,
+      statusReason: json['status_reason'] as String?,
+      bookAgainAllowed: (json['book_again_allowed'] as bool?) ?? true,
+      statusReasonMessageEn: json['status_reason_message'] as String?,
+      statusReasonMessageBn: json['status_reason_message_bn'] as String?,
+      panelHintEn: json['panel_hint'] as String?,
+      panelHintBn: json['panel_hint_bn'] as String?,
     );
   }
 
@@ -152,6 +164,28 @@ class CourierAccount {
   /// Whether a webhook secret is stored for this account. Never the secret.
   final bool webhookConfigured;
 
+  /// Why a connected account still cannot book. `CREATE_NOT_PERMITTED`: the
+  /// courier accepts the saved key but refuses to create parcels (launch run
+  /// 18). The key stays saved; this is not "reconnect".
+  final String? statusReason;
+
+  /// False until the seller presses Check again (or reconnects) after the
+  /// latest refusal.
+  final bool bookAgainAllowed;
+  final String? statusReasonMessageEn;
+  final String? statusReasonMessageBn;
+  final String? panelHintEn;
+  final String? panelHintBn;
+
+  bool get createNotPermitted => statusReason == 'CREATE_NOT_PERMITTED';
+
+  /// The server's copy for [statusReason], in the app language.
+  String? get statusReasonMessage =>
+      _pick(statusReasonMessageEn, statusReasonMessageBn);
+
+  /// One line on where that courier keeps the API setting in its own panel.
+  String? get panelHint => _pick(panelHintEn, panelHintBn);
+
   /// The pickup store bookings are made from, where the provider needs one.
   String? get storeId => config['store_id'] as String?;
   String? get storeName => config['store_name'] as String?;
@@ -166,6 +200,18 @@ class CourierAccount {
 
   String get displayName => label ?? _providerName(provider);
 }
+
+String? _pick(String? english, String? bangla) {
+  if (activeAppLocale == AppLocale.bn && bangla != null && bangla.isNotEmpty) {
+    return bangla;
+  }
+  return english ?? bangla;
+}
+
+/// Booking codes whose fix is on the courier accounts screen (a refused key,
+/// or a courier that refuses creates): the result offers "Courier settings".
+bool needsCourierSettings(String? code) =>
+    code == 'COURIER_CREATE_REFUSED' || code == 'INVALID_COURIER_CREDENTIALS';
 
 String _providerName(String provider) => switch (provider) {
   'steadfast' => 'Steadfast',
@@ -892,6 +938,7 @@ enum BookableBlock {
   notConnected,
   needsReconnect,
   needsPickupStore,
+  createNotPermitted,
   providerUnavailable,
   unknown;
 
@@ -901,6 +948,7 @@ enum BookableBlock {
     'NOT_CONNECTED' => BookableBlock.notConnected,
     'NEEDS_RECONNECT' => BookableBlock.needsReconnect,
     'NEEDS_PICKUP_STORE' => BookableBlock.needsPickupStore,
+    'CREATE_NOT_PERMITTED' => BookableBlock.createNotPermitted,
     'PROVIDER_UNAVAILABLE' => BookableBlock.providerUnavailable,
     _ => BookableBlock.unknown,
   };
@@ -912,6 +960,7 @@ enum BookableBlock {
     BookableBlock.notConnected => _t('bookable.notConnected'),
     BookableBlock.needsReconnect => _t('bookable.needsReconnect'),
     BookableBlock.needsPickupStore => _t('bookable.needsStore'),
+    BookableBlock.createNotPermitted => _t('bookable.createNotPermitted'),
     BookableBlock.providerUnavailable => _t('bookable.unavailable'),
     BookableBlock.unknown => _t('bookable.unknown'),
   };
@@ -920,7 +969,8 @@ enum BookableBlock {
   bool get isFixableInSettings => switch (this) {
     BookableBlock.notConnected ||
     BookableBlock.needsReconnect ||
-    BookableBlock.needsPickupStore => true,
+    BookableBlock.needsPickupStore ||
+    BookableBlock.createNotPermitted => true,
     _ => false,
   };
 }

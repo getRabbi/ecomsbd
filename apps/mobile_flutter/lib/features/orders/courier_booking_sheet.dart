@@ -14,6 +14,7 @@ import '../../design/components/states.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../settings/courier_accounts_screen.dart';
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
 
@@ -411,6 +412,7 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
 
     return _FailedOutcome(
       courierName: _courierName,
+      errorCode: result?.errorCode ?? _error?.code,
       message:
           result?.displayMessage ??
           _error?.displayMessage ??
@@ -542,10 +544,15 @@ class _FailedOutcome extends StatelessWidget {
     required this.message,
     required this.onRetry,
     required this.onClose,
+    this.errorCode,
   });
 
   final String courierName;
   final String message;
+
+  /// A refused key or a courier that refuses creates: the fix is in courier
+  /// settings, so the sheet offers to go there.
+  final String? errorCode;
   final VoidCallback onRetry;
   final VoidCallback onClose;
 
@@ -575,6 +582,22 @@ class _FailedOutcome extends StatelessWidget {
           context.tr('book.safeToRetry'),
           style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted2),
         ),
+        if (needsCourierSettings(errorCode)) ...<Widget>[
+          const SizedBox(height: EcomsbdSpacing.sm),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('booking-courier-settings'),
+              icon: const Icon(Icons.settings_outlined, size: 18),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CourierAccountsScreen(),
+                ),
+              ),
+              label: Text(context.tr('book.courierSettings')),
+            ),
+          ),
+        ],
         const SizedBox(height: EcomsbdSpacing.md),
         Row(
           children: <Widget>[
