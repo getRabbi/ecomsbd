@@ -106,7 +106,10 @@ async def _on_no_answer(_session: AsyncSession, event: OutboxEvent) -> None:
 
 async def notify_callback_requested(payload: dict[str, Any]) -> None:
     """The customer pressed 3 on the IVR (WP3.2): tell the owner and managers,
-    opening the call queue where the Call button is."""
+    opening the call queue where the Call button is. With
+    ``callback_sms_enabled`` the customer also gets the shop's number by SMS
+    (:mod:`app.confirmations.callback_sms`)."""
+    from app.confirmations.callback_sms import send_callback_sms
     from app.notifications.models import NotificationKind, Severity
     from app.notifications.service import NotificationService
     from app.notifications.templates import render
@@ -114,17 +117,20 @@ async def notify_callback_requested(payload: dict[str, Any]) -> None:
     confirmation_id = str(payload["confirmation_id"])
     params = {"digit": "3"}  # the template needs a parameter to render
     title, body = render(NotificationKind.CHAT_CALLBACK_REQUESTED, params, "en") or ("", "")
+    dedupe_key = f"confirmation:{confirmation_id}:CALLBACK"
     async with session_scope() as db:
         await NotificationService(db).notify(
             kind=NotificationKind.CHAT_CALLBACK_REQUESTED,
             severity=Severity.ACTION,
             title=title,
             body=body,
-            dedupe_key=f"confirmation:{confirmation_id}:CALLBACK",
+            dedupe_key=dedupe_key,
             entity_type="order",
             entity_id=uuid.UUID(str(payload["order_id"])),
             payload={"params": params, "target": {"route": "call_queue"}},
         )
+        sms = await send_callback_sms(db, payload, notification_dedupe_key=dedupe_key)
+    log.info("callback sms", extra={"confirmation_id": confirmation_id, "outcome": str(sms)})
 
 
 @register_handler(OutboxTopic.CONFIRMATION_CALLBACK_REQUESTED)

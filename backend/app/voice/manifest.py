@@ -67,6 +67,13 @@ class VoiceCapability(StrEnum):
     #: plays it (``VoiceTransport.upload_audio``); ``false`` = the provider
     #: fetches our stored file by link. Unknown = we cannot get the intro to it.
     AUDIO_UPLOAD = "audio_upload"
+    #: Operator task 2026-11-29: a live call can be handed to another number
+    #: (``VoiceTransport.transfer_call``). Unverified = press 3 is not transferred.
+    CALL_TRANSFER = "call_transfer"
+    #: Calls *to* a platform number reach us as events (who called, which
+    #: number) and can be answered with a notice or a transfer. Unverified =
+    #: inbound calls are not routed.
+    INBOUND_CALLS = "inbound_calls"
 
 
 class VoiceFact(StrEnum):
@@ -370,6 +377,8 @@ def mock_manifest() -> VoiceManifest:
                 },
                 "caller_id": {"state": False, **_MOCK_EVIDENCE},
                 "audio_upload": {"state": True, **_MOCK_EVIDENCE},
+                "call_transfer": {"state": True, **_MOCK_EVIDENCE},
+                "inbound_calls": {"state": True, **_MOCK_EVIDENCE},
             },
             "facts": {
                 "max_call_seconds": {"value": 60, **_MOCK_EVIDENCE},

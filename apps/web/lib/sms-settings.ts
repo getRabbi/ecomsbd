@@ -4,6 +4,8 @@
  *
  * - SMS confirm link: `GET/PATCH /v1/shop/sms-settings` (`confirmation_link`).
  * - Order update SMS: the messaging channel `SMS` (`POST /v1/messaging/channels/SMS`).
+ * - Customer contact number (operator task 2026-11-29): `GET/PATCH /v1/shop/customer-contact`,
+ *   the number SMS and calls give customers; default the pickup phone. Owner or manager.
  *
  * Same meaning as the phone's `ss.*` strings.
  */
@@ -16,6 +18,18 @@ export type ChannelRow = { kind: string; available: boolean; enabled: boolean; s
 export function orderUpdateSwitch(rows: readonly ChannelRow[] | null | undefined): SmsSwitch {
   const row = rows?.find((r) => r.kind === 'SMS');
   return { available: Boolean(row?.available && !row.shop_blocker), enabled: Boolean(row?.enabled) };
+}
+
+export type CustomerContact = { customer_contact_phone: string | null; source: 'SHOP' | 'PICKUP' | null };
+
+/** `01XXXXXXXXX` from any accepted shape (spaces, dashes, +880, Bangla digits); `null` if not a BD mobile. */
+export function normaliseBdMobile(raw: string): string | null {
+  const ascii = raw.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+  let digits = ascii.replace(/\D/g, '');
+  if (digits.startsWith('00880')) digits = digits.slice(5);
+  else if (digits.startsWith('880')) digits = digits.slice(3);
+  if (digits.length === 10 && digits.startsWith('1')) digits = `0${digits}`;
+  return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
 }
 
 /** A switch can be changed when it is available, and can always be turned off. */
@@ -37,6 +51,15 @@ export const smsSettingsEn = {
   'ss.unavailable': 'Not available for your shop yet.',
   'ss.readOnly': 'Only a member who can manage settings can change these.',
   'ss.saved': 'Saved.',
+  'ss.contactTitle': 'Customer contact number',
+  'ss.contactHint':
+    'Customers get this number in the confirm link SMS, order update SMS and when they ask the shop to call back. Leave it empty to use your pickup phone.',
+  'ss.contactLabel': 'Mobile number',
+  'ss.contactSave': 'Save number',
+  'ss.contactReset': 'Use my pickup phone',
+  'ss.contactFromPickup': 'Now: your pickup phone.',
+  'ss.contactNone': 'No number yet: add one here or a pickup phone in Shop details.',
+  'ss.contactInvalid': 'Enter a Bangladeshi mobile number, like 01712345678.',
 } as const;
 
 export type SmsSettingsKey = keyof typeof smsSettingsEn;
@@ -55,4 +78,13 @@ export const smsSettingsBn: Record<SmsSettingsKey, string> = {
   'ss.unavailable': 'আপনার শপে এখনো চালু হয়নি।',
   'ss.readOnly': 'শুধু সেটিংস পরিচালনার অনুমতি থাকা সদস্য এগুলো বদলাতে পারেন।',
   'ss.saved': 'সেভ হয়েছে।',
+  'ss.contactTitle': 'গ্রাহকের জন্য যোগাযোগ নম্বর',
+  'ss.contactHint':
+    'কনফার্ম লিংকের SMS, অর্ডার আপডেট SMS এবং গ্রাহক শপকে কল ব্যাক করতে বললে গ্রাহক এই নম্বরটি পান। খালি রাখলে আপনার পিকআপ ফোন নম্বর ব্যবহার হবে।',
+  'ss.contactLabel': 'মোবাইল নম্বর',
+  'ss.contactSave': 'নম্বর সেভ করুন',
+  'ss.contactReset': 'পিকআপ ফোন নম্বর ব্যবহার করুন',
+  'ss.contactFromPickup': 'এখন: আপনার পিকআপ ফোন নম্বর।',
+  'ss.contactNone': 'এখনো কোনো নম্বর নেই: এখানে দিন, অথবা শপের তথ্যে পিকআপ ফোন দিন।',
+  'ss.contactInvalid': 'বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।',
 };

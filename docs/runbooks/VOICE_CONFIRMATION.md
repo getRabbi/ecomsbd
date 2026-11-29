@@ -180,6 +180,34 @@ its `CALL_QUEUED` rows stay in the seller's manual call queue
 | `VOICE_AMOUNT_PREFIX_AUDIO_REF` / `_SUFFIX_` | env | empty | both set + verified `dynamic_audio` → the COD is spoken after the intro |
 | `VOICE_DAILY_SHOP_CAP` / `VOICE_DAILY_GLOBAL_CAP` | env | 30 / 300 | IVR calls per shop (Free Launch Mode only) / for all shops, every mode, per Dhaka day (WP3.4, operator decision 2026-11-20) |
 | shop voice credit | plan allowance + packs (`POST /v1/admin/voice/credits/{tenant_id}/packs`) | Free 0 | no credit → `NO_VOICE_CREDIT`, manual queue (WP3.4) |
+| `callback_sms_enabled` | feature flag (global or per shop) | off | press 3 also SMSes the customer "<shop> apnake shighroi call korbe. Number: <customer contact number>" (one segment; needs the shop's order-update SMS switch on, the platform gateway, a contact number and SMS allowance; once per confirmation) |
+| `voice_routing_enabled` | feature flag (global for inbound, per shop for press 3) | off | press 3 → transfer to the shop's contact number where the manifest verifies `call_transfer`; inbound calls to a platform number routed where it verifies `inbound_calls` (below) |
+| customer contact number | seller: Settings → SMS (owner or manager), `GET/PATCH /v1/shop/customer-contact` | the pickup phone | the number SMS and transfers give customers |
+
+## Call routing (operator task 2026-11-29)
+
+Provider-neutral and off until a provider contract proves it (no adapter
+exists: `VOICE_PROVIDER_CONTRACT_REQUIRED`). Code: `app/voice/routing.py`.
+
+- **Press 3** — the seller push is always sent. With `voice_routing_enabled`
+  on for the shop and `call_transfer` verified, the live call is also handed to
+  the shop's customer contact number (`VoiceTransport.transfer_call`); audited
+  `voice.call_routed` (`kind PRESS_3`, outcome, no number). Otherwise nothing
+  changes.
+- **Inbound** — `POST /v1/webhooks/voice/{provider}/inbound`, signed like the
+  callbacks. With `voice_routing_enabled` on (global) and `inbound_calls`
+  verified: the caller's open orders of the last 14 days across shops decide.
+  Exactly one shop → transfer to its contact number + an `INBOUND_CALL_ROUTED`
+  alert to that shop. Several → the notice "ei number e shudhu order
+  confirmation; shop er number SMS e pathano holo" + one platform SMS with up to
+  two shop numbers. None → the notice "ei number e shudhu order confirmation"
+  only (no number to send). A failed transfer falls back to notice + SMS. The
+  inbound body is never stored (it carries the caller's number), only its hash.
+- **The provider must answer** (`docs/providers/voice/README.md` §9–11): call
+  transfer (how, cost of the transferred leg), the inbound webhook (payload,
+  signature, how to answer), and a hotline / masked number (monthly and per
+  minute price, BDT, dated). Until then both capabilities are `unknown` =
+  unsupported.
 
 A connection can be turned on only when its manifest is ready (DTMF capture and
 callback signature verified with a date and evidence, max call length and a

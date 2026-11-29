@@ -22,6 +22,22 @@ The documents must answer:
 6. **Limits** — max call length, rate limits, quiet-hour rules (BTRC).
 7. **Price** — per call or per minute, in BDT, with the date of the price sheet.
 8. **Errors** — which answers mean "not placed" vs "may have been placed".
+9. **Call transfer** (`call_transfer`, operator task 2026-11-29) — can a live
+   call (ours, after the customer pressed 3) be handed to another BD mobile
+   number? Endpoint or callback reply, what the customer hears meanwhile, what
+   happens when the shop does not answer, and the price of the transferred leg.
+10. **Inbound calls** (`inbound_calls`) — when a customer calls a platform
+    number: the webhook (payload with the caller's and the called number,
+    signed like the callbacks?), how we answer it (transfer, or play a fixed
+    recording and hang up), and how fast we must answer.
+11. **Hotline / masked number** — can we rent a number customers call back on
+    (a hotline, or a masked number per shop), what it costs per month and per
+    minute (BDT, dated), and whether it can be the caller id of our calls.
+
+Until a contract answers 9–11 with dated evidence, `call_transfer` and
+`inbound_calls` stay `unknown`: press 3 only alerts the seller (and, with
+`callback_sms_enabled`, SMSes the customer the shop's number), and inbound
+calls are not routed.
 
 Account facts to add (not secrets): the account's caller id, and whether a test
 number exists. Credentials go in the admin console, never in the repository.

@@ -415,6 +415,14 @@ async def queue_message(
         "shop_name": await shop_name(db),
     }
     subject, body, params = compose(found, locale, values, conversation.channel)
+    if conversation.channel == "SMS":
+        # " Call: <shop number>" only while the whole SMS stays one GSM segment.
+        from app.core.context import require_tenant_id
+        from app.tenants.contact import call_line_contact, with_call_line
+        from app.tenants.models import Tenant
+
+        tenant = await db.get(Tenant, require_tenant_id())
+        body = with_call_line(body, await call_line_contact(db, tenant))
     message = Message(
         conversation_id=conversation.id,
         order_id=order.id,

@@ -7,6 +7,10 @@ one Banglish SMS with a link to a page where they confirm or cancel:
 
     ``<shop>: order Tk 1,250. Confirm/cancel: <PUBLIC_WEB_URL>/c/<token>``
 
+followed, with ``sms_call_line_enabled`` on for the shop, by
+`` Call: <the shop's customer contact number>`` when the whole SMS still fits
+one GSM segment (:func:`app.tenants.contact.with_call_line`).
+
 The token is 22 url-safe characters derived from the link row's random id
 (:meth:`SecretHasher.confirmation_link_token`); only its SHA-256 is stored.
 The row moves ``NO_ANSWER → SMS_LINK_SENT`` in the sweep's transaction (or
@@ -329,10 +333,14 @@ class LinkService:
         if customer is None:
             await self._undelivered(row, link, attempt, str(DeliveryOutcome.REJECTED), now)
             return Sent(DeliveryOutcome.REJECTED, None)
+        from app.tenants.contact import call_line_contact, with_call_line
+
         tenant = await self._db.get(Tenant, row.tenant_id)
         token = self._hasher.confirmation_link_token(link.id)
-        text = link_text(
-            tenant.name if tenant else "", row.cod_paisa_snapshot, link_url(base, token)
+        # " Call: <shop number>" only while the whole SMS stays one GSM segment.
+        text = with_call_line(
+            link_text(tenant.name if tenant else "", row.cod_paisa_snapshot, link_url(base, token)),
+            await call_line_contact(self._db, tenant),
         )
         result = await (await current_sms_transport(self._db)).send(
             SmsMessage(

@@ -1,4 +1,5 @@
-/// Copy for Settings → SMS (launch run 14). Same meaning as the web's `ss.*`.
+/// Copy for Settings → SMS (launch run 14; customer contact number 2026-11-29).
+/// Same meaning as the web's `ss.*`.
 library;
 
 const smsSettingsEn = <String, String>{
@@ -18,6 +19,17 @@ const smsSettingsEn = <String, String>{
   'ss.unavailable': 'Not available for your shop yet.',
   'ss.loadFailed': 'Could not load your SMS settings.',
   'ss.saved': 'Saved.',
+  'ss.readOnly': 'Only a member who can manage settings can change these.',
+  'ss.contactTitle': 'Customer contact number',
+  'ss.contactHint':
+      'Customers get this number in the confirm link SMS, order update SMS and when they ask the shop to call back. Leave it empty to use your pickup phone.',
+  'ss.contactLabel': 'Mobile number',
+  'ss.contactSave': 'Save number',
+  'ss.contactReset': 'Use my pickup phone',
+  'ss.contactFromPickup': 'Now: your pickup phone.',
+  'ss.contactNone':
+      'No number yet: add one here or a pickup phone in Shop details.',
+  'ss.contactInvalid': 'Enter a Bangladeshi mobile number, like 01712345678.',
 };
 
 const smsSettingsBn = <String, String>{
@@ -37,4 +49,15 @@ const smsSettingsBn = <String, String>{
   'ss.unavailable': 'আপনার শপে এখনো চালু হয়নি।',
   'ss.loadFailed': 'আপনার SMS সেটিংস লোড করা যায়নি।',
   'ss.saved': 'সেভ হয়েছে।',
+  'ss.readOnly': 'শুধু সেটিংস পরিচালনার অনুমতি থাকা সদস্য এগুলো বদলাতে পারেন।',
+  'ss.contactTitle': 'গ্রাহকের জন্য যোগাযোগ নম্বর',
+  'ss.contactHint':
+      'কনফার্ম লিংকের SMS, অর্ডার আপডেট SMS এবং গ্রাহক শপকে কল ব্যাক করতে বললে গ্রাহক এই নম্বরটি পান। খালি রাখলে আপনার পিকআপ ফোন নম্বর ব্যবহার হবে।',
+  'ss.contactLabel': 'মোবাইল নম্বর',
+  'ss.contactSave': 'নম্বর সেভ করুন',
+  'ss.contactReset': 'পিকআপ ফোন নম্বর ব্যবহার করুন',
+  'ss.contactFromPickup': 'এখন: আপনার পিকআপ ফোন নম্বর।',
+  'ss.contactNone':
+      'এখনো কোনো নম্বর নেই: এখানে দিন, অথবা শপের তথ্যে পিকআপ ফোন দিন।',
+  'ss.contactInvalid': 'বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।',
 };

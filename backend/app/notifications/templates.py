@@ -456,6 +456,21 @@ def _chat_callback_requested(_p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _inbound_call_routed(_p: Params, locale: str) -> tuple[str, str]:
+    """No name or number: a push is shown on a lock screen."""
+    if locale == "bn":
+        return (
+            "কাস্টমারের কল আপনার নম্বরে পাঠানো হলো",
+            "একজন কাস্টমার ecomsbd-এর নম্বরে কল করেছিলেন; তাঁর খোলা অর্ডার আপনার শপে, "
+            "তাই কলটি আপনার কাস্টমার যোগাযোগ নম্বরে পাঠানো হয়েছে।",
+        )
+    return (
+        "A customer's call was sent to your number",
+        "A customer called the ecomsbd number; their open order is with your shop, "
+        "so the call went to your customer contact number.",
+    )
+
+
 _PLAN_NAMES_BN = {"starter": "স্টার্টার", "pro": "প্রো"}
 
 
@@ -491,6 +506,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.DEVICE_NEEDS_ATTENTION: _device_needs_attention,
     NotificationKind.CONFIRMATION_NEEDS_ATTENTION: _confirmation_needs_attention,
     NotificationKind.CHAT_CALLBACK_REQUESTED: _chat_callback_requested,
+    NotificationKind.INBOUND_CALL_ROUTED: _inbound_call_routed,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,

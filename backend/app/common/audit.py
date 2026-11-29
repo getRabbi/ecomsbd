@@ -67,6 +67,12 @@ class AuditAction(StrEnum):
     DELIVERY_RULES_UPDATED = "delivery_rules.updated"
     #: Launch run 14: the shop switched the SMS confirm link on or off.
     SMS_SETTINGS_UPDATED = "sms.settings_updated"
+    #: Operator task 2026-11-29: the shop set or cleared its customer contact
+    #: number (the context says which, never the number).
+    SHOP_CONTACT_UPDATED = "shop.contact_updated"
+    #: Operator task 2026-11-29: a call was handed to a shop's contact number
+    #: (press 3, or an inbound call to a platform number).
+    VOICE_CALL_ROUTED = "voice.call_routed"
     #: V4 WP1.2: the seller changed which apps a linked phone reads.
     INTAKE_SETTINGS_UPDATED = "intake.settings_updated"
     TENANT_MEMBER_ADDED = "tenant.member_added"
