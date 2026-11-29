@@ -532,6 +532,13 @@ class Settings(BaseSettings):
     #: (TTS_PROVIDER_REQUIRED: the operator uploads a recording); ``fake`` is
     #: the local/test double. A provider value comes only with its contract.
     tts_provider: str = "disabled"
+    #: Launch run 19, ``TTS_PROVIDER=google`` (docs/providers/tts/google/
+    #: CONTRACT.md): the Firebase GCP project's service-account JSON, with the
+    #: Text-to-Speech API enabled on that project. Secret group only.
+    google_tts_credentials_json: SecretStr | None = None
+    #: A Google voice name; its first two parts are the language (``bn-IN``:
+    #: Google has no ``bn-BD`` voice).
+    google_tts_voice: str = "bn-IN-Wavenet-A"
     #: V4 WP3.3: the two platform recordings around a spoken amount ("আপনার
     #: অর্ডারের মূল্য" … "টাকা।"), as the voice provider knows them. Used only
     #: when the provider's manifest verifies ``dynamic_audio``; both or neither.
@@ -713,6 +720,7 @@ class Settings(BaseSettings):
         "twilio_account_sid",
         "twilio_auth_token",
         "twilio_caller_id",
+        "google_tts_credentials_json",
         mode="before",
     )
     @classmethod
@@ -816,6 +824,13 @@ class Settings(BaseSettings):
             raise ValueError(f"VOICE_TRANSPORT must be one of {sorted(allowed)}")
         return lowered
 
+    @field_validator("google_tts_voice")
+    @classmethod
+    def _validate_google_tts_voice(cls, value: str) -> str:
+        if not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9]+-[A-Za-z0-9]+", value.strip()):
+            raise ValueError("GOOGLE_TTS_VOICE is a Google voice name, e.g. bn-IN-Wavenet-A")
+        return value.strip()
+
     @field_validator("twilio_account_sid")
     @classmethod
     def _validate_twilio_account_sid(cls, value: str | None) -> str | None:
@@ -837,7 +852,7 @@ class Settings(BaseSettings):
     @field_validator("tts_provider")
     @classmethod
     def _validate_tts_provider(cls, value: str) -> str:
-        allowed = {"disabled", "fake"}
+        allowed = {"disabled", "fake", "google"}
         lowered = value.lower()
         if lowered not in allowed:
             raise ValueError(f"TTS_PROVIDER must be one of {sorted(allowed)}")
@@ -990,6 +1005,8 @@ class Settings(BaseSettings):
                 "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_CALLER_ID are required "
                 "when VOICE_TRANSPORT=twilio"
             )
+        if self.tts_provider == "google" and self.google_tts_credentials_json is None:
+            problems.append("GOOGLE_TTS_CREDENTIALS_JSON is required when TTS_PROVIDER=google")
         if self.app_env.is_deployed and self.tts_provider == "fake":
             # A fake intro is silence: calls would ring customers and say nothing.
             problems.append("TTS_PROVIDER=fake is forbidden outside local/test")

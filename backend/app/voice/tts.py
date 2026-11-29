@@ -1,9 +1,10 @@
 """The text-to-speech port for shop intro recordings (V4 WP3.3).
 
 A shop's confirmation-call intro speaks its name, so it is made once per shop
-name. A real TTS provider is added only from an operator-supplied contract; until
-then the builder returns :class:`DisabledTtsClient` (``TTS_PROVIDER_REQUIRED``)
-and the operator records the intro and uploads it in the admin console.
+name. A real TTS provider is added only from its contract: Google Cloud TTS
+(:mod:`app.voice.google_tts`, launch run 19). Without one the builder returns
+:class:`DisabledTtsClient` (``TTS_PROVIDER_REQUIRED``) and the operator records
+the intro and uploads it in the admin console.
 
 The port only turns text into audio bytes. Checking, storing and versioning the
 result is :mod:`app.voice.intro`'s job, the same for a TTS file and an upload.
@@ -113,7 +114,17 @@ class FakeTtsClient:
 
 
 def build_tts_client(settings: Settings) -> TtsClient:
-    """``TTS_PROVIDER``: ``disabled`` (default) or ``fake`` (local/test only)."""
+    """``TTS_PROVIDER``: ``disabled`` (default), ``fake`` (local/test only) or
+    ``google`` (docs/providers/tts/google/CONTRACT.md, launch run 19)."""
     if settings.tts_provider == "fake":
         return FakeTtsClient()
+    if settings.tts_provider == "google":
+        from app.voice.google_tts import GoogleTtsClient
+
+        try:
+            return GoogleTtsClient.from_settings(settings)
+        except ValueError:
+            # A malformed key must not take the API down: no TTS, the operator
+            # can still upload a recording.
+            return DisabledTtsClient()
     return DisabledTtsClient()
