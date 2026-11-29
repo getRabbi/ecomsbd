@@ -681,6 +681,56 @@ async def test_a_chat_amount_within_the_zone_charge_stands(client, unique_phone,
     assert "COD_MISMATCH" not in draft.warnings
 
 
+async def _paste(client, shop, lines: list[str]) -> dict[str, Any]:
+    """The web paste box: the same text a chat draft's transcript would hold."""
+    response = await client.post(
+        "/v1/orders/parse", json={"text": "\n".join(lines)}, headers=auth_header(shop)
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_the_web_paste_box_prices_like_a_chat_draft(client, unique_phone, delivery_rules_on):
+    """Launch run 18: a paste gets the catalogue price and the zone charge too."""
+    shop = await signed_in_shop(client, unique_phone)
+    await _panjabi_catalogue(client, shop)
+    await _rules(client, shop, inside_dhaka_charge_paisa=6_000)
+
+    body = await _paste(client, shop, CHAT)  # Mirpur 10, Dhaka: inside Dhaka
+    assert body["pricing"] == {
+        "cod_amount_paisa": 185_000 + 6_000,
+        "cod_source": "CATALOG",
+        "delivery_fee_paisa": 6_000,
+        "warnings": [],
+    }
+    assert body["items"][0]["match"]["unit_price_paisa"] == 92_500
+    assert body["cod_amount_paisa"] is None, "the top level still means 'stated in the chat'"
+
+
+async def test_the_web_paste_box_keeps_a_stated_amount_and_flags_a_mismatch(
+    client, unique_phone, delivery_rules_on
+):
+    shop = await signed_in_shop(client, unique_phone)
+    await _panjabi_catalogue(client, shop)
+    await _rules(client, shop, inside_dhaka_charge_paisa=6_000)
+
+    within = await _paste(client, shop, [*CHAT, "মোট ১৮৫০ টাকা"])
+    assert within["pricing"] == {
+        "cod_amount_paisa": 185_000,
+        "cod_source": "PARSED",
+        "delivery_fee_paisa": None,
+        "warnings": [],
+    }
+    far = await _paste(client, shop, [*CHAT, "মোট ২৫০০ টাকা"])
+    assert far["pricing"]["cod_amount_paisa"] == 250_000, "a stated amount is never replaced"
+    assert far["pricing"]["cod_source"] == "CHAT_MISMATCH"
+    assert far["pricing"]["warnings"] == ["COD_MISMATCH"]
+    assert far["pricing"]["delivery_fee_paisa"] is None
+    unknown = await _paste(client, shop, [*CHAT[:3], "ঠিকানা: আগ্রাবাদ"])
+    assert unknown["pricing"]["cod_source"] == "CATALOG"
+    assert unknown["pricing"]["warnings"] == ["ZONE_UNKNOWN"]
+
+
 async def test_an_unknown_zone_adds_nothing_and_says_so(client, unique_phone, delivery_rules_on):
     shop = await signed_in_shop(client, unique_phone)
     await _connect(shop, "MESSENGER", PAGE)

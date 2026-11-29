@@ -82,6 +82,18 @@ export interface HomeCardView {
   canResume: boolean;
 }
 
+/**
+ * What Home asks for the Autopilot card: nothing while Autopilot is not
+ * available to the shop (`/me` says so), so Home makes no request that can
+ * only answer 403 (launch run 18).
+ */
+export function homeCardPath(
+  me: { autopilot_available?: boolean } | null,
+  can: (permission: string) => boolean,
+): string | null {
+  return me?.autopilot_available === true && can('order.view') ? '/autopilot' : null;
+}
+
 /** `can`: the viewer's permission check. */
 export function homeCard(
   status: AutopilotStatus,

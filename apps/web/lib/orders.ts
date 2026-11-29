@@ -12,6 +12,20 @@ export interface ParsedItem {
   size: string | null;
   color: string | null;
   unit_price_paisa: number | null;
+  /** The catalogue match, same shape as a chat draft item's (launch run 18). */
+  match?: { status?: string; unit_price_paisa?: number | null } | null;
+}
+
+/**
+ * The paste priced like a chat draft (launch run 18): the COD stated in the
+ * chat (never replaced), else the catalogue total + the shop's zone charge.
+ * `CHAT_MISMATCH` = a stated COD far from that calculation.
+ */
+export interface ParsePricing {
+  cod_amount_paisa: number | null;
+  cod_source: 'PARSED' | 'CATALOG' | 'CHAT_MISMATCH' | null;
+  delivery_fee_paisa: number | null;
+  warnings: string[];
 }
 
 export interface ParseResult {
@@ -28,6 +42,33 @@ export interface ParseResult {
   needs_phone_selection: boolean;
   is_low_confidence: boolean;
   source_text: string;
+  /** Absent from an API older than launch run 18. */
+  pricing?: ParsePricing | null;
+}
+
+/**
+ * The composer's prefill for a paste: the same mapping as a chat draft's
+ * (Inbox review, quick-order page), so a paste gets the catalogue price and
+ * the zone charge, and a COD stated in the chat is kept as it was.
+ */
+export function pastePrefill(result: ParseResult, text: string): OrderPrefill {
+  return {
+    phone: result.selected_phone ?? undefined,
+    phones: result.phones.length > 1 ? result.phones : undefined,
+    customer_name: result.customer_name ?? undefined,
+    address: result.address ?? undefined,
+    items: result.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      unit_price_paisa: item.unit_price_paisa ?? item.match?.unit_price_paisa ?? null,
+      variant_label: [item.size, item.color].filter(Boolean).join(' / ') || null,
+    })),
+    cod_amount_paisa: result.pricing ? result.pricing.cod_amount_paisa : result.cod_amount_paisa,
+    delivery_fee_paisa: result.pricing?.delivery_fee_paisa ?? null,
+    note: result.notes ?? undefined,
+    source_text: result.source_text || text,
+    channel: 'PASTE_PARSE',
+  };
 }
 
 export interface DuplicateCandidate {

@@ -4,7 +4,7 @@ import test from 'node:test';
 
 import { LIVE_COURIERS, bookingCouriers, courierName, defaultCourierOptions, verifiedCapabilities } from '../lib/couriers.ts';
 import { activeHref, NAV, QUICK_ACTIONS, allowed } from '../lib/nav.ts';
-import { STATUS_MOVES, isEditable, newClientId, paisaToTaka, takaToPaisa } from '../lib/orders.ts';
+import { STATUS_MOVES, isEditable, newClientId, paisaToTaka, pastePrefill, takaToPaisa } from '../lib/orders.ts';
 import { opsBn, opsEn } from '../lib/ops-strings.ts';
 import { permissionLabel } from '../lib/permissions.ts';
 
@@ -98,4 +98,45 @@ test('every backend permission has a Team label in English and Bangla', () => {
   }
   assert.equal(permissionLabel('order.write', tr(opsEn)), 'Create and edit orders');
   assert.equal(permissionLabel('future.permission', tr(opsEn)), 'future.permission', 'an unknown code is shown as it is');
+});
+
+function parsed(overrides = {}) {
+  return {
+    customer_name: 'Rahim',
+    phones: ['+8801700000021'],
+    selected_phone: '+8801700000021',
+    address: 'Mirpur 10, Dhaka',
+    items: [{ name: 'Panjabi', quantity: 1, size: null, color: null, unit_price_paisa: null, match: { status: 'MATCHED', unit_price_paisa: 120000 } }],
+    cod_amount_paisa: null,
+    notes: null,
+    confidence: {},
+    parser: 'deterministic',
+    warnings: [],
+    needs_phone_selection: false,
+    is_low_confidence: false,
+    source_text: 'text',
+    ...overrides,
+  };
+}
+
+test('a paste is prefilled like a chat draft: catalogue price + zone charge, a stated COD kept', () => {
+  const catalogue = pastePrefill(
+    parsed({ pricing: { cod_amount_paisa: 126000, cod_source: 'CATALOG', delivery_fee_paisa: 6000, warnings: [] } }),
+    'text',
+  );
+  assert.equal(catalogue.items[0].unit_price_paisa, 120000, 'catalogue price fills a price the chat left out');
+  assert.equal(catalogue.delivery_fee_paisa, 6000);
+  assert.equal(catalogue.cod_amount_paisa, 126000);
+  assert.equal(catalogue.channel, 'PASTE_PARSE');
+
+  const stated = pastePrefill(
+    parsed({ cod_amount_paisa: 250000, pricing: { cod_amount_paisa: 250000, cod_source: 'CHAT_MISMATCH', delivery_fee_paisa: null, warnings: ['COD_MISMATCH'] } }),
+    'text',
+  );
+  assert.equal(stated.cod_amount_paisa, 250000, 'a COD stated in the chat is never replaced');
+  assert.equal(stated.delivery_fee_paisa, null);
+
+  const older = pastePrefill(parsed({ cod_amount_paisa: 120000, items: [{ name: 'X', quantity: 1, size: null, color: null, unit_price_paisa: 120000 }] }), 'text');
+  assert.equal(older.cod_amount_paisa, 120000, 'an API without pricing works as before');
+  assert.equal(older.delivery_fee_paisa, null);
 });

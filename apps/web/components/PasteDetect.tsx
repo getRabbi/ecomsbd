@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { Chip, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatPaisa } from '@/lib/money';
-import { errorMessage, type OrderPrefill, type ParseResult } from '@/lib/orders';
+import { errorMessage, pastePrefill, type OrderPrefill, type ParseResult } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 
 /**
@@ -40,24 +40,12 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
 
   function review() {
     if (!result) return;
-    onReview({
-      phone: result.selected_phone ?? undefined,
-      phones: result.phones.length > 1 ? result.phones : undefined,
-      customer_name: result.customer_name ?? undefined,
-      address: result.address ?? undefined,
-      items: result.items.map((item) => ({
-        name: item.name,
-        quantity: item.quantity,
-        unit_price_paisa: item.unit_price_paisa,
-        variant_label: [item.size, item.color].filter(Boolean).join(' / ') || null,
-      })),
-      cod_amount_paisa: result.cod_amount_paisa,
-      note: result.notes ?? undefined,
-      source_text: result.source_text || text,
-      channel: 'PASTE_PARSE',
-    });
+    onReview(pastePrefill(result, text));
   }
 
+  // Priced like a chat draft (catalogue + zone charge); an older API has no pricing.
+  const pricing = result?.pricing ?? null;
+  const cod = pricing ? pricing.cod_amount_paisa : (result?.cod_amount_paisa ?? null);
   const confidence = (field: string) => {
     const value = result?.confidence[field];
     if (value === undefined) return null;
@@ -130,22 +118,33 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
                 result.items.length === 0
                   ? '—'
                   : result.items
-                      .map((item) =>
-                        [
+                      .map((item) => {
+                        // A catalogue match supplies the price the chat left out.
+                        const price = item.unit_price_paisa ?? item.match?.unit_price_paisa ?? null;
+                        return [
                           `${item.name} × ${item.quantity}`,
                           [item.size, item.color].filter(Boolean).join(' / '),
-                          item.unit_price_paisa !== null ? formatPaisa(item.unit_price_paisa, { locale }) : '',
+                          price !== null ? formatPaisa(price, { locale }) : '',
                         ]
                           .filter(Boolean)
-                          .join(' · '),
-                      )
+                          .join(' · ');
+                      })
                       .join('; ')
               }
             />
+            {pricing?.delivery_fee_paisa ? (
+              <Row label={t('oc.deliveryFee')} value={formatPaisa(pricing.delivery_fee_paisa, { locale })} />
+            ) : null}
             <Row
               label={<>{t('orders.cod')} {confidence('amount')}</>}
-              value={result.cod_amount_paisa !== null ? formatPaisa(result.cod_amount_paisa, { locale }) : '—'}
+              value={cod !== null ? formatPaisa(cod, { locale }) : '—'}
             />
+            {pricing?.cod_source === 'CHAT_MISMATCH' ? (
+              <div className="notice notice--warn" data-testid="paste-cod-mismatch">
+                {t('pd.codMismatch')}
+              </div>
+            ) : null}
+            {pricing?.warnings.includes('ZONE_UNKNOWN') ? <p className="card__hint">{t('pd.zoneUnknown')}</p> : null}
             {result.notes ? <Row label={t('oc.note')} value={result.notes} /> : null}
             <p className="card__hint" style={{ marginTop: 10 }}>
               {t('pd.reviewNote')}

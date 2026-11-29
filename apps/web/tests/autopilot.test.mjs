@@ -11,6 +11,7 @@ import {
   courierProblemKey,
   deliveredPercent,
   homeCard,
+  homeCardPath,
   reasonKey,
 } from '../lib/autopilot.ts';
 
@@ -104,4 +105,13 @@ test('the Home card shows while on or after a decision; pause and resume follow 
   assert.equal(homeCard(paused, today(), operator).canResume, false);
   assert.equal(homeCard(paused, today(), all).canResume, true);
   assert.equal(homeCard(paused, today(), all).canPause, false);
+});
+
+test('Home asks for the Autopilot card only when /me says Autopilot is available', () => {
+  const all = () => true;
+  assert.equal(homeCardPath({ autopilot_available: true }, all), '/autopilot');
+  assert.equal(homeCardPath({ autopilot_available: false }, all), null, 'unavailable: no request, no 403');
+  assert.equal(homeCardPath({}, all), null, 'an older API without the field: no request');
+  assert.equal(homeCardPath(null, all), null, 'before /me answers');
+  assert.equal(homeCardPath({ autopilot_available: true }, (p) => p !== 'order.view'), null, 'no order.view');
 });

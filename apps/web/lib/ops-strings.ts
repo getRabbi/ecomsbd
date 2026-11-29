@@ -77,6 +77,8 @@ export const opsEn = {
   'pd.choosePhone': 'choose the delivery number',
   'pd.reviewNote': 'Next you review every field in the order form. Empty means the parser was not sure.',
   'pd.review': 'Review and create order',
+  'pd.codMismatch': 'The amount in the chat is not your price plus the delivery charge. It is kept as written — check it with the customer.',
+  'pd.zoneUnknown': 'Area not recognised, so no delivery charge was added.',
 
   // Inbox
   'inbox.title': 'Inbox',
@@ -617,6 +619,8 @@ export const opsBn: Record<keyof typeof opsEn, string> = {
   'pd.choosePhone': 'ডেলিভারির নম্বর বেছে নিন',
   'pd.reviewNote': 'এরপর অর্ডার ফর্মে প্রতিটি তথ্য দেখে নেবেন। খালি মানে নিশ্চিত হওয়া যায়নি।',
   'pd.review': 'দেখে অর্ডার তৈরি করুন',
+  'pd.codMismatch': 'চ্যাটের টাকার পরিমাণ আপনার দাম ও ডেলিভারি চার্জের যোগফলের সাথে মেলে না। যেমন লেখা ছিল তেমনই রাখা হয়েছে — কাস্টমারের সাথে মিলিয়ে নিন।',
+  'pd.zoneUnknown': 'এলাকা চেনা যায়নি, তাই ডেলিভারি চার্জ যোগ হয়নি।',
 
   'inbox.title': 'ইনবক্স',
   'inbox.subtitle': 'কাস্টমারের মেসেজ থেকে অর্ডার তৈরি করুন।',

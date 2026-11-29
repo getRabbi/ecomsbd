@@ -440,13 +440,7 @@ async def rebuild(
     draft.address = parsed.address
     draft.notes = parsed.notes
     draft.items = await matching.match_items(db, parsed.items)
-
-    if parsed.cod_amount_paisa is not None:
-        draft.cod_amount_paisa, draft.cod_source = parsed.cod_amount_paisa, "PARSED"
-    else:
-        draft.cod_amount_paisa, draft.cod_source = _catalogue_total(draft.items), None
-        if draft.cod_amount_paisa is not None:
-            draft.cod_source = "CATALOG"
+    _set_cod(draft, parsed)
 
     uncertain = {
         field
@@ -539,9 +533,45 @@ def _present(parsed: ParsedOrder, field: str) -> bool:
     }[field]
 
 
+@dataclass
+class PastedCod:
+    """A pasted message priced exactly like a chat draft (launch run 18).
+
+    The web paste box (``POST /v1/orders/parse``) runs the same three steps as
+    :func:`rebuild`: catalogue match, the COD stated in the chat or else the
+    catalogue total, then the shop's zone charge (:func:`_apply_delivery_rules`).
+    Nothing is saved.
+    """
+
+    tenant_id: uuid.UUID
+    items: list[dict[str, Any]]
+    cod_amount_paisa: int | None = None
+    cod_source: str | None = None
+    warnings: frozenset[str] = frozenset()
+
+
+def _set_cod(target: ChatOrderDraft | PastedCod, parsed: ParsedOrder) -> None:
+    """The COD stated in the chat, else the catalogue total (zone charge comes later)."""
+    if parsed.cod_amount_paisa is not None:
+        target.cod_amount_paisa, target.cod_source = parsed.cod_amount_paisa, "PARSED"
+        return
+    total = _catalogue_total(target.items)
+    target.cod_amount_paisa, target.cod_source = total, ("CATALOG" if total is not None else None)
+
+
+async def price_pasted(db: AsyncSession, tenant_id: uuid.UUID, parsed: ParsedOrder) -> PastedCod:
+    """Price a pasted message the way a phone share or extension draft is priced."""
+    pasted = PastedCod(tenant_id=tenant_id, items=await matching.match_items(db, parsed.items))
+    _set_cod(pasted, parsed)
+    warnings: set[str] = set()
+    await _apply_delivery_rules(db, pasted, parsed, set(), warnings)
+    pasted.warnings = frozenset(warnings)
+    return pasted
+
+
 async def _apply_delivery_rules(
     db: AsyncSession,
-    draft: ChatOrderDraft,
+    draft: ChatOrderDraft | PastedCod,
     parsed: ParsedOrder,
     uncertain: set[str],
     warnings: set[str],
@@ -582,7 +612,7 @@ async def _apply_delivery_rules(
     draft.cod_amount_paisa, draft.cod_source = calculated, "CATALOG"
 
 
-def draft_delivery_fee(draft: ChatOrderDraft) -> int | None:
+def draft_delivery_fee(draft: ChatOrderDraft | PastedCod) -> int | None:
     """The delivery charge inside a draft's calculated COD, or ``None``.
 
     A ``CATALOG`` COD is the catalogue total plus the zone charge (zero when no
