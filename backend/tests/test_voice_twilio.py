@@ -537,7 +537,12 @@ async def test_press_3_dials_the_shop_from_the_verified_caller_id(
     assert f'<Dial callerId="{CALLER}"' in response.text
     assert "<Number>+8801700000501</Number>" in response.text
     assert (await _confirmation(shop, order)).state == "SELLER_REVIEW"
-    audits = await _rows(shop, AuditLog, AuditLog.action == str(AuditAction.VOICE_CALL_ROUTED))
+    audits = await _rows(
+        shop,
+        AuditLog,
+        AuditLog.action == str(AuditAction.VOICE_CALL_ROUTED),
+        AuditLog.tenant_id == uuid.UUID(shop["tenant_id"]),
+    )
     assert [(a.context["kind"], a.context["outcome"]) for a in audits] == [("PRESS_3", "DIAL")]
     # Twilio retrying the same request gets the same answer.
     retry = await _post(client, gather, press)
