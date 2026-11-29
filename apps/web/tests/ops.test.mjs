@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
 import { LIVE_COURIERS, bookingCouriers, courierName, defaultCourierOptions, verifiedCapabilities } from '../lib/couriers.ts';
 import { activeHref, NAV, QUICK_ACTIONS, allowed } from '../lib/nav.ts';
 import { STATUS_MOVES, isEditable, newClientId, paisaToTaka, takaToPaisa } from '../lib/orders.ts';
 import { opsBn, opsEn } from '../lib/ops-strings.ts';
+import { permissionLabel } from '../lib/permissions.ts';
 
 test('taka typed by a seller becomes integer paisa with no float in between', () => {
   assert.equal(takaToPaisa('1250'), 125000);
@@ -68,4 +70,32 @@ test('every new English string has a Bangla translation', () => {
   for (const [key, value] of Object.entries(opsBn)) {
     assert.ok(value.trim().length > 0, key);
   }
+});
+
+/** The codes of the backend's `Permission` enum, read from its source. */
+function backendPermissions() {
+  const source = fs.readFileSync(new URL('../../../backend/app/tenants/roles.py', import.meta.url), 'utf8');
+  const lines = source.slice(source.indexOf('class Permission(')).split('\n').slice(1);
+  const end = lines.findIndex((line) => /^\S/.test(line));
+  return lines
+    .slice(0, end)
+    .map((line) => line.match(/^\s+[A-Z_]+ = "([a-z_.]+)"/)?.[1])
+    .filter(Boolean);
+}
+
+test('every backend permission has a Team label in English and Bangla', () => {
+  const codes = backendPermissions();
+  assert.ok(codes.length >= 20, `read ${codes.length} permissions`);
+  const labelled = Object.keys(opsEn)
+    .filter((key) => key.startsWith('team.perm.'))
+    .map((key) => key.slice('team.perm.'.length));
+  assert.deepEqual([...labelled].sort(), [...codes].sort(), 'one label per permission, none for a removed one');
+  const tr = (table) => (key) => table[key] ?? key;
+  for (const code of codes) {
+    assert.notEqual(permissionLabel(code, tr(opsEn)), code, `EN ${code}`);
+    assert.notEqual(permissionLabel(code, tr(opsBn)), code, `BN ${code}`);
+    assert.match(permissionLabel(code, tr(opsBn)), /[\u0980-\u09FF]/, `BN ${code} is in Bangla`);
+  }
+  assert.equal(permissionLabel('order.write', tr(opsEn)), 'Create and edit orders');
+  assert.equal(permissionLabel('future.permission', tr(opsEn)), 'future.permission', 'an unknown code is shown as it is');
 });
