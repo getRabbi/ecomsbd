@@ -33,6 +33,8 @@ export interface DraftItem {
   unit_price_paisa?: number | null;
   size?: string | null;
   color?: string | null;
+  /** The catalogue product the item was matched to; its price is the draft's. */
+  match?: { unit_price_paisa?: number | null } | null;
 }
 
 /** The fields of `GET /v1/chat-orders/{id}` this page uses. */
@@ -46,6 +48,8 @@ export interface QuickOrderDraft {
   address: string | null;
   items: DraftItem[];
   cod_amount_paisa: number | null;
+  /** The zone charge inside a catalogue COD (null when the COD came from the chat). */
+  delivery_fee_paisa?: number | null;
   notes: string | null;
   missing_fields: string[];
   confirmed_order_id: string | null;
@@ -60,6 +64,7 @@ export interface DraftPrefill {
   address?: string;
   items: { name: string; quantity: number; unit_price_paisa: number | null; variant_label: string | null }[];
   cod_amount_paisa: number | null;
+  delivery_fee_paisa: number | null;
   note?: string;
 }
 
@@ -87,10 +92,14 @@ export function draftPrefill(draft: QuickOrderDraft): DraftPrefill {
     items: draft.items.map((item) => ({
       name: item.name ?? '',
       quantity: item.quantity ?? 1,
-      unit_price_paisa: item.unit_price_paisa ?? null,
+      // A catalogue match carries the price (spec WP0.4); without it the
+      // order would be saved with a ৳0 item and a COD that is not its total.
+      unit_price_paisa: item.unit_price_paisa ?? item.match?.unit_price_paisa ?? null,
       variant_label: [item.size, item.color].filter(Boolean).join(' / ') || null,
     })),
     cod_amount_paisa: draft.cod_amount_paisa,
+    // The zone charge already inside a catalogue COD: the order's delivery charge.
+    delivery_fee_paisa: draft.delivery_fee_paisa ?? null,
     note: draft.notes ?? undefined,
   };
 }

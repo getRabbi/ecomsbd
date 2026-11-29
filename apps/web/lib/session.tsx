@@ -130,6 +130,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (): Locale => 'en',
   );
 
+  // The root layout renders `<html lang="en">`; follow the seller's choice so
+  // screen readers and the browser's text rules read Bangla as Bangla. Public
+  // pages (terms, privacy, the confirm link) still set `lang` on their own
+  // wrapper, which wins inside it.
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   const setLocale = useCallback((next: Locale) => {
     fallbackLocale = next;
     try {
