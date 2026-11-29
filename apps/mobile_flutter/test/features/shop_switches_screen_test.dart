@@ -97,7 +97,7 @@ void main() {
     ) async {
       _tall(tester);
       _tall(tester);
-    final fake = buildFakeApi();
+      final fake = buildFakeApi();
       final enabled = <String, bool>{};
       fake.adapter.on(
         'GET',

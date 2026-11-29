@@ -243,9 +243,10 @@ async def test_ai_reading_needs_the_switch_and_stops_at_the_platforms_day(
         )
 
     off = await parser().parse(LOOSE_TEXT, tenant_id=tenant.id)
-    assert (
-        (fake.calls == [] and off.warnings == []) or enhanced.AI_PARSE_UNAVAILABLE not in off.warnings
-    )
+    # The switch is off: no model call, and nothing says the model failed.
+    assert fake.calls == []
+    assert enhanced.AI_PARSE_UNAVAILABLE not in off.warnings
+    assert enhanced.AI_PARSE_LIMIT_REACHED not in off.warnings
     tenant.settings = {"ai_parse": True}
     await system_db.flush()
     assert await shop_switch_on(system_db, tenant.id, ShopSwitch.AI_PARSE)
