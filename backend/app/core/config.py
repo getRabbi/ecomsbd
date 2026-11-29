@@ -542,6 +542,25 @@ class Settings(BaseSettings):
     #: shop together, and one shop. Not a plan allowance; unused outside it.
     voice_daily_global_cap: int = Field(default=300, ge=0)
     voice_daily_shop_cap: int = Field(default=30, ge=0)
+    #: Launch run 19, ``VOICE_TRANSPORT=twilio`` (docs/providers/voice/twilio/
+    #: CONTRACT.md). The account's credentials and its verified caller ID, from
+    #: the secret group only; never in the database or the console.
+    twilio_account_sid: str | None = None
+    twilio_auth_token: SecretStr | None = None
+    #: E.164. A number verified on the account: ``From`` on every call and the
+    #: ``callerId`` of the press-3 ``<Dial>``.
+    twilio_caller_id: str | None = None
+    twilio_api_base_url: str = "https://api.twilio.com"
+    #: ``TimeLimit`` sent on every call (the manifest's ``max_call_seconds``).
+    twilio_time_limit_seconds: int = Field(default=600, ge=30, le=14400)
+    #: ``Timeout``: how long the customer's phone rings (Twilio max 600).
+    twilio_ring_timeout_seconds: int = Field(default=30, ge=5, le=600)
+    #: How long the shop's phone rings after press 3 (``<Dial timeout>``).
+    twilio_dial_timeout_seconds: int = Field(default=20, ge=5, le=600)
+    #: Converts a call's reported USD ``Price`` to BDT for ``cost_paisa``.
+    #: Default: Bangladesh Bank weighted average, 2026-11-08. Unset = cost stays
+    #: unconverted (``NO_FX_RATE``).
+    voice_cost_bdt_per_usd: Decimal | None = Field(default=Decimal("124.35"), gt=0)
 
     # -------------------------------------------------------------- email ---
     #: TRANSACTIONAL_EMAIL_PROVIDER_REQUIRED. Provider-neutral, like push and
@@ -691,6 +710,9 @@ class Settings(BaseSettings):
         "meta_app_secret",
         "meta_webhook_verify_token",
         "meta_whatsapp_embedded_signup_config_id",
+        "twilio_account_sid",
+        "twilio_auth_token",
+        "twilio_caller_id",
         mode="before",
     )
     @classmethod
@@ -788,11 +810,29 @@ class Settings(BaseSettings):
     @field_validator("voice_transport")
     @classmethod
     def _validate_voice_transport(cls, value: str) -> str:
-        allowed = {"disabled", "mock"}
+        allowed = {"disabled", "mock", "twilio"}
         lowered = value.lower()
         if lowered not in allowed:
             raise ValueError(f"VOICE_TRANSPORT must be one of {sorted(allowed)}")
         return lowered
+
+    @field_validator("twilio_account_sid")
+    @classmethod
+    def _validate_twilio_account_sid(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"AC[0-9a-fA-F]{32}", value.strip()):
+            raise ValueError("TWILIO_ACCOUNT_SID is AC followed by 32 hex characters")
+        return value.strip()
+
+    @field_validator("twilio_caller_id")
+    @classmethod
+    def _validate_twilio_caller_id(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"\+[1-9][0-9]{7,14}", value.strip()):
+            raise ValueError("TWILIO_CALLER_ID must be an E.164 number")
+        return value.strip()
 
     @field_validator("tts_provider")
     @classmethod
@@ -944,6 +984,12 @@ class Settings(BaseSettings):
         if self.app_env.is_deployed and self.voice_transport == "mock":
             # A mock "placed" call would let confirmations look answered.
             problems.append("VOICE_TRANSPORT=mock is forbidden outside local/test")
+        if self.voice_transport == "twilio" and not self.twilio_configured:
+            # Twilio would refuse every call; say so at boot, not per call.
+            problems.append(
+                "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_CALLER_ID are required "
+                "when VOICE_TRANSPORT=twilio"
+            )
         if self.app_env.is_deployed and self.tts_provider == "fake":
             # A fake intro is silence: calls would ring customers and say nothing.
             problems.append("TTS_PROVIDER=fake is forbidden outside local/test")
@@ -1252,6 +1298,11 @@ class Settings(BaseSettings):
         return self.email_transport == "provider_api" and bool(
             self.email_api_base_url and self.email_api_key and self.email_from_address
         )
+
+    @property
+    def twilio_configured(self) -> bool:
+        """The account, its auth token and its verified caller ID are all set."""
+        return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_caller_id)
 
     @property
     def enabled_auth_methods(self) -> frozenset[str]:

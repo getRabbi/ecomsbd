@@ -143,6 +143,8 @@ class AudioStore(Protocol):
 
     async def get(self, key: str) -> bytes: ...
 
+    async def presigned_get_url(self, key: str, *, expires_seconds: int = ...) -> str: ...
+
 
 def audio_storage() -> AudioStore | None:
     """R2, or ``None`` when this deployment has none (tests replace this)."""

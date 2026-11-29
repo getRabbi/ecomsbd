@@ -606,13 +606,22 @@ class CallbackResult:
 
 
 async def receive_callback(
-    provider: str, headers: Mapping[str, str], body: bytes
+    provider: str,
+    headers: Mapping[str, str],
+    body: bytes,
+    *,
+    url: str | None = None,
+    route_press_3: bool = True,
 ) -> CallbackResult:
     """Store, verify, parse, deduplicate and apply one provider callback.
 
     The body is stored first, whatever it is. Only a body the deployment's
     transport verifies is parsed; an unknown provider or a missing secret is
     refused like a bad signature (the verifier refuses everything then).
+
+    ``url`` is the public URL the provider requested, for a provider whose
+    signature covers it (Twilio). ``route_press_3`` ``False``: the caller
+    answers a press 3 itself (Twilio's gather reply carries the ``<Dial>``).
     """
     from app.db.session import system_session
 
@@ -651,18 +660,27 @@ async def receive_callback(
         await db.flush()
         delivery_id = delivery.id
 
-    if not await transport.verify_callback(headers, body):
+    if url is None:
+        verified = await transport.verify_callback(headers, body)
+    else:
+        verified = await transport.verify_callback(headers, body, url=url)
+    if not verified:
         await _mark(delivery_id, CallbackState.REJECTED, "SIGNATURE_INVALID")
         return CallbackResult(401, str(CallbackState.REJECTED))
     try:
-        events = transport.parse_callback(body)
+        events = (
+            transport.parse_callback(body)
+            if url is None
+            else transport.parse_callback(body, url=url)
+        )
     except ValueError:
         await _mark(delivery_id, CallbackState.MALFORMED, "BODY_MALFORMED")
         return CallbackResult(400, str(CallbackState.MALFORMED))
 
     applied = 0
     for event in events:
-        if await _ingest(provider, event, delivery_id, now) is VoiceEventResult.APPLIED:
+        result = await _ingest(provider, event, delivery_id, now, route_press_3=route_press_3)
+        if result is VoiceEventResult.APPLIED:
             applied += 1
     await _mark(delivery_id, CallbackState.PROCESSED, None, events=len(events))
     return CallbackResult(200, str(CallbackState.PROCESSED), len(events), applied)
@@ -753,7 +771,12 @@ def _same_event(provider: str, event: VoiceEvent) -> Any:
 
 
 async def _ingest(
-    provider: str, event: VoiceEvent, delivery_id: uuid.UUID, now: datetime
+    provider: str,
+    event: VoiceEvent,
+    delivery_id: uuid.UUID,
+    now: datetime,
+    *,
+    route_press_3: bool = True,
 ) -> VoiceEventResult | None:
     """One event: ``None`` when it was already seen."""
     from app.core.context import ActorType, RequestContext, clear_context, set_context
@@ -801,7 +824,8 @@ async def _ingest(
             stored.attempt_id = attempt.id
             await db.flush()
         if (
-            result is VoiceEventResult.APPLIED
+            route_press_3
+            and result is VoiceEventResult.APPLIED
             and event.kind is VoiceEventKind.DTMF
             and _DTMF.get(event.digit or "") is DtmfAction.CALLBACK
         ):

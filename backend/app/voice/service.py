@@ -45,6 +45,19 @@ def _context(row_id: Any) -> str:
     return f"voice_provider_connection:{row_id}"
 
 
+def _deployment_has(provider: str) -> bool:
+    """Whether this deployment's own transport is ``provider`` and has its
+    secrets (``credential_source: environment``)."""
+    from app.core.config import get_settings
+    from app.voice.transport import VoiceAvailabilityState, build_voice_transport
+
+    transport = build_voice_transport(get_settings())
+    return (
+        transport.name == provider
+        and transport.availability().state is VoiceAvailabilityState.AVAILABLE
+    )
+
+
 def _mask(value: str) -> str:
     return "****" + value[-4:] if len(value) >= 8 else "****"
 
@@ -122,6 +135,18 @@ class VoiceConnectionService:
     ) -> VoiceProviderConnection:
         """Connect, rotate or switch the provider account, audited."""
         manifest = self.manifest(provider)
+        from_environment = manifest.credential_source == "environment"
+        if from_environment and (
+            change.credentials is not None
+            or change.callback_secret is not None
+            or change.caller_id is not None
+        ):
+            # Launch run 19 (Twilio): the secrets and the caller id live in the
+            # deployment's secret group; a copy typed here would drift.
+            raise ValidationError(
+                "This provider's credentials are set in the deployment's secret group",
+                details={"fields": ["credentials", "callback_secret", "caller_id"]},
+            )
         credentials = self._checked_credentials(manifest, change.credentials)
         secret = change.callback_secret
         if secret is not None and not (16 <= len(secret) <= _MAX_SECRET):
@@ -143,7 +168,7 @@ class VoiceConnectionService:
 
         row = await self.get(provider)
         created = row is None
-        if row is None and credentials is None:
+        if row is None and credentials is None and not from_environment:
             raise ValidationError(
                 "Credentials are required to connect a provider",
                 details={"fields": list(manifest.credential_fields)},
@@ -152,11 +177,15 @@ class VoiceConnectionService:
         # leaves nothing half-written in the session.
         if change.enabled:
             missing = list(manifest.missing_for_calls)
-            if credentials is None and not (row is not None and row.has_credentials):
-                missing.append("CREDENTIALS_MISSING")
-            if secret is None and not (row is not None and row.has_callback_secret):
-                # The callback verifier refuses everything without it.
-                missing.append("CALLBACK_SECRET_MISSING")
+            if from_environment:
+                if not _deployment_has(provider):
+                    missing.append("DEPLOYMENT_CREDENTIALS_MISSING")
+            else:
+                if credentials is None and not (row is not None and row.has_credentials):
+                    missing.append("CREDENTIALS_MISSING")
+                if secret is None and not (row is not None and row.has_callback_secret):
+                    # The callback verifier refuses everything without it.
+                    missing.append("CALLBACK_SECRET_MISSING")
             if missing:
                 raise AppError(
                     "This voice provider cannot be turned on yet",

@@ -77,6 +77,28 @@ class ObjectStorage:
     async def delete(self, key: str) -> None:
         await self._request("delete_object", key)
 
+    async def presigned_get_url(self, key: str, *, expires_seconds: int = 600) -> str:
+        """A short-lived GET link to one object (SigV4 query signature; no
+        request is made). Launch run 19: Twilio's ``<Play>`` fetches a shop's
+        intro with it, so the bucket itself stays private."""
+        if not 1 <= expires_seconds <= 3600:
+            raise ValueError("a presigned link lives 1 s to 1 hour")
+
+        def run() -> str:
+            with closing(self._client()) as client:
+                return str(
+                    client.generate_presigned_url(
+                        "get_object",
+                        Params={"Bucket": self._settings.r2_bucket, "Key": key},
+                        ExpiresIn=expires_seconds,
+                    )
+                )
+
+        try:
+            return await asyncio.to_thread(run)
+        except (BotoCoreError, ClientError):
+            raise RuntimeError("R2 link could not be signed") from None
+
     async def delete_tenant(self, tenant_id: uuid.UUID) -> None:
         """Remove personal imports/exports and the shop's voice intros (they speak
         the shop's name); payout evidence follows financial retention."""

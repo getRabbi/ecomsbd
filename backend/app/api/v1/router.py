@@ -59,6 +59,7 @@ from app.api.v1 import (
     team,
     tenants,
     voice,
+    voice_twilio,
     voice_webhooks,
     whatsapp_signup,
 )
@@ -119,6 +120,9 @@ api_router.include_router(couriers.router)
 api_router.include_router(courier_webhooks.router)
 # Unauthenticated: voice provider callbacks, stored, then verified by the
 # transport's signature check before anything is applied (V4 WP3.2).
+# Launch run 19: Twilio's TwiML, key-press and status webhooks (signed by
+# X-Twilio-Signature). Before the generic route, which has one path segment.
+api_router.include_router(voice_twilio.router)
 api_router.include_router(voice_webhooks.router)
 # V4 WP3.3: the shop's confirmation-call intro (settings.manage).
 api_router.include_router(voice.router)
