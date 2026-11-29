@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/money';
 import { errorMessage } from '@/lib/orders';
+import { permissionLabel } from '@/lib/permissions';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
@@ -144,7 +145,9 @@ export default function TeamPage() {
             <Row label={t('cour.capabilities')} value={t('team.permissionCount', { count: me?.permissions.length ?? 0 })} />
             <details>
               <summary className="card__hint">{t('team.showPermissions')}</summary>
-              <p className="table__sub" style={{ lineHeight: 1.7 }}>{(me?.permissions ?? []).join(' · ')}</p>
+              <p className="table__sub" style={{ lineHeight: 1.7 }}>
+                {(me?.permissions ?? []).map((permission) => permissionLabel(permission, t)).join(' · ')}
+              </p>
             </details>
             {!manage ? <p className="card__hint">{t('team.ownerManages')}</p> : null}
           </Card>
@@ -166,7 +169,10 @@ export default function TeamPage() {
                   <tbody>
                     {Array.from(new Set(Object.values(roles.data).flat())).sort().map((permission) => (
                       <tr key={permission}>
-                        <td className="table__sub">{permission}</td>
+                        {/* The code stays as a tooltip: support reads it, the seller reads the words. */}
+                        <td className="table__sub" title={permission}>
+                          {permissionLabel(permission, t)}
+                        </td>
                         {Object.entries(roles.data ?? {}).map(([role, granted]) => (
                           <td key={role}>{granted.includes(permission) ? '✓' : ''}</td>
                         ))}

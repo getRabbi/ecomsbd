@@ -888,3 +888,17 @@ def test_a_live_verification_needs_both_a_date_and_evidence(tmp_path: Any):
 
 def test_pause_lasts_one_hour():
     assert timedelta(hours=1) == autopilot.PAUSE_FOR
+
+
+async def test_me_says_whether_autopilot_is_available(
+    client: AsyncClient, unique_phone: str, settings: Any
+):
+    """Launch run 18: Home asks for the Autopilot card only when ``/me`` says it answers."""
+    shop = await signed_in_shop(client, unique_phone)
+    headers = auth_header(shop)
+    assert (await client.get("/v1/me", headers=headers)).json()["autopilot_available"] is False
+    assert (await client.get("/v1/autopilot", headers=headers)).status_code == 403
+
+    async for _ in _flag(settings, "autopilot_enabled"):
+        assert (await client.get("/v1/me", headers=headers)).json()["autopilot_available"] is True
+        assert (await client.get("/v1/autopilot", headers=headers)).status_code == 200

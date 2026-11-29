@@ -35,6 +35,7 @@ from app.api.v1.schemas import (
     TenantResponse,
     TenantSummaryResponse,
 )
+from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ConflictError
 from app.tenants.models import Tenant
 from app.tenants.roles import Permission, permissions_for
@@ -51,9 +52,12 @@ TenantServiceDep = Annotated[TenantService, Depends(_tenant_service)]
 
 
 @router.get("/me", response_model=MeResponse, summary="The signed-in user and their shops")
-async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep) -> MeResponse:
+async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSession) -> MeResponse:
     memberships = await auth.list_memberships(principal.user_id)
     active = next((m for m in memberships if m.id == principal.tenant_id), None)
+    autopilot = principal.tenant_id is not None and await FeatureFlagService(db).is_enabled(
+        FlagKey.AUTOPILOT_ENABLED, tenant_id=principal.tenant_id
+    )
     return MeResponse(
         user_id=principal.user_id,
         display_name=principal.user.display_name,
@@ -72,6 +76,7 @@ async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep) -> MeRespons
             for m in memberships
         ],
         needs_onboarding=active is None or not active.onboarding_complete,
+        autopilot_available=autopilot,
     )
 
 

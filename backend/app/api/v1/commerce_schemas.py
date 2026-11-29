@@ -40,6 +40,7 @@ __all__ = [
     "OrderItemResponse",
     "OrderResponse",
     "OrderUpdatePayload",
+    "ParsePricing",
     "ParseRequest",
     "ParseResponse",
     "ProductCreatePayload",
@@ -465,6 +466,26 @@ class ParsedItemResponse(BaseModel):
     size: str | None = None
     color: str | None = None
     unit_price_paisa: int | None = None
+    #: The catalogue match, same shape as a chat draft item's (``status``,
+    #: ``product_id``, ``unit_price_paisa`` …); launch run 18.
+    match: dict[str, Any] | None = None
+
+
+class ParsePricing(BaseModel):
+    """What a chat draft made from this text would hold (launch run 18).
+
+    The web paste box prices a paste like a phone share or extension draft:
+    the COD stated in the chat (never replaced), else the catalogue total plus
+    the shop's zone charge. ``cod_source`` ``CHAT_MISMATCH`` = a stated COD
+    further from the calculation than the zone charge (warning
+    ``COD_MISMATCH``); ``ZONE_UNKNOWN`` = an address with no zone, no charge.
+    The top-level ``cod_amount_paisa`` keeps meaning "stated in the chat".
+    """
+
+    cod_amount_paisa: int | None = None
+    cod_source: str | None = None
+    delivery_fee_paisa: int | None = None
+    warnings: list[str] = Field(default_factory=list)
 
 
 class ParseResponse(BaseModel):
@@ -498,6 +519,9 @@ class ParseResponse(BaseModel):
     is_low_confidence: bool = False
     #: Echoed back so a failed parse never loses what the seller pasted.
     source_text: str = ""
+    #: The paste priced like a chat draft (catalogue + zone charge); see
+    #: :class:`ParsePricing`. Launch run 18.
+    pricing: ParsePricing | None = None
 
 
 # --------------------------------------------------------------------------- #

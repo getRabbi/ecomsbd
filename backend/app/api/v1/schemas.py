@@ -265,6 +265,10 @@ class MeResponse(BaseModel):
     permissions: list[str]
     tenants: list[TenantSummaryResponse]
     needs_onboarding: bool
+    #: ``autopilot_enabled`` is on for the active shop, so ``GET /v1/autopilot``
+    #: answers (it is 403 FEATURE_DISABLED otherwise). Clients ask for the
+    #: Autopilot card only then (launch run 18).
+    autopilot_available: bool = False
 
 
 # --------------------------------------------------------------------------- #

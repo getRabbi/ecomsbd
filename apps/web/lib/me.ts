@@ -17,6 +17,8 @@ export interface Me {
   permissions: string[];
   tenants: ShopSummary[];
   needs_onboarding: boolean;
+  /** `GET /v1/autopilot` answers for the active shop (absent on an older API). */
+  autopilot_available?: boolean;
 }
 
 /**

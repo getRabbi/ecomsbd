@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { homeCard, reasonKey, type AutopilotStatus, type AutopilotToday } from '@/lib/autopilot';
+import { homeCard, homeCardPath, reasonKey, type AutopilotStatus, type AutopilotToday } from '@/lib/autopilot';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
@@ -19,7 +19,8 @@ import { useApi } from '@/lib/useApi';
 export function AutopilotCard() {
   const { t } = useSession();
   const shop = useShop();
-  const status = useApi<AutopilotStatus>(shop.can('order.view') ? '/autopilot' : null);
+  // Not asked at all while Autopilot is unavailable to the shop (no 403 on Home).
+  const status = useApi<AutopilotStatus>(homeCardPath(shop.me, (permission) => shop.can(permission)));
   const today = useApi<AutopilotToday>(status.data ? '/autopilot/today' : null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

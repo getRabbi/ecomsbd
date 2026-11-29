@@ -34,9 +34,11 @@ from app.api.v1.commerce_schemas import (
     OrderResponse,
     OrderUpdatePayload,
     ParsedItemResponse,
+    ParsePricing,
     ParseRequest,
     ParseResponse,
 )
+from app.chat_orders.service import draft_delivery_fee, price_pasted
 from app.common.audit import AuditAction, record_audit
 from app.common.pagination import Page, decode_cursor
 from app.confirmations.service import start_for_new_order
@@ -287,7 +289,11 @@ async def parse_order_text(
         client=build_ai_parse_client(settings),
         last_address=last_address_lookup(db, customer_id_for),
     )
-    parsed = await parser.parse(payload.text, tenant_id=principal.require_tenant())
+    tenant_id = principal.require_tenant()
+    parsed = await parser.parse(payload.text, tenant_id=tenant_id)
+    # Priced like a phone share or extension draft: catalogue match, the COD
+    # stated in the chat (never replaced) or the catalogue total + zone charge.
+    pasted = await price_pasted(db, tenant_id, parsed)
     return ParseResponse(
         customer_name=parsed.customer_name,
         phones=parsed.phones,
@@ -302,8 +308,9 @@ async def parse_order_text(
                 size=item.size,
                 color=item.color,
                 unit_price_paisa=item.unit_price_paisa,
+                match=line.get("match"),
             )
-            for item in parsed.items
+            for item, line in zip(parsed.items, pasted.items, strict=True)
         ],
         cod_amount_paisa=parsed.cod_amount_paisa,
         notes=parsed.notes,
@@ -314,6 +321,12 @@ async def parse_order_text(
         needs_phone_selection=parsed.needs_phone_selection,
         is_low_confidence=parsed.is_low_confidence,
         source_text=parsed.source_text,
+        pricing=ParsePricing(
+            cod_amount_paisa=pasted.cod_amount_paisa,
+            cod_source=pasted.cod_source,
+            delivery_fee_paisa=draft_delivery_fee(pasted),
+            warnings=sorted(pasted.warnings),
+        ),
     )
 
 
