@@ -144,6 +144,9 @@ class OutboxTopic(StrEnum):
     # V4 WP3.3: make the shop's confirmation-call intro with the TTS port, for
     # the shop name in the payload. Handled in app.voice.jobs.
     VOICE_INTRO_REQUESTED = "voice.intro_requested"
+    # Launch run 19: fetch a completed Twilio call's Price (it is in no
+    # callback), a minute or more after it ended. Handled in app.voice.jobs.
+    VOICE_CALL_PRICE_DUE = "voice.call_price_due"
 
 
 class OutboxEvent(Base):

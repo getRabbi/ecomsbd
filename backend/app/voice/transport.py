@@ -3,8 +3,8 @@
 Mirrors :mod:`app.notifications.transport`'s ``SmsTransport``: one Protocol, a
 disabled implementation that says plainly nothing happened, a mock for tests,
 and a builder that picks one from settings. A real provider adapter is written
-only from an operator-supplied contract (``docs/providers/voice/<provider>/``);
-until then the builder can only return the disabled or the mock transport.
+only from its contract (``docs/providers/voice/<provider>/CONTRACT.md``); the
+first is Twilio (:mod:`app.voice.twilio`, launch run 19).
 
 Three facts the types encode rather than document:
 
@@ -441,12 +441,16 @@ class VoiceTransport(Protocol):
         ``audio_ref`` is what a ``VoiceCall`` then carries."""
         ...
 
-    async def verify_callback(self, headers: Mapping[str, str], body: bytes) -> bool:
+    async def verify_callback(
+        self, headers: Mapping[str, str], body: bytes, *, url: str | None = None
+    ) -> bool:
         """Whether a callback is genuinely the provider's. Refuses everything
-        when the callback secret is not configured."""
+        when the callback secret is not configured. ``url`` is the public URL
+        the provider requested, for a scheme that signs it (Twilio); callers
+        pass it only for such a provider."""
         ...
 
-    def parse_callback(self, body: bytes) -> list[VoiceEvent]:
+    def parse_callback(self, body: bytes, *, url: str | None = None) -> list[VoiceEvent]:
         """Events in a *verified* body. Raises ``ValueError`` on a malformed one."""
         ...
 
@@ -485,10 +489,12 @@ class DisabledVoiceTransport:
             VoiceAudioOutcome.NOT_CONFIGURED, self.name, detail=CONTRACT_REQUIRED
         )
 
-    async def verify_callback(self, headers: Mapping[str, str], body: bytes) -> bool:
+    async def verify_callback(
+        self, headers: Mapping[str, str], body: bytes, *, url: str | None = None
+    ) -> bool:
         return False
 
-    def parse_callback(self, body: bytes) -> list[VoiceEvent]:
+    def parse_callback(self, body: bytes, *, url: str | None = None) -> list[VoiceEvent]:
         return []
 
     async def transfer_call(self, call_ref: str, to_e164: str) -> VoiceActionResult:
@@ -676,7 +682,9 @@ class MockVoiceTransport:
         signature = hmac.new((key or "").encode(), body, hashlib.sha256).hexdigest()
         return {MOCK_SIGNATURE_HEADER: signature}, body
 
-    async def verify_callback(self, headers: Mapping[str, str], body: bytes) -> bool:
+    async def verify_callback(
+        self, headers: Mapping[str, str], body: bytes, *, url: str | None = None
+    ) -> bool:
         if not self.callback_secret:
             return False
         lowered = {key.lower(): value for key, value in headers.items()}
@@ -685,7 +693,7 @@ class MockVoiceTransport:
             return False
         return hmac.compare_digest(given, self.sign(body))
 
-    def parse_callback(self, body: bytes) -> list[VoiceEvent]:
+    def parse_callback(self, body: bytes, *, url: str | None = None) -> list[VoiceEvent]:
         try:
             raw = json.loads(body)
             items = raw["events"]
@@ -707,14 +715,19 @@ class MockVoiceTransport:
 
 
 def build_voice_transport(settings: Settings) -> VoiceTransport:
-    """``VOICE_TRANSPORT``: ``disabled`` (default) or ``mock`` (local/test only).
+    """``VOICE_TRANSPORT``: ``disabled`` (default), ``mock`` (local/test only)
+    or ``twilio`` (docs/providers/voice/twilio/CONTRACT.md).
 
-    A real provider joins this match only with its adapter, written from an
-    operator-supplied contract.
+    A real provider joins this match only with its adapter, written from its
+    contract.
     """
     match settings.voice_transport:
         case "mock":
             return MockVoiceTransport()
+        case "twilio":
+            from app.voice.twilio import TwilioVoiceTransport
+
+            return TwilioVoiceTransport.from_settings(settings)
         case _:
             return DisabledVoiceTransport()
 

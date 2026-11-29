@@ -277,7 +277,7 @@ class TestSettingsAndFlag:
 
     def test_unknown_transport_and_production_mock_are_refused(self) -> None:
         with pytest.raises(ValueError, match="VOICE_TRANSPORT must be one of"):
-            Settings(app_env=AppEnv.LOCAL, voice_transport="twilio")
+            Settings(app_env=AppEnv.LOCAL, voice_transport="acme")
         with pytest.raises(ValueError, match="VOICE_TRANSPORT=mock is forbidden"):
             production_settings(voice_transport="mock")
         assert production_settings().voice_transport == "disabled"
@@ -647,12 +647,14 @@ async def clean_voice() -> AsyncIterator[None]:
 
 
 class TestAdminRoutes:
-    async def test_nothing_is_listed_without_a_contract(
+    async def test_only_shipped_contracts_are_listed(
         self, client: AsyncClient, voice_admin: Any
     ) -> None:
         voice_admin("disabled")
         response = await client.get(PROVIDERS, headers=admin_header())
-        assert response.status_code == 200 and response.json() == []
+        # Only shipped contracts (Twilio, launch run 19); never the mock.
+        assert response.status_code == 200
+        assert [item["provider"] for item in response.json()] == ["twilio"]
         refused = await client.put(
             f"{PROVIDERS}/mock",
             headers=admin_header(),
@@ -664,7 +666,7 @@ class TestAdminRoutes:
         self, client: AsyncClient, voice_admin: Any, clean_voice: None
     ) -> None:
         listed = (await client.get(PROVIDERS, headers=admin_header())).json()
-        assert [item["provider"] for item in listed] == ["mock"]
+        assert [item["provider"] for item in listed] == ["mock", "twilio"]
         assert listed[0]["connection"] is None and listed[0]["manifest"]["ready_for_calls"]
 
         response = await client.put(

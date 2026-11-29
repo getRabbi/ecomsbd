@@ -9,7 +9,8 @@ entry missing either reads as ``unknown``, which is never usable.
 Numeric facts (``max_call_seconds``, the price) follow the same rule and are
 whole numbers only: a price is integer paisa, never a float.
 
-No provider manifest ships until a contract does. The mock transport's
+A provider manifest ships only with its contract (the first: ``twilio.yaml``,
+launch run 19). The mock transport's
 manifest lives in code (:func:`mock_manifest`) and is offered only while
 ``VOICE_TRANSPORT=mock``, which the settings refuse outside local/test.
 """
@@ -50,6 +51,8 @@ log = get_logger(__name__)
 #: :data:`app.couriers.capabilities.MANIFEST_DIR`).
 VOICE_MANIFEST_DIR = Path(__file__).resolve().parent / "manifests"
 
+#: ``VoiceManifest.credential_source`` values.
+CREDENTIAL_SOURCES = frozenset({"console", "environment"})
 _CREDENTIAL_FIELD = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 _PROVIDER = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 
@@ -117,6 +120,10 @@ class VoiceManifest:
     facts: dict[VoiceFact, FactClaim]
     #: Names of the secret fields the adapter needs, from the contract.
     credential_fields: tuple[str, ...] = ()
+    #: Where those secrets live: ``console`` (typed into the admin console,
+    #: vault-encrypted in the connection row) or ``environment`` (the
+    #: deployment's secret group; the console only switches the provider).
+    credential_source: str = "console"
     blockers: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default_factory=tuple)
 
@@ -185,6 +192,7 @@ class VoiceManifest:
                 for claim in [self.facts.get(fact)]
             },
             "credential_fields": list(self.credential_fields),
+            "credential_source": self.credential_source,
             "blockers": list(self.blockers),
             "ready_for_calls": self.ready_for_calls,
             "missing_for_calls": self.missing_for_calls,
@@ -301,6 +309,9 @@ def parse_voice_manifest(raw: dict[str, Any], *, source: str = "<memory>") -> Vo
         set(credential_fields)
     ) != len(credential_fields):
         raise ValueError(f"voice manifest {source}: credential_fields must be unique slugs")
+    credential_source = str(raw.get("credential_source") or "console").strip()
+    if credential_source not in CREDENTIAL_SOURCES:
+        raise ValueError(f"voice manifest {source}: credential_source is console or environment")
 
     return VoiceManifest(
         provider=provider,
@@ -310,6 +321,7 @@ def parse_voice_manifest(raw: dict[str, Any], *, source: str = "<memory>") -> Vo
         capabilities=capabilities,
         facts=facts,
         credential_fields=credential_fields,
+        credential_source=credential_source,
         blockers=tuple(str(item) for item in (raw.get("blockers") or [])),
         notes=tuple(str(item) for item in (raw.get("notes") or [])),
     )

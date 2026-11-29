@@ -34,3 +34,14 @@ async def _on_intro_requested(_session: AsyncSession, event: OutboxEvent) -> Non
         "intro request handled",
         extra={"tenant_id": str(event.tenant_id), "made": row is not None},
     )
+
+
+@register_handler(OutboxTopic.VOICE_CALL_PRICE_DUE)
+async def _on_call_price_due(_session: AsyncSession, event: OutboxEvent) -> None:
+    """Launch run 19: a completed Twilio call's ``Price`` (CONTRACT.md §3)."""
+    from app.voice.twilio_flow import record_price
+
+    if event.tenant_id is None:
+        return
+    outcome = await record_price(event.tenant_id, event.payload or {})
+    log.info("call price handled", extra={"tenant_id": str(event.tenant_id), "outcome": outcome})

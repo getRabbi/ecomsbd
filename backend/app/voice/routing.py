@@ -56,6 +56,7 @@ __all__ = [
     "InboundResult",
     "ShopMatch",
     "open_order_shops",
+    "press_3_number",
     "receive_inbound",
     "route_callback",
     "route_inbound",
@@ -138,6 +139,66 @@ async def route_callback(
         extra={"provider": provider, "tenant_id": str(tenant_id), "outcome": str(result.outcome)},
     )
     return str(result.outcome)
+
+
+async def press_3_number(provider: str, call_ref: str, client_ref: str | None) -> str | None:
+    """For a provider whose key-press reply *is* the next instruction (Twilio's
+    gather answer): the shop's number to ``<Dial>`` after a press 3 that was
+    applied (the attempt is ``CALLBACK``). ``None`` = hang up: routing off,
+    ``call_transfer`` unverified, no contact number, or not our press 3.
+    Runs after :func:`~app.confirmations.calls.receive_callback` (the seller
+    push is already queued); a retried request gets the same answer."""
+    from app.confirmations.calls import IvrStatus, _find_attempt
+    from app.confirmations.models import ConfirmationAttempt
+    from app.core.context import ActorType, RequestContext, clear_context, set_context
+    from app.db.session import session_scope
+    from app.tenants.contact import shop_contact
+    from app.voice.transport import VoiceEvent, VoiceEventKind
+
+    probe = VoiceEvent(
+        kind=VoiceEventKind.DTMF, provider_ref=call_ref, client_ref=client_ref, digit="3"
+    )
+    found = await _find_attempt(provider, probe)
+    if found is None:
+        return None
+    tenant_id, attempt_id = found
+    token = set_context(
+        RequestContext(
+            trace_id=uuid.uuid4().hex,
+            tenant_id=tenant_id,
+            actor_type=ActorType.SYSTEM,
+            job_name="voice_press_3",
+        )
+    )
+    reason = "DIAL"
+    number: str | None = None
+    try:
+        async with session_scope() as db:
+            attempt = await db.get(ConfirmationAttempt, attempt_id)
+            if (
+                attempt is None
+                or attempt.status != IvrStatus.CALLBACK
+                or attempt.provider_ref not in (None, call_ref[:120])
+            ):
+                reason = "NOT_PRESS_3"
+            elif not await _flag_on(db, tenant_id):
+                reason = "FLAG_OFF"
+            elif not _supports(provider, VoiceCapability.CALL_TRANSFER):
+                reason = "TRANSFER_UNSUPPORTED"
+            else:
+                contact = await shop_contact(db, tenant_id)
+                if contact is None:
+                    reason = "NO_CONTACT"
+                else:
+                    number = contact.phone.e164
+                    await _audit(db, tenant_id, kind="PRESS_3", outcome="DIAL", call_ref=call_ref)
+    finally:
+        clear_context(token)
+    log.info(
+        "press 3 dial",
+        extra={"provider": provider, "tenant_id": str(tenant_id), "outcome": reason},
+    )
+    return number
 
 
 # --------------------------------------------------------------------------- #

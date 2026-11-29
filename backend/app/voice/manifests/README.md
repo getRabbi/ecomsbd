@@ -1,8 +1,11 @@
 # Voice provider manifests
 
 One `<provider>.yaml` per voice provider, written only from that provider's
-`docs/providers/voice/<provider>/CONTRACT.md`. None ships yet:
-`VOICE_PROVIDER_CONTRACT_REQUIRED`.
+`docs/providers/voice/<provider>/CONTRACT.md`. Shipped: `twilio.yaml` (launch run 19).
+
+`credential_source: environment` (Twilio) means the secrets are deployment
+settings (`TWILIO_*` in the secret group): the console refuses typed credentials
+and only switches the provider on or off.
 
 Every capability and fact carries its own `verified_at` + `evidence`. An entry
 without both reads as `unknown`, which is never usable. Prices are whole paisa.
