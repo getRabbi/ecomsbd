@@ -327,6 +327,86 @@ async def test_a_safe_failure_may_be_retried_with_the_same_reference(
     assert attempts[0].merchant_reference == attempts[1].merchant_reference
 
 
+UNAUTHENTICATED = '{"message": "Unauthenticated."}'
+
+
+async def test_a_create_refused_with_a_working_key_says_the_account_is_the_problem(
+    client, shop, db, booking, transport
+) -> None:
+    """Launch run 18: create 401 while get_balance works → not "reconnect your key"."""
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert report.failed == 1 and item.outcome == "NOT_BOOKED"
+    assert item.error_code == "COURIER_CREATE_REFUSED"
+    assert "accepts your API key but refused to create this parcel" in (item.message or "")
+    assert "Nothing was booked" in (item.message or "")
+    assert item.message_bn and "কিছুই বুক হয়নি" in item.message_bn
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls + 1, "one safe read"
+    as_json = report.as_dict()["items"][0]
+    assert as_json["message_bn"] == item.message_bn
+    consignment = await _consignment(db, order["id"])
+    assert consignment is not None
+    assert consignment.consignment_status is ConsignmentStatus.NOT_BOOKED
+
+
+@pytest.mark.parametrize(
+    ("status_code", "body"),
+    [(401, UNAUTHENTICATED), (500, "{}")],
+    ids=["key-refused-too", "read-did-not-answer"],
+)
+async def test_a_refused_key_still_says_reconnect(
+    client, shop, booking, transport, status_code: int, body: str
+) -> None:
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", status_code=status_code, body=body)
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert item.error_code == "INVALID_COURIER_CREDENTIALS"
+    assert (item.message or "").startswith("Steadfast rejected the API key saved in ecomsbd")
+    assert item.message_bn and "আবার যুক্ত করুন" in item.message_bn
+
+
+async def test_other_refusals_skip_the_key_check_and_keep_their_message(
+    client, shop, booking, transport
+) -> None:
+    order = await _order(client, shop)
+    transport.enqueue(
+        "POST", "/create_order", status_code=422, body=bodies.CREATE_VALIDATION_FAILURE
+    )
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert item.error_code != "COURIER_CREATE_REFUSED"
+    assert item.message_bn is None
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls, "no extra read"
+
+
+async def test_a_bulk_create_refused_with_a_working_key_checks_the_key_once(
+    client, shop, booking, transport
+) -> None:
+    orders = [await _order(client, shop) for _ in range(2)]
+    transport.enqueue("POST", "/create_order/bulk-order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book_bulk([uuid.UUID(o["id"]) for o in orders])
+
+    assert report.failed == 2
+    assert {item.error_code for item in report.items} == {"COURIER_CREATE_REFUSED"}
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls + 1
+
+
 # ---------------------------------------------------- ambiguous booking ----
 
 

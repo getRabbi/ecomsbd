@@ -5,6 +5,7 @@ import 'package:ecomsbd/features/orders/bulk_booking_sheet.dart';
 import 'package:ecomsbd/features/orders/courier_booking_sheet.dart';
 import 'package:ecomsbd/features/orders/courier_status_card.dart';
 import 'package:ecomsbd/features/settings/courier_accounts_screen.dart';
+import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -858,6 +859,33 @@ void main() {
       expect(BookingOutcome.parse('BOOKING'), BookingOutcome.ambiguous);
       expect(BookingOutcome.parse('BOOKED'), BookingOutcome.booked);
       expect(BookingOutcome.parse('NOT_BOOKED'), BookingOutcome.failed);
+    });
+
+    test('a failed booking line uses the server Bangla copy in Bangla', () {
+      final item = BookingItem.fromJson(const <String, dynamic>{
+        'order_id': 'order-1',
+        'merchant_reference': 'CP-1',
+        'outcome': 'NOT_BOOKED',
+        'error_code': 'COURIER_CREATE_REFUSED',
+        'message':
+            'Steadfast accepts your API key but refused to create this parcel.',
+        'message_bn':
+            'আপনার API key Steadfast গ্রহণ করে, কিন্তু পার্সেল তৈরি করতে দেয়নি।',
+      });
+      final before = activeAppLocale;
+      addTearDown(() => activeAppLocale = before);
+      activeAppLocale = AppLocale.bn;
+      expect(item.displayMessage, startsWith('আপনার API key'));
+      activeAppLocale = AppLocale.en;
+      expect(item.displayMessage, startsWith('Steadfast accepts'));
+      activeAppLocale = AppLocale.bn;
+      final english = BookingItem.fromJson(const <String, dynamic>{
+        'order_id': 'order-1',
+        'merchant_reference': 'CP-1',
+        'outcome': 'NOT_BOOKED',
+        'message': 'The courier rejected the address',
+      });
+      expect(english.displayMessage, 'The courier rejected the address');
     });
 
     test('an inconclusive credential check is not an invalid one', () {

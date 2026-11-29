@@ -289,6 +289,7 @@ class BookingItem {
     this.trackingCode,
     this.errorCode,
     this.message,
+    this.messageBn,
   });
 
   factory BookingItem.fromJson(Map<String, dynamic> json) {
@@ -300,6 +301,7 @@ class BookingItem {
       trackingCode: json['tracking_code'] as String?,
       errorCode: json['error_code'] as String?,
       message: json['message'] as String?,
+      messageBn: json['message_bn'] as String?,
     );
   }
 
@@ -310,6 +312,21 @@ class BookingItem {
   final String? trackingCode;
   final String? errorCode;
   final String? message;
+
+  /// Bangla copy of [message], sent where the server has seller copy for the
+  /// code (a refused key vs an account that may not create parcels).
+  final String? messageBn;
+
+  /// [message] in the selected language; the English one when no Bangla came.
+  String? get displayMessage {
+    final bangla = messageBn;
+    if (activeAppLocale == AppLocale.bn &&
+        bangla != null &&
+        bangla.isNotEmpty) {
+      return bangla;
+    }
+    return message;
+  }
 }
 
 @immutable

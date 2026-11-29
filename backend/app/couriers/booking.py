@@ -38,7 +38,7 @@ is 50 potential duplicate parcels.
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 import sqlalchemy as sa
@@ -63,7 +63,7 @@ from app.couriers.adapter import (
     Quote,
     Unavailable,
 )
-from app.couriers.capabilities import Capability
+from app.couriers.capabilities import Capability, load_manifest
 from app.couriers.http import ProviderError, to_app_error
 from app.couriers.metrics import CourierMetric, record_metric
 from app.couriers.models import (
@@ -89,6 +89,7 @@ __all__ = [
     "CourierBookingService",
     "ItemBookingReport",
     "merchant_reference_for",
+    "seller_booking_message",
 ]
 
 log = get_logger(__name__)
@@ -132,6 +133,9 @@ class ItemBookingReport:
     #: provider's own words.
     error_code: str | None = None
     message: str | None = None
+    #: The same message in Bangla, where ecomsbd has seller copy for the code
+    #: (clients pick by language, like ``message_bn`` on API errors).
+    message_bn: str | None = None
 
     @property
     def is_booked(self) -> bool:
@@ -178,6 +182,7 @@ class BookingReport:
                     "tracking_code": item.tracking_code,
                     "error_code": item.error_code,
                     "message": item.message,
+                    "message_bn": item.message_bn,
                 }
                 for item in self.items
             ],
@@ -289,6 +294,7 @@ class CourierBookingService:
                 error_message=type(exc).__name__,
             )
 
+        (result,) = await self._explain_auth_failures(adapter, credentials, [result])
         await self._record_health(provider, result, started)
         item = await self._apply(prepared, result, provider=provider, account=account)
         return BookingReport(provider=provider, items=[item])
@@ -398,6 +404,7 @@ class CourierBookingService:
                     for _ in chunk
                 ]
 
+            results = await self._explain_auth_failures(adapter, credentials, results)
             for prepared, result in zip(chunk, results, strict=True):
                 await self._record_health(provider, result, started)
                 report.items.append(
@@ -774,14 +781,49 @@ class CourierBookingService:
         record_metric(
             CourierMetric.CREATE_FAILED, provider=provider, reason=result.error_code or "unknown"
         )
+        seller = seller_booking_message(result.error_code, provider)
         return ItemBookingReport(
             order_id=prepared.order.id,
             consignment_id=consignment.id,
             merchant_reference=attempt.merchant_reference,
             outcome=str(ConsignmentStatus.NOT_BOOKED),
             error_code=result.error_code,
-            message=result.error_message,
+            message=seller[0] if seller else result.error_message,
+            message_bn=seller[1] if seller else None,
         )
+
+    async def _explain_auth_failures(
+        self, adapter: CourierAdapter, credentials: object, results: list[BookingResult]
+    ) -> list[BookingResult]:
+        """Tell a rejected key from an account that may not create parcels.
+
+        A create refused with 401 / 403 reads as ``INVALID_COURIER_CREDENTIALS``.
+        One safe read (the adapter's ``validate_credentials``; Steadfast
+        ``get_balance``, which creates nothing) says which it is: the key still
+        works → ``COURIER_CREATE_REFUSED`` (the seller fixes the courier account,
+        not the key, and the account is not sent to reconnect); the key is
+        refused too, or the read did not answer → unchanged. Launch run 18: a
+        test shop's Steadfast key read fine and was refused on create.
+        """
+        auth = str(ErrorCode.INVALID_COURIER_CREDENTIALS)
+
+        def refused(result: BookingResult) -> bool:
+            return result.outcome is BookingOutcome.FAILED and result.error_code == auth
+
+        if not any(refused(result) for result in results):
+            return results
+        try:
+            check = await adapter.validate_credentials(credentials)
+        except Exception as exc:
+            log.warning("courier credential re-check raised", extra={"error": type(exc).__name__})
+            return results
+        if not check.valid:
+            return results
+        create_refused = str(ErrorCode.COURIER_CREATE_REFUSED)
+        return [
+            replace(result, error_code=create_refused) if refused(result) else result
+            for result in results
+        ]
 
     # ---------------------------------------------------------- internals --
 
@@ -1038,6 +1080,35 @@ class CourierBookingService:
                 latency_ms=latency_ms,
                 is_auth_failure=result.error_code == str(ErrorCode.INVALID_COURIER_CREDENTIALS),
             )
+
+
+def seller_booking_message(code: str | None, provider: str) -> tuple[str, str] | None:
+    """(English, Bangla) for a refused booking whose fix is the seller's.
+
+    Names the courier, what to do next, and that nothing was booked (launch
+    run 18: "The courier rejected these credentials" sent a seller to change a
+    key that worked). ``None`` for every other code: the provider-neutral
+    message stays.
+    """
+    manifest = load_manifest(provider)
+    name = manifest.display_name if manifest is not None else provider.title()
+    if code == ErrorCode.INVALID_COURIER_CREDENTIALS:
+        return (
+            f"{name} rejected the API key saved in ecomsbd. Open Couriers, reconnect "
+            f"{name} with a working key, then book again. Nothing was booked.",
+            f"ecomsbd-এ রাখা API key {name} গ্রহণ করেনি। কুরিয়ার পেজে গিয়ে সঠিক key দিয়ে "
+            f"{name} আবার যুক্ত করুন, তারপর আবার বুক করুন। কিছুই বুক হয়নি।",
+        )
+    if code == ErrorCode.COURIER_CREATE_REFUSED:
+        return (
+            f"{name} accepts your API key but refused to create this parcel. In your {name} "
+            f"merchant panel, check that this account may create orders through the API "
+            f"(or ask {name} support), then book again. Nothing was booked.",
+            f"আপনার API key {name} গ্রহণ করে, কিন্তু এই পার্সেল তৈরি করতে দেয়নি। আপনার "
+            f"{name} মার্চেন্ট প্যানেলে দেখুন এই অ্যাকাউন্ট API দিয়ে অর্ডার তৈরি করতে "
+            f"পারে কিনা (বা {name} সাপোর্টে জিজ্ঞেস করুন), তারপর আবার বুক করুন। কিছুই বুক হয়নি।",
+        )
+    return None
 
 
 def _with_reference(request: BookingRequest, reference: str) -> BookingRequest:

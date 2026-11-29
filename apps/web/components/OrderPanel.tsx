@@ -9,6 +9,7 @@ import { codDiffers, codSetByHand, effectiveCod, orderTotalPaisa } from '@/lib/c
 import { courierHistoryChip, latestCourierHistory } from '@/lib/courier-history';
 import {
   bookableReasonKey,
+  bookingItemMessage,
   courierName,
   type BookableCourier,
   type BookingReport,
@@ -700,7 +701,7 @@ function CourierBooking({ order, onBooked }: { order: OrderDetail; onBooked: () 
 
 /** A booking report in the provider's own counts — an ambiguous booking is neither success nor failure. */
 export function BookingOutcome({ report }: { report: BookingReport }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   return (
     <div className={`notice ${report.failed ? 'notice--warn' : 'notice--good'}`} style={{ display: 'block', marginTop: 10 }}>
       <strong>{t('od.bookReport', { booked: report.booked, ambiguous: report.ambiguous, failed: report.failed })}</strong>
@@ -710,7 +711,7 @@ export function BookingOutcome({ report }: { report: BookingReport }) {
         .slice(0, 20)
         .map((item) => (
           <p key={item.order_id} className="card__hint" style={{ margin: '2px 0' }}>
-            {item.merchant_reference}: {item.message ?? item.error_code ?? item.outcome}
+            {item.merchant_reference}: {bookingItemMessage(item, locale)}
           </p>
         ))}
     </div>

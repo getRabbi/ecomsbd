@@ -317,9 +317,9 @@ class _ResultRow extends StatelessWidget {
                       color: EcomsbdColors.muted2,
                     ),
                   )
-                else if (item.message != null)
+                else if (item.displayMessage != null)
                   Text(
-                    item.message!,
+                    item.displayMessage!,
                     style: EcomsbdType.caption.copyWith(
                       color: EcomsbdColors.muted,
                     ),

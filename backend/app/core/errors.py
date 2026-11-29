@@ -107,6 +107,11 @@ class ErrorCode(StrEnum):
     BOOKING_AMBIGUOUS = "BOOKING_AMBIGUOUS"
     COURIER_PROVIDER_UNAVAILABLE = "COURIER_PROVIDER_UNAVAILABLE"
     INVALID_COURIER_CREDENTIALS = "INVALID_COURIER_CREDENTIALS"
+    #: The courier refused to create a parcel with credentials that still pass
+    #: its safe read (Steadfast ``get_balance``): the key works, the account may
+    #: not create orders through the API. Not a credentials failure, so the
+    #: account is not sent to reconnect (launch run 18).
+    COURIER_CREATE_REFUSED = "COURIER_CREATE_REFUSED"
     ADDRESS_REJECTED = "ADDRESS_REJECTED"
     ORDER_NOT_BOOKABLE = "ORDER_NOT_BOOKABLE"
     #: The provider answered with something that is not its documented shape —
@@ -351,6 +356,12 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         400,
         "কুরিয়ার অ্যাকাউন্টের তথ্য ঠিক নয়। আবার সংযুক্ত করুন।",
         "The courier credentials were rejected by the provider.",
+        False,
+    ),
+    ErrorCode.COURIER_CREATE_REFUSED: (
+        422,
+        "কুরিয়ার আপনার API key গ্রহণ করে, কিন্তু এই অ্যাকাউন্টে পার্সেল তৈরি করতে দেয়নি।",
+        "The courier accepts the API key but refused to create the parcel for this account.",
         False,
     ),
     ErrorCode.ADDRESS_REJECTED: (

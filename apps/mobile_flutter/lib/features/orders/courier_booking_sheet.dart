@@ -396,7 +396,7 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
     if (ambiguous) {
       return _AmbiguousOutcome(
         courierName: _courierName,
-        message: result?.message ?? _error?.displayMessage,
+        message: result?.displayMessage ?? _error?.displayMessage,
         onClose: () => Navigator.of(context).pop(result),
       );
     }
@@ -412,7 +412,7 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
     return _FailedOutcome(
       courierName: _courierName,
       message:
-          result?.message ??
+          result?.displayMessage ??
           _error?.displayMessage ??
           context.tr('book.rejected', <String, Object?>{
             'provider': _courierName,

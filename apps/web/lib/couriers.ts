@@ -151,7 +151,19 @@ export interface BookingReport {
     tracking_code: string | null;
     error_code: string | null;
     message: string | null;
+    /** Bangla copy of `message` where the server has seller copy for the code. */
+    message_bn?: string | null;
   }[];
+}
+
+/**
+ * What one failed booking line says, in the seller's language: the server's
+ * Bangla copy when it sent one (e.g. a key that is refused vs an account that
+ * may not create parcels), else its message, else the code.
+ */
+export function bookingItemMessage(item: BookingReport['items'][number], locale: 'en' | 'bn'): string {
+  if (locale === 'bn' && item.message_bn) return item.message_bn;
+  return item.message ?? item.error_code ?? item.outcome;
 }
 
 export interface Tracking {

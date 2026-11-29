@@ -556,6 +556,8 @@ class BookingItemResponse(BaseModel):
     tracking_code: str | None = None
     error_code: str | None = None
     message: str | None = None
+    #: Bangla copy of ``message`` where ecomsbd has seller copy for the code.
+    message_bn: str | None = None
 
 
 class BookingReportResponse(BaseModel):
