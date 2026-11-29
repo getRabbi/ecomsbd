@@ -342,6 +342,43 @@ class ProviderHealthService:
             tenant_id=row.tenant_id,
         )
 
+    async def heal_account(self, provider: str, *, tenant_id: uuid.UUID) -> int:
+        """A call made with this shop's credentials worked: clear its key problems.
+
+        Every ``NEEDS_RECONNECT`` row this shop has for the provider (booking,
+        status, payments, credential checks) goes back to ``HEALTHY`` with its
+        breaker closed, so a reconnected key books at once instead of waiting
+        out a cooldown. Other shops' rows and the platform row are untouched.
+        Returns how many rows were healed.
+        """
+        rows = (
+            await self._db.scalars(
+                sa.select(ProviderHealth).where(
+                    ProviderHealth.provider == provider,
+                    ProviderHealth.scope_key == scope_key_for(tenant_id),
+                    ProviderHealth.state == str(HealthState.NEEDS_RECONNECT),
+                )
+            )
+        ).all()
+        for row in rows:
+            previous = row.state
+            row.consecutive_failures = 0
+            row.last_success_at = utc_now()
+            row.breaker_state = str(BreakerState.CLOSED)
+            row.breaker_opened_at = None
+            row.state = str(HealthState.HEALTHY)
+            await self._announce(row, previous)
+        if rows:
+            await self._db.flush()
+        return len(rows)
+
+    async def needs_reconnect(
+        self, provider: str, *, capability: str = "*", tenant_id: uuid.UUID
+    ) -> bool:
+        """Whether this shop's row for the capability says its key was refused."""
+        row = await self._find(provider, capability, tenant_id)
+        return row is not None and row.state == str(HealthState.NEEDS_RECONNECT)
+
     async def allows(
         self,
         provider: str,

@@ -288,6 +288,17 @@ class StatusSyncService:
             capability=str(Capability.STATUS_LOOKUP),
             latency_ms=latency_ms,
         )
+        # Failures are recorded on this shop's row, so its successes must be
+        # too: otherwise its streak never resets and the shop's status polling
+        # (and Autopilot) stay blocked after the courier recovers.
+        await self._health.record_success(
+            ProviderKind.COURIER,
+            consignment.provider,
+            capability=str(Capability.STATUS_LOOKUP),
+            tenant_id=account.tenant_id,
+            latency_ms=latency_ms,
+        )
+        await self._health.heal_account(consignment.provider, tenant_id=account.tenant_id)
         observe_latency(
             CourierMetric.LATENCY,
             milliseconds=latency_ms,
