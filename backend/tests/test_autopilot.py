@@ -343,6 +343,35 @@ async def test_the_checklist_shows_each_condition_and_turning_on_needs_all_of_th
     assert courier(await _status(client, shop))["detail"]["problem"] == "UNHEALTHY"
     async with system_session("test: courier back") as db:
         await db.execute(sa.delete(ProviderHealth).where(ProviderHealth.provider == "steadfast"))
+    # Another shop's refused key on the platform row (older builds wrote it
+    # there) is not this shop's problem; this shop's own refused key is.
+    async with system_session("test: someone else's key") as db:
+        db.add(
+            ProviderHealth(
+                kind="COURIER",
+                provider="steadfast",
+                capability="create_single",
+                scope_key="*",
+                state="NEEDS_RECONNECT",
+                breaker_state="OPEN",
+                breaker_opened_at=utc_now(),
+            )
+        )
+    assert courier(await _status(client, shop))["detail"]["problem"] is None
+    async with system_session("test: this shop's key") as db:
+        db.add(
+            ProviderHealth(
+                kind="COURIER",
+                provider="steadfast",
+                capability="create_single",
+                tenant_id=_tenant(shop),
+                scope_key=str(_tenant(shop)),
+                state="NEEDS_RECONNECT",
+            )
+        )
+    assert courier(await _status(client, shop))["detail"]["problem"] == "UNHEALTHY"
+    async with system_session("test: keys fine again") as db:
+        await db.execute(sa.delete(ProviderHealth).where(ProviderHealth.provider == "steadfast"))
     # The key reads but Steadfast refuses creates: not healthy, re-checked or not.
     for meta in (
         {"status_reason": "CREATE_NOT_PERMITTED"},

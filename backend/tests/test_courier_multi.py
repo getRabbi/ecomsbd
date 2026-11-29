@@ -247,11 +247,15 @@ def test_a_courier_needing_a_store_says_so_in_its_declaration() -> None:
 class _FakeHealth:
     """Provider health, without a database."""
 
-    def __init__(self, *, allows: bool = True) -> None:
+    def __init__(self, *, allows: bool = True, keyless: bool = False) -> None:
         self._allows = allows
+        self._keyless = keyless
 
     async def allows(self, provider: str, *, capability: str = "*", tenant_id=None) -> bool:
         return self._allows
+
+    async def needs_reconnect(self, provider: str, *, capability: str = "*", tenant_id) -> bool:
+        return self._keyless
 
 
 class _FakeAccount:
@@ -384,6 +388,18 @@ async def test_an_open_breaker_withholds_a_courier_that_is_otherwise_ready() -> 
 
     assert not rows["steadfast"].bookable  # type: ignore[attr-defined]
     assert rows["steadfast"].reason is BookableReason.PROVIDER_UNAVAILABLE  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_a_breaker_opened_by_this_shops_refused_key_says_reconnect() -> None:
+    """Not "try again shortly": the shop's own key was refused on a create."""
+    from app.couriers.accounts import BookableReason
+
+    service = _service([_FakeAccount("steadfast")], healthy=False)
+    service._health = _FakeHealth(allows=False, keyless=True)  # type: ignore[attr-defined]
+    rows = _by_provider(await service.bookable_couriers())
+
+    assert rows["steadfast"].reason is BookableReason.NEEDS_RECONNECT  # type: ignore[attr-defined]
 
 
 @pytest.mark.asyncio

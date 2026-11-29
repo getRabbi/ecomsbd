@@ -632,6 +632,105 @@ async def test_a_bulk_refusal_stops_sending_the_rest_of_the_selection(
     assert len(transport.calls_to("GET", "/get_balance")) == balance_calls + 1
 
 
+# ------------------------------------------ whose problem is it (health) ----
+
+
+async def _health_row(db, scope: str) -> Any:
+    from app.common.provider_health import ProviderHealth
+
+    return await db.scalar(
+        sa.select(ProviderHealth).where(
+            ProviderHealth.provider == "steadfast",
+            ProviderHealth.capability == "create_single",
+            ProviderHealth.scope_key == scope,
+        )
+    )
+
+
+async def _platform_auth_failures(db) -> int:
+    row = await _health_row(db, "*")
+    return int(row.auth_failure_count) if row is not None else 0
+
+
+async def test_a_refused_key_is_this_shops_problem_not_everyones(
+    client, shop, db, booking, transport
+) -> None:
+    """One seller's bad key used to mark Steadfast NEEDS_RECONNECT for every shop."""
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", status_code=401, body=UNAUTHENTICATED)
+    platform_before = await _platform_auth_failures(db)
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    assert report.items[0].error_code == "INVALID_COURIER_CREDENTIALS"
+    own = await _health_row(db, shop["tenant_id"])
+    assert own is not None and own.state == "NEEDS_RECONNECT"
+    assert own.breaker_state == "OPEN"
+    platform = await _health_row(db, "*")
+    assert await _platform_auth_failures(db) == platform_before
+    assert platform is None or platform.state != "NEEDS_RECONNECT"
+
+    # This shop's next booking says "reconnect", not "try again shortly", and
+    # sends nothing.
+    creates = len(transport.calls_to("POST", "/create_order"))
+    with pytest.raises(ConflictError) as refused:
+        await booking.book(uuid.UUID(order["id"]))
+    assert str(refused.value.code) == "COURIER_ACCOUNT_NEEDS_RECONNECT"
+    assert "rejected the API key" in str(refused.value)
+    assert len(transport.calls_to("POST", "/create_order")) == creates
+    bookable = {row.provider: row for row in await booking._accounts.bookable_couriers()}
+    assert str(bookable["steadfast"].reason) == "NEEDS_RECONNECT"
+
+    # A key that reads (Check again / reconnect) heals the shop at once.
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    await booking._accounts.test_connection("steadfast", seller_check=True)
+    assert own.state == "HEALTHY" and own.breaker_state == "CLOSED"
+    transport.enqueue("POST", "/create_order", body=bodies.create_ok(invoice=order["order_number"]))
+    assert (await booking.book(uuid.UUID(order["id"]))).booked == 1
+
+
+async def test_an_address_refusal_does_not_count_against_the_courier(
+    client, shop, db, booking, transport
+) -> None:
+    order = await _order(client, shop)
+    transport.enqueue(
+        "POST", "/create_order", status_code=422, body=bodies.CREATE_VALIDATION_FAILURE
+    )
+    platform = await _health_row(db, "*")
+    streak = platform.consecutive_failures if platform is not None else 0
+    errors = platform.error_count if platform is not None else 0
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    assert report.failed == 1
+    platform = await _health_row(db, "*")
+    assert (platform.consecutive_failures if platform is not None else 0) == streak
+    assert (platform.error_count if platform is not None else 0) == errors
+    assert await _health_row(db, shop["tenant_id"]) is None
+
+
+async def test_a_mistyped_key_in_the_connect_form_marks_nothing(db, accounts, transport) -> None:
+    from app.common.provider_health import ProviderHealth
+    from app.core.errors import ValidationError
+
+    async def auth_failures() -> int:
+        total = await db.scalar(
+            sa.select(sa.func.coalesce(sa.func.sum(ProviderHealth.auth_failure_count), 0)).where(
+                ProviderHealth.provider == "steadfast"
+            )
+        )
+        return int(total or 0)
+
+    before = await auth_failures()
+    transport.enqueue("GET", "/get_balance", status_code=401, body=UNAUTHENTICATED)
+    with pytest.raises(ValidationError):
+        await accounts.connect(
+            ConnectRequest(provider="steadfast", api_key="typo-key-0000", secret_key="typo-sec")
+        )
+    assert await auth_failures() == before
+
+
 # ---------------------------------------------------- ambiguous booking ----
 
 

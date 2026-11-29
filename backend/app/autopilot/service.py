@@ -145,9 +145,19 @@ async def _courier_problem(
             )
         )
     ).all()
-    bad = {str(HealthState.DOWN), str(HealthState.NEEDS_RECONNECT)}
-    if any(row.state in bad or not row.allows_request() for row in health):
-        return "UNHEALTHY"
+    # This shop's rows: down, or its own key refused. The platform row: only
+    # the courier being down for everyone. A NEEDS_RECONNECT there is some
+    # other shop's key (older builds wrote it there) and is not this shop's.
+    shop_bad = {str(HealthState.DOWN), str(HealthState.NEEDS_RECONNECT)}
+    platform = scope_key_for(None)
+    for row in health:
+        if row.scope_key == platform:
+            if row.state == str(HealthState.DOWN) or (
+                row.state != str(HealthState.NEEDS_RECONNECT) and not row.allows_request()
+            ):
+                return "UNHEALTHY"
+        elif row.state in shop_bad or not row.allows_request():
+            return "UNHEALTHY"
     return None
 
 

@@ -297,7 +297,7 @@ class CourierBookingService:
             )
 
         (result,) = await self._explain_auth_failures(adapter, credentials, [result])
-        await self._record_health(provider, result, started)
+        await self._record_health(provider, result, started, tenant_id=account.tenant_id)
         item = await self._apply(prepared, result, provider=provider, account=account)
         await self._settle_account_reason(account, [item])
         return BookingReport(provider=provider, items=[item])
@@ -433,7 +433,7 @@ class CourierBookingService:
             results = await self._explain_auth_failures(adapter, credentials, results)
             chunk_items: list[ItemBookingReport] = []
             for prepared, result in zip(chunk, results, strict=True):
-                await self._record_health(provider, result, started)
+                await self._record_health(provider, result, started, tenant_id=account.tenant_id)
                 chunk_items.append(
                     await self._apply(prepared, result, provider=provider, account=account)
                 )
@@ -955,6 +955,20 @@ class CourierBookingService:
         if not await self._health.allows(
             provider, capability=str(Capability.CREATE_SINGLE), tenant_id=account.tenant_id
         ):
+            if await self._health.needs_reconnect(
+                provider, capability=str(Capability.CREATE_SINGLE), tenant_id=account.tenant_id
+            ):
+                # This shop's key was just refused on a create. The fix is the
+                # key, not waiting: say so instead of "try again shortly".
+                english, bangla = seller_booking_message(
+                    str(ErrorCode.INVALID_COURIER_CREDENTIALS), provider
+                ) or (None, None)
+                raise ConflictError(
+                    english,
+                    code=ErrorCode.COURIER_ACCOUNT_NEEDS_RECONNECT,
+                    message_bn=bangla,
+                    details={"provider": provider},
+                )
             # The breaker is open. Refusing here is safer than sending into a
             # provider we already know is failing: every attempt that fails
             # ambiguously is another parcel nobody can account for.
@@ -1170,22 +1184,62 @@ class CourierBookingService:
             correlation_id=correlation_id,
         )
 
-    async def _record_health(self, provider: str, result: BookingResult, started: datetime) -> None:
+    async def _record_health(
+        self, provider: str, result: BookingResult, started: datetime, *, tenant_id: uuid.UUID
+    ) -> None:
+        """Record what one create says about the courier, on the right row.
+
+        A bad key, or a refusal about this order or this account, is the shop's
+        own problem: it goes on the shop's row or nowhere, never on the
+        platform row that every shop's Autopilot reads (one seller's revoked
+        key used to mark the courier "needs reconnect" for everybody). Only
+        what says the courier itself is failing (no answer, rate limits,
+        unreadable replies) counts on the platform row.
+        """
         latency_ms = int((utc_now() - started).total_seconds() * 1000)
         capability = str(Capability.CREATE_SINGLE)
         if result.outcome is BookingOutcome.BOOKED:
             await self._health.record_success(
                 ProviderKind.COURIER, provider, capability=capability, latency_ms=latency_ms
             )
-        else:
+            # The key works: any key problem this shop had is over.
+            await self._health.heal_account(provider, tenant_id=tenant_id)
+            return
+        if result.outcome is BookingOutcome.FAILED and result.error_code == str(
+            ErrorCode.INVALID_COURIER_CREDENTIALS
+        ):
             await self._health.record_failure(
                 ProviderKind.COURIER,
                 provider,
                 capability=capability,
+                tenant_id=tenant_id,
                 error_code=result.error_code,
                 latency_ms=latency_ms,
-                is_auth_failure=result.error_code == str(ErrorCode.INVALID_COURIER_CREDENTIALS),
+                is_auth_failure=True,
             )
+            return
+        if result.outcome is BookingOutcome.FAILED and result.error_code in _ANSWERED_REFUSALS:
+            # The courier answered and refused this parcel (an address, the
+            # order's data, the account's API permission). It is up; this
+            # says nothing about it for anyone else.
+            return
+        await self._health.record_failure(
+            ProviderKind.COURIER,
+            provider,
+            capability=capability,
+            error_code=result.error_code,
+            latency_ms=latency_ms,
+        )
+
+
+#: Refusals in which the courier answered about this one parcel or account.
+_ANSWERED_REFUSALS: frozenset[str | None] = frozenset(
+    {
+        str(ErrorCode.VALIDATION_ERROR),
+        str(ErrorCode.ADDRESS_REJECTED),
+        str(ErrorCode.COURIER_CREATE_REFUSED),
+    }
+)
 
 
 def seller_booking_message(code: str | None, provider: str) -> tuple[str, str] | None:

@@ -257,6 +257,9 @@ class CourierAccountService:
                 secondary=cleaned.secret_key,
                 config=cleaned.config,
             ),
+            # A key still being typed: refusing it says nothing about health.
+            tenant_id=current_context().tenant_id,
+            stored=False,
         )
 
         if outcome.result is CredentialValidation.INVALID:
@@ -394,7 +397,9 @@ class CourierAccountService:
             raise NotFoundError("No courier account is connected for that provider")
 
         adapter = self._require_adapter(provider)
-        outcome = await self._validate_with(adapter, self.credentials_for(account))
+        outcome = await self._validate_with(
+            adapter, self.credentials_for(account), tenant_id=account.tenant_id, stored=True
+        )
         await self.record_validation(account, outcome)
         if (
             seller_check
@@ -492,8 +497,23 @@ class CourierAccountService:
                 extra={"provider": account.provider, "error": type(exc).__name__},
             )
 
-    async def _validate_with(self, adapter: CourierAdapter, credentials: Any) -> ValidationOutcome:
-        """Ask the provider, and classify the answer into four outcomes."""
+    async def _validate_with(
+        self,
+        adapter: CourierAdapter,
+        credentials: Any,
+        *,
+        tenant_id: uuid.UUID | None,
+        stored: bool,
+    ) -> ValidationOutcome:
+        """Ask the provider, and classify the answer into four outcomes.
+
+        Health is written where the answer belongs. A refused **saved** key is
+        this shop's problem and goes on its own row (``stored``); a key a seller
+        is still typing into the connect form goes nowhere. Neither ever lands
+        on the platform row, which every shop's Autopilot reads. A key that
+        reads clears this shop's key problems. Only "no answer" counts against
+        the courier for everyone.
+        """
         started = utc_now()
         try:
             result: ValidationResult = await adapter.validate_credentials(credentials)
@@ -528,6 +548,8 @@ class CourierAccountService:
                 adapter.provider,
                 capability=str(Capability.CREDENTIAL_VALIDATION),
             )
+            if tenant_id is not None:
+                await self._health.heal_account(adapter.provider, tenant_id=tenant_id)
             return ValidationOutcome(
                 result=CredentialValidation.VALID,
                 message=result.message or "Connected.",
@@ -542,13 +564,22 @@ class CourierAccountService:
         # an account, and deriving it from prose would make a wording change
         # start disconnecting sellers.
         rejected = result.rejected
-        await self._health.record_failure(
-            ProviderKind.COURIER,
-            adapter.provider,
-            capability=str(Capability.CREDENTIAL_VALIDATION),
-            error_code="INVALID_CREDENTIALS" if rejected else "PROVIDER_UNAVAILABLE",
-            is_auth_failure=rejected,
-        )
+        if not rejected:
+            await self._health.record_failure(
+                ProviderKind.COURIER,
+                adapter.provider,
+                capability=str(Capability.CREDENTIAL_VALIDATION),
+                error_code="PROVIDER_UNAVAILABLE",
+            )
+        elif stored and tenant_id is not None:
+            await self._health.record_failure(
+                ProviderKind.COURIER,
+                adapter.provider,
+                capability=str(Capability.CREDENTIAL_VALIDATION),
+                tenant_id=tenant_id,
+                error_code="INVALID_CREDENTIALS",
+                is_auth_failure=True,
+            )
         return ValidationOutcome(
             result=(
                 CredentialValidation.INVALID
@@ -663,7 +694,22 @@ class CourierAccountService:
                 capability=str(Capability.CREATE_SINGLE),
                 tenant_id=account.tenant_id,
             ):
-                results.append(_no(reason=BookableReason.PROVIDER_UNAVAILABLE))
+                # This shop's key was refused on a create: "reconnect", not
+                # "try again shortly".
+                keyless = await self._health.needs_reconnect(
+                    provider,
+                    capability=str(Capability.CREATE_SINGLE),
+                    tenant_id=account.tenant_id,
+                )
+                results.append(
+                    _no(
+                        reason=(
+                            BookableReason.NEEDS_RECONNECT
+                            if keyless
+                            else BookableReason.PROVIDER_UNAVAILABLE
+                        )
+                    )
+                )
                 continue
 
             results.append(
