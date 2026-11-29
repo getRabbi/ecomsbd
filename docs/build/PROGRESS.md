@@ -1,6 +1,15 @@
 # V4 build ledger
 Spec: docs/V4_MASTER_BUILD_SPEC.md · Started: 2026-11-17 · Branch: v4/phase-0
 
+## Launch run 18 summary (2026-11-29, autonomous; ledger `launch/run-18`)
+- **A merges (merge commits, CI green):** PR #68 foreground push 01:42 (`838b74f`), PR #69 run 17 ledger 01:43 (`7426b33`, docs, `[skip ci]`), PR #70 shop contact routing 12:06 (`cf94834`, build `alleged-apparel-3353`). #70 first conflicted with #69 in LAUNCH_STATUS (both lines kept), then CI failed 2 tests: the new `INBOUND_CALL_ROUTED` rule had no sample in `test_every_smart_kind_renders_in_both_languages` → fixed on the PR (`f24e35c`; targeted 216 passed). Rollout 0 non-200; watch 12:09–12:19 PASS (20/20 ready 200, 0 api/worker errors, 0 5xx). The laptop slept ~02:30–12:05 BDT; nothing ran in between.
+- **Web:** `97b72ac0-f034-4afc-9072-74e9458e4d40` 12:20 (main `cf94834`, rollback `6374a9f0-…`), then after PR #71 `07be2fef-d879-471d-bdf6-b5cd0895c745` 13:51 (main `a7d8ec0`, rollback `97b72ac0-…`). Both 10-min web watches PASS (110/110 each).
+- **B flags, test shop only:** `sms_call_line_enabled` + `callback_sms_enabled` ON 12:27 (repairs `01a225ff-58a7-…`, `01a225ff-65ab-…`), `voice_routing_enabled` stays off; customer contact number = the operator's test phone (source SHOP). Global flags unchanged (snapshot before/after).
+- **C live web walk** (Playwright, production, EN + BN × 1366 + 360 px, write guard: only parse / create / edit order, chat-draft confirm, pairing code, disconnect, `/c/` answer; 0 writes blocked; screenshots + JSON `qa-output/web-18/`): steps 1–10 PASS after PR #71. Step 7: order `CP-20261129-0006` with confirmation REQUEST → SELLER_REVIEW (HIGH_RISK) in the call queue (API; the web has no queue / "Confirm & call", phone only) → "Dhoreni" (`mark_no_answer`, outside quiet hours, so quiet hours were not touched) → link SMS SENT 12:40, 1 segment, Call line present (operator's copy) → `/c/<token>` GET changed nothing (SMS_LINK_SENT before and after) → "Yes, confirm" → CONFIRMED (method SMS_LINK, order CONFIRMED); re-opening shows "already confirmed".
+- **D bugs fixed (PR #71, `a7d8ec0`, build `pleasant-joy-3844`):** quick-order page (the extension's) saved orders with a ৳0 item and ৳0 delivery while COD held catalogue + zone charge (`draftPrefill` missed `item.match.unit_price_paisa` + `delivery_fee_paisa`); workspace `<html lang>` stayed `en` in Bangla. Re-run steps 1 + 3 in all four combinations PASS.
+- **Left (recorded, not fixed):** Home hides the Autopilot card while Autopilot is unavailable (403 FEATURE_DISABLED, by design; no reasons on Home) and Settings → Autopilot shows "not available yet" without the checklist; Team shows raw permission codes (`order.write`, …) in EN and BN; web Orders → Paste adds no zone charge (seller types it); a 403 `/autopilot` console line on every Home load.
+- **E:** all 21 LAUNCH TEST orders cancelled (20 from this run + `CP-20261126-0006` from run 16), 0 booked; 4 test extension pairings disconnected.
+
 ## Launch run 17 summary (2026-11-29, operator decisions; ledger `launch/run-17`)
 - **PR #67 merged 00:15** (`05b34c8`: Firebase Admin key files ignored everywhere + one-line chat messages parsed field by field), live on api + worker, ready 200.
 - **Runs 15–16 written up:** new FCM key since 11-26 ~14:50, pushes SENT; PR #66 (R8 / Room fix, 3.1.0+314); AAB +313 = do not upload (crashes on start).
@@ -359,6 +368,18 @@ Run 14 (2026-11-26), first:
 - [x] Flaky test (seen on PR #50 CI, 2026-11-25, PostgreSQL run) — fixed on `fix/smart-alerts-uuid-flake`: ids are taken out before the leak check, the account id now always contains `abc123` / `9876` / `401` (random tail), and `Unauthorized` / `api key` are checked too. Was: `tests/test_smart_alerts.py::TestOtherDetectors::test_courier_account_alert_names_the_provider_and_clears` asserts the strings `9876` / `abc123` / `401` are absent from the alert, but the alert carries a random UUIDv7 that can contain `401` (`…-7401-…`). Fix by asserting on the message fields without the ids (stricter, not weaker); the failed job was re-run.
 - [ ] Web advisories left (2026-11-24): 3 moderate, all `glob` 13 / `minimatch` inside `@opennextjs/cloudflare`'s build CLI, not the Worker. Update when an OpenNext release allows `glob` ≥ 14.0.2.
 - [x] Perf test decision (2026-11-18): keep every budget; tag `perf`, run alone in CI with `--concurrency=1`. Done.
+
+## Launch log (run 18, production changes; rows written after the run from the session notes)
+| time BDT | change | scope | check | result | rollback |
+|---|---|---|---|---|---|
+| 11-29 01:42 | A1 merge PR #68 (foreground push + token dropped on FCM 404; CI green) → CD rolls api + worker | API + worker | ready 200, deployedSHA | OK: api + worker `838b74f`, ready 200 (`a48001`, db + redis ok) | revert PR #68 |
+| 11-29 01:43 | A2 merge PR #69 (run 17 ledger, docs only, `[skip ci]` by design) | docs | — | OK `7426b33` | — |
+| 11-29 12:06 | A3 merge PR #70 (shop contact routing, 3 flags default off; CI green after `f24e35c`) | API + worker | rollout samples, 10-min watch | OK: build `alleged-apparel-3353`, api + worker `cf94834` at 12:08:34, 0/16 non-200; watch 12:09–12:19 PASS (20/20, 0 errors, 0 5xx) | revert PR #70 |
+| 11-29 12:20 | A4 web deploy from `git archive cf94834` (run 14 build folder, no env files) | Cloudflare Worker `ecomsbd-web` | 10-min web watch (11 URLs/min) | OK: `97b72ac0-f034-4afc-9072-74e9458e4d40`; 110/110 200 | `npx wrangler rollback 6374a9f0-ee35-4605-9b28-651efd8db9c8` |
+| 11-29 12:27 | B `sms_call_line_enabled` + `callback_sms_enabled` ON for the test shop (`01a20eed-48b1-…`) via `disable_provider_capability` repair; `PATCH /v1/shop/customer-contact` = operator's test phone | test shop | flags global vs shop snapshot | OK: shop diff = these two; global unchanged; contact source SHOP | repair `enabled: false` with the test shop's `tenant_id` |
+| 11-29 12:40 | C7 LAUNCH TEST order `CP-20261129-0006` (confirmation REQUEST) → `mark_no_answer` → one confirm-link SMS to the operator's test phone (outside quiet hours) | test shop | worker log outcome, `/c/` GET then Confirm | OK: SENT, 1 segment, Call line present; GET no change; Confirm → CONFIRMED (SMS_LINK) 13:13 | — (cancelled in E) |
+| 11-29 13:47 | D merge PR #71 (web: quick-order price + zone charge, html lang; CI green) | API + worker (CD) + web | rollout, re-run steps 1 + 3 ×4 | OK: build `pleasant-joy-3844`, `a7d8ec0`, 0/16 non-200; web `07be2fef-d879-471d-bdf6-b5cd0895c745` 13:51, watch 110/110; re-run 12/12 PASS | `npx wrangler rollback 97b72ac0-f034-4afc-9072-74e9458e4d40`; revert PR #71 |
+| 11-29 14:05 | E cancel every LAUNCH TEST order (seller API, reason "LAUNCH TEST run 18 clean-up") | test shop | re-list | OK: 21 → CANCELLED, 0 open, 0 consignments | none needed (test data) |
 
 ## Launch log (run 17, production changes; one row per change, written before the change)
 | time BDT | change | scope | check | result | rollback |
