@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 
-import { LIVE_COURIERS, bookingCouriers, courierName, defaultCourierOptions, verifiedCapabilities } from '../lib/couriers.ts';
+import { LIVE_COURIERS, bookingCouriers, bookingItemMessage, courierName, defaultCourierOptions, verifiedCapabilities } from '../lib/couriers.ts';
 import { activeHref, NAV, QUICK_ACTIONS, allowed } from '../lib/nav.ts';
 import { STATUS_MOVES, isEditable, newClientId, paisaToTaka, pastePrefill, takaToPaisa } from '../lib/orders.ts';
 import { opsBn, opsEn } from '../lib/ops-strings.ts';
@@ -139,4 +139,17 @@ test('a paste is prefilled like a chat draft: catalogue price + zone charge, a s
   const older = pastePrefill(parsed({ cod_amount_paisa: 120000, items: [{ name: 'X', quantity: 1, size: null, color: null, unit_price_paisa: 120000 }] }), 'text');
   assert.equal(older.cod_amount_paisa, 120000, 'an API without pricing works as before');
   assert.equal(older.delivery_fee_paisa, null);
+});
+
+test('a failed booking line uses the server Bangla copy in Bangla', () => {
+  const item = {
+    order_id: 'o', consignment_id: 'c', merchant_reference: 'CP-1', outcome: 'NOT_BOOKED', tracking_code: null,
+    error_code: 'COURIER_CREATE_REFUSED',
+    message: 'Steadfast accepts your API key but refused to create this parcel. Nothing was booked.',
+    message_bn: 'আপনার API key Steadfast গ্রহণ করে, কিন্তু এই পার্সেল তৈরি করতে দেয়নি। কিছুই বুক হয়নি।',
+  };
+  assert.equal(bookingItemMessage(item, 'bn'), item.message_bn);
+  assert.equal(bookingItemMessage(item, 'en'), item.message);
+  assert.equal(bookingItemMessage({ ...item, message_bn: null }, 'bn'), item.message, 'no Bangla copy: the message');
+  assert.equal(bookingItemMessage({ ...item, message: null, message_bn: undefined }, 'en'), 'COURIER_CREATE_REFUSED');
 });

@@ -20,6 +20,7 @@ import '../couriers/courier_compare_screen.dart';
 import '../products/inventory_sheets.dart';
 import '../risk/external_risk_card.dart';
 import '../risk/risk_review_sheet.dart';
+import '../settings/courier_accounts_screen.dart';
 import '../shared/data_state.dart';
 import 'courier_booking_sheet.dart';
 import 'dispatch_sheet.dart';
@@ -681,6 +682,10 @@ class _SendItSection extends ConsumerWidget {
               ? context.tr('od.sendItSub')
               : context.tr('od.manualMode'),
         ),
+        if (order.bookingRefusedByCourier) ...<Widget>[
+          _CreateRefusedCard(order: order, busy: busy),
+          const SizedBox(height: EcomsbdSpacing.sm),
+        ],
         if (courierReady) ...<Widget>[
           OutlinedButton.icon(
             onPressed: busy
@@ -789,6 +794,78 @@ class _SendItSection extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "Booking hoyni — courier permission": the courier accepts the key but
+/// refused this parcel. "Book again" waits until the seller pressed Check
+/// again (or reconnected) for that courier; nothing is retried on its own.
+class _CreateRefusedCard extends ConsumerWidget {
+  const _CreateRefusedCard({required this.order, required this.busy});
+
+  final SellerOrder order;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final allowed = order.bookAgainAllowed;
+    return Container(
+      key: const ValueKey('od.createRefused'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(EcomsbdSpacing.sm),
+      decoration: BoxDecoration(
+        color: Tone.bad.surface,
+        borderRadius: BorderRadius.circular(EcomsbdRadii.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(context.tr('od.createRefusedTitle'), style: EcomsbdType.label),
+          if (!allowed) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              context.tr('od.bookAgainWait'),
+              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+            ),
+          ],
+          const SizedBox(height: EcomsbdSpacing.xs),
+          Wrap(
+            spacing: EcomsbdSpacing.xs,
+            runSpacing: EcomsbdSpacing.xs,
+            children: <Widget>[
+              FilledButton(
+                key: const ValueKey('od.bookAgain'),
+                onPressed: busy || !allowed
+                    ? null
+                    : () async {
+                        final result = await CourierBookingSheet.show(
+                          context,
+                          order: order,
+                          provider: order.courierProvider,
+                        );
+                        if (result != null) {
+                          ref.invalidate(orderProvider(order.id));
+                        }
+                      },
+                child: Text(context.tr('od.bookAgain')),
+              ),
+              OutlinedButton(
+                key: const ValueKey('od.courierSettings'),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CourierAccountsScreen(),
+                    ),
+                  );
+                  ref.invalidate(orderProvider(order.id));
+                },
+                child: Text(context.tr('book.courierSettings')),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

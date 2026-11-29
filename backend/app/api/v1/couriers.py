@@ -145,6 +145,20 @@ class CourierAccountResponse(BaseModel):
     config: dict[str, Any] = Field(default_factory=dict)
     #: Whether a webhook secret is stored for this account. Never the secret.
     webhook_configured: bool = False
+    #: Why a connected account still cannot book: ``CREATE_NOT_PERMITTED`` when
+    #: the key reads but the courier refuses to create parcels. ``None`` when
+    #: nothing is wrong.
+    status_reason: str | None = None
+    status_reason_since: str | None = None
+    #: False until the seller reconnects or presses Check again after the
+    #: latest refusal; the order screen's "Book again" waits on it.
+    book_again_allowed: bool = True
+    #: Seller copy for the reason (EN + BN), and one line on where that
+    #: courier keeps the API setting in its own panel.
+    status_reason_message: str | None = None
+    status_reason_message_bn: str | None = None
+    panel_hint: str | None = None
+    panel_hint_bn: str | None = None
 
 
 class ConnectionTestResponse(BaseModel):
@@ -448,7 +462,7 @@ async def test_account(
     Uses the safest documented read the provider offers — for Steadfast,
     ``GET /get_balance``. No parcel is created to test a key.
     """
-    outcome = await accounts.test_connection(provider)
+    outcome = await accounts.test_connection(provider, seller_check=True)
     account = await accounts.for_provider(provider)
     return ConnectionTestResponse(
         result=str(outcome.result),
@@ -556,6 +570,8 @@ class BookingItemResponse(BaseModel):
     tracking_code: str | None = None
     error_code: str | None = None
     message: str | None = None
+    #: Bangla copy of ``message`` where ecomsbd has seller copy for the code.
+    message_bn: str | None = None
 
 
 class BookingReportResponse(BaseModel):

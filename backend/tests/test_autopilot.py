@@ -343,6 +343,25 @@ async def test_the_checklist_shows_each_condition_and_turning_on_needs_all_of_th
     assert courier(await _status(client, shop))["detail"]["problem"] == "UNHEALTHY"
     async with system_session("test: courier back") as db:
         await db.execute(sa.delete(ProviderHealth).where(ProviderHealth.provider == "steadfast"))
+    # The key reads but Steadfast refuses creates: not healthy, re-checked or not.
+    for meta in (
+        {"status_reason": "CREATE_NOT_PERMITTED"},
+        {
+            "status_reason": "CREATE_NOT_PERMITTED",
+            "status_reason_rechecked_at": "2026-11-29T10:00:00+00:00",
+        },
+    ):
+        async with system_session("test: courier refuses creates") as db:
+            account = await db.scalar(
+                sa.select(CourierAccount).where(CourierAccount.tenant_id == _tenant(shop))
+            )
+            account.metadata_json = meta
+        assert courier(await _status(client, shop))["detail"]["problem"] == "CREATE_NOT_PERMITTED"
+    async with system_session("test: courier creates again") as db:
+        account = await db.scalar(
+            sa.select(CourierAccount).where(CourierAccount.tenant_id == _tenant(shop))
+        )
+        account.metadata_json = {}
 
     await _confirmed(client, shop, autopilot.MIN_CONFIRMED_ORDERS - 1)
     status = await _status(client, shop)

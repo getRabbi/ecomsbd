@@ -411,6 +411,9 @@ class SellerOrder {
     this.consignmentId,
     this.consignmentStatus,
     this.returnPendingUnits = 0,
+    this.courierProvider,
+    this.bookingErrorCode,
+    this.bookAgainAllowed = true,
   });
 
   factory SellerOrder.fromJson(Map<String, dynamic> json) => SellerOrder(
@@ -444,6 +447,9 @@ class SellerOrder {
     consignmentId: json['consignment_id'] as String?,
     consignmentStatus: json['consignment_status'] as String?,
     returnPendingUnits: json['return_pending_units'] as int? ?? 0,
+    courierProvider: json['courier_provider'] as String?,
+    bookingErrorCode: json['booking_error_code'] as String?,
+    bookAgainAllowed: json['book_again_allowed'] as bool? ?? true,
   );
 
   final String id;
@@ -475,6 +481,20 @@ class SellerOrder {
   /// Returned units nobody has restocked or written off yet. A courier saying
   /// "returned" never puts stock back by itself; the seller does.
   final int returnPendingUnits;
+
+  /// The courier of the newest parcel (detail reads only).
+  final String? courierProvider;
+
+  /// Why the newest parcel is NOT_BOOKED (`COURIER_CREATE_REFUSED`: the
+  /// courier accepts the key but refused to create it). Detail reads only.
+  final String? bookingErrorCode;
+
+  /// False until the seller presses Check again (or reconnects) for that
+  /// courier; "Book again" waits on it.
+  final bool bookAgainAllowed;
+
+  bool get bookingRefusedByCourier =>
+      bookingErrorCode == 'COURIER_CREATE_REFUSED';
 
   /// Placeholders until the engines that produce them exist. The server sends
   /// these explicitly so the UI shows "Not booked" / "Not checked" / "Pending"

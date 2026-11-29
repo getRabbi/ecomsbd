@@ -11,6 +11,7 @@ import '../../data/money/money_providers.dart';
 import '../../design/components/badges.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../settings/courier_accounts_screen.dart';
 
 /// Book several orders at once.
 ///
@@ -192,6 +193,8 @@ class _BulkBookingSheetState extends ConsumerState<BulkBookingSheet> {
             _error!.displayMessage,
             style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
           ),
+          if (needsCourierSettings(_error!.code))
+            const _CourierSettingsButton(),
         ],
         const SizedBox(height: EcomsbdSpacing.md),
         Row(
@@ -271,6 +274,8 @@ class _BulkBookingSheetState extends ConsumerState<BulkBookingSheet> {
                 _ResultRow(item: report.items[index]),
           ),
         ),
+        if (report.items.any((item) => needsCourierSettings(item.errorCode)))
+          const _CourierSettingsButton(),
         const SizedBox(height: EcomsbdSpacing.sm),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(report),
@@ -278,6 +283,31 @@ class _BulkBookingSheetState extends ConsumerState<BulkBookingSheet> {
           child: Text(context.tr('common.done')),
         ),
       ],
+    );
+  }
+}
+
+/// A refused key, or a courier that refuses creates: the fix is in settings.
+class _CourierSettingsButton extends StatelessWidget {
+  const _CourierSettingsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: EcomsbdSpacing.sm),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const Key('booking-courier-settings'),
+          icon: const Icon(Icons.settings_outlined, size: 18),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const CourierAccountsScreen(),
+            ),
+          ),
+          label: Text(context.tr('book.courierSettings')),
+        ),
+      ),
     );
   }
 }
@@ -317,9 +347,9 @@ class _ResultRow extends StatelessWidget {
                       color: EcomsbdColors.muted2,
                     ),
                   )
-                else if (item.message != null)
+                else if (item.displayMessage != null)
                   Text(
-                    item.message!,
+                    item.displayMessage!,
                     style: EcomsbdType.caption.copyWith(
                       color: EcomsbdColors.muted,
                     ),

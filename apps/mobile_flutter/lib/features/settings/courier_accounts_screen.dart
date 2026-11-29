@@ -138,6 +138,7 @@ CourierConnection courierConnectionFor(
     }
     return switch (bookable.block) {
       BookableBlock.needsPickupStore ||
+      BookableBlock.createNotPermitted ||
       BookableBlock.providerUnavailable => CourierConnection.connected,
       BookableBlock.needsReconnect => CourierConnection.needsReconnect,
       BookableBlock.notConnected => CourierConnection.notConnected,
@@ -207,6 +208,64 @@ String maskedForDisplay(String masked) {
   return '••••••••$visible';
 }
 
+/// "Check again": re-reads the saved key (the courier's safe read, nothing is
+/// created). When it reads, one booking may go out again; the state clears
+/// itself once a booking lands.
+Future<void> checkCourierAgain(
+  BuildContext context,
+  WidgetRef ref,
+  String provider,
+) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final result = await ref
+        .read(courierRepositoryProvider)
+        .testConnection(provider);
+    messenger?.showSnackBar(SnackBar(content: Text(result.message)));
+  } on ApiError catch (error) {
+    messenger?.showSnackBar(SnackBar(content: Text(error.displayMessage)));
+  }
+  ref
+    ..invalidate(courierAccountsProvider)
+    ..invalidate(bookableCouriersProvider);
+}
+
+/// The courier refuses creates for this account: the server's words, and the
+/// one line on where that courier keeps its API setting.
+class _CreateRefusedNote extends StatelessWidget {
+  const _CreateRefusedNote({required this.account});
+
+  final CourierAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: ValueKey('ca.createRefusedNote.${account.provider}'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: EcomsbdSpacing.xs),
+      padding: const EdgeInsets.all(EcomsbdSpacing.sm),
+      decoration: BoxDecoration(
+        color: Tone.bad.surface,
+        borderRadius: BorderRadius.circular(EcomsbdRadii.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (account.statusReasonMessage != null)
+            Text(account.statusReasonMessage!, style: EcomsbdType.caption),
+          if (account.panelHint != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              account.panelHint!,
+              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Every courier ecomsbd knows about, as one row each.
 class _CourierList extends ConsumerWidget {
   const _CourierList({required this.viewOnly});
@@ -269,9 +328,50 @@ class _CourierList extends ConsumerWidget {
                       CourierAccountStatus.needsReconnect)
               info,
         ];
+        // Launch run 18: the key reads but the courier refuses creates. Not
+        // "reconnect": the seller fixes the courier panel and checks again.
+        final createRefused =
+            <({CourierProviderInfo info, CourierAccount? account})>[
+              for (final info in couriers)
+                if (viewOnly
+                    ? bookableCourierOf(bookable, info.provider)?.block ==
+                          BookableBlock.createNotPermitted
+                    : courierAccountOf(
+                            accounts.valueOrNull,
+                            info.provider,
+                          )?.createNotPermitted ??
+                          false)
+                  (
+                    info: info,
+                    account: courierAccountOf(
+                      accounts.valueOrNull,
+                      info.provider,
+                    ),
+                  ),
+            ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            for (final row in createRefused) ...<Widget>[
+              ProviderHealthBanner(
+                key: ValueKey('ca.createRefusedBanner.${row.info.provider}'),
+                tone: Tone.bad,
+                provider: context
+                    .tr('ca.createRefusedTitle')
+                    .replaceAll('{provider}', row.info.displayName),
+                detail: viewOnly
+                    ? context.tr('ca.checkAgainAskOwner')
+                    : <String>[
+                        row.account?.statusReasonMessage ?? '',
+                        row.account?.panelHint ?? '',
+                      ].where((line) => line.isNotEmpty).join(' '),
+                actionLabel: viewOnly ? null : context.tr('ca.checkAgain'),
+                onAction: viewOnly
+                    ? null
+                    : () => checkCourierAgain(context, ref, row.info.provider),
+              ),
+              const SizedBox(height: EcomsbdSpacing.md),
+            ],
             for (final info in toReconnect) ...<Widget>[
               ProviderHealthBanner(
                 key: ValueKey('ca.reconnectBanner.${info.provider}'),
@@ -367,12 +467,21 @@ class _CourierRow extends ConsumerWidget {
               Expanded(
                 child: Text(info.displayName, style: EcomsbdType.sectionTitle),
               ),
-              StatusChip(
-                label: connection.label(context),
-                tone: connection.tone,
-              ),
+              if (account?.createNotPermitted ?? false)
+                StatusChip(
+                  key: ValueKey('ca.createRefusedBadge.${info.provider}'),
+                  label: context.tr('ca.createRefusedBadge'),
+                  tone: Tone.bad,
+                )
+              else
+                StatusChip(
+                  label: connection.label(context),
+                  tone: connection.tone,
+                ),
             ],
           ),
+          if (!viewOnly && (account?.createNotPermitted ?? false))
+            _CreateRefusedNote(account: account!),
           // A sandbox account books nothing real, so it is never allowed to
           // pass for a live one at a glance.
           if (hasCredentials && (account?.sandbox ?? false))

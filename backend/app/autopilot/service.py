@@ -131,6 +131,12 @@ async def _courier_problem(
     ).all()
     if not any(account.is_usable for account in accounts):
         return "NOT_CONNECTED"
+    from app.couriers.create_refused import AccountReason, reason_of
+
+    if any(reason_of(account) == AccountReason.CREATE_NOT_PERMITTED for account in accounts):
+        # The key reads but the courier refuses creates (launch run 18): not
+        # healthy until a booking lands, so nothing is sent on its own.
+        return "CREATE_NOT_PERMITTED"
     health = (
         await db.scalars(
             sa.select(ProviderHealth).where(

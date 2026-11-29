@@ -1615,6 +1615,21 @@ const Map<String, String> _secEn = <String, String>{
       'These are missing an address, already have a parcel, or are finished. They are left exactly as they are.',
   'bulk.results': 'Booking results',
   'bookable.needsReconnect': 'Needs reconnecting in Settings',
+  'bookable.createNotPermitted':
+      'The courier refused the last parcel — press Check again in courier settings',
+  'ca.createRefusedBadge': 'Courier permission',
+  'ca.createRefusedTitle': '{provider} refuses to create parcels',
+  'ca.checkAgain': 'Check again',
+  'ca.checkAgainAskOwner':
+      'Ask the shop owner, or a teammate who manages couriers, to fix it in the courier panel and press Check again.',
+  'book.courierSettings': 'Courier settings',
+  'od.createRefusedTitle': 'Not booked — courier permission',
+  'od.bookAgain': 'Book again',
+  'od.bookAgainWait':
+      'Fix it in the courier panel first, then press Check again in courier settings.',
+  'today.createRefused': '{provider} refuses to create parcels',
+  'today.createRefusedDetail':
+      'Fix it in the courier panel, then press Check again',
   'bookable.needsStore': 'Choose a pickup store in Settings',
   'bookable.noContract': 'Not available yet',
   'bookable.notConnected': 'Not connected — connect it in Settings',
@@ -2457,6 +2472,21 @@ const Map<String, String> _secBn = <String, String>{
       'এগুলোর ঠিকানা নেই, অথবা আগেই পার্সেল হয়ে গেছে, বা শেষ হয়ে গেছে। এগুলো যেমন আছে তেমনই রাখা হলো।',
   'bulk.results': 'বুকিংয়ের ফল',
   'bookable.needsReconnect': 'সেটিংসে আবার যুক্ত করতে হবে',
+  'bookable.createNotPermitted':
+      'কুরিয়ার শেষ পার্সেলটি তৈরি করতে দেয়নি — কুরিয়ার সেটিংসে “আবার যাচাই করুন” চাপুন',
+  'ca.createRefusedBadge': 'কুরিয়ার অনুমতি',
+  'ca.createRefusedTitle': '{provider} পার্সেল তৈরি করতে দিচ্ছে না',
+  'ca.checkAgain': 'আবার যাচাই করুন',
+  'ca.checkAgainAskOwner':
+      'দোকানের মালিক বা কুরিয়ার সামলান এমন সহকর্মীকে কুরিয়ার প্যানেলে ঠিক করে “আবার যাচাই করুন” চাপতে বলুন।',
+  'book.courierSettings': 'কুরিয়ার সেটিংস',
+  'od.createRefusedTitle': 'বুকিং হয়নি — কুরিয়ার অনুমতি',
+  'od.bookAgain': 'আবার বুক করুন',
+  'od.bookAgainWait':
+      'আগে কুরিয়ার প্যানেলে ঠিক করুন, তারপর কুরিয়ার সেটিংসে “আবার যাচাই করুন” চাপুন।',
+  'today.createRefused': '{provider} পার্সেল তৈরি করতে দিচ্ছে না',
+  'today.createRefusedDetail':
+      'কুরিয়ার প্যানেলে ঠিক করুন, তারপর “আবার যাচাই করুন” চাপুন',
   'bookable.needsStore': 'সেটিংসে একটি পিকআপ স্টোর বাছুন',
   'bookable.noContract': 'এখনও পাওয়া যাচ্ছে না',
   'bookable.notConnected': 'যুক্ত নেই — সেটিংসে যুক্ত করুন',

@@ -9,7 +9,9 @@ import { codDiffers, codSetByHand, effectiveCod, orderTotalPaisa } from '@/lib/c
 import { courierHistoryChip, latestCourierHistory } from '@/lib/courier-history';
 import {
   bookableReasonKey,
+  bookingItemMessage,
   courierName,
+  needsCourierSettings,
   type BookableCourier,
   type BookingReport,
   type Quote,
@@ -78,6 +80,10 @@ interface OrderDetail {
   estimated_item_cost_paisa: number;
   consignment_id: string | null;
   consignment_status: string | null;
+  /** Why the newest parcel is NOT_BOOKED (`COURIER_CREATE_REFUSED`: courier permission). */
+  booking_error_code?: string | null;
+  /** False until the seller pressed Check again (or reconnected) under Couriers. */
+  book_again_allowed?: boolean;
   return_pending_units: number;
   review_hold?: { reason: string; at: string } | null;
 }
@@ -115,6 +121,8 @@ export function OrderPanel({
   const [cancelReason, setCancelReason] = useState('');
   const [editing, setEditing] = useState(false);
   const [labelSize, setLabelSize] = useState<LabelSize>('4x6');
+  // "Book again" after a courier-permission refusal re-opens booking on that courier.
+  const [rebook, setRebook] = useState(0);
   const [maskPhone, setMaskPhone] = useState(false);
 
   const data = order.data;
@@ -360,8 +368,21 @@ export function OrderPanel({
             />
           ) : null}
 
+          {unbooked && data.booking_error_code === 'COURIER_CREATE_REFUSED' ? (
+            <CreateRefusedNotice
+              allowed={data.book_again_allowed !== false}
+              canBook={bookable && can('order.book')}
+              onBookAgain={() => setRebook((count) => count + 1)}
+            />
+          ) : null}
+
           {bookable && can('order.book') ? (
-            <CourierBooking order={data} onBooked={() => { order.reload(); onChanged(); }} />
+            <CourierBooking
+              key={rebook}
+              order={data}
+              preselect={rebook > 0 ? data.courier_provider : null}
+              onBooked={() => { order.reload(); onChanged(); }}
+            />
           ) : null}
 
           {bookable && can('order.book') ? (
@@ -542,11 +563,12 @@ function EditDetails({ order, onSaved }: { order: OrderDetail; onSaved: () => vo
  * actually quotes (only where the provider's quote endpoint is verified), and
  * a booking. Nothing is estimated here; an unavailable quote says so.
  */
-function CourierBooking({ order, onBooked }: { order: OrderDetail; onBooked: () => void }) {
+function CourierBooking({ order, onBooked, preselect = null }: { order: OrderDetail; onBooked: () => void; preselect?: string | null }) {
   const { t, locale } = useSession();
   const couriers = useApi<BookableCourier[]>('/couriers/bookable');
   const [quotes, setQuotes] = useState<Record<string, Quote | string>>({});
-  const [chosen, setChosen] = useState('');
+  const [chosen, setChosen] = useState(preselect ?? '');
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [deliveryType, setDeliveryType] = useState('');
   const [areaId, setAreaId] = useState('');
   const [note, setNote] = useState('');
@@ -578,6 +600,7 @@ function CourierBooking({ order, onBooked }: { order: OrderDetail; onBooked: () 
     const area = areas.data?.find((row) => row.id === areaId);
     setBusy(true);
     setError(null);
+    setErrorCode(null);
     try {
       const result = await api.post<BookingReport>(
         `/couriers/orders/${order.id}/book`,
@@ -593,6 +616,7 @@ function CourierBooking({ order, onBooked }: { order: OrderDetail; onBooked: () 
       onBooked();
     } catch (caught) {
       setError(errorMessage(caught));
+      setErrorCode(caught instanceof ApiError ? caught.code : null);
     } finally {
       setBusy(false);
     }
@@ -687,6 +711,7 @@ function CourierBooking({ order, onBooked }: { order: OrderDetail; onBooked: () 
             </label>
           </div>
           {error ? <p className="formerror">{error}</p> : null}
+          {needsCourierSettings(errorCode) ? <CourierSettingsLink /> : null}
           <button type="submit" className="btn btn--primary btn--sm" disabled={busy}>
             {busy ? t('od.booking') : t('od.bookWith', { courier: selected.display_name })}
           </button>
@@ -700,7 +725,7 @@ function CourierBooking({ order, onBooked }: { order: OrderDetail; onBooked: () 
 
 /** A booking report in the provider's own counts — an ambiguous booking is neither success nor failure. */
 export function BookingOutcome({ report }: { report: BookingReport }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   return (
     <div className={`notice ${report.failed ? 'notice--warn' : 'notice--good'}`} style={{ display: 'block', marginTop: 10 }}>
       <strong>{t('od.bookReport', { booked: report.booked, ambiguous: report.ambiguous, failed: report.failed })}</strong>
@@ -710,9 +735,47 @@ export function BookingOutcome({ report }: { report: BookingReport }) {
         .slice(0, 20)
         .map((item) => (
           <p key={item.order_id} className="card__hint" style={{ margin: '2px 0' }}>
-            {item.merchant_reference}: {item.message ?? item.error_code ?? item.outcome}
+            {item.merchant_reference}: {bookingItemMessage(item, locale)}
           </p>
         ))}
+      {report.items.some((item) => needsCourierSettings(item.error_code)) ? <CourierSettingsLink /> : null}
+    </div>
+  );
+}
+
+/** The fix for a refused key or a courier that refuses creates is on the Couriers page. */
+function CourierSettingsLink() {
+  const { t } = useSession();
+  return (
+    <div className="toolbar" style={{ padding: '6px 0 0' }}>
+      <Link href="/couriers" className="btn btn--sm" data-testid="booking-courier-settings">
+        {t('cour.settings')}
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * "Not booked — courier permission": the courier accepts the key but refused
+ * this parcel. "Book again" waits until the seller pressed Check again (or
+ * reconnected) under Couriers; nothing is retried on its own.
+ */
+function CreateRefusedNotice({ allowed, canBook, onBookAgain }: { allowed: boolean; canBook: boolean; onBookAgain: () => void }) {
+  const { t } = useSession();
+  return (
+    <div className="notice notice--bad" role="alert" data-testid="booking-create-refused" style={{ display: 'block', margin: '10px 0' }}>
+      <strong>{t('od.createRefusedTitle')}</strong>
+      {!allowed ? <p className="card__hint" style={{ margin: '4px 0 0' }}>{t('od.bookAgainWait')}</p> : null}
+      <div className="toolbar" style={{ padding: '6px 0 0', flexWrap: 'wrap' }}>
+        {canBook ? (
+          <button type="button" className="btn btn--sm btn--primary" disabled={!allowed} onClick={onBookAgain}>
+            {t('od.bookAgain')}
+          </button>
+        ) : null}
+        <Link href="/couriers" className="btn btn--sm">
+          {t('cour.settings')}
+        </Link>
+      </div>
     </div>
   );
 }

@@ -44,6 +44,7 @@ __all__ = [
     "AlertLifecycle",
     "SmartAlerts",
     "courier_account_status_changed",
+    "courier_create_refused_changed",
     "last_moved_at",
     "stuck_parcel_clause",
 ]
@@ -304,6 +305,7 @@ class SmartAlerts:
             (NotificationKind.LOW_STOCK, self.low_stock),
             (NotificationKind.NEGATIVE_MARGIN, self.negative_margin),
             (NotificationKind.COURIER_ACCOUNT_PROBLEM, self.courier_accounts),
+            (NotificationKind.COURIER_CREATE_NOT_PERMITTED, self.courier_create_refused),
             (NotificationKind.RETURNED_NOT_RESTOCKED, self.returned_not_restocked),
             (NotificationKind.PURCHASE_ORDER_OVERDUE, self.purchase_orders_overdue),
             (NotificationKind.PARTIAL_RECEIPT_PENDING, self.partial_receipts_pending),
@@ -557,6 +559,26 @@ class SmartAlerts:
             )
         )
         return [_courier_account_condition(account_id, provider) for account_id, provider in rows]
+
+    async def courier_create_refused(self) -> list[AlertCondition]:
+        """Accounts whose key reads but whose courier refuses to create parcels.
+
+        Kept open, with one reminder a day at most, while the reason is set;
+        resolved once a booking for the account goes through.
+        """
+        from app.couriers.create_refused import AccountReason, reason_of
+        from app.couriers.models import CourierAccount, CourierAccountStatus
+
+        rows = await self._db.scalars(
+            sa.select(CourierAccount).where(
+                CourierAccount.status != str(CourierAccountStatus.DISCONNECTED)
+            )
+        )
+        return [
+            _create_refused_condition(account.id, account.provider)
+            for account in rows
+            if reason_of(account) == AccountReason.CREATE_NOT_PERMITTED
+        ]
 
     # -------------------------------------------------------- returns --
 
@@ -991,3 +1013,58 @@ async def courier_account_status_changed(
     return await lifecycle.sync(
         NotificationKind.COURIER_ACCOUNT_PROBLEM, conditions, scope=f"account:{account_id}"
     )
+
+
+#: At most one "courier refuses creates" push per account in this window.
+CREATE_REFUSED_PUSH_WINDOW = timedelta(hours=24)
+
+
+def _create_refused_condition(account_id: uuid.UUID, provider: str) -> AlertCondition:
+    """The create-refused alert for one account: the scan and the booking share it."""
+    return AlertCondition(
+        kind=NotificationKind.COURIER_CREATE_NOT_PERMITTED,
+        subject=f"account:{account_id}",
+        # Provider name only: never the provider's own words or an identifier.
+        params={"provider": provider},
+        magnitude=1,
+        entity_type="courier_account",
+        entity_id=account_id,
+    )
+
+
+async def courier_create_refused_changed(
+    session: AsyncSession,
+    *,
+    account_id: uuid.UUID,
+    provider: str,
+    refused: bool,
+    now: datetime | None = None,
+) -> int:
+    """Raise the alert when a create is refused with a working key; resolve it after.
+
+    ONE push per account per 24 hours: an open alert is not re-raised inside the
+    rule's one-day cooldown, and a refusal that returns within a day of an alert
+    that was already resolved re-opens that alert in the centre without a new
+    push. Returns how many alerts were new (0 or 1).
+    """
+    moment = now or utc_now()
+    kind = NotificationKind.COURIER_CREATE_NOT_PERMITTED
+    subject = f"account:{account_id}"
+    if refused:
+        latest = await session.scalar(
+            sa.select(Notification)
+            .where(Notification.kind == str(kind), Notification.subject_key == subject)
+            .order_by(Notification.created_at.desc())
+            .limit(1)
+        )
+        if (
+            latest is not None
+            and latest.resolved_at is not None
+            and moment - latest.created_at < CREATE_REFUSED_PUSH_WINDOW
+        ):
+            latest.resolved_at = None
+            await session.flush()
+            return 0
+    lifecycle = AlertLifecycle(session, NotificationService(session))
+    conditions = [_create_refused_condition(account_id, provider)] if refused else []
+    return await lifecycle.sync(kind, conditions, now=moment, scope=subject)

@@ -289,7 +289,15 @@ class CourierAccount(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
             },
             #: Whether a webhook secret is stored. Never the secret itself.
             "webhook_configured": bool(self.webhook_secret_encrypted),
+            # Why a connected account still cannot book (``CREATE_NOT_PERMITTED``:
+            # the key reads, creates are refused), with the seller's copy.
+            **self._reason_view(),
         }
+
+    def _reason_view(self) -> dict[str, Any]:
+        from app.couriers.create_refused import reason_view
+
+        return reason_view(self)
 
 
 # ----------------------------------------------------------- raw payloads --

@@ -271,6 +271,23 @@ def _courier_account(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _courier_create_not_permitted(p: Params, locale: str) -> tuple[str, str]:
+    provider = _provider(p["provider"])
+    if locale == "bn":
+        return (
+            f"{provider} পার্সেল তৈরি করতে দিচ্ছে না",
+            f"আপনার API key {provider} গ্রহণ করে, কিন্তু পার্সেল তৈরি করতে দেয়নি। {provider} "
+            "মার্চেন্ট প্যানেলে API দিয়ে অর্ডার তৈরির অনুমতি দেখুন, তারপর কুরিয়ার পেজে "
+            '"আবার যাচাই করুন" চাপুন। কিছুই বুক হয়নি।',
+        )
+    return (
+        f"{provider} won't let ecomsbd create parcels",
+        f"{provider} accepts your API key but refused to create a parcel. Check API order "
+        f"creation in your {provider} merchant panel, then press Check again under "
+        "Couriers. Nothing was booked.",
+    )
+
+
 def _returned_not_restocked(p: Params, locale: str) -> tuple[str, str]:
     count = int(p["count"])
     if locale == "bn":
@@ -517,6 +534,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.NEGATIVE_MARGIN: _negative_margin,
     NotificationKind.IMPORT_FAILURE: _import_failure,
     NotificationKind.COURIER_ACCOUNT_PROBLEM: _courier_account,
+    NotificationKind.COURIER_CREATE_NOT_PERMITTED: _courier_create_not_permitted,
     NotificationKind.RETURNED_NOT_RESTOCKED: _returned_not_restocked,
     NotificationKind.WEEKLY_SUMMARY: _weekly_summary,
     NotificationKind.PURCHASE_ORDER_OVERDUE: _po_overdue,

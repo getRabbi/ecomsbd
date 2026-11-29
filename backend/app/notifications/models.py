@@ -123,6 +123,9 @@ class NotificationKind(StrEnum):
     STOCKOUT_PREDICTED = "STOCKOUT_PREDICTED"
     #: A courier account whose credentials need re-entering.
     COURIER_ACCOUNT_PROBLEM = "COURIER_ACCOUNT_PROBLEM"
+    #: The courier accepts the saved key but refuses to create parcels for
+    #: this account (``CREATE_NOT_PERMITTED``; launch run 18).
+    COURIER_CREATE_NOT_PERMITTED = "COURIER_CREATE_NOT_PERMITTED"
     FOLLOW_UP_DUE = "FOLLOW_UP_DUE"
     AUTOMATION = "AUTOMATION"
 

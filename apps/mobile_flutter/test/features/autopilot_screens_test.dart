@@ -147,7 +147,8 @@ void main() {
     }
     expect(autopilotReasonKey('SOMETHING_NEW'), 'ap.r.unknown');
     expect(autopilotReasonKey(null), 'ap.r.unknown');
-    expect(autopilotCourierProblems, hasLength(5));
+    expect(autopilotCourierProblems, hasLength(6));
+    expect(autopilotCourierProblems, contains('CREATE_NOT_PERMITTED'));
     for (final code in autopilotCourierProblems) {
       expect(autopilotCourierProblemKey(code), 'ap.c.$code');
       expect(autopilotBn.containsKey('ap.c.$code'), isTrue, reason: code);

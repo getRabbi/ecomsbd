@@ -147,7 +147,7 @@ const REASONS = [
 
 export const AUTOPILOT_REASONS: readonly string[] = REASONS;
 
-const COURIER_PROBLEMS = ['NO_DEFAULT_COURIER', 'PROVIDER_OFF', 'NOT_LIVE_VERIFIED', 'NOT_CONNECTED', 'UNHEALTHY'] as const;
+const COURIER_PROBLEMS = ['NO_DEFAULT_COURIER', 'PROVIDER_OFF', 'NOT_LIVE_VERIFIED', 'NOT_CONNECTED', 'CREATE_NOT_PERMITTED', 'UNHEALTHY'] as const;
 
 export const AUTOPILOT_COURIER_PROBLEMS: readonly string[] = COURIER_PROBLEMS;
 
@@ -230,6 +230,7 @@ export const autopilotEn = {
   'ap.c.NOT_LIVE_VERIFIED': 'ecomsbd has not verified this courier live yet',
   'ap.c.NOT_CONNECTED': 'Connect your account with this courier',
   'ap.c.UNHEALTHY': 'This courier is failing right now',
+  'ap.c.CREATE_NOT_PERMITTED': 'This courier refuses to create parcels for your account — fix it in the courier panel',
   'ap.usesDefault': 'Autopilot uses your default courier: {courier}',
   'ap.compare': 'Compare: your delivered rate, last {days} days',
   'ap.compareRow': '{courier}: {percent}% delivered ({delivered} of {parcels})',
@@ -309,6 +310,7 @@ export const autopilotBn: Record<AutopilotKey, string> = {
   'ap.c.NOT_LIVE_VERIFIED': 'ecomsbd এখনো এই কুরিয়ার লাইভ যাচাই করেনি',
   'ap.c.NOT_CONNECTED': 'এই কুরিয়ারে আপনার অ্যাকাউন্ট কানেক্ট করুন',
   'ap.c.UNHEALTHY': 'এই কুরিয়ার এখন কাজ করছে না',
+  'ap.c.CREATE_NOT_PERMITTED': 'এই কুরিয়ার আপনার অ্যাকাউন্টে পার্সেল তৈরি করতে দিচ্ছে না — কুরিয়ার প্যানেলে ঠিক করুন',
   'ap.usesDefault': 'অটোপাইলট আপনার ডিফল্ট কুরিয়ার ব্যবহার করে: {courier}',
   'ap.compare': 'তুলনা: গত {days} দিনে আপনার ডেলিভারির হার',
   'ap.compareRow': '{courier}: {percent}% ডেলিভারি ({parcels}টির মধ্যে {delivered}টি)',

@@ -327,6 +327,311 @@ async def test_a_safe_failure_may_be_retried_with_the_same_reference(
     assert attempts[0].merchant_reference == attempts[1].merchant_reference
 
 
+UNAUTHENTICATED = '{"message": "Unauthenticated."}'
+
+
+async def test_a_create_refused_with_a_working_key_says_the_account_is_the_problem(
+    client, shop, db, booking, transport
+) -> None:
+    """Launch run 18: create 401 while get_balance works → not "reconnect your key"."""
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert report.failed == 1 and item.outcome == "NOT_BOOKED"
+    assert item.error_code == "COURIER_CREATE_REFUSED"
+    assert "accepts your API key but refused to create this parcel" in (item.message or "")
+    assert "Nothing was booked" in (item.message or "")
+    assert item.message_bn and "কিছুই বুক হয়নি" in item.message_bn
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls + 1, "one safe read"
+    as_json = report.as_dict()["items"][0]
+    assert as_json["message_bn"] == item.message_bn
+    consignment = await _consignment(db, order["id"])
+    assert consignment is not None
+    assert consignment.consignment_status is ConsignmentStatus.NOT_BOOKED
+
+
+async def _auth_failures(db) -> int:
+    """Steadfast auth failures recorded so far (health rows can outlive a test)."""
+    from app.common.provider_health import ProviderHealth
+
+    total = await db.scalar(
+        sa.select(sa.func.coalesce(sa.func.sum(ProviderHealth.auth_failure_count), 0)).where(
+            ProviderHealth.provider == "steadfast"
+        )
+    )
+    return int(total or 0)
+
+
+async def test_a_refused_key_still_says_reconnect(client, shop, db, booking, transport) -> None:
+    """The bad-key path is unchanged: reconnect copy, an auth failure, NEEDS_RECONNECT."""
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", status_code=401, body=UNAUTHENTICATED)
+    before = await _auth_failures(db)
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert item.error_code == "INVALID_COURIER_CREDENTIALS"
+    assert (item.message or "").startswith("Steadfast rejected the API key saved in ecomsbd")
+    assert item.message_bn and "আবার যুক্ত করুন" in item.message_bn
+    assert await _auth_failures(db) == before + 1, "NEEDS_RECONNECT path, as before"
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None and account.public_view()["status_reason"] is None
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["server-error", "network"],
+)
+async def test_a_re_check_with_no_answer_is_not_called_a_rejected_key(
+    client, shop, db, booking, transport, answer: str
+) -> None:
+    """Timeout / 5xx / network on the re-check: retryable, nothing marked bad."""
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    if answer == "network":
+        transport.enqueue_error("GET", "/get_balance", SteadfastAmbiguousError("read timed out"))
+    else:
+        transport.enqueue("GET", "/get_balance", status_code=503, body="{}")
+    before = await _auth_failures(db)
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert item.outcome == "NOT_BOOKED"
+    assert item.error_code == "COURIER_CHECK_UNAVAILABLE"
+    assert item.message == (
+        "Steadfast is not answering right now. Book again in a little while. Nothing was booked."
+    )
+    assert item.message_bn == ("Steadfast এখন উত্তর দিচ্ছে না। কিছুক্ষণ পর আবার বুক করুন। কিছু বুক হয়নি।")
+    from app.core.errors import AppError, ErrorCode
+
+    assert AppError(code=ErrorCode.COURIER_CHECK_UNAVAILABLE).retryable is True
+    assert await _auth_failures(db) == before, "not counted against the key"
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None
+    view = account.public_view()
+    assert view["status"] == "CONNECTED" and not view["needs_reconnect"]
+    assert view["status_reason"] is None
+    # Retryable: the next booking goes out (and lands).
+    transport.enqueue("POST", "/create_order", body=bodies.create_ok(invoice=order["order_number"]))
+    again = await booking.book(uuid.UUID(order["id"]))
+    assert again.booked == 1
+
+
+async def test_other_refusals_skip_the_key_check_and_keep_their_message(
+    client, shop, booking, transport
+) -> None:
+    order = await _order(client, shop)
+    transport.enqueue(
+        "POST", "/create_order", status_code=422, body=bodies.CREATE_VALIDATION_FAILURE
+    )
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    (item,) = report.items
+    assert item.error_code != "COURIER_CREATE_REFUSED"
+    assert item.message_bn is None
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls, "no extra read"
+
+
+async def test_a_bulk_create_refused_with_a_working_key_checks_the_key_once(
+    client, shop, booking, transport
+) -> None:
+    orders = [await _order(client, shop) for _ in range(2)]
+    transport.enqueue("POST", "/create_order/bulk-order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book_bulk([uuid.UUID(o["id"]) for o in orders])
+
+    assert report.failed == 2
+    assert {item.error_code for item in report.items} == {"COURIER_CREATE_REFUSED"}
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls + 1
+
+
+# ------------------------------------- CREATE_NOT_PERMITTED on the account --
+
+
+async def _alerts(db) -> list[Any]:
+    from app.notifications.models import Notification
+
+    rows = await db.scalars(
+        sa.select(Notification)
+        .where(Notification.kind == "COURIER_CREATE_NOT_PERMITTED")
+        .order_by(Notification.created_at)
+    )
+    return list(rows)
+
+
+async def _refuse(client, shop, booking, transport) -> dict[str, Any]:
+    order = await _order(client, shop)
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    report = await booking.book(uuid.UUID(order["id"]))
+    assert report.items[0].error_code == "COURIER_CREATE_REFUSED"
+    # Committed, so the HTTP client creating the next order is not blocked by
+    # this session's write lock (SQLite).
+    await booking._db.commit()
+    return order
+
+
+async def test_a_create_refused_with_a_working_key_marks_the_account_not_reconnect(
+    client, shop, db, booking, transport
+) -> None:
+    before = await _auth_failures(db)
+    order = await _refuse(client, shop, booking, transport)
+
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None
+    view = account.public_view()
+    # Credentials stay saved; the status stays CONNECTED; the reason is distinct.
+    assert account.has_credentials and view["status"] == "CONNECTED"
+    assert not view["needs_reconnect"]
+    assert view["status_reason"] == "CREATE_NOT_PERMITTED"
+    assert view["book_again_allowed"] is False
+    assert "press Check again" in view["status_reason_message"]
+    assert view["status_reason_message_bn"] and view["panel_hint_bn"]
+    assert view["panel_hint"].startswith("In Steadfast: open the API page")
+    assert await _auth_failures(db) == before, "not an auth failure"
+    # Recorded on the order's booking attempt.
+    attempt = await db.scalar(
+        sa.select(CourierBookingAttempt).where(
+            CourierBookingAttempt.order_id == uuid.UUID(order["id"])
+        )
+    )
+    assert attempt is not None and attempt.error_code == "COURIER_CREATE_REFUSED"
+    # One notification for the centre, routed to Couriers.
+    (alert,) = await _alerts(db)
+    assert alert.severity == "CRITICAL" and alert.resolved_at is None
+    assert alert.entity_type == "courier_account" and alert.entity_id == account.id
+
+
+async def test_no_automatic_retry_and_book_again_waits_for_check_again(
+    client, shop, db, booking, transport
+) -> None:
+    await _refuse(client, shop, booking, transport)
+    creates = len(transport.calls_to("POST", "/create_order"))
+    second = await _order(client, shop)
+
+    with pytest.raises(ConflictError) as refused:
+        await booking.book(uuid.UUID(second["id"]))
+    assert str(refused.value.code) == "COURIER_CREATE_REFUSED"
+    assert len(transport.calls_to("POST", "/create_order")) == creates, "nothing sent"
+
+    # The daily key check is not the seller pressing Check again.
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    await booking._accounts.test_connection("steadfast")
+    daily = await booking._accounts.for_provider("steadfast")
+    assert daily is not None and daily.public_view()["book_again_allowed"] is False
+
+    # "Check again": the key reads, so one booking may go out again.
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    await booking._accounts.test_connection("steadfast", seller_check=True)
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None
+    assert account.public_view()["book_again_allowed"] is True
+    assert account.public_view()["status_reason"] == "CREATE_NOT_PERMITTED", "not cleared yet"
+
+    # Refused again after the re-check: blocked again, still one alert.
+    transport.enqueue("POST", "/create_order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    report = await booking.book(uuid.UUID(second["id"]))
+    assert report.items[0].error_code == "COURIER_CREATE_REFUSED"
+    assert account.public_view()["book_again_allowed"] is False
+    assert len(await _alerts(db)) == 1, "one push per account per 24 h"
+
+
+async def test_a_booking_that_lands_after_check_again_clears_the_reason(
+    client, shop, db, booking, transport
+) -> None:
+    order = await _refuse(client, shop, booking, transport)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    await booking._accounts.test_connection("steadfast", seller_check=True)
+
+    transport.enqueue("POST", "/create_order", body=bodies.create_ok(invoice=order["order_number"]))
+    report = await booking.book(uuid.UUID(order["id"]))
+
+    assert report.booked == 1
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None
+    view = account.public_view()
+    assert view["status_reason"] is None and view["book_again_allowed"] is True
+    (alert,) = await _alerts(db)
+    assert alert.resolved_at is not None
+
+
+async def test_reconnecting_with_a_working_key_allows_book_again(
+    client, shop, booking, transport
+) -> None:
+    await _refuse(client, shop, booking, transport)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    await booking._accounts.connect(
+        ConnectRequest(provider="steadfast", api_key=API_KEY, secret_key=SECRET_KEY)
+    )
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None
+    assert account.public_view()["book_again_allowed"] is True
+
+
+async def test_the_create_refused_alert_pushes_at_most_once_per_account_per_day(
+    client, shop, db, booking, transport
+) -> None:
+    from datetime import timedelta
+
+    from app.core.clock import utc_now
+    from app.notifications.smart import courier_create_refused_changed
+
+    await _refuse(client, shop, booking, transport)
+    account = await booking._accounts.for_provider("steadfast")
+    assert account is not None
+    now = utc_now()
+
+    async def refused(at, *, still: bool = True) -> int:
+        return await courier_create_refused_changed(
+            db, account_id=account.id, provider="steadfast", refused=still, now=at
+        )
+
+    assert await refused(now + timedelta(hours=1)) == 0, "open, inside the cooldown"
+    # Resolved, then refused again the same day: re-opened silently.
+    assert await refused(now + timedelta(hours=2), still=False) == 0
+    assert await refused(now + timedelta(hours=3)) == 0
+    (alert,) = await _alerts(db)
+    assert alert.resolved_at is None
+    # A day later, still refused: one reminder, i.e. the second push.
+    assert await refused(now + timedelta(hours=25)) == 1
+    assert len(await _alerts(db)) == 2
+    assert await refused(now + timedelta(hours=26)) == 0
+
+
+async def test_a_bulk_refusal_stops_sending_the_rest_of_the_selection(
+    client, shop, booking, transport
+) -> None:
+    """Chunk size is 2: the first chunk is refused, the second is never sent."""
+    orders = [await _order(client, shop) for _ in range(3)]
+    transport.enqueue("POST", "/create_order/bulk-order", status_code=401, body=UNAUTHENTICATED)
+    transport.enqueue("GET", "/get_balance", body=bodies.BALANCE_OK)
+    bulk_calls = len(transport.calls_to("POST", "/create_order/bulk-order"))
+    single_calls = len(transport.calls_to("POST", "/create_order"))
+    balance_calls = len(transport.calls_to("GET", "/get_balance"))
+
+    report = await booking.book_bulk([uuid.UUID(o["id"]) for o in orders])
+
+    assert report.failed == 3 and report.booked == 0
+    assert {item.error_code for item in report.items} == {"COURIER_CREATE_REFUSED"}
+    assert {item.outcome for item in report.items} == {"NOT_BOOKED"}
+    assert len(transport.calls_to("POST", "/create_order/bulk-order")) == bulk_calls + 1
+    assert len(transport.calls_to("POST", "/create_order")) == single_calls
+    assert len(transport.calls_to("GET", "/get_balance")) == balance_calls + 1
+
+
 # ---------------------------------------------------- ambiguous booking ----
 
 
@@ -780,3 +1085,59 @@ async def test_a_booking_records_an_immutable_provider_event(
     assert events[0].raw_status == "in_review"
     assert events[0].normalized_status == str(ConsignmentStatus.BOOKED)
     assert events[0].status_undocumented is False
+
+
+@pytest.fixture
+def admin_settings(settings: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """The running app with the admin console on (as ``tests/test_admin.py`` does)."""
+    import json
+
+    from app.core.config import get_settings, reset_settings_cache
+    from tests.test_admin import BOOTSTRAP_TOKEN
+
+    monkeypatch.setenv("ADMIN_API_TOKENS", json.dumps([BOOTSTRAP_TOKEN]))
+    reset_settings_cache()
+    try:
+        yield get_settings()
+    finally:
+        monkeypatch.undo()
+        reset_settings_cache()
+
+
+async def test_support_finds_the_account_and_the_order_says_why(
+    client, shop, booking, transport, admin_settings
+) -> None:
+    from app.admin.models import PlatformAdminRole
+    from tests.test_admin import _provision_admin, admin_header
+    from tests.test_auth_flow import auth_header
+
+    order = await _refuse(client, shop, booking, transport)
+
+    token = "INSECURE_DEV_support_courier_reason_tests_only_abcdefghijk"
+    await _provision_admin(PlatformAdminRole.SUPPORT, token, admin_settings)
+    listed = await client.get(
+        "/v1/admin/courier-accounts",
+        params={"reason": "CREATE_NOT_PERMITTED"},
+        headers=admin_header(token),
+    )
+    assert listed.status_code == 200, listed.text
+    rows = [row for row in listed.json() if row["tenant_id"] == shop["tenant_id"]]
+    assert len(rows) == 1
+    (row,) = rows
+    assert (row["provider"], row["reason"], row["status"]) == (
+        "steadfast",
+        "CREATE_NOT_PERMITTED",
+        "CONNECTED",
+    )
+    assert row["book_again_allowed"] is False and row["order_id"] == order["id"]
+    assert API_KEY not in listed.text and SECRET_KEY not in listed.text
+    other = await client.get(
+        "/v1/admin/courier-accounts", params={"reason": "NOPE"}, headers=admin_header(token)
+    )
+    assert [r for r in other.json() if r["tenant_id"] == shop["tenant_id"]] == []
+
+    detail = await client.get(f"/v1/orders/{order['id']}", headers=auth_header(shop))
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert body["booking_error_code"] == "COURIER_CREATE_REFUSED"
+    assert body["book_again_allowed"] is False

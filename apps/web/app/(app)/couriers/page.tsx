@@ -6,7 +6,9 @@ import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, ErrorState, Row, type Tone } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
+  accountReasonCopy,
   bookableReasonKey,
+  createNotPermitted,
   verifiedCapabilities,
   type BookableCourier,
   type ConnectForm,
@@ -86,12 +88,42 @@ export default function CouriersPage() {
   const capabilityKeys = Array.from(new Set(rows.flatMap((row) => Object.keys(row.capabilities)))).sort();
   // Launch run 13 D2: a rejected key must be impossible to miss on this page.
   const toReconnect = rows.filter((provider) => byProvider.get(provider.provider)?.needs_reconnect);
+  // Launch run 18: the key reads, the courier refuses creates. Not "reconnect".
+  const createRefused = rows.filter((provider) => createNotPermitted(byProvider.get(provider.provider)));
+
+  function checkAgain(provider: string) {
+    void act(provider, () => api.post(`/couriers/accounts/${provider}/test`), t('cour.testOk'));
+  }
 
   return (
     <>
       <PageHeader title={t('cour.title')} subtitle={t('cour.subtitleManage')} />
 
       <div className="content">
+        {createRefused.length ? (
+          <div className="notice notice--bad" role="alert" data-testid="courier-create-refused-banner" style={{ display: 'block', marginBottom: 14 }}>
+            <strong>{t('cour.createRefusedBannerTitle', { couriers: createRefused.map((provider) => provider.display_name).join(', ') })}</strong>
+            {createRefused.map((provider) => {
+              const account = byProvider.get(provider.provider);
+              if (!account) return null;
+              const copy = accountReasonCopy(account, locale);
+              return (
+                <div key={provider.provider} style={{ marginTop: 8 }}>
+                  <p style={{ margin: 0 }}>{copy.message}</p>
+                  {copy.hint ? <p className="card__hint" style={{ margin: '4px 0 0' }}>{copy.hint}</p> : null}
+                  {manage ? (
+                    <div className="toolbar" style={{ padding: '6px 0 0' }}>
+                      <button type="button" className="btn btn--sm btn--primary" disabled={busy === provider.provider} onClick={() => checkAgain(provider.provider)}>
+                        {t('cour.checkAgain')}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+            {!manage ? <p>{t('cour.checkAgainAskOwner')}</p> : null}
+          </div>
+        ) : null}
         {toReconnect.length ? (
           <div className="notice notice--bad" role="alert" data-testid="courier-reconnect-banner" style={{ display: 'block', marginBottom: 14 }}>
             <strong>{t('cour.reconnectBannerTitle', { couriers: toReconnect.map((provider) => provider.display_name).join(', ') })}</strong>
@@ -156,6 +188,12 @@ export default function CouriersPage() {
                   />
                 ) : null}
 
+                {account && createNotPermitted(account) ? (
+                  <div className="notice notice--bad" data-testid="courier-create-refused-card" style={{ display: 'block', marginTop: 8 }}>
+                    <p style={{ margin: 0 }}>{accountReasonCopy(account, locale).message}</p>
+                    <p className="card__hint" style={{ margin: '4px 0 0' }}>{accountReasonCopy(account, locale).hint}</p>
+                  </div>
+                ) : null}
                 {/* The provider's own words when the last check failed — never hidden, never rewritten. */}
                 {account?.last_validation_message && (account.needs_reconnect || account.last_validation_result !== 'VALID') ? (
                   <p className="card__hint" style={{ marginTop: 8 }}>{account.last_validation_message}</p>
@@ -171,8 +209,13 @@ export default function CouriersPage() {
                     </button>
                     {account ? (
                       <>
-                        <button type="button" className="btn btn--sm" disabled={working} onClick={() => void act(provider.provider, () => api.post(`/couriers/accounts/${provider.provider}/test`), t('cour.testOk'))}>
-                          {t('cour.test')}
+                        <button
+                          type="button"
+                          className={`btn btn--sm${createNotPermitted(account) ? ' btn--primary' : ''}`}
+                          disabled={working}
+                          onClick={() => checkAgain(provider.provider)}
+                        >
+                          {createNotPermitted(account) ? t('cour.checkAgain') : t('cour.test')}
                         </button>
                         {form.supports_store ? (
                           <button type="button" className="btn btn--sm" onClick={() => setPanel({ kind: 'store', provider: provider.provider })}>
@@ -493,6 +536,9 @@ function describeAccount(
   }
   if (account.needs_reconnect) {
     return { labelKey: 'cour.needsReconnect', tone: 'warn' };
+  }
+  if (createNotPermitted(account)) {
+    return { labelKey: 'cour.createRefusedBadge', tone: 'bad' };
   }
   if (account.connected) {
     return { labelKey: 'cour.connected', tone: 'good' };
