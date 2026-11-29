@@ -147,6 +147,9 @@ class OutboxTopic(StrEnum):
     # Launch run 19: fetch a completed Twilio call's Price (it is in no
     # callback), a minute or more after it ended. Handled in app.voice.jobs.
     VOICE_CALL_PRICE_DUE = "voice.call_price_due"
+    # Launch run 19: a seller sent feedback; one push to the operator.
+    # Handled in app.feedback.jobs.
+    FEEDBACK_RECEIVED = "feedback.received"
 
 
 class OutboxEvent(Base):

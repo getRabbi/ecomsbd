@@ -33,6 +33,7 @@ from app.api.v1 import (
     devices,
     documents,
     external_risk,
+    feedback,
     forecasting,
     imports,
     insights,
@@ -71,6 +72,8 @@ api_router.include_router(delivery_rules.router)
 api_router.include_router(sms_settings.router)
 # Launch run 19: the shop's own opt-in switches (Settings -> Features).
 api_router.include_router(shop_switches.router)
+# Launch run 19: "Feedback pathan" (any member of the shop).
+api_router.include_router(feedback.router)
 api_router.include_router(autopilot.router)
 api_router.include_router(devices.router)
 api_router.include_router(intake.router)

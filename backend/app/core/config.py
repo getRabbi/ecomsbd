@@ -560,6 +560,9 @@ class Settings(BaseSettings):
     autopilot_daily_shop_cap: int = Field(default=20, ge=0)
     #: Confirmed orders a shop needs before Autopilot may run.
     autopilot_min_confirmed_orders: int = Field(default=5, ge=0)
+    #: Launch run 19: the operator's own shop. Each seller feedback raises one
+    #: notification there, pushed to the operator's phone. Unset: stored only.
+    feedback_notify_tenant_id: uuid.UUID | None = None
     #: Launch run 19, ``VOICE_TRANSPORT=twilio`` (docs/providers/voice/twilio/
     #: CONTRACT.md). The account's credentials and its verified caller ID, from
     #: the secret group only; never in the database or the console.

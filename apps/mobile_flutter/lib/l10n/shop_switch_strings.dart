@@ -1,8 +1,23 @@
 /// Copy for Settings → Features (launch run 19): the shop's own opt-in
-/// switches. Same meaning as the web's `sw.*`.
+/// switches, and "Feedback pathan". Same meaning as the web's `sw.*` / `fb.*`.
 library;
 
 const shopSwitchEn = <String, String>{
+  'fb.title': 'Send feedback',
+  'fb.subtitle':
+      'Tell the ecomsbd team what is wrong or what you need. We read every one.',
+  'fb.label': 'Your feedback',
+  'fb.placeholder': 'What happened, and what did you expect?',
+  'fb.screenshot': 'Add a screenshot (optional)',
+  'fb.screenshotAdded': 'Screenshot: {name}',
+  'fb.attached': 'Sent with it: the app version and the screen you came from.',
+  'fb.send': 'Send feedback',
+  'fb.sent': 'Thank you. Your reference: {reference}',
+  'fb.failed': 'Could not send your feedback. Try again.',
+  'fb.p.TOO_SHORT': 'Write a few words first.',
+  'fb.p.TOO_LONG': 'Keep it under 2000 characters.',
+  'fb.p.NOT_AN_IMAGE': 'The screenshot must be a PNG or JPEG image.',
+  'fb.p.TOO_LARGE': 'The screenshot is larger than 2 MB.',
   'sw.title': 'Features',
   'sw.subtitle':
       'Calls, AI reading, fraud check and SMS: off until you turn them on',
@@ -50,6 +65,21 @@ const shopSwitchEn = <String, String>{
 };
 
 const shopSwitchBn = <String, String>{
+  'fb.title': 'ফিডব্যাক পাঠান',
+  'fb.subtitle':
+      'কী সমস্যা হচ্ছে বা কী দরকার, ecomsbd টিমকে জানান। আমরা প্রতিটি পড়ি।',
+  'fb.label': 'আপনার ফিডব্যাক',
+  'fb.placeholder': 'কী হয়েছে, আর আপনি কী আশা করেছিলেন?',
+  'fb.screenshot': 'স্ক্রিনশট দিন (ইচ্ছা হলে)',
+  'fb.screenshotAdded': 'স্ক্রিনশট: {name}',
+  'fb.attached': 'সাথে যাবে: অ্যাপ ভার্সন এবং যে স্ক্রিন থেকে এসেছেন।',
+  'fb.send': 'ফিডব্যাক পাঠান',
+  'fb.sent': 'ধন্যবাদ। আপনার রেফারেন্স: {reference}',
+  'fb.failed': 'ফিডব্যাক পাঠানো যায়নি। আবার চেষ্টা করুন।',
+  'fb.p.TOO_SHORT': 'আগে কয়েকটি কথা লিখুন।',
+  'fb.p.TOO_LONG': '২০০০ অক্ষরের মধ্যে লিখুন।',
+  'fb.p.NOT_AN_IMAGE': 'স্ক্রিনশটটি PNG বা JPEG ছবি হতে হবে।',
+  'fb.p.TOO_LARGE': 'স্ক্রিনশটটি ২ MB-এর বেশি বড়।',
   'sw.title': 'ফিচার',
   'sw.subtitle':
       'কল, AI দিয়ে পড়া, ফ্রড চেক ও SMS: আপনি চালু না করা পর্যন্ত বন্ধ',

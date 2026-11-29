@@ -769,6 +769,11 @@ class TestPushAndWording:
             NotificationKind.CONFIRMATION_NEEDS_ATTENTION: {"reason": "REVIEW_NEEDED"},
             NotificationKind.CHAT_CALLBACK_REQUESTED: {"digit": "3"},
             NotificationKind.INBOUND_CALL_ROUTED: {"via": "inbound"},
+            NotificationKind.SELLER_FEEDBACK: {
+                "reference": "SC-20261130-0001",
+                "shop": "Rupa",
+                "excerpt": "Slow page",
+            },
             NotificationKind.BILLING_PAYMENT_REVIEWED: {
                 "state": "APPROVED",
                 "plan": "starter",

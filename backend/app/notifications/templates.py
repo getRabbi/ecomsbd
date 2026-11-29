@@ -488,6 +488,16 @@ def _inbound_call_routed(_p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _seller_feedback(p: Params, locale: str) -> tuple[str, str]:
+    """Only the operator's own shop gets it: the shop and an excerpt are fine."""
+    shop = str(p.get("shop") or "").strip() or "?"
+    excerpt = str(p.get("excerpt") or "").strip()
+    reference = str(p.get("reference") or "").strip()
+    if locale == "bn":
+        return (f"নতুন ফিডব্যাক: {shop}", f"{reference} · {excerpt}")
+    return (f"New feedback: {shop}", f"{reference} · {excerpt}")
+
+
 _PLAN_NAMES_BN = {"starter": "স্টার্টার", "pro": "প্রো"}
 
 
@@ -524,6 +534,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.CONFIRMATION_NEEDS_ATTENTION: _confirmation_needs_attention,
     NotificationKind.CHAT_CALLBACK_REQUESTED: _chat_callback_requested,
     NotificationKind.INBOUND_CALL_ROUTED: _inbound_call_routed,
+    NotificationKind.SELLER_FEEDBACK: _seller_feedback,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
