@@ -188,6 +188,9 @@ class IntroSource(StrEnum):
     TTS = "TTS"
     #: Recorded by the operator and uploaded in the admin console.
     UPLOAD = "UPLOAD"
+    #: 2026-12-01: the platform's intro without a shop name, put on when the
+    #: TTS provider refused for quota and the shop had none (one shared file).
+    GENERIC = "GENERIC"
 
 
 #: One recording in use per shop. Partial unique index on PostgreSQL and SQLite.

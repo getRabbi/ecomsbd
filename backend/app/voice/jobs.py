@@ -3,7 +3,9 @@
 ``voice.intro_requested`` → make the shop's intro with the TTS port, in the
 shop's own tenant scope (the dispatcher has put the event's tenant into the
 context). Idempotent: a name already recorded, or one the shop no longer has,
-makes nothing; a retryable TTS failure raises so the outbox tries again.
+makes nothing; a retryable TTS failure raises so the outbox tries again. A
+quota refusal (2026-12-01) commits the shop's fallback (its intro kept, or the
+generic one on) first, then tells the operator once and raises for the retry.
 """
 
 from __future__ import annotations
@@ -29,11 +31,21 @@ async def _on_intro_requested(_session: AsyncSession, event: OutboxEvent) -> Non
         return
     key = str((event.payload or {}).get("shop_name_key") or "")
     async with session_scope() as db:
-        row = await IntroAudioService(db).generate(event.tenant_id, key)
+        service = IntroAudioService(db)
+        row = await service.generate(event.tenant_id, key)
     log.info(
         "intro request handled",
         extra={"tenant_id": str(event.tenant_id), "made": row is not None},
     )
+    if service.quota_refusal is not None:
+        from app.voice.intro import notify_tts_quota
+
+        provider, error = service.quota_refusal
+        try:
+            await notify_tts_quota(provider)
+        except Exception as exc:  # the fallback is committed; the push is a bonus
+            log.warning("tts quota push failed", extra={"error": type(exc).__name__})
+        raise error  # the outbox tries the shop's own intro again later
 
 
 @register_handler(OutboxTopic.VOICE_CALL_PRICE_DUE)

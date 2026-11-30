@@ -22,6 +22,12 @@ Rules this module holds:
     mono), the TTS makes the intro in it, and the call worker checks the on
     version's bytes once before that provider may play it (``provider_refs``
     then names our own storage key).
+*   **A quota refusal never silences a shop** (2026-12-01, docs/providers/tts/
+    azure/CONTRACT.md §8). When the TTS provider answers 429, a shop with an
+    intro on keeps it; one with none gets the **generic intro** (the script
+    without a shop name, made once per provider and format, kept in R2 and
+    shared), on at once as it cannot name the wrong shop. The operator's shop
+    is told once a month; the outbox keeps trying the shop's own intro.
 """
 
 from __future__ import annotations
@@ -67,6 +73,7 @@ from app.voice.tts import (
 __all__ = [
     "AMOUNT_PREFIX_TEXT",
     "AMOUNT_SUFFIX_TEXT",
+    "GENERIC_INTRO_SCRIPT",
     "INTRO_LANGUAGE",
     "MAX_AUDIO_BYTES",
     "MAX_INTRO_SECONDS",
@@ -75,10 +82,13 @@ __all__ = [
     "amount_prompts",
     "audio_storage",
     "call_audio",
+    "ensure_generic_intro",
     "ensure_intro_uploaded",
+    "generic_intro_key",
     "inspect_audio",
     "intro_script",
     "matches_audio_format",
+    "notify_tts_quota",
     "tts_client",
     "tts_format",
 ]
@@ -102,6 +112,15 @@ def intro_script(shop_name: str) -> str:
         "অর্ডার কনফার্ম করতে ১ চাপুন। বাতিল করতে ২ চাপুন। "
         "দোকানের সাথে কথা বলতে ৩ চাপুন।"
     )
+
+
+#: The same script without "<shop> থেকে": what a shop plays while the TTS
+#: provider refuses for quota and the shop has no intro of its own.
+GENERIC_INTRO_SCRIPT = (
+    "আসসালামু আলাইকুম। আপনি একটি অর্ডার করেছেন। "
+    "অর্ডার কনফার্ম করতে ১ চাপুন। বাতিল করতে ২ চাপুন। "
+    "দোকানের সাথে কথা বলতে ৩ চাপুন।"
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -191,6 +210,108 @@ def tts_format(settings: Settings | None = None) -> TtsFormat:
     return TtsFormat.WAV_8K_MONO if "wav_pcm16_8000_mono" in wanted else TtsFormat.MP3
 
 
+def generic_intro_key(provider: str, audio_format: TtsFormat) -> str:
+    """R2 key of the generic intro: one file per TTS provider and format; a new
+    script is a new file."""
+    digest = hashlib.sha256(
+        f"{provider}:{audio_format}:{GENERIC_INTRO_SCRIPT}".encode()
+    ).hexdigest()[:12]
+    extension = "wav" if audio_format is TtsFormat.WAV_8K_MONO else "mp3"
+    return f"voice/platform/intro-generic-{provider}-{digest}.{extension}"
+
+
+def _usable(content: bytes, audio_format: TtsFormat) -> bool:
+    try:
+        inspect_audio(content)
+    except AppError:
+        return False
+    return audio_format is not TtsFormat.WAV_8K_MONO or is_wav_8k_mono(content)
+
+
+async def ensure_generic_intro(
+    store: AudioStore, client: TtsClient, audio_format: TtsFormat
+) -> tuple[str, bytes] | None:
+    """The generic intro's key and bytes, made by ``client`` only when R2 does
+    not have it yet. ``None`` when it is missing and cannot be made now."""
+    key = generic_intro_key(client.name, audio_format)
+    try:
+        content = await store.get(key)
+    except RuntimeError:
+        content = b""  # not there yet (or an R2 hiccup: making it again is harmless)
+    if content and _usable(content, audio_format):
+        return key, content
+    try:
+        audio = await client.synthesize(
+            GENERIC_INTRO_SCRIPT, language=INTRO_LANGUAGE, audio_format=audio_format
+        )
+    except TtsError as exc:
+        log.warning("generic intro not made", extra={"provider": client.name, "code": exc.code})
+        return None
+    if not _usable(audio.content, audio_format):
+        log.warning("generic intro unusable", extra={"provider": client.name})
+        return None
+    await store.put(key, audio.content, inspect_audio(audio.content).content_type)
+    log.info(
+        "generic intro made",
+        extra={"provider": client.name, "format": str(audio_format), "bytes": len(audio.content)},
+    )
+    return key, audio.content
+
+
+async def _prepare_generic_intro(client: TtsClient, audio_format: TtsFormat) -> None:
+    """After a shop's intro is made, make the generic one if R2 lacks it, so it
+    exists before a monthly quota runs out. Never fails the shop's intro."""
+    store = audio_storage()
+    if store is None:
+        return
+    try:
+        await ensure_generic_intro(store, client, audio_format)
+    except Exception as exc:
+        log.warning("generic intro not prepared", extra={"error": type(exc).__name__})
+
+
+async def notify_tts_quota(provider: str) -> str:
+    """The TTS provider refused for quota or rate (429): one push per provider
+    per month to the operator's shop (``FEEDBACK_NOTIFY_TENANT_ID``). Returns a
+    machine code."""
+    from app.core.clock import business_date
+    from app.core.context import ActorType, RequestContext, clear_context, set_context
+    from app.db.session import session_scope
+    from app.notifications.models import NotificationKind, Severity
+    from app.notifications.service import NotificationService
+    from app.notifications.templates import render
+
+    operator = get_settings().feedback_notify_tenant_id
+    if operator is None:
+        log.warning("tts quota reached", extra={"provider": provider, "notified": False})
+        return "NO_OPERATOR_SHOP"
+    kind = NotificationKind.TTS_QUOTA_EXCEEDED
+    params = {"provider": provider.title()}
+    title, body = render(kind, params, "en") or ("", "")
+    token = set_context(
+        RequestContext(
+            trace_id=uuid.uuid4().hex,
+            tenant_id=operator,
+            actor_type=ActorType.SYSTEM,
+            job_name="tts_quota",
+        )
+    )
+    try:
+        async with session_scope() as db:
+            made = await NotificationService(db).notify(
+                kind=kind,
+                severity=Severity.ACTION,
+                title=title,
+                body=body,
+                dedupe_key=f"{kind}:{provider}:{business_date().strftime('%Y-%m')}",
+                payload={"params": params, "target": {"route": "notifications"}},
+            )
+    finally:
+        clear_context(token)
+    log.warning("tts quota reached", extra={"provider": provider, "notified": made is not None})
+    return "NOTIFIED" if made is not None else "DUPLICATE"
+
+
 def _storage() -> AudioStore:
     store = audio_storage()
     if store is None:
@@ -251,6 +372,10 @@ class IntroAudioService:
 
     def __init__(self, session: AsyncSession) -> None:
         self._db = session
+        #: Set by :meth:`generate` when the TTS provider refused for quota: the
+        #: provider's name and its error. The outbox handler tells the operator
+        #: and asks for a retry only after this session has committed.
+        self.quota_refusal: tuple[str, TtsError] | None = None
 
     async def _tenant(self, tenant_id: uuid.UUID) -> Tenant:
         tenant = await self._db.get(Tenant, tenant_id)
@@ -358,40 +483,69 @@ class IntroAudioService:
             raise AppError("No TTS provider", code=ErrorCode.TTS_PROVIDER_REQUIRED)
         if await self._has_version_for(tenant):
             return False
+        dedupe = f"voice.intro_requested:{tenant_id}:{_name_key(tenant.name)}"
+        generic = await self._generic_for(tenant)
+        if generic is not None:
+            # A quota refusal gave the shop the generic intro (and the first
+            # request may be exhausted): asking again is a new request.
+            dedupe = f"{dedupe}:after-generic-v{generic.version}"
         await enqueue(
             self._db,
             OutboxTopic.VOICE_INTRO_REQUESTED,
             {"shop_name_key": _name_key(tenant.name)},
             tenant_id=tenant_id,
-            dedupe_key=f"voice.intro_requested:{tenant_id}:{_name_key(tenant.name)}",
+            dedupe_key=dedupe,
         )
         return True
 
     async def _has_version_for(self, tenant: Tenant) -> bool:
+        """Whether the shop has its own recording for its name (the generic
+        intro does not count: the shop's own one is still wanted)."""
         found = await self._db.scalar(
             sa.select(VoiceIntroAudio.id).where(
                 VoiceIntroAudio.tenant_id == tenant.id,
                 VoiceIntroAudio.shop_name == tenant.name,
                 VoiceIntroAudio.state != str(IntroState.RETIRED),
+                VoiceIntroAudio.source != str(IntroSource.GENERIC),
             )
         )
         return found is not None
+
+    async def _generic_for(self, tenant: Tenant) -> VoiceIntroAudio | None:
+        """The shop's generic intro for its current name, on or turned off."""
+        return await self._db.scalar(
+            sa.select(VoiceIntroAudio)
+            .where(
+                VoiceIntroAudio.tenant_id == tenant.id,
+                VoiceIntroAudio.shop_name == tenant.name,
+                VoiceIntroAudio.state != str(IntroState.RETIRED),
+                VoiceIntroAudio.source == str(IntroSource.GENERIC),
+            )
+            .order_by(VoiceIntroAudio.version.desc())
+            .limit(1)
+        )
 
     async def generate(
         self, tenant_id: uuid.UUID, shop_name_key: str, *, tts: TtsClient | None = None
     ) -> VoiceIntroAudio | None:
         """The ``voice.intro_requested`` handler's work. Nothing for a name the
         shop no longer has or one already recorded; a retryable TTS failure
-        raises so the outbox tries again."""
+        raises so the outbox tries again. A quota refusal does not raise: the
+        shop keeps its intro or gets the generic one (returned), and
+        :attr:`quota_refusal` tells the caller to alert and retry after commit."""
         tenant = await self._tenant(tenant_id)
         if _name_key(tenant.name) != shop_name_key or await self._has_version_for(tenant):
             return None
         client = tts or tts_client()
+        audio_format = tts_format()
         try:
             audio = await client.synthesize(
-                intro_script(tenant.name), language=INTRO_LANGUAGE, audio_format=tts_format()
+                intro_script(tenant.name), language=INTRO_LANGUAGE, audio_format=audio_format
             )
         except TtsError as exc:
+            if exc.quota:
+                self.quota_refusal = (client.name, exc)
+                return await self._quota_fallback(tenant, client, audio_format)
             if exc.retryable:
                 raise
             log.warning(
@@ -410,6 +564,71 @@ class IntroAudioService:
             tenant_id=tenant_id,
             context={"version": row.version, "source": row.source, "provider": client.name},
         )
+        await _prepare_generic_intro(client, audio_format)
+        return row
+
+    async def _quota_fallback(
+        self, tenant: Tenant, client: TtsClient, audio_format: TtsFormat
+    ) -> VoiceIntroAudio | None:
+        """The TTS provider refused for quota. An intro already on stays on; a
+        generic one the seller turned off stays off; otherwise the generic
+        intro goes on (``None`` when it does not exist and cannot be made)."""
+        if await self.live(tenant.id) is not None:
+            log.info("tts quota: the shop keeps its intro", extra={"tenant_id": str(tenant.id)})
+            return None
+        if await self._generic_for(tenant) is not None:
+            return None  # turned off by the seller: it stays off
+        store = audio_storage()
+        if store is None:
+            return None
+        made = await ensure_generic_intro(store, client, audio_format)
+        if made is None:
+            return None
+        key, content = made
+        info = inspect_audio(content)
+        latest = await self._db.scalar(
+            sa.select(sa.func.max(VoiceIntroAudio.version)).where(
+                VoiceIntroAudio.tenant_id == tenant.id
+            )
+        )
+        row = VoiceIntroAudio(
+            tenant_id=tenant.id,
+            version=int(latest or 0) + 1,
+            state=str(IntroState.ON),
+            source=str(IntroSource.GENERIC),
+            shop_name=tenant.name,
+            script=GENERIC_INTRO_SCRIPT,
+            # The shared platform file: never under voice/<tenant>/, so deleting
+            # one shop's recordings leaves it in place.
+            storage_key=key,
+            content_type=info.content_type,
+            byte_size=len(content),
+            sha256=hashlib.sha256(content).hexdigest(),
+            duration_ms=info.duration_ms,
+            created_by=f"tts:{client.name}",
+            approved_at=utc_now(),
+            provider_refs={},
+        )
+        try:
+            async with self._db.begin_nested():
+                self._db.add(row)
+                await self._db.flush()
+        except IntegrityError:
+            return None  # another version or an intro on raced in: keep that
+        await record_audit(
+            self._db,
+            AuditAction.VOICE_INTRO_CREATED,
+            entity_type="voice_intro_audio",
+            entity_id=row.id,
+            tenant_id=tenant.id,
+            context={
+                "version": row.version,
+                "source": row.source,
+                "provider": client.name,
+                "reason": "TTS_QUOTA",
+            },
+        )
+        log.warning("tts quota: the generic intro is on", extra={"tenant_id": str(tenant.id)})
         return row
 
     async def shop_renamed(self, tenant: Tenant) -> int:

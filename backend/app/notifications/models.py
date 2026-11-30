@@ -150,6 +150,10 @@ class NotificationKind(StrEnum):
     #: Raised only in the operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``),
     #: one a day.
     VOICE_PROVIDER_BALANCE_LOW = "VOICE_PROVIDER_BALANCE_LOW"
+    #: 2026-12-01: the TTS provider refused a recording for quota or rate
+    #: (Azure 429). Raised only in the operator's own shop
+    #: (``FEEDBACK_NOTIFY_TENANT_ID``), one per provider a month.
+    TTS_QUOTA_EXCEEDED = "TTS_QUOTA_EXCEEDED"
     #: A bKash / Nagad TrxID payment was approved or rejected (V4 WP2.5).
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
 

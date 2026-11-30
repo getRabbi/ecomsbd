@@ -532,6 +532,13 @@ class Settings(BaseSettings):
     #: (TTS_PROVIDER_REQUIRED: the operator uploads a recording); ``fake`` is
     #: the local/test double. A provider value comes only with its contract.
     tts_provider: str = "disabled"
+    #: 2026-12-01, ``TTS_PROVIDER=azure`` (docs/providers/tts/azure/CONTRACT.md):
+    #: the Speech resource's key and its region (the regional endpoint is built
+    #: from it). Secret group only; both or neither.
+    azure_speech_key: SecretStr | None = None
+    azure_speech_region: str | None = None
+    #: An Azure voice name; its first two parts are the SSML locale.
+    azure_tts_voice: str = "bn-BD-NabanitaNeural"
     #: Launch run 19, ``TTS_PROVIDER=google`` (docs/providers/tts/google/
     #: CONTRACT.md): the Firebase GCP project's service-account JSON, with the
     #: Text-to-Speech API enabled on that project. Secret group only.
@@ -748,6 +755,8 @@ class Settings(BaseSettings):
         "twilio_auth_token",
         "twilio_caller_id",
         "google_tts_credentials_json",
+        "azure_speech_key",
+        "azure_speech_region",
         "awaj_api_token",
         "awaj_sender",
         "awaj_webhook_secret",
@@ -879,6 +888,22 @@ class Settings(BaseSettings):
             raise ValueError("GOOGLE_TTS_VOICE is a Google voice name, e.g. bn-IN-Wavenet-A")
         return value.strip()
 
+    @field_validator("azure_speech_region")
+    @classmethod
+    def _validate_azure_speech_region(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"[a-z0-9]+", value.strip()):
+            raise ValueError("AZURE_SPEECH_REGION is a region name, e.g. southeastasia")
+        return value.strip()
+
+    @field_validator("azure_tts_voice")
+    @classmethod
+    def _validate_azure_tts_voice(cls, value: str) -> str:
+        if not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9]+", value.strip()):
+            raise ValueError("AZURE_TTS_VOICE is an Azure voice name, e.g. bn-BD-NabanitaNeural")
+        return value.strip()
+
     @field_validator("twilio_account_sid")
     @classmethod
     def _validate_twilio_account_sid(cls, value: str | None) -> str | None:
@@ -900,7 +925,7 @@ class Settings(BaseSettings):
     @field_validator("tts_provider")
     @classmethod
     def _validate_tts_provider(cls, value: str) -> str:
-        allowed = {"disabled", "fake", "google"}
+        allowed = {"disabled", "fake", "azure", "google"}
         lowered = value.lower()
         if lowered not in allowed:
             raise ValueError(f"TTS_PROVIDER must be one of {sorted(allowed)}")
@@ -1071,6 +1096,12 @@ class Settings(BaseSettings):
             and self.voice_fallback_transport == self.voice_transport
         ):
             problems.append("VOICE_FALLBACK_TRANSPORT must differ from VOICE_TRANSPORT")
+        if self.tts_provider == "azure" and (
+            self.azure_speech_key is None or self.azure_speech_region is None
+        ):
+            problems.append(
+                "AZURE_SPEECH_KEY and AZURE_SPEECH_REGION are required when TTS_PROVIDER=azure"
+            )
         if self.tts_provider == "google" and self.google_tts_credentials_json is None:
             problems.append("GOOGLE_TTS_CREDENTIALS_JSON is required when TTS_PROVIDER=google")
         if self.app_env.is_deployed and self.tts_provider == "fake":

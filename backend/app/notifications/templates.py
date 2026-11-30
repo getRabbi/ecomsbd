@@ -509,6 +509,22 @@ def _voice_provider_balance_low(p: Params, locale: str) -> tuple[str, str]:
     return (f"Top up {provider}", f"{provider} refused a call for low balance. {then}")
 
 
+def _tts_quota_exceeded(p: Params, locale: str) -> tuple[str, str]:
+    """Only the operator's own shop gets it."""
+    provider = str(p.get("provider") or "").strip() or "TTS"
+    if locale == "bn":
+        return (
+            f"{provider} টেক্সট-টু-স্পিচের কোটা শেষ",
+            f"{provider} নতুন রেকর্ডিং বানায়নি। নিজের ইন্ট্রো নেই এমন দোকানে এখন দোকানের নাম ছাড়া "
+            "সাধারণ ইন্ট্রো বাজছে।",
+        )
+    return (
+        f"{provider} text-to-speech quota reached",
+        f"{provider} refused a new recording. Shops without their own intro play the generic "
+        "one (no shop name) meanwhile.",
+    )
+
+
 _PLAN_NAMES_BN = {"starter": "স্টার্টার", "pro": "প্রো"}
 
 
@@ -547,6 +563,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.INBOUND_CALL_ROUTED: _inbound_call_routed,
     NotificationKind.SELLER_FEEDBACK: _seller_feedback,
     NotificationKind.VOICE_PROVIDER_BALANCE_LOW: _voice_provider_balance_low,
+    NotificationKind.TTS_QUOTA_EXCEEDED: _tts_quota_exceeded,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
