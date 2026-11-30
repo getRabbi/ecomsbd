@@ -188,7 +188,9 @@ Source: <https://www.awajdigital.com/api-docs/senders>.
 
 `GET /api/senders` → `{"success": true, "senders": [{"id": 1, "callingNumber":
 "8801234567890", "status": "active"}, ...]}`. "Only active senders can be used for
-broadcasts." `AWAJ_SENDER` is one of these `callingNumber` values (`880…`).
+broadcasts." `AWAJ_SENDER` is one of these `callingNumber` values, copied unchanged. The
+docs show the `880…` form; the production account (checked 2026-12-01) lists its one active
+sender as `09…` (11 digits, no country code), so ecomsbd accepts both and never rewrites it.
 
 ## 6. Balance
 
