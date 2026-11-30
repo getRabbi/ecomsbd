@@ -61,6 +61,7 @@ from app.api.v1 import (
     team,
     tenants,
     voice,
+    voice_awaj,
     voice_twilio,
     voice_webhooks,
     whatsapp_signup,
@@ -129,6 +130,9 @@ api_router.include_router(courier_webhooks.router)
 # Launch run 19: Twilio's TwiML, key-press and status webhooks (signed by
 # X-Twilio-Signature). Before the generic route, which has one path segment.
 api_router.include_router(voice_twilio.router)
+# Launch run 19: AwajDigital's survey webhook (no signature: a hint to fetch
+# the result with our own token; a secret path token keeps strangers out).
+api_router.include_router(voice_awaj.router)
 api_router.include_router(voice_webhooks.router)
 # V4 WP3.3: the shop's confirmation-call intro (settings.manage).
 api_router.include_router(voice.router)

@@ -28,7 +28,9 @@ __all__ = [
     "TtsAvailability",
     "TtsClient",
     "TtsError",
+    "TtsFormat",
     "build_tts_client",
+    "is_wav_8k_mono",
 ]
 
 #: Shown while no TTS contract exists; the operator uploads a recording instead.
@@ -38,6 +40,32 @@ TTS_PROVIDER_REQUIRED = "TTS_PROVIDER_REQUIRED"
 class TtsAvailability(StrEnum):
     AVAILABLE = "AVAILABLE"
     NOT_CONFIGURED = "NOT_CONFIGURED"
+
+
+class TtsFormat(StrEnum):
+    """What the audio is made as (launch run 19)."""
+
+    MP3 = "MP3"
+    #: RIFF/WAVE, 16-bit PCM, 8000 Hz, one channel: what a telephone provider
+    #: plays by link (AwajDigital's ``wav_pcm16_8000_mono``).
+    WAV_8K_MONO = "WAV_8K_MONO"
+
+
+def is_wav_8k_mono(content: bytes) -> bool:
+    """Whether ``content`` is a readable 16-bit PCM WAV at 8000 Hz, mono."""
+    if content[:4] != b"RIFF" or content[8:12] != b"WAVE":
+        return False
+    try:
+        with wave.open(io.BytesIO(content), "rb") as handle:
+            return (
+                handle.getcomptype() == "NONE"
+                and handle.getnchannels() == 1
+                and handle.getsampwidth() == 2
+                and handle.getframerate() == 8000
+                and handle.getnframes() > 0
+            )
+    except (wave.Error, EOFError, ValueError):
+        return False
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -65,9 +93,11 @@ class TtsClient(Protocol):
 
     def availability(self) -> TtsAvailability: ...
 
-    async def synthesize(self, text: str, *, language: str) -> TtsAudio:
-        """Speak ``text`` (``language`` is a BCP 47 tag, ``bn-BD``). Raises
-        :class:`TtsError`."""
+    async def synthesize(
+        self, text: str, *, language: str, audio_format: TtsFormat = TtsFormat.MP3
+    ) -> TtsAudio:
+        """Speak ``text`` (``language`` is a BCP 47 tag, ``bn-BD``) as
+        ``audio_format``. Raises :class:`TtsError`."""
         ...
 
 
@@ -77,7 +107,9 @@ class DisabledTtsClient:
     def availability(self) -> TtsAvailability:
         return TtsAvailability.NOT_CONFIGURED
 
-    async def synthesize(self, text: str, *, language: str) -> TtsAudio:
+    async def synthesize(
+        self, text: str, *, language: str, audio_format: TtsFormat = TtsFormat.MP3
+    ) -> TtsAudio:
         raise TtsError(TTS_PROVIDER_REQUIRED, retryable=False)
 
 
@@ -99,6 +131,8 @@ class FakeTtsClient:
 
     def __init__(self) -> None:
         self.requests: list[tuple[str, str]] = []
+        #: The format of each request, in order.
+        self.formats: list[TtsFormat] = []
         self.available = True
         self.fail_with: TtsError | None = None
         self.audio: TtsAudio | None = None
@@ -106,8 +140,11 @@ class FakeTtsClient:
     def availability(self) -> TtsAvailability:
         return TtsAvailability.AVAILABLE if self.available else TtsAvailability.NOT_CONFIGURED
 
-    async def synthesize(self, text: str, *, language: str) -> TtsAudio:
+    async def synthesize(
+        self, text: str, *, language: str, audio_format: TtsFormat = TtsFormat.MP3
+    ) -> TtsAudio:
         self.requests.append((text, language))
+        self.formats.append(audio_format)
         if self.fail_with is not None:
             raise self.fail_with
         return self.audio or TtsAudio(silent_wav(), "audio/wav")

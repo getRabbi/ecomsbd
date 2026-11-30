@@ -132,6 +132,15 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="notifications",
         ),
+        NotificationKind.VOICE_PROVIDER_BALANCE_LOW: AlertRule(
+            category=NotificationCategory.ORDERS,
+            severity=Severity.ACTION,
+            # One a day (app.voice.awaj_flow), in the operator's shop.
+            cooldown=timedelta(days=1),
+            audience=Permission.SETTINGS_MANAGE,
+            worsen_min_delta=10**9,
+            route="notifications",
+        ),
         NotificationKind.INBOUND_CALL_ROUTED: AlertRule(
             category=NotificationCategory.ORDERS,
             severity=Severity.ACTION,

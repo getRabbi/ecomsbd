@@ -9,8 +9,8 @@ entry missing either reads as ``unknown``, which is never usable.
 Numeric facts (``max_call_seconds``, the price) follow the same rule and are
 whole numbers only: a price is integer paisa, never a float.
 
-A provider manifest ships only with its contract (the first: ``twilio.yaml``,
-launch run 19). The mock transport's
+A provider manifest ships only with its contract (``twilio.yaml`` and
+``awajdigital.yaml``, launch run 19). The mock transport's
 manifest lives in code (:func:`mock_manifest`) and is offered only while
 ``VOICE_TRANSPORT=mock``, which the settings refuse outside local/test.
 """
@@ -31,6 +31,7 @@ from app.core.logging import get_logger
 from app.couriers.capabilities import CapabilityState
 
 __all__ = [
+    "AUDIO_FORMATS",
     "VOICE_MANIFEST_DIR",
     "CapabilityClaim",
     "Evidence",
@@ -55,6 +56,9 @@ VOICE_MANIFEST_DIR = Path(__file__).resolve().parent / "manifests"
 CREDENTIAL_SOURCES = frozenset({"console", "environment"})
 _CREDENTIAL_FIELD = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
 _PROVIDER = re.compile(r"^[a-z][a-z0-9_]{1,39}$")
+#: ``VoiceManifest.audio_format`` values: what every recording a call plays
+#: must be. ``wav_pcm16_8000_mono`` = RIFF/WAVE, 16-bit PCM, 8000 Hz, 1 channel.
+AUDIO_FORMATS = frozenset({"wav_pcm16_8000_mono"})
 
 
 class VoiceCapability(StrEnum):
@@ -77,6 +81,10 @@ class VoiceCapability(StrEnum):
     #: number) and can be answered with a notice or a transfer. Unverified =
     #: inbound calls are not routed.
     INBOUND_CALLS = "inbound_calls"
+    #: Launch run 19 (AwajDigital): the call's outcome can be fetched from the
+    #: provider with our own credentials. A callback is then only a hint to
+    #: fetch, so it needs no signature: nothing in its body is trusted.
+    RESULT_FETCH = "result_fetch"
 
 
 class VoiceFact(StrEnum):
@@ -124,6 +132,9 @@ class VoiceManifest:
     #: vault-encrypted in the connection row) or ``environment`` (the
     #: deployment's secret group; the console only switches the provider).
     credential_source: str = "console"
+    #: What every recording a call plays must be (:data:`AUDIO_FORMATS`), when
+    #: the provider says; ``None`` = any recording the intro checks accept.
+    audio_format: str | None = None
     blockers: tuple[str, ...] = ()
     notes: tuple[str, ...] = field(default_factory=tuple)
 
@@ -144,13 +155,21 @@ class VoiceManifest:
         missing: list[str] = []
         if not self.supports(VoiceCapability.DTMF_CAPTURE):
             missing.append("DTMF_CAPTURE_UNVERIFIED")
-        if not self.supports(VoiceCapability.CALLBACK_SIGNATURE):
-            # A callback we cannot verify could confirm an order nobody confirmed.
+        if not (
+            self.supports(VoiceCapability.CALLBACK_SIGNATURE)
+            or self.supports(VoiceCapability.RESULT_FETCH)
+        ):
+            # A callback we cannot verify could confirm an order nobody confirmed;
+            # a result fetched with our own credentials cannot.
             missing.append("CALLBACK_SIGNATURE_UNVERIFIED")
         if self.state(VoiceCapability.AUDIO_UPLOAD) is CapabilityState.UNKNOWN:
             # Either answer works; not knowing means the intro cannot be played.
             missing.append("AUDIO_DELIVERY_UNVERIFIED")
-        if self.fact(VoiceFact.MAX_CALL_SECONDS) is None:
+        if self.fact(VoiceFact.MAX_CALL_SECONDS) is None and not self.supports(
+            VoiceCapability.RESULT_FETCH
+        ):
+            # Unbounded and unseen. With result_fetch each call's real duration
+            # is fetched and costed, so it is a warning (call_warnings) instead.
             missing.append("MAX_CALL_SECONDS_UNVERIFIED")
         if all(self.fact(price) is None for price in _PRICES):
             missing.append("PRICE_UNVERIFIED")
@@ -162,6 +181,14 @@ class VoiceManifest:
     @property
     def ready_for_calls(self) -> bool:
         return not self.missing_for_calls
+
+    @property
+    def call_warnings(self) -> list[str]:
+        """Gaps that do not stop calls but the operator should see."""
+        warnings: list[str] = []
+        if self.fact(VoiceFact.MAX_CALL_SECONDS) is None:
+            warnings.append("MAX_CALL_SECONDS_UNKNOWN")
+        return warnings
 
     def as_dict(self) -> dict[str, Any]:
         """Operator-facing. Evidence included: the console shows claim and source together."""
@@ -193,9 +220,11 @@ class VoiceManifest:
             },
             "credential_fields": list(self.credential_fields),
             "credential_source": self.credential_source,
+            "audio_format": self.audio_format,
             "blockers": list(self.blockers),
             "ready_for_calls": self.ready_for_calls,
             "missing_for_calls": self.missing_for_calls,
+            "call_warnings": self.call_warnings,
         }
 
 
@@ -312,6 +341,11 @@ def parse_voice_manifest(raw: dict[str, Any], *, source: str = "<memory>") -> Vo
     credential_source = str(raw.get("credential_source") or "console").strip()
     if credential_source not in CREDENTIAL_SOURCES:
         raise ValueError(f"voice manifest {source}: credential_source is console or environment")
+    audio_format = _text(raw.get("audio_format"))
+    if audio_format is not None and audio_format not in AUDIO_FORMATS:
+        raise ValueError(
+            f"voice manifest {source}: audio_format must be one of {sorted(AUDIO_FORMATS)}"
+        )
 
     return VoiceManifest(
         provider=provider,
@@ -322,6 +356,7 @@ def parse_voice_manifest(raw: dict[str, Any], *, source: str = "<memory>") -> Vo
         facts=facts,
         credential_fields=credential_fields,
         credential_source=credential_source,
+        audio_format=audio_format,
         blockers=tuple(str(item) for item in (raw.get("blockers") or [])),
         notes=tuple(str(item) for item in (raw.get("notes") or [])),
     )
@@ -391,6 +426,7 @@ def mock_manifest() -> VoiceManifest:
                 "audio_upload": {"state": True, **_MOCK_EVIDENCE},
                 "call_transfer": {"state": True, **_MOCK_EVIDENCE},
                 "inbound_calls": {"state": True, **_MOCK_EVIDENCE},
+                "result_fetch": {"state": False, **_MOCK_EVIDENCE},
             },
             "facts": {
                 "max_call_seconds": {"value": 60, **_MOCK_EVIDENCE},

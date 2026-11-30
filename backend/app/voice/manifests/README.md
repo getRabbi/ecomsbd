@@ -1,7 +1,12 @@
 # Voice provider manifests
 
 One `<provider>.yaml` per voice provider, written only from that provider's
-`docs/providers/voice/<provider>/CONTRACT.md`. Shipped: `twilio.yaml` (launch run 19).
+`docs/providers/voice/<provider>/CONTRACT.md`. Shipped: `twilio.yaml` and
+`awajdigital.yaml` (launch run 19).
+
+`result_fetch: true` (AwajDigital) stands in for `callback_signature`: the webhook is only a
+hint and the outcome is fetched with our own token. `audio_format` (`wav_pcm16_8000_mono`)
+is what every recording a call plays must be; the intro's bytes are checked once.
 
 `credential_source: environment` (Twilio) means the secrets are deployment
 settings (`TWILIO_*` in the secret group): the console refuses typed credentials

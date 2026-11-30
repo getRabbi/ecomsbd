@@ -582,6 +582,19 @@ class Settings(BaseSettings):
     #: Default: Bangladesh Bank weighted average, 2026-11-08. Unset = cost stays
     #: unconverted (``NO_FX_RATE``).
     voice_cost_bdt_per_usd: Decimal | None = Field(default=Decimal("124.35"), gt=0)
+    #: Launch run 19: a second provider that places an attempt only when
+    #: ``VOICE_TRANSPORT`` certainly did not (``disabled`` or ``twilio``).
+    voice_fallback_transport: str = "disabled"
+    #: Launch run 19, ``VOICE_TRANSPORT=awajdigital`` (docs/providers/voice/
+    #: awajdigital/CONTRACT.md). Secret group only.
+    awaj_api_token: SecretStr | None = None
+    #: An active sender of the account (``GET /api/senders`` ``callingNumber``,
+    #: ``880…``).
+    awaj_sender: str | None = None
+    #: The secret path token of the AwajDigital webhook (a hint only: the
+    #: result is fetched with ``AWAJ_API_TOKEN``). At least 24 characters.
+    awaj_webhook_secret: SecretStr | None = None
+    awaj_base_url: str = "https://api.awajdigital.com"
 
     # -------------------------------------------------------------- email ---
     #: TRANSACTIONAL_EMAIL_PROVIDER_REQUIRED. Provider-neutral, like push and
@@ -735,6 +748,9 @@ class Settings(BaseSettings):
         "twilio_auth_token",
         "twilio_caller_id",
         "google_tts_credentials_json",
+        "awaj_api_token",
+        "awaj_sender",
+        "awaj_webhook_secret",
         mode="before",
     )
     @classmethod
@@ -832,11 +848,29 @@ class Settings(BaseSettings):
     @field_validator("voice_transport")
     @classmethod
     def _validate_voice_transport(cls, value: str) -> str:
-        allowed = {"disabled", "mock", "twilio"}
+        allowed = {"disabled", "mock", "twilio", "awajdigital"}
         lowered = value.lower()
         if lowered not in allowed:
             raise ValueError(f"VOICE_TRANSPORT must be one of {sorted(allowed)}")
         return lowered
+
+    @field_validator("voice_fallback_transport")
+    @classmethod
+    def _validate_voice_fallback_transport(cls, value: str) -> str:
+        allowed = {"disabled", "twilio"}
+        lowered = value.lower()
+        if lowered not in allowed:
+            raise ValueError(f"VOICE_FALLBACK_TRANSPORT must be one of {sorted(allowed)}")
+        return lowered
+
+    @field_validator("awaj_sender")
+    @classmethod
+    def _validate_awaj_sender(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not re.fullmatch(r"880[0-9]{8,11}", value.strip()):
+            raise ValueError("AWAJ_SENDER is a sender's callingNumber, 880 and its digits")
+        return value.strip()
 
     @field_validator("google_tts_voice")
     @classmethod
@@ -1019,6 +1053,24 @@ class Settings(BaseSettings):
                 "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_CALLER_ID are required "
                 "when VOICE_TRANSPORT=twilio"
             )
+        if self.voice_transport == "awajdigital" and not self.awaj_configured:
+            problems.append(
+                "AWAJ_API_TOKEN, AWAJ_SENDER and AWAJ_WEBHOOK_SECRET are required "
+                "when VOICE_TRANSPORT=awajdigital"
+            )
+        secret = self.awaj_webhook_secret
+        if secret is not None and len(secret.get_secret_value()) < 24:
+            problems.append("AWAJ_WEBHOOK_SECRET must be at least 24 characters")
+        if self.voice_fallback_transport == "twilio" and not self.twilio_configured:
+            problems.append(
+                "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_CALLER_ID are required "
+                "when VOICE_FALLBACK_TRANSPORT=twilio"
+            )
+        if (
+            self.voice_fallback_transport != "disabled"
+            and self.voice_fallback_transport == self.voice_transport
+        ):
+            problems.append("VOICE_FALLBACK_TRANSPORT must differ from VOICE_TRANSPORT")
         if self.tts_provider == "google" and self.google_tts_credentials_json is None:
             problems.append("GOOGLE_TTS_CREDENTIALS_JSON is required when TTS_PROVIDER=google")
         if self.app_env.is_deployed and self.tts_provider == "fake":
@@ -1329,6 +1381,11 @@ class Settings(BaseSettings):
         return self.email_transport == "provider_api" and bool(
             self.email_api_base_url and self.email_api_key and self.email_from_address
         )
+
+    @property
+    def awaj_configured(self) -> bool:
+        """The API token, an active sender and the webhook path secret are set."""
+        return bool(self.awaj_api_token and self.awaj_sender and self.awaj_webhook_secret)
 
     @property
     def twilio_configured(self) -> bool:

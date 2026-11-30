@@ -29,6 +29,13 @@ account switched on, the provider's breaker closed and the shop's intro audio
 (WP3.3: a version the seller played and turned on, made for the shop's current
 name, and on the provider where it needs uploads). While it is off, ``CALL_QUEUED`` rows stay in the seller's manual call
 queue (WP2.3), so nothing waits unseen.
+
+Launch run 19: ``VOICE_FALLBACK_TRANSPORT`` (Twilio behind AwajDigital) takes
+an attempt only when the primary certainly did not place it
+(``VoiceCallResult.fallback_ok``, or the primary is off for a provider reason
+such as an open breaker). :meth:`IvrCalls.hand_over` moves the attempt and its
+credit to the fallback and commits before the fallback is asked, so one attempt
+never rings twice and the attempt always names the provider that placed it.
 """
 
 from __future__ import annotations
@@ -75,6 +82,7 @@ from app.voice.transport import (
     VoiceEvent,
     VoiceEventKind,
     VoiceTransport,
+    build_fallback_transport,
     build_voice_transport,
 )
 
@@ -91,10 +99,12 @@ __all__ = [
     "PreparedCall",
     "VoiceGate",
     "client_ref",
+    "fallback_transport",
     "has_voice_credit",
     "intro_audio_ref",
     "place",
     "receive_callback",
+    "transport_for",
     "voice_gate",
     "voice_transport",
 ]
@@ -162,6 +172,23 @@ _ANSWER = {
 def voice_transport() -> VoiceTransport:
     """The deployment's voice transport (tests replace this)."""
     return build_voice_transport(get_settings())
+
+
+def fallback_transport() -> VoiceTransport | None:
+    """The deployment's fallback voice transport, or ``None`` (tests replace this)."""
+    return build_fallback_transport(get_settings())
+
+
+def transport_for(provider: str) -> VoiceTransport | None:
+    """The transport named ``provider``: the primary or the fallback; ``None``
+    for any other name (its callbacks are not this deployment's)."""
+    primary = voice_transport()
+    if primary.name == provider:
+        return primary
+    backup = fallback_transport()
+    if backup is not None and backup.name == provider:
+        return backup
+    return None
 
 
 def client_ref(confirmation_id: uuid.UUID, attempt_no: int) -> str:
@@ -386,14 +413,101 @@ class IvrCalls:
         )
         await credits.charge(reservation, attempt_id=attempt.id, provider=gate.provider)
         await self._confirmations.transition(row, S.CALLING, Cause.DIALING, now=now)
-        from app.voice.intro import call_audio
+        call = await self._call(row, attempt, gate, phone)
+        return PreparedCall(row.tenant_id, row.id, attempt.id, gate.provider, call)
 
-        call = VoiceCall(
+    async def _call(
+        self,
+        row: OrderConfirmation,
+        attempt: ConfirmationAttempt,
+        gate: VoiceGate,
+        phone: str,
+    ) -> VoiceCall:
+        """The call ``gate.provider`` places for this attempt."""
+        from app.voice.intro import call_audio
+        from app.voice.routing import press_3_transfer_number
+
+        if gate.audio_ref is None:
+            raise RuntimeError("voice gate on without intro audio")
+        return VoiceCall(
             to_e164=phone,
             client_ref=client_ref(row.id, attempt.attempt_no),
+            # Launch run 19: a provider that sets the press-3 transfer up when
+            # the call is placed (AwajDigital) needs the number now.
+            transfer_e164=await press_3_transfer_number(self._db, row.tenant_id, gate.provider),
+            metadata={
+                "confirmation_id": str(row.id),
+                "attempt": str(attempt.attempt_no),
+                "tenant_id": str(row.tenant_id),
+            },
             **call_audio(
                 gate.audio_ref, cod_paisa=row.cod_paisa_snapshot, prompts=gate.amount_prompts
             ),
+        )
+
+    async def hand_over(
+        self,
+        prepared: PreparedCall,
+        failed: VoiceCallResult,
+        gate: VoiceGate,
+        *,
+        now: datetime,
+        latency_ms: int | None = None,
+    ) -> PreparedCall | None:
+        """Launch run 19: the primary certainly did not place this attempt
+        (``failed.fallback_ok``), so the fallback ``gate.provider`` places it.
+
+        Records the primary's answer in its health, moves the attempt and its
+        credit to the fallback; the caller commits before asking the fallback.
+        ``None`` = it cannot move (the row changed, the fallback's breaker is
+        open): the caller records ``failed`` as usual.
+        """
+        from app.api.deps import get_vault
+        from app.common.provider_health import ProviderHealthService
+        from app.voice.models import VoiceCallCharge
+        from app.voice.service import CALL_CAPABILITY, VoiceConnectionService
+
+        if not (failed.fallback_ok and gate.on and gate.provider != prepared.provider):
+            return None
+        row = await self._db.scalar(
+            sa.select(OrderConfirmation)
+            .where(OrderConfirmation.id == prepared.confirmation_id)
+            .with_for_update()
+        )
+        attempt = await self._db.get(ConfirmationAttempt, prepared.attempt_id)
+        if (
+            row is None
+            or attempt is None
+            or not self._is_current(row, attempt)
+            or attempt.status != IvrStatus.STARTED
+            or attempt.provider != prepared.provider
+            or attempt.provider_ref is not None
+        ):
+            return None
+        if not await ProviderHealthService(self._db).allows(
+            gate.provider, capability=CALL_CAPABILITY
+        ):
+            return None
+        await VoiceConnectionService(self._db, get_vault(), {}).record_result(
+            prepared.provider, failed, latency_ms=latency_ms
+        )
+        attempt.provider = gate.provider
+        await self._db.execute(
+            sa.update(VoiceCallCharge)
+            .where(VoiceCallCharge.attempt_id == attempt.id)
+            .values(provider=gate.provider[:40])
+        )
+        call = await self._call(row, attempt, gate, prepared.call.to_e164)
+        await self._db.flush()
+        log.info(
+            "voice call handed to the fallback provider",
+            extra={
+                "confirmation_id": str(row.id),
+                "attempt_no": attempt.attempt_no,
+                "from": prepared.provider,
+                "to": gate.provider,
+                "detail": failed.detail,
+            },
         )
         return PreparedCall(row.tenant_id, row.id, attempt.id, gate.provider, call)
 
@@ -631,9 +745,9 @@ async def receive_callback(
     """
     from app.db.session import system_session
 
-    transport = voice_transport()
+    transport = transport_for(provider)
     if (
-        provider != transport.name
+        transport is None
         or not _PROVIDER.fullmatch(provider)
         or transport.availability().state is VoiceAvailabilityState.NOT_CONFIGURED
     ):
@@ -752,7 +866,7 @@ def _event_key(event: VoiceEvent) -> str:
 
 
 def _event_row(
-    provider: str, event: VoiceEvent, delivery_id: uuid.UUID, result: VoiceEventResult
+    provider: str, event: VoiceEvent, delivery_id: uuid.UUID | None, result: VoiceEventResult
 ) -> VoiceCallEvent:
     return VoiceCallEvent(
         provider=provider,
@@ -779,7 +893,7 @@ def _same_event(provider: str, event: VoiceEvent) -> Any:
 async def _ingest(
     provider: str,
     event: VoiceEvent,
-    delivery_id: uuid.UUID,
+    delivery_id: uuid.UUID | None,
     now: datetime,
     *,
     route_press_3: bool = True,
@@ -840,9 +954,11 @@ async def _ingest(
             from app.voice.routing import route_callback
 
             try:
-                await route_callback(
-                    provider, tenant_id, event.provider_ref, transport=voice_transport()
-                )
+                transport = transport_for(provider)
+                if transport is not None:
+                    await route_callback(
+                        provider, tenant_id, event.provider_ref, transport=transport
+                    )
             except Exception as exc:  # the press is applied; a transfer is a bonus
                 log.warning("press 3 transfer failed", extra={"error": type(exc).__name__})
         log.info(

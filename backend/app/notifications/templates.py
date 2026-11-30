@@ -498,6 +498,17 @@ def _seller_feedback(p: Params, locale: str) -> tuple[str, str]:
     return (f"New feedback: {shop}", f"{reference} · {excerpt}")
 
 
+def _voice_provider_balance_low(p: Params, locale: str) -> tuple[str, str]:
+    """Only the operator's own shop gets it."""
+    provider = str(p.get("provider") or "").strip() or "AwajDigital"
+    fallback = str(p.get("fallback") or "").strip()
+    if locale == "bn":
+        then = f"কলগুলো এখন {fallback} দিয়ে যাচ্ছে।" if fallback else "কলগুলো বিক্রেতার কাছে যাচ্ছে।"
+        return (f"{provider} রিচার্জ করুন", f"ব্যালেন্স কম, তাই {provider} কল নেয়নি। {then}")
+    then = f"Calls go through {fallback} meanwhile." if fallback else "Calls go to the sellers."
+    return (f"Top up {provider}", f"{provider} refused a call for low balance. {then}")
+
+
 _PLAN_NAMES_BN = {"starter": "স্টার্টার", "pro": "প্রো"}
 
 
@@ -535,6 +546,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.CHAT_CALLBACK_REQUESTED: _chat_callback_requested,
     NotificationKind.INBOUND_CALL_ROUTED: _inbound_call_routed,
     NotificationKind.SELLER_FEEDBACK: _seller_feedback,
+    NotificationKind.VOICE_PROVIDER_BALANCE_LOW: _voice_provider_balance_low,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,

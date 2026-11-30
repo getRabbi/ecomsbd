@@ -146,6 +146,10 @@ class NotificationKind(StrEnum):
     #: Launch run 19: a seller sent feedback ("Feedback pathan"). Raised only
     #: in the operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``), one per feedback.
     SELLER_FEEDBACK = "SELLER_FEEDBACK"
+    #: Launch run 19: the voice provider refused a call for its balance (402).
+    #: Raised only in the operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``),
+    #: one a day.
+    VOICE_PROVIDER_BALANCE_LOW = "VOICE_PROVIDER_BALANCE_LOW"
     #: A bKash / Nagad TrxID payment was approved or rejected (V4 WP2.5).
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
 

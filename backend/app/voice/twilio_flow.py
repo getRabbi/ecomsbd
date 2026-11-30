@@ -64,9 +64,10 @@ class TwimlReply:
 
 
 def _transport() -> TwilioVoiceTransport | None:
-    from app.confirmations.calls import voice_transport
+    from app.confirmations.calls import transport_for
 
-    transport = voice_transport()
+    # The primary, or the fallback behind AwajDigital (launch run 19).
+    transport = transport_for(TWILIO)
     if not isinstance(transport, TwilioVoiceTransport):
         return None
     return transport if transport.availability().can_place_calls else None

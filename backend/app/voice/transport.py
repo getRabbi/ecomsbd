@@ -3,8 +3,10 @@
 Mirrors :mod:`app.notifications.transport`'s ``SmsTransport``: one Protocol, a
 disabled implementation that says plainly nothing happened, a mock for tests,
 and a builder that picks one from settings. A real provider adapter is written
-only from its contract (``docs/providers/voice/<provider>/CONTRACT.md``); the
-first is Twilio (:mod:`app.voice.twilio`, launch run 19).
+only from its contract (``docs/providers/voice/<provider>/CONTRACT.md``): Twilio
+(:mod:`app.voice.twilio`) and AwajDigital (:mod:`app.voice.awajdigital`), launch
+run 19. ``VOICE_FALLBACK_TRANSPORT`` names a second one that places an attempt
+only when the first certainly did not (``VoiceCallResult.fallback_ok``).
 
 Three facts the types encode rather than document:
 
@@ -59,6 +61,7 @@ __all__ = [
     "VoiceNotice",
     "VoiceSegment",
     "VoiceTransport",
+    "build_fallback_transport",
     "build_voice_transport",
 ]
 
@@ -166,6 +169,11 @@ class VoiceCall:
     Exactly one of ``audio_ref`` (one pre-uploaded recording) or ``segments``
     (recordings and spoken numbers, only with ``dynamic_audio``) is set.
     ``client_ref`` is our idempotency key, ``confirmation:{id}:{attempt}``.
+
+    ``transfer_e164`` (launch run 19): the shop's number for a press 3, for a
+    provider that sets the transfer up when the call is placed (AwajDigital);
+    set only with ``voice_routing_enabled`` and a verified ``call_transfer``.
+    ``metadata`` is echoed back by a provider that supports it (no phone).
     """
 
     to_e164: str
@@ -174,6 +182,8 @@ class VoiceCall:
     audio_ref: str | None = None
     segments: tuple[VoiceSegment, ...] = ()
     max_retries: int = 0
+    transfer_e164: str | None = None
+    metadata: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Messages never carry the number: they reach logs and Sentry.
@@ -192,6 +202,13 @@ class VoiceCall:
         digits = [option.digit for option in self.dtmf_options]
         if len(set(digits)) != len(digits):
             raise ValueError("each DTMF digit may mean one thing only")
+        if self.transfer_e164 is not None and not _E164.fullmatch(self.transfer_e164):
+            raise ValueError("transfer_e164 must be an E.164 number (+ and 8-15 digits)")
+        if any(
+            not isinstance(key, str) or not isinstance(value, str) or len(value) > 80
+            for key, value in self.metadata.items()
+        ):
+            raise ValueError("metadata is a few short strings")
 
     def redacted(self) -> dict[str, Any]:
         """What may be logged: the number masked, no audio contents."""
@@ -201,6 +218,7 @@ class VoiceCall:
             "audio": "segments" if self.segments else "recording",
             "segments": len(self.segments),
             "dtmf": [option.digit for option in self.dtmf_options],
+            "transfer": self.transfer_e164 is not None,
         }
 
     def __repr__(self) -> str:
@@ -230,6 +248,14 @@ class VoiceCallResult:
     detail: str | None = None
     #: The provider refused our credentials: health goes to NEEDS_RECONNECT.
     auth_failure: bool = False
+    #: Launch run 19: certainly not placed, for a reason of this provider's own
+    #: (down, refused our account, no balance), so the fallback provider may
+    #: place this same attempt. Only ever with ``FAILED``.
+    fallback_ok: bool = False
+
+    def __post_init__(self) -> None:
+        if self.fallback_ok and self.outcome is not VoiceCallOutcome.FAILED:
+            raise ValueError("only a call certainly not placed may fall back")
 
     @property
     def may_have_called(self) -> bool:
@@ -613,12 +639,18 @@ class MockVoiceTransport:
         self._audio[audio.key] = ref
         return VoiceAudioResult(VoiceAudioOutcome.UPLOADED, self.name, audio_ref=ref)
 
-    def script(self, *outcomes: VoiceCallOutcome, auth_failure: bool = False) -> None:
+    def script(
+        self, *outcomes: VoiceCallOutcome, auth_failure: bool = False, fallback_ok: bool = False
+    ) -> None:
         """The next ``place_call`` answers, in order; then ``PLACED`` again."""
         for outcome in outcomes:
             self._script.append(
                 VoiceCallResult(
-                    outcome, self.name, detail=f"MOCK_{outcome}", auth_failure=auth_failure
+                    outcome,
+                    self.name,
+                    detail=f"MOCK_{outcome}",
+                    auth_failure=auth_failure,
+                    fallback_ok=fallback_ok and outcome is VoiceCallOutcome.FAILED,
                 )
             )
 
@@ -714,22 +746,41 @@ class MockVoiceTransport:
             raise ValueError("malformed mock voice callback") from exc
 
 
-def build_voice_transport(settings: Settings) -> VoiceTransport:
-    """``VOICE_TRANSPORT``: ``disabled`` (default), ``mock`` (local/test only)
-    or ``twilio`` (docs/providers/voice/twilio/CONTRACT.md).
-
-    A real provider joins this match only with its adapter, written from its
-    contract.
-    """
-    match settings.voice_transport:
-        case "mock":
-            return MockVoiceTransport()
+def _provider_transport(name: str, settings: Settings) -> VoiceTransport | None:
+    match name:
         case "twilio":
             from app.voice.twilio import TwilioVoiceTransport
 
             return TwilioVoiceTransport.from_settings(settings)
+        case "awajdigital":
+            from app.voice.awajdigital import AwajVoiceTransport
+
+            return AwajVoiceTransport.from_settings(settings)
         case _:
-            return DisabledVoiceTransport()
+            return None
+
+
+def build_voice_transport(settings: Settings) -> VoiceTransport:
+    """``VOICE_TRANSPORT``: ``disabled`` (default), ``mock`` (local/test only),
+    ``twilio`` (docs/providers/voice/twilio/CONTRACT.md) or ``awajdigital``
+    (docs/providers/voice/awajdigital/CONTRACT.md).
+
+    A real provider joins this match only with its adapter, written from its
+    contract.
+    """
+    if settings.voice_transport == "mock":
+        return MockVoiceTransport()
+    return _provider_transport(settings.voice_transport, settings) or DisabledVoiceTransport()
+
+
+def build_fallback_transport(settings: Settings) -> VoiceTransport | None:
+    """``VOICE_FALLBACK_TRANSPORT`` (launch run 19): ``disabled`` (default) or
+    ``twilio``. ``None`` = no fallback. It places an attempt only after the
+    primary answered ``fallback_ok`` (or the primary's breaker is open)."""
+    name = settings.voice_fallback_transport
+    if name in ("disabled", settings.voice_transport):
+        return None
+    return _provider_transport(name, settings)
 
 
 def _is_int(value: object) -> bool:

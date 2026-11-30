@@ -1,0 +1,71 @@
+# AwajDigital voice surveys — voice capability manifest (launch run 19)
+#
+# Written only from docs/providers/voice/awajdigital/CONTRACT.md, which cites
+# AwajDigital's own public pages read on 2026-11-30. A capability is `true` only
+# with a dated source; anything else reads as unknown and is never used.
+#
+# One confirmation call = one "direct survey" to one number: the shop's intro is
+# the question, keys 1 / 2 / 3 are DTMF options (3 transfers to the shop).
+
+provider: awajdigital
+display_name: AwajDigital
+documentation_source: docs/providers/voice/awajdigital/CONTRACT.md
+documentation_version: "2026-11-30"
+# AWAJ_API_TOKEN, AWAJ_SENDER and AWAJ_WEBHOOK_SECRET come from the deployment's
+# secret group; the console connection row is only the on/off switch.
+credential_source: environment
+credential_fields: [api_token]
+# Every recording a call plays: what CONTRACT.md §2.1 accepts for a URL entry.
+audio_format: wav_pcm16_8000_mono
+
+capabilities:
+  dtmf_capture:
+    state: true
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/result — pressedKeys (array of strings); CONTRACT.md §3"
+  dynamic_audio:
+    # No spoken numbers: every entry is a fully static voice or a WAV URL.
+    state: false
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/direct — voices must be fully static; tts entries fail with 422; CONTRACT.md §2.1"
+  callback_signature:
+    # The webhook carries no documented signature: it is only a hint (result_fetch).
+    state: false
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/webhooks — no signature, secret or auth documented; CONTRACT.md §4"
+  result_fetch:
+    state: true
+    detail: "GET /api/surveys/:id/result with the account's Bearer token"
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/result — CONTRACT.md §3"
+  caller_id:
+    state: true
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/direct — sender: your active caller sender number; https://www.awajdigital.com/api-docs/senders; CONTRACT.md §5"
+  audio_upload:
+    # false = AwajDigital fetches our stored WAV by URL; nothing is uploaded.
+    state: false
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/direct — a CDN URL string (WAV 8000 Hz mono pcm_s16le); CONTRACT.md §2.1"
+  call_transfer:
+    # Inside the call: dtmf_options[].option_type = transfer.
+    state: true
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/api-docs/surveys/direct — option_type transfer, transfer_numbers, ringback_voice, all_busy_voice; CONTRACT.md §2.2"
+  inbound_calls:
+    state: false
+    verified_at: 2026-11-30
+    evidence: "No inbound-call API in https://www.awajdigital.com/api-docs; CONTRACT.md §10"
+
+facts:
+  price_per_minute_paisa:
+    # ৳0.55/min on every plan. The billing increment is not stated: each call is
+    # estimated as ceil(duration / 60) minutes until AwajDigital confirms it.
+    value: 55
+    verified_at: 2026-11-30
+    evidence: "https://www.awajdigital.com/pricing — প্রতি মিনিট ৳০.৫৫; CONTRACT.md §8"
+
+blockers: []
+notes:
+  - "Audio URL entries need the account's URL permission (send-direct-survey); without it every call is 403 and falls back to Twilio."
+  - "No maximum call length is documented; the press-3 transfer leg is not time-capped (CONTRACT.md §10)."

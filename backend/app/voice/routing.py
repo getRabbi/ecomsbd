@@ -57,6 +57,7 @@ __all__ = [
     "ShopMatch",
     "open_order_shops",
     "press_3_number",
+    "press_3_transfer_number",
     "receive_inbound",
     "route_callback",
     "route_inbound",
@@ -139,6 +140,21 @@ async def route_callback(
         extra={"provider": provider, "tenant_id": str(tenant_id), "outcome": str(result.outcome)},
     )
     return str(result.outcome)
+
+
+async def press_3_transfer_number(
+    db: AsyncSession, tenant_id: uuid.UUID, provider: str
+) -> str | None:
+    """Launch run 19, for a provider that sets the press-3 transfer up when the
+    call is placed (AwajDigital ``option_type: transfer``): the shop's contact
+    number (E.164), or ``None`` = routing off, ``call_transfer`` unverified or
+    no contact. Needs the shop's own session."""
+    from app.tenants.contact import shop_contact
+
+    if not _supports(provider, VoiceCapability.CALL_TRANSFER) or not await _flag_on(db, tenant_id):
+        return None
+    contact = await shop_contact(db, tenant_id)
+    return contact.phone.e164 if contact is not None else None
 
 
 async def press_3_number(provider: str, call_ref: str, client_ref: str | None) -> str | None:
