@@ -553,9 +553,9 @@ async def _read_with_model(db: DbSession, settings: Settings, message_id: uuid.U
     if row is None or row.linked_draft_id is None:
         return
     draft = await db.get(ChatOrderDraft, row.linked_draft_id)
-    if draft is None or not await FeatureFlagService(db).is_enabled(
-        FlagKey.AI_PARSE_ENABLED, tenant_id=draft.tenant_id
-    ):
+    from app.orders.parser.enhanced import ai_reading_on
+
+    if draft is None or not await ai_reading_on(db, draft.tenant_id):
         return
     customers = CustomerService(db, hasher=get_hasher(settings), vault=get_vault(settings))
 

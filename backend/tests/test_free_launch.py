@@ -44,10 +44,13 @@ async def test_full_access_preserves_every_stored_plan(system_db, settings, plan
         Entitlement.TEAM_MEMBER_LIMIT,
         Entitlement.COURIER_ACCOUNT_LIMIT,
         Entitlement.PROFIT_HISTORY_DAYS,
-        Entitlement.AI_PARSE_MONTHLY,
         Entitlement.SMS_SEGMENTS_MONTHLY,
     ):
         assert await service.limit(tenant, key) == UNLIMITED
+    # Launch run 19: AI order reading keeps a per-shop month (model spend).
+    assert await service.limit(tenant, Entitlement.AI_PARSE_MONTHLY) == (
+        settings.ai_parse_monthly_shop_cap
+    )
     await service.require_within_limit(tenant, Entitlement.TEAM_MEMBER_LIMIT, current_count=100)
     usage = await service.consume(tenant, Entitlement.ORDERS_MONTHLY_LIMIT, amount=2000)
     assert usage.used == 2000 and usage.limit == UNLIMITED

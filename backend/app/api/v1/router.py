@@ -54,6 +54,7 @@ from app.api.v1 import (
     reconciliation,
     referrals,
     rto,
+    shop_switches,
     sms_settings,
     sync,
     team,
@@ -68,6 +69,8 @@ api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(delivery_rules.router)
 api_router.include_router(sms_settings.router)
+# Launch run 19: the shop's own opt-in switches (Settings -> Features).
+api_router.include_router(shop_switches.router)
 api_router.include_router(autopilot.router)
 api_router.include_router(devices.router)
 api_router.include_router(intake.router)

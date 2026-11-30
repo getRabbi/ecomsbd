@@ -989,7 +989,10 @@ class _ParseSummary extends StatelessWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        warning,
+                        // Launch run 19: the AI codes read in words.
+                        warning.startsWith('AI_PARSE_')
+                            ? context.tr('cho.warn.$warning')
+                            : warning,
                         style: EcomsbdType.caption.copyWith(
                           color: EcomsbdColors.amber,
                         ),

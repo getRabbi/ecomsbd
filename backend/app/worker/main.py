@@ -35,6 +35,7 @@ from app.couriers.jobs import (
     sync_courier_payments,
     sync_courier_returns,
 )
+from app.couriers.live_verification import record_courier_live_verifications
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
 from app.forecasting.jobs import snapshot_demand_forecasts
@@ -139,6 +140,7 @@ class WorkerSettings:
         sync_courier_returns,
         sync_courier_payments,
         refresh_courier_credentials,
+        record_courier_live_verifications,
         # Imports large enough to outlast a request are committed here. The
         # job is enqueued by the request that marked the batch COMMITTING.
         commit_import_job,
@@ -172,6 +174,9 @@ class WorkerSettings:
         # V4 WP3.2: due IVR confirmation calls; CALLING rows past 10 minutes.
         cron(dispatch_confirmation_calls, second={14, 44}),
         cron(run_integration_syncs, second={25, 55}),
+        # Launch run 19: a courier's first real polled status opens Autopilot
+        # for it (recorded once, in the database). Cheap: one query per courier.
+        cron(record_courier_live_verifications, minute=set(range(7, 60, 10))),
         cron(schedule_integrations, minute=set(range(0, 60, 5))),
         # Two-way stock: compare mapped items every 5 minutes (V3.2).
         cron(sync_inventories, minute=set(range(2, 60, 5))),

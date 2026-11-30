@@ -23,7 +23,8 @@ callbacks then say what happened. Three rules shape everything here:
     for an order that already left ``DRAFT``.
 
 Voice is "on" for a shop (:func:`voice_gate`) only with the
-``voice_confirmation_enabled`` flag, a configured transport, its platform
+``voice_confirmation_enabled`` flag, the shop's own "Automatic confirmation
+call" switch (launch run 19), a configured transport, its platform
 account switched on, the provider's breaker closed and the shop's intro audio
 (WP3.3: a version the seller played and turned on, made for the shop's current
 name, and on the provider where it needs uploads). While it is off, ``CALL_QUEUED`` rows stay in the seller's manual call
@@ -226,6 +227,11 @@ async def voice_gate(
         FlagKey.VOICE_CONFIRMATION_ENABLED, tenant_id=tenant_id
     ):
         return VoiceGate(False, "", "FLAG_OFF")
+    from app.tenants.switches import ShopSwitch, shop_switch_on
+
+    if not await shop_switch_on(db, tenant_id, ShopSwitch.VOICE_CALLS):
+        # Launch run 19: the flag only shows the switch; the shop turns calls on.
+        return VoiceGate(False, "", "SHOP_SWITCH_OFF")
     if not ignore_pause:
         from app.autopilot.service import is_paused
 

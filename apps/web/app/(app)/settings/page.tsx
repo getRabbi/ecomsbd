@@ -32,6 +32,8 @@ const WORKSPACE_LINKS: WorkspaceLink[] = [
   // the SMS switches on the page stay settings.manage.
   { href: '/settings/sms', labelKey: 'nav.sms', icon: 'bell', permission: 'order.cancel' },
   { href: '/settings/voice', labelKey: 'nav.callVoice', icon: 'bell', permission: 'settings.manage' },
+  // Launch run 19: the shop's own opt-in switches (owner and manager).
+  { href: '/settings/features', labelKey: 'nav.features', icon: 'connections', permission: 'order.cancel' },
   { href: '/settings/autopilot', labelKey: 'nav.autopilot', icon: 'connections', permission: 'settings.manage' },
   { href: '/settings/extension', labelKey: 'nav.extension', icon: 'connections', permission: 'settings.manage' },
   { href: '/developers', labelKey: 'nav.developers', icon: 'developers', permission: 'settings.manage' },

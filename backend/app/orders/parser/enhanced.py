@@ -3,7 +3,8 @@
 ``EnhancedOrderParser.parse`` always returns a usable :class:`ParsedOrder`:
 
 1.  The deterministic parse runs first and is the floor.
-2.  With the ``ai_parse_enabled`` flag off for the shop, that is the answer.
+2.  With the ``ai_parse_enabled`` flag off for the shop, or the shop's own
+    "AI order reading" switch off (launch run 19), that is the answer.
 3.  The model is asked only when :func:`~app.orders.parser.merge.needs_model`
     says a non-phone field is a guess or missing (see ``merge`` for the rules).
 4.  An answer for the same text is reused from the cache for 24 hours — no
@@ -11,9 +12,11 @@
 5.  Otherwise one unit of ``ai_parse_monthly`` is spent, the provider is
     called, the call is recorded in ``ai_usage``, and a schema-valid answer is
     merged and cached.
-6.  Not configured, input too long, quota exhausted, timeout, HTTP error,
-    refusal, invalid answer: the deterministic parse plus the warning
-    ``AI_PARSE_UNAVAILABLE``. Order entry never waits on the model.
+6.  Not configured, input too long, timeout, HTTP error, refusal, invalid
+    answer: the deterministic parse plus the warning ``AI_PARSE_UNAVAILABLE``.
+    The shop's monthly quota (``ai_parse_monthly``) or the platform's day
+    (``AI_PARSE_DAILY_GLOBAL_CAP``) used up: the same, with
+    ``AI_PARSE_LIMIT_REACHED`` instead. Order entry never waits on the model.
 7.  With the address still empty and a phone that belongs to an existing
     customer of this shop, the customer's last delivery address is prefilled
     and ``address`` is listed in ``uncertain_fields``.
@@ -54,10 +57,13 @@ from app.orders.parser.llm_schema import LlmParseOutput, validate_llm_output
 from app.orders.parser.merge import merge, needs_model
 
 __all__ = [
+    "AI_PARSE_LIMIT_REACHED",
     "AI_PARSE_UNAVAILABLE",
     "CACHE_TTL_SECONDS",
     "EnhancedOrderParser",
     "LastAddressLookup",
+    "ai_parse_used_today",
+    "ai_reading_on",
     "build_ai_parse_client",
     "cache_key",
     "last_address_lookup",
@@ -67,6 +73,42 @@ log = get_logger(__name__)
 
 #: Warning code returned when the model could not help; parsing still worked.
 AI_PARSE_UNAVAILABLE = "AI_PARSE_UNAVAILABLE"
+#: Launch run 19: a limit was reached; the order is read by the rules only.
+AI_PARSE_LIMIT_REACHED = "AI_PARSE_LIMIT_REACHED"
+#: ``_answer``'s "a limit was reached" (distinct from "no answer").
+_LIMIT = object()
+
+
+async def ai_reading_on(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """The ``ai_parse_enabled`` flag and the shop's "AI order reading" switch."""
+    from app.tenants.switches import ShopSwitch, shop_switch_on
+
+    return await FeatureFlagService(db).is_enabled(
+        FlagKey.AI_PARSE_ENABLED, tenant_id=tenant_id
+    ) and await shop_switch_on(db, tenant_id, ShopSwitch.AI_PARSE)
+
+
+async def ai_parse_used_today() -> int:
+    """Model calls for order reading since Asia/Dhaka midnight, every shop."""
+    from app.ai_usage.models import AiUsage
+    from app.core.clock import business_date, business_day_bounds
+    from app.db.session import system_session
+
+    start, _end = business_day_bounds(business_date(None), None)
+    async with system_session("ai parse: the platform's day") as db:
+        return int(
+            await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(AiUsage)
+                .where(
+                    AiUsage.purpose == str(AiUsagePurpose.ORDER_PARSE),
+                    AiUsage.created_at >= start,
+                )
+            )
+            or 0
+        )
+
+
 CACHE_TTL_SECONDS = 24 * 60 * 60
 _CACHE_VERSION = "v1"
 
@@ -117,24 +159,24 @@ class EnhancedOrderParser:
 
     async def parse(self, text: str, *, tenant_id: uuid.UUID) -> ParsedOrder:
         parsed = self._deterministic.parse(text)
-        if not await FeatureFlagService(self._db).is_enabled(
-            FlagKey.AI_PARSE_ENABLED, tenant_id=tenant_id
-        ):
+        if not await ai_reading_on(self._db, tenant_id):
             return parsed
 
         if needs_model(parsed) and text.strip():
             answer = await self._answer(text, tenant_id=tenant_id)
-            if answer is None:
-                parsed.warnings.append(AI_PARSE_UNAVAILABLE)
-            else:
+            if answer is _LIMIT:
+                parsed.warnings.append(AI_PARSE_LIMIT_REACHED)
+            elif isinstance(answer, LlmParseOutput):
                 parsed = merge(parsed, answer)
+            else:
+                parsed.warnings.append(AI_PARSE_UNAVAILABLE)
 
         await self._prefill_address(parsed)
         return parsed
 
     # ------------------------------------------------------------ model ---
 
-    async def _answer(self, text: str, *, tenant_id: uuid.UUID) -> LlmParseOutput | None:
+    async def _answer(self, text: str, *, tenant_id: uuid.UUID) -> LlmParseOutput | object | None:
         client = self._client
         if client is None or len(text) > self._settings.ai_parse_max_input_chars:
             return None
@@ -145,12 +187,16 @@ class EnhancedOrderParser:
         if cached is not None:
             return cached
 
+        global_cap = self._settings.ai_parse_daily_global_cap
+        if global_cap <= 0 or await ai_parse_used_today() >= global_cap:
+            log.warning("ai_parse: the platform's daily cap is reached")
+            return _LIMIT
         try:
             await EntitlementService(self._db, settings=self._settings).consume(
                 tenant_id, Entitlement.AI_PARSE_MONTHLY
             )
         except EntitlementRequiredError:
-            return None
+            return _LIMIT
 
         usage = AiUsageService(self._db)
         try:

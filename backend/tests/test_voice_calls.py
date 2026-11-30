@@ -145,6 +145,12 @@ async def _shop(client: AsyncClient, phone: str) -> dict[str, Any]:
 
     shop = await signed_in_shop(client, phone)
     async with system_session("test: voice flag") as db:
+        from app.tenants.models import Tenant
+
+        # Launch run 19: the shop's own "Automatic confirmation call" switch.
+        tenant = await db.get(Tenant, uuid.UUID(shop["tenant_id"]))
+        assert tenant is not None
+        tenant.settings = {**(tenant.settings or {}), "voice_calls": True}
         db.add(
             FeatureFlag(
                 key=str(FlagKey.VOICE_CONFIRMATION_ENABLED),

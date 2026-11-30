@@ -94,8 +94,21 @@ async def _set_contact(client: AsyncClient, shop: dict[str, Any], number: str) -
     assert response.status_code == 200, response.text
 
 
+#: Launch run 19: these flags only show a switch; the shop's own goes with them.
+_SWITCHES = {
+    FlagKey.SMS_CALL_LINE_ENABLED: "sms_call_line",
+    FlagKey.CALLBACK_SMS_ENABLED: "callback_sms",
+}
+
+
 async def _tenant_flag(shop: dict[str, Any], key: FlagKey) -> None:
     async with system_session("test: tenant flag") as db:
+        if key in _SWITCHES:
+            from app.tenants.models import Tenant
+
+            tenant = await db.get(Tenant, uuid.UUID(shop["tenant_id"]))
+            assert tenant is not None
+            tenant.settings = {**(tenant.settings or {}), _SWITCHES[key]: True}
         db.add(
             FeatureFlag(
                 key=str(key),
