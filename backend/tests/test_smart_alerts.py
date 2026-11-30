@@ -774,6 +774,10 @@ class TestPushAndWording:
                 "shop": "Rupa",
                 "excerpt": "Slow page",
             },
+            NotificationKind.VOICE_PROVIDER_BALANCE_LOW: {
+                "provider": "AwajDigital",
+                "fallback": "Twilio",
+            },
             NotificationKind.BILLING_PAYMENT_REVIEWED: {
                 "state": "APPROVED",
                 "plan": "starter",

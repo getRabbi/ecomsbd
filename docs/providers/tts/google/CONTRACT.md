@@ -83,3 +83,26 @@ No synthesize error table was found on the pages read. ecomsbd's rule (not Googl
 
 <https://cloud.google.com/text-to-speech/pricing> could not be read (the page returned no
 text). Not recorded; one intro per shop name is a few hundred characters.
+
+## 7. Telephone audio: `LINEAR16` at 8000 Hz (AwajDigital, launch run 19)
+
+Sources: <https://docs.cloud.google.com/text-to-speech/docs/reference/rest/v1/AudioConfig>
+(fetched in run 19 through its search summary only: the page refused a direct read) and
+Google's generated API client, which carries the reference text verbatim:
+<https://code.googlesource.com/google-api-go-client/+/master/texttospeech/v1/texttospeech-gen.go>.
+
+- `audioEncoding` `LINEAR16`: "Uncompressed 16-bit signed little-endian samples (Linear
+  PCM). Audio content returned as LINEAR16 also contains a WAV header."
+- `sampleRateHertz` (optional): without it "the synthesizer will use the default sample
+  rate based on the audio encoding"; a rate other than the voice's natural one is reached
+  by "converting to the desired sample rate, which might result in worse audio quality".
+- The channel count is not stated. ecomsbd therefore checks every returned file itself:
+  RIFF/WAVE, 1 channel, 16-bit, 8000 Hz (`app/voice/tts.py` `is_wav_8k_mono`); anything
+  else is refused (`GOOGLE_TTS_NOT_WAV_8K_MONO`, not retried).
+
+Used when the voice provider's manifest says `audio_format: wav_pcm16_8000_mono`
+(AwajDigital, `docs/providers/voice/awajdigital/CONTRACT.md` §2.1): the shop's intro is
+then made as `audioConfig {"audioEncoding": "LINEAR16", "sampleRateHertz": 8000}` and
+stored as `voice/<tenant>/intro-v<n>.wav`; Twilio's `<Play>` plays the same WAV
+(`audio/wav`, Twilio CONTRACT.md §4). The call's fixed prompts (thanks, cancelled,
+connecting, busy, invalid key) are made the same way, once per text.

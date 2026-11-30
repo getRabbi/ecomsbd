@@ -1,9 +1,16 @@
 # Voice providers — what the build needs
 
-Wired: **Twilio** (launch run 19) — [`twilio/CONTRACT.md`](twilio/CONTRACT.md),
-manifest `backend/app/voice/manifests/twilio.yaml`, adapter `backend/app/voice/twilio.py`.
-Calls go out from a verified caller ID, so `inbound_calls` is `false`; press 3 is
-transferred with `<Dial>` (`call_transfer`).
+Wired (launch run 19):
+
+- **AwajDigital** (primary, `VOICE_TRANSPORT=awajdigital`) — [`awajdigital/CONTRACT.md`](awajdigital/CONTRACT.md),
+  manifest `backend/app/voice/manifests/awajdigital.yaml`, adapter `backend/app/voice/awajdigital.py`.
+  One direct survey per call; press 3 transfers inside the call; the unsigned webhook is a
+  hint and the result is fetched with our token.
+- **Twilio** (fallback, `VOICE_FALLBACK_TRANSPORT=twilio`) — [`twilio/CONTRACT.md`](twilio/CONTRACT.md),
+  manifest `backend/app/voice/manifests/twilio.yaml`, adapter `backend/app/voice/twilio.py`.
+  Calls go out from a verified caller ID, so `inbound_calls` is `false`; press 3 is
+  transferred with `<Dial>` (`call_transfer`). It places an attempt only when AwajDigital
+  certainly did not.
 
 To add another, put the provider's **official** documentation (export or PDF) and
 your account facts in `docs/providers/voice/<provider>/`. From it the build

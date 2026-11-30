@@ -49,13 +49,22 @@ def _deployment_has(provider: str) -> bool:
     """Whether this deployment's own transport is ``provider`` and has its
     secrets (``credential_source: environment``)."""
     from app.core.config import get_settings
-    from app.voice.transport import VoiceAvailabilityState, build_voice_transport
-
-    transport = build_voice_transport(get_settings())
-    return (
-        transport.name == provider
-        and transport.availability().state is VoiceAvailabilityState.AVAILABLE
+    from app.voice.transport import (
+        VoiceAvailabilityState,
+        build_fallback_transport,
+        build_voice_transport,
     )
+
+    settings = get_settings()
+    # The primary or, behind it, the fallback (launch run 19).
+    for transport in (build_voice_transport(settings), build_fallback_transport(settings)):
+        if (
+            transport is not None
+            and transport.name == provider
+            and transport.availability().state is VoiceAvailabilityState.AVAILABLE
+        ):
+            return True
+    return False
 
 
 def _mask(value: str) -> str:

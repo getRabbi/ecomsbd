@@ -652,9 +652,9 @@ class TestAdminRoutes:
     ) -> None:
         voice_admin("disabled")
         response = await client.get(PROVIDERS, headers=admin_header())
-        # Only shipped contracts (Twilio, launch run 19); never the mock.
+        # Only shipped contracts (AwajDigital + Twilio, launch run 19); never the mock.
         assert response.status_code == 200
-        assert [item["provider"] for item in response.json()] == ["twilio"]
+        assert [item["provider"] for item in response.json()] == ["awajdigital", "twilio"]
         refused = await client.put(
             f"{PROVIDERS}/mock",
             headers=admin_header(),
@@ -666,8 +666,8 @@ class TestAdminRoutes:
         self, client: AsyncClient, voice_admin: Any, clean_voice: None
     ) -> None:
         listed = (await client.get(PROVIDERS, headers=admin_header())).json()
-        assert [item["provider"] for item in listed] == ["mock", "twilio"]
-        assert listed[0]["connection"] is None and listed[0]["manifest"]["ready_for_calls"]
+        assert [item["provider"] for item in listed] == ["awajdigital", "mock", "twilio"]
+        assert listed[1]["connection"] is None and listed[1]["manifest"]["ready_for_calls"]
 
         response = await client.put(
             f"{PROVIDERS}/mock",

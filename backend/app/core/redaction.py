@@ -76,6 +76,12 @@ _QUERY_SECRET_RE = re.compile(
 )
 
 
+#: Launch run 19: AwajDigital's webhook carries our secret token as the last
+#: path segment (``/v1/webhooks/voice/awajdigital/<token>``); the request log
+#: and the access line keep the route, never the token.
+_PATH_SECRET_RE = re.compile(r"(/webhooks/voice/awajdigital/)[^/?#\s\"']+")
+
+
 def is_sensitive_key(key: str) -> bool:
     lowered = key.lower()
     return any(part in lowered for part in _SENSITIVE_KEY_PARTS)
@@ -123,6 +129,7 @@ def redact_text(value: str) -> str:
     scrubbed = _BEARER_RE.sub(lambda m: f"{m.group(1)} {REDACTED}", value)
     scrubbed = _LONG_SECRET_RE.sub(REDACTED, scrubbed)
     scrubbed = _QUERY_SECRET_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", scrubbed)
+    scrubbed = _PATH_SECRET_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", scrubbed)
     return _BD_PHONE_RE.sub(lambda m: mask_phone(m.group(0)) or REDACTED, scrubbed)
 
 

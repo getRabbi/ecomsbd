@@ -2,7 +2,9 @@
 
 Written only from ``docs/providers/tts/google/CONTRACT.md`` (Google's public
 docs, read 2026-11-30): one ``POST text:synthesize`` with an OAuth2 access
-token minted from a service account (scope ``cloud-platform``), MP3 out.
+token minted from a service account (scope ``cloud-platform``), MP3 out, or for
+a telephone provider (AwajDigital) ``LINEAR16`` at 8000 Hz: a WAV whose header
+is checked (16-bit, 8000 Hz, mono) before it is used (CONTRACT.md §7).
 
 The shop intro is short (about 200 bytes of Bangla, the limit is 5000), made
 once per shop name, so nothing is cached between requests beyond the access
@@ -24,7 +26,7 @@ from google.oauth2 import service_account
 
 from app.core.config import Settings
 from app.core.logging import get_logger
-from app.voice.tts import TtsAudio, TtsAvailability, TtsError
+from app.voice.tts import TtsAudio, TtsAvailability, TtsError, TtsFormat, is_wav_8k_mono
 
 __all__ = ["GOOGLE_TTS", "MAX_INPUT_BYTES", "SYNTHESIZE_URL", "GoogleTtsClient"]
 
@@ -36,6 +38,11 @@ SYNTHESIZE_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 #: CONTRACT.md §2: "The input size is limited to 5000 bytes."
 MAX_INPUT_BYTES = 5000
 _SCOPE = "https://www.googleapis.com/auth/cloud-platform"
+#: CONTRACT.md §3 (MP3) and §7 (LINEAR16 resampled to 8000 Hz).
+_AUDIO_CONFIG: dict[TtsFormat, dict[str, Any]] = {
+    TtsFormat.MP3: {"audioEncoding": "MP3"},
+    TtsFormat.WAV_8K_MONO: {"audioEncoding": "LINEAR16", "sampleRateHertz": 8000},
+}
 _TOKEN_URI = "https://oauth2.googleapis.com/token"  # noqa: S105 - a URL, not a secret
 
 
@@ -111,7 +118,9 @@ class GoogleTtsClient:
                 await asyncio.to_thread(refresh)
             return str(self._credentials.token)
 
-    async def synthesize(self, text: str, *, language: str) -> TtsAudio:
+    async def synthesize(
+        self, text: str, *, language: str, audio_format: TtsFormat = TtsFormat.MP3
+    ) -> TtsAudio:
         """Speak ``text`` with the configured voice. ``language`` (``bn-BD``) is
         the script's; the voice's own (``bn-IN``) is what Google is asked for,
         as Google has no Bangladesh voice (CONTRACT.md §3)."""
@@ -128,7 +137,7 @@ class GoogleTtsClient:
         body = {
             "input": {"text": text},
             "voice": {"languageCode": self._language, "name": self._voice},
-            "audioConfig": {"audioEncoding": "MP3"},
+            "audioConfig": _AUDIO_CONFIG[audio_format],
         }
         headers = {"Authorization": f"Bearer {token}"}
         try:
@@ -144,8 +153,16 @@ class GoogleTtsClient:
                 raise TtsError("GOOGLE_TTS_UNREADABLE_ANSWER", retryable=True) from None
             if not content:
                 raise TtsError("GOOGLE_TTS_EMPTY_AUDIO", retryable=True)
-            log.info("google tts made audio", extra={"voice": self._voice, "bytes": len(content)})
-            return TtsAudio(content, "audio/mpeg")
+            if audio_format is TtsFormat.WAV_8K_MONO and not is_wav_8k_mono(content):
+                # §7: LINEAR16 "also contains a WAV header"; anything else is
+                # not what the telephone provider accepts.
+                raise TtsError("GOOGLE_TTS_NOT_WAV_8K_MONO", retryable=False)
+            log.info(
+                "google tts made audio",
+                extra={"voice": self._voice, "bytes": len(content), "format": str(audio_format)},
+            )
+            content_type = "audio/mpeg" if audio_format is TtsFormat.MP3 else "audio/wav"
+            return TtsAudio(content, content_type)
         log.warning("google tts refused", extra={"http_status": status, "voice": self._voice})
         if status == 429 or status >= 500:
             raise TtsError(f"GOOGLE_TTS_{status}", retryable=True)

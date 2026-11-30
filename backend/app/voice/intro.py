@@ -17,6 +17,11 @@ Rules this module holds:
 *   **Bytes live in R2** (``voice/<tenant>/intro-v<n>.<ext>``). Where the voice
     provider's manifest verifies ``audio_upload``, the call worker hands the
     on version to the provider once and keeps the provider's id per provider.
+*   **A provider's audio format is checked once** (launch run 19). Where the
+    manifest names an ``audio_format`` (AwajDigital: WAV, 16-bit, 8000 Hz,
+    mono), the TTS makes the intro in it, and the call worker checks the on
+    version's bytes once before that provider may play it (``provider_refs``
+    then names our own storage key).
 """
 
 from __future__ import annotations
@@ -41,7 +46,7 @@ from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
 from app.couriers.capabilities import CapabilityState
 from app.tenants.models import Tenant
-from app.voice.manifest import VoiceCapability, VoiceManifest
+from app.voice.manifest import VoiceCapability, VoiceManifest, available_voice_manifests
 from app.voice.models import IntroSource, IntroState, VoiceIntroAudio
 from app.voice.transport import (
     SegmentKind,
@@ -50,7 +55,14 @@ from app.voice.transport import (
     VoiceSegment,
     VoiceTransport,
 )
-from app.voice.tts import TtsAvailability, TtsClient, TtsError, build_tts_client
+from app.voice.tts import (
+    TtsAvailability,
+    TtsClient,
+    TtsError,
+    TtsFormat,
+    build_tts_client,
+    is_wav_8k_mono,
+)
 
 __all__ = [
     "AMOUNT_PREFIX_TEXT",
@@ -66,7 +78,9 @@ __all__ = [
     "ensure_intro_uploaded",
     "inspect_audio",
     "intro_script",
+    "matches_audio_format",
     "tts_client",
+    "tts_format",
 ]
 
 log = get_logger("app.voice.intro")
@@ -155,6 +169,26 @@ def audio_storage() -> AudioStore | None:
 def tts_client() -> TtsClient:
     """The deployment's TTS port (tests replace this)."""
     return build_tts_client(get_settings())
+
+
+def matches_audio_format(content: bytes, audio_format: str | None) -> bool:
+    """Whether a recording is what a manifest's ``audio_format`` asks for."""
+    if audio_format is None:
+        return True
+    if audio_format == "wav_pcm16_8000_mono":
+        return is_wav_8k_mono(content)
+    return False
+
+
+def tts_format(settings: Settings | None = None) -> TtsFormat:
+    """What a new intro is made as: WAV 8 kHz mono when this deployment's
+    voice provider (or its fallback) plays only that, else MP3. Twilio plays
+    the WAV too, so one recording serves both."""
+    settings = settings or get_settings()
+    manifests = available_voice_manifests(settings)
+    names = {settings.voice_transport, settings.voice_fallback_transport}
+    wanted = {manifests[name].audio_format for name in names if name in manifests}
+    return TtsFormat.WAV_8K_MONO if "wav_pcm16_8000_mono" in wanted else TtsFormat.MP3
 
 
 def _storage() -> AudioStore:
@@ -354,7 +388,9 @@ class IntroAudioService:
             return None
         client = tts or tts_client()
         try:
-            audio = await client.synthesize(intro_script(tenant.name), language=INTRO_LANGUAGE)
+            audio = await client.synthesize(
+                intro_script(tenant.name), language=INTRO_LANGUAGE, audio_format=tts_format()
+            )
         except TtsError as exc:
             if exc.retryable:
                 raise
@@ -485,7 +521,9 @@ class IntroAudioService:
 
         The on version for the current name, as the provider's own id where
         recordings are uploaded first (``audio_upload``), else our storage key
-        (the provider fetches it). Unknown delivery → ``None``.
+        (the provider fetches it). Unknown delivery → ``None``. Where the
+        manifest names an ``audio_format``, only a version whose bytes were
+        checked (:func:`ensure_intro_uploaded`) plays.
         """
         row = await self.live(tenant_id)
         if row is None or manifest is None:
@@ -498,6 +536,9 @@ class IntroAudioService:
             ref = (row.provider_refs or {}).get(provider)
             return str(ref) if ref else None
         if delivery is CapabilityState.UNSUPPORTED:
+            if manifest.audio_format is not None:
+                checked = (row.provider_refs or {}).get(provider)
+                return row.storage_key if checked == row.storage_key else None
             return row.storage_key
         return None
 
@@ -505,7 +546,9 @@ class IntroAudioService:
 async def ensure_intro_uploaded(
     tenant_id: uuid.UUID, transport: VoiceTransport, manifest: VoiceManifest | None
 ) -> bool:
-    """Hand the shop's on intro to the provider once, where it needs uploads.
+    """Hand the shop's on intro to the provider once, where it needs uploads;
+    or, where the provider fetches it by link in one ``audio_format``, check
+    the stored bytes once (the provider's ref is then our own storage key).
 
     Runs in the call worker, never inside a call's transaction: one session
     reads, the network calls run with no transaction open, a second session
@@ -514,10 +557,12 @@ async def ensure_intro_uploaded(
     """
     from app.db.session import session_scope
 
-    if (
-        manifest is None
-        or manifest.state(VoiceCapability.AUDIO_UPLOAD) is not CapabilityState.SUPPORTED
-    ):
+    if manifest is None:
+        return False
+    delivery = manifest.state(VoiceCapability.AUDIO_UPLOAD)
+    if delivery is CapabilityState.UNSUPPORTED and manifest.audio_format is not None:
+        return await _check_intro_format(tenant_id, transport.name, manifest.audio_format)
+    if delivery is not CapabilityState.SUPPORTED:
         return False
     async with session_scope() as db:
         row = await IntroAudioService(db).live(tenant_id)
@@ -550,3 +595,37 @@ async def ensure_intro_uploaded(
             return False
         row.provider_refs = {**(row.provider_refs or {}), transport.name: result.audio_ref}
     return True
+
+
+async def _check_intro_format(tenant_id: uuid.UUID, provider: str, audio_format: str) -> bool:
+    """Launch run 19: whether the shop's on intro is in ``audio_format``; the
+    answer is kept on the version (``provider_refs[provider]`` = its key, or
+    ``!`` + its key for "not in this format", so it is read once)."""
+    from app.db.session import session_scope
+
+    async with session_scope() as db:
+        row = await IntroAudioService(db).live(tenant_id)
+        if row is None:
+            return False
+        known = (row.provider_refs or {}).get(provider)
+        if known in (row.storage_key, f"!{row.storage_key}"):
+            return known == row.storage_key
+        intro_id, key = row.id, row.storage_key
+    store = audio_storage()
+    if store is None:
+        return False
+    content = await store.get(key)
+    fits = matches_audio_format(content, audio_format)
+    if not fits:
+        log.warning(
+            "intro is not in the voice provider's format",
+            extra={"tenant_id": str(tenant_id), "provider": provider, "format": audio_format},
+        )
+    async with session_scope() as db:
+        row = await db.scalar(
+            sa.select(VoiceIntroAudio).where(VoiceIntroAudio.id == intro_id).with_for_update()
+        )
+        if row is None or row.state != IntroState.ON or row.storage_key != key:
+            return False
+        row.provider_refs = {**(row.provider_refs or {}), provider: key if fits else f"!{key}"}
+    return fits

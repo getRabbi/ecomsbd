@@ -121,10 +121,14 @@ async def _platform_blocker(
         return "NOT_AVAILABLE"
     settings = get_settings()
     if switch is ShopSwitch.VOICE_CALLS:
-        from app.confirmations.calls import voice_transport
+        from app.confirmations.calls import fallback_transport, voice_transport
         from app.voice.transport import VoiceAvailabilityState
 
-        if voice_transport().availability().state is not VoiceAvailabilityState.AVAILABLE:
+        if not any(
+            transport is not None
+            and transport.availability().state is VoiceAvailabilityState.AVAILABLE
+            for transport in (voice_transport(), fallback_transport())
+        ):
             return "NOT_AVAILABLE"
     elif switch is ShopSwitch.AI_PARSE:
         from app.orders.parser.enhanced import build_ai_parse_client

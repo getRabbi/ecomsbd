@@ -271,6 +271,31 @@ async def _upload_intro(tenant_id: uuid.UUID, transport: Any, manifest: Any) -> 
         return False
 
 
+async def _gate(tenant_id: uuid.UUID, transport: Any, manifest: Any) -> Any:
+    """The shop's voice gate on ``transport``, after giving that provider the
+    shop's intro if it needs it first (WP3.3 upload / run 19 format check)."""
+    from app.confirmations.calls import voice_gate
+
+    async with session_scope() as db:
+        gate = await voice_gate(db, tenant_id, transport=transport)
+    if gate.reason == "NO_INTRO_AUDIO" and await _upload_intro(tenant_id, transport, manifest):
+        async with session_scope() as db:
+            gate = await voice_gate(db, tenant_id, transport=transport)
+    return gate
+
+
+async def _low_balance(detail: str | None) -> None:
+    """Launch run 19: AwajDigital refused a call for balance (402)."""
+    if detail != "AWAJ_402":
+        return
+    from app.voice.awaj_flow import notify_low_balance
+
+    try:
+        await notify_low_balance()
+    except Exception as exc:  # the call is handled; the push is a bonus
+        log.warning("low balance push failed", extra={"error": type(exc).__name__})
+
+
 async def dispatch_confirmation_calls(ctx: dict[str, Any] | None = None) -> dict[str, int]:
     """Place due IVR calls and reconcile stuck ones (V4 WP3.2, every 30 s).
 
@@ -278,19 +303,38 @@ async def dispatch_confirmation_calls(ctx: dict[str, Any] | None = None) -> dict
     then the provider is asked; transaction 2 records its answer. A crash in
     between leaves a ``CALLING`` row that :meth:`IvrCalls.reconcile` hands to
     the seller after ``CALL_TIMEOUT``.
+
+    Launch run 19: AwajDigital surveys still open after three minutes are
+    fetched first; with ``VOICE_FALLBACK_TRANSPORT`` an attempt the primary
+    certainly did not place goes to the fallback (:meth:`IvrCalls.hand_over`),
+    as does every call while the primary is off for a provider reason.
     """
     from collections import Counter
 
-    from app.confirmations.calls import PreparedCall, place, services, voice_gate, voice_transport
+    from app.confirmations.calls import (
+        PreparedCall,
+        Skip,
+        fallback_transport,
+        place,
+        services,
+        voice_transport,
+    )
     from app.confirmations.manual import QuietHours
     from app.core.config import get_settings
     from app.delivery_rules.service import DeliveryRulesService
     from app.orders.models import Order, OrderStatus
     from app.tenants.models import Tenant, TenantStatus
+    from app.voice.awaj_flow import poll_open_surveys
     from app.voice.manifest import available_voice_manifests
 
     now = utc_now()
     counts: Counter[str] = Counter()
+    try:
+        for outcome, number in (await poll_open_surveys(now)).items():
+            counts[f"awaj_{outcome}"] += number
+    except Exception as exc:
+        counts["awaj_poll_failed"] += 1
+        log.warning("awajdigital poll failed", extra={"error": type(exc).__name__})
     calling = OrderConfirmation.state == str(ConfirmationState.CALLING)
     async with system_session("confirmations: stuck calls") as db:
         stuck = (
@@ -347,22 +391,32 @@ async def dispatch_confirmation_calls(ctx: dict[str, Any] | None = None) -> dict
         by_tenant.setdefault(tenant_id, []).append(confirmation_id)
 
     transport = voice_transport()
-    manifest = available_voice_manifests(get_settings()).get(transport.name)
+    backup_transport = fallback_transport()
+    manifests = available_voice_manifests(get_settings())
+    by_name: dict[str, Any] = {transport.name: transport}
+    if backup_transport is not None:
+        by_name[backup_transport.name] = backup_transport
     for tenant_id, ids in by_tenant.items():
         token = _tenant_context(tenant_id, "confirmation_calls")
         try:
-            async with session_scope() as db:
-                gate = await voice_gate(db, tenant_id, transport=transport)
-                rules = await DeliveryRulesService(db).get(tenant_id)
-            if gate.reason == "NO_INTRO_AUDIO" and await _upload_intro(
-                tenant_id, transport, manifest
-            ):
-                # WP3.3: the provider needed the shop's intro first; now it has it.
-                async with session_scope() as db:
-                    gate = await voice_gate(db, tenant_id, transport=transport)
+            gate = await _gate(tenant_id, transport, manifests.get(transport.name))
+            backup = None
+            # A shop-level "off" (flag, switch, pause) names no provider: no fallback.
+            if backup_transport is not None and gate.provider:
+                backup = await _gate(
+                    tenant_id, backup_transport, manifests.get(backup_transport.name)
+                )
+                if not backup.on:
+                    backup = None
+            if not gate.on and backup is not None:
+                # The primary cannot take calls for a provider reason (breaker
+                # open, account off, no intro it can play): the fallback does.
+                gate, backup = backup, None
             if not gate.on:
                 counts["voice_off"] += len(ids)  # they stay in the manual queue
                 continue
+            async with session_scope() as db:
+                rules = await DeliveryRulesService(db).get(tenant_id)
             if QuietHours.from_rules(rules).active(now):
                 counts["quiet"] += len(ids)
                 continue
@@ -370,15 +424,32 @@ async def dispatch_confirmation_calls(ctx: dict[str, Any] | None = None) -> dict
                 try:
                     async with session_scope() as db:
                         prepared = await services(db).prepare(confirmation_id, gate=gate, now=now)
+                    if prepared is Skip.BREAKER_OPEN and backup is not None:
+                        async with session_scope() as db:
+                            prepared = await services(db).prepare(
+                                confirmation_id, gate=backup, now=now
+                            )
                     if not isinstance(prepared, PreparedCall):
                         counts[str(prepared)] += 1
                         continue
-                    result, latency = await place(transport, prepared.call)
+                    result, latency = await place(by_name[prepared.provider], prepared.call)
+                    refused = result.detail
+                    if result.fallback_ok and backup is not None:
+                        async with session_scope() as db:
+                            handed = await services(db).hand_over(
+                                prepared, result, backup, now=utc_now(), latency_ms=latency
+                            )
+                        if handed is not None:
+                            # Committed above: the attempt names the fallback now.
+                            counts["fallback"] += 1
+                            prepared = handed
+                            result, latency = await place(by_name[handed.provider], handed.call)
                     async with session_scope() as db:
                         await services(db).record_placed(
                             prepared, result, now=utc_now(), latency_ms=latency
                         )
                     counts[str(result.outcome)] += 1
+                    await _low_balance(refused)
                 except Exception as exc:
                     counts["failed"] += 1
                     log.warning(
