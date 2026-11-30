@@ -29,6 +29,7 @@ import 'network_screen.dart';
 import 'delivery_rules_screen.dart';
 import 'sms_settings_screen.dart';
 import 'shop_switches_screen.dart';
+import 'feedback_screen.dart';
 import '../autopilot/autopilot_screen.dart';
 import '../intake/auto_detect_screen.dart';
 import 'automation_screen.dart';
@@ -154,6 +155,16 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => const ShopSwitchesScreen(),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  key: const ValueKey('settings.feedback'),
+                  leading: const Icon(Icons.feedback_outlined),
+                  title: Text(context.tr('fb.title')),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FeedbackScreen(screen: 'settings'),
                     ),
                   ),
                 ),

@@ -22,7 +22,7 @@ class ObjectStorage:
 
     @staticmethod
     def key(tenant_id: uuid.UUID, kind: str, object_id: uuid.UUID) -> str:
-        if kind not in {"imports", "exports", "payouts"}:
+        if kind not in {"imports", "exports", "payouts", "feedback"}:
             raise ValueError("Invalid object category")
         return f"{kind}/{tenant_id}/{object_id}"
 
@@ -100,12 +100,13 @@ class ObjectStorage:
             raise RuntimeError("R2 link could not be signed") from None
 
     async def delete_tenant(self, tenant_id: uuid.UUID) -> None:
-        """Remove personal imports/exports and the shop's voice intros (they speak
-        the shop's name); payout evidence follows financial retention."""
+        """Remove personal imports/exports, the shop's voice intros (they speak
+        the shop's name) and feedback screenshots; payout evidence follows
+        financial retention."""
 
         def run() -> None:
             with closing(self._client()) as client:
-                for kind in ("imports", "exports", "voice"):
+                for kind in ("imports", "exports", "voice", "feedback"):
                     pages = client.get_paginator("list_objects_v2").paginate(
                         Bucket=self._settings.r2_bucket, Prefix=f"{kind}/{tenant_id}/"
                     )

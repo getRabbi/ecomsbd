@@ -251,6 +251,7 @@ function ShopSwitcher() {
 function AccountMenu() {
   const { t, locale, session, signOut } = useSession();
   const { me, current } = useShop();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -295,6 +296,17 @@ function AccountMenu() {
           <Link href="/settings" className="menuitem" role="menuitem" onClick={close}>
             <Icon name="settings" size={16} />
             <span className="menuitem__main">{t('nav.settings')}</span>
+          </Link>
+          {/* Launch run 19: "Feedback pathan", sent with the page it came from. */}
+          <Link
+            href={`/feedback?from=${encodeURIComponent(pathname ?? '/')}`}
+            className="menuitem"
+            role="menuitem"
+            data-testid="menu-feedback"
+            onClick={close}
+          >
+            <Icon name="bell" size={16} />
+            <span className="menuitem__main">{t('nav.feedback')}</span>
           </Link>
           <Link
             href={bn ? '/terms/bn' : '/terms'}

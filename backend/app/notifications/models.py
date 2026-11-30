@@ -143,6 +143,9 @@ class NotificationKind(StrEnum):
     #: A customer called a platform number and was transferred to the shop's
     #: contact number (operator task 2026-11-29, ``voice_routing_enabled``).
     INBOUND_CALL_ROUTED = "INBOUND_CALL_ROUTED"
+    #: Launch run 19: a seller sent feedback ("Feedback pathan"). Raised only
+    #: in the operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``), one per feedback.
+    SELLER_FEEDBACK = "SELLER_FEEDBACK"
     #: A bKash / Nagad TrxID payment was approved or rejected (V4 WP2.5).
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
 

@@ -19,10 +19,12 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, File, Header, Query, UploadFile, status
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, File, Header, Query, Response, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.auth import AdminPrincipal, authenticate_admin
@@ -909,6 +911,103 @@ async def list_shop_referrals(
         limit=limit,
     )
     return [ReferralAdminResponse.model_validate(row) for row in rows]
+
+
+# --------------------------------------------------------------------------- #
+# Seller feedback (launch run 19)
+# --------------------------------------------------------------------------- #
+
+
+class FeedbackAdminView(BaseModel):
+    id: uuid.UUID
+    reference: str
+    tenant_id: uuid.UUID | None
+    shop_name: str | None
+    status: str
+    text: str
+    screen: str | None
+    app_version: str | None
+    platform: str | None
+    user_id: str | None
+    has_screenshot: bool
+    created_at: datetime
+
+
+@router.get(
+    "/feedback",
+    response_model=list[FeedbackAdminView],
+    summary="Seller feedback, newest first",
+)
+async def list_feedback(
+    admin: CurrentAdmin,
+    db: AdminDb,
+    tenant_id: Annotated[uuid.UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[FeedbackAdminView]:
+    """What sellers sent with "Feedback pathan": text, screen, app version and
+    whether a screenshot came with it (``GET /feedback/{id}/screenshot``)."""
+    from app.admin.models import SupportCase
+    from app.feedback.service import CASE_TYPE
+    from app.tenants.models import Tenant
+
+    admin.require(AdminPermission.OPS_READ)
+    query = (
+        sa.select(SupportCase, Tenant.name)
+        .outerjoin(Tenant, Tenant.id == SupportCase.tenant_id)
+        .where(SupportCase.case_type == CASE_TYPE)
+        .order_by(SupportCase.created_at.desc(), SupportCase.id)
+        .limit(limit)
+    )
+    if tenant_id is not None:
+        query = query.where(SupportCase.tenant_id == tenant_id)
+    views = []
+    for case, shop_name in (await db.execute(query)).all():
+        meta = case.metadata_json or {}
+        views.append(
+            FeedbackAdminView(
+                id=case.id,
+                reference=case.reference,
+                tenant_id=case.tenant_id,
+                shop_name=shop_name,
+                status=case.status,
+                text=case.detail or case.subject,
+                screen=meta.get("screen"),
+                app_version=meta.get("app_version"),
+                platform=meta.get("platform"),
+                user_id=meta.get("user_id"),
+                has_screenshot=bool(meta.get("screenshot_key")),
+                created_at=case.created_at,
+            )
+        )
+    return views
+
+
+@router.get(
+    "/feedback/{case_id}/screenshot",
+    summary="A feedback's screenshot",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}, "image/jpeg": {}}}},
+)
+async def feedback_screenshot(
+    case_id: uuid.UUID, admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> Response:
+    from app.admin.models import SupportCase
+    from app.common.object_storage import ObjectStorage
+    from app.core.errors import NotFoundError
+    from app.feedback.service import CASE_TYPE
+
+    admin.require(AdminPermission.OPS_READ)
+    case = await db.get(SupportCase, case_id)
+    meta = (case.metadata_json or {}) if case is not None else {}
+    key = meta.get("screenshot_key")
+    if case is None or case.case_type != CASE_TYPE or not key or not settings.r2_configured:
+        raise NotFoundError("Screenshot not found")
+    content = await ObjectStorage(settings).get(str(key))
+    return Response(
+        content=content,
+        media_type=str(meta.get("screenshot_type") or "image/png"),
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 # --------------------------------------------------------------------------- #

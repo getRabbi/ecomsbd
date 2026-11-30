@@ -123,6 +123,15 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="call_queue",
         ),
+        NotificationKind.SELLER_FEEDBACK: AlertRule(
+            category=NotificationCategory.ORDERS,
+            severity=Severity.ACTION,
+            # One per feedback (app.feedback.service), in the operator's shop.
+            cooldown=timedelta(days=3650),
+            audience=Permission.SETTINGS_MANAGE,
+            worsen_min_delta=10**9,
+            route="notifications",
+        ),
         NotificationKind.INBOUND_CALL_ROUTED: AlertRule(
             category=NotificationCategory.ORDERS,
             severity=Severity.ACTION,
