@@ -242,7 +242,9 @@ async def test_one_number_one_question_keys_1_2_3_and_no_provider_retry() -> Non
     assert one["voices"][0].endswith("/THANKS.wav?X-Amz-Signature=a")
     assert two["key"] == "2" and two["voices"][0].endswith("/CANCELLED.wav?X-Amz-Signature=a")
     # No transfer number: 3 says the shop will call back.
-    assert three["option_type"] == "voice" and three["voices"][0].endswith("/CALLBACK.wav?X-Amz-Signature=a")
+    assert three["option_type"] == "voice" and three["voices"][0].endswith(
+        "/CALLBACK.wav?X-Amz-Signature=a"
+    )
     assert "01700000001" not in repr(call) and "Signature" not in repr(
         CallAudio("x", {Prompt.THANKS: "y"})
     )
@@ -416,7 +418,9 @@ def test_a_provider_without_signature_or_result_fetch_is_still_not_ready() -> No
     unsigned = parse_voice_manifest(
         {
             "provider": "nosig",
-            "capabilities": {"dtmf_capture": {"state": True, "verified_at": "2026-11-30", "evidence": "x"}},
+            "capabilities": {
+                "dtmf_capture": {"state": True, "verified_at": "2026-11-30", "evidence": "x"}
+            },
         }
     )
     assert "CALLBACK_SIGNATURE_UNVERIFIED" in unsigned.missing_for_calls
@@ -494,7 +498,9 @@ async def test_google_makes_linear16_at_8000_hz_and_its_header_is_checked() -> N
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(json.loads(request.content))
-        return httpx.Response(200, json={"audioContent": base64.b64encode(audio["content"]).decode()})
+        return httpx.Response(
+            200, json={"audioContent": base64.b64encode(audio["content"]).decode()}
+        )
 
     client = GoogleTtsClient(
         None,
@@ -582,7 +588,9 @@ async def _clean() -> None:
     async with system_session("test: clean awajdigital") as db:
         for provider in (AWAJ, "mock"):
             await db.execute(
-                sa.delete(VoiceProviderConnection).where(VoiceProviderConnection.provider == provider)
+                sa.delete(VoiceProviderConnection).where(
+                    VoiceProviderConnection.provider == provider
+                )
             )
             await db.execute(sa.delete(ProviderHealth).where(ProviderHealth.provider == provider))
 
