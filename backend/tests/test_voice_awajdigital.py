@@ -443,6 +443,23 @@ def test_awajdigital_settings_need_token_sender_and_secret() -> None:
         Settings(app_env=AppEnv.LOCAL, voice_transport=AWAJ)
     with pytest.raises(ValueError, match="AWAJ_SENDER is a sender"):
         Settings(app_env=AppEnv.LOCAL, awaj_sender="01700000000")
+    for bad in ("0961000000", "096100000000", "08610000000", "+8809610000000"):
+        with pytest.raises(ValueError, match="AWAJ_SENDER is a sender"):
+            Settings(app_env=AppEnv.LOCAL, awaj_sender=bad)
+
+
+def test_awajdigital_sender_accepts_the_listed_09_form() -> None:
+    # A live account lists its sender as 09… (11 digits); it is sent unchanged.
+    settings = Settings(
+        app_env=AppEnv.LOCAL,
+        voice_transport=AWAJ,
+        awaj_api_token=TOKEN,
+        awaj_sender=" 09610000000 ",
+        awaj_webhook_secret=SECRET,
+    )
+    assert settings.awaj_sender == "09610000000"
+    assert settings.awaj_configured
+    assert _awaj_settings().awaj_sender == SENDER
     with pytest.raises(ValueError, match="at least 24 characters"):
         Settings(app_env=AppEnv.LOCAL, awaj_webhook_secret="short")
     with pytest.raises(ValueError, match="VOICE_FALLBACK_TRANSPORT=twilio"):

@@ -595,8 +595,8 @@ class Settings(BaseSettings):
     #: Launch run 19, ``VOICE_TRANSPORT=awajdigital`` (docs/providers/voice/
     #: awajdigital/CONTRACT.md). Secret group only.
     awaj_api_token: SecretStr | None = None
-    #: An active sender of the account (``GET /api/senders`` ``callingNumber``,
-    #: ``880…``).
+    #: An active sender of the account, exactly as ``GET /api/senders`` lists
+    #: its ``callingNumber`` (``880…``, or ``09…`` with 11 digits).
     awaj_sender: str | None = None
     #: The secret path token of the AwajDigital webhook (a hint only: the
     #: result is fetched with ``AWAJ_API_TOKEN``). At least 24 characters.
@@ -877,8 +877,12 @@ class Settings(BaseSettings):
     def _validate_awaj_sender(cls, value: str | None) -> str | None:
         if value is None:
             return None
-        if not re.fullmatch(r"880[0-9]{8,11}", value.strip()):
-            raise ValueError("AWAJ_SENDER is a sender's callingNumber, 880 and its digits")
+        # The value is sent exactly as GET /api/senders lists it: the docs show
+        # ``880…``, a live account lists its sender as ``09…`` (11 digits).
+        if not re.fullmatch(r"880[0-9]{8,11}|09[0-9]{9}", value.strip()):
+            raise ValueError(
+                "AWAJ_SENDER is a sender's callingNumber: 880 and its digits, or 09 and 9 digits"
+            )
         return value.strip()
 
     @field_validator("google_tts_voice")
