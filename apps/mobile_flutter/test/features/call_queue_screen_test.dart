@@ -19,13 +19,14 @@ const _orderId = '00000000-0000-0000-0000-0000000000a1';
 Map<String, dynamic> _item({
   String id = _orderId,
   String reason = 'VERIFY_NEW',
+  String state = 'CALL_QUEUED',
   Map<String, dynamic>? lastCall,
   int calls = 0,
 }) => {
   'confirmation': {
     'id': 'c-$id',
     'order_id': id,
-    'state': 'CALL_QUEUED',
+    'state': state,
     'reason_code': reason,
     'attempt_count': calls,
   },
@@ -45,8 +46,10 @@ Map<String, dynamic> _item({
 Map<String, dynamic> _queue(
   List<Map<String, dynamic>> items, {
   bool quiet = false,
+  bool autoCall = false,
 }) => {
   'voice_available': false,
+  'auto_call': autoCall,
   'quiet_hours': {
     'start': '21:00',
     'end': '09:00',
@@ -292,6 +295,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('cq.banner')), findsNothing);
   });
+
+  test('auto call is offered only on review rows of a shop with calls', () {
+    final review = _item(state: 'SELLER_REVIEW', reason: 'HIGH_RISK');
+    expect(autoCallOffered(_queue([], autoCall: true), review), isTrue);
+    expect(autoCallOffered(_queue([]), review), isFalse);
+    expect(autoCallOffered(_queue([], autoCall: true), _item()), isFalse);
+    expect(
+      autoCallOffered(
+        _queue([], autoCall: true),
+        _item(state: 'SELLER_REVIEW', reason: 'CUSTOMER_BLOCKED'),
+      ),
+      isFalse,
+    );
+  });
+
+  for (final language in ['en', 'bn']) {
+    final strings = language == 'bn' ? callQueueBn : callQueueEn;
+
+    testWidgets('auto call now on a review row in $language', (tester) async {
+      const blockedId = '00000000-0000-0000-0000-0000000000b2';
+      final fake = buildFakeApi();
+      fake.adapter.onJson(
+        'GET',
+        '/confirmations/queue',
+        _queue([
+          _item(state: 'SELLER_REVIEW', reason: 'HIGH_RISK'),
+          _item(
+            id: blockedId,
+            state: 'SELLER_REVIEW',
+            reason: 'CUSTOMER_BLOCKED',
+          ),
+        ], autoCall: true),
+      );
+      fake.adapter.onJson('POST', '/orders/$_orderId/confirmation/auto_call', {
+        'confirmation': {'state': 'CALL_QUEUED'},
+        'queued_until': null,
+        'already': false,
+      });
+      await tester.pumpWidget(_app(fake, language));
+      await tester.pumpAndSettle();
+
+      expect(find.text(strings['cq.autoCall']!), findsOneWidget);
+      expect(find.byKey(const ValueKey('cq.auto.$blockedId')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('cq.auto.$_orderId')));
+      await tester.pumpAndSettle();
+      expect(
+        fake.adapter.to('POST', '/orders/$_orderId/confirmation/auto_call'),
+        hasLength(1),
+      );
+      expect(find.text(strings['cq.autoQueued']!), findsOneWidget);
+    });
+  }
 
   test('a Dhoreni that sent the SMS link says so (EN + BN)', () {
     const sent = {

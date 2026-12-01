@@ -18,6 +18,10 @@ Dialing reveals the customer's number to a staff member, so ``call_now`` only
 answers for an order that is in the queue, honours the shop's quiet hours
 unless the seller overrides them (audited), writes a phone-reveal audit entry
 per call and is rate-limited per user.
+
+"Auto call now" (run 23, :meth:`ManualCallService.auto_call`) is the other way
+out of review: the seller hands the row to the IVR (``SELLER_REVIEW →
+CALL_QUEUED``, ``SELLER_REQUESTED_CALL``) under the IVR's own guards.
 """
 
 from __future__ import annotations
@@ -43,7 +47,7 @@ from app.confirmations.service import ConfirmationService, latest_for_order, ope
 from app.confirmations.state_machine import Cause
 from app.core.clock import DHAKA, utc_now
 from app.core.errors import ConflictError, RateLimitedError
-from app.orders.models import Order
+from app.orders.models import Order, OrderStatus
 
 if TYPE_CHECKING:
     from app.customers.service import CustomerService
@@ -52,10 +56,12 @@ if TYPE_CHECKING:
 __all__ = [
     "CALLS_PER_WINDOW",
     "AttemptStatus",
+    "AutoCallQueued",
     "ManualCallService",
     "ManualOutcome",
     "QueueEntry",
     "QuietHours",
+    "auto_call_gate",
     "queue",
     "queue_states",
     "voice_available",
@@ -378,3 +384,127 @@ class ManualCallService:
     def _close(call: ConfirmationAttempt, status: AttemptStatus, now: datetime) -> None:
         call.status = str(status)
         call.ended_at = now
+
+    # -------------------------------------------------------- auto call ---
+
+    async def auto_call(self, order_id: uuid.UUID, *, actor_id: uuid.UUID) -> AutoCallQueued:
+        """Run 23, "Auto call now": hand a ``SELLER_REVIEW`` row to the IVR.
+
+        ``SELLER_REVIEW → CALL_QUEUED`` (``SELLER_REQUESTED_CALL``), audited.
+        The customer's guards stay: never for a blocked customer, never in
+        the shop's quiet hours (the call waits for them to end; there is no
+        override), never past the customer's calls for the day or the shop's
+        call credit. The dispatcher checks all of them again when it dials.
+        A repeat tap on a row already queued or calling returns it as it is.
+        """
+        from app.confirmations.calls import CALLS_PER_CUSTOMER_PER_DAY, IvrCalls, has_voice_credit
+        from app.customers.models import Customer, CustomerFlag
+        from app.delivery_rules.service import DeliveryRulesService
+
+        order = await self._orders.get(order_id)  # 404 for another shop's order
+        row = await open_for_order(self._db, order.id, lock=True)
+        if row is not None and row.confirmation_state in (S.CALL_QUEUED, S.CALLING):
+            return AutoCallQueued(row, row.next_action_at, already=True)
+        if row is None or row.confirmation_state is not S.SELLER_REVIEW:
+            raise ConflictError(
+                "This order is not waiting for the seller's review",
+                message_bn="এই অর্ডারটি বিক্রেতার যাচাইয়ের অপেক্ষায় নেই",
+                details={
+                    "code": "CONFIRMATION_NOT_IN_REVIEW",
+                    "state": row.state if row is not None else None,
+                },
+            )
+        customer = (
+            await self._db.get(Customer, order.customer_id)
+            if order.customer_id is not None
+            else None
+        )
+        if row.reason_code == "CUSTOMER_BLOCKED" or (
+            customer is not None and customer.flag == CustomerFlag.BLOCKED
+        ):
+            raise ConflictError(
+                "This customer is blocked; the shop does not call them",
+                message_bn="এই কাস্টমার ব্লক করা; দোকান তাকে কল করে না",
+                details={"code": "CONFIRMATION_CUSTOMER_BLOCKED"},
+            )
+        if order.status != str(OrderStatus.DRAFT):
+            raise ConflictError(
+                "Only an order that is not confirmed yet can be confirmed by a call",
+                message_bn="শুধু নিশ্চিত না হওয়া অর্ডারই কলে নিশ্চিত করা যায়",
+                details={"code": "ORDER_NOT_DRAFT", "status": order.status},
+            )
+        if customer is None:
+            raise ConflictError(
+                "This order has no customer number to call",
+                message_bn="এই অর্ডারে কল করার মতো নম্বর নেই",
+                details={"code": "CUSTOMER_PHONE_MISSING"},
+            )
+        offered, gate = await auto_call_gate(self._db, order.tenant_id)
+        if not offered:
+            raise ConflictError(
+                "Automatic calls are off for this shop",
+                message_bn="এই দোকানে অটো কল বন্ধ আছে",
+                details={"code": "AUTO_CALLS_OFF", "reason": gate.reason},
+            )
+        now = utc_now()
+        calls = IvrCalls(self._db, orders=self._orders, customers=self._customers)
+        if await calls.calls_today(customer.id, now) >= CALLS_PER_CUSTOMER_PER_DAY:
+            raise ConflictError(
+                "This customer already had today's calls; try tomorrow",
+                message_bn="এই কাস্টমারকে আজকের সব কল করা হয়ে গেছে; কাল আবার চেষ্টা করুন",
+                details={"code": "CONFIRMATION_CALL_LIMIT", "limit": CALLS_PER_CUSTOMER_PER_DAY},
+            )
+        if not await has_voice_credit(self._db, order.tenant_id):
+            raise ConflictError(
+                "No call credit left for today",
+                message_bn="আজকের কল ক্রেডিট শেষ",
+                details={"code": "NO_VOICE_CREDIT"},
+            )
+        quiet = QuietHours.from_rules(await DeliveryRulesService(self._db).get(order.tenant_id))
+        quiet_until = quiet.ends_at(now)
+        await self._confirmations.transition(
+            row,
+            S.CALL_QUEUED,
+            Cause.SELLER_REQUESTED_CALL,
+            now=now,
+            actor_id=actor_id,
+            next_action_at=quiet_until or now,
+        )
+        await record_audit(
+            self._db,
+            AuditAction.CONFIRMATION_AUTO_CALL_REQUESTED,
+            entity_type="order_confirmation",
+            entity_id=row.id,
+            context={
+                "order_id": str(order.id),
+                "reason_code": row.reason_code,
+                "quiet_until": quiet_until.isoformat() if quiet_until is not None else None,
+                "voice_on": gate.on,
+                "voice_reason": gate.reason,
+            },
+        )
+        await self._db.flush()
+        return AutoCallQueued(row, quiet_until, already=False)
+
+
+#: Voice gate reasons that mean the shop has no automatic calls at all, so
+#: "Auto call now" is not offered. Anything else (paused, provider breaker,
+#: intro not checked yet) only holds the call: the row waits ``CALL_QUEUED``.
+_NO_AUTO_CALLS = frozenset({"FLAG_OFF", "SHOP_SWITCH_OFF", "NOT_CONFIGURED"})
+
+
+async def auto_call_gate(db: AsyncSession, tenant_id: uuid.UUID) -> tuple[bool, Any]:
+    """Whether "Auto call now" is offered, and the shop's voice gate now."""
+    from app.confirmations.calls import voice_gate
+
+    gate = await voice_gate(db, tenant_id)
+    return gate.on or gate.reason not in _NO_AUTO_CALLS, gate
+
+
+@dataclass(frozen=True, slots=True)
+class AutoCallQueued:
+    confirmation: OrderConfirmation
+    #: When the call may go out: the end of the shop's quiet hours, else ``None``.
+    queued_until: datetime | None
+    #: The row was already queued or calling; nothing changed.
+    already: bool

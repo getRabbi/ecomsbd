@@ -56,6 +56,18 @@ String savedKey(CallOutcome outcome, Object? reply) {
   return _saved[outcome]!;
 }
 
+/// Run 23: "Auto call now" on a row waiting for the seller's review, when the
+/// shop has automatic calls (`auto_call` on the queue). Never for a blocked
+/// customer. The server re-checks everything (quiet hours, the customer's
+/// calls for the day, call credit) and says why in the seller's language.
+bool autoCallOffered(Map<String, dynamic> queue, Map<String, dynamic> item) {
+  final confirmation = item['confirmation'];
+  return queue['auto_call'] == true &&
+      confirmation is Map &&
+      confirmation['state'] == 'SELLER_REVIEW' &&
+      confirmation['reason_code'] != 'CUSTOMER_BLOCKED';
+}
+
 String callReasonKey(String? code) {
   const known = <String>{
     'CUSTOMER_BLOCKED',
@@ -158,6 +170,40 @@ class _CallQueueScreenState extends ConsumerState<CallQueueScreen> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
+      }
+    }
+  }
+
+  /// "Auto call now": the IVR calls the customer (after quiet hours, if now).
+  Future<void> _autoCall(
+    Map<String, dynamic> order,
+    Map<String, dynamic>? quiet,
+  ) async {
+    setState(() => _busy = true);
+    try {
+      final reply = await ref
+          .read(apiClientProvider)
+          .post(
+            '/orders/${order['id']}/confirmation/auto_call',
+            body: <String, dynamic>{},
+          );
+      if (mounted) {
+        _say(
+          reply['queued_until'] != null
+              ? context.tr('cq.autoQueuedQuiet', <String, Object?>{
+                  'end': quiet?['end'] ?? '',
+                })
+              : context.tr('cq.autoQueued'),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _say(_message(error, 'cq.actionFailed'));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+        ref.invalidate(callQueueProvider);
       }
     }
   }
@@ -266,6 +312,12 @@ class _CallQueueScreenState extends ConsumerState<CallQueueScreen> {
                     onCall: () => _call(item['order'] as Map<String, dynamic>),
                     onOutcome: () =>
                         _askOutcome(item['order'] as Map<String, dynamic>),
+                    onAutoCall: autoCallOffered(body, item)
+                        ? () => _autoCall(
+                            item['order'] as Map<String, dynamic>,
+                            quiet,
+                          )
+                        : null,
                   ),
               ],
             ),
@@ -296,12 +348,16 @@ class _QueueRow extends StatelessWidget {
     required this.busy,
     required this.onCall,
     required this.onOutcome,
+    this.onAutoCall,
   });
 
   final Map<String, dynamic> item;
   final bool busy;
   final VoidCallback onCall;
   final VoidCallback onOutcome;
+
+  /// "Auto call now"; `null` when not offered for this row.
+  final VoidCallback? onAutoCall;
 
   @override
   Widget build(BuildContext context) {
@@ -363,6 +419,16 @@ class _QueueRow extends StatelessWidget {
                           if (lastText != null) lastText,
                         ].join(' · '),
                         style: theme.textTheme.bodySmall,
+                      ),
+                    if (onAutoCall != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: OutlinedButton.icon(
+                          key: ValueKey('cq.auto.${order['id']}'),
+                          onPressed: busy ? null : onAutoCall,
+                          icon: const Icon(Icons.phone_forwarded_outlined),
+                          label: Text(context.tr('cq.autoCall')),
+                        ),
                       ),
                   ],
                 ),

@@ -10,7 +10,8 @@ The properties under test:
 *   products, couriers and areas aggregate without double counting, and thin
     samples are labelled rather than ranked;
 *   the V1 Risk Check bands on real parcel outcomes, and stays silent on a
-    thin history;
+    thin history; only the customer's own "no" (press 2, link Cancel) counts
+    as their cancellation, never the seller's (run 23);
 *   one shop cannot see, or infer, another shop's customers or counts;
 *   the phone number never reaches the logs.
 """
@@ -205,6 +206,44 @@ class _Shop:
         )
         assert response.status_code == 200, response.text
 
+    async def decline_before_dispatch(self, method: str, **order: Any) -> dict[str, Any]:
+        """An order whose confirmation ended ``CANCELLED`` by ``method``, then
+        cancelled before dispatch: ``IVR``/``SMS_LINK`` is the customer's own
+        "no"; ``SELLER``/``MANUAL_CALL`` is the seller's button."""
+        import sqlalchemy as sa
+
+        from app.confirmations.models import OrderConfirmation
+        from app.db.session import system_session
+        from app.orders.models import Order
+
+        created = await self.order(**order)
+        await self.cancel_before_dispatch_of(created)
+        async with system_session("test: a declined confirmation") as db:
+            stored = await db.scalar(sa.select(Order).where(Order.id == uuid.UUID(created["id"])))
+            assert stored is not None
+            db.add(
+                OrderConfirmation(
+                    tenant_id=stored.tenant_id,
+                    order_id=stored.id,
+                    state="CANCELLED",
+                    decision="CALL",
+                    reason_code="VERIFY_NEW",
+                    method=method,
+                    order_version=stored.version,
+                    cod_paisa_snapshot=stored.cod_amount_paisa,
+                    resolved_at=utc_now(),
+                )
+            )
+        return created
+
+    async def cancel_before_dispatch_of(self, created: dict[str, Any]) -> None:
+        response = await self.client.patch(
+            f"/v1/orders/{created['id']}",
+            json={"status": "CANCELLED", "cancellation_reason": "test"},
+            headers=self.headers,
+        )
+        assert response.status_code == 200, response.text
+
     async def get(self, path: str, **params: Any) -> dict[str, Any]:
         response = await self.client.get(path, params=params, headers=self.headers)
         assert response.status_code == 200, response.text
@@ -333,11 +372,14 @@ class TestCustomerHistoryAndRisk:
         for _ in range(4):
             await shop.parcel("DELIVERED", phone=phone)
         await shop.parcel("RETURNED", phone=phone)
+        # Run 23: the seller's cancel says nothing about the buyer...
         await shop.cancel_before_dispatch(phone=phone)
+        # ...the customer's own "no" on the SMS link does.
+        await shop.decline_before_dispatch("SMS_LINK", phone=phone)
 
         body = await shop.get("/v1/customers/risk-check", phone=phone)
         assert body["found"] is True
-        # V1 rule, unchanged: 4 delivered / (4 + 1 RTO + 1 cancelled).
+        # V1 rule, unchanged: 4 delivered / (4 + 1 RTO + 1 declined).
         assert (body["delivered_count"], body["returned_count"], body["cancelled_count"]) == (
             4,
             1,
@@ -352,6 +394,49 @@ class TestCustomerHistoryAndRisk:
         assert body["recent"][0]["outcome"] in {"DELIVERED", "RTO"}
         codes = {obs["code"] for obs in body["observations"]}
         assert "RTO_AFTER_DELIVERIES" in codes
+
+    async def test_only_the_customers_own_no_counts_against_them(self, shop: _Shop) -> None:
+        """Run 23: test orders, duplicates and other seller cancels never make
+        a buyer risky; press 2 and the link's Cancel do."""
+        from app.confirmations import facts
+        from app.core.context import RequestContext, clear_context, set_context
+        from app.customers.risk import RiskState
+        from app.db.session import session_scope
+
+        phone = "01712000555"
+        for _ in range(3):  # LAUNCH TEST orders and a duplicate, cancelled by staff
+            await shop.cancel_before_dispatch(phone=phone)
+        await shop.decline_before_dispatch("SELLER", phone=phone)
+        await shop.decline_before_dispatch("MANUAL_CALL", phone=phone)
+
+        body = await shop.get("/v1/customers/risk-check", phone=phone)
+        assert (body["order_count"], body["cancelled_count"], body["terminal_count"]) == (5, 0, 0)
+        assert body["state"] == "INSUFFICIENT_DATA"
+        assert "HAS_CANCELLATIONS" not in body["reasons"]
+
+        # The confirmation policy reads the same band: not HIGH, so a call.
+        customer_id = uuid.UUID(body["customer_id"])
+        token = set_context(
+            RequestContext(trace_id="test", tenant_id=uuid.UUID(shop.session["tenant_id"]))
+        )
+        try:
+            async with session_scope() as db:
+                seen = await facts.collect_for(db, customer_id, 100_000)
+        finally:
+            clear_context(token)
+        assert seen.own_band is RiskState.INSUFFICIENT_DATA
+
+        await shop.decline_before_dispatch("IVR", phone=phone)
+        await shop.decline_before_dispatch("SMS_LINK", phone=phone)
+        await shop.parcel("CANCELLED", provider="steadfast", phone=phone)  # refused at the door
+        body = await shop.get("/v1/customers/risk-check", phone=phone)
+        assert (body["cancelled_count"], body["returned_count"], body["terminal_count"]) == (
+            2,
+            1,
+            3,
+        )
+        assert body["state"] == "HIGH"
+        assert "HAS_CANCELLATIONS" in body["reasons"]
 
     async def test_one_return_is_insufficient_not_high(self, shop: _Shop) -> None:
         await shop.parcel("RETURNED", phone="01712000222")

@@ -16,7 +16,9 @@ One definition, used by every figure that says "returned":
   courier's failure and is shown on its own; a booking that never happened
   (``NOT_BOOKED``/``BOOKING``/``BOOKING_UNKNOWN``/``FAILED``) never left.
 * **Cancelled** means an *order* cancelled before any parcel was dispatched.
-  It is never RTO and never in the RTO denominator.
+  It is never RTO and never in the RTO denominator. In a customer's history
+  (and so their risk band) only the customer's own decline counts: press 2
+  on the call or Cancel on the SMS link (run 23), never the seller's cancel.
 
 First-party only. Every query runs on the request's tenant-scoped session (the
 ORM tenancy guard adds the shop filter to every tenant-owned entity), there is
@@ -37,6 +39,7 @@ from typing import Final
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.confirmations.models import ConfirmationMethod, ConfirmationState, OrderConfirmation
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.clock import business_date, business_day_bounds, utc_now
 from app.customers.models import Customer
@@ -116,6 +119,13 @@ TREND_DEAD_BAND_BPS: Final = 200
 #: Providers with no live, documented integration. Their parcels count in the
 #: shop totals but no per-courier performance is claimed for them.
 NOT_LIVE_PROVIDERS: Final = frozenset({"redx", "carrybee"})
+
+#: How a confirmation records the customer's own "no": press 2 on the IVR
+#: call, or Cancel on the SMS link. The seller's buttons never write these.
+CUSTOMER_DECLINE_METHODS: Final = (
+    str(ConfirmationMethod.IVR),
+    str(ConfirmationMethod.SMS_LINK),
+)
 
 #: Parcels read for one customer's history. Far above any real customer.
 _CUSTOMER_PARCEL_CAP: Final = 500
@@ -353,6 +363,7 @@ class CustomerHistory:
 
     order_count: int = 0
     counts: OutcomeCounts = field(default_factory=OutcomeCounts)
+    #: Orders the customer declined before dispatch (see ``_cancelled_query``).
     cancelled_count: int = 0
     first_order_at: datetime | None = None
     last_order_at: datetime | None = None
@@ -855,9 +866,23 @@ class RtoService:
     def _cancelled_query(
         self, customer_ids: list[uuid.UUID]
     ) -> sa.Select[tuple[uuid.UUID | None, int]]:
+        """Orders the *customer* turned down before dispatch, per customer.
+
+        Run 23 (operator): only the customer's own "no" counts against them —
+        press 2 on the confirmation call or Cancel on the SMS link. An order
+        the seller or staff cancelled (a test order, a duplicate, "out of
+        stock") says nothing about the buyer and is left out, so every band
+        is recomputed from history without a migration. Courier returns and
+        refusals at the door are the RTO parcels, counted separately.
+        """
         dispatched = sa.exists().where(
             Consignment.order_id == Order.id,
             Consignment.status.in_(DISPATCHED_STATUSES),
+        )
+        declined = sa.exists().where(
+            OrderConfirmation.order_id == Order.id,
+            OrderConfirmation.state == str(ConfirmationState.CANCELLED),
+            OrderConfirmation.method.in_(CUSTOMER_DECLINE_METHODS),
         )
         return (
             sa.select(Order.customer_id, sa.func.count(Order.id))
@@ -865,6 +890,7 @@ class RtoService:
                 Order.customer_id.in_(customer_ids),
                 Order.status == str(OrderStatus.CANCELLED),
                 ~dispatched,
+                declined,
             )
             .group_by(Order.customer_id)
         )

@@ -11,6 +11,8 @@ the engine is on.
 WP2.3: ``GET /v1/confirmations/queue`` is the seller's call queue and
 ``POST /v1/orders/{id}/confirmation/{action}`` records what the seller did
 (``call_now`` hands back the number to dial; see :mod:`app.confirmations.manual`).
+Run 23: ``auto_call`` ("Auto call now") hands a review row to the IVR; ``auto_call``
+on the confirmation and the queue says whether the shop offers it.
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from app.confirmations.manual import (
     ManualOutcome,
     QueueEntry,
     QuietHours,
+    auto_call_gate,
     queue,
     voice_available,
 )
@@ -141,6 +144,9 @@ async def get_confirmation(
     return {
         "enabled": await _enabled(db, principal),
         "confirmation": confirmation_view(row) if row is not None else None,
+        # Run 23: the shop has automatic calls, so "Auto call now" is offered
+        # on a review row (the action re-checks the row and the customer).
+        "auto_call": (await auto_call_gate(db, principal.require_tenant()))[0],
     }
 
 
@@ -167,6 +173,8 @@ class ConfirmationAction(StrEnum):
     MARK_CONFIRMED = "mark_confirmed"
     MARK_CANCELLED = "mark_cancelled"
     MARK_NO_ANSWER = "mark_no_answer"
+    #: Run 23: "Auto call now" — the IVR calls the customer (review rows only).
+    AUTO_CALL = "auto_call"
 
 
 _OUTCOMES = {
@@ -197,6 +205,16 @@ async def confirmation_action(
     body = payload or ConfirmationActionRequest()
     service = ManualCallService(db, orders=orders, customers=customers)
     actor = principal.user_id
+    if action is ConfirmationAction.AUTO_CALL:
+        queued = await service.auto_call(order_id, actor_id=actor)
+        await db.flush()
+        return {
+            "confirmation": confirmation_view(queued.confirmation),
+            "queued_until": (
+                queued.queued_until.isoformat() if queued.queued_until is not None else None
+            ),
+            "already": queued.already,
+        }
     if action is ConfirmationAction.CALL_NOW:
         started = await service.call_now(
             order_id, actor_id=actor, override_quiet=body.override_quiet
@@ -221,6 +239,7 @@ async def call_queue(db: DbSession, principal: Operator) -> dict[str, Any]:
     voice_on = await voice_available(db, tenant_id)
     return {
         "voice_available": voice_on,
+        "auto_call": (await auto_call_gate(db, tenant_id))[0],
         "quiet_hours": QuietHours.from_rules(rules).as_dict(utc_now()),
         "items": [_entry_view(entry) for entry in await queue(db, voice_on=voice_on)],
     }

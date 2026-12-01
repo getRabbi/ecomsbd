@@ -240,6 +240,8 @@ class AuditAction(StrEnum):
     CONFIRMATION_STATE_CHANGED = "confirmation.state_changed"
     #: WP2.3: the seller dialed from the call queue (quiet-hours override noted).
     CONFIRMATION_CALL_STARTED = "confirmation.call_started"
+    #: Run 23: "Auto call now" handed a review row to the IVR.
+    CONFIRMATION_AUTO_CALL_REQUESTED = "confirmation.auto_call_requested"
 
     # V4 Autopilot (Phase 4): the shop's switch, consent and "Pause 1 hour".
     AUTOPILOT_UPDATED = "autopilot.updated"

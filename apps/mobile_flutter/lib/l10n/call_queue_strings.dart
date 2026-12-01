@@ -43,6 +43,10 @@ const callQueueEn = <String, String>{
   'cq.reason.SHOP_MANUAL': 'You confirm every order yourself',
   'cq.reason.CALL_EVERYONE': 'Your shop calls every customer',
   'cq.reason.other': 'Needs a look',
+  'cq.autoCall': 'Auto call now',
+  'cq.autoQueued': 'Auto call queued. The customer is called in a moment.',
+  'cq.autoQueuedQuiet':
+      'Auto call queued. It is quiet hours, so the call goes out at {end}.',
 };
 
 const callQueueBn = <String, String>{
@@ -82,6 +86,10 @@ const callQueueBn = <String, String>{
   'cq.reason.SHOP_MANUAL': 'আপনি নিজে প্রতিটি অর্ডার কনফার্ম করেন',
   'cq.reason.CALL_EVERYONE': 'আপনার দোকান সব কাস্টমারকে কল করে',
   'cq.reason.other': 'একবার দেখে নিন',
+  'cq.autoCall': 'এখনই অটো কল',
+  'cq.autoQueued': 'অটো কল তালিকায় আছে। একটু পরেই কাস্টমারকে কল যাবে।',
+  'cq.autoQueuedQuiet':
+      'অটো কল তালিকায় আছে। এখন কল না করার সময়, তাই কল যাবে {end}-এ।',
 };
 
 /// The policy's reason codes, in its rule order.

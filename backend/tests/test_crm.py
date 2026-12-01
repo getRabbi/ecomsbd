@@ -266,7 +266,8 @@ async def test_rto_counts_risk_and_timeline_use_canonical_outcomes(client, crm):
     assert "REPEATED_RTO" not in before["segments"]
     for _ in range(MIN_RATE_SAMPLE - 2):
         await shop.parcel("DELIVERED")
-    await shop.cancel_before_dispatch()
+    await shop.cancel_before_dispatch()  # the seller's cancel: not counted (run 23)
+    await shop.decline_before_dispatch("IVR")  # the customer pressed 2: counted
     after = await shop.get(f"/v1/customers/{customer['id']}/crm")
     canonical = await shop.get("/v1/customers/risk-check", phone="01712345678")
     assert after["returned_count"] == canonical["returned_count"] == 2
@@ -279,7 +280,7 @@ async def test_rto_counts_risk_and_timeline_use_canonical_outcomes(client, crm):
     kinds = [row["kind"] for row in timeline["items"]]
     assert kinds.count("ORDER_RTO") == 2
     assert kinds.count("ORDER_DELIVERED") == MIN_RATE_SAMPLE - 2
-    assert kinds.count("ORDER_CANCELLED") == 1
+    assert kinds.count("ORDER_CANCELLED") == 2
 
 
 async def test_shop_relative_value_measured_coverage_and_revision(client, crm, system_db):

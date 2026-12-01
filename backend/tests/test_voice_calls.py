@@ -798,3 +798,151 @@ def test_ivr_attempts_record_the_channel_and_statuses_the_cap_reads():
     assert {IvrStatus.NOT_PLACED, IvrStatus.REJECTED, IvrStatus.NOT_CONFIGURED} == set(
         calls._NOT_PLACED
     )
+
+
+# ------------------------------------------------- auto call now (run 23) ---
+
+
+def _auto(order: dict[str, Any]) -> str:
+    return f"/v1/orders/{order['id']}/confirmation/auto_call"
+
+
+async def _to_review(
+    client: AsyncClient, shop: dict[str, Any], phone: str, voice: Voice
+) -> dict[str, Any]:
+    """A queued order whose first call was certainly not placed: it is with
+    the seller (``SELLER_REVIEW``), and nothing rang the customer."""
+    order = await _queued(client, shop, phone)
+    voice.mock.script(VoiceCallOutcome.REJECTED)
+    await jobs.dispatch_confirmation_calls()
+    assert (await _confirmation(shop, order)).state == "SELLER_REVIEW"
+    return order
+
+
+async def _audits(row: OrderConfirmation) -> list[Any]:
+    from app.common.audit import AuditLog
+
+    async with system_session("test: audit rows") as db:
+        found = await db.scalars(sa.select(AuditLog).where(AuditLog.entity_id == str(row.id)))
+        return list(found.all())
+
+
+@pytest.fixture
+def manual_clock(voice: Voice, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.confirmations import manual
+
+    monkeypatch.setattr(manual, "utc_now", voice.clock)
+
+
+async def test_auto_call_now_hands_a_review_row_to_the_ivr(
+    client: AsyncClient, voice: Voice, manual_clock: None
+):
+    shop = await _shop(client, "01700000201")
+    order = await _to_review(client, shop, "01700000202", voice)
+    view = await client.get(f"/v1/orders/{order['id']}/confirmation", headers=auth_header(shop))
+    assert view.json()["auto_call"] is True
+    queue = await client.get("/v1/confirmations/queue", headers=auth_header(shop))
+    assert queue.json()["auto_call"] is True
+
+    response = await client.post(_auto(order), headers=auth_header(shop))
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["confirmation"]["state"] == "CALL_QUEUED"
+    assert body["queued_until"] is None and body["already"] is False
+    row = await _confirmation(shop, order)
+    assert row.next_action_at == NOON and row.reason_code == "VERIFY_NEW"
+    audits = await _audits(row)
+    moves = [(a.action, (a.context or {}).get("cause")) for a in audits]
+    assert ("confirmation.state_changed", "SELLER_REQUESTED_CALL") in moves
+    (asked,) = [a for a in audits if a.action == "confirmation.auto_call_requested"]
+    assert asked.actor_id is not None and asked.context["voice_on"] is True
+    # A second tap changes nothing.
+    again = await client.post(_auto(order), headers=auth_header(shop))
+    assert again.status_code == 200 and again.json()["already"] is True
+
+    counts = await jobs.dispatch_confirmation_calls()
+    assert counts.get("PLACED") == 1, counts
+    row = await _confirmation(shop, order)
+    assert row.state == "CALLING"
+    assert [a.status for a in await _attempts(shop, row)] == ["REJECTED", "PLACED"]
+    answered = await _callback(client, voice, _event(voice, row, 2, VoiceEventKind.DTMF, "1"))
+    assert answered.status_code == 200, answered.text
+    assert (await _confirmation(shop, order)).state == "CONFIRMED"
+    assert (await _order(shop, order)).status == "CONFIRMED"
+
+
+async def test_auto_call_now_waits_for_the_quiet_hours_to_end(
+    client: AsyncClient, voice: Voice, manual_clock: None
+):
+    shop = await _shop(client, "01700000203")
+    order = await _to_review(client, shop, "01700000204", voice)
+    voice.clock.at = NIGHT
+    response = await client.post(_auto(order), headers=auth_header(shop))
+    assert response.status_code == 200, response.text
+    morning = (NIGHT.astimezone(DHAKA) + timedelta(days=1)).replace(hour=9, minute=0)
+    assert response.json()["queued_until"] == morning.astimezone(UTC).isoformat()
+    assert (await _confirmation(shop, order)).next_action_at == morning
+
+    rung = len(voice.mock.calls)  # the first, rejected call
+    await jobs.dispatch_confirmation_calls()
+    assert len(voice.mock.calls) == rung
+    voice.clock.at = morning.astimezone(UTC)
+    counts = await jobs.dispatch_confirmation_calls()
+    assert counts.get("PLACED") == 1, counts
+
+
+async def test_auto_call_now_keeps_the_customers_guards(
+    client: AsyncClient, voice: Voice, manual_clock: None, monkeypatch: pytest.MonkeyPatch
+):
+    shop = await _shop(client, "01700000205")
+
+    # Never for a blocked customer.
+    first = await _to_review(client, shop, "01700000206", voice)
+    # Placed before the block (a blocked customer gets no new orders).
+    order = (await create_order(client, shop, phone="01700000206"))["order"]
+    blocked = await client.patch(
+        f"/v1/customers/{first['customer_id']}",
+        json={"flag": "BLOCKED", "flag_reason": "test"},
+        headers=auth_header(shop),
+    )
+    assert blocked.status_code == 200, blocked.text
+    started = await client.post(
+        f"/v1/orders/{order['id']}/confirmation",
+        json={"mode": "REQUEST"},
+        headers=auth_header(shop),
+    )
+    assert started.json()["confirmation"]["reason_code"] == "CUSTOMER_BLOCKED"
+    for target in (order, first):
+        refused = await client.post(_auto(target), headers=auth_header(shop))
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["details"] == {"code": "CONFIRMATION_CUSTOMER_BLOCKED"}
+        assert refused.json()["message_bn"]
+
+    # Never past the customer's calls for the day.
+    held = [await _queued(client, shop, "01700000207") for _ in range(4)]
+    await jobs.dispatch_confirmation_calls()
+    waiting = [o for o in held if (await _confirmation(shop, o)).state == "SELLER_REVIEW"]
+    assert len(waiting) == 1
+    refused = await client.post(_auto(waiting[0]), headers=auth_header(shop))
+    assert refused.status_code == 409
+    assert refused.json()["details"]["code"] == "CONFIRMATION_CALL_LIMIT"
+
+    # Never without call credit.
+    poor = await _to_review(client, shop, "01700000208", voice)
+
+    async def no_credit(_db: Any, _tenant_id: uuid.UUID) -> bool:
+        return False
+
+    monkeypatch.setattr(calls, "has_voice_credit", no_credit)
+    refused = await client.post(_auto(poor), headers=auth_header(shop))
+    assert refused.status_code == 409
+    assert refused.json()["details"]["code"] == "NO_VOICE_CREDIT"
+    assert (await _confirmation(shop, poor)).state == "SELLER_REVIEW"
+
+    # Only from review: a confirmed order has nothing left to call about.
+    calling = [o for o in held if (await _confirmation(shop, o)).state == "CALLING"]
+    done = await _confirmation(shop, calling[0])
+    await _callback(client, voice, _event(voice, done, 1, VoiceEventKind.DTMF, "1"))
+    refused = await client.post(_auto(calling[0]), headers=auth_header(shop))
+    assert refused.status_code == 409
+    assert refused.json()["details"] == {"code": "CONFIRMATION_NOT_IN_REVIEW", "state": None}

@@ -69,6 +69,8 @@ class Cause(StrEnum):
     # The seller, from the review queue.
     SELLER_CONFIRM = "SELLER_CONFIRM"
     SELLER_CANCEL = "SELLER_CANCEL"
+    #: "Auto call now" (run 23): the seller hands a review row to the IVR.
+    SELLER_REQUESTED_CALL = "SELLER_REQUESTED_CALL"
     # The order itself.
     ORDER_EDITED = "ORDER_EDITED"
     ORDER_CANCELLED = "ORDER_CANCELLED"
@@ -98,6 +100,7 @@ def _table() -> dict[tuple[ConfirmationState, ConfirmationState], frozenset[Caus
         (S.SELLER_REVIEW, S.CONFIRMED): {Cause.SELLER_CONFIRM},
         (S.SELLER_REVIEW, S.CANCELLED): {Cause.SELLER_CANCEL},
         (S.SELLER_REVIEW, S.SMS_LINK_SENT): {Cause.SELLER_NO_ANSWER},
+        (S.SELLER_REVIEW, S.CALL_QUEUED): {Cause.SELLER_REQUESTED_CALL},
     }
     for state in OPEN_STATES:
         table.setdefault((state, S.SUPERSEDED), set()).add(Cause.ORDER_EDITED)

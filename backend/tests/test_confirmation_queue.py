@@ -394,5 +394,31 @@ async def test_order_staff_work_the_queue_and_viewers_cannot(
     for response in (
         await client.get("/v1/confirmations/queue", headers=auth_header(viewer)),
         await client.post(_act(order, "call_now"), headers=auth_header(viewer)),
+        await client.post(_act(order, "auto_call"), headers=auth_header(viewer)),
     ):
         assert response.status_code == 403
+
+
+async def test_auto_call_is_not_offered_without_automatic_calls(
+    client: AsyncClient, unique_phone: str, confirmation_on: None, at_noon: None
+):
+    """Run 23: "Auto call now" needs the shop's automatic calls; without them
+    the seller is told so and the row stays with them."""
+    shop = await signed_in_shop(client, unique_phone)
+    plain = (await create_order(client, shop, phone="01700000250"))["order"]
+    refused = await client.post(_act(plain, "auto_call"), headers=auth_header(shop))
+    assert refused.status_code == 409
+    assert refused.json()["details"] == {"code": "CONFIRMATION_NOT_IN_REVIEW", "state": None}
+
+    order = await _queued(client, shop, "01700000251")
+    taken = await client.post(_act(order, "call_now"), headers=auth_header(shop))
+    assert taken.json()["confirmation"]["state"] == "SELLER_REVIEW"
+    assert (await _queue(client, shop))["auto_call"] is False
+    view = await client.get(f"/v1/orders/{order['id']}/confirmation", headers=auth_header(shop))
+    assert view.json()["auto_call"] is False
+
+    refused = await client.post(_act(order, "auto_call"), headers=auth_header(shop))
+    assert refused.status_code == 409
+    assert refused.json()["details"] == {"code": "AUTO_CALLS_OFF", "reason": "FLAG_OFF"}
+    assert refused.json()["message_bn"]
+    assert (await _queue(client, shop))["items"][0]["confirmation"]["state"] == "SELLER_REVIEW"
