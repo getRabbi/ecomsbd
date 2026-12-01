@@ -71,7 +71,9 @@ class RiskInputs(Protocol):
     Satisfied by :class:`app.analytics.rto.CustomerHistory`, which derives them
     from the shop's parcels with the shared RTO classification: delivered
     includes partial deliveries, returned is every RTO parcel (returned or
-    cancelled at the courier), cancelled is orders cancelled before dispatch.
+    cancelled at the courier, i.e. refused at the door), cancelled is orders
+    the customer declined before dispatch (press 2 on the call, Cancel on the
+    SMS link). An order the seller or staff cancelled never counts (run 23).
     """
 
     @property

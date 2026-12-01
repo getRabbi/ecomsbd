@@ -5,6 +5,14 @@ import { useState, type FormEvent } from 'react';
 
 import { Chip, Drawer, ErrorState, Row } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import {
+  autoCallErrorKey,
+  autoCallOffered,
+  confirmationReasonKey,
+  confirmationStateKey,
+  type AutoCallReply,
+  type ConfirmationInfo,
+} from '@/lib/auto-call';
 import { codDiffers, codSetByHand, effectiveCod, orderTotalPaisa } from '@/lib/cod';
 import { courierHistoryChip, latestCourierHistory } from '@/lib/courier-history';
 import {
@@ -283,6 +291,8 @@ export function OrderPanel({
           {editing && isEditable(data.status) ? (
             <EditDetails order={data} onSaved={() => { setEditing(false); order.reload(); onChanged(); }} />
           ) : null}
+
+          <ConfirmationCard orderId={data.id} canWrite={can('order.write')} onChanged={() => { order.reload(); onChanged(); }} />
 
           {/* ---------------------------------------------------- customer */}
           <h3 className="card__title" style={{ marginTop: 6 }}>{t('orders.customer')}</h3>
@@ -1009,6 +1019,68 @@ function ReviewHold({ orderId, reason, onReleased }: { orderId: string; reason: 
       <button type="button" className="btn" disabled={busy} onClick={() => void release()}>
         {t('orders.reviewRelease')}
       </button>
+    </div>
+  );
+}
+
+/**
+ * The customer confirmation, and "Auto call now" on a row waiting for the
+ * seller's review (run 23). The server re-checks the row and keeps the shop's
+ * quiet hours and the customer's call limits; its refusal is shown in the
+ * seller's language from the refusal code.
+ */
+function ConfirmationCard({ orderId, canWrite, onChanged }: { orderId: string; canWrite: boolean; onChanged: () => void }) {
+  const { t, locale } = useSession();
+  const info = useApi<ConfirmationInfo>(`/orders/${orderId}/confirmation`);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const row = info.data?.confirmation;
+  if (!info.data?.enabled || !row) return null;
+  const stateKey = confirmationStateKey(row.state);
+  const reasonKey = confirmationReasonKey(row.reason_code);
+
+  async function autoCall() {
+    setBusy(true);
+    setFailure(null);
+    setNotice(null);
+    try {
+      const reply = await api.post<AutoCallReply>(`/orders/${orderId}/confirmation/auto_call`, {});
+      setNotice(
+        reply.queued_until
+          ? t('ac.queuedQuiet', { time: formatDate(reply.queued_until, { locale, withTime: true }) })
+          : t('ac.queued'),
+      );
+      onChanged();
+    } catch (caught) {
+      const key = caught instanceof ApiError ? autoCallErrorKey(caught.details?.code) : null;
+      setFailure(key ? t(key as StringKey) : errorMessage(caught));
+    } finally {
+      setBusy(false);
+      info.reload();
+    }
+  }
+
+  return (
+    <div className="card" style={{ padding: 12, marginBottom: 12 }} data-testid="confirmation-card">
+      <p>
+        <strong>{t('ac.title')}</strong>: {stateKey ? t(stateKey as StringKey) : row.state}
+      </p>
+      {reasonKey && row.state === 'SELLER_REVIEW' ? (
+        <p className="card__hint">
+          {t('ac.why')}: {t(reasonKey as StringKey)}
+        </p>
+      ) : null}
+      {notice ? <div className="notice notice--good">{notice}</div> : null}
+      {failure ? <p className="formerror" role="alert">{failure}</p> : null}
+      {autoCallOffered(info.data, canWrite) ? (
+        <>
+          <p className="card__hint">{t('ac.hint')}</p>
+          <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void autoCall()}>
+            {t('ac.button')}
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

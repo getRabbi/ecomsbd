@@ -75,8 +75,8 @@ CUSTOMER_DECLINED = "CUSTOMER_DECLINED"
 SELLER_REVIEW_CANCELLED = "CONFIRMATION_CANCELLED_BY_SELLER"
 
 #: Calls per confirmation (Phase 3 places them; the rule lives here). Counts
-#: every attempt on the row; a seller's own call never mixes with IVR calls on
-#: one row, because a row the seller takes never returns to the call queue.
+#: every attempt on the row; a seller's own call mixes with IVR calls on one
+#: row only when the seller hands it back with "Auto call now" (run 23).
 MAX_CALL_ATTEMPTS = 2
 #: Wait after an unanswered call before the next one.
 RETRY_AFTER = timedelta(minutes=30)

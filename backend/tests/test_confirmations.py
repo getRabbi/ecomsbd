@@ -94,6 +94,8 @@ def test_the_transition_table_is_exactly_the_spec():
         (S.SELLER_REVIEW, S.CANCELLED): {C.SELLER_CANCEL},
         # Operator decision 2026-11-20: the seller's "Dhoreni" sends the link.
         (S.SELLER_REVIEW, S.SMS_LINK_SENT): {C.SELLER_NO_ANSWER},
+        # Run 23: "Auto call now" hands the review row to the IVR.
+        (S.SELLER_REVIEW, S.CALL_QUEUED): {C.SELLER_REQUESTED_CALL},
     }
     for state in OPEN_STATES:
         expected.setdefault((state, S.SUPERSEDED), set()).add(C.ORDER_EDITED)
@@ -556,7 +558,7 @@ async def test_the_api_is_off_until_the_flag_is_on(client: AsyncClient, unique_p
     assert refused.status_code == 403 and refused.json()["code"] == "FEATURE_DISABLED"
     shown = await client.get(_url(order), headers=auth_header(shop))
     assert shown.status_code == 200
-    assert shown.json() == {"enabled": False, "confirmation": None}
+    assert shown.json() == {"enabled": False, "confirmation": None, "auto_call": False}
 
 
 async def test_request_and_already_confirmed_in_chat_through_the_api(
