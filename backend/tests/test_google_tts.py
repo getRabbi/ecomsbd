@@ -20,7 +20,7 @@ from httpx import AsyncClient
 from app.core.config import AppEnv, Settings
 from app.voice import intro
 from app.voice.google_tts import SYNTHESIZE_URL, GoogleTtsClient, voice_language
-from app.voice.intro import IntroAudioService, intro_script
+from app.voice.intro import GENERIC_INTRO_SCRIPT, IntroAudioService, intro_script
 from app.voice.tts import DisabledTtsClient, TtsAvailability, TtsError, build_tts_client
 from tests.test_auth_flow import auth_header
 from tests.test_voice_calls import _shop, _Tenant
@@ -159,5 +159,6 @@ async def test_a_shops_intro_is_made_as_mp3_by_google(
     assert (made.state, made.source, made.content_type) == ("READY", "TTS", "audio/mpeg")
     assert made.storage_key.endswith("/intro-v1.mp3") and made.created_by == "tts:google"
     assert store.files[made.storage_key] == (MP3, "audio/mpeg")
-    (request,) = seen
+    request, generic = seen  # the generic intro is made once, after the first shop's
     assert json.loads(request.content)["input"]["text"] == intro_script(made.shop_name)
+    assert json.loads(generic.content)["input"]["text"] == GENERIC_INTRO_SCRIPT

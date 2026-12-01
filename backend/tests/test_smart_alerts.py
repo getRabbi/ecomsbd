@@ -778,6 +778,7 @@ class TestPushAndWording:
                 "provider": "AwajDigital",
                 "fallback": "Twilio",
             },
+            NotificationKind.TTS_QUOTA_EXCEEDED: {"provider": "Azure"},
             NotificationKind.BILLING_PAYMENT_REVIEWED: {
                 "state": "APPROVED",
                 "plan": "starter",

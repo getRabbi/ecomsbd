@@ -141,6 +141,15 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="notifications",
         ),
+        NotificationKind.TTS_QUOTA_EXCEEDED: AlertRule(
+            category=NotificationCategory.ORDERS,
+            severity=Severity.ACTION,
+            # One per provider a month (app.voice.intro), in the operator's shop.
+            cooldown=timedelta(days=28),
+            audience=Permission.SETTINGS_MANAGE,
+            worsen_min_delta=10**9,
+            route="notifications",
+        ),
         NotificationKind.INBOUND_CALL_ROUTED: AlertRule(
             category=NotificationCategory.ORDERS,
             severity=Severity.ACTION,

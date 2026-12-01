@@ -176,7 +176,7 @@ its `CALL_QUEUED` rows stay in the seller's manual call queue
 | `VOICE_TRANSPORT` | env | `disabled` | `disabled` places nothing; `mock` is local/test only and refused when deployed |
 | connection `enabled` | `PUT /v1/admin/voice/providers/{provider}` | off | the platform account may place calls |
 | shop intro `ON` | seller: web Settings → Confirmation call voice | none | calls for the shop play it; without one the shop's rows stay in the manual queue (WP3.3) |
-| `TTS_PROVIDER` | env | `disabled` | `disabled` makes no recordings (`TTS_PROVIDER_REQUIRED`); `fake` is local/test only and refused when deployed |
+| `TTS_PROVIDER` | env | `disabled` | `disabled` makes no recordings (`TTS_PROVIDER_REQUIRED`); `azure` (with `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`, voice `AZURE_TTS_VOICE`, default `bn-BD-NabanitaNeural`) or `google` makes them; `fake` is local/test only and refused when deployed. On an Azure 429 a shop keeps its intro or plays the generic one (source `GENERIC`, no shop name) and the operator's shop gets one `TTS_QUOTA_EXCEEDED` push a month (docs/providers/tts/azure/CONTRACT.md §8) |
 | `VOICE_AMOUNT_PREFIX_AUDIO_REF` / `_SUFFIX_` | env | empty | both set + verified `dynamic_audio` → the COD is spoken after the intro |
 | `VOICE_DAILY_SHOP_CAP` / `VOICE_DAILY_GLOBAL_CAP` | env | 30 / 300 | IVR calls per shop (Free Launch Mode only) / for all shops, every mode, per Dhaka day (WP3.4, operator decision 2026-11-20) |
 | shop voice credit | plan allowance + packs (`POST /v1/admin/voice/credits/{tenant_id}/packs`) | Free 0 | no credit → `NO_VOICE_CREDIT`, manual queue (WP3.4) |

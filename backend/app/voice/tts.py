@@ -1,7 +1,8 @@
 """The text-to-speech port for shop intro recordings (V4 WP3.3).
 
 A shop's confirmation-call intro speaks its name, so it is made once per shop
-name. A real TTS provider is added only from its contract: Google Cloud TTS
+name. A real TTS provider is added only from its contract: Azure AI Speech
+(:mod:`app.voice.azure_tts`, 2026-12-01, the one in use) or Google Cloud TTS
 (:mod:`app.voice.google_tts`, launch run 19). Without one the builder returns
 :class:`DisabledTtsClient` (``TTS_PROVIDER_REQUIRED``) and the operator records
 the intro and uploads it in the admin console.
@@ -80,12 +81,15 @@ class TtsAudio:
 
 class TtsError(Exception):
     """The provider could not make the audio. ``code`` is a machine code, never
-    provider text; ``retryable`` says whether trying later may help."""
+    provider text; ``retryable`` says whether trying later may help; ``quota``
+    marks the provider's quota or rate refusal (Azure 429), after which a shop
+    keeps its intro or gets the generic one (:mod:`app.voice.intro`)."""
 
-    def __init__(self, code: str, *, retryable: bool) -> None:
+    def __init__(self, code: str, *, retryable: bool, quota: bool = False) -> None:
         super().__init__(code)
         self.code = code
         self.retryable = retryable
+        self.quota = quota
 
 
 class TtsClient(Protocol):
@@ -151,10 +155,18 @@ class FakeTtsClient:
 
 
 def build_tts_client(settings: Settings) -> TtsClient:
-    """``TTS_PROVIDER``: ``disabled`` (default), ``fake`` (local/test only) or
-    ``google`` (docs/providers/tts/google/CONTRACT.md, launch run 19)."""
+    """``TTS_PROVIDER``: ``disabled`` (default), ``fake`` (local/test only),
+    ``azure`` (docs/providers/tts/azure/CONTRACT.md) or ``google``
+    (docs/providers/tts/google/CONTRACT.md, launch run 19)."""
     if settings.tts_provider == "fake":
         return FakeTtsClient()
+    if settings.tts_provider == "azure":
+        from app.voice.azure_tts import AzureTtsClient
+
+        try:
+            return AzureTtsClient.from_settings(settings)
+        except ValueError:
+            return DisabledTtsClient()
     if settings.tts_provider == "google":
         from app.voice.google_tts import GoogleTtsClient
 

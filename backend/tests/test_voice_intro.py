@@ -29,6 +29,7 @@ from app.core.errors import AppError
 from app.db.session import session_scope, system_session
 from app.voice import intro
 from app.voice.intro import (
+    GENERIC_INTRO_SCRIPT,
     MAX_AUDIO_BYTES,
     amount_prompts,
     call_audio,
@@ -287,6 +288,8 @@ class Store:
 
     async def get(self, key: str) -> bytes:
         self.gets += 1
+        if key not in self.files:
+            raise RuntimeError("R2 object operation failed")  # as ObjectStorage does
         return self.files[key][0]
 
 
@@ -539,7 +542,8 @@ async def test_a_rename_retires_the_old_name_and_tts_makes_the_new_one_once(
         "Rupa Fashion",
     )
     assert made.created_by == "tts:fake" and made.storage_key == f"voice/{tenant}/intro-v2.wav"
-    assert tts.requests == [(status["script"], "bn-BD")]
+    # The shop's script, then the generic intro once (kept for a quota refusal).
+    assert tts.requests == [(status["script"], "bn-BD"), (GENERIC_INTRO_SCRIPT, "bn-BD")]
 
     # Asking again for a name already recorded queues nothing new.
     again = await client.post("/v1/voice/intro/request", headers=auth_header(shop))
