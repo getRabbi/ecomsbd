@@ -157,6 +157,12 @@ class OutboxTopic(StrEnum):
     #: out at enqueue by app.market.hooks (never a second handler on the
     #: source topic, locked decision M13). Handled in app.market.jobs.
     MARKET_ORDER_OUTCOME = "market.order_outcome"
+    #: WP-M1.2/M1.4: a listing changed; its public projection follows.
+    #: Handled in app.market.jobs.
+    MARKET_LISTING_CHANGED = "market.listing.changed"
+    #: WP-M1.4: a creator profile or a seller's public page changed (payload
+    #: ``kind`` CREATOR / SELLER); its projection follows. app.market.jobs.
+    MARKET_PUBLIC_PROFILE_CHANGED = "market.public_profile.changed"
 
 
 class OutboxEvent(Base):

@@ -44,6 +44,7 @@ from app.entitlements.catalog import UNLIMITED, Entitlement, PlanCode, PlanDefin
 from app.entitlements.models import Subscription, SubscriptionStatus
 from app.entitlements.usage import (
     METERED_ENTITLEMENTS,
+    PLAN_USAGE_ENTITLEMENTS,
     UsageCounter,
     UsageView,
     increment_atomically,
@@ -206,6 +207,8 @@ class EntitlementService:
         values[Entitlement.RISK_CHECKS_DAILY] = self._settings.risk_checks_daily_safety_limit
         # Launch run 19: AI order reading has a per-shop month too (model spend).
         values[Entitlement.AI_PARSE_MONTHLY] = self._settings.ai_parse_monthly_shop_cap
+        # V5 WP-M1.3: marketplace AI has a per-tenant month in free launch too.
+        values[Entitlement.MARKET_AI_MONTHLY] = self._settings.market_ai_monthly_shop_cap
         return replace(plan, entitlements=values)
 
     # ------------------------------------------------------------ snapshot ---
@@ -473,7 +476,7 @@ class EntitlementService:
         plan = await self.plan_for(tenant_id)
         keys = {
             entitlement: period_key_for(entitlement, timezone_name=self._timezone)
-            for entitlement in METERED_ENTITLEMENTS
+            for entitlement in PLAN_USAGE_ENTITLEMENTS
         }
         rows = (
             await self._db.execute(

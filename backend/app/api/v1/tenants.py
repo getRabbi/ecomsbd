@@ -91,6 +91,8 @@ async def get_me(
         autopilot_available=autopilot,
         market_available=market,
         market_seller_tab=settings.market_seller_tab,
+        # WP-M1.1: clients offer "Become a creator" only while sign-up is open.
+        market_creator_signup=await flags.is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED),
     )
 
 

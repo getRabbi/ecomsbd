@@ -88,6 +88,8 @@ class AdminPermission(StrEnum):
     #: V4 WP3.3: upload a shop's confirmation-call intro recording (it is
     #: played to that shop's customers; the seller must still turn it on).
     VOICE_AUDIO_WRITE = "admin.voice_audio_write"
+    #: V5 WP-M1.2: decide held marketplace listings, verify creator channels.
+    MARKET_MODERATE = "admin.market_moderate"
 
 
 _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
@@ -97,6 +99,7 @@ _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
             AdminPermission.BILLING_READ,
             AdminPermission.OPS_READ,
             AdminPermission.SUPPORT_CASE_WRITE,
+            AdminPermission.MARKET_MODERATE,
         }
     ),
     PlatformAdminRole.OPS: frozenset(
@@ -110,6 +113,7 @@ _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
             AdminPermission.REPAIR_RUN,
             AdminPermission.FEATURE_FLAG_WRITE,
             AdminPermission.VOICE_AUDIO_WRITE,
+            AdminPermission.MARKET_MODERATE,
         }
     ),
     PlatformAdminRole.SUPERADMIN: frozenset(AdminPermission),

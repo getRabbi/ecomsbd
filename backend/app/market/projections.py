@@ -1,0 +1,270 @@
+"""Public projections (WP-M1.4, locked decision M3).
+
+The public network reads only ``market_public_*``. These functions write them
+under a system session from the private rows, copying an explicit whitelist of
+fields: nothing else can leak because nothing else is copied (and the tables
+have no column for it). An outbox handler calls them on every change
+(``market.listing.changed``, ``market.public_profile.changed``); the nightly
+``market_projection_sync`` job rebuilds everything in chunks.
+
+Counts appear only as bands and only from k = 5 (§1.2 invariant 1).
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.logging import get_logger
+from app.creators.models import CreatorChannel, CreatorProfile
+from app.market.models import (
+    ListingStatus,
+    MarketListing,
+    MarketListingTerms,
+    MarketPublicCreator,
+    MarketPublicListing,
+    MarketPublicSeller,
+    SellerMarketSettings,
+)
+from app.market.taxonomy import fold, get_taxonomy
+from app.market.terms import TermsV1, commission_at_price
+from app.tenants.models import Tenant, TenantKind
+
+__all__ = [
+    "CHUNK",
+    "K_MIN",
+    "band",
+    "rebuild_all",
+    "sync_creator",
+    "sync_listing",
+    "sync_seller",
+]
+
+log = get_logger(__name__)
+
+#: Smallest count a public page may show (§1.2 invariant 1).
+K_MIN = 5
+#: Rows per chunk in the nightly rebuild (§1.7).
+CHUNK = 500
+
+
+def band(count: int | None) -> str | None:
+    """``"5+"`` … ``"100+"``; ``None`` below k = 5."""
+    if count is None or count < K_MIN:
+        return None
+    for floor in (100, 50, 25, 10):
+        if count >= floor:
+            return f"{floor}+"
+    return f"{K_MIN}+"
+
+
+async def _seller_face(db: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, str | None]:
+    settings = await db.scalar(
+        sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
+    )
+    tenant_name = await db.scalar(sa.select(Tenant.name).where(Tenant.id == tenant_id))
+    name = (settings.public_name if settings else None) or tenant_name or "ecomsbd seller"
+    slug = settings.public_slug if settings and settings.public_page_enabled else None
+    return name, slug
+
+
+async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
+    """Write or remove one listing's projection. Returns whether it is public."""
+    listing = await db.get(MarketListing, listing_id)
+    public = await db.get(MarketPublicListing, listing_id)
+    if listing is None or listing.status != ListingStatus.ACTIVE:
+        if public is not None:
+            await db.delete(public)
+            await db.flush()
+        return False
+    terms_row = await db.scalar(
+        sa.select(MarketListingTerms).where(
+            MarketListingTerms.listing_id == listing.id,
+            MarketListingTerms.version == listing.current_terms_version,
+        )
+    )
+    terms = TermsV1.model_validate(terms_row.terms) if terms_row is not None else None
+    per_delivered = commission_at_price(terms, listing.display_price_paisa) if terms else 0
+    seller_name, seller_slug = await _seller_face(db, listing.tenant_id)
+    category = get_taxonomy().get(listing.category)
+    values: dict[str, Any] = {
+        "slug": listing.slug,
+        "seller_slug": seller_slug,
+        "seller_name": seller_name,
+        "title_en": listing.title_en,
+        "title_bn": listing.title_bn,
+        "description_en": listing.description_en,
+        "description_bn": listing.description_bn,
+        "category": listing.category,
+        "tags": list(listing.tags or []),
+        "display_price_paisa": listing.display_price_paisa,
+        "commission_display": {
+            "basis": terms.basis if terms else None,
+            "rate_bps": terms.rate_bps if terms else None,
+            "fixed_paisa_per_unit": terms.fixed_paisa_per_unit if terms else None,
+            "per_delivered_paisa": per_delivered,
+            "customer_discount_bps": terms.customer_discount_bps if terms else 0,
+            "attribution_window_days": terms.attribution_window_days if terms else None,
+            "samples_allowed": terms.samples_allowed if terms else False,
+            "min_level": terms.eligibility.min_level if terms else 1,
+        },
+        "per_delivered_paisa": per_delivered,
+        "images": list(listing.images or []),
+        "badges": [],
+        # Creators earning on the deal: contracts arrive in M2.
+        "creators_earning_band": band(None),
+        "deal_mode": listing.deal_mode,
+        "search_text": " ".join(
+            part
+            for part in (
+                fold(listing.title_en),
+                fold(listing.title_bn),
+                fold(" ".join(listing.tags or [])),
+                get_taxonomy().search_words(listing.category) if category else "",
+            )
+            if part
+        ),
+        "published_at": listing.published_at,
+    }
+    if public is None:
+        db.add(MarketPublicListing(id=listing.id, **values))
+    else:
+        for key, value in values.items():
+            setattr(public, key, value)
+    await db.flush()
+    return True
+
+
+async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    profile = await db.scalar(
+        sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
+    )
+    public = await db.get(MarketPublicCreator, profile.id) if profile is not None else None
+    visible = (
+        profile is not None
+        and profile.handle is not None
+        and profile.onboarding_completed_at is not None
+        and profile.storefront_enabled
+    )
+    if not visible:
+        if public is not None:
+            await db.delete(public)
+            await db.flush()
+        return False
+    assert profile is not None and profile.handle is not None  # noqa: S101
+    channels = (
+        await db.scalars(
+            sa.select(CreatorChannel)
+            .where(CreatorChannel.tenant_id == tenant_id)
+            .order_by(CreatorChannel.created_at)
+        )
+    ).all()
+    # A handle another storefront still holds (a stale row) gives way first.
+    await db.execute(
+        sa.delete(MarketPublicCreator).where(
+            MarketPublicCreator.handle == profile.handle, MarketPublicCreator.id != profile.id
+        )
+    )
+    values: dict[str, Any] = {
+        "handle": profile.handle,
+        "display_name": profile.display_name,
+        "bio_en": profile.bio_en,
+        "bio_bn": profile.bio_bn,
+        "avatar_key": profile.avatar_key,
+        "niches": list(profile.niches or []),
+        # Links only: a follower count is a claim until support verifies it.
+        "links": [{"platform": c.platform, "url": c.url} for c in channels],
+        "level": profile.level,
+        "delivered_band": band(None),
+        "rating": None,
+        "storefront_items": [],
+    }
+    if public is None:
+        db.add(MarketPublicCreator(id=profile.id, **values))
+    else:
+        for key, value in values.items():
+            setattr(public, key, value)
+    await db.flush()
+    return True
+
+
+async def sync_seller(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    settings = await db.scalar(
+        sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
+    )
+    public = await db.get(MarketPublicSeller, settings.id) if settings is not None else None
+    if settings is None or not settings.public_page_enabled or not settings.public_slug:
+        if public is not None:
+            await db.delete(public)
+            await db.flush()
+        return False
+    name, slug = await _seller_face(db, tenant_id)
+    assert slug is not None  # noqa: S101
+    await db.execute(
+        sa.delete(MarketPublicSeller).where(
+            MarketPublicSeller.slug == slug, MarketPublicSeller.id != settings.id
+        )
+    )
+    values: dict[str, Any] = {
+        "slug": slug,
+        "name": name,
+        "badges": [],
+        "delivered_band": band(None),
+    }
+    if public is None:
+        db.add(MarketPublicSeller(id=settings.id, **values))
+    else:
+        for key, value in values.items():
+            setattr(public, key, value)
+    await db.flush()
+    return True
+
+
+async def _chunks(db: AsyncSession, stmt: Any) -> list[list[uuid.UUID]]:
+    ids = list((await db.scalars(stmt)).all())
+    return [ids[i : i + CHUNK] for i in range(0, len(ids), CHUNK)]
+
+
+async def rebuild_all(db: AsyncSession) -> dict[str, int]:
+    """Nightly: every projection from its source, stale rows removed."""
+    counts = {"listings": 0, "creators": 0, "sellers": 0, "removed": 0}
+    listing_ids = set(
+        (
+            await db.scalars(
+                sa.select(MarketListing.id).where(MarketListing.status == ListingStatus.ACTIVE)
+            )
+        ).all()
+    )
+    for chunk in await _chunks(
+        db, sa.select(MarketListing.id).where(MarketListing.status == ListingStatus.ACTIVE)
+    ):
+        for listing_id in chunk:
+            counts["listings"] += int(await sync_listing(db, listing_id))
+        await db.commit()
+    stale = (
+        await db.scalars(
+            sa.select(MarketPublicListing.id).where(MarketPublicListing.id.not_in(listing_ids))
+            if listing_ids
+            else sa.select(MarketPublicListing.id)
+        )
+    ).all()
+    for listing_id in stale:
+        await sync_listing(db, listing_id)
+        counts["removed"] += 1
+    creator_tenants = (
+        await db.scalars(
+            sa.select(CreatorProfile.tenant_id)
+            .join(Tenant, Tenant.id == CreatorProfile.tenant_id)
+            .where(Tenant.kind == str(TenantKind.CREATOR))
+        )
+    ).all()
+    for tenant_id in creator_tenants:
+        counts["creators"] += int(await sync_creator(db, tenant_id))
+    seller_tenants = (await db.scalars(sa.select(SellerMarketSettings.tenant_id))).all()
+    for tenant_id in seller_tenants:
+        counts["sellers"] += int(await sync_seller(db, tenant_id))
+    await db.commit()
+    return counts
