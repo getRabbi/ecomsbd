@@ -15,6 +15,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'new_deal_screen.dart';
+import 'seller_deals_screens.dart';
 
 /// The seller's "Creators" section (V5 spec §5.4).
 ///
@@ -144,6 +145,10 @@ class _Deals extends ConsumerWidget {
     ref.invalidate(marketListingsProvider);
   }
 
+  Future<void> _push(BuildContext context, Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final listings = ref.watch(marketListingsProvider);
@@ -170,6 +175,32 @@ class _Deals extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 create,
+                const SizedBox(height: EcomsbdSpacing.md),
+                // Phase M2: contracts, requests and chat with creators.
+                ListCard(
+                  children: <Widget>[
+                    ListCardRow(
+                      icon: Icons.handshake_outlined,
+                      title: context.tr('deal.seller.contracts'),
+                      onTap: () => unawaited(
+                        _push(context, const SellerContractsScreen()),
+                      ),
+                    ),
+                    ListCardRow(
+                      icon: Icons.inbox_outlined,
+                      title: context.tr('deal.seller.requests'),
+                      onTap: () => unawaited(
+                        _push(context, const SellerRequestsScreen()),
+                      ),
+                    ),
+                    ListCardRow(
+                      icon: Icons.forum_outlined,
+                      title: context.tr('deal.seller.inbox'),
+                      onTap: () =>
+                          unawaited(_push(context, const SellerInboxScreen())),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: EcomsbdSpacing.md),
                 GroupTitle(context.tr('mkt.deals.title')),
                 ListCard(

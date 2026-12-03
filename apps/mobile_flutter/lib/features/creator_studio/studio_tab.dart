@@ -7,13 +7,16 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_deals/deal_inbox.dart';
 import 'creator_onboarding.dart';
+import 'studio_deals.dart';
 
 /// One tab of the creator workspace (V5 spec §5.3): Feed, Deals, Earnings,
 /// Inbox or Profile.
 ///
-/// The Feed tab carries onboarding until the profile is complete (WP-M1.1);
-/// the rest are placeholders the M2-M5 screens replace one by one.
+/// The Feed tab carries onboarding until the profile is complete (WP-M1.1),
+/// then the interim feed (WP-M2.5); Deals and Inbox are Phase M2's screens;
+/// Earnings (M3) and Profile stay placeholders until their phases.
 class StudioTab extends ConsumerWidget {
   const StudioTab({required this.destination, super.key});
 
@@ -27,13 +30,7 @@ class StudioTab extends ConsumerWidget {
           .watch(creatorProfileProvider)
           .when(
             data: (profile) => profile.nextStep == CreatorStep.done
-                ? GlassCard(
-                    child: EmptyState(
-                      icon: destination.icon,
-                      title: context.tr('mkt.onb.done'),
-                      message: context.tr('mkt.studio.soon'),
-                    ),
-                  )
+                ? const StudioFeed()
                 : CreatorOnboarding(
                     key: ValueKey<CreatorStep>(profile.nextStep),
                     profile: profile,
@@ -53,6 +50,10 @@ class StudioTab extends ConsumerWidget {
               ),
             ),
           );
+    } else if (destination == MarketDestination.deals) {
+      content = const MyDealsView();
+    } else if (destination == MarketDestination.inbox) {
+      content = const DealInboxList();
     } else {
       content = GlassCard(
         child: EmptyState(

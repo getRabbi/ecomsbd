@@ -1,0 +1,484 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_client.dart';
+
+/// V5 Phase M2 on the phone: contracts, applications, invites, deal chat and
+/// the interim feed (mirrors `backend/app/api/v1/market_deals.py`).
+///
+/// Both personas read the same shapes; the API returns the other side as
+/// `counterpart` (a creator sees the seller's public name; a seller sees the
+/// creator's name, handle and level). Nothing here is cached: a deal's state is
+/// read fresh each time a screen opens.
+
+List<Map<String, dynamic>> _items(Map<String, dynamic> json) =>
+    <Map<String, dynamic>>[
+      for (final row in (json['items'] as List<dynamic>? ?? const <dynamic>[]))
+        row as Map<String, dynamic>,
+    ];
+
+String _title(Map<String, dynamic>? listing, {required bool bangla}) {
+  if (listing == null) return '';
+  final bn = listing['title_bn'] as String?;
+  return (bangla && bn != null && bn.isNotEmpty)
+      ? bn
+      : (listing['title_en'] as String? ?? '');
+}
+
+/// "12%" for percent terms, "৳50" for a fixed amount per unit.
+String rateLabel(Map<String, dynamic>? terms) {
+  if (terms == null) return '—';
+  if (terms['basis'] == 'FIXED') {
+    return '৳${((terms['fixed_paisa_per_unit'] as num? ?? 0) / 100).round()}';
+  }
+  final bps = (terms['rate_bps'] as num? ?? 0).toInt();
+  return bps % 100 == 0
+      ? '${bps ~/ 100}%'
+      : '${(bps / 100).toStringAsFixed(1)}%';
+}
+
+/// A percent offer from what a person typed ("12" or "12.5").
+Map<String, dynamic>? percentOffer(String text) {
+  final value = double.tryParse(text.replaceAll(',', '.').trim());
+  if (value == null || value <= 0 || value > 100) return null;
+  return <String, dynamic>{
+    'basis': 'PERCENT',
+    'rate_bps': (value * 100).round(),
+  };
+}
+
+/// Where a shared link sends shoppers.
+String shareLink(String code) => 'https://ecomsbd.com/go/$code';
+
+@immutable
+class Counterpart {
+  const Counterpart({required this.name, this.handle, this.level});
+
+  factory Counterpart.fromJson(Map<String, dynamic>? json) => Counterpart(
+    name: json?['name'] as String? ?? '',
+    handle: json?['handle'] as String?,
+    level: (json?['level'] as num?)?.toInt(),
+  );
+
+  final String name;
+  final String? handle;
+  final int? level;
+
+  String get label => handle == null ? name : '$name (@$handle)';
+}
+
+@immutable
+class FeedDeal {
+  const FeedDeal({
+    required this.id,
+    required this.slug,
+    required this.titleEn,
+    required this.sellerName,
+    required this.pricePaisa,
+    required this.perDeliveredPaisa,
+    required this.dealMode,
+    this.titleBn,
+    this.myStatus,
+  });
+
+  factory FeedDeal.fromJson(Map<String, dynamic> json) => FeedDeal(
+    id: json['id'] as String,
+    slug: json['slug'] as String? ?? '',
+    titleEn: json['title_en'] as String? ?? '',
+    titleBn: json['title_bn'] as String?,
+    sellerName: json['seller_name'] as String? ?? '',
+    pricePaisa: (json['display_price_paisa'] as num?)?.toInt() ?? 0,
+    perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt() ?? 0,
+    dealMode: json['deal_mode'] as String? ?? 'OPEN',
+    myStatus: json['my_contract_status'] as String?,
+  );
+
+  final String id;
+  final String slug;
+  final String titleEn;
+  final String? titleBn;
+  final String sellerName;
+  final int pricePaisa;
+  final int perDeliveredPaisa;
+  final String dealMode;
+  final String? myStatus;
+
+  String title({required bool bangla}) =>
+      (bangla && titleBn != null && titleBn!.isNotEmpty) ? titleBn! : titleEn;
+}
+
+@immutable
+class Contract {
+  const Contract({
+    required this.id,
+    required this.listingId,
+    required this.listing,
+    required this.counterpart,
+    required this.status,
+    required this.terms,
+    required this.perDeliveredPaisa,
+    required this.humanClicks,
+    this.linkCode,
+    this.promoCode,
+    this.pausedBy,
+    this.pendingTerms,
+  });
+
+  factory Contract.fromJson(Map<String, dynamic> json) {
+    final links = json['links'] as List<dynamic>? ?? const <dynamic>[];
+    final promo = json['promo_code'] as Map<String, dynamic>?;
+    final clicks = json['clicks'] as Map<String, dynamic>?;
+    return Contract(
+      id: json['id'] as String,
+      listingId: json['listing_id'] as String? ?? '',
+      listing:
+          json['listing'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+      counterpart: Counterpart.fromJson(
+        json['counterpart'] as Map<String, dynamic>?,
+      ),
+      status: json['status'] as String? ?? 'ACTIVE',
+      terms:
+          json['terms'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+      perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt() ?? 0,
+      humanClicks: (clicks?['human'] as num?)?.toInt() ?? 0,
+      linkCode: links.isEmpty
+          ? null
+          : (links.first as Map<String, dynamic>)['code'] as String?,
+      promoCode: promo?['code'] as String?,
+      pausedBy: json['paused_by'] as String?,
+      pendingTerms: json['pending_terms'] as Map<String, dynamic>?,
+    );
+  }
+
+  final String id;
+  final String listingId;
+  final Map<String, dynamic> listing;
+  final Counterpart counterpart;
+  final String status;
+  final Map<String, dynamic> terms;
+  final int perDeliveredPaisa;
+  final int humanClicks;
+  final String? linkCode;
+  final String? promoCode;
+  final String? pausedBy;
+  final Map<String, dynamic>? pendingTerms;
+
+  String title({required bool bangla}) => _title(listing, bangla: bangla);
+}
+
+/// An application, an invite or a sample request: a deal waiting on someone.
+@immutable
+class DealRequest {
+  const DealRequest({
+    required this.id,
+    required this.listing,
+    required this.counterpart,
+    required this.state,
+    this.note,
+    this.terms,
+    this.district,
+    this.orderNumber,
+  });
+
+  factory DealRequest.fromJson(Map<String, dynamic> json) => DealRequest(
+    id: json['id'] as String,
+    listing:
+        json['listing'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+    counterpart: Counterpart.fromJson(
+      json['counterpart'] as Map<String, dynamic>?,
+    ),
+    state: json['state'] as String? ?? 'PENDING',
+    note: json['note'] as String?,
+    terms: json['terms'] as Map<String, dynamic>?,
+    district: json['district'] as String?,
+    orderNumber: json['order_number'] as String?,
+  );
+
+  final String id;
+  final Map<String, dynamic> listing;
+  final Counterpart counterpart;
+  final String state;
+  final String? note;
+  final Map<String, dynamic>? terms;
+  final String? district;
+  final String? orderNumber;
+
+  String title({required bool bangla}) => _title(listing, bangla: bangla);
+}
+
+@immutable
+class ThreadSummary {
+  const ThreadSummary({
+    required this.id,
+    required this.listing,
+    required this.counterpart,
+    required this.unread,
+    this.lastBody,
+  });
+
+  factory ThreadSummary.fromJson(Map<String, dynamic> json) => ThreadSummary(
+    id: json['id'] as String,
+    listing:
+        json['listing'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+    counterpart: Counterpart.fromJson(
+      json['counterpart'] as Map<String, dynamic>?,
+    ),
+    unread: (json['unread'] as num?)?.toInt() ?? 0,
+    lastBody:
+        (json['last_message'] as Map<String, dynamic>?)?['body'] as String?,
+  );
+
+  final String id;
+  final Map<String, dynamic> listing;
+  final Counterpart counterpart;
+  final int unread;
+  final String? lastBody;
+
+  String title({required bool bangla}) => _title(listing, bangla: bangla);
+}
+
+@immutable
+class DealMessage {
+  const DealMessage({
+    required this.id,
+    required this.kind,
+    required this.from,
+    required this.mine,
+    this.body,
+    this.offerTerms,
+    this.offerState,
+  });
+
+  factory DealMessage.fromJson(Map<String, dynamic> json) => DealMessage(
+    id: json['id'] as String,
+    kind: json['kind'] as String? ?? 'TEXT',
+    from: json['from'] as String? ?? 'SYSTEM',
+    mine: json['mine'] as bool? ?? false,
+    body: json['body'] as String?,
+    offerTerms: json['offer_terms'] as Map<String, dynamic>?,
+    offerState: json['offer_state'] as String?,
+  );
+
+  final String id;
+  final String kind;
+  final String from;
+  final bool mine;
+  final String? body;
+  final Map<String, dynamic>? offerTerms;
+  final String? offerState;
+
+  bool get openOffer => kind == 'OFFER' && offerState == 'OPEN';
+}
+
+@immutable
+class ThreadPage {
+  const ThreadPage({
+    required this.thread,
+    required this.masking,
+    required this.notice,
+    required this.messages,
+  });
+
+  factory ThreadPage.fromJson(Map<String, dynamic> json) {
+    final notice = json['mask_notice'] as Map<String, dynamic>?;
+    return ThreadPage(
+      thread: ThreadSummary.fromJson(json['thread'] as Map<String, dynamic>),
+      masking: json['masking'] as bool? ?? false,
+      notice: <String, String>{
+        'en': notice?['en'] as String? ?? '',
+        'bn': notice?['bn'] as String? ?? '',
+      },
+      messages: <DealMessage>[
+        for (final row in _items(json)) DealMessage.fromJson(row),
+      ],
+    );
+  }
+
+  final ThreadSummary thread;
+  final bool masking;
+  final Map<String, String> notice;
+  final List<DealMessage> messages;
+}
+
+/// Where the creator stands on one deal (`/market/listings/{id}/me`).
+@immutable
+class Standing {
+  const Standing({
+    required this.dealMode,
+    required this.ready,
+    this.eligibilityProblem,
+    this.contract,
+    this.applicationState,
+    this.inviteId,
+  });
+
+  factory Standing.fromJson(Map<String, dynamic> json) {
+    final contract = json['contract'] as Map<String, dynamic>?;
+    return Standing(
+      dealMode: json['deal_mode'] as String? ?? 'OPEN',
+      ready: json['ready'] as bool? ?? false,
+      eligibilityProblem: json['eligibility_problem'] as String?,
+      contract: contract == null ? null : Contract.fromJson(contract),
+      applicationState:
+          (json['application'] as Map<String, dynamic>?)?['state'] as String?,
+      inviteId: (json['invite'] as Map<String, dynamic>?)?['id'] as String?,
+    );
+  }
+
+  final String dealMode;
+  final bool ready;
+  final String? eligibilityProblem;
+  final Contract? contract;
+  final String? applicationState;
+  final String? inviteId;
+
+  /// A contract that still counts (ACTIVE or PAUSED).
+  Contract? get live =>
+      contract != null && contract!.status != 'ENDED' ? contract : null;
+}
+
+class DealsRepository {
+  const DealsRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<List<FeedDeal>> feed({String? category}) async => <FeedDeal>[
+    for (final row in _items(
+      await _api.get(
+        '/market/deals',
+        query: <String, dynamic>{
+          if (category != null && category.isNotEmpty) 'category': category,
+        },
+      ),
+    ))
+      FeedDeal.fromJson(row),
+  ];
+
+  Future<Standing> standing(String listingId) async =>
+      Standing.fromJson(await _api.get('/market/listings/$listingId/me'));
+
+  Future<Contract> take(String listingId) async =>
+      Contract.fromJson(await _api.post('/market/listings/$listingId/take'));
+
+  Future<void> apply(String listingId, {String? note}) async {
+    await _api.post(
+      '/market/listings/$listingId/apply',
+      body: <String, dynamic>{'note': note},
+    );
+  }
+
+  Future<Contract> acceptInvite(String inviteId) async =>
+      Contract.fromJson(await _api.post('/market/invites/$inviteId/accept'));
+
+  Future<void> declineInvite(String inviteId) async {
+    await _api.post('/market/invites/$inviteId/decline');
+  }
+
+  Future<List<Contract>> contracts() async => <Contract>[
+    for (final row in _items(await _api.get('/market/contracts')))
+      Contract.fromJson(row),
+  ];
+
+  Future<void> contractAction(
+    String contractId,
+    String action, {
+    String? reason,
+  }) async {
+    await _api.post(
+      '/market/contracts/$contractId/$action',
+      body: reason == null ? null : <String, dynamic>{'reason': reason},
+    );
+  }
+
+  Future<List<DealRequest>> requests(String kind, {String? state}) async =>
+      <DealRequest>[
+        for (final row in _items(
+          await _api.get(
+            '/market/$kind',
+            query: <String, dynamic>{if (state != null) 'state': state},
+          ),
+        ))
+          DealRequest.fromJson(row),
+      ];
+
+  Future<void> decide(String path, {Map<String, dynamic>? body}) async {
+    await _api.post(path, body: body);
+  }
+
+  Future<List<ThreadSummary>> threads() async => <ThreadSummary>[
+    for (final row in _items(await _api.get('/market/threads')))
+      ThreadSummary.fromJson(row),
+  ];
+
+  Future<String> openThread(String listingId) async {
+    final json = await _api.post(
+      '/market/threads',
+      body: <String, dynamic>{'listing_id': listingId},
+    );
+    return json['id'] as String;
+  }
+
+  Future<ThreadPage> messages(String threadId) async =>
+      ThreadPage.fromJson(await _api.get('/market/threads/$threadId/messages'));
+
+  Future<void> send(String threadId, String body) async {
+    await _api.post(
+      '/market/threads/$threadId/messages',
+      body: <String, dynamic>{'body': body},
+    );
+  }
+
+  Future<void> offer(String threadId, Map<String, dynamic> terms) async {
+    await _api.post(
+      '/market/threads/$threadId/offers',
+      body: <String, dynamic>{'terms': terms},
+    );
+  }
+
+  Future<void> answerOffer(
+    String messageId,
+    String action, {
+    Map<String, dynamic>? terms,
+  }) async {
+    await _api.post(
+      '/market/messages/$messageId/offer/$action',
+      body: terms == null ? null : <String, dynamic>{'terms': terms},
+    );
+  }
+}
+
+final dealsRepositoryProvider = Provider<DealsRepository>((ref) {
+  return DealsRepository(ref.watch(apiClientProvider));
+});
+
+final dealFeedProvider = FutureProvider.autoDispose
+    .family<List<FeedDeal>, String?>((ref, category) {
+      return ref.watch(dealsRepositoryProvider).feed(category: category);
+    });
+
+final contractsProvider = FutureProvider.autoDispose<List<Contract>>((ref) {
+  return ref.watch(dealsRepositoryProvider).contracts();
+});
+
+final threadsProvider = FutureProvider.autoDispose<List<ThreadSummary>>((ref) {
+  return ref.watch(dealsRepositoryProvider).threads();
+});
+
+final threadPageProvider = FutureProvider.autoDispose
+    .family<ThreadPage, String>((ref, threadId) {
+      return ref.watch(dealsRepositoryProvider).messages(threadId);
+    });
+
+final standingProvider = FutureProvider.autoDispose.family<Standing, String>((
+  ref,
+  listingId,
+) {
+  return ref.watch(dealsRepositoryProvider).standing(listingId);
+});
+
+/// `applications`, `invites` or `sample-requests`, with an optional state.
+final dealRequestsProvider = FutureProvider.autoDispose
+    .family<List<DealRequest>, String>((ref, kind) {
+      return ref.watch(dealsRepositoryProvider).requests(kind);
+    });
