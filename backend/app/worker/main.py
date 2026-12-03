@@ -20,6 +20,7 @@ from arq.connections import RedisSettings
 import app.billing.jobs  # registers the billing outbox handlers
 import app.confirmations.jobs  # registers the confirmation outbox handlers
 import app.feedback.jobs  # registers the feedback outbox handler (launch run 19)
+import app.market.jobs  # registers the market outbox handlers (V5)
 import app.referrals.jobs  # registers the referral outbox handler
 import app.voice.jobs  # noqa: F401  (registers the voice outbox handlers)
 from app import __version__
