@@ -2,12 +2,12 @@
 Spec: docs/V5_CREATOR_MARKETPLACE_SPEC.md · Started: 2026-12-03 · Branch: v5/m0
 
 ## Now
-WP: WP-M0.1 — Docs and ADRs   Step: read the WP-M0.1 section and write its docs/ADRs
+WP: WP-M0.2 — Tenant kind + "all shops" audit   Step: `alembic heads`, then model + migration a50001 (tenants.kind, PLATFORM row)
 
 ## Status
 | WP | Status | Commit | Verified | Notes |
 |---|---|---|---|---|
-| WP-M0.1 | IN_PROGRESS | | | spec moved to docs/, ledger created |
+| WP-M0.1 | DONE | 21c6dc4, see log | docs only; backend ruff + format + mypy clean (424 files); no tests (no code) | spec in docs/, ledger, ADR 0006/0007/0008, V5 row in IMPLEMENTATION_STATUS; no flag/env/migration |
 | WP-M0.2 | TODO | | | |
 | WP-M0.3 | TODO | | | |
 | WP-M0.4 | TODO | | | |
@@ -76,4 +76,5 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 - <date> <WP>: <decision> — <why>
 
 ## Session log (newest first, one line each)
-- 2026-12-03 WP-M0.1 spec moved to docs/V5_CREATOR_MARKETPLACE_SPEC.md, ledger created (this commit)
+- 2026-12-03 WP-M0.1 ADR 0006 tenant kinds, 0007 party-owned rows, 0008 ML ranks/rules move money; V5 status row (this commit)
+- 2026-12-03 WP-M0.1 spec moved to docs/V5_CREATOR_MARKETPLACE_SPEC.md, ledger created 21c6dc4
