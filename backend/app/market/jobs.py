@@ -32,7 +32,10 @@ __all__ = [
     "OutcomeConsumer",
     "OutcomeNotConsumedError",
     "market_projection_sync",
+    "market_retention_prune",
+    "on_contract_changed",
     "on_listing_changed",
+    "on_message_created",
     "on_order_outcome",
     "on_public_profile_changed",
     "set_outcome_consumer",
@@ -103,6 +106,59 @@ async def on_public_profile_changed(session: AsyncSession, event: OutboxEvent) -
         await sync_creator(session, tenant_id)
     elif payload.get("kind") == "SELLER":
         await sync_seller(session, tenant_id)
+
+
+@register_handler(OutboxTopic.MARKET_CONTRACT_CHANGED)
+async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Notifications, projections and the seller's webhooks for a deal change."""
+    from app.market.notify import on_contract_changed as handle
+
+    await handle(session, event)
+
+
+@register_handler(OutboxTopic.MARKET_MESSAGE_CREATED)
+async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
+    """Tell the recipient of a deal-chat message (never its text)."""
+    from app.market.notify import on_message_created as handle
+
+    await handle(session, event)
+
+
+#: Spec §8 ``market_retention_prune``: clicks are kept 90 days.
+CLICK_RETENTION_DAYS = 90
+PRUNE_CHUNK = 5000
+PRUNE_MAX_CHUNKS = 200
+
+
+async def market_retention_prune(ctx: dict[str, Any] | None = None) -> dict[str, int]:
+    """Delete ``/go`` clicks older than 90 days, 5,000 rows per statement (§1.7)."""
+    from datetime import timedelta
+
+    import sqlalchemy as sa
+
+    from app.core.clock import utc_now
+    from app.db.session import system_session
+    from app.market.deal_models import MarketLinkClick
+
+    cutoff = utc_now() - timedelta(days=CLICK_RETENTION_DAYS)
+    removed = 0
+    for _ in range(PRUNE_MAX_CHUNKS):
+        async with system_session("market: click retention prune") as db:
+            ids = (
+                await db.scalars(
+                    sa.select(MarketLinkClick.id)
+                    .where(MarketLinkClick.clicked_at < cutoff)
+                    .limit(PRUNE_CHUNK)
+                )
+            ).all()
+            if not ids:
+                break
+            await db.execute(sa.delete(MarketLinkClick).where(MarketLinkClick.id.in_(ids)))
+            removed += len(ids)
+        if len(ids) < PRUNE_CHUNK:
+            break
+    log.info("market clicks pruned", extra={"removed": removed})
+    return {"clicks": removed}
 
 
 async def market_projection_sync(ctx: dict[str, Any] | None = None) -> dict[str, int]:

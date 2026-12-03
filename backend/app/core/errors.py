@@ -172,6 +172,15 @@ class ErrorCode(StrEnum):
     MARKET_SELF_DEAL = "MARKET_SELF_DEAL"
     #: ``POST /v1/creators``: the user already owns a creator workspace.
     MARKET_CREATOR_EXISTS = "MARKET_CREATOR_EXISTS"
+    #: The creator does not meet the deal's level or district rule (WP-M2.1).
+    MARKET_NOT_ELIGIBLE = "MARKET_NOT_ELIGIBLE"
+    #: The deal has no room for another creator (``max_creators`` or the
+    #: seller's plan).
+    MARKET_DEAL_FULL = "MARKET_DEAL_FULL"
+    #: The creator already has an active or paused contract on this deal.
+    MARKET_CONTRACT_EXISTS = "MARKET_CONTRACT_EXISTS"
+    #: The offer was already accepted, declined, countered or replaced.
+    MARKET_OFFER_CLOSED = "MARKET_OFFER_CLOSED"
     #: The discovery engine cannot answer right now; safe to retry.
     DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
 
@@ -537,6 +546,30 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         409,
         "আপনার আগে থেকেই একটি ক্রিয়েটর অ্যাকাউন্ট আছে।",
         "You already have a creator workspace.",
+        False,
+    ),
+    ErrorCode.MARKET_NOT_ELIGIBLE: (
+        403,
+        "এই ডিলের শর্ত (লেভেল বা জেলা) এখনো আপনার সাথে মেলে না।",
+        "You do not meet this deal's level or district rule yet.",
+        False,
+    ),
+    ErrorCode.MARKET_DEAL_FULL: (
+        409,
+        "এই ডিলে এখন আর নতুন ক্রিয়েটর নেওয়া যাচ্ছে না।",
+        "This deal has no room for another creator right now.",
+        False,
+    ),
+    ErrorCode.MARKET_CONTRACT_EXISTS: (
+        409,
+        "এই ডিলে আপনার একটি চুক্তি আগে থেকেই আছে।",
+        "There is already a contract for this deal.",
+        False,
+    ),
+    ErrorCode.MARKET_OFFER_CLOSED: (
+        409,
+        "এই অফারটি আর খোলা নেই।",
+        "This offer is no longer open.",
         False,
     ),
     ErrorCode.DISCOVERY_UNAVAILABLE: (

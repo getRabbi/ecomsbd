@@ -554,7 +554,77 @@ def _automation(p: Params, locale: str) -> tuple[str, str]:
     return str(p[f"title_{locale}"]), str(p[f"text_{locale}"])
 
 
+_MARKET_EN: dict[str, tuple[str, str]] = {
+    "APPLICATION_RECEIVED": ("New creator application", "{who} wants to promote {deal}."),
+    "APPLICATION_DECLINED": (
+        "Application not accepted",
+        "{who} did not accept your application for {deal}.",
+    ),
+    "INVITE_RECEIVED": ("{who} invited you", "Promote {deal} and earn on every delivered order."),
+    "INVITE_DECLINED": ("Invite declined", "{who} declined your invite for {deal}."),
+    "STARTED": ("New deal started", "{who} and you started {deal}. The link and code are ready."),
+    "PAUSED": ("Deal paused", "{who} paused {deal}."),
+    "RESUMED": ("Deal resumed", "{who} resumed {deal}."),
+    "ENDED": ("Deal ended", "{who} ended {deal}."),
+    "TERMS_UPDATED": ("Better terms", "The terms of {deal} changed in your favour."),
+    "TERMS_PENDING": (
+        "Terms change coming",
+        "The terms of {deal} change in a few days. Open the deal to read them.",
+    ),
+    "TERMS_ACCEPTED": ("New terms accepted", "{who} accepted the new terms of {deal}."),
+    "SAMPLE_REQUESTED": ("Sample requested", "{who} asked for a free sample of {deal}."),
+    "SAMPLE_APPROVED": ("Sample approved", "{who} is sending you a sample of {deal}."),
+    "SAMPLE_DECLINED": ("Sample declined", "{who} declined your sample request for {deal}."),
+    "FIRST_CLICK": ("First click on your link", "Someone opened your {deal} link. Keep sharing!"),
+}
+_MARKET_BN: dict[str, tuple[str, str]] = {
+    "APPLICATION_RECEIVED": ("নতুন ক্রিয়েটর আবেদন", "{who} {deal} প্রচার করতে চান।"),
+    "APPLICATION_DECLINED": ("আবেদন গ্রহণ হয়নি", "{who} {deal}-এর জন্য আপনার আবেদন গ্রহণ করেননি।"),
+    "INVITE_RECEIVED": (
+        "{who} আপনাকে আমন্ত্রণ জানিয়েছে",
+        "{deal} প্রচার করুন, প্রতিটি ডেলিভারি হওয়া অর্ডারে আয় করুন।",
+    ),
+    "INVITE_DECLINED": ("আমন্ত্রণ ফিরিয়ে দিয়েছেন", "{who} {deal}-এর আমন্ত্রণ নেননি।"),
+    "STARTED": ("নতুন ডিল শুরু", "{who} ও আপনার {deal} ডিল শুরু হয়েছে। লিংক ও কোড তৈরি।"),
+    "PAUSED": ("ডিল থামানো হয়েছে", "{who} {deal} থামিয়েছেন।"),
+    "RESUMED": ("ডিল আবার চালু", "{who} {deal} আবার চালু করেছেন।"),
+    "ENDED": ("ডিল শেষ", "{who} {deal} শেষ করেছেন।"),
+    "TERMS_UPDATED": ("আরও ভালো শর্ত", "{deal}-এর শর্ত আপনার পক্ষে বদলেছে।"),
+    "TERMS_PENDING": ("শর্ত বদলাচ্ছে", "কয়েক দিনের মধ্যে {deal}-এর শর্ত বদলাবে। ডিল খুলে দেখুন।"),
+    "TERMS_ACCEPTED": ("নতুন শর্ত মেনে নিয়েছেন", "{who} {deal}-এর নতুন শর্ত মেনে নিয়েছেন।"),
+    "SAMPLE_REQUESTED": ("স্যাম্পল চাওয়া হয়েছে", "{who} {deal}-এর একটি ফ্রি স্যাম্পল চেয়েছেন।"),
+    "SAMPLE_APPROVED": ("স্যাম্পল অনুমোদিত", "{who} আপনাকে {deal}-এর স্যাম্পল পাঠাচ্ছেন।"),
+    "SAMPLE_DECLINED": ("স্যাম্পল দেওয়া হচ্ছে না", "{who} {deal}-এর স্যাম্পল অনুরোধ নেননি।"),
+    "FIRST_CLICK": ("আপনার লিংকে প্রথম ক্লিক", "কেউ আপনার {deal} লিংক খুলেছেন। শেয়ার করতে থাকুন!"),
+}
+
+
+def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
+    """Names of the deal and the other workspace only: no amounts, no customers."""
+    table = _MARKET_BN if locale == "bn" else _MARKET_EN
+    event = str(p.get("event") or "")
+    title, body = table.get(event, table["STARTED"])
+    who = str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone")
+    deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
+    deal = deal or ("ডিলটি" if locale == "bn" else "the deal")
+    return title.format(who=who, deal=deal), body.format(who=who, deal=deal)
+
+
+def _market_message(p: Params, locale: str) -> tuple[str, str]:
+    """Never the message text: a push is shown on a lock screen."""
+    who = str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone")
+    deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
+    offer = str(p.get("kind") or "") == "OFFER"
+    if locale == "bn":
+        title = f"{who}-এর নতুন অফার" if offer else f"{who}-এর নতুন মেসেজ"
+        return title, (f"{deal} নিয়ে" if deal else "ডিল চ্যাট") + " — খুলে দেখুন।"
+    title = f"New offer from {who}" if offer else f"New message from {who}"
+    return title, (f"About {deal}" if deal else "Deal chat") + " — open to read."
+
+
 _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
+    NotificationKind.MARKET_DEAL_UPDATE: _market_deal_update,
+    NotificationKind.MARKET_MESSAGE: _market_message,
     NotificationKind.AUTOMATION: _automation,
     NotificationKind.CHAT_ORDER_READY: _chat_order_ready,
     NotificationKind.DEVICE_NEEDS_ATTENTION: _device_needs_attention,

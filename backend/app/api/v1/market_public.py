@@ -9,6 +9,15 @@ tenant id from the client (invariant 8). Every route:
   by an HMAC of the client address, never the address itself;
 * is rate-limited per address hash and safe to cache
   (``Cache-Control: public, s-maxage=60, stale-while-revalidate=300``).
+
+The web server renders these pages, so the API sees Cloudflare's address. When
+the web sends the visitor's address signed with ``MARKET_LINK_HMAC_KEY``
+(``X-Market-Client-IP`` + ``X-Market-Client-Signature``), that address keys
+the rate limit instead (WP-M2.3).
+
+``POST /go/{code}`` (WP-M2.3) is the one write: the web route's signed call for
+a tracking-link click. It records the click and answers where to send the
+visitor; never cached.
 """
 
 from __future__ import annotations
@@ -20,16 +29,23 @@ from typing import Annotated, Any, Literal
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, SettingsDep
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.errors import NotFoundError, RateLimitedError, ServiceUnavailableError
+from app.core.errors import (
+    AuthenticationError,
+    NotFoundError,
+    RateLimitedError,
+    ServiceUnavailableError,
+)
 from app.creators.handles import normalize_handle
 from app.creators.models import MarketHandleRedirect
 from app.market.images import image_urls
+from app.market.links import ip_hash, resolve_go, verify_signature
 from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
 from app.market.taxonomy import fold, get_taxonomy
 
@@ -42,10 +58,20 @@ PAGE_SIZE = 24
 MAX_OFFSET = 960
 
 
+def client_address(settings: Settings, request: Request) -> str:
+    """The visitor's address: the web's signed forward, else the caller's."""
+    forwarded = request.headers.get("x-market-client-ip")
+    if forwarded and verify_signature(
+        settings, request.headers.get("x-market-client-signature"), f"client.{forwarded}"
+    ):
+        return forwarded[:64]
+    return request.client.host if request.client else "unknown"
+
+
 def client_hash(settings: Settings, request: Request) -> str:
     key = settings.market_ip_hash_key
     assert key is not None  # noqa: S101 - checked by the guard
-    address = request.client.host if request.client else "unknown"
+    address = client_address(settings, request)
     return hmac.new(key.get_secret_value().encode(), address.encode(), hashlib.sha256).hexdigest()[
         :32
     ]
@@ -199,14 +225,21 @@ async def creator(
         raise NotFoundError("Creator not found")
     items = []
     if row.storefront_items:
+        # ``{slug, code}``: the Order button goes through the creator's link.
+        codes = {
+            entry["slug"]: entry.get("code")
+            for entry in row.storefront_items
+            if isinstance(entry, dict) and entry.get("slug")
+        }
         listings = (
             await db.scalars(
-                sa.select(MarketPublicListing).where(
-                    MarketPublicListing.slug.in_(list(row.storefront_items))
-                )
+                sa.select(MarketPublicListing).where(MarketPublicListing.slug.in_(list(codes)))
             )
         ).all()
-        items = [await _card(item, settings) for item in listings]
+        by_slug = {item.slug: item for item in listings}
+        for slug, code in codes.items():
+            if slug in by_slug:
+                items.append({**(await _card(by_slug[slug], settings)), "order_code": code})
     return {
         "handle": row.handle,
         "display_name": row.display_name,
@@ -246,4 +279,55 @@ async def seller(
     }
 
 
-__all__ = ["CACHE_CONTROL", "public_guard", "router"]
+class GoPayload(BaseModel):
+    """What the web route forwards about one click (signed, never stored raw)."""
+
+    ip: str = Field(min_length=1, max_length=64)
+    ua: str | None = Field(default=None, max_length=512)
+    referrer: str | None = Field(default=None, max_length=512)
+    vid: str | None = Field(default=None, max_length=80)
+
+
+#: ``/go`` calls per minute per visitor address hash.
+GO_RATE_PER_MINUTE = 60
+
+
+@router.post("/go/{code}", summary="Resolve a tracking link (signed call from the web route)")
+async def go(
+    code: str, request: Request, response: Response, settings: SettingsDep
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "no-store"
+    from app.db.session import system_session
+
+    raw = (await request.body()).decode("utf-8", errors="replace")
+    async with system_session("market.link_resolve") as db:
+        if not await FeatureFlagService(db).is_enabled(FlagKey.MARKET_PUBLIC_ENABLED):
+            raise NotFoundError("Not found")
+        if settings.market_link_hmac_key is None or settings.market_ip_hash_key is None:
+            raise ServiceUnavailableError("The public network is not configured")
+        if not verify_signature(
+            settings, request.headers.get("x-market-signature"), f"go.{code}.{raw}"
+        ):
+            raise AuthenticationError("Bad signature")
+        try:
+            payload = GoPayload.model_validate_json(raw)
+        except ValueError as exc:
+            raise AuthenticationError("Bad request body") from exc
+        limited = await RateLimiter().hit(
+            "market_go", ip_hash(settings, payload.ip), limit=GO_RATE_PER_MINUTE, window_seconds=60
+        )
+        if not limited.allowed:
+            raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
+        result = await resolve_go(
+            db,
+            settings,
+            code=code,
+            address=payload.ip,
+            user_agent=payload.ua,
+            referrer=payload.referrer,
+            vid=payload.vid,
+        )
+    return result.as_dict()
+
+
+__all__ = ["CACHE_CONTROL", "client_address", "go", "public_guard", "router"]

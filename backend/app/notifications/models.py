@@ -156,6 +156,12 @@ class NotificationKind(StrEnum):
     TTS_QUOTA_EXCEEDED = "TTS_QUOTA_EXCEEDED"
     #: A bKash / Nagad TrxID payment was approved or rejected (V4 WP2.5).
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
+    #: V5 WP-M2.1: a deal changed for this workspace (an application, an
+    #: invite, a contract started, paused or ended, terms, samples, the
+    #: first click). ``params.event`` says which.
+    MARKET_DEAL_UPDATE = "MARKET_DEAL_UPDATE"
+    #: V5 WP-M2.2: a deal-chat message or offer arrived.
+    MARKET_MESSAGE = "MARKET_MESSAGE"
 
 
 class NotificationCategory(StrEnum):
@@ -172,6 +178,9 @@ class NotificationCategory(StrEnum):
     ORDERS = "ORDERS"
     #: The Friday summary and bundles.
     SUMMARY = "SUMMARY"
+    #: V5: deals, deal chat and (later) commissions. Pushes keep the market
+    #: quiet hours (21:00-09:00 BDT) and ``MARKET_PUSH_DAILY_CAP``.
+    MARKET = "MARKET"
 
 
 class NotificationState(StrEnum):

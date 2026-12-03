@@ -411,6 +411,9 @@ class NotificationDispatcher:
 
     async def _rate_limited(self, notification: Notification) -> str | None:
         """Section 95's cap: a runaway job must not become forty pushes."""
+        market = await self._market_limited(notification)
+        if market is not None:
+            return market
         recent = int(
             (
                 await self._db.execute(
@@ -429,6 +432,43 @@ class NotificationDispatcher:
             return (
                 f"{recent} pushes already sent this hour; the rest are waiting "
                 "in the notification centre"
+            )
+        return None
+
+    async def _market_limited(self, notification: Notification) -> str | None:
+        """V5 §3.15: market pushes keep quiet hours (21:00-09:00 BDT) and a daily cap.
+
+        What is held back stays in the notification centre (and the digest).
+        """
+        from app.notifications.models import NotificationCategory
+
+        if notification.category != str(NotificationCategory.MARKET):
+            return None
+        now = utc_now()
+        local = now + timedelta(hours=6)
+        if local.hour >= 21 or local.hour < 9:
+            return "market quiet hours (21:00-09:00 BDT); it waits in the notification centre"
+        day_start = local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=6)
+        sent = int(
+            (
+                await self._db.execute(
+                    sa.select(sa.func.count())
+                    .select_from(NotificationDelivery)
+                    .join(Notification, Notification.id == NotificationDelivery.notification_id)
+                    .where(
+                        NotificationDelivery.tenant_id == notification.tenant_id,
+                        NotificationDelivery.channel == str(Channel.PUSH),
+                        NotificationDelivery.state == str(DeliveryState.SENT),
+                        NotificationDelivery.created_at >= day_start,
+                        Notification.category == str(NotificationCategory.MARKET),
+                    )
+                )
+            ).scalar_one()
+        )
+        if sent >= self._settings.market_push_daily_cap:
+            return (
+                f"{sent} market pushes already sent today (MARKET_PUSH_DAILY_CAP); "
+                "the rest wait in the notification centre"
             )
         return None
 

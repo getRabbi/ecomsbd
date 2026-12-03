@@ -784,6 +784,13 @@ class TestPushAndWording:
                 "plan": "starter",
                 "valid_until": "2027-02-17",
             },
+            NotificationKind.MARKET_DEAL_UPDATE: {
+                "event": "STARTED",
+                "who": "Rima (@rima)",
+                "deal": "Cotton Panjabi",
+                "deal_bn": "কটন পাঞ্জাবি",
+            },
+            NotificationKind.MARKET_MESSAGE: {"who": "Noor Fashion", "deal": "Panjabi"},
         }
         assert set(samples) == set(rules.ALERT_RULES)
         for kind, params in samples.items():

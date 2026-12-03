@@ -278,8 +278,12 @@ class NotificationPreferenceUpdate(BaseModel):
     quiet_hours_end: int | None = Field(default=None, ge=0, le=23)
 
 
-def _categories_for(principal: TenantPrincipal) -> list[str]:
-    """Categories whose audience this member's role carries."""
+def _categories_for(principal: TenantPrincipal, *, market: bool = False) -> list[str]:
+    """Categories whose audience this member's role carries.
+
+    ``MARKET`` only where the market exists (a creator workspace, or a shop
+    with ``market_enabled``): a shop with the flag off sees no change (G-M0).
+    """
     from app.notifications.models import NotificationCategory
     from app.notifications.rules import CATEGORY_AUDIENCE
 
@@ -287,19 +291,35 @@ def _categories_for(principal: TenantPrincipal) -> list[str]:
         str(category)
         for category in NotificationCategory
         if category is not NotificationCategory.SUMMARY
+        and (market or category is not NotificationCategory.MARKET)
         and principal.can(CATEGORY_AUDIENCE[category])
     ]
 
 
+async def _market_visible(db: DbSession, principal: TenantPrincipal) -> bool:
+    from app.common.feature_flags import FeatureFlagService, FlagKey
+    from app.tenants.models import TenantKind
+
+    if principal.tenant_kind == str(TenantKind.CREATOR):
+        return True
+    return await FeatureFlagService(db).is_enabled(
+        FlagKey.MARKET_ENABLED, tenant_id=principal.require_tenant()
+    )
+
+
 def _preference_response(
-    preference: NotificationPreference, settings: Any, principal: TenantPrincipal
+    preference: NotificationPreference,
+    settings: Any,
+    principal: TenantPrincipal,
+    *,
+    market: bool = False,
 ) -> NotificationPreferenceResponse:
     return NotificationPreferenceResponse(
         push_enabled=preference.push_enabled,
         sms_enabled=preference.sms_enabled,
         muted_kinds=list(preference.muted_kinds or []),
         muted_categories=list(preference.muted_categories or []),
-        categories=_categories_for(principal),
+        categories=_categories_for(principal, market=market),
         routine_tracking_push=preference.routine_tracking_push,
         quiet_hours_start=preference.quiet_hours_start,
         quiet_hours_end=preference.quiet_hours_end,
@@ -331,7 +351,9 @@ async def get_notification_preferences(
     preference = await effective_preference(db, tenant_id, principal.user_id)
     if preference is None:
         preference = await (await _dispatcher(db, settings)).preferences(tenant_id)
-    return _preference_response(preference, settings, principal)
+    return _preference_response(
+        preference, settings, principal, market=await _market_visible(db, principal)
+    )
 
 
 @account_router.patch(
@@ -379,7 +401,9 @@ async def update_notification_preferences(
         preference.quiet_hours_end = payload.quiet_hours_end
 
     await db.flush()
-    return _preference_response(preference, settings, principal)
+    return _preference_response(
+        preference, settings, principal, market=await _market_visible(db, principal)
+    )
 
 
 # --------------------------------------------------------------------------- #

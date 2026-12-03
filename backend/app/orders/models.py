@@ -98,6 +98,9 @@ class OrderChannel(StrEnum):
     #: Confirmed from a WhatsApp chat draft (chat-to-order).
     WHATSAPP = "WHATSAPP"
     API = "API"
+    #: V5 WP-M2.4: a free sample for a creator (zero value). Left out of
+    #: revenue, order counts and the activation funnel; its costs still count.
+    SEEDING = "SEEDING"
 
 
 class Order(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):

@@ -23,6 +23,7 @@ import app.forecasting.models
 import app.intake.models
 import app.integrations.models
 import app.integrations.sync_models
+import app.market.deal_models
 import app.market.models
 import app.messaging.models
 import app.order_sources.models

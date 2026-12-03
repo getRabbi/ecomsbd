@@ -57,6 +57,8 @@ MAX_IMAGES = 6
 #: Clients compress to at most 1600 px before upload.
 MAX_IMAGE_BYTES = 1_000_000
 _PUBLIC_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$")
+#: A Facebook page username or numeric id (``m.me/{page}``).
+_PAGE_REF = re.compile(r"^[A-Za-z0-9.]{3,80}$")
 
 
 def _invalid(field: str, reason: str, message: str, message_bn: str) -> ValidationError:
@@ -190,6 +192,36 @@ class ListingService:
         if changes.get("default_terms") is not None:
             terms = self._parse_terms(changes["default_terms"])
             row.default_terms = terms.dump()
+        if "whatsapp_number" in changes:
+            # Where /go sends shoppers for a WhatsApp deal (WP-M2.3), encrypted.
+            raw = (changes["whatsapp_number"] or "").strip()
+            if not raw:
+                row.whatsapp_number_enc = None
+            else:
+                from app.common.phone import try_normalize_bd_phone
+                from app.core.security import CredentialVault
+
+                number = try_normalize_bd_phone(raw)
+                if number is None:
+                    raise _invalid(
+                        "whatsapp_number",
+                        "format",
+                        "Use a Bangladeshi mobile number",
+                        "বাংলাদেশি মোবাইল নম্বর দিন",
+                    )
+                row.whatsapp_number_enc = CredentialVault(self._settings).encrypt(
+                    number.national, context=f"market_whatsapp:{tenant_id}"
+                )
+        if "messenger_page_ref" in changes:
+            page = (changes["messenger_page_ref"] or "").strip().removeprefix("@") or None
+            if page is not None and not _PAGE_REF.match(page):
+                raise _invalid(
+                    "messenger_page_ref",
+                    "format",
+                    "Use the page's username, e.g. noorfashion",
+                    "পেজের ইউজারনেম দিন, যেমন noorfashion",
+                )
+            row.messenger_page_ref = page
         await self._db.flush()
         await enqueue(
             self._db,
@@ -429,6 +461,11 @@ class ListingService:
                 message_bn="ডিলের শর্ত মার্কেটপ্লেসের সীমার বাইরে",
             )
         row = await self._write_terms(listing, terms, user_id=user_id)
+        from app.market.contracts import ContractService
+
+        # Existing contracts follow (§3.3): at once when no worse for the
+        # creator, else after their consent or the notice period.
+        await ContractService(self._db, self._settings).propagate_terms(listing, row.version, terms)
         await self._changed(listing)
         return row
 
@@ -537,6 +574,9 @@ class ListingService:
         listing.status = ListingStatus.ENDED
         listing.ends_at = listing.ends_at or utc_now()
         await self._db.flush()
+        from app.market.contracts import ContractService
+
+        await ContractService(self._db, self._settings).end_for_listing(listing)
         await self._changed(listing)
         return listing
 

@@ -243,9 +243,11 @@ class OrderService:
             {"order_id": str(order.id), "order_number": order.order_number},
         )
         await self._db.flush()
-        await ProductEventService(self._db).core_action(
-            ProductEventName.FIRST_ORDER, tenant_id=order.tenant_id
-        )
+        if draft.channel != OrderChannel.SEEDING:
+            # A creator's free sample (V5 WP-M2.4) is not the shop's first order.
+            await ProductEventService(self._db).core_action(
+                ProductEventName.FIRST_ORDER, tenant_id=order.tenant_id
+            )
         return order, duplicates
 
     async def _insert_with_number(
