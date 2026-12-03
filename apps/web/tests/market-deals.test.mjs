@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import {
+  dealsBn,
+  dealsEn,
+  facebookShare,
+  percentOffer,
+  rateLabel,
+  shareCaption,
+  shareLink,
+  SYSTEM_MESSAGES,
+  whatsappShare,
+} from '../lib/market-deals.ts';
+
+/**
+ * V5 Phase M2 in the workstation: the deal strings, the share sheet and the
+ * `/go` route (one signed call, no-store, the key never public).
+ */
+
+test('every deal string has English and Bangla', () => {
+  assert.deepEqual(Object.keys(dealsBn).sort(), Object.keys(dealsEn).sort());
+  for (const [key, value] of Object.entries(dealsBn)) {
+    assert.ok(value.trim(), key);
+  }
+  for (const code of SYSTEM_MESSAGES) {
+    assert.ok(dealsEn[`deal.inbox.system.${code}`], code);
+  }
+});
+
+test('share links go through ecomsbd.com/go and carry the code', () => {
+  assert.equal(shareLink('AB12CD3'), 'https://ecomsbd.com/go/AB12CD3');
+  assert.equal(shareCaption('Panjabi', 'AB12CD3', 'RIMA', 'en'), 'Panjabi — order here: https://ecomsbd.com/go/AB12CD3 · Code: RIMA');
+  assert.match(shareCaption('পাঞ্জাবি', 'AB12CD3', null, 'bn'), /অর্ডার করুন এখানে: https:\/\/ecomsbd\.com\/go\/AB12CD3$/);
+  assert.equal(facebookShare('AB12CD3'), 'https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fecomsbd.com%2Fgo%2FAB12CD3');
+  assert.ok(whatsappShare('a b').startsWith('https://wa.me/?text=a%20b'));
+});
+
+test('offers are typed as percent terms within 0-100%', () => {
+  assert.deepEqual(percentOffer('12.5'), { basis: 'PERCENT', rate_bps: 1250 });
+  assert.deepEqual(percentOffer('15'), { basis: 'PERCENT', rate_bps: 1500 });
+  assert.equal(percentOffer('0'), null);
+  assert.equal(percentOffer('abc'), null);
+  assert.equal(percentOffer('150'), null);
+  assert.equal(rateLabel({ basis: 'PERCENT', rate_bps: 1250 }), '12.5%');
+  assert.equal(rateLabel({ basis: 'PERCENT', rate_bps: 1000 }), '10%');
+  assert.equal(rateLabel({ basis: 'FIXED', fixed_paisa_per_unit: 5000 }), '৳50');
+  assert.equal(rateLabel(null), '—');
+});
+
+test('the /go route makes one signed call, never caches and keeps the key server-side', () => {
+  const route = readFileSync(new URL('../app/go/[code]/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /resolveGo\(code/);
+  assert.match(route, /'Cache-Control', 'no-store'/);
+  assert.doesNotMatch(route, /fetch\(/);
+  const network = readFileSync(new URL('../lib/network-api.ts', import.meta.url), 'utf8');
+  assert.match(network, /process\.env\.MARKET_LINK_HMAC_KEY/);
+  assert.match(network, /'x-market-signature': await signature\(key, `go\.\$\{code\}\.\$\{body\}`\)/);
+  for (const name of ['NEXT_PUBLIC_MARKET_LINK_HMAC_KEY']) {
+    assert.doesNotMatch(network + route, new RegExp(name));
+  }
+});

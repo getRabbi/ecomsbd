@@ -69,7 +69,8 @@ export interface Storefront {
   level: number;
   delivered_band: string | null;
   rating: string | null;
-  items: DealCard[];
+  /** Each item carries the creator's link code: its Order button is `/go/{code}`. */
+  items: (DealCard & { order_code?: string | null })[];
 }
 
 export interface SellerPage {
@@ -221,6 +222,8 @@ interface NetCopy {
   similar: string;
   level: string;
   storefrontEmpty: string;
+  order: string;
+  useCode: string;
   sellerDeals: string;
   language: string;
   earnTitle: string;
@@ -270,6 +273,8 @@ export const copy: Record<NetLocale, NetCopy> = {
     similar: 'Similar deals',
     level: 'Level {level}',
     storefrontEmpty: 'No products here yet.',
+    order: 'Order',
+    useCode: 'Tell the seller this code when you order: {code}',
     sellerDeals: 'Deals from this seller',
     language: 'বাংলা',
     earnTitle: 'Earn by recommending products you trust',
@@ -330,6 +335,8 @@ export const copy: Record<NetLocale, NetCopy> = {
     similar: 'একই রকম ডিল',
     level: 'লেভেল {level}',
     storefrontEmpty: 'এখানে এখনো কোনো পণ্য নেই।',
+    order: 'অর্ডার করুন',
+    useCode: 'অর্ডারের সময় বিক্রেতাকে এই কোডটি বলুন: {code}',
     sellerDeals: 'এই সেলারের ডিল',
     language: 'English',
     earnTitle: 'বিশ্বাসের পণ্য সুপারিশ করে আয় করুন',

@@ -1,0 +1,67 @@
+'use client';
+
+import { useState } from 'react';
+
+import { Card } from '@/components/ui';
+import {
+  facebookShare,
+  shareCaption,
+  shareLink,
+  whatsappShare,
+  type ContractView,
+} from '@/lib/market-deals';
+import { useSession } from '@/lib/session';
+
+/**
+ * The share sheet after a creator takes a deal (V5 §5.3.4): the tracking link,
+ * the promo code and a caption, with copy and one-tap Facebook / WhatsApp.
+ */
+export function DealShare({ contract }: { contract: ContractView }) {
+  const { t, locale } = useSession();
+  const [copied, setCopied] = useState<string | null>(null);
+  const link = contract.links.find((item) => item.active) ?? contract.links[0];
+  if (!link) return null;
+  const promo = contract.promo_code?.active ? contract.promo_code.code : null;
+  const title =
+    (locale === 'bn' ? contract.listing.title_bn : null) ?? contract.listing.title_en ?? '';
+  const caption = shareCaption(title, link.code, promo, locale === 'bn' ? 'bn' : 'en');
+
+  async function copy(value: string, key: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+    } catch {
+      setCopied(null);
+    }
+  }
+
+  const row = (label: string, value: string, key: string) => (
+    <label style={{ display: 'grid', gap: 6 }}>
+      <span>{label}</span>
+      <span style={{ display: 'flex', gap: 8 }}>
+        <input className="input" readOnly value={value} aria-label={label} style={{ flex: 1 }} />
+        <button type="button" className="btn btn--sm" onClick={() => void copy(value, key)}>
+          {copied === key ? t('deal.share.copied') : t('deal.share.copy')}
+        </button>
+      </span>
+    </label>
+  );
+
+  return (
+    <Card title={t('deal.share.title')}>
+      <div style={{ display: 'grid', gap: 12 }}>
+        {row(t('deal.share.link'), shareLink(link.code), 'link')}
+        {promo ? row(t('deal.share.code'), promo, 'code') : null}
+        {row(t('deal.share.caption'), caption, 'caption')}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <a className="btn btn--primary" href={facebookShare(link.code)} target="_blank" rel="noopener noreferrer">
+            {t('deal.share.facebook')}
+          </a>
+          <a className="btn" href={whatsappShare(caption)} target="_blank" rel="noopener noreferrer">
+            {t('deal.share.whatsapp')}
+          </a>
+        </div>
+      </div>
+    </Card>
+  );
+}

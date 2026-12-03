@@ -362,6 +362,8 @@ export default function OrdersPage() {
                           <td>
                             <div className="table__primary">{order.order_number}</div>
                             <div className="table__sub">{formatDate(order.created_at, { locale })}</div>
+                            {/* V5 WP-M2.4: a creator's free sample (zero value, no revenue). */}
+                            {order.channel === 'SEEDING' ? <Chip label={t('deal.badge.seeding')} tone="neutral" /> : null}
                           </td>
                           <td>
                             <div>{order.customer_name ?? '—'}</div>
