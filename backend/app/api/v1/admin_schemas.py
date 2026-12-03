@@ -49,6 +49,8 @@ class TenantSummaryResponse(BaseModel):
     tenant_id: uuid.UUID
     name: str
     status: str
+    #: V5 ``TenantKind`` (ADR 0006).
+    kind: str
     business_category: str
     created_at: datetime
     plan: str

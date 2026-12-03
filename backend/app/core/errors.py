@@ -160,6 +160,11 @@ class ErrorCode(StrEnum):
     RECONCILIATION_MISMATCH = "RECONCILIATION_MISMATCH"
     SYNC_CONFLICT = "SYNC_CONFLICT"
 
+    # --- V5 Creator Marketplace (MARKET_* / DISCOVERY_*) --------------------
+    #: The active workspace is the wrong kind for this route: a creator
+    #: workspace (or the platform row) on a seller-only router (ADR 0006).
+    MARKET_WRONG_WORKSPACE = "MARKET_WRONG_WORKSPACE"
+
 
 #: code -> (http status, Bangla message, English message, retryable)
 _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
@@ -492,6 +497,12 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         409,
         "এই তথ্যটি অন্য জায়গা থেকেও বদলানো হয়েছে।",
         "This record changed on the server since your device last synced.",
+        False,
+    ),
+    ErrorCode.MARKET_WRONG_WORKSPACE: (
+        403,
+        "এই কাজটি এই ওয়ার্কস্পেস থেকে করা যাবে না। শপে সুইচ করে আবার চেষ্টা করুন।",
+        "This action is not available in this workspace. Switch to a shop and try again.",
         False,
     ),
 }

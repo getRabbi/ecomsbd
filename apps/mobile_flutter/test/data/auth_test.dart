@@ -163,6 +163,35 @@ void main() {
     });
   });
 
+  group('TenantSummary.kind (V5)', () {
+    Map<String, dynamic> shop([Object? kind]) => <String, dynamic>{
+      'id': 't1',
+      'name': 'Noor Fashion',
+      'role': 'OWNER',
+      'onboarding_complete': true,
+      if (kind != null) 'kind': kind,
+    };
+
+    test('an older API without kind means a shop', () {
+      expect(TenantSummary.fromJson(shop()).kind, WorkspaceKind.seller);
+    });
+
+    test('reads SELLER and CREATOR', () {
+      expect(TenantSummary.fromJson(shop('SELLER')).kind, WorkspaceKind.seller);
+      expect(
+        TenantSummary.fromJson(shop('CREATOR')).kind,
+        WorkspaceKind.creator,
+      );
+    });
+
+    test('an unknown kind falls back to a shop', () {
+      expect(
+        TenantSummary.fromJson(shop('PLATFORM')).kind,
+        WorkspaceKind.seller,
+      );
+    });
+  });
+
   group('AccountProfile', () {
     test('exposes server-side permissions', () {
       // Used only to hide controls; authorisation is re-checked server-side.

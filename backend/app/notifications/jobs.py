@@ -32,7 +32,7 @@ from app.db.session import session_scope, system_session
 from app.notifications.alerts import AlertService
 from app.notifications.models import NotificationKind
 from app.notifications.service import NotificationService
-from app.tenants.models import Tenant, TenantStatus
+from app.tenants.models import Tenant, TenantKind, TenantStatus
 
 log = get_logger("app.worker.alerts")
 
@@ -51,11 +51,15 @@ async def _active_tenants() -> list[tuple[uuid.UUID, str]]:
 
     Suspended and pending-deletion shops are skipped: nobody is going to act
     on the alert, and writing to them keeps producing rows for an account that
-    is on its way out.
+    is on its way out. Creator workspaces and the platform row are not shops
+    (ADR 0006): smart alerts, the Friday summary and forecasts skip them.
     """
     async with system_session("worker: enumerate tenants for alerts") as session:
         rows = await session.execute(
-            sa.select(Tenant.id, Tenant.timezone).where(Tenant.status == str(TenantStatus.ACTIVE))
+            sa.select(Tenant.id, Tenant.timezone).where(
+                Tenant.status == str(TenantStatus.ACTIVE),
+                Tenant.kind == str(TenantKind.SELLER),
+            )
         )
         return [(tenant_id, timezone) for tenant_id, timezone in rows]
 

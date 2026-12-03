@@ -1,10 +1,19 @@
 /** `GET /v1/me`: the signed-in member, their shops, and the active one. */
 
+/** V5 workspace kind (ADR 0006). Absent on an older API, which only has shops. */
+export type WorkspaceKind = 'SELLER' | 'CREATOR';
+
 export interface ShopSummary {
   id: string;
   name: string;
   role: string;
   onboarding_complete: boolean;
+  kind?: WorkspaceKind;
+}
+
+/** The kind of a workspace from `/v1/me`; an older API means a shop. */
+export function workspaceKind(shop: ShopSummary | undefined): WorkspaceKind {
+  return shop?.kind === 'CREATOR' ? 'CREATOR' : 'SELLER';
 }
 
 export interface Me {

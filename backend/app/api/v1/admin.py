@@ -88,6 +88,7 @@ from app.intake import rules as intake_rules
 from app.product_events.service import ProductEventService
 from app.referrals.models import ReferralCreditState, ReferralState
 from app.referrals.service import list_referrals
+from app.tenants.models import TenantKind
 from app.voice.manifest import available_voice_manifests
 from app.voice.service import VoiceConnectionService, VoiceConnectionUpdate, connection_view
 
@@ -158,9 +159,10 @@ async def search_tenants(
     service: AdminServiceDep,
     q: Annotated[str | None, Query(max_length=120)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    kind: TenantKind = TenantKind.SELLER,
 ) -> list[TenantSummaryResponse]:
     admin.require(AdminPermission.TENANT_READ)
-    summaries = await service.search_tenants(q, limit=limit)
+    summaries = await service.search_tenants(q, kind=kind, limit=limit)
     return [TenantSummaryResponse.model_validate(s.as_dict()) for s in summaries]
 
 

@@ -1,7 +1,8 @@
 """Tenant and membership models.
 
-A *tenant* is one seller's shop. Master spec section 31 requires every
-business-owned table to carry ``tenant_id``; :class:`Tenant` is the row that
+A *tenant* is one workspace. Most are a seller's shop; V5 adds creator
+workspaces and one platform row, told apart by :class:`TenantKind` (ADR 0006).
+Master spec section 31 requires every business-owned table to carry ``tenant_id``; :class:`Tenant` is the row that
 identifier points at, so it is not itself :class:`~app.db.base.TenantOwned`.
 
 :class:`TenantUser` **is** tenant-owned, which means listing a shop's members is
@@ -26,11 +27,13 @@ from app.tenants.roles import TenantRole
 from app.users.models import User
 
 __all__ = [
+    "PLATFORM_TENANT_ID",
     "BusinessCategory",
     "InvitationStatus",
     "OnboardingStep",
     "Tenant",
     "TenantInvitation",
+    "TenantKind",
     "TenantStatus",
     "TenantUser",
 ]
@@ -41,6 +44,24 @@ class TenantStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
     #: Deletion requested; retained per the policy in master spec section 100.
     PENDING_DELETION = "PENDING_DELETION"
+
+
+class TenantKind(StrEnum):
+    """What a workspace is (V5 locked decision M1, ADR 0006).
+
+    Every query that means "every shop" filters on ``SELLER``.
+    """
+
+    SELLER = "SELLER"
+    CREATOR = "CREATOR"
+    #: Exactly one row, seeded by migration ``a50001``, with no members. It owns
+    #: platform ledger accounts and is written only under ``system_session``.
+    PLATFORM = "PLATFORM"
+
+
+#: The PLATFORM row's id (``MARKET_PLATFORM_TENANT_ID`` default). Migration
+#: ``a50001`` seeds it with this value, so it must never change.
+PLATFORM_TENANT_ID = uuid.UUID("00000000-0000-0000-0000-00000000e0b5")
 
 
 class OnboardingStep(StrEnum):
@@ -77,7 +98,7 @@ class BusinessCategory(StrEnum):
 
 
 class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
-    """One seller's shop."""
+    """One workspace: a seller's shop unless :attr:`kind` says otherwise."""
 
     __tablename__ = "tenants"
     __table_args__ = (sa.Index("ix_tenants_status_created_at", "status", "created_at"),)
@@ -88,6 +109,14 @@ class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     )
     status: Mapped[str] = mapped_column(
         sa.String(24), nullable=False, default=TenantStatus.ACTIVE, index=True
+    )
+    #: V5 (ADR 0006). Every existing row is a SELLER.
+    kind: Mapped[str] = mapped_column(
+        sa.String(16),
+        nullable=False,
+        default=TenantKind.SELLER,
+        server_default=TenantKind.SELLER.value,
+        index=True,
     )
 
     #: Stored even though V1 defaults every tenant to Asia/Dhaka (section 69).

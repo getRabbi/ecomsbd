@@ -29,6 +29,7 @@ from app.product_events.models import (
     ProductEvent,
     ProductEventName,
 )
+from app.tenants.models import Tenant, TenantKind
 
 __all__ = ["FunnelStep", "ProductEventService", "clean_props", "iso_week_key"]
 
@@ -188,12 +189,18 @@ class ProductEventService:
         """Distinct shops per step with ``occurred_at`` in the Dhaka days ``[start, end]``.
 
         Cross-tenant by nature: call it only from a system (admin) session.
+        Only shops count (ADR 0006): a creator workspace is not a funnel step.
         """
         window_start, _ = business_day_bounds(start)
         _, window_end = business_day_bounds(end)
+        shops = sa.select(Tenant.id).where(Tenant.kind == str(TenantKind.SELLER))
         statement = (
             sa.select(ProductEvent.name, sa.func.count(sa.distinct(ProductEvent.tenant_id)))
-            .where(ProductEvent.occurred_at >= window_start, ProductEvent.occurred_at < window_end)
+            .where(
+                ProductEvent.occurred_at >= window_start,
+                ProductEvent.occurred_at < window_end,
+                ProductEvent.tenant_id.in_(shops),
+            )
             .group_by(ProductEvent.name)
         )
         counts = {str(n): int(c) for n, c in (await self._db.execute(statement)).all()}

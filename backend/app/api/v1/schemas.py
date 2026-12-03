@@ -105,6 +105,9 @@ class TenantSummaryResponse(BaseModel):
     name: str
     role: str
     onboarding_complete: bool
+    #: V5 ``TenantKind``: SELLER (every shop), CREATOR. Clients read it to pick
+    #: the workspace shell; an older client ignores it.
+    kind: str = "SELLER"
 
 
 class ShopSessionResponse(BaseModel):

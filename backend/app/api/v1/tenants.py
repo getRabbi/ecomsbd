@@ -71,7 +71,11 @@ async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSessio
         else [],
         tenants=[
             TenantSummaryResponse(
-                id=m.id, name=m.name, role=m.role, onboarding_complete=m.onboarding_complete
+                id=m.id,
+                name=m.name,
+                role=m.role,
+                onboarding_complete=m.onboarding_complete,
+                kind=m.kind,
             )
             for m in memberships
         ],
