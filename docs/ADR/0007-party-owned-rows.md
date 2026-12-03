@@ -70,6 +70,16 @@ exemption log stops meaning anything.
 - The isolation suite gains a party test model: the seller sees it, the creator sees
   it, a third tenant gets nothing and 404, an update of a party column is refused,
   a system session can write.
+- The party-column check fails closed: a set whose old value was never loaded
+  (an expired attribute) is refused, because an async session cannot load it on
+  set and the guard cannot tell a no-op from a move.
+- Known limit, shared with ADR 0001: ORM bulk `update()`/`delete()` statements do
+  not pass through the flush guard. Party services write through the unit of work;
+  `migrations/` and `system_session` code that issues bulk statements on party
+  tables must never touch the party columns.
+- `app/db/rls.py` holds the migration side: `protect_tables()` (the `a48001`
+  revoke + RLS block) and `party_columns()` (the two columns exactly as the mixin
+  declares them).
 
 ## Migration / rollback
 

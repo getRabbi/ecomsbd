@@ -6,6 +6,8 @@ Master spec section 31: every tenant-owned table carries ``tenant_id``,
 :class:`TenantOwned` is the marker the tenancy guard keys off. Inheriting it is
 the *only* thing a feature module has to do to get automatic tenant filtering
 and cross-tenant write rejection — see :mod:`app.db.tenancy`.
+:class:`PartyOwned` (V5, ADR 0007) is its two-party sibling: a row shared by one
+seller and one creator.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from app.db.types import GUID, TZDateTime
 
 __all__ = [
     "Base",
+    "PartyOwned",
     "PrimaryKeyMixin",
     "SoftDeleteMixin",
     "TenantOwned",
@@ -98,6 +101,39 @@ class TenantOwned:
     """
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID,
+        sa.ForeignKey("tenants.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+
+
+class PartyOwned:
+    """Marker mixin for rows shared by one seller and one creator (ADR 0007).
+
+    Contracts, threads, links, attributions, commissions, statements, disputes,
+    reviews. Any model inheriting this is automatically:
+
+    *   filtered on every ORM ``SELECT`` to rows where the ambient tenant is the
+        seller **or** the creator;
+    *   refused on ``INSERT``/``UPDATE``/``DELETE`` unless the ambient tenant is
+        one of the two parties (or the session is a ``system_session``);
+    *   refused on any change of either party column, even under a system
+        session: a correction is a new row, never a moved one.
+
+    Never combined with :class:`TenantOwned`. Enforcement lives in
+    :mod:`app.db.tenancy`.
+    """
+
+    # No ``active_history``: an async session cannot load an expired value on
+    # set. The flush guard refuses a set whose old value it never saw instead.
+    seller_tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID,
+        sa.ForeignKey("tenants.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    creator_tenant_id: Mapped[uuid.UUID] = mapped_column(
         GUID,
         sa.ForeignKey("tenants.id", ondelete="RESTRICT"),
         nullable=False,

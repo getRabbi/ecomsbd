@@ -17,6 +17,11 @@ independent guards on every :class:`~sqlalchemy.orm.Session` created by the app:
     filter. Closed by default, so a hand-written analytics query cannot silently
     skip isolation.
 
+V5 adds :class:`~app.db.base.PartyOwned` rows, shared by one seller and one
+creator (ADR 0007). The same four guards cover them with "the active tenant is
+the seller or the creator" in place of "the active tenant owns it", and one rule
+no session can skip: a row's party columns never change after insert.
+
 Deliberate cross-tenant work (workers, admin repair tooling, the login lookup
 that discovers which tenants a phone number belongs to) must opt in through
 :func:`system_session` or :func:`allow_cross_tenant`, both of which log the
@@ -32,13 +37,13 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
 
-from sqlalchemy import Select, TextClause, event
+from sqlalchemy import Select, TextClause, event, inspect, or_
 from sqlalchemy.orm import ORMExecuteState, Session, with_loader_criteria
 
 from app.core.context import current_tenant_id
 from app.core.errors import TenantIsolationError
 from app.core.logging import get_logger
-from app.db.base import Base, TenantOwned
+from app.db.base import Base, PartyOwned, TenantOwned
 
 __all__ = [
     "TENANT_CHECKED",
@@ -46,6 +51,7 @@ __all__ = [
     "install_tenancy_guards",
     "is_cross_tenant_allowed",
     "mark_session_system",
+    "party_owned_table_names",
     "session_is_system",
     "tenant_owned_table_names",
 ]
@@ -64,6 +70,9 @@ _cross_tenant_reason: ContextVar[str | None] = ContextVar(
 )
 
 _warned_text_statements: set[int] = set()
+
+#: The two columns of a :class:`PartyOwned` row, fixed at insert.
+_PARTY_COLUMNS = ("seller_tenant_id", "creator_tenant_id")
 
 
 # --------------------------------------------------------------------------- #
@@ -117,6 +126,27 @@ def tenant_owned_table_names() -> frozenset[str]:
     return frozenset(names)
 
 
+def party_owned_table_names() -> frozenset[str]:
+    """Table names backing :class:`PartyOwned` models.
+
+    Walks the mixin's subclasses rather than one mapper registry, so a party
+    model is protected the moment it is declared, whichever registry maps it.
+    """
+    names: set[str] = set()
+    pending = list(PartyOwned.__subclasses__())
+    while pending:
+        cls = pending.pop()
+        pending.extend(cls.__subclasses__())
+        name = getattr(getattr(cls, "__table__", None), "name", None)
+        if isinstance(name, str):
+            names.add(name)
+    return frozenset(names)
+
+
+def _parties(obj: PartyOwned) -> tuple[uuid.UUID | None, uuid.UUID | None]:
+    return (getattr(obj, "seller_tenant_id", None), getattr(obj, "creator_tenant_id", None))
+
+
 def _active_tenant_or_none(session: Session) -> uuid.UUID | None:
     """Tenant to enforce, or ``None`` when this session is deliberately unscoped."""
     if session_is_system(session) or is_cross_tenant_allowed():
@@ -129,7 +159,7 @@ def _statement_touches_tenant_tables(statement: Select[Any]) -> list[str]:
         froms = statement.get_final_froms()
     except Exception:
         return []
-    owned = tenant_owned_table_names()
+    owned = tenant_owned_table_names() | party_owned_table_names()
     names = (getattr(source, "name", None) for source in froms)
     return sorted({name for name in names if name in owned})
 
@@ -156,13 +186,19 @@ def _guard_orm_execute(state: ORMExecuteState) -> None:
         if tenant_id is None:
             # Reading tenant-owned entities with no tenant in scope is a bug.
             # Entities that are not tenant-owned (users, tenants, flags) are
-            # unaffected because the criteria only matches TenantOwned.
+            # unaffected because the criteria only matches TenantOwned and
+            # PartyOwned. Party columns are NOT NULL, so nothing matches.
             state.statement = state.statement.options(
                 with_loader_criteria(
                     TenantOwned,
                     lambda cls: cls.tenant_id.is_(None),
                     include_aliases=True,
-                )
+                ),
+                with_loader_criteria(
+                    PartyOwned,
+                    lambda cls: cls.seller_tenant_id.is_(None),
+                    include_aliases=True,
+                ),
             )
             return
         state.statement = state.statement.options(
@@ -170,7 +206,14 @@ def _guard_orm_execute(state: ORMExecuteState) -> None:
                 TenantOwned,
                 lambda cls: cls.tenant_id == tenant_id,
                 include_aliases=True,
-            )
+            ),
+            with_loader_criteria(
+                PartyOwned,
+                lambda cls: or_(
+                    cls.seller_tenant_id == tenant_id, cls.creator_tenant_id == tenant_id
+                ),
+                include_aliases=True,
+            ),
         )
         return
 
@@ -190,7 +233,7 @@ def _guard_orm_execute(state: ORMExecuteState) -> None:
         touched = _statement_touches_tenant_tables(statement)
         if touched:
             raise TenantIsolationError(
-                "Core SELECT against tenant-owned table(s) "
+                "Core SELECT against tenant- or party-owned table(s) "
                 f"{touched} without tenant scoping. Use ORM entities, or pass "
                 f"execution_options={{'{TENANT_CHECKED}': True}} after adding an "
                 "explicit tenant_id filter.",
@@ -200,13 +243,22 @@ def _guard_orm_execute(state: ORMExecuteState) -> None:
 
 
 def _guard_loaded_object(session: Session, instance: object) -> None:
-    """Guard 2: verify every tenant-owned object materialised into the session."""
-    if not isinstance(instance, TenantOwned):
+    """Guard 2: verify every tenant- or party-owned object materialised into the session."""
+    if not isinstance(instance, TenantOwned | PartyOwned):
         return
     if session_is_system(session) or is_cross_tenant_allowed():
         return
     active = current_tenant_id()
     if active is None:
+        return
+    if isinstance(instance, PartyOwned):
+        if active not in _parties(instance):
+            raise TenantIsolationError(
+                f"Loaded {type(instance).__name__} of two other tenants",
+                requested_tenant_id=_parties(instance)[0],
+                active_tenant_id=active,
+                entity=type(instance).__name__,
+            )
         return
     owner = getattr(instance, "tenant_id", None)
     if owner is not None and owner != active:
@@ -218,8 +270,53 @@ def _guard_loaded_object(session: Session, instance: object) -> None:
         )
 
 
+def _guard_party_columns(session: Session) -> None:
+    """A party row's seller and creator never change, in any session.
+
+    Runs before the system-session exemption on purpose: a correction is a new
+    row (revoke + new attribution), never a row moved between tenants.
+    """
+    for obj in session.dirty:
+        if not isinstance(obj, PartyOwned):
+            continue
+        state = inspect(obj)
+        if state is None:  # pragma: no cover - a mapped instance always has one
+            continue
+        for column in _PARTY_COLUMNS:
+            history = state.attrs[column].history
+            if history.added and (not history.deleted or history.deleted[0] != history.added[0]):
+                raise TenantIsolationError(
+                    f"Refusing to change {type(obj).__name__}.{column}",
+                    requested_tenant_id=history.added[0],
+                    active_tenant_id=current_tenant_id(),
+                    entity=type(obj).__name__,
+                )
+
+
+def _guard_party_writes(session: Session, active: uuid.UUID) -> None:
+    """Insert, update and delete of a party row only by one of its parties."""
+    for bucket, verb in ((session.new, "insert"), (session.dirty, "modify")):
+        for obj in bucket:
+            if isinstance(obj, PartyOwned) and active not in _parties(obj):
+                raise TenantIsolationError(
+                    f"Refusing to {verb} {type(obj).__name__}: the active tenant is not a party",
+                    requested_tenant_id=_parties(obj)[0],
+                    active_tenant_id=active,
+                    entity=type(obj).__name__,
+                )
+    for obj in session.deleted:
+        if isinstance(obj, PartyOwned) and active not in _parties(obj):
+            raise TenantIsolationError(
+                f"Refusing to delete {type(obj).__name__}: the active tenant is not a party",
+                requested_tenant_id=_parties(obj)[0],
+                active_tenant_id=active,
+                entity=type(obj).__name__,
+            )
+
+
 def _guard_flush(session: Session, _flush_context: Any, _instances: Any) -> None:
     """Guard 3: stamp inserts, reject cross-tenant writes."""
+    _guard_party_columns(session)
     if session_is_system(session) or is_cross_tenant_allowed():
         return
 
@@ -227,7 +324,7 @@ def _guard_flush(session: Session, _flush_context: Any, _instances: Any) -> None
         obj
         for bucket in (session.new, session.dirty, session.deleted)
         for obj in bucket
-        if isinstance(obj, TenantOwned)
+        if isinstance(obj, TenantOwned | PartyOwned)
     ]
     if not pending:
         return
@@ -240,6 +337,8 @@ def _guard_flush(session: Session, _flush_context: Any, _instances: Any) -> None
             f"{entities}. Use system_session() for deliberate cross-tenant work.",
             entity=",".join(entities),
         )
+
+    _guard_party_writes(session, active)
 
     for obj in session.new:
         if isinstance(obj, TenantOwned):
