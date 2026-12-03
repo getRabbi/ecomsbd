@@ -9,7 +9,7 @@ WP: WP-M0.4 — Outbox hardening + market fan-out   Step: read WP-M0.4 + §7 top
 |---|---|---|---|---|
 | WP-M0.1 | DONE | 21c6dc4, 1ef62e9 | docs only; backend ruff + format + mypy clean (424 files); no tests (no code) | spec in docs/, ledger, ADR 0006/0007/0008, V5 row in IMPLEMENTATION_STATUS; no flag/env/migration |
 | WP-M0.2 | DONE | 21f463d | new `test_tenant_kind.py` 12; migrations/auth_flow/tenant_isolation/admin/notifications/network/product_events 178 (+2 skipped); forecasting/onboarding/team/device_links/realtime/feedback/product_events_emits 93; billing/intake_capture 73; ruff + format + mypy clean (424 files); web 155 tests + typecheck + eslint; Flutter analyze + `auth_test.dart` 20 | migration a50001; no flag (no behaviour change for sellers); no new env var |
-| WP-M0.3 | DONE | see log | isolation suite 49 (16 new PartyOwned: reads, materialisation, raw SQL, writes, party columns immutable incl. system session, HTTP 404 via a sample route, realtime both channels, RLS helper); sample of suites over every ORM query: realtime/tenant_kind/orders/ledger 141 with isolation, money_api/migrations/customers/imports_sync 83 (+2 skipped); ruff + format + mypy clean (425 files) | no migration (no party table yet); `protect_tables()` PostgreSQL path first runs with M1 party tables / G-M0 PG suite |
+| WP-M0.3 | DONE | 7ae5212 | isolation suite 49 (16 new PartyOwned: reads, materialisation, raw SQL, writes, party columns immutable incl. system session, HTTP 404 via a sample route, realtime both channels, RLS helper); sample of suites over every ORM query: realtime/tenant_kind/orders/ledger 141 with isolation, money_api/migrations/customers/imports_sync 83 (+2 skipped); ruff + format + mypy clean (425 files) | no migration (no party table yet); `protect_tables()` PostgreSQL path first runs with M1 party tables / G-M0 PG suite |
 | WP-M0.4 | TODO | | | |
 | WP-M0.5 | TODO | | | |
 | WP-M1.1 | TODO | | | |
@@ -99,7 +99,7 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 - 2026-12-03 WP-M0.2: Clients read `kind` (web `workspaceKind()`, Flutter `WorkspaceKind`); unknown or missing = SELLER. Offline sync for creator workspaces is a WP-M0.5 shell concern. — "no UI change yet".
 
 ## Session log (newest first, one line each)
-- 2026-12-03 WP-M0.3 PartyOwned mixin + guards (read or_, materialisation, flush, raw SQL), realtime to both parties, `app/db/rls.py`, ADR 0007 limits (this commit)
+- 2026-12-03 WP-M0.3 PartyOwned mixin + guards (read or_, materialisation, flush, raw SQL), realtime to both parties, `app/db/rls.py`, ADR 0007 limits 7ae5212
 - 2026-12-03 WP-M0.2 tenants.kind + PLATFORM row (a50001), `/v1/me` kind, `require_kind`/SELLER_ONLY + MARKET_WRONG_WORKSPACE, all-shops audit (6 sites fixed), web/Flutter read kind 21f463d
 - 2026-12-03 WP-M0.1 ADR 0006 tenant kinds, 0007 party-owned rows, 0008 ML ranks/rules move money; V5 status row 1ef62e9
 - 2026-12-03 WP-M0.1 spec moved to docs/V5_CREATOR_MARKETPLACE_SPEC.md, ledger created 21c6dc4
