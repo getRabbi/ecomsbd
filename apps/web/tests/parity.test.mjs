@@ -86,8 +86,13 @@ test('the only network calls go to the configured FastAPI', async () => {
     }
   }
   // lib/api.ts builds every URL from NEXT_PUBLIC_API_BASE_URL; the WhatsApp
-  // signup helper is handed that same base by its caller.
-  assert.deepEqual(callers.sort(), ['lib/api.ts', 'lib/whatsapp-signup.ts']);
+  // signup helper is handed that same base by its caller. V5: the public
+  // network pages (server-rendered, no session) read the public market API
+  // from the same base in lib/network-api.ts, and nothing else.
+  assert.deepEqual(callers.sort(), ['lib/api.ts', 'lib/network-api.ts', 'lib/whatsapp-signup.ts']);
+  const network = await readFile(join(ROOT, 'lib/network-api.ts'), 'utf8');
+  assert.equal((network.match(/fetch\(/g) ?? []).length, 1);
+  assert.match(network, /fetch\(`\$\{config\.apiBaseUrl\}\/public\/market\$\{path\}/);
 
   const api = await readFile(join(ROOT, 'lib/api.ts'), 'utf8');
   assert.match(api, /const base = config\.apiBaseUrl/);

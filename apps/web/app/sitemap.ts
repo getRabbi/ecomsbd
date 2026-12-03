@@ -8,6 +8,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const privacy = { en: `${SITE_URL}/privacy-policy`, bn: `${SITE_URL}/privacy-policy/bn` };
   const deletion = { en: `${SITE_URL}/account-deletion`, bn: `${SITE_URL}/account-deletion/bn` };
   const terms = { en: `${SITE_URL}/terms`, bn: `${SITE_URL}/terms/bn` };
+  // V5 WP-M1.4: the ecomsbd Network's index pages (deal pages are linked from them).
+  const deals = { en: `${SITE_URL}/deals`, bn: `${SITE_URL}/bn/deals` };
+  const earn = { en: `${SITE_URL}/earn`, bn: `${SITE_URL}/bn/earn` };
   return [
     { url: home.en, alternates: { languages: home } },
     { url: home.bn, alternates: { languages: home } },
@@ -18,5 +21,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: deletion.bn, alternates: { languages: deletion } },
     { url: terms.en, alternates: { languages: terms } },
     { url: terms.bn, alternates: { languages: terms } },
+    { url: deals.en, alternates: { languages: deals } },
+    { url: deals.bn, alternates: { languages: deals } },
+    { url: earn.en, alternates: { languages: earn } },
+    { url: earn.bn, alternates: { languages: earn } },
   ];
 }

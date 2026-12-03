@@ -4,12 +4,8 @@ import { PageHeader } from '@/components/shell';
 import { Card, EmptyState } from '@/components/ui';
 import { useSession } from '@/lib/session';
 
-/**
- * The seller's "Creators" section (spec §5.4). V5 WP-M0.5 ships the door
- * only: the sidebar offers it to a shop whose market is on, and every
- * `/creators/...` path lands here until the M1 screens replace it.
- */
-export default function CreatorsPage() {
+/** Seller "Creators" sections still to come (§5.4). */
+export default function CreatorsPlaceholderPage() {
   const { t } = useSession();
   return (
     <>

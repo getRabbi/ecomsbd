@@ -29,6 +29,16 @@ const WORKSPACE_ROUTES = [
   'reset-password',
 ];
 
+/** V5 WP-M1.4: the ecomsbd Network pages and their edge cache policy. */
+const NETWORK_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
+const NETWORK_PAGES = ['', '/bn'].flatMap((prefix) => [
+  `${prefix}/deals`,
+  `${prefix}/deals/:slug`,
+  `${prefix}/u/:handle`,
+  `${prefix}/shop/:slug`,
+  `${prefix}/earn`,
+]);
+
 /**
  * The web dashboard is a browser client for the existing FastAPI. It has no
  * backend of its own, no database driver and no server-side business logic, so
@@ -74,6 +84,17 @@ const nextConfig: NextConfig = {
           has: [{ type: 'host', value: PUBLIC_HOST }],
           destination: '/ecomsbd/bn',
         },
+        // V5 WP-M1.4: creator storefronts live at `/@handle` (and `/bn/@handle`).
+        {
+          source: '/@:handle',
+          has: [{ type: 'host', value: PUBLIC_HOST }],
+          destination: '/u/:handle',
+        },
+        {
+          source: '/bn/@:handle',
+          has: [{ type: 'host', value: PUBLIC_HOST }],
+          destination: '/bn/u/:handle',
+        },
       ],
       afterFiles: [],
       fallback: [],
@@ -97,6 +118,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // V5 WP-M1.4: the public network pages are SSR and the same for every
+      // visitor, so the edge caches them briefly (no ISR on this plan).
+      ...NETWORK_PAGES.map((source) => ({
+        source,
+        headers: [{ key: 'Cache-Control', value: NETWORK_CACHE_CONTROL }],
+      })),
       {
         source: '/ecomsbd/whatsapp-connect',
         headers: [

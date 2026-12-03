@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 import { AutopilotCard } from '@/components/AutopilotCard';
 import { Icon, type IconName } from '@/components/icons';
@@ -11,6 +13,7 @@ import { courierName, createNotPermitted, type CourierAccount } from '@/lib/cour
 import type { StringKey } from '@/lib/i18n';
 import type { Overview, Trend } from '@/lib/insights';
 import { formatDate, formatPaisa } from '@/lib/money';
+import { workspaceKind } from '@/lib/me';
 import { hrefFor, type AppNotification } from '@/lib/notifications';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -99,8 +102,14 @@ const QUICK: { href: string; labelKey: StringKey; icon: IconName; permission: st
 export default function DashboardPage() {
   const { t, locale } = useSession();
   const { can, current, permissions } = useShop();
+  const router = useRouter();
+  // V5: a creator workspace has no shop dashboard; its home is the Studio.
+  const creator = workspaceKind(current ?? undefined) === 'CREATOR';
+  useEffect(() => {
+    if (creator) router.replace('/studio');
+  }, [creator, router]);
   const money = can('money.view');
-  const known = permissions !== null;
+  const known = permissions !== null && !creator;
 
   const home = useApi<Home>(known && money ? '/analytics/home' : null);
   const today = useApi<Overview>(known && !money && can('order.view') ? '/analytics/insights/overview' : null, { days: 1 });
