@@ -205,7 +205,7 @@ class Principal:
         return self.tenant_id
 
     def can(self, permission: Permission) -> bool:
-        return self.role is not None and has_permission(self.role, permission)
+        return self.role is not None and has_permission(self.role, permission, self.tenant_kind)
 
 
 def _bearer_token(request: Request) -> str | None:

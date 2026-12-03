@@ -28,6 +28,10 @@ export interface Me {
   needs_onboarding: boolean;
   /** `GET /v1/autopilot` answers for the active shop (absent on an older API). */
   autopilot_available?: boolean;
+  /** V5: `market_enabled` is on for the active workspace (absent on an older API). */
+  market_available?: boolean;
+  /** V5 `MARKET_SELLER_TAB` (the phone's tab bar; the web always lists Creators). */
+  market_seller_tab?: 'TAB' | 'MORE';
 }
 
 /**

@@ -99,6 +99,32 @@ class FlagKey(StrEnum):
     #: an inbound call to a platform number is routed to the caller's shop.
     VOICE_ROUTING_ENABLED = "voice_routing_enabled"
 
+    # V5 Creator Marketplace (spec §9). All off until the operator turns them on.
+    #: Per shop: the seller "Creators" section, market routes and permissions.
+    MARKET_ENABLED = "market_enabled"
+    #: The public network on ecomsbd.com (/deals, storefronts, /go links).
+    MARKET_PUBLIC_ENABLED = "market_public_enabled"
+    #: Anyone may create a creator workspace.
+    MARKET_CREATOR_SIGNUP_ENABLED = "market_creator_signup_enabled"
+    #: The landing order form (capture source MARKET_LANDING).
+    MARKET_LANDING_ORDERS_ENABLED = "market_landing_orders_enabled"
+    #: AI listing copilot and content kit.
+    MARKET_AI_COPILOT_ENABLED = "market_ai_copilot_enabled"
+    #: Listing embeddings (Cloudflare Workers AI); off = category vectors.
+    MARKET_EMBEDDINGS_ENABLED = "market_embeddings_enabled"
+    #: Stage B learned ranker; off = the Bayesian baseline (locked decision M9).
+    MARKET_LEARNED_RANKER_ENABLED = "market_learned_ranker_enabled"
+    #: ESCROW settlement through a payment rail partner.
+    MARKET_ESCROW_ENABLED = "market_escrow_enabled"
+    #: Messenger ref attribution (needs the Meta official path).
+    MARKET_MESSENGER_REF_ENABLED = "market_messenger_ref_enabled"
+    #: Creator digest and seller to-dos.
+    MARKET_DIGEST_ENABLED = "market_digest_enabled"
+    MARKET_DISPUTES_ENABLED = "market_disputes_enabled"
+    MARKET_REVIEWS_ENABLED = "market_reviews_enabled"
+    MARKET_SMART_REPLIES_ENABLED = "market_smart_replies_enabled"
+    MARKET_CUSTOMER_SHARE_ENABLED = "market_customer_share_enabled"
+
 
 #: Which flag gates each built-in external risk provider adapter
 #: (:mod:`app.risk_providers.registry`). Off: the provider is not offered,
@@ -153,7 +179,25 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.SMS_CALL_LINE_ENABLED: False,
     FlagKey.CALLBACK_SMS_ENABLED: False,
     FlagKey.VOICE_ROUTING_ENABLED: False,
+    FlagKey.MARKET_ENABLED: False,
+    FlagKey.MARKET_PUBLIC_ENABLED: False,
+    FlagKey.MARKET_CREATOR_SIGNUP_ENABLED: False,
+    FlagKey.MARKET_LANDING_ORDERS_ENABLED: False,
+    FlagKey.MARKET_AI_COPILOT_ENABLED: False,
+    FlagKey.MARKET_EMBEDDINGS_ENABLED: False,
+    FlagKey.MARKET_LEARNED_RANKER_ENABLED: False,
+    FlagKey.MARKET_ESCROW_ENABLED: False,
+    FlagKey.MARKET_MESSENGER_REF_ENABLED: False,
+    FlagKey.MARKET_DIGEST_ENABLED: False,
+    FlagKey.MARKET_DISPUTES_ENABLED: False,
+    FlagKey.MARKET_REVIEWS_ENABLED: False,
+    FlagKey.MARKET_SMART_REPLIES_ENABLED: False,
+    FlagKey.MARKET_CUSTOMER_SHARE_ENABLED: False,
 }
+
+#: V5 flags (spec §9). ``market_enabled`` is per shop; the rest are global
+#: switches read without a tenant.
+MARKET_FLAGS: tuple[FlagKey, ...] = tuple(key for key in FlagKey if str(key).startswith("market_"))
 
 
 class FeatureFlag(Base):

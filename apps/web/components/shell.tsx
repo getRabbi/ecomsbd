@@ -15,7 +15,8 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
-import { activeHref, NAV, sectionOf, visibleNav } from '@/lib/nav';
+import { workspaceKind } from '@/lib/me';
+import { activeHref, homeHref, navFor, sectionOf, visibleNav } from '@/lib/nav';
 import { useUnreadCount } from '@/lib/notifications';
 import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
@@ -88,12 +89,13 @@ function Sidebar({
 }) {
   const pathname = usePathname();
   const { t } = useSession();
-  const { permissions } = useShop();
-  const groups = visibleNav(NAV, permissions);
+  const { permissions, current, me } = useShop();
+  const kind = workspaceKind(current ?? undefined);
+  const groups = visibleNav(navFor(kind, me?.market_available === true), permissions);
 
   return (
     <aside className="sidebar">
-      <Link href="/dashboard" className="sidebar__brand" onClick={onNavigate}>
+      <Link href={homeHref(kind)} className="sidebar__brand" onClick={onNavigate}>
         <BrandMark size={30} />
         <span className="sidebar__wordmark">
           <span className="sidebar__name">{t('app.name')}</span>

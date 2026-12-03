@@ -31,6 +31,7 @@ import 'risk_provider_strings.dart';
 import 'final_ui_strings.dart';
 import 'seller_ops_strings.dart';
 import 'developer_strings.dart';
+import 'market_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
   'launch.currentAccess': 'বর্তমান অ্যাক্সেস',
@@ -48,6 +49,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...forecastingBn,
   ...riskProviderBn,
   ...developerBn,
+  ...marketBn,
   ...integrationsBn,
   ...sellerOpsBn,
   ...deliveryRulesBn,
@@ -99,6 +101,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...forecastingEn,
   ...riskProviderEn,
   ...developerEn,
+  ...marketEn,
   ...integrationsEn,
   ...sellerOpsEn,
   ...deliveryRulesEn,

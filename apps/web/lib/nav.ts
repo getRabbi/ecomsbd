@@ -1,5 +1,6 @@
 import type { IconName } from '../components/icons';
 import type { StringKey } from './i18n';
+import type { WorkspaceKind } from './me';
 
 /**
  * The workstation's navigation, grouped by how a shop works rather than by
@@ -73,6 +74,60 @@ export const NAV: NavGroup[] = [
     ],
   },
 ];
+
+/**
+ * V5 (WP-M0.5): a shop with `market_enabled` gets "Creators" in Grow. It
+ * needs `market.view`, which the API lists only while the shop's market is on.
+ */
+export const CREATORS_ITEM: NavItem = {
+  href: '/creators',
+  labelKey: 'nav.creators',
+  icon: 'campaigns',
+  permission: 'market.view',
+};
+
+/**
+ * A creator workspace's navigation: the Studio (spec §5.3) and the team. The
+ * shop's own screens call seller-only APIs, which refuse a creator workspace.
+ */
+export const STUDIO_NAV: NavGroup[] = [
+  {
+    labelKey: 'nav.studio',
+    items: [
+      { href: '/studio', labelKey: 'nav.studioFeed', icon: 'dashboard', permission: 'market.view' },
+      { href: '/studio/deals', labelKey: 'nav.studioDeals', icon: 'document', permission: 'market.view' },
+      { href: '/studio/earnings', labelKey: 'nav.studioEarnings', icon: 'money', permission: 'market.view' },
+      { href: '/studio/inbox', labelKey: 'nav.studioInbox', icon: 'inbox', permission: 'market.view' },
+      { href: '/studio/profile', labelKey: 'nav.studioProfile', icon: 'user', permission: 'market.view' },
+    ],
+  },
+  {
+    labelKey: 'nav.manage',
+    items: [{ href: '/team', labelKey: 'nav.team', icon: 'team' }],
+  },
+];
+
+/**
+ * The navigation for a workspace: the Studio for a creator, the shop's own
+ * otherwise, with "Creators" only when the shop's market is on. A shop with
+ * the market off gets exactly `NAV` (gate G-M0: no visible change).
+ */
+export function navFor(kind: WorkspaceKind, marketAvailable: boolean): NavGroup[] {
+  if (kind === 'CREATOR') {
+    return STUDIO_NAV;
+  }
+  if (!marketAvailable) {
+    return NAV;
+  }
+  return NAV.map((group) =>
+    group.labelKey === 'nav.grow' ? { ...group, items: [CREATORS_ITEM, ...group.items] } : group,
+  );
+}
+
+/** Where a workspace's brand link and first screen are. */
+export function homeHref(kind: WorkspaceKind): string {
+  return kind === 'CREATOR' ? '/studio' : '/dashboard';
+}
 
 /**
  * Shortcuts offered by the command palette. Each lands on the screen where the

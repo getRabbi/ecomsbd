@@ -38,7 +38,7 @@ from app.api.v1.schemas import (
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ConflictError
 from app.tenants.models import Tenant
-from app.tenants.roles import Permission, permissions_for
+from app.tenants.roles import Permission, listed_permissions
 from app.tenants.service import TenantService
 
 router = APIRouter(tags=["tenant"])
@@ -52,11 +52,19 @@ TenantServiceDep = Annotated[TenantService, Depends(_tenant_service)]
 
 
 @router.get("/me", response_model=MeResponse, summary="The signed-in user and their shops")
-async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSession) -> MeResponse:
+async def get_me(
+    principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSession, settings: SettingsDep
+) -> MeResponse:
     memberships = await auth.list_memberships(principal.user_id)
     active = next((m for m in memberships if m.id == principal.tenant_id), None)
-    autopilot = principal.tenant_id is not None and await FeatureFlagService(db).is_enabled(
+    flags = FeatureFlagService(db)
+    autopilot = principal.tenant_id is not None and await flags.is_enabled(
         FlagKey.AUTOPILOT_ENABLED, tenant_id=principal.tenant_id
+    )
+    # V5 WP-M0.5: the seller "Creators" section and the market permissions
+    # appear only for a shop whose market is on (G-M0: no change otherwise).
+    market = principal.tenant_id is not None and await flags.is_enabled(
+        FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id
     )
     return MeResponse(
         user_id=principal.user_id,
@@ -66,9 +74,9 @@ async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSessio
         session_id=principal.session_id,
         tenant_id=principal.tenant_id,
         role=str(principal.role) if principal.role else None,
-        permissions=sorted(str(p) for p in permissions_for(principal.role))
-        if principal.role
-        else [],
+        permissions=listed_permissions(
+            principal.role, kind=principal.tenant_kind, market_enabled=market
+        ),
         tenants=[
             TenantSummaryResponse(
                 id=m.id,
@@ -81,6 +89,8 @@ async def get_me(principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSessio
         ],
         needs_onboarding=active is None or not active.onboarding_complete,
         autopilot_available=autopilot,
+        market_available=market,
+        market_seller_tab=settings.market_seller_tab,
     )
 
 

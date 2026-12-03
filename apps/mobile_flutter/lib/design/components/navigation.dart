@@ -12,15 +12,25 @@ import '../tokens.dart';
 /// customers, courier tools, settings — opens from More or from the screen
 /// that needs it, so the bar never grows past five. More replaces the old
 /// hamburger menu rather than duplicating it.
-enum MainDestination { home, orders, inbox, money, more }
+///
+/// V5 (WP-M0.5): a shop with the creator marketplace on swaps one slot for
+/// [MarketDestination.creators], and a creator workspace has its own five
+/// ([MarketDestination]); the bar still never holds more than five.
+enum MainDestination implements ShellTab {
+  home,
+  orders,
+  inbox,
+  money,
+  more;
 
-extension MainDestinationLabel on MainDestination {
   /// The tab's name in the selected language.
   ///
   /// The enum name is the translation key, so adding a destination cannot
   /// leave its label behind: `nav.orders` is looked up from `name`.
+  @override
   String labelIn(BuildContext context) => context.tr('nav.$name');
 
+  @override
   IconData get icon => switch (this) {
     MainDestination.home => Icons.home_rounded,
     MainDestination.orders => Icons.receipt_long_rounded,
@@ -30,20 +40,56 @@ extension MainDestinationLabel on MainDestination {
   };
 }
 
+/// One slot of the bottom bar: a shop's [MainDestination] or a marketplace
+/// [MarketDestination].
+abstract interface class ShellTab {
+  String labelIn(BuildContext context);
+  IconData get icon;
+}
+
+/// V5 marketplace tabs (spec §2.5): the seller's Creators tab, and the creator
+/// workspace's Feed · Deals · Earnings · Inbox · Profile. Labels are
+/// `mkt.tab.<name>` (lib/l10n/market_strings.dart).
+enum MarketDestination implements ShellTab {
+  creators,
+  feed,
+  deals,
+  earnings,
+  inbox,
+  profile;
+
+  @override
+  String labelIn(BuildContext context) => context.tr('mkt.tab.$name');
+
+  @override
+  IconData get icon => switch (this) {
+    MarketDestination.creators => Icons.campaign_rounded,
+    MarketDestination.feed => Icons.explore_rounded,
+    MarketDestination.deals => Icons.handshake_rounded,
+    MarketDestination.earnings => Icons.account_balance_wallet_rounded,
+    MarketDestination.inbox => Icons.forum_rounded,
+    MarketDestination.profile => Icons.person_rounded,
+  };
+}
+
 /// `.bottom-nav` — the floating glass bar of five equal slots.
 ///
 /// The selected slot is a white rounded tile inside the bar, with the icon and
 /// label in ink; the others are muted. Nothing rises out of the bar and there
 /// is no second indicator, matching the final prototype's compact hierarchy.
-class BottomGlassNavigation extends StatelessWidget {
+class BottomGlassNavigation<T extends ShellTab> extends StatelessWidget {
   const BottomGlassNavigation({
     required this.current,
     required this.onSelected,
     super.key,
+    this.destinations,
   });
 
-  final MainDestination current;
-  final ValueChanged<MainDestination> onSelected;
+  final T current;
+  final ValueChanged<T> onSelected;
+
+  /// The slots, in order; the shop's five [MainDestination]s when absent.
+  final List<T>? destinations;
 
   /// Marks the selected slot's tile, so tests can find it.
   static const Key activeTileKey = ValueKey<String>('bottom-nav-active');
@@ -76,7 +122,8 @@ class BottomGlassNavigation extends StatelessWidget {
               padding: const EdgeInsets.all(7),
               child: Row(
                 children: <Widget>[
-                  for (final destination in MainDestination.values)
+                  for (final destination
+                      in destinations ?? (MainDestination.values as List<T>))
                     Expanded(
                       child: _NavItem(
                         destination: destination,
@@ -101,7 +148,7 @@ class _NavItem extends StatelessWidget {
     required this.onTap,
   });
 
-  final MainDestination destination;
+  final ShellTab destination;
   final bool isActive;
   final VoidCallback onTap;
 

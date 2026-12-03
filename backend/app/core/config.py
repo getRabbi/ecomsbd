@@ -19,6 +19,7 @@ import base64
 import json
 import re
 import uuid
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
@@ -43,6 +44,11 @@ _DEV_OTP_HASH_SECRET = f"{INSECURE_DEV_PREFIX}otp_hash_secret_do_not_use_outside
 _DEV_PHONE_HMAC_KEY = f"{INSECURE_DEV_PREFIX}phone_search_hmac_do_not_use_outside_local"
 # 32 zero bytes, base64. Deliberately worthless as a key.
 _DEV_CREDENTIAL_KEY = base64.b64encode(b"\x00" * 32).decode()
+
+#: V5: the PLATFORM workspace row migration ``a50001`` seeds. The same value as
+#: ``app.tenants.models.PLATFORM_TENANT_ID`` (a test keeps the two equal); copied
+#: because the models import configuration, not the other way round.
+_PLATFORM_TENANT_ID = uuid.UUID("00000000-0000-0000-0000-00000000e0b5")
 
 #: Where a blank value for each required secret lands. See
 #: :meth:`Settings._blank_secret_falls_back_to_the_placeholder`.
@@ -697,6 +703,76 @@ class Settings(BaseSettings):
     courier_payment_sync_overlap_minutes: int = 120
     courier_payment_sync_max_pages: int = 20
 
+    # ------------------------------------------------- marketplace (V5) ---
+    # docs/V5_CREATOR_MARKETPLACE_SPEC.md §9. Every feature is behind a flag
+    # that defaults off; these values only matter once the operator flips one.
+    #: Must be the PLATFORM row ``a50001`` seeded: it owns the platform's
+    #: ledger accounts (ADR 0006).
+    market_platform_tenant_id: uuid.UUID = _PLATFORM_TENANT_ID
+    #: ``DIRECT`` (the seller pays the creator; launch) or ``ESCROW`` (through a
+    #: payment rail partner, flag ``market_escrow_enabled``). Locked decision M7.
+    market_settlement_mode: str = "DIRECT"
+    #: The marketplace fee on a commission, by the seller's plan, in basis points.
+    market_fee_bps_free: int = Field(default=2000, ge=0, le=10_000)
+    market_fee_bps_starter: int = Field(default=1500, ge=0, le=10_000)
+    market_fee_bps_pro: int = Field(default=1000, ge=0, le=10_000)
+    #: A launch promotion fee that replaces the plan fee until the given date.
+    market_promo_fee_bps: int = Field(default=0, ge=0, le=10_000)
+    market_promo_fee_until: date | None = None
+    #: Commission terms a listing may offer.
+    market_min_commission_bps: int = Field(default=500, ge=0, le=10_000)
+    market_max_commission_bps: int = Field(default=5000, ge=0, le=10_000)
+    market_min_commission_paisa: int = Field(default=3000, ge=0)
+    #: Days a creator is told before worse terms apply to their contract.
+    market_terms_notice_days: int = Field(default=7, ge=0, le=90)
+    #: Click/code attribution window; a listing may choose 1-30 days.
+    market_attribution_window_days: int = Field(default=7, ge=1, le=30)
+    #: Days an earned commission is held against returns before release.
+    market_hold_default_days: int = Field(default=10, ge=0, le=90)
+    market_hold_min_days: int = Field(default=7, ge=0, le=90)
+    market_hold_max_days: int = Field(default=21, ge=0, le=90)
+    #: DIRECT: days a seller has to pay a weekly statement.
+    market_statement_due_days: int = Field(default=7, ge=1, le=60)
+    market_min_payout_paisa: int = Field(default=50_000, ge=0)
+    market_min_wallet_to_publish_paisa: int = Field(default=100_000, ge=0)
+    #: Tax withheld from a creator's commission, in basis points (0 until advised).
+    market_creator_tds_bps: int = Field(default=0, ge=0, le=10_000)
+    market_push_daily_cap: int = Field(default=3, ge=0)
+    market_invites_per_creator_daily: int = Field(default=10, ge=0)
+    market_auto_invites_per_listing_daily: int = Field(default=20, ge=0)
+    market_new_listing_min_impressions: int = Field(default=150, ge=0)
+    #: Phone shell with ``market_enabled``: ``TAB`` puts Creators in the tab bar
+    #: and Money at the top of More; ``MORE`` keeps Money and lists Creators in More.
+    market_seller_tab: str = "TAB"
+    #: REQUIRED WHEN ``market_public_enabled``: signs ``/go/{code}`` calls from the
+    #: web route, and keys the IP hashes public endpoints rate-limit on. Public
+    #: market endpoints refuse everything while either is missing.
+    market_link_hmac_key: SecretStr | None = None
+    market_ip_hash_key: SecretStr | None = None
+    #: Listing embeddings. ``fake`` is the local/test double and is refused
+    #: outside local/test.
+    embeddings_provider: str = "cloudflare"
+    embeddings_model: str = "@cf/baai/bge-m3"
+    #: REQUIRED WHEN ``market_embeddings_enabled`` (both or neither).
+    cloudflare_account_id: str | None = None
+    cloudflare_ai_api_token: SecretStr | None = None
+    #: Workers AI neurons a day for embeddings (free allocation 10,000; §1.7).
+    market_embed_daily_neuron_budget: int = Field(default=8000, ge=0, le=10_000)
+    discovery_neg_sample_rate: float = Field(default=0.05, gt=0, le=1)
+    discovery_sample_retention_days: int = Field(default=45, ge=1, le=365)
+    discovery_feed_cache_seconds: int = Field(default=600, ge=0, le=86_400)
+    #: Any discovery job stops between chunks above this resident size (512 MB box).
+    discovery_job_max_rss_mb: int = Field(default=200, ge=32, le=512)
+    #: Database size guard (Supabase Free is read-only above 500 MB).
+    discovery_db_soft_limit_mb: int = Field(default=350, ge=1, le=500)
+    discovery_db_hard_limit_mb: int = Field(default=450, ge=1, le=500)
+    #: The model for copilot, content kit and moderation assist; unset = AI_PARSE_MODEL.
+    ai_market_model: str | None = None
+
+    @property
+    def market_ai_model(self) -> str | None:
+        return self.ai_market_model or self.ai_parse_model
+
     # ----------------------------------------------------------- workers ---
     worker_queue_name: str = "ecomsbd:jobs"
     worker_max_jobs: int = 10
@@ -760,6 +836,12 @@ class Settings(BaseSettings):
         "awaj_api_token",
         "awaj_sender",
         "awaj_webhook_secret",
+        "market_promo_fee_until",
+        "market_link_hmac_key",
+        "market_ip_hash_key",
+        "cloudflare_account_id",
+        "cloudflare_ai_api_token",
+        "ai_market_model",
         mode="before",
     )
     @classmethod
@@ -853,6 +935,30 @@ class Settings(BaseSettings):
         if lowered not in allowed:
             raise ValueError(f"transport must be one of {sorted(allowed)}")
         return lowered
+
+    @field_validator("market_settlement_mode")
+    @classmethod
+    def _validate_market_settlement_mode(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if normalized not in {"DIRECT", "ESCROW"}:
+            raise ValueError("MARKET_SETTLEMENT_MODE must be DIRECT or ESCROW")
+        return normalized
+
+    @field_validator("market_seller_tab")
+    @classmethod
+    def _validate_market_seller_tab(cls, value: str) -> str:
+        normalized = value.strip().upper()
+        if normalized not in {"TAB", "MORE"}:
+            raise ValueError("MARKET_SELLER_TAB must be TAB or MORE")
+        return normalized
+
+    @field_validator("embeddings_provider")
+    @classmethod
+    def _validate_embeddings_provider(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"cloudflare", "fake"}:
+            raise ValueError("EMBEDDINGS_PROVIDER must be cloudflare or fake")
+        return normalized
 
     @field_validator("voice_transport")
     @classmethod
@@ -1059,6 +1165,7 @@ class Settings(BaseSettings):
 
         problems.extend(self._auth_method_problems())
         problems.extend(self._email_problems())
+        problems.extend(self._market_problems())
         problems.extend(self._integration_credential_problems())
 
         if self.app_env.is_deployed:
@@ -1167,6 +1274,37 @@ class Settings(BaseSettings):
             joined = "\n  - ".join(problems)
             raise ValueError(f"Invalid configuration for APP_ENV={self.app_env}:\n  - {joined}")
         return self
+
+    def _market_problems(self) -> list[str]:
+        """V5 marketplace settings (spec §9) that cannot work together."""
+        problems: list[str] = []
+        if self.market_platform_tenant_id != _PLATFORM_TENANT_ID:
+            problems.append(
+                "MARKET_PLATFORM_TENANT_ID must be the platform row seeded by migration "
+                f"a50001 ({_PLATFORM_TENANT_ID})"
+            )
+        if self.market_min_commission_bps > self.market_max_commission_bps:
+            problems.append("MARKET_MIN_COMMISSION_BPS cannot exceed MARKET_MAX_COMMISSION_BPS")
+        if not (
+            self.market_hold_min_days <= self.market_hold_default_days <= self.market_hold_max_days
+        ):
+            problems.append(
+                "MARKET_HOLD_MIN_DAYS <= MARKET_HOLD_DEFAULT_DAYS <= MARKET_HOLD_MAX_DAYS must hold"
+            )
+        if self.discovery_db_soft_limit_mb >= self.discovery_db_hard_limit_mb:
+            problems.append("DISCOVERY_DB_SOFT_LIMIT_MB must be below DISCOVERY_DB_HARD_LIMIT_MB")
+        if (self.cloudflare_account_id is None) != (self.cloudflare_ai_api_token is None):
+            problems.append("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN go together")
+        if self.app_env.is_deployed:
+            if self.embeddings_provider == "fake":
+                problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")
+            for name, secret in (
+                ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
+                ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),
+            ):
+                if secret is not None and len(secret.get_secret_value()) < 32:
+                    problems.append(f"{name} must be at least 32 characters")
+        return problems
 
     def _insecure_placeholder_problems(self) -> list[str]:
         checks: dict[str, str] = {

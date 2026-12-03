@@ -135,6 +135,8 @@ class AccountProfile {
     this.displayName,
     this.tenantId,
     this.role,
+    this.marketAvailable = false,
+    this.marketSellerTab = 'TAB',
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
@@ -154,6 +156,8 @@ class AccountProfile {
         TenantSummary.fromJson(item as Map<String, dynamic>),
     ],
     needsOnboarding: json['needs_onboarding'] as bool? ?? true,
+    marketAvailable: json['market_available'] as bool? ?? false,
+    marketSellerTab: json['market_seller_tab'] as String? ?? 'TAB',
   );
 
   final String userId;
@@ -172,6 +176,13 @@ class AccountProfile {
 
   final List<TenantSummary> tenants;
   final bool needsOnboarding;
+
+  /// V5: `market_enabled` is on for the active workspace (absent on an older
+  /// API, which means off).
+  final bool marketAvailable;
+
+  /// V5 `MARKET_SELLER_TAB`: `TAB` (Creators in the tab bar) or `MORE`.
+  final String marketSellerTab;
 
   TenantSummary? get activeTenant {
     for (final tenant in tenants) {

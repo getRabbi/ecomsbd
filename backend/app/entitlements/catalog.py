@@ -67,6 +67,18 @@ class Entitlement(StrEnum):
     TEAM_MEMBER_LIMIT = "team_member_limit"
     WEB_DASHBOARD = "web_dashboard"
     CSV_EXPORT = "csv_export"
+    # V5 Creator Marketplace (spec §9). The marketplace fee is a price, not a
+    # limit, so it is configuration (MARKET_FEE_BPS_*), not an entitlement.
+    #: Listings a shop may have ACTIVE at once.
+    MARKET_ACTIVE_LISTINGS = "market_active_listings"
+    #: Contracts with creators a shop may have ACTIVE at once.
+    MARKET_ACTIVE_CONTRACTS = "market_active_contracts"
+    #: The engine may invite recommended creators on the shop's behalf.
+    MARKET_AUTO_INVITE = "market_auto_invite"
+    #: Creator analytics beyond the overview (cohorts, lookalikes).
+    MARKET_CREATOR_ANALYTICS_ADVANCED = "market_creator_analytics_advanced"
+    #: Copilot, content kit and smart-reply calls a month.
+    MARKET_AI_MONTHLY = "market_ai_monthly"
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +130,11 @@ PLANS: dict[PlanCode, PlanDefinition] = {
             Entitlement.TEAM_MEMBER_LIMIT: 1,
             Entitlement.WEB_DASHBOARD: False,
             Entitlement.CSV_EXPORT: False,
+            Entitlement.MARKET_ACTIVE_LISTINGS: 3,
+            Entitlement.MARKET_ACTIVE_CONTRACTS: 30,
+            Entitlement.MARKET_AUTO_INVITE: False,
+            Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: False,
+            Entitlement.MARKET_AI_MONTHLY: 20,
         },
     ),
     PlanCode.STARTER: PlanDefinition(
@@ -140,6 +157,11 @@ PLANS: dict[PlanCode, PlanDefinition] = {
             Entitlement.TEAM_MEMBER_LIMIT: 1,
             Entitlement.WEB_DASHBOARD: False,
             Entitlement.CSV_EXPORT: True,
+            Entitlement.MARKET_ACTIVE_LISTINGS: 20,
+            Entitlement.MARKET_ACTIVE_CONTRACTS: 300,
+            Entitlement.MARKET_AUTO_INVITE: True,
+            Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: False,
+            Entitlement.MARKET_AI_MONTHLY: 200,
         },
     ),
     PlanCode.PRO: PlanDefinition(
@@ -162,6 +184,11 @@ PLANS: dict[PlanCode, PlanDefinition] = {
             Entitlement.TEAM_MEMBER_LIMIT: 5,
             Entitlement.WEB_DASHBOARD: True,
             Entitlement.CSV_EXPORT: True,
+            Entitlement.MARKET_ACTIVE_LISTINGS: UNLIMITED,
+            Entitlement.MARKET_ACTIVE_CONTRACTS: UNLIMITED,
+            Entitlement.MARKET_AUTO_INVITE: True,
+            Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: True,
+            Entitlement.MARKET_AI_MONTHLY: 1000,
         },
     ),
 }
