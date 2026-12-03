@@ -1,23 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import 'creator_onboarding.dart';
 
 /// One tab of the creator workspace (V5 spec §5.3): Feed, Deals, Earnings,
 /// Inbox or Profile.
 ///
-/// WP-M0.5 ships the creator shell with these placeholders; the M1-M5 screens
-/// replace them one by one.
-class StudioTab extends StatelessWidget {
+/// The Feed tab carries onboarding until the profile is complete (WP-M1.1);
+/// the rest are placeholders the M2-M5 screens replace one by one.
+class StudioTab extends ConsumerWidget {
   const StudioTab({required this.destination, super.key});
 
   final MarketDestination destination;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Widget content;
+    if (destination == MarketDestination.feed) {
+      content = ref
+          .watch(creatorProfileProvider)
+          .when(
+            data: (profile) => profile.nextStep == CreatorStep.done
+                ? GlassCard(
+                    child: EmptyState(
+                      icon: destination.icon,
+                      title: context.tr('mkt.onb.done'),
+                      message: context.tr('mkt.studio.soon'),
+                    ),
+                  )
+                : CreatorOnboarding(
+                    key: ValueKey<CreatorStep>(profile.nextStep),
+                    profile: profile,
+                    onChanged: () => ref.invalidate(creatorProfileProvider),
+                  ),
+            loading: () => const Padding(
+              padding: EdgeInsets.all(EcomsbdSpacing.xl),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (_, _) => GlassCard(
+              child: EmptyState(
+                icon: destination.icon,
+                title: context.tr('mkt.loadFailed'),
+                message: context.tr('mkt.studio.feed'),
+                actionLabel: context.tr('common.retry'),
+                onAction: () => ref.invalidate(creatorProfileProvider),
+              ),
+            ),
+          );
+    } else {
+      content = GlassCard(
+        child: EmptyState(
+          icon: destination.icon,
+          title: context.tr('mkt.soon'),
+          message: context.tr('mkt.studio.soon'),
+        ),
+      );
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         EcomsbdSpacing.page,
@@ -31,13 +75,7 @@ class StudioTab extends StatelessWidget {
           title: destination.labelIn(context),
           description: context.tr('mkt.studio.${destination.name}'),
         ),
-        GlassCard(
-          child: EmptyState(
-            icon: destination.icon,
-            title: context.tr('mkt.soon'),
-            message: context.tr('mkt.studio.soon'),
-          ),
-        ),
+        content,
       ],
     );
   }

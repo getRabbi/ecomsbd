@@ -1,42 +1,201 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
+import '../../core/money.dart';
+import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/pills.dart';
+import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import 'new_deal_screen.dart';
 
 /// The seller's "Creators" section (V5 spec §5.4).
 ///
-/// WP-M0.5 ships the door only: the tab (or the More row) appears for a shop
-/// whose market is on, and lands here until the M1 screens replace it.
-class CreatorsTab extends StatelessWidget {
+/// Until the shop joins ecomsbd Network (accepts the marketplace terms) this
+/// is the Join card; then the shop's deals and the way to make the next one.
+class CreatorsTab extends ConsumerWidget {
   const CreatorsTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        EcomsbdSpacing.page,
-        EcomsbdLayout.shellTopPadding(context),
-        EcomsbdSpacing.page,
-        EcomsbdSpacing.bottomNavClearance,
-      ),
-      children: <Widget>[
-        PageHeader(
-          eyebrow: context.tr('mkt.creators.eyebrow'),
-          title: context.tr('mkt.creators.title'),
-          description: context.tr('mkt.creators.description'),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(marketSettingsProvider);
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref
+          ..invalidate(marketSettingsProvider)
+          ..invalidate(marketListingsProvider);
+      },
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          EcomsbdSpacing.page,
+          EcomsbdLayout.shellTopPadding(context),
+          EcomsbdSpacing.page,
+          EcomsbdSpacing.bottomNavClearance,
         ),
-        GlassCard(
-          child: EmptyState(
-            icon: MarketDestination.creators.icon,
-            title: context.tr('mkt.soon'),
-            message: context.tr('mkt.creators.soon'),
+        children: <Widget>[
+          PageHeader(
+            eyebrow: context.tr('mkt.creators.eyebrow'),
+            title: context.tr('mkt.creators.title'),
+            description: context.tr('mkt.creators.description'),
           ),
+          settings.when(
+            data: (value) =>
+                value.joined ? const _Deals() : _JoinCard(settings: value),
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => GlassCard(
+              child: EmptyState(
+                icon: MarketDestination.creators.icon,
+                title: context.tr('mkt.loadFailed'),
+                message: context.tr('mkt.creators.soon'),
+                actionLabel: context.tr('common.retry'),
+                onAction: () => ref.invalidate(marketSettingsProvider),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JoinCard extends ConsumerStatefulWidget {
+  const _JoinCard({required this.settings});
+
+  final MarketSettings settings;
+
+  @override
+  ConsumerState<_JoinCard> createState() => _JoinCardState();
+}
+
+class _JoinCardState extends ConsumerState<_JoinCard> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _join() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(marketRepositoryProvider)
+          .join(widget.settings.termsVersion);
+      ref.invalidate(marketSettingsProvider);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _error = error.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final owner =
+        ref.watch(authControllerProvider).profile?.can('settings.manage') ??
+        false;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(context.tr('mkt.join.title'), style: EcomsbdType.sectionTitle),
+          const SizedBox(height: 6),
+          Text(context.tr('mkt.join.body'), style: EcomsbdType.body),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
+            ),
+          ],
+          const SizedBox(height: EcomsbdSpacing.md),
+          if (owner)
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _busy ? null : () => unawaited(_join()),
+                child: Text(context.tr('mkt.join.accept')),
+              ),
+            )
+          else
+            Text(
+              context.tr('mkt.join.ownerOnly'),
+              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Deals extends ConsumerWidget {
+  const _Deals();
+
+  Future<void> _new(BuildContext context, WidgetRef ref) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const NewDealScreen()));
+    ref.invalidate(marketListingsProvider);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final listings = ref.watch(marketListingsProvider);
+    final create = SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: () => unawaited(_new(context, ref)),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(context.tr('mkt.deals.new')),
+      ),
+    );
+    return listings.when(
+      data: (items) => items.isEmpty
+          ? GlassCard(
+              child: EmptyState(
+                icon: MarketDestination.creators.icon,
+                title: context.tr('mkt.deals.empty'),
+                message: context.tr('mkt.creators.description'),
+                actionLabel: context.tr('mkt.deals.new'),
+                onAction: () => unawaited(_new(context, ref)),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                create,
+                const SizedBox(height: EcomsbdSpacing.md),
+                GroupTitle(context.tr('mkt.deals.title')),
+                ListCard(
+                  children: <Widget>[
+                    for (final item in items)
+                      ListCardRow(
+                        icon: MarketDestination.creators.icon,
+                        title: item.titleEn,
+                        subtitle:
+                            '${context.tr('mkt.status.${item.status}')} · '
+                            '${context.tr('mkt.deals.perDelivered', <String, Object?>{'amount': Money(item.perDeliveredPaisa).format()})}',
+                      ),
+                  ],
+                ),
+              ],
+            ),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) => GlassCard(
+        child: EmptyState(
+          icon: MarketDestination.creators.icon,
+          title: context.tr('mkt.loadFailed'),
+          message: context.tr('mkt.creators.soon'),
+          actionLabel: context.tr('common.retry'),
+          onAction: () => ref.invalidate(marketListingsProvider),
         ),
-      ],
+      ),
     );
   }
 }
