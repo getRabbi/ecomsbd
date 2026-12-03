@@ -313,6 +313,9 @@ export const dealsEn = {
   'deal.inbox.system.OFFER_DECLINED': 'Offer declined.',
   'deal.inbox.protection': 'Keep deals and payments on ecomsbd: holds, disputes and verified stats only work here.',
   'deal.badge.seeding': 'Creator sample',
+  'deal.settings.whatsapp': 'WhatsApp number for orders from creator links',
+  'deal.settings.whatsappSet': 'WhatsApp number for orders (saved; type a new one to change it)',
+  'deal.settings.messenger': 'Facebook page username for Messenger orders',
 };
 
 export type DealsKey = keyof typeof dealsEn;
@@ -426,4 +429,7 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.inbox.system.OFFER_DECLINED': 'অফার বাতিল হয়েছে।',
   'deal.inbox.protection': 'ডিল ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
   'deal.badge.seeding': 'ক্রিয়েটর স্যাম্পল',
+  'deal.settings.whatsapp': 'ক্রিয়েটর লিংক থেকে অর্ডারের হোয়াটসঅ্যাপ নম্বর',
+  'deal.settings.whatsappSet': 'অর্ডারের হোয়াটসঅ্যাপ নম্বর (সংরক্ষিত; বদলাতে নতুন নম্বর লিখুন)',
+  'deal.settings.messenger': 'মেসেঞ্জার অর্ডারের জন্য ফেসবুক পেজের ইউজারনেম',
 };

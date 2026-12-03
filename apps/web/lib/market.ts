@@ -257,6 +257,9 @@ export interface MarketSettings {
   public_page_enabled: boolean;
   public_slug: string | null;
   public_name: string | null;
+  /** WP-M2.3: a WhatsApp number is saved (never sent back). */
+  whatsapp_set?: boolean;
+  messenger_page_ref?: string | null;
 }
 
 export interface AdviceInputs {
