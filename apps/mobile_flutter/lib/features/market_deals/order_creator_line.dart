@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../data/market/deals.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_money/dispute_sheet.dart';
 
 /// V5 WP-M3.5: on an order's detail, the creator it counts for and the
 /// commission line (the shop's cost; an estimate until delivery). Nothing at
@@ -45,6 +48,17 @@ class OrderCreatorLine extends ConsumerWidget {
                 '${context.tr('earn.state.${row['state']}')} · '
                 '${context.tr(row['estimate'] == true ? 'earn.order.costEstimate' : 'earn.order.cost', <String, Object?>{'amount': Money((row['seller_cost_paisa'] as num?)?.toInt() ?? 0).format()})}',
                 style: EcomsbdType.caption,
+              ),
+            // WP-M4.5: a dispute entry point on the money line.
+            if (rows.isNotEmpty && rows.last['state'] != 'VOID')
+              TextButton(
+                onPressed: () => unawaited(
+                  showDisputeSheet(
+                    context,
+                    commissionId: rows.last['id'] as String?,
+                  ),
+                ),
+                child: Text(context.tr('dispute.open')),
               ),
           ],
         ),

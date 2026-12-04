@@ -7,17 +7,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../data/market/deals.dart';
+import '../../data/market/money.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_money/creator_payments.dart';
+import '../market_money/dispute_sheet.dart';
 
 /// The creator's Earnings tab (V5 §5.3.7, WP-M3.5): every amount says its
 /// state (estimate, pending, on hold until a date, due from the seller, paid),
 /// a countdown to the next releases, six months as bars (a CustomPainter, ADR
 /// 0002), the orders that count (no customer details, §3.13) and a claim form.
 /// A sale delivered in the last day gets a small celebration (§5.1.4).
+/// WP-M4.5: where the creator receives money, the sellers' weekly statements
+/// (Received / Not received) and a dispute on each order's commission.
 class EarningsView extends ConsumerWidget {
   const EarningsView({super.key});
 
@@ -35,6 +40,8 @@ class EarningsView extends ConsumerWidget {
     final orders =
         ref.watch(attributedOrdersProvider).asData?.value ??
         const <AttributedOrder>[];
+    final disputes =
+        ref.watch(moneySummaryProvider).asData?.value.disputesEnabled ?? false;
     return summary.when(
       data: (data) {
         final fresh = orders.where(
@@ -175,9 +182,20 @@ class EarningsView extends ConsumerWidget {
                         if (order.district != null) order.district!,
                         order.items.join(', '),
                       ].join(' · '),
+                      // WP-M4.5: a dispute entry point on every money row.
+                      onTap: disputes && order.commissionId != null
+                          ? () => unawaited(
+                              showDisputeSheet(
+                                context,
+                                commissionId: order.commissionId,
+                              ),
+                            )
+                          : null,
                     ),
                 ],
               ),
+            const SizedBox(height: EcomsbdSpacing.md),
+            const CreatorPaymentsSection(),
             const SizedBox(height: EcomsbdSpacing.md),
             const _ClaimForm(),
           ],
