@@ -50,12 +50,15 @@ const PAGE_SIZE = 50;
  */
 export default function OrdersPage() {
   const { t, locale } = useSession();
-  const { can } = useShop();
+  const { can, me } = useShop();
   const router = useRouter();
   const params = useSearchParams();
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(params.get('status') ?? '');
+  // V5 WP-M3.5: orders that count for a creator (only where the market is on).
+  const market = Boolean(me?.market_available);
+  const [viaCreator, setViaCreator] = useState(params.get('via') === 'creator');
   const customerId = params.get('customer');
   const debouncedSearch = useDebounced(search);
 
@@ -81,8 +84,9 @@ export default function OrdersPage() {
       status: status || undefined,
       search: debouncedSearch.trim() || undefined,
       customer_id: customerId || undefined,
+      via_creator: market && viaCreator ? true : undefined,
     }),
-    [cursor, status, debouncedSearch, customerId],
+    [cursor, status, debouncedSearch, customerId, market, viaCreator],
   );
 
   const { data, loading, refreshing, error, reload } = useApi<Page<OrderSummary>>('/orders', query);
@@ -227,6 +231,20 @@ export default function OrdersPage() {
               ))}
             </select>
 
+            {market ? (
+              <button
+                type="button"
+                className={`btn btn--sm${viaCreator ? ' btn--primary' : ''}`}
+                aria-pressed={viaCreator}
+                onClick={() => {
+                  setViaCreator((on) => !on);
+                  resetPaging();
+                }}
+              >
+                {t('orders.viaCreator')}
+              </button>
+            ) : null}
+
             {customerId ? (
               <button type="button" className="btn btn--sm" onClick={() => router.replace('/orders')}>
                 {t('orders.oneCustomer')} ×
@@ -364,6 +382,7 @@ export default function OrdersPage() {
                             <div className="table__sub">{formatDate(order.created_at, { locale })}</div>
                             {/* V5 WP-M2.4: a creator's free sample (zero value, no revenue). */}
                             {order.channel === 'SEEDING' ? <Chip label={t('deal.badge.seeding')} tone="neutral" /> : null}
+                            {order.creator_handle ? <Chip label={`@${order.creator_handle}`} tone="good" /> : null}
                           </td>
                           <td>
                             <div>{order.customer_name ?? '—'}</div>

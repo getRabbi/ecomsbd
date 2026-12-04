@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
+  daysUntil,
   dealsBn,
   dealsEn,
+  explainLine,
   facebookShare,
   percentOffer,
   rateLabel,
@@ -59,5 +61,21 @@ test('the /go route makes one signed call, never caches and keeps the key server
   assert.match(network, /'x-market-signature': await signature\(key, `go\.\$\{code\}\.\$\{body\}`\)/);
   for (const name of ['NEXT_PUBLIC_MARKET_LINK_HMAC_KEY']) {
     assert.doesNotMatch(network + route, new RegExp(name));
+  }
+});
+
+test('the hold countdown and the commission "why?" read the engine steps (M3.5)', () => {
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  assert.equal(daysUntil('2026-12-13T00:00:00Z', now), 3);
+  assert.equal(daysUntil('2026-12-12T01:00:00Z', now), 3);
+  assert.equal(daysUntil('2026-12-01T00:00:00Z', now), 0);
+  assert.equal(daysUntil(null, now), 0);
+  const t = (key, vars = {}) => Object.entries(vars).reduce((text, [k, v]) => text.replace(`{${k}}`, String(v)), dealsEn[key]);
+  const money = (paisa) => `৳${paisa / 100}`;
+  assert.equal(explainLine({ step: 'rate', rate_bps: 1000, base_paisa: 100000 }, t, money), '10% of ৳1000');
+  assert.equal(explainLine({ step: 'hold', days: 10 }, t, money), 'Return hold 10 days');
+  assert.equal(explainLine({ step: 'fee', fee_bps: 2000 }, t, money), '');
+  for (const key of Object.keys(dealsEn).filter((k) => k.startsWith('earn.'))) {
+    assert.ok(dealsBn[key], key);
   }
 });

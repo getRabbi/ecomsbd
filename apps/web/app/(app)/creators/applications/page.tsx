@@ -10,6 +10,7 @@ import {
   percentOffer,
   rateLabel,
   type ApplicationView,
+  type ClaimView,
   type InviteView,
   type SampleView,
 } from '@/lib/market-deals';
@@ -27,6 +28,7 @@ export default function CreatorRequestsPage() {
   const invites = useApi<{ items: InviteView[] }>('/market/invites');
   const samples = useApi<{ items: SampleView[] }>('/market/sample-requests');
   const listings = useApi<{ items: ListingView[] }>('/market/listings', { status: 'ACTIVE' });
+  const claims = useApi<{ items: ClaimView[] }>('/market/attribution-claims', { state: 'PENDING' });
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [invite, setInvite] = useState({ listing_id: '', handle: '', rate: '', note: '' });
@@ -40,6 +42,7 @@ export default function CreatorRequestsPage() {
       applications.reload();
       invites.reload();
       samples.reload();
+      claims.reload();
     } catch (caught) {
       setError(caught);
     }
@@ -133,6 +136,24 @@ export default function CreatorRequestsPage() {
                   {t('deal.withdraw')}
                 </button>
               ) : null}
+            </div>
+          ))}
+        </Card>
+
+        <Card title={t('earn.claims.title')}>
+          {claims.data && claims.data.items.length === 0 ? <EmptyState title={t('earn.claims.empty')} /> : null}
+          {(claims.data?.items ?? []).map((claim) => (
+            <div key={claim.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}>
+              <span style={{ flex: 1, minWidth: 200 }}>
+                <strong>{claim.creator_handle ? `@${claim.creator_handle}` : ''}</strong> · {claim.order_number}
+                {claim.note ? <span className="card__hint"> — {claim.note}</span> : null}
+              </span>
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => void act(`/market/attribution-claims/${claim.id}/decide`, { approve: true })}>
+                {t('deal.approve')}
+              </button>
+              <button type="button" className="btn btn--sm" onClick={() => void act(`/market/attribution-claims/${claim.id}/decide`, { approve: false })}>
+                {t('deal.decline')}
+              </button>
             </div>
           ))}
         </Card>
