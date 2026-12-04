@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../market_deals/order_creator_line.dart';
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../data/commerce/commerce_providers.dart';
@@ -248,6 +249,8 @@ class _OrderBody extends ConsumerWidget {
         const SizedBox(height: EcomsbdSpacing.sm),
         // Four separate facts. None of them is a guess.
         OrderStateGrid(order: order),
+        // V5 WP-M3.5: the creator this order counts for, and the commission.
+        OrderCreatorLine(orderId: order.id),
         SectionHeader(title: context.tr('od.items')),
         GlassCard(
           child: Column(

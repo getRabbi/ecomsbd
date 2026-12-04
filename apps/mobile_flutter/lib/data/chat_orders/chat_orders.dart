@@ -161,6 +161,7 @@ class ChatDraft {
     this.captureSource,
     this.sourceApp,
     this.duplicateOfOrderId,
+    this.creatorCode,
   });
 
   factory ChatDraft.fromJson(Map<String, dynamic> json) {
@@ -193,6 +194,9 @@ class ChatDraft {
       codSource: json['cod_source'] as String?,
       deliveryFeePaisa: json['delivery_fee_paisa'] as int?,
       notes: json['notes'] as String?,
+      // V5 WP-M3.1: a creator code typed on the review, or found in the chat.
+      creatorCode:
+          json['attribution_code'] as String? ?? json['promo_code'] as String?,
       warnings: strings('warnings'),
       uncertainFields: strings('uncertain_fields'),
       missingFields: strings('missing_fields'),
@@ -252,6 +256,7 @@ class ChatDraft {
 
   /// An order for the same phone made in the last 24 hours.
   final String? duplicateOfOrderId;
+  final String? creatorCode;
 
   bool get isReady => status == 'READY_FOR_REVIEW';
   bool get isOpen =>

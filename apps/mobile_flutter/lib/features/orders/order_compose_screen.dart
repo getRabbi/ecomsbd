@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/cod.dart';
 import '../../core/money.dart';
@@ -105,6 +106,8 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
   final TextEditingController _cod = TextEditingController();
   final TextEditingController _delivery = TextEditingController();
   final TextEditingController _note = TextEditingController();
+  // V5 WP-M3.1: a creator's promo code (only where the market is on).
+  final TextEditingController _creatorCode = TextEditingController();
 
   List<_DraftItem> _items = <_DraftItem>[_DraftItem()];
 
@@ -131,6 +134,7 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
     super.initState();
     final draft = widget.chatDraft;
     if (draft != null) {
+      _creatorCode.text = draft.creatorCode ?? '';
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _applyChat(draft);
@@ -160,6 +164,7 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
     _cod.dispose();
     _delivery.dispose();
     _note.dispose();
+    _creatorCode.dispose();
     for (final item in _items) {
       item.dispose();
     }
@@ -472,6 +477,8 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
               'cod_amount_paisa': _codAmount,
               'delivery_fee_paisa': _paisa(_delivery.text) ?? 0,
               if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
+              if (_creatorCode.text.trim().isNotEmpty)
+                'creator_code': _creatorCode.text.trim(),
             });
         saved = SavedOrder(
           order: result.order,
@@ -491,6 +498,7 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
           note: _note.text.trim(),
           sourceText: _sourceText,
           channel: _parsed == null ? 'MANUAL' : 'PASTE_PARSE',
+          creatorCode: _creatorCode.text,
         );
       }
       if (mounted) {
@@ -507,6 +515,16 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
   }
 
   // --- build ----------------------------------------------------------------
+
+  /// V5 WP-M3.1: the shop has the market on and this member may tag a creator.
+  bool get _market {
+    // Signed-in app: the auth controller always exists. A screen pumped alone
+    // (no session) simply has no creator code field.
+    if (!ref.exists(authControllerProvider)) return false;
+    final profile = ref.read(authControllerProvider).profile;
+    return (profile?.marketAvailable ?? false) &&
+        (profile?.can('market.tag') ?? false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -834,6 +852,16 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
                 hint: context.tr('oc.noteHint'),
               ),
             ),
+            if (_market) ...<Widget>[
+              const SizedBox(height: EcomsbdSpacing.sm),
+              GlassCard(
+                child: LabelledField(
+                  label: context.tr('oc.creatorCode'),
+                  controller: _creatorCode,
+                  hint: context.tr('oc.creatorCodeHint'),
+                ),
+              ),
+            ],
             const SizedBox(height: EcomsbdSpacing.sm),
             const _NoCourierNote(),
             const SizedBox(height: EcomsbdSpacing.md),

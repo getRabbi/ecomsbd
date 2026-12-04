@@ -333,6 +333,9 @@ class SellerOrderCard extends StatelessWidget {
           // V5 WP-M2.4: a creator's free sample (zero value, no revenue).
           : order.channel == 'SEEDING'
           ? RiskPill(label: context.tr('deal.badge.seeding'), tone: Tone.info)
+          // V5 WP-M3.5: the order counts for a creator.
+          : order.creatorHandle != null
+          ? RiskPill(label: '@${order.creatorHandle}', tone: Tone.good)
           : null,
       actions: <Widget>[
         if (readyToSend && onBook != null)

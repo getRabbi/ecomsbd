@@ -172,6 +172,9 @@ class OrdersRepository extends CachingRepository {
     // V4 WP2.1: 'REQUEST' (confirm with the customer) or 'SELLER_CHAT'
     // (already confirmed in chat). Travels with the create, also offline.
     String? confirmation,
+    // V5 WP-M3.1: a creator's promo code (online only: an offline order is
+    // tagged later by the seller).
+    String? creatorCode,
   }) async {
     // Minted before the attempt so a retry — online or offline — carries the
     // same id. This is what stops one sale becoming two orders.
@@ -196,7 +199,14 @@ class OrdersRepository extends CachingRepository {
     };
 
     try {
-      final json = await api.post('/orders', body: body);
+      final json = await api.post(
+        '/orders',
+        body: <String, dynamic>{
+          ...body,
+          if (creatorCode != null && creatorCode.trim().isNotEmpty)
+            'creator_code': creatorCode.trim(),
+        },
+      );
       final result = OrderCreateResult.fromJson(json);
       await _mirror(<dynamic>[json['order']]);
       return SavedOrder(
