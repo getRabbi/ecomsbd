@@ -340,5 +340,10 @@ async def meta_event(db: AsyncSession, headers: dict[str, str], body: bytes) -> 
                 if conn.state != "CONNECTED":
                     continue
                 for entry in entries[page_id]:
+                    # V5 WP-M3.1: a creator link's ``ref`` first (behind its flag),
+                    # so the message that follows finds it on the identity.
+                    await capture.record_referrals(
+                        db, conn, capture.messenger_referrals(page_id, entry), page_id=page_id
+                    )
                     await capture.record(db, conn, capture.messenger_events(page_id, entry))
     return Ack(200)

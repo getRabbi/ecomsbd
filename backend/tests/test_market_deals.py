@@ -668,7 +668,7 @@ async def test_storefront_lists_live_deals_with_their_order_link(client: AsyncCl
 # --------------------------------------------------------- samples, posts ---
 
 
-async def test_sample_becomes_a_zero_value_seeding_order(client: AsyncClient) -> None:
+async def test_sample_becomes_a_zero_value_seeding_order(client: AsyncClient, db) -> None:
     shop = await _seller(client)
     listing = await _live(
         client, shop, terms={"basis": "PERCENT", "rate_bps": 1000, "samples_allowed": True}
@@ -697,18 +697,19 @@ async def test_sample_becomes_a_zero_value_seeding_order(client: AsyncClient) ->
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["state"] == "APPROVED" and approved.json()["order_number"]
-    async with system_session("test: seeding order") as db:
-        order = await db.get(Order, uuid.UUID(approved.json()["order_id"]))
+    async with system_session("test: seeding order") as sdb:
+        order = await sdb.get(Order, uuid.UUID(approved.json()["order_id"]))
         assert order is not None
         assert order.channel == "SEEDING" and order.cod_amount_paisa == 0
-        from app.analytics.service import AnalyticsService
-        from app.core.context import use_context
+    from app.analytics.service import AnalyticsService
+    from app.core.context import use_context
 
-        with use_context(tenant_id=order.tenant_id):
-            count = await AnalyticsService(db).order_count(
-                order.business_date - timedelta(days=1), order.business_date + timedelta(days=1)
-            )
-        assert count == 0
+    # Counted in the shop's own session (a system session would count every shop).
+    with use_context(tenant_id=order.tenant_id):
+        count = await AnalyticsService(db).order_count(
+            order.business_date - timedelta(days=1), order.business_date + timedelta(days=1)
+        )
+    assert count == 0
     creator_view = (
         await client.get("/v1/market/sample-requests", headers=auth_header(creator))
     ).json()

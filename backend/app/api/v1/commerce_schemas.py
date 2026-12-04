@@ -330,6 +330,9 @@ class OrderCreatePayload(BaseModel):
     #: record that the customer already confirmed in the chat (``SELLER_CHAT``).
     #: Ignored while ``confirmation_engine_enabled`` is off.
     confirmation: Literal["REQUEST", "SELLER_CHAT"] | None = None
+    #: V5 WP-M3.1: a creator's promo code typed in the composer (attribution
+    #: ``CODE``, field). Unknown codes are refused, so a typo is caught.
+    creator_code: str | None = Field(default=None, max_length=20)
 
     @field_validator("channel", mode="before")
     @classmethod
@@ -411,6 +414,8 @@ class OrderResponse(BaseModel):
     #: page rather than a join, so the list query itself is unchanged.
     courier_provider: str | None = None
     tracking_code: str | None = None
+    #: V5 WP-M3.5: the creator handle when the order counts for one (badge).
+    creator_handle: str | None = None
 
 
 class OrderDetailResponse(OrderResponse):

@@ -129,6 +129,74 @@ def messenger_events(page_id: str, entry: dict[str, Any]) -> list[Inbound]:
     return found
 
 
+@dataclass(frozen=True)
+class Referral:
+    """A Messenger ``ref`` (an ecomsbd link code) a sender came through."""
+
+    sender_id: str
+    ref: str
+    at: datetime
+
+
+def messenger_referrals(page_id: str, entry: dict[str, Any]) -> list[Referral]:
+    """``messaging_referrals`` (an existing thread) and ``messaging_postbacks``
+    after Get Started (a new thread) that carry a ``ref`` (V5 §3.4 REF_LINK)."""
+    found: list[Referral] = []
+    for event in (entry.get("messaging") or [])[:MAX_PER_DELIVERY]:
+        if not isinstance(event, dict):
+            continue
+        sender = str((event.get("sender") or {}).get("id") or "")
+        recipient = str((event.get("recipient") or {}).get("id") or "")
+        if not sender or sender == page_id or recipient != page_id:
+            continue
+        referral = event.get("referral")
+        postback = event.get("postback")
+        if not isinstance(referral, dict) and isinstance(postback, dict):
+            referral = postback.get("referral")
+        if not isinstance(referral, dict):
+            continue
+        ref = str(referral.get("ref") or "").strip()
+        if not ref or len(ref) > 64:
+            continue
+        found.append(
+            Referral(sender_id=sender[:64], ref=ref, at=_when(event.get("timestamp"), millis=True))
+        )
+    return found
+
+
+async def record_referrals(
+    db: AsyncSession,
+    conn: IntegrationConnection,
+    referrals: list[Referral],
+    *,
+    page_id: str | None = None,
+) -> int:
+    """Store each ``ref`` on the sender identity, only while
+    ``market_messenger_ref_enabled`` is on (``BLOCKED: META_OFFICIAL_PATH_REQUIRED``
+    for the live Page until Meta app review)."""
+    from app.attribution.service import AttributionService
+    from app.common.feature_flags import FeatureFlagService, FlagKey
+    from app.intake import service as intake
+
+    if not referrals or not await FeatureFlagService(db).is_enabled(
+        FlagKey.MARKET_MESSENGER_REF_ENABLED
+    ):
+        return 0
+    page_id = page_id or str(conn.account_key or "")
+    stored = 0
+    for referral in referrals:
+        identity = await intake.identity_for(
+            db,
+            conn,
+            provider="MESSENGER",
+            account_ref=page_id,
+            conversation_key=referral.sender_id,
+        )
+        stored += int(AttributionService.record_ref(identity, referral.ref, referral.at))
+    await db.flush()
+    return stored
+
+
 def whatsapp_events(phone_number_id: str, value: dict[str, Any]) -> list[Inbound]:
     """Customer messages in one WhatsApp ``changes[].value``.
 

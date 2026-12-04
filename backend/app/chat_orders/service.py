@@ -486,6 +486,7 @@ async def rebuild(
         warnings.add("SESSION_FULL")
     if draft.duplicate_of_order_id is not None:
         warnings.add("DUPLICATE_ORDER")
+    await _attribution_evidence(db, draft, identity)
 
     await _match_customer(db, draft, identity, phones, sender_phone)
     if draft.customer_match == "AMBIGUOUS":
@@ -521,6 +522,24 @@ async def rebuild(
     if after == READY_FOR_REVIEW and draft.ready_at is None:
         draft.ready_at = utc_now()
     await db.flush()
+
+
+async def _attribution_evidence(
+    db: AsyncSession, draft: ChatOrderDraft, identity: ChatIdentity
+) -> None:
+    """V5 WP-M3.1: this shop's own active promo codes in the chat (exact tokens,
+    never guessed) and a creator link the sender came through (landing form,
+    or a Messenger ``ref``). Cheap when the shop has no market codes."""
+    from app.attribution.codes import detect_codes
+    from app.attribution.service import active_codes
+
+    codes = await active_codes(db, draft.tenant_id)
+    if codes:
+        hits = detect_codes(await transcript(db, draft), frozenset(codes))
+        draft.promo_code = hits[0][0] if hits else None
+    token = identity.ref_token or ""
+    if identity.ref_at is not None and len(token) == 7:
+        draft.attribution_link_code = token
 
 
 def _present(parsed: ParsedOrder, field: str) -> bool:
@@ -928,6 +947,13 @@ async def confirm(
         )
     )
     await _mark_confirmed(db, draft, order, actor_id)
+    # V5 WP-M3.1: the order's creator, decided in the same transaction.
+    from app.attribution.service import AttributionService
+    from app.core.config import get_settings
+
+    await AttributionService(db, get_settings()).attach_from_draft(
+        draft, order, creator_code=getattr(payload, "creator_code", None)
+    )
     return Confirmed(order=order, duplicates=duplicates, replayed=False)
 
 
@@ -1012,6 +1038,9 @@ def draft_view(
         "id": draft.id,
         "provider": draft.provider,
         "capture_source": draft.capture_source,
+        # V5 WP-M3.1: a creator code found in the chat / typed on the review.
+        "promo_code": draft.promo_code,
+        "attribution_code": draft.attribution_code,
         # The app a device read it in (None for Meta).
         "source_app": identity.account_ref if identity and draft.provider == DEVICE else None,
         "duplicate_of_order_id": draft.duplicate_of_order_id,

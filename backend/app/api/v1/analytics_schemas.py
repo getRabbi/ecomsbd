@@ -105,6 +105,9 @@ class ProfitResponse(BaseModel):
     ad_cost_paisa: int
     write_off_cost_paisa: int
     contribution_profit_paisa: int
+    #: V5: creator commission and platform fee inside the costs (0 without the market).
+    creator_commission_paisa: int = 0
+    market_fee_paisa: int = 0
     unallocated_ad_spend_paisa: int
     fixed_cost_paisa: int
     operating_profit_paisa: int

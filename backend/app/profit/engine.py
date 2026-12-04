@@ -61,6 +61,10 @@ class ProfitInput:
     #: :func:`calculate_profit`.
     discount_paisa: int = 0
 
+    #: V5: commission to a creator and the platform fee on it (EARNED only).
+    creator_commission_paisa: int = 0
+    market_fee_paisa: int = 0
+
     #: How trustworthy the revenue figure is. Settled once a payout has been
     #: matched; the collected amount before that.
     revenue_source: ChargeSource = ChargeSource.SETTLED
@@ -88,11 +92,15 @@ class ProfitResult:
     margin_basis_points: int | None
     quality: ProfitQuality
     missing_inputs: list[str]
+    creator_commission_paisa: int = 0
+    market_fee_paisa: int = 0
 
     @property
     def total_cost_paisa(self) -> int:
         return (
-            self.item_cost_paisa
+            self.creator_commission_paisa
+            + self.market_fee_paisa
+            + self.item_cost_paisa
             + self.delivery_charge_paisa
             + self.cod_fee_paisa
             + self.return_charge_paisa
@@ -187,6 +195,8 @@ def calculate_profit(profit_input: ProfitInput) -> ProfitResult:
 
     cost = (
         profit_input.item_cost_paisa
+        + profit_input.creator_commission_paisa
+        + profit_input.market_fee_paisa
         + profit_input.write_off_cost_paisa
         + sum(totals.values())
         + profit_input.ad_cost_paisa
@@ -211,4 +221,6 @@ def calculate_profit(profit_input: ProfitInput) -> ProfitResult:
         # Deduplicated but order-preserving, so the UI lists them the way the
         # formula reads.
         missing_inputs=list(dict.fromkeys(missing)),
+        creator_commission_paisa=profit_input.creator_commission_paisa,
+        market_fee_paisa=profit_input.market_fee_paisa,
     )

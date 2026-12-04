@@ -46,6 +46,7 @@ from app.api.v1 import (
     market,
     market_admin,
     market_deals,
+    market_earnings,
     market_public,
     messaging,
     messaging_public,
@@ -166,6 +167,10 @@ api_router.include_router(market.shared_router, dependencies=MARKET_KINDS)
 api_router.include_router(market_deals.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(market_deals.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(market_deals.shared_router, dependencies=MARKET_KINDS)
+# Phase M3: attributions, claims, commissions and earnings.
+api_router.include_router(market_earnings.seller_router, dependencies=SELLER_ONLY)
+api_router.include_router(market_earnings.creator_router, dependencies=CREATOR_ONLY)
+api_router.include_router(market_earnings.shared_router, dependencies=MARKET_KINDS)
 api_router.include_router(market_public.router)
 # Platform administration. Authenticated by X-Admin-Token, never by a
 # seller session, and excluded from the public schema.

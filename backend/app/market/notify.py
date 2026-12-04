@@ -31,13 +31,26 @@ from app.market.deal_models import MarketContract, MarketMessage, MarketThread, 
 from app.market.models import MarketListing, SellerMarketSettings
 from app.tenants.models import Tenant
 
-__all__ = ["CONTRACT_EVENTS", "on_contract_changed", "on_message_created", "recipients_for"]
+__all__ = [
+    "CONTRACT_EVENTS",
+    "commission_event",
+    "on_commission_changed",
+    "on_contract_changed",
+    "on_message_created",
+    "recipients_for",
+]
 
 log = get_logger(__name__)
 
 #: Events whose recipient is fixed, whoever acted.
 _TO_SELLER = frozenset(
-    {"APPLICATION_RECEIVED", "SAMPLE_REQUESTED", "TERMS_ACCEPTED", "INVITE_DECLINED"}
+    {
+        "APPLICATION_RECEIVED",
+        "SAMPLE_REQUESTED",
+        "TERMS_ACCEPTED",
+        "INVITE_DECLINED",
+        "CLAIM_SUBMITTED",
+    }
 )
 _TO_CREATOR = frozenset(
     {
@@ -48,6 +61,8 @@ _TO_CREATOR = frozenset(
         "TERMS_UPDATED",
         "TERMS_PENDING",
         "FIRST_CLICK",
+        "CLAIM_APPROVED",
+        "CLAIM_DECLINED",
     }
 )
 #: Events where the side that did not act hears about it (both for SYSTEM).
@@ -168,6 +183,7 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
             "application_id",
             "invite_id",
             "sample_request_id",
+            "claim_id",
             "listing_id",
         ):
             if payload.get(key):
@@ -236,3 +252,118 @@ async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
             "thread_id": str(thread.id),
         },
     )
+
+
+_COMMISSION_WEBHOOKS = {
+    "ATTRIBUTED": "market.order.attributed",
+    "EARNED": "market.commission.earned",
+    "RELEASABLE": "market.commission.released",
+    "VOIDED": "market.commission.voided",
+}
+
+
+def commission_event(from_state: str | None, to_state: str, reason: str) -> str | None:
+    """The name of one commission move for people (``None``: nothing to say)."""
+    if reason.startswith("CLAWBACK"):
+        return "CLAWBACK"
+    if reason == "PARTIAL_ITEMS_UNKNOWN":
+        return "PARTIAL_ITEMS_UNKNOWN"
+    if from_state is None and to_state == "TRACKED":
+        return "ATTRIBUTED"
+    if to_state == "EARNED":
+        return "EARNED"
+    if to_state == "RELEASABLE":
+        return "RELEASABLE"
+    if to_state == "VOID" and from_state is not None:
+        return "VOIDED"
+    return None
+
+
+async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Handler body for ``market.commission.changed``: the creator's earning
+    moments (§3.15, §5.5), the seller's first sale and tasks, public webhooks.
+    Never a customer: the creator hears the deal, the amount and the date."""
+    from app.commissions.models import CommissionState, MarketCommission
+    from app.core.clock import business_date
+
+    payload = event.payload or {}
+    commission = await session.get(MarketCommission, _id(payload.get("commission_id")))
+    if commission is None:
+        return
+    from_state = payload.get("from")
+    to_state = str(payload.get("to") or "")
+    name = commission_event(from_state, to_state, str(payload.get("reason") or ""))
+    if name is None:
+        return
+    contract = await session.get(MarketContract, commission.contract_id)
+    listing = await session.get(MarketListing, contract.listing_id) if contract else None
+    params: dict[str, Any] = {
+        "event": name,
+        "deal": listing.title_en if listing else "",
+        "deal_bn": (listing.title_bn or listing.title_en) if listing else "",
+        "amount_paisa": commission.net_to_creator_paisa
+        if name in ("EARNED", "RELEASABLE")
+        else commission.commission_paisa + commission.bonus_paisa,
+        "date": business_date(at=commission.hold_until).isoformat()
+        if commission.hold_until
+        else "",
+    }
+    if name == "PARTIAL_ITEMS_UNKNOWN":
+        await _notify(
+            commission.seller_tenant_id,
+            kind="MARKET_DEAL_UPDATE",
+            params={**params, "who": await _creator_name(session, commission.creator_tenant_id)},
+            dedupe_key=f"mkt-partial:{commission.id}",
+            entity_type="order",
+            entity_id=commission.order_id,
+            target={"route": "order", "id": str(commission.order_id)},
+        )
+        return
+    await _notify(
+        commission.creator_tenant_id,
+        kind="MARKET_DEAL_UPDATE",
+        params={**params, "who": await _seller_name(session, commission.seller_tenant_id)},
+        dedupe_key=f"mkt-com:{commission.id}:{name}",
+        entity_type="market_commission",
+        entity_id=commission.id,
+        target={"route": "market_studio_earnings", "commission_id": str(commission.id)},
+    )
+    if name == "EARNED":
+        earned = await session.scalar(
+            sa.select(sa.func.count())
+            .select_from(MarketCommission)
+            .where(
+                MarketCommission.contract_id == commission.contract_id,
+                MarketCommission.earned_at.is_not(None),
+                MarketCommission.state != CommissionState.VOID,
+            )
+        )
+        if int(earned or 0) <= 1:
+            await _notify(
+                commission.seller_tenant_id,
+                kind="MARKET_DEAL_UPDATE",
+                params={
+                    **params,
+                    "event": "FIRST_SALE",
+                    "who": await _creator_name(session, commission.creator_tenant_id),
+                },
+                dedupe_key=f"mkt-first-sale:{commission.contract_id}",
+                entity_type="market_contract",
+                entity_id=commission.contract_id,
+                target={"route": "market_seller", "contract_id": str(commission.contract_id)},
+            )
+    topic = _COMMISSION_WEBHOOKS.get(name)
+    if topic is not None:
+        from app.public_api.webhooks import schedule_market_webhook
+
+        await schedule_market_webhook(
+            session,
+            tenant_id=commission.seller_tenant_id,
+            topic=topic,
+            data={
+                "order_id": str(commission.order_id),
+                "contract_id": str(commission.contract_id),
+                "commission_id": str(commission.id),
+            },
+            event_id=event.id,
+        )

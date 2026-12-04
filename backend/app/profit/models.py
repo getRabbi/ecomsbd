@@ -346,6 +346,15 @@ class ProfitSnapshot(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     #: Cost of units written off rather than restored to stock.
     write_off_cost_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
 
+    #: V5 WP-M3.3: commission (+ bonus) owed to a creator for this parcel and
+    #: the platform fee on it, once EARNED (0 when VOID or not attributed).
+    creator_commission_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
+    market_fee_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
+
     #: The bottom line.
     contribution_profit_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
 

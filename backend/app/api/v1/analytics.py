@@ -242,6 +242,8 @@ async def profit(
         ad_cost_paisa=report.ad_cost_paisa,
         write_off_cost_paisa=report.write_off_cost_paisa,
         contribution_profit_paisa=report.contribution_profit_paisa,
+        creator_commission_paisa=report.creator_commission_paisa,
+        market_fee_paisa=report.market_fee_paisa,
         unallocated_ad_spend_paisa=report.unallocated_ad_spend_paisa,
         fixed_cost_paisa=report.fixed_cost_paisa,
         operating_profit_paisa=report.operating_profit_paisa,

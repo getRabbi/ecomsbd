@@ -70,6 +70,8 @@ class ConfirmPayload(BaseModel):
     #: V4 WP2.1: "Confirm & call customer" (``REQUEST``) or "Already confirmed in
     #: chat" (``SELLER_CHAT``). Ignored while ``confirmation_engine_enabled`` is off.
     confirmation: Literal["REQUEST", "SELLER_CHAT"] | None = None
+    #: V5 WP-M3.1: the "Creator code" on the draft review (wins over the chat).
+    creator_code: str | None = Field(default=None, max_length=20)
 
 
 async def _views(db: DbSession, drafts: list[ChatOrderDraft]) -> list[dict[str, Any]]:

@@ -43,7 +43,9 @@ DEVICE_NOTIFICATION = "DEVICE_NOTIFICATION"
 SHARE = "SHARE"
 EXTENSION = "EXTENSION"
 PASTE = "PASTE"
-CAPTURE_SOURCES = (META_WEBHOOK, DEVICE_NOTIFICATION, SHARE, EXTENSION, PASTE)
+#: V5 WP-M3.1: an order placed on ecomsbd.com/o/{listing}?r={link} (spec §3.4).
+MARKET_LANDING = "MARKET_LANDING"
+CAPTURE_SOURCES = (META_WEBHOOK, DEVICE_NOTIFICATION, SHARE, EXTENSION, PASTE, MARKET_LANDING)
 #: Provider of chat rows read on a linked phone, the extension or a paste:
 #: never treated as a Messenger PSID or a WhatsApp number.
 DEVICE = "DEVICE"
@@ -83,6 +85,11 @@ class ChatIdentity(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     customer_link_source: Mapped[str | None] = mapped_column(sa.String(20), nullable=True)
     customer_linked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     last_message_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: V5 WP-M3.1: a creator link this sender came through (a Messenger ``ref``
+    #: or the landing form's ``r=``) and when; a draft inside the window
+    #: inherits it (``REF_LINK`` / ``LANDING``).
+    ref_token: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
+    ref_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
 
 
 class ChatMessage(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
@@ -190,6 +197,13 @@ class ChatOrderDraft(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     confirmed_order_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID, sa.ForeignKey("orders.id"), nullable=True
     )
+    # --- V5 WP-M3.1 attribution evidence (codes are this shop's own only) ----
+    #: The "Creator code" the seller typed on the draft (wins over the text).
+    attribution_code: Mapped[str | None] = mapped_column(sa.String(12), nullable=True)
+    #: The tracking link the order came through (landing form / Messenger ref).
+    attribution_link_code: Mapped[str | None] = mapped_column(sa.String(7), nullable=True)
+    #: The first active promo code of this shop found in the customer's text.
+    promo_code: Mapped[str | None] = mapped_column(sa.String(12), nullable=True)
 
 
 class ChatAttention(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):

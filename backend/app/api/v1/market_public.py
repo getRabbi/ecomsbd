@@ -25,6 +25,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import uuid
 from typing import Annotated, Any, Literal
 
 import sqlalchemy as sa
@@ -41,6 +42,7 @@ from app.core.errors import (
     NotFoundError,
     RateLimitedError,
     ServiceUnavailableError,
+    ValidationError,
 )
 from app.creators.handles import normalize_handle
 from app.creators.models import MarketHandleRedirect
@@ -330,4 +332,161 @@ async def go(
     return result.as_dict()
 
 
-__all__ = ["CACHE_CONTROL", "client_address", "go", "public_guard", "router"]
+class LandingItem(BaseModel):
+    variant_id: uuid.UUID | None = None
+    quantity: int = Field(default=1, ge=1, le=20)
+
+
+class LandingOrderPayload(BaseModel):
+    """The one-screen order form (§5.2 ``/o/{slug}?r={code}``)."""
+
+    listing_slug: str = Field(min_length=3, max_length=80)
+    link_code: str | None = Field(default=None, max_length=16)
+    name: str = Field(min_length=2, max_length=80)
+    phone: str = Field(min_length=10, max_length=20)
+    address: str = Field(min_length=8, max_length=300)
+    district: str = Field(min_length=2, max_length=40)
+    items: list[LandingItem] = Field(default_factory=lambda: [LandingItem()], max_length=5)
+    note: str | None = Field(default=None, max_length=300)
+    #: Honeypot: a person never fills it.
+    hp: str | None = Field(default=None, max_length=200)
+
+
+#: Landing orders per hour per visitor address hash (§7).
+LANDING_RATE_PER_HOUR = 5
+
+
+@router.post("/landing-orders", status_code=201, summary="Place an order from a creator's link")
+async def landing_order(
+    payload: LandingOrderPayload, request: Request, response: Response, settings: SettingsDep
+) -> dict[str, Any]:
+    """Every order source enters Intake (decision M14): the form becomes one
+    ``MARKET_LANDING`` capture in the seller's shop; the chat-order worker makes
+    the draft, the seller reviews and confirms, and the link the shopper came
+    through travels on the sender identity to the draft (``LANDING``)."""
+    from app.attribution.service import MARKET_LANDING_ACCOUNT
+    from app.chat_orders.models import DEVICE, MARKET_LANDING, ChatIdentity
+    from app.common.phone import try_normalize_bd_phone
+    from app.core.context import use_context
+    from app.core.ids import new_id
+    from app.db.session import session_scope, system_session
+    from app.intake.service import CapturedMessage, capture, landing_connection
+    from app.market.deal_models import ContractStatus, MarketContract, MarketTrackingLink
+    from app.market.links import normalize_link_code
+    from app.market.models import ListingStatus, MarketListing
+    from app.orders.parser.districts import DISTRICTS
+    from app.products.models import Product, ProductVariant
+    from app.tenants.models import TenantUser
+    from app.tenants.roles import TenantRole
+
+    response.headers["Cache-Control"] = "no-store"
+    async with system_session("market.landing_order") as db:
+        flags = FeatureFlagService(db)
+        if not await flags.is_enabled(FlagKey.MARKET_PUBLIC_ENABLED) or not await flags.is_enabled(
+            FlagKey.MARKET_LANDING_ORDERS_ENABLED
+        ):
+            raise NotFoundError("Not found")
+        if settings.market_ip_hash_key is None:
+            raise ServiceUnavailableError("The public network is not configured")
+        limited = await RateLimiter().hit(
+            "market_landing",
+            client_hash(settings, request),
+            limit=LANDING_RATE_PER_HOUR,
+            window_seconds=3600,
+        )
+        if not limited.allowed:
+            raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
+        if payload.hp:
+            # A bot filled the hidden field: answer like a success, keep nothing.
+            return {"ok": True}
+        listing = await db.scalar(
+            sa.select(MarketListing).where(
+                MarketListing.slug == payload.listing_slug,
+                MarketListing.status == ListingStatus.ACTIVE,
+            )
+        )
+        if listing is None:
+            raise NotFoundError("Deal not found")
+        phone = try_normalize_bd_phone(payload.phone)
+        if phone is None:
+            raise ValidationError(
+                "A valid Bangladeshi mobile number is required",
+                details={"field": "phone", "reason": "format"},
+                message_bn="সঠিক মোবাইল নম্বর দিন",
+            )
+        if payload.district not in DISTRICTS:
+            raise ValidationError(
+                "Pick a district", details={"field": "district", "reason": "unknown"}
+            )
+        product = await db.get(Product, listing.product_id)
+        allowed = set(listing.variant_ids or [])
+        lines: list[str] = []
+        for item in payload.items:
+            label = ""
+            if item.variant_id is not None:
+                if allowed and str(item.variant_id) not in allowed:
+                    raise ValidationError("Pick a listed option", details={"field": "items"})
+                variant = await db.get(ProductVariant, item.variant_id)
+                if variant is None or variant.product_id != listing.product_id:
+                    raise ValidationError("Pick a listed option", details={"field": "items"})
+                label = f" ({variant.name})"
+            name = product.name if product is not None else listing.title_en
+            lines.append(f"Product: {name}{label} x{item.quantity}")
+        link_code: str | None = None
+        code = normalize_link_code(payload.link_code) if payload.link_code else None
+        if code is not None:
+            found = await db.scalar(
+                sa.select(MarketTrackingLink.code)
+                .join(MarketContract, MarketContract.id == MarketTrackingLink.contract_id)
+                .where(
+                    MarketTrackingLink.code == code,
+                    MarketTrackingLink.disabled_at.is_(None),
+                    MarketContract.listing_id == listing.id,
+                    MarketContract.status == ContractStatus.ACTIVE,
+                )
+            )
+            link_code = found
+        owner = await db.scalar(
+            sa.select(TenantUser.user_id).where(
+                TenantUser.tenant_id == listing.tenant_id,
+                TenantUser.role == str(TenantRole.OWNER),
+                TenantUser.is_active.is_(True),
+            )
+        )
+        tenant_id = listing.tenant_id
+    if owner is None:
+        raise NotFoundError("Deal not found")
+    text = "\n".join(
+        [
+            f"Name: {' '.join(payload.name.split())}",
+            f"Phone: {phone.national}",
+            f"Address: {' '.join(payload.address.split())}, {payload.district}",
+            *lines,
+            *([f"Note: {' '.join(payload.note.split())}"] if payload.note else []),
+        ]
+    )
+    now = utc_now()
+    with use_context(tenant_id=tenant_id):
+        async with session_scope() as db:
+            connection = await landing_connection(db, tenant_id=tenant_id, user_id=owner)
+            result = await capture(
+                db,
+                tenant_id=tenant_id,
+                connection=connection,
+                source=MARKET_LANDING,
+                provider=DEVICE,
+                account_ref=MARKET_LANDING_ACCOUNT,
+                conversation_key=f"landing:{new_id()}",
+                sender_display=" ".join(payload.name.split()),
+                messages=[CapturedMessage(text=text, at=now)],
+            )
+            if link_code is not None and result.identity_id is not None:
+                identity = await db.get(ChatIdentity, result.identity_id)
+                if identity is not None:
+                    # The click that brought the shopper here: the draft inherits it.
+                    identity.ref_token = link_code
+                    identity.ref_at = now
+    return {"ok": True}
+
+
+__all__ = ["CACHE_CONTROL", "client_address", "go", "landing_order", "public_guard", "router"]
