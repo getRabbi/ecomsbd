@@ -47,6 +47,7 @@ from app.api.v1 import (
     market_admin,
     market_deals,
     market_earnings,
+    market_money,
     market_public,
     messaging,
     messaging_public,
@@ -54,6 +55,7 @@ from app.api.v1 import (
     network,
     order_sources,
     orders,
+    payment_rail_webhooks,
     payouts,
     procurement,
     products,
@@ -171,6 +173,11 @@ api_router.include_router(market_deals.shared_router, dependencies=MARKET_KINDS)
 api_router.include_router(market_earnings.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(market_earnings.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(market_earnings.shared_router, dependencies=MARKET_KINDS)
+# Phase M4: statements, fee invoices, wallet, payouts, disputes; the rail webhook.
+api_router.include_router(market_money.seller_router, dependencies=SELLER_ONLY)
+api_router.include_router(market_money.creator_router, dependencies=CREATOR_ONLY)
+api_router.include_router(market_money.shared_router, dependencies=MARKET_KINDS)
+api_router.include_router(payment_rail_webhooks.router)
 api_router.include_router(market_public.router)
 # Platform administration. Authenticated by X-Admin-Token, never by a
 # seller session, and excluded from the public schema.

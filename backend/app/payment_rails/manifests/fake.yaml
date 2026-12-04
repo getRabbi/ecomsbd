@@ -1,0 +1,47 @@
+# Fake payment rail — the local/test double (V5 WP-M4.3)
+#
+# Not a provider: app/payment_rails/fake.py implements every capability in memory,
+# with failure injection, so the ESCROW flows can be tested end to end. Refused
+# outside local/test (PAYMENT_RAIL=fake). A real partner gets its own manifest only
+# with docs/providers/payment_rails/<partner>/CONTRACT.md:
+# BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED.
+
+rail: fake
+display_name: Fake rail (tests)
+documentation_source: app/payment_rails/fake.py
+documentation_version: "2026-12-06"
+
+capabilities:
+  deposit:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "FakeRail.create_deposit (in memory)"
+  hold:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "Reserves are ledger-only: the rail holds the pooled balance"
+  release:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "Releases are ledger-only moves between wallets"
+  refund:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "FakeRail.refund"
+  payout:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "FakeRail.payout"
+  statement:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "FakeRail.statement (succeeded operations of the day)"
+  webhook_signature:
+    state: true
+    detail: "hmac_sha256 hex of '{t}.{body}', X-Rail-Signature: t=<unix>,v1=<hex>, key = PAYMENT_RAIL_WEBHOOK_SECRET"
+    verified_at: 2026-12-06
+    evidence: "app/payment_rails/webhooks.py"
+  kyc:
+    state: true
+    verified_at: 2026-12-06
+    evidence: "FakeRail.kyc_status (VERIFIED unless a test says otherwise)"

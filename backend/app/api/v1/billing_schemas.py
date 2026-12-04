@@ -254,6 +254,9 @@ class ManualPaymentSubmitPayload(BaseModel):
 class ManualPaymentSubmissionResponse(BaseModel):
     id: uuid.UUID
     plan: str
+    #: ``PLAN`` or ``MARKET_FEE`` (V5 WP-M4.2: a marketplace fee invoice).
+    purpose: str = "PLAN"
+    market_fee_invoice_id: uuid.UUID | None = None
     months: int
     amount: MoneyAmount
     method: str

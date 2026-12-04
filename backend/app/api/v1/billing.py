@@ -602,6 +602,8 @@ def manual_payment_response(row: BillingPaymentSubmission) -> ManualPaymentSubmi
     return ManualPaymentSubmissionResponse(
         id=row.id,
         plan=row.plan_code,
+        purpose=row.purpose,
+        market_fee_invoice_id=row.market_fee_invoice_id,
         months=row.months,
         amount=MoneyAmount(amount_paisa=row.amount_paisa),
         method=row.method,

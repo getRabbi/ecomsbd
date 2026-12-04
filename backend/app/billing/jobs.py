@@ -41,6 +41,9 @@ async def _on_manual_payment_reviewed(_session: AsyncSession, event: OutboxEvent
                 extra={"submission_id": str(submission_id), "tenant_id": str(event.tenant_id)},
             )
             return
+        if row.purpose == "MARKET_FEE" and row.state == ManualPaymentState.APPROVED:
+            # V5 WP-M4.2: the fee invoice's own FEE_PAID notice tells the seller.
+            return
         params = {
             "state": row.state,
             "plan": row.plan_code,

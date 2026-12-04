@@ -43,6 +43,7 @@ from app.couriers.jobs import (
 from app.couriers.live_verification import record_courier_live_verifications
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
+from app.disputes.service import market_disputes_sla
 from app.forecasting.jobs import snapshot_demand_forecasts
 from app.imports.jobs import commit_import_job, sweep_stuck_imports
 from app.intake.jobs import scan_device_health
@@ -53,6 +54,10 @@ from app.integrations.jobs import (
     sync_inventories,
 )
 from app.market.jobs import market_projection_sync, market_retention_prune
+from app.market_ledger.escrow import market_ledger_recon
+from app.market_ledger.fees import market_fee_invoices_monthly
+from app.market_ledger.service import market_ledger_invariants
+from app.market_ledger.statements import market_statements_daily, market_statements_weekly
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
@@ -259,6 +264,18 @@ class WorkerSettings:
         cron(market_hold_estimator, weekday="sat", hour={22}, minute=15),
         # Review scores and RETURN_ANOMALY on new EARNED commissions, hourly.
         cron(market_integrity_scan, minute={41}),
+        # V5 WP-M4.2: DIRECT weekly statements, Friday 10:00 Dhaka (spec §8).
+        cron(market_statements_weekly, weekday="fri", hour={4}, minute=0),
+        # Overdue marking, 7-day auto-confirm, fee invoices past due: 10:30 Dhaka.
+        cron(market_statements_daily, hour={4}, minute=30),
+        # Last month's platform fee invoices: the 1st, 10:15 Dhaka.
+        cron(market_fee_invoices_monthly, day={1}, hour={4}, minute=15),
+        # V5 WP-M4.1: every entry balanced, no account below zero, 04:30 Dhaka.
+        cron(market_ledger_invariants, hour={22}, minute=30),
+        # V5 WP-M4.3: rail statement vs ledger (ESCROW only), 06:00 Dhaka.
+        cron(market_ledger_recon, hour={0}, minute=0),
+        # V5 WP-M4.4: disputes past their 72 h response window go to mediation.
+        cron(market_disputes_sla, minute={53}),
     ]
 
     on_startup = startup

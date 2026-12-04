@@ -509,9 +509,24 @@ class ListingService:
         ):
             raise _invalid("terms", "required", "Set the deal terms first", "আগে ডিলের শর্ত দিন")
         await self._require_room(tenant_id, exclude=listing.id)
+        await self._require_wallet(tenant_id)
         await self._moderate(listing)
         await self._changed(listing)
         return listing
+
+    async def _require_wallet(self, tenant_id: uuid.UUID) -> None:
+        """WP-M4.3: in ESCROW a listing needs ``MARKET_MIN_WALLET_TO_PUBLISH_PAISA``."""
+        from app.market_ledger.escrow import EscrowService
+
+        if await EscrowService(self._db, self._settings).publish_problem(tenant_id):
+            raise ConflictError(
+                "Add money to your creator wallet before publishing",
+                details={
+                    "reason": "wallet_low",
+                    "min_wallet_paisa": self._settings.market_min_wallet_to_publish_paisa,
+                },
+                message_bn="ডিল প্রকাশের আগে ক্রিয়েটর ওয়ালেটে টাকা যোগ করুন",
+            )
 
     async def _require_room(self, tenant_id: uuid.UUID, *, exclude: uuid.UUID) -> None:
         count = int(

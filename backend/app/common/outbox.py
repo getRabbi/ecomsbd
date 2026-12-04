@@ -174,6 +174,13 @@ class OutboxTopic(StrEnum):
     #: seller's outbox). Notifications for both sides, the seller's public
     #: webhooks. Handled in app.market.jobs.
     MARKET_COMMISSION_CHANGED = "market.commission.changed"
+    #: WP-M4.2/M4.3: a money moment (payload ``event``): a statement issued,
+    #: marked paid, settled or overdue; a fee invoice issued, overdue or paid;
+    #: a deposit, a funding shortfall, a payout. Handled in app.market.jobs.
+    MARKET_STATEMENT_CHANGED = "market.statement.changed"
+    #: WP-M4.4: a dispute opened, answered, escalated, resolved or withdrawn
+    #: (the seller's outbox). Handled in app.market.jobs.
+    MARKET_DISPUTE_CHANGED = "market.dispute.changed"
 
 
 class OutboxEvent(Base):

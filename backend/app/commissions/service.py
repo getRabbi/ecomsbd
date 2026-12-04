@@ -15,6 +15,14 @@ right, and an attribution made after the parcel moved catches up at once.
 | EARNED/RELEASABLE | return after delivery, before release | VOID ``POST_DELIVERY_RETURN`` |
 | EARNED | hold over, not frozen, no integrity hold | RELEASABLE (release job) |
 | released or later | return after release | unchanged + a CLAWBACK adjustment |
+| RELEASABLE | DIRECT: weekly statement (WP-M4.2) | STATEMENTED → SETTLED |
+| RELEASABLE | ESCROW: release journal (WP-M4.3) | RELEASED → PAID_OUT |
+
+Money (WP-M4): the release job fixes each commission's settlement mode when it
+becomes RELEASABLE (§3.9: a mode switch affects later releases only). In ESCROW
+the expected cost is reserved at PENDING, given back on VOID, and released at
+RELEASABLE; clawbacks and dispute adjustments are applied to the ledger at once.
+In DIRECT they stay OPEN until the next weekly statement takes them off.
 
 Every move is a ``market_commission_transitions`` row with a unique business
 key (a replay inserts nothing) and bumps ``version`` under a row lock. Amounts
@@ -123,18 +131,22 @@ async def parcel_commission_cost(db: AsyncSession, consignment_id: uuid.UUID) ->
         return 0, 0
     commission = sum(int(r[0]) + int(r[1]) for r in rows)
     fee = sum(int(r[2]) for r in rows)
-    clawed = (
+    adjusted = (
         await db.execute(
             sa.select(
+                MarketCommissionAdjustment.direction,
                 sa.func.coalesce(sa.func.sum(MarketCommissionAdjustment.amount_paisa), 0),
                 sa.func.coalesce(sa.func.sum(MarketCommissionAdjustment.fee_paisa), 0),
-            ).where(
-                MarketCommissionAdjustment.commission_id.in_([r[3] for r in rows]),
-                MarketCommissionAdjustment.direction == AdjustmentDirection.DEBIT_CREATOR,
             )
+            .where(MarketCommissionAdjustment.commission_id.in_([r[3] for r in rows]))
+            .group_by(MarketCommissionAdjustment.direction)
         )
-    ).one()
-    return max(0, commission - int(clawed[0])), max(0, fee - int(clawed[1]))
+    ).all()
+    for direction, amount, adjusted_fee in adjusted:
+        sign = -1 if direction == AdjustmentDirection.DEBIT_CREATOR else 1
+        commission += sign * int(amount)
+        fee += sign * int(adjusted_fee)
+    return max(0, commission), max(0, fee)
 
 
 async def fee_bps_for(db: AsyncSession, settings: Settings, seller_tenant_id: uuid.UUID) -> int:
@@ -560,8 +572,38 @@ class CommissionService:
             )
         )
         await self._db.flush()
+        await self._money(commission, to_state)
         await self._event(commission, from_state, to_state, reason)
         return True
+
+    async def move(
+        self,
+        commission: MarketCommission,
+        from_state: CommissionState,
+        to_state: CommissionState,
+        reason: str,
+        *,
+        key: str,
+    ) -> bool:
+        """A money-side move (statements, ESCROW release, payouts, disputes)."""
+        return await self._transition(commission, from_state, to_state, reason, key=key)
+
+    async def _money(self, commission: MarketCommission, to_state: CommissionState) -> None:
+        """ESCROW: reserve the estimate at PENDING and top it up to the actual
+        cost at EARNED (a shortfall stays marked); give it back on VOID (WP-M4.3)."""
+        if to_state == CommissionState.VOID and commission.reserved_paisa > 0:
+            from app.market_ledger.escrow import EscrowService
+
+            await EscrowService(self._db, self._settings, actor=self._actor).unreserve(commission)
+        elif to_state in (CommissionState.PENDING, CommissionState.EARNED):
+            from app.market_ledger.models import SettlementMode
+            from app.market_ledger.modes import settlement_mode_for
+
+            mode = await settlement_mode_for(self._db, self._settings, commission.seller_tenant_id)
+            if mode == SettlementMode.ESCROW:
+                from app.market_ledger.escrow import EscrowService
+
+                await EscrowService(self._db, self._settings, actor=self._actor).reserve(commission)
 
     async def _void(self, commission: MarketCommission, reason: str) -> None:
         state = CommissionState(commission.state)
@@ -599,8 +641,69 @@ class CommissionService:
         )
         self._db.add(row)
         await self._db.flush()
+        await self._apply_now(row, commission)
         state = CommissionState(commission.state)
         await self._event(commission, state, state, f"CLAWBACK:{reason}")
+        return row
+
+    async def _apply_now(
+        self, adjustment: MarketCommissionAdjustment, commission: MarketCommission
+    ) -> None:
+        """ESCROW: post it now. DIRECT: the next weekly statement applies it."""
+        from app.market_ledger.models import SettlementMode
+
+        if commission.settlement_mode == SettlementMode.ESCROW:
+            from app.market_ledger.escrow import EscrowService
+
+            await EscrowService(self._db, self._settings, actor=self._actor).apply_adjustment(
+                adjustment, commission
+            )
+
+    async def adjust(
+        self,
+        commission: MarketCommission,
+        *,
+        direction: AdjustmentDirection,
+        amount_paisa: int,
+        reason: str,
+        dispute_id: uuid.UUID,
+    ) -> MarketCommissionAdjustment | None:
+        """A dispute outcome in money (§3.11): a new adjustment row, never an
+        edit of the commission (invariant 4). No platform fee on it."""
+        if amount_paisa <= 0:
+            return None
+        key = f"mkt-adj:{commission.id}:DISPUTE:{dispute_id}"[:200]
+        if (
+            await self._db.scalar(
+                sa.select(MarketCommissionAdjustment.id).where(
+                    MarketCommissionAdjustment.business_key == key
+                )
+            )
+            is not None
+        ):
+            return None
+        row = MarketCommissionAdjustment(
+            seller_tenant_id=commission.seller_tenant_id,
+            creator_tenant_id=commission.creator_tenant_id,
+            commission_id=commission.id,
+            kind="DISPUTE",
+            direction=direction,
+            amount_paisa=amount_paisa,
+            fee_paisa=0,
+            state="OPEN",
+            reason_code=reason[:40],
+            business_key=key,
+            dispute_id=dispute_id,
+        )
+        self._db.add(row)
+        await self._db.flush()
+        await self._apply_now(row, commission)
+        if commission.consignment_id is not None:
+            parcel = await self._db.get(Consignment, commission.consignment_id)
+            if parcel is not None:
+                await self._profit(parcel)
+        state = CommissionState(commission.state)
+        await self._event(commission, state, state, f"ADJUSTED:{reason}")
         return row
 
     async def _event(
@@ -656,17 +759,49 @@ class CommissionService:
                 .with_for_update(skip_locked=True)
             )
         ).all()
+        from app.market_ledger.escrow import EscrowService
+        from app.market_ledger.models import SettlementMode
+        from app.market_ledger.modes import settlement_mode_for
+
+        escrow = EscrowService(self._db, self._settings, actor=self._actor)
+        modes: dict[uuid.UUID, SettlementMode] = {}
         moved = 0
         for commission in rows:
-            moved += int(
-                await self._transition(
-                    commission,
-                    CommissionState.EARNED,
-                    CommissionState.RELEASABLE,
-                    "HOLD_ENDED",
-                    key="hold",
-                )
+            seller = commission.seller_tenant_id
+            if seller not in modes:
+                modes[seller] = await settlement_mode_for(self._db, self._settings, seller)
+            commission.settlement_mode = str(modes[seller])
+            changed = await self._transition(
+                commission,
+                CommissionState.EARNED,
+                CommissionState.RELEASABLE,
+                "HOLD_ENDED",
+                key="hold",
             )
+            moved += int(changed)
+            if not changed:
+                continue
+            if modes[seller] == SettlementMode.ESCROW:
+                await escrow.release(commission)
+            elif commission.reserved_paisa > 0:
+                await escrow.unreserve(commission)
+        # ESCROW releases that waited for the seller's money, retried each run.
+        waiting = (
+            await self._db.scalars(
+                sa.select(MarketCommission)
+                .where(
+                    MarketCommission.state == CommissionState.RELEASABLE,
+                    MarketCommission.settlement_mode == SettlementMode.ESCROW,
+                    MarketCommission.frozen.is_(False),
+                    MarketCommission.integrity_hold.is_(False),
+                )
+                .order_by(MarketCommission.releasable_at)
+                .limit(limit)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        for commission in waiting:
+            await escrow.release(commission)
         return moved
 
     async def clear_integrity(self, commission_id: uuid.UUID) -> MarketCommission:

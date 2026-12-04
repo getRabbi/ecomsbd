@@ -218,6 +218,9 @@ class ManualPaymentReviewResponse(BaseModel):
     id: uuid.UUID
     tenant_id: uuid.UUID
     plan_code: str
+    #: ``PLAN`` or ``MARKET_FEE`` (V5 WP-M4.2: approving pays a fee invoice).
+    purpose: str = "PLAN"
+    market_fee_invoice_id: uuid.UUID | None = None
     months: int
     amount_paisa: int
     method: str

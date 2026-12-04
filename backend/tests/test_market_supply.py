@@ -63,7 +63,12 @@ _GLOBAL = (
 @pytest_asyncio.fixture
 async def market_flags(settings, monkeypatch) -> AsyncIterator[None]:
     """Creator sign-up, the public network and AI on, globally; an IP key set."""
-    monkeypatch.setattr(settings, "market_ip_hash_key", SecretStr("k" * 40))
+    from app.core.config import get_settings
+
+    # The API reads get_settings(), a new object once any earlier test reset
+    # the settings cache (admin and payment fixtures do): patch both.
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_ip_hash_key", SecretStr("k" * 40))
 
     async def _remove() -> None:
         async with system_session("test cleanup: market flags") as db:

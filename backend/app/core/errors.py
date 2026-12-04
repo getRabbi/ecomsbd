@@ -181,6 +181,24 @@ class ErrorCode(StrEnum):
     MARKET_CONTRACT_EXISTS = "MARKET_CONTRACT_EXISTS"
     #: The offer was already accepted, declined, countered or replaced.
     MARKET_OFFER_CLOSED = "MARKET_OFFER_CLOSED"
+    #: WP-M4.1: a market journal entry did not balance (a bug; never posted).
+    MARKET_LEDGER_UNBALANCED = "MARKET_LEDGER_UNBALANCED"
+    #: WP-M4.1: a ledger business key was posted before with other lines.
+    MARKET_LEDGER_KEY_REUSED = "MARKET_LEDGER_KEY_REUSED"
+    #: WP-M4.2: the statement or fee invoice is not in a state for this action.
+    MARKET_STATEMENT_STATE = "MARKET_STATEMENT_STATE"
+    #: WP-M4.3: ESCROW is off or no payment rail is configured.
+    MARKET_RAIL_UNAVAILABLE = "MARKET_RAIL_UNAVAILABLE"
+    #: WP-M4.3: a withdrawal below ``MARKET_MIN_PAYOUT_PAISA``.
+    MARKET_PAYOUT_BELOW_MINIMUM = "MARKET_PAYOUT_BELOW_MINIMUM"
+    #: WP-M4.3: more than the available balance (or wallet).
+    MARKET_INSUFFICIENT_BALANCE = "MARKET_INSUFFICIENT_BALANCE"
+    #: WP-M4.3: the rail needs the creator's KYC before a payout.
+    MARKET_KYC_REQUIRED = "MARKET_KYC_REQUIRED"
+    #: WP-M4.3/M4.5: set where you receive money first.
+    MARKET_RECEIVE_METHOD_REQUIRED = "MARKET_RECEIVE_METHOD_REQUIRED"
+    #: WP-M4.4: 3 disputes opened in 30 days without a support override.
+    MARKET_DISPUTE_LIMIT = "MARKET_DISPUTE_LIMIT"
     #: The discovery engine cannot answer right now; safe to retry.
     DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
 
@@ -570,6 +588,60 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         409,
         "এই অফারটি আর খোলা নেই।",
         "This offer is no longer open.",
+        False,
+    ),
+    ErrorCode.MARKET_LEDGER_UNBALANCED: (
+        500,
+        "হিসাবে একটি সমস্যা হয়েছে। আমাদের টিমকে জানানো হয়েছে।",
+        "A bookkeeping problem stopped this. Our team has been told.",
+        False,
+    ),
+    ErrorCode.MARKET_LEDGER_KEY_REUSED: (
+        409,
+        "এই লেনদেনটি আগে অন্যভাবে লেখা হয়েছে।",
+        "This transaction was already recorded differently.",
+        False,
+    ),
+    ErrorCode.MARKET_STATEMENT_STATE: (
+        409,
+        "এই স্টেটমেন্টে এখন এই কাজটি করা যাবে না।",
+        "This statement is not in a state for that right now.",
+        False,
+    ),
+    ErrorCode.MARKET_RAIL_UNAVAILABLE: (
+        503,
+        "ওয়ালেট পেমেন্ট এখনো চালু হয়নি।",
+        "Wallet payments are not available yet.",
+        False,
+    ),
+    ErrorCode.MARKET_PAYOUT_BELOW_MINIMUM: (
+        422,
+        "উত্তোলনের জন্য সর্বনিম্ন টাকার চেয়ে কম।",
+        "This is below the minimum withdrawal.",
+        False,
+    ),
+    ErrorCode.MARKET_INSUFFICIENT_BALANCE: (
+        409,
+        "ব্যালেন্সে এত টাকা নেই।",
+        "The balance is not enough for this.",
+        False,
+    ),
+    ErrorCode.MARKET_KYC_REQUIRED: (
+        409,
+        "টাকা তোলার আগে পরিচয় যাচাই (KYC) শেষ করুন।",
+        "Finish identity verification (KYC) before withdrawing.",
+        False,
+    ),
+    ErrorCode.MARKET_RECEIVE_METHOD_REQUIRED: (
+        409,
+        "আগে টাকা নেওয়ার নম্বর বা অ্যাকাউন্ট দিন।",
+        "Add where you receive money first.",
+        False,
+    ),
+    ErrorCode.MARKET_DISPUTE_LIMIT: (
+        429,
+        "৩০ দিনে ৩টির বেশি অভিযোগ করা যায় না। দরকার হলে সাপোর্টে যোগাযোগ করুন।",
+        "You can open at most 3 disputes in 30 days. Contact support if you need more.",
         False,
     ),
     ErrorCode.DISCOVERY_UNAVAILABLE: (

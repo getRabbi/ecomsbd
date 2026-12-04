@@ -494,3 +494,9 @@ class BillingPaymentSubmission(Base, TenantOwned, PrimaryKeyMixin, TimestampMixi
     #: Absolute end of the paid period, fixed at approval.
     period_end: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     subscription_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: V5 WP-M4.2: ``PLAN`` (a plan for ``months``) or ``MARKET_FEE`` (one
+    #: monthly marketplace fee invoice; ``plan_code`` ``market_fee``, 1 month).
+    purpose: Mapped[str] = mapped_column(
+        sa.String(16), nullable=False, default="PLAN", server_default="PLAN"
+    )
+    market_fee_invoice_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)

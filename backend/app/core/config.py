@@ -756,6 +756,14 @@ class Settings(BaseSettings):
     #: REQUIRED WHEN ``market_embeddings_enabled`` (both or neither).
     cloudflare_account_id: str | None = None
     cloudflare_ai_api_token: SecretStr | None = None
+    #: V5 WP-M4.3: the ESCROW payment rail. ``none`` until a partner is signed
+    #: (``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``); ``fake`` is the local/test
+    #: double and is refused outside local/test.
+    payment_rail: str = "none"
+    #: REQUIRED WHEN a rail is set: the rail webhook's shared secret (HMAC) and
+    #: the path token. The webhook refuses everything while either is missing.
+    payment_rail_webhook_secret: SecretStr | None = None
+    payment_rail_webhook_token: SecretStr | None = None
     #: Workers AI neurons a day for embeddings (free allocation 10,000; §1.7).
     market_embed_daily_neuron_budget: int = Field(default=8000, ge=0, le=10_000)
     discovery_neg_sample_rate: float = Field(default=0.05, gt=0, le=1)
@@ -955,6 +963,17 @@ class Settings(BaseSettings):
         normalized = value.strip().upper()
         if normalized not in {"TAB", "MORE"}:
             raise ValueError("MARKET_SELLER_TAB must be TAB or MORE")
+        return normalized
+
+    @field_validator("payment_rail")
+    @classmethod
+    def _validate_payment_rail(cls, value: str) -> str:
+        normalized = value.strip().lower() or "none"
+        if normalized not in {"none", "fake"}:
+            raise ValueError(
+                "PAYMENT_RAIL must be none or fake until a partner contract exists "
+                "(docs/providers/payment_rails/<partner>/CONTRACT.md)"
+            )
         return normalized
 
     @field_validator("embeddings_provider")
@@ -1303,6 +1322,8 @@ class Settings(BaseSettings):
         if self.app_env.is_deployed:
             if self.embeddings_provider == "fake":
                 problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")
+            if self.payment_rail == "fake":
+                problems.append("PAYMENT_RAIL=fake is forbidden outside local/test")
             for name, secret in (
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),

@@ -834,7 +834,10 @@ async def test_chat_code_and_landing_form_reach_the_draft(
     assert line.json()["attribution"]["code"] == promo
 
     # The landing form: Intake capture → draft carrying the link → LANDING.
-    monkeypatch.setattr(settings, "market_link_hmac_key", SecretStr("l" * 40))
+    from app.core.config import get_settings
+
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_link_hmac_key", SecretStr("l" * 40))
     async with system_session("test: landing flag") as sdb:
         await sdb.execute(
             sa.delete(FeatureFlag).where(
