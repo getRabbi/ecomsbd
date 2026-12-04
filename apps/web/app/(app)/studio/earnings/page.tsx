@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { MonthlyBars } from '@/components/market/MonthlyBars';
+import { BalanceCard, ReceiveMethodCard, StatementsCard } from '@/components/market/MoneyViews';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -15,6 +17,7 @@ import {
   type ContractView,
   type EarningsSummary,
 } from '@/lib/market-deals';
+import type { MoneySummary } from '@/lib/market-money';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -36,11 +39,15 @@ const TONE: Record<string, 'good' | 'warn' | 'bad' | 'neutral'> = {
  * with a countdown to release and a "why?" for each figure. Orders show what
  * §3.13 allows: number, date, district, items, revenue, parcel status. Never the
  * customer. Claims ask the seller to count an order the creator brought.
+ * WP-M4.5: where the creator receives money, the sellers' weekly statements
+ * (Received / Not received), the ESCROW balance and withdrawal, and a dispute
+ * on every commission.
  */
 export default function StudioEarningsPage() {
   const { t, locale } = useSession();
   const summary = useApi<EarningsSummary>('/market/earnings/summary');
   const orders = useApi<{ items: AttributedOrder[] }>('/market/attributions');
+  const moneySide = useApi<MoneySummary>('/market/money/summary');
   const [open, setOpen] = useState<string | null>(null);
   const money = (paisa: number) => formatPaisa(paisa, { locale });
 
@@ -81,6 +88,20 @@ export default function StudioEarningsPage() {
             </ul>
           </Card>
         ) : null}
+        {moneySide.data?.balance && moneySide.data.settlement_mode === 'ESCROW' ? (
+          <BalanceCard balance={moneySide.data.balance} onChanged={moneySide.reload} />
+        ) : null}
+        {moneySide.data ? (
+          <ReceiveMethodCard current={moneySide.data.receive_method} onSaved={moneySide.reload} />
+        ) : null}
+        {moneySide.data ? (
+          <StatementsCard side="creator" disputesEnabled={moneySide.data.disputes_enabled} />
+        ) : null}
+        <p>
+          <Link className="btn btn--ghost btn--sm" href="/studio/disputes">
+            {t('money.disputes')}
+          </Link>
+        </p>
         {summary.data ? (
           <Card title={t('earn.monthly')}>
             <MonthlyBars months={summary.data.months} locale={locale} caption={t('earn.monthly')} />
@@ -105,6 +126,11 @@ export default function StudioEarningsPage() {
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(open === order.id ? null : order.id)}>
                   {t('earn.why')}
                 </button>
+                {moneySide.data?.disputes_enabled && order.commissions[0] ? (
+                  <Link className="btn btn--ghost btn--sm" href={`/studio/disputes?commission=${order.commissions[0].id}`}>
+                    {t('dispute.openShort')}
+                  </Link>
+                ) : null}
               </div>
               {open === order.id ? (
                 <ul className="card__hint">

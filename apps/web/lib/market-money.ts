@@ -1,0 +1,412 @@
+/**
+ * V5 Phase M4 in the workstation: weekly statements (DIRECT), fee invoices,
+ * the ESCROW wallet and withdrawals, the creator's receive method and
+ * disputes (mirrors `backend/app/api/v1/market_money.py`).
+ *
+ * A seller sees a creator's receive number only on that seller's own unpaid
+ * statement (`pay_to`, §3.13); a creator never sees the seller's platform fee.
+ */
+
+export type StatementState = 'OPEN' | 'PAID_MARKED' | 'SETTLED' | 'OVERDUE' | 'DISPUTED';
+
+export interface StatementView {
+  id: string;
+  period_start: string;
+  period_end: string;
+  commission_count: number;
+  gross_paisa: number;
+  credit_paisa: number;
+  clawback_paisa: number;
+  amount_paisa: number;
+  tds_paisa: number;
+  state: StatementState;
+  trx_ref: string | null;
+  marked_at: string | null;
+  confirmed_at: string | null;
+  settled_reason: string | null;
+  due_at: string;
+  counterpart?: string;
+  /** Seller only. */
+  fee_paisa?: number;
+  fee_credit_paisa?: number;
+}
+
+export interface StatementDetail extends StatementView {
+  commissions: { id: string; order_number: string | null; net_to_creator_paisa: number; state: string; fee_paisa?: number }[];
+  /** Seller only, while unpaid: where to send the money. */
+  pay_to?: Record<string, string> | null;
+  open_dispute_id: string | null;
+}
+
+export interface FeeInvoice {
+  id: string;
+  month: string;
+  fees_paisa: number;
+  credits_paisa: number;
+  amount_paisa: number;
+  state: 'OPEN' | 'SUBMITTED' | 'PAID';
+  issued_at: string;
+  due_at: string;
+  paid_at: string | null;
+}
+
+export interface ReceiveMethod {
+  set: boolean;
+  kind: 'BKASH' | 'NAGAD' | 'BANK' | null;
+  masked: string | null;
+}
+
+export interface CreatorBalance {
+  available_paisa: number;
+  payout_pending_paisa: number;
+  owed_paisa: number;
+  min_payout_paisa: number;
+}
+
+export interface SellerWallet {
+  wallet_paisa: number;
+  reserved_paisa: number;
+  funding_needed_paisa: number;
+  min_wallet_to_publish_paisa: number;
+}
+
+export interface MoneySummary {
+  statements: Partial<Record<StatementState, { count: number; amount_paisa: number }>>;
+  settlement_mode: 'DIRECT' | 'ESCROW';
+  disputes_enabled: boolean;
+  escrow_enabled: boolean;
+  statement_due_days: number;
+  /** Creator. */
+  balance?: CreatorBalance;
+  receive_method?: ReceiveMethod;
+  /** Seller. */
+  wallet?: SellerWallet;
+  fee_invoices_open?: { count: number; amount_paisa: number };
+  overdue?: boolean;
+}
+
+export interface RailOperation {
+  id: string;
+  kind: 'DEPOSIT' | 'PAYOUT' | 'REFUND';
+  status: 'REQUESTED' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED';
+  amount_paisa: number;
+  redirect_url: string | null;
+  failure_reason: string | null;
+  created_at: string;
+}
+
+export type DisputeKind = 'ATTRIBUTION' | 'COMMISSION_AMOUNT' | 'NON_PAYMENT' | 'CONTENT_BREACH' | 'FRAUD';
+export type DisputeState = 'OPEN' | 'RESPONDED' | 'IN_MEDIATION' | 'RESOLVED' | 'WITHDRAWN';
+
+export interface DisputeEvent {
+  id: string;
+  kind: string;
+  actor_side: string;
+  mine: boolean;
+  body: string | null;
+  images: string[];
+  created_at: string;
+}
+
+export interface DisputeView {
+  id: string;
+  kind: DisputeKind;
+  state: DisputeState;
+  outcome: 'UPHELD' | 'REJECTED' | 'PARTIAL' | null;
+  opened_by_side: 'SELLER' | 'CREATOR';
+  mine: boolean;
+  commission_id: string | null;
+  statement_id: string | null;
+  contract_id: string | null;
+  summary: string;
+  respond_by: string;
+  resolution_note: string | null;
+  adjustment_direction: string | null;
+  adjustment_paisa: number;
+  created_at: string;
+  events?: DisputeEvent[];
+}
+
+/** What a dispute can be about, by who opens it (NON_PAYMENT is the creator's "Not received"). */
+export const DISPUTE_KINDS: Record<'commission' | 'contract', DisputeKind[]> = {
+  commission: ['ATTRIBUTION', 'COMMISSION_AMOUNT'],
+  contract: ['CONTENT_BREACH', 'FRAUD'],
+};
+
+/** The seller still has to pay these. */
+export function canMarkPaid(state: StatementState): boolean {
+  return state === 'OPEN' || state === 'OVERDUE';
+}
+
+/** The creator can say Received / Not received. */
+export function canConfirm(state: StatementState): boolean {
+  return state === 'OPEN' || state === 'OVERDUE' || state === 'PAID_MARKED';
+}
+
+export function statementTone(state: StatementState): 'good' | 'warn' | 'bad' | 'neutral' {
+  if (state === 'SETTLED') return 'good';
+  if (state === 'OVERDUE') return 'bad';
+  if (state === 'DISPUTED') return 'warn';
+  return state === 'PAID_MARKED' ? 'neutral' : 'warn';
+}
+
+export function disputeOpen(state: DisputeState): boolean {
+  return state === 'OPEN' || state === 'RESPONDED' || state === 'IN_MEDIATION';
+}
+
+/** One idempotency key per money action (deposits, refunds, withdrawals). */
+export function requestKey(prefix: string, random: () => number = Math.random): string {
+  const part = () => Math.floor(random() * 0xffffffff).toString(16).padStart(8, '0');
+  return `${prefix}-${part()}${part()}`;
+}
+
+/** Taka typed by a person → paisa (whole paisa; `null` when not a positive amount). */
+export function takaToPaisa(raw: string): number | null {
+  const digits = raw.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[,\s৳]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(digits)) return null;
+  const paisa = Math.round(Number(digits) * 100);
+  return paisa > 0 ? paisa : null;
+}
+
+/** The receive method a seller pays to, as one line. */
+export function payToLine(payTo: Record<string, string> | null | undefined): string {
+  if (!payTo) return '';
+  if (payTo.kind === 'BANK') {
+    return [payTo.bank_name, payTo.account_name, payTo.account_number, payTo.branch].filter(Boolean).join(' · ');
+  }
+  return `${payTo.kind === 'NAGAD' ? 'Nagad' : 'bKash'} ${payTo.number ?? ''}`.trim();
+}
+
+// ---------------------------------------------------------------- strings ---
+
+export const moneyEn = {
+  'money.title': 'Creator money',
+  'money.subtitle': 'Weekly creator statements, the marketplace fee and disputes.',
+  'money.overview': 'Creator money',
+  'money.disputes': 'Disputes',
+  'money.mode.DIRECT': 'You pay creators directly (bKash, Nagad or bank) each week.',
+  'money.mode.ESCROW': 'Creators are paid from your wallet when the return hold ends.',
+  'money.overdue': 'A creator payment or fee is overdue: your deals take no new creators until it is paid.',
+  'money.statements': 'Weekly statements',
+  'money.statementsEmpty': 'No statements yet. They arrive on Fridays once a commission is released.',
+  'money.period': 'Week to {date}',
+  'money.due': 'Due {date}',
+  'money.amount': 'To pay',
+  'money.gross': 'Commissions',
+  'money.credit': 'Dispute credit',
+  'money.clawback': 'Returned sales taken off',
+  'money.fee': 'Platform fee (billed monthly)',
+  'money.payTo': 'Pay to',
+  'money.payToMissing': 'The creator has not added a receive number yet. Ask them in the deal chat.',
+  'money.trxRef': 'TrxID (optional)',
+  'money.markPaid': 'Mark paid',
+  'money.received': 'Received',
+  'money.notReceived': 'Not received',
+  'money.notReceivedWhy': 'What happened? (the seller sees this)',
+  'money.orders': 'Orders',
+  'money.state.OPEN': 'To pay',
+  'money.state.PAID_MARKED': 'Marked paid',
+  'money.state.SETTLED': 'Settled',
+  'money.state.OVERDUE': 'Overdue',
+  'money.state.DISPUTED': 'Disputed',
+  'money.settled.AUTO_CONFIRMED': 'Confirmed after 7 days',
+  'money.settled.NOTHING_DUE': 'Nothing to pay (returns took it off)',
+  'money.fees': 'Marketplace fee invoices',
+  'money.feesEmpty': 'No fee invoices. The fee is billed monthly on commissions you paid.',
+  'money.fee.month': 'Fee for {month}',
+  'money.fee.state.OPEN': 'Unpaid',
+  'money.fee.state.SUBMITTED': 'TrxID being checked',
+  'money.fee.state.PAID': 'Paid',
+  'money.fee.pay': 'Pay with bKash / Nagad',
+  'money.fee.method': 'Method',
+  'money.fee.payer': 'Your bKash/Nagad number',
+  'money.fee.trx': 'TrxID',
+  'money.fee.send': 'Send TrxID',
+  'money.wallet': 'Creator wallet',
+  'money.wallet.balance': 'Free to use: {amount}',
+  'money.wallet.reserved': 'Reserved for creators: {amount}',
+  'money.wallet.needed': 'Add {amount} to release waiting commissions',
+  'money.wallet.amount': 'Amount (৳)',
+  'money.wallet.deposit': 'Add money',
+  'money.wallet.refund': 'Take money back',
+  'money.wallet.history': 'Deposits and refunds',
+  'money.op.SUCCEEDED': 'Done',
+  'money.op.PROCESSING': 'Waiting for the bank',
+  'money.op.REQUESTED': 'Started',
+  'money.op.FAILED': 'Failed',
+  'money.op.DEPOSIT': 'Deposit',
+  'money.op.REFUND': 'Refund',
+  'money.op.PAYOUT': 'Withdrawal',
+  'money.op.complete': 'Complete the payment',
+  'money.receive.title': 'Where you receive money',
+  'money.receive.hint': 'Sellers see this number only on their own statements, to pay you.',
+  'money.receive.kind': 'Method',
+  'money.receive.number': 'Mobile number',
+  'money.receive.bank': 'Bank',
+  'money.receive.accountName': 'Account name',
+  'money.receive.accountNumber': 'Account number',
+  'money.receive.branch': 'Branch',
+  'money.receive.save': 'Save',
+  'money.receive.missing': 'Add where you receive money so sellers can pay you.',
+  'money.receive.current': 'Current: {masked}',
+  'money.balance.title': 'Your balance',
+  'money.balance.available': 'Available: {amount}',
+  'money.balance.pending': 'Withdrawal on the way: {amount}',
+  'money.balance.owed': 'Owed back from returns: {amount}',
+  'money.balance.min': 'Minimum withdrawal {amount}',
+  'money.balance.withdraw': 'Withdraw all',
+  'money.creator.statements': 'Payments from sellers',
+  'money.creator.statementsEmpty': 'No statements yet. Sellers pay each Friday once the return hold ends.',
+  'dispute.title': 'Disputes',
+  'dispute.subtitle': 'Disagree about an order, an amount or a payment? Both sides answer within 72 hours; then ecomsbd decides.',
+  'dispute.empty': 'No disputes.',
+  'dispute.off': 'Disputes are not open yet.',
+  'dispute.open': 'Open a dispute',
+  'dispute.openShort': 'Dispute',
+  'dispute.about': 'About',
+  'dispute.summary': 'What is wrong?',
+  'dispute.send': 'Send',
+  'dispute.kind.ATTRIBUTION': 'Who the order counts for',
+  'dispute.kind.COMMISSION_AMOUNT': 'The commission amount',
+  'dispute.kind.NON_PAYMENT': 'A payment did not arrive',
+  'dispute.kind.CONTENT_BREACH': 'Content against the deal',
+  'dispute.kind.FRAUD': 'Fraud',
+  'dispute.state.OPEN': 'Waiting for an answer',
+  'dispute.state.RESPONDED': 'Answered',
+  'dispute.state.IN_MEDIATION': 'ecomsbd is reviewing',
+  'dispute.state.RESOLVED': 'Decided',
+  'dispute.state.WITHDRAWN': 'Withdrawn',
+  'dispute.outcome.UPHELD': 'Upheld',
+  'dispute.outcome.REJECTED': 'Not upheld',
+  'dispute.outcome.PARTIAL': 'Partly upheld',
+  'dispute.respondBy': 'Answer by {date}',
+  'dispute.answer': 'Answer',
+  'dispute.withdraw': 'Withdraw',
+  'dispute.escalate': 'Ask ecomsbd to decide',
+  'dispute.evidence': 'Add a picture',
+  'dispute.side.SELLER': 'Seller',
+  'dispute.side.CREATOR': 'Creator',
+  'dispute.side.SUPPORT': 'ecomsbd',
+  'dispute.side.SYSTEM': 'ecomsbd',
+  'dispute.you': 'You',
+  'dispute.frozen': 'The money involved is on hold until the dispute ends.',
+  'dispute.adjustment': 'Adjustment: {amount}',
+  'dispute.limit': 'You can open 3 disputes in 30 days.',
+} as const;
+
+export type MoneyKey = keyof typeof moneyEn;
+
+export const moneyBn: Record<MoneyKey, string> = {
+  'money.title': 'ক্রিয়েটরের টাকা',
+  'money.subtitle': 'ক্রিয়েটরদের সাপ্তাহিক স্টেটমেন্ট, মার্কেটপ্লেস ফি ও অভিযোগ।',
+  'money.overview': 'ক্রিয়েটরের টাকা',
+  'money.disputes': 'অভিযোগ',
+  'money.mode.DIRECT': 'প্রতি সপ্তাহে আপনি নিজে ক্রিয়েটরদের টাকা দেন (বিকাশ, নগদ বা ব্যাংক)।',
+  'money.mode.ESCROW': 'রিটার্ন হোল্ড শেষ হলে আপনার ওয়ালেট থেকে ক্রিয়েটরদের টাকা দেওয়া হয়।',
+  'money.overdue': 'একটি ক্রিয়েটর পেমেন্ট বা ফি বাকি: পরিশোধ না হওয়া পর্যন্ত নতুন ক্রিয়েটর যোগ হবে না।',
+  'money.statements': 'সাপ্তাহিক স্টেটমেন্ট',
+  'money.statementsEmpty': 'এখনো কোনো স্টেটমেন্ট নেই। কমিশন release হলে শুক্রবারে আসবে।',
+  'money.period': '{date} পর্যন্ত সপ্তাহ',
+  'money.due': '{date}-এর মধ্যে',
+  'money.amount': 'দিতে হবে',
+  'money.gross': 'কমিশন',
+  'money.credit': 'অভিযোগের ক্রেডিট',
+  'money.clawback': 'ফেরত বিক্রির টাকা বাদ',
+  'money.fee': 'প্ল্যাটফর্ম ফি (মাসে একবার বিল)',
+  'money.payTo': 'যেখানে পাঠাবেন',
+  'money.payToMissing': 'ক্রিয়েটর এখনো টাকা নেওয়ার নম্বর দেননি। ডিল চ্যাটে জিজ্ঞেস করুন।',
+  'money.trxRef': 'TrxID (ঐচ্ছিক)',
+  'money.markPaid': 'পেমেন্ট দিয়েছি',
+  'money.received': 'পেয়েছি',
+  'money.notReceived': 'পাইনি',
+  'money.notReceivedWhy': 'কী হয়েছে? (সেলার এটি দেখবেন)',
+  'money.orders': 'অর্ডার',
+  'money.state.OPEN': 'দিতে হবে',
+  'money.state.PAID_MARKED': 'দেওয়া হয়েছে বলা হয়েছে',
+  'money.state.SETTLED': 'মিটে গেছে',
+  'money.state.OVERDUE': 'সময় পার',
+  'money.state.DISPUTED': 'অভিযোগ চলছে',
+  'money.settled.AUTO_CONFIRMED': '৭ দিন পর নিজে থেকে নিশ্চিত',
+  'money.settled.NOTHING_DUE': 'দেওয়ার কিছু নেই (ফেরত বিক্রিতে কাটা গেছে)',
+  'money.fees': 'মার্কেটপ্লেস ফি ইনভয়েস',
+  'money.feesEmpty': 'কোনো ফি ইনভয়েস নেই। পরিশোধ করা কমিশনের উপর মাসে একবার ফি বিল হয়।',
+  'money.fee.month': '{month}-এর ফি',
+  'money.fee.state.OPEN': 'বাকি',
+  'money.fee.state.SUBMITTED': 'TrxID যাচাই হচ্ছে',
+  'money.fee.state.PAID': 'পরিশোধিত',
+  'money.fee.pay': 'বিকাশ / নগদে দিন',
+  'money.fee.method': 'মাধ্যম',
+  'money.fee.payer': 'আপনার বিকাশ/নগদ নম্বর',
+  'money.fee.trx': 'TrxID',
+  'money.fee.send': 'TrxID পাঠান',
+  'money.wallet': 'ক্রিয়েটর ওয়ালেট',
+  'money.wallet.balance': 'ব্যবহারযোগ্য: {amount}',
+  'money.wallet.reserved': 'ক্রিয়েটরদের জন্য রাখা: {amount}',
+  'money.wallet.needed': 'অপেক্ষমাণ কমিশন release করতে {amount} যোগ করুন',
+  'money.wallet.amount': 'পরিমাণ (৳)',
+  'money.wallet.deposit': 'টাকা যোগ করুন',
+  'money.wallet.refund': 'টাকা ফেরত নিন',
+  'money.wallet.history': 'জমা ও ফেরত',
+  'money.op.SUCCEEDED': 'সম্পন্ন',
+  'money.op.PROCESSING': 'ব্যাংকের অপেক্ষায়',
+  'money.op.REQUESTED': 'শুরু হয়েছে',
+  'money.op.FAILED': 'হয়নি',
+  'money.op.DEPOSIT': 'জমা',
+  'money.op.REFUND': 'ফেরত',
+  'money.op.PAYOUT': 'উত্তোলন',
+  'money.op.complete': 'পেমেন্ট শেষ করুন',
+  'money.receive.title': 'যেখানে টাকা নেবেন',
+  'money.receive.hint': 'সেলাররা শুধু নিজেদের স্টেটমেন্টে এই নম্বর দেখবেন, আপনাকে টাকা দিতে।',
+  'money.receive.kind': 'মাধ্যম',
+  'money.receive.number': 'মোবাইল নম্বর',
+  'money.receive.bank': 'ব্যাংক',
+  'money.receive.accountName': 'অ্যাকাউন্টের নাম',
+  'money.receive.accountNumber': 'অ্যাকাউন্ট নম্বর',
+  'money.receive.branch': 'শাখা',
+  'money.receive.save': 'সেভ করুন',
+  'money.receive.missing': 'সেলাররা যেন টাকা দিতে পারেন, টাকা নেওয়ার নম্বর দিন।',
+  'money.receive.current': 'বর্তমান: {masked}',
+  'money.balance.title': 'আপনার ব্যালেন্স',
+  'money.balance.available': 'তোলা যাবে: {amount}',
+  'money.balance.pending': 'উত্তোলন পথে: {amount}',
+  'money.balance.owed': 'ফেরত বিক্রির জন্য পাওনা: {amount}',
+  'money.balance.min': 'সর্বনিম্ন উত্তোলন {amount}',
+  'money.balance.withdraw': 'সব তুলুন',
+  'money.creator.statements': 'সেলারদের পেমেন্ট',
+  'money.creator.statementsEmpty': 'এখনো স্টেটমেন্ট নেই। রিটার্ন হোল্ড শেষ হলে সেলাররা প্রতি শুক্রবার টাকা দেন।',
+  'dispute.title': 'অভিযোগ',
+  'dispute.subtitle': 'অর্ডার, টাকার পরিমাণ বা পেমেন্ট নিয়ে আপত্তি? ৭২ ঘণ্টার মধ্যে দুই পক্ষ উত্তর দেবে; তারপর ecomsbd সিদ্ধান্ত দেবে।',
+  'dispute.empty': 'কোনো অভিযোগ নেই।',
+  'dispute.off': 'অভিযোগ এখনো চালু হয়নি।',
+  'dispute.open': 'অভিযোগ করুন',
+  'dispute.openShort': 'অভিযোগ',
+  'dispute.about': 'বিষয়',
+  'dispute.summary': 'সমস্যা কী?',
+  'dispute.send': 'পাঠান',
+  'dispute.kind.ATTRIBUTION': 'অর্ডারটি কার নামে',
+  'dispute.kind.COMMISSION_AMOUNT': 'কমিশনের পরিমাণ',
+  'dispute.kind.NON_PAYMENT': 'টাকা আসেনি',
+  'dispute.kind.CONTENT_BREACH': 'ডিলের নিয়ম ভাঙা কনটেন্ট',
+  'dispute.kind.FRAUD': 'প্রতারণা',
+  'dispute.state.OPEN': 'উত্তরের অপেক্ষায়',
+  'dispute.state.RESPONDED': 'উত্তর এসেছে',
+  'dispute.state.IN_MEDIATION': 'ecomsbd দেখছে',
+  'dispute.state.RESOLVED': 'সিদ্ধান্ত হয়েছে',
+  'dispute.state.WITHDRAWN': 'তুলে নেওয়া হয়েছে',
+  'dispute.outcome.UPHELD': 'গ্রহণ করা হয়েছে',
+  'dispute.outcome.REJECTED': 'গ্রহণ করা হয়নি',
+  'dispute.outcome.PARTIAL': 'আংশিক গ্রহণ',
+  'dispute.respondBy': '{date}-এর মধ্যে উত্তর দিন',
+  'dispute.answer': 'উত্তর দিন',
+  'dispute.withdraw': 'তুলে নিন',
+  'dispute.escalate': 'ecomsbd-কে সিদ্ধান্ত দিতে বলুন',
+  'dispute.evidence': 'ছবি যোগ করুন',
+  'dispute.side.SELLER': 'সেলার',
+  'dispute.side.CREATOR': 'ক্রিয়েটর',
+  'dispute.side.SUPPORT': 'ecomsbd',
+  'dispute.side.SYSTEM': 'ecomsbd',
+  'dispute.you': 'আপনি',
+  'dispute.frozen': 'অভিযোগ শেষ না হওয়া পর্যন্ত সংশ্লিষ্ট টাকা আটকে থাকবে।',
+  'dispute.adjustment': 'সমন্বয়: {amount}',
+  'dispute.limit': '৩০ দিনে ৩টি অভিযোগ করা যায়।',
+};
