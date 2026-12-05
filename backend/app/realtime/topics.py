@@ -157,6 +157,8 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "market_reviews": T.MARKET,
     "creator_level_history": T.MARKET,
     "market_referrals": T.MARKET,
+    # V5 WP-M6.4: sponsored deals (both parties).
+    "market_sponsorships": T.MARKET,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly

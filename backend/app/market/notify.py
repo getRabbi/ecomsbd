@@ -53,6 +53,13 @@ _TO_SELLER = frozenset(
         "TERMS_ACCEPTED",
         "INVITE_DECLINED",
         "CLAIM_SUBMITTED",
+        # WP-M6.4 sponsored posts
+        "SPONSOR_ACCEPTED",
+        "SPONSOR_DECLINED",
+        "SPONSOR_POST_SUBMITTED",
+        "SPONSOR_CANCELLED",
+        "SPONSOR_EXPIRED",
+        "SPONSOR_AUTO_APPROVED",
     }
 )
 _TO_CREATOR = frozenset(
@@ -66,11 +73,16 @@ _TO_CREATOR = frozenset(
         "FIRST_CLICK",
         "CLAIM_APPROVED",
         "CLAIM_DECLINED",
+        "SPONSOR_WITHDRAWN",
+        "SPONSOR_CHANGES_REQUESTED",
+        "SPONSOR_RELEASED",
     }
 )
 #: Events where the side that did not act hears about it (both for SYSTEM).
 _OTHER_SIDE = frozenset({"STARTED", "PAUSED", "RESUMED", "ENDED"})
-CONTRACT_EVENTS = _TO_SELLER | _TO_CREATOR | _OTHER_SIDE
+#: Both parties hear it, and no projection moves (WP-M6.4).
+_BOTH = frozenset({"SPONSOR_REFUNDED"})
+CONTRACT_EVENTS = _TO_SELLER | _TO_CREATOR | _OTHER_SIDE | _BOTH
 _WEBHOOK_TOPICS = {"STARTED": "market.contract.started", "ENDED": "market.contract.ended"}
 
 
@@ -86,6 +98,8 @@ def recipients_for(event: str, actor: str) -> list[Party]:
         return [Party.SELLER]
     if event in _TO_CREATOR:
         return [Party.CREATOR]
+    if event in _BOTH:
+        return [Party.SELLER, Party.CREATOR]
     if event in _OTHER_SIDE:
         if actor == Party.SELLER:
             return [Party.CREATOR]
@@ -188,6 +202,7 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
             "invite_id",
             "sample_request_id",
             "claim_id",
+            "sponsorship_id",
             "listing_id",
         ):
             if payload.get(key):
@@ -255,7 +270,7 @@ async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
             "kind": message.kind,
         },
         dedupe_key=f"mkt-msg:{thread.id}:{hour}"
-        if message.kind != "OFFER"
+        if message.kind not in ("OFFER", "SPONSORED")
         else f"mkt-offer:{message.id}",
         entity_type="market_thread",
         entity_id=thread.id,

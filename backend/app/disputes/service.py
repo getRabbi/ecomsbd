@@ -91,6 +91,11 @@ class DisputeService:
         self._settings = settings
         self._actor = actor
 
+    def _sponsorships(self) -> Any:
+        from app.market.sponsorships import SponsorshipService
+
+        return SponsorshipService(self._db, self._settings, actor=self._actor)
+
     def _commissions(self) -> Any:
         from app.commissions.service import CommissionService
 
@@ -315,6 +320,7 @@ class DisputeService:
             dispute, DisputeEventKind.OPENED, _SUPPORT if support else str(side), user_id, text
         )
         await self._freeze(dispute)
+        await self._sponsorships().on_dispute_opened(dispute)
         await self._changed(dispute, "OPENED", _SUPPORT if support else str(side))
         return dispute
 
@@ -469,6 +475,7 @@ class DisputeService:
         dispute.version += 1
         await self._event(dispute, DisputeEventKind.WITHDRAWN, str(side), user_id, None)
         await self._unfreeze(dispute)
+        await self._sponsorships().on_dispute_withdrawn(dispute)
         if dispute.statement_id is not None:
             from app.market_ledger.statements import StatementService
 
@@ -566,7 +573,9 @@ class DisputeService:
                 raise ValidationError(
                     "Say who the adjustment favours", details={"field": "adjustment_direction"}
                 ) from None
-            if dispute.commission_id is None:
+            if dispute.commission_id is None and not await self._sponsorships().has_disputed(
+                dispute.id
+            ):
                 raise ValidationError(
                     "An adjustment needs a commission", details={"field": "adjustment_paisa"}
                 )
@@ -611,6 +620,13 @@ class DisputeService:
             await StatementService(self._db, self._settings, actor=_SUPPORT).after_dispute(
                 dispute.statement_id, paid=not upheld
             )
+        # WP-M6.4: the sponsored fee a deal dispute held.
+        await self._sponsorships().after_dispute(
+            dispute,
+            outcome=str(decided),
+            adjustment_direction=str(direction) if direction else None,
+            adjustment_paisa=adjustment_paisa if direction else 0,
+        )
         if upheld and end_contract and dispute.contract_id is not None:
             from app.market.contracts import ContractService
 

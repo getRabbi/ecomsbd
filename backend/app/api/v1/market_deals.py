@@ -8,8 +8,9 @@ Three routers, mounted like ``market.py`` (ADR 0006):
 * ``seller_router`` (SELLER, ``market_enabled``): approve / decline, invites,
   sample decisions, a creator's card for inviting.
 * ``shared_router`` (both): contracts and their lifecycle, applications,
-  invites and sample lists, threads, messages and offers. Party rows are read
-  through the ``PartyOwned`` guard: a third workspace gets 404.
+  invites and sample lists, threads, messages and offers, sponsored posts
+  (WP-M6.4). Party rows are read through the ``PartyOwned`` guard: a third
+  workspace gets 404.
 
 Views never carry a customer, a payout detail or the other side's private data:
 a creator sees the seller's public name; a seller sees the creator's name,
@@ -54,6 +55,8 @@ from app.market.images import image_urls
 from app.market.masking import NOTICE_BN, NOTICE_EN
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.samples import SampleService
+from app.market.sponsor_models import MarketSponsorship
+from app.market.sponsorships import SponsorshipService
 from app.market.terms import TermsV1, commission_at_price
 from app.market.threads import MAX_ATTACHMENT_BYTES, ThreadService
 from app.orders.models import Order
@@ -977,7 +980,55 @@ def _threads(db: DbSession, settings: SettingsDep) -> ThreadService:
 Threads = Annotated[ThreadService, Depends(_threads)]
 
 
-def _message_view(message: MarketMessage, tenant_id: uuid.UUID, urls: list[str]) -> dict[str, Any]:
+def _sponsorship_view(row: MarketSponsorship, tenant_id: uuid.UUID) -> dict[str, Any]:
+    """Both sides see the same numbers: the seller pays fee + platform fee, the
+    creator receives the fee less TDS."""
+    seller = tenant_id == row.seller_tenant_id
+    return {
+        "id": row.id,
+        "state": row.state,
+        "end_reason": row.end_reason,
+        "side": Party.SELLER if seller else Party.CREATOR,
+        "listing_id": row.listing_id,
+        "thread_id": row.thread_id,
+        "message_id": row.message_id,
+        "contract_id": row.contract_id,
+        "fee_paisa": row.fee_paisa,
+        "platform_fee_paisa": row.platform_fee_paisa if seller else None,
+        "seller_cost_paisa": row.fee_paisa + row.platform_fee_paisa if seller else None,
+        "tds_paisa": row.tds_paisa,
+        "creator_net_paisa": row.fee_paisa - row.tds_paisa,
+        "reserved_paisa": row.reserved_paisa,
+        "released_paisa": row.released_paisa,
+        "refunded_paisa": row.refunded_paisa if seller else None,
+        "terms": row.terms,
+        "brief": row.brief,
+        "brief_masked": row.brief_masked,
+        "post_due_days": row.post_due_days,
+        "offer_expires_at": row.offer_expires_at,
+        "accepted_at": row.accepted_at,
+        "post_due_at": row.post_due_at,
+        "post": (
+            {"id": row.post_id, "url": row.post_url, "platform": row.post_platform}
+            if row.post_url
+            else None
+        ),
+        "submitted_at": row.submitted_at,
+        "review_due_at": row.review_due_at,
+        "change_requests": row.change_requests,
+        "change_note": row.change_note,
+        "dispute_id": row.dispute_id,
+        "ended_at": row.ended_at,
+        "version": row.version,
+    }
+
+
+def _message_view(
+    message: MarketMessage,
+    tenant_id: uuid.UUID,
+    urls: list[str],
+    sponsorship: MarketSponsorship | None = None,
+) -> dict[str, Any]:
     if message.kind == MessageKind.SYSTEM:
         sender = Party.SYSTEM
     elif message.sender_tenant_id == message.seller_tenant_id:
@@ -995,6 +1046,9 @@ def _message_view(message: MarketMessage, tenant_id: uuid.UUID, urls: list[str])
         "offer_state": message.offer_state,
         "offer_reply_to": message.offer_reply_to,
         "attachment_urls": urls,
+        "sponsorship": (
+            _sponsorship_view(sponsorship, tenant_id) if sponsorship is not None else None
+        ),
         "created_at": message.created_at,
     }
 
@@ -1067,15 +1121,28 @@ async def _messages_view(
     tenant_id = principal.require_tenant()
     thread, rows = await threads.messages(thread_id, tenant_id)
     masking = not await threads.unmasked(thread)
+    sponsors = SponsorshipService(db, settings)
+    linked = await sponsors.for_messages(
+        [row.id for row in rows if row.kind == MessageKind.SPONSORED]
+    )
     return {
         "thread": (await _thread_views(db, settings, _side(principal), threads, [thread]))[0],
         "masking": masking,
         # WP-M6.3: clients offer "Suggest replies" only when this is true.
         "smart_replies": principal.can(Permission.MARKET_MANAGE)
         and await MarketAi(db, settings).smart_replies_enabled(tenant_id),
+        # WP-M6.4: the seller's "Sponsored post" button (ESCROW + market.money).
+        "sponsored_offers": tenant_id == thread.seller_tenant_id
+        and principal.can(Permission.MARKET_MONEY)
+        and await sponsors.available(tenant_id),
         "mask_notice": {"en": NOTICE_EN, "bn": NOTICE_BN},
         "items": [
-            _message_view(row, tenant_id, await image_urls(settings, row.attachments, limit=4))
+            _message_view(
+                row,
+                tenant_id,
+                await image_urls(settings, row.attachments, limit=4),
+                linked.get(row.id),
+            )
             for row in rows
         ],
     }
@@ -1186,6 +1253,152 @@ async def counter_offer(
     tenant_id = principal.require_tenant()
     row = await threads.counter_offer(message_id, tenant_id, principal.user_id, payload.terms)
     return _message_view(row, tenant_id, [])
+
+
+# --------------------------------------------------------- sponsored posts ---
+
+Money = Annotated[Principal, Depends(market_access(Permission.MARKET_MONEY))]
+
+
+def _sponsors(db: DbSession, settings: SettingsDep) -> SponsorshipService:
+    return SponsorshipService(db, settings)
+
+
+Sponsors = Annotated[SponsorshipService, Depends(_sponsors)]
+
+
+class SponsoredOfferPayload(BaseModel):
+    fee_paisa: int = Field(gt=0)
+    brief: str = Field(min_length=1, max_length=500)
+    post_due_days: int | None = Field(default=None, ge=1, le=30)
+    #: Optional private commission ``TermsV1``; without it the listing's terms.
+    terms: dict[str, Any] | None = None
+
+
+@shared_router.post(
+    "/threads/{thread_id}/sponsored-offers",
+    status_code=201,
+    summary="Offer a sponsored post (ESCROW; reserves the fee)",
+)
+async def make_sponsored_offer(
+    thread_id: uuid.UUID, payload: SponsoredOfferPayload, principal: Money, sponsors: Sponsors
+) -> dict[str, Any]:
+    """WP-M6.4: the seller's flat fee for a post. The fee and the platform fee
+    move from the wallet to the reserve now; 409 ``MARKET_INSUFFICIENT_BALANCE``
+    when the wallet is short, 503 ``MARKET_RAIL_UNAVAILABLE`` outside ESCROW."""
+    tenant_id = principal.require_tenant()
+    message, row = await sponsors.offer(
+        thread_id,
+        tenant_id,
+        principal.user_id,
+        fee_paisa=payload.fee_paisa,
+        brief=payload.brief,
+        post_due_days=payload.post_due_days,
+        terms=payload.terms,
+    )
+    return _message_view(message, tenant_id, [], row)
+
+
+@shared_router.get("/sponsorships", summary="Sponsored posts (both sides)")
+async def list_sponsorships(
+    principal: Viewer,
+    sponsors: Sponsors,
+    state: Annotated[str | None, Query(max_length=16)] = None,
+    contract_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    rows = await sponsors.sponsorships(state=state, contract_id=contract_id)
+    return {"items": [_sponsorship_view(row, tenant_id) for row in rows]}
+
+
+@shared_router.get("/sponsorships/{sponsorship_id}", summary="One sponsored post")
+async def get_sponsorship(
+    sponsorship_id: uuid.UUID, principal: Viewer, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _sponsorship_view(await sponsors.get(sponsorship_id), tenant_id)
+
+
+@shared_router.post("/sponsorships/{sponsorship_id}/accept", summary="Accept (creator)")
+async def accept_sponsorship(
+    sponsorship_id: uuid.UUID, principal: Manager, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _sponsorship_view(await sponsors.accept(sponsorship_id, tenant_id), tenant_id)
+
+
+@shared_router.post("/sponsorships/{sponsorship_id}/decline", summary="Decline (creator)")
+async def decline_sponsorship(
+    sponsorship_id: uuid.UUID, principal: Manager, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _sponsorship_view(await sponsors.decline(sponsorship_id, tenant_id), tenant_id)
+
+
+@shared_router.post(
+    "/sponsorships/{sponsorship_id}/withdraw", summary="Take the offer back (seller)"
+)
+async def withdraw_sponsorship(
+    sponsorship_id: uuid.UUID, principal: Money, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _sponsorship_view(await sponsors.withdraw(sponsorship_id, tenant_id), tenant_id)
+
+
+class SponsoredPostPayload(BaseModel):
+    platform: str = Field(min_length=2, max_length=24)
+    url: str = Field(min_length=8, max_length=300)
+
+
+@shared_router.post(
+    "/sponsorships/{sponsorship_id}/post", summary="Send the post for approval (creator)"
+)
+async def submit_sponsored_post(
+    sponsorship_id: uuid.UUID,
+    payload: SponsoredPostPayload,
+    principal: Manager,
+    sponsors: Sponsors,
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    row = await sponsors.submit_post(
+        sponsorship_id, tenant_id, platform=payload.platform, url=payload.url
+    )
+    return _sponsorship_view(row, tenant_id)
+
+
+@shared_router.post(
+    "/sponsorships/{sponsorship_id}/cancel", summary="Give the post up before posting (creator)"
+)
+async def cancel_sponsorship(
+    sponsorship_id: uuid.UUID, principal: Manager, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _sponsorship_view(await sponsors.cancel(sponsorship_id, tenant_id), tenant_id)
+
+
+@shared_router.post(
+    "/sponsorships/{sponsorship_id}/approve", summary="Approve the post: pays the fee (seller)"
+)
+async def approve_sponsorship(
+    sponsorship_id: uuid.UUID, principal: Manager, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _sponsorship_view(await sponsors.approve(sponsorship_id, tenant_id), tenant_id)
+
+
+class ChangesPayload(BaseModel):
+    note: str = Field(min_length=1, max_length=300)
+
+
+@shared_router.post(
+    "/sponsorships/{sponsorship_id}/request-changes", summary="Ask for changes (seller, ≤ 2)"
+)
+async def request_sponsorship_changes(
+    sponsorship_id: uuid.UUID, payload: ChangesPayload, principal: Manager, sponsors: Sponsors
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    row = await sponsors.request_changes(sponsorship_id, tenant_id, payload.note)
+    return _sponsorship_view(row, tenant_id)
 
 
 __all__ = [

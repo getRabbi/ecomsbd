@@ -691,6 +691,47 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "Level up: Level {level}",
         "Your delivered orders moved you up. See what Level {level} unlocks in the Studio.",
     ),
+    # WP-M6.4 sponsored posts (no amounts: the deal chat shows them)
+    "SPONSOR_ACCEPTED": (
+        "Sponsored post accepted",
+        "{who} accepted your sponsored offer for {deal}. The post comes within the agreed days.",
+    ),
+    "SPONSOR_DECLINED": (
+        "Sponsored offer declined",
+        "{who} declined your sponsored offer for {deal}. The money is back in your wallet.",
+    ),
+    "SPONSOR_WITHDRAWN": (
+        "Sponsored offer withdrawn",
+        "{who} took back the sponsored offer for {deal}.",
+    ),
+    "SPONSOR_EXPIRED": (
+        "Sponsored offer expired",
+        "Nobody answered your sponsored offer for {deal}. The money is back in your wallet.",
+    ),
+    "SPONSOR_POST_SUBMITTED": (
+        "A post to check",
+        "{who} posted for {deal}. Approve it or ask for changes within 3 days.",
+    ),
+    "SPONSOR_CHANGES_REQUESTED": (
+        "Changes asked",
+        "{who} asked for changes to your {deal} post. Open the chat to read them.",
+    ),
+    "SPONSOR_CANCELLED": (
+        "Sponsored post given up",
+        "{who} will not post for {deal}. The money is back in your wallet.",
+    ),
+    "SPONSOR_RELEASED": (
+        "Sponsored fee released 🎉",
+        "The fee for your {deal} post is in your balance.",
+    ),
+    "SPONSOR_AUTO_APPROVED": (
+        "Post approved automatically",
+        "The {deal} post by {who} waited 3 days without an answer, so its fee was paid.",
+    ),
+    "SPONSOR_REFUNDED": (
+        "Sponsored post ended",
+        "There is no approved post for {deal}: the fee went back to the seller's wallet.",
+    ),
 }
 _MARKET_BN: dict[str, tuple[str, str]] = {
     "APPLICATION_RECEIVED": ("নতুন ক্রিয়েটর আবেদন", "{who} {deal} প্রচার করতে চান।"),
@@ -798,6 +839,46 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
         "লেভেল আপ: লেভেল {level}",
         "ডেলিভারি হওয়া অর্ডারে আপনি নতুন লেভেলে উঠেছেন। লেভেল {level}-এ কী খুলল, স্টুডিওতে দেখুন।",
     ),
+    "SPONSOR_ACCEPTED": (
+        "স্পন্সরড পোস্ট গ্রহণ করেছেন",
+        "{who} {deal}-এর স্পন্সরড অফার নিয়েছেন। নির্ধারিত দিনের মধ্যে পোস্ট আসবে।",
+    ),
+    "SPONSOR_DECLINED": (
+        "স্পন্সরড অফার নেননি",
+        "{who} {deal}-এর স্পন্সরড অফার নেননি। টাকা আপনার ওয়ালেটে ফিরে এসেছে।",
+    ),
+    "SPONSOR_WITHDRAWN": (
+        "স্পন্সরড অফার তুলে নেওয়া হয়েছে",
+        "{who} {deal}-এর স্পন্সরড অফার তুলে নিয়েছেন।",
+    ),
+    "SPONSOR_EXPIRED": (
+        "স্পন্সরড অফারের সময় শেষ",
+        "{deal}-এর স্পন্সরড অফারের কেউ উত্তর দেননি। টাকা আপনার ওয়ালেটে ফিরে এসেছে।",
+    ),
+    "SPONSOR_POST_SUBMITTED": (
+        "একটি পোস্ট দেখে নিন",
+        "{who} {deal} নিয়ে পোস্ট করেছেন। ৩ দিনের মধ্যে অনুমোদন দিন বা পরিবর্তন চান।",
+    ),
+    "SPONSOR_CHANGES_REQUESTED": (
+        "পরিবর্তন চাওয়া হয়েছে",
+        "{who} আপনার {deal} পোস্টে পরিবর্তন চেয়েছেন। চ্যাট খুলে দেখুন।",
+    ),
+    "SPONSOR_CANCELLED": (
+        "স্পন্সরড পোস্ট বাতিল",
+        "{who} {deal} নিয়ে পোস্ট করবেন না। টাকা আপনার ওয়ালেটে ফিরে এসেছে।",
+    ),
+    "SPONSOR_RELEASED": (
+        "স্পন্সরড ফি release হয়েছে 🎉",
+        "আপনার {deal} পোস্টের ফি এখন আপনার ব্যালেন্সে।",
+    ),
+    "SPONSOR_AUTO_APPROVED": (
+        "পোস্ট নিজে থেকে অনুমোদিত",
+        "{who}-এর {deal} পোস্ট ৩ দিন উত্তর ছাড়া ছিল, তাই ফি দেওয়া হয়েছে।",
+    ),
+    "SPONSOR_REFUNDED": (
+        "স্পন্সরড পোস্ট শেষ",
+        "{deal}-এর কোনো অনুমোদিত পোস্ট নেই: ফি বিক্রেতার ওয়ালেটে ফিরে গেছে।",
+    ),
 }
 
 
@@ -824,11 +905,19 @@ def _market_message(p: Params, locale: str) -> tuple[str, str]:
     """Never the message text: a push is shown on a lock screen."""
     who = str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone")
     deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
-    offer = str(p.get("kind") or "") == "OFFER"
+    kind = str(p.get("kind") or "")
+    offer = kind == "OFFER"
+    sponsored = kind == "SPONSORED"
     if locale == "bn":
-        title = f"{who}-এর নতুন অফার" if offer else f"{who}-এর নতুন মেসেজ"
+        if sponsored:
+            title = f"{who}-এর স্পন্সরড পোস্টের অফার"
+        else:
+            title = f"{who}-এর নতুন অফার" if offer else f"{who}-এর নতুন মেসেজ"
         return title, (f"{deal} নিয়ে" if deal else "ডিল চ্যাট") + " — খুলে দেখুন।"
-    title = f"New offer from {who}" if offer else f"New message from {who}"
+    if sponsored:
+        title = f"Sponsored post offer from {who}"
+    else:
+        title = f"New offer from {who}" if offer else f"New message from {who}"
     return title, (f"About {deal}" if deal else "Deal chat") + " — open to read."
 
 

@@ -66,6 +66,8 @@ class ContractSource(StrEnum):
     APPLICATION = "APPLICATION"
     INVITE = "INVITE"
     CUSTOM_OFFER = "CUSTOM_OFFER"
+    #: A sponsored offer was accepted (WP-M6.4).
+    SPONSORED = "SPONSORED"
 
 
 class ContractStatus(StrEnum):
@@ -102,6 +104,8 @@ class MessageKind(StrEnum):
     OFFER = "OFFER"
     SYSTEM = "SYSTEM"
     ATTACHMENT = "ATTACHMENT"
+    #: A sponsored offer (WP-M6.4); its state lives on ``market_sponsorships``.
+    SPONSORED = "SPONSORED"
 
 
 class OfferState(StrEnum):
@@ -112,6 +116,9 @@ class OfferState(StrEnum):
     COUNTERED = "COUNTERED"
     #: A newer offer in the same thread replaced it.
     SUPERSEDED = "SUPERSEDED"
+    #: WP-M6.4: the seller took a sponsored offer back, or nobody answered it.
+    WITHDRAWN = "WITHDRAWN"
+    EXPIRED = "EXPIRED"
 
 
 class SampleState(StrEnum):
