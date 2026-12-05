@@ -9,6 +9,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../market_deals/deal_inbox.dart';
 import 'creator_onboarding.dart';
+import 'discovery_feed.dart';
 import 'earnings_view.dart';
 import 'studio_deals.dart';
 
@@ -16,7 +17,7 @@ import 'studio_deals.dart';
 /// Inbox or Profile.
 ///
 /// The Feed tab carries onboarding until the profile is complete (WP-M1.1),
-/// then the interim feed (WP-M2.5); Deals and Inbox are Phase M2's screens;
+/// then the discovery feed (WP-M5.8); Deals and Inbox are Phase M2's screens;
 /// Earnings (M3) and Profile stay placeholders until their phases.
 class StudioTab extends ConsumerWidget {
   const StudioTab({required this.destination, super.key});
