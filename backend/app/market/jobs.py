@@ -176,6 +176,19 @@ async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
     await handle(session, event)
 
 
+@register_handler(OutboxTopic.MARKET_CREATOR_LEVEL_CHANGED)
+async def on_level_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """A level up is announced to the creator; the storefront shows the new
+    level either way (WP-M6.1)."""
+    from app.market.notify import on_level_changed as handle
+    from app.market.projections import sync_creator
+
+    await handle(session, event)
+    tenant_id = _id((event.payload or {}).get("tenant_id"))
+    if tenant_id is not None:
+        await sync_creator(session, tenant_id)
+
+
 #: Spec §8 ``market_retention_prune``: clicks 90 days, discovery samples
 #: ``DISCOVERY_SAMPLE_RETENTION_DAYS`` (45), discovery interactions 180 days.
 CLICK_RETENTION_DAYS = 90

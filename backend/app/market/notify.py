@@ -37,6 +37,7 @@ __all__ = [
     "on_commission_changed",
     "on_contract_changed",
     "on_dispute_changed",
+    "on_level_changed",
     "on_message_created",
     "on_money_changed",
     "recipients_for",
@@ -530,3 +531,22 @@ async def on_dispute_changed(session: AsyncSession, event: OutboxEvent) -> None:
             },
             audience=Permission.MARKET_VIEW,
         )
+
+
+async def on_level_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Handler body for ``market.creator.level_changed``: a level up tells the
+    creator (§3.15 "level up"); a level down is shown in the Studio only."""
+    payload = event.payload or {}
+    tenant_id = _id(payload.get("tenant_id"))
+    before, after = int(payload.get("from") or 1), int(payload.get("to") or 1)
+    if tenant_id is None or after <= before:
+        return
+    await _notify(
+        tenant_id,
+        kind="MARKET_DEAL_UPDATE",
+        params={"event": "LEVEL_UP", "level": after},
+        dedupe_key=f"mkt-level:{event.id}",
+        entity_type="creator_profile",
+        entity_id=None,
+        target={"route": "market_studio_level"},
+    )

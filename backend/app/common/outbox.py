@@ -181,6 +181,10 @@ class OutboxTopic(StrEnum):
     #: WP-M4.4: a dispute opened, answered, escalated, resolved or withdrawn
     #: (the seller's outbox). Handled in app.market.jobs.
     MARKET_DISPUTE_CHANGED = "market.dispute.changed"
+    #: WP-M6.1: the nightly rule moved a creator's level (payload ``tenant_id``,
+    #: ``from``, ``to``). The level-up notice and the storefront follow.
+    #: Handled in app.market.jobs.
+    MARKET_CREATOR_LEVEL_CHANGED = "market.creator.level_changed"
     #: WP-M5.2: a listing, creator profile or category needs its embedding
     #: (payload ``entity_type``, ``entity_id``). Queued for the batched
     #: ``discovery_embed`` job. Handled in app.discovery.jobs.

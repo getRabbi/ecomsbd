@@ -226,6 +226,8 @@ class CreatorService:
             row.languages = sorted(set(languages)) or ["bn"]
         if changes.get("storefront_enabled") is not None:
             row.storefront_enabled = bool(changes["storefront_enabled"])
+        if changes.get("leaderboard_opt_in") is not None:
+            row.leaderboard_opt_in = bool(changes["leaderboard_opt_in"])
         await self._db.flush()
         await self._maybe_complete(row)
         return row

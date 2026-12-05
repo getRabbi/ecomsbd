@@ -672,6 +672,11 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "The dispute with {who} is decided. Open it to read why.",
     ),
     "DISPUTE_WITHDRAWN": ("Dispute withdrawn", "{who} withdrew the dispute."),
+    # WP-M6.1
+    "LEVEL_UP": (
+        "Level up: Level {level}",
+        "Your delivered orders moved you up. See what Level {level} unlocks in the Studio.",
+    ),
 }
 _MARKET_BN: dict[str, tuple[str, str]] = {
     "APPLICATION_RECEIVED": ("নতুন ক্রিয়েটর আবেদন", "{who} {deal} প্রচার করতে চান।"),
@@ -775,6 +780,10 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
     ),
     "DISPUTE_RESOLVED": ("অভিযোগের সিদ্ধান্ত", "{who}-এর সাথে অভিযোগের সিদ্ধান্ত হয়েছে। কারণ দেখতে খুলুন।"),
     "DISPUTE_WITHDRAWN": ("অভিযোগ তুলে নেওয়া হয়েছে", "{who} অভিযোগটি তুলে নিয়েছেন।"),
+    "LEVEL_UP": (
+        "লেভেল আপ: লেভেল {level}",
+        "ডেলিভারি হওয়া অর্ডারে আপনি নতুন লেভেলে উঠেছেন। লেভেল {level}-এ কী খুলল, স্টুডিওতে দেখুন।",
+    ),
 }
 
 
@@ -787,7 +796,13 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
     deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
     deal = deal or ("ডিলটি" if locale == "bn" else "the deal")
     amount = format_bdt(int(p.get("amount_paisa") or 0)) if p.get("amount_paisa") else ""
-    values = {"who": who, "deal": deal, "amount": amount, "date": str(p.get("date") or "")}
+    values = {
+        "who": who,
+        "deal": deal,
+        "amount": amount,
+        "date": str(p.get("date") or ""),
+        "level": str(p.get("level") or ""),
+    }
     return title.format(**values), body.format(**values)
 
 

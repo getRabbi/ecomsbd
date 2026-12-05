@@ -36,6 +36,7 @@ import app.procurement.models
 import app.product_events.models
 import app.public_api.models
 import app.referrals.models
+import app.reviews.models
 import app.risk_providers.models
 import app.sms_providers.models
 import app.voice.models  # noqa: F401

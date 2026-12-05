@@ -71,6 +71,36 @@ async def _seller_face(db: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, str
     return name, slug
 
 
+async def _trust(db: AsyncSession, entity_type: str, tenant_id: uuid.UUID) -> dict[str, Any]:
+    """The nightly trust numbers (WP-M6.1) for a CREATOR or SELLER, from
+    ``discovery_entity_stats``; empty until the first nightly run."""
+    from app.discovery.models import DiscoveryEntityStats
+
+    params = await db.scalar(
+        sa.select(DiscoveryEntityStats.params).where(
+            DiscoveryEntityStats.entity_type == entity_type,
+            DiscoveryEntityStats.entity_id == str(tenant_id),
+        )
+    )
+    return dict(params or {})
+
+
+def _public_rating(trust: dict[str, Any]) -> str | None:
+    """A rating appears on public pages only from k = 5 reviews."""
+    from app.reviews.trust import PUBLIC_MIN_REVIEWS
+
+    if int(trust.get("reviews") or 0) < PUBLIC_MIN_REVIEWS:
+        return None
+    rating = trust.get("rating")
+    return str(rating) if rating else None
+
+
+def _badges(trust: dict[str, Any]) -> list[str]:
+    from app.reviews.trust import BADGES
+
+    return [b for b in trust.get("badges") or [] if b in BADGES]
+
+
 async def _active_contracts(db: AsyncSession, listing_id: uuid.UUID) -> int:
     from app.market.deal_models import ContractStatus, MarketContract
 
@@ -166,7 +196,8 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
         },
         "per_delivered_paisa": per_delivered,
         "images": list(listing.images or []),
-        "badges": [],
+        # The seller's badges (WP-M6.1), from the nightly trust numbers.
+        "badges": _badges(await _trust(db, "SELLER", listing.tenant_id)),
         # Creators promoting the deal now (ACTIVE contracts), shown from k = 5.
         "creators_earning_band": band(await _active_contracts(db, listing.id)),
         "deal_mode": listing.deal_mode,
@@ -221,6 +252,7 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
             MarketPublicCreator.handle == profile.handle, MarketPublicCreator.id != profile.id
         )
     )
+    trust = await _trust(db, "CREATOR", tenant_id)
     values: dict[str, Any] = {
         "handle": profile.handle,
         "display_name": profile.display_name,
@@ -231,8 +263,9 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
         # Links only: a follower count is a claim until support verifies it.
         "links": [{"platform": c.platform, "url": c.url} for c in channels],
         "level": profile.level,
-        "delivered_band": band(None),
-        "rating": None,
+        # WP-M6.1: delivered orders as a band (k = 5); the rating from 5 reviews.
+        "delivered_band": band(int(trust.get("delivered_all") or 0)),
+        "rating": _public_rating(trust),
         "storefront_items": await _storefront(db, tenant_id),
     }
     if public is None:
@@ -261,11 +294,13 @@ async def sync_seller(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
             MarketPublicSeller.slug == slug, MarketPublicSeller.id != settings.id
         )
     )
+    trust = await _trust(db, "SELLER", tenant_id)
     values: dict[str, Any] = {
         "slug": slug,
         "name": name,
-        "badges": [],
-        "delivered_band": band(None),
+        # WP-M6.1: badges and the delivered-rate band (k = 5 parcels).
+        "badges": _badges(trust),
+        "delivered_band": trust.get("delivered_rate_band"),
     }
     if public is None:
         db.add(MarketPublicSeller(id=settings.id, **values))
