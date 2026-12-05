@@ -5,6 +5,66 @@ export declare const SIGNATURE_HEADER: 'x-ecomsbd-signature';
 export declare const EVENT_ID_HEADER: 'x-ecomsbd-event-id';
 export declare const TOLERANCE_SECONDS: 300;
 
+/** Every webhook `type` a delivery can carry. */
+export type EventType =
+  | 'order.created'
+  | 'order.updated'
+  | 'order.status_changed'
+  | 'order.confirmed'
+  | 'order.cancelled'
+  | 'order.booked'
+  | 'order.fulfilled'
+  | 'tracking.assigned'
+  | 'order.delivered'
+  | 'order.returned'
+  | 'consignment.status_changed'
+  | 'inventory.updated'
+  | 'product.updated'
+  | 'import.committed'
+  | 'automation.workflow'
+  | 'market.contract.started'
+  | 'market.contract.ended'
+  | 'market.order.attributed'
+  | 'market.commission.earned'
+  | 'market.commission.released'
+  | 'market.commission.voided'
+  | 'webhook.test';
+
+export declare const EVENT_TYPES: ReadonlyArray<EventType>;
+
+/** Identifiers and states only: never customer data or money. */
+export interface WebhookEventData {
+  order_id?: string;
+  consignment_id?: string;
+  import_id?: string;
+  status?: string;
+  old_status?: string;
+  new_status?: string;
+  from?: string;
+  to?: string;
+  changed?: string[];
+  provider?: string;
+  tracking_code?: string;
+  product_id?: string;
+  variant_id?: string;
+  sku?: string;
+  stock_on_hand?: number;
+  reason?: string;
+  contract_id?: string;
+  listing_id?: string;
+  commission_id?: string;
+  test?: boolean;
+}
+
+export interface WebhookEvent<T extends EventType = EventType> {
+  id: string;
+  type: T;
+  version: '1';
+  created_at: string;
+  shop_id: string;
+  data: WebhookEventData;
+}
+
 export interface OrderItem {
   product_id?: string;
   variant_id?: string;

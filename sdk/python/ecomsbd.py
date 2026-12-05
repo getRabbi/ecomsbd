@@ -22,6 +22,7 @@ from collections import OrderedDict
 from typing import Any
 
 __all__ = [
+    "EVENT_TYPES",
     "ROUTES",
     "Client",
     "EcomsbdError",
@@ -49,6 +50,33 @@ ROUTES: tuple[tuple[str, str], ...] = (
 SIGNATURE_HEADER = "X-Ecomsbd-Signature"
 EVENT_ID_HEADER = "X-Ecomsbd-Event-Id"
 TOLERANCE_SECONDS = 300
+
+#: Every webhook ``type`` a delivery can carry (``webhook.test`` from the
+#: portal's Test). Kept in step with the API by ecomsbd's own test suite.
+EVENT_TYPES: tuple[str, ...] = (
+    "order.created",
+    "order.updated",
+    "order.status_changed",
+    "order.confirmed",
+    "order.cancelled",
+    "order.booked",
+    "order.fulfilled",
+    "tracking.assigned",
+    "order.delivered",
+    "order.returned",
+    "consignment.status_changed",
+    "inventory.updated",
+    "product.updated",
+    "import.committed",
+    "automation.workflow",
+    "market.contract.started",
+    "market.contract.ended",
+    "market.order.attributed",
+    "market.commission.earned",
+    "market.commission.released",
+    "market.commission.voided",
+    "webhook.test",
+)
 
 
 class EcomsbdError(Exception):

@@ -167,10 +167,25 @@ Topics: `order.created`, `order.updated`, `order.status_changed`, `order.confirm
 `order.returned`, `consignment.status_changed`, `inventory.updated`, `product.updated`,
 `import.committed`, `automation.workflow`, and `webhook.test` (portal test only).
 
+Creator marketplace topics (ecomsbd Network; sent to the shop's endpoints only):
+
+| Topic | When | `data` |
+| --- | --- | --- |
+| `market.contract.started` | a creator started promoting one of your deals | `contract_id`, `listing_id` |
+| `market.contract.ended` | that contract ended (either side, with a reason) | `contract_id`, `listing_id` |
+| `market.order.attributed` | an order of yours was credited to a creator | `order_id`, `contract_id`, `commission_id` |
+| `market.commission.earned` | the order was delivered: the commission is earned | `order_id`, `contract_id`, `commission_id` |
+| `market.commission.released` | the return hold ended: the commission is due | `order_id`, `contract_id`, `commission_id` |
+| `market.commission.voided` | returned, cancelled or revoked: nothing is due | `order_id`, `contract_id`, `commission_id` |
+
 `data` holds identifiers and states only: `order_id`, `consignment_id`, `import_id`,
 `status`, `old_status`, `new_status`, `from`, `to`, `changed`, `provider`, `tracking_code`,
-`product_id`, `variant_id`, `sku`, `stock_on_hand` and `reason`. Customer data and money are
-never included. Fetch the order with your key when you need more.
+`product_id`, `variant_id`, `sku`, `stock_on_hand`, `reason`, `contract_id`, `listing_id` and
+`commission_id`. Customer data, creator payout details and money (commission amounts
+included) are never included. Fetch the order with your key when you need more.
+
+Every SDK lists these types as `EVENT_TYPES` (JavaScript also exports the `EventType`
+and `WebhookEvent` types); ecomsbd's test suite keeps the SDKs, this page and the API in step.
 
 ## SDKs and examples
 
