@@ -1225,6 +1225,17 @@ const Map<String, String> _notifEn = <String, String>{
   'week.worstProduct': 'Worst product',
   'week.bestCourier': 'Best courier',
   'week.worstCourier': 'Worst courier',
+  // V5 WP-M6.2: the week's creator ROI.
+  'week.creators': 'Creators this week',
+  'week.creators.attributed': 'Orders from creators',
+  'week.creators.delivered': 'Delivered',
+  'week.creators.returned': 'Returned',
+  'week.creators.sales': 'Sales',
+  'week.creators.cost': 'Commission + fee',
+  'week.creators.costPerDelivered': 'Cost per delivered order',
+  'week.creators.adCostPerDelivered': 'Ad cost per delivered order',
+  'week.creators.net': 'Contribution after commission',
+  'week.creators.top': 'Top creator: {name} ({count} delivered)',
 };
 
 const Map<String, String> _notifBn = <String, String>{
@@ -1269,6 +1280,16 @@ const Map<String, String> _notifBn = <String, String>{
   'week.worstProduct': 'সবচেয়ে খারাপ প্রোডাক্ট',
   'week.bestCourier': 'সবচেয়ে ভালো কুরিয়ার',
   'week.worstCourier': 'সবচেয়ে খারাপ কুরিয়ার',
+  'week.creators': 'এই সপ্তাহে ক্রিয়েটর',
+  'week.creators.attributed': 'ক্রিয়েটরের আনা অর্ডার',
+  'week.creators.delivered': 'ডেলিভারি',
+  'week.creators.returned': 'ফেরত',
+  'week.creators.sales': 'বিক্রি',
+  'week.creators.cost': 'কমিশন + ফি',
+  'week.creators.costPerDelivered': 'প্রতি ডেলিভারি অর্ডারে খরচ',
+  'week.creators.adCostPerDelivered': 'প্রতি ডেলিভারি অর্ডারে বিজ্ঞাপন খরচ',
+  'week.creators.net': 'কমিশনের পর কন্ট্রিবিউশন',
+  'week.creators.top': 'সেরা ক্রিয়েটর: {name} ({count}টি ডেলিভারি)',
 };
 
 // --------------------------------------------------------------------------- //
