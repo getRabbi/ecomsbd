@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import 'sponsored_card.dart';
 
 /// Deal chats for either persona (V5 §5.3.8, §5.4): one row per thread with
 /// the unread count; a tap opens [ThreadScreen].
@@ -80,7 +81,7 @@ class DealInboxList extends ConsumerWidget {
 }
 
 /// One deal chat: the masking notice before a contract, messages, offers
-/// (accept / decline / counter) and the composer.
+/// (accept / decline / counter), sponsored posts (WP-M6.4) and the composer.
 class ThreadScreen extends ConsumerStatefulWidget {
   const ThreadScreen({required this.threadId, super.key});
 
@@ -206,14 +207,29 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ),
             const SizedBox(height: EcomsbdSpacing.md),
             for (final message in data.messages)
-              _Bubble(
-                message: message,
-                busy: _busy,
-                onAnswer: (action) => unawaited(
-                  _run((repo) => repo.answerOffer(message.id, action)),
+              if (message.kind == 'SPONSORED' && message.sponsorship != null)
+                SponsoredCard(
+                  view: message.sponsorship!,
+                  busy: _busy,
+                  onAction: (action, body) => unawaited(
+                    _run(
+                      (repo) => repo.sponsorAction(
+                        message.sponsorship!.id,
+                        action,
+                        body: body,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                _Bubble(
+                  message: message,
+                  busy: _busy,
+                  onAnswer: (action) => unawaited(
+                    _run((repo) => repo.answerOffer(message.id, action)),
+                  ),
+                  onCounter: () => _offer(counterTo: message.id),
                 ),
-                onCounter: () => _offer(counterTo: message.id),
-              ),
             if (_error != null)
               Text(
                 _error!,
@@ -303,6 +319,32 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 ),
               ],
             ),
+            if (data.sponsoredOffers) ...<Widget>[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const Key('sponsored-offer'),
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(
+                          showSponsoredOfferSheet(
+                            context,
+                            onSend: (fee, days, brief) => _run(
+                              (repo) => repo.sponsoredOffer(
+                                widget.threadId,
+                                feePaisa: fee,
+                                postDueDays: days,
+                                brief: brief,
+                              ),
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.campaign_outlined, size: 18),
+                  label: Text(context.tr('deal.sponsor.make')),
+                ),
+              ),
+            ],
           ],
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
