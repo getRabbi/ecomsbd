@@ -559,6 +559,10 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
         )
         report["levels_changed"] = trust["levels_changed"]
         report["reviews_revealed"] = trust["revealed"]
+        # WP-M6.3: referral boosts follow the same night's commission states.
+        from app.creators.referrals import qualify_referrals
+
+        report["referrals"] = await qualify_referrals(db, now)
         listing_gini = gini([float(row["impressions_30d"]) for row in listing_rows.values()])
         started_30d: dict[str, int] = defaultdict(int)
         for _contract, creator, _listing, _seller, started, _ended in contracts:

@@ -23,6 +23,8 @@ from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from app.db.tenancy import allow_cross_tenant
+from app.market.ai import MarketAi
 from app.market.contracts import ContractService
 from app.market.deal_models import (
     ContractSource,
@@ -42,6 +44,8 @@ from app.market.terms import TermsV1, check_bounds
 __all__ = ["MAX_ATTACHMENT_BYTES", "MAX_BODY", "ThreadService"]
 
 MAX_BODY = 2000
+#: Text messages the smart-reply model reads (WP-M6.3).
+SMART_REPLY_CONTEXT = 10
 #: Images in deal chat, as the spec allows (≤ 5 MB).
 MAX_ATTACHMENT_BYTES = 5_000_000
 
@@ -201,6 +205,53 @@ class ThreadService:
                 .limit(1)
             )
         ) is not None
+
+    # -------------------------------------------------------- smart replies ---
+
+    async def smart_replies(
+        self, thread_id: uuid.UUID, tenant_id: uuid.UUID, ai: MarketAi
+    ) -> list[str]:
+        """WP-M6.3: three replies to pick from (never sent by themselves).
+
+        The model reads the listing title and the last :data:`SMART_REPLY_CONTEXT`
+        text messages as stored (masked before a contract); the answer is masked
+        again while the thread is masked, so a suggestion never carries a
+        contact detail the chat would hide. Off, out of allowance or down → ``[]``.
+        """
+        from app.market.models import MarketListing
+
+        thread = await self.get(thread_id)
+        side = _side_of(thread, tenant_id)
+        rows = list(
+            (
+                await self._db.scalars(
+                    sa.select(MarketMessage)
+                    .where(
+                        MarketMessage.thread_id == thread.id,
+                        MarketMessage.kind == str(MessageKind.TEXT),
+                    )
+                    .order_by(MarketMessage.created_at.desc(), MarketMessage.id.desc())
+                    .limit(SMART_REPLY_CONTEXT)
+                )
+            ).all()
+        )
+        with allow_cross_tenant("market chat: the deal's title for smart replies"):
+            title = await self._db.scalar(
+                sa.select(MarketListing.title_en).where(MarketListing.id == thread.listing_id)
+            )
+        messages = [
+            ("me" if row.sender_tenant_id == tenant_id else "them", row.body or "")
+            for row in reversed(rows)
+            if row.body
+        ]
+        answer = await ai.smart_replies(
+            tenant_id, side=str(side), listing_title=title or "", messages=messages
+        )
+        if answer is None:
+            return []
+        if await self.unmasked(thread):
+            return answer.replies
+        return [mask_contacts(reply).text for reply in answer.replies]
 
     # ---------------------------------------------------------------- write ---
 

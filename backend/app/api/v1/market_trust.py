@@ -5,7 +5,8 @@ levels, badges and the monthly leaderboard.
   ``market.manage``), the reviews waiting for you, given and received, one
   contract's review state, and ``/market/trust`` (your level or your badges,
   your rating, what the next step needs).
-* ``creator_router``: the leaderboard (opt in on the profile).
+* ``creator_router``: the leaderboard (opt in on the profile) and the
+  creator's referral link with the creators it brought (WP-M6.3).
 * ``seller_router``: a creator's revealed reviews from sellers, when choosing
   creators (no seller names).
 
@@ -311,6 +312,16 @@ async def leaderboard(
         "opted_in": bool(profile and profile.leaderboard_opt_in),
         "me": mine if mine and mine.get("month") == month else None,
     }
+
+
+# ------------------------------------------------------------- referrals ---
+
+
+@creator_router.get("/creator/referrals", summary="Your referral link and the creators it brought")
+async def creator_referrals(principal: Viewer, db: DbSession) -> dict[str, Any]:
+    from app.creators.referrals import referral_summary
+
+    return await referral_summary(db, principal.require_tenant())
 
 
 # ------------------------------------------------------- seller: creators ---

@@ -1,7 +1,8 @@
 """Seller-side recommendations (V5 spec §4.8, §4.9; WP-M5.4).
 
 * **Recommended creators** for one listing:
-  ``R(u|l) = p_take · s · Md · Q_creator · G_load · L_level`` with
+  ``R(u|l) = p_take · s · Md · Q_creator · G_load · L_level`` (× 1.05 while
+  the creator has a referral boost, WP-M6.3) with
   ``Q_creator = 0.6 + 0.4·WilsonLB(delivered rate)`` and
   ``G_load = 1/(1 + (open_invites_u/10)²)``, then MMR across niches so the
   top of the list is not ten creators of the same niche. Candidates (≤ 400):
@@ -34,6 +35,7 @@ from app.core.clock import business_date, utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.logging import get_logger
+from app.creators.referrals import REFERRAL_BOOST, boosted_creators
 from app.db.tenancy import allow_cross_tenant
 from app.discovery.models import DiscoveryEmbedding, DiscoveryItemDaily, EmbeddingEntity
 from app.discovery.scoring import (
@@ -82,6 +84,8 @@ class CreatorPick:
     open_invites: int = 0
     invite_capped: bool = False
     sketch: Any = None
+    #: WP-M6.3: an unexpired referral boost (never shown to the seller).
+    boosted: bool = False
 
     def view(self, category: str | None = None) -> dict[str, Any]:
         from app.market.taxonomy import get_taxonomy
@@ -356,6 +360,7 @@ def score_creator(pick: CreatorPick, item: Item, record: dict[str, float]) -> fl
         * quality
         * invite_load(pick.open_invites)
         * level_multiplier(pick.level)
+        * (REFERRAL_BOOST if pick.boosted else 1.0)
     )
 
 
@@ -431,8 +436,10 @@ async def recommended_creators(
     ids = list(chosen)
     records = await _creator_records(db, ids)
     pending, today = await _open_invites(db, ids)
+    boosted = await boosted_creators(db, ids)
     for key, pick in chosen.items():
         pick.open_invites = pending.get(key, 0)
+        pick.boosted = key in boosted
         pick.invite_capped = today.get(key, 0) >= settings.market_invites_per_creator_daily
         record = records.get(key, {})
         pick.score = score_creator(pick, item, record)

@@ -134,7 +134,9 @@ class CreatorService:
 
     # ------------------------------------------------------------ workspace ---
 
-    async def create_workspace(self, *, user_id: uuid.UUID, display_name: str) -> Tenant:
+    async def create_workspace(
+        self, *, user_id: uuid.UUID, display_name: str, referrer_handle: str | None = None
+    ) -> Tenant:
         name = " ".join(display_name.split())
         if not 2 <= len(name) <= 80:
             raise _invalid(
@@ -191,6 +193,13 @@ class CreatorService:
             # WP-M6.2: the creator funnel's first step.
             await ProductEventService(self._db).record(
                 ProductEventName.CREATOR_CREATED, tenant_id=tenant.id, user_id=user_id
+            )
+        if referrer_handle:
+            # WP-M6.3: a link that does not resolve records nothing; sign-up goes on.
+            from app.creators.referrals import record_referral
+
+            await record_referral(
+                self._db, referrer_handle=referrer_handle, referred_tenant_id=tenant.id
             )
         return tenant
 

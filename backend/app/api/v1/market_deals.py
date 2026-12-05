@@ -28,8 +28,10 @@ from pydantic import BaseModel, Field
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.market import _public_view, market_access
 from app.core.config import Settings
+from app.core.errors import ErrorCode, ForbiddenError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.market.ai import MarketAi
 from app.market.contracts import ContractService, eligibility_problem
 from app.market.deal_models import (
     ApplicationState,
@@ -1068,6 +1070,9 @@ async def _messages_view(
     return {
         "thread": (await _thread_views(db, settings, _side(principal), threads, [thread]))[0],
         "masking": masking,
+        # WP-M6.3: clients offer "Suggest replies" only when this is true.
+        "smart_replies": principal.can(Permission.MARKET_MANAGE)
+        and await MarketAi(db, settings).smart_replies_enabled(tenant_id),
         "mask_notice": {"en": NOTICE_EN, "bn": NOTICE_BN},
         "items": [
             _message_view(row, tenant_id, await image_urls(settings, row.attachments, limit=4))
@@ -1100,6 +1105,30 @@ async def send_message(
     view = _message_view(row, tenant_id, [])
     view["notice"] = {"en": NOTICE_EN, "bn": NOTICE_BN} if row.body_masked else None
     return view
+
+
+@shared_router.post(
+    "/threads/{thread_id}/smart-replies", summary="Three suggested replies (never sent)"
+)
+async def smart_replies(
+    thread_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    threads: Threads,
+) -> dict[str, Any]:
+    """WP-M6.3, ``market_smart_replies_enabled``. Costs one ``market_ai_monthly``
+    unit unless the same chat was answered in the last 24 hours. An empty list
+    means "write your own" (off, out of allowance or the model is down)."""
+    tenant_id = principal.require_tenant()
+    ai = MarketAi(db, settings)
+    if not await ai.smart_replies_enabled(tenant_id):
+        raise ForbiddenError(
+            "Smart replies are not on",
+            code=ErrorCode.FEATURE_DISABLED,
+            message_bn="স্মার্ট রিপ্লাই চালু নেই",
+        )
+    return {"replies": await threads.smart_replies(thread_id, tenant_id, ai)}
 
 
 @shared_router.post(

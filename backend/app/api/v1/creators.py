@@ -23,6 +23,8 @@ router = APIRouter(tags=["creators"])
 
 class CreatorCreatePayload(BaseModel):
     display_name: str = Field(min_length=2, max_length=80)
+    #: WP-M6.3: the handle from an ``/earn?ref=`` link; ignored when it does not resolve.
+    referrer_handle: str | None = Field(default=None, max_length=30)
 
 
 @router.post(
@@ -44,7 +46,9 @@ async def create_creator_workspace(
             message_bn="ক্রিয়েটর সাইন-আপ এখনো চালু হয়নি",
         )
     tenant = await CreatorService(db).create_workspace(
-        user_id=principal.user_id, display_name=payload.display_name
+        user_id=principal.user_id,
+        display_name=payload.display_name,
+        referrer_handle=payload.referrer_handle,
     )
     result = await auth.bind_session_tenant(session_id=principal.session_id, tenant_id=tenant.id)
     return _to_session_response(result)

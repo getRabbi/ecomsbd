@@ -23,6 +23,8 @@ class AiUsagePurpose(StrEnum):
     MARKET_LISTING_COPILOT = "market_listing_copilot"
     MARKET_CONTENT_KIT = "market_content_kit"
     MARKET_MODERATION = "market_moderation"
+    #: WP-M6.3: three suggested replies in deal chat.
+    MARKET_SMART_REPLY = "market_smart_reply"
 
 
 class AiUsageOutcome(StrEnum):
