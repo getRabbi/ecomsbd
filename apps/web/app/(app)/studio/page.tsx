@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/shell';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { CreatorProfileView } from '@/lib/market';
+import { forgetRef, rememberRef } from '@/lib/market-growth';
 import { workspaceKind } from '@/lib/me';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -53,6 +54,8 @@ function BecomeCreator({
   const [name, setName] = useState(me.display_name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // WP-M6.3: a creator's invite link (`/earn?ref=` → `/studio?ref=`, kept across sign-in).
+  const [ref] = useState(() => (typeof window === 'undefined' ? null : rememberRef(window.location.search, window.localStorage)));
   const owned = me.tenants.find((tenant) => tenant.kind === 'CREATOR');
 
   async function create(event: FormEvent) {
@@ -60,7 +63,11 @@ function BecomeCreator({
     setBusy(true);
     setError(null);
     try {
-      const created = await api.post<{ tenant_id: string }>('/creators', { display_name: name });
+      const created = await api.post<{ tenant_id: string }>('/creators', {
+        display_name: name,
+        referrer_handle: ref,
+      });
+      forgetRef(window.localStorage);
       await onSwitch(created.tenant_id);
     } catch (caught) {
       setError(caught);

@@ -75,6 +75,22 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
   const [rate, setRate] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // WP-M6.3: suggestions only fill the box; nothing is sent until Send.
+  const [replies, setReplies] = useState<string[] | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+
+  async function suggest() {
+    setSuggesting(true);
+    setError(null);
+    try {
+      const answer = await api.post<{ replies: string[] }>(`/market/threads/${threadId}/smart-replies`, {});
+      setReplies(answer.replies);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -96,6 +112,7 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
     void run(async () => {
       await api.post(`/market/threads/${threadId}/messages`, { body: body.trim() });
       setBody('');
+      setReplies(null);
     });
   }
 
@@ -125,6 +142,28 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
           <Message key={message.id} message={message} busy={busy} onAct={run} onCounter={() => offer(message.id)} canCounter={!!percentOffer(rate)} />
         ))}
       </ol>
+      {data?.smart_replies ? (
+        <div style={{ display: 'grid', gap: 6, marginTop: 12 }}>
+          <div>
+            <button type="button" className="btn btn--sm" disabled={suggesting} onClick={() => void suggest()}>
+              {suggesting ? t('growth.reply.loading') : t('growth.reply.suggest')}
+            </button>
+          </div>
+          {replies && replies.length === 0 ? <p className="card__hint">{t('growth.reply.none')}</p> : null}
+          {replies?.length ? (
+            <>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {replies.map((reply) => (
+                  <button key={reply} type="button" className="btn btn--sm btn--ghost" onClick={() => setBody(reply)} style={{ textAlign: 'start', whiteSpace: 'normal' }}>
+                    {reply}
+                  </button>
+                ))}
+              </div>
+              <p className="card__hint">{t('growth.reply.hint')}</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       <form onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <input
           className="input"

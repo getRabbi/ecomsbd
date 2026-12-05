@@ -130,6 +130,8 @@ export interface MessageView {
 export interface MessagesPage {
   thread: ThreadView;
   masking: boolean;
+  /** WP-M6.3: offer "Suggest replies" (flag on and allowed to send). */
+  smart_replies?: boolean;
   mask_notice: { en: string; bn: string };
   items: MessageView[];
 }

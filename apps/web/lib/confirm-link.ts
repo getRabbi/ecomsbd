@@ -24,6 +24,26 @@ export interface LinkView {
   cod_amount_paisa: number | null;
   phone_masked: string | null;
   expires_at: string | null;
+  /** V5 WP-M6.3 "share & earn": after delivery, the shop's live deals (else null). */
+  share: { deals: ShareDeal[] } | null;
+}
+
+/** A public deal card (the same fields ecomsbd.com/deals shows). */
+export interface ShareDeal {
+  slug: string;
+  title_en: string;
+  title_bn: string | null;
+  per_delivered_paisa: number;
+}
+
+/** ecomsbd.com's deal page for the customer's locale. */
+export function shareDealUrl(slug: string, locale: ConfirmLocale): string {
+  const path = `/deals/${encodeURIComponent(slug)}`;
+  return `https://ecomsbd.com${locale === 'bn' ? `/bn${path}` : path}`;
+}
+
+export function shareTitle(deal: ShareDeal, locale: ConfirmLocale): string {
+  return locale === 'bn' && deal.title_bn ? deal.title_bn : deal.title_en;
 }
 
 export type ConfirmLocale = 'bn' | 'en';
@@ -46,6 +66,11 @@ export const confirmEn = {
   'cl.error': 'Something went wrong. Please try again.',
   'cl.busy': 'Too many tries. Please wait a minute and try again.',
   'cl.language': 'বাংলা',
+  'cl.share.title': 'Liked it? Share and earn',
+  'cl.share.body':
+    'Recommend {shop} to your friends and earn on every order that is delivered. Free to join; you never handle the product or the money.',
+  'cl.share.per': '{amount} per delivered order',
+  'cl.share.cta': 'See the deal',
 } as const;
 
 export type ConfirmKey = keyof typeof confirmEn;
@@ -68,6 +93,11 @@ export const confirmBn: Record<ConfirmKey, string> = {
   'cl.error': 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',
   'cl.busy': 'অনেকবার চেষ্টা হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।',
   'cl.language': 'English',
+  'cl.share.title': 'ভালো লেগেছে? শেয়ার করে আয় করুন',
+  'cl.share.body':
+    'বন্ধুদের {shop}-এর কথা বলুন, প্রতিটি ডেলিভারি হওয়া অর্ডারে আয় করুন। যোগ দেওয়া ফ্রি; পণ্য বা টাকা আপনাকে সামলাতে হবে না।',
+  'cl.share.per': 'প্রতি ডেলিভারি অর্ডারে {amount}',
+  'cl.share.cta': 'ডিলটি দেখুন',
 };
 
 export function confirmText(

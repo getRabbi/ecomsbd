@@ -4,6 +4,11 @@ import { EarnView, earnMetadata } from '../views';
 
 export const metadata: Metadata = earnMetadata('en');
 
-export default function Page() {
-  return <EarnView locale="en" />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { ref } = await searchParams;
+  return <EarnView locale="en" refCode={typeof ref === 'string' ? ref : null} />;
 }
