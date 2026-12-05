@@ -88,6 +88,9 @@ export default function CreatorsOverviewPage() {
                 <Link className="btn" href="/creators/inbox">
                   {t('deal.seller.inbox')}
                 </Link>
+                <Link className="btn" href="/creators/discover">
+                  {t('disc.seller.discover')}
+                </Link>
               </div>
             </Card>
             <Card title={t('money.overview')} hint={t('money.subtitle')}>

@@ -26,6 +26,7 @@ import { autoCallEn, autoCallBn } from './auto-call';
 import { marketEn, marketBn } from './market';
 import { dealsEn, dealsBn } from './market-deals';
 import { moneyEn, moneyBn } from './market-money';
+import { discoveryEn, discoveryBn } from './discovery';
 
 /**
  * English and Bangla for the dashboard.
@@ -67,6 +68,7 @@ export const strings = {
     ...marketEn,
     ...dealsEn,
     ...moneyEn,
+    ...discoveryEn,
     'nav.insights': 'Insights',
     'ins.desktopSub': 'Period activity compared with the previous period. COD balances and stock show the current position.',
     'ins.custom': 'Custom range',
@@ -719,6 +721,7 @@ export const strings = {
     ...marketBn,
     ...dealsBn,
     ...moneyBn,
+    ...discoveryBn,
     'nav.insights': 'ব্যবসার বিশ্লেষণ',
     'ins.desktopSub': 'আগের সময়ের সঙ্গে এই সময়ের তুলনা। বাকি COD ও স্টক বর্তমান অবস্থার হিসাব।',
     'ins.custom': 'নিজের সময়সীমা',

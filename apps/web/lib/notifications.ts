@@ -81,6 +81,8 @@ const WEB_ROUTES: Record<string, string> = {
   // V5 Phase M2: the API names the side (seller section or creator Studio).
   market_seller: '/creators/contracts',
   market_studio: '/studio/deals',
+  // V5 Phase M5: a new matching deal, the morning digest → the Studio feed.
+  market_studio_feed: '/studio',
   market_seller_inbox: '/creators/inbox',
   market_studio_inbox: '/studio/inbox',
 };
