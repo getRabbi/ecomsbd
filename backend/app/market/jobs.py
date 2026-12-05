@@ -95,6 +95,25 @@ async def on_listing_changed(session: AsyncSession, event: OutboxEvent) -> None:
     listing_id = _id((event.payload or {}).get("listing_id"))
     if listing_id is not None:
         await sync_listing(session, listing_id)
+        await _discovery_listing_changed(session, listing_id)
+
+
+async def _discovery_listing_changed(session: AsyncSession, listing_id: uuid.UUID) -> None:
+    """WP-M5.2/M5.7: re-embed, drop the stale feature record, queue a first-live match."""
+    import sqlalchemy as sa
+
+    from app.discovery.embeddings import queue_embedding
+    from app.discovery.features import drop_listing_records
+    from app.discovery.notify import queue_new_match
+    from app.market.models import MarketPublicListing
+
+    await queue_embedding("LISTING", str(listing_id))
+    await drop_listing_records([listing_id])
+    live = await session.scalar(
+        sa.select(MarketPublicListing.id).where(MarketPublicListing.id == listing_id)
+    )
+    if live is not None:
+        await queue_new_match(listing_id)
 
 
 @register_handler(OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED)
@@ -107,6 +126,9 @@ async def on_public_profile_changed(session: AsyncSession, event: OutboxEvent) -
         return
     if payload.get("kind") == "CREATOR":
         await sync_creator(session, tenant_id)
+        from app.discovery.embeddings import queue_embedding
+
+        await queue_embedding("CREATOR_PROFILE", str(tenant_id))
     elif payload.get("kind") == "SELLER":
         await sync_seller(session, tenant_id)
 
@@ -121,10 +143,13 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
 
 @register_handler(OutboxTopic.MARKET_COMMISSION_CHANGED)
 async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> None:
-    """Earning moments, the seller's first sale, commission webhooks (WP-M3.3)."""
+    """Earning moments, the seller's first sale, commission webhooks (WP-M3.3),
+    and the discovery server events (WP-M5.1)."""
+    from app.discovery.actions import commission_signal
     from app.market.notify import on_commission_changed as handle
 
     await handle(session, event)
+    await commission_signal(session, event)
 
 
 @register_handler(OutboxTopic.MARKET_STATEMENT_CHANGED)
@@ -151,41 +176,67 @@ async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
     await handle(session, event)
 
 
-#: Spec §8 ``market_retention_prune``: clicks are kept 90 days.
+#: Spec §8 ``market_retention_prune``: clicks 90 days, discovery samples
+#: ``DISCOVERY_SAMPLE_RETENTION_DAYS`` (45), discovery interactions 180 days.
 CLICK_RETENTION_DAYS = 90
+INTERACTION_RETENTION_DAYS = 180
 PRUNE_CHUNK = 5000
 PRUNE_MAX_CHUNKS = 200
 
 
-async def market_retention_prune(ctx: dict[str, Any] | None = None) -> dict[str, int]:
-    """Delete ``/go`` clicks older than 90 days, 5,000 rows per statement (§1.7)."""
-    from datetime import timedelta
-
+async def _prune(model: Any, column: Any, cutoff: Any, why: str) -> int:
+    """Delete rows older than ``cutoff``, 5,000 ids per statement (§1.7)."""
     import sqlalchemy as sa
 
-    from app.core.clock import utc_now
     from app.db.session import system_session
-    from app.market.deal_models import MarketLinkClick
 
-    cutoff = utc_now() - timedelta(days=CLICK_RETENTION_DAYS)
     removed = 0
     for _ in range(PRUNE_MAX_CHUNKS):
-        async with system_session("market: click retention prune") as db:
+        async with system_session(why) as db:
             ids = (
-                await db.scalars(
-                    sa.select(MarketLinkClick.id)
-                    .where(MarketLinkClick.clicked_at < cutoff)
-                    .limit(PRUNE_CHUNK)
-                )
+                await db.scalars(sa.select(model.id).where(column < cutoff).limit(PRUNE_CHUNK))
             ).all()
             if not ids:
                 break
-            await db.execute(sa.delete(MarketLinkClick).where(MarketLinkClick.id.in_(ids)))
+            await db.execute(sa.delete(model).where(model.id.in_(ids)))
             removed += len(ids)
         if len(ids) < PRUNE_CHUNK:
             break
-    log.info("market clicks pruned", extra={"removed": removed})
-    return {"clicks": removed}
+    return removed
+
+
+async def market_retention_prune(ctx: dict[str, Any] | None = None) -> dict[str, int]:
+    """Clicks (90 d), discovery samples (45 d) and interactions (180 d), in chunks."""
+    from datetime import timedelta
+
+    from app.core.clock import utc_now
+    from app.core.config import get_settings
+    from app.discovery.models import DiscoveryInteraction, DiscoverySample
+    from app.market.deal_models import MarketLinkClick
+
+    now = utc_now()
+    report = {
+        "clicks": await _prune(
+            MarketLinkClick,
+            MarketLinkClick.clicked_at,
+            now - timedelta(days=CLICK_RETENTION_DAYS),
+            "market: click retention prune",
+        ),
+        "samples": await _prune(
+            DiscoverySample,
+            DiscoverySample.served_at,
+            now - timedelta(days=get_settings().discovery_sample_retention_days),
+            "discovery: sample retention prune",
+        ),
+        "interactions": await _prune(
+            DiscoveryInteraction,
+            DiscoveryInteraction.occurred_at,
+            now - timedelta(days=INTERACTION_RETENTION_DAYS),
+            "discovery: interaction retention prune",
+        ),
+    }
+    log.info("market retention prune", extra=report)
+    return report
 
 
 async def market_projection_sync(ctx: dict[str, Any] | None = None) -> dict[str, int]:

@@ -190,6 +190,19 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_accounts",
         "market_journal_entries",
         "market_recon_runs",
+        # V5 Phase M5: discovery tables are system rows (counters, samples,
+        # stats, embeddings, neighbours, clusters, models, experiments) or a
+        # viewer's own events that change on every save/hide (the client that
+        # acted updates itself)
+        "discovery_item_daily",
+        "discovery_samples",
+        "discovery_interactions",
+        "discovery_entity_stats",
+        "discovery_embeddings",
+        "discovery_neighbors",
+        "discovery_clusters",
+        "discovery_models",
+        "discovery_experiments",
         # auth, users and platform administration
         "users",
         "auth_identities",

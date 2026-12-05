@@ -1,13 +1,17 @@
-# Runbook: `market_retention_prune` (V5 WP-M2.3)
+# Runbook: `market_retention_prune` (V5 WP-M2.3, WP-M5.1)
 
 Daily at 04:45 Dhaka (`cron(hour=22, minute=45)` UTC in `app/worker/main.py`).
-Deletes `/go` click rows (`market_link_clicks`) older than 90 days, 5,000 rows
-per statement in its own short system session, at most 200 chunks a run (spec
-§1.7 budgets: bounded memory, no long-held connection). Later phases add
-discovery samples (45 days) and interactions (180 days) to the same job.
+Deletes, 5,000 rows per statement in its own short system session and at
+most 200 chunks a table per run (spec §1.7 budgets: bounded memory, no
+long-held connection):
+- `/go` click rows (`market_link_clicks`) older than 90 days;
+- discovery training samples (`discovery_samples`) older than
+  `DISCOVERY_SAMPLE_RETENTION_DAYS` (45);
+- discovery interactions (`discovery_interactions`: saves, hides, shares)
+  older than 180 days.
 
 ## Detection
-- Worker log `market clicks pruned` with `removed` once a day. Missing for two
+- Worker log `market retention prune` with `clicks`, `samples`, `interactions` once a day. Missing for two
   days: the cron did not run (check the worker is up).
 - Supabase database size creeping up with `market_link_clicks` the largest
   market table: the job is failing or a click flood is being recorded.
@@ -29,4 +33,5 @@ windows of at most 30 days). Nothing to restore.
 
 ## Verification
 `SELECT count(*) FROM market_link_clicks WHERE clicked_at < now() - interval '90 days'`
-returns 0 after a run.
+and `SELECT count(*) FROM discovery_samples WHERE served_at < now() - interval '45 days'`
+return 0 after a run.

@@ -89,6 +89,7 @@ __all__ = [
     "SellerOverdueCheck",
     "contract_event",
     "eligibility_problem",
+    "seller_overdue",
     "set_overdue_check",
     "terms_at",
 ]
@@ -110,6 +111,12 @@ def set_overdue_check(check: SellerOverdueCheck | None) -> SellerOverdueCheck | 
     previous = _overdue_check
     _overdue_check = check
     return previous
+
+
+async def seller_overdue(db: AsyncSession, seller_tenant_id: uuid.UUID) -> bool:
+    """Whether the seller has an overdue DIRECT statement (discovery demotes its deals)."""
+    check = _overdue_check
+    return bool(check is not None and await check(db, seller_tenant_id))
 
 
 def _conflict(code: ErrorCode, reason: str, **details: Any) -> AppError:

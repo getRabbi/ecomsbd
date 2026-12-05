@@ -803,8 +803,51 @@ def _market_message(p: Params, locale: str) -> tuple[str, str]:
     return title, (f"About {deal}" if deal else "Deal chat") + " — open to read."
 
 
+def _market_new_match(p: Params, locale: str) -> tuple[str, str]:
+    """A deal for this creator: its name and the commission per delivered order."""
+    deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
+    amount = format_bdt(int(p.get("per_order_paisa") or 0)) if p.get("per_order_paisa") else ""
+    reason = str((p.get("reason_bn") if locale == "bn" else p.get("reason")) or "").strip()
+    if locale == "bn":
+        title = f"নতুন ডিল: {deal}" if deal else "আপনার জন্য নতুন ডিল"
+        body = f"প্রতি ডেলিভারিতে {amount} কমিশন।" if amount else "আপনার অডিয়েন্সের সাথে মেলে।"
+    else:
+        title = f"New deal: {deal}" if deal else "A new deal for you"
+        body = f"{amount} commission per delivered order." if amount else "It fits your audience."
+    return title, f"{reason} · {body}" if reason else body
+
+
+def _market_digest(p: Params, locale: str) -> tuple[str, str]:
+    """Creator: how many new matches and the first deal. Seller: the to-do counts."""
+    if str(p.get("side") or "") == "SELLER":
+        apps, samples, due = (int(p.get(k) or 0) for k in ("applications", "samples", "statements"))
+        if locale == "bn":
+            parts = [
+                f"{apps}টি আবেদন" if apps else "",
+                f"{samples}টি স্যাম্পল অনুরোধ" if samples else "",
+                f"{due}টি স্টেটমেন্ট" if due else "",
+            ]
+            return "আজকের ক্রিয়েটর কাজ", ", ".join(x for x in parts if x) + " অপেক্ষা করছে।"
+        parts = [
+            f"{apps} application{'s' if apps != 1 else ''}" if apps else "",
+            f"{samples} sample request{'s' if samples != 1 else ''}" if samples else "",
+            f"{due} statement{'s' if due != 1 else ''}" if due else "",
+        ]
+        return "Your creator to-dos", ", ".join(x for x in parts if x) + " waiting."
+    count = int(p.get("count") or 0)
+    first = str((p.get("first_bn") if locale == "bn" else None) or p.get("first") or "").strip()
+    if locale == "bn":
+        return f"আপনার জন্য {count}টি নতুন ডিল", (f"{first} সহ — " if first else "") + "খুলে দেখুন।"
+    deals = "deal" if count == 1 else "deals"
+    return f"{count} new {deals} for you", (
+        f"Including {first} — " if first else ""
+    ) + "open to see."
+
+
 _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.MARKET_DEAL_UPDATE: _market_deal_update,
+    NotificationKind.MARKET_NEW_MATCH: _market_new_match,
+    NotificationKind.MARKET_DIGEST: _market_digest,
     NotificationKind.MARKET_MESSAGE: _market_message,
     NotificationKind.AUTOMATION: _automation,
     NotificationKind.CHAT_ORDER_READY: _chat_order_ready,

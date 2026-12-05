@@ -33,6 +33,7 @@ from app.api.v1 import (
     delivery_rules,
     developers,
     devices,
+    discovery,
     documents,
     external_risk,
     feedback,
@@ -177,11 +178,18 @@ api_router.include_router(market_earnings.shared_router, dependencies=MARKET_KIN
 api_router.include_router(market_money.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(market_money.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(market_money.shared_router, dependencies=MARKET_KINDS)
+# Phase M5: discovery feeds, search, similar, events, save/hide/follow; the
+# seller's recommended creators; anonymous public counters.
+api_router.include_router(discovery.creator_router, dependencies=CREATOR_ONLY)
+api_router.include_router(discovery.creator_market_router, dependencies=CREATOR_ONLY)
+api_router.include_router(discovery.seller_router, dependencies=SELLER_ONLY)
+api_router.include_router(discovery.public_router)
 api_router.include_router(payment_rail_webhooks.router)
 api_router.include_router(market_public.router)
 # Platform administration. Authenticated by X-Admin-Token, never by a
 # seller session, and excluded from the public schema.
 api_router.include_router(admin.router)
 api_router.include_router(market_admin.router)
+api_router.include_router(discovery.admin_router)
 
 __all__ = ["api_router"]

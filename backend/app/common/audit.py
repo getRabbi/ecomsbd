@@ -225,6 +225,10 @@ class AuditAction(StrEnum):
     ADMIN_MARKET_SETTLEMENT_MODE = "admin.market_settlement_mode"
     #: V5 WP-M1.1: support recorded a creator channel's reviewed follower count.
     ADMIN_MARKET_CHANNEL_VERIFIED = "admin.market_channel_verified"
+    #: V5 WP-M5.6: support promoted, rolled back or retired a ranker head.
+    ADMIN_DISCOVERY_MODEL_MOVED = "admin.discovery_model_moved"
+    #: V5 WP-M5.6: support created, started or stopped a discovery experiment.
+    ADMIN_DISCOVERY_EXPERIMENT_CHANGED = "admin.discovery_experiment_changed"
     #: V4 WP3.3: a shop intro made by TTS, turned on (confirmation calls start
     #: playing it) or turned off by the seller.
     VOICE_INTRO_CREATED = "voice.intro_created"

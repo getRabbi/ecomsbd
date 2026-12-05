@@ -19,6 +19,7 @@ from arq.connections import RedisSettings
 
 import app.billing.jobs  # registers the billing outbox handlers
 import app.confirmations.jobs  # registers the confirmation outbox handlers
+import app.discovery.jobs  # registers the discovery embed handler (V5 M5)
 import app.feedback.jobs  # registers the feedback outbox handler (launch run 19)
 import app.market.jobs  # registers the market outbox handlers (V5)
 import app.referrals.jobs  # registers the referral outbox handler
@@ -43,6 +44,13 @@ from app.couriers.jobs import (
 from app.couriers.live_verification import record_courier_live_verifications
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
+from app.discovery.budget import market_db_size_guard
+from app.discovery.index import discovery_neighbors_nightly
+from app.discovery.jobs import discovery_embed
+from app.discovery.notify import discovery_new_matches, market_digest
+from app.discovery.rollup import discovery_rollup
+from app.discovery.stats import discovery_stats_nightly
+from app.discovery.train import discovery_eval, discovery_train
 from app.disputes.service import market_disputes_sla
 from app.forecasting.jobs import snapshot_demand_forecasts
 from app.imports.jobs import commit_import_job, sweep_stuck_imports
@@ -276,6 +284,26 @@ class WorkerSettings:
         cron(market_ledger_recon, hour={0}, minute=0),
         # V5 WP-M4.4: disputes past their 72 h response window go to mediation.
         cron(market_disputes_sla, minute={53}),
+        # V5 Phase M5 (spec §8). Discovery jobs stop between chunks at
+        # DISCOVERY_JOB_MAX_RSS_MB or 15 minutes, so their timeouts sit above that.
+        # Redis buffer -> daily counters, interactions, samples: every 5 minutes.
+        cron(discovery_rollup, minute=set(range(1, 60, 5)), timeout=900),
+        # Queued embeddings within the neuron budget: every 2 minutes.
+        cron(discovery_embed, minute=set(range(0, 60, 2)), second={50}, timeout=600),
+        # Newly live deals scored for creators (push / digest): every 10 minutes.
+        cron(discovery_new_matches, minute=set(range(3, 60, 10)), timeout=600),
+        # Posteriors, seller trust, Gini, feature records: 02:00 Dhaka.
+        cron(discovery_stats_nightly, hour={20}, minute=0, timeout=1200),
+        # k-means clusters, sketch and co-take neighbours: 02:30 Dhaka.
+        cron(discovery_neighbors_nightly, hour={20}, minute=30, timeout=1200),
+        # Stage B heads (SHADOW until promoted): 03:00 Dhaka.
+        cron(discovery_train, hour={21}, minute=0, timeout=1200),
+        # Daily metrics, promotion and rollback checks: 04:00 Dhaka.
+        cron(discovery_eval, hour={22}, minute=0, timeout=1200),
+        # pg_database_size against the soft / cut / hard limits: hourly.
+        cron(market_db_size_guard, minute={17}, timeout=120),
+        # Creator digest and seller to-dos: 10:00 Dhaka.
+        cron(market_digest, hour={4}, minute=0, timeout=1200),
     ]
 
     on_startup = startup

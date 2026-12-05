@@ -329,6 +329,10 @@ async def go(
             referrer=payload.referrer,
             vid=payload.vid,
         )
+        if result.click_id is not None:
+            from app.discovery.actions import click_signal
+
+            await click_signal(db, result.click_id)
     return result.as_dict()
 
 

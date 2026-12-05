@@ -162,6 +162,13 @@ class NotificationKind(StrEnum):
     MARKET_DEAL_UPDATE = "MARKET_DEAL_UPDATE"
     #: V5 WP-M2.2: a deal-chat message or offer arrived.
     MARKET_MESSAGE = "MARKET_MESSAGE"
+    #: V5 WP-M5.7: a new deal worth this creator's time (expected value over
+    #: the threshold, within the per-person push caps). ``params``: deal names,
+    #: the expected commission per delivered order, the reason chip.
+    MARKET_NEW_MATCH = "MARKET_NEW_MATCH"
+    #: V5 WP-M5.7: 10:00 BDT digest. Creator: the top 3 new matches held back
+    #: from a push. Seller: the to-dos (applications, samples, statements).
+    MARKET_DIGEST = "MARKET_DIGEST"
 
 
 class NotificationCategory(StrEnum):
