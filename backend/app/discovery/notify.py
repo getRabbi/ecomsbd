@@ -265,7 +265,11 @@ async def _match_listing(db: AsyncSession, listing_id: uuid.UUID) -> dict[str, i
                 dedupe_key=f"nm:{listing_id}:{pick.tenant_id}",
                 entity_type="market_listing",
                 entity_id=listing_id,
-                target={"route": "market_studio", "listing_id": str(listing_id), "surface": "push"},
+                target={
+                    "route": "market_studio_feed",
+                    "listing_id": str(listing_id),
+                    "surface": "push",
+                },
             )
             for person in people:
                 pushed[person] = pushed.get(person, 0) + 1
@@ -362,7 +366,7 @@ async def _creator_digest(db: AsyncSession, tenant_ids: Sequence[str]) -> int:
             entity_type="market_listing",
             entity_id=top[0].id,
             target={
-                "route": "market_studio",
+                "route": "market_studio_feed",
                 "surface": "digest",
                 "listing_ids": [str(t.id) for t in top],
             },
