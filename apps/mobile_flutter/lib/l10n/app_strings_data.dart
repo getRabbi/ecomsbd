@@ -34,6 +34,7 @@ import 'developer_strings.dart';
 import 'deal_strings.dart';
 import 'discovery_strings.dart';
 import 'money_strings.dart';
+import 'trust_strings.dart';
 import 'market_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
@@ -56,6 +57,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...dealBn,
   ...discoveryBn,
   ...moneyBn,
+  ...trustBn,
   ...integrationsBn,
   ...sellerOpsBn,
   ...deliveryRulesBn,
@@ -111,6 +113,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...dealEn,
   ...discoveryEn,
   ...moneyEn,
+  ...trustEn,
   ...integrationsEn,
   ...sellerOpsEn,
   ...deliveryRulesEn,
