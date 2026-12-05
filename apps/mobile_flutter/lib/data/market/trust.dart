@@ -356,6 +356,10 @@ class TrustRepository {
   Future<Leaderboard> leaderboard() async =>
       Leaderboard.fromJson(await _api.get('/market/leaderboard'));
 
+  /// WP-M6.3: the creator's invite link, boost and referred creators.
+  Future<Referrals> referrals() async =>
+      Referrals.fromJson(await _api.get('/market/creator/referrals'));
+
   Future<void> setLeaderboardOptIn({required bool optIn}) async {
     await _api.patch(
       '/market/creator/profile',
@@ -385,4 +389,60 @@ final reviewsProvider = FutureProvider.autoDispose
 
 final leaderboardProvider = FutureProvider.autoDispose<Leaderboard>((ref) {
   return ref.watch(trustRepositoryProvider).leaderboard();
+});
+
+/// WP-M6.3: one creator who joined from the referrer's link.
+@immutable
+class ReferredCreator {
+  const ReferredCreator({required this.id, required this.state, this.handle});
+
+  factory ReferredCreator.fromJson(Map<String, dynamic> json) =>
+      ReferredCreator(
+        id: json['id'] as String? ?? '',
+        state: json['state'] as String? ?? 'PENDING',
+        handle: json['handle'] as String?,
+      );
+
+  final String id;
+
+  /// PENDING / QUALIFIED / REWARDED / VOID.
+  final String state;
+
+  /// Shown once that creator finished onboarding (handles are public).
+  final String? handle;
+}
+
+/// `GET /v1/market/creator/referrals`: the invite link and its boost.
+@immutable
+class Referrals {
+  const Referrals({
+    required this.items,
+    required this.boostDays,
+    this.code,
+    this.boostUntil,
+  });
+
+  factory Referrals.fromJson(Map<String, dynamic> json) => Referrals(
+    code: json['code'] as String?,
+    boostUntil: DateTime.tryParse(json['boost_until'] as String? ?? ''),
+    boostDays: (json['boost_days'] as num?)?.toInt() ?? 30,
+    items: <ReferredCreator>[
+      for (final row in _items(json)) ReferredCreator.fromJson(row),
+    ],
+  );
+
+  final String? code;
+  final DateTime? boostUntil;
+  final int boostDays;
+  final List<ReferredCreator> items;
+
+  /// The link a creator shares (decision M12: the public network host).
+  String? get url => code == null ? null : 'https://ecomsbd.com/earn?ref=$code';
+
+  bool boostActive([DateTime? now]) =>
+      boostUntil != null && boostUntil!.isAfter(now ?? DateTime.now());
+}
+
+final referralsProvider = FutureProvider.autoDispose<Referrals>((ref) {
+  return ref.watch(trustRepositoryProvider).referrals();
 });

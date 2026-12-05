@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
@@ -52,11 +53,106 @@ class CreatorTrustView extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: EcomsbdSpacing.md),
+        const ReferralCard(),
+        const SizedBox(height: EcomsbdSpacing.md),
         const PendingReviewsCard(side: 'CREATOR'),
         const SizedBox(height: EcomsbdSpacing.md),
         const ReceivedReviewsCard(),
         const SizedBox(height: EcomsbdSpacing.md),
         const _LeaderboardCard(),
+      ],
+    );
+  }
+}
+
+/// WP-M6.3 "Invite creators": the link, the boost and who joined from it.
+/// The reward is visibility only; no amount is shown.
+class ReferralCard extends ConsumerStatefulWidget {
+  const ReferralCard({super.key});
+
+  @override
+  ConsumerState<ReferralCard> createState() => _ReferralCardState();
+}
+
+class _ReferralCardState extends ConsumerState<ReferralCard> {
+  bool _copied = false;
+
+  String _date(DateTime value) {
+    final local = value.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    return '$day/$month/${local.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(referralsProvider).asData?.value;
+    final url = data?.url;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        GroupTitle(context.tr('growth.ref.title')),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                context.tr('growth.ref.body', <String, Object?>{
+                  'days': data?.boostDays ?? 30,
+                }),
+                style: EcomsbdType.caption,
+              ),
+              const SizedBox(height: 8),
+              if (data != null && url == null)
+                Text(context.tr('growth.ref.noCode'), style: EcomsbdType.body),
+              if (url != null) ...<Widget>[
+                SelectableText(url, style: EcomsbdType.body),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    key: const Key('referral-copy'),
+                    onPressed: () {
+                      unawaited(Clipboard.setData(ClipboardData(text: url)));
+                      setState(() => _copied = true);
+                    },
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(
+                      context.tr(
+                        _copied ? 'growth.ref.copied' : 'growth.ref.copy',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (data != null) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  data.boostActive()
+                      ? context.tr('growth.ref.boostOn', <String, Object?>{
+                          'date': _date(data.boostUntil!),
+                        })
+                      : context.tr('growth.ref.boostOff'),
+                  style: EcomsbdType.body,
+                ),
+                Text(
+                  context.tr('growth.ref.invited', <String, Object?>{
+                    'count': data.items.length,
+                  }),
+                  style: EcomsbdType.caption,
+                ),
+                for (final item in data.items.take(20))
+                  Text(
+                    '${item.handle == null ? context.tr('growth.ref.unnamed') : '@${item.handle}'}'
+                    ' · ${context.tr('growth.ref.state.${item.state}')}',
+                    style: EcomsbdType.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

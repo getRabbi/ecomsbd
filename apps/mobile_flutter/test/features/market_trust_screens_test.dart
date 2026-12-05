@@ -7,6 +7,7 @@ import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/market_trust/trust_views.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:ecomsbd/l10n/growth_strings.dart';
 import 'package:ecomsbd/l10n/trust_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -145,8 +146,43 @@ final _received = <String, dynamic>{
   ],
 };
 
+final _referrals = <String, dynamic>{
+  'code': 'rima.styles',
+  'path': '/earn?ref=rima.styles',
+  'boost_until': DateTime.now()
+      .add(const Duration(days: 20))
+      .toUtc()
+      .toIso8601String(),
+  'boost_days': 30,
+  'counts': <String, int>{
+    'PENDING': 1,
+    'QUALIFIED': 0,
+    'REWARDED': 1,
+    'VOID': 0,
+  },
+  'items': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'r-1',
+      'handle': 'nila.looks',
+      'state': 'REWARDED',
+      'created_at': '2026-11-01T00:00:00Z',
+      'rewarded_at': '2026-12-01T00:00:00Z',
+      'reward_until': '2026-12-31T00:00:00Z',
+    },
+    <String, dynamic>{
+      'id': 'r-2',
+      'handle': null,
+      'state': 'PENDING',
+      'created_at': '2026-12-02T00:00:00Z',
+      'rewarded_at': null,
+      'reward_until': null,
+    },
+  ],
+};
+
 void _creatorRoutes(AuthHarness auth) {
   auth.adapter
+    ..onJson('GET', '/market/creator/referrals', _referrals)
     ..onJson('GET', '/market/trust', <String, dynamic>{
       'kind': 'CREATOR',
       'level': 2,
@@ -220,6 +256,20 @@ void main() {
     expect(daysLeft(DateTime.utc(2026, 12, 6, 12), now: now), 2);
     expect(daysLeft(DateTime.utc(2026, 12, 4), now: now), 0);
     expect(daysLeft(null, now: now), 0);
+  });
+
+  test('WP-M6.3: every growth string is in English and Bangla', () {
+    expect(growthBn.keys.toSet(), growthEn.keys.toSet());
+    for (final state in <String>['PENDING', 'QUALIFIED', 'REWARDED', 'VOID']) {
+      expect(growthEn['growth.ref.state.$state'], isNotNull, reason: state);
+    }
+    const referrals = Referrals(items: <ReferredCreator>[], boostDays: 30);
+    expect(referrals.url, isNull);
+    expect(referrals.boostActive(), isFalse);
+    final linked = Referrals.fromJson(_referrals);
+    expect(linked.url, 'https://ecomsbd.com/earn?ref=rima.styles');
+    expect(linked.boostActive(), isTrue);
+    expect(linked.items.map((i) => i.handle), <String?>['nila.looks', null]);
   });
 
   test(
@@ -297,6 +347,49 @@ void main() {
           isTrue,
         );
       });
+
+      testWidgets(
+        'WP-M6.3: the invite link, boost and who joined fit 360×800',
+        (tester) async {
+          await _pump(
+            tester,
+            const Scaffold(body: SingleChildScrollView(child: ReferralCard())),
+            locale: locale,
+            kind: 'CREATOR',
+            routes: _creatorRoutes,
+          );
+          expect(tester.takeException(), isNull);
+          String g(String key) =>
+              (locale == AppLocale.bn ? growthBn : growthEn)[key]!;
+          expect(
+            find.text('https://ecomsbd.com/earn?ref=rima.styles'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(
+              g('growth.ref.boostOn').replaceAll('{date}', '').trim(),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(
+              '@nila.looks · ${g('growth.ref.state.REWARDED')}',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(
+              '${g('growth.ref.unnamed')} · ${g('growth.ref.state.PENDING')}',
+            ),
+            findsOneWidget,
+          );
+          // Visibility only: no amount anywhere on the card.
+          expect(find.textContaining('৳'), findsNothing);
+          await tester.tap(find.byKey(const Key('referral-copy')));
+          await tester.pump();
+          expect(find.text(g('growth.ref.copied')), findsOneWidget);
+        },
+      );
     });
 
     group('seller (${locale.name})', () {

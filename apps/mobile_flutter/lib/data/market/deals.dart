@@ -278,6 +278,7 @@ class ThreadPage {
     required this.masking,
     required this.notice,
     required this.messages,
+    this.smartReplies = false,
   });
 
   factory ThreadPage.fromJson(Map<String, dynamic> json) {
@@ -285,6 +286,7 @@ class ThreadPage {
     return ThreadPage(
       thread: ThreadSummary.fromJson(json['thread'] as Map<String, dynamic>),
       masking: json['masking'] as bool? ?? false,
+      smartReplies: json['smart_replies'] as bool? ?? false,
       notice: <String, String>{
         'en': notice?['en'] as String? ?? '',
         'bn': notice?['bn'] as String? ?? '',
@@ -299,6 +301,9 @@ class ThreadPage {
   final bool masking;
   final Map<String, String> notice;
   final List<DealMessage> messages;
+
+  /// WP-M6.3: "Suggest replies" is offered (flag on, allowed to send).
+  final bool smartReplies;
 }
 
 /// Where the creator stands on one deal (`/market/listings/{id}/me`).
@@ -437,6 +442,19 @@ class DealsRepository {
       '/market/threads/$threadId/messages',
       body: <String, dynamic>{'body': body},
     );
+  }
+
+  /// WP-M6.3: three replies to pick from; empty = write your own. Never sends.
+  Future<List<String>> smartReplies(String threadId) async {
+    final json = await _api.post(
+      '/market/threads/$threadId/smart-replies',
+      body: const <String, dynamic>{},
+    );
+    return <String>[
+      for (final reply
+          in (json['replies'] as List<dynamic>? ?? const <dynamic>[]))
+        if (reply is String && reply.trim().isNotEmpty) reply,
+    ];
   }
 
   Future<void> offer(String threadId, Map<String, dynamic> terms) async {

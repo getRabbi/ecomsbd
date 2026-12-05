@@ -348,6 +348,84 @@ void main() {
           hasLength(1),
         );
       });
+
+      testWidgets(
+        'WP-M6.3: a suggested reply fills the box and sends nothing',
+        (tester) async {
+          const replies = <String>[
+            'Ji, 12% possible. Sample lagbe?',
+            'Thanks! Ami deal ta review kore janacchi, ektu somoy din please.',
+            'Kobe theke post korte parben?',
+          ];
+          final auth = await _pump(
+            tester,
+            const ThreadScreen(threadId: 'thread-1'),
+            locale: locale,
+            routes: (auth) {
+              auth.adapter
+                ..onJson(
+                  'GET',
+                  '/market/threads/thread-1/messages',
+                  <String, dynamic>{
+                    'thread': <String, dynamic>{
+                      'id': 'thread-1',
+                      'listing': _listing,
+                      'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+                      'unread': 0,
+                    },
+                    'masking': true,
+                    'smart_replies': true,
+                    'mask_notice': <String, dynamic>{'en': 'n', 'bn': 'n'},
+                    'items': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 'm1',
+                        'kind': 'TEXT',
+                        'from': 'SELLER',
+                        'mine': false,
+                        'body': 'Rate ta ki 12% kora jabe?',
+                        'body_masked': false,
+                      },
+                    ],
+                  },
+                )
+                ..onJson(
+                  'POST',
+                  '/market/threads/thread-1/smart-replies',
+                  <String, dynamic>{'replies': replies},
+                );
+            },
+          );
+          expect(tester.takeException(), isNull);
+          final suggest = find.byKey(const Key('smart-replies'));
+          await tester.ensureVisible(suggest);
+          await tester.tap(suggest);
+          await settle(
+            tester,
+            frames: 6,
+            step: const Duration(milliseconds: 50),
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            auth.adapter.to('POST', '/market/threads/thread-1/smart-replies'),
+            hasLength(1),
+          );
+          final second = find.text(replies[1]);
+          await tester.ensureVisible(second);
+          await tester.tap(second);
+          await tester.pump();
+          final box = tester.widget<TextField>(
+            find.byWidgetPredicate(
+              (w) => w is TextField && w.controller?.text == replies[1],
+            ),
+          );
+          expect(box.controller!.text, replies[1]);
+          // Picking never sends: only the Send button does.
+          expect(
+            auth.adapter.to('POST', '/market/threads/thread-1/messages'),
+            isEmpty,
+          );
+        },
+      );
     });
 
     group('seller (${locale.name})', () {

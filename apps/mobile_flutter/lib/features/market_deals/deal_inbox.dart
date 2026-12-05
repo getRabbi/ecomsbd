@@ -95,12 +95,38 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   final _rate = TextEditingController();
   bool _busy = false;
   String? _error;
+  // WP-M6.3: suggestions only fill the box; Send is the only way to send.
+  List<String>? _replies;
+  bool _suggesting = false;
 
   @override
   void dispose() {
     _body.dispose();
     _rate.dispose();
     super.dispose();
+  }
+
+  Future<void> _suggest() async {
+    setState(() {
+      _suggesting = true;
+      _error = null;
+    });
+    try {
+      final replies = await ref
+          .read(dealsRepositoryProvider)
+          .smartReplies(widget.threadId);
+      if (mounted) setState(() => _replies = replies);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _error = error.displayMessage);
+    } finally {
+      if (mounted) setState(() => _suggesting = false);
+    }
+  }
+
+  void _pick(String reply) {
+    _body
+      ..text = reply
+      ..selection = TextSelection.collapsed(offset: reply.length);
   }
 
   Future<void> _run(Future<void> Function(DealsRepository) action) async {
@@ -125,6 +151,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
       _run((repo) async {
         await repo.send(widget.threadId, text);
         _body.clear();
+        if (mounted) setState(() => _replies = null);
       }),
     );
   }
@@ -192,6 +219,49 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 _error!,
                 style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
               ),
+            if (data.smartReplies) ...<Widget>[
+              const SizedBox(height: EcomsbdSpacing.md),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const Key('smart-replies'),
+                  onPressed: _suggesting ? null : () => unawaited(_suggest()),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: Text(
+                    context.tr(
+                      _suggesting
+                          ? 'growth.reply.loading'
+                          : 'growth.reply.suggest',
+                    ),
+                  ),
+                ),
+              ),
+              if (_replies != null && _replies!.isEmpty)
+                Text(
+                  context.tr('growth.reply.none'),
+                  style: EcomsbdType.caption,
+                ),
+              if (_replies?.isNotEmpty ?? false) ...<Widget>[
+                const SizedBox(height: 6),
+                for (final reply in _replies!)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: OutlinedButton(
+                      onPressed: () => _pick(reply),
+                      style: OutlinedButton.styleFrom(
+                        alignment: AlignmentDirectional.centerStart,
+                      ),
+                      child: Text(reply, textAlign: TextAlign.start),
+                    ),
+                  ),
+                Text(
+                  context.tr('growth.reply.hint'),
+                  style: EcomsbdType.caption.copyWith(
+                    color: EcomsbdColors.muted,
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: EcomsbdSpacing.md),
             TextField(
               controller: _body,
