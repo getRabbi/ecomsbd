@@ -12,7 +12,7 @@
 export const MARKET_PUBLIC_ROUTES = ['deals', 'u', 'shop', 'o', 'go', 'earn', 'bn'] as const;
 
 /** Studio sections (spec §5.3), in nav order; `''` is the feed at `/studio`. */
-export const STUDIO_SECTIONS = ['', 'deals', 'earnings', 'inbox', 'profile'] as const;
+export const STUDIO_SECTIONS = ['', 'deals', 'earnings', 'inbox', 'level', 'profile'] as const;
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
 
 /** The Studio section a `/studio/...` path is in; an unknown one is the feed. */
