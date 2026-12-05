@@ -292,6 +292,12 @@ class WeeklySummaryResponse(BaseModel):
     ranking_note: str | None
     courier_note: str | None
     alerts: list[AlertResponse]
+    #: V5 WP-M6.2: the week's creator ROI, ``null`` without creator orders:
+    #: ``attributed_orders``, ``delivered_orders``, ``returned_orders``,
+    #: ``sales_paisa``, ``commission_cost_paisa`` (commission + platform fee),
+    #: ``cost_per_delivered_paisa``, ``ad_cost_per_delivered_paisa``,
+    #: ``net_contribution_paisa``, ``top_creator`` (name, handle, delivered).
+    creators: dict[str, Any] | None = None
 
 
 # --------------------------------------------------------------------------- #

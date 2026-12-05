@@ -764,7 +764,12 @@ async def test_the_public_network_is_404_until_its_flag(client: AsyncClient) -> 
 async def test_public_api_refuses_without_the_ip_key(
     client: AsyncClient, settings, monkeypatch
 ) -> None:
-    monkeypatch.setattr(settings, "market_ip_hash_key", None)
+    from app.core.config import get_settings
+
+    # The API reads get_settings(), a new object once an earlier test reset
+    # the settings cache: patch both (as the market_flags fixture does).
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_ip_hash_key", None)
     response = await client.get("/v1/public/market/deals")
     assert response.status_code == 503
 

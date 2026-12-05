@@ -27,6 +27,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -106,6 +107,9 @@ class WeeklySummary:
     ranking_note: str | None = None
     courier_note: str | None = None
     alerts: list[AlertSummary] = field(default_factory=list)
+    #: V5 WP-M6.2: the week's creator ROI (``app.market.weekly``), ``None``
+    #: when no creator brought, delivered or lost an order that week.
+    creators: dict[str, Any] | None = None
 
     @property
     def return_rate_basis_points(self) -> int | None:
@@ -253,7 +257,24 @@ class AlertService:
         summary.best_courier = best_courier
         summary.worst_courier = worst_courier
         summary.courier_note = courier_note
+        summary.creators = await self._creator_week(summary)
         return summary
+
+    async def _creator_week(self, summary: WeeklySummary) -> dict[str, Any] | None:
+        from app.core.context import current_tenant_id
+        from app.market.weekly import creator_week
+
+        tenant_id = current_tenant_id()
+        if tenant_id is None:
+            return None
+        return await creator_week(
+            self._db,
+            seller_tenant_id=tenant_id,
+            start=summary.week_start,
+            end=summary.week_end,
+            ad_spend_paisa=summary.ad_spend_paisa,
+            shop_delivered=summary.delivered_count,
+        )
 
     async def send_weekly_summary(self, *, week_end: date | None = None) -> WeeklySummary:
         """Build the summary and put it in the notification centre.
@@ -262,6 +283,13 @@ class AlertService:
         somebody's Friday evening (section 95).
         """
         summary = await self.weekly_summary(week_end=week_end)
+        creators = summary.creators
+        creator_line = (
+            f" Creators: {creators['delivered_orders']} delivered for "
+            f"{format_bdt(creators['commission_cost_paisa'])}."
+            if creators
+            else ""
+        )
         await self._notifications.notify(
             kind=NotificationKind.WEEKLY_SUMMARY,
             severity=Severity.INFO,
@@ -269,7 +297,7 @@ class AlertService:
             body=(
                 f"{summary.delivered_count} delivered, {summary.return_count} came "
                 f"back. {format_bdt(summary.cod_outstanding_paisa)} still with "
-                "couriers."
+                f"couriers.{creator_line}"
             ),
             dedupe_key=f"weekly:{summary.week_end.isoformat()}",
             category=NotificationCategory.SUMMARY,
@@ -295,6 +323,7 @@ class AlertService:
                 "worst_courier": summary.worst_courier,
                 "ranking_note": summary.ranking_note,
                 "courier_note": summary.courier_note,
+                "creators": summary.creators,
             },
         )
         return summary

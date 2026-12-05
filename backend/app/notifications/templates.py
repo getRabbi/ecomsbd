@@ -303,14 +303,28 @@ def _weekly_summary(p: Params, locale: str) -> tuple[str, str]:
     profit = _money(p["contribution_profit_paisa"])
     delivered, returned = int(p["delivered_count"]), int(p["return_count"])
     cod = _money(p["cod_outstanding_paisa"])
+    # V5 WP-M6.2: one line on creators when they sold something that week.
+    creators = p.get("creators") if isinstance(p.get("creators"), dict) else None
     if locale == "bn":
+        extra = (
+            f" ক্রিয়েটর: {int(creators['delivered_orders'])}টি ডেলিভারি, "
+            f"খরচ {_money(creators['commission_cost_paisa'])}।"
+            if creators
+            else ""
+        )
         return (
             f"আপনার সপ্তাহ: {profit} লাভ",
-            f"{delivered}টি ডেলিভারি, {returned}টি ফেরত। {cod} এখনো কুরিয়ারের কাছে।",
+            f"{delivered}টি ডেলিভারি, {returned}টি ফেরত। {cod} এখনো কুরিয়ারের কাছে।{extra}",
         )
+    extra = (
+        f" Creators: {int(creators['delivered_orders'])} delivered for "
+        f"{_money(creators['commission_cost_paisa'])}."
+        if creators
+        else ""
+    )
     return (
         f"Your week: {profit} profit",
-        f"{delivered} delivered, {returned} came back. {cod} still with couriers.",
+        f"{delivered} delivered, {returned} came back. {cod} still with couriers.{extra}",
     )
 
 

@@ -249,12 +249,14 @@ async def product_funnel(
     db: AdminDb,
     from_date: Annotated[date, Query(alias="from")],
     to_date: Annotated[date, Query(alias="to")],
+    kind: Annotated[str, Query(pattern="^(SELLER|CREATOR)$")] = "SELLER",
 ) -> FunnelResponse:
-    """Distinct shops that reached each funnel step, Asia/Dhaka days ``[from, to]``."""
+    """Distinct workspaces that reached each funnel step, Asia/Dhaka days
+    ``[from, to]``: shops by default, creator workspaces with ``kind=CREATOR``."""
     admin.require(AdminPermission.OPS_READ)
     if to_date < from_date or (to_date - from_date).days >= _FUNNEL_MAX_DAYS:
         raise ValidationError("from must be on or before to, at most 366 days apart")
-    steps = await ProductEventService(db).funnel(start=from_date, end=to_date)
+    steps = await ProductEventService(db).funnel(start=from_date, end=to_date, kind=kind)
     return FunnelResponse(
         from_date=from_date,
         to_date=to_date,

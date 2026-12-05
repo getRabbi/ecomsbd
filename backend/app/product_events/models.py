@@ -19,7 +19,14 @@ from app.core.clock import utc_now
 from app.db.base import Base, PrimaryKeyMixin, TenantOwned, TimestampMixin
 from app.db.types import GUID, JSONColumn, TZDateTime
 
-__all__ = ["FUNNEL_STEPS", "ONCE_PER_SHOP", "ProductEvent", "ProductEventName"]
+__all__ = [
+    "CREATOR_FUNNEL_STEPS",
+    "FUNNEL_STEPS",
+    "ONCE_PER_SHOP",
+    "ProductEvent",
+    "ProductEventName",
+    "funnel_steps",
+]
 
 
 class ProductEventName(StrEnum):
@@ -34,10 +41,55 @@ class ProductEventName(StrEnum):
     FIRST_AUTOPILOT_ORDER = "first_autopilot_order"
     PLAN_PAID = "plan_paid"
     WEEKLY_ACTIVE = "weekly_active"
+    # V5 WP-M6.2: the marketplace funnel. Both kinds are tenants (ADR 0006):
+    # a seller and a creator each reach first_contract once, and so on.
+    FIRST_LISTING = "first_listing"
+    FIRST_CONTRACT = "first_contract"
+    FIRST_ATTRIBUTED_ORDER = "first_attributed_order"
+    FIRST_DELIVERED_COMMISSION = "first_delivered_commission"
+    FIRST_SETTLEMENT = "first_settlement"
+    CREATOR_CREATED = "creator_created"
+    CREATOR_ONBOARDED = "creator_onboarded"
 
 
-#: Funnel order for ``GET /v1/admin/ops/funnel``.
-FUNNEL_STEPS: tuple[ProductEventName, ...] = tuple(ProductEventName)
+#: The marketplace steps both kinds reach (seller and creator alike).
+_MARKET_STEPS: tuple[ProductEventName, ...] = (
+    ProductEventName.FIRST_CONTRACT,
+    ProductEventName.FIRST_ATTRIBUTED_ORDER,
+    ProductEventName.FIRST_DELIVERED_COMMISSION,
+    ProductEventName.FIRST_SETTLEMENT,
+)
+
+#: Funnel order for ``GET /v1/admin/ops/funnel`` (shops): the V4 steps, then
+#: the marketplace (a first live listing, then the shared steps).
+FUNNEL_STEPS: tuple[ProductEventName, ...] = (
+    *(
+        name
+        for name in ProductEventName
+        if name
+        not in {
+            ProductEventName.FIRST_LISTING,
+            ProductEventName.CREATOR_CREATED,
+            ProductEventName.CREATOR_ONBOARDED,
+            *_MARKET_STEPS,
+        }
+    ),
+    ProductEventName.FIRST_LISTING,
+    *_MARKET_STEPS,
+)
+
+#: ``GET /v1/admin/ops/funnel?kind=CREATOR``: a workspace, onboarding done
+#: (the creator's "first listing"), then the shared steps.
+CREATOR_FUNNEL_STEPS: tuple[ProductEventName, ...] = (
+    ProductEventName.CREATOR_CREATED,
+    ProductEventName.CREATOR_ONBOARDED,
+    *_MARKET_STEPS,
+)
+
+
+def funnel_steps(kind: str) -> tuple[ProductEventName, ...]:
+    return CREATOR_FUNNEL_STEPS if kind == "CREATOR" else FUNNEL_STEPS
+
 
 #: Events a shop reaches at most once. Their dedupe key is constant, so the
 #: unique ``(tenant_id, name, dedupe_key)`` constraint acts as a unique
@@ -45,7 +97,13 @@ FUNNEL_STEPS: tuple[ProductEventName, ...] = tuple(ProductEventName)
 ONCE_PER_SHOP: frozenset[ProductEventName] = frozenset(
     name
     for name in ProductEventName
-    if name is ProductEventName.SHOP_CREATED or name.value.startswith("first_")
+    if name
+    in {
+        ProductEventName.SHOP_CREATED,
+        ProductEventName.CREATOR_CREATED,
+        ProductEventName.CREATOR_ONBOARDED,
+    }
+    or name.value.startswith("first_")
 )
 
 

@@ -24,10 +24,10 @@ from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date, business_day_bounds, ensure_utc, utc_now
 from app.core.context import current_context, current_tenant_id, use_context
 from app.product_events.models import (
-    FUNNEL_STEPS,
     ONCE_PER_SHOP,
     ProductEvent,
     ProductEventName,
+    funnel_steps,
 )
 from app.tenants.models import Tenant, TenantKind
 
@@ -185,15 +185,18 @@ class ProductEventService:
         )
         return (await self._db.execute(statement.limit(1))).first() is not None
 
-    async def funnel(self, *, start: date, end: date) -> list[FunnelStep]:
-        """Distinct shops per step with ``occurred_at`` in the Dhaka days ``[start, end]``.
+    async def funnel(self, *, start: date, end: date, kind: str = "SELLER") -> list[FunnelStep]:
+        """Distinct workspaces of one kind per step, ``occurred_at`` in the Dhaka
+        days ``[start, end]``.
 
         Cross-tenant by nature: call it only from a system (admin) session.
-        Only shops count (ADR 0006): a creator workspace is not a funnel step.
+        Shops and creator workspaces are separate funnels (ADR 0006, WP-M6.2).
         """
+        steps = funnel_steps(kind)
         window_start, _ = business_day_bounds(start)
         _, window_end = business_day_bounds(end)
-        shops = sa.select(Tenant.id).where(Tenant.kind == str(TenantKind.SELLER))
+        wanted = TenantKind.CREATOR if kind == "CREATOR" else TenantKind.SELLER
+        shops = sa.select(Tenant.id).where(Tenant.kind == str(wanted))
         statement = (
             sa.select(ProductEvent.name, sa.func.count(sa.distinct(ProductEvent.tenant_id)))
             .where(
@@ -204,4 +207,4 @@ class ProductEventService:
             .group_by(ProductEvent.name)
         )
         counts = {str(n): int(c) for n, c in (await self._db.execute(statement)).all()}
-        return [FunnelStep(name=str(step), shops=counts.get(str(step), 0)) for step in FUNNEL_STEPS]
+        return [FunnelStep(name=str(step), shops=counts.get(str(step), 0)) for step in steps]

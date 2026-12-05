@@ -215,6 +215,14 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
             data={"contract_id": str(contract_id), "listing_id": str(listing_id)},
             event_id=event.id,
         )
+    if name == "STARTED":
+        # WP-M6.2: both sides' first_contract funnel step.
+        from app.market.funnel import record_steps
+        from app.product_events.models import ProductEventName
+
+        await record_steps(
+            session, ProductEventName.FIRST_CONTRACT, seller_tenant_id, creator_tenant_id
+        )
 
 
 async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:

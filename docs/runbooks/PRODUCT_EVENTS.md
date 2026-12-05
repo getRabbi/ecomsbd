@@ -9,6 +9,13 @@ Two independent pieces:
   `props` keeps only integers, booleans and short codes such as a provider name.
   `first_capture`, `first_confirmation_call` and `first_autopilot_order` are
   defined but are emitted only by later V4 work packages.
+- **Marketplace funnel (V5 WP-M6.2).** Both workspace kinds are tenants. A shop
+  also reaches `first_listing` (a deal went live), then `first_contract`,
+  `first_attributed_order`, `first_delivered_commission` and `first_settlement`
+  (DIRECT statement settled, or ESCROW released). A creator workspace reaches
+  `creator_created`, `creator_onboarded` and the same four shared steps. The
+  market outbox handlers record them (`app/market/funnel.py`), once per workspace;
+  creation and onboarding are recorded by the creator service.
 - **Crash reporting.** The Flutter app starts Sentry only when
   `ECOMSBD_SENTRY_DSN` is supplied at build time. `sendDefaultPii` is off,
   phone numbers are masked with the same `maskPhone` helper as the UI, and
@@ -28,6 +35,7 @@ The flag only stops new rows. It never deletes existing ones.
 
 - `GET /v1/admin/ops/funnel?from=YYYY-MM-DD&to=YYYY-MM-DD` (admin token, `OPS_READ`)
   returns distinct shops per step for Asia/Dhaka days `[from, to]`, at most 366 days.
+  Add `&kind=CREATOR` for creator workspaces (their own steps; shops never count there).
   All zeros while the flag is on means emission is broken. A step that suddenly
   drops to zero means its source service changed.
 - Logs: `product event not recorded` (WARNING) is a swallowed database error.
@@ -54,7 +62,8 @@ The flag only stops new rows. It never deletes existing ones.
 
 ## Verification
 
-- Backend: `python -m pytest tests/test_product_events.py tests/test_product_events_emits.py -q`.
+- Backend: `python -m pytest tests/test_product_events.py tests/test_product_events_emits.py -q`
+  (marketplace steps: `tests/test_market_growth.py`).
 - Mobile: `flutter test test/core/crash_reporting_test.dart`.
 - With the flag on in a staging shop, create a shop and an order, then confirm
   `shop_created`, `first_order` and `weekly_active` each count 1 in the funnel.

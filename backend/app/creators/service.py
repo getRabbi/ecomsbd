@@ -44,6 +44,8 @@ from app.entitlements.catalog import PlanCode
 from app.entitlements.models import Subscription, SubscriptionSource, SubscriptionStatus
 from app.market.taxonomy import get_taxonomy
 from app.orders.parser.districts import DISTRICTS
+from app.product_events.models import ProductEventName
+from app.product_events.service import ProductEventService
 from app.tenants.models import BusinessCategory, OnboardingStep, Tenant, TenantKind, TenantUser
 from app.tenants.roles import TenantRole
 
@@ -186,6 +188,10 @@ class CreatorService:
                 actor_id=user_id,
             )
             await self._db.flush()
+            # WP-M6.2: the creator funnel's first step.
+            await ProductEventService(self._db).record(
+                ProductEventName.CREATOR_CREATED, tenant_id=tenant.id, user_id=user_id
+            )
         return tenant
 
     # -------------------------------------------------------------- profile ---
@@ -479,3 +485,6 @@ class CreatorService:
         ):
             row.onboarding_completed_at = utc_now()
             await self._db.flush()
+            await ProductEventService(self._db).record(
+                ProductEventName.CREATOR_ONBOARDED, tenant_id=row.tenant_id
+            )

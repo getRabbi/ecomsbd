@@ -50,6 +50,8 @@ __all__ = [
     "DEFAULT_MEAN",
     "LEADERBOARD_SIZE",
     "creator_levels",
+    "delivered_clause",
+    "failed_clause",
     "leaderboard",
     "month_start",
     "ratings",
@@ -68,7 +70,7 @@ REPLY_DAYS = 90
 POST_DELIVERY_RETURN = "POST_DELIVERY_RETURN"
 
 
-def _delivered_clause() -> Any:
+def delivered_clause() -> Any:
     """Reached EARNED and was not returned after delivery."""
     return sa.and_(
         MarketCommission.earned_at.is_not(None),
@@ -79,7 +81,7 @@ def _delivered_clause() -> Any:
     )
 
 
-def _failed_clause() -> Any:
+def failed_clause() -> Any:
     """Voided by the parcel's outcome (returned, cancelled, lost…) or a return
     after delivery. A cancelled order or a self-purchase is not the creator's
     delivery record."""
@@ -191,8 +193,8 @@ async def creator_levels(
                 await db.execute(
                     sa.select(
                         MarketCommission.creator_tenant_id,
-                        sa.func.count().filter(_delivered_clause()),
-                        sa.func.count().filter(_failed_clause()),
+                        sa.func.count().filter(delivered_clause()),
+                        sa.func.count().filter(failed_clause()),
                     )
                     .where(MarketCommission.creator_tenant_id.in_(ids))
                     .group_by(MarketCommission.creator_tenant_id)
@@ -203,7 +205,9 @@ async def creator_levels(
         for tenant_id, current in profiles:
             delivered, failed = counts.get(tenant_id, (0, 0))
             disputes = upheld.get(tenant_id, 0)
-            level, lower_bound = creator_level(delivered, failed, disputes, rules=rules or LEVEL_RULES)
+            level, lower_bound = creator_level(
+                delivered, failed, disputes, rules=rules or LEVEL_RULES
+            )
             out[str(tenant_id)] = {
                 "level": level,
                 "delivered_all": delivered,
@@ -464,7 +468,7 @@ async def leaderboard(db: AsyncSession, now: datetime) -> tuple[dict[str, Any], 
                     sa.func.count(),
                 )
                 .where(
-                    _delivered_clause(),
+                    delivered_clause(),
                     MarketCommission.earned_at >= start,
                     MarketCommission.creator_tenant_id > last,
                 )
