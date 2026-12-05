@@ -3,6 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
+import { SponsoredCard, SponsoredOfferForm } from '@/components/market/SponsoredCard';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -21,7 +22,8 @@ import { useApi } from '@/lib/useApi';
  * Deal chat for both personas (V5 §5.3.8, §5.4): threads on the left, the
  * chosen one on the right (`?thread=`). Before a contract the API masks contact
  * details on write and says so; offers carry terms the other side accepts,
- * declines or counters. Realtime refreshes arrive through the MARKET topic.
+ * declines or counters; a sponsored post (WP-M6.4, ESCROW) is its own card.
+ * Realtime refreshes arrive through the MARKET topic.
  */
 export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' }) {
   const { t, locale } = useSession();
@@ -192,6 +194,7 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
           {t('deal.inbox.makeOffer')}
         </button>
       </div>
+      {data?.sponsored_offers ? <SponsoredOfferForm threadId={threadId} busy={busy} onAct={run} /> : null}
     </Card>
   );
 }
@@ -219,6 +222,13 @@ function Message({
     text = t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms) });
   }
   const open = message.kind === 'OFFER' && message.offer_state === 'OPEN';
+  if (message.kind === 'SPONSORED' && message.sponsorship) {
+    return (
+      <li style={{ justifySelf: align, maxWidth: '85%' }}>
+        <SponsoredCard view={message.sponsorship} busy={busy} onAct={onAct} />
+      </li>
+    );
+  }
   return (
     <li style={{ justifySelf: align, maxWidth: '85%' }}>
       <div className={message.from === 'SYSTEM' ? 'card__hint' : 'chip'} style={{ whiteSpace: 'pre-wrap' }}>
