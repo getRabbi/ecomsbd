@@ -649,10 +649,18 @@ void main() {
     testWidgets('More has one Connections & Integrations entry', (
       tester,
     ) async {
+      // More reads the signed-in profile (the "Become a creator" entry), so
+      // it needs an auth controller that never touches Supabase.instance.
+      final auth = AuthHarness();
+      addTearDown(auth.dispose);
       await pumpCommerceScreen(
         tester,
         const MoreScreen(),
-        harness: _server(),
+        harness: _server(
+          extraOverrides: <Override>[
+            authControllerProvider.overrideWith((ref) => auth.controller),
+          ],
+        ),
         size: _tall,
       );
       expect(find.text(_en('more.connections')), findsOneWidget);
