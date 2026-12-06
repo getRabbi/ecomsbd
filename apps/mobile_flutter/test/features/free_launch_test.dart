@@ -1,4 +1,5 @@
 import 'package:ecomsbd/features/billing/plans_screen.dart';
+import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/app/router.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/features/menu/more_screen.dart';
@@ -6,12 +7,17 @@ import 'package:ecomsbd/features/shared/data_state.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../data/auth_harness.dart';
 import 'commerce_harness.dart';
 
-CommerceHarness launchHarness({bool enabled = true}) =>
-    CommerceHarness()
+CommerceHarness launchHarness({
+  bool enabled = true,
+  List<Override> extraOverrides = const <Override>[],
+}) =>
+    CommerceHarness(extraOverrides: extraOverrides)
       ..adapter.onJson('GET', '/billing/entitlements', <String, dynamic>{
         'plan': 'free',
         'status': 'ACTIVE',
@@ -20,6 +26,16 @@ CommerceHarness launchHarness({bool enabled = true}) =>
         'effective_access': enabled ? 'full_access' : 'plan',
         'entitlements': <String, dynamic>{'advanced_profit': enabled},
       });
+
+/// More reads the signed-in profile (the "Become a creator" entry), so it
+/// needs an auth controller that never touches Supabase.instance.
+List<Override> _testAuth() {
+  final auth = AuthHarness();
+  addTearDown(auth.dispose);
+  return <Override>[
+    authControllerProvider.overrideWith((ref) => auth.controller),
+  ];
+}
 
 void main() {
   test(
@@ -67,7 +83,7 @@ void main() {
     await pumpCommerceScreen(
       tester,
       const MoreScreen(),
-      harness: launchHarness(),
+      harness: launchHarness(extraOverrides: _testAuth()),
     );
     await tester.enterText(find.byType(TextField), 'subscr');
     await settle(tester);
@@ -80,7 +96,7 @@ void main() {
     await pumpCommerceScreen(
       tester,
       const MoreScreen(),
-      harness: launchHarness(enabled: false),
+      harness: launchHarness(enabled: false, extraOverrides: _testAuth()),
     );
     await tester.enterText(find.byType(TextField), 'subscr');
     await settle(tester);
