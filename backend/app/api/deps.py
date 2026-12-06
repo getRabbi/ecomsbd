@@ -408,6 +408,10 @@ def require_kind(*kinds: TenantKind) -> Callable[[Request], Coroutine[Any, Any, 
 
 #: The dependency list seller-only routers are mounted with (WP-M0.2).
 SELLER_ONLY = [Depends(require_kind(TenantKind.SELLER))]
+#: V5 creator-workspace routers (WP-M1.1).
+CREATOR_ONLY = [Depends(require_kind(TenantKind.CREATOR))]
+#: Marketplace routes both personas use (WP-M1.2).
+MARKET_KINDS = [Depends(require_kind(TenantKind.SELLER, TenantKind.CREATOR))]
 
 
 def require_permission(

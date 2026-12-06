@@ -768,6 +768,11 @@ class Settings(BaseSettings):
     discovery_db_hard_limit_mb: int = Field(default=450, ge=1, le=500)
     #: The model for copilot, content kit and moderation assist; unset = AI_PARSE_MODEL.
     ai_market_model: str | None = None
+    #: WP-M1.3: marketplace model calls per Asia/Dhaka day, every tenant together.
+    market_ai_daily_global_cap: int = Field(default=500, ge=0)
+    #: WP-M1.3: one tenant's monthly marketplace AI calls in Free Launch Mode
+    #: (the plan allowance otherwise), so free launch cannot run up model spend.
+    market_ai_monthly_shop_cap: int = Field(default=100, ge=0)
 
     @property
     def market_ai_model(self) -> str | None:

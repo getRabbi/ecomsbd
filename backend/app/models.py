@@ -16,12 +16,14 @@ import app.automation.models
 import app.autopilot.models
 import app.chat_orders.models
 import app.confirmations.models
+import app.creators.models
 import app.delivery_rules.models
 import app.device_links.models
 import app.forecasting.models
 import app.intake.models
 import app.integrations.models
 import app.integrations.sync_models
+import app.market.models
 import app.messaging.models
 import app.order_sources.models
 import app.procurement.models

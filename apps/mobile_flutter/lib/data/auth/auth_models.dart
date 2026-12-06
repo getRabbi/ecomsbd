@@ -137,6 +137,7 @@ class AccountProfile {
     this.role,
     this.marketAvailable = false,
     this.marketSellerTab = 'TAB',
+    this.marketCreatorSignup = false,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
@@ -158,6 +159,7 @@ class AccountProfile {
     needsOnboarding: json['needs_onboarding'] as bool? ?? true,
     marketAvailable: json['market_available'] as bool? ?? false,
     marketSellerTab: json['market_seller_tab'] as String? ?? 'TAB',
+    marketCreatorSignup: json['market_creator_signup'] as bool? ?? false,
   );
 
   final String userId;
@@ -183,6 +185,9 @@ class AccountProfile {
 
   /// V5 `MARKET_SELLER_TAB`: `TAB` (Creators in the tab bar) or `MORE`.
   final String marketSellerTab;
+
+  /// V5 WP-M1.1: creator sign-up (`POST /v1/creators`) is open.
+  final bool marketCreatorSignup;
 
   TenantSummary? get activeTenant {
     for (final tenant in tenants) {

@@ -1,0 +1,372 @@
+import 'package:ecomsbd/app/providers.dart';
+import 'package:ecomsbd/data/auth/auth_controller.dart';
+import 'package:ecomsbd/data/auth/auth_models.dart';
+import 'package:ecomsbd/data/market/market.dart';
+import 'package:ecomsbd/design/glass.dart';
+import 'package:ecomsbd/design/theme.dart';
+import 'package:ecomsbd/features/creator_studio/become_creator_screen.dart';
+import 'package:ecomsbd/features/creator_studio/creator_onboarding.dart';
+import 'package:ecomsbd/features/market_seller/creators_tab.dart';
+import 'package:ecomsbd/features/market_seller/new_deal_screen.dart';
+import 'package:ecomsbd/l10n/app_locale.dart';
+import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../data/auth_harness.dart';
+import '../helpers.dart';
+import 'commerce_harness.dart';
+
+/// V5 Phase M1 screens on the phone (WP-M1.1, WP-M1.5):
+///
+/// * creator onboarding, one step at a time, saves each answer;
+/// * the seller's Join card (owner only) and the deal wizard's first step;
+/// * "Become a creator";
+/// * every screen fits 360×800 in English and Bangla;
+/// * the advisor math matches spec Appendix A.
+
+AccountProfile _profile({
+  List<String> permissions = const <String>['settings.manage'],
+}) => AccountProfile.fromJson(<String, dynamic>{
+  'user_id': 'user-1',
+  'session_id': 'session-1',
+  'masked_phone': null,
+  'display_name': 'Rima',
+  'locale': 'en',
+  'tenant_id': 'shop-1',
+  'role': 'OWNER',
+  'permissions': permissions,
+  'needs_onboarding': false,
+  'market_available': true,
+  'market_creator_signup': true,
+  'tenants': const <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'shop-1',
+      'name': 'Noor Fashion',
+      'role': 'OWNER',
+      'onboarding_complete': true,
+      'kind': 'SELLER',
+    },
+  ],
+});
+
+class _Profiled extends AuthController {
+  _Profiled(super.repository, AccountProfile profile)
+    : super(providerSignIn: FakeProviderSignIn()) {
+    state = AuthState(stage: AuthStage.ready, profile: profile);
+  }
+}
+
+/// A screen over a fake API: routes on [AuthHarness.adapter].
+Future<AuthHarness> _pump(
+  WidgetTester tester,
+  Widget home, {
+  AppLocale locale = AppLocale.en,
+  AccountProfile? profile,
+  void Function(AuthHarness)? routes,
+}) async {
+  final auth = AuthHarness();
+  routes?.call(auth);
+  final controller = _Profiled(auth.repository, profile ?? _profile());
+  tester.view.physicalSize = referencePhone * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    if (controller.mounted) controller.dispose();
+    auth.dispose();
+    activeAppLocale = AppLocale.en;
+  });
+  activeAppLocale = locale;
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: <Override>[
+        effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
+        authControllerProvider.overrideWith((ref) => controller),
+        marketRepositoryProvider.overrideWithValue(
+          MarketRepository(auth.repository.api),
+        ),
+      ],
+      child: MaterialApp(
+        theme: buildEcomsbdTheme(),
+        locale: locale.locale,
+        supportedLocales: const <Locale>[Locale('bn'), Locale('en')],
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          AppStrings.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: home,
+      ),
+    ),
+  );
+  await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+  return auth;
+}
+
+CreatorProfile _creator(CreatorStep step) => CreatorProfile(
+  displayName: 'Rima',
+  nextStep: step,
+  termsVersion: 'v1',
+  handle: step == CreatorStep.handle ? null : 'rima',
+);
+
+const _niches = <String, dynamic>{
+  'next_step': 'NICHES',
+  'niches': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'slug': 'mens-fashion',
+      'name_en': "Men's fashion",
+      'name_bn': 'ছেলেদের ফ্যাশন',
+    },
+    <String, dynamic>{
+      'slug': 'kids',
+      'name_en': 'Kids & baby',
+      'name_bn': 'শিশু ও বেবি',
+    },
+    <String, dynamic>{
+      'slug': 'beauty-skincare',
+      'name_en': 'Beauty & skincare',
+      'name_bn': 'বিউটি ও স্কিনকেয়ার',
+    },
+  ],
+};
+
+void main() {
+  group('advisor math (Appendix A)', () {
+    const inputs = AdviceInputs(
+      pricePaisa: 100000,
+      costPaisa: 55000,
+      deliveryChargePaisa: 9000,
+      codFeePaisa: 1000,
+      returnLossPaisa: 11000,
+      feeShare: 0.2,
+      estimated: <String>[],
+    );
+
+    test('profit and break-even at 10%', () {
+      expect(inputs.profitAt(1000), 23000);
+      expect(inputs.breakEvenAt(1000)!.toStringAsFixed(3), '0.324');
+      expect(inputs.breakEvenAt(5000), isNull);
+    });
+
+    test('a profile reads its next step', () {
+      expect(
+        CreatorProfile.fromJson(const <String, dynamic>{
+          'next_step': 'CHANNELS',
+        }).nextStep,
+        CreatorStep.channels,
+      );
+      expect(
+        CreatorProfile.fromJson(const <String, dynamic>{}).nextStep,
+        CreatorStep.done,
+      );
+    });
+  });
+
+  group('creator onboarding', () {
+    for (final locale in AppLocale.values) {
+      for (final step in <CreatorStep>[
+        CreatorStep.handle,
+        CreatorStep.niches,
+        CreatorStep.channels,
+        CreatorStep.districts,
+        CreatorStep.terms,
+      ]) {
+        testWidgets('${step.name} fits 360×800 (${locale.name})', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            Scaffold(
+              body: ListView(
+                children: <Widget>[
+                  CreatorOnboarding(profile: _creator(step), onChanged: () {}),
+                ],
+              ),
+            ),
+            locale: locale,
+            routes: (auth) => auth.adapter.onJson(
+              'GET',
+              '/market/creator/onboarding',
+              _niches,
+            ),
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(FilledButton), findsOneWidget);
+        });
+      }
+    }
+
+    testWidgets('the handle step saves and moves on', (tester) async {
+      var changed = 0;
+      final auth = await _pump(
+        tester,
+        Scaffold(
+          body: ListView(
+            children: <Widget>[
+              CreatorOnboarding(
+                profile: _creator(CreatorStep.handle),
+                onChanged: () => changed++,
+              ),
+            ],
+          ),
+        ),
+        routes: (auth) => auth.adapter.onJson(
+          'PATCH',
+          '/market/creator/profile',
+          <String, dynamic>{
+            'handle': 'rima',
+            'display_name': 'Rima',
+            'next_step': 'NICHES',
+          },
+        ),
+      );
+      await tester.enterText(find.byType(TextFormField), 'rima');
+      await tester.pump();
+      await tester.tap(find.byType(FilledButton));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      final sent = auth.adapter.to('PATCH', '/market/creator/profile');
+      expect(sent, hasLength(1));
+      expect((sent.single.body! as Map<String, dynamic>)['handle'], 'rima');
+      expect(changed, 1);
+    });
+  });
+
+  group('seller', () {
+    for (final locale in AppLocale.values) {
+      testWidgets('the owner sees the Join card and joins (${locale.name})', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const Scaffold(body: CreatorsTab()),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson('GET', '/market/settings', <String, dynamic>{
+              'joined': false,
+              'terms_version': 'v1',
+            });
+            auth.adapter.onJson(
+              'POST',
+              '/market/settings/join',
+              <String, dynamic>{'joined': true, 'terms_version': 'v1'},
+            );
+            auth.adapter.onJson('GET', '/market/listings', <String, dynamic>{
+              'items': <Object>[],
+            });
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text(
+            locale.locale.languageCode == 'en'
+                ? 'Accept and join'
+                : 'মেনে নিয়ে যোগ দিন',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byType(FilledButton));
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        expect(auth.adapter.to('POST', '/market/settings/join'), hasLength(1));
+      });
+    }
+
+    testWidgets('a member who is not the owner is told who can join', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const Scaffold(body: CreatorsTab()),
+        profile: _profile(permissions: const <String>['market.view']),
+        routes: (auth) => auth.adapter.onJson(
+          'GET',
+          '/market/settings',
+          <String, dynamic>{'joined': false, 'terms_version': 'v1'},
+        ),
+      );
+      expect(
+        find.text('Only the shop owner can accept the marketplace terms.'),
+        findsOneWidget,
+      );
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('a joined shop lists its deals', (tester) async {
+      await _pump(
+        tester,
+        const Scaffold(body: CreatorsTab()),
+        routes: (auth) {
+          auth.adapter.onJson('GET', '/market/settings', <String, dynamic>{
+            'joined': true,
+            'terms_version': 'v1',
+          });
+          auth.adapter.onJson('GET', '/market/listings', <String, dynamic>{
+            'items': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'l1',
+                'title_en': 'Cotton Panjabi',
+                'status': 'ACTIVE',
+                'display_price_paisa': 100000,
+                'terms': <String, dynamic>{'rate_bps': 1200},
+              },
+            ],
+          });
+        },
+      );
+      expect(find.text('Cotton Panjabi'), findsOneWidget);
+      expect(find.textContaining('৳120 / delivered order'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final locale in AppLocale.values) {
+      testWidgets(
+        'the deal wizard opens on its product step (${locale.name})',
+        (tester) async {
+          await _pump(
+            tester,
+            const NewDealScreen(),
+            locale: locale,
+            routes: (auth) {
+              auth.adapter.onJson('GET', '/products', <String, dynamic>{
+                'items': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'p1',
+                    'name': 'Cotton Panjabi',
+                    'default_selling_price_paisa': 100000,
+                  },
+                ],
+              });
+              auth.adapter.onJson(
+                'GET',
+                '/market/categories',
+                <String, dynamic>{
+                  'items': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'slug': 'mens-fashion',
+                      'name_en': "Men's fashion",
+                      'name_bn': 'ছেলেদের ফ্যাশন',
+                    },
+                  ],
+                },
+              );
+            },
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(DropdownButton<String>), findsNWidgets(2));
+        },
+      );
+
+      testWidgets('Become a creator fits (${locale.name})', (tester) async {
+        await _pump(tester, const BecomeCreatorScreen(), locale: locale);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(FilledButton), findsOneWidget);
+      });
+    }
+  });
+}

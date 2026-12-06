@@ -213,6 +213,10 @@ class AuditAction(StrEnum):
     ADMIN_VOICE_INTRO_UPLOADED = "admin.voice_intro_uploaded"
     #: V4 WP3.4: the operator granted a shop a voice call pack.
     ADMIN_VOICE_PACK_GRANTED = "admin.voice_pack_granted"
+    #: V5 WP-M1.2: a held marketplace listing approved or rejected.
+    ADMIN_MARKET_LISTING_DECIDED = "admin.market_listing_decided"
+    #: V5 WP-M1.1: support recorded a creator channel's reviewed follower count.
+    ADMIN_MARKET_CHANNEL_VERIFIED = "admin.market_channel_verified"
     #: V4 WP3.3: a shop intro made by TTS, turned on (confirmation calls start
     #: playing it) or turned off by the seller.
     VOICE_INTRO_CREATED = "voice.intro_created"

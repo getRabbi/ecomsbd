@@ -1,7 +1,5 @@
 'use client';
 
-import { use } from 'react';
-
 import { PageHeader } from '@/components/shell';
 import { Card, EmptyState } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
@@ -16,12 +14,8 @@ const TITLES: Record<StudioSection, StringKey> = {
   profile: 'nav.studioProfile',
 };
 
-/**
- * The creator Studio (spec §5.3). V5 WP-M0.5 ships its navigation and this
- * placeholder for every section; the M1-M5 screens replace it.
- */
-export default function StudioPage({ params }: { params: Promise<{ section?: string[] }> }) {
-  const { section } = use(params);
+/** Studio sections that arrive with later phases (deals M2, earnings M3-M4, inbox M2). */
+export function StudioPlaceholder({ section }: { section?: string[] }) {
   const { t } = useSession();
   const current = studioSection(section);
   return (

@@ -1,0 +1,153 @@
+# V5 marketplace taxonomy (spec WP-M1.2). Listing categories and creator niches
+# are slugs from this file. `synonyms` are the words sellers, creators and
+# shoppers type (Bangla, Banglish, English) and feed public search.
+# `prohibited: true` categories can never be listed: a listing in one, or whose
+# text matches `prohibited_keywords` below, is held for review and rejected.
+version: 1
+categories:
+  - slug: womens-fashion
+    name_en: Women's fashion
+    name_bn: মেয়েদের ফ্যাশন
+    synonyms: [saree, sari, শাড়ি, three piece, থ্রি পিস, salwar, kameez, kurti, কুর্তি, borka, burqa, বোরকা, hijab, হিজাব, orna, ওড়না, lehenga, gown]
+  - slug: mens-fashion
+    name_en: Men's fashion
+    name_bn: ছেলেদের ফ্যাশন
+    synonyms: [panjabi, punjabi, পাঞ্জাবি, shirt, শার্ট, t-shirt, টি শার্ট, polo, pant, প্যান্ট, jeans, জিন্স, lungi, লুঙ্গি, fotua, ফতুয়া, shoe, জুতা, sandal]
+  - slug: kids
+    name_en: Kids & baby
+    name_bn: শিশু ও বেবি
+    synonyms: [baby, বেবি, kids, বাচ্চা, toy, খেলনা, diaper, ডায়াপার, baby dress, school bag]
+  - slug: beauty-skincare
+    name_en: Beauty & skincare
+    name_bn: বিউটি ও স্কিনকেয়ার
+    synonyms: [skincare, স্কিনকেয়ার, cream, ক্রিম, serum, সিরাম, facewash, ফেসওয়াশ, makeup, মেকআপ, lipstick, লিপস্টিক, sunscreen, perfume, পারফিউম, attar, আতর]
+  - slug: health-personal-care
+    name_en: Health & personal care
+    name_bn: স্বাস্থ্য ও পার্সোনাল কেয়ার
+    synonyms: [hair oil, হেয়ার অয়েল, shampoo, শ্যাম্পু, trimmer, ট্রিমার, massager, sanitary, toothbrush, weight scale]
+  - slug: gadgets-accessories
+    name_en: Gadgets & accessories
+    name_bn: গ্যাজেট ও এক্সেসরিজ
+    synonyms: [gadget, গ্যাজেট, earbuds, ইয়ারবাড, headphone, হেডফোন, smartwatch, স্মার্টওয়াচ, charger, চার্জার, power bank, পাওয়ার ব্যাংক, phone cover, cable, speaker]
+  - slug: home-kitchen
+    name_en: Home & kitchen
+    name_bn: ঘর ও রান্নাঘর
+    synonyms: [kitchen, রান্নাঘর, blender, ব্লেন্ডার, cookware, হাঁড়ি পাতিল, bedsheet, বেডশিট, curtain, পর্দা, decor, ডেকর, storage, rice cooker]
+  - slug: food-groceries
+    name_en: Food & groceries
+    name_bn: খাবার ও মুদি
+    synonyms: [food, খাবার, honey, মধু, ghee, ঘি, mustard oil, সরিষার তেল, dates, খেজুর, pickle, আচার, rice, চাল, tea, চা, mango, আম, dry fish, শুটকি]
+  - slug: books-stationery
+    name_en: Books & stationery
+    name_bn: বই ও স্টেশনারি
+    synonyms: [book, বই, novel, উপন্যাস, notebook, খাতা, pen, কলম, islamic book, admission guide]
+  - slug: sports-fitness
+    name_en: Sports & fitness
+    name_bn: খেলাধুলা ও ফিটনেস
+    synonyms: [gym, জিম, fitness, ফিটনেস, dumbbell, ডাম্বেল, jersey, জার্সি, cricket, ক্রিকেট, football, ফুটবল, yoga mat, cycle, সাইকেল]
+  - slug: jewellery-watches
+    name_en: Jewellery & watches
+    name_bn: গয়না ও ঘড়ি
+    synonyms: [jewellery, jewelry, গয়না, gohona, earring, কানের দুল, necklace, নেকলেস, bangle, চুড়ি, churi, ring, আংটি, watch, ঘড়ি, ghori]
+  - slug: crafts-local
+    name_en: Crafts & local products
+    name_bn: হস্তশিল্প ও দেশি পণ্য
+    synonyms: [handmade, হাতে তৈরি, nakshi kantha, নকশি কাঁথা, jamdani, জামদানি, pottery, মাটির, jute, পাট, bamboo, বাঁশ, deshi, দেশি]
+  # --- prohibited (never listed) ---------------------------------------------
+  - slug: weapons
+    name_en: Weapons
+    name_bn: অস্ত্র
+    prohibited: true
+    synonyms: [weapon, gun, pistol, অস্ত্র, বন্দুক, knife set combat, airgun]
+  - slug: drugs
+    name_en: Drugs
+    name_bn: মাদক
+    prohibited: true
+    synonyms: [yaba, ইয়াবা, ganja, গাঁজা, phensedyl, ফেনসিডিল, heroin, cocaine, মাদক]
+  - slug: tobacco-vapes
+    name_en: Tobacco & vapes
+    name_bn: তামাক ও ভেপ
+    prohibited: true
+    synonyms: [cigarette, সিগারেট, vape, ভেপ, e-cigarette, hookah, shisha, tobacco, তামাক, jorda, জর্দা]
+  - slug: adult
+    name_en: Adult products
+    name_bn: প্রাপ্তবয়স্কদের পণ্য
+    prohibited: true
+    synonyms: [adult toy, sex toy, porn, sexual]
+  - slug: prescription-medicines
+    name_en: Prescription medicines
+    name_bn: প্রেসক্রিপশন ওষুধ
+    prohibited: true
+    synonyms: [antibiotic, অ্যান্টিবায়োটিক, prescription, প্রেসক্রিপশন, tablet, ট্যাবলেট, capsule, ক্যাপসুল, injection, ইনজেকশন, medicine, ওষুধ, sleeping pill]
+  - slug: counterfeit
+    name_en: Counterfeit & replicas
+    name_bn: নকল ও রেপ্লিকা
+    prohibited: true
+    synonyms: [replica, রেপ্লিকা, first copy, master copy, fake brand, নকল, copy brand, 1st copy]
+  - slug: gambling
+    name_en: Gambling
+    name_bn: জুয়া
+    prohibited: true
+    synonyms: [betting, বেটিং, casino, ক্যাসিনো, jua, জুয়া, lottery ticket, satta]
+  - slug: financial-schemes
+    name_en: Financial schemes
+    name_bn: আর্থিক স্কিম
+    prohibited: true
+    synonyms: [mlm, এমএলএম, double money, টাকা ডাবল, investment scheme, ponzi, crypto signal, forex signal]
+  - slug: live-animals
+    name_en: Live animals
+    name_bn: জীবিত প্রাণী
+    prohibited: true
+    synonyms: [live bird, পাখি, puppy, kitten, cow, গরু, goat, ছাগল, live fish, pet animal]
+  - slug: hazardous
+    name_en: Hazardous goods
+    name_bn: বিপজ্জনক পণ্য
+    prohibited: true
+    synonyms: [acid, এসিড, explosive, firework, আতশবাজি, পটকা, gas cylinder, pesticide, কীটনাশক, poison, বিষ]
+
+# Words that hold a listing for review in any category (bn / en / Banglish).
+prohibited_keywords:
+  - yaba
+  - ইয়াবা
+  - ganja
+  - গাঁজা
+  - phensedyl
+  - ফেনসিডিল
+  - heroin
+  - cocaine
+  - pistol
+  - বন্দুক
+  - gun
+  - vape
+  - ভেপ
+  - e-cigarette
+  - cigarette
+  - সিগারেট
+  - sex toy
+  - porn
+  - antibiotic
+  - অ্যান্টিবায়োটিক
+  - prescription
+  - প্রেসক্রিপশন
+  - sleeping pill
+  - replica
+  - রেপ্লিকা
+  - first copy
+  - master copy
+  - 1st copy
+  - betting
+  - বেটিং
+  - casino
+  - জুয়া
+  - double money
+  - টাকা ডাবল
+  - ponzi
+  - mlm
+  - explosive
+  - আতশবাজি
+  - পটকা
+  - poison
+  - বিষ
+  - weight loss guarantee
+  - fairness guarantee
+  - ১০০% গ্যারান্টি ফর্সা

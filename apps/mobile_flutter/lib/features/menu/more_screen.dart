@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/providers.dart';
+import '../../data/auth/auth_models.dart';
 import '../../data/billing/billing_providers.dart';
 
 import '../../design/components/pills.dart';
@@ -10,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../billing/plans_screen.dart';
+import '../creator_studio/become_creator_screen.dart';
 import '../couriers/courier_compare_screen.dart';
 import '../customers/customers_screen.dart';
 import '../expenses/expenses_screen.dart';
@@ -232,6 +235,24 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     ),
   };
 
+  /// V5 WP-M1.1: "Become a creator" for a shop's member while creator sign-up
+  /// is open, or to reopen the creator workspace they already have.
+  _Tool? _creatorTool(BuildContext context) {
+    final profile = ref.watch(authControllerProvider).profile;
+    if (profile == null ||
+        profile.activeTenant?.kind == WorkspaceKind.creator) {
+      return null;
+    }
+    final owns = profile.tenants.any((t) => t.kind == WorkspaceKind.creator);
+    if (!owns && !profile.marketCreatorSignup) return null;
+    return _Tool(
+      Icons.auto_awesome_rounded,
+      'mkt.become.title',
+      'mkt.become.moreSub',
+      open: _page(BecomeCreatorScreen.new),
+    );
+  }
+
   bool _matches(BuildContext context, _Tool tool) {
     if (tool.titleKey == 'menu.subscription' &&
         !ref.watch(showPlanUiProvider)) {
@@ -264,6 +285,9 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           onChanged: (value) =>
               setState(() => _query = value.trim().toLowerCase()),
         ),
+        if (_creatorTool(context) case final tool?)
+          if (_matches(context, tool))
+            ListCard(children: <Widget>[_ToolRow(tool: tool)]),
         if (widget.pinned
             .map(_pinnedTool)
             .any((tool) => _matches(context, tool)))

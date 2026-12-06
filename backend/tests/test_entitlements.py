@@ -34,6 +34,7 @@ from app.entitlements.models import Subscription, SubscriptionStatus
 from app.entitlements.service import EntitlementResolver, EntitlementService
 from app.entitlements.usage import (
     METERED_ENTITLEMENTS,
+    PLAN_USAGE_ENTITLEMENTS,
     UsageCounter,
     increment_atomically,
     period_key_for,
@@ -448,7 +449,8 @@ class TestEnforcement:
         assert orders["remaining"] == 19
         # Every metered key is reported, spent or not: "0 of 100" is right and
         # an absent row looks broken.
-        assert len(body["usage"]) == len(METERED_ENTITLEMENTS)
+        # Every plan quota; marketplace quotas live on the market screens (V5).
+        assert len(body["usage"]) == len(PLAN_USAGE_ENTITLEMENTS)
 
     async def test_reconciliation_actions_need_the_entitlement(
         self, client: AsyncClient, unique_phone: str
@@ -673,6 +675,6 @@ class TestEntitlementPerformance:
         statements = self._counting(system_db)
         views = await service.usage(tenant_id)
 
-        assert len(views) == len(METERED_ENTITLEMENTS)
+        assert len(views) == len(PLAN_USAGE_ENTITLEMENTS)
         counter_reads = [s for s in statements if "FROM usage_counters" in s]
         assert len(counter_reads) == 1

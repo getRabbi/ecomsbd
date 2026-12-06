@@ -49,6 +49,7 @@ from app.integrations.jobs import (
     schedule_integrations,
     sync_inventories,
 )
+from app.market.jobs import market_projection_sync
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
@@ -245,6 +246,8 @@ class WorkerSettings:
         # reports them: re-running is deliberate, because one that keeps dying
         # halfway is a bug to look at rather than a thing to retry forever.
         cron(sweep_stuck_imports, minute={23}),
+        # V5 WP-M1.4: public market projections rebuilt from source, 02:15 Dhaka.
+        cron(market_projection_sync, hour={20}, minute=15),
     ]
 
     on_startup = startup

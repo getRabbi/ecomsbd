@@ -2,6 +2,7 @@ import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/data/analytics/analytics_providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
+import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
@@ -69,6 +70,23 @@ Widget _app(Widget home, AppLocale locale, List<Override> overrides) {
     key: UniqueKey(),
     overrides: <Override>[
       effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
+      // M1 tabs read the market API; these tests are about the shell.
+      creatorProfileProvider.overrideWith(
+        (ref) async => const CreatorProfile(
+          displayName: 'Rima',
+          nextStep: CreatorStep.done,
+          termsVersion: 'v1',
+        ),
+      ),
+      creatorNichesProvider.overrideWith(
+        (ref) async => const <MarketCategory>[],
+      ),
+      marketSettingsProvider.overrideWith(
+        (ref) async => const MarketSettings(joined: true, termsVersion: 'v1'),
+      ),
+      marketListingsProvider.overrideWith(
+        (ref) async => const <MarketListing>[],
+      ),
       ...overrides,
     ],
     child: MaterialApp(
@@ -274,7 +292,11 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(
-          find.text(locale == AppLocale.en ? 'Coming soon' : 'শিগগিরই আসছে'),
+          find.text(
+            locale == AppLocale.en
+                ? 'Create your first deal — it takes 2 minutes.'
+                : 'প্রথম ডিল তৈরি করুন — ২ মিনিট লাগবে।',
+          ),
           findsOneWidget,
         );
       });

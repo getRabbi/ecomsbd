@@ -1,4 +1,8 @@
-"""Market outbox handlers (V5).
+"""Market outbox handlers and jobs (V5).
+
+``market.listing.changed`` and ``market.public_profile.changed`` (WP-M1.4)
+rewrite one public projection from its source rows; ``market_projection_sync``
+rebuilds them all nightly.
 
 ``market.order_outcome`` (WP-M0.4) carries one status change of an attributed
 order to its commission. The commission state machine that consumes it is
@@ -13,7 +17,9 @@ before then either: the fan-out needs WP-M3.1's attribution lookup.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +31,10 @@ from app.worker.jobs import register_handler
 __all__ = [
     "OutcomeConsumer",
     "OutcomeNotConsumedError",
+    "market_projection_sync",
+    "on_listing_changed",
     "on_order_outcome",
+    "on_public_profile_changed",
     "set_outcome_consumer",
 ]
 
@@ -63,3 +72,45 @@ async def on_order_outcome(session: AsyncSession, event: OutboxEvent) -> None:
     if consumer is None:
         raise OutcomeNotConsumedError("no commission consumer is installed (WP-M3.3)")
     await consumer(session, outcome)
+
+
+def _id(value: object) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value))
+    except ValueError:
+        return None
+
+
+@register_handler(OutboxTopic.MARKET_LISTING_CHANGED)
+async def on_listing_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Rewrite one listing's public projection (the dispatcher's system session)."""
+    from app.market.projections import sync_listing
+
+    listing_id = _id((event.payload or {}).get("listing_id"))
+    if listing_id is not None:
+        await sync_listing(session, listing_id)
+
+
+@register_handler(OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED)
+async def on_public_profile_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    from app.market.projections import sync_creator, sync_seller
+
+    payload = event.payload or {}
+    tenant_id = _id(payload.get("tenant_id"))
+    if tenant_id is None:
+        return
+    if payload.get("kind") == "CREATOR":
+        await sync_creator(session, tenant_id)
+    elif payload.get("kind") == "SELLER":
+        await sync_seller(session, tenant_id)
+
+
+async def market_projection_sync(ctx: dict[str, Any] | None = None) -> dict[str, int]:
+    """Nightly full rebuild of the public projections (spec §8), in chunks."""
+    from app.db.session import system_session
+    from app.market.projections import rebuild_all
+
+    async with system_session("market: nightly projection rebuild") as db:
+        counts = await rebuild_all(db)
+    log.info("market projections rebuilt", extra=counts)
+    return counts

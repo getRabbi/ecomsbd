@@ -32,6 +32,8 @@ export interface Me {
   market_available?: boolean;
   /** V5 `MARKET_SELLER_TAB` (the phone's tab bar; the web always lists Creators). */
   market_seller_tab?: 'TAB' | 'MORE';
+  /** V5 WP-M1.1: creator sign-up (`POST /v1/creators`) is open. */
+  market_creator_signup?: boolean;
 }
 
 /**

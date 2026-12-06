@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.deps import SELLER_ONLY
+from app.api.deps import CREATOR_ONLY, MARKET_KINDS, SELLER_ONLY
 from app.api.v1 import (
     account,
     admin,
@@ -27,6 +27,7 @@ from app.api.v1 import (
     consignments,
     courier_webhooks,
     couriers,
+    creators,
     crm,
     customers,
     delivery_rules,
@@ -42,6 +43,9 @@ from app.api.v1 import (
     integration_webhooks,
     integrations,
     integrations_sync,
+    market,
+    market_admin,
+    market_public,
     messaging,
     messaging_public,
     money,
@@ -150,8 +154,17 @@ api_router.include_router(insights.router, dependencies=SELLER_ONLY)
 api_router.include_router(team.router)
 api_router.include_router(account.account_router)
 api_router.include_router(account.export_router)
+# V5 Creator Marketplace (Phase M1). ``POST /creators`` serves any session;
+# the seller and creator sides each take their own kind; listings, categories
+# and content kits serve both. The public network takes no session at all.
+api_router.include_router(creators.router)
+api_router.include_router(market.seller_router, dependencies=SELLER_ONLY)
+api_router.include_router(market.creator_router, dependencies=CREATOR_ONLY)
+api_router.include_router(market.shared_router, dependencies=MARKET_KINDS)
+api_router.include_router(market_public.router)
 # Platform administration. Authenticated by X-Admin-Token, never by a
 # seller session, and excluded from the public schema.
 api_router.include_router(admin.router)
+api_router.include_router(market_admin.router)
 
 __all__ = ["api_router"]

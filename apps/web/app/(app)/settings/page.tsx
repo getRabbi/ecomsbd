@@ -23,6 +23,8 @@ interface WorkspaceLink {
 
 const WORKSPACE_LINKS: WorkspaceLink[] = [
   { href: '/couriers', labelKey: 'set.courierAccounts', icon: 'couriers' },
+  // V5: the shop's creator marketplace settings (listed only while its market is on).
+  { href: '/creators/settings', labelKey: 'nav.creators', icon: 'campaigns', permission: 'market.view' },
   { href: '/integrations', labelKey: 'nav.connections', icon: 'connections', permission: 'order.view' },
   { href: '/team', labelKey: 'nav.team', icon: 'team' },
   { href: '/notifications', labelKey: 'set.notificationSettings', icon: 'bell' },

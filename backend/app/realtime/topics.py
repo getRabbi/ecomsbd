@@ -120,6 +120,14 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     # V4 referrals: the Plans card shows the shop's code and its referrals
     "referral_codes": T.SHOP,
     "referrals": T.SHOP,
+    # V5 marketplace (WP-M1.x): the seller's listings and settings, the
+    # creator's profile, channels and follows
+    "market_listings": T.MARKET,
+    "market_listing_terms": T.MARKET,
+    "seller_market_settings": T.MARKET,
+    "creator_profiles": T.MARKET,
+    "creator_channels": T.MARKET,
+    "market_follows": T.MARKET,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly
@@ -142,6 +150,11 @@ PRIMARY_TABLES: dict[RealtimeTopic, str] = {
 #: auth and platform tables are never shop data at all.
 SILENT_TABLES: frozenset[str] = frozenset(
     {
+        # V5 system tables: public projections (no tenant) and handle redirects
+        "market_public_listings",
+        "market_public_creators",
+        "market_public_sellers",
+        "market_handle_redirects",
         # auth, users and platform administration
         "users",
         "auth_identities",

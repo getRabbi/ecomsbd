@@ -42,6 +42,7 @@ from app.entitlements.catalog import UNLIMITED, Entitlement
 
 __all__ = [
     "METERED_ENTITLEMENTS",
+    "PLAN_USAGE_ENTITLEMENTS",
     "UsageCounter",
     "UsagePeriod",
     "UsageView",
@@ -65,7 +66,17 @@ METERED_ENTITLEMENTS: dict[Entitlement, UsagePeriod] = {
     Entitlement.SMS_SEGMENTS_MONTHLY: UsagePeriod.MONTHLY,
     Entitlement.AI_PARSE_MONTHLY: UsagePeriod.MONTHLY,
     Entitlement.VOICE_CALLS_MONTHLY: UsagePeriod.MONTHLY,
+    #: V5 WP-M1.3: copilot and content kit calls.
+    Entitlement.MARKET_AI_MONTHLY: UsagePeriod.MONTHLY,
 }
+
+#: The quotas a shop's plan usage shows. Marketplace quotas are shown on the
+#: market screens instead, so a shop without the market sees no new row (V5).
+PLAN_USAGE_ENTITLEMENTS: tuple[Entitlement, ...] = tuple(
+    entitlement
+    for entitlement in METERED_ENTITLEMENTS
+    if not str(entitlement).startswith("market_")
+)
 
 
 def period_key_for(

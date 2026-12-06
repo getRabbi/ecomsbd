@@ -1,0 +1,629 @@
+"""Seller listings (WP-M1.2) and the seller's marketplace settings (WP-M1.5).
+
+A listing is made from one of the shop's products: name, description, images
+and price are copied; the product's cost never leaves the seller tenant. Terms
+are versioned (``market_listing_terms``, append-only). Publishing needs the
+seller terms accepted ("Join ecomsbd Network"), valid terms, a listable
+category and room in ``market_active_listings``; moderation then makes it
+ACTIVE or holds it for review. Every change that can alter what the public
+network shows enqueues ``market.listing.changed`` (the projection handler).
+"""
+
+from __future__ import annotations
+
+import re
+import secrets
+import unicodedata
+import uuid
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.common.outbox import OutboxTopic, enqueue
+from app.core.clock import utc_now
+from app.core.config import Settings
+from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from app.entitlements.catalog import Entitlement
+from app.entitlements.service import EntitlementService
+from app.market.ai import MarketAi
+from app.market.models import (
+    DealMode,
+    Destination,
+    ListingStatus,
+    MarketListing,
+    MarketListingTerms,
+    ModerationState,
+    SellerMarketSettings,
+)
+from app.market.moderation import moderate
+from app.market.taxonomy import fold, get_taxonomy
+from app.market.terms import TermsChange, TermsV1, check_bounds, classify
+from app.products.models import Product, ProductVariant
+
+__all__ = [
+    "MAX_IMAGES",
+    "MAX_IMAGE_BYTES",
+    "SELLER_TERMS_VERSION",
+    "ListingService",
+    "guess_category",
+    "image_type",
+    "slugify",
+]
+
+#: The seller marketplace terms the app shows; bump when the text changes.
+SELLER_TERMS_VERSION = "2026-12-seller-v1"
+MAX_IMAGES = 6
+#: Clients compress to at most 1600 px before upload.
+MAX_IMAGE_BYTES = 1_000_000
+_PUBLIC_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$")
+
+
+def _invalid(field: str, reason: str, message: str, message_bn: str) -> ValidationError:
+    return ValidationError(
+        message, details={"field": field, "reason": reason}, message_bn=message_bn
+    )
+
+
+def slugify(text: str) -> str:
+    ascii_text = (
+        unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii").lower()
+    )
+    words = re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")
+    base = words[:60].rstrip("-") or "deal"
+    return f"{base}-{secrets.token_hex(3)}"
+
+
+def guess_category(*texts: str | None) -> str | None:
+    """The listable category whose names or synonyms appear in the text."""
+    taxonomy = get_taxonomy()
+    folded = fold(" ".join(t for t in texts if t))
+    best: tuple[int, str] | None = None
+    for category in taxonomy.listable():
+        score = sum(
+            1
+            for word in (category.name_en, category.name_bn, *category.synonyms)
+            if fold(word) and fold(word) in folded
+        )
+        if score and (best is None or score > best[0]):
+            best = (score, category.slug)
+    return best[1] if best else None
+
+
+def image_type(content: bytes) -> tuple[str, str] | None:
+    """``(content type, extension)`` for a JPEG, PNG or WebP, else ``None``."""
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg", "jpg"
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png", "png"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp", "webp"
+    return None
+
+
+class ListingService:
+    def __init__(self, db: AsyncSession, settings: Settings, *, ai: MarketAi | None = None) -> None:
+        self._db = db
+        self._settings = settings
+        self._ai = ai
+
+    # ------------------------------------------------------------- settings ---
+
+    async def settings_row(self, tenant_id: uuid.UUID) -> SellerMarketSettings:
+        row = await self._db.scalar(
+            sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
+        )
+        if row is None:
+            row = SellerMarketSettings(
+                tenant_id=tenant_id,
+                default_terms={},
+                default_destination=Destination.FORM,
+                public_page_enabled=False,
+                max_auto_invites_daily=self._settings.market_auto_invites_per_listing_daily,
+            )
+            self._db.add(row)
+            await self._db.flush()
+        return row
+
+    async def join_network(self, tenant_id: uuid.UUID, version: str) -> SellerMarketSettings:
+        if version != SELLER_TERMS_VERSION:
+            raise _invalid(
+                "version",
+                "outdated",
+                "Those are not the current marketplace terms",
+                "এগুলো মার্কেটপ্লেসের বর্তমান শর্ত নয়",
+            )
+        row = await self.settings_row(tenant_id)
+        row.terms_accepted_version = version
+        row.terms_accepted_at = utc_now()
+        await self._db.flush()
+        return row
+
+    async def update_settings(
+        self, tenant_id: uuid.UUID, changes: dict[str, Any]
+    ) -> SellerMarketSettings:
+        row = await self.settings_row(tenant_id)
+        if "public_slug" in changes:
+            slug = (changes["public_slug"] or "").strip().lower() or None
+            if slug is not None:
+                if not _PUBLIC_SLUG.match(slug):
+                    raise _invalid(
+                        "public_slug",
+                        "format",
+                        "Use 3 to 50 lower-case letters, numbers and -",
+                        "৩ থেকে ৫০টি ছোট হাতের অক্ষর, সংখ্যা ও - ব্যবহার করুন",
+                    )
+                from app.db.tenancy import allow_cross_tenant
+
+                with allow_cross_tenant("seller public slug: unique across shops"):
+                    taken = await self._db.scalar(
+                        sa.select(SellerMarketSettings.tenant_id).where(
+                            SellerMarketSettings.public_slug == slug
+                        )
+                    )
+                if taken is not None and taken != tenant_id:
+                    raise ConflictError(
+                        "That address is taken",
+                        details={"field": "public_slug", "reason": "taken"},
+                        message_bn="এই ঠিকানাটি আগেই নেওয়া হয়েছে",
+                    )
+            row.public_slug = slug
+        if "public_name" in changes:
+            name = " ".join(str(changes["public_name"] or "").split()) or None
+            if name is not None and len(name) > 120:
+                raise _invalid("public_name", "length", "Too long", "অনেক লম্বা")
+            row.public_name = name
+        if changes.get("public_page_enabled") is not None:
+            enabled = bool(changes["public_page_enabled"])
+            if enabled and not row.public_slug:
+                raise _invalid(
+                    "public_slug",
+                    "required",
+                    "Choose your page address first",
+                    "আগে পেজের ঠিকানা বেছে নিন",
+                )
+            row.public_page_enabled = enabled
+        if changes.get("default_destination") is not None:
+            row.default_destination = self._destination(str(changes["default_destination"]))
+        if "default_max_creators" in changes:
+            row.default_max_creators = self._max_creators(changes["default_max_creators"])
+        if changes.get("default_terms") is not None:
+            terms = self._parse_terms(changes["default_terms"])
+            row.default_terms = terms.dump()
+        await self._db.flush()
+        await enqueue(
+            self._db,
+            OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED,
+            {"kind": "SELLER", "tenant_id": str(tenant_id)},
+            tenant_id=tenant_id,
+        )
+        await self._resync_active(tenant_id)
+        return row
+
+    @staticmethod
+    def _destination(value: str) -> str:
+        if value not in set(Destination):
+            raise _invalid("destination", "unknown", "Unknown destination", "অজানা গন্তব্য")
+        return value
+
+    @staticmethod
+    def _max_creators(value: Any) -> int | None:
+        if value is None:
+            return None
+        number = int(value)
+        if not 1 <= number <= 10_000:
+            raise _invalid("max_creators", "range", "Use 1 to 10000", "১ থেকে ১০০০০")
+        return number
+
+    def _parse_terms(self, raw: Any) -> TermsV1:
+        try:
+            return TermsV1.model_validate(raw)
+        except Exception as exc:  # pydantic.ValidationError
+            raise _invalid(
+                "terms", "shape", "The deal terms are not valid", "ডিলের শর্ত সঠিক নয়"
+            ) from exc
+
+    # ------------------------------------------------------------- listings ---
+
+    async def get(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
+        row = await self._db.scalar(
+            sa.select(MarketListing).where(
+                MarketListing.id == listing_id, MarketListing.tenant_id == tenant_id
+            )
+        )
+        if row is None:
+            raise NotFoundError("Listing not found")
+        return row
+
+    async def listings(
+        self, tenant_id: uuid.UUID, *, status: str | None = None
+    ) -> list[MarketListing]:
+        stmt = sa.select(MarketListing).where(MarketListing.tenant_id == tenant_id)
+        if status:
+            stmt = stmt.where(MarketListing.status == status)
+        return list(
+            (
+                await self._db.scalars(stmt.order_by(MarketListing.created_at.desc()).limit(200))
+            ).all()
+        )
+
+    async def terms(self, listing: MarketListing) -> TermsV1 | None:
+        if listing.current_terms_version <= 0:
+            return None
+        row = await self._db.scalar(
+            sa.select(MarketListingTerms).where(
+                MarketListingTerms.listing_id == listing.id,
+                MarketListingTerms.version == listing.current_terms_version,
+            )
+        )
+        return TermsV1.model_validate(row.terms) if row is not None else None
+
+    async def terms_history(self, listing: MarketListing) -> list[MarketListingTerms]:
+        return list(
+            (
+                await self._db.scalars(
+                    sa.select(MarketListingTerms)
+                    .where(MarketListingTerms.listing_id == listing.id)
+                    .order_by(MarketListingTerms.version)
+                )
+            ).all()
+        )
+
+    async def create_from_product(
+        self,
+        tenant_id: uuid.UUID,
+        *,
+        user_id: uuid.UUID,
+        product_id: uuid.UUID,
+        variant_ids: list[uuid.UUID] | None = None,
+        category: str | None = None,
+    ) -> MarketListing:
+        product = await self._db.scalar(
+            sa.select(Product).where(Product.id == product_id, Product.tenant_id == tenant_id)
+        )
+        if product is None or not product.is_active:
+            raise NotFoundError("Product not found")
+        variants: list[ProductVariant] = []
+        if variant_ids:
+            variants = list(
+                (
+                    await self._db.scalars(
+                        sa.select(ProductVariant).where(
+                            ProductVariant.product_id == product.id,
+                            ProductVariant.id.in_(variant_ids),
+                            ProductVariant.is_active.is_(True),
+                        )
+                    )
+                ).all()
+            )
+            if len(variants) != len(set(variant_ids)):
+                raise _invalid(
+                    "variant_ids",
+                    "unknown",
+                    "Pick variants of this product",
+                    "এই পণ্যের ভ্যারিয়েন্ট বেছে নিন",
+                )
+        prices = [v.price_paisa for v in variants if v.price_paisa]
+        price = min(prices) if prices else product.default_selling_price_paisa
+        if price <= 0:
+            raise _invalid(
+                "product_id",
+                "price",
+                "Set the product's selling price first",
+                "আগে পণ্যের বিক্রয়মূল্য দিন",
+            )
+        if category is not None and not get_taxonomy().is_listable(category):
+            raise _invalid("category", "unknown", "Pick a category", "একটি ক্যাটাগরি বেছে নিন")
+        chosen = category or guess_category(product.name, product.description) or ""
+        settings_row = await self.settings_row(tenant_id)
+        listing = MarketListing(
+            tenant_id=tenant_id,
+            product_id=product.id,
+            variant_ids=[str(v.id) for v in variants],
+            slug=slugify(product.name),
+            title_en=product.name[:120],
+            description_en=product.description,
+            category=chosen,
+            tags=[],
+            display_price_paisa=price,
+            images=[product.image_storage_key] if product.image_storage_key else [],
+            deal_mode=DealMode.OPEN,
+            current_terms_version=0,
+            status=ListingStatus.DRAFT,
+            auto_approve={},
+            destination=settings_row.default_destination,
+            max_creators=settings_row.default_max_creators,
+            moderation_state=ModerationState.NONE,
+        )
+        self._db.add(listing)
+        await self._db.flush()
+        # The shop's default deal, or 10%: a starting point the wizard edits.
+        defaults = {"basis": "PERCENT", "rate_bps": 1000, **(settings_row.default_terms or {})}
+        try:
+            terms = TermsV1.model_validate(defaults)
+        except Exception:
+            terms = None
+        if terms is not None and not check_bounds(
+            terms, price_paisa=price, settings=self._settings
+        ):
+            await self._write_terms(listing, terms, user_id=user_id)
+        return listing
+
+    async def update(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, changes: dict[str, Any]
+    ) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status == ListingStatus.ENDED:
+            raise ConflictError(
+                "An ended listing cannot change", message_bn="শেষ হওয়া ডিল বদলানো যায় না"
+            )
+        content_changed = False
+        for field, limit in (("title_en", 120), ("title_bn", 120)):
+            if field in changes:
+                value = " ".join(str(changes[field] or "").split()) or None
+                if field == "title_en" and (value is None or len(value) < 3):
+                    raise _invalid(field, "length", "Write a title", "শিরোনাম লিখুন")
+                if value is not None and len(value) > limit:
+                    raise _invalid(field, "length", "Too long", "অনেক লম্বা")
+                content_changed |= value != getattr(listing, field)
+                setattr(listing, field, value)
+        for field in ("description_en", "description_bn"):
+            if field in changes:
+                value = (changes[field] or "").strip() or None
+                if value is not None and len(value) > 4000:
+                    raise _invalid(field, "length", "Too long", "অনেক লম্বা")
+                content_changed |= value != getattr(listing, field)
+                setattr(listing, field, value)
+        if changes.get("category") is not None:
+            if not get_taxonomy().is_listable(str(changes["category"])):
+                raise _invalid("category", "unknown", "Pick a category", "একটি ক্যাটাগরি বেছে নিন")
+            content_changed |= changes["category"] != listing.category
+            listing.category = str(changes["category"])
+        if changes.get("tags") is not None:
+            tags = [" ".join(str(t).split())[:30] for t in changes["tags"] if str(t).strip()]
+            listing.tags = list(dict.fromkeys(tags))[:10]
+            content_changed = True
+        if changes.get("deal_mode") is not None:
+            if changes["deal_mode"] not in set(DealMode):
+                raise _invalid("deal_mode", "unknown", "Unknown deal type", "অজানা ডিলের ধরন")
+            listing.deal_mode = str(changes["deal_mode"])
+        if changes.get("destination") is not None:
+            listing.destination = self._destination(str(changes["destination"]))
+        if "max_creators" in changes:
+            listing.max_creators = self._max_creators(changes["max_creators"])
+        if changes.get("auto_approve") is not None:
+            rule = changes["auto_approve"]
+            if not isinstance(rule, dict) or set(rule) - {"min_level", "districts"}:
+                raise _invalid("auto_approve", "shape", "Unknown rule", "অজানা নিয়ম")
+            listing.auto_approve = dict(rule)
+        if changes.get("images") is not None:
+            keep = [str(k) for k in changes["images"]]
+            if not set(keep) <= set(listing.images or []):
+                raise _invalid("images", "unknown", "Unknown image", "অজানা ছবি")
+            listing.images = keep[:MAX_IMAGES]
+        if "ends_at" in changes:
+            listing.ends_at = changes["ends_at"]
+        await self._db.flush()
+        if content_changed and listing.status == ListingStatus.ACTIVE:
+            # New words on a live deal are checked again before the public sees them.
+            await self._moderate(listing)
+        await self._changed(listing)
+        return listing
+
+    async def set_terms(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, raw: Any, *, user_id: uuid.UUID
+    ) -> MarketListingTerms:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status == ListingStatus.ENDED:
+            raise ConflictError(
+                "An ended listing cannot change", message_bn="শেষ হওয়া ডিল বদলানো যায় না"
+            )
+        terms = self._parse_terms(raw)
+        problems = check_bounds(
+            terms, price_paisa=listing.display_price_paisa, settings=self._settings
+        )
+        if problems:
+            raise ValidationError(
+                "The deal terms are outside the marketplace limits",
+                details={"field": "terms", "reason": problems[0], "problems": problems},
+                message_bn="ডিলের শর্ত মার্কেটপ্লেসের সীমার বাইরে",
+            )
+        row = await self._write_terms(listing, terms, user_id=user_id)
+        await self._changed(listing)
+        return row
+
+    async def _write_terms(
+        self, listing: MarketListing, terms: TermsV1, *, user_id: uuid.UUID | None
+    ) -> MarketListingTerms:
+        previous = await self.terms(listing)
+        change = classify(previous, terms, price_paisa=listing.display_price_paisa)
+        version = listing.current_terms_version + 1
+        row = MarketListingTerms(
+            tenant_id=listing.tenant_id,
+            listing_id=listing.id,
+            version=version,
+            terms=terms.dump(),
+            change=str(change if change is not TermsChange.NEW else TermsChange.NEUTRAL),
+            created_by_user_id=user_id,
+        )
+        self._db.add(row)
+        listing.current_terms_version = version
+        await self._db.flush()
+        return row
+
+    # ------------------------------------------------------------ lifecycle ---
+
+    async def publish(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status not in {ListingStatus.DRAFT, ListingStatus.REJECTED}:
+            raise ConflictError("Only a draft can be published", message_bn="শুধু খসড়া ডিল প্রকাশ করা যায়")
+        settings_row = await self.settings_row(tenant_id)
+        if settings_row.terms_accepted_version != SELLER_TERMS_VERSION:
+            raise ConflictError(
+                "Join ecomsbd Network first (accept the marketplace terms)",
+                details={"reason": "seller_terms"},
+                message_bn="আগে ecomsbd Network-এ যোগ দিন (মার্কেটপ্লেসের শর্ত মেনে নিন)",
+            )
+        if not get_taxonomy().get(listing.category):
+            raise _invalid("category", "required", "Pick a category", "একটি ক্যাটাগরি বেছে নিন")
+        terms = await self.terms(listing)
+        if terms is None or check_bounds(
+            terms, price_paisa=listing.display_price_paisa, settings=self._settings
+        ):
+            raise _invalid("terms", "required", "Set the deal terms first", "আগে ডিলের শর্ত দিন")
+        await self._require_room(tenant_id, exclude=listing.id)
+        await self._moderate(listing)
+        await self._changed(listing)
+        return listing
+
+    async def _require_room(self, tenant_id: uuid.UUID, *, exclude: uuid.UUID) -> None:
+        count = int(
+            await self._db.scalar(
+                sa.select(sa.func.count())
+                .select_from(MarketListing)
+                .where(
+                    MarketListing.tenant_id == tenant_id,
+                    MarketListing.id != exclude,
+                    MarketListing.status.in_([ListingStatus.ACTIVE, ListingStatus.PENDING_REVIEW]),
+                )
+            )
+            or 0
+        )
+        await EntitlementService(self._db, settings=self._settings).require_within_limit(
+            tenant_id, Entitlement.MARKET_ACTIVE_LISTINGS, current_count=count
+        )
+
+    async def _moderate(self, listing: MarketListing) -> None:
+        result = await moderate(listing, tenant_id=listing.tenant_id, ai=self._ai)
+        listing.moderation_state = str(result.state)
+        listing.moderation_reason = result.reason
+        if result.state is ModerationState.PASSED:
+            listing.status = ListingStatus.ACTIVE
+            listing.published_at = listing.published_at or utc_now()
+            listing.pause_reason = None
+        else:
+            listing.status = ListingStatus.PENDING_REVIEW
+        await self._db.flush()
+
+    async def pause(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, *, reason: str | None
+    ) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status != ListingStatus.ACTIVE:
+            raise ConflictError("Only a live deal can be paused", message_bn="শুধু চালু ডিল থামানো যায়")
+        listing.status = ListingStatus.PAUSED
+        listing.pause_reason = (reason or "").strip()[:120] or None
+        await self._db.flush()
+        await self._changed(listing)
+        return listing
+
+    async def resume(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status != ListingStatus.PAUSED:
+            raise ConflictError(
+                "Only a paused deal can resume", message_bn="শুধু থামানো ডিল আবার চালু করা যায়"
+            )
+        await self._require_room(tenant_id, exclude=listing.id)
+        listing.status = ListingStatus.ACTIVE
+        listing.pause_reason = None
+        await self._db.flush()
+        await self._changed(listing)
+        return listing
+
+    async def end(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status == ListingStatus.ENDED:
+            return listing
+        listing.status = ListingStatus.ENDED
+        listing.ends_at = listing.ends_at or utc_now()
+        await self._db.flush()
+        await self._changed(listing)
+        return listing
+
+    # ---------------------------------------------------------- moderation ---
+
+    async def decide(
+        self, listing_id: uuid.UUID, *, approve: bool, reason: str | None
+    ) -> MarketListing:
+        """Admin queue decision (system session)."""
+        listing = await self._db.get(MarketListing, listing_id)
+        if listing is None:
+            raise NotFoundError("Listing not found")
+        if listing.status != ListingStatus.PENDING_REVIEW:
+            raise ConflictError("This listing is not waiting for review")
+        if approve:
+            listing.moderation_state = ModerationState.APPROVED
+            listing.moderation_reason = (reason or "").strip()[:300] or None
+            listing.status = ListingStatus.ACTIVE
+            listing.published_at = listing.published_at or utc_now()
+        else:
+            if not (reason or "").strip():
+                raise _invalid("reason", "required", "Give the seller a reason", "বিক্রেতাকে কারণ জানান")
+            listing.moderation_state = ModerationState.REJECTED
+            listing.moderation_reason = (reason or "").strip()[:300]
+            listing.status = ListingStatus.REJECTED
+        await self._db.flush()
+        await self._changed(listing)
+        return listing
+
+    # --------------------------------------------------------------- images ---
+
+    async def add_image(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, content: bytes
+    ) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if len(listing.images or []) >= MAX_IMAGES:
+            raise ConflictError(
+                "A listing has up to 6 images",
+                details={"field": "image", "reason": "count"},
+                message_bn="একটি ডিলে সর্বোচ্চ ৬টি ছবি",
+            )
+        if len(content) > MAX_IMAGE_BYTES:
+            raise _invalid("image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি")
+        kind = image_type(content)
+        if kind is None:
+            raise _invalid(
+                "image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন"
+            )
+        if not self._settings.r2_configured:
+            raise AppError(
+                "Images cannot be stored right now",
+                code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED,
+            )
+        from app.common.object_storage import ObjectStorage
+
+        content_type, extension = kind
+        key = f"market/{tenant_id}/{listing.id}/{uuid.uuid4().hex}.{extension}"
+        await ObjectStorage(self._settings).put(key, content, content_type)
+        listing.images = [*(listing.images or []), key]
+        await self._db.flush()
+        await self._changed(listing)
+        return listing
+
+    # -------------------------------------------------------------- helpers ---
+
+    async def _changed(self, listing: MarketListing) -> None:
+        await enqueue(
+            self._db,
+            OutboxTopic.MARKET_LISTING_CHANGED,
+            {"listing_id": str(listing.id)},
+            tenant_id=listing.tenant_id,
+        )
+
+    async def _resync_active(self, tenant_id: uuid.UUID) -> None:
+        """The seller's name or slug is on every public listing of the shop."""
+        ids = (
+            await self._db.scalars(
+                sa.select(MarketListing.id).where(
+                    MarketListing.tenant_id == tenant_id,
+                    MarketListing.status == ListingStatus.ACTIVE,
+                )
+            )
+        ).all()
+        for listing_id in ids:
+            await enqueue(
+                self._db,
+                OutboxTopic.MARKET_LISTING_CHANGED,
+                {"listing_id": str(listing_id)},
+                tenant_id=tenant_id,
+            )

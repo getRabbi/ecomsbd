@@ -19,6 +19,10 @@ __all__ = ["AiUsage", "AiUsageOutcome", "AiUsagePurpose"]
 
 class AiUsagePurpose(StrEnum):
     ORDER_PARSE = "order_parse"
+    #: V5 WP-M1.3 marketplace calls (``app.market.ai``).
+    MARKET_LISTING_COPILOT = "market_listing_copilot"
+    MARKET_CONTENT_KIT = "market_content_kit"
+    MARKET_MODERATION = "market_moderation"
 
 
 class AiUsageOutcome(StrEnum):
