@@ -91,9 +91,7 @@ def upgrade():
         sa.Column("base_milli", sa.Integer(), nullable=True),
         sa.Column("served_at", TZDateTime(), nullable=False),
     )
-    op.create_index(
-        "ix_discovery_samples_head_served", "discovery_samples", ["head", "served_at"]
-    )
+    op.create_index("ix_discovery_samples_head_served", "discovery_samples", ["head", "served_at"])
 
     op.create_table(
         "discovery_interactions",
@@ -152,9 +150,7 @@ def upgrade():
         sa.Column("neighbor_id", GUID, nullable=False),
         sa.Column("score_e4", sa.Integer(), nullable=False),
         sa.Column("rank", sa.Integer(), nullable=False),
-        sa.UniqueConstraint(
-            "kind", "entity_id", "neighbor_id", name="uq_discovery_neighbors_pair"
-        ),
+        sa.UniqueConstraint("kind", "entity_id", "neighbor_id", name="uq_discovery_neighbors_pair"),
     )
     op.create_index(
         "ix_discovery_neighbors_entity", "discovery_neighbors", ["kind", "entity_id", "rank"]
