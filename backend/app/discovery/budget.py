@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import ctypes
-import os
+import sys
 import time
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -60,7 +60,8 @@ def rss_mb() -> float | None:
                     return int(line.split()[1]) / 1024.0
     except OSError:
         pass
-    if os.name == "nt":  # pragma: no cover - developer laptops
+    # sys.platform (not os.name) so mypy on Linux skips the Windows-only ctypes.windll.
+    if sys.platform == "win32":  # pragma: no cover - developer laptops
         try:
 
             class _Counters(ctypes.Structure):
