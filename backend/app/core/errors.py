@@ -209,6 +209,16 @@ class ErrorCode(StrEnum):
     MARKET_REVIEW_CLOSED = "MARKET_REVIEW_CLOSED"
     #: The discovery engine cannot answer right now; safe to retry.
     DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
+    #: V6: Hires are off for this workspace (``hire_enabled``).
+    HIRE_DISABLED = "HIRE_DISABLED"
+    #: V6: The hire, bid or campaign is not in a state that allows this step.
+    HIRE_INVALID_STATE = "HIRE_INVALID_STATE"
+    #: V6: CPM needs API-verified views on this platform and format (spec H3).
+    HIRE_CPM_NOT_ALLOWED = "HIRE_CPM_NOT_ALLOWED"
+    #: V6: The platform adapter is off, not approved yet, or its API is down; safe to retry.
+    SOCIAL_PLATFORM_UNAVAILABLE = "SOCIAL_PLATFORM_UNAVAILABLE"
+    #: V6: Today's platform API budget is used up; readings continue tomorrow.
+    SOCIAL_QUOTA_EXHAUSTED = "SOCIAL_QUOTA_EXHAUSTED"
 
 
 #: code -> (http status, Bangla message, English message, retryable)
@@ -674,6 +684,36 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         503,
         "সুপারিশ এখন লোড করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
         "Recommendations are unavailable right now. Try again shortly.",
+        True,
+    ),
+    ErrorCode.HIRE_DISABLED: (
+        403,
+        "এই ওয়ার্কস্পেসে ক্রিয়েটর হায়ার এখনো চালু হয়নি।",
+        "Creator hires are not on for this workspace.",
+        False,
+    ),
+    ErrorCode.HIRE_INVALID_STATE: (
+        409,
+        "এই ধাপটি এখন করা যাবে না। স্ক্রিন রিফ্রেশ করে অবস্থা দেখুন।",
+        "This step is not possible in the current state. Refresh to see where it stands.",
+        False,
+    ),
+    ErrorCode.HIRE_CPM_NOT_ALLOWED: (
+        422,
+        "এই প্ল্যাটফর্মে ভিউ যাচাই করা যায় না, তাই প্রতি হাজার ভিউ (CPM) দামে হায়ার করা যাবে না। ফ্ল্যাট, ক্লিক বা সেল-ভিত্তিক দাম বেছে নিন।",
+        "Views cannot be verified on this platform, so CPM is not available. Choose flat, per-click or per-sale pricing.",
+        False,
+    ),
+    ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE: (
+        503,
+        "এই প্ল্যাটফর্মের সাথে এখন যোগাযোগ করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
+        "This platform cannot be reached right now. Try again later.",
+        True,
+    ),
+    ErrorCode.SOCIAL_QUOTA_EXHAUSTED: (
+        503,
+        "আজকের প্ল্যাটফর্ম রিডিং-এর সীমা শেষ। কাল আবার চেষ্টা হবে।",
+        "Today's platform reading budget is used up. It continues tomorrow.",
         True,
     ),
 }

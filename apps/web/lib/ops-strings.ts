@@ -516,6 +516,8 @@ export const opsEn = {
   'team.perm.market.manage': 'Run creator deals, invites and contracts',
   'team.perm.market.money': 'Creator statements and payments',
   'team.perm.market.tag': 'Tag a creator on an order',
+  'team.perm.hire.manage': 'Run creator campaigns, bids and hires',
+  'team.perm.hire.money': 'Fund hires, releases and refunds',
 
   // Settings
   'set.courierAccounts': 'Courier accounts',
@@ -1062,6 +1064,8 @@ export const opsBn: Record<keyof typeof opsEn, string> = {
   'team.perm.market.manage': 'ক্রিয়েটর ডিল, ইনভাইট ও চুক্তি সামলানো',
   'team.perm.market.money': 'ক্রিয়েটরের স্টেটমেন্ট ও পেমেন্ট',
   'team.perm.market.tag': 'অর্ডারে ক্রিয়েটর ট্যাগ করা',
+  'team.perm.hire.manage': 'ক্রিয়েটর ক্যাম্পেইন, বিড ও হায়ার সামলানো',
+  'team.perm.hire.money': 'হায়ারের টাকা জমা, রিলিজ ও রিফান্ড',
 
   'set.courierAccounts': 'কুরিয়ার অ্যাকাউন্ট',
   'set.notificationSettings': 'নোটিফিকেশন সেটিংস',
