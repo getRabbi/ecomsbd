@@ -155,6 +155,9 @@ class SellerMarketSettings(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     public_name: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
     messenger_page_ref: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
     whatsapp_number_enc: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    #: WP-M4.2: a pilot seller's settlement mode (``ESCROW``); ``None`` follows
+    #: ``MARKET_SETTLEMENT_MODE``.
+    settlement_mode: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
     max_auto_invites_daily: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=20)
     terms_accepted_version: Mapped[str | None] = mapped_column(sa.String(32), nullable=True)
     terms_accepted_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)

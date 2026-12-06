@@ -32,6 +32,7 @@ import 'final_ui_strings.dart';
 import 'seller_ops_strings.dart';
 import 'developer_strings.dart';
 import 'deal_strings.dart';
+import 'money_strings.dart';
 import 'market_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
@@ -52,6 +53,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...developerBn,
   ...marketBn,
   ...dealBn,
+  ...moneyBn,
   ...integrationsBn,
   ...sellerOpsBn,
   ...deliveryRulesBn,
@@ -105,6 +107,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...developerEn,
   ...marketEn,
   ...dealEn,
+  ...moneyEn,
   ...integrationsEn,
   ...sellerOpsEn,
   ...deliveryRulesEn,

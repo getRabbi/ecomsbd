@@ -121,6 +121,13 @@ class MarketCommission(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     released_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     settled_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     voided_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: WP-M4.2: the DIRECT statement it was paid through.
+    statement_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True, index=True)
+    #: WP-M4.2/M4.3: ``DIRECT`` or ``ESCROW``, fixed when it became RELEASABLE
+    #: (switching mode affects only later releases, §3.9).
+    settlement_mode: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
+    #: WP-M4.3 ESCROW: the seller's wallet money reserved for it since PENDING.
+    reserved_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
 
 
 class MarketCommissionTransition(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
@@ -163,10 +170,18 @@ class MarketCommissionAdjustment(Base, PartyOwned, PrimaryKeyMixin, TimestampMix
     direction: Mapped[str] = mapped_column(sa.String(16), nullable=False)
     amount_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
     fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
-    #: OPEN until the money side (WP-M4) applies it.
+    #: OPEN until the money side (WP-M4) applies it in full.
     state: Mapped[str] = mapped_column(sa.String(12), nullable=False, default="OPEN")
     reason_code: Mapped[str] = mapped_column(sa.String(40), nullable=False)
     business_key: Mapped[str] = mapped_column(sa.String(200), nullable=False)
+    #: WP-M4.2/M4.3: how much of the creator's part is already taken off (or
+    #: added to) their money; APPLIED once it is all of it.
+    applied_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    applied_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: The DIRECT statement that applied it last.
+    statement_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: The dispute whose outcome wrote it (kind ``DISPUTE``).
+    dispute_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
 
 
 class MarketHoldSegment(Base, PrimaryKeyMixin, TimestampMixin):

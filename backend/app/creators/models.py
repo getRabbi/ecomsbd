@@ -68,6 +68,10 @@ class CreatorProfile(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     #: DIRECT payouts: bKash / Nagad / bank details, vault-encrypted. Asked at
     #: the first earning (M4); never shown to anyone but the creator.
     receive_method_enc: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    #: WP-M4.5: ``BKASH`` / ``NAGAD`` / ``BANK`` and a masked label, so screens
+    #: never decrypt the method just to show it.
+    receive_method_kind: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
+    receive_method_masked: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
 
 
 class CreatorChannel(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):

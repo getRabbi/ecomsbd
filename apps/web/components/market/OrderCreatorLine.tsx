@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { Chip } from '@/components/ui';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -36,7 +38,8 @@ const TONE: Record<string, 'good' | 'warn' | 'bad' | 'neutral'> = {
 /**
  * V5 WP-M3.5: the creator an order counts for and the commission line on the
  * order detail (cost to the shop = commission + platform fee; an estimate until
- * the parcel is delivered). Shown only where the market is on.
+ * the parcel is delivered). Shown only where the market is on. WP-M4.5: a
+ * dispute entry point on each commission.
  */
 export function OrderCreatorLine({ orderId }: { orderId: string }) {
   const { t, locale } = useSession();
@@ -61,6 +64,11 @@ export function OrderCreatorLine({ orderId }: { orderId: string }) {
             })}
           </span>
           {row.void_reason ? <span className="card__hint">{row.void_reason}</span> : null}
+          {row.state !== 'VOID' ? (
+            <Link className="btn btn--ghost btn--sm" href={`/creators/disputes?commission=${row.id}`}>
+              {t('dispute.openShort')}
+            </Link>
+          ) : null}
         </p>
       ))}
     </>

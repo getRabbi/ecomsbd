@@ -166,7 +166,9 @@ def _attribution_view(row: MarketOrderAttribution) -> dict[str, Any]:
 
 
 @creator_router.get("/earnings/summary", summary="Tracked, pending, on hold, due and paid")
-async def earnings_summary(principal: Viewer, db: DbSession) -> dict[str, Any]:
+async def earnings_summary(
+    principal: Viewer, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
     rows = (
         await db.scalars(
             sa.select(MarketCommission).where(
@@ -225,7 +227,20 @@ async def earnings_summary(principal: Viewer, db: DbSession) -> dict[str, Any]:
         "open_clawbacks_paisa": clawbacks,
         "months": [{"month": key, "earned_paisa": value} for key, value in months.items()],
         "next_releases": upcoming,
-        "settlement_mode": "DIRECT",
+        **await _money_side(db, settings, principal.require_tenant()),
+    }
+
+
+async def _money_side(db: DbSession, settings: SettingsDep, creator: uuid.UUID) -> dict[str, Any]:
+    """WP-M4: the mode the creator is paid in and, in ESCROW, the balance."""
+    from app.common.feature_flags import FeatureFlagService, FlagKey
+    from app.market_ledger.escrow import EscrowService
+
+    if not await FeatureFlagService(db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED):
+        return {"settlement_mode": "DIRECT"}
+    return {
+        "settlement_mode": "ESCROW",
+        "balance": await EscrowService(db, settings).creator_view(creator),
     }
 
 

@@ -35,10 +35,12 @@ __all__ = [
     "market_retention_prune",
     "on_commission_changed",
     "on_contract_changed",
+    "on_dispute_changed",
     "on_listing_changed",
     "on_message_created",
     "on_order_outcome",
     "on_public_profile_changed",
+    "on_statement_changed",
     "set_outcome_consumer",
 ]
 
@@ -125,6 +127,22 @@ async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> No
     await handle(session, event)
 
 
+@register_handler(OutboxTopic.MARKET_STATEMENT_CHANGED)
+async def on_statement_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Statements, fee invoices, wallet and payout notices (WP-M4.2/M4.3)."""
+    from app.market.notify import on_money_changed as handle
+
+    await handle(session, event)
+
+
+@register_handler(OutboxTopic.MARKET_DISPUTE_CHANGED)
+async def on_dispute_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Tell the other side (both for mediation and outcomes) (WP-M4.4)."""
+    from app.market.notify import on_dispute_changed as handle
+
+    await handle(session, event)
+
+
 @register_handler(OutboxTopic.MARKET_MESSAGE_CREATED)
 async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
     """Tell the recipient of a deal-chat message (never its text)."""
@@ -185,4 +203,7 @@ async def market_projection_sync(ctx: dict[str, Any] | None = None) -> dict[str,
 # the commission consumer of market.order_outcome. Imported last: both modules
 # reach back into this one.
 import app.attribution.service  # noqa: E402
-import app.commissions.service  # noqa: E402,F401
+import app.commissions.service  # noqa: E402
+
+# WP-M4.2: statements install the seller-overdue check into contracts.
+import app.market_ledger.statements  # noqa: E402,F401

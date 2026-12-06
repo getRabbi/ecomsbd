@@ -610,6 +610,68 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "Say which items were delivered",
         "A partly delivered {deal} order needs its item counts before the creator's commission.",
     ),
+    # WP-M4: statements, fee invoices, wallet, payouts, disputes
+    "STATEMENT_DUE": (
+        "Creator statement: pay {amount}",
+        "Pay {who} {amount} by {date}, then tap Mark paid.",
+    ),
+    "STATEMENT_READY": (
+        "Weekly statement: {amount} due to you",
+        "{who} pays you {amount} by {date}. Tap Received when it arrives.",
+    ),
+    "STATEMENT_PAID_MARKED": (
+        "{who} says {amount} is paid",
+        "Check your account and tap Received (or Not received).",
+    ),
+    "STATEMENT_SETTLED": ("Payment confirmed", "{who} confirmed receiving {amount}."),
+    "STATEMENT_AUTO_CONFIRMED": (
+        "Statement settled",
+        "The {amount} statement from {who} was confirmed after 7 days.",
+    ),
+    "STATEMENT_OVERDUE": (
+        "Creator payment overdue",
+        "Pay {who} {amount}: your deals take no new creators until it is paid.",
+    ),
+    "STATEMENT_LATE": (
+        "{who} is late with {amount}",
+        "The payment is overdue. Open the statement if you were not paid.",
+    ),
+    "FEE_INVOICE": (
+        "Marketplace fee: {amount}",
+        "Pay by {date} with a bKash/Nagad TrxID in Creators → Money.",
+    ),
+    "FEE_OVERDUE": (
+        "Marketplace fee overdue",
+        "Your deals take no new creators until the {amount} fee is paid.",
+    ),
+    "FEE_PAID": ("Fee payment approved", "Your {amount} marketplace fee is paid. Thank you!"),
+    "DEPOSIT_RECEIVED": ("{amount} added to your wallet", "Creator commissions are paid from it."),
+    "FUNDING_LOW": (
+        "Add money to your creator wallet",
+        "Your deals are paused until the wallet covers creator commissions.",
+    ),
+    "FUNDING_PENDING": (
+        "Seller funding pending",
+        "{who} has to add money before your {amount} can be released.",
+    ),
+    "PAYOUT_PAID": ("{amount} sent to you", "Your withdrawal is on its way."),
+    "PAYOUT_FAILED": (
+        "Withdrawal failed",
+        "{amount} is back in your balance. Check your receive method and try again.",
+    ),
+    "DISPUTE_OPENED": ("New dispute", "{who} opened a dispute. Answer within 72 hours."),
+    "DISPUTE_RESPONDED": ("Dispute answered", "{who} answered your dispute."),
+    "DISPUTE_MESSAGE": ("New note on a dispute", "{who} added a note to the dispute."),
+    "DISPUTE_EVIDENCE": ("New evidence on a dispute", "{who} added a picture to the dispute."),
+    "DISPUTE_ESCALATED": (
+        "Dispute sent to ecomsbd",
+        "Our team now reviews the dispute with {who}. The money involved stays on hold.",
+    ),
+    "DISPUTE_RESOLVED": (
+        "Dispute decided",
+        "The dispute with {who} is decided. Open it to read why.",
+    ),
+    "DISPUTE_WITHDRAWN": ("Dispute withdrawn", "{who} withdrew the dispute."),
 }
 _MARKET_BN: dict[str, tuple[str, str]] = {
     "APPLICATION_RECEIVED": ("নতুন ক্রিয়েটর আবেদন", "{who} {deal} প্রচার করতে চান।"),
@@ -655,6 +717,64 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
         "কোন পণ্য ডেলিভারি হয়েছে জানান",
         "{deal}-এর আংশিক ডেলিভারি হওয়া অর্ডারে ক্রিয়েটরের কমিশনের আগে পণ্যের সংখ্যা লাগবে।",
     ),
+    "STATEMENT_DUE": (
+        "ক্রিয়েটর স্টেটমেন্ট: {amount} দিন",
+        "{date}-এর মধ্যে {who}-কে {amount} দিন, তারপর 'পেমেন্ট দিয়েছি' চাপুন।",
+    ),
+    "STATEMENT_READY": (
+        "সাপ্তাহিক স্টেটমেন্ট: আপনার পাওনা {amount}",
+        "{who} {date}-এর মধ্যে আপনাকে {amount} দেবেন। টাকা পেলে 'পেয়েছি' চাপুন।",
+    ),
+    "STATEMENT_PAID_MARKED": (
+        "{who} বলছেন {amount} দেওয়া হয়েছে",
+        "আপনার অ্যাকাউন্ট দেখে 'পেয়েছি' (বা 'পাইনি') চাপুন।",
+    ),
+    "STATEMENT_SETTLED": ("পেমেন্ট নিশ্চিত", "{who} {amount} পাওয়া নিশ্চিত করেছেন।"),
+    "STATEMENT_AUTO_CONFIRMED": (
+        "স্টেটমেন্ট মিটে গেছে",
+        "{who}-এর {amount} স্টেটমেন্ট ৭ দিন পর নিজে থেকে নিশ্চিত হয়েছে।",
+    ),
+    "STATEMENT_OVERDUE": (
+        "ক্রিয়েটরের পেমেন্ট বাকি",
+        "{who}-কে {amount} দিন: না দেওয়া পর্যন্ত আপনার ডিলে নতুন ক্রিয়েটর যোগ হবে না।",
+    ),
+    "STATEMENT_LATE": (
+        "{who}-এর {amount} দেরি হচ্ছে",
+        "পেমেন্টের সময় পার হয়েছে। টাকা না পেলে স্টেটমেন্ট খুলে জানান।",
+    ),
+    "FEE_INVOICE": (
+        "মার্কেটপ্লেস ফি: {amount}",
+        "{date}-এর মধ্যে Creators → Money থেকে বিকাশ/নগদ TrxID দিয়ে পরিশোধ করুন।",
+    ),
+    "FEE_OVERDUE": (
+        "মার্কেটপ্লেস ফি বাকি",
+        "{amount} ফি না দেওয়া পর্যন্ত আপনার ডিলে নতুন ক্রিয়েটর যোগ হবে না।",
+    ),
+    "FEE_PAID": ("ফি পেমেন্ট অনুমোদিত", "আপনার {amount} মার্কেটপ্লেস ফি পরিশোধ হয়েছে। ধন্যবাদ!"),
+    "DEPOSIT_RECEIVED": ("ওয়ালেটে {amount} যোগ হয়েছে", "এখান থেকে ক্রিয়েটরদের কমিশন দেওয়া হবে।"),
+    "FUNDING_LOW": (
+        "ক্রিয়েটর ওয়ালেটে টাকা যোগ করুন",
+        "ওয়ালেটে কমিশনের টাকা না থাকা পর্যন্ত আপনার ডিলগুলো থামানো আছে।",
+    ),
+    "FUNDING_PENDING": (
+        "সেলারের টাকা যোগ হওয়া বাকি",
+        "আপনার {amount} release হওয়ার আগে {who}-কে ওয়ালেটে টাকা যোগ করতে হবে।",
+    ),
+    "PAYOUT_PAID": ("{amount} পাঠানো হয়েছে", "আপনার উত্তোলনের টাকা পথে আছে।"),
+    "PAYOUT_FAILED": (
+        "উত্তোলন হয়নি",
+        "{amount} আবার আপনার ব্যালেন্সে ফিরেছে। টাকা নেওয়ার নম্বর দেখে আবার চেষ্টা করুন।",
+    ),
+    "DISPUTE_OPENED": ("নতুন অভিযোগ", "{who} একটি অভিযোগ করেছেন। ৭২ ঘণ্টার মধ্যে উত্তর দিন।"),
+    "DISPUTE_RESPONDED": ("অভিযোগের উত্তর এসেছে", "{who} আপনার অভিযোগের উত্তর দিয়েছেন।"),
+    "DISPUTE_MESSAGE": ("অভিযোগে নতুন মন্তব্য", "{who} অভিযোগে একটি মন্তব্য যোগ করেছেন।"),
+    "DISPUTE_EVIDENCE": ("অভিযোগে নতুন প্রমাণ", "{who} অভিযোগে একটি ছবি যোগ করেছেন।"),
+    "DISPUTE_ESCALATED": (
+        "অভিযোগ ecomsbd দেখছে",
+        "{who}-এর সাথে অভিযোগটি এখন আমাদের টিম দেখছে। সংশ্লিষ্ট টাকা আটকে থাকবে।",
+    ),
+    "DISPUTE_RESOLVED": ("অভিযোগের সিদ্ধান্ত", "{who}-এর সাথে অভিযোগের সিদ্ধান্ত হয়েছে। কারণ দেখতে খুলুন।"),
+    "DISPUTE_WITHDRAWN": ("অভিযোগ তুলে নেওয়া হয়েছে", "{who} অভিযোগটি তুলে নিয়েছেন।"),
 }
 
 

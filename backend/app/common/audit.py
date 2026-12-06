@@ -218,6 +218,11 @@ class AuditAction(StrEnum):
     # V5 WP-M3.1 / M3.4: support revoked an attribution; decided an integrity hold.
     ADMIN_MARKET_ATTRIBUTION_REVOKED = "admin.market_attribution_revoked"
     ADMIN_MARKET_INTEGRITY_DECIDED = "admin.market_integrity_decided"
+    #: V5 WP-M4.4: support opened a dispute for a party, or decided one.
+    ADMIN_MARKET_DISPUTE_OPENED = "admin.market_dispute_opened"
+    ADMIN_MARKET_DISPUTE_RESOLVED = "admin.market_dispute_resolved"
+    #: V5 WP-M4.2/M4.3: support changed a seller's settlement mode.
+    ADMIN_MARKET_SETTLEMENT_MODE = "admin.market_settlement_mode"
     #: V5 WP-M1.1: support recorded a creator channel's reviewed follower count.
     ADMIN_MARKET_CHANNEL_VERIFIED = "admin.market_channel_verified"
     #: V4 WP3.3: a shop intro made by TTS, turned on (confirmation calls start

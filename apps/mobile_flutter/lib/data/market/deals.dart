@@ -559,6 +559,7 @@ class AttributedOrder {
     this.district,
     this.holdUntil,
     this.voidReason,
+    this.commissionId,
   });
 
   factory AttributedOrder.fromJson(Map<String, dynamic> json) {
@@ -582,6 +583,7 @@ class AttributedOrder {
       estimate: last['estimate'] as bool? ?? false,
       holdUntil: hold == null ? null : DateTime.parse(hold),
       voidReason: last['void_reason'] as String?,
+      commissionId: last['id'] as String?,
     );
   }
 
@@ -594,6 +596,9 @@ class AttributedOrder {
   final bool estimate;
   final DateTime? holdUntil;
   final String? voidReason;
+
+  /// WP-M4.5: the commission a dispute is about.
+  final String? commissionId;
 }
 
 /// Whole days until ``at`` (0 once it has passed): the hold countdown.

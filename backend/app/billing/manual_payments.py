@@ -22,6 +22,11 @@ The form is offered only when ``manual_payments_enabled`` is on, Free Launch
 Mode is off, the calling build may show an external payment option (never a
 Play build, master spec section 27.1) and at least one receiving account is
 configured in ``MANUAL_PAYMENT_ACCOUNTS``.
+
+V5 WP-M4.2: the same flow pays a marketplace fee invoice (purpose
+``MARKET_FEE``): the amount is the invoice's, approval marks the invoice paid
+instead of granting a plan, and a rejection opens the invoice again. Free
+Launch Mode does not hide it (the fee is a price, not a plan limit, §9).
 """
 
 from __future__ import annotations
@@ -62,6 +67,7 @@ from app.entitlements.catalog import PlanCode, plan_catalog
 
 __all__ = [
     "DAYS_PER_MONTH",
+    "MARKET_FEE_PLAN_CODE",
     "MAX_MONTHS",
     "MIN_MONTHS",
     "MONTH_CHOICES",
@@ -69,6 +75,7 @@ __all__ = [
     "Availability",
     "ManualPaymentReview",
     "ManualPaymentService",
+    "PaymentPurpose",
     "ReceivingAccount",
     "Unavailable",
     "amount_for",
@@ -78,6 +85,15 @@ __all__ = [
 ]
 
 MIN_MONTHS = 1
+#: ``plan_code`` of a marketplace fee payment (purpose ``MARKET_FEE``).
+MARKET_FEE_PLAN_CODE = "market_fee"
+
+
+class PaymentPurpose(StrEnum):
+    PLAN = "PLAN"
+    MARKET_FEE = "MARKET_FEE"
+
+
 MAX_MONTHS = 12
 #: A paid month is 30 days, whatever the calendar month.
 DAYS_PER_MONTH = 30
@@ -210,11 +226,11 @@ class ManualPaymentService:
         self._limiter = limiter
 
     async def availability(
-        self, tenant_id: uuid.UUID, channel: DistributionChannel
+        self, tenant_id: uuid.UUID, channel: DistributionChannel, *, fee: bool = False
     ) -> Availability:
         if not await self._flags.is_enabled(FlagKey.MANUAL_PAYMENTS_ENABLED, tenant_id=tenant_id):
             return Availability(False, Unavailable.FEATURE_OFF)
-        if self._settings.free_launch_mode:
+        if self._settings.free_launch_mode and not fee:
             return Availability(False, Unavailable.FREE_LAUNCH)
         if not channel.allows_external_payment_cta:
             return Availability(False, Unavailable.CHANNEL)
@@ -335,6 +351,114 @@ class ManualPaymentService:
         )
         return row, True
 
+    async def submit_fee(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor_id: uuid.UUID | None,
+        channel: DistributionChannel,
+        invoice_id: uuid.UUID,
+        method: str,
+        payer_number: str,
+        trx_id: str,
+    ) -> tuple[BillingPaymentSubmission, bool]:
+        """V5 WP-M4.2: a TrxID for one marketplace fee invoice (its exact amount)."""
+        from app.market_ledger.fees import FeeInvoiceService
+        from app.market_ledger.models import FeeInvoiceState
+
+        availability = await self.availability(tenant_id, channel, fee=True)
+        if not availability.available:
+            raise AppError(
+                "Paying by bKash or Nagad is not available",
+                code=ErrorCode.FEATURE_DISABLED,
+                message_bn="এখন বিকাশ বা নগদে পেমেন্ট নেওয়া যাচ্ছে না",
+                details={"code": "MANUAL_PAYMENT_UNAVAILABLE", "reason": str(availability.reason)},
+            )
+        fees = FeeInvoiceService(self._db, self._settings)
+        invoice = await fees.get(invoice_id)
+        if invoice.tenant_id != tenant_id:
+            raise NotFoundError("Fee invoice not found")
+        try:
+            chosen = ManualPaymentMethod(str(method).strip().upper())
+        except ValueError:
+            chosen = None
+        if chosen is None or all(a.method is not chosen for a in availability.accounts):
+            raise ValidationError(
+                "Choose bKash or Nagad",
+                message_bn="বিকাশ বা নগদ বেছে নিন",
+                details={"code": "METHOD_NOT_OFFERED", "field": "method"},
+            )
+        payer = try_normalize_bd_phone(payer_number)
+        if payer is None:
+            raise ValidationError(
+                "Not a valid Bangladeshi mobile number",
+                code=ErrorCode.INVALID_PHONE_NUMBER,
+                details={"field": "payer_number"},
+            )
+        trx = normalise_trx_id(trx_id)
+        mine = (
+            await self._db.execute(
+                sa.select(BillingPaymentSubmission).where(
+                    BillingPaymentSubmission.tenant_id == tenant_id,
+                    BillingPaymentSubmission.method == str(chosen),
+                    BillingPaymentSubmission.trx_id == trx,
+                )
+            )
+        ).scalar_one_or_none()
+        if mine is not None:
+            if mine.market_fee_invoice_id == invoice.id:
+                return mine, False
+            raise _already_used()
+        if invoice.state != FeeInvoiceState.OPEN:
+            raise AppError(
+                code=ErrorCode.MARKET_STATEMENT_STATE,
+                details={"state": invoice.state, "reason": "not_open"},
+            )
+        limited = await (self._limiter or RateLimiter()).hit(
+            "manual-payment-submit",
+            str(tenant_id),
+            limit=SUBMITS_PER_WINDOW,
+            window_seconds=SUBMIT_WINDOW_SECONDS,
+        )
+        if not limited.allowed:
+            raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
+        savepoint = await self._db.begin_nested()
+        try:
+            row = BillingPaymentSubmission(
+                tenant_id=tenant_id,
+                plan_code=MARKET_FEE_PLAN_CODE,
+                months=1,
+                amount_paisa=invoice.amount_paisa,
+                method=str(chosen),
+                payer_number_masked=payer.masked,
+                trx_id=trx,
+                state=str(ManualPaymentState.SUBMITTED),
+                submitted_by=actor_id,
+                purpose=PaymentPurpose.MARKET_FEE,
+                market_fee_invoice_id=invoice.id,
+            )
+            self._db.add(row)
+            await self._db.flush()
+            await savepoint.commit()
+        except IntegrityError:
+            await savepoint.rollback()
+            raise _already_used() from None
+        await fees.submitted(invoice, row.id)
+        await record_audit(
+            self._db,
+            AuditAction.BILLING_MANUAL_PAYMENT_SUBMITTED,
+            entity_type="billing_payment_submission",
+            entity_id=row.id,
+            context={
+                "purpose": PaymentPurpose.MARKET_FEE,
+                "invoice_month": invoice.month,
+                "amount_paisa": invoice.amount_paisa,
+                "method": str(chosen),
+            },
+            tenant_id=tenant_id,
+        )
+        return row, True
+
     async def list_mine(
         self, tenant_id: uuid.UUID, *, limit: int = 20
     ) -> list[BillingPaymentSubmission]:
@@ -417,6 +541,18 @@ class ManualPaymentReview:
             return row, False
         if row.state != ManualPaymentState.SUBMITTED:
             raise self._already_reviewed(row)
+        if row.purpose == PaymentPurpose.MARKET_FEE and row.market_fee_invoice_id is not None:
+            from app.market_ledger.fees import FeeInvoiceService
+
+            await FeeInvoiceService(self._db, self._settings).mark_paid(
+                row.market_fee_invoice_id, by=self._admin_label[:60]
+            )
+            row.state = str(ManualPaymentState.APPROVED)
+            row.reviewed_by = self._admin_label[:120]
+            row.reviewed_at = utc_now()
+            row.reason = (note or "").strip()[:300] or None
+            await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
+            return row, True
 
         plan = PlanCode(row.plan_code)
         billing = BillingService(self._db, settings=self._settings, registry=self._registry)
@@ -474,6 +610,12 @@ class ManualPaymentReview:
         row.reviewed_by = self._admin_label[:120]
         row.reviewed_at = utc_now()
         row.reason = text[:400]
+        if row.purpose == PaymentPurpose.MARKET_FEE and row.market_fee_invoice_id is not None:
+            from app.market_ledger.fees import FeeInvoiceService
+
+            await FeeInvoiceService(self._db, self._settings).payment_rejected(
+                row.market_fee_invoice_id, row.id
+            )
         await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_REJECTED)
         return row, True
 

@@ -36,7 +36,9 @@ __all__ = [
     "commission_event",
     "on_commission_changed",
     "on_contract_changed",
+    "on_dispute_changed",
     "on_message_created",
+    "on_money_changed",
     "recipients_for",
 ]
 
@@ -119,6 +121,7 @@ async def _notify(
     entity_type: str,
     entity_id: uuid.UUID | None,
     target: dict[str, Any],
+    audience: Any = None,
 ) -> None:
     from app.db.session import session_scope
     from app.notifications.models import NotificationKind, Severity
@@ -138,7 +141,7 @@ async def _notify(
                 dedupe_key=dedupe_key,
                 entity_type=entity_type,
                 entity_id=entity_id,
-                audience=Permission.MARKET_VIEW,
+                audience=audience or Permission.MARKET_VIEW,
                 payload={"params": params, "target": target},
             )
 
@@ -268,6 +271,10 @@ def commission_event(from_state: str | None, to_state: str, reason: str) -> str 
         return "CLAWBACK"
     if reason == "PARTIAL_ITEMS_UNKNOWN":
         return "PARTIAL_ITEMS_UNKNOWN"
+    if from_state == to_state:
+        # Same-state notes (integrity cleared, a dispute outcome or adjustment)
+        # are told by their own events, never as a second EARNED or VOIDED.
+        return None
     if from_state is None and to_state == "TRACKED":
         return "ATTRIBUTED"
     if to_state == "EARNED":
@@ -366,4 +373,160 @@ async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> No
                 "commission_id": str(commission.id),
             },
             event_id=event.id,
+        )
+
+
+# ------------------------------------------------------------ money (WP-M4) ---
+
+#: ``market.statement.changed`` event → (seller event, creator event); ``None``
+#: means that side is not told.
+_MONEY_EVENTS: dict[str, tuple[str | None, str | None]] = {
+    "STATEMENT_ISSUED": ("STATEMENT_DUE", "STATEMENT_READY"),
+    "STATEMENT_PAID_MARKED": (None, "STATEMENT_PAID_MARKED"),
+    "STATEMENT_SETTLED": ("STATEMENT_SETTLED", None),
+    "STATEMENT_OVERDUE": ("STATEMENT_OVERDUE", "STATEMENT_LATE"),
+    "FEE_INVOICE_ISSUED": ("FEE_INVOICE", None),
+    "FEE_INVOICE_OVERDUE": ("FEE_OVERDUE", None),
+    "FEE_INVOICE_PAID": ("FEE_PAID", None),
+    "DEPOSIT_RECEIVED": ("DEPOSIT_RECEIVED", None),
+    "FUNDING_PENDING": ("FUNDING_LOW", "FUNDING_PENDING"),
+    "PAYOUT_PAID": (None, "PAYOUT_PAID"),
+    "PAYOUT_FAILED": (None, "PAYOUT_FAILED"),
+}
+
+
+async def on_money_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Handler body for ``market.statement.changed`` (statements, fee invoices,
+    wallet and payouts). Seller notices go to ``market.money`` holders."""
+    from app.core.clock import business_date
+    from app.market_ledger.models import MarketFeeInvoice, MarketRailOperation, MarketStatement
+    from app.tenants.roles import Permission
+
+    payload = event.payload or {}
+    name = str(payload.get("event") or "")
+    sides = _MONEY_EVENTS.get(name)
+    if sides is None:
+        log.error(
+            "market money event without a known name",
+            extra={"outbox_event_id": str(event.id), "market_event": name},
+        )
+        return
+    seller = _id(payload.get("seller_tenant_id"))
+    creator = _id(payload.get("creator_tenant_id"))
+    params: dict[str, Any] = {"event": name}
+    entity_type, entity_id = "market_money", None
+    statement_id = _id(payload.get("statement_id"))
+    if statement_id is not None:
+        statement = await session.get(MarketStatement, statement_id)
+        if statement is None:
+            return
+        seller, creator = statement.seller_tenant_id, statement.creator_tenant_id
+        params["amount_paisa"] = statement.amount_paisa
+        params["date"] = business_date(at=statement.due_at).isoformat()
+        entity_type, entity_id = "market_statement", statement.id
+        if name == "STATEMENT_SETTLED" and payload.get("reason") == "AUTO_CONFIRMED":
+            sides = ("STATEMENT_SETTLED", "STATEMENT_AUTO_CONFIRMED")
+        if name == "STATEMENT_SETTLED" and payload.get("reason") == "NOTHING_DUE":
+            return
+    invoice_id = _id(payload.get("invoice_id"))
+    if invoice_id is not None:
+        invoice = await session.get(MarketFeeInvoice, invoice_id)
+        if invoice is None:
+            return
+        params["amount_paisa"] = invoice.amount_paisa
+        params["date"] = business_date(at=invoice.due_at).isoformat()
+        entity_type, entity_id = "market_fee_invoice", invoice.id
+    operation_id = _id(payload.get("operation_id"))
+    if operation_id is not None:
+        operation = await session.get(MarketRailOperation, operation_id)
+        if operation is not None:
+            params["amount_paisa"] = operation.amount_paisa
+            entity_type, entity_id = "market_rail_operation", operation.id
+    commission_id = _id(payload.get("commission_id"))
+    if commission_id is not None and entity_id is None:
+        from app.commissions.models import MarketCommission
+
+        commission = await session.get(MarketCommission, commission_id)
+        if commission is not None:
+            params["amount_paisa"] = commission.net_to_creator_paisa or int(
+                (commission.expected_quote or {}).get("net_to_creator_paisa") or 0
+            )
+        entity_type, entity_id = "market_commission", commission_id
+    primary = entity_id or event.id
+    seller_event, creator_event = sides
+    if seller_event and seller is not None:
+        await _notify(
+            seller,
+            kind="MARKET_DEAL_UPDATE",
+            params={
+                **params,
+                "event": seller_event,
+                "who": await _creator_name(session, creator) if creator else "",
+            },
+            dedupe_key=f"mkt-money:{seller_event}:{primary}",
+            entity_type=entity_type,
+            entity_id=entity_id,
+            target={"route": "market_seller_money", "id": str(entity_id or "")},
+            audience=Permission.MARKET_MONEY,
+        )
+    if creator_event and creator is not None:
+        await _notify(
+            creator,
+            kind="MARKET_DEAL_UPDATE",
+            params={
+                **params,
+                "event": creator_event,
+                "who": await _seller_name(session, seller) if seller else "",
+            },
+            dedupe_key=f"mkt-money:{creator_event}:{primary}",
+            entity_type=entity_type,
+            entity_id=entity_id,
+            target={"route": "market_studio_earnings", "id": str(entity_id or "")},
+        )
+
+
+#: ``market.dispute.changed`` event → who hears it.
+_DISPUTE_TO_OTHER = frozenset({"OPENED", "RESPONDED", "MESSAGE", "EVIDENCE", "WITHDRAWN"})
+_DISPUTE_TO_BOTH = frozenset({"ESCALATED", "RESOLVED"})
+
+
+async def on_dispute_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Handler body for ``market.dispute.changed``: the other side (or both for
+    mediation and outcomes). Never the dispute's text."""
+    from app.disputes.models import MarketDispute
+    from app.tenants.roles import Permission
+
+    payload = event.payload or {}
+    dispute = await session.get(MarketDispute, _id(payload.get("dispute_id")))
+    if dispute is None:
+        return
+    name = str(payload.get("event") or "")
+    actor = str(payload.get("actor") or "")
+    if name in _DISPUTE_TO_BOTH or actor in ("SUPPORT", "SYSTEM"):
+        sides = [Party.SELLER, Party.CREATOR]
+    elif name in _DISPUTE_TO_OTHER:
+        sides = [Party.CREATOR] if actor == Party.SELLER else [Party.SELLER]
+    else:
+        return
+    for side in sides:
+        tenant_id = dispute.seller_tenant_id if side is Party.SELLER else dispute.creator_tenant_id
+        who = (
+            await _creator_name(session, dispute.creator_tenant_id)
+            if side is Party.SELLER
+            else await _seller_name(session, dispute.seller_tenant_id)
+        )
+        await _notify(
+            tenant_id,
+            kind="MARKET_DEAL_UPDATE",
+            params={"event": f"DISPUTE_{name}", "who": who, "outcome": dispute.outcome or ""},
+            dedupe_key=f"mkt-dispute:{event.id}:{side}",
+            entity_type="market_dispute",
+            entity_id=dispute.id,
+            target={
+                "route": "market_seller_disputes"
+                if side is Party.SELLER
+                else "market_studio_disputes",
+                "dispute_id": str(dispute.id),
+            },
+            audience=Permission.MARKET_VIEW,
         )

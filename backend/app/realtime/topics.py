@@ -144,6 +144,14 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "market_attribution_claims": T.MARKET,
     "market_commissions": T.MARKET,
     "market_commission_adjustments": T.MARKET,
+    # V5 WP-M4.x: statements, fee invoices, wallet lines and rail operations,
+    # disputes and their events.
+    "market_statements": T.MARKET,
+    "market_fee_invoices": T.MARKET,
+    "market_journal_lines": T.MARKET,
+    "market_rail_operations": T.MARKET,
+    "market_disputes": T.MARKET,
+    "market_dispute_events": T.MARKET,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly
@@ -177,6 +185,11 @@ SILENT_TABLES: frozenset[str] = frozenset(
         # hold segments are a system table
         "market_commission_transitions",
         "market_hold_segments",
+        # V5 WP-M4.1: accounts are opened once; journal entries and recon runs
+        # are system tables (the lines refresh the owner's screens)
+        "market_accounts",
+        "market_journal_entries",
+        "market_recon_runs",
         # auth, users and platform administration
         "users",
         "auth_identities",
