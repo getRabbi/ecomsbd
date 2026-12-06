@@ -1,8 +1,15 @@
 """Free-tier budgets as running checks (V5 spec §1.7, locked decision M10).
 
 * :class:`JobBudget`: every discovery job reads in chunks of ≤ 5,000 rows and
-  stops between chunks once it passes ``DISCOVERY_JOB_MAX_RSS_MB`` or 15
-  minutes, so a job never takes the 512 MB worker down with it.
+  stops between chunks once its own memory growth passes
+  ``DISCOVERY_JOB_MAX_RSS_MB`` or 15 minutes, so a job never takes the 512 MB
+  worker down with it. The growth is measured from the process's resident
+  memory when the job starts (the idle worker's baseline), not the whole
+  process: the V5 worker idles at ~155 MB right after start-up and creeps up
+  over days (the V4 worker's container went from ~162 to ~210 MB in five
+  days), so a whole-process 200 MB cap would stop every job at its first
+  chunk (release run 2, 2026-12-07). The process as a whole is still capped
+  at :data:`PROCESS_CEILING_MB`.
 * ``market_db_size_guard`` (hourly): ``pg_database_size`` against the soft and
   hard limits. SOFT (≥ 350 MB) alerts; CUT (≥ 400 MB) halves sampling; HARD
   (≥ 450 MB) stops sample writes. The state lives in Redis with a TTL; a
@@ -33,11 +40,13 @@ from app.core.logging import get_logger
 
 __all__ = [
     "CHUNK_ROWS",
+    "PROCESS_CEILING_MB",
     "DbSizeState",
     "JobBudget",
     "current_db_state",
     "growth_mb_per_day",
     "market_db_size_guard",
+    "memory_over_budget",
     "peak_rss_mb",
     "rss_mb",
     "sample_rate",
@@ -47,6 +56,10 @@ log = get_logger(__name__)
 
 CHUNK_ROWS = 5000
 MAX_JOB_SECONDS = 15 * 60
+#: The whole worker process, whatever each job's growth: the 512 MB worker
+#: (Northflank nf-compute-20) less a margin for the container's own memory.
+#: Two jobs running at once (each within its growth budget) stop here.
+PROCESS_CEILING_MB = 440.0
 DB_STATE_KEY = "disc:db:state"
 DB_STATE_TTL = 3 * 3600
 #: Between the soft and hard limits: sampling is cut here (§1.7 "400 MB").
@@ -140,16 +153,44 @@ def peak_rss_mb() -> float | None:
     return None
 
 
+def memory_over_budget(
+    baseline_mb: float | None, max_growth_mb: float
+) -> tuple[float | None, str | None]:
+    """``(resident MB now, why the job must stop or None)``.
+
+    A job may grow ``max_growth_mb`` over ``baseline_mb`` (its process's
+    resident memory when it started: the idle worker plus whatever else is
+    running); the process as a whole stops at :data:`PROCESS_CEILING_MB`.
+    Without a reading (no /proc, no psapi) memory never stops a job."""
+    rss = rss_mb()
+    if rss is None:
+        return None, None
+    if baseline_mb is not None and rss - baseline_mb > max_growth_mb:
+        return rss, (
+            f"rss grew {rss - baseline_mb:.0f} MB > {max_growth_mb:.0f} MB "
+            f"(from {baseline_mb:.0f} MB)"
+        )
+    if rss > PROCESS_CEILING_MB:
+        return rss, f"rss {rss:.0f} MB > process ceiling {PROCESS_CEILING_MB:.0f} MB"
+    return rss, None
+
+
 @dataclass(slots=True)
 class JobBudget:
-    """Stop between chunks when memory or time runs out; report what was done."""
+    """Stop between chunks when the job's memory growth or time runs out;
+    report what was done."""
 
     name: str
+    #: The job's own growth over ``baseline_rss_mb`` (``DISCOVERY_JOB_MAX_RSS_MB``).
     max_rss_mb: float
     max_seconds: float = MAX_JOB_SECONDS
     started: float = field(default_factory=time.monotonic)
+    #: The process's resident memory when the job started (looked up at call
+    #: time, so a test can patch ``rss_mb``).
+    baseline_rss_mb: float | None = field(default_factory=lambda: rss_mb())
     stopped_reason: str | None = None
     peak_rss_mb: float = 0.0
+    peak_growth_mb: float = 0.0
 
     @classmethod
     def for_job(cls, name: str, settings: Settings | None = None) -> JobBudget:
@@ -160,11 +201,10 @@ class JobBudget:
         """Call between chunks. ``True`` (and logged once) when the job must stop."""
         if self.stopped_reason is not None:
             return True
-        rss = rss_mb()
-        if rss is not None:
-            self.peak_rss_mb = max(self.peak_rss_mb, rss)
-            if rss > self.max_rss_mb:
-                self.stopped_reason = f"rss {rss:.0f} MB > {self.max_rss_mb:.0f} MB"
+        rss, why = memory_over_budget(self.baseline_rss_mb, self.max_rss_mb)
+        self._observe(rss)
+        if why is not None:
+            self.stopped_reason = why
         if time.monotonic() - self.started > self.max_seconds:
             self.stopped_reason = f"time > {self.max_seconds:.0f} s"
         if self.stopped_reason is not None:
@@ -175,10 +215,23 @@ class JobBudget:
             return True
         return False
 
+    def _observe(self, rss: float | None) -> None:
+        if rss is None:
+            return
+        self.peak_rss_mb = max(self.peak_rss_mb, rss)
+        if self.baseline_rss_mb is not None:
+            self.peak_growth_mb = max(self.peak_growth_mb, rss - self.baseline_rss_mb)
+
     def report(self) -> dict[str, Any]:
+        # One more reading at the end: a job with nothing to read never reached
+        # a chunk check, and its log line should still show the worker's memory.
+        self._observe(rss_mb())
+        baseline = self.baseline_rss_mb
         return {
             "seconds": round(time.monotonic() - self.started, 2),
+            "baseline_rss_mb": round(baseline, 1) if baseline is not None else None,
             "peak_rss_mb": round(self.peak_rss_mb, 1),
+            "peak_growth_mb": round(self.peak_growth_mb, 1),
             "stopped": self.stopped_reason,
         }
 
