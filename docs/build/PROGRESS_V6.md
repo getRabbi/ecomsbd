@@ -4,12 +4,12 @@ Spec: docs/V6_CREATOR_HIRE_SPEC.md · Started: 2026-12-07 · Branches: v6/h0 (fr
 Operator override (2026-12-07): start now; the V5 G-M7 prerequisite in spec §11 is waived. No production changes for V6 (no deploy, no production migration, no flags). Per WP: only that WP's new or changed test files + ruff and mypy on the changed files; the full backend suite, web tests and Flutter analyze once at the end.
 
 ## Now
-WP: WP-H0.1 — docs, ADRs, ledger   Step: ADR 0009 + ADR 0010, mark V5 WP-M6.4 superseded in PROGRESS_V5.md
+WP: WP-H0.2 — formats, pricing terms, settlement engine   Step: `app/hires/formats.yaml` + loader, Pydantic terms, pure `settle()` + ≥ 150 table cases
 
 ## Status
 | WP | Status | Commit | Verified | Notes |
 |---|---|---|---|---|
-| WP-H0.1 | TODO | | | |
+| WP-H0.1 | DONE | (this commit) | docs only, no code | ADR 0009 (hires, verification ladder, CPM only with API views), ADR 0010 (SocialPlatform port + manifests); V5 WP-M6.4 marked superseded in PROGRESS_V5.md |
 | WP-H0.2 | TODO | | | |
 | WP-H0.3 | TODO | | | |
 | WP-H1.1 | TODO | | | |
@@ -60,4 +60,5 @@ WP: WP-H0.1 — docs, ADRs, ledger   Step: ADR 0009 + ADR 0010, mark V5 WP-M6.4 
 ## Decisions made during build (spec was silent)
 
 ## Session log (newest first, one line each)
+- 2026-12-07 WP-H0.1 DONE: ADR 0009, ADR 0010, V5 M6.4 superseded.
 - 2026-12-07 SETUP: spec moved to docs/V6_CREATOR_HIRE_SPEC.md (unchanged), branch v6/h0 from main `1b9b30b`, this ledger.
