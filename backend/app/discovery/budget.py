@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import ctypes
 import json
-import os
+import sys
 import time
 from dataclasses import dataclass, field
 from datetime import date
@@ -73,6 +73,9 @@ class DbSizeState(StrEnum):
 
 def _windows_memory() -> tuple[float, float] | None:  # pragma: no cover - developer laptops
     """``(working set, peak working set)`` in MB from psapi, or ``None``."""
+    # sys.platform (not os.name) so mypy on Linux skips the Windows-only ctypes.windll.
+    if sys.platform != "win32":
+        return None
     try:
         from ctypes import wintypes
 
@@ -116,7 +119,7 @@ def rss_mb() -> float | None:
                     return int(line.split()[1]) / 1024.0
     except OSError:
         pass
-    if os.name == "nt":
+    if sys.platform == "win32":
         memory = _windows_memory()
         return memory[0] if memory else None
     return None
@@ -131,7 +134,7 @@ def peak_rss_mb() -> float | None:
                     return int(line.split()[1]) / 1024.0
     except OSError:
         pass
-    if os.name == "nt":
+    if sys.platform == "win32":
         memory = _windows_memory()
         return memory[1] if memory else None
     return None
