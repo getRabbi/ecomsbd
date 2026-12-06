@@ -114,9 +114,11 @@ class _Run:
     dry_run: bool
     batch: int
     deadline: float
+    #: The run's own growth over ``baseline_rss_mb`` (the discovery jobs' rule).
     max_rss_mb: float
     report: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     stopped: str | None = None
+    baseline_rss_mb: float | None = None
 
     def exhausted(self) -> bool:
         if self.stopped is not None:
@@ -124,10 +126,10 @@ class _Run:
         if time.monotonic() > self.deadline:
             self.stopped = "time"
         else:
-            from app.discovery.budget import rss_mb
+            from app.discovery.budget import memory_over_budget
 
-            rss = rss_mb()
-            if rss is not None and rss > self.max_rss_mb:
+            _rss, why = memory_over_budget(self.baseline_rss_mb, self.max_rss_mb)
+            if why is not None:
                 self.stopped = "memory"
         return self.stopped is not None
 
@@ -441,6 +443,7 @@ async def counter_totals(
 async def run_retention(*, dry_run: bool | None = None) -> dict[str, int]:
     """One pass over every retained table. Returns rows deleted per table (in a
     dry run: rows that would be deleted), plus what was kept and topped up."""
+    from app.discovery.budget import rss_mb
     from app.discovery.models import DiscoveryInteraction, DiscoverySample
     from app.notifications.models import Notification
 
@@ -451,6 +454,7 @@ async def run_retention(*, dry_run: bool | None = None) -> dict[str, int]:
         batch=min(5000, settings.market_retention_batch_rows),
         deadline=time.monotonic() + settings.market_retention_time_budget_seconds,
         max_rss_mb=float(settings.discovery_job_max_rss_mb),
+        baseline_rss_mb=rss_mb(),
     )
     now = utc_now()
     # Clicks before counters: a click's day is topped up in the daily counters

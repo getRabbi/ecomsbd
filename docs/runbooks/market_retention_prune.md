@@ -21,8 +21,9 @@ disputes and their events, reviews, fee invoices (`PROTECTED_TABLES`, test
 Safeguards in the code:
 - **Batches and budget:** at most `MARKET_RETENTION_BATCH_ROWS` (≤ 5,000) ids
   per statement, each batch in its own short system session; the run stops
-  between batches after `MARKET_RETENTION_TIME_BUDGET_SECONDS` (600) or above
-  `DISCOVERY_JOB_MAX_RSS_MB` and reports `stopped_early`. The next night
+  between batches after `MARKET_RETENTION_TIME_BUDGET_SECONDS` (600) or once
+  its own memory growth passes `DISCOVERY_JOB_MAX_RSS_MB` (or the worker passes
+  440 MB) and reports `stopped_early`. The next night
   continues where it stopped.
 - **Dry run:** `MARKET_RETENTION_DRY_RUN=true` (the default) counts what is due
   and logs it, deleting nothing.

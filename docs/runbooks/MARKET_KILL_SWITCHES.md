@@ -52,7 +52,7 @@ clawback. Turning flags off never strands money.
 | `MARKET_AI_DAILY_GLOBAL_CAP=0` | No marketplace LLM call for anyone today |
 | `MARKET_PUSH_DAILY_CAP=0` | No marketplace push (in-app notices still written) |
 | `DISCOVERY_NEG_SAMPLE_RATE` | Lower it (e.g. 0.02) to slow `discovery_samples` growth; the DB size guard halves it at 400 MB and stops sample writes at 450 MB by itself |
-| `DISCOVERY_JOB_MAX_RSS_MB` | Discovery jobs stop between chunks above it (default 200) |
+| `DISCOVERY_JOB_MAX_RSS_MB` | Discovery jobs and `market_retention_prune` stop between chunks once the job's own memory growth (over the worker's resident memory when the job started) passes it (default 200); the whole worker process stops jobs at 440 MB whatever this says |
 | `MARKET_RETENTION_DRY_RUN=true` | `market_retention_prune` only counts and logs; nothing is deleted (the default until the operator has read one night's counts). The kill switch for retention |
 | `MARKET_RETENTION_OUTBOX_DAYS` / `_CLICK_DAYS` / `_COUNTER_DAYS` / `_NOTIFICATION_DAYS` / `_INTERACTION_DAYS` | Retention periods (30 / 35 / 180 / 90 / 180 days; clicks ≥ 31, counters ≥ 91). Raise one to keep more of that table |
 | `MARKET_RETENTION_BATCH_ROWS` / `MARKET_RETENTION_TIME_BUDGET_SECONDS` | Rows per delete (≤ 5,000) and the run's time budget (≤ 900 s) |
