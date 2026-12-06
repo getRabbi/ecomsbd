@@ -1,0 +1,1132 @@
+"""Deal routes (V5 §7, Phase M2): contracts, applications, invites, deal chat,
+tracking links, promo codes, posts and samples.
+
+Three routers, mounted like ``market.py`` (ADR 0006):
+
+* ``creator_router`` (CREATOR): the interim feed, take / apply / sample on a
+  deal, invites, terms consent, links, the promo code, posts.
+* ``seller_router`` (SELLER, ``market_enabled``): approve / decline, invites,
+  sample decisions, a creator's card for inviting.
+* ``shared_router`` (both): contracts and their lifecycle, applications,
+  invites and sample lists, threads, messages and offers. Party rows are read
+  through the ``PartyOwned`` guard: a third workspace gets 404.
+
+Views never carry a customer, a payout detail or the other side's private data:
+a creator sees the seller's public name; a seller sees the creator's name,
+handle, level, niches and audience districts.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from pydantic import BaseModel, Field
+
+from app.api.deps import DbSession, Principal, SettingsDep
+from app.api.v1.market import _public_view, market_access
+from app.core.config import Settings
+from app.creators.models import CreatorProfile
+from app.db.tenancy import allow_cross_tenant
+from app.market.contracts import ContractService, eligibility_problem
+from app.market.deal_models import (
+    ApplicationState,
+    ContractStatus,
+    InviteState,
+    MarketApplication,
+    MarketContract,
+    MarketContractPost,
+    MarketInvite,
+    MarketLinkClick,
+    MarketMessage,
+    MarketSampleRequest,
+    MarketThread,
+    MarketTrackingLink,
+    MessageKind,
+    Party,
+    SampleState,
+)
+from app.market.images import image_urls
+from app.market.masking import NOTICE_BN, NOTICE_EN
+from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
+from app.market.samples import SampleService
+from app.market.terms import TermsV1, commission_at_price
+from app.market.threads import MAX_ATTACHMENT_BYTES, ThreadService
+from app.orders.models import Order
+from app.tenants.models import Tenant, TenantKind
+from app.tenants.roles import Permission
+
+seller_router = APIRouter(prefix="/market", tags=["market-deals"])
+creator_router = APIRouter(prefix="/market", tags=["market-deals"])
+shared_router = APIRouter(prefix="/market", tags=["market-deals"])
+
+Viewer = Annotated[Principal, Depends(market_access(Permission.MARKET_VIEW))]
+Manager = Annotated[Principal, Depends(market_access(Permission.MARKET_MANAGE))]
+
+FEED_PAGE = 24
+
+
+def _side(principal: Principal) -> Party:
+    return Party.CREATOR if principal.tenant_kind == str(TenantKind.CREATOR) else Party.SELLER
+
+
+# ----------------------------------------------------------------- names ---
+
+
+async def _listing_cards(
+    db: DbSession, settings: Settings, ids: set[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """The few listing fields both parties may see, for any seller's listings."""
+    if not ids:
+        return {}
+    with allow_cross_tenant("market deals: the listings both parties' rows point at"):
+        rows = (await db.scalars(sa.select(MarketListing).where(MarketListing.id.in_(ids)))).all()
+    return {
+        row.id: {
+            "id": row.id,
+            "slug": row.slug,
+            "title_en": row.title_en,
+            "title_bn": row.title_bn,
+            "display_price_paisa": row.display_price_paisa,
+            "status": row.status,
+            "deal_mode": row.deal_mode,
+            "image_urls": await image_urls(settings, row.images, limit=1),
+        }
+        for row in rows
+    }
+
+
+async def _seller_names(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    if not ids:
+        return {}
+    with allow_cross_tenant("market deals: a seller's public name"):
+        public: dict[uuid.UUID, str | None] = dict(
+            (
+                await db.execute(
+                    sa.select(
+                        SellerMarketSettings.tenant_id, SellerMarketSettings.public_name
+                    ).where(SellerMarketSettings.tenant_id.in_(ids))
+                )
+            )
+            .tuples()
+            .all()
+        )
+        names: dict[uuid.UUID, str] = dict(
+            (await db.execute(sa.select(Tenant.id, Tenant.name).where(Tenant.id.in_(ids))))
+            .tuples()
+            .all()
+        )
+    return {tenant_id: public.get(tenant_id) or names.get(tenant_id) or "" for tenant_id in ids}
+
+
+async def _creator_cards(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+    if not ids:
+        return {}
+    with allow_cross_tenant("market deals: a creator's public card"):
+        rows = (
+            await db.scalars(sa.select(CreatorProfile).where(CreatorProfile.tenant_id.in_(ids)))
+        ).all()
+    return {
+        row.tenant_id: {
+            "name": row.display_name,
+            "handle": row.handle,
+            "level": row.level,
+            "niches": list(row.niches or []),
+            "audience_districts": list(row.audience_districts or []),
+        }
+        for row in rows
+    }
+
+
+async def _counterparts(
+    db: DbSession, side: Party, rows: list[Any]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """For each row, the other party's card keyed by its tenant id."""
+    if side is Party.CREATOR:
+        names = await _seller_names(db, {row.seller_tenant_id for row in rows})
+        return {tenant_id: {"name": name} for tenant_id, name in names.items()}
+    return await _creator_cards(db, {row.creator_tenant_id for row in rows})
+
+
+def _other(side: Party, row: Any) -> uuid.UUID:
+    return row.seller_tenant_id if side is Party.CREATOR else row.creator_tenant_id
+
+
+# ------------------------------------------------------------- contracts ---
+
+
+async def _click_counts(
+    db: DbSession, contract_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, int]]:
+    if not contract_ids:
+        return {}
+    rows = (
+        await db.execute(
+            sa.select(
+                MarketTrackingLink.contract_id,
+                sa.func.count(MarketLinkClick.id),
+                sa.func.sum(sa.case((MarketLinkClick.is_bot.is_(False), 1), else_=0)),
+            )
+            .join(MarketLinkClick, MarketLinkClick.link_id == MarketTrackingLink.id)
+            .where(MarketTrackingLink.contract_id.in_(contract_ids))
+            .group_by(MarketTrackingLink.contract_id)
+        )
+    ).all()
+    return {row[0]: {"total": int(row[1] or 0), "human": int(row[2] or 0)} for row in rows}
+
+
+async def _contract_views(
+    db: DbSession,
+    settings: Settings,
+    service: ContractService,
+    side: Party,
+    contracts: list[MarketContract],
+    *,
+    detail: bool = False,
+) -> list[dict[str, Any]]:
+    listings = await _listing_cards(db, settings, {c.listing_id for c in contracts})
+    others = await _counterparts(db, side, contracts)
+    clicks = await _click_counts(db, [c.id for c in contracts])
+    views = []
+    for contract in contracts:
+        terms = TermsV1.model_validate(contract.terms_snapshot)
+        listing = listings.get(contract.listing_id, {})
+        links = await service.links(contract.id)
+        promo = await service.promo_code(contract.id)
+        view: dict[str, Any] = {
+            "id": contract.id,
+            "listing_id": contract.listing_id,
+            "listing": listing,
+            "counterpart": others.get(_other(side, contract), {}),
+            "source": contract.source,
+            "status": contract.status,
+            "started_at": contract.started_at,
+            "paused_at": contract.paused_at,
+            "paused_by": contract.paused_by,
+            "pause_reason": contract.pause_reason,
+            "ended_at": contract.ended_at,
+            "ended_by": contract.ended_by,
+            "end_reason": contract.end_reason,
+            "version": contract.version,
+            "terms_version": contract.terms_version,
+            "terms_origin": contract.terms_origin,
+            "terms": contract.terms_snapshot,
+            "per_delivered_paisa": commission_at_price(
+                terms, int(listing.get("display_price_paisa") or 0)
+            ),
+            "pending_terms": contract.pending_terms_snapshot,
+            "pending_effective_at": contract.pending_effective_at,
+            "links": [
+                {
+                    "id": link.id,
+                    "code": link.code,
+                    "path": f"/go/{link.code}",
+                    "channel_tag": link.channel_tag,
+                    "active": link.disabled_at is None,
+                }
+                for link in links
+            ],
+            "promo_code": (
+                {
+                    "code": promo.code,
+                    "editable": promo.edited_at is None and promo.disabled_at is None,
+                    "active": promo.disabled_at is None,
+                }
+                if promo is not None
+                else None
+            ),
+            "clicks": clicks.get(contract.id, {"total": 0, "human": 0}),
+        }
+        if detail:
+            view["posts"] = [_post_view(post) for post in await service.posts(contract.id)]
+            view["thread_id"] = await db.scalar(
+                sa.select(MarketThread.id).where(
+                    MarketThread.listing_id == contract.listing_id,
+                    MarketThread.creator_tenant_id == contract.creator_tenant_id,
+                )
+            )
+        views.append(view)
+    return views
+
+
+def _post_view(post: MarketContractPost) -> dict[str, Any]:
+    return {"id": post.id, "platform": post.platform, "url": post.url, "posted_at": post.posted_at}
+
+
+def _contracts(db: DbSession, settings: SettingsDep) -> ContractService:
+    return ContractService(db, settings)
+
+
+Contracts = Annotated[ContractService, Depends(_contracts)]
+
+
+class ReasonPayload(BaseModel):
+    reason: str | None = Field(default=None, max_length=200)
+
+
+@shared_router.get("/contracts", summary="Your contracts (either side)")
+async def list_contracts(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+    status: str | None = None,
+    listing_id: uuid.UUID | None = None,
+) -> dict[str, Any]:
+    rows = await service.contracts(status=status, listing_id=listing_id)
+    return {"items": await _contract_views(db, settings, service, _side(principal), rows)}
+
+
+@shared_router.get("/contracts/{contract_id}", summary="One contract")
+async def get_contract(
+    contract_id: uuid.UUID,
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.get(contract_id)
+    return (
+        await _contract_views(db, settings, service, _side(principal), [contract], detail=True)
+    )[0]
+
+
+async def _one(
+    db: DbSession,
+    settings: Settings,
+    service: ContractService,
+    principal: Principal,
+    contract: MarketContract,
+) -> dict[str, Any]:
+    return (
+        await _contract_views(db, settings, service, _side(principal), [contract], detail=True)
+    )[0]
+
+
+@shared_router.post("/contracts/{contract_id}/pause", summary="Pause a contract (with a reason)")
+async def pause_contract(
+    contract_id: uuid.UUID,
+    payload: ReasonPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.pause(contract_id, side=_side(principal), reason=payload.reason)
+    return await _one(db, settings, service, principal, contract)
+
+
+@shared_router.post("/contracts/{contract_id}/resume", summary="Resume a paused contract")
+async def resume_contract(
+    contract_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.resume(contract_id, side=_side(principal))
+    return await _one(db, settings, service, principal, contract)
+
+
+@shared_router.post("/contracts/{contract_id}/end", summary="End a contract (with a reason)")
+async def end_contract(
+    contract_id: uuid.UUID,
+    payload: ReasonPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.end(contract_id, side=_side(principal), reason=payload.reason)
+    return await _one(db, settings, service, principal, contract)
+
+
+# ---------------------------------------------- applications and invites ---
+
+
+async def _application_views(
+    db: DbSession, settings: Settings, side: Party, rows: list[MarketApplication]
+) -> list[dict[str, Any]]:
+    listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
+    others = await _counterparts(db, side, rows)
+    return [
+        {
+            "id": row.id,
+            "listing": listings.get(row.listing_id, {}),
+            "counterpart": others.get(_other(side, row), {}),
+            "note": row.note,
+            "state": row.state,
+            "rule": row.rule,
+            "decided_at": row.decided_at,
+            "decline_reason": row.decline_reason,
+            "contract_id": row.contract_id,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
+
+
+async def _invite_views(
+    db: DbSession, settings: Settings, side: Party, rows: list[MarketInvite]
+) -> list[dict[str, Any]]:
+    listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
+    others = await _counterparts(db, side, rows)
+    return [
+        {
+            "id": row.id,
+            "listing": listings.get(row.listing_id, {}),
+            "counterpart": others.get(_other(side, row), {}),
+            "terms": row.terms,
+            "note": row.note,
+            "state": row.state,
+            "expires_at": row.expires_at,
+            "contract_id": row.contract_id,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
+
+
+@shared_router.get("/applications", summary="Applications (received, or yours)")
+async def list_applications(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+    state: str | None = None,
+) -> dict[str, Any]:
+    rows = await service.applications(state=state)
+    return {"items": await _application_views(db, settings, _side(principal), rows)}
+
+
+@shared_router.get("/invites", summary="Invites (sent, or received)")
+async def list_invites(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+    state: str | None = None,
+) -> dict[str, Any]:
+    rows = await service.invites(state=state)
+    return {"items": await _invite_views(db, settings, _side(principal), rows)}
+
+
+@seller_router.post("/applications/{application_id}/approve", summary="Approve an application")
+async def approve_application(
+    application_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    application, contract = await service.approve(
+        principal.require_tenant(), application_id, user_id=principal.user_id
+    )
+    return {
+        "application": (await _application_views(db, settings, Party.SELLER, [application]))[0],
+        "contract_id": contract.id,
+    }
+
+
+@seller_router.post("/applications/{application_id}/decline", summary="Decline an application")
+async def decline_application(
+    application_id: uuid.UUID,
+    payload: ReasonPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    row = await service.decline(
+        principal.require_tenant(), application_id, user_id=principal.user_id, reason=payload.reason
+    )
+    return (await _application_views(db, settings, Party.SELLER, [row]))[0]
+
+
+class InvitePayload(BaseModel):
+    listing_id: uuid.UUID
+    handle: str = Field(min_length=3, max_length=30)
+    terms: dict[str, Any] | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+class BulkInvitePayload(BaseModel):
+    listing_id: uuid.UUID
+    handles: list[str] = Field(min_length=1, max_length=10)
+    terms: dict[str, Any] | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+@seller_router.post("/invites", status_code=201, summary="Invite a creator to a deal")
+async def create_invite(
+    payload: InvitePayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    row = await service.invite(
+        principal.require_tenant(),
+        payload.listing_id,
+        handle=payload.handle,
+        terms_raw=payload.terms,
+        note=payload.note,
+        user_id=principal.user_id,
+    )
+    return (await _invite_views(db, settings, Party.SELLER, [row]))[0]
+
+
+@seller_router.post("/invites/bulk", summary="Invite up to 10 creators at once")
+async def bulk_invite(
+    payload: BulkInvitePayload, principal: Manager, db: DbSession, service: Contracts
+) -> dict[str, Any]:
+    from app.core.errors import AppError
+
+    results: list[dict[str, Any]] = []
+    for handle in dict.fromkeys(h.strip().lower() for h in payload.handles):
+        try:
+            async with db.begin_nested():
+                row = await service.invite(
+                    principal.require_tenant(),
+                    payload.listing_id,
+                    handle=handle,
+                    terms_raw=payload.terms,
+                    note=payload.note,
+                    user_id=principal.user_id,
+                )
+            results.append({"handle": handle, "ok": True, "invite_id": row.id})
+        except AppError as error:
+            results.append(
+                {"handle": handle, "ok": False, "code": error.code, "details": error.details}
+            )
+    return {"items": results}
+
+
+@seller_router.post("/invites/{invite_id}/withdraw", summary="Withdraw an invite")
+async def withdraw_invite(
+    invite_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    row = await service.withdraw_invite(principal.require_tenant(), invite_id)
+    return (await _invite_views(db, settings, Party.SELLER, [row]))[0]
+
+
+@seller_router.get("/creators/{handle}", summary="A creator's card (for inviting)")
+async def creator_card(handle: str, principal: Viewer, service: Contracts) -> dict[str, Any]:
+    profile = await service.creator_by_handle(handle)
+    return {
+        "handle": profile.handle,
+        "name": profile.display_name,
+        "level": profile.level,
+        "niches": list(profile.niches or []),
+        "audience_districts": list(profile.audience_districts or []),
+    }
+
+
+# --------------------------------------------------------- creator side ---
+
+
+@creator_router.get("/deals", summary="Live deals, newest first (interim feed until M5)")
+async def feed(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    category: str | None = Query(default=None, max_length=60),
+    offset: int = Query(default=0, ge=0, le=960),
+) -> dict[str, Any]:
+    stmt = sa.select(MarketPublicListing)
+    if category:
+        stmt = stmt.where(MarketPublicListing.category == category)
+    rows = (
+        await db.scalars(
+            stmt.order_by(
+                MarketPublicListing.published_at.desc().nulls_last(), MarketPublicListing.id
+            )
+            .offset(offset)
+            .limit(FEED_PAGE + 1)
+        )
+    ).all()
+    mine: dict[uuid.UUID, str] = dict(
+        (
+            await db.execute(
+                sa.select(MarketContract.listing_id, MarketContract.status).where(
+                    MarketContract.listing_id.in_([row.id for row in rows]),
+                    MarketContract.status.in_((ContractStatus.ACTIVE, ContractStatus.PAUSED)),
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    items = []
+    for row in rows[:FEED_PAGE]:
+        items.append(
+            {**(await _public_view(row, settings)), "my_contract_status": mine.get(row.id)}
+        )
+    return {"items": items, "next_offset": offset + FEED_PAGE if len(rows) > FEED_PAGE else None}
+
+
+@creator_router.get("/deals/{slug}", summary="One live deal by its slug (the public site's links)")
+async def deal_by_slug(
+    slug: str, principal: Viewer, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    from app.core.errors import NotFoundError
+
+    row = await db.scalar(sa.select(MarketPublicListing).where(MarketPublicListing.slug == slug))
+    if row is None:
+        raise NotFoundError("Deal not found")
+    return await _public_view(row, settings)
+
+
+@creator_router.get("/listings/{listing_id}/me", summary="Where you stand on a deal")
+async def my_standing(
+    listing_id: uuid.UUID,
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    listing = await service.listing(listing_id)
+    terms = await service.listing_terms(listing)
+    profile = await service.profile(tenant_id)
+    contract = await db.scalar(
+        sa.select(MarketContract)
+        .where(MarketContract.listing_id == listing.id)
+        .order_by(MarketContract.started_at.desc())
+        .limit(1)
+    )
+    application = await db.scalar(
+        sa.select(MarketApplication)
+        .where(MarketApplication.listing_id == listing.id)
+        .order_by(MarketApplication.created_at.desc())
+        .limit(1)
+    )
+    invite = await db.scalar(
+        sa.select(MarketInvite)
+        .where(MarketInvite.listing_id == listing.id, MarketInvite.state == InviteState.PENDING)
+        .order_by(MarketInvite.created_at.desc())
+        .limit(1)
+    )
+    sample = await db.scalar(
+        sa.select(MarketSampleRequest)
+        .where(MarketSampleRequest.listing_id == listing.id)
+        .order_by(MarketSampleRequest.created_at.desc())
+        .limit(1)
+    )
+    return {
+        "listing_id": listing.id,
+        "deal_mode": listing.deal_mode,
+        "listing_status": listing.status,
+        "samples_allowed": bool(terms and terms.samples_allowed),
+        "terms": terms.dump() if terms else None,
+        "eligibility_problem": eligibility_problem(terms, profile) if terms and profile else None,
+        "ready": bool(profile and profile.onboarding_completed_at),
+        "contract": (
+            (await _contract_views(db, settings, service, Party.CREATOR, [contract]))[0]
+            if contract is not None
+            else None
+        ),
+        "application": (
+            {"id": application.id, "state": application.state} if application is not None else None
+        ),
+        "invite": (
+            {
+                "id": invite.id,
+                "terms": invite.terms,
+                "note": invite.note,
+                "expires_at": invite.expires_at,
+            }
+            if invite is not None
+            else None
+        ),
+        "sample_request": {"id": sample.id, "state": sample.state} if sample is not None else None,
+    }
+
+
+@creator_router.post("/listings/{listing_id}/take", status_code=201, summary="Take an OPEN deal")
+async def take(
+    listing_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.take(principal.require_tenant(), listing_id)
+    return await _one(db, settings, service, principal, contract)
+
+
+class ApplyPayload(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+@creator_router.post(
+    "/listings/{listing_id}/apply", status_code=201, summary="Apply to an APPROVAL deal"
+)
+async def apply(
+    listing_id: uuid.UUID,
+    payload: ApplyPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    application, contract = await service.apply(
+        principal.require_tenant(), listing_id, note=payload.note
+    )
+    return {
+        "application": (await _application_views(db, settings, Party.CREATOR, [application]))[0],
+        "contract": (await _one(db, settings, service, principal, contract)) if contract else None,
+    }
+
+
+@creator_router.post("/applications/{application_id}/withdraw", summary="Withdraw your application")
+async def withdraw_application(
+    application_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    row = await service.withdraw_application(principal.require_tenant(), application_id)
+    return (await _application_views(db, settings, Party.CREATOR, [row]))[0]
+
+
+@creator_router.post(
+    "/invites/{invite_id}/accept", summary="Accept an invite (starts the contract)"
+)
+async def accept_invite(
+    invite_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.accept_invite(principal.require_tenant(), invite_id)
+    return await _one(db, settings, service, principal, contract)
+
+
+@creator_router.post("/invites/{invite_id}/decline", summary="Decline an invite")
+async def decline_invite(
+    invite_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    row = await service.decline_invite(principal.require_tenant(), invite_id)
+    return (await _invite_views(db, settings, Party.CREATOR, [row]))[0]
+
+
+@creator_router.post(
+    "/contracts/{contract_id}/accept-terms", summary="Accept a pending terms change now"
+)
+async def accept_terms(
+    contract_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    contract = await service.accept_pending_terms(contract_id)
+    return await _one(db, settings, service, principal, contract)
+
+
+class LinkPayload(BaseModel):
+    channel_tag: str | None = Field(default=None, max_length=24)
+
+
+@creator_router.post(
+    "/contracts/{contract_id}/links", status_code=201, summary="Another tracking link"
+)
+async def add_link(
+    contract_id: uuid.UUID,
+    payload: LinkPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    await service.add_link(contract_id, channel_tag=payload.channel_tag)
+    return await _one(db, settings, service, principal, await service.get(contract_id))
+
+
+class PromoPayload(BaseModel):
+    code: str = Field(min_length=4, max_length=20)
+
+
+@creator_router.patch(
+    "/contracts/{contract_id}/promo-code", summary="Change your promo code (once)"
+)
+async def edit_promo(
+    contract_id: uuid.UUID,
+    payload: PromoPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    await service.edit_promo_code(contract_id, payload.code)
+    return await _one(db, settings, service, principal, await service.get(contract_id))
+
+
+class PostPayload(BaseModel):
+    platform: str = Field(max_length=24)
+    url: str = Field(max_length=300)
+
+
+@creator_router.post(
+    "/contracts/{contract_id}/posts", status_code=201, summary="Add a post (proof of promotion)"
+)
+async def add_post(
+    contract_id: uuid.UUID, payload: PostPayload, principal: Manager, service: Contracts
+) -> dict[str, Any]:
+    return _post_view(
+        await service.add_post(contract_id, platform=payload.platform, url=payload.url)
+    )
+
+
+@creator_router.delete("/posts/{post_id}", status_code=204, summary="Remove a post")
+async def remove_post(post_id: uuid.UUID, principal: Manager, service: Contracts) -> None:
+    await service.remove_post(post_id)
+
+
+# ----------------------------------------------------------------- samples ---
+
+
+async def _sample_views(
+    db: DbSession, settings: Settings, side: Party, rows: list[MarketSampleRequest]
+) -> list[dict[str, Any]]:
+    listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
+    others = await _counterparts(db, side, rows)
+    numbers: dict[uuid.UUID, str] = {}
+    order_ids = [row.order_id for row in rows if row.order_id is not None]
+    if side is Party.SELLER and order_ids:
+        numbers = dict(
+            (
+                await db.execute(
+                    sa.select(Order.id, Order.order_number).where(Order.id.in_(order_ids))
+                )
+            )
+            .tuples()
+            .all()
+        )
+    return [
+        {
+            "id": row.id,
+            "listing": listings.get(row.listing_id, {}),
+            "counterpart": others.get(_other(side, row), {}),
+            "state": row.state,
+            "district": row.district,
+            "note": row.note,
+            "order_id": row.order_id if side is Party.SELLER else None,
+            "order_number": numbers.get(row.order_id) if row.order_id else None,
+            "decided_at": row.decided_at,
+            "decline_reason": row.decline_reason,
+            "created_at": row.created_at,
+        }
+        for row in rows
+    ]
+
+
+def _samples(db: DbSession, settings: SettingsDep) -> SampleService:
+    return SampleService(db, settings)
+
+
+Samples = Annotated[SampleService, Depends(_samples)]
+
+
+class SamplePayload(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    phone: str = Field(min_length=10, max_length=20)
+    address: str = Field(min_length=8, max_length=300)
+    district: str = Field(max_length=40)
+    consent: bool
+    note: str | None = Field(default=None, max_length=300)
+
+
+@shared_router.get("/sample-requests", summary="Sample requests (received, or yours)")
+async def list_samples(
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    samples: Samples,
+    state: str | None = None,
+) -> dict[str, Any]:
+    rows = await samples.requests(state=state)
+    return {"items": await _sample_views(db, settings, _side(principal), rows)}
+
+
+@creator_router.post(
+    "/listings/{listing_id}/sample-requests", status_code=201, summary="Ask for a free sample"
+)
+async def request_sample(
+    listing_id: uuid.UUID,
+    payload: SamplePayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    samples: Samples,
+) -> dict[str, Any]:
+    row = await samples.request(
+        principal.require_tenant(),
+        listing_id,
+        name=payload.name,
+        phone=payload.phone,
+        address=payload.address,
+        district=payload.district,
+        consent=payload.consent,
+        note=payload.note,
+    )
+    return (await _sample_views(db, settings, Party.CREATOR, [row]))[0]
+
+
+@creator_router.post("/sample-requests/{request_id}/withdraw", summary="Withdraw a sample request")
+async def withdraw_sample(
+    request_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    samples: Samples,
+) -> dict[str, Any]:
+    row = await samples.withdraw(principal.require_tenant(), request_id)
+    return (await _sample_views(db, settings, Party.CREATOR, [row]))[0]
+
+
+@seller_router.post(
+    "/sample-requests/{request_id}/approve", summary="Send the sample (a SEEDING order)"
+)
+async def approve_sample(
+    request_id: uuid.UUID,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    samples: Samples,
+) -> dict[str, Any]:
+    row, _order = await samples.approve(
+        principal.require_tenant(), request_id, user_id=principal.user_id
+    )
+    return (await _sample_views(db, settings, Party.SELLER, [row]))[0]
+
+
+@seller_router.post("/sample-requests/{request_id}/decline", summary="Decline a sample request")
+async def decline_sample(
+    request_id: uuid.UUID,
+    payload: ReasonPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    samples: Samples,
+) -> dict[str, Any]:
+    row = await samples.decline(
+        principal.require_tenant(), request_id, user_id=principal.user_id, reason=payload.reason
+    )
+    return (await _sample_views(db, settings, Party.SELLER, [row]))[0]
+
+
+# ---------------------------------------------------------------- threads ---
+
+
+def _threads(db: DbSession, settings: SettingsDep) -> ThreadService:
+    return ThreadService(db, settings)
+
+
+Threads = Annotated[ThreadService, Depends(_threads)]
+
+
+def _message_view(message: MarketMessage, tenant_id: uuid.UUID, urls: list[str]) -> dict[str, Any]:
+    if message.kind == MessageKind.SYSTEM:
+        sender = Party.SYSTEM
+    elif message.sender_tenant_id == message.seller_tenant_id:
+        sender = Party.SELLER
+    else:
+        sender = Party.CREATOR
+    return {
+        "id": message.id,
+        "kind": message.kind,
+        "body": message.body,
+        "body_masked": message.body_masked,
+        "from": sender,
+        "mine": message.sender_tenant_id == tenant_id,
+        "offer_terms": message.offer_terms,
+        "offer_state": message.offer_state,
+        "offer_reply_to": message.offer_reply_to,
+        "attachment_urls": urls,
+        "created_at": message.created_at,
+    }
+
+
+async def _thread_views(
+    db: DbSession, settings: Settings, side: Party, threads: ThreadService, rows: list[MarketThread]
+) -> list[dict[str, Any]]:
+    listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
+    others = await _counterparts(db, side, rows)
+    last = await threads.last_messages([row.id for row in rows])
+    views = []
+    for row in rows:
+        message = last.get(row.id)
+        views.append(
+            {
+                "id": row.id,
+                "listing": listings.get(row.listing_id, {}),
+                "counterpart": others.get(_other(side, row), {}),
+                "contract_id": row.contract_id,
+                "last_message_at": row.last_message_at,
+                "unread": row.seller_unread if side is Party.SELLER else row.creator_unread,
+                "last_message": (
+                    {"kind": message.kind, "body": message.body, "created_at": message.created_at}
+                    if message is not None
+                    else None
+                ),
+            }
+        )
+    return views
+
+
+@shared_router.get("/threads", summary="Deal chats")
+async def list_threads(
+    principal: Viewer, db: DbSession, settings: SettingsDep, threads: Threads
+) -> dict[str, Any]:
+    rows = await threads.threads()
+    return {"items": await _thread_views(db, settings, _side(principal), threads, rows)}
+
+
+class OpenThreadPayload(BaseModel):
+    listing_id: uuid.UUID
+    creator_handle: str | None = Field(default=None, max_length=30)
+    creator_tenant_id: uuid.UUID | None = None
+
+
+@shared_router.post("/threads", summary="Open (or find) the chat about a deal")
+async def open_thread(
+    payload: OpenThreadPayload,
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    threads: Threads,
+) -> dict[str, Any]:
+    row = await threads.open(
+        principal.require_tenant(),
+        listing_id=payload.listing_id,
+        creator_tenant_id=payload.creator_tenant_id,
+        creator_handle=payload.creator_handle,
+    )
+    return (await _thread_views(db, settings, _side(principal), threads, [row]))[0]
+
+
+async def _messages_view(
+    db: DbSession,
+    settings: Settings,
+    principal: Principal,
+    threads: ThreadService,
+    thread_id: uuid.UUID,
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    thread, rows = await threads.messages(thread_id, tenant_id)
+    masking = not await threads.unmasked(thread)
+    return {
+        "thread": (await _thread_views(db, settings, _side(principal), threads, [thread]))[0],
+        "masking": masking,
+        "mask_notice": {"en": NOTICE_EN, "bn": NOTICE_BN},
+        "items": [
+            _message_view(row, tenant_id, await image_urls(settings, row.attachments, limit=4))
+            for row in rows
+        ],
+    }
+
+
+@shared_router.get("/threads/{thread_id}/messages", summary="Messages (marks the chat read)")
+async def list_messages(
+    thread_id: uuid.UUID, principal: Viewer, db: DbSession, settings: SettingsDep, threads: Threads
+) -> dict[str, Any]:
+    return await _messages_view(db, settings, principal, threads, thread_id)
+
+
+class MessagePayload(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+@shared_router.post("/threads/{thread_id}/messages", status_code=201, summary="Send a message")
+async def send_message(
+    thread_id: uuid.UUID,
+    payload: MessagePayload,
+    principal: Manager,
+    settings: SettingsDep,
+    threads: Threads,
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    row = await threads.send(thread_id, tenant_id, principal.user_id, payload.body)
+    view = _message_view(row, tenant_id, [])
+    view["notice"] = {"en": NOTICE_EN, "bn": NOTICE_BN} if row.body_masked else None
+    return view
+
+
+@shared_router.post(
+    "/threads/{thread_id}/attachments", status_code=201, summary="Send an image (≤ 5 MB)"
+)
+async def send_attachment(
+    thread_id: uuid.UUID,
+    principal: Manager,
+    settings: SettingsDep,
+    threads: Threads,
+    image: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    content = await image.read(MAX_ATTACHMENT_BYTES + 1)
+    row = await threads.attach(thread_id, tenant_id, principal.user_id, content)
+    return _message_view(row, tenant_id, await image_urls(settings, row.attachments, limit=4))
+
+
+class OfferPayload(BaseModel):
+    terms: dict[str, Any]
+
+
+@shared_router.post("/threads/{thread_id}/offers", status_code=201, summary="Make an offer")
+async def make_offer(
+    thread_id: uuid.UUID, payload: OfferPayload, principal: Manager, threads: Threads
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    row = await threads.offer(thread_id, tenant_id, principal.user_id, payload.terms)
+    return _message_view(row, tenant_id, [])
+
+
+@shared_router.post("/messages/{message_id}/offer/accept", summary="Accept an offer")
+async def accept_offer(
+    message_id: uuid.UUID, principal: Manager, threads: Threads
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    message, contract = await threads.accept_offer(message_id, tenant_id, principal.user_id)
+    return {"message": _message_view(message, tenant_id, []), "contract_id": contract.id}
+
+
+@shared_router.post("/messages/{message_id}/offer/decline", summary="Decline an offer")
+async def decline_offer(
+    message_id: uuid.UUID, principal: Manager, threads: Threads
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    return _message_view(await threads.decline_offer(message_id, tenant_id), tenant_id, [])
+
+
+@shared_router.post(
+    "/messages/{message_id}/offer/counter", status_code=201, summary="Counter an offer"
+)
+async def counter_offer(
+    message_id: uuid.UUID, payload: OfferPayload, principal: Manager, threads: Threads
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    row = await threads.counter_offer(message_id, tenant_id, principal.user_id, payload.terms)
+    return _message_view(row, tenant_id, [])
+
+
+__all__ = [
+    "ApplicationState",
+    "SampleState",
+    "creator_router",
+    "seller_router",
+    "shared_router",
+]

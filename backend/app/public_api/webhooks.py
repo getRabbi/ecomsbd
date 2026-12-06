@@ -47,6 +47,11 @@ TOPICS = frozenset(
         "import.committed",
         # Sent only by a workflow's "trigger webhook" step (V3.4).
         "automation.workflow",
+        # V5 WP-M2.1: a creator contract on one of the shop's deals. Scheduled
+        # by the market.contract.changed handler (schedule_market_webhook),
+        # never at enqueue: a creator's session cannot write the seller's rows.
+        "market.contract.started",
+        "market.contract.ended",
     }
 )
 #: Payload fields a subscriber may receive. Identifiers and states only: no
@@ -69,6 +74,8 @@ DATA_FIELDS = frozenset(
         "sku",
         "stock_on_hand",
         "reason",
+        "contract_id",
+        "listing_id",
     }
 )
 
@@ -260,6 +267,8 @@ def sample_event(topic: str, shop_id: str = "00000000-0000-0000-0000-00000000000
         data = {"import_id": placeholder}
     if topic == "automation.workflow":
         data = {"reason": "my-label"}
+    if topic.startswith("market.contract."):
+        data = {"contract_id": placeholder, "listing_id": placeholder}
     return {
         "id": placeholder,
         "type": topic,
@@ -327,6 +336,56 @@ async def schedule_event(db: AsyncSession, event: OutboxEvent) -> None:
                     next_attempt_at=utc_now(),
                 )
             )
+
+
+async def schedule_market_webhook(
+    db: AsyncSession, *, tenant_id: uuid.UUID, topic: str, data: dict[str, Any], event_id: uuid.UUID
+) -> int:
+    """Queue ``topic`` for the shop's subscribed endpoints (a system session).
+
+    Market events start in either party's session, so the outbox handler
+    schedules the seller's deliveries here instead of at enqueue. ``event_id``
+    is derived from the outbox event, so a replayed handler finds its rows.
+    """
+    if topic not in TOPICS:
+        return 0
+    endpoints = (
+        await db.scalars(
+            sa.select(WebhookEndpoint).where(
+                WebhookEndpoint.tenant_id == tenant_id, WebhookEndpoint.enabled.is_(True)
+            )
+        )
+    ).all()
+    clean = {key: value for key, value in data.items() if key in DATA_FIELDS}
+    added = 0
+    for endpoint in endpoints:
+        if topic not in endpoint.topics:
+            continue
+        exists = await db.scalar(
+            sa.select(WebhookDelivery.id).where(
+                WebhookDelivery.endpoint_id == endpoint.id, WebhookDelivery.event_id == event_id
+            )
+        )
+        if exists is not None:
+            continue
+        db.add(
+            WebhookDelivery(
+                tenant_id=tenant_id,
+                endpoint_id=endpoint.id,
+                event_id=event_id,
+                payload={
+                    "id": str(event_id),
+                    "type": topic,
+                    "version": "1",
+                    "created_at": utc_now().isoformat(),
+                    "shop_id": str(tenant_id),
+                    "data": clean,
+                },
+                next_attempt_at=utc_now(),
+            )
+        )
+        added += 1
+    return added
 
 
 async def deliver(tenant_id: uuid.UUID, delivery_id: uuid.UUID) -> None:

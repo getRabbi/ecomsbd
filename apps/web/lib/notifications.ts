@@ -22,6 +22,8 @@ export const NOTIFICATION_CATEGORIES = [
   'IMPORTS',
   'CRM',
   'ORDERS',
+  // V5: deals, deal chat (shown only where the API lists it for the member).
+  'MARKET',
 ] as const;
 
 export interface AppNotification {
@@ -76,6 +78,11 @@ const WEB_ROUTES: Record<string, string> = {
   purchase_orders: '/procurement',
   payables: '/procurement/payables',
   forecasting: '/forecasting',
+  // V5 Phase M2: the API names the side (seller section or creator Studio).
+  market_seller: '/creators/contracts',
+  market_studio: '/studio/deals',
+  market_seller_inbox: '/creators/inbox',
+  market_studio_inbox: '/studio/inbox',
 };
 
 /** Targets whose id opens one record rather than the list. */

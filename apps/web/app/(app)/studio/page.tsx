@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { StudioFeed } from '@/components/market/StudioFeed';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
 import { PageHeader } from '@/components/shell';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
@@ -18,7 +19,7 @@ import { useApi } from '@/lib/useApi';
  * * From a shop (or no workspace): open the creator workspace this person
  *   already owns, or create one while sign-up is open (`POST /v1/creators`).
  * * In a creator workspace: onboarding until the profile is complete, then
- *   the feed (deals arrive with the discovery engine, M5).
+ *   the feed: live deals, newest first (WP-M2.5; the ranked feed is M5.8).
  */
 export default function StudioPage() {
   const { t } = useSession();
@@ -35,11 +36,7 @@ export default function StudioPage() {
         {creator && profile.data && profile.data.next_step !== 'DONE' ? (
           <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} />
         ) : null}
-        {creator && profile.data?.next_step === 'DONE' ? (
-          <Card>
-            <EmptyState title={t('mkt.onb.done')} hint={t('mkt.soonStudio')} />
-          </Card>
-        ) : null}
+        {creator && profile.data?.next_step === 'DONE' ? <StudioFeed /> : null}
       </div>
     </>
   );

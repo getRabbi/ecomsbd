@@ -128,6 +128,17 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "creator_profiles": T.MARKET,
     "creator_channels": T.MARKET,
     "market_follows": T.MARKET,
+    # V5 WP-M2.x: party rows publish to the seller's and the creator's
+    # channels (ADR 0007).
+    "market_contracts": T.MARKET,
+    "market_applications": T.MARKET,
+    "market_invites": T.MARKET,
+    "market_threads": T.MARKET,
+    "market_messages": T.MARKET,
+    "market_tracking_links": T.MARKET,
+    "market_promo_codes": T.MARKET,
+    "market_contract_posts": T.MARKET,
+    "market_sample_requests": T.MARKET,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly
@@ -155,6 +166,8 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_public_creators",
         "market_public_sellers",
         "market_handle_redirects",
+        # one row per /go click: far too frequent to refresh a screen for
+        "market_link_clicks",
         # auth, users and platform administration
         "users",
         "auth_identities",

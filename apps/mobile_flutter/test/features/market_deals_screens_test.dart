@@ -1,0 +1,431 @@
+import 'package:ecomsbd/app/providers.dart';
+import 'package:ecomsbd/data/auth/auth_controller.dart';
+import 'package:ecomsbd/data/auth/auth_models.dart';
+import 'package:ecomsbd/data/market/deals.dart';
+import 'package:ecomsbd/data/market/market.dart';
+import 'package:ecomsbd/design/glass.dart';
+import 'package:ecomsbd/design/theme.dart';
+import 'package:ecomsbd/features/creator_studio/studio_deals.dart';
+import 'package:ecomsbd/features/market_deals/deal_inbox.dart';
+import 'package:ecomsbd/features/market_seller/seller_deals_screens.dart';
+import 'package:ecomsbd/l10n/app_locale.dart';
+import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../data/auth_harness.dart';
+import '../helpers.dart';
+import 'commerce_harness.dart';
+
+/// V5 Phase M2 screens on the phone (WP-M2.5):
+///
+/// * the creator's feed, deal detail (take with one confirm), My deals;
+/// * the deal chat with the masking notice and an offer to answer;
+/// * the seller's contracts and requests (approve in one tap);
+/// * every screen fits 360×800 in English and Bangla.
+
+AccountProfile _profile(String kind) =>
+    AccountProfile.fromJson(<String, dynamic>{
+      'user_id': 'user-1',
+      'session_id': 'session-1',
+      'masked_phone': null,
+      'display_name': 'Rima',
+      'locale': 'en',
+      'tenant_id': 'ws-1',
+      'role': 'OWNER',
+      'permissions': const <String>['market.view', 'market.manage'],
+      'needs_onboarding': false,
+      'market_available': true,
+      'market_creator_signup': true,
+      'tenants': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'ws-1',
+          'name': 'Rima',
+          'role': 'OWNER',
+          'onboarding_complete': true,
+          'kind': kind,
+        },
+      ],
+    });
+
+class _Profiled extends AuthController {
+  _Profiled(super.repository, AccountProfile profile)
+    : super(providerSignIn: FakeProviderSignIn()) {
+    state = AuthState(stage: AuthStage.ready, profile: profile);
+  }
+}
+
+Future<AuthHarness> _pump(
+  WidgetTester tester,
+  Widget home, {
+  AppLocale locale = AppLocale.en,
+  String kind = 'CREATOR',
+  void Function(AuthHarness)? routes,
+}) async {
+  final auth = AuthHarness();
+  routes?.call(auth);
+  final controller = _Profiled(auth.repository, _profile(kind));
+  tester.view.physicalSize = referencePhone * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    if (controller.mounted) controller.dispose();
+    auth.dispose();
+    activeAppLocale = AppLocale.en;
+  });
+  activeAppLocale = locale;
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      overrides: <Override>[
+        effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
+        authControllerProvider.overrideWith((ref) => controller),
+        marketRepositoryProvider.overrideWithValue(
+          MarketRepository(auth.repository.api),
+        ),
+        dealsRepositoryProvider.overrideWithValue(
+          DealsRepository(auth.repository.api),
+        ),
+      ],
+      child: MaterialApp(
+        theme: buildEcomsbdTheme(),
+        locale: locale.locale,
+        supportedLocales: const <Locale>[Locale('bn'), Locale('en')],
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          AppStrings.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: home,
+      ),
+    ),
+  );
+  await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+  return auth;
+}
+
+const _listing = <String, dynamic>{
+  'id': 'listing-1',
+  'slug': 'cotton-panjabi-abc123',
+  'title_en': 'Cotton Panjabi for Eid with a long descriptive title',
+  'title_bn': 'ঈদের কটন পাঞ্জাবি, লম্বা বর্ণনামূলক শিরোনাম',
+  'display_price_paisa': 100000,
+  'status': 'ACTIVE',
+  'deal_mode': 'OPEN',
+};
+
+Map<String, dynamic> _contract({String status = 'ACTIVE'}) => <String, dynamic>{
+  'id': 'contract-1',
+  'listing_id': 'listing-1',
+  'listing': _listing,
+  'counterpart': <String, dynamic>{
+    'name': 'Noor Fashion House',
+    'handle': 'rimastyles',
+    'level': 1,
+  },
+  'source': 'OPEN_TAKE',
+  'status': status,
+  'terms': <String, dynamic>{'basis': 'PERCENT', 'rate_bps': 1000},
+  'per_delivered_paisa': 10000,
+  'pending_terms': <String, dynamic>{'basis': 'PERCENT', 'rate_bps': 800},
+  'links': <Map<String, dynamic>>[
+    <String, dynamic>{'id': 'l1', 'code': 'AB12CD3', 'active': true},
+  ],
+  'promo_code': <String, dynamic>{
+    'code': 'RIMASTYLES',
+    'editable': true,
+    'active': true,
+  },
+  'clicks': <String, dynamic>{'total': 14, 'human': 12},
+};
+
+const _feed = <String, dynamic>{
+  'items': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'listing-1',
+      'slug': 'cotton-panjabi-abc123',
+      'title_en': 'Cotton Panjabi for Eid with a long descriptive title',
+      'title_bn': 'ঈদের কটন পাঞ্জাবি',
+      'seller_name': 'Noor Fashion',
+      'display_price_paisa': 100000,
+      'per_delivered_paisa': 10000,
+      'deal_mode': 'OPEN',
+      'my_contract_status': null,
+    },
+  ],
+  'next_offset': null,
+};
+
+const _categories = <String, dynamic>{
+  'items': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'slug': 'mens-fashion',
+      'name_en': "Men's fashion",
+      'name_bn': 'ছেলেদের ফ্যাশন',
+    },
+    <String, dynamic>{
+      'slug': 'beauty-skincare',
+      'name_en': 'Beauty & skincare',
+      'name_bn': 'বিউটি ও স্কিনকেয়ার',
+    },
+  ],
+};
+
+FeedDeal get _deal => FeedDeal.fromJson(
+  (_feed['items']! as List<dynamic>).first as Map<String, dynamic>,
+);
+
+void main() {
+  test('rates and offers read the way people type them', () {
+    expect(
+      rateLabel(const <String, dynamic>{'basis': 'PERCENT', 'rate_bps': 1250}),
+      '12.5%',
+    );
+    expect(
+      rateLabel(const <String, dynamic>{'basis': 'PERCENT', 'rate_bps': 1000}),
+      '10%',
+    );
+    expect(
+      rateLabel(const <String, dynamic>{
+        'basis': 'FIXED',
+        'fixed_paisa_per_unit': 5000,
+      }),
+      '৳50',
+    );
+    expect(percentOffer('15'), <String, dynamic>{
+      'basis': 'PERCENT',
+      'rate_bps': 1500,
+    });
+    expect(percentOffer('0'), isNull);
+    expect(percentOffer('abc'), isNull);
+    expect(shareLink('AB12CD3'), 'https://ecomsbd.com/go/AB12CD3');
+    final contract = Contract.fromJson(_contract());
+    expect(contract.linkCode, 'AB12CD3');
+    expect(contract.humanClicks, 12);
+  });
+
+  for (final locale in AppLocale.values) {
+    group('creator (${locale.name})', () {
+      testWidgets('the feed fits 360×800', (tester) async {
+        await _pump(
+          tester,
+          const Scaffold(body: SingleChildScrollView(child: StudioFeed())),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson('GET', '/market/categories', _categories);
+            auth.adapter.onJson('GET', '/market/deals', _feed);
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ChoiceChip), findsNWidgets(3));
+      });
+
+      testWidgets('taking an OPEN deal asks once, then calls take', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          DealDetailScreen(deal: _deal),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson(
+              'GET',
+              '/market/listings/listing-1/me',
+              <String, dynamic>{
+                'deal_mode': 'OPEN',
+                'ready': true,
+                'eligibility_problem': null,
+                'contract': null,
+              },
+            );
+            auth.adapter.onJson(
+              'POST',
+              '/market/listings/listing-1/take',
+              _contract(),
+            );
+          },
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byType(FilledButton));
+        await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byType(FilledButton));
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/market/listings/listing-1/take'),
+          hasLength(1),
+        );
+      });
+
+      testWidgets('My deals shows the contract with its share panel', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          const Scaffold(body: SingleChildScrollView(child: MyDealsView())),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson('GET', '/market/invites', <String, dynamic>{
+              'items': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'invite-1',
+                  'listing': _listing,
+                  'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+                  'state': 'PENDING',
+                  'terms': <String, dynamic>{
+                    'basis': 'PERCENT',
+                    'rate_bps': 1500,
+                  },
+                },
+              ],
+            });
+            auth.adapter.onJson('GET', '/market/contracts', <String, dynamic>{
+              'items': <Map<String, dynamic>>[_contract()],
+            });
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('AB12CD3'), findsOneWidget);
+        expect(find.textContaining('RIMASTYLES'), findsOneWidget);
+      });
+
+      testWidgets('the chat shows the masking notice and answers an offer', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const ThreadScreen(threadId: 'thread-1'),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson(
+              'GET',
+              '/market/threads/thread-1/messages',
+              <String, dynamic>{
+                'thread': <String, dynamic>{
+                  'id': 'thread-1',
+                  'listing': _listing,
+                  'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+                  'unread': 0,
+                },
+                'masking': true,
+                'mask_notice': <String, dynamic>{
+                  'en': 'Numbers can be shared once the deal starts',
+                  'bn': 'ডিল শুরু হওয়ার পর নম্বর শেয়ার করা যাবে',
+                },
+                'items': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'm1',
+                    'kind': 'TEXT',
+                    'from': 'CREATOR',
+                    'mine': true,
+                    'body': 'Amar number ••••',
+                    'body_masked': true,
+                  },
+                  <String, dynamic>{
+                    'id': 'm2',
+                    'kind': 'OFFER',
+                    'from': 'SELLER',
+                    'mine': false,
+                    'body': 'OFFER PERCENT 1500',
+                    'offer_terms': <String, dynamic>{
+                      'basis': 'PERCENT',
+                      'rate_bps': 1500,
+                    },
+                    'offer_state': 'OPEN',
+                  },
+                ],
+              },
+            );
+            auth.adapter.onJson(
+              'POST',
+              '/market/messages/m2/offer/accept',
+              <String, dynamic>{'contract_id': 'contract-1'},
+            );
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.textContaining(
+            locale == AppLocale.bn ? 'ডিল শুরু' : 'Numbers can be shared',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.text(locale == AppLocale.bn ? 'গ্রহণ' : 'Accept'),
+        );
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/market/messages/m2/offer/accept'),
+          hasLength(1),
+        );
+      });
+    });
+
+    group('seller (${locale.name})', () {
+      testWidgets('contracts fit 360×800', (tester) async {
+        await _pump(
+          tester,
+          const SellerContractsScreen(),
+          locale: locale,
+          kind: 'SELLER',
+          routes: (auth) =>
+              auth.adapter.onJson('GET', '/market/contracts', <String, dynamic>{
+                'items': <Map<String, dynamic>>[_contract(status: 'PAUSED')],
+              }),
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('an application is approved in one tap', (tester) async {
+        final auth = await _pump(
+          tester,
+          const SellerRequestsScreen(),
+          locale: locale,
+          kind: 'SELLER',
+          routes: (auth) {
+            auth.adapter.onJson(
+              'GET',
+              '/market/applications',
+              <String, dynamic>{
+                'items': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'app-1',
+                    'listing': _listing,
+                    'counterpart': <String, dynamic>{
+                      'name': 'Rima Styles',
+                      'handle': 'rimastyles',
+                    },
+                    'state': 'PENDING',
+                    'note': 'I post Eid looks every week',
+                  },
+                ],
+              },
+            );
+            auth.adapter.onJson(
+              'GET',
+              '/market/sample-requests',
+              <String, dynamic>{'items': <Map<String, dynamic>>[]},
+            );
+            auth.adapter.onJson(
+              'POST',
+              '/market/applications/app-1/approve',
+              <String, dynamic>{'contract_id': 'contract-1'},
+            );
+          },
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byIcon(Icons.check_circle_outline_rounded));
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/market/applications/app-1/approve'),
+          hasLength(1),
+        );
+      });
+    });
+  }
+}

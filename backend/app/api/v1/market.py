@@ -89,6 +89,9 @@ def _settings_view(row: SellerMarketSettings) -> dict[str, Any]:
         "public_page_enabled": row.public_page_enabled,
         "public_slug": row.public_slug,
         "public_name": row.public_name,
+        # The number itself is never sent back, only that one is set.
+        "whatsapp_set": row.whatsapp_number_enc is not None,
+        "messenger_page_ref": row.messenger_page_ref,
     }
 
 
@@ -169,6 +172,8 @@ class SettingsPayload(BaseModel):
     default_destination: str | None = None
     default_max_creators: int | None = None
     default_terms: dict[str, Any] | None = None
+    whatsapp_number: str | None = Field(default=None, max_length=20)
+    messenger_page_ref: str | None = Field(default=None, max_length=80)
 
 
 @seller_router.get("/settings", summary="The shop's marketplace settings")
@@ -598,8 +603,19 @@ async def content_kit(
         return {"available": False}
     full = kit.model_dump()
     if creator:
-        # Before a contract (M2) a creator sees a preview; the rest unlocks
-        # with an ACTIVE contract on this deal.
+        from app.market.deal_models import ContractStatus, MarketContract
+
+        active = await db.scalar(
+            sa.select(MarketContract.id).where(
+                MarketContract.listing_id == listing_id,
+                MarketContract.creator_tenant_id == tenant_id,
+                MarketContract.status == ContractStatus.ACTIVE,
+            )
+        )
+        if active is not None:
+            return {"available": True, "locked": False, "kit": full}
+        # Before a contract a creator sees a preview; the rest unlocks with an
+        # ACTIVE contract on this deal (WP-M2.1).
         return {
             "available": True,
             "locked": True,

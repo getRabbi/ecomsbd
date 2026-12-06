@@ -583,7 +583,12 @@ class AnalyticsService:
         result = await self._db.execute(
             sa.select(sa.func.count())
             .select_from(Order)
-            .where(Order.business_date >= since, Order.business_date <= until)
+            .where(
+                Order.business_date >= since,
+                Order.business_date <= until,
+                # A creator's free sample is not an order the shop took.
+                Order.channel != "SEEDING",
+            )
         )
         return int(result.scalar_one())
 
@@ -591,7 +596,11 @@ class AnalyticsService:
         """:meth:`order_count` per business date, days with no order omitted."""
         rows = await self._db.execute(
             sa.select(Order.business_date, sa.func.count())
-            .where(Order.business_date >= since, Order.business_date <= until)
+            .where(
+                Order.business_date >= since,
+                Order.business_date <= until,
+                Order.channel != "SEEDING",
+            )
             .group_by(Order.business_date)
         )
         return {day: int(count) for day, count in rows}

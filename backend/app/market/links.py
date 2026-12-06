@@ -1,0 +1,447 @@
+"""Tracking links, promo codes and ``/go`` (WP-M2.3, spec §3.4, §5.2).
+
+* Link codes: 7 characters of Crockford base32 from :mod:`secrets`, unique
+  across the platform. Read case-insensitively (``O``→``0``, ``I``/``L``→``1``).
+* Promo codes: from the creator's handle, upper-case, 4-12 letters/digits,
+  unique per seller; the creator may change it once.
+* ``/go/{code}``: the web route signs the visitor's address, user agent,
+  referrer and visitor cookie with ``MARKET_LINK_HMAC_KEY``; the API checks the
+  signature, records one click (address hashed with a salt that rotates daily,
+  link-preview crawlers and bots flagged, ``CLICK_FLOOD`` above 20 an hour per
+  address and link) and answers where to send the visitor.
+
+Nothing here stores an address or a raw user agent.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import re
+import secrets
+import time
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
+from urllib.parse import quote, urlsplit
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.common.outbox import OutboxTopic, enqueue
+from app.core.clock import business_date, utc_now
+from app.core.config import Settings
+from app.core.logging import get_logger
+from app.db.tenancy import allow_cross_tenant
+
+__all__ = [
+    "CLICK_FLOOD_PER_HOUR",
+    "CROCKFORD",
+    "MAX_LINKS_PER_CONTRACT",
+    "SIGNATURE_MAX_SKEW_SECONDS",
+    "GoResult",
+    "classify_user_agent",
+    "default_promo_code",
+    "ip_hash",
+    "new_link_code",
+    "normalize_link_code",
+    "normalize_promo_code",
+    "promo_code_problem",
+    "resolve_go",
+    "sign",
+    "verify_signature",
+]
+
+log = get_logger(__name__)
+
+CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+LINK_CODE_LENGTH = 7
+MAX_LINKS_PER_CONTRACT = 10
+CLICK_FLOOD_PER_HOUR = 20
+SIGNATURE_MAX_SKEW_SECONDS = 300
+_PROMO = re.compile(r"^[A-Z0-9]{4,12}$")
+_RESERVED_PROMO = frozenset({"ECOMSBD", "ADMIN", "SUPPORT", "TEST", "FREE", "COD"})
+_CONFUSABLE = str.maketrans({"O": "0", "I": "1", "L": "1", "U": "V"})
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+
+#: Link-preview fetchers: the post was shared, nobody clicked yet.
+_PREVIEW_AGENTS = (
+    "facebookexternalhit",
+    "facebot",
+    "whatsapp",
+    "telegrambot",
+    "twitterbot",
+    "slackbot",
+    "discordbot",
+    "linkedinbot",
+    "skypeuripreview",
+    "viber",
+    "pinterest",
+    "embedly",
+)
+_BOT_AGENTS = (
+    "bot",
+    "crawler",
+    "spider",
+    "curl/",
+    "wget/",
+    "python-requests",
+    "python-urllib",
+    "httpclient",
+    "go-http-client",
+    "headlesschrome",
+    "phantomjs",
+    "lighthouse",
+    "scrapy",
+    "axios/",
+    "node-fetch",
+    "java/",
+)
+
+
+# ------------------------------------------------------------------ codes ---
+
+
+def new_link_code() -> str:
+    return "".join(secrets.choice(CROCKFORD) for _ in range(LINK_CODE_LENGTH))
+
+
+def normalize_link_code(raw: str) -> str | None:
+    code = raw.strip().upper().replace("-", "").translate(_CONFUSABLE)
+    if len(code) != LINK_CODE_LENGTH or any(c not in CROCKFORD for c in code):
+        return None
+    return code
+
+
+def normalize_promo_code(raw: str) -> str:
+    """Upper-case, Bangla digits to ASCII, no spaces or dashes (§3.4 matching)."""
+    return re.sub(r"[\s\-_.]", "", raw.translate(_BN_DIGITS).upper())
+
+
+def promo_code_problem(code: str) -> str | None:
+    if not _PROMO.match(code):
+        return "format"
+    if code in _RESERVED_PROMO or code.startswith("ECOMSBD"):
+        return "reserved"
+    return None
+
+
+def default_promo_code(handle: str | None) -> str:
+    base = re.sub(r"[^A-Z0-9]", "", (handle or "").upper())[:12]
+    if promo_code_problem(base) == "reserved":
+        base = base.replace("ECOMSBD", "")
+        if base in _RESERVED_PROMO:
+            base = ""
+    while len(base) < 4:
+        base += secrets.choice("23456789")
+    return base
+
+
+# --------------------------------------------------------- clicks & hashes ---
+
+
+def _key(settings: Settings) -> bytes:
+    key = settings.market_ip_hash_key
+    if key is None:
+        raise RuntimeError("MARKET_IP_HASH_KEY is not set")
+    return key.get_secret_value().encode()
+
+
+def ip_hash(settings: Settings, address: str, *, at: datetime | None = None) -> str:
+    """HMAC of the address with a salt that changes every BDT day."""
+    day = business_date(at=at or utc_now()).isoformat()
+    return hmac.new(_key(settings), f"{day}|{address}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _vid_hash(settings: Settings, vid: str | None) -> str | None:
+    if not vid:
+        return None
+    return hmac.new(_key(settings), f"vid|{vid[:80]}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def classify_user_agent(user_agent: str | None) -> tuple[str, str | None]:
+    """``(family, bot reason)``: reason ``PREVIEW``, ``BOT`` or ``None``."""
+    ua = (user_agent or "").strip().lower()
+    if not ua:
+        return "empty", "BOT"
+    for agent in _PREVIEW_AGENTS:
+        if agent in ua:
+            return f"preview:{agent}"[:24], "PREVIEW"
+    for agent in _BOT_AGENTS:
+        if agent in ua:
+            return "bot", "BOT"
+    if "fban" in ua or "fbav" in ua:
+        return "facebook-app", None
+    if "instagram" in ua:
+        return "instagram-app", None
+    for needle, family in (
+        ("samsungbrowser", "samsung"),
+        ("ucbrowser", "uc"),
+        ("opr/", "opera"),
+        ("edg/", "edge"),
+        ("firefox", "firefox"),
+        ("chrome", "chrome"),
+        ("safari", "safari"),
+    ):
+        if needle in ua:
+            return family, None
+    return "other", None
+
+
+def _referrer_host(referrer: str | None) -> str | None:
+    if not referrer:
+        return None
+    try:
+        host = urlsplit(referrer).hostname
+    except ValueError:
+        return None
+    return host[:120] if host else None
+
+
+# ------------------------------------------------------------- signatures ---
+
+
+def sign(key: str, timestamp: int, message: str) -> str:
+    return hmac.new(key.encode(), f"{timestamp}.{message}".encode(), hashlib.sha256).hexdigest()
+
+
+def verify_signature(
+    settings: Settings, header: str | None, message: str, *, now: float | None = None
+) -> bool:
+    """``X-Market-Signature: t=<unix seconds>,v1=<hex>`` over ``"{t}.{message}"``."""
+    key = settings.market_link_hmac_key
+    if key is None or not header:
+        return False
+    parts = dict(part.split("=", 1) for part in header.split(",") if "=" in part)
+    try:
+        timestamp = int(parts.get("t", ""))
+    except ValueError:
+        return False
+    if abs((now if now is not None else time.time()) - timestamp) > SIGNATURE_MAX_SKEW_SECONDS:
+        return False
+    expected = sign(key.get_secret_value(), timestamp, message)
+    return hmac.compare_digest(expected, parts.get("v1", ""))
+
+
+# --------------------------------------------------------------- resolving ---
+
+
+@dataclass(frozen=True, slots=True)
+class GoResult:
+    #: REDIRECT: send the visitor to ``url``. FALLBACK: the creator's storefront
+    #: (or the deals page) with the promo code shown. NOT_FOUND: unknown code.
+    kind: Literal["REDIRECT", "FALLBACK", "NOT_FOUND"]
+    url: str | None = None
+    handle: str | None = None
+    promo_code: str | None = None
+    click_id: uuid.UUID | None = None
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "kind": self.kind,
+            "url": self.url,
+            "handle": self.handle,
+            "promo_code": self.promo_code,
+        }
+
+
+def _fallback(handle: str | None, promo: str | None) -> GoResult:
+    return GoResult("FALLBACK", f"/u/{handle}" if handle else "/deals", handle, promo)
+
+
+async def _destination(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    preferred: str,
+    seller_tenant_id: uuid.UUID,
+    slug: str,
+    title: str,
+    code: str,
+    promo: str | None,
+) -> str | None:
+    from app.market.models import Destination, SellerMarketSettings
+
+    flags = FeatureFlagService(db)
+    seller = await db.scalar(
+        sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == seller_tenant_id)
+    )
+    order = [preferred, *[d for d in Destination if d != preferred]]
+    for destination in order:
+        if destination == Destination.FORM:
+            if await flags.is_enabled(FlagKey.MARKET_LANDING_ORDERS_ENABLED):
+                return f"/o/{slug}?r={code}"
+        elif destination == Destination.WHATSAPP:
+            if seller is not None and seller.whatsapp_number_enc:
+                from app.core.security import CredentialVault
+
+                number = CredentialVault(settings).decrypt(
+                    seller.whatsapp_number_enc, context=f"market_whatsapp:{seller_tenant_id}"
+                )
+                digits = re.sub(r"\D", "", number)
+                if digits.startswith("0"):
+                    digits = f"88{digits}"
+                text = f'Assalamu alaikum! Ami "{title}" order korte chai.'
+                if promo:
+                    text += f" Code: {promo}"
+                return f"https://wa.me/{digits}?text={quote(text)}"
+        elif (
+            destination == Destination.MESSENGER
+            and seller is not None
+            and seller.messenger_page_ref
+        ):
+            url = f"https://m.me/{quote(seller.messenger_page_ref, safe='.')}"
+            if await flags.is_enabled(FlagKey.MARKET_MESSENGER_REF_ENABLED):
+                url += f"?ref={code}"
+            return url
+    return None
+
+
+async def resolve_go(
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    code: str,
+    address: str,
+    user_agent: str | None,
+    referrer: str | None,
+    vid: str | None,
+) -> GoResult:
+    """Resolve one ``/go`` click. ``db`` is a ``system_session("market.link_resolve")``."""
+    from app.creators.models import CreatorProfile
+    from app.market.deal_models import (
+        ContractStatus,
+        MarketContract,
+        MarketLinkClick,
+        MarketPromoCode,
+        MarketTrackingLink,
+    )
+    from app.market.models import ListingStatus, MarketListing
+
+    normalized = normalize_link_code(code)
+    if normalized is None:
+        return GoResult("NOT_FOUND")
+    link = await db.scalar(
+        sa.select(MarketTrackingLink).where(MarketTrackingLink.code == normalized)
+    )
+    if link is None:
+        return GoResult("NOT_FOUND")
+    contract = await db.get(MarketContract, link.contract_id)
+    if contract is None:
+        return GoResult("NOT_FOUND")
+    listing = await db.get(MarketListing, contract.listing_id)
+    handle = await db.scalar(
+        sa.select(CreatorProfile.handle).where(
+            CreatorProfile.tenant_id == contract.creator_tenant_id
+        )
+    )
+    promo = await db.scalar(
+        sa.select(MarketPromoCode.code).where(
+            MarketPromoCode.contract_id == contract.id, MarketPromoCode.disabled_at.is_(None)
+        )
+    )
+    live = (
+        link.disabled_at is None
+        and contract.status == ContractStatus.ACTIVE
+        and listing is not None
+        and listing.status == ListingStatus.ACTIVE
+    )
+    if not live or listing is None:
+        return _fallback(handle, None)
+
+    now = utc_now()
+    family, reason = classify_user_agent(user_agent)
+    hashed = ip_hash(settings, address, at=now)
+    if reason is None:
+        recent = int(
+            await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(MarketLinkClick)
+                .where(
+                    MarketLinkClick.link_id == link.id,
+                    MarketLinkClick.ip_hash == hashed,
+                    MarketLinkClick.clicked_at >= now - timedelta(hours=1),
+                )
+            )
+            or 0
+        )
+        if recent >= CLICK_FLOOD_PER_HOUR:
+            reason = "CLICK_FLOOD"
+    click = MarketLinkClick(
+        seller_tenant_id=contract.seller_tenant_id,
+        creator_tenant_id=contract.creator_tenant_id,
+        link_id=link.id,
+        clicked_at=now,
+        ip_hash=hashed,
+        ua_family=family,
+        is_bot=reason is not None,
+        bot_reason=reason,
+        referrer_host=_referrer_host(referrer),
+        vid_hash=_vid_hash(settings, vid),
+    )
+    db.add(click)
+    await db.flush()
+    if reason is None:
+        earlier = await db.scalar(
+            sa.select(MarketLinkClick.id)
+            .join(MarketTrackingLink, MarketTrackingLink.id == MarketLinkClick.link_id)
+            .where(
+                MarketTrackingLink.contract_id == contract.id,
+                MarketLinkClick.is_bot.is_(False),
+                MarketLinkClick.id != click.id,
+            )
+            .limit(1)
+        )
+        if earlier is None:
+            await enqueue(
+                db,
+                OutboxTopic.MARKET_CONTRACT_CHANGED,
+                {
+                    "event": "FIRST_CLICK",
+                    "actor": "SYSTEM",
+                    "contract_id": str(contract.id),
+                    "listing_id": str(listing.id),
+                },
+                tenant_id=contract.seller_tenant_id,
+            )
+    url = await _destination(
+        db,
+        settings,
+        preferred=listing.destination,
+        seller_tenant_id=contract.seller_tenant_id,
+        slug=listing.slug,
+        title=listing.title_bn or listing.title_en,
+        code=normalized,
+        promo=promo,
+    )
+    if url is None:
+        result = _fallback(handle, promo)
+        return GoResult(result.kind, result.url, handle, promo, click.id)
+    return GoResult("REDIRECT", url, handle, promo, click.id)
+
+
+async def code_taken(db: AsyncSession, code: str) -> bool:
+    from app.market.deal_models import MarketTrackingLink
+
+    with allow_cross_tenant("market link code: unique across the platform"):
+        return (
+            await db.scalar(
+                sa.select(MarketTrackingLink.id).where(MarketTrackingLink.code == code).limit(1)
+            )
+        ) is not None
+
+
+async def promo_taken(
+    db: AsyncSession, seller_tenant_id: uuid.UUID, code: str, *, exclude: uuid.UUID | None = None
+) -> bool:
+    from app.market.deal_models import MarketPromoCode
+
+    stmt = sa.select(MarketPromoCode.id).where(
+        MarketPromoCode.seller_tenant_id == seller_tenant_id, MarketPromoCode.code == code
+    )
+    if exclude is not None:
+        stmt = stmt.where(MarketPromoCode.id != exclude)
+    with allow_cross_tenant("market promo code: unique per seller"):
+        return (await db.scalar(stmt.limit(1))) is not None

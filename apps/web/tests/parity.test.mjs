@@ -109,7 +109,16 @@ test("a shop switch in one tab moves this browser's other tabs too", async () =>
 });
 
 test('no server-side data path exists beside the API', async () => {
+  // V5 WP-M2.3 (spec §1.4, §5.2): `/go/{code}` is the one route handler. It
+  // reaches nothing but the public market API, through lib/network-api.ts.
+  const allowedRoutes = ['app/go/[code]/route.ts'];
   for (const { file, code: source } of await sources()) {
+    if (allowedRoutes.includes(file)) {
+      const imports = [...source.matchAll(/from '([^']+)'/g)].map((match) => match[1]);
+      assert.deepEqual(imports.sort(), ['@/lib/network-api', 'next/server'], `${file} imports`);
+      assert.doesNotMatch(source, /\bfetch\(/, `${file} calls fetch itself`);
+      continue;
+    }
     assert.ok(!/(^|\/)route\.tsx?$/.test(file), `${file} is a route handler`);
     assert.doesNotMatch(source, /^\s*['"]use server['"]/m, `${file} declares a server action`);
   }

@@ -80,6 +80,8 @@ CATEGORY_AUDIENCE: Final = MappingProxyType(
         # Whoever may create an order may confirm one read from a chat.
         NotificationCategory.ORDERS: Permission.ORDER_WRITE,
         NotificationCategory.SUMMARY: Permission.MONEY_VIEW,
+        # Every role of a seller or creator workspace may see the market.
+        NotificationCategory.MARKET: Permission.MARKET_VIEW,
     }
 )
 
@@ -158,6 +160,24 @@ ALERT_RULES: Final = MappingProxyType(
             audience=Permission.ORDER_CANCEL,
             worsen_min_delta=10**9,
             route="orders",
+        ),
+        NotificationKind.MARKET_DEAL_UPDATE: AlertRule(
+            category=NotificationCategory.MARKET,
+            severity=Severity.ACTION,
+            # One per deal event (app.market.notify).
+            cooldown=timedelta(days=3650),
+            audience=Permission.MARKET_VIEW,
+            worsen_min_delta=10**9,
+            route="market",
+        ),
+        NotificationKind.MARKET_MESSAGE: AlertRule(
+            category=NotificationCategory.MARKET,
+            severity=Severity.ACTION,
+            # At most one per thread an hour (app.market.notify).
+            cooldown=timedelta(hours=1),
+            audience=Permission.MARKET_VIEW,
+            worsen_min_delta=10**9,
+            route="market_inbox",
         ),
         NotificationKind.BILLING_PAYMENT_REVIEWED: AlertRule(
             category=NotificationCategory.MONEY,

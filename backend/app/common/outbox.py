@@ -163,6 +163,13 @@ class OutboxTopic(StrEnum):
     #: WP-M1.4: a creator profile or a seller's public page changed (payload
     #: ``kind`` CREATOR / SELLER); its projection follows. app.market.jobs.
     MARKET_PUBLIC_PROFILE_CHANGED = "market.public_profile.changed"
+    #: WP-M2.1: a contract, application, invite or sample request changed
+    #: (payload ``event``). Notifications, projections and the seller's
+    #: public webhooks follow. Handled in app.market.jobs.
+    MARKET_CONTRACT_CHANGED = "market.contract.changed"
+    #: WP-M2.2: a deal-chat message for the recipient workspace (the
+    #: event's tenant). Handled in app.market.jobs.
+    MARKET_MESSAGE_CREATED = "market.message.created"
 
 
 class OutboxEvent(Base):

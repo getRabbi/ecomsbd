@@ -71,6 +71,59 @@ async def _seller_face(db: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, str
     return name, slug
 
 
+async def _active_contracts(db: AsyncSession, listing_id: uuid.UUID) -> int:
+    from app.market.deal_models import ContractStatus, MarketContract
+
+    return int(
+        await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(MarketContract)
+            .where(
+                MarketContract.listing_id == listing_id,
+                MarketContract.status == ContractStatus.ACTIVE,
+            )
+        )
+        or 0
+    )
+
+
+#: Products on one storefront (§5.2 ``/@handle``).
+STOREFRONT_ITEMS = 24
+
+
+async def _storefront(db: AsyncSession, creator_tenant_id: uuid.UUID) -> list[dict[str, str]]:
+    """``[{slug, code}]``: the creator's live deals and the link each Order button uses."""
+    from app.market.deal_models import ContractStatus, MarketContract, MarketTrackingLink
+
+    rows = (
+        await db.execute(
+            sa.select(MarketListing.slug, MarketContract.id)
+            .join(MarketListing, MarketListing.id == MarketContract.listing_id)
+            .where(
+                MarketContract.creator_tenant_id == creator_tenant_id,
+                MarketContract.status == ContractStatus.ACTIVE,
+                MarketListing.status == ListingStatus.ACTIVE,
+            )
+            .order_by(MarketContract.started_at.desc())
+            .limit(STOREFRONT_ITEMS)
+        )
+    ).all()
+    items: list[dict[str, str]] = []
+    for slug, contract_id in rows:
+        code = await db.scalar(
+            sa.select(MarketTrackingLink.code)
+            .where(
+                MarketTrackingLink.contract_id == contract_id,
+                MarketTrackingLink.disabled_at.is_(None),
+            )
+            .order_by(MarketTrackingLink.created_at)
+            .limit(1)
+        )
+        if code:
+            items.append({"slug": slug, "code": code})
+    return items
+
+
 async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
     """Write or remove one listing's projection. Returns whether it is public."""
     listing = await db.get(MarketListing, listing_id)
@@ -114,8 +167,8 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
         "per_delivered_paisa": per_delivered,
         "images": list(listing.images or []),
         "badges": [],
-        # Creators earning on the deal: contracts arrive in M2.
-        "creators_earning_band": band(None),
+        # Creators promoting the deal now (ACTIVE contracts), shown from k = 5.
+        "creators_earning_band": band(await _active_contracts(db, listing.id)),
         "deal_mode": listing.deal_mode,
         "search_text": " ".join(
             part
@@ -180,7 +233,7 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
         "level": profile.level,
         "delivered_band": band(None),
         "rating": None,
-        "storefront_items": [],
+        "storefront_items": await _storefront(db, tenant_id),
     }
     if public is None:
         db.add(MarketPublicCreator(id=profile.id, **values))

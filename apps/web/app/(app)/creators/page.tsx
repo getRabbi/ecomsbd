@@ -77,6 +77,19 @@ export default function CreatorsOverviewPage() {
                 </Link>
               </div>
             </Card>
+            <Card title={t('deal.seller.title')} hint={t('deal.seller.overview')}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Link className="btn" href="/creators/contracts">
+                  {t('deal.seller.contracts')}
+                </Link>
+                <Link className="btn" href="/creators/applications">
+                  {t('deal.seller.requests')}
+                </Link>
+                <Link className="btn" href="/creators/inbox">
+                  {t('deal.seller.inbox')}
+                </Link>
+              </div>
+            </Card>
             <Card title={t('mkt.overview.settings')}>
               <Link className="btn" href="/creators/settings">
                 {t('mkt.overview.settings')}

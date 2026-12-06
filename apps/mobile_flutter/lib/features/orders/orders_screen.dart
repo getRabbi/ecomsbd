@@ -330,6 +330,9 @@ class SellerOrderCard extends StatelessWidget {
               label: riskLabel(risk),
               tone: risk == 'HIGH' ? Tone.bad : Tone.warning,
             )
+          // V5 WP-M2.4: a creator's free sample (zero value, no revenue).
+          : order.channel == 'SEEDING'
+          ? RiskPill(label: context.tr('deal.badge.seeding'), tone: Tone.info)
           : null,
       actions: <Widget>[
         if (readyToSend && onBook != null)

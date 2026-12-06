@@ -1,0 +1,435 @@
+/**
+ * V5 Phase M2 in the workstation: contracts, applications, invites, deal chat,
+ * links and samples (mirrors `backend/app/api/v1/market_deals.py`).
+ *
+ * Both personas use these types; the API decides which side the active
+ * workspace is on and returns the other side as `counterpart` (a seller sees a
+ * creator's name, handle, level, niches and districts; a creator sees the
+ * seller's public name). No customer and no payout detail ever reaches here.
+ */
+
+import type { Terms } from './market';
+
+/** The public site's origin: links and codes are shared from there (`/go/{code}`). */
+export const NETWORK_ORIGIN = 'https://ecomsbd.com';
+
+export interface ListingCard {
+  id: string;
+  slug: string;
+  title_en: string;
+  title_bn: string | null;
+  display_price_paisa: number;
+  status: string;
+  deal_mode: 'OPEN' | 'APPROVAL';
+  image_urls: string[];
+}
+
+export interface Counterpart {
+  name?: string;
+  handle?: string | null;
+  level?: number;
+  niches?: string[];
+  audience_districts?: string[];
+}
+
+export interface LinkView {
+  id: string;
+  code: string;
+  path: string;
+  channel_tag: string | null;
+  active: boolean;
+}
+
+export type ContractStatus = 'ACTIVE' | 'PAUSED' | 'ENDED';
+
+export interface ContractView {
+  id: string;
+  listing_id: string;
+  listing: Partial<ListingCard>;
+  counterpart: Counterpart;
+  source: 'OPEN_TAKE' | 'APPLICATION' | 'INVITE' | 'CUSTOM_OFFER';
+  status: ContractStatus;
+  started_at: string;
+  paused_by: 'SELLER' | 'CREATOR' | null;
+  pause_reason: string | null;
+  ended_at: string | null;
+  ended_by: string | null;
+  end_reason: string | null;
+  version: number;
+  terms: Terms;
+  terms_origin: 'LISTING' | 'PRIVATE';
+  per_delivered_paisa: number;
+  pending_terms: Terms | null;
+  pending_effective_at: string | null;
+  links: LinkView[];
+  promo_code: { code: string; editable: boolean; active: boolean } | null;
+  clicks: { total: number; human: number };
+  posts?: { id: string; platform: string; url: string; posted_at: string }[];
+  thread_id?: string | null;
+}
+
+export interface ApplicationView {
+  id: string;
+  listing: Partial<ListingCard>;
+  counterpart: Counterpart;
+  note: string | null;
+  state: 'PENDING' | 'APPROVED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
+  rule: string | null;
+  decline_reason: string | null;
+  contract_id: string | null;
+  created_at: string;
+}
+
+export interface InviteView {
+  id: string;
+  listing: Partial<ListingCard>;
+  counterpart: Counterpart;
+  terms: Terms | null;
+  note: string | null;
+  state: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
+  expires_at: string;
+  contract_id: string | null;
+}
+
+export interface SampleView {
+  id: string;
+  listing: Partial<ListingCard>;
+  counterpart: Counterpart;
+  state: 'PENDING' | 'APPROVED' | 'DECLINED' | 'WITHDRAWN';
+  district: string | null;
+  note: string | null;
+  order_id: string | null;
+  order_number: string | null;
+  decline_reason: string | null;
+  created_at: string;
+}
+
+export interface ThreadView {
+  id: string;
+  listing: Partial<ListingCard>;
+  counterpart: Counterpart;
+  contract_id: string | null;
+  last_message_at: string | null;
+  unread: number;
+  last_message: { kind: string; body: string | null; created_at: string } | null;
+}
+
+export interface MessageView {
+  id: string;
+  kind: 'TEXT' | 'OFFER' | 'SYSTEM' | 'ATTACHMENT';
+  body: string | null;
+  body_masked: boolean;
+  from: 'SELLER' | 'CREATOR' | 'SYSTEM';
+  mine: boolean;
+  offer_terms: Terms | null;
+  offer_state: 'OPEN' | 'ACCEPTED' | 'DECLINED' | 'COUNTERED' | 'SUPERSEDED' | null;
+  attachment_urls: string[];
+  created_at: string;
+}
+
+export interface MessagesPage {
+  thread: ThreadView;
+  masking: boolean;
+  mask_notice: { en: string; bn: string };
+  items: MessageView[];
+}
+
+export interface FeedItem {
+  id: string;
+  slug: string;
+  title_en: string;
+  title_bn: string | null;
+  category: string;
+  display_price_paisa: number;
+  per_delivered_paisa: number;
+  image_urls: string[];
+  seller_name: string;
+  deal_mode: 'OPEN' | 'APPROVAL';
+  my_contract_status: ContractStatus | null;
+}
+
+export interface Standing {
+  listing_id: string;
+  deal_mode: 'OPEN' | 'APPROVAL';
+  listing_status: string;
+  samples_allowed: boolean;
+  terms: Terms | null;
+  eligibility_problem: 'min_level' | 'districts' | null;
+  ready: boolean;
+  contract: ContractView | null;
+  application: { id: string; state: ApplicationView['state'] } | null;
+  invite: { id: string; terms: Terms | null; note: string | null; expires_at: string } | null;
+  sample_request: { id: string; state: SampleView['state'] } | null;
+}
+
+// ---------------------------------------------------------------- helpers ---
+
+export function shareLink(code: string): string {
+  return `${NETWORK_ORIGIN}/go/${code}`;
+}
+
+/** A ready-to-post caption: the product, the link and the code. */
+export function shareCaption(title: string, code: string, promo: string | null, locale: 'en' | 'bn'): string {
+  const link = shareLink(code);
+  if (locale === 'bn') {
+    return `${title} — অর্ডার করুন এখানে: ${link}${promo ? ` · কোড: ${promo}` : ''}`;
+  }
+  return `${title} — order here: ${link}${promo ? ` · Code: ${promo}` : ''}`;
+}
+
+export function facebookShare(code: string): string {
+  return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(code))}`;
+}
+
+export function whatsappShare(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+/** Percent terms as "12%", fixed as the amount per unit (paisa → taka). */
+export function rateLabel(terms: Terms | null | undefined): string {
+  if (!terms) return '—';
+  if (terms.basis === 'FIXED') return `৳${Math.round((terms.fixed_paisa_per_unit ?? 0) / 100)}`;
+  return `${((terms.rate_bps ?? 0) / 100).toFixed((terms.rate_bps ?? 0) % 100 ? 1 : 0)}%`;
+}
+
+/** A percent offer as TermsV1 from a "12" or "12.5" typed by a person. */
+export function percentOffer(text: string): Terms | null {
+  const value = Number.parseFloat(text.replace(',', '.'));
+  if (!Number.isFinite(value) || value <= 0 || value > 100) return null;
+  return { basis: 'PERCENT', rate_bps: Math.round(value * 100) };
+}
+
+/** System messages arrive as codes; the UI words them. */
+export const SYSTEM_MESSAGES = ['CONTRACT_STARTED', 'OFFER_ACCEPTED', 'OFFER_DECLINED'] as const;
+
+// ---------------------------------------------------------------- strings ---
+
+export const dealsEn = {
+  'notif.cat.MARKET': 'Creator deals',
+  'deal.feed.title': 'New deals',
+  'deal.feed.all': 'All',
+  'deal.feed.empty': 'No live deals yet. New ones appear here first.',
+  'deal.feed.more': 'Load more',
+  'deal.feed.taken': 'Promoting',
+  'deal.perDelivered': '{amount} per delivered order',
+  'deal.by': 'by {seller}',
+  'deal.open': 'Open deal',
+  'deal.take': 'Take deal',
+  'deal.apply': 'Apply',
+  'deal.applyNote': 'A note for the seller (optional)',
+  'deal.applied': 'Application sent. The seller decides soon.',
+  'deal.confirmTitle': 'Start promoting this deal?',
+  'deal.confirmBody': 'You earn {amount} per delivered order. Commission counts only for delivered orders, after a short hold for returns.',
+  'deal.confirm': 'Yes, start',
+  'deal.cancel': 'Cancel',
+  'deal.notEligible.min_level': 'This deal needs a higher creator level.',
+  'deal.notEligible.districts': 'This deal is for audiences in other districts.',
+  'deal.notReady': 'Finish your creator profile first.',
+  'deal.share.title': 'Share and earn',
+  'deal.share.link': 'Your link',
+  'deal.share.code': 'Your code',
+  'deal.share.caption': 'Caption',
+  'deal.share.copy': 'Copy',
+  'deal.share.copied': 'Copied',
+  'deal.share.facebook': 'Share on Facebook',
+  'deal.share.whatsapp': 'Share on WhatsApp',
+  'deal.sample.title': 'Ask for a free sample',
+  'deal.sample.name': 'Your name',
+  'deal.sample.phone': 'Phone',
+  'deal.sample.address': 'Full address',
+  'deal.sample.district': 'District',
+  'deal.sample.consent': 'I agree to share my name, phone and address with this seller for the sample.',
+  'deal.sample.send': 'Request sample',
+  'deal.sample.sent': 'Sample requested. The seller will decide.',
+  'deal.sample.state': 'Sample: {state}',
+  'deal.message': 'Message the seller',
+  'deal.invite.title': 'You are invited',
+  'deal.invite.accept': 'Accept invite',
+  'deal.invite.decline': 'Decline',
+  'deal.status.ACTIVE': 'Active',
+  'deal.status.PAUSED': 'Paused',
+  'deal.status.ENDED': 'Ended',
+  'deal.state.PENDING': 'Waiting',
+  'deal.state.APPROVED': 'Approved',
+  'deal.state.DECLINED': 'Declined',
+  'deal.state.WITHDRAWN': 'Withdrawn',
+  'deal.state.EXPIRED': 'Expired',
+  'deal.state.ACCEPTED': 'Accepted',
+  'deal.mine.title': 'My deals',
+  'deal.mine.empty': 'No deals yet. Take one from your feed.',
+  'deal.clicks': '{human} clicks',
+  'deal.pause': 'Pause',
+  'deal.resume': 'Resume',
+  'deal.end': 'End',
+  'deal.reason': 'Reason',
+  'deal.reasonNeeded': 'Write a short reason first.',
+  'deal.pendingTerms': 'New terms ({rate}) start on {date} unless you accept now.',
+  'deal.acceptTerms': 'Accept new terms',
+  'deal.promoEdit': 'Change code (once)',
+  'deal.promoSave': 'Save code',
+  'deal.posts': 'Posts',
+  'deal.postAdd': 'Add post link',
+  'deal.postPlatform': 'Platform',
+  'deal.invites': 'Invites',
+  'deal.applications': 'Applications',
+  'deal.withdraw': 'Withdraw',
+  'deal.approve': 'Approve',
+  'deal.decline': 'Decline',
+  'deal.seller.title': 'Creators on your deals',
+  'deal.seller.contracts': 'Contracts',
+  'deal.seller.contractsEmpty': 'No creator has started a deal yet.',
+  'deal.seller.requests': 'Applications, invites and samples',
+  'deal.seller.applicationsEmpty': 'No applications waiting.',
+  'deal.seller.inviteTitle': 'Invite a creator',
+  'deal.seller.inviteHandle': 'Creator handle (without @)',
+  'deal.seller.inviteDeal': 'Deal',
+  'deal.seller.inviteRate': 'Private commission % (optional)',
+  'deal.seller.inviteNote': 'Note (optional)',
+  'deal.seller.inviteSend': 'Send invite',
+  'deal.seller.invitesEmpty': 'No invites sent.',
+  'deal.seller.samples': 'Sample requests',
+  'deal.seller.samplesEmpty': 'No sample requests.',
+  'deal.seller.sampleOrder': 'Order {number} created (free sample).',
+  'deal.seller.sendSample': 'Send sample',
+  'deal.seller.inbox': 'Creator inbox',
+  'deal.seller.overview': 'Contracts, applications and chat',
+  'deal.inbox.title': 'Inbox',
+  'deal.inbox.empty': 'No conversations yet.',
+  'deal.inbox.pick': 'Pick a conversation.',
+  'deal.inbox.write': 'Write a message',
+  'deal.inbox.send': 'Send',
+  'deal.inbox.offer': 'Offer %',
+  'deal.inbox.makeOffer': 'Make offer',
+  'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
+  'deal.inbox.acceptOffer': 'Accept',
+  'deal.inbox.declineOffer': 'Decline',
+  'deal.inbox.counter': 'Counter',
+  'deal.inbox.offerState.ACCEPTED': 'Accepted',
+  'deal.inbox.offerState.DECLINED': 'Declined',
+  'deal.inbox.offerState.COUNTERED': 'Countered',
+  'deal.inbox.offerState.SUPERSEDED': 'Replaced by a newer offer',
+  'deal.inbox.system.CONTRACT_STARTED': 'The deal started. Links and code are ready.',
+  'deal.inbox.system.OFFER_ACCEPTED': 'Offer accepted.',
+  'deal.inbox.system.OFFER_DECLINED': 'Offer declined.',
+  'deal.inbox.protection': 'Keep deals and payments on ecomsbd: holds, disputes and verified stats only work here.',
+  'deal.badge.seeding': 'Creator sample',
+  'deal.settings.whatsapp': 'WhatsApp number for orders from creator links',
+  'deal.settings.whatsappSet': 'WhatsApp number for orders (saved; type a new one to change it)',
+  'deal.settings.messenger': 'Facebook page username for Messenger orders',
+};
+
+export type DealsKey = keyof typeof dealsEn;
+
+export const dealsBn: Record<DealsKey, string> = {
+  'notif.cat.MARKET': 'ক্রিয়েটর ডিল',
+  'deal.feed.title': 'নতুন ডিল',
+  'deal.feed.all': 'সব',
+  'deal.feed.empty': 'এখনো কোনো চালু ডিল নেই। নতুন ডিল প্রথমে এখানে আসবে।',
+  'deal.feed.more': 'আরও দেখুন',
+  'deal.feed.taken': 'প্রচার করছেন',
+  'deal.perDelivered': 'প্রতি ডেলিভারি হওয়া অর্ডারে {amount}',
+  'deal.by': '{seller}',
+  'deal.open': 'ডিল দেখুন',
+  'deal.take': 'ডিল নিন',
+  'deal.apply': 'আবেদন করুন',
+  'deal.applyNote': 'বিক্রেতার জন্য একটি নোট (ঐচ্ছিক)',
+  'deal.applied': 'আবেদন পাঠানো হয়েছে। বিক্রেতা শীঘ্রই সিদ্ধান্ত নেবেন।',
+  'deal.confirmTitle': 'এই ডিলের প্রচার শুরু করবেন?',
+  'deal.confirmBody': 'প্রতি ডেলিভারি হওয়া অর্ডারে আপনি পাবেন {amount}। কমিশন শুধু ডেলিভারি হওয়া অর্ডারে, রিটার্নের জন্য অল্প কিছুদিন হোল্ডের পর।',
+  'deal.confirm': 'হ্যাঁ, শুরু করুন',
+  'deal.cancel': 'বাতিল',
+  'deal.notEligible.min_level': 'এই ডিলের জন্য আরও উঁচু ক্রিয়েটর লেভেল লাগবে।',
+  'deal.notEligible.districts': 'এই ডিলটি অন্য জেলার দর্শকদের জন্য।',
+  'deal.notReady': 'আগে আপনার ক্রিয়েটর প্রোফাইল শেষ করুন।',
+  'deal.share.title': 'শেয়ার করুন, আয় করুন',
+  'deal.share.link': 'আপনার লিংক',
+  'deal.share.code': 'আপনার কোড',
+  'deal.share.caption': 'ক্যাপশন',
+  'deal.share.copy': 'কপি',
+  'deal.share.copied': 'কপি হয়েছে',
+  'deal.share.facebook': 'ফেসবুকে শেয়ার',
+  'deal.share.whatsapp': 'হোয়াটসঅ্যাপে শেয়ার',
+  'deal.sample.title': 'ফ্রি স্যাম্পল চান',
+  'deal.sample.name': 'আপনার নাম',
+  'deal.sample.phone': 'ফোন',
+  'deal.sample.address': 'পূর্ণ ঠিকানা',
+  'deal.sample.district': 'জেলা',
+  'deal.sample.consent': 'স্যাম্পলের জন্য এই বিক্রেতার সাথে আমার নাম, ফোন ও ঠিকানা শেয়ার করতে সম্মতি দিচ্ছি।',
+  'deal.sample.send': 'স্যাম্পল চান',
+  'deal.sample.sent': 'স্যাম্পল চাওয়া হয়েছে। বিক্রেতা সিদ্ধান্ত নেবেন।',
+  'deal.sample.state': 'স্যাম্পল: {state}',
+  'deal.message': 'বিক্রেতাকে মেসেজ দিন',
+  'deal.invite.title': 'আপনাকে আমন্ত্রণ জানানো হয়েছে',
+  'deal.invite.accept': 'আমন্ত্রণ গ্রহণ',
+  'deal.invite.decline': 'না',
+  'deal.status.ACTIVE': 'চালু',
+  'deal.status.PAUSED': 'থামানো',
+  'deal.status.ENDED': 'শেষ',
+  'deal.state.PENDING': 'অপেক্ষায়',
+  'deal.state.APPROVED': 'অনুমোদিত',
+  'deal.state.DECLINED': 'বাতিল',
+  'deal.state.WITHDRAWN': 'ফিরিয়ে নেওয়া',
+  'deal.state.EXPIRED': 'মেয়াদ শেষ',
+  'deal.state.ACCEPTED': 'গৃহীত',
+  'deal.mine.title': 'আমার ডিল',
+  'deal.mine.empty': 'এখনো কোনো ডিল নেই। ফিড থেকে একটি ডিল নিন।',
+  'deal.clicks': '{human} ক্লিক',
+  'deal.pause': 'থামান',
+  'deal.resume': 'আবার চালু',
+  'deal.end': 'শেষ করুন',
+  'deal.reason': 'কারণ',
+  'deal.reasonNeeded': 'আগে একটি ছোট কারণ লিখুন।',
+  'deal.pendingTerms': 'নতুন শর্ত ({rate}) {date} থেকে চালু হবে, যদি না আপনি এখনই মেনে নেন।',
+  'deal.acceptTerms': 'নতুন শর্ত মেনে নিন',
+  'deal.promoEdit': 'কোড বদলান (একবার)',
+  'deal.promoSave': 'কোড সংরক্ষণ',
+  'deal.posts': 'পোস্ট',
+  'deal.postAdd': 'পোস্টের লিংক যোগ করুন',
+  'deal.postPlatform': 'প্ল্যাটফর্ম',
+  'deal.invites': 'আমন্ত্রণ',
+  'deal.applications': 'আবেদন',
+  'deal.withdraw': 'ফিরিয়ে নিন',
+  'deal.approve': 'অনুমোদন',
+  'deal.decline': 'বাতিল',
+  'deal.seller.title': 'আপনার ডিলের ক্রিয়েটর',
+  'deal.seller.contracts': 'চুক্তি',
+  'deal.seller.contractsEmpty': 'এখনো কোনো ক্রিয়েটর ডিল শুরু করেননি।',
+  'deal.seller.requests': 'আবেদন, আমন্ত্রণ ও স্যাম্পল',
+  'deal.seller.applicationsEmpty': 'কোনো আবেদন অপেক্ষায় নেই।',
+  'deal.seller.inviteTitle': 'ক্রিয়েটরকে আমন্ত্রণ',
+  'deal.seller.inviteHandle': 'ক্রিয়েটরের হ্যান্ডেল (@ ছাড়া)',
+  'deal.seller.inviteDeal': 'ডিল',
+  'deal.seller.inviteRate': 'বিশেষ কমিশন % (ঐচ্ছিক)',
+  'deal.seller.inviteNote': 'নোট (ঐচ্ছিক)',
+  'deal.seller.inviteSend': 'আমন্ত্রণ পাঠান',
+  'deal.seller.invitesEmpty': 'কোনো আমন্ত্রণ পাঠানো হয়নি।',
+  'deal.seller.samples': 'স্যাম্পল অনুরোধ',
+  'deal.seller.samplesEmpty': 'কোনো স্যাম্পল অনুরোধ নেই।',
+  'deal.seller.sampleOrder': 'অর্ডার {number} তৈরি হয়েছে (ফ্রি স্যাম্পল)।',
+  'deal.seller.sendSample': 'স্যাম্পল পাঠান',
+  'deal.seller.inbox': 'ক্রিয়েটর ইনবক্স',
+  'deal.seller.overview': 'চুক্তি, আবেদন ও চ্যাট',
+  'deal.inbox.title': 'ইনবক্স',
+  'deal.inbox.empty': 'এখনো কোনো কথোপকথন নেই।',
+  'deal.inbox.pick': 'একটি কথোপকথন বেছে নিন।',
+  'deal.inbox.write': 'মেসেজ লিখুন',
+  'deal.inbox.send': 'পাঠান',
+  'deal.inbox.offer': 'অফার %',
+  'deal.inbox.makeOffer': 'অফার দিন',
+  'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
+  'deal.inbox.acceptOffer': 'গ্রহণ',
+  'deal.inbox.declineOffer': 'না',
+  'deal.inbox.counter': 'পাল্টা অফার',
+  'deal.inbox.offerState.ACCEPTED': 'গৃহীত',
+  'deal.inbox.offerState.DECLINED': 'বাতিল',
+  'deal.inbox.offerState.COUNTERED': 'পাল্টা অফার দেওয়া হয়েছে',
+  'deal.inbox.offerState.SUPERSEDED': 'নতুন অফার এসেছে',
+  'deal.inbox.system.CONTRACT_STARTED': 'ডিল শুরু হয়েছে। লিংক ও কোড তৈরি।',
+  'deal.inbox.system.OFFER_ACCEPTED': 'অফার গৃহীত হয়েছে।',
+  'deal.inbox.system.OFFER_DECLINED': 'অফার বাতিল হয়েছে।',
+  'deal.inbox.protection': 'ডিল ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
+  'deal.badge.seeding': 'ক্রিয়েটর স্যাম্পল',
+  'deal.settings.whatsapp': 'ক্রিয়েটর লিংক থেকে অর্ডারের হোয়াটসঅ্যাপ নম্বর',
+  'deal.settings.whatsappSet': 'অর্ডারের হোয়াটসঅ্যাপ নম্বর (সংরক্ষিত; বদলাতে নতুন নম্বর লিখুন)',
+  'deal.settings.messenger': 'মেসেঞ্জার অর্ডারের জন্য ফেসবুক পেজের ইউজারনেম',
+};

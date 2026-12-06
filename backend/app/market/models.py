@@ -214,8 +214,10 @@ class MarketPublicCreator(Base, TimestampMixin):
     level: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
     delivered_band: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     rating: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
-    #: Public listing slugs the creator features (empty until contracts, M2).
-    storefront_items: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    #: ``[{slug, code}]``: the creator's live deals and their link codes (M2).
+    storefront_items: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, nullable=False, default=list
+    )
 
 
 class MarketPublicSeller(Base, TimestampMixin):
