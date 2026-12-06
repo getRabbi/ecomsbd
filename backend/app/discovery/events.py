@@ -299,6 +299,7 @@ async def push_client_events(
         if anonymous:
             event.kind = "p"
             event.viewer = None
+            event.surface = "public"
             event.slug = str(raw.get("listing_slug") or "")[:80] or None
         if event.id:
             try:

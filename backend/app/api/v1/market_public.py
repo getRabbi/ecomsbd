@@ -61,13 +61,21 @@ MAX_OFFSET = 960
 
 
 def client_address(settings: Settings, request: Request) -> str:
-    """The visitor's address: the web's signed forward, else the caller's."""
+    """The visitor's address: the web's signed forward, else the caller's as the
+    rest of the API sees it (``client_ip``: the proxy's ``X-Forwarded-For``
+    first hop, else the peer).
+
+    WP-M7.2: the peer alone is the ingress proxy in production, so every
+    browser call (the landing form, anonymous feed events) shared one rate
+    limit bucket: five landing orders an hour for the whole network."""
+    from app.api.deps import client_ip
+
     forwarded = request.headers.get("x-market-client-ip")
     if forwarded and verify_signature(
         settings, request.headers.get("x-market-client-signature"), f"client.{forwarded}"
     ):
         return forwarded[:64]
-    return request.client.host if request.client else "unknown"
+    return (client_ip(request) or "unknown")[:64]
 
 
 def client_hash(settings: Settings, request: Request) -> str:

@@ -3,7 +3,8 @@
 Pops the Redis buffer in chunks and folds each chunk into:
 
 * ``discovery_item_daily`` counters per (BDT day, listing, surface) plus the
-  ``all`` surface, and per creator for server events;
+  ``all`` surface the ranking reads, and per creator for server events;
+  anonymous public-page events count on the ``public`` surface only;
 * ``discovery_interactions`` for share/copy events (save, hide, take, apply and
   follow are written by their endpoints);
 * ``discovery_samples``: **every positive** (an open for the ``open`` head, a
@@ -263,12 +264,17 @@ async def fold(
         listing_id = _uuid(event.listing)
         day = _day(event.at)
         if counter and listing_id is not None:
-            for surface in {event.surface, "all"}:
+            # Anonymous public-page events (kind "p") are aggregate counters on
+            # their own surface only: the ranking reads "all" and the listing
+            # deltas, and anyone can post anonymous opens (WP-M7.2 review).
+            anonymous = event.kind == "p"
+            for surface in {"public"} if anonymous else {event.surface, "all"}:
                 bucket = increments[(day, "LISTING", listing_id, surface)]
                 bucket[counter] += 1
                 if event.type == "delivered":
                     bucket["delivered_value_paisa"] += event.value_paisa
-            listing_deltas[str(listing_id)][counter] += 1
+            if not anonymous:
+                listing_deltas[str(listing_id)][counter] += 1
         viewer_id = _uuid(event.viewer)
         if event.kind == "s" and event.type in _SERVER_CREATOR and viewer_id is not None:
             bucket = increments[(day, "CREATOR", viewer_id, "all")]

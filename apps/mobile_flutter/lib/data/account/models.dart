@@ -273,6 +273,8 @@ class ExportJob {
     'PAYOUTS' => 'Payouts',
     'RECONCILIATION' => 'COD reconciliation',
     'PROFIT_SUMMARY' => 'Profit summary',
+    'CREATOR_EARNINGS' => 'My earnings',
+    'CREATOR_DEALS' => 'My deals',
     _ => kind,
   };
 }
