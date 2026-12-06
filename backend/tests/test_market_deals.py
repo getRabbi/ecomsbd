@@ -541,7 +541,10 @@ async def _go(
 async def test_go_checks_the_signature_records_clicks_and_redirects(
     client: AsyncClient, settings, monkeypatch
 ) -> None:
-    monkeypatch.setattr(settings, "market_link_hmac_key", SecretStr("l" * 40))
+    from app.core.config import get_settings
+
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_link_hmac_key", SecretStr("l" * 40))
     shop = await _seller(client)
     listing = await _live(client, shop)
     creator = await _ready(client)
@@ -603,7 +606,10 @@ async def test_go_checks_the_signature_records_clicks_and_redirects(
 
 
 async def test_click_flood_is_flagged(client: AsyncClient, settings, monkeypatch) -> None:
-    monkeypatch.setattr(settings, "market_link_hmac_key", SecretStr("l" * 40))
+    from app.core.config import get_settings
+
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_link_hmac_key", SecretStr("l" * 40))
     shop = await _seller(client)
     listing = await _live(client, shop)
     creator = await _ready(client)
