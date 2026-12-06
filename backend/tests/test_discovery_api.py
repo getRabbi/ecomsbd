@@ -112,6 +112,17 @@ async def _samples(listing_id: str) -> dict[tuple[str, int], int]:
     return {(head, label): count for head, label, count in rows}
 
 
+async def _workspace(kind: str = "CREATOR") -> uuid.UUID:
+    """A real tenant: PostgreSQL enforces the tenant foreign keys SQLite skips."""
+    from app.tenants.models import Tenant
+
+    async with system_session("test: workspace") as db:
+        tenant = Tenant(name=f"Test workspace {uuid.uuid4().hex[:6]}", kind=kind)
+        db.add(tenant)
+        await db.flush()
+        return tenant.id
+
+
 async def test_a_60k_impression_day_keeps_positives_and_five_percent(
     client: AsyncClient, settings
 ) -> None:
@@ -173,7 +184,7 @@ async def test_retention_prune_drops_old_samples_and_interactions(
 
     shop = await _seller(client)
     listing = await _deal(client, shop)
-    viewer = uuid.uuid4()
+    viewer = await _workspace()
     old = utc_now() - timedelta(days=settings.discovery_sample_retention_days + 2)
     async with system_session("test: old rows") as db:
         for served_at in (old, utc_now()):
@@ -489,7 +500,7 @@ async def test_market_push_cap_counts_one_person_across_workspaces(
     from app.notifications.models import Notification
 
     shop = await _seller(client)
-    creator_workspace = uuid.uuid4()
+    creator_workspace = await _workspace()
     user_id = uuid.UUID(str(shop["user_id"]))
     token = f"fcm-{uuid.uuid4().hex}"
     async with system_session("test: deliveries in two workspaces") as db:
