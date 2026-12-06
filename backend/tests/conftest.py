@@ -96,6 +96,17 @@ def migrated_database(settings) -> Iterator[None]:
     yield
 
 
+@pytest.fixture(autouse=True)
+def _job_memory_is_not_the_test_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Discovery jobs stop above ``DISCOVERY_JOB_MAX_RSS_MB`` of *their* process.
+    Under pytest that process is the whole suite (250 MB+ here), so a job
+    test would stop before its first chunk. A test of the budget itself sets
+    ``rss_mb`` explicitly (WP-M7.1 made the Windows reading real)."""
+    from app.discovery import budget
+
+    monkeypatch.setattr(budget, "rss_mb", lambda: None)
+
+
 @pytest_asyncio.fixture(autouse=True)
 async def _clean_state(settings) -> AsyncIterator[None]:
     """Reset shared process state between tests."""
