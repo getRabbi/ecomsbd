@@ -303,7 +303,10 @@ async def _stats(entity_type: str, entity_id: str) -> dict[str, Any]:
     return dict(params or {})
 
 
-@pytest.mark.usefixtures("market_flags", "reviews_on")
+# The nightly job sweeps every creator in the shared test database (other
+# files' creators included); ``nightly_state_rollback`` undoes its stats and
+# levels after each test so later files do not rank on them.
+@pytest.mark.usefixtures("nightly_state_rollback", "market_flags", "reviews_on")
 async def test_nightly_trust_levels_ratings_replies_and_leaderboard(
     client: AsyncClient, db: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -416,7 +419,7 @@ async def test_nightly_trust_levels_ratings_replies_and_leaderboard(
     assert seller_trust["progress"]["FAST_REPLY"]["threads"] == 1
 
 
-@pytest.mark.usefixtures("market_flags")
+@pytest.mark.usefixtures("nightly_state_rollback", "market_flags")
 async def test_a_creator_who_did_not_opt_in_is_not_on_the_board(
     client: AsyncClient, db: Any, settings: Any
 ) -> None:

@@ -355,7 +355,7 @@ async def test_clicks_go_after_35_days_and_the_counts_stay(
 # ---------------------------------------------------------------- counters ---
 
 
-@pytest.mark.usefixtures("market_flags")
+@pytest.mark.usefixtures("nightly_state_rollback", "market_flags")  # creator_levels: every creator
 async def test_daily_counters_become_monthly_and_totals_do_not_change(
     client: AsyncClient, retention: Any, counters_cleanup: list[uuid.UUID]
 ) -> None:
