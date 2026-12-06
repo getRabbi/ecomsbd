@@ -199,6 +199,14 @@ class ErrorCode(StrEnum):
     MARKET_RECEIVE_METHOD_REQUIRED = "MARKET_RECEIVE_METHOD_REQUIRED"
     #: WP-M4.4: 3 disputes opened in 30 days without a support override.
     MARKET_DISPUTE_LIMIT = "MARKET_DISPUTE_LIMIT"
+    #: WP-M6.1: a contract can be reviewed once it ended, or 14 days after its
+    #: first released / settled commission.
+    MARKET_REVIEW_NOT_YET = "MARKET_REVIEW_NOT_YET"
+    #: WP-M6.1: this side already reviewed the contract (a review is final).
+    MARKET_REVIEW_EXISTS = "MARKET_REVIEW_EXISTS"
+    #: WP-M6.1: the other side's review was revealed after 14 days; the
+    #: double-blind window is closed.
+    MARKET_REVIEW_CLOSED = "MARKET_REVIEW_CLOSED"
     #: The discovery engine cannot answer right now; safe to retry.
     DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
 
@@ -642,6 +650,24 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         429,
         "৩০ দিনে ৩টির বেশি অভিযোগ করা যায় না। দরকার হলে সাপোর্টে যোগাযোগ করুন।",
         "You can open at most 3 disputes in 30 days. Contact support if you need more.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_NOT_YET: (
+        409,
+        "ডিল শেষ হলে, বা প্রথম কমিশন রিলিজের ১৪ দিন পর রিভিউ দেওয়া যাবে।",
+        "You can review this deal once it ends, or 14 days after its first released commission.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_EXISTS: (
+        409,
+        "এই ডিলের রিভিউ আপনি আগেই দিয়েছেন।",
+        "You already reviewed this deal.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_CLOSED: (
+        409,
+        "রিভিউর সময় শেষ: অন্য পক্ষের রিভিউ ১৪ দিন পর প্রকাশ হয়ে গেছে।",
+        "The review window closed: the other side's review was published after 14 days.",
         False,
     ),
     ErrorCode.DISCOVERY_UNAVAILABLE: (

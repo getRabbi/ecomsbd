@@ -15,6 +15,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../market_money/seller_money_screen.dart';
+import '../market_trust/trust_views.dart';
 import 'discover_creators.dart';
 import 'new_deal_screen.dart';
 import 'seller_deals_screens.dart';
@@ -215,6 +216,13 @@ class _Deals extends ConsumerWidget {
                       title: context.tr('money.title'),
                       onTap: () =>
                           unawaited(_push(context, const SellerMoneyScreen())),
+                    ),
+                    // WP-M6.1: badges and reviews from creators.
+                    ListCardRow(
+                      icon: Icons.verified_outlined,
+                      title: context.tr('trust.seller.link'),
+                      onTap: () =>
+                          unawaited(_push(context, const SellerTrustScreen())),
                     ),
                   ],
                 ),

@@ -116,22 +116,91 @@ export interface ThreadView {
 
 export interface MessageView {
   id: string;
-  kind: 'TEXT' | 'OFFER' | 'SYSTEM' | 'ATTACHMENT';
+  kind: 'TEXT' | 'OFFER' | 'SYSTEM' | 'ATTACHMENT' | 'SPONSORED';
   body: string | null;
   body_masked: boolean;
   from: 'SELLER' | 'CREATOR' | 'SYSTEM';
   mine: boolean;
   offer_terms: Terms | null;
-  offer_state: 'OPEN' | 'ACCEPTED' | 'DECLINED' | 'COUNTERED' | 'SUPERSEDED' | null;
+  offer_state: 'OPEN' | 'ACCEPTED' | 'DECLINED' | 'COUNTERED' | 'SUPERSEDED' | 'WITHDRAWN' | 'EXPIRED' | null;
   attachment_urls: string[];
+  /** WP-M6.4: set on SPONSORED messages. */
+  sponsorship?: SponsorshipView | null;
   created_at: string;
 }
 
 export interface MessagesPage {
   thread: ThreadView;
   masking: boolean;
+  /** WP-M6.3: offer "Suggest replies" (flag on and allowed to send). */
+  smart_replies?: boolean;
+  /** WP-M6.4: the seller may offer a sponsored post (ESCROW + market.money). */
+  sponsored_offers?: boolean;
   mask_notice: { en: string; bn: string };
   items: MessageView[];
+}
+
+// ------------------------------------------------------ sponsored (M6.4) ---
+
+export const SPONSOR_STATES = ['OFFERED', 'FUNDED', 'POST_SUBMITTED', 'DISPUTED', 'RELEASED', 'REFUNDED', 'CLOSED'] as const;
+export type SponsorState = (typeof SPONSOR_STATES)[number];
+
+/** `GET /v1/market/sponsorships/{id}`: the seller alone sees the platform fee and the refund. */
+export interface SponsorshipView {
+  id: string;
+  state: SponsorState;
+  end_reason: string | null;
+  side: 'SELLER' | 'CREATOR';
+  contract_id: string | null;
+  fee_paisa: number;
+  platform_fee_paisa: number | null;
+  seller_cost_paisa: number | null;
+  tds_paisa: number;
+  creator_net_paisa: number;
+  reserved_paisa: number;
+  released_paisa: number;
+  refunded_paisa: number | null;
+  brief: string;
+  brief_masked: boolean;
+  post_due_days: number;
+  offer_expires_at: string;
+  post_due_at: string | null;
+  post: { id: string | null; url: string; platform: string | null } | null;
+  review_due_at: string | null;
+  change_requests: number;
+  change_note: string | null;
+}
+
+/** The seller asks for changes at most this often, then approves or disputes. */
+export const SPONSOR_MAX_CHANGES = 2;
+
+export const SPONSOR_ACTIONS = ['accept', 'decline', 'withdraw', 'post', 'cancel', 'approve', 'changes'] as const;
+export type SponsorAction = (typeof SPONSOR_ACTIONS)[number];
+
+/** What this side may do now (the API refuses everything else). */
+export function sponsorActions(view: Pick<SponsorshipView, 'state' | 'side' | 'change_requests'>): SponsorAction[] {
+  const seller = view.side === 'SELLER';
+  switch (view.state) {
+    case 'OFFERED':
+      return seller ? ['withdraw'] : ['accept', 'decline'];
+    case 'FUNDED':
+      return seller ? [] : ['post', 'cancel'];
+    case 'POST_SUBMITTED':
+      if (!seller) return [];
+      return view.change_requests < SPONSOR_MAX_CHANGES ? ['approve', 'changes'] : ['approve'];
+    default:
+      return [];
+  }
+}
+
+/** The API path of an action (`changes` is `request-changes`). */
+export function sponsorPath(id: string, action: SponsorAction): string {
+  return `/market/sponsorships/${id}/${action === 'changes' ? 'request-changes' : action}`;
+}
+
+/** A stored post link opens in a new tab even without its scheme. */
+export function postHref(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
 export interface FeedItem {
@@ -200,7 +269,20 @@ export function percentOffer(text: string): Terms | null {
 }
 
 /** System messages arrive as codes; the UI words them. */
-export const SYSTEM_MESSAGES = ['CONTRACT_STARTED', 'OFFER_ACCEPTED', 'OFFER_DECLINED'] as const;
+export const SYSTEM_MESSAGES = [
+  'CONTRACT_STARTED',
+  'OFFER_ACCEPTED',
+  'OFFER_DECLINED',
+  'SPONSOR_ACCEPTED',
+  'SPONSOR_DECLINED',
+  'SPONSOR_WITHDRAWN',
+  'SPONSOR_POST_SUBMITTED',
+  'SPONSOR_CHANGES_REQUESTED',
+  'SPONSOR_APPROVED',
+  'SPONSOR_AUTO_APPROVED',
+  'SPONSOR_CANCELLED',
+  'SPONSOR_POST_MISSED',
+] as const;
 
 // ----------------------------------------------------------- earnings (M3) ---
 
@@ -388,9 +470,50 @@ export const dealsEn = {
   'deal.inbox.offerState.DECLINED': 'Declined',
   'deal.inbox.offerState.COUNTERED': 'Countered',
   'deal.inbox.offerState.SUPERSEDED': 'Replaced by a newer offer',
+  'deal.inbox.offerState.WITHDRAWN': 'Withdrawn',
+  'deal.inbox.offerState.EXPIRED': 'Expired',
   'deal.inbox.system.CONTRACT_STARTED': 'The deal started. Links and code are ready.',
   'deal.inbox.system.OFFER_ACCEPTED': 'Offer accepted.',
   'deal.inbox.system.OFFER_DECLINED': 'Offer declined.',
+  'deal.inbox.system.SPONSOR_ACCEPTED': 'Sponsored post accepted.',
+  'deal.inbox.system.SPONSOR_DECLINED': 'Sponsored offer declined. The money is back in the wallet.',
+  'deal.inbox.system.SPONSOR_WITHDRAWN': 'Sponsored offer withdrawn.',
+  'deal.inbox.system.SPONSOR_POST_SUBMITTED': 'Post sent for approval.',
+  'deal.inbox.system.SPONSOR_CHANGES_REQUESTED': 'Changes asked for the post.',
+  'deal.inbox.system.SPONSOR_APPROVED': 'Post approved. The fee is paid.',
+  'deal.inbox.system.SPONSOR_AUTO_APPROVED': 'No answer in 3 days: the post was approved and the fee paid.',
+  'deal.inbox.system.SPONSOR_CANCELLED': 'The creator gave the post up. The money is back in the wallet.',
+  'deal.inbox.system.SPONSOR_POST_MISSED': 'No post by the due date. The money is back in the wallet.',
+  'deal.sponsor.make': 'Sponsored post',
+  'deal.sponsor.fee': 'Fee (৳)',
+  'deal.sponsor.days': 'Days to post',
+  'deal.sponsor.brief': 'What the post must show',
+  'deal.sponsor.send': 'Offer and reserve',
+  'deal.sponsor.hint': 'The fee and the platform fee leave your wallet for the reserve now. They come back if the creator declines or does not post; they are paid when you approve the post.',
+  'deal.sponsor.label': 'Sponsored post: {fee}',
+  'deal.sponsor.sellerCost': 'You pay {cost} (fee + platform fee)',
+  'deal.sponsor.creatorNet': 'You receive {net}',
+  'deal.sponsor.expires': 'Open until {date}',
+  'deal.sponsor.due': 'Post by {date}',
+  'deal.sponsor.reviewDue': 'Answer by {date}, or the post is approved and paid',
+  'deal.sponsor.changeNote': 'Changes asked: {note}',
+  'deal.sponsor.viewPost': 'Open the post',
+  'deal.sponsor.postUrl': 'Post link',
+  'deal.sponsor.note': 'What to change',
+  'deal.sponsor.state.OFFERED': 'Waiting for the creator',
+  'deal.sponsor.state.FUNDED': 'Accepted · waiting for the post',
+  'deal.sponsor.state.POST_SUBMITTED': 'Post sent · waiting for approval',
+  'deal.sponsor.state.DISPUTED': 'On hold: dispute',
+  'deal.sponsor.state.RELEASED': 'Fee paid',
+  'deal.sponsor.state.REFUNDED': 'Ended · fee back to the seller',
+  'deal.sponsor.state.CLOSED': 'Offer closed',
+  'deal.sponsor.action.accept': 'Accept',
+  'deal.sponsor.action.decline': 'Decline',
+  'deal.sponsor.action.withdraw': 'Withdraw',
+  'deal.sponsor.action.post': 'Send for approval',
+  'deal.sponsor.action.cancel': 'Give up',
+  'deal.sponsor.action.approve': 'Approve and pay',
+  'deal.sponsor.action.changes': 'Ask for changes',
   'deal.inbox.protection': 'Keep deals and payments on ecomsbd: holds, disputes and verified stats only work here.',
   'deal.badge.seeding': 'Creator sample',
   'deal.settings.whatsapp': 'WhatsApp number for orders from creator links',
@@ -564,9 +687,50 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.inbox.offerState.DECLINED': 'বাতিল',
   'deal.inbox.offerState.COUNTERED': 'পাল্টা অফার দেওয়া হয়েছে',
   'deal.inbox.offerState.SUPERSEDED': 'নতুন অফার এসেছে',
+  'deal.inbox.offerState.WITHDRAWN': 'তুলে নেওয়া হয়েছে',
+  'deal.inbox.offerState.EXPIRED': 'সময় শেষ',
   'deal.inbox.system.CONTRACT_STARTED': 'ডিল শুরু হয়েছে। লিংক ও কোড তৈরি।',
   'deal.inbox.system.OFFER_ACCEPTED': 'অফার গৃহীত হয়েছে।',
   'deal.inbox.system.OFFER_DECLINED': 'অফার বাতিল হয়েছে।',
+  'deal.inbox.system.SPONSOR_ACCEPTED': 'স্পন্সরড পোস্ট গ্রহণ করা হয়েছে।',
+  'deal.inbox.system.SPONSOR_DECLINED': 'স্পন্সরড অফার নেওয়া হয়নি। টাকা ওয়ালেটে ফিরে এসেছে।',
+  'deal.inbox.system.SPONSOR_WITHDRAWN': 'স্পন্সরড অফার তুলে নেওয়া হয়েছে।',
+  'deal.inbox.system.SPONSOR_POST_SUBMITTED': 'পোস্ট অনুমোদনের জন্য পাঠানো হয়েছে।',
+  'deal.inbox.system.SPONSOR_CHANGES_REQUESTED': 'পোস্টে পরিবর্তন চাওয়া হয়েছে।',
+  'deal.inbox.system.SPONSOR_APPROVED': 'পোস্ট অনুমোদিত। ফি দেওয়া হয়েছে।',
+  'deal.inbox.system.SPONSOR_AUTO_APPROVED': '৩ দিনে উত্তর আসেনি: পোস্ট অনুমোদিত, ফি দেওয়া হয়েছে।',
+  'deal.inbox.system.SPONSOR_CANCELLED': 'ক্রিয়েটর পোস্টটি করবেন না। টাকা ওয়ালেটে ফিরে এসেছে।',
+  'deal.inbox.system.SPONSOR_POST_MISSED': 'নির্ধারিত দিনের মধ্যে পোস্ট আসেনি। টাকা ওয়ালেটে ফিরে এসেছে।',
+  'deal.sponsor.make': 'স্পন্সরড পোস্ট',
+  'deal.sponsor.fee': 'ফি (৳)',
+  'deal.sponsor.days': 'পোস্টের দিন',
+  'deal.sponsor.brief': 'পোস্টে কী দেখাতে হবে',
+  'deal.sponsor.send': 'অফার দিন ও টাকা রিজার্ভ করুন',
+  'deal.sponsor.hint': 'ফি ও প্ল্যাটফর্ম ফি এখনই ওয়ালেট থেকে রিজার্ভে যাবে। ক্রিয়েটর না নিলে বা পোস্ট না করলে ফেরত আসবে; পোস্ট অনুমোদন করলে দেওয়া হবে।',
+  'deal.sponsor.label': 'স্পন্সরড পোস্ট: {fee}',
+  'deal.sponsor.sellerCost': 'আপনার খরচ {cost} (ফি + প্ল্যাটফর্ম ফি)',
+  'deal.sponsor.creatorNet': 'আপনি পাবেন {net}',
+  'deal.sponsor.expires': '{date} পর্যন্ত খোলা',
+  'deal.sponsor.due': '{date}-এর মধ্যে পোস্ট করুন',
+  'deal.sponsor.reviewDue': '{date}-এর মধ্যে উত্তর দিন, নইলে পোস্ট অনুমোদিত হয়ে ফি দেওয়া হবে',
+  'deal.sponsor.changeNote': 'চাওয়া পরিবর্তন: {note}',
+  'deal.sponsor.viewPost': 'পোস্টটি খুলুন',
+  'deal.sponsor.postUrl': 'পোস্টের লিংক',
+  'deal.sponsor.note': 'কী বদলাতে হবে',
+  'deal.sponsor.state.OFFERED': 'ক্রিয়েটরের উত্তরের অপেক্ষায়',
+  'deal.sponsor.state.FUNDED': 'গৃহীত · পোস্টের অপেক্ষায়',
+  'deal.sponsor.state.POST_SUBMITTED': 'পোস্ট পাঠানো · অনুমোদনের অপেক্ষায়',
+  'deal.sponsor.state.DISPUTED': 'অভিযোগের কারণে আটকে আছে',
+  'deal.sponsor.state.RELEASED': 'ফি দেওয়া হয়েছে',
+  'deal.sponsor.state.REFUNDED': 'শেষ · ফি বিক্রেতার কাছে ফেরত',
+  'deal.sponsor.state.CLOSED': 'অফার বন্ধ',
+  'deal.sponsor.action.accept': 'গ্রহণ',
+  'deal.sponsor.action.decline': 'না',
+  'deal.sponsor.action.withdraw': 'তুলে নিন',
+  'deal.sponsor.action.post': 'অনুমোদনের জন্য পাঠান',
+  'deal.sponsor.action.cancel': 'বাদ দিন',
+  'deal.sponsor.action.approve': 'অনুমোদন ও পেমেন্ট',
+  'deal.sponsor.action.changes': 'পরিবর্তন চান',
   'deal.inbox.protection': 'ডিল ও পেমেন্ট ecomsbd-তেই রাখুন: হোল্ড, বিরোধ নিষ্পত্তি ও যাচাই করা পরিসংখ্যান শুধু এখানেই কাজ করে।',
   'deal.badge.seeding': 'ক্রিয়েটর স্যাম্পল',
   'deal.settings.whatsapp': 'ক্রিয়েটর লিংক থেকে অর্ডারের হোয়াটসঅ্যাপ নম্বর',

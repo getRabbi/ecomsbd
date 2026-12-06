@@ -209,6 +209,8 @@ _SHAPE = {
     "cod_amount_paisa",
     "phone_masked",
     "expires_at",
+    # V5 WP-M6.3 "share & earn" (null unless delivered and the flag is on).
+    "share",
 }
 
 

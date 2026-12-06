@@ -23,6 +23,32 @@ export const SIGNATURE_HEADER = 'x-ecomsbd-signature';
 export const EVENT_ID_HEADER = 'x-ecomsbd-event-id';
 export const TOLERANCE_SECONDS = 300;
 
+/** Every webhook `type` a delivery can carry (`webhook.test` from the portal's Test). */
+export const EVENT_TYPES = Object.freeze([
+  'order.created',
+  'order.updated',
+  'order.status_changed',
+  'order.confirmed',
+  'order.cancelled',
+  'order.booked',
+  'order.fulfilled',
+  'tracking.assigned',
+  'order.delivered',
+  'order.returned',
+  'consignment.status_changed',
+  'inventory.updated',
+  'product.updated',
+  'import.committed',
+  'automation.workflow',
+  'market.contract.started',
+  'market.contract.ended',
+  'market.order.attributed',
+  'market.commission.earned',
+  'market.commission.released',
+  'market.commission.voided',
+  'webhook.test',
+]);
+
 export class EcomsbdError extends Error {
   constructor(status, body, retryAfter) {
     super(`${status} ${body?.code ?? 'ERROR'}: ${body?.message_en ?? ''}`);

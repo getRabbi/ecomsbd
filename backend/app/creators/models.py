@@ -22,9 +22,12 @@ from app.db.types import GUID, JSONColumn, TZDateTime
 __all__ = [
     "ChannelPlatform",
     "CreatorChannel",
+    "CreatorLevelHistory",
     "CreatorProfile",
     "MarketFollow",
     "MarketHandleRedirect",
+    "MarketReferral",
+    "ReferralState",
 ]
 
 
@@ -72,6 +75,8 @@ class CreatorProfile(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     #: never decrypt the method just to show it.
     receive_method_kind: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
     receive_method_masked: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    #: WP-M6.1: shown on the monthly leaderboard (off until the creator opts in).
+    leaderboard_opt_in: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
 
 
 class CreatorChannel(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
@@ -118,6 +123,55 @@ class MarketFollow(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     )
 
 
+class CreatorLevelHistory(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """WP-M6.1: one row per level change (up or down), with the numbers the
+    nightly rule read. Append-only."""
+
+    __tablename__ = "creator_level_history"
+
+    from_level: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    to_level: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    delivered: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    failed: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    #: Wilson lower bound of the delivered rate × 10,000 (no float columns).
+    lower_bound_bp: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    upheld_disputes: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    changed_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+
+
+class ReferralState(StrEnum):
+    #: Signed up through the referrer's link; not yet qualified.
+    PENDING = "PENDING"
+    #: The referred creator reached the qualifying outcome (M6.3).
+    QUALIFIED = "QUALIFIED"
+    #: The reward was granted.
+    REWARDED = "REWARDED"
+    VOID = "VOID"
+
+
+class MarketReferral(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """A creator who brought another creator (``tenant_id`` = the referrer).
+    The reward is a visibility ``BOOST`` at launch; money only in ESCROW (§6.7).
+    The rules that move it are WP-M6.3's."""
+
+    __tablename__ = "market_referrals"
+    __table_args__ = (
+        sa.UniqueConstraint("referred_tenant_id", name="uq_market_referrals_referred"),
+    )
+
+    referred_tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
+    state: Mapped[str] = mapped_column(
+        sa.String(12), nullable=False, default=ReferralState.PENDING, index=True
+    )
+    reward_kind: Mapped[str] = mapped_column(sa.String(8), nullable=False, default="BOOST")
+    qualified_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    rewarded_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    reward_until: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    void_reason: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+
+
 def profile_snapshot(profile: CreatorProfile) -> dict[str, Any]:
     """The profile as its owner sees it (never the receive method)."""
     return {
@@ -131,6 +185,7 @@ def profile_snapshot(profile: CreatorProfile) -> dict[str, Any]:
         "languages": list(profile.languages or []),
         "level": profile.level,
         "storefront_enabled": profile.storefront_enabled,
+        "leaderboard_opt_in": profile.leaderboard_opt_in,
         "terms_accepted_version": profile.terms_accepted_version,
         "onboarding_completed_at": profile.onboarding_completed_at,
     }

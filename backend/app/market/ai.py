@@ -1,4 +1,5 @@
-"""Marketplace AI: listing copilot, content kit, moderation assist (WP-M1.3).
+"""Marketplace AI: listing copilot, content kit, moderation assist (WP-M1.3),
+smart replies in deal chat (WP-M6.3, ``market_smart_replies_enabled``).
 
 Same safety pattern as order parsing (``app.orders.parser.ai_client``, rule
 L12 / spec §1.2 invariant 9):
@@ -58,6 +59,7 @@ __all__ = [
     "MarketAi",
     "MarketAiClient",
     "ModerationVerdictV1",
+    "SmartRepliesV1",
     "build_market_ai_client",
     "wrap_data",
 ]
@@ -153,6 +155,26 @@ class ModerationVerdictV1(BaseModel):
 
     verdict: Literal["ALLOW", "REVIEW"]
     reason: str = Field(default="", max_length=200)
+
+
+SMART_REPLY_MAX = 160
+
+
+class SmartRepliesV1(BaseModel):
+    """Smart replies answer (WP-M6.3): three short replies the person may pick
+    to fill the message box. Nothing is ever sent by the model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    replies: list[str] = Field(min_length=3, max_length=3)
+
+    @field_validator("replies")
+    @classmethod
+    def _replies(cls, value: list[str]) -> list[str]:
+        cleaned = [" ".join(reply.split()) for reply in value]
+        if any(not 1 <= len(reply) <= SMART_REPLY_MAX for reply in cleaned):
+            raise ValueError("a reply is 1 to 160 characters")
+        return cleaned
 
 
 def _json_schema(model: type[BaseModel]) -> dict[str, Any]:
@@ -295,6 +317,15 @@ _MODERATION_SYSTEM = (
     "animals, hazardous goods) or makes medical or income claims; otherwise ALLOW. Give a "
     "short reason. " + _DATA_RULE
 )
+_SMART_REPLY_SYSTEM = (
+    "You help one side of a deal chat on a Bangladeshi creator marketplace, where a seller "
+    "and a creator agree on promoting a product for a commission on delivered orders. "
+    "Suggest exactly 3 short, polite replies (each at most 160 characters) that the person "
+    "could send next, in the language the chat uses (Bangla, Banglish or English). Never "
+    "include phone numbers, payment numbers, emails or links to other apps, never promise "
+    "sales or income, and never agree to terms on the person's behalf; the person picks "
+    "and edits a reply before sending. " + _DATA_RULE
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,11 +333,17 @@ class _Purpose:
     usage: AiUsagePurpose
     #: Whether the call spends the tenant's ``market_ai_monthly``.
     metered: bool
+    #: The flag that turns the call on.
+    flag: FlagKey = FlagKey.MARKET_AI_COPILOT_ENABLED
 
 
 _COPILOT = _Purpose(AiUsagePurpose.MARKET_LISTING_COPILOT, True)
 _KIT = _Purpose(AiUsagePurpose.MARKET_CONTENT_KIT, True)
 _MODERATION = _Purpose(AiUsagePurpose.MARKET_MODERATION, False)
+_SMART_REPLY = _Purpose(
+    AiUsagePurpose.MARKET_SMART_REPLY, True, FlagKey.MARKET_SMART_REPLIES_ENABLED
+)
+_ALL = (_COPILOT, _KIT, _MODERATION, _SMART_REPLY)
 
 
 async def market_ai_used_today() -> int:
@@ -321,7 +358,7 @@ async def market_ai_used_today() -> int:
                 sa.select(sa.func.count())
                 .select_from(AiUsage)
                 .where(
-                    AiUsage.purpose.in_([str(p.usage) for p in (_COPILOT, _KIT, _MODERATION)]),
+                    AiUsage.purpose.in_([str(p.usage) for p in _ALL]),
                     AiUsage.created_at >= start,
                 )
             )
@@ -345,10 +382,34 @@ class MarketAi:
         self._client = client if client is not None else build_market_ai_client(settings)
         self._cache = cache
 
-    async def enabled(self, tenant_id: uuid.UUID) -> bool:
+    async def enabled(
+        self, tenant_id: uuid.UUID, flag: FlagKey = FlagKey.MARKET_AI_COPILOT_ENABLED
+    ) -> bool:
         return self._client is not None and await FeatureFlagService(self._db).is_enabled(
-            FlagKey.MARKET_AI_COPILOT_ENABLED, tenant_id=tenant_id
+            flag, tenant_id=tenant_id
         )
+
+    async def smart_replies_enabled(self, tenant_id: uuid.UUID) -> bool:
+        return await self.enabled(tenant_id, FlagKey.MARKET_SMART_REPLIES_ENABLED)
+
+    async def smart_replies(
+        self,
+        tenant_id: uuid.UUID,
+        *,
+        side: str,
+        listing_title: str,
+        messages: list[tuple[str, str]],
+    ) -> SmartRepliesV1 | None:
+        """Three replies for ``side`` (``SELLER``/``CREATOR``) from the last
+        messages (``("me" | "them", text)``, as stored: masked before a
+        contract). The caller masks the answer again before showing it."""
+        chat = {
+            "you_are": "the seller" if side == "SELLER" else "the creator",
+            "deal": listing_title,
+            "messages": [{"from": who, "text": text} for who, text in messages],
+        }
+        user = wrap_data(json.dumps(chat, ensure_ascii=False))
+        return await self._call(tenant_id, _SMART_REPLY, _SMART_REPLY_SYSTEM, user, SmartRepliesV1)
 
     async def listing_draft(
         self, tenant_id: uuid.UUID, *, product: Mapping[str, Any]
@@ -379,7 +440,7 @@ class MarketAi:
         schema: type[T],
     ) -> T | None:
         client = self._client
-        if client is None or not await self.enabled(tenant_id):
+        if client is None or not await self.enabled(tenant_id, purpose.flag):
             return None
         cache = self._cache or get_cache()
         digest = hashlib.sha256(f"{system}\n{user}".encode()).hexdigest()

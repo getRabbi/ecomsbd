@@ -78,7 +78,14 @@ class TestRecording:
 
     async def test_every_first_event_and_shop_created_is_once_per_shop(self) -> None:
         expected = {n for n in ProductEventName if n.value.startswith("first_")}
-        assert expected | {ProductEventName.SHOP_CREATED} == ONCE_PER_SHOP
+        # V5 WP-M6.2: a creator workspace's start and onboarding are its
+        # equivalents of shop_created, once per workspace too.
+        starts = {
+            ProductEventName.SHOP_CREATED,
+            ProductEventName.CREATOR_CREATED,
+            ProductEventName.CREATOR_ONBOARDED,
+        }
+        assert expected | starts == ONCE_PER_SHOP
         assert ProductEventName.PLAN_PAID not in ONCE_PER_SHOP
         assert ProductEventName.WEEKLY_ACTIVE not in ONCE_PER_SHOP
 

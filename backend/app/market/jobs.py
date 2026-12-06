@@ -96,6 +96,18 @@ async def on_listing_changed(session: AsyncSession, event: OutboxEvent) -> None:
     if listing_id is not None:
         await sync_listing(session, listing_id)
         await _discovery_listing_changed(session, listing_id)
+        await _first_listing(session, listing_id)
+
+
+async def _first_listing(session: AsyncSession, listing_id: uuid.UUID) -> None:
+    """WP-M6.2: the seller's ``first_listing`` funnel step, once a deal is live."""
+    from app.market.funnel import record_steps
+    from app.market.models import ListingStatus, MarketListing
+    from app.product_events.models import ProductEventName
+
+    listing = await session.get(MarketListing, listing_id)
+    if listing is not None and listing.status == ListingStatus.ACTIVE:
+        await record_steps(session, ProductEventName.FIRST_LISTING, listing.tenant_id)
 
 
 async def _discovery_listing_changed(session: AsyncSession, listing_id: uuid.UUID) -> None:
@@ -144,12 +156,27 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
 @register_handler(OutboxTopic.MARKET_COMMISSION_CHANGED)
 async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> None:
     """Earning moments, the seller's first sale, commission webhooks (WP-M3.3),
-    and the discovery server events (WP-M5.1)."""
+    the discovery server events (WP-M5.1) and the funnel steps (WP-M6.2)."""
     from app.discovery.actions import commission_signal
     from app.market.notify import on_commission_changed as handle
 
     await handle(session, event)
     await commission_signal(session, event)
+    await _commission_funnel(session, event)
+
+
+async def _commission_funnel(session: AsyncSession, event: OutboxEvent) -> None:
+    from app.commissions.models import MarketCommission
+    from app.market.funnel import commission_step, record_steps
+
+    payload = event.payload or {}
+    step = commission_step(payload.get("from"), str(payload.get("to") or ""))
+    commission_id = _id(payload.get("commission_id"))
+    if step is None or commission_id is None:
+        return
+    commission = await session.get(MarketCommission, commission_id)
+    if commission is not None:
+        await record_steps(session, step, commission.seller_tenant_id, commission.creator_tenant_id)
 
 
 @register_handler(OutboxTopic.MARKET_STATEMENT_CHANGED)
@@ -174,6 +201,19 @@ async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
     from app.market.notify import on_message_created as handle
 
     await handle(session, event)
+
+
+@register_handler(OutboxTopic.MARKET_CREATOR_LEVEL_CHANGED)
+async def on_level_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """A level up is announced to the creator; the storefront shows the new
+    level either way (WP-M6.1)."""
+    from app.market.notify import on_level_changed as handle
+    from app.market.projections import sync_creator
+
+    await handle(session, event)
+    tenant_id = _id((event.payload or {}).get("tenant_id"))
+    if tenant_id is not None:
+        await sync_creator(session, tenant_id)
 
 
 #: Spec §8 ``market_retention_prune``: clicks 90 days, discovery samples

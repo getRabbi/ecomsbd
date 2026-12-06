@@ -101,6 +101,9 @@ export default function CreatorsOverviewPage() {
                 <Link className="btn" href="/creators/disputes">
                   {t('money.disputes')}
                 </Link>
+                <Link className="btn" href="/creators/reviews">
+                  {t('trust.seller.link')}
+                </Link>
               </div>
             </Card>
             <Card title={t('mkt.overview.settings')}>

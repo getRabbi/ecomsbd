@@ -1133,8 +1133,11 @@ class ContractService:
         return post
 
     async def remove_post(self, post_id: uuid.UUID) -> None:
+        from app.market.sponsorships import SponsorshipService
+
         post = await self._db.get(MarketContractPost, post_id)
         if post is None:
             raise NotFoundError("Post not found")
+        await SponsorshipService(self._db, self._settings).require_post_free(post.id)
         await self._db.delete(post)
         await self._db.flush()

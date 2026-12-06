@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import 'sponsored_card.dart';
 
 /// Deal chats for either persona (V5 §5.3.8, §5.4): one row per thread with
 /// the unread count; a tap opens [ThreadScreen].
@@ -80,7 +81,7 @@ class DealInboxList extends ConsumerWidget {
 }
 
 /// One deal chat: the masking notice before a contract, messages, offers
-/// (accept / decline / counter) and the composer.
+/// (accept / decline / counter), sponsored posts (WP-M6.4) and the composer.
 class ThreadScreen extends ConsumerStatefulWidget {
   const ThreadScreen({required this.threadId, super.key});
 
@@ -95,12 +96,38 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   final _rate = TextEditingController();
   bool _busy = false;
   String? _error;
+  // WP-M6.3: suggestions only fill the box; Send is the only way to send.
+  List<String>? _replies;
+  bool _suggesting = false;
 
   @override
   void dispose() {
     _body.dispose();
     _rate.dispose();
     super.dispose();
+  }
+
+  Future<void> _suggest() async {
+    setState(() {
+      _suggesting = true;
+      _error = null;
+    });
+    try {
+      final replies = await ref
+          .read(dealsRepositoryProvider)
+          .smartReplies(widget.threadId);
+      if (mounted) setState(() => _replies = replies);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _error = error.displayMessage);
+    } finally {
+      if (mounted) setState(() => _suggesting = false);
+    }
+  }
+
+  void _pick(String reply) {
+    _body
+      ..text = reply
+      ..selection = TextSelection.collapsed(offset: reply.length);
   }
 
   Future<void> _run(Future<void> Function(DealsRepository) action) async {
@@ -125,6 +152,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
       _run((repo) async {
         await repo.send(widget.threadId, text);
         _body.clear();
+        if (mounted) setState(() => _replies = null);
       }),
     );
   }
@@ -179,19 +207,77 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ),
             const SizedBox(height: EcomsbdSpacing.md),
             for (final message in data.messages)
-              _Bubble(
-                message: message,
-                busy: _busy,
-                onAnswer: (action) => unawaited(
-                  _run((repo) => repo.answerOffer(message.id, action)),
+              if (message.kind == 'SPONSORED' && message.sponsorship != null)
+                SponsoredCard(
+                  view: message.sponsorship!,
+                  busy: _busy,
+                  onAction: (action, body) => unawaited(
+                    _run(
+                      (repo) => repo.sponsorAction(
+                        message.sponsorship!.id,
+                        action,
+                        body: body,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                _Bubble(
+                  message: message,
+                  busy: _busy,
+                  onAnswer: (action) => unawaited(
+                    _run((repo) => repo.answerOffer(message.id, action)),
+                  ),
+                  onCounter: () => _offer(counterTo: message.id),
                 ),
-                onCounter: () => _offer(counterTo: message.id),
-              ),
             if (_error != null)
               Text(
                 _error!,
                 style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
               ),
+            if (data.smartReplies) ...<Widget>[
+              const SizedBox(height: EcomsbdSpacing.md),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const Key('smart-replies'),
+                  onPressed: _suggesting ? null : () => unawaited(_suggest()),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                  label: Text(
+                    context.tr(
+                      _suggesting
+                          ? 'growth.reply.loading'
+                          : 'growth.reply.suggest',
+                    ),
+                  ),
+                ),
+              ),
+              if (_replies != null && _replies!.isEmpty)
+                Text(
+                  context.tr('growth.reply.none'),
+                  style: EcomsbdType.caption,
+                ),
+              if (_replies?.isNotEmpty ?? false) ...<Widget>[
+                const SizedBox(height: 6),
+                for (final reply in _replies!)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: OutlinedButton(
+                      onPressed: () => _pick(reply),
+                      style: OutlinedButton.styleFrom(
+                        alignment: AlignmentDirectional.centerStart,
+                      ),
+                      child: Text(reply, textAlign: TextAlign.start),
+                    ),
+                  ),
+                Text(
+                  context.tr('growth.reply.hint'),
+                  style: EcomsbdType.caption.copyWith(
+                    color: EcomsbdColors.muted,
+                  ),
+                ),
+              ],
+            ],
             const SizedBox(height: EcomsbdSpacing.md),
             TextField(
               controller: _body,
@@ -233,6 +319,32 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 ),
               ],
             ),
+            if (data.sponsoredOffers) ...<Widget>[
+              const SizedBox(height: 8),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const Key('sponsored-offer'),
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(
+                          showSponsoredOfferSheet(
+                            context,
+                            onSend: (fee, days, brief) => _run(
+                              (repo) => repo.sponsoredOffer(
+                                widget.threadId,
+                                feePaisa: fee,
+                                postDueDays: days,
+                                brief: brief,
+                              ),
+                            ),
+                          ),
+                        ),
+                  icon: const Icon(Icons.campaign_outlined, size: 18),
+                  label: Text(context.tr('deal.sponsor.make')),
+                ),
+              ),
+            ],
           ],
         ),
         loading: () => const Center(child: CircularProgressIndicator()),

@@ -424,6 +424,7 @@ class ProfilePatch(BaseModel):
     audience_districts: list[str] | None = Field(default=None, max_length=70)
     languages: list[str] | None = Field(default=None, max_length=4)
     storefront_enabled: bool | None = None
+    leaderboard_opt_in: bool | None = None
 
 
 async def _profile_view(service: CreatorService, tenant_id: uuid.UUID) -> dict[str, Any]:

@@ -29,6 +29,7 @@ import app.integrations.models
 import app.integrations.sync_models
 import app.market.deal_models
 import app.market.models
+import app.market.sponsor_models
 import app.market_ledger.models
 import app.messaging.models
 import app.order_sources.models
@@ -36,6 +37,7 @@ import app.procurement.models
 import app.product_events.models
 import app.public_api.models
 import app.referrals.models
+import app.reviews.models
 import app.risk_providers.models
 import app.sms_providers.models
 import app.voice.models  # noqa: F401

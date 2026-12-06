@@ -8,6 +8,10 @@ Every reply has the same shape whatever the token: an unknown, expired, used
 or closed link differs only in ``status`` (``OPEN``, ``ANSWERED`` or
 ``UNAVAILABLE``), and an unknown token reads exactly like an expired one.
 Both routes are rate-limited per client address.
+
+WP-M6.3: an answered (confirmed) link whose order was delivered also carries
+``share``: up to three public deal cards of the shop's products in the order,
+when ``market_customer_share_enabled`` is on ("share & earn"); else ``null``.
 """
 
 from __future__ import annotations
@@ -52,6 +56,77 @@ def _blank(status: str) -> dict[str, Any]:
         "cod_amount_paisa": None,
         "phone_masked": None,
         "expires_at": None,
+        "share": None,
+    }
+
+
+#: WP-M6.3 "share & earn": deals shown to a customer after delivery.
+SHARE_DEALS = 3
+
+
+async def _share(db: DbSession, row: OrderConfirmation) -> dict[str, Any] | None:
+    """After delivery, the shop's live deals for the products in this order, so
+    the customer may become a creator (``market_customer_share_enabled``).
+
+    Only public deal cards (the same fields ecomsbd.com/deals shows); nothing
+    about the customer is stored or passed on: the customer signs up like
+    anyone else from the deal page.
+    """
+    from app.common.feature_flags import FeatureFlagService, FlagKey
+    from app.consignments.models import Consignment
+    from app.market.models import ListingStatus, MarketListing, MarketPublicListing
+
+    flags = FeatureFlagService(db)
+    if not (
+        await flags.is_enabled(FlagKey.MARKET_CUSTOMER_SHARE_ENABLED, tenant_id=row.tenant_id)
+        and await flags.is_enabled(FlagKey.MARKET_ENABLED, tenant_id=row.tenant_id)
+        and await flags.is_enabled(FlagKey.MARKET_PUBLIC_ENABLED)
+    ):
+        return None
+    delivered = await db.scalar(
+        sa.select(Consignment.id)
+        .where(
+            Consignment.order_id == row.order_id,
+            Consignment.delivered_at.is_not(None),
+            Consignment.status.in_(("DELIVERED", "PARTIAL_DELIVERED")),
+        )
+        .limit(1)
+    )
+    if delivered is None:
+        return None
+    products = sa.select(OrderItem.product_id).where(
+        OrderItem.order_id == row.order_id, OrderItem.product_id.is_not(None)
+    )
+    deals = (
+        await db.execute(
+            sa.select(
+                MarketPublicListing.slug,
+                MarketPublicListing.title_en,
+                MarketPublicListing.title_bn,
+                MarketPublicListing.per_delivered_paisa,
+            )
+            .join(MarketListing, MarketListing.id == MarketPublicListing.id)
+            .where(
+                MarketListing.tenant_id == row.tenant_id,
+                MarketListing.status == str(ListingStatus.ACTIVE),
+                MarketListing.product_id.in_(products),
+            )
+            .order_by(MarketPublicListing.per_delivered_paisa.desc(), MarketPublicListing.slug)
+            .limit(SHARE_DEALS)
+        )
+    ).all()
+    if not deals:
+        return None
+    return {
+        "deals": [
+            {
+                "slug": slug,
+                "title_en": title_en,
+                "title_bn": title_bn,
+                "per_delivered_paisa": int(per_delivered or 0),
+            }
+            for slug, title_en, title_bn, per_delivered in deals
+        ]
     }
 
 
@@ -83,7 +158,12 @@ async def _view(
     if row is None:
         return _blank("UNAVAILABLE")
     if link.used_at is not None:
-        return {**_blank("ANSWERED"), "result": link.result, "shop_name": await _shop_name(db, row)}
+        return {
+            **_blank("ANSWERED"),
+            "result": link.result,
+            "shop_name": await _shop_name(db, row),
+            "share": await _share(db, row) if link.result == "CONFIRM" else None,
+        }
     if row.confirmation_state is not ConfirmationState.SMS_LINK_SENT or link.expires_at <= now:
         return _blank("UNAVAILABLE")
     order = await db.get(Order, row.order_id)
@@ -110,6 +190,7 @@ async def _view(
         "cod_amount_paisa": row.cod_paisa_snapshot,
         "phone_masked": order.customer_phone_masked if order is not None else None,
         "expires_at": link.expires_at.isoformat(),
+        "share": None,
     }
 
 

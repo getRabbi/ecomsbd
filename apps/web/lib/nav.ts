@@ -98,6 +98,7 @@ export const STUDIO_NAV: NavGroup[] = [
       { href: '/studio/deals', labelKey: 'nav.studioDeals', icon: 'document', permission: 'market.view' },
       { href: '/studio/earnings', labelKey: 'nav.studioEarnings', icon: 'money', permission: 'market.view' },
       { href: '/studio/inbox', labelKey: 'nav.studioInbox', icon: 'inbox', permission: 'market.view' },
+      { href: '/studio/level', labelKey: 'nav.studioLevel', icon: 'insights', permission: 'market.view' },
       { href: '/studio/profile', labelKey: 'nav.studioProfile', icon: 'user', permission: 'market.view' },
     ],
   },

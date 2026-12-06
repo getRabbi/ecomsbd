@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Client, EcomsbdError, ReplayGuard, sign, verifyWebhook } from './ecomsbd.mjs';
+import { Client, EVENT_TYPES, EcomsbdError, ReplayGuard, sign, verifyWebhook } from './ecomsbd.mjs';
 
 function fakeFetch(status, body, headers = {}) {
   const calls = [];
@@ -53,4 +53,12 @@ test('webhook verification rejects tampering and replays', () => {
 
 test('a non-ecomsbd key is refused before any request', () => {
   assert.throws(() => new Client({ apiKey: 'sk_other', baseUrl: 'https://x.test' }));
+});
+
+test('the event types are a fixed list, market topics included', () => {
+  assert.ok(Object.isFrozen(EVENT_TYPES));
+  assert.equal(new Set(EVENT_TYPES).size, EVENT_TYPES.length);
+  for (const type of ['order.delivered', 'market.commission.earned', 'webhook.test']) {
+    assert.ok(EVENT_TYPES.includes(type), type);
+  }
 });

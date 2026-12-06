@@ -175,7 +175,88 @@ FeedDeal get _deal => FeedDeal.fromJson(
   (_feed['items']! as List<dynamic>).first as Map<String, dynamic>,
 );
 
+Map<String, dynamic> _sponsored(
+  String id,
+  String state, {
+  required String side,
+  int changeRequests = 0,
+}) => <String, dynamic>{
+  'id': 'msg-$id',
+  'kind': 'SPONSORED',
+  'from': 'SELLER',
+  'mine': side == 'SELLER',
+  'body': 'SPONSORED 50000',
+  'offer_state': state == 'OFFERED' ? 'OPEN' : 'ACCEPTED',
+  'sponsorship': <String, dynamic>{
+    'id': id,
+    'state': state,
+    'side': side,
+    'fee_paisa': 50000,
+    'platform_fee_paisa': side == 'SELLER' ? 10000 : null,
+    'seller_cost_paisa': side == 'SELLER' ? 60000 : null,
+    'tds_paisa': 0,
+    'creator_net_paisa': 50000,
+    'brief': 'Show the panjabi on Eid, with the price in the caption',
+    'brief_masked': false,
+    'post_due_days': 7,
+    'offer_expires_at': '2026-12-20T10:00:00Z',
+    'post_due_at': state == 'OFFERED' ? null : '2026-12-13T10:00:00Z',
+    'review_due_at': state == 'POST_SUBMITTED' ? '2026-12-09T10:00:00Z' : null,
+    'post': state == 'POST_SUBMITTED'
+        ? <String, dynamic>{
+            'id': 'post-1',
+            'url': 'https://facebook.com/rimastyles/posts/1',
+            'platform': 'FACEBOOK_PAGE',
+          }
+        : null,
+    'change_requests': changeRequests,
+    'change_note': null,
+  },
+};
+
+Map<String, dynamic> _threadPage(
+  List<Map<String, dynamic>> items, {
+  bool sponsoredOffers = false,
+}) => <String, dynamic>{
+  'thread': <String, dynamic>{
+    'id': 'thread-1',
+    'listing': _listing,
+    'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+    'unread': 0,
+  },
+  'masking': false,
+  'sponsored_offers': sponsoredOffers,
+  'mask_notice': <String, dynamic>{'en': 'n', 'bn': 'n'},
+  'items': items,
+};
+
 void main() {
+  test('WP-M6.4: each side gets only its own sponsored steps', () {
+    Sponsorship view(String state, String side, [int changes = 0]) =>
+        DealMessage.fromJson(
+          _sponsored('s', state, side: side, changeRequests: changes),
+        ).sponsorship!;
+    expect(sponsorActions(view('OFFERED', 'CREATOR')), <String>[
+      'accept',
+      'decline',
+    ]);
+    expect(sponsorActions(view('OFFERED', 'SELLER')), <String>['withdraw']);
+    expect(sponsorActions(view('FUNDED', 'CREATOR')), <String>[
+      'post',
+      'cancel',
+    ]);
+    expect(sponsorActions(view('POST_SUBMITTED', 'SELLER')), <String>[
+      'approve',
+      'changes',
+    ]);
+    expect(
+      sponsorActions(view('POST_SUBMITTED', 'SELLER', sponsorMaxChanges)),
+      <String>['approve'],
+    );
+    expect(sponsorActions(view('RELEASED', 'CREATOR')), isEmpty);
+    expect(view('OFFERED', 'CREATOR').sellerCostPaisa, isNull);
+  });
+
   test('rates and offers read the way people type them', () {
     expect(
       rateLabel(const <String, dynamic>{'basis': 'PERCENT', 'rate_bps': 1250}),
@@ -348,9 +429,202 @@ void main() {
           hasLength(1),
         );
       });
+
+      testWidgets(
+        'WP-M6.3: a suggested reply fills the box and sends nothing',
+        (tester) async {
+          const replies = <String>[
+            'Ji, 12% possible. Sample lagbe?',
+            'Thanks! Ami deal ta review kore janacchi, ektu somoy din please.',
+            'Kobe theke post korte parben?',
+          ];
+          final auth = await _pump(
+            tester,
+            const ThreadScreen(threadId: 'thread-1'),
+            locale: locale,
+            routes: (auth) {
+              auth.adapter
+                ..onJson(
+                  'GET',
+                  '/market/threads/thread-1/messages',
+                  <String, dynamic>{
+                    'thread': <String, dynamic>{
+                      'id': 'thread-1',
+                      'listing': _listing,
+                      'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+                      'unread': 0,
+                    },
+                    'masking': true,
+                    'smart_replies': true,
+                    'mask_notice': <String, dynamic>{'en': 'n', 'bn': 'n'},
+                    'items': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 'm1',
+                        'kind': 'TEXT',
+                        'from': 'SELLER',
+                        'mine': false,
+                        'body': 'Rate ta ki 12% kora jabe?',
+                        'body_masked': false,
+                      },
+                    ],
+                  },
+                )
+                ..onJson(
+                  'POST',
+                  '/market/threads/thread-1/smart-replies',
+                  <String, dynamic>{'replies': replies},
+                );
+            },
+          );
+          expect(tester.takeException(), isNull);
+          final suggest = find.byKey(const Key('smart-replies'));
+          await tester.ensureVisible(suggest);
+          await tester.tap(suggest);
+          await settle(
+            tester,
+            frames: 6,
+            step: const Duration(milliseconds: 50),
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            auth.adapter.to('POST', '/market/threads/thread-1/smart-replies'),
+            hasLength(1),
+          );
+          final second = find.text(replies[1]);
+          await tester.ensureVisible(second);
+          await tester.tap(second);
+          await tester.pump();
+          final box = tester.widget<TextField>(
+            find.byWidgetPredicate(
+              (w) => w is TextField && w.controller?.text == replies[1],
+            ),
+          );
+          expect(box.controller!.text, replies[1]);
+          // Picking never sends: only the Send button does.
+          expect(
+            auth.adapter.to('POST', '/market/threads/thread-1/messages'),
+            isEmpty,
+          );
+        },
+      );
+
+      testWidgets('WP-M6.4: a creator accepts a sponsored offer and posts', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const ThreadScreen(threadId: 'thread-1'),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter
+              ..onJson(
+                'GET',
+                '/market/threads/thread-1/messages',
+                _threadPage(<Map<String, dynamic>>[
+                  _sponsored('s1', 'OFFERED', side: 'CREATOR'),
+                  _sponsored('s2', 'FUNDED', side: 'CREATOR'),
+                ]),
+              )
+              ..onJson(
+                'POST',
+                '/market/sponsorships/s1/accept',
+                <String, dynamic>{'id': 's1'},
+              )
+              ..onJson(
+                'POST',
+                '/market/sponsorships/s2/post',
+                <String, dynamic>{'id': 's2'},
+              );
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('sponsor-approve')), findsNothing);
+        expect(find.byKey(const Key('sponsored-offer')), findsNothing);
+        final accept = find.byKey(const Key('sponsor-accept'));
+        await tester.ensureVisible(accept);
+        await tester.tap(accept);
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/market/sponsorships/s1/accept'),
+          hasLength(1),
+        );
+        final url = find.byKey(const Key('sponsor-post-url'));
+        await tester.ensureVisible(url);
+        await tester.enterText(url, 'facebook.com/rimastyles/posts/7');
+        await tester.pump();
+        final post = find.byKey(const Key('sponsor-post'));
+        await tester.ensureVisible(post);
+        await tester.tap(post);
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        final sent = auth.adapter.to('POST', '/market/sponsorships/s2/post');
+        expect(sent, hasLength(1));
+        expect(sent.single.jsonBody['url'], 'facebook.com/rimastyles/posts/7');
+        expect(sent.single.jsonBody['platform'], 'FACEBOOK_PAGE');
+        expect(tester.takeException(), isNull);
+      });
     });
 
     group('seller (${locale.name})', () {
+      testWidgets('WP-M6.4: the seller approves a post and offers another', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const ThreadScreen(threadId: 'thread-1'),
+          locale: locale,
+          kind: 'SELLER',
+          routes: (auth) {
+            auth.adapter
+              ..onJson(
+                'GET',
+                '/market/threads/thread-1/messages',
+                _threadPage(<Map<String, dynamic>>[
+                  _sponsored('s3', 'POST_SUBMITTED', side: 'SELLER'),
+                ], sponsoredOffers: true),
+              )
+              ..onJson(
+                'POST',
+                '/market/sponsorships/s3/approve',
+                <String, dynamic>{'id': 's3'},
+              )
+              ..onJson(
+                'POST',
+                '/market/threads/thread-1/sponsored-offers',
+                <String, dynamic>{'id': 'msg-s4'},
+              );
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('৳600'), findsOneWidget);
+        final approve = find.byKey(const Key('sponsor-approve'));
+        await tester.ensureVisible(approve);
+        await tester.tap(approve);
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/market/sponsorships/s3/approve'),
+          hasLength(1),
+        );
+        final open = find.byKey(const Key('sponsored-offer'));
+        await tester.ensureVisible(open);
+        await tester.tap(open);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        await tester.enterText(find.byKey(const Key('sponsor-fee')), '500');
+        await tester.enterText(
+          find.byKey(const Key('sponsor-brief')),
+          'Show the panjabi on Eid',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('sponsor-send')));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        final offered = auth.adapter.to(
+          'POST',
+          '/market/threads/thread-1/sponsored-offers',
+        );
+        expect(offered, hasLength(1));
+        expect(offered.single.jsonBody['fee_paisa'], 50000);
+        expect(offered.single.jsonBody['post_due_days'], 7);
+        expect(tester.takeException(), isNull);
+      });
       testWidgets('contracts fit 360×800', (tester) async {
         await _pump(
           tester,

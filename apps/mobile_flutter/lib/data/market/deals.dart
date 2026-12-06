@@ -248,17 +248,24 @@ class DealMessage {
     this.body,
     this.offerTerms,
     this.offerState,
+    this.sponsorship,
   });
 
-  factory DealMessage.fromJson(Map<String, dynamic> json) => DealMessage(
-    id: json['id'] as String,
-    kind: json['kind'] as String? ?? 'TEXT',
-    from: json['from'] as String? ?? 'SYSTEM',
-    mine: json['mine'] as bool? ?? false,
-    body: json['body'] as String?,
-    offerTerms: json['offer_terms'] as Map<String, dynamic>?,
-    offerState: json['offer_state'] as String?,
-  );
+  factory DealMessage.fromJson(Map<String, dynamic> json) {
+    final sponsorship = json['sponsorship'] as Map<String, dynamic>?;
+    return DealMessage(
+      id: json['id'] as String,
+      kind: json['kind'] as String? ?? 'TEXT',
+      from: json['from'] as String? ?? 'SYSTEM',
+      mine: json['mine'] as bool? ?? false,
+      body: json['body'] as String?,
+      offerTerms: json['offer_terms'] as Map<String, dynamic>?,
+      offerState: json['offer_state'] as String?,
+      sponsorship: sponsorship == null
+          ? null
+          : Sponsorship.fromJson(sponsorship),
+    );
+  }
 
   final String id;
   final String kind;
@@ -268,7 +275,86 @@ class DealMessage {
   final Map<String, dynamic>? offerTerms;
   final String? offerState;
 
+  /// WP-M6.4: set on SPONSORED messages.
+  final Sponsorship? sponsorship;
+
   bool get openOffer => kind == 'OFFER' && offerState == 'OPEN';
+}
+
+/// A sponsored post (WP-M6.4, ESCROW): a flat fee the seller reserved for one
+/// post of the creator. Only the seller's view carries the platform fee.
+@immutable
+class Sponsorship {
+  const Sponsorship({
+    required this.id,
+    required this.state,
+    required this.side,
+    required this.feePaisa,
+    required this.creatorNetPaisa,
+    required this.brief,
+    required this.changeRequests,
+    this.sellerCostPaisa,
+    this.offerExpiresAt,
+    this.postDueAt,
+    this.reviewDueAt,
+    this.postUrl,
+    this.changeNote,
+  });
+
+  factory Sponsorship.fromJson(Map<String, dynamic> json) => Sponsorship(
+    id: json['id'] as String,
+    state: json['state'] as String? ?? 'CLOSED',
+    side: json['side'] as String? ?? 'CREATOR',
+    feePaisa: (json['fee_paisa'] as num?)?.toInt() ?? 0,
+    creatorNetPaisa: (json['creator_net_paisa'] as num?)?.toInt() ?? 0,
+    sellerCostPaisa: (json['seller_cost_paisa'] as num?)?.toInt(),
+    brief: json['brief'] as String? ?? '',
+    changeRequests: (json['change_requests'] as num?)?.toInt() ?? 0,
+    offerExpiresAt: DateTime.tryParse(
+      json['offer_expires_at'] as String? ?? '',
+    ),
+    postDueAt: DateTime.tryParse(json['post_due_at'] as String? ?? ''),
+    reviewDueAt: DateTime.tryParse(json['review_due_at'] as String? ?? ''),
+    postUrl: (json['post'] as Map<String, dynamic>?)?['url'] as String?,
+    changeNote: json['change_note'] as String?,
+  );
+
+  final String id;
+  final String state;
+  final String side;
+  final int feePaisa;
+  final int creatorNetPaisa;
+  final int? sellerCostPaisa;
+  final String brief;
+  final int changeRequests;
+  final DateTime? offerExpiresAt;
+  final DateTime? postDueAt;
+  final DateTime? reviewDueAt;
+  final String? postUrl;
+  final String? changeNote;
+
+  bool get seller => side == 'SELLER';
+}
+
+/// The seller asks for changes at most this often, then approves or disputes.
+const int sponsorMaxChanges = 2;
+
+/// What this side may do now (the API refuses everything else); the same
+/// rules as the web's `sponsorActions`.
+List<String> sponsorActions(Sponsorship view) {
+  switch (view.state) {
+    case 'OFFERED':
+      return view.seller ? <String>['withdraw'] : <String>['accept', 'decline'];
+    case 'FUNDED':
+      return view.seller ? const <String>[] : <String>['post', 'cancel'];
+    case 'POST_SUBMITTED':
+      if (!view.seller) return const <String>[];
+      return view.changeRequests < sponsorMaxChanges
+          ? <String>['approve', 'changes']
+          : <String>['approve'];
+    default:
+      return const <String>[];
+  }
 }
 
 @immutable
@@ -278,6 +364,8 @@ class ThreadPage {
     required this.masking,
     required this.notice,
     required this.messages,
+    this.smartReplies = false,
+    this.sponsoredOffers = false,
   });
 
   factory ThreadPage.fromJson(Map<String, dynamic> json) {
@@ -285,6 +373,8 @@ class ThreadPage {
     return ThreadPage(
       thread: ThreadSummary.fromJson(json['thread'] as Map<String, dynamic>),
       masking: json['masking'] as bool? ?? false,
+      smartReplies: json['smart_replies'] as bool? ?? false,
+      sponsoredOffers: json['sponsored_offers'] as bool? ?? false,
       notice: <String, String>{
         'en': notice?['en'] as String? ?? '',
         'bn': notice?['bn'] as String? ?? '',
@@ -299,6 +389,12 @@ class ThreadPage {
   final bool masking;
   final Map<String, String> notice;
   final List<DealMessage> messages;
+
+  /// WP-M6.3: "Suggest replies" is offered (flag on, allowed to send).
+  final bool smartReplies;
+
+  /// WP-M6.4: the seller may offer a sponsored post (ESCROW + market.money).
+  final bool sponsoredOffers;
 }
 
 /// Where the creator stands on one deal (`/market/listings/{id}/me`).
@@ -439,11 +535,50 @@ class DealsRepository {
     );
   }
 
+  /// WP-M6.3: three replies to pick from; empty = write your own. Never sends.
+  Future<List<String>> smartReplies(String threadId) async {
+    final json = await _api.post(
+      '/market/threads/$threadId/smart-replies',
+      body: const <String, dynamic>{},
+    );
+    return <String>[
+      for (final reply
+          in (json['replies'] as List<dynamic>? ?? const <dynamic>[]))
+        if (reply is String && reply.trim().isNotEmpty) reply,
+    ];
+  }
+
   Future<void> offer(String threadId, Map<String, dynamic> terms) async {
     await _api.post(
       '/market/threads/$threadId/offers',
       body: <String, dynamic>{'terms': terms},
     );
+  }
+
+  /// WP-M6.4: reserves the fee + platform fee from the seller's wallet now.
+  Future<void> sponsoredOffer(
+    String threadId, {
+    required int feePaisa,
+    required int postDueDays,
+    required String brief,
+  }) async {
+    await _api.post(
+      '/market/threads/$threadId/sponsored-offers',
+      body: <String, dynamic>{
+        'fee_paisa': feePaisa,
+        'post_due_days': postDueDays,
+        'brief': brief,
+      },
+    );
+  }
+
+  Future<void> sponsorAction(
+    String sponsorshipId,
+    String action, {
+    Map<String, dynamic>? body,
+  }) async {
+    final path = action == 'changes' ? 'request-changes' : action;
+    await _api.post('/market/sponsorships/$sponsorshipId/$path', body: body);
   }
 
   Future<void> answerOffer(

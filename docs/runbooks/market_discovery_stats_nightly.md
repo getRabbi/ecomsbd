@@ -7,6 +7,13 @@ sales samples for the `sales` head, and the exposure Gini for listings and
 creators (stored on the global stats row `exposure`). Keyset chunks of 5,000,
 one short session per chunk, within the job budget.
 
+WP-M6.3: the same run settles creator referrals (`market_referrals`): a
+PENDING referral whose referred creator has a commission past its hold
+(RELEASABLE or later) becomes REWARDED with a 30-day `reward_until` (× 1.05 on
+the referrer's recommended-creator score); PENDING older than 180 days becomes
+VOID `EXPIRED`. The report's `referrals` gives `{rewarded, expired}`. No money
+moves (the reward is visibility only).
+
 ## Detection
 - Worker log `discovery stats` once a night.
 - ERROR `discovery exposure Gini above 0.7` (Sentry): exposure is
@@ -19,7 +26,9 @@ one short session per chunk, within the job budget.
   impressions (`live_impressions` in `mkt:f:l:{id}`).
 
 ## Flag
-None.
+None. (A referral exists only through creator sign-up, `market_creator_signup_enabled`.
+To stop boosts at once: `UPDATE market_referrals SET reward_until = now() WHERE state = 'REWARDED'`;
+the recommendations stop boosting on the next request.)
 
 ## Recovery
 Run by hand in a worker shell:

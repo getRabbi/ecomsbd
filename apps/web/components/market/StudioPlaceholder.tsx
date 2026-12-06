@@ -11,6 +11,7 @@ const TITLES: Record<StudioSection, StringKey> = {
   deals: 'nav.studioDeals',
   earnings: 'nav.studioEarnings',
   inbox: 'nav.studioInbox',
+  level: 'nav.studioLevel',
   profile: 'nav.studioProfile',
 };
 

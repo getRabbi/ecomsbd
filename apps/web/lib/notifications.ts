@@ -85,6 +85,8 @@ const WEB_ROUTES: Record<string, string> = {
   market_studio_feed: '/studio',
   market_seller_inbox: '/creators/inbox',
   market_studio_inbox: '/studio/inbox',
+  // V5 WP-M6.1: a level up → the Studio's level page.
+  market_studio_level: '/studio/level',
 };
 
 /** Targets whose id opens one record rather than the list. */

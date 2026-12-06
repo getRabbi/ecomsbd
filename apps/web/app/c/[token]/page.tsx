@@ -9,6 +9,8 @@ import {
   formatCod,
   isToken,
   itemLine,
+  shareDealUrl,
+  shareTitle,
   type ConfirmKey,
   type ConfirmLocale,
   type LinkView,
@@ -75,6 +77,23 @@ export default function ConfirmLinkPage({ params }: { params: Promise<{ token: s
           <p>{t(closedMessage(view))}</p>
         </div>
       ) : null}
+      {view?.share && view.share.deals.length > 0 ? (
+        <section className="card" style={{ padding: 16, marginTop: 16 }} aria-label={t('cl.share.title')}>
+          <h2 style={{ fontSize: 18, margin: '0 0 8px' }}>{t('cl.share.title')}</h2>
+          <p style={{ margin: '0 0 12px' }}>{t('cl.share.body', { shop: view.shop_name ?? 'ecomsbd' })}</p>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+            {view.share.deals.map((deal) => (
+              <li key={deal.slug} style={{ display: 'grid', gap: 4 }}>
+                <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{shareTitle(deal, locale)}</span>
+                <span>{t('cl.share.per', { amount: formatCod(deal.per_delivered_paisa) })}</span>
+                <a className="btn btn--block" href={shareDealUrl(deal.slug, locale)} rel="noopener noreferrer">
+                  {t('cl.share.cta')}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {view !== null && view.status === 'OPEN' ? (
         <section className="card" style={{ padding: 16 }}>
           {view.shop_name ? (
@@ -140,6 +159,7 @@ const UNAVAILABLE: LinkView = {
   cod_amount_paisa: null,
   phone_masked: null,
   expires_at: null,
+  share: null,
 };
 
 function failure(error: unknown): ConfirmKey {

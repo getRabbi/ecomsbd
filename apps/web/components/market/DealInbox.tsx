@@ -3,6 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
+import { SponsoredCard, SponsoredOfferForm } from '@/components/market/SponsoredCard';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -21,7 +22,8 @@ import { useApi } from '@/lib/useApi';
  * Deal chat for both personas (V5 §5.3.8, §5.4): threads on the left, the
  * chosen one on the right (`?thread=`). Before a contract the API masks contact
  * details on write and says so; offers carry terms the other side accepts,
- * declines or counters. Realtime refreshes arrive through the MARKET topic.
+ * declines or counters; a sponsored post (WP-M6.4, ESCROW) is its own card.
+ * Realtime refreshes arrive through the MARKET topic.
  */
 export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' }) {
   const { t, locale } = useSession();
@@ -75,6 +77,22 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
   const [rate, setRate] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // WP-M6.3: suggestions only fill the box; nothing is sent until Send.
+  const [replies, setReplies] = useState<string[] | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+
+  async function suggest() {
+    setSuggesting(true);
+    setError(null);
+    try {
+      const answer = await api.post<{ replies: string[] }>(`/market/threads/${threadId}/smart-replies`, {});
+      setReplies(answer.replies);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setSuggesting(false);
+    }
+  }
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -96,6 +114,7 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
     void run(async () => {
       await api.post(`/market/threads/${threadId}/messages`, { body: body.trim() });
       setBody('');
+      setReplies(null);
     });
   }
 
@@ -125,6 +144,28 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
           <Message key={message.id} message={message} busy={busy} onAct={run} onCounter={() => offer(message.id)} canCounter={!!percentOffer(rate)} />
         ))}
       </ol>
+      {data?.smart_replies ? (
+        <div style={{ display: 'grid', gap: 6, marginTop: 12 }}>
+          <div>
+            <button type="button" className="btn btn--sm" disabled={suggesting} onClick={() => void suggest()}>
+              {suggesting ? t('growth.reply.loading') : t('growth.reply.suggest')}
+            </button>
+          </div>
+          {replies && replies.length === 0 ? <p className="card__hint">{t('growth.reply.none')}</p> : null}
+          {replies?.length ? (
+            <>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {replies.map((reply) => (
+                  <button key={reply} type="button" className="btn btn--sm btn--ghost" onClick={() => setBody(reply)} style={{ textAlign: 'start', whiteSpace: 'normal' }}>
+                    {reply}
+                  </button>
+                ))}
+              </div>
+              <p className="card__hint">{t('growth.reply.hint')}</p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       <form onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <input
           className="input"
@@ -153,6 +194,7 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
           {t('deal.inbox.makeOffer')}
         </button>
       </div>
+      {data?.sponsored_offers ? <SponsoredOfferForm threadId={threadId} busy={busy} onAct={run} /> : null}
     </Card>
   );
 }
@@ -180,6 +222,13 @@ function Message({
     text = t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms) });
   }
   const open = message.kind === 'OFFER' && message.offer_state === 'OPEN';
+  if (message.kind === 'SPONSORED' && message.sponsorship) {
+    return (
+      <li style={{ justifySelf: align, maxWidth: '85%' }}>
+        <SponsoredCard view={message.sponsorship} busy={busy} onAct={onAct} />
+      </li>
+    );
+  }
   return (
     <li style={{ justifySelf: align, maxWidth: '85%' }}>
       <div className={message.from === 'SYSTEM' ? 'card__hint' : 'chip'} style={{ whiteSpace: 'pre-wrap' }}>

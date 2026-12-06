@@ -593,4 +593,5 @@ async def weekly_summary(
         ranking_note=summary.ranking_note,
         courier_note=summary.courier_note,
         alerts=[_alert(alert) for alert in summary.alerts],
+        creators=summary.creators,
     )

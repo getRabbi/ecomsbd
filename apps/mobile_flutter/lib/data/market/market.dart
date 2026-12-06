@@ -367,10 +367,18 @@ class MarketRepository {
       );
 
   // creator
-  Future<String> createCreatorWorkspace(String displayName) async {
+  /// [referrerHandle]: WP-M6.3 "invited by" (`@` and case ignored; blank = none).
+  Future<String> createCreatorWorkspace(
+    String displayName, {
+    String? referrerHandle,
+  }) async {
+    final ref = (referrerHandle ?? '').trim().replaceFirst('@', '');
     final json = await _api.post(
       '/creators',
-      body: <String, dynamic>{'display_name': displayName},
+      body: <String, dynamic>{
+        'display_name': displayName,
+        if (ref.isNotEmpty) 'referrer_handle': ref.toLowerCase(),
+      },
     );
     return json['tenant_id'] as String;
   }

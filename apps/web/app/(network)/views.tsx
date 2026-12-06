@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { studioHref } from '@/lib/market-growth';
 import { publicGet } from '@/lib/network-api';
 import {
   APP,
@@ -462,14 +463,15 @@ export function earnMetadata(locale: NetLocale): Metadata {
   };
 }
 
-export function EarnView({ locale }: { locale: NetLocale }) {
+export function EarnView({ locale, refCode }: { locale: NetLocale; refCode?: string | null }) {
   const c = copy[locale];
   return (
     <Shell locale={locale} path="/earn">
       <section className={styles.hero}>
         <h1>{c.earnTitle}</h1>
         <p className={styles.sub}>{c.earnSub}</p>
-        <a className={styles.button} href={`${APP}/studio`}>
+        {/* WP-M6.3: a creator's invite link (`?ref=<handle>`) travels to the Studio. */}
+        <a className={styles.button} href={studioHref(APP, refCode)}>
           {c.earnCta}
         </a>{' '}
         <Link className={styles.ghost} href={localPath('/deals', locale)}>

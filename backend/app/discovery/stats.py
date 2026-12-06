@@ -14,7 +14,14 @@ Writes ``discovery_entity_stats`` from source rows, every query bounded:
 
 Then it writes the ``sales`` head's samples for contracts that reached 30
 days (label = delivered orders, ``exposure_days`` = days active) and rebuilds
-the feature records the feeds read. Levels and badges are WP-M6.1.
+the feature records the feeds read.
+
+WP-M6.1 trust (:mod:`app.reviews.nightly`) runs in the same session: due
+reviews revealed, Bayesian ratings, creator levels (+ history and the
+``market.creator.level_changed`` event), seller badges and this month's
+opt-in leaderboard. Its numbers are merged into the CREATOR and SELLER rows
+and the ``leaderboard:<YYYY-MM>`` GLOBAL row; the projection rebuild at
+02:15 BDT copies them to the public pages.
 """
 
 from __future__ import annotations
@@ -325,6 +332,43 @@ async def _seller_stats(db: AsyncSession, sellers: set[uuid.UUID]) -> dict[str, 
     return out
 
 
+async def _trust(
+    db: AsyncSession,
+    now: datetime,
+    sellers: set[uuid.UUID],
+    seller_rows: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """WP-M6.1: reviews, ratings, levels, badges and the leaderboard, as
+    ``{"CREATOR": {...}, "SELLER": {...}, "board": {...}, ...}``."""
+    from app.creators.models import CreatorLevelHistory
+    from app.reviews import nightly
+
+    revealed = await nightly.reveal_due(db, now)
+    rated = await nightly.ratings(db, now)
+    before = int(await db.scalar(sa.select(sa.func.count()).select_from(CreatorLevelHistory)) or 0)
+    levels = await nightly.creator_levels(db, now)
+    after = int(await db.scalar(sa.select(sa.func.count()).select_from(CreatorLevelHistory)) or 0)
+    board, ranks = await nightly.leaderboard(db, now)
+    creators: dict[str, dict[str, Any]] = {}
+    for key in set(levels) | set(rated["CREATOR"]):
+        creators[key] = {
+            **levels.get(key, {}),
+            **rated["CREATOR"].get(key, {}),
+            "leaderboard": ranks.get(key),
+        }
+    rated_sellers = {uuid.UUID(key) for key in rated["SELLER"]}
+    trust = await nightly.seller_trust(db, sellers | rated_sellers, seller_rows, now)
+    for key, values in rated["SELLER"].items():
+        trust.setdefault(key, {}).update(values)
+    return {
+        "CREATOR": creators,
+        "SELLER": trust,
+        "board": board,
+        "levels_changed": after - before,
+        "revealed": revealed,
+    }
+
+
 async def _sales_samples(
     db: AsyncSession,
     contracts: Sequence[tuple[Any, ...]],
@@ -491,9 +535,13 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
         if budget.exhausted():
             return {**report, **budget.report()}
 
-        sellers = {row[1] for row in live}
-        report["sellers"] = await upsert_stats(db, "SELLER", await _seller_stats(db, sellers))
-        creators = set(creator_exposure) | set(creator_delivered)
+        sellers = {row[1] for row in live} | {row[3] for row in contracts}
+        seller_rows = await _seller_stats(db, sellers)
+        trust = await _trust(db, now, sellers, seller_rows)
+        for seller, values in trust["SELLER"].items():
+            seller_rows.setdefault(seller, {"delivered_lb": None}).update(values)
+        report["sellers"] = await upsert_stats(db, "SELLER", seller_rows)
+        creators = set(creator_exposure) | set(creator_delivered) | set(trust["CREATOR"])
         report["creators"] = await upsert_stats(
             db,
             "CREATOR",
@@ -501,10 +549,20 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
                 creator: {
                     "delivered": creator_delivered.get(creator, 0),
                     "exposure_30d": round(creator_exposure.get(creator, 0.0), 3),
+                    **trust["CREATOR"].get(creator, {}),
                 }
                 for creator in creators
             },
         )
+        report["leaderboard"] = await upsert_stats(
+            db, "GLOBAL", {f"leaderboard:{trust['board']['month']}": trust["board"]}
+        )
+        report["levels_changed"] = trust["levels_changed"]
+        report["reviews_revealed"] = trust["revealed"]
+        # WP-M6.3: referral boosts follow the same night's commission states.
+        from app.creators.referrals import qualify_referrals
+
+        report["referrals"] = await qualify_referrals(db, now)
         listing_gini = gini([float(row["impressions_30d"]) for row in listing_rows.values()])
         started_30d: dict[str, int] = defaultdict(int)
         for _contract, creator, _listing, _seller, started, _ended in contracts:

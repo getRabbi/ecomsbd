@@ -26,6 +26,10 @@ class BecomeCreatorScreen extends ConsumerStatefulWidget {
 
 class _BecomeCreatorScreenState extends ConsumerState<BecomeCreatorScreen> {
   final TextEditingController _name = TextEditingController();
+
+  /// WP-M6.3: the handle of the creator who invited this person (optional;
+  /// a handle that does not resolve is ignored by the API).
+  final TextEditingController _invitedBy = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -38,6 +42,7 @@ class _BecomeCreatorScreenState extends ConsumerState<BecomeCreatorScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _invitedBy.dispose();
     super.dispose();
   }
 
@@ -56,7 +61,10 @@ class _BecomeCreatorScreenState extends ConsumerState<BecomeCreatorScreen> {
           ? existing.first.id
           : await ref
                 .read(marketRepositoryProvider)
-                .createCreatorWorkspace(_name.text.trim());
+                .createCreatorWorkspace(
+                  _name.text.trim(),
+                  referrerHandle: _invitedBy.text,
+                );
       await ref.read(authControllerProvider.notifier).selectShop(tenantId);
       if (mounted) Navigator.of(context).pop();
     } on ApiError catch (error) {
@@ -93,6 +101,11 @@ class _BecomeCreatorScreenState extends ConsumerState<BecomeCreatorScreen> {
                   label: context.tr('mkt.become.name'),
                   controller: _name,
                   onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 8),
+                LabelledField(
+                  label: context.tr('growth.ref.invitedBy'),
+                  controller: _invitedBy,
                 ),
                 if (_error != null) ...<Widget>[
                   const SizedBox(height: 8),

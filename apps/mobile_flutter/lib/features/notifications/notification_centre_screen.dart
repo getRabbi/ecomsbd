@@ -530,6 +530,8 @@ class WeeklySummarySheet extends StatelessWidget {
               note: payload['courier_note'] as String?,
               isRate: true,
             ),
+            if (payload['creators'] case final Map<String, dynamic> creators)
+              _CreatorWeek(creators: creators),
           ],
         ),
       ),
@@ -539,6 +541,88 @@ class WeeklySummarySheet extends StatelessWidget {
   static String _money(Object? paisa) {
     if (paisa is! int) return '—';
     return Money(paisa).format();
+  }
+}
+
+/// V5 WP-M6.2: the week's creator ROI, shown only when creators brought,
+/// delivered or lost an order for the shop that week.
+class _CreatorWeek extends StatelessWidget {
+  const _CreatorWeek({required this.creators});
+
+  final Map<String, dynamic> creators;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = creators['top_creator'] as Map<String, dynamic>?;
+    final rows = <(String, String)>[
+      (
+        context.tr('week.creators.attributed'),
+        '${creators['attributed_orders'] ?? 0}',
+      ),
+      (
+        context.tr('week.creators.delivered'),
+        '${creators['delivered_orders'] ?? 0}',
+      ),
+      (
+        context.tr('week.creators.returned'),
+        '${creators['returned_orders'] ?? 0}',
+      ),
+      (
+        context.tr('week.creators.sales'),
+        WeeklySummarySheet._money(creators['sales_paisa']),
+      ),
+      (
+        context.tr('week.creators.cost'),
+        WeeklySummarySheet._money(creators['commission_cost_paisa']),
+      ),
+      (
+        context.tr('week.creators.costPerDelivered'),
+        WeeklySummarySheet._money(creators['cost_per_delivered_paisa']),
+      ),
+      (
+        context.tr('week.creators.adCostPerDelivered'),
+        WeeklySummarySheet._money(creators['ad_cost_per_delivered_paisa']),
+      ),
+      (
+        context.tr('week.creators.net'),
+        WeeklySummarySheet._money(creators['net_contribution_paisa']),
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const SizedBox(height: EcomsbdSpacing.sm),
+        Text(context.tr('week.creators'), style: EcomsbdType.sectionTitle),
+        const SizedBox(height: EcomsbdSpacing.xs),
+        for (final (label, value) in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: EcomsbdSpacing.xs),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    label,
+                    style: EcomsbdType.caption.copyWith(
+                      color: EcomsbdColors.muted,
+                    ),
+                  ),
+                ),
+                Text(value, style: EcomsbdType.money),
+              ],
+            ),
+          ),
+        if (top != null)
+          Text(
+            context.tr('week.creators.top', <String, Object?>{
+              'name': top['handle'] == null
+                  ? top['name']
+                  : '${top['name']} (@${top['handle']})',
+              'count': top['delivered'] ?? 0,
+            }),
+            style: EcomsbdType.body,
+          ),
+      ],
+    );
   }
 }
 

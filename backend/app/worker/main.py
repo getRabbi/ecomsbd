@@ -62,6 +62,7 @@ from app.integrations.jobs import (
     sync_inventories,
 )
 from app.market.jobs import market_projection_sync, market_retention_prune
+from app.market.sponsorships import market_sponsorships_due
 from app.market_ledger.escrow import market_ledger_recon
 from app.market_ledger.fees import market_fee_invoices_monthly
 from app.market_ledger.service import market_ledger_invariants
@@ -284,6 +285,9 @@ class WorkerSettings:
         cron(market_ledger_recon, hour={0}, minute=0),
         # V5 WP-M4.4: disputes past their 72 h response window go to mediation.
         cron(market_disputes_sla, minute={53}),
+        # V5 WP-M6.4: sponsored offers past 14 days, posts past due, posts the
+        # seller did not answer in 3 days (ESCROW money moves only).
+        cron(market_sponsorships_due, minute={9, 24, 39, 54}),
         # V5 Phase M5 (spec §8). Discovery jobs stop between chunks at
         # DISCOVERY_JOB_MAX_RSS_MB or 15 minutes, so their timeouts sit above that.
         # Redis buffer -> daily counters, interactions, samples: every 5 minutes.

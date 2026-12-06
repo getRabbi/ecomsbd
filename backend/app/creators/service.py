@@ -44,6 +44,8 @@ from app.entitlements.catalog import PlanCode
 from app.entitlements.models import Subscription, SubscriptionSource, SubscriptionStatus
 from app.market.taxonomy import get_taxonomy
 from app.orders.parser.districts import DISTRICTS
+from app.product_events.models import ProductEventName
+from app.product_events.service import ProductEventService
 from app.tenants.models import BusinessCategory, OnboardingStep, Tenant, TenantKind, TenantUser
 from app.tenants.roles import TenantRole
 
@@ -132,7 +134,9 @@ class CreatorService:
 
     # ------------------------------------------------------------ workspace ---
 
-    async def create_workspace(self, *, user_id: uuid.UUID, display_name: str) -> Tenant:
+    async def create_workspace(
+        self, *, user_id: uuid.UUID, display_name: str, referrer_handle: str | None = None
+    ) -> Tenant:
         name = " ".join(display_name.split())
         if not 2 <= len(name) <= 80:
             raise _invalid(
@@ -186,6 +190,17 @@ class CreatorService:
                 actor_id=user_id,
             )
             await self._db.flush()
+            # WP-M6.2: the creator funnel's first step.
+            await ProductEventService(self._db).record(
+                ProductEventName.CREATOR_CREATED, tenant_id=tenant.id, user_id=user_id
+            )
+        if referrer_handle:
+            # WP-M6.3: a link that does not resolve records nothing; sign-up goes on.
+            from app.creators.referrals import record_referral
+
+            await record_referral(
+                self._db, referrer_handle=referrer_handle, referred_tenant_id=tenant.id
+            )
         return tenant
 
     # -------------------------------------------------------------- profile ---
@@ -226,6 +241,8 @@ class CreatorService:
             row.languages = sorted(set(languages)) or ["bn"]
         if changes.get("storefront_enabled") is not None:
             row.storefront_enabled = bool(changes["storefront_enabled"])
+        if changes.get("leaderboard_opt_in") is not None:
+            row.leaderboard_opt_in = bool(changes["leaderboard_opt_in"])
         await self._db.flush()
         await self._maybe_complete(row)
         return row
@@ -477,3 +494,6 @@ class CreatorService:
         ):
             row.onboarding_completed_at = utc_now()
             await self._db.flush()
+            await ProductEventService(self._db).record(
+                ProductEventName.CREATOR_ONBOARDED, tenant_id=row.tenant_id
+            )
