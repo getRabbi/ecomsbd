@@ -1,0 +1,133 @@
+# V6 placement formats (spec §2.2). Data, not code: a format's platforms, pricing models,
+# proofs, default SLA and on-screen minimum live here. CPM is permitted only on the
+# platforms listed under `cpm_platforms` (and, at hire time, only where the platform's
+# manifest declares verified views and the creator's connection is live: ADR 0010).
+#
+# Platform codes: youtube, facebook_page, instagram, tiktok (API platforms) and
+# facebook_profile, facebook_group, whatsapp (no API: never CPM, spec H3).
+# Pricing models: FLAT, CPM, FLAT_PLUS_CPM, CPC, CPA, HYBRID (one model + CPA).
+schema: 1
+formats:
+  - code: MIDROLL_SEGMENT
+    name_en: Product segment inside a video
+    name_bn: ভিডিওর ভেতরে প্রোডাক্ট সেগমেন্ট
+    platforms: [youtube, facebook_page]
+    pricing: [FLAT, CPM, FLAT_PLUS_CPM, HYBRID]
+    cpm_platforms: [youtube, facebook_page]
+    proofs: [LIVE_LINK, SEGMENT_TIMESTAMPS, DISCLOSURE, SELLER_CONFIRM]
+    sla_days: 14
+    segment_seconds: [20, 90]
+    positions: [FIRST_THIRD, MIDDLE, END]
+  - code: DEDICATED_VIDEO
+    name_en: Dedicated video
+    name_bn: পুরো ভিডিও প্রোডাক্ট নিয়ে
+    platforms: [youtube, facebook_page, tiktok]
+    pricing: [FLAT, CPM, FLAT_PLUS_CPM]
+    cpm_platforms: [youtube, facebook_page, tiktok]
+    proofs: [LIVE_LINK, DISCLOSURE]
+    sla_days: 14
+  - code: SHORT_VIDEO
+    name_en: Reel / Short / TikTok
+    name_bn: রিল / শর্টস / টিকটক
+    platforms: [instagram, facebook_page, youtube, tiktok]
+    pricing: [FLAT, CPM, FLAT_PLUS_CPM]
+    cpm_platforms: [instagram, facebook_page, youtube, tiktok]
+    proofs: [LIVE_LINK]
+    sla_days: 7
+    segment_seconds: [15, 90]
+  - code: OVERLAY_LOWER_THIRD
+    name_en: Lower-third overlay bar
+    name_bn: নিচের দিকে ওভারলে বার
+    platforms: [youtube, facebook_page, instagram, tiktok, facebook_profile]
+    pricing: [FLAT, CPM]
+    cpm_platforms: [youtube, facebook_page, instagram, tiktok]
+    proofs: [TIMESTAMPS, SELLER_CONFIRM]
+    sla_days: 10
+    min_on_screen_seconds: 10
+  - code: OVERLAY_CORNER
+    name_en: Corner badge or logo
+    name_bn: কোণায় ব্যাজ বা লোগো
+    platforms: [youtube, facebook_page, instagram, tiktok, facebook_profile]
+    pricing: [FLAT, CPM]
+    cpm_platforms: [youtube, facebook_page, instagram, tiktok]
+    proofs: [TIMESTAMPS, SELLER_CONFIRM]
+    sla_days: 10
+    min_on_screen_seconds: 30
+  - code: OVERLAY_TOP_BANNER
+    name_en: Top banner strip
+    name_bn: ওপরের ব্যানার
+    platforms: [youtube, facebook_page, instagram, tiktok, facebook_profile]
+    pricing: [FLAT, CPM]
+    cpm_platforms: [youtube, facebook_page, instagram, tiktok]
+    proofs: [TIMESTAMPS, SELLER_CONFIRM]
+    sla_days: 10
+    min_on_screen_seconds: 10
+  - code: END_CARD
+    name_en: End card
+    name_bn: শেষে প্রোডাক্ট স্লেট
+    platforms: [youtube, facebook_page, instagram, tiktok, facebook_profile]
+    pricing: [FLAT]
+    cpm_platforms: []
+    proofs: [TIMESTAMPS]
+    sla_days: 7
+    segment_seconds: [5, 10]
+  - code: PINNED_LINK
+    name_en: Pinned link and code
+    name_bn: পিন করা লিংক ও কোড
+    platforms: [youtube, facebook_page, instagram]
+    pricing: [CPC, CPA]
+    cpm_platforms: []
+    proofs: [LINK_PRESENT, TRACKED_CLICKS]
+    sla_days: 3
+  - code: STORY_SET
+    name_en: Story set (3–5 frames)
+    name_bn: স্টোরি সেট (৩–৫টি)
+    platforms: [facebook_page, instagram]
+    pricing: [FLAT, CPC]
+    cpm_platforms: []
+    proofs: [SCREENSHOTS, TRACKED_CLICKS]
+    sla_days: 3
+  - code: LIVE_SHOUTOUT
+    name_en: Shout-out in a live
+    name_bn: লাইভে প্রোডাক্টের কথা
+    platforms: [facebook_page, youtube, tiktok]
+    pricing: [FLAT, HYBRID]
+    cpm_platforms: []
+    proofs: [LIVE_LINK, TIMESTAMPS]
+    sla_days: 7
+    min_on_screen_seconds: 120
+  - code: LIVE_SELLING
+    name_en: Live selling session
+    name_bn: লাইভ সেলিং সেশন
+    platforms: [facebook_page]
+    pricing: [FLAT, HYBRID]
+    cpm_platforms: []
+    proofs: [LIVE_LINK, CODE_ORDERS]
+    sla_days: 7
+  - code: UGC_ASSET
+    name_en: Ad-ready video or photos (UGC)
+    name_bn: বিজ্ঞাপনের জন্য ভিডিও/ছবি (UGC)
+    platforms: []
+    pricing: [FLAT]
+    cpm_platforms: []
+    proofs: [FILE_DELIVERED]
+    sla_days: 10
+    publishes: false
+    licensed: true
+  - code: GIVEAWAY
+    name_en: Giveaway
+    name_bn: গিভঅ্যাওয়ে
+    platforms: [facebook_page, instagram, youtube]
+    pricing: [FLAT]
+    cpm_platforms: []
+    proofs: [LIVE_LINK, WINNERS_LIST]
+    sla_days: 7
+  - code: BUNDLE
+    name_en: Bundle (several formats in one hire)
+    name_bn: বান্ডেল (একসাথে কয়েকটি)
+    platforms: [youtube, facebook_page, instagram, tiktok, facebook_profile]
+    pricing: [FLAT, CPM, FLAT_PLUS_CPM, CPC, CPA, HYBRID]
+    cpm_platforms: [youtube, facebook_page, instagram, tiktok]
+    proofs: [PER_ITEM]
+    sla_days: 14
+    bundle: true
