@@ -52,6 +52,9 @@ _SENSITIVE_KEY_PARTS: tuple[str, ...] = (
     "access_key",
     "cookie",
     "x-api-key",
+    # The Cloudflare Transform Rule's shared secret (``X-Origin-Auth``): the
+    # middleware strips it, and a captured header dict never carries it either.
+    "origin-auth",
     "purchase_token",
     "client_secret",
     "authorization_code",

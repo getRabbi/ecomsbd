@@ -197,13 +197,19 @@ class PrivacyService:
         steps["customers_anonymised"] = await self._anonymise_customers(tenant_id)
         steps["chat_messages_erased"] = await self._erase_chat(tenant_id)
         steps["addresses_anonymised"] = await self._anonymise_addresses(tenant_id)
+        # V5 WP-M7.2: contracts, listings, the creator profile and public pages.
+        from app.privacy.market import close_marketplace
+
+        for key, value in (await close_marketplace(self._db, settings, tenant_id)).items():
+            steps[f"market_{key}"] = value
         steps["owners_detached"] = await self._detach_members(tenant_id)
         steps["financial_records_retained"] = "ledger, payouts, receivables, profit snapshots"
 
         tenant = await self._db.get(Tenant, tenant_id)
         if tenant is not None:
             tenant.status = str(TenantStatus.PENDING_DELETION)
-            tenant.name = f"Deleted shop {str(tenant_id)[:8]}"
+            noun = "creator" if tenant.kind == "CREATOR" else "shop"
+            tenant.name = f"Deleted {noun} {str(tenant_id)[:8]}"
             tenant.pickup_contact_name = None
             tenant.pickup_address_raw = None
 

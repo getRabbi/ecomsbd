@@ -7,14 +7,21 @@
   hard limits. SOFT (≥ 350 MB) alerts; CUT (≥ 400 MB) halves sampling; HARD
   (≥ 450 MB) stops sample writes. The state lives in Redis with a TTL; a
   missing state means OK.
+* WP-M7.1 follow-up D2: the guard also keeps one size reading per BDT day
+  (Redis, 40-day TTL) and fits the growth over the last 14 days; an ops alert
+  goes out (once a day each) when the database passes SOFT, or when that
+  growth reaches HARD in fewer than ``DISCOVERY_DB_ALERT_HORIZON_DAYS`` (90).
+  No paid database: the upgrade is ``docs/runbooks/SUPABASE_PRO_UPGRADE.md``.
 """
 
 from __future__ import annotations
 
 import ctypes
+import json
 import sys
 import time
 from dataclasses import dataclass, field
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
@@ -29,7 +36,9 @@ __all__ = [
     "DbSizeState",
     "JobBudget",
     "current_db_state",
+    "growth_mb_per_day",
     "market_db_size_guard",
+    "peak_rss_mb",
     "rss_mb",
     "sample_rate",
 ]
@@ -42,6 +51,17 @@ DB_STATE_KEY = "disc:db:state"
 DB_STATE_TTL = 3 * 3600
 #: Between the soft and hard limits: sampling is cut here (§1.7 "400 MB").
 CUT_LIMIT_MB = 400
+#: D2: one reading per BDT day, the last 30 kept; the trend uses 14 days.
+DB_SIZES_KEY = "disc:db:sizes"
+DB_SIZES_TTL = 40 * 86_400
+DB_SIZES_KEEP = 30
+TREND_DAYS = 14
+#: A trend needs readings on this many days, this many days apart.
+TREND_MIN_POINTS = 3
+DB_ALERT_KEY = "disc:db:alert:{code}:{day}"
+#: The ops alerts (an ERROR log, which reaches Sentry: the operator's pager).
+ALERT_SOFT = "DB_SIZE_ABOVE_SOFT"
+ALERT_PROJECTION = "DB_SIZE_HARD_LIMIT_NEAR"
 
 
 class DbSizeState(StrEnum):
@@ -49,6 +69,45 @@ class DbSizeState(StrEnum):
     SOFT = "SOFT"
     CUT = "CUT"
     HARD = "HARD"
+
+
+def _windows_memory() -> tuple[float, float] | None:  # pragma: no cover - developer laptops
+    """``(working set, peak working set)`` in MB from psapi, or ``None``."""
+    # sys.platform (not os.name) so mypy on Linux skips the Windows-only ctypes.windll.
+    if sys.platform != "win32":
+        return None
+    try:
+        from ctypes import wintypes
+
+        class _Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        # Typed signatures: untyped, the -1 pseudo-handle is passed as a 32-bit
+        # int and the call fails (it returned 0 bytes until WP-M7.1).
+        current = ctypes.windll.kernel32.GetCurrentProcess
+        current.restype = wintypes.HANDLE
+        query = ctypes.windll.psapi.GetProcessMemoryInfo
+        query.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+        query.restype = wintypes.BOOL
+        counters = _Counters()
+        counters.cb = ctypes.sizeof(_Counters)
+        if not query(current(), ctypes.byref(counters), counters.cb):
+            return None
+        mb = 1024.0 * 1024.0
+        return counters.WorkingSetSize / mb, counters.PeakWorkingSetSize / mb
+    except (AttributeError, OSError):
+        return None
 
 
 def rss_mb() -> float | None:
@@ -60,33 +119,24 @@ def rss_mb() -> float | None:
                     return int(line.split()[1]) / 1024.0
     except OSError:
         pass
-    # sys.platform (not os.name) so mypy on Linux skips the Windows-only ctypes.windll.
-    if sys.platform == "win32":  # pragma: no cover - developer laptops
-        try:
+    if sys.platform == "win32":
+        memory = _windows_memory()
+        return memory[0] if memory else None
+    return None
 
-            class _Counters(ctypes.Structure):
-                _fields_ = [
-                    ("cb", ctypes.c_ulong),
-                    ("PageFaultCount", ctypes.c_ulong),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t),
-                ]
 
-            counters = _Counters()
-            counters.cb = ctypes.sizeof(_Counters)
-            handle = ctypes.windll.kernel32.GetCurrentProcess()
-            if ctypes.windll.psapi.GetProcessMemoryInfo(
-                handle, ctypes.byref(counters), counters.cb
-            ):
-                return counters.WorkingSetSize / (1024.0 * 1024.0)
-        except (AttributeError, OSError):
-            return None
+def peak_rss_mb() -> float | None:
+    """The most resident memory this process has used, in MB, or ``None``."""
+    try:
+        with open("/proc/self/status", encoding="ascii") as status:
+            for line in status:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    if sys.platform == "win32":
+        memory = _windows_memory()
+        return memory[1] if memory else None
     return None
 
 
@@ -175,8 +225,77 @@ async def database_size_mb(db: Any) -> float | None:
     return None
 
 
+def growth_mb_per_day(readings: dict[str, float], *, today: date) -> float | None:
+    """Least-squares growth over the last ``TREND_DAYS`` days of readings, or
+    ``None`` with fewer than ``TREND_MIN_POINTS`` days of them."""
+    points: list[tuple[float, float]] = []
+    for day, mb in readings.items():
+        try:
+            age = (today - date.fromisoformat(day)).days
+        except ValueError:
+            continue
+        if 0 <= age <= TREND_DAYS:
+            points.append((-float(age), float(mb)))
+    if len(points) < TREND_MIN_POINTS:
+        return None
+    n = len(points)
+    mean_x = sum(x for x, _ in points) / n
+    mean_y = sum(y for _, y in points) / n
+    spread = sum((x - mean_x) ** 2 for x, _ in points)
+    if spread == 0:
+        return None
+    return sum((x - mean_x) * (y - mean_y) for x, y in points) / spread
+
+
+def days_to_limit(size_mb: float, limit_mb: float, growth: float | None) -> float | None:
+    """Days until ``limit_mb`` at ``growth`` MB/day; ``None`` when not growing."""
+    if size_mb >= limit_mb:
+        return 0.0
+    if growth is None or growth <= 0:
+        return None
+    return (limit_mb - size_mb) / growth
+
+
+async def _record_reading(size_mb: float, today: date) -> dict[str, float]:
+    """Keep today's reading (the latest of the day) with the last 30 days'."""
+    cache = get_cache()
+    readings: dict[str, float] = {}
+    try:
+        raw = await cache.get(DB_SIZES_KEY)
+        if raw:
+            loaded = json.loads(raw)
+            if isinstance(loaded, dict):
+                readings = {str(k): float(v) for k, v in loaded.items()}
+    except Exception:
+        log.warning("discovery size guard could not read its history", exc_info=True)
+    readings[today.isoformat()] = round(size_mb, 2)
+    readings = dict(sorted(readings.items())[-DB_SIZES_KEEP:])
+    try:
+        await cache.set(DB_SIZES_KEY, json.dumps(readings), ttl_seconds=DB_SIZES_TTL)
+    except Exception:
+        log.warning("discovery size guard could not store its history", exc_info=True)
+    return readings
+
+
+async def _ops_alert(code: str, today: date, **facts: Any) -> bool:
+    """An ops alert, at most once a BDT day per code (every hour when Redis is
+    down: better twice than never)."""
+    try:
+        first = await get_cache().set_if_absent(
+            DB_ALERT_KEY.format(code=code, day=today.isoformat()), "1", ttl_seconds=26 * 3600
+        )
+    except Exception:
+        first = True
+    if first:
+        # ERROR reaches Sentry: the operator's signal to prune or upgrade.
+        log.error("ops alert: database size", extra={"alert": code, **facts})
+    return first
+
+
 async def market_db_size_guard(ctx: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Spec §8 (hourly): measure the database, set the state, alert above soft."""
+    """Spec §8 (hourly): measure the database, set the state, alert above soft
+    and when the measured growth reaches HARD within the horizon (D2)."""
+    from app.core.clock import business_date
     from app.db.session import system_session
 
     settings = get_settings()
@@ -189,10 +308,39 @@ async def market_db_size_guard(ctx: dict[str, Any] | None = None) -> dict[str, A
         await get_cache().set(DB_STATE_KEY, str(state), ttl_seconds=DB_STATE_TTL)
     except Exception:
         log.error("discovery size guard could not store its state", exc_info=True)
-    if state is not DbSizeState.OK:
-        # ERROR reaches Sentry: the operator's signal to prune or upgrade.
-        log.error(
-            "database above the discovery size limit",
-            extra={"size_mb": round(size, 1), "state": str(state)},
-        )
-    return {"state": str(state), "size_mb": round(size, 1)}
+    today = business_date()
+    readings = await _record_reading(size, today)
+    growth = growth_mb_per_day(readings, today=today)
+    to_hard = days_to_limit(size, settings.discovery_db_hard_limit_mb, growth)
+    facts = {
+        "size_mb": round(size, 1),
+        "state": str(state),
+        "growth_mb_per_day": round(growth, 3) if growth is not None else None,
+        "days_to_hard": round(to_hard, 1) if to_hard is not None else None,
+    }
+    alerts: list[str] = []
+    if state is not DbSizeState.OK and await _ops_alert(ALERT_SOFT, today, **facts):
+        alerts.append(ALERT_SOFT)
+    if (
+        to_hard is not None
+        and to_hard < settings.discovery_db_alert_horizon_days
+        and await _ops_alert(ALERT_PROJECTION, today, **facts)
+    ):
+        alerts.append(ALERT_PROJECTION)
+    return {**facts, "alerts": alerts}
+
+
+async def size_trend() -> dict[str, Any]:
+    """The stored readings' growth, for the admin budgets view."""
+    from app.core.clock import business_date
+
+    try:
+        raw = await get_cache().get(DB_SIZES_KEY)
+        readings = {str(k): float(v) for k, v in json.loads(raw).items()} if raw else {}
+    except Exception:
+        readings = {}
+    growth = growth_mb_per_day(readings, today=business_date())
+    return {
+        "readings_days": len(readings),
+        "growth_mb_per_day": round(growth, 3) if growth is not None else None,
+    }

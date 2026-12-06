@@ -35,6 +35,13 @@ class ExportKind(StrEnum):
     PAYOUTS = "PAYOUTS"
     RECONCILIATION = "RECONCILIATION"
     PROFIT_SUMMARY = "PROFIT_SUMMARY"
+    #: V5 WP-M7.2: a creator workspace's own records (no customer details).
+    CREATOR_EARNINGS = "CREATOR_EARNINGS"
+    CREATOR_DEALS = "CREATOR_DEALS"
+
+
+#: The datasets a creator workspace exports; a shop exports the others.
+CREATOR_EXPORT_KINDS = frozenset({ExportKind.CREATOR_EARNINGS, ExportKind.CREATOR_DEALS})
 
 
 class ExportFormat(StrEnum):

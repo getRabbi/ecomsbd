@@ -1,3 +1,4 @@
+import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/core/env.dart';
 import 'package:ecomsbd/data/account/apple_deletion_authorization.dart';
 import 'package:ecomsbd/features/billing/plans_screen.dart';
@@ -5,8 +6,10 @@ import 'package:ecomsbd/features/settings/account_security_screen.dart';
 import 'package:ecomsbd/features/settings/data_privacy_screen.dart';
 import 'package:ecomsbd/features/settings/notification_settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../data/auth_harness.dart';
 import 'commerce_harness.dart';
 
 /// The Phase F screens, against a fake server.
@@ -325,7 +328,7 @@ void main() {
 
   group('Data and privacy', () {
     testWidgets('says what is removed and what is kept', (tester) async {
-      final harness = CommerceHarness()
+      final harness = CommerceHarness(extraOverrides: [_testAuth()])
         ..adapter.onJson('GET', '/account/privacy', _privacyJson())
         ..adapter.onJson('GET', '/exports', <Map<String, dynamic>>[]);
       await pumpCommerceScreen(
@@ -346,7 +349,7 @@ void main() {
     testWidgets('the privacy policy link names the public host', (
       tester,
     ) async {
-      final harness = CommerceHarness()
+      final harness = CommerceHarness(extraOverrides: [_testAuth()])
         ..adapter.onJson('GET', '/account/privacy', _privacyJson())
         ..adapter.onJson('GET', '/exports', <Map<String, dynamic>>[]);
       await pumpCommerceScreen(
@@ -366,7 +369,7 @@ void main() {
     });
 
     testWidgets('closing the account needs the word typed', (tester) async {
-      final harness = CommerceHarness()
+      final harness = CommerceHarness(extraOverrides: [_testAuth()])
         ..adapter.onJson('GET', '/account/privacy', _privacyJson())
         ..adapter.onJson('GET', '/exports', <Map<String, dynamic>>[]);
       await pumpCommerceScreen(
@@ -425,7 +428,7 @@ void main() {
     testWidgets('a scheduled deletion offers to keep the account', (
       tester,
     ) async {
-      final harness = CommerceHarness()
+      final harness = CommerceHarness(extraOverrides: [_testAuth()])
         ..adapter.onJson(
           'GET',
           '/account/privacy',
@@ -607,9 +610,18 @@ Map<String, dynamic> _preferencesJson() {
   };
 }
 
+/// Data and privacy reads the signed-in profile (creator wording), so its
+/// tests need an auth controller that never touches Supabase.instance.
+Override _testAuth() {
+  final auth = AuthHarness();
+  addTearDown(auth.dispose);
+  return authControllerProvider.overrideWith((ref) => auth.controller);
+}
+
 CommerceHarness _deletionHarness(AppleDeletionAuthorizer apple) {
   return CommerceHarness(
       extraOverrides: [
+        _testAuth(),
         appleDeletionAuthorizerProvider.overrideWithValue(apple),
       ],
     )

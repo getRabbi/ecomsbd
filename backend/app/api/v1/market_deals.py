@@ -42,7 +42,6 @@ from app.market.deal_models import (
     MarketContract,
     MarketContractPost,
     MarketInvite,
-    MarketLinkClick,
     MarketMessage,
     MarketSampleRequest,
     MarketThread,
@@ -167,14 +166,15 @@ async def _click_counts(
 ) -> dict[uuid.UUID, dict[str, int]]:
     if not contract_ids:
         return {}
+    # The links' counters, not the click rows: clicks are pruned after
+    # MARKET_RETENTION_CLICK_DAYS and these totals must not shrink (D1).
     rows = (
         await db.execute(
             sa.select(
                 MarketTrackingLink.contract_id,
-                sa.func.count(MarketLinkClick.id),
-                sa.func.sum(sa.case((MarketLinkClick.is_bot.is_(False), 1), else_=0)),
+                sa.func.sum(MarketTrackingLink.clicks_total),
+                sa.func.sum(MarketTrackingLink.clicks_human),
             )
-            .join(MarketLinkClick, MarketLinkClick.link_id == MarketTrackingLink.id)
             .where(MarketTrackingLink.contract_id.in_(contract_ids))
             .group_by(MarketTrackingLink.contract_id)
         )

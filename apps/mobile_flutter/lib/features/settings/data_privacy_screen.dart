@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/env.dart';
 import '../../data/account/apple_deletion_authorization.dart';
 import '../../data/account/models.dart';
+import '../../data/auth/auth_models.dart';
 import '../../data/billing/billing_providers.dart';
 import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
@@ -39,6 +41,13 @@ class DataPrivacyScreen extends ConsumerWidget {
         (kind: 'PROFIT_SUMMARY', labelKey: 'priv.profitSummary'),
       ];
 
+  /// V5 WP-M7.2: a creator workspace exports its own earnings and deals.
+  static const List<({String kind, String labelKey})> _creatorExports =
+      <({String kind, String labelKey})>[
+        (kind: 'CREATOR_EARNINGS', labelKey: 'priv.creatorEarnings'),
+        (kind: 'CREATOR_DEALS', labelKey: 'priv.creatorDeals'),
+      ];
+
   Future<void> _openLegalPage(BuildContext context, String path) async {
     final localizedPath = AppStrings.of(context).locale == AppLocale.bn
         ? '$path/bn'
@@ -68,6 +77,9 @@ class DataPrivacyScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final privacy = ref.watch(privacyStatusProvider);
+    final creator =
+        ref.watch(authControllerProvider).profile?.activeTenant?.kind ==
+        WorkspaceKind.creator;
 
     return Scaffold(
       backgroundColor: EcomsbdColors.background,
@@ -120,7 +132,7 @@ class DataPrivacyScreen extends ConsumerWidget {
                   title: context.tr('priv.export'),
                   subtitle: context.tr('priv.exportSub'),
                 ),
-                const _ExportSection(kinds: _exports),
+                _ExportSection(kinds: creator ? _creatorExports : _exports),
 
                 SectionHeader(title: context.tr('priv.closingAccount')),
                 TextButton.icon(

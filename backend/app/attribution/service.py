@@ -20,7 +20,7 @@ the attribution is locked; only support (or a dispute outcome) revokes it.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -42,10 +42,12 @@ from app.market.contracts import terms_at
 from app.market.deal_models import (
     ContractStatus,
     MarketContract,
+    MarketLinkClick,
     MarketPromoCode,
     MarketTrackingLink,
     Party,
 )
+from app.market.retention import click_evidence
 from app.market.terms import TermsV1
 from app.orders.models import Order, OrderItem, OrderStatus
 
@@ -209,14 +211,40 @@ class AttributionService:
         if contract is None or not self._active_at(contract, clicked_at):
             return None
         _version, snapshot = terms_at(contract, clicked_at)
+        window_days = TermsV1.model_validate(snapshot).attribution_window_days
         return Candidate(
             method,
             contract.id,
             origin=method,
             clicked_at=clicked_at,
-            window_days=TermsV1.model_validate(snapshot).attribution_window_days,
-            evidence={"link_code": link.code, "clicked_at": clicked_at.isoformat()},
+            window_days=window_days,
+            evidence={
+                "link_code": link.code,
+                "clicked_at": clicked_at.isoformat(),
+                # WP-M7.1 follow-up D1: the click itself (time, hashed address,
+                # browser family, bot flag), so the evidence outlives the click
+                # row (pruned after MARKET_RETENTION_CLICK_DAYS); None = none on
+                # record.
+                "click": click_evidence(await self._last_click(link.id, clicked_at, window_days)),
+            },
         )
+
+    async def _last_click(
+        self, link_id: uuid.UUID, at: datetime, window_days: int
+    ) -> MarketLinkClick | None:
+        """The click that brought the shopper: the last one on the link up to
+        ``at`` (a human one when there is one) within the window."""
+        stmt = (
+            sa.select(MarketLinkClick)
+            .where(
+                MarketLinkClick.link_id == link_id,
+                MarketLinkClick.clicked_at <= at + timedelta(minutes=5),
+                MarketLinkClick.clicked_at >= at - timedelta(days=window_days),
+            )
+            .order_by(MarketLinkClick.is_bot, MarketLinkClick.clicked_at.desc())
+            .limit(1)
+        )
+        return await self._db.scalar(stmt)
 
     @staticmethod
     def _active_at(contract: MarketContract, at: datetime) -> bool:

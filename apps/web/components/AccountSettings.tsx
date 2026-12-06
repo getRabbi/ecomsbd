@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { Card, Chip, ErrorState, Row } from '@/components/ui';
 import { api, download } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
+import { workspaceKind } from '@/lib/me';
 import { formatDate } from '@/lib/money';
 import { errorMessage } from '@/lib/orders';
 import { useSession } from '@/lib/session';
@@ -42,6 +43,8 @@ interface ExportJob {
 }
 
 const EXPORT_KINDS = ['ORDERS', 'CUSTOMERS', 'PRODUCTS', 'PAYOUTS', 'RECONCILIATION', 'PROFIT_SUMMARY'] as const;
+/** V5 WP-M7.2: a creator workspace exports its own earnings and deals. */
+export const CREATOR_EXPORT_KINDS = ['CREATOR_EARNINGS', 'CREATOR_DEALS'] as const;
 
 /** Account identity, sign-in security and active sessions. */
 export function AccountSecurity() {
@@ -105,7 +108,10 @@ export function PrivacyData() {
   const { can, current } = useShop();
   const privacy = useApi<Privacy>('/account/privacy');
   const exports = useApi<ExportJob[]>('/exports');
-  const [kind, setKind] = useState<string>('ORDERS');
+  const kinds: readonly string[] = workspaceKind(current ?? undefined) === 'CREATOR' ? CREATOR_EXPORT_KINDS : EXPORT_KINDS;
+  const [picked, setKind] = useState('');
+  // The workspace kind can arrive after the first render: never keep a dataset this workspace cannot export.
+  const kind = kinds.includes(picked) ? picked : (kinds[0] ?? 'ORDERS');
   const [since, setSince] = useState('');
   const [until, setUntil] = useState('');
   const [busy, setBusy] = useState(false);
@@ -171,7 +177,7 @@ export function PrivacyData() {
           <label className="field">
             <span className="field__label">{t('acct.exportKind')}</span>
             <select className="select" value={kind} onChange={(event) => setKind(event.target.value)}>
-              {EXPORT_KINDS.map((value) => (
+              {kinds.map((value) => (
                 <option key={value} value={value}>{t(`acct.export.${value}` as StringKey)}</option>
               ))}
             </select>

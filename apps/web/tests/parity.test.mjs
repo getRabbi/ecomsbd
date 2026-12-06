@@ -88,8 +88,20 @@ test('the only network calls go to the configured FastAPI', async () => {
   // lib/api.ts builds every URL from NEXT_PUBLIC_API_BASE_URL; the WhatsApp
   // signup helper is handed that same base by its caller. V5: the public
   // network pages (server-rendered, no session) read the public market API
-  // from the same base in lib/network-api.ts, and nothing else.
-  assert.deepEqual(callers.sort(), ['lib/api.ts', 'lib/network-api.ts', 'lib/whatsapp-signup.ts']);
+  // from the same base in lib/network-api.ts, and nothing else. WP-M7.1
+  // follow-up D3: the order form posts to this site's own `/o/{slug}/order`
+  // route (same origin, relative), which signs it and calls that same API.
+  assert.deepEqual(callers.sort(), [
+    'app/(network)/landing-form.tsx',
+    'lib/api.ts',
+    'lib/network-api.ts',
+    'lib/whatsapp-signup.ts',
+  ]);
+  const form = await readFile(join(ROOT, 'app/(network)/landing-form.tsx'), 'utf8');
+  assert.deepEqual(
+    [...form.matchAll(/fetch\(([^,]+),/g)].map((match) => match[1]),
+    ['`/o/${encodeURIComponent(slug)}/order`'],
+  );
   const network = await readFile(join(ROOT, 'lib/network-api.ts'), 'utf8');
   assert.equal((network.match(/fetch\(/g) ?? []).length, 1);
   assert.match(network, /fetch\(`\$\{config\.apiBaseUrl\}\/public\/market\$\{path\}/);
@@ -109,9 +121,10 @@ test("a shop switch in one tab moves this browser's other tabs too", async () =>
 });
 
 test('no server-side data path exists beside the API', async () => {
-  // V5 WP-M2.3 (spec §1.4, §5.2): `/go/{code}` is the one route handler. It
-  // reaches nothing but the public market API, through lib/network-api.ts.
-  const allowedRoutes = ['app/go/[code]/route.ts'];
+  // V5 WP-M2.3 (spec §1.4, §5.2): `/go/{code}` and (WP-M7.1 follow-up D3) the
+  // order form's signed post are the only route handlers. They reach nothing
+  // but the public market API, through lib/network-api.ts.
+  const allowedRoutes = ['app/go/[code]/route.ts', 'app/(network)/o/[slug]/order/route.ts'];
   for (const { file, code: source } of await sources()) {
     if (allowedRoutes.includes(file)) {
       const imports = [...source.matchAll(/from '([^']+)'/g)].map((match) => match[1]);

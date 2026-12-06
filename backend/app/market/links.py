@@ -207,6 +207,12 @@ def sign(key: str, timestamp: int, message: str) -> str:
     return hmac.new(key.encode(), f"{timestamp}.{message}".encode(), hashlib.sha256).hexdigest()
 
 
+def signature_header(key: str, message: str, *, now: float | None = None) -> str:
+    """``t=<unix seconds>,v1=<hex>``: what the web route sends (tools and tests)."""
+    timestamp = int(now if now is not None else time.time())
+    return f"t={timestamp},v1={sign(key, timestamp, message)}"
+
+
 def verify_signature(
     settings: Settings, header: str | None, message: str, *, now: float | None = None
 ) -> bool:
@@ -382,30 +388,39 @@ async def resolve_go(
         vid_hash=_vid_hash(settings, vid),
     )
     db.add(click)
-    await db.flush()
-    if reason is None:
-        earlier = await db.scalar(
-            sa.select(MarketLinkClick.id)
-            .join(MarketTrackingLink, MarketTrackingLink.id == MarketLinkClick.link_id)
-            .where(
-                MarketTrackingLink.contract_id == contract.id,
-                MarketLinkClick.is_bot.is_(False),
-                MarketLinkClick.id != click.id,
+    # The contract's earlier human clicks come from the links' counters, which
+    # outlive the click rows (WP-M7.1 follow-up D1): a contract whose old
+    # clicks were pruned does not get a second "first click".
+    earlier = int(
+        await db.scalar(
+            sa.select(sa.func.coalesce(sa.func.sum(MarketTrackingLink.clicks_human), 0)).where(
+                MarketTrackingLink.contract_id == contract.id
             )
-            .limit(1)
         )
-        if earlier is None:
-            await enqueue(
-                db,
-                OutboxTopic.MARKET_CONTRACT_CHANGED,
-                {
-                    "event": "FIRST_CLICK",
-                    "actor": "SYSTEM",
-                    "contract_id": str(contract.id),
-                    "listing_id": str(listing.id),
-                },
-                tenant_id=contract.seller_tenant_id,
-            )
+        or 0
+    )
+    await db.execute(
+        sa.update(MarketTrackingLink)
+        .where(MarketTrackingLink.id == link.id)
+        .values(
+            clicks_total=MarketTrackingLink.clicks_total + 1,
+            clicks_human=MarketTrackingLink.clicks_human + (0 if reason else 1),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    await db.flush()
+    if reason is None and earlier == 0:
+        await enqueue(
+            db,
+            OutboxTopic.MARKET_CONTRACT_CHANGED,
+            {
+                "event": "FIRST_CLICK",
+                "actor": "SYSTEM",
+                "contract_id": str(contract.id),
+                "listing_id": str(listing.id),
+            },
+            tenant_id=contract.seller_tenant_id,
+        )
     url = await _destination(
         db,
         settings,

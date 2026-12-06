@@ -122,6 +122,99 @@ async def _clean_state(settings) -> AsyncIterator[None]:
 
 
 @pytest_asyncio.fixture
+async def nightly_state_rollback(settings) -> AsyncIterator[None]:
+    """Undo, after the test, what a whole-database nightly job derived.
+
+    ``discovery_stats_nightly`` and ``creator_levels`` sweep every creator in
+    the database, and the suite shares one database: run inside a test they
+    write ``discovery_entity_stats`` rows (delivered orders, exposure) and
+    levels onto every other test's creators. Later files that rank creators
+    then see creators from unrelated tests with sales and levels that the
+    fresh creator they made cannot match (V5 M7: ``test_discovery_api``'s
+    invite-top failed after the market files). The test still asserts on what
+    the job wrote; at teardown the stats table and every creator's level go
+    back to the snapshot taken before it, and creators made during the test go
+    back to level 1. History, outbox and notification rows stay: they are
+    append-only and no ranking reads them.
+    """
+    import sqlalchemy as sa
+
+    from app.creators.models import CreatorProfile
+    from app.db.session import system_session
+    from app.discovery.models import DiscoveryEntityStats
+
+    stats_columns = (
+        DiscoveryEntityStats.id,
+        DiscoveryEntityStats.entity_type,
+        DiscoveryEntityStats.entity_id,
+        DiscoveryEntityStats.params,
+        DiscoveryEntityStats.windows,
+        DiscoveryEntityStats.created_at,
+        DiscoveryEntityStats.updated_at,
+    )
+    level_columns = (
+        CreatorProfile.tenant_id,
+        CreatorProfile.level,
+        CreatorProfile.level_changed_at,
+        CreatorProfile.updated_at,
+    )
+
+    async def read() -> tuple[dict, dict]:
+        async with system_session("test fixture: nightly state snapshot") as session:
+            stats = {
+                row[0]: tuple(row)
+                for row in (await session.execute(sa.select(*stats_columns))).all()
+            }
+            levels = {
+                row[0]: tuple(row)
+                for row in (await session.execute(sa.select(*level_columns))).all()
+            }
+        return stats, levels
+
+    stats_before, levels_before = await read()
+    yield
+    stats_now, levels_now = await read()
+    async with system_session("test fixture: nightly state rollback") as session:
+        added = [key for key in stats_now if key not in stats_before]
+        for start in range(0, len(added), 500):
+            await session.execute(
+                sa.delete(DiscoveryEntityStats).where(
+                    DiscoveryEntityStats.id.in_(added[start : start + 500])
+                )
+            )
+        for key, row in stats_before.items():
+            _id, entity_type, entity_id, params, windows, created_at, updated_at = row
+            if key not in stats_now:
+                await session.execute(
+                    sa.insert(DiscoveryEntityStats).values(
+                        id=key,
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        params=params,
+                        windows=windows,
+                        created_at=created_at,
+                        updated_at=updated_at,
+                    )
+                )
+            elif stats_now[key][3:5] != (params, windows):
+                await session.execute(
+                    sa.update(DiscoveryEntityStats)
+                    .where(DiscoveryEntityStats.id == key)
+                    .values(params=params, windows=windows, updated_at=updated_at)
+                )
+        for tenant_id, row in levels_now.items():
+            _tenant, level, changed_at, updated_at = levels_before.get(
+                tenant_id, (tenant_id, 1, None, row[3])
+            )
+            if row[1:3] != (level, changed_at):
+                await session.execute(
+                    sa.update(CreatorProfile)
+                    .where(CreatorProfile.tenant_id == tenant_id)
+                    .values(level=level, level_changed_at=changed_at, updated_at=updated_at)
+                )
+
+
+@pytest_asyncio.fixture
 async def db(settings) -> AsyncIterator[AsyncSession]:
     """A tenant-scoped session, rolled back after the test."""
     from app.db.session import get_sessionmaker

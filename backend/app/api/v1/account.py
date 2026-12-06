@@ -443,24 +443,43 @@ class DeletionRequestResponse(BaseModel):
     "/privacy", response_model=PrivacyStatusResponse, summary="What deletion would do"
 )
 async def privacy_status(principal: TenantPrincipal, db: DbSession) -> PrivacyStatusResponse:
+    from app.privacy.market import ANONYMISED as MARKET_ANONYMISED
+    from app.privacy.market import RETAINED as MARKET_RETAINED
+    from app.tenants.models import TenantKind
+
     pending = await PrivacyService(db).pending_request(principal.require_tenant())
+    creator = principal.tenant_kind == str(TenantKind.CREATOR)
+    anonymised = (
+        ["Your own name and contact number", "Device push tokens", "Workspace name"]
+        if creator
+        else [
+            "Customer names, phone numbers and addresses",
+            "Your own name and contact number",
+            "Device push tokens",
+            "Shop name",
+        ]
+    )
+    retained = (
+        []
+        if creator
+        else [
+            "The financial ledger, in anonymised form",
+            "COD receivables and payouts, in anonymised form",
+            "Profit snapshots, in anonymised form",
+        ]
+    )
+    if await _market_visible(db, principal):
+        # V5 WP-M7.2: what happens to the marketplace side.
+        anonymised += list(MARKET_ANONYMISED)
+        retained += list(MARKET_RETAINED)
+    retained.append("The audit record of the deletion itself")
     return PrivacyStatusResponse(
         retention_note=RETENTION_NOTE,
         grace_days=DELETION_GRACE_DAYS,
         deletion_requested=pending is not None,
         scheduled_for=pending.scheduled_for if pending else None,
-        anonymised_on_deletion=[
-            "Customer names, phone numbers and addresses",
-            "Your own name and contact number",
-            "Device push tokens",
-            "Shop name",
-        ],
-        retained_after_deletion=[
-            "The financial ledger, in anonymised form",
-            "COD receivables and payouts, in anonymised form",
-            "Profit snapshots, in anonymised form",
-            "The audit record of the deletion itself",
-        ],
+        anonymised_on_deletion=anonymised,
+        retained_after_deletion=retained,
     )
 
 

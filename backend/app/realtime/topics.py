@@ -202,6 +202,7 @@ SILENT_TABLES: frozenset[str] = frozenset(
         # viewer's own events that change on every save/hide (the client that
         # acted updates itself)
         "discovery_item_daily",
+        "discovery_item_monthly",
         "discovery_samples",
         "discovery_interactions",
         "discovery_entity_stats",

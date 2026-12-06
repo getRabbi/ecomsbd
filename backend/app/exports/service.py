@@ -40,7 +40,13 @@ from app.core.security import SecretHasher, generate_opaque_token
 from app.customers.models import Customer
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
-from app.exports.models import ExportFormat, ExportJob, ExportKind, ExportStatus
+from app.exports.models import (
+    CREATOR_EXPORT_KINDS,
+    ExportFormat,
+    ExportJob,
+    ExportKind,
+    ExportStatus,
+)
 from app.money.models import CodReceivable
 from app.orders.models import Order, OrderItem
 from app.payouts.models import Payout, PayoutLine
@@ -70,6 +76,8 @@ _EXPORT_PERMISSIONS: dict[ExportKind, Permission] = {
     ExportKind.PAYOUTS: Permission.DATA_EXPORT,
     ExportKind.RECONCILIATION: Permission.DATA_EXPORT,
     ExportKind.PROFIT_SUMMARY: Permission.DATA_EXPORT,
+    ExportKind.CREATOR_EARNINGS: Permission.DATA_EXPORT,
+    ExportKind.CREATOR_DEALS: Permission.DATA_EXPORT,
 }
 
 
@@ -111,7 +119,11 @@ class ExportService:
         times out. The asynchronous path is the worker job below, which the
         same method feeds.
         """
-        await self._entitlements.require(tenant_id, Entitlement.CSV_EXPORT)
+        await self._require_kind_fits(tenant_id, kind)
+        if kind not in CREATOR_EXPORT_KINDS:
+            # A creator's own earnings are theirs on any plan (creators have no
+            # paid plan); csv_export gates the shop datasets as before.
+            await self._entitlements.require(tenant_id, Entitlement.CSV_EXPORT)
         await self._enforce_concurrency(tenant_id)
 
         job = ExportJob(
@@ -139,6 +151,19 @@ class ExportService:
 
         token = await self.build(job, tenant_id=tenant_id, since=since, until=until)
         return ExportResult(job=job, download_token=token)
+
+    async def _require_kind_fits(self, tenant_id: uuid.UUID, kind: ExportKind) -> None:
+        """A creator workspace exports creator datasets; a shop the shop ones."""
+        from app.tenants.models import Tenant, TenantKind
+
+        workspace = await self._db.scalar(sa.select(Tenant.kind).where(Tenant.id == tenant_id))
+        creator = workspace == str(TenantKind.CREATOR)
+        if creator != (kind in CREATOR_EXPORT_KINDS):
+            raise ValidationError(
+                f"'{kind}' is not exported from this workspace",
+                details={"field": "kind", "reason": "workspace_kind"},
+                message_bn="এই ওয়ার্কস্পেস থেকে এই ডেটা এক্সপোর্ট করা যায় না",
+            )
 
     async def _enforce_concurrency(self, tenant_id: uuid.UUID) -> None:
         """Cap how many live exports one shop may hold.
@@ -345,6 +370,10 @@ class ExportService:
                 return await self._reconciliation(tenant_id)
             case ExportKind.PROFIT_SUMMARY:
                 return await self._profit(tenant_id, since, until)
+            case ExportKind.CREATOR_EARNINGS:
+                return await self._creator_earnings(tenant_id, since, until)
+            case ExportKind.CREATOR_DEALS:
+                return await self._creator_deals(tenant_id)
         raise ValidationError(f"'{kind}' is not an exportable dataset")
 
     async def _orders(
@@ -624,4 +653,162 @@ class ExportService:
                 snapshot.quality,
             ]
             for snapshot in snapshots
+        ]
+
+    # ---------------------------------------------------- creator workspace ---
+
+    async def _creator_earnings(
+        self, tenant_id: uuid.UUID, since: date | None, until: date | None
+    ) -> tuple[Sequence[str], list[Sequence[Any]]]:
+        """One row per commission, as the Studio shows it (§3.13: no customer
+        name, phone or address; no platform fee)."""
+        from app.attribution.models import MarketOrderAttribution
+        from app.commissions.models import CommissionState, MarketCommission
+
+        stmt = (
+            sa.select(MarketCommission, MarketOrderAttribution.order_number)
+            .outerjoin(
+                MarketOrderAttribution,
+                MarketOrderAttribution.id == MarketCommission.attribution_id,
+            )
+            .where(MarketCommission.creator_tenant_id == tenant_id)
+            .order_by(MarketCommission.created_at)
+        )
+        if since is not None:
+            stmt = stmt.where(sa.func.date(MarketCommission.created_at) >= since)
+        if until is not None:
+            stmt = stmt.where(sa.func.date(MarketCommission.created_at) <= until)
+        rows = (await self._db.execute(stmt)).all()
+        headers = [
+            "created_at",
+            "order_number",
+            "state",
+            "net_to_creator_paisa",
+            "estimate",
+            "commission_paisa",
+            "bonus_paisa",
+            "rate_bps",
+            "tds_paisa",
+            "hold_until",
+            "earned_at",
+            "releasable_at",
+            "void_reason",
+        ]
+        out: list[Sequence[Any]] = []
+        for commission, order_number in rows:
+            state = CommissionState(commission.state)
+            estimate = state in (CommissionState.TRACKED, CommissionState.PENDING)
+            if estimate:
+                amount = int((commission.expected_quote or {}).get("net_to_creator_paisa") or 0)
+            elif state == CommissionState.VOID:
+                amount = 0
+            else:
+                amount = commission.net_to_creator_paisa
+            out.append(
+                [
+                    commission.created_at,
+                    order_number,
+                    commission.state,
+                    amount,
+                    estimate,
+                    commission.commission_paisa,
+                    commission.bonus_paisa,
+                    commission.rate_bps,
+                    commission.tds_paisa,
+                    commission.hold_until,
+                    commission.earned_at,
+                    commission.releasable_at,
+                    commission.void_reason,
+                ]
+            )
+        return headers, out
+
+    async def _creator_deals(
+        self, tenant_id: uuid.UUID
+    ) -> tuple[Sequence[str], list[Sequence[Any]]]:
+        """One row per contract: the deal, the shop, its state and links."""
+        from app.db.tenancy import allow_cross_tenant
+        from app.market.deal_models import MarketContract, MarketPromoCode, MarketTrackingLink
+        from app.market.models import MarketListing
+        from app.tenants.models import Tenant
+
+        contracts = (
+            await self._db.scalars(
+                sa.select(MarketContract)
+                .where(MarketContract.creator_tenant_id == tenant_id)
+                .order_by(MarketContract.created_at)
+            )
+        ).all()
+        ids = [c.id for c in contracts]
+        links: dict[uuid.UUID, list[str]] = {}
+        codes: dict[uuid.UUID, str] = {}
+        if ids:
+            for contract_id, code in (
+                await self._db.execute(
+                    sa.select(MarketTrackingLink.contract_id, MarketTrackingLink.code).where(
+                        MarketTrackingLink.contract_id.in_(ids)
+                    )
+                )
+            ).all():
+                links.setdefault(contract_id, []).append(code)
+            codes = dict(
+                (
+                    await self._db.execute(
+                        sa.select(MarketPromoCode.contract_id, MarketPromoCode.code).where(
+                            MarketPromoCode.contract_id.in_(ids)
+                        )
+                    )
+                )
+                .tuples()
+                .all()
+            )
+        # The deal's title and the shop's name are on the creator's own
+        # contract pages already; they live in the seller's rows.
+        with allow_cross_tenant("export: titles and shop names of the creator's own deals"):
+            titles = dict(
+                (
+                    await self._db.execute(
+                        sa.select(MarketListing.id, MarketListing.title_en).where(
+                            MarketListing.id.in_({c.listing_id for c in contracts})
+                        )
+                    )
+                )
+                .tuples()
+                .all()
+            )
+            shops = dict(
+                (
+                    await self._db.execute(
+                        sa.select(Tenant.id, Tenant.name).where(
+                            Tenant.id.in_({c.seller_tenant_id for c in contracts})
+                        )
+                    )
+                )
+                .tuples()
+                .all()
+            )
+        headers = [
+            "started_at",
+            "deal",
+            "shop",
+            "status",
+            "terms_version",
+            "ended_at",
+            "end_reason",
+            "links",
+            "promo_code",
+        ]
+        return headers, [
+            [
+                c.started_at,
+                titles.get(c.listing_id),
+                shops.get(c.seller_tenant_id),
+                c.status,
+                c.terms_version,
+                c.ended_at,
+                c.end_reason,
+                " ".join(sorted(links.get(c.id, []))),
+                codes.get(c.id),
+            ]
+            for c in contracts
         ]
