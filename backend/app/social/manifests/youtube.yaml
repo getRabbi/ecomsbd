@@ -1,0 +1,16 @@
+# YouTube Data API v3, public statistics (V6 spec §0.3, ADR 0010). Verified level L1:
+# public view counts of any public video, no creator login. Live when YOUTUBE_API_KEY is
+# set and social_youtube_enabled is on; until then BLOCKED: YOUTUBE_API_KEY_REQUIRED.
+code: youtube
+name: YouTube
+flag: social_youtube_enabled
+level: L1
+verified_views: true
+needs_connection: false
+account_types: [channel]
+batch_size: 50
+quota_cost: {videos.list: 1, channels.list: 1, playlistItems.list: 1}
+audience_breakdown: false
+embed: true
+rate_limit: {per_second: 5}
+blocked_code: YOUTUBE_API_KEY_REQUIRED

@@ -1,0 +1,15 @@
+# Instagram professional accounts: the `views` media insight (V6 §0.3). Needs the creator's
+# connection and Meta App Review (instagram_business_manage_insights). Unverified until then.
+code: instagram
+name: Instagram
+flag: social_meta_enabled
+level: L2
+verified_views: false
+needs_connection: true
+account_types: [business, creator]
+batch_size: 50
+quota_cost: {media_insights: 1, user: 1}
+audience_breakdown: true
+embed: true
+rate_limit: {per_second: 2}
+blocked_code: META_APP_REVIEW_REQUIRED
