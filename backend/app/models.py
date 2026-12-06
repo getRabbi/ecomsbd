@@ -21,6 +21,7 @@ import app.confirmations.models
 import app.creators.models
 import app.delivery_rules.models
 import app.device_links.models
+import app.discovery.models
 import app.disputes.models
 import app.forecasting.models
 import app.intake.models

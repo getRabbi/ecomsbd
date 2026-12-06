@@ -322,6 +322,20 @@ class NotificationDispatcher:
             return [
                 await self._record_suppressed(notification, "no device has a push token registered")
             ]
+        if notification.category == "MARKET":
+            sent = await self._market_sent_today({d.user_id for d in devices})
+            cap = self._settings.market_push_daily_cap
+            capped = {user for user, count in sent.items() if count >= cap}
+            devices = [d for d in devices if d.user_id not in capped]
+            if not devices:
+                return [
+                    await self._record_suppressed(
+                        notification,
+                        f"{cap} market pushes already sent today to every recipient "
+                        "(MARKET_PUSH_DAILY_CAP, per person across workspaces); "
+                        "it waits in the notification centre",
+                    )
+                ]
 
         deliveries: list[NotificationDelivery] = []
         for device in devices:
@@ -436,41 +450,66 @@ class NotificationDispatcher:
         return None
 
     async def _market_limited(self, notification: Notification) -> str | None:
-        """V5 §3.15: market pushes keep quiet hours (21:00-09:00 BDT) and a daily cap.
+        """V5 §3.15: market pushes keep quiet hours (21:00-09:00 BDT).
 
+        The daily cap is per person, not per workspace: :meth:`_market_sent_today`
+        counts one person's market pushes across every workspace they belong to
+        (a seller shop and a creator workspace share one phone and one cap).
         What is held back stays in the notification centre (and the digest).
         """
         from app.notifications.models import NotificationCategory
 
         if notification.category != str(NotificationCategory.MARKET):
             return None
-        now = utc_now()
-        local = now + timedelta(hours=6)
+        local = utc_now() + timedelta(hours=6)
         if local.hour >= 21 or local.hour < 9:
             return "market quiet hours (21:00-09:00 BDT); it waits in the notification centre"
+        return None
+
+    async def _market_sent_today(self, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, int]:
+        """Market notifications pushed today (BDT) to each person, every workspace counted.
+
+        A delivery row is per device and keeps only the token's hash, so a
+        person is found through the hashes of their devices' tokens.
+        """
+        from app.billing.models import hash_provider_token
+        from app.db.tenancy import allow_cross_tenant
+        from app.notifications.models import NotificationCategory
+
+        if not user_ids:
+            return {}
+        devices = (
+            await self._db.execute(
+                sa.select(Device.user_id, Device.push_token).where(
+                    Device.user_id.in_(sorted(user_ids)), Device.push_token.is_not(None)
+                )
+            )
+        ).all()
+        owner = {hash_provider_token(token or ""): user for user, token in devices if token}
+        if not owner:
+            return {}
+        local = utc_now() + timedelta(hours=6)
         day_start = local.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(hours=6)
-        sent = int(
-            (
+        with allow_cross_tenant("notifications: one person's market pushes today, all workspaces"):
+            rows = (
                 await self._db.execute(
-                    sa.select(sa.func.count())
-                    .select_from(NotificationDelivery)
+                    sa.select(
+                        NotificationDelivery.target_hash, NotificationDelivery.notification_id
+                    )
                     .join(Notification, Notification.id == NotificationDelivery.notification_id)
                     .where(
-                        NotificationDelivery.tenant_id == notification.tenant_id,
+                        NotificationDelivery.target_hash.in_(sorted(owner)),
                         NotificationDelivery.channel == str(Channel.PUSH),
                         NotificationDelivery.state == str(DeliveryState.SENT),
                         NotificationDelivery.created_at >= day_start,
                         Notification.category == str(NotificationCategory.MARKET),
                     )
                 )
-            ).scalar_one()
-        )
-        if sent >= self._settings.market_push_daily_cap:
-            return (
-                f"{sent} market pushes already sent today (MARKET_PUSH_DAILY_CAP); "
-                "the rest wait in the notification centre"
-            )
-        return None
+            ).all()
+        seen: dict[uuid.UUID, set[uuid.UUID]] = {}
+        for target_hash, notification_id in rows:
+            seen.setdefault(owner[target_hash], set()).add(notification_id)
+        return {user: len(ids) for user, ids in seen.items()}
 
     async def _push_targets(
         self, tenant_id: uuid.UUID, *, user_ids: list[uuid.UUID] | None = None

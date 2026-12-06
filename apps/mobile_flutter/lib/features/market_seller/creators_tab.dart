@@ -15,6 +15,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../market_money/seller_money_screen.dart';
+import 'discover_creators.dart';
 import 'new_deal_screen.dart';
 import 'seller_deals_screens.dart';
 
@@ -185,6 +186,14 @@ class _Deals extends ConsumerWidget {
                       title: context.tr('deal.seller.contracts'),
                       onTap: () => unawaited(
                         _push(context, const SellerContractsScreen()),
+                      ),
+                    ),
+                    // Phase M5: creators most likely to sell a live deal.
+                    ListCardRow(
+                      icon: Icons.person_search_outlined,
+                      title: context.tr('disc.seller.discover'),
+                      onTap: () => unawaited(
+                        _push(context, const DiscoverCreatorsScreen()),
                       ),
                     ),
                     ListCardRow(

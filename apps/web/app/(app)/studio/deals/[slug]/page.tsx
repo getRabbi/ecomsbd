@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, use, useState, type FormEvent } from 'react';
+import { Suspense, use, useEffect, useState, type FormEvent } from 'react';
 
 import { DealShare } from '@/components/market/DealShare';
+import { DealCard } from '@/components/market/StudioFeed';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
+import { dwellBucket, eventId, feedPositionFrom, type DiscoveryPage } from '@/lib/discovery';
 import { DISTRICTS } from '@/lib/market';
 import { rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
 import type { Terms } from '@/lib/market';
@@ -54,11 +56,17 @@ export default function StudioDealPage({ params }: { params: Promise<{ slug: str
 function Deal({ slug }: { slug: string }) {
   const { t, locale } = useSession();
   const router = useRouter();
-  const wantsTake = useSearchParams().get('take') === '1';
+  const searchParams = useSearchParams();
+  const wantsTake = searchParams.get('take') === '1';
+  // Where the feed served this deal (§4.3): sent with take / apply / follow.
+  const where = feedPositionFrom(searchParams);
   const deal = useApi<DealView>(`/market/deals/${encodeURIComponent(slug)}`);
   const id = deal.data?.id ?? null;
   const standing = useApi<Standing>(id ? `/market/listings/${id}/me` : null);
   const kit = useApi<Kit>(id ? `/market/listings/${id}/content-kit` : null);
+  const similar = useApi<DiscoveryPage>(id ? `/discovery/similar/${id}` : null);
+  const [followed, setFollowed] = useState(false);
+  useDwell(id, where?.surface ?? 'other');
   const [confirming, setConfirming] = useState(wantsTake);
   const [note, setNote] = useState('');
   const [done, setDone] = useState<string | null>(null);
@@ -160,7 +168,7 @@ function Deal({ slug }: { slug: string }) {
                   className="btn btn--primary"
                   disabled={busy}
                   onClick={() =>
-                    void run(async () => setContract(await api.post<ContractView>(`/market/listings/${id}/take`)))
+                    void run(async () => setContract(await api.post<ContractView>(`/market/listings/${id}/take`, where ?? undefined)))
                   }
                 >
                   {t('deal.confirm')}
@@ -187,7 +195,7 @@ function Deal({ slug }: { slug: string }) {
               <form
                 onSubmit={(event: FormEvent) => {
                   event.preventDefault();
-                  void run(() => api.post(`/market/listings/${id}/apply`, { note: note.trim() || null }), t('deal.applied'));
+                  void run(() => api.post(`/market/listings/${id}/apply`, { note: note.trim() || null, ...(where ?? {}) }), t('deal.applied'));
                 }}
                 style={{ display: 'grid', gap: 8, maxWidth: 480 }}
               >
@@ -203,9 +211,22 @@ function Deal({ slug }: { slug: string }) {
         ) : null}
 
         {id && s?.ready ? (
-          <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => void chat()}>
-            {t('deal.message')}
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => void chat()}>
+              {t('deal.message')}
+            </button>
+            <button
+              type="button"
+              className="btn btn--ghost"
+              disabled={busy || followed}
+              onClick={() => void run(async () => {
+                await api.post('/market/follows', { listing_id: id });
+                setFollowed(true);
+              })}
+            >
+              {followed ? t('disc.following') : t('disc.follow')}
+            </button>
+          </div>
         ) : null}
 
         {id && s?.samples_allowed && s.ready ? <SampleForm listingId={id} state={s.sample_request?.state ?? null} onDone={() => standing.reload()} /> : null}
@@ -224,9 +245,43 @@ function Deal({ slug }: { slug: string }) {
             {kit.data.kit.video_script_20s ? <p style={{ whiteSpace: 'pre-wrap' }}>{kit.data.kit.video_script_20s}</p> : null}
           </Card>
         ) : null}
+
+        {similar.data && similar.data.items.length ? (
+          <>
+            <h2 className="card__title">{t('disc.similar')}</h2>
+            <div className="grid2">
+              {similar.data.items.map((item) => (
+                <DealCard
+                  key={item.id}
+                  item={item}
+                  where={{ surface: similar.data?.surface ?? 'similar', request_id: similar.data?.request_id ?? '', position: item.position }}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
     </>
   );
+}
+
+/** Time on the deal page, as a dwell bucket, sent when the creator leaves it (§4.3). */
+function useDwell(listingId: string | null, surface: string) {
+  useEffect(() => {
+    if (!listingId) return undefined;
+    const started = Date.now();
+    return () => {
+      const event = {
+        type: 'dwell',
+        id: eventId(),
+        listing_id: listingId,
+        surface,
+        dwell_bucket: dwellBucket(Date.now() - started),
+        platform: 'web',
+      };
+      void api.post('/discovery/events', { events: [event] }).catch(() => undefined);
+    };
+  }, [listingId, surface]);
 }
 
 function SampleForm({ listingId, state, onDone }: { listingId: string; state: string | null; onDone: () => void }) {

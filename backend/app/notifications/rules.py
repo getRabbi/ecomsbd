@@ -179,6 +179,25 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="market_inbox",
         ),
+        NotificationKind.MARKET_NEW_MATCH: AlertRule(
+            category=NotificationCategory.MARKET,
+            severity=Severity.ACTION,
+            # One per (creator, deal); the value threshold and the per-person
+            # caps decide (app.discovery.notify).
+            cooldown=timedelta(days=3650),
+            audience=Permission.MARKET_VIEW,
+            worsen_min_delta=10**9,
+            route="market_studio",
+        ),
+        NotificationKind.MARKET_DIGEST: AlertRule(
+            category=NotificationCategory.MARKET,
+            severity=Severity.ACTION,
+            # One a day per workspace, 10:00 BDT (app.discovery.notify).
+            cooldown=timedelta(hours=20),
+            audience=Permission.MARKET_VIEW,
+            worsen_min_delta=10**9,
+            route="market",
+        ),
         NotificationKind.BILLING_PAYMENT_REVIEWED: AlertRule(
             category=NotificationCategory.MONEY,
             severity=Severity.ACTION,

@@ -19,7 +19,7 @@ import { useApi } from '@/lib/useApi';
  * * From a shop (or no workspace): open the creator workspace this person
  *   already owns, or create one while sign-up is open (`POST /v1/creators`).
  * * In a creator workspace: onboarding until the profile is complete, then
- *   the feed: live deals, newest first (WP-M2.5; the ranked feed is M5.8).
+ *   the discovery feed (For you, Trending, New, Following, search; M5.8).
  */
 export default function StudioPage() {
   const { t } = useSession();

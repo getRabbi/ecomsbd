@@ -181,6 +181,10 @@ class OutboxTopic(StrEnum):
     #: WP-M4.4: a dispute opened, answered, escalated, resolved or withdrawn
     #: (the seller's outbox). Handled in app.market.jobs.
     MARKET_DISPUTE_CHANGED = "market.dispute.changed"
+    #: WP-M5.2: a listing, creator profile or category needs its embedding
+    #: (payload ``entity_type``, ``entity_id``). Queued for the batched
+    #: ``discovery_embed`` job. Handled in app.discovery.jobs.
+    DISCOVERY_EMBED_REQUESTED = "discovery.embed_requested"
 
 
 class OutboxEvent(Base):

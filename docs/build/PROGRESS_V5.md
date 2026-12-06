@@ -1,8 +1,8 @@
 # V5 build ledger (Creator Marketplace)
-Spec: docs/V5_CREATOR_MARKETPLACE_SPEC.md · Started: 2026-12-03 · Branches: v5/m0, v5/m1 (from v5/m0), v5/m2 (from v5/m1), v5/m3 (from v5/m2), v5/m4 (from v5/m3)
+Spec: docs/V5_CREATOR_MARKETPLACE_SPEC.md · Started: 2026-12-03 · Branches: v5/m0, v5/m1 (from v5/m0), v5/m2 (from v5/m1), v5/m3 (from v5/m2), v5/m4 (from v5/m3), v5/m5 (from v5/m4)
 
 ## Now
-WP: WP-M5.1 — Events, rollups, samples, budgets   Step: Phase M4 code done on `v5/m4` (G-M4 staging run, migration a54001 and the full SQLite + PostgreSQL runs are operator actions; WP-M4.3 partner adapter BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED); next: branch `v5/m5` from `v5/m4`, read WP-M5.1 + §4.3 + §6.6 + §1.7 budgets
+WP: WP-M6.1 — Reviews, levels, badges, leaderboard   Step: Phase M5 code done on `v5/m5` (G-M5 not met: full-config Stage A Gini 0.642 > 0.6 and Stage B below 1.05 × Stage A in the simulator, §1.7 budgets and feed p95 on staging, migration a55001 and the full SQLite + PostgreSQL runs are operator actions; WP-M5.2 live embeddings BLOCKED: CLOUDFLARE_AI_TOKEN_REQUIRED, category vectors active); next: branch `v5/m6` from `v5/m5`, read WP-M6.1 + migration a56001
 
 ## Status
 | WP | Status | Commit | Verified | Notes |
@@ -32,14 +32,14 @@ WP: WP-M5.1 — Events, rollups, samples, budgets   Step: Phase M4 code done on 
 | WP-M4.3 | PARTIAL: real partner adapter — BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED | 413d4b8, 0f26f84 | see WP-M4.1 (port, manifest, FakeRail, ESCROW flows and recon tested with the fake rail) | a54001 (market_rail_operations, market_recon_runs; reserved_paisa); `app/payment_rails/` (port, `manifests/fake.yaml`, FakeRail, registry, webhook verify); `POST /v1/webhooks/payment-rails/{rail}/{token}`; env `PAYMENT_RAIL` (none/fake), `PAYMENT_RAIL_WEBHOOK_SECRET`, `PAYMENT_RAIL_WEBHOOK_TOKEN`; job `market_ledger_recon` 06:00 + runbook; flag `market_escrow_enabled`; codes MARKET_RAIL_UNAVAILABLE / MARKET_PAYOUT_BELOW_MINIMUM / MARKET_INSUFFICIENT_BALANCE / MARKET_KYC_REQUIRED / MARKET_RECEIVE_METHOD_REQUIRED |
 | WP-M4.4 | DONE | 413d4b8, 0f26f84, d63b7ff | see WP-M4.1 (one targeted pass for the phase) | a54001 (market_disputes, market_dispute_events append-only); `app/disputes/`; topic `market.dispute.changed`; job `market_disputes_sla` hourly + runbook; admin disputes queue/detail/open-for-party/resolve; flag `market_disputes_enabled`; code MARKET_DISPUTE_LIMIT; audit ADMIN_MARKET_DISPUTE_OPENED/RESOLVED |
 | WP-M4.5 | DONE | 0f26f84, d63b7ff | see WP-M4.1 (web 179 tests, Flutter 68) | web `/creators/money`, `/creators/disputes`, `/studio/disputes`, Studio Earnings money section, order line dispute link; Flutter Creator money screen, creator payments section, dispute sheet; creator receive method API `GET/PUT /v1/market/creator/receive-method` |
-| WP-M5.1 | TODO | | | |
-| WP-M5.2 | TODO | | | |
-| WP-M5.3 | TODO | | | |
-| WP-M5.4 | TODO | | | |
-| WP-M5.5 | TODO | | | |
-| WP-M5.6 | TODO | | | |
-| WP-M5.7 | TODO | | | |
-| WP-M5.8 | TODO | | | |
+| WP-M5.1 | DONE | fb4cbad | backend: new `test_discovery_units.py` 26 (events, downsampling, DB size states, MMR caps + exploration, 400-candidate p95 < 0.4 s, synonyms, zero head = Stage A, promotion bar, team-draft + sign test, rollback, creator quality/invite load, notify caps + quiet hours, k-means/sketch/co-take, 10,000 sketches < 200 MB), `test_discovery_api.py` 18 (60,000-impression day → 2,700–3,300 negative rows + every positive, retention, embeddings fake/unchanged/down/budget 0, feeds/save/hide/follow/prefs, events rate limit, recommendations + invite-top plan/cap, push cap per person across two workspaces, admin, digest + new-match), `test_discovery_sim.py` 2 (CI config + determinism); smart_alerts/market_deals/market_supply/realtime/notifications/market_attribution/tenant_kind/migrations 676 (+2 skipped); ruff + format + mypy clean (22 changed files) | a55001 (discovery_item_daily, discovery_samples, discovery_interactions, discovery_entity_stats); `POST /v1/discovery/events`, `POST /v1/public/discovery/events` (aggregate only); Redis buffer → job `discovery_rollup` every 5 min; negative downsampling w = `DISCOVERY_NEG_SAMPLE_RATE` 0.05 with weights; `market_retention_prune` also prunes samples (45 days) and interactions; `market_db_size_guard` hourly (soft 350 / hard 450 MB); runbooks |
+| WP-M5.2 | PARTIAL: live Cloudflare calls — BLOCKED: CLOUDFLARE_AI_TOKEN_REQUIRED | fb4cbad | see WP-M5.1 (one targeted pass for the phase; fake client, budget 0 and provider down tested) | a55001 (discovery_embeddings fp16 + 128-d sketch, discovery_neighbors, discovery_clusters); `EmbeddingClient` port, Cloudflare (httpx) + fake, neuron budget, degraded mode = category vectors; `PyIvfIndex`; jobs `discovery_embed` every 2 min, `discovery_neighbors_nightly` 02:30; flag `market_embeddings_enabled`; topic `discovery.embed_requested` (listing changed → `disc:embq`/`disc:nmq`) |
+| WP-M5.3 | DONE | fb4cbad | see WP-M5.1 (one targeted pass for the phase) | `Ranker` port, `BayesianRanker` (§4.4), generators, filters, MMR μ 0.3 + caps (2 per seller, 4 per category in the top 10), Thompson slots 3/6/10/15/20 with logged propensities; `GET /v1/discovery/feed` (for_you, trending, new, following), Redis cache `DISCOVERY_FEED_CACHE_SECONDS` 600, reason chips, `model_version`; job `discovery_stats_nightly` 02:00 |
+| WP-M5.4 | DONE | fb4cbad | see WP-M5.1 (one targeted pass for the phase) | `/v1/discovery/search` (keyword + `synonyms.yaml` + semantic), `/similar/{id}`, `/creators/recommended`, `/creators/lookalike`, `/creators/invite-top` (entitlement `market_auto_invite`, ≤ 10 a call, daily cap per deal → 409 `auto_invite_cap`); save / saved / hide with reasons / follows / preferences |
+| WP-M5.5 | PARTIAL: gate thresholds fail (full-config Stage A Gini 0.642 > 0.6; Stage B < 1.05 × Stage A) — see Simulation results | fb4cbad | see WP-M5.1 (`test_discovery_sim.py`: CI config 39 s, Stage A gates + RANDOM < POPULAR < STAGE_A) | `python -m app.discovery.sim` (full config; `--ci` for the CI one); table below |
+| WP-M5.6 | DONE | fb4cbad | see WP-M5.1 (one targeted pass for the phase) | a55001 (discovery_models, discovery_experiments); hashed linear heads (2^18, AdaGrad), recalibration, NE/AUC/calibration, registry SHADOW → ACTIVE / ROLLED_BACK per head, team-draft interleaving + sign test, jobs `discovery_train` 03:00, `discovery_eval` 04:00; admin `/v1/admin/market/discovery/models` (+ move), `/experiments`, `/budgets`; flag `market_learned_ranker_enabled` off |
+| WP-M5.7 | DONE | fb4cbad, 89befcd | see WP-M5.1 (one targeted pass for the phase) | `notify.decide` (value θ ৳15, caps per person across both personas, quiet hours, per-category opt-out); jobs `discovery_new_matches` every 10 min, `market_digest` 10:00; flag `market_digest_enabled`; route `market_studio_feed` |
+| WP-M5.8 | DONE | 829faa6, a61a496 | web: typecheck + eslint (changed files) + tests discovery/market-deals/parity 17, notification-labels 2; Flutter: analyze (changed files) clean, `discovery_screens_test` 12 (360×800 EN/BN) + market_deals_screens 15 + market_shell/market_supply 44 | web Studio feed tabs + search + Saved + settings, IntersectionObserver impressions, deal page (position on take/apply, follow, similar, dwell), `/creators/discover`; Flutter Feed tab (same, `ImpressionProbe` without a package), deal page, seller Discover creators |
 | WP-M6.1 | TODO | | | |
 | WP-M6.2 | TODO | | | |
 | WP-M6.3 | TODO | | | |
@@ -58,7 +58,7 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 | G-M2 | PARTIAL | automated: take → contract → link → signed `/go` → redirect/fallback (`test_market_deals`), masking tests (Bangla digits, spacing, +88, wallet numbers, emails, chat links), self-deal refused (MARKET_SELF_DEAL), both parties read the thread and a third workspace gets 404, every deal table mapped for realtime (party rows publish to both channels, ADR 0007). Open (operator): the same flow on staging with /go p95 ≤ 400 ms, and two browsers seeing the thread update in realtime |
 | G-M3 | PARTIAL | automated with the fake courier through the consignment service: landing order → draft → confirm (LANDING) and composer code → delivered → EARNED → hold → RELEASABLE; return before delivery (VOID), after delivery before release (VOID), after release (clawback row); partial delivery with and without item counts; profit snapshot shows commission + fee; engine grid green. Open (operator): the same run on staging with a real or sandbox courier |
 | G-M4 | PARTIAL | automated: ledger property test (1,000 sequences) and DB invariants green; DIRECT statement flow end to end on the API (issue → Mark paid → Received → SETTLED, clawback on the next statement, overdue → no new contracts, auto-confirm, fee invoice by TrxID) and its web/phone screens (Mark paid, Received widget tests 360×800 EN/BN); ESCROW with the fake rail (deposit, reserve, release, payout, clawback, refund, signed webhook, recon); disputes freeze and resolve (PARTIAL credit, REJECTED non-payment, upheld attribution revoke). Open (operator): the DIRECT flow on staging on web and phone with two real workspaces; ESCROW needs a partner (BLOCKED) |
-| G-M5 | | |
+| G-M5 | NOT MET | simulation: CI config Stage A passes (EDCI 3,499 ≥ 1.15 × POPULAR 2,789; Gini 0.416; new-listing reach 100%), full config Stage A Gini 0.642 > 0.6 fails; Stage B below 1.05 × Stage A in both (no head passed validation in CI). Feed: 400 candidates scored, p95 < 0.4 s on this laptop (unit test; the §1.7 target is ≤ 400 ms on a miss). Stage B ships SHADOW (flag off). Open (operator): §1.7 budgets and feed p95 on staging, the Gini decision before Stage A meets real users |
 | G-M7 | | |
 
 ## "All shops" audit (WP-M0.2)
@@ -82,10 +82,35 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 | backend/app/api/v1/admin.py:317, :956; backend/app/voice/credits.py:633; backend/app/voice/routing.py:294 | No (joins from seller-owned rows) | none |
 
 ## Simulation results (WP-M5.5)
-| Ranker | EDCI | NDCG@10 | Gini | New-listing min reached |
-|---|---|---|---|---|
+CI config (120 creators, 200 listings + 20 new, 50 sellers, 22 days; compare from day 12; 39 s), 2026-12-05:
+
+| Ranker | EDCI | Late EDCI | NDCG@10 | Gini | New-listing min reached |
+|---|---|---|---|---|---|
+| RANDOM | 1,841 | 1,835 | 0.111 | 0.069 | 0% |
+| POPULAR | 2,789 | 2,349 | 0.247 | 0.728 | 0% |
+| STAGE_A | 3,499 | 3,242 | 0.296 | 0.416 | 100% |
+| STAGE_B | 3,471 | 2,987 | 0.318 | 0.406 | 100% |
+
+Gates: STAGE_A ≥ 1.15 × POPULAR PASS, Gini ≤ 0.6 PASS, reach ≥ 95% PASS; STAGE_B late ≥ 1.05 × STAGE_A late FAIL (2,987 < 3,404): no head beat a zero head on the day's validation, so Stage B served Stage A's scores with its own exploration draws.
+
+Full config (9 m 16 s, run before heads were validation-gated), 2026-12-05:
+
+| Ranker | EDCI | Late EDCI | NDCG@10 | Gini | New-listing min reached |
+|---|---|---|---|---|---|
+| RANDOM | 2,051 | 2,012 | 0.061 | 0.069 | 0% |
+| POPULAR | 2,924 | 2,919 | 0.133 | 0.890 | 0% |
+| STAGE_A | 5,312 | 4,217 | 0.244 | 0.642 | 100% |
+| STAGE_B | 5,422 | 4,211 (same-state A 4,293) | 0.243 | 0.627 | 100% |
+
+Gates: STAGE_A ≥ 1.15 × POPULAR PASS; Gini 0.642 > 0.6 FAIL (does not move with the exploration pool or normalisation; μ, caps and fatigue are fixed by §4.4); reach PASS; STAGE_B FAIL. Analysis: an oracle shows headroom, but the heads' held-out log-loss gains are small (open −1.7%, take worse), and Stage A over-personalises (truth/A ratio falls with the cosine decile) — Stage B stays SHADOW and online promotion decides.
 
 ## Operator actions waiting (things only Rabbi can do)
+- [ ] Apply migration a55001 with the M5 release (9 discovery tables, RLS on); full SQLite + PostgreSQL suites for `v5/m5`
+- [ ] Decide before Stage A meets real users: the full-config simulator Gini is 0.642 (> 0.6; CI config 0.416). Accept it, or change §4.4 (MMR μ, seller cap) in the spec — the code follows the spec's fixed values
+- [ ] G-M5 on staging: measure the §1.7 budgets (neurons/day in `/v1/admin/market/discovery/budgets`, Redis memory, `market_db_size_guard` log) and feed p95 (miss ≤ 400 ms, hit ≤ 80 ms) with real listings; rerun the full config (`cd backend && python -m app.discovery.sim`; `--ci` is the small one) after the validation gate
+- [ ] Cloudflare Workers AI: set `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_API_TOKEN` on the API and Worker, then turn on `market_embeddings_enabled` (unblocks WP-M5.2 live calls; until then feeds use category vectors)
+- [ ] Keep `market_learned_ranker_enabled` off until a head is promoted from SHADOW by `discovery_eval` (Stage B did not beat Stage A in the simulator)
+- [ ] `market_digest_enabled`: turn on after checking the push cap with one person signed in to a seller and a creator workspace on two phones
 - [ ] Apply migration a54001 with the M4 release (9 new tables + 11 columns, RLS on); full SQLite + PostgreSQL suites for `v5/m4`
 - [ ] G-M4 on staging: with `market_disputes_enabled` and `manual_payments_enabled` on, take a commission to RELEASABLE (or move `hold_until` back), run `market_statements_weekly` once (or wait for Friday 10:00), pay it from the seller's Creators → Money (web and phone: Mark paid with a TrxID), tap Received on the creator's Earnings; then mark one Not received and resolve it in the admin console; issue a fee invoice and approve its TrxID in the payments queue
 - [ ] ESCROW partner: name the bank/PSP/MFS and put its API docs in `docs/providers/payment_rails/<partner>/` (unblocks WP-M4.3's adapter); until then keep `PAYMENT_RAIL=none` and `market_escrow_enabled` off
@@ -103,6 +128,13 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 - [ ] Review the creator and seller terms text behind `2026-12-creator-v1` / `2026-12-seller-v1` (the apps show the summary; a full terms page is not written yet)
 
 ## Decisions made during build (spec was silent)
+- 2026-12-05 WP-M5.1: The search signal is a 32-bit FNV-1a hash of the trimmed, lowercased words (same function on web and phone); the words themselves go only to `/v1/discovery/search`. — §4.3 "query hash"
+- 2026-12-05 WP-M5.4: Invite top N is on demand (≤ 10 a call) with a Redis daily counter per deal; there is no background auto-invite job. Muted categories and digest opt-out live in the creator workspace's `Tenant.settings` (no table). Unfollow is by follow id
+- 2026-12-05 WP-M5.6: Training runs whether or not `market_learned_ranker_enabled` is on; the flag gates serving only, so a head is ready in SHADOW when the flag is turned on. Auto-rollback acts per head (ROLLED_BACK), not on the whole model
+- 2026-12-05 WP-M5.6: The downsampled open/take heads train and serve on the sampled scale (offset = Stage A margin − log w), then recalibrate `q = p / (p + (1 − p) / w)`, so a zero head reproduces Stage A exactly
+- 2026-12-05 WP-M5.5: The simulator serves a head only if it beats a zero head on that day's held-out rows (loss ≤ 0.99 × reference, calibration 0.9–1.1), the same bar as promotion; the CI config was shrunk (120 creators, 200 listings, 22 days) to stay under 60 s on CI; the CI test allows 120 s for this laptop
+- 2026-12-05 WP-M5.7: θ = ৳15 (notification value threshold) is a constant, not a setting. The market push cap counts per person across both personas, via the person's device-token hashes. New-match pushes and the digest are gated by `market_digest_enabled` and open the Studio feed (route `market_studio_feed`); the Flutter notification centre opens no market screen yet (as in M2–M4)
+- 2026-12-05 WP-M5.8: Flutter impressions use a small `ImpressionProbe` (the card measures itself against its `Scrollable` on scroll and after layout, 1 s timer) — no visibility package in the app, none added
 - 2026-12-05 WP-M4.1: The ledger posts inside the caller's transaction under `allow_cross_tenant("market.ledger.post")` (logged), not a separate `system_session`, so a statement, a release or a dispute outcome commits with its entry or not at all; entries are system rows, lines belong to the account owner. A key replayed with the same lines (digest of sorted lines) returns the first entry; other lines → 409 `MARKET_LEDGER_KEY_REUSED`. Normal sides: PLATFORM_CLEARING, CREATOR_RECEIVABLE, SELLER_PAYABLE debit; the rest credit; every balance must stay ≥ 0 on its side (the invariant job checks it).
 - 2026-12-05 WP-M4.1: Account meanings: CREATOR_PENDING = a payout in flight (requested, not yet confirmed by the rail); SELLER_PAYABLE (memo) = everything the seller owes in DIRECT (creator statements and fee invoices); CREATOR_DUE (memo) = what sellers owe the creator; PLATFORM_CLEARING = money at the rail (ESCROW) and fees received (DIRECT). TDS_PAYABLE is posted in ESCROW only: in DIRECT the seller pays net and remits TDS itself (0 until tax advice).
 - 2026-12-05 WP-M4.2: A commission's settlement mode is fixed when it becomes RELEASABLE (`settlement_mode`, §3.9 "affects only commissions that become RELEASABLE after the switch"). ESCROW needs the global `market_escrow_enabled`, a configured rail and ESCROW from the seller override or `MARKET_SETTLEMENT_MODE`; anything else is DIRECT. The override is support's (`PUT /v1/admin/market/sellers/{id}/settlement-mode`, audited).
@@ -187,6 +219,9 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 - 2026-12-03 WP-M0.2: Clients read `kind` (web `workspaceKind()`, Flutter `WorkspaceKind`); unknown or missing = SELLER. Offline sync for creator workspaces is a WP-M0.5 shell concern. — "no UI change yet".
 
 ## Session log (newest first, one line each)
+- 2026-12-05 Phase M5 Flutter: discovery feed (tabs, search, Saved, hide reasons, settings), ImpressionProbe + batched events, deal page position/follow/similar/dwell, seller Discover creators a61a496
+- 2026-12-05 Phase M5 web: Studio discovery feed, IntersectionObserver impressions, deal page position/follow/similar/dwell, Discover creators 829faa6; new-match/digest route market_studio_feed 89befcd
+- 2026-12-05 Phase M5 backend: a55001, events + rollups + downsampled samples + DB size guard, embeddings + IVF index, Stage A ranker + feeds, search/similar/recommendations/invite-top, simulator, Stage B heads + registry + interleaving, notification ranking + digest fb4cbad
 - 2026-12-05 Phase M4 Flutter: Creator money screen, creator payments, dispute sheet d63b7ff
 - 2026-12-05 Phase M4 web: Creators → Money, disputes, Studio money section, receive method 0f26f84
 - 2026-12-05 Phase M4 backend: a54001, double-entry ledger + invariants, DIRECT statements + fee invoices, rail port + FakeRail + ESCROW, disputes 413d4b8

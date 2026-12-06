@@ -358,13 +358,23 @@ class DealsRepository {
   Future<Standing> standing(String listingId) async =>
       Standing.fromJson(await _api.get('/market/listings/$listingId/me'));
 
-  Future<Contract> take(String listingId) async =>
-      Contract.fromJson(await _api.post('/market/listings/$listingId/take'));
+  /// [where] is the feed position the deal was opened from (V5 §4.3), so the
+  /// take counts for the ranker that showed it.
+  Future<Contract> take(
+    String listingId, {
+    Map<String, dynamic>? where,
+  }) async => Contract.fromJson(
+    await _api.post('/market/listings/$listingId/take', body: where),
+  );
 
-  Future<void> apply(String listingId, {String? note}) async {
+  Future<void> apply(
+    String listingId, {
+    String? note,
+    Map<String, dynamic>? where,
+  }) async {
     await _api.post(
       '/market/listings/$listingId/apply',
-      body: <String, dynamic>{'note': note},
+      body: <String, dynamic>{'note': note, ...?where},
     );
   }
 

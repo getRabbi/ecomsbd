@@ -1,12 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../data/market/deals.dart';
-import '../../data/market/market.dart';
+import '../../data/market/discovery.dart';
 import '../../design/components/pills.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
@@ -17,120 +18,16 @@ import '../../l10n/app_strings.dart';
 import '../market_deals/contract_tile.dart';
 import '../market_deals/deal_inbox.dart';
 
-final _feedCategoriesProvider =
-    FutureProvider.autoDispose<List<MarketCategory>>((ref) {
-      return ref.watch(marketRepositoryProvider).categories();
-    });
-
-/// The interim Studio feed (WP-M2.5): live deals, newest first, with category
-/// chips. The ranked feed (For you, Trending, New, Following) is WP-M5.8.
-class StudioFeed extends ConsumerStatefulWidget {
-  const StudioFeed({super.key});
-
-  @override
-  ConsumerState<StudioFeed> createState() => _StudioFeedState();
-}
-
-class _StudioFeedState extends ConsumerState<StudioFeed> {
-  String? _category;
-
-  Future<void> _open(FeedDeal deal) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => DealDetailScreen(deal: deal)),
-    );
-    ref.invalidate(dealFeedProvider(_category));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bangla = activeAppLocale == AppLocale.bn;
-    final categories =
-        ref.watch(_feedCategoriesProvider).asData?.value ??
-        const <MarketCategory>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  label: Text(context.tr('deal.feed.all')),
-                  selected: _category == null,
-                  onSelected: (_) => setState(() => _category = null),
-                ),
-              ),
-              for (final category in categories)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(bangla ? category.nameBn : category.nameEn),
-                    selected: _category == category.slug,
-                    onSelected: (_) =>
-                        setState(() => _category = category.slug),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: EcomsbdSpacing.md),
-        ref
-            .watch(dealFeedProvider(_category))
-            .when(
-              data: (deals) => deals.isEmpty
-                  ? GlassCard(
-                      child: EmptyState(
-                        icon: Icons.local_offer_outlined,
-                        title: context.tr('deal.feed.empty'),
-                        message: context.tr('mkt.studio.feed'),
-                      ),
-                    )
-                  : ListCard(
-                      children: <Widget>[
-                        for (final deal in deals)
-                          ListCardRow(
-                            icon: Icons.local_offer_outlined,
-                            title: deal.title(bangla: bangla),
-                            subtitle:
-                                '${context.tr('deal.perDelivered', <String, Object?>{'amount': Money(deal.perDeliveredPaisa).format()})} · ${deal.sellerName}',
-                            trailing: deal.myStatus == null
-                                ? null
-                                : Text(
-                                    context.tr('deal.feed.taken'),
-                                    style: EcomsbdType.caption.copyWith(
-                                      color: EcomsbdColors.green,
-                                    ),
-                                  ),
-                            onTap: () => unawaited(_open(deal)),
-                          ),
-                      ],
-                    ),
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => GlassCard(
-                child: EmptyState(
-                  icon: Icons.local_offer_outlined,
-                  title: context.tr('mkt.loadFailed'),
-                  message: context.tr('mkt.studio.feed'),
-                  actionLabel: context.tr('common.retry'),
-                  onAction: () => ref.invalidate(dealFeedProvider(_category)),
-                ),
-              ),
-            ),
-      ],
-    );
-  }
-}
-
 /// A deal as the creator sees it (V5 §5.3.3-4): what it pays, then the one
 /// next step — take (one confirm), apply, accept an invite — and, once the
 /// contract exists, the share panel.
 class DealDetailScreen extends ConsumerStatefulWidget {
-  const DealDetailScreen({required this.deal, super.key});
+  const DealDetailScreen({required this.deal, this.where, super.key});
 
   final FeedDeal deal;
+
+  /// The feed position it was opened from; sent with take and apply.
+  final FeedPosition? where;
 
   @override
   ConsumerState<DealDetailScreen> createState() => _DealDetailScreenState();
@@ -139,7 +36,54 @@ class DealDetailScreen extends ConsumerStatefulWidget {
 class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
   bool _busy = false;
   bool _confirming = false;
+  bool _followed = false;
   String? _message;
+  late final DiscoveryRepository _discovery;
+  final DateTime _opened = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _discovery = ref.read(discoveryRepositoryProvider);
+  }
+
+  /// Time on the deal page, as a dwell bucket, when the creator leaves (§4.3).
+  @override
+  void dispose() {
+    unawaited(
+      _dwell(_discovery, <String, dynamic>{
+        'type': 'dwell',
+        'id': eventId(),
+        'listing_id': widget.deal.id,
+        'surface': widget.where?.surface ?? 'other',
+        'dwell_bucket': dwellBucket(DateTime.now().difference(_opened)),
+        'platform': defaultTargetPlatform == TargetPlatform.iOS
+            ? 'ios'
+            : 'android',
+      }),
+    );
+    super.dispose();
+  }
+
+  Future<void> _follow() async {
+    try {
+      await _discovery.follow(widget.deal.id);
+      if (mounted) setState(() => _followed = true);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _message = error.displayMessage);
+    }
+  }
+
+  void _openSimilar(DiscoveryPage page, DiscoveryDeal item) {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              DealDetailScreen(deal: item.deal, where: page.where(item)),
+        ),
+      ),
+    );
+  }
 
   Future<void> _run(Future<void> Function(DealsRepository) action) async {
     setState(() {
@@ -210,6 +154,29 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
               ),
             ),
           ),
+          ...ref
+              .watch(similarDealsProvider(deal.id))
+              .maybeWhen(
+                data: (page) => page.items.isEmpty
+                    ? const <Widget>[]
+                    : <Widget>[
+                        const SizedBox(height: EcomsbdSpacing.md),
+                        GroupTitle(context.tr('disc.similar')),
+                        ListCard(
+                          children: <Widget>[
+                            for (final item in page.items)
+                              ListCardRow(
+                                icon: Icons.local_offer_outlined,
+                                title: item.deal.title(bangla: bangla),
+                                subtitle:
+                                    '${context.tr('deal.perDelivered', <String, Object?>{'amount': Money(item.deal.perDeliveredPaisa).format()})} · ${item.deal.sellerName}',
+                                onTap: () => _openSimilar(page, item),
+                              ),
+                          ],
+                        ),
+                      ],
+                orElse: () => const <Widget>[],
+              ),
         ],
       ),
     );
@@ -265,8 +232,14 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
             : FilledButton(
                 onPressed: _busy
                     ? null
-                    : () =>
-                          unawaited(_run((repo) => repo.apply(widget.deal.id))),
+                    : () => unawaited(
+                        _run(
+                          (repo) => repo.apply(
+                            widget.deal.id,
+                            where: widget.where?.toJson(),
+                          ),
+                        ),
+                      ),
                 child: Text(context.tr('deal.apply')),
               ),
       );
@@ -291,8 +264,14 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
               FilledButton(
                 onPressed: _busy
                     ? null
-                    : () =>
-                          unawaited(_run((repo) => repo.take(widget.deal.id))),
+                    : () => unawaited(
+                        _run(
+                          (repo) => repo.take(
+                            widget.deal.id,
+                            where: widget.where?.toJson(),
+                          ),
+                        ),
+                      ),
                 child: Text(context.tr('deal.confirm')),
               ),
             ],
@@ -315,6 +294,12 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
         ),
       );
     }
+    children.add(
+      TextButton(
+        onPressed: _followed ? null : () => unawaited(_follow()),
+        child: Text(context.tr(_followed ? 'disc.following' : 'disc.follow')),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
@@ -401,5 +386,16 @@ class MyDealsView extends ConsumerWidget {
             ),
       ],
     );
+  }
+}
+
+Future<void> _dwell(
+  DiscoveryRepository repository,
+  Map<String, dynamic> event,
+) async {
+  try {
+    await repository.events(<Map<String, dynamic>>[event]);
+  } on Object {
+    // A counter, not a record.
   }
 }

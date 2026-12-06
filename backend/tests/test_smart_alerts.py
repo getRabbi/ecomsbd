@@ -791,6 +791,14 @@ class TestPushAndWording:
                 "deal_bn": "কটন পাঞ্জাবি",
             },
             NotificationKind.MARKET_MESSAGE: {"who": "Noor Fashion", "deal": "Panjabi"},
+            NotificationKind.MARKET_NEW_MATCH: {
+                "deal": "Cotton Panjabi",
+                "deal_bn": "কটন পাঞ্জাবি",
+                "per_order_paisa": 12000,
+                "reason": "Your audience: Fashion",
+                "reason_bn": "আপনার অডিয়েন্স: ফ্যাশন",
+            },
+            NotificationKind.MARKET_DIGEST: {"side": "CREATOR", "count": 3, "first": "Panjabi"},
         }
         assert set(samples) == set(rules.ALERT_RULES)
         for kind, params in samples.items():

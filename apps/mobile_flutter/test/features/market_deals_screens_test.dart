@@ -2,6 +2,7 @@ import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/market/deals.dart';
+import 'package:ecomsbd/data/market/discovery.dart';
 import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
@@ -23,7 +24,8 @@ import 'commerce_harness.dart';
 
 /// V5 Phase M2 screens on the phone (WP-M2.5):
 ///
-/// * the creator's feed, deal detail (take with one confirm), My deals;
+/// * deal detail (take with one confirm), My deals (the feed is Phase M5's,
+///   `discovery_screens_test.dart`);
 /// * the deal chat with the masking notice and an offer to answer;
 /// * the seller's contracts and requests (approve in one tap);
 /// * every screen fits 360×800 in English and Bangla.
@@ -91,6 +93,9 @@ Future<AuthHarness> _pump(
         ),
         dealsRepositoryProvider.overrideWithValue(
           DealsRepository(auth.repository.api),
+        ),
+        discoveryRepositoryProvider.overrideWithValue(
+          DiscoveryRepository(auth.repository.api),
         ),
         earningsRepositoryProvider.overrideWithValue(
           EarningsRepository(auth.repository.api),
@@ -166,21 +171,6 @@ const _feed = <String, dynamic>{
   'next_offset': null,
 };
 
-const _categories = <String, dynamic>{
-  'items': <Map<String, dynamic>>[
-    <String, dynamic>{
-      'slug': 'mens-fashion',
-      'name_en': "Men's fashion",
-      'name_bn': 'ছেলেদের ফ্যাশন',
-    },
-    <String, dynamic>{
-      'slug': 'beauty-skincare',
-      'name_en': 'Beauty & skincare',
-      'name_bn': 'বিউটি ও স্কিনকেয়ার',
-    },
-  ],
-};
-
 FeedDeal get _deal => FeedDeal.fromJson(
   (_feed['items']! as List<dynamic>).first as Map<String, dynamic>,
 );
@@ -216,20 +206,6 @@ void main() {
 
   for (final locale in AppLocale.values) {
     group('creator (${locale.name})', () {
-      testWidgets('the feed fits 360×800', (tester) async {
-        await _pump(
-          tester,
-          const Scaffold(body: SingleChildScrollView(child: StudioFeed())),
-          locale: locale,
-          routes: (auth) {
-            auth.adapter.onJson('GET', '/market/categories', _categories);
-            auth.adapter.onJson('GET', '/market/deals', _feed);
-          },
-        );
-        expect(tester.takeException(), isNull);
-        expect(find.byType(ChoiceChip), findsNWidgets(3));
-      });
-
       testWidgets('taking an OPEN deal asks once, then calls take', (
         tester,
       ) async {
@@ -265,6 +241,9 @@ void main() {
           auth.adapter.to('POST', '/market/listings/listing-1/take'),
           hasLength(1),
         );
+        // Leaving sends the deal page's dwell signal (Phase M5); let it land.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
       });
 
       testWidgets('My deals shows the contract with its share panel', (

@@ -60,6 +60,22 @@ class CacheBackend(Protocol):
 
     async def release_lock(self, key: str, token: str) -> None: ...
 
+    async def set_if_absent(self, key: str, value: str, *, ttl_seconds: int) -> bool:
+        """``SET NX EX``: ``True`` when this call stored the value (dedupe sets)."""
+        ...
+
+    async def get_many(self, keys: list[str]) -> list[str | None]: ...
+
+    async def list_push(self, key: str, values: list[str], *, ttl_seconds: int) -> int:
+        """Append to a list and (re)set its TTL. Returns the new length."""
+        ...
+
+    async def list_pop(self, key: str, count: int) -> list[str]:
+        """Remove and return up to ``count`` values from the head (oldest first)."""
+        ...
+
+    async def list_length(self, key: str) -> int: ...
+
     async def close(self) -> None: ...
 
 
@@ -78,6 +94,8 @@ class InMemoryBackend:
 
     def __init__(self) -> None:
         self._data: dict[str, _Entry] = {}
+        self._lists: dict[str, list[str]] = {}
+        self._list_expiry: dict[str, float] = {}
         self._lock = asyncio.Lock()
 
     def _read(self, key: str) -> _Entry | None:
@@ -136,8 +154,56 @@ class InMemoryBackend:
             if entry is not None and entry.value == token:
                 self._data.pop(key, None)
 
+    async def set_if_absent(self, key: str, value: str, *, ttl_seconds: int) -> bool:
+        async with self._lock:
+            if self._read(key) is not None:
+                return False
+            self._data[key] = _Entry(value, time.monotonic() + ttl_seconds)
+            return True
+
+    async def get_many(self, keys: list[str]) -> list[str | None]:
+        async with self._lock:
+            out: list[str | None] = []
+            for key in keys:
+                entry = self._read(key)
+                out.append(entry.value if entry else None)
+            return out
+
+    async def list_push(self, key: str, values: list[str], *, ttl_seconds: int) -> int:
+        async with self._lock:
+            self._lists_expired(key)
+            items = self._lists.setdefault(key, [])
+            items.extend(values)
+            self._list_expiry[key] = time.monotonic() + ttl_seconds
+            return len(items)
+
+    async def list_pop(self, key: str, count: int) -> list[str]:
+        async with self._lock:
+            self._lists_expired(key)
+            items = self._lists.get(key, [])
+            taken, rest = items[:count], items[count:]
+            if rest:
+                self._lists[key] = rest
+            else:
+                self._lists.pop(key, None)
+                self._list_expiry.pop(key, None)
+            return taken
+
+    async def list_length(self, key: str) -> int:
+        async with self._lock:
+            self._lists_expired(key)
+            return len(self._lists.get(key, []))
+
+    def _lists_expired(self, key: str) -> None:
+        expiry = self._list_expiry.get(key)
+        if expiry is not None and expiry <= time.monotonic():
+            self._lists.pop(key, None)
+            self._list_expiry.pop(key, None)
+
     async def close(self) -> None:
         self._data.clear()
+        self._lists.clear()
+        self._list_expiry.clear()
 
 
 class RedisBackend:
@@ -184,6 +250,32 @@ class RedisBackend:
 
     async def release_lock(self, key: str, token: str) -> None:
         await self._client.eval(self._RELEASE_SCRIPT, 1, key, token)
+
+    async def set_if_absent(self, key: str, value: str, *, ttl_seconds: int) -> bool:
+        return bool(await self._client.set(key, value, ex=ttl_seconds, nx=True))
+
+    async def get_many(self, keys: list[str]) -> list[str | None]:
+        if not keys:
+            return []
+        return list(await self._client.mget(keys))
+
+    async def list_push(self, key: str, values: list[str], *, ttl_seconds: int) -> int:
+        if not values:
+            return int(await self._client.llen(key))
+        pipe = self._client.pipeline()
+        pipe.rpush(key, *values)
+        pipe.expire(key, ttl_seconds)
+        result = await pipe.execute()
+        return int(result[0])
+
+    async def list_pop(self, key: str, count: int) -> list[str]:
+        values = await self._client.lpop(key, count)
+        if values is None:
+            return []
+        return [values] if isinstance(values, str) else list(values)
+
+    async def list_length(self, key: str) -> int:
+        return int(await self._client.llen(key))
 
     async def close(self) -> None:
         await self._client.aclose()

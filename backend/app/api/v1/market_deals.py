@@ -649,6 +649,37 @@ async def my_standing(
     }
 
 
+class FeedPosition(BaseModel):
+    """Where the creator found the deal (discovery counters and training samples)."""
+
+    surface: str | None = Field(default=None, max_length=16)
+    request_id: str | None = Field(default=None, max_length=40)
+    position: int | None = Field(default=None, ge=1, le=500)
+
+
+async def _discovery_action(
+    db: DbSession,
+    principal: Principal,
+    action: str,
+    listing_id: uuid.UUID,
+    seller_id: uuid.UUID | None,
+    where: FeedPosition | None,
+) -> None:
+    from app.discovery.actions import record_action
+
+    await record_action(
+        db,
+        action,
+        tenant_id=principal.require_tenant(),
+        user_id=principal.user_id,
+        listing_id=listing_id,
+        seller_id=seller_id,
+        surface=where.surface if where else None,
+        request_id=where.request_id if where else None,
+        position=where.position if where else None,
+    )
+
+
 @creator_router.post("/listings/{listing_id}/take", status_code=201, summary="Take an OPEN deal")
 async def take(
     listing_id: uuid.UUID,
@@ -656,12 +687,14 @@ async def take(
     db: DbSession,
     settings: SettingsDep,
     service: Contracts,
+    where: FeedPosition | None = None,
 ) -> dict[str, Any]:
     contract = await service.take(principal.require_tenant(), listing_id)
+    await _discovery_action(db, principal, "take", listing_id, contract.seller_tenant_id, where)
     return await _one(db, settings, service, principal, contract)
 
 
-class ApplyPayload(BaseModel):
+class ApplyPayload(FeedPosition):
     note: str | None = Field(default=None, max_length=500)
 
 
@@ -678,6 +711,9 @@ async def apply(
 ) -> dict[str, Any]:
     application, contract = await service.apply(
         principal.require_tenant(), listing_id, note=payload.note
+    )
+    await _discovery_action(
+        db, principal, "apply", listing_id, application.seller_tenant_id, payload
     )
     return {
         "application": (await _application_views(db, settings, Party.CREATOR, [application]))[0],

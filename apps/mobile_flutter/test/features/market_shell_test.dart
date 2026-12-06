@@ -3,6 +3,7 @@ import 'package:ecomsbd/data/analytics/analytics_providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/market/market.dart';
+import 'package:ecomsbd/design/components/pills.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
@@ -398,9 +399,21 @@ void main() {
             );
           }
           expect(find.byType(StudioTab), findsOneWidget);
-          // No new order, search or bell: those are the shop's.
-          expect(find.byIcon(Icons.add_rounded), findsNothing);
-          expect(find.byIcon(Icons.search_rounded), findsNothing);
+          // No new order, search or bell in the top bar: those are the
+          // shop's (the Studio feed has its own deal search, Phase M5).
+          final top = find.byType(GlassTopBar);
+          expect(top, findsOneWidget);
+          expect(
+            find.descendant(of: top, matching: find.byIcon(Icons.add_rounded)),
+            findsNothing,
+          );
+          expect(
+            find.descendant(
+              of: top,
+              matching: find.byIcon(Icons.search_rounded),
+            ),
+            findsNothing,
+          );
           expect(tester.takeException(), isNull);
 
           await tester.tap(

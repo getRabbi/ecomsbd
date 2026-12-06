@@ -1,0 +1,115 @@
+/// V5 Phase M5 copy on the phone: the discovery feed (tabs, search, save,
+/// hide reasons, similar deals, follows, feed settings) and the seller's
+/// Discover creators. Same keys and meaning as the web's `disc.*`
+/// (`apps/web/lib/discovery.ts`).
+library;
+
+const discoveryEn = <String, String>{
+  'disc.tab.for_you': 'For you',
+  'disc.tab.trending': 'Trending',
+  'disc.tab.new': 'New',
+  'disc.tab.following': 'Following',
+  'disc.search': 'Search deals',
+  'disc.searchHint': 'Panjabi, saree, skincare… English, Bangla or Banglish',
+  'disc.searchClear': 'Clear',
+  'disc.empty.for_you':
+      'No deals for you yet. Complete your niches and audience to get better matches.',
+  'disc.empty.trending': 'Nothing is trending right now.',
+  'disc.empty.new': 'No new deals in the last days.',
+  'disc.empty.following':
+      'Follow sellers from a deal page to see their new deals here.',
+  'disc.empty.search': 'No deals match that search.',
+  'disc.save': 'Save',
+  'disc.saved': 'Saved',
+  'disc.savedTitle': 'Saved deals',
+  'disc.hide': 'Not for me',
+  'disc.hideTitle': 'Why is this not for you?',
+  'disc.hide.NOT_MY_NICHE': 'Not my niche',
+  'disc.hide.COMMISSION_LOW': 'Commission too low',
+  'disc.hide.SELLER_TRUST': "I don't trust this seller",
+  'disc.hide.ALREADY_PROMOTED': 'I already promote this',
+  'disc.hidden': 'Hidden. You will see fewer deals like it.',
+  'disc.undoHide': 'Close',
+  'disc.similar': 'Similar deals',
+  'disc.follow': 'Follow seller',
+  'disc.following': 'Following',
+  'disc.unfollow': 'Unfollow',
+  'disc.followsTitle': 'Sellers you follow',
+  'disc.prefs': 'Feed settings',
+  'disc.prefsMuted': 'Hide these categories from my feeds',
+  'disc.prefsDigest': 'Morning digest (10:00): top new deals for me',
+  'disc.prefsSave': 'Save settings',
+  'disc.prefsSaved': 'Settings saved',
+  'disc.explore': 'New to try',
+  'disc.seller.discover': 'Discover creators',
+  'disc.seller.discoverHint':
+      'Creators most likely to sell this deal, best first.',
+  'disc.seller.pickDeal': 'Deal',
+  'disc.seller.none':
+      'No matching creators yet. Try again when more creators join.',
+  'disc.seller.inviteTop': 'Invite top {count}',
+  'disc.seller.inviteOne': 'Invite',
+  'disc.seller.capped': 'Has many open invites today',
+  'disc.seller.sent': '{count} invites sent · {left} left today',
+  'disc.seller.needsPlan':
+      'Inviting the top creators at once needs the Starter plan or above.',
+  'disc.seller.level': 'Level {level}',
+  'disc.seller.lookalike': 'Creators like your best creator',
+  'disc.seller.lookalikeNone':
+      'Once a creator delivers orders for you, creators like them appear here.',
+};
+
+const discoveryBn = <String, String>{
+  'disc.tab.for_you': 'আপনার জন্য',
+  'disc.tab.trending': 'ট্রেন্ডিং',
+  'disc.tab.new': 'নতুন',
+  'disc.tab.following': 'ফলো করা',
+  'disc.search': 'ডিল খুঁজুন',
+  'disc.searchHint': 'পাঞ্জাবি, শাড়ি, স্কিনকেয়ার… ইংরেজি, বাংলা বা বাংলিশ',
+  'disc.searchClear': 'মুছুন',
+  'disc.empty.for_you':
+      'এখনো আপনার জন্য ডিল নেই। নিশ ও অডিয়েন্স পূরণ করলে আরও ভালো মিল পাবেন।',
+  'disc.empty.trending': 'এই মুহূর্তে কিছু ট্রেন্ডিং নেই।',
+  'disc.empty.new': 'গত কয়েক দিনে নতুন ডিল নেই।',
+  'disc.empty.following':
+      'ডিল পেজ থেকে সেলার ফলো করুন, তাদের নতুন ডিল এখানে আসবে।',
+  'disc.empty.search': 'এই সার্চে কোনো ডিল মেলেনি।',
+  'disc.save': 'সেভ',
+  'disc.saved': 'সেভ করা',
+  'disc.savedTitle': 'সেভ করা ডিল',
+  'disc.hide': 'আমার জন্য নয়',
+  'disc.hideTitle': 'কেন এটি আপনার জন্য নয়?',
+  'disc.hide.NOT_MY_NICHE': 'আমার নিশ নয়',
+  'disc.hide.COMMISSION_LOW': 'কমিশন কম',
+  'disc.hide.SELLER_TRUST': 'এই সেলারকে ভরসা করি না',
+  'disc.hide.ALREADY_PROMOTED': 'আগেই প্রচার করছি',
+  'disc.hidden': 'লুকানো হয়েছে। এমন ডিল কম দেখবেন।',
+  'disc.undoHide': 'বন্ধ করুন',
+  'disc.similar': 'এমন আরও ডিল',
+  'disc.follow': 'সেলার ফলো করুন',
+  'disc.following': 'ফলো করছেন',
+  'disc.unfollow': 'আনফলো',
+  'disc.followsTitle': 'যাদের ফলো করছেন',
+  'disc.prefs': 'ফিড সেটিংস',
+  'disc.prefsMuted': 'এই ক্যাটাগরিগুলো আমার ফিডে দেখাবেন না',
+  'disc.prefsDigest': 'সকালের ডাইজেস্ট (১০টা): আমার জন্য সেরা নতুন ডিল',
+  'disc.prefsSave': 'সেটিংস সেভ করুন',
+  'disc.prefsSaved': 'সেটিংস সেভ হয়েছে',
+  'disc.explore': 'নতুন কিছু',
+  'disc.seller.discover': 'ক্রিয়েটর খুঁজুন',
+  'disc.seller.discoverHint':
+      'যারা এই ডিল সবচেয়ে বেশি বিক্রি করতে পারেন, সেরা আগে।',
+  'disc.seller.pickDeal': 'ডিল',
+  'disc.seller.none':
+      'এখনো মেলে এমন ক্রিয়েটর নেই। আরও ক্রিয়েটর যোগ দিলে আবার দেখুন।',
+  'disc.seller.inviteTop': 'সেরা {count} জনকে আমন্ত্রণ',
+  'disc.seller.inviteOne': 'আমন্ত্রণ',
+  'disc.seller.capped': 'আজ অনেক আমন্ত্রণ অপেক্ষায় আছে',
+  'disc.seller.sent': '{count}টি আমন্ত্রণ পাঠানো হয়েছে · আজ বাকি {left}',
+  'disc.seller.needsPlan':
+      'একসাথে সেরা ক্রিয়েটরদের আমন্ত্রণ জানাতে Starter বা তার উপরের প্ল্যান লাগে।',
+  'disc.seller.level': 'লেভেল {level}',
+  'disc.seller.lookalike': 'আপনার সেরা ক্রিয়েটরের মতো ক্রিয়েটর',
+  'disc.seller.lookalikeNone':
+      'কোনো ক্রিয়েটর আপনার অর্ডার ডেলিভার করলে, তার মতো ক্রিয়েটররা এখানে দেখাবে।',
+};
