@@ -18,6 +18,12 @@ the rate limit instead (WP-M2.3).
 ``POST /go/{code}`` (WP-M2.3) is the one write: the web route's signed call for
 a tracking-link click. It records the click and answers where to send the
 visitor; never cached.
+
+``POST /landing-orders`` takes only the web Worker's signed post (WP-M7.1
+follow-up D3): the order form posts to ``ecomsbd.com/o/{slug}/order``, which
+signs the body with ``MARKET_LINK_HMAC_KEY`` and puts ``CF-Connecting-IP``
+inside it, so the per-visitor limit never depends on how a proxy handles
+``X-Forwarded-For``. An unsigned post is refused (403).
 """
 
 from __future__ import annotations
@@ -39,6 +45,7 @@ from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import (
     AuthenticationError,
+    ForbiddenError,
     NotFoundError,
     RateLimitedError,
     ServiceUnavailableError,
@@ -62,8 +69,9 @@ MAX_OFFSET = 960
 
 def client_address(settings: Settings, request: Request) -> str:
     """The visitor's address: the web's signed forward, else the caller's as the
-    rest of the API sees it (``client_ip``: the proxy's ``X-Forwarded-For``
-    first hop, else the peer).
+    rest of the API sees it (``client_ip``: the ``X-Forwarded-For`` entry the
+    nearest trusted proxy appended, ``TRUSTED_PROXY_HOPS`` from the right, never
+    the leftmost; else the peer).
 
     WP-M7.2: the peer alone is the ingress proxy in production, so every
     browser call (the landing form, anonymous feed events) shared one rate
@@ -78,13 +86,17 @@ def client_address(settings: Settings, request: Request) -> str:
     return (client_ip(request) or "unknown")[:64]
 
 
-def client_hash(settings: Settings, request: Request) -> str:
+def address_hash(settings: Settings, address: str) -> str:
+    """The rate-limit key of one address (never the address itself)."""
     key = settings.market_ip_hash_key
     assert key is not None  # noqa: S101 - checked by the guard
-    address = client_address(settings, request)
-    return hmac.new(key.get_secret_value().encode(), address.encode(), hashlib.sha256).hexdigest()[
-        :32
-    ]
+    return hmac.new(
+        key.get_secret_value().encode(), address[:64].encode(), hashlib.sha256
+    ).hexdigest()[:32]
+
+
+def client_hash(settings: Settings, request: Request) -> str:
+    return address_hash(settings, client_address(settings, request))
 
 
 async def public_guard(
@@ -364,18 +376,40 @@ class LandingOrderPayload(BaseModel):
     hp: str | None = Field(default=None, max_length=200)
 
 
+class SignedLandingOrder(LandingOrderPayload):
+    """What the web route sends: the form plus the visitor's ``CF-Connecting-IP``,
+    all inside the signature (``X-Market-Signature`` over ``landing.{body}``)."""
+
+    ip: str = Field(min_length=1, max_length=64)
+
+
 #: Landing orders per hour per visitor address hash (§7).
 LANDING_RATE_PER_HOUR = 5
 
 
-@router.post("/landing-orders", status_code=201, summary="Place an order from a creator's link")
+@router.post(
+    "/landing-orders",
+    status_code=201,
+    summary="Place an order from a creator's link (signed call from the web route)",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": SignedLandingOrder.model_json_schema()}},
+        }
+    },
+)
 async def landing_order(
-    payload: LandingOrderPayload, request: Request, response: Response, settings: SettingsDep
+    request: Request, response: Response, settings: SettingsDep
 ) -> dict[str, Any]:
     """Every order source enters Intake (decision M14): the form becomes one
     ``MARKET_LANDING`` capture in the seller's shop; the chat-order worker makes
     the draft, the seller reviews and confirms, and the link the shopper came
-    through travels on the sender identity to the draft (``LANDING``)."""
+    through travels on the sender identity to the draft (``LANDING``).
+
+    Only the web route's signed post is taken (D3); the limit keys on the
+    signed address, so no header a visitor sends can buy a fresh bucket."""
+    from pydantic import ValidationError as PydanticValidationError
+
     from app.attribution.service import MARKET_LANDING_ACCOUNT
     from app.chat_orders.models import DEVICE, MARKET_LANDING, ChatIdentity
     from app.common.phone import try_normalize_bd_phone
@@ -398,11 +432,23 @@ async def landing_order(
             FlagKey.MARKET_LANDING_ORDERS_ENABLED
         ):
             raise NotFoundError("Not found")
-        if settings.market_ip_hash_key is None:
+        if settings.market_ip_hash_key is None or settings.market_link_hmac_key is None:
             raise ServiceUnavailableError("The public network is not configured")
+        raw = (await request.body()).decode("utf-8", errors="replace")
+        if not verify_signature(
+            settings, request.headers.get("x-market-signature"), f"landing.{raw}"
+        ):
+            raise ForbiddenError("Landing orders come only through the web form")
+        try:
+            payload = SignedLandingOrder.model_validate_json(raw)
+        except PydanticValidationError as exc:
+            raise ValidationError(
+                "Check the order form",
+                details={"fields": sorted({str(e["loc"][0]) for e in exc.errors() if e["loc"]})},
+            ) from exc
         limited = await RateLimiter().hit(
             "market_landing",
-            client_hash(settings, request),
+            address_hash(settings, payload.ip),
             limit=LANDING_RATE_PER_HOUR,
             window_seconds=3600,
         )
@@ -501,4 +547,12 @@ async def landing_order(
     return {"ok": True}
 
 
-__all__ = ["CACHE_CONTROL", "client_address", "go", "landing_order", "public_guard", "router"]
+__all__ = [
+    "CACHE_CONTROL",
+    "address_hash",
+    "client_address",
+    "go",
+    "landing_order",
+    "public_guard",
+    "router",
+]

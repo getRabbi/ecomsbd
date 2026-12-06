@@ -373,6 +373,11 @@ class Settings(BaseSettings):
     #: which is right behind a proxy that already enforces one and wrong when
     #: the app is reachable directly. ``*`` is refused in production.
     trusted_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    #: Proxies in front of the API that each append to ``X-Forwarded-For``. The
+    #: client address is the entry this far from the right, never the leftmost
+    #: (V5 WP-M7.1 follow-up D3); 0 = the TCP peer. Raise it only after checking
+    #: that every hop appends (``docs/V5_SECURITY_PRIVACY_REVIEW.md`` finding 1).
+    trusted_proxy_hops: int = Field(default=1, ge=0, le=5)
     request_body_limit_bytes: int = 2 * 1024 * 1024
     default_page_size: int = 30  # master spec section 106
     max_page_size: int = 100
@@ -774,6 +779,23 @@ class Settings(BaseSettings):
     #: Database size guard (Supabase Free is read-only above 500 MB).
     discovery_db_soft_limit_mb: int = Field(default=350, ge=1, le=500)
     discovery_db_hard_limit_mb: int = Field(default=450, ge=1, le=500)
+    #: WP-M7.1 follow-up (D2): also alert when the measured growth puts the hard
+    #: limit closer than this many days.
+    discovery_db_alert_horizon_days: int = Field(default=90, ge=1, le=3650)
+    #: WP-M7.1 follow-up (D1): ``market_retention_prune``. Dry run (the default
+    #: until the operator has read one night's counts) counts and logs, deletes
+    #: nothing. Each period is in days; clicks outlive the longest attribution
+    #: window (30 days), counters outlive every reader (90 days).
+    market_retention_dry_run: bool = True
+    market_retention_outbox_days: int = Field(default=30, ge=7, le=3650)
+    market_retention_click_days: int = Field(default=35, ge=31, le=3650)
+    market_retention_counter_days: int = Field(default=180, ge=91, le=3650)
+    market_retention_notification_days: int = Field(default=90, ge=30, le=3650)
+    market_retention_interaction_days: int = Field(default=180, ge=30, le=3650)
+    #: Rows per delete statement (§1.7: chunks of at most 5,000).
+    market_retention_batch_rows: int = Field(default=5000, ge=1, le=5000)
+    #: The job stops between batches after this long (§1.7: ≤ 15 minutes).
+    market_retention_time_budget_seconds: int = Field(default=600, ge=1, le=900)
     #: The model for copilot, content kit and moderation assist; unset = AI_PARSE_MODEL.
     ai_market_model: str | None = None
     #: WP-M1.3: marketplace model calls per Asia/Dhaka day, every tenant together.

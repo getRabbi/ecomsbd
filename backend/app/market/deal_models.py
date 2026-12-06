@@ -249,6 +249,15 @@ class MarketTrackingLink(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     code: Mapped[str] = mapped_column(sa.String(7), nullable=False)
     channel_tag: Mapped[str | None] = mapped_column(sa.String(24), nullable=True)
     disabled_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: Every click and the human ones, counted when recorded (WP-M7.1
+    #: follow-up D1): the click rows go after ``MARKET_RETENTION_CLICK_DAYS``,
+    #: these totals stay.
+    clicks_total: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, default=0, server_default="0"
+    )
+    clicks_human: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, default=0, server_default="0"
+    )
 
 
 class MarketPromoCode(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):

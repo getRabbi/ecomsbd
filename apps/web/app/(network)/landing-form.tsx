@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from 'react';
 
-import { request } from '@/lib/api';
 import { DISTRICTS } from '@/lib/market';
 import { copy, type NetLocale } from '@/lib/network';
 
@@ -10,8 +9,10 @@ import styles from './network.module.css';
 
 /**
  * The one-screen order form (V5 §5.2 `/o/{slug}?r={code}`, WP-M3.1). It posts
- * to the public API, which records one Intake capture in the seller's shop;
- * the seller calls to confirm. A hidden field catches bots. No sign-in.
+ * to this site's `/o/{slug}/order` route, which signs it with the visitor's
+ * address and passes it to the public API (WP-M7.1 follow-up D3); the API
+ * records one Intake capture in the seller's shop and the seller calls to
+ * confirm. A hidden field catches bots. No sign-in.
  */
 export function LandingForm({ slug, code, locale }: { slug: string; code: string | null; locale: NetLocale }) {
   const c = copy[locale];
@@ -22,12 +23,10 @@ export function LandingForm({ slug, code, locale }: { slug: string; code: string
     event.preventDefault();
     setState('sending');
     try {
-      await request('/public/market/landing-orders', {
+      const response = await fetch(`/o/${encodeURIComponent(slug)}/order`, {
         method: 'POST',
-        anonymous: true,
-        locale,
-        body: {
-          listing_slug: slug,
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({
           link_code: code,
           name: form.name.trim(),
           phone: form.phone.trim(),
@@ -36,8 +35,9 @@ export function LandingForm({ slug, code, locale }: { slug: string; code: string
           items: [{ quantity: Math.max(1, Math.min(20, Number(form.quantity) || 1)) }],
           note: form.note.trim() || null,
           hp: form.website || null,
-        },
+        }),
       });
+      if (!response.ok) throw new Error(`landing ${response.status}`);
       setState('done');
     } catch {
       setState('failed');

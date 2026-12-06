@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { goTarget, resolveGo } from '@/lib/network-api';
+import { goTarget, resolveGo, visitorAddress } from '@/lib/network-api';
 
 /**
  * `ecomsbd.com/go/{code}` (V5 WP-M2.3, spec §5.2): one signed API call, then a
@@ -14,9 +14,9 @@ import { goTarget, resolveGo } from '@/lib/network-api';
 export async function GET(request: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const { code } = await ctx.params;
   const vid = request.cookies.get('mkt_vid')?.value ?? crypto.randomUUID();
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
   const result = await resolveGo(code, {
-    ip: request.headers.get('cf-connecting-ip') ?? forwarded ?? '0.0.0.0',
+    // CF-Connecting-IP; never the leftmost X-Forwarded-For entry (WP-M7.1 D3).
+    ip: visitorAddress(request.headers) ?? '0.0.0.0',
     ua: request.headers.get('user-agent'),
     referrer: request.headers.get('referer'),
     vid,

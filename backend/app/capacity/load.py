@@ -9,8 +9,9 @@ Scenarios (``--scenarios``, comma-separated):
   The response's ``cached`` splits it into ``feed_hit`` and ``feed_miss``.
 * ``public_api`` — the public network reads (``/v1/public/market/...``).
 * ``public_pages`` — the same pages through the web Worker (``--web``).
-* ``landing`` — ``POST /v1/public/market/landing-orders`` with the honeypot
-  filled: guard, rate limit and validation, nothing written. With
+* ``landing`` — ``POST /v1/public/market/landing-orders`` signed like the web
+  route's (WP-M7.1 follow-up D3: the API refuses unsigned landing posts), with
+  the honeypot filled: guard, rate limit and validation, nothing written. With
   ``--allow-writes`` it places real orders (fake ``017000000xx`` phones) in the
   listing's shop: a test shop on staging only.
 * ``go`` — the signed ``POST /v1/public/market/go/{code}`` the web route makes.
@@ -139,6 +140,8 @@ class LoadConfig:
             raise ValueError("public_pages needs --web")
         if {"landing", "go"} & set(self.scenarios) and not self.listing_slug:
             raise ValueError("landing and go need --listing")
+        if "landing" in self.scenarios and not self.hmac_key:
+            raise ValueError("landing is signed like the web route: needs LOADTEST_LINK_HMAC_KEY")
         if "go" in self.scenarios:
             if not self.allow_writes:
                 raise ValueError("go records clicks: pass --allow-writes (test contract only)")
@@ -228,13 +231,19 @@ class _Plan:
             }
             if not c.allow_writes:
                 body["hp"] = "loadtest"  # the honeypot: answered like a success, kept nowhere
-            headers = {"Content-Type": "application/json", **self.signed_client()}
+            assert c.hmac_key  # noqa: S101 - validated
+            # The web route's post: the visitor's address inside the signed body.
+            raw_landing = json.dumps({**body, "ip": self.address()})
+            headers = {
+                "Content-Type": "application/json",
+                "X-Market-Signature": _sign(c.hmac_key, f"landing.{raw_landing}"),
+            }
             return (
                 "landing",
                 "POST",
                 f"{api}/v1/public/market/landing-orders",
                 headers,
-                json.dumps(body).encode(),
+                raw_landing.encode(),
             )
         # go
         assert c.link_code and c.hmac_key  # noqa: S101 - validated

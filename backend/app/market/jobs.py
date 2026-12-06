@@ -216,67 +216,17 @@ async def on_level_changed(session: AsyncSession, event: OutboxEvent) -> None:
         await sync_creator(session, tenant_id)
 
 
-#: Spec §8 ``market_retention_prune``: clicks 90 days, discovery samples
-#: ``DISCOVERY_SAMPLE_RETENTION_DAYS`` (45), discovery interactions 180 days.
-CLICK_RETENTION_DAYS = 90
-INTERACTION_RETENTION_DAYS = 180
-PRUNE_CHUNK = 5000
-PRUNE_MAX_CHUNKS = 200
+async def market_retention_prune(
+    ctx: dict[str, Any] | None = None, *, dry_run: bool | None = None
+) -> dict[str, int]:
+    """Spec §8 + WP-M7.1 follow-up D1 (``app/market/retention.py``): clicks,
+    daily counters (into monthly totals), DONE outbox rows, notifications,
+    discovery samples and interactions, each after its configured period, in
+    batches of ≤ 5,000 within a time budget. ``MARKET_RETENTION_DRY_RUN`` (or
+    ``dry_run=True``) only counts. Money tables are never touched."""
+    from app.market.retention import run_retention
 
-
-async def _prune(model: Any, column: Any, cutoff: Any, why: str) -> int:
-    """Delete rows older than ``cutoff``, 5,000 ids per statement (§1.7)."""
-    import sqlalchemy as sa
-
-    from app.db.session import system_session
-
-    removed = 0
-    for _ in range(PRUNE_MAX_CHUNKS):
-        async with system_session(why) as db:
-            ids = (
-                await db.scalars(sa.select(model.id).where(column < cutoff).limit(PRUNE_CHUNK))
-            ).all()
-            if not ids:
-                break
-            await db.execute(sa.delete(model).where(model.id.in_(ids)))
-            removed += len(ids)
-        if len(ids) < PRUNE_CHUNK:
-            break
-    return removed
-
-
-async def market_retention_prune(ctx: dict[str, Any] | None = None) -> dict[str, int]:
-    """Clicks (90 d), discovery samples (45 d) and interactions (180 d), in chunks."""
-    from datetime import timedelta
-
-    from app.core.clock import utc_now
-    from app.core.config import get_settings
-    from app.discovery.models import DiscoveryInteraction, DiscoverySample
-    from app.market.deal_models import MarketLinkClick
-
-    now = utc_now()
-    report = {
-        "clicks": await _prune(
-            MarketLinkClick,
-            MarketLinkClick.clicked_at,
-            now - timedelta(days=CLICK_RETENTION_DAYS),
-            "market: click retention prune",
-        ),
-        "samples": await _prune(
-            DiscoverySample,
-            DiscoverySample.served_at,
-            now - timedelta(days=get_settings().discovery_sample_retention_days),
-            "discovery: sample retention prune",
-        ),
-        "interactions": await _prune(
-            DiscoveryInteraction,
-            DiscoveryInteraction.occurred_at,
-            now - timedelta(days=INTERACTION_RETENTION_DAYS),
-            "discovery: interaction retention prune",
-        ),
-    }
-    log.info("market retention prune", extra=report)
-    return report
+    return await run_retention(dry_run=dry_run)
 
 
 async def market_projection_sync(ctx: dict[str, Any] | None = None) -> dict[str, int]:

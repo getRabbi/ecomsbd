@@ -114,6 +114,55 @@ class DiscoveryItemDaily(Base, PrimaryKeyMixin, TimestampMixin):
     delivered_value_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
 
 
+class DiscoveryItemMonthly(Base, PrimaryKeyMixin, TimestampMixin):
+    """Daily counters past ``MARKET_RETENTION_COUNTER_DAYS``, added up per
+    (month, entity, surface) before the daily rows are deleted (WP-M7.1
+    follow-up D1): daily + monthly always gives the same totals."""
+
+    __tablename__ = "discovery_item_monthly"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "month", "entity_type", "entity_id", "surface", name="uq_discovery_item_monthly_key"
+        ),
+        sa.Index("ix_discovery_item_monthly_entity_month", "entity_type", "entity_id", "month"),
+    )
+
+    #: The first day of the BDT month.
+    month: Mapped[date] = mapped_column(sa.Date, nullable=False, index=True)
+    entity_type: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    surface: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    impressions: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    opens: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    saves: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    shares: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    takes: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    applies: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    hides: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    clicks: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    orders: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    delivered: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    returns: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    delivered_value_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+
+
+#: The counter columns shared by the daily and the monthly table.
+COUNTER_COLUMNS = (
+    "impressions",
+    "opens",
+    "saves",
+    "shares",
+    "takes",
+    "applies",
+    "hides",
+    "clicks",
+    "orders",
+    "delivered",
+    "returns",
+    "delivered_value_paisa",
+)
+
+
 class DiscoverySample(Base, PrimaryKeyMixin, TimestampMixin):
     """One training row: every positive, negatives kept at rate ``w`` (weight 1/w)."""
 

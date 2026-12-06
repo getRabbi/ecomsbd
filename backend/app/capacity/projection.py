@@ -1,6 +1,7 @@
 """Database growth and Worker requests for 1k / 5k / 10k daily active creators.
 
-``python -m app.capacity.projection [--measure DSN] [--current-mb N] [--json]``
+``python -m app.capacity.projection [--measure DSN] [--current-mb N]
+[--measured-on DATE] [--baseline-mb-per-day N] [--dac 50,83,300,1000] [--json]``
 
 V5 spec §1.7: market + discovery growth ≤ 2 MB/day at 1,000 daily active
 creators (DAC) on the 500 MB Supabase database, and the web Worker on the
@@ -11,8 +12,12 @@ with what the pilot measures (``--set clicks=35``).
 
 Rows per day come from the code that writes them (each entry in
 :func:`table_writes` names it); bytes per row from :mod:`app.capacity.sizes`.
-Tables pruned by ``market_retention_prune`` stop growing after their retention;
-the rest grow for ever.
+Tables pruned by ``market_retention_prune`` stop growing after their retention
+(the WP-M7.1 follow-up D1 periods, :data:`D1_RETENTION`); the rest grow for
+ever. ``--current-mb`` is today's measured size and ``--baseline-mb-per-day``
+the growth of everything else (the sellers' own use, measured between two
+readings); the limits table shows each scale with D1 retention and without any
+(``MARKET_RETENTION_DRY_RUN`` left on: nothing is deleted).
 """
 
 from __future__ import annotations
@@ -41,6 +46,8 @@ __all__ = [
 ]
 
 SCALES = (1_000, 5_000, 10_000)
+#: WP-M7.1 follow-up: the pilot (50), the old budget's limit (83), and two steps up.
+LIMIT_SCALES = (50, 83, 300, 1_000)
 #: §1.7: market + discovery growth at 1,000 daily active creators.
 BUDGET_MB_PER_DAY = 2.0
 BUDGET_DAC = 1_000
@@ -106,6 +113,23 @@ class Activity:
         return opens + takes + self.neg_rate * ((self.impressions - opens) + (opens - takes))
 
 
+#: WP-M7.1 follow-up D1 (operator decision 2026-12-06), the settings' defaults.
+D1_RETENTION: dict[str, int] = {
+    "outbox_events": 30,
+    "market_link_clicks": 35,
+    "discovery_item_daily": 180,
+    "notifications": 90,
+}
+#: The prunes before D1 (WP-M2.3 / M5.1): clicks 90 days; samples and
+#: interactions as now; outbox, notifications and counters for ever.
+BEFORE_D1: dict[str, int | None] = {
+    "outbox_events": None,
+    "market_link_clicks": 90,
+    "discovery_item_daily": None,
+    "notifications": None,
+}
+
+
 @dataclass(frozen=True, slots=True)
 class TableWrite:
     table: str
@@ -122,6 +146,7 @@ def table_writes(a: Activity) -> list[TableWrite]:
     statements = a.statements_per_week / 7
     entries = statements * 2  # DIRECT: issue + settle (market_ledger/statements.py)
     outcome_events = a.orders * 3  # order.created, shipped, delivered/returned fan-out
+    daily_counters = a.live_listings_per_creator * (a.surfaces_per_listing + 1) + 1
     return [
         TableWrite(
             "discovery_samples",
@@ -132,10 +157,17 @@ def table_writes(a: Activity) -> list[TableWrite]:
         ),
         TableWrite(
             "discovery_item_daily",
-            a.live_listings_per_creator * (a.surfaces_per_listing + 1) + 1,
+            daily_counters,
+            D1_RETENTION["discovery_item_daily"],
+            MARKET,
+            "discovery/rollup: (day, listing, surface) + all + creator row; D1: 180 days",
+        ),
+        TableWrite(
+            "discovery_item_monthly",
+            daily_counters / 30,
             None,
             MARKET,
-            "discovery/rollup: (day, listing, surface) + all + creator row",
+            "market/retention: daily counters past 180 days, one row per month",
         ),
         TableWrite(
             "discovery_interactions",
@@ -152,7 +184,11 @@ def table_writes(a: Activity) -> list[TableWrite]:
             "discovery/jobs.discovery_embed: one per listing (updated in place)",
         ),
         TableWrite(
-            "market_link_clicks", a.clicks, 90, MARKET, "market/links.resolve_go; 90-day prune"
+            "market_link_clicks",
+            a.clicks,
+            D1_RETENTION["market_link_clicks"],
+            MARKET,
+            "market/links.resolve_go; D1: 35-day prune",
         ),
         TableWrite("market_contracts", a.takes, None, MARKET, "market/contracts: one per take"),
         TableWrite(
@@ -189,7 +225,11 @@ def table_writes(a: Activity) -> list[TableWrite]:
         TableWrite("market_journal_entries", entries, None, MARKET, "market_ledger/statements"),
         TableWrite("market_journal_lines", entries * 3, None, MARKET, "market_ledger/service.post"),
         TableWrite(
-            "notifications", a.notifications, None, MARKET, "market/notify + discovery/notify"
+            "notifications",
+            a.notifications,
+            D1_RETENTION["notifications"],
+            MARKET,
+            "market/notify + discovery/notify; D1: 90 days",
         ),
         TableWrite(
             "outbox_events",
@@ -198,9 +238,9 @@ def table_writes(a: Activity) -> list[TableWrite]:
             + outcome_events
             + a.takes * 2
             + a.new_listings_per_creator * 3,
-            None,
+            D1_RETENTION["outbox_events"],
             MARKET,
-            "common/outbox.enqueue: V5 topics; no prune for DONE rows",
+            "common/outbox.enqueue: V5 topics; D1: DONE rows 30 days",
         ),
         TableWrite("orders", a.orders, None, SHOP, "intake → chat_orders → orders"),
         TableWrite("order_items", a.orders * 1.2, None, SHOP, "orders"),
@@ -236,12 +276,23 @@ def project_db(
     dac: int,
     activity: Activity,
     sizes: dict[str, RowSize],
-    retention: dict[str, int] | None = None,
+    retention: dict[str, int | None] | None = None,
+    *,
+    nothing_deleted: bool = False,
 ) -> dict[str, Any]:
+    """``retention`` overrides periods (``None`` = kept for ever);
+    ``nothing_deleted`` is a dry run: every table grows, no monthly rollup."""
     tables: list[TableProjection] = []
-    for write in table_writes(activity):
-        if retention and write.table in retention:
-            write = replace(write, retention_days=retention[write.table])
+    writes = table_writes(activity)
+    overrides = dict(retention or {})
+    if nothing_deleted:
+        overrides = {w.table: None for w in writes}
+    daily_kept = overrides.get("discovery_item_daily", D1_RETENTION["discovery_item_daily"])
+    for write in writes:
+        if write.table in overrides:
+            write = replace(write, retention_days=overrides[write.table])
+        if write.table == "discovery_item_monthly" and daily_kept is None:
+            write = replace(write, rows=0.0)  # no rollup: the daily rows stay
         size = sizes[write.table]
         rows = write.rows * dac
         mb_day = rows * size.total / MB
@@ -273,15 +324,21 @@ def project_db(
 
 
 def days_to_limits(
-    current_mb: float, groups: dict[str, dict[str, Any]], tables: list[dict[str, Any]]
+    current_mb: float,
+    groups: dict[str, dict[str, Any]],
+    tables: list[dict[str, Any]],
+    baseline_mb_per_day: float = 0.0,
 ) -> dict[str, int | None]:
-    """Days until each guard limit, both groups together, retention included."""
+    """Days until each guard limit, both groups together, retention included,
+    plus the baseline growth of everything else."""
     result: dict[str, int | None] = {}
     for name, limit in {**GUARD_LIMITS_MB, "READ_ONLY": DB_LIMIT_MB}.items():
         found: int | None = None
         for day in range(1, 3651):
-            total = current_mb + sum(
-                _size_after(t["mb_per_day"], t["retention_days"], day) for t in tables
+            total = (
+                current_mb
+                + baseline_mb_per_day * day
+                + sum(_size_after(t["mb_per_day"], t["retention_days"], day) for t in tables)
             )
             if total >= limit:
                 found = day
@@ -290,8 +347,8 @@ def days_to_limits(
     return result
 
 
-#: Retention changes the code does not make today (each needs the operator's
-#: decision: they delete rows), and what each would save.
+#: The D1 retention, one part at a time (approved 2026-12-06, in the code since
+#: the WP-M7.1 follow-up; on with ``MARKET_RETENTION_DRY_RUN=false``).
 LEVERS: dict[str, tuple[str, int]] = {
     "outbox_done_30d": ("outbox_events", 30),
     "notifications_90d": ("notifications", 90),
@@ -303,11 +360,11 @@ LEVERS: dict[str, tuple[str, int]] = {
 def levers(
     dac: int, activity: Activity, sizes: dict[str, RowSize], current_mb: float
 ) -> list[dict[str, Any]]:
-    """Market growth today and with each lever, and the most daily active
-    creators a year of growth (market + shop) keeps under the HARD limit."""
-    options: list[tuple[str, dict[str, int]]] = [("today", {})]
-    options += [(name, {table: days}) for name, (table, days) in LEVERS.items()]
-    options.append(("all_levers", dict(LEVERS.values())))
+    """Market growth before D1 and with each part of it, and the most daily
+    active creators a year of growth (market + shop) keeps under HARD."""
+    options: list[tuple[str, dict[str, int | None]]] = [("before_d1", dict(BEFORE_D1))]
+    options += [(name, {**BEFORE_D1, table: days}) for name, (table, days) in LEVERS.items()]
+    options.append(("all_levers", dict(D1_RETENTION)))
     headroom = GUARD_LIMITS_MB["HARD"] - current_mb
     result = []
     for name, retention in options:
@@ -323,6 +380,39 @@ def levers(
             }
         )
     return result
+
+
+def limits_table(
+    dacs: Sequence[int],
+    activity: Activity,
+    sizes: dict[str, RowSize],
+    current_mb: float,
+    baseline_mb_per_day: float,
+) -> list[dict[str, Any]]:
+    """Per scale, with D1 retention and with nothing deleted: growth a day now
+    and once retention has caught up (both including the baseline), and the
+    days from ``current_mb`` to SOFT (350 MB) and HARD (450 MB)."""
+    rows = []
+    for dac in dacs:
+        for mode in ("without", "with"):
+            p = project_db(dac, activity, sizes, nothing_deleted=mode == "without")
+            first = sum(t["mb_per_day"] for t in p["tables"]) + baseline_mb_per_day
+            steady = (
+                sum(t["mb_per_day"] for t in p["tables"] if t["retention_days"] is None)
+                + baseline_mb_per_day
+            )
+            limits = days_to_limits(current_mb, p["groups"], p["tables"], baseline_mb_per_day)
+            rows.append(
+                {
+                    "dac": dac,
+                    "retention": mode,
+                    "mb_per_day": round(first, 2),
+                    "mb_per_day_steady": round(steady, 2),
+                    "days_to_soft": limits["SOFT"],
+                    "days_to_hard": limits["HARD"],
+                }
+            )
+    return rows
 
 
 def max_dac_within_budget(activity: Activity, sizes: dict[str, RowSize]) -> int:
@@ -392,6 +482,9 @@ def run(
     sizes: dict[str, RowSize] | None = None,
     current_mb: float = 0.0,
     scales: Sequence[int] = SCALES,
+    limit_scales: Sequence[int] = LIMIT_SCALES,
+    baseline_mb_per_day: float = 0.0,
+    measured_on: str | None = None,
 ) -> dict[str, Any]:
     import app.models  # noqa: F401 - registers every table
     from app.db.base import Base
@@ -419,9 +512,13 @@ def run(
         },
         "levers": levers(BUDGET_DAC, activity, merged, current_mb),
         "days_to_limits": {
-            p["dac"]: days_to_limits(current_mb, p["groups"], p["tables"]) for p in db
+            p["dac"]: days_to_limits(current_mb, p["groups"], p["tables"], baseline_mb_per_day)
+            for p in db
         },
         "current_mb": current_mb,
+        "measured_on": measured_on,
+        "baseline_mb_per_day": baseline_mb_per_day,
+        "limits": limits_table(limit_scales, activity, merged, current_mb, baseline_mb_per_day),
         "workers": [project_workers(dac, activity, web) for dac in scales],
     }
 
@@ -446,7 +543,7 @@ def render(report: dict[str, Any]) -> str:
         "",
     ]
     lines.append(f"Most daily active creators within the budget: {b['max_dac_within']:,}")
-    lines += ["", "Retention levers at 1,000 DAC (not in the code; each deletes rows):", ""]
+    lines += ["", "D1 retention at 1,000 DAC, part by part (vs before D1):", ""]
     lines.append(
         "| lever | market MB/day after retention | market MB after 365 d | "
         "most DAC for a year under HARD |"
@@ -473,6 +570,21 @@ def render(report: dict[str, Any]) -> str:
             f"- {int(dac):,} DAC: "
             + ", ".join(f"{k} {v if v else '>10 y'}" for k, v in limits.items())
         )
+    lines += [
+        "",
+        f"## Days to the size limits from {report['current_mb']} MB"
+        + (f" (measured {report['measured_on']})" if report.get("measured_on") else "")
+        + f", baseline growth {report['baseline_mb_per_day']} MB/day",
+        "",
+        "| DAC | retention | MB/day now | MB/day steady | days to 350 MB | days to 450 MB |",
+        "|---|---|---|---|---|---|",
+    ]
+    for row in report["limits"]:
+        lines.append(
+            f"| {row['dac']:,} | {row['retention']} | {row['mb_per_day']} | "
+            f"{row['mb_per_day_steady']} | {row['days_to_soft'] or '>3,650'} | "
+            f"{row['days_to_hard'] or '>3,650'} |"
+        )
     lines += ["", "## Worker requests a day (free plan 100,000)", ""]
     lines.append("| DAC | /go | order form | public pages | Studio | total | share |")
     lines.append("|---|---|---|---|---|---|---|")
@@ -493,6 +605,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--measure", metavar="DSN", help="PostgreSQL DSN to measure bytes per row")
     parser.add_argument("--current-mb", type=float, default=0.0, help="database size today (MB)")
+    parser.add_argument("--measured-on", help="when --current-mb was measured (label)")
+    parser.add_argument(
+        "--baseline-mb-per-day",
+        type=float,
+        default=0.0,
+        help="growth of everything else a day (the sellers' own use), measured",
+    )
+    parser.add_argument(
+        "--dac",
+        default=",".join(str(d) for d in LIMIT_SCALES),
+        help="daily active creators for the limits table, comma-separated",
+    )
     parser.add_argument(
         "--set",
         action="append",
@@ -507,7 +631,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     sizes = None
     if args.measure:
         sizes = asyncio.run(measure(args.measure, [w.table for w in table_writes(activity)]))
-    report = run(activity=activity, web=web, sizes=sizes, current_mb=args.current_mb)
+    report = run(
+        activity=activity,
+        web=web,
+        sizes=sizes,
+        current_mb=args.current_mb,
+        limit_scales=[int(d) for d in str(args.dac).split(",") if d.strip()],
+        baseline_mb_per_day=args.baseline_mb_per_day,
+        measured_on=args.measured_on,
+    )
     sys.stdout.write((json.dumps(report, indent=2) if args.json else render(report)) + "\n")
     return 0
 

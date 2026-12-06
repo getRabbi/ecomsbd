@@ -13,6 +13,8 @@
 
 from __future__ import annotations
 
+import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -87,16 +89,21 @@ def test_projection_budget_levers_and_workers_add_up() -> None:
     most = report["budget"]["max_dac_within"]
     per_dac = market["mb_per_day"] / 1_000
     assert most * per_dac <= projection.BUDGET_MB_PER_DAY < (most + 2) * per_dac
-    # Retention never adds growth; all levers together save the most.
+    # Retention never adds growth; D1 as a whole saves the most.
     levers = {lever["lever"]: lever for lever in report["levers"]}
-    today = levers["today"]["market_mb_after_365d"]
+    before = levers["before_d1"]["market_mb_after_365d"]
     for lever in report["levers"]:
-        assert lever["market_mb_after_365d"] <= today
-    assert levers["all_levers"]["max_dac_for_a_year"] >= levers["today"]["max_dac_for_a_year"]
-    # Retained tables stop at their retention.
+        assert lever["market_mb_after_365d"] <= before
+    assert levers["all_levers"]["max_dac_for_a_year"] >= levers["before_d1"]["max_dac_for_a_year"]
+    # Retained tables stop at their retention (D1: clicks 35 days).
     clicks = next(t for t in one_k["tables"] if t["table"] == "market_link_clicks")
-    assert clicks["retention_days"] == 90
+    assert clicks["retention_days"] == 35
     assert clicks["mb_after"][365] == clicks["mb_after"][90]
+    # Counters past 180 days become monthly rows (about 1/30 of the daily rows).
+    daily = next(t for t in one_k["tables"] if t["table"] == "discovery_item_daily")
+    monthly = next(t for t in one_k["tables"] if t["table"] == "discovery_item_monthly")
+    assert daily["retention_days"] == 180 and monthly["retention_days"] is None
+    assert 0 < monthly["rows_per_day"] < daily["rows_per_day"] / 20
     workers = report["workers"][0]
     assert workers["total"] == sum(workers["requests"].values())
     assert workers["fits_free_plan"] is (workers["total"] <= projection.WORKERS_FREE_REQUESTS)
@@ -114,6 +121,40 @@ def test_projection_overrides_from_the_command_line(capsys: pytest.CaptureFixtur
     assert projection.main(["--set", "clicks=5", "--json"]) == 0
     out = capsys.readouterr().out
     assert '"clicks": 5.0' in out
+
+
+def _sizes() -> dict[str, Any]:
+    from app.capacity.sizes import estimate_all
+
+    names = [w.table for w in projection.table_writes(projection.Activity())]
+    return estimate_all(Base.metadata, names)
+
+
+def test_projection_limits_with_and_without_retention(capsys: pytest.CaptureFixture[str]) -> None:
+    """WP-M7.1 follow-up: the measured size and baseline are inputs; each scale
+    with D1 retention reaches the limits no sooner than with nothing deleted."""
+    args = ["--current-mb", "28", "--measured-on", "2026-12-06", "--baseline-mb-per-day", "0.33"]
+    assert projection.main([*args, "--dac", "50,1000", "--json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["current_mb"] == 28 and report["measured_on"] == "2026-12-06"
+    rows = {(r["dac"], r["retention"]): r for r in report["limits"]}
+    assert set(rows) == {(50, "without"), (50, "with"), (1000, "without"), (1000, "with")}
+    for dac in (50, 1000):
+        without, with_ = rows[(dac, "without")], rows[(dac, "with")]
+        assert with_["mb_per_day_steady"] <= without["mb_per_day_steady"]
+        assert (with_["days_to_hard"] or 10**6) >= (without["days_to_hard"] or 10**6)
+        assert with_["days_to_soft"] is None or with_["days_to_soft"] <= (
+            with_["days_to_hard"] or 10**6
+        )
+    # More creators fill the database sooner.
+    assert (rows[(1000, "with")]["days_to_hard"] or 10**6) < (
+        rows[(50, "with")]["days_to_hard"] or 10**6
+    )
+    # No creators: only the baseline grows (422 MB / 0.33 MB a day).
+    empty = projection.limits_table([0], projection.Activity(), _sizes(), 28.0, 0.33)
+    assert {r["days_to_hard"] for r in empty} == {math.ceil((450 - 28) / 0.33)}
+    assert projection.main([*args]) == 0
+    assert "days to 450 MB" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------- load ---
@@ -148,15 +189,28 @@ def test_load_config_rules() -> None:
 
 
 @pytest.mark.usefixtures("market_flags")
-async def test_staged_load_through_the_application(client: AsyncClient) -> None:
+async def test_staged_load_through_the_application(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import SecretStr
+
+    from app.core.config import get_settings
+
+    key = "l" * 40
+    monkeypatch.setattr(get_settings(), "market_link_hmac_key", SecretStr(key))
     shop = await _seller(client)
     listing = await _live(client, shop)
     await _project(listing["id"])
+    with pytest.raises(ValueError, match="HMAC"):
+        LoadConfig(
+            api="http://testserver", scenarios=("landing",), listing_slug=listing["slug"]
+        ).validate()
     config = LoadConfig(
         api="http://testserver",
         stages=[Stage(2, 0.4), Stage(4, 0.4)],
         scenarios=("public_api", "landing"),
         listing_slug=listing["slug"],
+        hmac_key=key,
     )
     report = await run_load(config, transport=client._transport)
     assert [s["concurrency"] for s in report["stages"]] == [2, 4]

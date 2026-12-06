@@ -3,7 +3,9 @@
 * Every V5 cron job and every marketplace outbox topic has a runbook; every
   marketplace flag is in the kill switch list.
 * Public endpoints key their rate limits on the visitor's address as the rest
-  of the API sees it (not the ingress proxy's).
+  of the API sees it (not the ingress proxy's): the X-Forwarded-For entry the
+  nearest trusted proxy appended, never the leftmost (follow-up D3); landing
+  orders only through the web route's signed post, limited per signed address.
 * Anonymous public-page events never reach the ranking counters.
 * A creator workspace exports its own earnings and deals (and only those); a
   shop cannot export creator datasets.
@@ -100,6 +102,144 @@ async def test_public_rate_limit_keys_on_the_forwarded_visitor(client: AsyncClie
         "/v1/public/market/categories", headers={"X-Forwarded-For": "198.51.100.8"}
     )
     assert other.status_code == 200
+
+
+def test_client_ip_is_the_entry_the_nearest_trusted_proxy_appended() -> None:
+    """WP-M7.1 follow-up D3: the rightmost entry (``TRUSTED_PROXY_HOPS`` from the
+    right), never the leftmost one a client can write itself."""
+    from starlette.datastructures import Headers
+
+    from app.api.middleware import _client_ip
+
+    scope: dict[str, Any] = {"client": ("10.9.8.7", 443)}
+    spoofed = Headers({"x-forwarded-for": "1.2.3.4, 198.51.100.7"})
+    assert _client_ip(scope, spoofed) == "198.51.100.7"
+    assert _client_ip(scope, spoofed, 1) == "198.51.100.7"
+    assert _client_ip(scope, spoofed, 2) == "1.2.3.4"
+    two_hops = Headers({"x-forwarded-for": "6.6.6.6, 198.51.100.7, 172.70.1.1"})
+    assert _client_ip(scope, two_hops, 2) == "198.51.100.7"
+    # Fewer entries than trusted hops, no header, or no trusted hop: the peer.
+    assert _client_ip(scope, Headers({"x-forwarded-for": "198.51.100.7"}), 2) == "10.9.8.7"
+    assert _client_ip(scope, Headers({}), 1) == "10.9.8.7"
+    assert _client_ip(scope, spoofed, 0) == "10.9.8.7"
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_spoofed_forwarded_for_cannot_get_around_the_visitor_limit(
+    client: AsyncClient,
+) -> None:
+    """A new made-up leftmost entry on every request still lands in the bucket of
+    the address the proxy appended (D3)."""
+    for i in range(120):
+        response = await client.get(
+            "/v1/public/market/categories",
+            headers={"X-Forwarded-For": f"10.0.{i // 250}.{i % 250}, 198.51.100.9"},
+        )
+        assert response.status_code == 200, response.text
+    limited = await client.get(
+        "/v1/public/market/categories",
+        headers={"X-Forwarded-For": "203.0.113.200, 198.51.100.9"},
+    )
+    assert limited.status_code == 429
+
+
+@pytest.fixture
+async def landing_on(
+    market_flags: None,  # noqa: F811 - the fixture, requested by name
+    settings: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Any:
+    """``market_landing_orders_enabled`` on and ``MARKET_LINK_HMAC_KEY`` set."""
+    from pydantic import SecretStr
+
+    from app.common.feature_flags import FeatureFlag
+    from app.core.config import get_settings
+
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_link_hmac_key", SecretStr("l" * 40))
+    key = str(FlagKey.MARKET_LANDING_ORDERS_ENABLED)
+    async with system_session("test: landing flag") as db:
+        await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == key))
+        db.add(FeatureFlag(key=key, enabled=True, rollout_percentage=100))
+    try:
+        yield
+    finally:
+        async with system_session("test: landing flag off") as db:
+            await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == key))
+
+
+_LANDING = {
+    "listing_slug": "no-such-deal",
+    "name": "Load Test",
+    "phone": "01700000052",
+    "address": "House 1, Road 2, Test Lane",
+    "district": "Dhaka",
+    "hp": "bot",  # the honeypot: answered like a success, nothing kept
+}
+
+
+@pytest.mark.usefixtures("landing_on")
+async def test_unsigned_landing_post_is_refused(client: AsyncClient) -> None:
+    """The order form posts through the web route, which signs it (D3)."""
+    import json
+
+    from app.market.links import signature_header
+
+    unsigned = await client.post("/v1/public/market/landing-orders", json=_LANDING)
+    assert unsigned.status_code == 403
+    assert unsigned.json()["code"] == "FORBIDDEN"
+    raw = json.dumps({**_LANDING, "ip": "198.51.100.20"})
+    wrong_key = await client.post(
+        "/v1/public/market/landing-orders",
+        content=raw,
+        headers={
+            "content-type": "application/json",
+            "x-market-signature": signature_header("x" * 40, f"landing.{raw}"),
+        },
+    )
+    assert wrong_key.status_code == 403
+    # A signature over another body (the address changed after signing).
+    tampered = raw.replace("198.51.100.20", "198.51.100.21")
+    moved = await client.post(
+        "/v1/public/market/landing-orders",
+        content=tampered,
+        headers={
+            "content-type": "application/json",
+            "x-market-signature": signature_header("l" * 40, f"landing.{raw}"),
+        },
+    )
+    assert moved.status_code == 403
+    old = await client.post(
+        "/v1/public/market/landing-orders",
+        content=raw,
+        headers={
+            "content-type": "application/json",
+            "x-market-signature": signature_header(
+                "l" * 40, f"landing.{raw}", now=time.time() - 3600
+            ),
+        },
+    )
+    assert old.status_code == 403
+
+
+@pytest.mark.usefixtures("landing_on")
+async def test_landing_limit_keys_on_the_signed_address(client: AsyncClient) -> None:
+    """Five an hour per signed visitor address, whatever X-Forwarded-For says."""
+    from tests.test_market_attribution import _post_landing
+
+    for _ in range(5):
+        response = await _post_landing(client, _LANDING, ip="198.51.100.30")
+        assert response.status_code == 201, response.text
+    spoofed = await client.post(
+        "/v1/public/market/landing-orders",
+        json=_LANDING,
+        headers={"X-Forwarded-For": "198.51.100.31"},
+    )
+    assert spoofed.status_code == 403
+    limited = await _post_landing(client, _LANDING, ip="198.51.100.30")
+    assert limited.status_code == 429
+    other = await _post_landing(client, _LANDING, ip="198.51.100.32")
+    assert other.status_code == 201
 
 
 @pytest.mark.usefixtures("market_flags")

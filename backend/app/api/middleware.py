@@ -42,17 +42,28 @@ APP_VERSION_HEADER = "x-app-version"
 _QUIET_PATHS = frozenset({"/health/live", "/health/ready"})
 
 
-def _client_ip(scope: Scope, headers: Headers) -> str | None:
-    """Best-effort client address.
+def _client_ip(scope: Scope, headers: Headers, trusted_hops: int = 1) -> str | None:
+    """The client address as the nearest trusted proxy saw it.
 
-    ``X-Forwarded-For`` is only meaningful behind a proxy that sets it; it is
-    used for rate limiting, and the value is hashed before it is ever stored.
+    Each proxy *appends* the address it received the request from to
+    ``X-Forwarded-For``, so the entries a client can write itself are on the
+    left. With ``trusted_hops`` proxies in front of the API (``TRUSTED_PROXY_HOPS``)
+    the client is the ``trusted_hops``-th entry from the right; the leftmost
+    entry is never used (V5 WP-M7.1 follow-up D3: a spoofed header cannot buy
+    a fresh rate-limit bucket). With fewer entries than hops, or no trusted hop
+    at all, the TCP peer. Used for rate limiting; hashed before it is stored.
     """
-    forwarded = headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
     client = scope.get("client")
-    return client[0] if client else None
+    peer = client[0] if client else None
+    if trusted_hops <= 0:
+        return peer
+    forwarded = headers.get("x-forwarded-for")
+    if not forwarded:
+        return peer
+    entries = [entry.strip() for entry in forwarded.split(",") if entry.strip()]
+    if len(entries) < trusted_hops:
+        return peer
+    return entries[-trusted_hops][:64]
 
 
 class RequestContextMiddleware:
@@ -76,7 +87,7 @@ class RequestContextMiddleware:
             trace_id=trace_id,
             request_id=request_id,
             app_version=headers.get(APP_VERSION_HEADER),
-            client_ip=_client_ip(scope, headers),
+            client_ip=_client_ip(scope, headers, self.settings.trusted_proxy_hops),
         )
         token = set_context(context)
         scope["ecomsbd_context"] = context

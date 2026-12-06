@@ -15,6 +15,7 @@ import {
   title,
 } from '../lib/network.ts';
 import { breakEvenAt, creatorEarns, profitAt } from '../lib/market.ts';
+import { landingForm, visitorAddress } from '../lib/visitor.ts';
 
 /**
  * V5 WP-M1.4 / M1.5: the public network's helpers and the deal wizard's math.
@@ -125,4 +126,36 @@ test('public network links never prefetch (WP-M7.1: each prefetch is a Worker re
       assert.ok(tag.includes('prefetch={false}'), `${file}: ${tag.slice(0, 60)}`);
     }
   }
+});
+
+test('the Worker reads the visitor address from Cloudflare, never the leftmost X-Forwarded-For', () => {
+  const headers = (values) => ({ get: (name) => values[name] ?? null });
+  assert.equal(visitorAddress(headers({ 'cf-connecting-ip': '198.51.100.7', 'x-forwarded-for': '1.2.3.4' })), '198.51.100.7');
+  assert.equal(visitorAddress(headers({ 'x-forwarded-for': '1.2.3.4, 198.51.100.7' })), '198.51.100.7');
+  assert.equal(visitorAddress(headers({ 'x-forwarded-for': ' , ' })), null);
+  assert.equal(visitorAddress(headers({})), null);
+});
+
+test('the order form posts through a signed Worker route (WP-M7.1 follow-up D3)', () => {
+  const form = landingForm({ name: 'A', phone: '01700000052', ip: '6.6.6.6', listing_slug: 'other', extra: 1 });
+  assert.deepEqual(form, { name: 'A', phone: '01700000052' });
+  assert.equal(landingForm([1, 2]), null);
+  assert.equal(landingForm('text'), null);
+
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const route = read('../app/(network)/o/[slug]/order/route.ts');
+  assert.match(route, /export async function POST/);
+  assert.match(route, /postLandingOrder\(slug, form, visitorAddress\(request\.headers\)/);
+  assert.match(route, /'Cache-Control': 'no-store'/);
+  assert.doesNotMatch(route, /fetch\(/);
+  const network = read('../lib/network-api.ts');
+  assert.match(network, /JSON\.stringify\(\{ \.\.\.form, listing_slug: slug, ip \}\)/);
+  assert.match(network, /'x-market-signature': await signature\(key, `landing\.\$\{body\}`\)/);
+  assert.doesNotMatch(network + route, /NEXT_PUBLIC_MARKET_LINK_HMAC_KEY/);
+  const page = read('../app/(network)/landing-form.tsx');
+  assert.match(page, /fetch\(`\/o\/\$\{encodeURIComponent\(slug\)\}\/order`/);
+  assert.doesNotMatch(page, /landing-orders/);
+  const go = read('../app/go/[code]/route.ts');
+  assert.match(go, /visitorAddress\(request\.headers\)/);
+  assert.doesNotMatch(go, /split\(','\)\[0\]/);
 });

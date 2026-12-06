@@ -34,6 +34,18 @@ this WP with a test; **operator** needs a decision or a check on staging.
    dodged by rotating that header; then set `FORWARDED_ALLOW_IPS` to the
    ingress range and read the last hop instead. The honeypot, phone validation
    and the seller's review of every draft still stand in front of spam.
+   **Follow-up D3 (2026-12-06, operator decision), fixed in code:** the API no
+   longer trusts how a proxy handles the header. `client_ip` is the
+   `X-Forwarded-For` entry the nearest trusted proxy appended
+   (`TRUSTED_PROXY_HOPS` from the right, default 1), never the leftmost; a
+   spoofed header cannot buy a new bucket (test). Landing orders take only the
+   web Worker's signed post: the form posts to `ecomsbd.com/o/{slug}/order`,
+   which signs the body with `MARKET_LINK_HMAC_KEY` and puts `CF-Connecting-IP`
+   inside it; the API refuses unsigned posts (403) and limits per signed
+   address. Remaining check: with the API behind Cloudflare → Northflank, if
+   Northflank appends the Cloudflare edge address, the rightmost entry is an
+   edge (safe, but visitors on one edge share the OTP / login / public limits);
+   then set `TRUSTED_PROXY_HOPS=2` after confirming that every hop appends.
 2. **Fixed — anonymous events could steer the ranking.** Anonymous public-page
    impressions and opens were added to a listing's `all` counters, which the
    nightly posteriors and Trending read. A script could inflate a listing's
@@ -44,7 +56,8 @@ this WP with a test; **operator** needs a decision or a check on staging.
    (up to 24 Worker requests per page view on the free plan). The public
    network's links no longer prefetch (web test).
 4. **Operator — `/go` on the Vercel fallback.** The web route takes the visitor
-   address from `cf-connecting-ip`, else `x-forwarded-for`. On Cloudflare (the
+   address from `cf-connecting-ip`, else the rightmost `x-forwarded-for` entry
+   (D3; never the leftmost). On Cloudflare (the
    live host) Cloudflare sets `cf-connecting-ip`; on the Vercel fallback a
    visitor could send their own `cf-connecting-ip` and spread clicks over fake
    addresses, getting around the per-visitor `/go` limit. Clicks do not pay and
@@ -87,7 +100,9 @@ Pending legal review (not legal advice): `docs/legal/V5_PRIVACY_ADDENDUM_DRAFT.m
 and `docs/legal/V5_CREATOR_TERMS_DRAFT.md` (EN/BN).
 
 ## 4. Open items for the operator
-- The staging check in finding 1.
+- The staging check in finding 1, now only to choose `TRUSTED_PROXY_HOPS`
+  (send a request with `X-Forwarded-For: 192.0.2.1` and see whether the API's
+  rightmost entry is the caller or a Cloudflare edge).
 - Keep the public network on the Cloudflare Worker (finding 4).
 - Legal review of both drafts before `market_creator_signup_enabled` opens to
   the public (pilot creators can sign the current summary terms).

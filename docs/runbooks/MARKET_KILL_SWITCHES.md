@@ -53,6 +53,11 @@ clawback. Turning flags off never strands money.
 | `MARKET_PUSH_DAILY_CAP=0` | No marketplace push (in-app notices still written) |
 | `DISCOVERY_NEG_SAMPLE_RATE` | Lower it (e.g. 0.02) to slow `discovery_samples` growth; the DB size guard halves it at 400 MB and stops sample writes at 450 MB by itself |
 | `DISCOVERY_JOB_MAX_RSS_MB` | Discovery jobs stop between chunks above it (default 200) |
+| `MARKET_RETENTION_DRY_RUN=true` | `market_retention_prune` only counts and logs; nothing is deleted (the default until the operator has read one night's counts). The kill switch for retention |
+| `MARKET_RETENTION_OUTBOX_DAYS` / `_CLICK_DAYS` / `_COUNTER_DAYS` / `_NOTIFICATION_DAYS` / `_INTERACTION_DAYS` | Retention periods (30 / 35 / 180 / 90 / 180 days; clicks ≥ 31, counters ≥ 91). Raise one to keep more of that table |
+| `MARKET_RETENTION_BATCH_ROWS` / `MARKET_RETENTION_TIME_BUDGET_SECONDS` | Rows per delete (≤ 5,000) and the run's time budget (≤ 900 s) |
+| `DISCOVERY_DB_ALERT_HORIZON_DAYS` | The size guard alerts when the measured growth reaches 450 MB sooner than this (90) |
+| `TRUSTED_PROXY_HOPS` | Proxies that append to `X-Forwarded-For` (default 1: the rightmost entry; never the leftmost). Per-visitor public limits key on it; landing orders key on the web Worker's signed address instead |
 
 ## Order of switching off in an incident
 
@@ -62,7 +67,8 @@ clawback. Turning flags off never strands money.
    working, the outside world sees nothing.
 3. `market_creator_signup_enabled` to stop new creators.
 4. Never turn off the money paths (`market_disputes_enabled`, statements) while
-   money is in flight; never delete rows: every money table is append-only.
+   money is in flight; never delete rows by hand: every money table is
+   append-only, and retention (`market_retention_prune`) never touches them.
 
 ## Verification after a switch
 - The feature's endpoint answers its "off" status (404 / 403 / refused) from a

@@ -55,6 +55,33 @@ from tests.test_auth_flow import auth_header
 from tests.test_market_deals import _live, _ready, _take
 from tests.test_market_supply import _seller, market_flags  # noqa: F401  (fixture)
 
+LANDING_TEST_KEY = "l" * 40
+
+
+async def _post_landing(
+    client: AsyncClient,
+    body: dict[str, Any],
+    *,
+    ip: str = "203.0.113.9",
+    key: str = LANDING_TEST_KEY,
+) -> Any:
+    """The web route's post (WP-M7.1 follow-up D3): the form plus the visitor's
+    address, signed with ``MARKET_LINK_HMAC_KEY``."""
+    import json
+
+    from app.market.links import signature_header
+
+    raw = json.dumps({**body, "ip": ip})
+    return await client.post(
+        "/v1/public/market/landing-orders",
+        content=raw,
+        headers={
+            "content-type": "application/json",
+            "x-market-signature": signature_header(key, f"landing.{raw}"),
+        },
+    )
+
+
 T0 = datetime(2026, 12, 10, 12, 0)
 
 
@@ -860,9 +887,13 @@ async def test_chat_code_and_landing_form_reach_the_draft(
             "district": "Dhaka",
             "items": [{"quantity": 1}],
         }
-        trap = await client.post("/v1/public/market/landing-orders", json={**body, "hp": "bot"})
+        # The shopper's /go click first (D1: the attribution copies it).
+        from tests.test_market_deals import _go
+
+        assert (await _go(client, code)).status_code == 200
+        trap = await _post_landing(client, {**body, "hp": "bot"})
         assert trap.status_code == 201
-        placed = await client.post("/v1/public/market/landing-orders", json=body)
+        placed = await _post_landing(client, body)
         assert placed.status_code == 201, placed.text
         await chat_jobs.process_chat_messages()
         async with system_session("test: landing draft") as sdb:
@@ -896,6 +927,19 @@ async def test_chat_code_and_landing_form_reach_the_draft(
             headers=auth_header(shop),
         )
         assert line.json()["attribution"]["method"] == "LANDING"
+        # WP-M7.1 follow-up D1: the evidence holds the click (time, hashed
+        # address, browser family, bot flag), so the click row may be pruned.
+        async with system_session("test: landing evidence") as sdb:
+            evidence = await sdb.scalar(
+                sa.select(MarketOrderAttribution.evidence).where(
+                    MarketOrderAttribution.order_id == uuid.UUID(landed.json()["order"]["id"])
+                )
+            )
+        click = evidence["click"]
+        assert evidence["link_code"] == code
+        assert set(click) == {"id", "at", "ip_hash", "ua_family", "is_bot"}
+        assert click["is_bot"] is False and len(click["ip_hash"]) == 32
+        assert "203.0.113" not in str(evidence)
     finally:
         async with system_session("test: landing flag off") as sdb:
             await sdb.execute(

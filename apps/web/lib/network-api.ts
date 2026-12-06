@@ -1,4 +1,7 @@
 import { config } from './config';
+import { visitorAddress } from './visitor';
+
+export { landingForm, LANDING_MAX_BYTES, visitorAddress } from './visitor';
 
 /**
  * Server-side calls to the public market API for the ecomsbd.com pages.
@@ -14,7 +17,11 @@ import { config } from './config';
  * * `/go/{code}` is resolved with one signed POST carrying the visitor's
  *   address, user agent, referrer and visitor cookie;
  * * page reads may forward the visitor's address, signed, so the API rate-limits
- *   per visitor instead of per Cloudflare address.
+ *   per visitor instead of per Cloudflare address;
+ * * WP-M7.1 follow-up D3: the order form posts to `/o/{slug}/order` here, and
+ *   this signs the form with `CF-Connecting-IP` inside the body. The API takes
+ *   landing orders only this way (an unsigned post is refused with 403) and
+ *   limits them per signed address, whatever `X-Forwarded-For` says.
  */
 
 export type PublicResult<T> =
@@ -53,7 +60,7 @@ async function clientHeaders(): Promise<Record<string, string>> {
   try {
     const { headers } = await import('next/headers');
     const incoming = await headers();
-    const address = incoming.get('cf-connecting-ip');
+    const address = visitorAddress(incoming);
     if (!address) return {};
     return {
       'x-market-client-ip': address,
@@ -115,6 +122,47 @@ export async function resolveGo(code: string, visitor: GoVisitor): Promise<Publi
     return { ok: true, data: (await response.json()) as GoResult };
   } catch {
     return { ok: false, status: 503 };
+  }
+}
+
+export interface LandingResult {
+  status: number;
+  body: unknown;
+}
+
+/**
+ * One signed POST per order-form submission: the form, the listing from the
+ * URL and the visitor's address, all inside the HMAC (`landing.{body}`).
+ */
+export async function postLandingOrder(
+  slug: string,
+  form: Record<string, unknown>,
+  ip: string,
+): Promise<LandingResult> {
+  const key = linkKey();
+  if (!key) {
+    return { status: 503, body: null };
+  }
+  const body = JSON.stringify({ ...form, listing_slug: slug, ip });
+  try {
+    const response = await call('/landing-orders', '', {
+      method: 'POST',
+      body,
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'x-market-signature': await signature(key, `landing.${body}`),
+      },
+    });
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+    return { status: response.status, body: payload };
+  } catch {
+    return { status: 503, body: null };
   }
 }
 

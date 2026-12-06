@@ -198,7 +198,7 @@ async def test_retention_prune_drops_old_samples_and_interactions(
                     occurred_at=occurred_at,
                 )
             )
-    report = await market_retention_prune({})
+    report = await market_retention_prune({}, dry_run=False)
     assert report["samples"] >= 1 and report["interactions"] >= 1
     async with system_session("test: left") as db:
         samples = await db.scalar(

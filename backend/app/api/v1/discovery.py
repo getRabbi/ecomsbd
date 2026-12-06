@@ -648,7 +648,12 @@ async def budgets(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep) -> di
     from datetime import timedelta
 
     from app.core.clock import business_date
-    from app.discovery.budget import current_db_state, database_size_mb
+    from app.discovery.budget import (
+        current_db_state,
+        database_size_mb,
+        days_to_limit,
+        size_trend,
+    )
     from app.discovery.embeddings import DEGRADED_KEY, QUEUE_KEY, neurons_used
     from app.discovery.events import BUFFER_KEY
     from app.discovery.models import DiscoveryEntityStats, DiscoverySample
@@ -675,12 +680,22 @@ async def budgets(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep) -> di
         )
     )
     size = await database_size_mb(db)
+    trend = await size_trend()
+    to_hard = (
+        days_to_limit(size, settings.discovery_db_hard_limit_mb, trend["growth_mb_per_day"])
+        if size is not None
+        else None
+    )
     return {
         "database": {
             "size_mb": round(size, 1) if size is not None else None,
             "state": str(await current_db_state()),
             "soft_mb": settings.discovery_db_soft_limit_mb,
             "hard_mb": settings.discovery_db_hard_limit_mb,
+            # D2: the guard's measured growth (None until 3 days of readings).
+            "growth_mb_per_day": trend["growth_mb_per_day"],
+            "days_to_hard": round(to_hard, 1) if to_hard is not None else None,
+            "alert_horizon_days": settings.discovery_db_alert_horizon_days,
         },
         "embeddings": {
             "neurons_today": await neurons_used(),
