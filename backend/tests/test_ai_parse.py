@@ -377,7 +377,10 @@ def test_the_cache_key_is_per_shop_and_ignores_spacing_and_digit_script() -> Non
     shop = uuid.uuid4()
     assert cache_key(shop, "০১৭  abc\n") == cache_key(shop, "017 abc")
     assert cache_key(shop, "017 abc") != cache_key(uuid.uuid4(), "017 abc")
-    assert "017" not in cache_key(shop, "017 abc"), "the text itself is never in the key"
+    # The shop id is random and can itself contain "017" (CI, V5 run 1): look
+    # at the rest of the key.
+    key_without_shop = cache_key(shop, "017 abc").replace(str(shop), "")
+    assert "017" not in key_without_shop, "the text itself is never in the key"
 
 
 # --------------------------------------------------------------------------- #
