@@ -45,6 +45,7 @@ import {
   describeProfit,
   describeRisk,
 } from '@/lib/states';
+import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
 import { useApi } from '@/lib/useApi';
 
 interface OrderItem {
@@ -357,6 +358,9 @@ export function OrderPanel({
             />
           ) : null}
           {data.note ? <Row label={t('oc.note')} value={data.note} /> : null}
+
+          {/* V5 WP-M3.5: the creator this order counts for, and the commission. */}
+          <OrderCreatorLine orderId={orderId} />
 
           {/* ---------------------------------------------------- courier */}
           <h3 className="card__title" style={{ marginTop: 14 }}>{t('orders.courier')}</h3>

@@ -170,6 +170,10 @@ class OutboxTopic(StrEnum):
     #: WP-M2.2: a deal-chat message for the recipient workspace (the
     #: event's tenant). Handled in app.market.jobs.
     MARKET_MESSAGE_CREATED = "market.message.created"
+    #: WP-M3.3: a commission moved (payload ``from``, ``to``, ``reason``; the
+    #: seller's outbox). Notifications for both sides, the seller's public
+    #: webhooks. Handled in app.market.jobs.
+    MARKET_COMMISSION_CHANGED = "market.commission.changed"
 
 
 class OutboxEvent(Base):

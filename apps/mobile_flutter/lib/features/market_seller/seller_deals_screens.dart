@@ -118,6 +118,18 @@ class _SellerRequestsScreenState extends ConsumerState<SellerRequestsScreen> {
       ..invalidate(dealRequestsProvider('sample-requests'));
   }
 
+  Future<void> _claim(String id, {required bool approve}) async {
+    setState(() => _error = null);
+    try {
+      await ref
+          .read(earningsRepositoryProvider)
+          .decideClaim(id, approve: approve);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _error = error.displayMessage);
+    }
+    ref.invalidate(pendingClaimsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final bangla = activeAppLocale == AppLocale.bn;
@@ -126,6 +138,9 @@ class _SellerRequestsScreenState extends ConsumerState<SellerRequestsScreen> {
                 const <DealRequest>[])
             .where((row) => row.state == 'PENDING')
             .toList();
+    final claims =
+        ref.watch(pendingClaimsProvider).asData?.value ??
+        const <Map<String, dynamic>>[];
     final samples =
         (ref.watch(dealRequestsProvider('sample-requests')).asData?.value ??
                 const <DealRequest>[])
@@ -173,7 +188,46 @@ class _SellerRequestsScreenState extends ConsumerState<SellerRequestsScreen> {
               _error!,
               style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
             ),
-          if (applications.isEmpty && samples.isEmpty)
+          if (claims.isNotEmpty) ...<Widget>[
+            GroupTitle(context.tr('earn.claims.title')),
+            ListCard(
+              children: <Widget>[
+                for (final claim in claims)
+                  ListCardRow(
+                    icon: Icons.flag_outlined,
+                    title: '${claim['order_number']}',
+                    subtitle: <String>[
+                      if (claim['creator_handle'] != null)
+                        '@${claim['creator_handle']}',
+                      if (claim['note'] != null) '${claim['note']}',
+                    ].join(' · '),
+                    trailing: Wrap(
+                      spacing: 2,
+                      children: <Widget>[
+                        IconButton(
+                          tooltip: context.tr('deal.approve'),
+                          icon: const Icon(Icons.check_circle_outline_rounded),
+                          color: EcomsbdColors.green,
+                          onPressed: () => unawaited(
+                            _claim('${claim['id']}', approve: true),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: context.tr('deal.decline'),
+                          icon: const Icon(Icons.cancel_outlined),
+                          color: EcomsbdColors.red,
+                          onPressed: () => unawaited(
+                            _claim('${claim['id']}', approve: false),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: EcomsbdSpacing.md),
+          ],
+          if (applications.isEmpty && samples.isEmpty && claims.isEmpty)
             GlassCard(
               child: EmptyState(
                 icon: Icons.inbox_outlined,

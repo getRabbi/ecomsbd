@@ -43,7 +43,7 @@ from app.common.audit import AuditAction, record_audit
 from app.common.pagination import Page, decode_cursor
 from app.confirmations.service import start_for_new_order
 from app.consignments.models import Consignment, ConsignmentStatus
-from app.core.errors import ErrorCode
+from app.core.errors import ErrorCode, ValidationError
 from app.customers.service import CustomerService
 from app.orders.duplicates import DuplicateCheck
 from app.orders.models import Order, OrderStatus
@@ -148,6 +148,7 @@ async def list_orders(
     order_status: Annotated[OrderStatus | None, Query(alias="status")] = None,
     customer_id: Annotated[uuid.UUID | None, Query()] = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
+    via_creator: Annotated[bool, Query()] = False,
 ) -> Page[OrderResponse]:
     """List orders newest first.
 
@@ -160,17 +161,43 @@ async def list_orders(
         status=order_status,
         customer_id=customer_id,
         search=search,
+        via_creator=via_creator,
     )
     couriers = await _courier_for_orders(db, [order.id for order in rows])
+    creators = await _creator_for_orders(db, [order.id for order in rows])
 
     def serialize(order: Order) -> OrderResponse:
         response = _to_response(order)
         found = couriers.get(order.id)
         if found is not None:
             response.courier_provider, response.tracking_code = found
+        response.creator_handle = creators.get(order.id)
         return response
 
     return Page[OrderResponse].build(rows, limit=limit, serializer=serialize)
+
+
+async def _creator_for_orders(db: DbSession, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """V5 WP-M3.5: the creator handle of each attributed order on the page (one
+    bounded query; nothing when no order of the page counts for a creator)."""
+    if not order_ids:
+        return {}
+    from app.attribution.models import MarketOrderAttribution
+    from app.creators.models import CreatorProfile
+    from app.db.tenancy import allow_cross_tenant
+
+    with allow_cross_tenant("orders list: the handle of the creator an order counts for"):
+        rows = (
+            await db.execute(
+                sa.select(MarketOrderAttribution.order_id, CreatorProfile.handle)
+                .join(
+                    CreatorProfile,
+                    CreatorProfile.tenant_id == MarketOrderAttribution.creator_tenant_id,
+                )
+                .where(MarketOrderAttribution.active_order_id.in_(order_ids))
+            )
+        ).all()
+    return {order_id: handle for order_id, handle in rows if handle}
 
 
 async def _courier_for_orders(
@@ -232,6 +259,20 @@ async def create_order(
 
     No courier is contacted.
     """
+    attribution = None
+    if payload.creator_code:
+        from app.attribution.service import AttributionService
+        from app.core.config import get_settings
+
+        attribution = AttributionService(db, get_settings())
+        if not await attribution.code_candidates(
+            principal.require_tenant(), field_code=payload.creator_code
+        ):
+            raise ValidationError(
+                "No active creator code like that in this shop",
+                details={"field": "creator_code", "reason": "unknown"},
+                message_bn="এই শপে এমন কোনো চালু ক্রিয়েটর কোড নেই",
+            )
     order, duplicates = await orders.create(
         OrderDraft(
             phone=payload.phone,
@@ -249,6 +290,8 @@ async def create_order(
             client_id=payload.client_id,
         )
     )
+    if attribution is not None:
+        await attribution.attach_from_composer(order, payload.creator_code)
     await start_for_new_order(db, orders, order, payload.confirmation, actor_id=principal.user_id)
     return OrderCreateResponse(
         order=_to_detail(order),

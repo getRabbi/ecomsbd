@@ -50,8 +50,10 @@ __all__ = [
     "CaptureResult",
     "CapturedMessage",
     "capture",
+    "identity_for",
     "identity_key",
     "is_manual",
+    "landing_connection",
     "manual_connection",
     "message_hash",
 ]
@@ -169,6 +171,61 @@ async def manual_connection(
         state="CONNECTED",
         account_key=account_key,
         config={"platform": MANUAL_PLATFORM},
+        created_by=user_id,
+    )
+    try:
+        async with db.begin_nested():
+            db.add(conn)
+            await db.flush()
+    except IntegrityError:
+        found = await db.scalar(query)
+        if found is None:
+            raise
+        return found
+    return conn
+
+
+async def identity_for(
+    db: AsyncSession,
+    conn: IntegrationConnection,
+    *,
+    provider: str,
+    account_ref: str,
+    conversation_key: str,
+) -> ChatIdentity:
+    """The sender's identity on this connection, created on first contact
+    (V5 WP-M3.1: a Messenger ``ref`` may arrive before any message)."""
+    return await _identity(
+        db,
+        conn,
+        provider=provider,
+        account_ref=account_ref,
+        conversation_key=conversation_key,
+        key=identity_key(provider, account_ref, conversation_key),
+        display_name=None,
+    )
+
+
+async def landing_connection(
+    db: AsyncSession, *, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> IntegrationConnection:
+    """V5 WP-M3.1: the shop's hidden connection for ecomsbd.com order forms
+    (``MARKET_LANDING`` captures). Same shape as :func:`manual_connection`."""
+    account_key = f"market-landing:{tenant_id}"
+    query = sa.select(IntegrationConnection).where(
+        IntegrationConnection.provider == DEVICE,
+        IntegrationConnection.account_key == account_key,
+    )
+    found = await db.scalar(query)
+    if found is not None:
+        return found
+    conn = IntegrationConnection(
+        tenant_id=tenant_id,
+        provider=DEVICE,
+        name="ecomsbd Network order forms",
+        state="CONNECTED",
+        account_key=account_key,
+        config={"platform": "market_landing"},
         created_by=user_id,
     )
     try:

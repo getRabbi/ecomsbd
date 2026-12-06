@@ -112,7 +112,9 @@ async def create_native(
     service = OrderService(
         db, customers=CustomerService(db, hasher=get_hasher(), vault=get_vault())
     )
-    values = payload.model_dump(exclude={"items", "channel", "client_id", "confirmation"})
+    values = payload.model_dump(
+        exclude={"items", "channel", "client_id", "confirmation", "creator_code"}
+    )
     order, _ = await service.create(
         OrderDraft(
             **values,

@@ -5,8 +5,10 @@ import 'package:ecomsbd/data/market/deals.dart';
 import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
+import 'package:ecomsbd/features/creator_studio/earnings_view.dart';
 import 'package:ecomsbd/features/creator_studio/studio_deals.dart';
 import 'package:ecomsbd/features/market_deals/deal_inbox.dart';
+import 'package:ecomsbd/features/market_deals/order_creator_line.dart';
 import 'package:ecomsbd/features/market_seller/seller_deals_screens.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
@@ -89,6 +91,9 @@ Future<AuthHarness> _pump(
         ),
         dealsRepositoryProvider.overrideWithValue(
           DealsRepository(auth.repository.api),
+        ),
+        earningsRepositoryProvider.overrideWithValue(
+          EarningsRepository(auth.repository.api),
         ),
       ],
       child: MaterialApp(
@@ -427,5 +432,172 @@ void main() {
         );
       });
     });
+  }
+
+  test('the hold countdown counts whole days', () {
+    final now = DateTime.utc(2026, 12, 10);
+    expect(daysUntil(DateTime.utc(2026, 12, 13), now: now), 3);
+    expect(daysUntil(DateTime.utc(2026, 12, 12, 1), now: now), 3);
+    expect(daysUntil(DateTime.utc(2026, 12, 1), now: now), 0);
+    expect(daysUntil(null, now: now), 0);
+  });
+
+  const summary = <String, dynamic>{
+    'buckets': <String, dynamic>{
+      'tracked': <String, dynamic>{'count': 2, 'amount_paisa': 20000},
+      'on_hold': <String, dynamic>{'count': 1, 'amount_paisa': 10000},
+      'due': <String, dynamic>{'count': 3, 'amount_paisa': 1234567},
+    },
+    'open_clawbacks_paisa': 5000,
+    'months': <Map<String, dynamic>>[
+      <String, dynamic>{'month': '2026-07', 'earned_paisa': 0},
+      <String, dynamic>{'month': '2026-08', 'earned_paisa': 1000},
+      <String, dynamic>{'month': '2026-09', 'earned_paisa': 50000},
+      <String, dynamic>{'month': '2026-10', 'earned_paisa': 80000},
+      <String, dynamic>{'month': '2026-11', 'earned_paisa': 120000},
+      <String, dynamic>{'month': '2026-12', 'earned_paisa': 30000},
+    ],
+    'next_releases': <Map<String, dynamic>>[
+      <String, dynamic>{
+        'commission_id': 'c1',
+        'hold_until': '2030-01-01T00:00:00Z',
+        'amount_paisa': 10000,
+      },
+    ],
+  };
+
+  for (final locale in AppLocale.values) {
+    testWidgets(
+      'earnings fit 360×800 with every state named (${locale.name})',
+      (tester) async {
+        await _pump(
+          tester,
+          const Scaffold(body: SingleChildScrollView(child: EarningsView())),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson('GET', '/market/earnings/summary', summary);
+            auth.adapter.onJson(
+              'GET',
+              '/market/attributions',
+              <String, dynamic>{
+                'items': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'a1',
+                    'order_number': 'NF-20261210-0001',
+                    'district': 'Dhaka',
+                    'items': <Map<String, dynamic>>[
+                      <String, dynamic>{'name': 'Cotton Panjabi', 'qty': 1},
+                    ],
+                    'commissions': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 'c1',
+                        'state': 'EARNED',
+                        'net_to_creator_paisa': 10000,
+                        'estimate': false,
+                        'hold_until': '2030-01-01T00:00:00Z',
+                      },
+                    ],
+                  },
+                ],
+              },
+            );
+            auth.adapter.onJson('GET', '/market/contracts', <String, dynamic>{
+              'items': <Map<String, dynamic>>[_contract()],
+            });
+          },
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(CustomPaint), findsWidgets);
+        expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets('a seller approves a claim and sees the creator on an order', (
+    tester,
+  ) async {
+    final auth = await _pump(
+      tester,
+      const Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: <Widget>[
+              SizedBox(height: 600, child: SellerRequestsScreen()),
+              _ReadsAuth(),
+              OrderCreatorLine(orderId: 'order-1'),
+            ],
+          ),
+        ),
+      ),
+      kind: 'SELLER',
+      routes: (auth) {
+        auth.adapter.onJson('GET', '/market/applications', <String, dynamic>{
+          'items': <Map<String, dynamic>>[],
+        });
+        auth.adapter.onJson('GET', '/market/sample-requests', <String, dynamic>{
+          'items': <Map<String, dynamic>>[],
+        });
+        auth.adapter.onJson(
+          'GET',
+          '/market/attribution-claims',
+          <String, dynamic>{
+            'items': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'claim-1',
+                'order_number': 'NF-0042',
+                'creator_handle': 'rimastyles',
+                'state': 'PENDING',
+              },
+            ],
+          },
+        );
+        auth.adapter.onJson(
+          'POST',
+          '/market/attribution-claims/claim-1/decide',
+          <String, dynamic>{'id': 'claim-1', 'state': 'APPROVED'},
+        );
+        auth.adapter.onJson(
+          'GET',
+          '/market/orders/order-1/attribution',
+          <String, dynamic>{
+            'attribution': <String, dynamic>{
+              'method': 'CODE',
+              'creator': <String, dynamic>{
+                'name': 'Rima',
+                'handle': 'rimastyles',
+              },
+            },
+            'commissions': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'state': 'EARNED',
+                'seller_cost_paisa': 12000,
+                'estimate': false,
+              },
+            ],
+          },
+        );
+      },
+    );
+    expect(tester.takeException(), isNull);
+    // The claim row and the order's creator line.
+    expect(find.text('@rimastyles'), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.check_circle_outline_rounded));
+    await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+    expect(
+      auth.adapter.to('POST', '/market/attribution-claims/claim-1/decide'),
+      hasLength(1),
+    );
+  });
+}
+
+/// Reads the auth controller first, as the app's shell does, so screens that
+/// show market lines only to a signed-in member see one.
+class _ReadsAuth extends ConsumerWidget {
+  const _ReadsAuth();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(authControllerProvider);
+    return const SizedBox.shrink();
   }
 }

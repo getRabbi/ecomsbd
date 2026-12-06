@@ -192,6 +192,9 @@ class ProfitService:
         settled_on = consignment.delivered_at or consignment.returned_at or utc_now()
 
         snapshot = ProfitSnapshot(
+            # Explicit, so a system session (the V5 commission worker) writes
+            # the parcel's own shop; in a shop session it is the same value.
+            tenant_id=consignment.tenant_id,
             consignment_id=consignment.id,
             order_id=consignment.order_id,
             business_date=business_date(at=settled_on),
@@ -211,6 +214,8 @@ class ProfitService:
             allocation_version=allocation_version,
             discount_paisa=result.discount_paisa,
             write_off_cost_paisa=result.write_off_cost_paisa,
+            creator_commission_paisa=result.creator_commission_paisa,
+            market_fee_paisa=result.market_fee_paisa,
             contribution_profit_paisa=result.contribution_profit_paisa,
             margin_basis_points=result.margin_basis_points,
             quality=str(result.quality),
@@ -329,6 +334,11 @@ class ProfitService:
             write_off_cost = sum(item.not_restocked_cost_paisa for item in consignment.items)
 
         order = await self._db.get(Order, consignment.order_id)
+        # V5 WP-M3.3: an EARNED (or later) creator commission on this parcel is
+        # a cost of the sale, with the platform fee on it.
+        from app.commissions.service import parcel_commission_cost
+
+        commission_paisa, market_fee_paisa = await parcel_commission_cost(self._db, consignment.id)
 
         return calculate_profit(
             ProfitInput(
@@ -348,6 +358,8 @@ class ProfitService:
                 allocation_method=allocation_method,
                 allocation_version=allocation_version,
                 discount_paisa=order.discount_paisa if order else 0,
+                creator_commission_paisa=commission_paisa,
+                market_fee_paisa=market_fee_paisa,
                 revenue_source=revenue_source,
                 item_cost_source=(ChargeSource.SETTLED if item_cost > 0 else ChargeSource.UNKNOWN)
                 if consignment.consignment_status.produces_collectible
@@ -406,6 +418,8 @@ class ProfitService:
             sa.func.coalesce(sa.func.sum(ProfitSnapshot.ad_cost_paisa), 0),
             sa.func.coalesce(sa.func.sum(ProfitSnapshot.write_off_cost_paisa), 0),
             sa.func.coalesce(sa.func.sum(ProfitSnapshot.contribution_profit_paisa), 0),
+            sa.func.coalesce(sa.func.sum(ProfitSnapshot.creator_commission_paisa), 0),
+            sa.func.coalesce(sa.func.sum(ProfitSnapshot.market_fee_paisa), 0),
         ).where(ProfitSnapshot.is_current.is_(True))
 
         if since is not None:
@@ -425,6 +439,8 @@ class ProfitService:
             "ad_cost_paisa": int(row[7]),
             "write_off_cost_paisa": int(row[8]),
             "contribution_profit_paisa": int(row[9]),
+            "creator_commission_paisa": int(row[10]),
+            "market_fee_paisa": int(row[11]),
         }
 
     async def quality_breakdown(

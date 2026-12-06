@@ -52,6 +52,11 @@ TOPICS = frozenset(
         # never at enqueue: a creator's session cannot write the seller's rows.
         "market.contract.started",
         "market.contract.ended",
+        # V5 WP-M3.3: commissions on the shop's orders (market.commission.changed).
+        "market.order.attributed",
+        "market.commission.earned",
+        "market.commission.released",
+        "market.commission.voided",
     }
 )
 #: Payload fields a subscriber may receive. Identifiers and states only: no
@@ -76,6 +81,7 @@ DATA_FIELDS = frozenset(
         "reason",
         "contract_id",
         "listing_id",
+        "commission_id",
     }
 )
 
@@ -269,6 +275,8 @@ def sample_event(topic: str, shop_id: str = "00000000-0000-0000-0000-00000000000
         data = {"reason": "my-label"}
     if topic.startswith("market.contract."):
         data = {"contract_id": placeholder, "listing_id": placeholder}
+    if topic == "market.order.attributed" or topic.startswith("market.commission."):
+        data = {"order_id": placeholder, "contract_id": placeholder, "commission_id": placeholder}
     return {
         "id": placeholder,
         "type": topic,

@@ -224,6 +224,16 @@ interface NetCopy {
   storefrontEmpty: string;
   order: string;
   useCode: string;
+  orderTitle: string;
+  orderName: string;
+  orderPhone: string;
+  orderAddress: string;
+  orderDistrict: string;
+  orderQty: string;
+  orderNote: string;
+  orderSend: string;
+  orderDone: string;
+  orderFailed: string;
   sellerDeals: string;
   language: string;
   earnTitle: string;
@@ -275,6 +285,16 @@ export const copy: Record<NetLocale, NetCopy> = {
     storefrontEmpty: 'No products here yet.',
     order: 'Order',
     useCode: 'Tell the seller this code when you order: {code}',
+    orderTitle: 'Order this product',
+    orderName: 'Your name',
+    orderPhone: 'Mobile number',
+    orderAddress: 'Full address',
+    orderDistrict: 'District',
+    orderQty: 'Quantity',
+    orderNote: 'Note (optional)',
+    orderSend: 'Place order (cash on delivery)',
+    orderDone: 'Thank you! The seller will call you to confirm the order.',
+    orderFailed: 'Could not send the order. Check the fields and try again.',
     sellerDeals: 'Deals from this seller',
     language: 'বাংলা',
     earnTitle: 'Earn by recommending products you trust',
@@ -337,6 +357,16 @@ export const copy: Record<NetLocale, NetCopy> = {
     storefrontEmpty: 'এখানে এখনো কোনো পণ্য নেই।',
     order: 'অর্ডার করুন',
     useCode: 'অর্ডারের সময় বিক্রেতাকে এই কোডটি বলুন: {code}',
+    orderTitle: 'পণ্যটি অর্ডার করুন',
+    orderName: 'আপনার নাম',
+    orderPhone: 'মোবাইল নম্বর',
+    orderAddress: 'পূর্ণ ঠিকানা',
+    orderDistrict: 'জেলা',
+    orderQty: 'পরিমাণ',
+    orderNote: 'নোট (ঐচ্ছিক)',
+    orderSend: 'অর্ডার করুন (ক্যাশ অন ডেলিভারি)',
+    orderDone: 'ধন্যবাদ! অর্ডার নিশ্চিত করতে বিক্রেতা আপনাকে কল করবেন।',
+    orderFailed: 'অর্ডার পাঠানো যায়নি। তথ্যগুলো দেখে আবার চেষ্টা করুন।',
     sellerDeals: 'এই সেলারের ডিল',
     language: 'English',
     earnTitle: 'বিশ্বাসের পণ্য সুপারিশ করে আয় করুন',

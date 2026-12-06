@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import app.ai_usage.models
 import app.analytics.network_models
+import app.attribution.models
 import app.automation.models
 import app.autopilot.models
 import app.chat_orders.models
+import app.commissions.models
 import app.confirmations.models
 import app.creators.models
 import app.delivery_rules.models

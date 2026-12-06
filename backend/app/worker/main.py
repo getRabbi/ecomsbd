@@ -27,6 +27,9 @@ from app import __version__
 from app.analytics.network import build_network_benchmarks
 from app.automation.jobs import dispatch_automation, scan_segment_entries
 from app.chat_orders.jobs import chat_order_housekeeping, process_chat_messages
+from app.commissions.hold import market_hold_estimator
+from app.commissions.integrity import market_integrity_scan
+from app.commissions.service import commissions_release
 from app.confirmations.jobs import dispatch_confirmation_calls, follow_up_confirmations
 from app.core.config import get_settings
 from app.core.logging import configure_logging, get_logger
@@ -250,6 +253,12 @@ class WorkerSettings:
         cron(market_projection_sync, hour={20}, minute=15),
         # V5 WP-M2.3: /go clicks older than 90 days, 04:45 Dhaka (spec §8).
         cron(market_retention_prune, hour={22}, minute=45),
+        # V5 WP-M3.4: EARNED -> RELEASABLE once the hold is over (spec §8).
+        cron(commissions_release, minute={2, 17, 32, 47}),
+        # Kaplan-Meier hold per segment, Sunday 04:15 Dhaka.
+        cron(market_hold_estimator, weekday="sat", hour={22}, minute=15),
+        # Review scores and RETURN_ANOMALY on new EARNED commissions, hourly.
+        cron(market_integrity_scan, minute={41}),
     ]
 
     on_startup = startup

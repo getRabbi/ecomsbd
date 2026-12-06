@@ -482,3 +482,195 @@ final dealRequestsProvider = FutureProvider.autoDispose
     .family<List<DealRequest>, String>((ref, kind) {
       return ref.watch(dealsRepositoryProvider).requests(kind);
     });
+
+// ------------------------------------------------------ earnings (M3) ---
+
+@immutable
+class EarningsBucket {
+  const EarningsBucket({required this.count, required this.amountPaisa});
+
+  factory EarningsBucket.fromJson(Map<String, dynamic>? json) => EarningsBucket(
+    count: (json?['count'] as num?)?.toInt() ?? 0,
+    amountPaisa: (json?['amount_paisa'] as num?)?.toInt() ?? 0,
+  );
+
+  final int count;
+  final int amountPaisa;
+}
+
+@immutable
+class EarningsSummary {
+  const EarningsSummary({
+    required this.buckets,
+    required this.months,
+    required this.nextReleases,
+    this.openClawbacksPaisa = 0,
+  });
+
+  factory EarningsSummary.fromJson(Map<String, dynamic> json) {
+    final raw = json['buckets'] as Map<String, dynamic>? ?? const {};
+    return EarningsSummary(
+      buckets: <String, EarningsBucket>{
+        for (final entry in raw.entries)
+          entry.key: EarningsBucket.fromJson(
+            entry.value as Map<String, dynamic>?,
+          ),
+      },
+      months: <(String, int)>[
+        for (final row
+            in (json['months'] as List<dynamic>? ?? const <dynamic>[]))
+          (
+            (row as Map<String, dynamic>)['month'] as String,
+            (row['earned_paisa'] as num?)?.toInt() ?? 0,
+          ),
+      ],
+      nextReleases: <(DateTime, int)>[
+        for (final row
+            in (json['next_releases'] as List<dynamic>? ?? const <dynamic>[]))
+          (
+            DateTime.parse(
+              (row as Map<String, dynamic>)['hold_until'] as String,
+            ),
+            (row['amount_paisa'] as num?)?.toInt() ?? 0,
+          ),
+      ],
+      openClawbacksPaisa: (json['open_clawbacks_paisa'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final Map<String, EarningsBucket> buckets;
+  final List<(String, int)> months;
+  final List<(DateTime, int)> nextReleases;
+  final int openClawbacksPaisa;
+
+  EarningsBucket bucket(String name) =>
+      buckets[name] ?? const EarningsBucket(count: 0, amountPaisa: 0);
+}
+
+@immutable
+class AttributedOrder {
+  const AttributedOrder({
+    required this.id,
+    required this.orderNumber,
+    required this.items,
+    required this.state,
+    required this.netPaisa,
+    required this.estimate,
+    this.district,
+    this.holdUntil,
+    this.voidReason,
+  });
+
+  factory AttributedOrder.fromJson(Map<String, dynamic> json) {
+    final commissions =
+        json['commissions'] as List<dynamic>? ?? const <dynamic>[];
+    final last = commissions.isEmpty
+        ? const <String, dynamic>{}
+        : commissions.last as Map<String, dynamic>;
+    final hold = last['hold_until'] as String?;
+    return AttributedOrder(
+      id: json['id'] as String,
+      orderNumber: json['order_number'] as String? ?? '',
+      district: json['district'] as String?,
+      items: <String>[
+        for (final item
+            in (json['items'] as List<dynamic>? ?? const <dynamic>[]))
+          '${(item as Map<String, dynamic>)['name']} × ${item['qty']}',
+      ],
+      state: last['state'] as String? ?? 'TRACKED',
+      netPaisa: (last['net_to_creator_paisa'] as num?)?.toInt() ?? 0,
+      estimate: last['estimate'] as bool? ?? false,
+      holdUntil: hold == null ? null : DateTime.parse(hold),
+      voidReason: last['void_reason'] as String?,
+    );
+  }
+
+  final String id;
+  final String orderNumber;
+  final String? district;
+  final List<String> items;
+  final String state;
+  final int netPaisa;
+  final bool estimate;
+  final DateTime? holdUntil;
+  final String? voidReason;
+}
+
+/// Whole days until ``at`` (0 once it has passed): the hold countdown.
+int daysUntil(DateTime? at, {DateTime? now}) {
+  if (at == null) return 0;
+  final left = at.difference(now ?? DateTime.now().toUtc());
+  if (left.isNegative) return 0;
+  return (left.inMinutes / (24 * 60)).ceil();
+}
+
+class EarningsRepository {
+  const EarningsRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<EarningsSummary> summary() async =>
+      EarningsSummary.fromJson(await _api.get('/market/earnings/summary'));
+
+  Future<List<AttributedOrder>> attributions() async => <AttributedOrder>[
+    for (final row in _items(await _api.get('/market/attributions')))
+      AttributedOrder.fromJson(row),
+  ];
+
+  Future<List<Map<String, dynamic>>> claims({String? state}) async => _items(
+    await _api.get(
+      '/market/attribution-claims',
+      query: <String, dynamic>{if (state != null) 'state': state},
+    ),
+  );
+
+  Future<void> claim({
+    required String contractId,
+    required String orderNumber,
+    String? note,
+  }) async {
+    await _api.post(
+      '/market/attribution-claims',
+      body: <String, dynamic>{
+        'contract_id': contractId,
+        'order_number': orderNumber,
+        'note': note,
+      },
+    );
+  }
+
+  Future<void> decideClaim(String id, {required bool approve}) async {
+    await _api.post(
+      '/market/attribution-claims/$id/decide',
+      body: <String, dynamic>{'approve': approve},
+    );
+  }
+
+  Future<Map<String, dynamic>> orderAttribution(String orderId) async =>
+      _api.get('/market/orders/$orderId/attribution');
+}
+
+final earningsRepositoryProvider = Provider<EarningsRepository>((ref) {
+  return EarningsRepository(ref.watch(apiClientProvider));
+});
+
+final earningsSummaryProvider = FutureProvider.autoDispose<EarningsSummary>((
+  ref,
+) {
+  return ref.watch(earningsRepositoryProvider).summary();
+});
+
+final attributedOrdersProvider =
+    FutureProvider.autoDispose<List<AttributedOrder>>((ref) {
+      return ref.watch(earningsRepositoryProvider).attributions();
+    });
+
+final pendingClaimsProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
+      return ref.watch(earningsRepositoryProvider).claims(state: 'PENDING');
+    });
+
+final orderAttributionProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>((ref, orderId) {
+      return ref.watch(earningsRepositoryProvider).orderAttribution(orderId);
+    });

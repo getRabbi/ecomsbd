@@ -576,6 +576,40 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
     "SAMPLE_APPROVED": ("Sample approved", "{who} is sending you a sample of {deal}."),
     "SAMPLE_DECLINED": ("Sample declined", "{who} declined your sample request for {deal}."),
     "FIRST_CLICK": ("First click on your link", "Someone opened your {deal} link. Keep sharing!"),
+    "CLAIM_SUBMITTED": (
+        "Order claimed by a creator",
+        "{who} says an order of {deal} came from them. Check it.",
+    ),
+    "CLAIM_APPROVED": ("Claim approved", "{who} approved your claim for {deal}."),
+    "CLAIM_DECLINED": ("Claim declined", "{who} declined your claim for {deal}."),
+    "ATTRIBUTED": (
+        "New order from your link",
+        "An order of {deal} counts for you. Commission comes on delivery.",
+    ),
+    "EARNED": (
+        "{amount} earned 🎉",
+        "The {deal} order was delivered. Released on {date} after the return hold.",
+    ),
+    "RELEASABLE": (
+        "{amount} released",
+        "The return hold on your {deal} sale is over: the money is due to you.",
+    ),
+    "VOIDED": (
+        "No commission on an order",
+        "An order of {deal} was cancelled or returned, so it earns no commission.",
+    ),
+    "CLAWBACK": (
+        "A sale came back",
+        "An order of {deal} was returned after release; {amount} comes off your next money.",
+    ),
+    "FIRST_SALE": (
+        "First delivered sale via a creator",
+        "{who} sold {deal}: the first delivered order on this deal.",
+    ),
+    "PARTIAL_ITEMS_UNKNOWN": (
+        "Say which items were delivered",
+        "A partly delivered {deal} order needs its item counts before the creator's commission.",
+    ),
 }
 _MARKET_BN: dict[str, tuple[str, str]] = {
     "APPLICATION_RECEIVED": ("নতুন ক্রিয়েটর আবেদন", "{who} {deal} প্রচার করতে চান।"),
@@ -596,6 +630,31 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
     "SAMPLE_APPROVED": ("স্যাম্পল অনুমোদিত", "{who} আপনাকে {deal}-এর স্যাম্পল পাঠাচ্ছেন।"),
     "SAMPLE_DECLINED": ("স্যাম্পল দেওয়া হচ্ছে না", "{who} {deal}-এর স্যাম্পল অনুরোধ নেননি।"),
     "FIRST_CLICK": ("আপনার লিংকে প্রথম ক্লিক", "কেউ আপনার {deal} লিংক খুলেছেন। শেয়ার করতে থাকুন!"),
+    "CLAIM_SUBMITTED": (
+        "ক্রিয়েটর অর্ডার দাবি করেছেন",
+        "{who} বলছেন {deal}-এর একটি অর্ডার তাঁর থেকে এসেছে। দেখে নিন।",
+    ),
+    "CLAIM_APPROVED": ("দাবি অনুমোদিত", "{who} {deal}-এর জন্য আপনার দাবি অনুমোদন করেছেন।"),
+    "CLAIM_DECLINED": ("দাবি গ্রহণ হয়নি", "{who} {deal}-এর জন্য আপনার দাবি নেননি।"),
+    "ATTRIBUTED": ("আপনার লিংক থেকে নতুন অর্ডার", "{deal}-এর একটি অর্ডার আপনার নামে। ডেলিভারি হলে কমিশন।"),
+    "EARNED": (
+        "{amount} আয় হয়েছে 🎉",
+        "{deal}-এর অর্ডার ডেলিভারি হয়েছে। রিটার্ন সুরক্ষার পর {date} তারিখে release হবে।",
+    ),
+    "RELEASABLE": ("{amount} release হয়েছে", "আপনার {deal} বিক্রির হোল্ড শেষ: টাকা এখন আপনার পাওনা।"),
+    "VOIDED": ("একটি অর্ডারে কমিশন নেই", "{deal}-এর একটি অর্ডার বাতিল বা ফেরত হয়েছে, তাই কমিশন নেই।"),
+    "CLAWBACK": (
+        "একটি বিক্রি ফেরত এসেছে",
+        "release-এর পর {deal}-এর অর্ডার ফেরত এসেছে; পরের টাকা থেকে {amount} কাটা হবে।",
+    ),
+    "FIRST_SALE": (
+        "ক্রিয়েটরের মাধ্যমে প্রথম ডেলিভারি",
+        "{who} {deal} বিক্রি করেছেন: এই ডিলের প্রথম ডেলিভারি হওয়া অর্ডার।",
+    ),
+    "PARTIAL_ITEMS_UNKNOWN": (
+        "কোন পণ্য ডেলিভারি হয়েছে জানান",
+        "{deal}-এর আংশিক ডেলিভারি হওয়া অর্ডারে ক্রিয়েটরের কমিশনের আগে পণ্যের সংখ্যা লাগবে।",
+    ),
 }
 
 
@@ -607,7 +666,9 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
     who = str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone")
     deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
     deal = deal or ("ডিলটি" if locale == "bn" else "the deal")
-    return title.format(who=who, deal=deal), body.format(who=who, deal=deal)
+    amount = format_bdt(int(p.get("amount_paisa") or 0)) if p.get("amount_paisa") else ""
+    values = {"who": who, "deal": deal, "amount": amount, "date": str(p.get("date") or "")}
+    return title.format(**values), body.format(**values)
 
 
 def _market_message(p: Params, locale: str) -> tuple[str, str]:

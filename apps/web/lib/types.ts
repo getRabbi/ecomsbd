@@ -23,6 +23,8 @@ export interface OrderSummary {
   status: string;
   channel: string;
   business_date: string;
+  /** V5 WP-M3.5: the creator the order counts for (a badge). */
+  creator_handle?: string | null;
   subtotal_paisa: number;
   discount_paisa: number;
   delivery_fee_paisa: number;

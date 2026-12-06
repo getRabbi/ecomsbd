@@ -202,6 +202,86 @@ export function percentOffer(text: string): Terms | null {
 /** System messages arrive as codes; the UI words them. */
 export const SYSTEM_MESSAGES = ['CONTRACT_STARTED', 'OFFER_ACCEPTED', 'OFFER_DECLINED'] as const;
 
+// ----------------------------------------------------------- earnings (M3) ---
+
+export interface EarningsSummary {
+  buckets: Partial<Record<'tracked' | 'pending' | 'on_hold' | 'due' | 'available' | 'paid' | 'void', { count: number; amount_paisa: number }>>;
+  open_clawbacks_paisa: number;
+  months: { month: string; earned_paisa: number }[];
+  next_releases: { commission_id: string; hold_until: string; amount_paisa: number }[];
+  settlement_mode: string;
+}
+
+export interface CommissionLine {
+  id: string;
+  state: string;
+  net_to_creator_paisa: number;
+  estimate: boolean;
+  hold_until: string | null;
+  void_reason: string | null;
+  explain: Record<string, unknown>[];
+}
+
+export interface AttributedOrder {
+  id: string;
+  order_number: string;
+  order_created_at: string;
+  district: string | null;
+  items: { name: string; qty: number }[];
+  item_revenue_paisa: number;
+  last_consignment_status: string | null;
+  method: string;
+  commissions: CommissionLine[];
+}
+
+export interface ClaimView {
+  id: string;
+  contract_id: string;
+  order_number: string;
+  note: string | null;
+  state: 'PENDING' | 'APPROVED' | 'DECLINED';
+  decline_reason: string | null;
+  creator_handle?: string | null;
+}
+
+/** Whole days until ``iso`` (0 when it has passed): the hold countdown. */
+export function daysUntil(iso: string | null, now: number = Date.now()): number {
+  if (!iso) return 0;
+  const left = Date.parse(iso) - now;
+  return Number.isFinite(left) && left > 0 ? Math.ceil(left / 86_400_000) : 0;
+}
+
+/** One step of a commission's "why?" (the engine's ``explain[]``), in words. */
+export function explainLine(
+  step: Record<string, unknown>,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+  money: (paisa: number) => string,
+): string {
+  const n = (key: string) => Number(step[key] ?? 0);
+  switch (step.step) {
+    case 'line':
+      return t('earn.ex.line', { delivered: n('delivered'), of: n('of'), base: money(n('base_paisa')) });
+    case 'rate':
+      return t('earn.ex.rate', { rate: `${n('rate_bps') / 100}%`, base: money(n('base_paisa')) });
+    case 'fixed':
+      return t('earn.ex.fixed', { per: money(n('per_unit_paisa')), units: n('units') });
+    case 'tier':
+      return t('earn.ex.tier', { n: n('delivered_this_month') });
+    case 'new_customer_bonus':
+      return t('earn.ex.bonus', { amount: money(n('bonus_paisa')) });
+    case 'cap':
+      return t('earn.ex.cap', { amount: money(n('cap_paisa')) });
+    case 'tds':
+      return t('earn.ex.tds', { amount: money(n('tds_paisa')) });
+    case 'hold':
+      return t('earn.ex.hold', { days: n('days') });
+    case 'void':
+      return t('earn.ex.void');
+    default:
+      return '';
+  }
+}
+
 // ---------------------------------------------------------------- strings ---
 
 export const dealsEn = {
@@ -316,6 +396,66 @@ export const dealsEn = {
   'deal.settings.whatsapp': 'WhatsApp number for orders from creator links',
   'deal.settings.whatsappSet': 'WhatsApp number for orders (saved; type a new one to change it)',
   'deal.settings.messenger': 'Facebook page username for Messenger orders',
+  'oc.creatorCode': 'Creator code',
+  'oc.creatorFound': 'Counts for {name}',
+  'oc.creatorUnknown': 'No live creator code like that',
+  'orders.viaCreator': 'Via creator',
+  'earn.subtitle': 'What you earned, what is on hold until returns are safe, and what was paid.',
+  'earn.bucket.tracked': 'Tracked',
+  'earn.bucket.pending': 'Pending',
+  'earn.bucket.on_hold': 'On hold',
+  'earn.bucket.due': 'Due from seller',
+  'earn.bucket.paid': 'Paid',
+  'earn.bucketHint.tracked': 'Orders that count for you, not shipped yet',
+  'earn.bucketHint.pending': 'On the way to the customer',
+  'earn.bucketHint.on_hold': 'Delivered; released after the return hold',
+  'earn.bucketHint.due': 'The seller pays you on the weekly statement',
+  'earn.bucketHint.paid': 'Settled',
+  'earn.estimate': 'estimate',
+  'earn.count': '{n} orders',
+  'earn.clawbacks': '{amount} from returned sales comes off your next money.',
+  'earn.nextReleases': 'Next releases',
+  'earn.releaseIn': 'released in {n} days',
+  'earn.monthly': 'Delivered earnings by month',
+  'earn.orders': 'Orders that count for you',
+  'earn.ordersEmpty': 'No orders yet. Share your link and code.',
+  'earn.why': 'Why?',
+  'earn.estimateWhy': 'An estimate: the final amount is counted on delivered items only.',
+  'earn.voidWhy': 'No commission: {reason}',
+  'earn.state.TRACKED': 'Tracked',
+  'earn.state.PENDING': 'Pending',
+  'earn.state.EARNED': 'Earned · on hold',
+  'earn.state.RELEASABLE': 'Released',
+  'earn.state.RELEASED': 'Available',
+  'earn.state.STATEMENTED': 'On statement',
+  'earn.state.SETTLED': 'Paid',
+  'earn.state.PAID_OUT': 'Paid out',
+  'earn.state.VOID': 'No commission',
+  'earn.method.CODE': 'code',
+  'earn.method.LANDING': 'order form',
+  'earn.method.REF_LINK': 'Messenger link',
+  'earn.method.SELLER_TAG': 'tagged by the shop',
+  'earn.method.CLAIM': 'claim',
+  'earn.order.title': 'Creator',
+  'earn.order.creator': 'Counts for {who} ({method})',
+  'earn.order.cost': 'Cost to the shop {amount} (commission + platform fee)',
+  'earn.order.costEstimate': 'Expected cost {amount} if every item is delivered (estimate)',
+  'earn.claim.title': 'Claim an order',
+  'earn.claim.hint': 'An order from your post that did not count for you? Ask the seller.',
+  'earn.claim.number': "Seller's order number",
+  'earn.claim.note': 'A note (optional)',
+  'earn.claim.send': 'Send claim',
+  'earn.claims.title': 'Claims from creators',
+  'earn.claims.empty': 'No claims waiting.',
+  'earn.ex.line': '{delivered} of {of} delivered: {base}',
+  'earn.ex.rate': '{rate} of {base}',
+  'earn.ex.fixed': '{per} × {units} delivered',
+  'earn.ex.tier': 'Higher rate: {n} delivered this month',
+  'earn.ex.bonus': 'New customer bonus {amount}',
+  'earn.ex.cap': 'Capped at {amount} per order',
+  'earn.ex.tds': 'Tax withheld {amount}',
+  'earn.ex.hold': 'Return hold {days} days',
+  'earn.ex.void': 'No delivered item of this deal',
 };
 
 export type DealsKey = keyof typeof dealsEn;
@@ -432,4 +572,64 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.settings.whatsapp': 'ক্রিয়েটর লিংক থেকে অর্ডারের হোয়াটসঅ্যাপ নম্বর',
   'deal.settings.whatsappSet': 'অর্ডারের হোয়াটসঅ্যাপ নম্বর (সংরক্ষিত; বদলাতে নতুন নম্বর লিখুন)',
   'deal.settings.messenger': 'মেসেঞ্জার অর্ডারের জন্য ফেসবুক পেজের ইউজারনেম',
+  'oc.creatorCode': 'ক্রিয়েটর কোড',
+  'oc.creatorFound': '{name}-এর নামে যাবে',
+  'oc.creatorUnknown': 'এমন কোনো চালু ক্রিয়েটর কোড নেই',
+  'orders.viaCreator': 'ক্রিয়েটরের মাধ্যমে',
+  'earn.subtitle': 'কত আয় হলো, রিটার্ন সুরক্ষার জন্য কত হোল্ডে আছে, আর কত পেলেন।',
+  'earn.bucket.tracked': 'ট্র্যাক হচ্ছে',
+  'earn.bucket.pending': 'পথে',
+  'earn.bucket.on_hold': 'হোল্ডে',
+  'earn.bucket.due': 'বিক্রেতার কাছে পাওনা',
+  'earn.bucket.paid': 'পরিশোধিত',
+  'earn.bucketHint.tracked': 'আপনার নামে অর্ডার, এখনো পাঠানো হয়নি',
+  'earn.bucketHint.pending': 'গ্রাহকের কাছে যাচ্ছে',
+  'earn.bucketHint.on_hold': 'ডেলিভারি হয়েছে; রিটার্ন হোল্ডের পর release',
+  'earn.bucketHint.due': 'সাপ্তাহিক স্টেটমেন্টে বিক্রেতা পরিশোধ করবেন',
+  'earn.bucketHint.paid': 'পরিশোধ হয়েছে',
+  'earn.estimate': 'আনুমানিক',
+  'earn.count': '{n}টি অর্ডার',
+  'earn.clawbacks': 'ফেরত আসা বিক্রির {amount} আপনার পরের টাকা থেকে কাটা হবে।',
+  'earn.nextReleases': 'পরের release',
+  'earn.releaseIn': '{n} দিন পর release',
+  'earn.monthly': 'মাসভিত্তিক ডেলিভারি আয়',
+  'earn.orders': 'আপনার নামে অর্ডার',
+  'earn.ordersEmpty': 'এখনো কোনো অর্ডার নেই। লিংক ও কোড শেয়ার করুন।',
+  'earn.why': 'কেন?',
+  'earn.estimateWhy': 'আনুমানিক: চূড়ান্ত টাকা শুধু ডেলিভারি হওয়া পণ্যে হিসাব হয়।',
+  'earn.voidWhy': 'কমিশন নেই: {reason}',
+  'earn.state.TRACKED': 'ট্র্যাক হচ্ছে',
+  'earn.state.PENDING': 'পথে',
+  'earn.state.EARNED': 'আয় · হোল্ডে',
+  'earn.state.RELEASABLE': 'release হয়েছে',
+  'earn.state.RELEASED': 'তোলা যাবে',
+  'earn.state.STATEMENTED': 'স্টেটমেন্টে',
+  'earn.state.SETTLED': 'পরিশোধিত',
+  'earn.state.PAID_OUT': 'তোলা হয়েছে',
+  'earn.state.VOID': 'কমিশন নেই',
+  'earn.method.CODE': 'কোড',
+  'earn.method.LANDING': 'অর্ডার ফর্ম',
+  'earn.method.REF_LINK': 'মেসেঞ্জার লিংক',
+  'earn.method.SELLER_TAG': 'শপ ট্যাগ করেছে',
+  'earn.method.CLAIM': 'দাবি',
+  'earn.order.title': 'ক্রিয়েটর',
+  'earn.order.creator': '{who}-এর নামে ({method})',
+  'earn.order.cost': 'শপের খরচ {amount} (কমিশন + প্ল্যাটফর্ম ফি)',
+  'earn.order.costEstimate': 'সব পণ্য ডেলিভারি হলে আনুমানিক খরচ {amount}',
+  'earn.claim.title': 'অর্ডার দাবি করুন',
+  'earn.claim.hint': 'আপনার পোস্ট থেকে আসা অর্ডার আপনার নামে আসেনি? বিক্রেতাকে বলুন।',
+  'earn.claim.number': 'বিক্রেতার অর্ডার নম্বর',
+  'earn.claim.note': 'নোট (ঐচ্ছিক)',
+  'earn.claim.send': 'দাবি পাঠান',
+  'earn.claims.title': 'ক্রিয়েটরদের দাবি',
+  'earn.claims.empty': 'কোনো দাবি অপেক্ষায় নেই।',
+  'earn.ex.line': '{of}টির মধ্যে {delivered}টি ডেলিভারি: {base}',
+  'earn.ex.rate': '{base}-এর {rate}',
+  'earn.ex.fixed': '{per} × {units}টি ডেলিভারি',
+  'earn.ex.tier': 'বেশি রেট: এই মাসে {n}টি ডেলিভারি',
+  'earn.ex.bonus': 'নতুন গ্রাহক বোনাস {amount}',
+  'earn.ex.cap': 'প্রতি অর্ডারে সর্বোচ্চ {amount}',
+  'earn.ex.tds': 'কর কর্তন {amount}',
+  'earn.ex.hold': 'রিটার্ন হোল্ড {days} দিন',
+  'earn.ex.void': 'এই ডিলের কোনো পণ্য ডেলিভারি হয়নি',
 };

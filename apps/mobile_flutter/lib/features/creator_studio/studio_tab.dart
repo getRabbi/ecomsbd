@@ -9,6 +9,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../market_deals/deal_inbox.dart';
 import 'creator_onboarding.dart';
+import 'earnings_view.dart';
 import 'studio_deals.dart';
 
 /// One tab of the creator workspace (V5 spec §5.3): Feed, Deals, Earnings,
@@ -54,6 +55,8 @@ class StudioTab extends ConsumerWidget {
       content = const MyDealsView();
     } else if (destination == MarketDestination.inbox) {
       content = const DealInboxList();
+    } else if (destination == MarketDestination.earnings) {
+      content = const EarningsView();
     } else {
       content = GlassCard(
         child: EmptyState(

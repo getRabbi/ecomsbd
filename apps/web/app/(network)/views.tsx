@@ -29,6 +29,7 @@ import {
   type Storefront,
 } from '@/lib/network';
 
+import { LandingForm } from './landing-form';
 import styles from './network.module.css';
 
 /**
@@ -500,6 +501,35 @@ export function EarnView({ locale }: { locale: NetLocale }) {
           </details>
         ))}
       </section>
+    </Shell>
+  );
+}
+
+// --------------------------------------------------------------- /o/[slug] ---
+
+/** The shopper's order form for one live deal (WP-M3.1): the product, its price,
+ * and the form. The link code ``r`` travels with the order. */
+export async function LandingView({ slug, code, locale }: { slug: string; code: string | null; locale: NetLocale }) {
+  const c = copy[locale];
+  const result = await loadDeal(slug);
+  if (!result.ok) {
+    notFound();
+  }
+  const deal = result.data;
+  return (
+    <Shell locale={locale} path={`/o/${deal.slug}`}>
+      <section className={styles.hero}>
+        <h1>{title(deal, locale)}</h1>
+        <p className={styles.muted}>
+          {c.price}: {money(deal.display_price_paisa, locale)} · {fill(c.by, { seller: deal.seller_name })}
+        </p>
+        {deal.image_urls[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.thumb} src={deal.image_urls[0]} alt="" style={{ maxWidth: 320 }} />
+        ) : null}
+      </section>
+      <h2>{c.orderTitle}</h2>
+      <LandingForm slug={deal.slug} code={code} locale={locale} />
     </Shell>
   );
 }

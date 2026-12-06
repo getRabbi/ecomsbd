@@ -123,6 +123,8 @@ export interface OrderPrefill {
   channel?: 'MANUAL' | 'PASTE_PARSE';
   /** Confirm through the chat-order endpoint, so the draft is linked to the order. */
   chatDraftId?: string;
+  /** V5 WP-M3.1: a creator's promo code (the chat's, or typed by the seller). */
+  creator_code?: string;
 }
 
 /**

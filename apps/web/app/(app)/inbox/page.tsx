@@ -28,6 +28,8 @@ interface ChatDraft {
   id: string;
   provider: string;
   status: string;
+  promo_code?: string | null;
+  attribution_code?: string | null;
   sender: { display_name: string | null; phone_masked: string | null; known: boolean };
   customer: { id: string; name: string | null; phone_masked: string } | null;
   customer_name: string | null;
@@ -179,6 +181,7 @@ function Drafts({ onReview }: { onReview: (prefill: OrderPrefill) => void }) {
                           cod_amount_paisa: draft.cod_amount_paisa,
                           delivery_fee_paisa: draft.delivery_fee_paisa ?? null,
                           note: draft.notes ?? undefined,
+                          creator_code: draft.attribution_code ?? draft.promo_code ?? undefined,
                         })
                       }
                     >

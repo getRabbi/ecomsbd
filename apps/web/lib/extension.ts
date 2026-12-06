@@ -41,6 +41,8 @@ export interface DraftItem {
 export interface QuickOrderDraft {
   id: string;
   status: string;
+  promo_code?: string | null;
+  attribution_code?: string | null;
   capture_source: string | null;
   customer_name: string | null;
   phones: string[];
@@ -66,6 +68,8 @@ export interface DraftPrefill {
   cod_amount_paisa: number | null;
   delivery_fee_paisa: number | null;
   note?: string;
+  /** V5 WP-M3.1: the creator code the chat carried (the seller can change it). */
+  creator_code?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,6 +105,7 @@ export function draftPrefill(draft: QuickOrderDraft): DraftPrefill {
     // The zone charge already inside a catalogue COD: the order's delivery charge.
     delivery_fee_paisa: draft.delivery_fee_paisa ?? null,
     note: draft.notes ?? undefined,
+    creator_code: draft.attribution_code ?? draft.promo_code ?? undefined,
   };
 }
 

@@ -120,6 +120,9 @@ class ProfitReport:
     ad_cost_paisa: int = 0
     write_off_cost_paisa: int = 0
     contribution_profit_paisa: int = 0
+    #: V5 WP-M3.3: creator commission and the platform fee on it (EARNED).
+    creator_commission_paisa: int = 0
+    market_fee_paisa: int = 0
     #: Ad spend recorded but never allocated to a parcel. Shown separately
     #: because section 86 forbids smearing it silently across orders — a
     #: seller who spent it should see it even when nothing carries it.
@@ -325,6 +328,8 @@ class AnalyticsService:
             ad_cost_paisa=totals["ad_cost_paisa"],
             write_off_cost_paisa=totals["write_off_cost_paisa"],
             contribution_profit_paisa=totals["contribution_profit_paisa"],
+            creator_commission_paisa=totals["creator_commission_paisa"],
+            market_fee_paisa=totals["market_fee_paisa"],
             unallocated_ad_spend_paisa=spend["unallocated_paisa"],
             fixed_cost_paisa=spend["fixed_paisa"] + spend["other_paisa"],
             quality=await self._profit.quality_breakdown(since=since, until=until),

@@ -139,6 +139,11 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "market_promo_codes": T.MARKET,
     "market_contract_posts": T.MARKET,
     "market_sample_requests": T.MARKET,
+    # V5 WP-M3.x: attributions, claims, commissions and their adjustments.
+    "market_order_attributions": T.MARKET,
+    "market_attribution_claims": T.MARKET,
+    "market_commissions": T.MARKET,
+    "market_commission_adjustments": T.MARKET,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly
@@ -168,6 +173,10 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_handle_redirects",
         # one row per /go click: far too frequent to refresh a screen for
         "market_link_clicks",
+        # every commission move also changes market_commissions (which refreshes);
+        # hold segments are a system table
+        "market_commission_transitions",
+        "market_hold_segments",
         # auth, users and platform administration
         "users",
         "auth_identities",

@@ -390,6 +390,7 @@ class SellerOrder {
     required this.status,
     required this.channel,
     required this.businessDate,
+    this.creatorHandle,
     required this.subtotal,
     required this.discount,
     required this.deliveryFee,
@@ -428,6 +429,7 @@ class SellerOrder {
     deliveryArea: json['delivery_area'] as String?,
     status: json['status'] as String,
     channel: json['channel'] as String,
+    creatorHandle: json['creator_handle'] as String?,
     businessDate: DateTime.parse(json['business_date'] as String),
     subtotal: Money(json['subtotal_paisa'] as int),
     discount: Money(json['discount_paisa'] as int),
@@ -463,6 +465,9 @@ class SellerOrder {
   final String? deliveryArea;
   final String status;
   final String channel;
+
+  /// V5 WP-M3.5: the creator the order counts for (a badge on the card).
+  final String? creatorHandle;
   final DateTime businessDate;
   final Money subtotal;
   final Money discount;

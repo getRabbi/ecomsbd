@@ -406,8 +406,11 @@ class OrderService:
         status: OrderStatus | None = None,
         customer_id: uuid.UUID | None = None,
         search: str | None = None,
+        via_creator: bool = False,
     ) -> list[Order]:
         """List orders newest first.
+
+        ``via_creator`` (V5 WP-M3.5) keeps only orders that count for a creator.
 
         Search covers order number, phone and customer name (section 129), with
         Bangla numerals normalised first so a seller searching `০১৭…` finds the
@@ -419,6 +422,10 @@ class OrderService:
             stmt = stmt.where(Order.status == status)
         if customer_id is not None:
             stmt = stmt.where(Order.customer_id == customer_id)
+        if via_creator:
+            from app.attribution.models import MarketOrderAttribution
+
+            stmt = stmt.where(sa.exists().where(MarketOrderAttribution.active_order_id == Order.id))
 
         if search:
             term = normalize_digits(search.strip())

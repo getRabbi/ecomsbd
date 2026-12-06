@@ -33,6 +33,7 @@ __all__ = [
     "OutcomeNotConsumedError",
     "market_projection_sync",
     "market_retention_prune",
+    "on_commission_changed",
     "on_contract_changed",
     "on_listing_changed",
     "on_message_created",
@@ -116,6 +117,14 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
     await handle(session, event)
 
 
+@register_handler(OutboxTopic.MARKET_COMMISSION_CHANGED)
+async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """Earning moments, the seller's first sale, commission webhooks (WP-M3.3)."""
+    from app.market.notify import on_commission_changed as handle
+
+    await handle(session, event)
+
+
 @register_handler(OutboxTopic.MARKET_MESSAGE_CREATED)
 async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
     """Tell the recipient of a deal-chat message (never its text)."""
@@ -170,3 +179,10 @@ async def market_projection_sync(ctx: dict[str, Any] | None = None) -> dict[str,
         counts = await rebuild_all(db)
     log.info("market projections rebuilt", extra=counts)
     return counts
+
+
+# WP-M3.1/M3.3: installing the attribution lookup (the enqueue-time fan-out) and
+# the commission consumer of market.order_outcome. Imported last: both modules
+# reach back into this one.
+import app.attribution.service  # noqa: E402
+import app.commissions.service  # noqa: E402,F401

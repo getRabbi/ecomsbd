@@ -40,6 +40,15 @@ interface ProductHit {
   }[];
 }
 
+/** `POST /market/codes/check`: is this a live creator code, and its discount. */
+interface CodeCheck {
+  valid: boolean;
+  code: string;
+  creator_name?: string;
+  creator_handle?: string | null;
+  discount_paisa?: number;
+}
+
 interface CustomerContext {
   id: string;
   name: string | null;
@@ -118,7 +127,11 @@ export function OrderComposer({
   onCreated: (orderId: string) => void;
 }) {
   const { t, locale } = useSession();
-  const { can } = useShop();
+  const { can, me } = useShop();
+  // V5 WP-M3.1: the "Creator code" field, only where the market is on.
+  const market = Boolean(me?.market_available) && can('market.tag');
+  const [creatorCode, setCreatorCode] = useState(prefill?.creator_code ?? '');
+  const [creator, setCreator] = useState<CodeCheck | null>(null);
 
   const [phone, setPhone] = useState(prefill?.phone ?? prefill?.phones?.[0] ?? '');
   const [name, setName] = useState(prefill?.customer_name ?? '');
@@ -283,6 +296,7 @@ export function OrderComposer({
       delivery_fee_paisa: fee,
       discount_paisa: off,
       note: note.trim() || undefined,
+      creator_code: market && creatorCode.trim() ? creatorCode.trim() : undefined,
     };
 
     setBusy(true);
@@ -300,6 +314,31 @@ export function OrderComposer({
       setError(errorMessage(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Check the code; a creator's customer discount fills an empty discount field. */
+  async function checkCode() {
+    const code = creatorCode.trim();
+    if (!market || !code) return;
+    try {
+      const result = await api.post<CodeCheck>('/market/codes/check', {
+        code,
+        items: lines
+          .filter((line) => line.productId)
+          .map((line) => ({
+            product_id: line.productId,
+            variant_id: line.variantId || undefined,
+            unit_price_paisa: (line.price.trim() ? takaToPaisa(line.price) : null) ?? 0,
+            quantity: Number(line.quantity) || 1,
+          })),
+      });
+      setCreator(result);
+      if (result.valid && result.discount_paisa && !discount.trim()) {
+        setDiscount(paisaToTaka(result.discount_paisa));
+      }
+    } catch {
+      setCreator(null);
     }
   }
 
@@ -421,6 +460,29 @@ export function OrderComposer({
             <span className="field__label">{t('oc.discount')}</span>
             <input className="input" inputMode="decimal" value={discount} onChange={(event) => setDiscount(event.target.value)} placeholder="0" />
           </label>
+          {market ? (
+            <label className="field">
+              <span className="field__label">{t('oc.creatorCode')}</span>
+              <input
+                className="input"
+                value={creatorCode}
+                maxLength={20}
+                autoCapitalize="characters"
+                onChange={(event) => {
+                  setCreatorCode(event.target.value.toUpperCase());
+                  setCreator(null);
+                }}
+                onBlur={() => void checkCode()}
+              />
+              {creator ? (
+                <span className="field__hint">
+                  {creator.valid
+                    ? t('oc.creatorFound', { name: creator.creator_handle ? `@${creator.creator_handle}` : creator.creator_name ?? '' })
+                    : t('oc.creatorUnknown')}
+                </span>
+              ) : null}
+            </label>
+          ) : null}
           <label className="field">
             <span className="field__label">{t('orders.cod')}</span>
             <input

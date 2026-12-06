@@ -2061,3 +2061,16 @@ kbd {
 .drawer--wide {
   width: min(780px, 96vw);
 }
+
+/* V5 WP-M3.5: content for screen readers only (chart table views). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
