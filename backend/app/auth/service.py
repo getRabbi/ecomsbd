@@ -146,6 +146,9 @@ class TenantSummary:
     name: str
     role: str
     onboarding_complete: bool
+    #: ``TenantKind`` (ADR 0006). Read with the membership, so the request
+    #: principal knows its workspace kind without another query.
+    kind: str = "SELLER"
 
 
 @dataclass(frozen=True, slots=True)
@@ -544,6 +547,7 @@ class AuthService:
                 name=tenant.name,
                 role=membership.role,
                 onboarding_complete=tenant.onboarding_complete,
+                kind=tenant.kind,
             )
             for membership, tenant in rows
         ]

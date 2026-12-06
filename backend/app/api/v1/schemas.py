@@ -105,6 +105,9 @@ class TenantSummaryResponse(BaseModel):
     name: str
     role: str
     onboarding_complete: bool
+    #: V5 ``TenantKind``: SELLER (every shop), CREATOR. Clients read it to pick
+    #: the workspace shell; an older client ignores it.
+    kind: str = "SELLER"
 
 
 class ShopSessionResponse(BaseModel):
@@ -269,6 +272,12 @@ class MeResponse(BaseModel):
     #: answers (it is 403 FEATURE_DISABLED otherwise). Clients ask for the
     #: Autopilot card only then (launch run 18).
     autopilot_available: bool = False
+    #: V5 WP-M0.5: ``market_enabled`` is on for the active workspace. A shop
+    #: gets the "Creators" section; a creator workspace has its Studio either way.
+    market_available: bool = False
+    #: ``MARKET_SELLER_TAB``: ``TAB`` puts Creators in the phone's tab bar and
+    #: moves Money to the top of More; ``MORE`` keeps Money and lists Creators in More.
+    market_seller_tab: str = "TAB"
 
 
 # --------------------------------------------------------------------------- #

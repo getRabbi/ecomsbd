@@ -15,16 +15,26 @@ from collections.abc import AsyncIterator
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.api.deps import DbSession, TenantPrincipal
 from app.common.idempotency import IdempotencyKey
 from app.core.clock import utc_now
 from app.core.context import RequestContext, set_context
-from app.core.errors import TenantIsolationError
-from app.db.tenancy import allow_cross_tenant, tenant_owned_table_names
+from app.core.errors import NotFoundError, TenantIsolationError
+from app.db.base import Base, PartyOwned, PrimaryKeyMixin, TenantOwned, TimestampMixin
+from app.db.tenancy import (
+    TENANT_CHECKED,
+    allow_cross_tenant,
+    party_owned_table_names,
+    tenant_owned_table_names,
+)
+from app.db.types import GUID
 from app.entitlements.catalog import PlanCode
 from app.entitlements.models import Subscription
-from app.tenants.models import Tenant, TenantUser
+from app.tenants.models import Tenant, TenantKind, TenantUser
 from app.tenants.roles import TenantRole
 from app.users.models import User
 
@@ -687,3 +697,299 @@ class TestProfitAndAlertsIsolation:
         _use_tenant(two_tenants["tenant_b"])
         rows = (await db.execute(sa.select(Notification))).scalars().all()
         assert rows == []
+
+
+# --------------------------------------------------------------------------- #
+# V5 PartyOwned (ADR 0007)
+# --------------------------------------------------------------------------- #
+
+
+class _ProbeBase(DeclarativeBase):
+    """Its own metadata: the probe table is test-only, so the models-vs-migrations
+    drift check and the realtime table map never see it."""
+
+    metadata = sa.MetaData()
+
+
+# The party columns' foreign key target; the real table already exists.
+sa.Table("tenants", _ProbeBase.metadata, sa.Column("id", GUID, primary_key=True))
+
+
+class PartyProbe(_ProbeBase, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """Stands in for contracts, threads, commissions until M1 brings real ones."""
+
+    __tablename__ = "test_party_probes"
+
+    note: Mapped[str] = mapped_column(sa.String(40), nullable=False, default="")
+
+
+async def _probe_route(probe_id: uuid.UUID, principal: TenantPrincipal, db: DbSession) -> dict:
+    """A sample endpoint: one party row by id, as a real party router would."""
+    row = await db.get(PartyProbe, probe_id)
+    if row is None:
+        raise NotFoundError()
+    return {"id": str(row.id), "note": row.note}
+
+
+async def _create_probe_table(settings) -> None:  # type: ignore[no-untyped-def]
+    from app.db.session import get_engine
+
+    async with get_engine(settings).begin() as conn:
+        await conn.run_sync(lambda c: PartyProbe.__table__.create(c, checkfirst=True))
+
+
+@pytest_asyncio.fixture
+async def parties(system_db: AsyncSession, settings) -> AsyncIterator[dict[str, uuid.UUID]]:
+    """A seller, a creator, an outsider and one probe row shared by the first two."""
+    await _create_probe_table(settings)
+    seller = Tenant(name="Seller")
+    creator = Tenant(name="Creator", kind=str(TenantKind.CREATOR))
+    outsider = Tenant(name="Outsider")
+    system_db.add_all([seller, creator, outsider])
+    await system_db.flush()
+    probe = PartyProbe(seller_tenant_id=seller.id, creator_tenant_id=creator.id, note="shared")
+    system_db.add(probe)
+    await system_db.commit()
+    yield {
+        "seller": seller.id,
+        "creator": creator.id,
+        "outsider": outsider.id,
+        "probe": probe.id,
+    }
+
+
+async def _probe(db: AsyncSession, probe_id: uuid.UUID) -> PartyProbe | None:
+    return (
+        await db.execute(sa.select(PartyProbe).where(PartyProbe.id == probe_id))
+    ).scalar_one_or_none()
+
+
+class TestPartyOwnedReads:
+    async def test_both_parties_see_the_row_and_an_outsider_does_not(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        for party in ("seller", "creator"):
+            _use_tenant(parties[party])
+            row = await _probe(db, parties["probe"])
+            assert row is not None and row.note == "shared"
+            db.expunge_all()
+        _use_tenant(parties["outsider"])
+        assert await _probe(db, parties["probe"]) is None
+        count = await db.scalar(sa.select(sa.func.count(PartyProbe.id)))
+        assert count == 0
+
+    async def test_no_tenant_in_scope_reads_nothing(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(None)
+        assert await _probe(db, parties["probe"]) is None
+
+    async def test_an_outsider_materialising_the_row_is_refused(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        # TENANT_CHECKED skips the read filter, so only guard 2 stands in the way.
+        _use_tenant(parties["outsider"])
+        with pytest.raises(TenantIsolationError, match="two other tenants"):
+            await db.execute(
+                sa.select(PartyProbe).where(PartyProbe.id == parties["probe"]),
+                execution_options={TENANT_CHECKED: True},
+            )
+
+    async def test_a_core_select_on_a_party_table_is_refused(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(parties["seller"])
+        with pytest.raises(TenantIsolationError, match="Core SELECT"):
+            await db.execute(sa.select(PartyProbe.__table__))
+
+
+class TestPartyOwnedWrites:
+    async def test_a_party_may_insert_and_update(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(parties["seller"])
+        db.add(
+            PartyProbe(
+                seller_tenant_id=parties["seller"], creator_tenant_id=parties["creator"], note="new"
+            )
+        )
+        await db.flush()
+        _use_tenant(parties["creator"])
+        row = await _probe(db, parties["probe"])
+        assert row is not None
+        row.note = "edited by the creator"
+        await db.flush()
+
+    async def test_an_outsider_cannot_insert_a_row_between_two_others(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(parties["outsider"])
+        db.add(PartyProbe(seller_tenant_id=parties["seller"], creator_tenant_id=parties["creator"]))
+        with pytest.raises(TenantIsolationError, match="not a party"):
+            await db.flush()
+
+    async def test_an_outsider_cannot_update_or_delete_the_row(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(parties["outsider"])
+        with allow_cross_tenant("test: load a row the outsider must not write"):
+            row = await _probe(db, parties["probe"])
+        assert row is not None
+        row.note = "tampered"
+        with pytest.raises(TenantIsolationError, match="not a party"):
+            await db.flush()
+        await db.rollback()
+        with allow_cross_tenant("test: load again"):
+            row = await _probe(db, parties["probe"])
+        await db.delete(row)
+        with pytest.raises(TenantIsolationError, match="not a party"):
+            await db.flush()
+
+    async def test_writing_with_no_tenant_in_scope_is_refused(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(None)
+        db.add(PartyProbe(seller_tenant_id=parties["seller"], creator_tenant_id=parties["creator"]))
+        with pytest.raises(TenantIsolationError, match="no tenant in scope"):
+            await db.flush()
+
+    async def test_a_party_column_can_never_change(
+        self, db: AsyncSession, system_db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(parties["seller"])
+        row = await _probe(db, parties["probe"])
+        assert row is not None
+        row.creator_tenant_id = parties["outsider"]
+        with pytest.raises(TenantIsolationError, match="creator_tenant_id"):
+            await db.flush()
+        # Not even a system session moves a row between tenants.
+        system_row = await _probe(system_db, parties["probe"])
+        assert system_row is not None
+        system_row.seller_tenant_id = parties["outsider"]
+        with pytest.raises(TenantIsolationError, match="seller_tenant_id"):
+            await system_db.flush()
+
+    async def test_setting_the_same_party_again_is_not_a_change(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(parties["seller"])
+        row = await _probe(db, parties["probe"])
+        assert row is not None
+        row.seller_tenant_id = parties["seller"]
+        row.note = "same parties"
+        await db.flush()
+
+    async def test_a_party_set_whose_old_value_was_never_loaded_is_refused(
+        self, db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        # Fails closed: without the old value the guard cannot tell a no-op
+        # from a move, so it refuses.
+        _use_tenant(parties["seller"])
+        row = await _probe(db, parties["probe"])
+        assert row is not None
+        db.expire(row, ["creator_tenant_id"])
+        row.creator_tenant_id = parties["creator"]
+        with pytest.raises(TenantIsolationError, match="creator_tenant_id"):
+            await db.flush()
+
+    async def test_a_system_session_can_write(
+        self, system_db: AsyncSession, parties: dict[str, uuid.UUID]
+    ) -> None:
+        _use_tenant(None)
+        system_db.add(
+            PartyProbe(seller_tenant_id=parties["seller"], creator_tenant_id=parties["creator"])
+        )
+        row = await _probe(system_db, parties["probe"])
+        assert row is not None
+        row.note = "by the worker"
+        await system_db.flush()
+
+
+class TestPartyOwnedHttp:
+    async def test_the_parties_read_by_id_and_an_outsider_gets_404(
+        self, settings, unique_phone: str
+    ) -> None:
+        from app.main import create_app
+        from tests.conftest_commerce import signed_in_shop
+        from tests.test_auth_flow import auth_header
+
+        await _create_probe_table(settings)
+        app = create_app(settings)
+        app.add_api_route("/v1/test-party-probes/{probe_id}", _probe_route, methods=["GET"])
+        async with (
+            AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client,
+            app.router.lifespan_context(app),
+        ):
+            seller = await signed_in_shop(client, unique_phone)
+            creator = await signed_in_shop(client, f"017{uuid.uuid4().int % 100_000_000:08d}")
+            outsider = await signed_in_shop(client, f"017{uuid.uuid4().int % 100_000_000:08d}")
+            from app.db.session import system_session
+
+            async with system_session("test fixture: party probe over HTTP") as sdb:
+                creator_row = await sdb.get(Tenant, uuid.UUID(str(creator["tenant_id"])))
+                assert creator_row is not None
+                creator_row.kind = str(TenantKind.CREATOR)
+                probe = PartyProbe(
+                    seller_tenant_id=uuid.UUID(str(seller["tenant_id"])),
+                    creator_tenant_id=creator_row.id,
+                    note="over http",
+                )
+                sdb.add(probe)
+                await sdb.flush()
+                probe_id = probe.id
+
+            path = f"/v1/test-party-probes/{probe_id}"
+            for party in (seller, creator):
+                response = await client.get(path, headers=auth_header(party))
+                assert response.status_code == 200, response.text
+                assert response.json()["note"] == "over http"
+            refused = await client.get(path, headers=auth_header(outsider))
+            assert refused.status_code == 404
+            assert refused.json()["code"] == "NOT_FOUND"
+
+
+class TestPartyOwnedPlumbing:
+    def test_party_tables_are_discovered_and_never_also_tenant_owned(self) -> None:
+        assert "test_party_probes" in party_owned_table_names()
+        assert not party_owned_table_names() & tenant_owned_table_names()
+        both = [
+            mapper.class_.__name__
+            for mapper in Base.registry.mappers
+            if issubclass(mapper.class_, TenantOwned) and issubclass(mapper.class_, PartyOwned)
+        ]
+        assert both == []
+
+    def test_a_party_change_is_announced_to_both_tenants(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from app.realtime import publisher
+        from app.realtime.topics import TABLE_TOPICS, RealtimeTopic
+
+        monkeypatch.setitem(TABLE_TOPICS, "test_party_probes", RealtimeTopic.SHOP)
+        seller, creator = uuid.uuid4(), uuid.uuid4()
+        pending = publisher._Pending()
+        probe = PartyProbe(seller_tenant_id=seller, creator_tenant_id=creator)
+        publisher._record(pending, probe, created=True)
+        assert set(pending.topics) == {(seller, RealtimeTopic.SHOP), (creator, RealtimeTopic.SHOP)}
+
+    def test_the_rls_helper_matches_the_a48001_pattern(self) -> None:
+        from app.db.rls import party_columns, rls_statements
+
+        assert rls_statements(["market_contracts"], ["anon", "authenticated"]) == [
+            'REVOKE ALL ON TABLE public.market_contracts FROM PUBLIC, "anon", "authenticated"',
+            "ALTER TABLE public.market_contracts ENABLE ROW LEVEL SECURITY",
+        ]
+        assert rls_statements(["x"], []) == [
+            "REVOKE ALL ON TABLE public.x FROM PUBLIC",
+            "ALTER TABLE public.x ENABLE ROW LEVEL SECURITY",
+        ]
+        with pytest.raises(ValueError, match="identifier"):
+            rls_statements(["x; DROP TABLE tenants"], [])
+        columns = {column.name: column for column in party_columns()}
+        assert set(columns) == {"seller_tenant_id", "creator_tenant_id"}
+        for name, column in columns.items():
+            model_column = PartyProbe.__table__.c[name]
+            assert column.nullable is False and model_column.nullable is False
+            assert column.index and model_column.index
+            assert [fk.target_fullname for fk in column.foreign_keys] == ["tenants.id"]
+            assert [fk.ondelete for fk in column.foreign_keys] == ["RESTRICT"]

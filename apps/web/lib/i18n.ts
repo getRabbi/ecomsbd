@@ -23,6 +23,7 @@ import { smsSettingsEn, smsSettingsBn } from './sms-settings';
 import { shopSwitchesEn, shopSwitchesBn } from './shop-switches';
 import { feedbackEn, feedbackBn } from './feedback';
 import { autoCallEn, autoCallBn } from './auto-call';
+import { marketEn, marketBn } from './market';
 
 /**
  * English and Bangla for the dashboard.
@@ -61,6 +62,7 @@ export const strings = {
     ...shopSwitchesEn,
     ...feedbackEn,
     ...autoCallEn,
+    ...marketEn,
     'nav.insights': 'Insights',
     'ins.desktopSub': 'Period activity compared with the previous period. COD balances and stock show the current position.',
     'ins.custom': 'Custom range',
@@ -710,6 +712,7 @@ export const strings = {
     ...shopSwitchesBn,
     ...feedbackBn,
     ...autoCallBn,
+    ...marketBn,
     'nav.insights': 'ব্যবসার বিশ্লেষণ',
     'ins.desktopSub': 'আগের সময়ের সঙ্গে এই সময়ের তুলনা। বাকি COD ও স্টক বর্তমান অবস্থার হিসাব।',
     'ins.custom': 'নিজের সময়সীমা',

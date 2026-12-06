@@ -450,7 +450,9 @@ async def _viewer(principal: TenantPrincipal, db: DbSession) -> Viewer:
     preference = await effective_preference(db, principal.require_tenant(), principal.user_id)
     return Viewer(
         user_id=principal.user_id,
-        permissions=permissions_for(principal.role) if principal.role else frozenset(),
+        permissions=permissions_for(principal.role, principal.tenant_kind)
+        if principal.role
+        else frozenset(),
         muted_categories=tuple(preference.muted_categories or []) if preference else (),
     )
 

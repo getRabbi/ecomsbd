@@ -54,6 +54,7 @@ from app.db.session import session_scope
 from app.entitlements.service import EntitlementService
 from app.money.service import ReceivableService
 from app.notifications.transport import EmailTransport, build_email_transport
+from app.tenants.models import TenantKind
 from app.tenants.roles import Permission, TenantRole, has_permission
 from app.users.models import User
 
@@ -184,6 +185,8 @@ class Principal:
     session: AuthSession
     tenant_id: uuid.UUID | None
     role: TenantRole | None
+    #: ``TenantKind`` of the active workspace, read with the membership (ADR 0006).
+    tenant_kind: str | None = None
 
     @property
     def user_id(self) -> uuid.UUID:
@@ -202,7 +205,7 @@ class Principal:
         return self.tenant_id
 
     def can(self, permission: Permission) -> bool:
-        return self.role is not None and has_permission(self.role, permission)
+        return self.role is not None and has_permission(self.role, permission, self.tenant_kind)
 
 
 def _bearer_token(request: Request) -> str | None:
@@ -239,6 +242,7 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
         if tenant_id is not None and membership is None:
             raise ForbiddenError("Shop membership is no longer active")
         role = TenantRole(membership.role) if membership else None
+        kind = membership.kind if membership else None
     else:
         legacy_claims = get_token_service(settings).decode_access_token(token)
 
@@ -272,6 +276,7 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
         # membership; this now matches it, so local development behaves the way
         # production does.
         role = None
+        kind = None
         if tenant_id is not None:
             auth = await get_auth_service(db, settings, await get_rate_limiter())
             memberships = await auth.list_memberships(user.id)
@@ -279,8 +284,11 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
             if membership is None:
                 raise ForbiddenError("Shop membership is no longer active")
             role = TenantRole(membership.role)
+            kind = membership.kind
 
-    return Principal(user=user, session=session_row, tenant_id=tenant_id, role=role)
+    return Principal(
+        user=user, session=session_row, tenant_id=tenant_id, role=role, tenant_kind=kind
+    )
 
 
 async def get_optional_principal(
@@ -325,11 +333,18 @@ async def get_optional_principal(
 
 
 async def get_principal(
+    request: Request,
     principal: Annotated[Principal | None, Depends(get_optional_principal)],
 ) -> Principal:
-    """Require an authenticated caller."""
+    """Require an authenticated caller.
+
+    Also where a router's :func:`require_kind` is enforced, once the caller is
+    known.
+    """
     if principal is None:
         raise AuthenticationError("Authentication is required")
+    setattr(request.state, _PRINCIPAL_STATE, principal)
+    _check_kind(request, principal)
     return principal
 
 
@@ -343,6 +358,56 @@ async def get_tenant_principal(
 
 CurrentPrincipal = Annotated[Principal, Depends(get_principal)]
 TenantPrincipal = Annotated[Principal, Depends(get_tenant_principal)]
+
+
+# --------------------------------------------------------------------------- #
+# Workspace kind (V5, ADR 0006)
+# --------------------------------------------------------------------------- #
+
+_ALLOWED_KINDS_STATE = "ecomsbd_allowed_tenant_kinds"
+_PRINCIPAL_STATE = "ecomsbd_principal"
+#: Set on every ``require_kind`` dependency, so a route sweep can find it.
+REQUIRE_KIND_MARKER = "__ecomsbd_require_kind__"
+
+
+def _check_kind(request: Request, principal: Principal) -> None:
+    allowed: frozenset[str] | None = getattr(request.state, _ALLOWED_KINDS_STATE, None)
+    if allowed is None or principal.tenant_kind is None:
+        # No rule on this router, or no workspace selected yet (the route's own
+        # ``require_tenant`` answers that).
+        return
+    if principal.tenant_kind not in allowed:
+        raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
+
+
+def require_kind(*kinds: TenantKind) -> Callable[[Request], Coroutine[Any, Any, None]]:
+    """Router dependency: the router serves only these workspace kinds.
+
+    Mounted once per router (``include_router(..., dependencies=...)``), never
+    per endpoint. It does not authenticate: it marks the request, and the check
+    runs against the caller in :func:`get_principal`. Routes on the router that
+    take no session (provider webhooks, device-key routes) are untouched. The
+    check runs in whichever of the two resolves second, so it holds in any
+    dependency order. A creator or platform workspace on a seller router gets
+    403 ``MARKET_WRONG_WORKSPACE``.
+    """
+    allowed = frozenset(str(kind) for kind in kinds)
+
+    async def _dependency(request: Request) -> None:
+        current: frozenset[str] | None = getattr(request.state, _ALLOWED_KINDS_STATE, None)
+        setattr(
+            request.state, _ALLOWED_KINDS_STATE, allowed if current is None else current & allowed
+        )
+        principal: Principal | None = getattr(request.state, _PRINCIPAL_STATE, None)
+        if principal is not None:
+            _check_kind(request, principal)
+
+    setattr(_dependency, REQUIRE_KIND_MARKER, allowed)
+    return _dependency
+
+
+#: The dependency list seller-only routers are mounted with (WP-M0.2).
+SELLER_ONLY = [Depends(require_kind(TenantKind.SELLER))]
 
 
 def require_permission(

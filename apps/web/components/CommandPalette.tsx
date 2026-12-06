@@ -6,7 +6,8 @@ import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Icon, type IconName } from '@/components/icons';
 import type { Page } from '@/lib/api';
 import { formatPaisa } from '@/lib/money';
-import { allowed, NAV, QUICK_ACTIONS, visibleNav } from '@/lib/nav';
+import { workspaceKind } from '@/lib/me';
+import { allowed, navFor, QUICK_ACTIONS, visibleNav } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import type { OrderSummary } from '@/lib/types';
@@ -55,7 +56,9 @@ const PER_SECTION = 5;
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { t, locale } = useSession();
-  const { permissions, can } = useShop();
+  const { permissions, can, current: workspace, me } = useShop();
+  const kind = workspaceKind(workspace ?? undefined);
+  const marketAvailable = me?.market_available === true;
   const listId = useId();
 
   const [query, setQuery] = useState('');
@@ -134,7 +137,8 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       }
     }
 
-    const actions = allowed(QUICK_ACTIONS, permissions)
+    // The shortcuts are the shop's own forms; a creator workspace has none yet.
+    const actions = (kind === 'CREATOR' ? [] : allowed(QUICK_ACTIONS, permissions))
       .map((action) => ({
         key: `action-${action.id}`,
         href: action.href,
@@ -146,7 +150,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       out.push({ key: 'actions', label: t('pal.actions'), entries: actions });
     }
 
-    const pages = visibleNav(NAV, permissions)
+    const pages = visibleNav(navFor(kind, marketAvailable), permissions)
       .flatMap((group) => group.items)
       .map((item) => ({ key: `page-${item.href}`, href: item.href, icon: item.icon, title: t(item.labelKey) }))
       .filter((entry) => matches(entry.title));
@@ -154,7 +158,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       out.push({ key: 'pages', label: t('pal.pages'), entries: pages });
     }
     return out;
-  }, [query, searching, permissions, can, orders, customers, products, t, locale]);
+  }, [query, searching, permissions, can, kind, marketAvailable, orders, customers, products, t, locale]);
 
   const flat: Entry[] = [];
   const positions = new Map<string, number>();

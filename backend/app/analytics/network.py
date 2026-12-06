@@ -39,7 +39,7 @@ from app.core.clock import utc_now
 from app.db.session import system_session
 from app.money.models import CodReceivable
 from app.reconciliation.models import DISCREPANCY_STATUSES, ReconciliationItem
-from app.tenants.models import BusinessCategory, Tenant, TenantUser
+from app.tenants.models import BusinessCategory, Tenant, TenantKind, TenantUser
 
 POLICY = "anonymous-month-v1"
 CELL_POLICY = "anonymous-cohorts-v1"
@@ -140,6 +140,7 @@ async def build_network_benchmarks(ctx: dict[str, Any] | None = None) -> dict[st
                     NetworkPreference.opted_in.is_(True),
                     NetworkPreference.opted_in_at < start,
                     Tenant.status == "ACTIVE",
+                    Tenant.kind == str(TenantKind.SELLER),
                     Tenant.deleted_at.is_(None),
                     TenantUser.role == "OWNER",
                     TenantUser.is_active.is_(True),
@@ -202,6 +203,7 @@ async def _eligible(db: AsyncSession, start: datetime) -> dict[uuid.UUID, _Shop]
                 NetworkPreference.opted_in.is_(True),
                 NetworkPreference.opted_in_at < start,
                 Tenant.status == "ACTIVE",
+                Tenant.kind == str(TenantKind.SELLER),
                 Tenant.deleted_at.is_(None),
                 TenantUser.role == "OWNER",
                 TenantUser.is_active.is_(True),

@@ -1,10 +1,19 @@
 /** `GET /v1/me`: the signed-in member, their shops, and the active one. */
 
+/** V5 workspace kind (ADR 0006). Absent on an older API, which only has shops. */
+export type WorkspaceKind = 'SELLER' | 'CREATOR';
+
 export interface ShopSummary {
   id: string;
   name: string;
   role: string;
   onboarding_complete: boolean;
+  kind?: WorkspaceKind;
+}
+
+/** The kind of a workspace from `/v1/me`; an older API means a shop. */
+export function workspaceKind(shop: ShopSummary | undefined): WorkspaceKind {
+  return shop?.kind === 'CREATOR' ? 'CREATOR' : 'SELLER';
 }
 
 export interface Me {
@@ -19,6 +28,10 @@ export interface Me {
   needs_onboarding: boolean;
   /** `GET /v1/autopilot` answers for the active shop (absent on an older API). */
   autopilot_available?: boolean;
+  /** V5: `market_enabled` is on for the active workspace (absent on an older API). */
+  market_available?: boolean;
+  /** V5 `MARKET_SELLER_TAB` (the phone's tab bar; the web always lists Creators). */
+  market_seller_tab?: 'TAB' | 'MORE';
 }
 
 /**

@@ -12,7 +12,14 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-__all__ = ["Permission", "TenantRole", "has_permission", "permissions_for"]
+__all__ = [
+    "MARKET_PERMISSIONS",
+    "Permission",
+    "TenantRole",
+    "has_permission",
+    "listed_permissions",
+    "permissions_for",
+]
 
 
 class TenantRole(StrEnum):
@@ -90,6 +97,19 @@ class Permission(StrEnum):
     PAYABLE_MANAGE = "payable.manage"
     DATA_EXPORT = "data.export"
 
+    # V5 Creator Marketplace (spec §3.1). Sellers and creators share the names;
+    # what each allows depends on the workspace kind the route serves.
+    #: See the marketplace: deals, contracts, creators or sellers, analytics.
+    MARKET_VIEW = "market.view"
+    #: Seller: listings, invites, applications, contracts, tags, claims.
+    #: Creator: take deals, apply, chat, links, posts.
+    MARKET_MANAGE = "market.manage"
+    #: Seller: wallet, statements, mark paid, deposits. Creator: payouts,
+    #: statements received.
+    MARKET_MONEY = "market.money"
+    #: Seller: tag a creator on an order (the ORDER_OPERATOR's one market action).
+    MARKET_TAG = "market.tag"
+
 
 #: V1 role names -> the members they became. Read by ``TenantRole._missing_``.
 _LEGACY_ROLE_NAMES: dict[str, TenantRole] = {
@@ -97,6 +117,17 @@ _LEGACY_ROLE_NAMES: dict[str, TenantRole] = {
     "ACCOUNTANT": TenantRole.FINANCE,
 }
 
+
+#: Every marketplace permission. Hidden from a shop's permission lists while
+#: the shop's ``market_enabled`` flag is off (:func:`listed_permissions`).
+MARKET_PERMISSIONS: frozenset[Permission] = frozenset(
+    {
+        Permission.MARKET_VIEW,
+        Permission.MARKET_MANAGE,
+        Permission.MARKET_MONEY,
+        Permission.MARKET_TAG,
+    }
+)
 
 _MATRIX: dict[TenantRole, frozenset[Permission]] = {
     TenantRole.OWNER: frozenset(Permission),
@@ -115,6 +146,7 @@ _MATRIX: dict[TenantRole, frozenset[Permission]] = {
             Permission.MONEY_VIEW,
             Permission.AUTOMATION_MANAGE,
             Permission.PROCUREMENT_MANAGE,
+            *MARKET_PERMISSIONS,
         }
     ),
     TenantRole.ORDER_OPERATOR: frozenset(
@@ -125,6 +157,8 @@ _MATRIX: dict[TenantRole, frozenset[Permission]] = {
             Permission.CUSTOMER_VIEW,
             Permission.CUSTOMER_RISK_VIEW,
             Permission.PRODUCT_VIEW,
+            Permission.MARKET_VIEW,
+            Permission.MARKET_TAG,
         }
     ),
     TenantRole.FINANCE: frozenset(
@@ -135,6 +169,8 @@ _MATRIX: dict[TenantRole, frozenset[Permission]] = {
             Permission.PRODUCT_VIEW,
             Permission.DATA_EXPORT,
             Permission.PAYABLE_MANAGE,
+            Permission.MARKET_VIEW,
+            Permission.MARKET_MONEY,
         }
     ),
     TenantRole.VIEWER: frozenset(
@@ -142,23 +178,69 @@ _MATRIX: dict[TenantRole, frozenset[Permission]] = {
             Permission.ORDER_VIEW,
             Permission.CUSTOMER_VIEW,
             Permission.PRODUCT_VIEW,
+            Permission.MARKET_VIEW,
         }
     ),
 }
 
+#: A creator workspace (``TenantKind.CREATOR``, spec §3.1): the same role
+#: names, none of the shop's order, money or stock permissions. OWNER is the
+#: creator; MANAGER an agency manager or assistant (deals, chat, earnings);
+#: FINANCE payouts; VIEWER reads. ORDER_OPERATOR has no creator meaning and reads.
+_CREATOR_MATRIX: dict[TenantRole, frozenset[Permission]] = {
+    TenantRole.OWNER: frozenset(
+        {
+            Permission.MARKET_VIEW,
+            Permission.MARKET_MANAGE,
+            Permission.MARKET_MONEY,
+            Permission.TEAM_MANAGE,
+            Permission.SETTINGS_MANAGE,
+            Permission.BILLING_MANAGE,
+            Permission.DATA_EXPORT,
+        }
+    ),
+    TenantRole.MANAGER: frozenset({Permission.MARKET_VIEW, Permission.MARKET_MANAGE}),
+    TenantRole.FINANCE: frozenset({Permission.MARKET_VIEW, Permission.MARKET_MONEY}),
+    TenantRole.ORDER_OPERATOR: frozenset({Permission.MARKET_VIEW}),
+    TenantRole.VIEWER: frozenset({Permission.MARKET_VIEW}),
+}
 
-def permissions_for(role: TenantRole | str) -> frozenset[Permission]:
-    """Everything a role may do. An unknown role gets nothing.
+#: ``TenantKind.CREATOR`` (``app.tenants.models`` imports this module).
+_CREATOR = "CREATOR"
+
+
+def permissions_for(role: TenantRole | str, kind: str | None = None) -> frozenset[Permission]:
+    """Everything a role may do in a workspace of ``kind``. An unknown role gets nothing.
 
     An empty set is the safe answer for a value nobody recognises: a role name
     this build has never seen must not be treated as more privileged than the
-    ones it has.
+    ones it has. ``kind`` ``None`` (or any non-creator kind) is a shop.
     """
+    matrix = _CREATOR_MATRIX if kind is not None and str(kind) == _CREATOR else _MATRIX
     try:
-        return _MATRIX[TenantRole(role)]
+        return matrix[TenantRole(role)]
     except ValueError:
         return frozenset()
 
 
-def has_permission(role: TenantRole | str, permission: Permission) -> bool:
-    return permission in permissions_for(role)
+def has_permission(role: TenantRole | str, permission: Permission, kind: str | None = None) -> bool:
+    return permission in permissions_for(role, kind)
+
+
+def listed_permissions(
+    role: TenantRole | str | None, *, kind: str | None = None, market_enabled: bool = False
+) -> list[str]:
+    """A role's permissions as the API lists them (``/v1/me``, the team screen).
+
+    A shop whose ``market_enabled`` flag is off is not shown the marketplace
+    permissions, so its permission counts and role matrix read exactly as
+    before V5 (gate G-M0). The checks themselves do not depend on this list:
+    market routes also refuse a shop whose market is off.
+    """
+    if role is None:
+        return []
+    granted = permissions_for(role, kind)
+    is_creator = kind is not None and str(kind) == _CREATOR
+    if not is_creator and not market_enabled:
+        granted = granted - MARKET_PERMISSIONS
+    return sorted(str(p) for p in granted)

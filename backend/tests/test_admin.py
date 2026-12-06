@@ -122,9 +122,14 @@ class TestPermissionMatrix:
         assert not has_permission(TenantRole.ACCOUNTANT, Permission.ORDER_WRITE)
         assert not has_permission(TenantRole.ACCOUNTANT, Permission.MONEY_CORRECT)
 
-        # Viewer reads and nothing else.
+        # Viewer reads and nothing else (V5: the marketplace too).
         assert permissions_for(TenantRole.VIEWER) == frozenset(
-            {Permission.ORDER_VIEW, Permission.CUSTOMER_VIEW, Permission.PRODUCT_VIEW}
+            {
+                Permission.ORDER_VIEW,
+                Permission.CUSTOMER_VIEW,
+                Permission.PRODUCT_VIEW,
+                Permission.MARKET_VIEW,
+            }
         )
 
     def test_only_the_owner_holds_the_dangerous_permissions(self) -> None:

@@ -151,6 +151,13 @@ class OutboxTopic(StrEnum):
     # Handled in app.feedback.jobs.
     FEEDBACK_RECEIVED = "feedback.received"
 
+    # V5 Creator Marketplace. A topic is declared in the WP that consumes it
+    # (spec §7): the rest of the market topics arrive with their handlers.
+    #: WP-M0.4: an attributed order's order or parcel status changed. Fanned
+    #: out at enqueue by app.market.hooks (never a second handler on the
+    #: source topic, locked decision M13). Handled in app.market.jobs.
+    MARKET_ORDER_OUTCOME = "market.order_outcome"
+
 
 class OutboxEvent(Base):
     """One durable side effect awaiting delivery.
@@ -231,6 +238,9 @@ async def enqueue(
     from app.automation.service import schedule_event as schedule_automation
 
     await schedule_automation(session, event)
+    from app.market.hooks import schedule_event as schedule_market
+
+    await schedule_market(session, event)
     return event
 
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../data/analytics/analytics_providers.dart';
 import '../../data/chat_orders/chat_orders.dart';
 import '../../data/commerce/list_controllers.dart';
@@ -12,19 +13,27 @@ import '../../design/components/pills.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../creator_studio/studio_tab.dart';
 import '../home/home_screen.dart';
 import '../inbox/inbox_screen.dart';
+import '../market_seller/creators_tab.dart';
 import '../menu/more_screen.dart';
 import '../money/money_screen.dart';
 import '../notifications/notification_centre_screen.dart';
 import '../orders/orders_screen.dart';
 import '../search/search_screen.dart';
 import '../shared/responsive.dart';
+import 'shell_tabs.dart';
 
 /// The signed-in shell: five tabs — Home, Orders, Inbox, Money, More.
 ///
 /// More is the one door to every other tool; the top bar carries only new
 /// order, search and notifications, and the title pill is a label.
+///
+/// V5 (WP-M0.5): the five tabs follow the active workspace ([shellTabs]): a
+/// shop with the creator marketplace on gets Creators (Money then opens from
+/// More and Home), and a creator workspace gets its Studio tabs and no shop
+/// actions. A shop with the market off sees exactly the bar above.
 ///
 /// Tab state is kept in an [IndexedStack] so scroll position and any in-progress
 /// form survive switching tabs — a seller mid-way through entering an order must
@@ -39,7 +48,7 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class MainShellState extends ConsumerState<MainShell> {
-  late MainDestination _current = widget.initialTab;
+  late ShellTab _current = widget.initialTab;
 
   /// Tabs the seller has actually opened.
   ///
@@ -47,11 +56,10 @@ class MainShellState extends ConsumerState<MainShell> {
   /// load their data during launch. Unopened tabs are a placeholder until
   /// first use; opened ones stay mounted, which is what keeps scroll position
   /// and half-entered forms alive across a tab switch.
-  late final Set<MainDestination> _opened = <MainDestination>{
-    widget.initialTab,
-  };
+  late final Set<ShellTab> _opened = <ShellTab>{widget.initialTab};
 
-  static const List<MainDestination> _tabs = MainDestination.values;
+  /// The tabs of the last build; a shop's five until the profile says otherwise.
+  List<ShellTab> _tabs = MainDestination.values;
 
   StreamSubscription<Map<String, dynamic>>? _pushTaps;
 
@@ -74,6 +82,7 @@ class MainShellState extends ConsumerState<MainShell> {
   }
 
   void _openFromPush(Map<String, dynamic> data) {
+    if (!_tabs.contains(MainDestination.inbox)) return;
     if (data['route'] == 'inbox' || data['kind'] == 'CHAT_ORDER_READY') {
       ref.invalidate(chatDraftsProvider);
       ref.invalidate(chatOrderSummaryProvider);
@@ -81,9 +90,7 @@ class MainShellState extends ConsumerState<MainShell> {
     }
   }
 
-  int get _index => _tabs.indexOf(_current).clamp(0, _tabs.length - 1);
-
-  void _select(MainDestination destination) {
+  void _select(ShellTab destination) {
     setState(() {
       _current = destination;
       _opened.add(destination);
@@ -94,6 +101,25 @@ class MainShellState extends ConsumerState<MainShell> {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const GlobalSearchScreen()));
+  }
+
+  /// Money when it is not a tab (Creators took its slot): pushed, with a way
+  /// back, and its own links still reach the tabs.
+  void _openMoneyPage() {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (pageContext) => _PushedTabPage(
+            child: MoneyScreen(
+              onNavigate: (name) {
+                Navigator.of(pageContext).pop();
+                _navigateByName(name);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Route names used by Home, Money and More.
@@ -116,7 +142,11 @@ class MainShellState extends ConsumerState<MainShell> {
       case 'inbox':
         _select(MainDestination.inbox);
       case 'money':
-        _select(MainDestination.money);
+        if (_tabs.contains(MainDestination.money)) {
+          _select(MainDestination.money);
+        } else {
+          _openMoneyPage();
+        }
       case 'insights':
         unawaited(
           Navigator.of(
@@ -131,7 +161,7 @@ class MainShellState extends ConsumerState<MainShell> {
   }
 
   /// The body for one tab, or a placeholder if it has never been opened.
-  Widget _tabBody(MainDestination tab) {
+  Widget _tabBody(ShellTab tab, List<MorePin> pins) {
     if (!_opened.contains(tab)) {
       return const SizedBox.shrink();
     }
@@ -140,46 +170,96 @@ class MainShellState extends ConsumerState<MainShell> {
       MainDestination.orders => OrdersScreen(onNavigate: _navigateByName),
       MainDestination.inbox => InboxScreen(onNavigate: _navigateByName),
       MainDestination.money => MoneyScreen(onNavigate: _navigateByName),
-      MainDestination.more => MoreScreen(onNavigate: _navigateByName),
+      MainDestination.more => MoreScreen(
+        onNavigate: _navigateByName,
+        pinned: pins,
+      ),
+      MarketDestination.creators => const CreatorsTab(),
+      final MarketDestination studio => StudioTab(destination: studio),
+      _ => const SizedBox.shrink(),
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    final profile = ref.watch(authControllerProvider).profile;
+    final tabs = shellTabsFor(profile);
+    final pins = morePinsFor(profile);
+    final isShop = tabs.contains(MainDestination.home);
+    _tabs = tabs;
+    // A workspace switch can take the current tab away: land on the first.
+    if (!tabs.contains(_current)) {
+      _current = tabs.first;
+    }
+    _opened.add(_current);
+    final current = _current;
+
     // Every tab, Home included, starts below the bar on the light page: the
     // Home summary is a card in the page, not a full-bleed band under it.
     return EcomsbdScaffold(
       topBar: GlassTopBar(
         // The current section's name, as a label. Every tab reads the same
         // way; every other tool lives under More.
-        leading: BrandPill(label: _current.labelIn(context)),
-        actions: <Widget>[
-          GlassIconButton(
-            icon: Icons.add_rounded,
-            tooltip: context.tr('nav.newOrderTooltip'),
-            onPressed: () => _select(MainDestination.orders),
-          ),
-          GlassIconButton(
-            icon: Icons.search_rounded,
-            tooltip: context.tr('nav.searchTooltip'),
-            onPressed: _openSearch,
-          ),
-          _NotificationButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const NotificationCentreScreen(),
-              ),
-            ),
-          ),
-        ],
+        leading: BrandPill(label: current.labelIn(context)),
+        // New order, search and notifications are the shop's; a creator
+        // workspace has none of them yet.
+        actions: isShop
+            ? <Widget>[
+                GlassIconButton(
+                  icon: Icons.add_rounded,
+                  tooltip: context.tr('nav.newOrderTooltip'),
+                  onPressed: () => _select(MainDestination.orders),
+                ),
+                GlassIconButton(
+                  icon: Icons.search_rounded,
+                  tooltip: context.tr('nav.searchTooltip'),
+                  onPressed: _openSearch,
+                ),
+                _NotificationButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificationCentreScreen(),
+                    ),
+                  ),
+                ),
+              ]
+            : const <Widget>[],
       ),
-      bottomBar: BottomGlassNavigation(current: _current, onSelected: _select),
+      bottomBar: BottomGlassNavigation<ShellTab>(
+        current: current,
+        destinations: tabs,
+        onSelected: _select,
+      ),
       child: ContentWidthLimit(
         child: IndexedStack(
-          index: _index,
-          children: <Widget>[for (final tab in _tabs) _tabBody(tab)],
+          index: tabs.indexOf(current),
+          children: <Widget>[
+            for (final tab in tabs)
+              KeyedSubtree(
+                key: ValueKey<ShellTab>(tab),
+                child: _tabBody(tab, pins),
+              ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// A tab body pushed as a page (Money from More), with a way back.
+class _PushedTabPage extends StatelessWidget {
+  const _PushedTabPage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return EcomsbdScaffold(
+      topBar: GlassTopBar(
+        leading: GlassBackPill(onPressed: () => Navigator.of(context).pop()),
+        actions: const <Widget>[],
+      ),
+      child: child,
     );
   }
 }

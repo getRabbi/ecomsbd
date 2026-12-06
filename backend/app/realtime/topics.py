@@ -38,6 +38,9 @@ class RealtimeTopic(StrEnum):
     TEAM = "team"
     #: The shop's own settings and plan.
     SHOP = "shop"
+    #: V5 marketplace rows (listings, contracts, commissions...). A party-owned
+    #: change reaches both the seller's and the creator's channel (ADR 0007).
+    MARKET = "market"
 
 
 T = RealtimeTopic

@@ -97,7 +97,11 @@ def _to_session_response(result: SignInResult) -> SessionResponse:
         needs_onboarding=result.needs_onboarding,
         tenants=[
             TenantSummaryResponse(
-                id=t.id, name=t.name, role=t.role, onboarding_complete=t.onboarding_complete
+                id=t.id,
+                name=t.name,
+                role=t.role,
+                onboarding_complete=t.onboarding_complete,
+                kind=t.kind,
             )
             for t in result.tenants
         ],

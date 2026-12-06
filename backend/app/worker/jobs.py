@@ -31,7 +31,7 @@ from app.core.context import ActorType, RequestContext, clear_context, set_conte
 from app.core.logging import get_logger, log_duration
 from app.db.session import system_session
 
-__all__ = ["HANDLERS", "dispatch_outbox", "register_handler"]
+__all__ = ["HANDLERS", "DuplicateHandlerError", "dispatch_outbox", "register_handler"]
 
 log = get_logger("app.worker")
 
@@ -41,11 +41,47 @@ Handler = Callable[[AsyncSession, OutboxEvent], Awaitable[None]]
 HANDLERS: dict[str, Handler] = {}
 
 
+class DuplicateHandlerError(RuntimeError):
+    """A second, different handler was registered for a topic that has one."""
+
+
+def _same_handler(existing: Handler, func: Handler) -> bool:
+    """The same function, or the same definition imported again.
+
+    A module re-import (a reload, a second import path) builds a new function
+    object for the very same definition; that is not a second consumer.
+    """
+    if existing is func:
+        return True
+    return (getattr(existing, "__module__", None), getattr(existing, "__qualname__", None)) == (
+        getattr(func, "__module__", None),
+        getattr(func, "__qualname__", None),
+    )
+
+
+def _handler_name(func: Handler) -> str:
+    return f"{getattr(func, '__module__', '?')}.{getattr(func, '__qualname__', repr(func))}"
+
+
 def register_handler(topic: OutboxTopic | str) -> Callable[[Handler], Handler]:
-    """Register a handler for an outbox topic."""
+    """Register the one handler for an outbox topic.
+
+    V5 WP-M0.4: a topic has exactly one handler. Registering a *different*
+    function for a topic that already has one raises at import, instead of the
+    later import silently replacing the earlier consumer (which of two modules
+    won depended on import order). A feature that must react to an existing
+    topic fans out at enqueue (``app.market.hooks``, locked decision M13).
+    """
+    key = str(topic)
 
     def decorator(func: Handler) -> Handler:
-        HANDLERS[str(topic)] = func
+        existing = HANDLERS.get(key)
+        if existing is not None and not _same_handler(existing, func):
+            raise DuplicateHandlerError(
+                f"outbox topic {key!r} already has handler {_handler_name(existing)}; "
+                f"refusing {_handler_name(func)}. Fan out at enqueue instead."
+            )
+        HANDLERS[key] = func
         return func
 
     return decorator

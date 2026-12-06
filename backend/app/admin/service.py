@@ -55,7 +55,7 @@ from app.orders.models import Order
 from app.payouts.models import Payout, PayoutSourceFile
 from app.reconciliation.models import CaseStatus, ReconciliationCase
 from app.sync.models import MutationStatus, SyncMutation
-from app.tenants.models import Tenant, TenantUser
+from app.tenants.models import Tenant, TenantKind, TenantUser
 from app.users.models import User
 
 __all__ = ["AdminService", "OpsCounts", "TenantSummary"]
@@ -68,6 +68,7 @@ class TenantSummary:
     tenant_id: uuid.UUID
     name: str
     status: str
+    kind: str
     business_category: str
     created_at: datetime
     plan: str
@@ -80,6 +81,7 @@ class TenantSummary:
             "tenant_id": str(self.tenant_id),
             "name": self.name,
             "status": self.status,
+            "kind": self.kind,
             "business_category": self.business_category,
             "created_at": self.created_at.isoformat(),
             "plan": self.plan,
@@ -131,14 +133,23 @@ class AdminService:
     # Tenants
     # ===================================================================== #
 
-    async def search_tenants(self, query: str | None, *, limit: int = 25) -> list[TenantSummary]:
+    async def search_tenants(
+        self, query: str | None, *, kind: TenantKind = TenantKind.SELLER, limit: int = 25
+    ) -> list[TenantSummary]:
         """Find shops by name, id, or the last digits of the owner's phone.
 
         Searching by *full* phone number is deliberately not offered: it would
         turn the console into a lookup tool for "does this person use ecomsbd?",
         which is not a support need. Last-four is enough to confirm a caller.
+
+        One workspace kind per list (ADR 0006); shops unless asked otherwise.
         """
-        statement = sa.select(Tenant).order_by(Tenant.created_at.desc()).limit(limit)
+        statement = (
+            sa.select(Tenant)
+            .where(Tenant.kind == str(kind))
+            .order_by(Tenant.created_at.desc())
+            .limit(limit)
+        )
         term = (query or "").strip()
 
         if term:
@@ -181,6 +192,7 @@ class AdminService:
             tenant_id=tenant.id,
             name=tenant.name,
             status=tenant.status,
+            kind=tenant.kind,
             business_category=tenant.business_category,
             created_at=tenant.created_at,
             plan=str(resolved.plan.code),

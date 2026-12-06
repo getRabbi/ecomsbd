@@ -17,6 +17,7 @@ import '../home/widgets/seller_today.dart';
 import '../imports/imports_screen.dart';
 import '../insights/insights_screen.dart';
 import '../insights/rto_screen.dart';
+import '../market_seller/creators_tab.dart';
 import '../messaging/campaigns_screen.dart';
 import '../money/cases_screen.dart';
 import '../money/payouts_screen.dart';
@@ -27,6 +28,7 @@ import '../settings/courier_accounts_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/team_screen.dart';
 import '../shared/inputs.dart';
+import '../shell/shell_tabs.dart';
 
 /// One tool in the More list.
 class _Tool {
@@ -54,9 +56,17 @@ void Function(BuildContext) _page(Widget Function() build) =>
 /// A compact list rather than a card grid, so the whole map of the app fits
 /// on about two screens and a seller finds a tool by name.
 class MoreScreen extends ConsumerStatefulWidget {
-  const MoreScreen({super.key, this.onNavigate});
+  const MoreScreen({
+    super.key,
+    this.onNavigate,
+    this.pinned = const <MorePin>[],
+  });
 
   final ValueChanged<String>? onNavigate;
+
+  /// V5: listed above the groups — Money when Creators took its tab, or
+  /// Creators when the operator keeps it out of the tab bar (spec §2.5).
+  final List<MorePin> pinned;
 
   @override
   ConsumerState<MoreScreen> createState() => _MoreScreenState();
@@ -207,6 +217,21 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     super.dispose();
   }
 
+  _Tool _pinnedTool(MorePin pin) => switch (pin) {
+    MorePin.money => _Tool(
+      Icons.payments_rounded,
+      'nav.money',
+      'mkt.money.moreSub',
+      open: (_) => widget.onNavigate?.call('money'),
+    ),
+    MorePin.creators => _Tool(
+      Icons.campaign_rounded,
+      'mkt.tab.creators',
+      'mkt.creators.moreSub',
+      open: _page(CreatorsPage.new),
+    ),
+  };
+
   bool _matches(BuildContext context, _Tool tool) {
     if (tool.titleKey == 'menu.subscription' &&
         !ref.watch(showPlanUiProvider)) {
@@ -239,6 +264,18 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           onChanged: (value) =>
               setState(() => _query = value.trim().toLowerCase()),
         ),
+        if (widget.pinned
+            .map(_pinnedTool)
+            .any((tool) => _matches(context, tool)))
+          ListCard(
+            children: <Widget>[
+              for (final tool
+                  in widget.pinned
+                      .map(_pinnedTool)
+                      .where((tool) => _matches(context, tool)))
+                _ToolRow(tool: tool),
+            ],
+          ),
         for (final (titleKey, tools) in _groups)
           if (tools.any((tool) => _matches(context, tool))) ...<Widget>[
             GroupTitle(context.tr(titleKey)),

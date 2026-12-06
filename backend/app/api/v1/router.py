@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from app.api.deps import SELLER_ONLY
 from app.api.v1 import (
     account,
     admin,
@@ -68,59 +69,63 @@ from app.api.v1 import (
 )
 
 api_router = APIRouter()
+# V5 (ADR 0006): routers mounted with ``SELLER_ONLY`` refuse a creator or
+# platform workspace with 403 MARKET_WRONG_WORKSPACE. Unmounted ones serve
+# every kind (sign-in, the workspace itself, team, account, feedback) or take
+# no session at all (public links, provider webhooks, admin token).
 api_router.include_router(auth.router)
-api_router.include_router(delivery_rules.router)
-api_router.include_router(sms_settings.router)
+api_router.include_router(delivery_rules.router, dependencies=SELLER_ONLY)
+api_router.include_router(sms_settings.router, dependencies=SELLER_ONLY)
 # Launch run 19: the shop's own opt-in switches (Settings -> Features).
-api_router.include_router(shop_switches.router)
+api_router.include_router(shop_switches.router, dependencies=SELLER_ONLY)
 # Launch run 19: "Feedback pathan" (any member of the shop).
 api_router.include_router(feedback.router)
-api_router.include_router(autopilot.router)
-api_router.include_router(devices.router)
-api_router.include_router(intake.router)
-api_router.include_router(confirmations.router)
-api_router.include_router(confirmations.queue_router)
+api_router.include_router(autopilot.router, dependencies=SELLER_ONLY)
+api_router.include_router(devices.router, dependencies=SELLER_ONLY)
+api_router.include_router(intake.router, dependencies=SELLER_ONLY)
+api_router.include_router(confirmations.router, dependencies=SELLER_ONLY)
+api_router.include_router(confirmations.queue_router, dependencies=SELLER_ONLY)
 # Unauthenticated: the customer's SMS confirm link (GET reads only).
 api_router.include_router(confirmations_public.router)
-api_router.include_router(documents.router)
-api_router.include_router(messaging.router)
+api_router.include_router(documents.router, dependencies=SELLER_ONLY)
+api_router.include_router(messaging.router, dependencies=SELLER_ONLY)
 # Unauthenticated: one-click unsubscribe links and signed provider receipts.
 api_router.include_router(messaging_public.public)
 api_router.include_router(messaging_public.webhooks)
-api_router.include_router(campaigns.router)
-api_router.include_router(order_sources.router)
-api_router.include_router(developers.router)
+api_router.include_router(campaigns.router, dependencies=SELLER_ONLY)
+api_router.include_router(order_sources.router, dependencies=SELLER_ONLY)
+api_router.include_router(developers.router, dependencies=SELLER_ONLY)
 # Before integrations.router: /integrations/conflicts must not read as an id.
-api_router.include_router(integrations_sync.router)
-api_router.include_router(integrations.router)
+api_router.include_router(integrations_sync.router, dependencies=SELLER_ONLY)
+api_router.include_router(integrations.router, dependencies=SELLER_ONLY)
 # Unauthenticated: provider OAuth callbacks and signed webhooks. Each resolves
 # a connection by an unguessable token and verifies the provider's signature.
 api_router.include_router(integration_webhooks.callbacks)
-api_router.include_router(whatsapp_signup.router)
+api_router.include_router(whatsapp_signup.router, dependencies=SELLER_ONLY)
 api_router.include_router(integration_webhooks.webhooks)
-api_router.include_router(external_risk.router)
-api_router.include_router(network.router)
-api_router.include_router(automation.router)
+api_router.include_router(external_risk.router, dependencies=SELLER_ONLY)
+api_router.include_router(network.router, dependencies=SELLER_ONLY)
+api_router.include_router(automation.router, dependencies=SELLER_ONLY)
 api_router.include_router(tenants.router)
-api_router.include_router(products.router)
-api_router.include_router(procurement.router)
-api_router.include_router(forecasting.router)
-api_router.include_router(crm.router)
-api_router.include_router(customers.router)
-api_router.include_router(orders.router)
+api_router.include_router(products.router, dependencies=SELLER_ONLY)
+api_router.include_router(procurement.router, dependencies=SELLER_ONLY)
+api_router.include_router(forecasting.router, dependencies=SELLER_ONLY)
+api_router.include_router(crm.router, dependencies=SELLER_ONLY)
+api_router.include_router(customers.router, dependencies=SELLER_ONLY)
+api_router.include_router(orders.router, dependencies=SELLER_ONLY)
 # Drafts read from Messenger and WhatsApp messages; confirmed into orders.
-api_router.include_router(chat_orders.router)
-api_router.include_router(imports.router)
-api_router.include_router(sync.router)
+api_router.include_router(chat_orders.router, dependencies=SELLER_ONLY)
+api_router.include_router(imports.router, dependencies=SELLER_ONLY)
+api_router.include_router(sync.router, dependencies=SELLER_ONLY)
 # Authenticated by the first message, not a header: browsers cannot set one
 # on a socket, and a token in the URL would land in access logs.
 api_router.include_router(realtime.router)
-api_router.include_router(consignments.router)
-api_router.include_router(money.router)
-api_router.include_router(payouts.router)
-api_router.include_router(reconciliation.router)
-api_router.include_router(providers.router)
-api_router.include_router(couriers.router)
+api_router.include_router(consignments.router, dependencies=SELLER_ONLY)
+api_router.include_router(money.router, dependencies=SELLER_ONLY)
+api_router.include_router(payouts.router, dependencies=SELLER_ONLY)
+api_router.include_router(reconciliation.router, dependencies=SELLER_ONLY)
+api_router.include_router(providers.router, dependencies=SELLER_ONLY)
+api_router.include_router(couriers.router, dependencies=SELLER_ONLY)
 # Unauthenticated by necessity: a provider callback carries no session. The
 # Steadfast route stores what it receives and processes nothing, because no
 # verified signature contract exists (STEADFAST_WEBHOOK_CONTRACT_REQUIRED).
@@ -135,13 +140,13 @@ api_router.include_router(voice_twilio.router)
 api_router.include_router(voice_awaj.router)
 api_router.include_router(voice_webhooks.router)
 # V4 WP3.3: the shop's confirmation-call intro (settings.manage).
-api_router.include_router(voice.router)
-api_router.include_router(billing.router)
+api_router.include_router(voice.router, dependencies=SELLER_ONLY)
+api_router.include_router(billing.router, dependencies=SELLER_ONLY)
 # V4 WP7.4: shop referral code + 30-day credit after the first TrxID payment.
-api_router.include_router(referrals.router)
-api_router.include_router(analytics.router)
-api_router.include_router(rto.router)
-api_router.include_router(insights.router)
+api_router.include_router(referrals.router, dependencies=SELLER_ONLY)
+api_router.include_router(analytics.router, dependencies=SELLER_ONLY)
+api_router.include_router(rto.router, dependencies=SELLER_ONLY)
+api_router.include_router(insights.router, dependencies=SELLER_ONLY)
 api_router.include_router(team.router)
 api_router.include_router(account.account_router)
 api_router.include_router(account.export_router)

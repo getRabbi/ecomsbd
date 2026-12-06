@@ -512,6 +512,10 @@ export const opsEn = {
   'team.perm.procurement.manage': 'Manage purchasing and suppliers',
   'team.perm.payable.manage': 'Record payments to suppliers',
   'team.perm.data.export': 'Export shop data',
+  'team.perm.market.view': 'See creator deals and contracts',
+  'team.perm.market.manage': 'Run creator deals, invites and contracts',
+  'team.perm.market.money': 'Creator statements and payments',
+  'team.perm.market.tag': 'Tag a creator on an order',
 
   // Settings
   'set.courierAccounts': 'Courier accounts',
@@ -1052,6 +1056,10 @@ export const opsBn: Record<keyof typeof opsEn, string> = {
   'team.perm.procurement.manage': 'মাল কেনা ও সাপ্লায়ার দেখাশোনা',
   'team.perm.payable.manage': 'সাপ্লায়ারকে দেওয়া পেমেন্ট লিখে রাখা',
   'team.perm.data.export': 'শপের ডেটা এক্সপোর্ট করা',
+  'team.perm.market.view': 'ক্রিয়েটর ডিল ও চুক্তি দেখা',
+  'team.perm.market.manage': 'ক্রিয়েটর ডিল, ইনভাইট ও চুক্তি সামলানো',
+  'team.perm.market.money': 'ক্রিয়েটরের স্টেটমেন্ট ও পেমেন্ট',
+  'team.perm.market.tag': 'অর্ডারে ক্রিয়েটর ট্যাগ করা',
 
   'set.courierAccounts': 'কুরিয়ার অ্যাকাউন্ট',
   'set.notificationSettings': 'নোটিফিকেশন সেটিংস',

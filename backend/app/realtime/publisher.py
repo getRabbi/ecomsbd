@@ -7,7 +7,8 @@ endpoint cannot forget to announce its changes.
 
 *   ``after_flush`` notes which topics changed for which shop. The tenant is
     read from the row itself, so a worker's system session is attributed to
-    the right shop.
+    the right shop. A party row (V5, ADR 0007) is announced to both of its
+    tenants, the seller and the creator.
 *   ``after_commit`` hands the notes to a background task that publishes
     them. Nothing is published for a transaction that rolls back, and the
     commit never waits on Redis.
@@ -36,6 +37,7 @@ from app.core.clock import utc_now
 from app.core.config import get_settings
 from app.core.ids import new_id
 from app.core.logging import get_logger
+from app.db.base import PartyOwned
 from app.realtime.broker import CONTROL_CHANNEL, get_broker, tenant_channel
 from app.realtime.topics import PRIMARY_TABLES, TABLE_TOPICS, RealtimeTopic
 
@@ -140,16 +142,22 @@ def _record(
     topic = TABLE_TOPICS.get(table)
     if topic is None:
         return
-    tenant_id = getattr(obj, "id", None) if table == "tenants" else getattr(obj, "tenant_id", None)
-    if not isinstance(tenant_id, uuid.UUID):
-        return
-    change = pending.topics.setdefault((tenant_id, topic), _TopicChange())
-    if PRIMARY_TABLES.get(topic) == table:
-        entity_id = getattr(obj, "id", None)
-        if isinstance(entity_id, uuid.UUID) and len(change.primary_ids) < 2:
-            change.primary_ids.add(entity_id)
-        version = getattr(obj, "version", None)
-        change.version = version if isinstance(version, int) else None
+    if isinstance(obj, PartyOwned):
+        owners = [getattr(obj, "seller_tenant_id", None), getattr(obj, "creator_tenant_id", None)]
+    elif table == "tenants":
+        owners = [getattr(obj, "id", None)]
+    else:
+        owners = [getattr(obj, "tenant_id", None)]
+    for tenant_id in owners:
+        if not isinstance(tenant_id, uuid.UUID):
+            continue
+        change = pending.topics.setdefault((tenant_id, topic), _TopicChange())
+        if PRIMARY_TABLES.get(topic) == table:
+            entity_id = getattr(obj, "id", None)
+            if isinstance(entity_id, uuid.UUID) and len(change.primary_ids) < 2:
+                change.primary_ids.add(entity_id)
+            version = getattr(obj, "version", None)
+            change.version = version if isinstance(version, int) else None
 
 
 def _after_flush(session: Session, _flush_context: Any) -> None:

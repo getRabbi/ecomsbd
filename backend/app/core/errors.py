@@ -160,6 +160,21 @@ class ErrorCode(StrEnum):
     RECONCILIATION_MISMATCH = "RECONCILIATION_MISMATCH"
     SYNC_CONFLICT = "SYNC_CONFLICT"
 
+    # --- V5 Creator Marketplace (MARKET_* / DISCOVERY_*) --------------------
+    #: The active workspace is the wrong kind for this route: a creator
+    #: workspace (or the platform row) on a seller-only router (ADR 0006).
+    MARKET_WRONG_WORKSPACE = "MARKET_WRONG_WORKSPACE"
+    #: The shop's ``market_enabled`` flag is off (WP-M0.5).
+    MARKET_DISABLED = "MARKET_DISABLED"
+    #: The listing is paused, ended or its seller is overdue: no new contract.
+    MARKET_LISTING_NOT_ACTIVE = "MARKET_LISTING_NOT_ACTIVE"
+    #: A shop and a creator workspace with a shared owner cannot contract (M16).
+    MARKET_SELF_DEAL = "MARKET_SELF_DEAL"
+    #: ``POST /v1/creators``: the user already owns a creator workspace.
+    MARKET_CREATOR_EXISTS = "MARKET_CREATOR_EXISTS"
+    #: The discovery engine cannot answer right now; safe to retry.
+    DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
+
 
 #: code -> (http status, Bangla message, English message, retryable)
 _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
@@ -493,6 +508,42 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         "এই তথ্যটি অন্য জায়গা থেকেও বদলানো হয়েছে।",
         "This record changed on the server since your device last synced.",
         False,
+    ),
+    ErrorCode.MARKET_WRONG_WORKSPACE: (
+        403,
+        "এই কাজটি এই ওয়ার্কস্পেস থেকে করা যাবে না। শপে সুইচ করে আবার চেষ্টা করুন।",
+        "This action is not available in this workspace. Switch to a shop and try again.",
+        False,
+    ),
+    ErrorCode.MARKET_DISABLED: (
+        403,
+        "এই শপে ক্রিয়েটর মার্কেটপ্লেস এখনো চালু হয়নি।",
+        "The creator marketplace is not on for this shop.",
+        False,
+    ),
+    ErrorCode.MARKET_LISTING_NOT_ACTIVE: (
+        409,
+        "এই ডিলটি এখন চালু নেই, তাই নতুন চুক্তি করা যাবে না।",
+        "This deal is not active, so no new contract can start.",
+        False,
+    ),
+    ErrorCode.MARKET_SELF_DEAL: (
+        409,
+        "নিজের শপের সাথে নিজের ক্রিয়েটর অ্যাকাউন্টের চুক্তি করা যায় না।",
+        "A shop and a creator workspace with the same owner cannot make a deal.",
+        False,
+    ),
+    ErrorCode.MARKET_CREATOR_EXISTS: (
+        409,
+        "আপনার আগে থেকেই একটি ক্রিয়েটর অ্যাকাউন্ট আছে।",
+        "You already have a creator workspace.",
+        False,
+    ),
+    ErrorCode.DISCOVERY_UNAVAILABLE: (
+        503,
+        "সুপারিশ এখন লোড করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
+        "Recommendations are unavailable right now. Try again shortly.",
+        True,
     ),
 }
 

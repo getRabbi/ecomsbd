@@ -17,6 +17,7 @@ Everything here requires ``TEAM_MANAGE``, which only the Owner holds.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from typing import Annotated
 
 import sqlalchemy as sa
@@ -33,10 +34,11 @@ from app.api.deps import (
     require_permission,
 )
 from app.common.audit import AuditAction, record_audit
+from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ConflictError, NotFoundError
 from app.tenants.invitations import InvitationService
-from app.tenants.models import TenantInvitation, TenantUser
-from app.tenants.roles import Permission, TenantRole, permissions_for
+from app.tenants.models import Tenant, TenantInvitation, TenantUser
+from app.tenants.roles import Permission, TenantRole, listed_permissions
 from app.users.models import User
 
 router = APIRouter(prefix="/team", tags=["team"])
@@ -115,7 +117,27 @@ async def _members(db: DbSession, tenant_id: uuid.UUID) -> list[tuple[TenantUser
     )
 
 
-def _to_response(membership: TenantUser, user: User, *, viewer_id: uuid.UUID) -> TeamMemberResponse:
+Lister = Callable[[TenantRole | str], list[str]]
+
+
+async def _lister(db: DbSession, tenant_id: uuid.UUID | None, kind: str | None = None) -> Lister:
+    """A role's permissions as this workspace lists them.
+
+    V5 WP-M0.5: a creator workspace lists the creator matrix; a shop lists the
+    marketplace permissions only while its ``market_enabled`` flag is on, so
+    the team screen reads exactly as before for every other shop (G-M0).
+    """
+    if tenant_id is not None and kind is None:
+        kind = await db.scalar(sa.select(Tenant.kind).where(Tenant.id == tenant_id))
+    market = tenant_id is not None and await FeatureFlagService(db).is_enabled(
+        FlagKey.MARKET_ENABLED, tenant_id=tenant_id
+    )
+    return lambda role: listed_permissions(role, kind=kind, market_enabled=market)
+
+
+def _to_response(
+    membership: TenantUser, user: User, *, viewer_id: uuid.UUID, listed: Lister
+) -> TeamMemberResponse:
     return TeamMemberResponse(
         user_id=user.id,
         role=membership.role,
@@ -123,7 +145,7 @@ def _to_response(membership: TenantUser, user: User, *, viewer_id: uuid.UUID) ->
         masked_phone=user.masked_phone,
         display_name=user.display_name,
         joined_at=membership.joined_at.isoformat(),
-        permissions=sorted(str(p) for p in permissions_for(membership.role)),
+        permissions=listed(membership.role),
         is_self=user.id == viewer_id,
     )
 
@@ -131,23 +153,26 @@ def _to_response(membership: TenantUser, user: User, *, viewer_id: uuid.UUID) ->
 @router.get("", response_model=list[TeamMemberResponse], summary="Everyone in this shop")
 async def list_members(principal: TeamManager, db: DbSession) -> list[TeamMemberResponse]:
     rows = await _members(db, principal.require_tenant())
+    listed = await _lister(db, principal.tenant_id, principal.tenant_kind)
     return [
-        _to_response(membership, user, viewer_id=principal.user_id) for membership, user in rows
+        _to_response(membership, user, viewer_id=principal.user_id, listed=listed)
+        for membership, user in rows
     ]
 
 
 @router.get("/roles", response_model=dict[str, list[str]], summary="The permission matrix")
-async def list_roles(principal: TeamManager) -> dict[str, list[str]]:
+async def list_roles(principal: TeamManager, db: DbSession) -> dict[str, list[str]]:
     """What each role can do (master spec section 88).
 
     Returned to the client so the team screen explains a role by what it
     unlocks rather than by its name, and so the matrix has exactly one
     definition — this one.
     """
-    return {str(role): sorted(str(p) for p in permissions_for(role)) for role in TenantRole}
+    listed = await _lister(db, principal.tenant_id, principal.tenant_kind)
+    return {str(role): listed(role) for role in TenantRole}
 
 
-def _invitation_response(invitation: TenantInvitation) -> InvitationResponse:
+def _invitation_response(invitation: TenantInvitation, listed: Lister) -> InvitationResponse:
     return InvitationResponse(
         id=invitation.id,
         role=invitation.role,
@@ -158,7 +183,7 @@ def _invitation_response(invitation: TenantInvitation) -> InvitationResponse:
         display_name=invitation.display_name,
         invited_at=invitation.created_at.isoformat(),
         expires_at=invitation.expires_at.isoformat(),
-        permissions=sorted(str(p) for p in permissions_for(invitation.role)),
+        permissions=listed(invitation.role),
     )
 
 
@@ -208,7 +233,8 @@ async def invite_member(
         invited_by=principal.user_id,
         display_name=payload.display_name,
     )
-    return _invitation_response(invitation)
+    listed = await _lister(db, principal.tenant_id, principal.tenant_kind)
+    return _invitation_response(invitation, listed)
 
 
 @router.get(
@@ -226,7 +252,8 @@ async def list_invitations(
     rows = await _invitations(db, settings, entitlements).list_for_shop(
         principal.require_tenant(), include_closed=include_closed
     )
-    return [_invitation_response(row) for row in rows]
+    listed = await _lister(db, principal.tenant_id, principal.tenant_kind)
+    return [_invitation_response(row, listed) for row in rows]
 
 
 @router.delete(
@@ -244,7 +271,8 @@ async def revoke_invitation(
     invitation = await _invitations(db, settings, entitlements).revoke(
         principal.require_tenant(), invitation_id
     )
-    return _invitation_response(invitation)
+    listed = await _lister(db, principal.tenant_id, principal.tenant_kind)
+    return _invitation_response(invitation, listed)
 
 
 # --------------------------------------------------------------------------- #
@@ -274,7 +302,7 @@ async def my_invitations(
             role=row.role,
             invited_at=row.invited_at,
             expires_at=row.expires_at,
-            permissions=sorted(str(p) for p in permissions_for(row.role)),
+            permissions=(await _lister(db, row.tenant_id))(row.role),
         )
         for row in rows
     ]
@@ -304,7 +332,8 @@ async def accept_invitation(
     membership = await _invitations(db, settings, entitlements).accept(
         invitation_id=invitation_id, user=principal.user
     )
-    return _to_response(membership, principal.user, viewer_id=principal.user_id)
+    listed = await _lister(db, membership.tenant_id)
+    return _to_response(membership, principal.user, viewer_id=principal.user_id, listed=listed)
 
 
 @router.patch("/{user_id}", response_model=TeamMemberResponse, summary="Change someone's role")
@@ -335,7 +364,8 @@ async def change_role(
         context={"from": previous, "to": str(payload.role)},
         tenant_id=tenant_id,
     )
-    return _to_response(membership, user, viewer_id=principal.user_id)
+    listed = await _lister(db, principal.tenant_id, principal.tenant_kind)
+    return _to_response(membership, user, viewer_id=principal.user_id, listed=listed)
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove someone")
