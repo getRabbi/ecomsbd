@@ -55,6 +55,20 @@ RUNBOOKS = REPO / "docs" / "runbooks"
 WORKER_MAIN = REPO / "backend" / "app" / "worker" / "main.py"
 
 
+@pytest.fixture(autouse=True)
+def _one_rate_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RateLimiter windows are fixed clock windows (a minute for the public API).
+    121 requests on a slow runner (the PostgreSQL CI step) can straddle a
+    boundary and start a fresh count, so the 121st answered 200. Pin the window;
+    the cache backend is new for every test, so the count is still this test's."""
+    from app.common.cache import RateLimiter
+
+    def _key(scope: str, identity: str, window_seconds: int) -> str:
+        return f"rl:{scope}:{identity}:test-window"
+
+    monkeypatch.setattr(RateLimiter, "_key", staticmethod(_key))
+
+
 # ------------------------------------------------------------- runbooks ---
 
 
@@ -133,7 +147,12 @@ CF_EDGE = "172.70.1.1"
 def origin_auth_on(settings: Any, monkeypatch: pytest.MonkeyPatch) -> str:
     from pydantic import SecretStr
 
-    monkeypatch.setattr(settings, "origin_auth_secret", SecretStr(ORIGIN_SECRET))
+    from app.core.config import get_settings
+
+    # The API reads get_settings(), a new object once an earlier test reset
+    # the settings cache: patch both (as the market_flags fixture does).
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "origin_auth_secret", SecretStr(ORIGIN_SECRET))
     return ORIGIN_SECRET
 
 
