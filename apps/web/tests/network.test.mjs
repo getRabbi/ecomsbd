@@ -113,3 +113,16 @@ test('every public network route has an English and a Bangla page', () => {
   assert.match(config, /source: '\/@:handle'/);
   assert.match(config, /public, s-maxage=60, stale-while-revalidate=300/);
 });
+
+test('public network links never prefetch (WP-M7.1: each prefetch is a Worker request)', () => {
+  // On the Cloudflare free plan every RSC prefetch runs the Worker and counts
+  // against 100,000 requests a day; a deals page shows 24 cards.
+  const dir = new URL('../app/(network)/', import.meta.url);
+  const files = readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.tsx'));
+  for (const file of files) {
+    const source = readFileSync(new URL(String(file).split(String.fromCharCode(92)).join('/'), dir), 'utf8');
+    for (const tag of source.match(/<Link[^A-Za-z][^>]*>/g) ?? []) {
+      assert.ok(tag.includes('prefetch={false}'), `${file}: ${tag.slice(0, 60)}`);
+    }
+  }
+});

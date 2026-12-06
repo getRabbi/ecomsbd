@@ -65,14 +65,14 @@ export function Shell({
   return (
     <div className={styles.site} lang={locale}>
       <header className={styles.header}>
-        <Link href={localPath('/deals', locale)} className={styles.brand}>
+        <Link prefetch={false} href={localPath('/deals', locale)} className={styles.brand}>
           {c.network}
         </Link>
         <nav className={styles.nav} aria-label={c.network}>
-          <Link href={localPath('/deals', locale)}>{c.deals}</Link>
-          <Link href={localPath('/earn', locale)}>{c.earn}</Link>
+          <Link prefetch={false} href={localPath('/deals', locale)}>{c.deals}</Link>
+          <Link prefetch={false} href={localPath('/earn', locale)}>{c.earn}</Link>
           <a href={locale === 'bn' ? `${SITE}/bn` : SITE}>{c.forSellers}</a>
-          <Link href={localPath(path, other)} hrefLang={other}>
+          <Link prefetch={false} href={localPath(path, other)} hrefLang={other}>
             {c.language}
           </Link>
         </nav>
@@ -114,7 +114,7 @@ function Card({ deal, locale, orderCode }: { deal: DealCard; locale: NetLocale; 
   }
   return (
     <article className={styles.card}>
-      <Link href={href} tabIndex={-1} aria-hidden="true">
+      <Link prefetch={false} href={href} tabIndex={-1} aria-hidden="true">
         {deal.image_urls[0] ? (
           // Presigned storage links; no image optimiser on this plan.
           // eslint-disable-next-line @next/next/no-img-element
@@ -124,7 +124,7 @@ function Card({ deal, locale, orderCode }: { deal: DealCard; locale: NetLocale; 
         )}
       </Link>
       <div className={styles.cardBody}>
-        <Link href={href} className={styles.cardTitle}>
+        <Link prefetch={false} href={href} className={styles.cardTitle}>
           {title(deal, locale)}
         </Link>
         <span className={styles.muted}>
@@ -201,11 +201,11 @@ export async function DealsView({ locale, searchParams }: { locale: NetLocale; s
       </form>
       {categories.ok ? (
         <nav className={styles.filters} aria-label={c.deals}>
-          <Link className={category ? styles.chip : styles.chipActive} href={`${base}${dealsQuery({ q, sort })}`}>
+          <Link prefetch={false} className={category ? styles.chip : styles.chipActive} href={`${base}${dealsQuery({ q, sort })}`}>
             {c.all}
           </Link>
           {categories.data.items.map((item) => (
-            <Link
+            <Link prefetch={false}
               key={item.slug}
               className={category === item.slug ? styles.chipActive : styles.chip}
               href={`${base}${dealsQuery({ category: item.slug, q, sort })}`}
@@ -224,7 +224,7 @@ export async function DealsView({ locale, searchParams }: { locale: NetLocale; s
           <Grid deals={page.data.items} locale={locale} />
           {page.data.next_cursor ? (
             <p style={{ textAlign: 'center', marginTop: 24 }}>
-              <Link className={styles.ghost} href={`${base}${dealsQuery({ category, q, sort, cursor: page.data.next_cursor })}`}>
+              <Link prefetch={false} className={styles.ghost} href={`${base}${dealsQuery({ category, q, sort, cursor: page.data.next_cursor })}`}>
                 {c.loadMore}
               </Link>
             </p>
@@ -320,7 +320,7 @@ export async function DealView({ slug, locale }: { slug: string; locale: NetLoca
           </section>
           {deal.seller_slug ? (
             <p>
-              <Link href={localPath(`/shop/${deal.seller_slug}`, locale)}>{deal.seller_name}</Link>
+              <Link prefetch={false} href={localPath(`/shop/${deal.seller_slug}`, locale)}>{deal.seller_name}</Link>
             </p>
           ) : null}
         </div>
@@ -474,7 +474,7 @@ export function EarnView({ locale, refCode }: { locale: NetLocale; refCode?: str
         <a className={styles.button} href={studioHref(APP, refCode)}>
           {c.earnCta}
         </a>{' '}
-        <Link className={styles.ghost} href={localPath('/deals', locale)}>
+        <Link prefetch={false} className={styles.ghost} href={localPath('/deals', locale)}>
           {c.deals}
         </Link>
       </section>

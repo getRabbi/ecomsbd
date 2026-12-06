@@ -30,6 +30,7 @@ __all__ = [
     "JobBudget",
     "current_db_state",
     "market_db_size_guard",
+    "peak_rss_mb",
     "rss_mb",
     "sample_rate",
 ]
@@ -51,6 +52,42 @@ class DbSizeState(StrEnum):
     HARD = "HARD"
 
 
+def _windows_memory() -> tuple[float, float] | None:  # pragma: no cover - developer laptops
+    """``(working set, peak working set)`` in MB from psapi, or ``None``."""
+    try:
+        from ctypes import wintypes
+
+        class _Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        # Typed signatures: untyped, the -1 pseudo-handle is passed as a 32-bit
+        # int and the call fails (it returned 0 bytes until WP-M7.1).
+        current = ctypes.windll.kernel32.GetCurrentProcess
+        current.restype = wintypes.HANDLE
+        query = ctypes.windll.psapi.GetProcessMemoryInfo
+        query.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+        query.restype = wintypes.BOOL
+        counters = _Counters()
+        counters.cb = ctypes.sizeof(_Counters)
+        if not query(current(), ctypes.byref(counters), counters.cb):
+            return None
+        mb = 1024.0 * 1024.0
+        return counters.WorkingSetSize / mb, counters.PeakWorkingSetSize / mb
+    except (AttributeError, OSError):
+        return None
+
+
 def rss_mb() -> float | None:
     """This process's resident memory in MB (Linux /proc, Windows psapi), or ``None``."""
     try:
@@ -60,32 +97,24 @@ def rss_mb() -> float | None:
                     return int(line.split()[1]) / 1024.0
     except OSError:
         pass
-    if os.name == "nt":  # pragma: no cover - developer laptops
-        try:
+    if os.name == "nt":
+        memory = _windows_memory()
+        return memory[0] if memory else None
+    return None
 
-            class _Counters(ctypes.Structure):
-                _fields_ = [
-                    ("cb", ctypes.c_ulong),
-                    ("PageFaultCount", ctypes.c_ulong),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t),
-                ]
 
-            counters = _Counters()
-            counters.cb = ctypes.sizeof(_Counters)
-            handle = ctypes.windll.kernel32.GetCurrentProcess()
-            if ctypes.windll.psapi.GetProcessMemoryInfo(
-                handle, ctypes.byref(counters), counters.cb
-            ):
-                return counters.WorkingSetSize / (1024.0 * 1024.0)
-        except (AttributeError, OSError):
-            return None
+def peak_rss_mb() -> float | None:
+    """The most resident memory this process has used, in MB, or ``None``."""
+    try:
+        with open("/proc/self/status", encoding="ascii") as status:
+            for line in status:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) / 1024.0
+    except OSError:
+        pass
+    if os.name == "nt":
+        memory = _windows_memory()
+        return memory[1] if memory else None
     return None
 
 
