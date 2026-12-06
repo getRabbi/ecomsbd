@@ -58,6 +58,7 @@ clawback. Turning flags off never strands money.
 | `MARKET_RETENTION_BATCH_ROWS` / `MARKET_RETENTION_TIME_BUDGET_SECONDS` | Rows per delete (≤ 5,000) and the run's time budget (≤ 900 s) |
 | `DISCOVERY_DB_ALERT_HORIZON_DAYS` | The size guard alerts when the measured growth reaches 450 MB sooner than this (90) |
 | `TRUSTED_PROXY_HOPS` | Proxies that append to `X-Forwarded-For` (default 1: the rightmost entry; never the leftmost). Per-visitor public limits key on it; landing orders key on the web Worker's signed address instead |
+| `ORIGIN_AUTH_SECRET` | Trusted-origin mode: requests carrying `X-Origin-Auth` equal to it (set by the Cloudflare Transform Rule on `api.ecomsbd.com`) take the address from `CF-Connecting-IP`; others keep the `TRUSTED_PROXY_HOPS` rule. Empty = off; emptying it (or disabling the rule) is the switch. `CLIENT_IP_CLOUDFLARE.md` |
 
 ## Order of switching off in an incident
 

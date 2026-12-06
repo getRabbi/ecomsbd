@@ -124,6 +124,159 @@ def test_client_ip_is_the_entry_the_nearest_trusted_proxy_appended() -> None:
     assert _client_ip(scope, spoofed, 0) == "10.9.8.7"
 
 
+ORIGIN_SECRET = "o" * 40
+#: One Cloudflare edge: what Northflank appends for every visitor behind it.
+CF_EDGE = "172.70.1.1"
+
+
+@pytest.fixture
+def origin_auth_on(settings: Any, monkeypatch: pytest.MonkeyPatch) -> str:
+    from pydantic import SecretStr
+
+    monkeypatch.setattr(settings, "origin_auth_secret", SecretStr(ORIGIN_SECRET))
+    return ORIGIN_SECRET
+
+
+def test_client_ip_trusts_cf_connecting_ip_only_with_the_origin_secret() -> None:
+    """Trusted-origin mode: ``CF-Connecting-IP`` counts only on a request whose
+    ``X-Origin-Auth`` equals ``ORIGIN_AUTH_SECRET``; otherwise the D3 rule."""
+    from starlette.datastructures import Headers
+
+    from app.api.middleware import _client_ip
+
+    secret = ORIGIN_SECRET.encode()
+    scope: dict[str, Any] = {"client": ("10.9.8.7", 443)}
+    through_cloudflare = Headers(
+        {
+            "x-origin-auth": ORIGIN_SECRET,
+            "cf-connecting-ip": "198.51.100.40",
+            "x-forwarded-for": f"198.51.100.40, {CF_EDGE}",
+        }
+    )
+    assert _client_ip(scope, through_cloudflare, 1, secret) == "198.51.100.40"
+    assert _client_ip(scope, through_cloudflare, 0, secret) == "198.51.100.40"
+    ipv6 = Headers({"x-origin-auth": ORIGIN_SECRET, "cf-connecting-ip": "2001:db8::7"})
+    assert _client_ip(scope, ipv6, 1, secret) == "2001:db8::7"
+    # Mode off (no secret, or an empty one): the D3 rule, the header is ignored.
+    assert _client_ip(scope, through_cloudflare, 1, None) == CF_EDGE
+    assert _client_ip(scope, through_cloudflare, 1, b"") == CF_EDGE
+    # Forged CF-Connecting-IP: no secret, a wrong one, or a prefix of it.
+    for presented in (None, "wrong", ORIGIN_SECRET[:-1], ORIGIN_SECRET + "x", ""):
+        values = {"cf-connecting-ip": "203.0.113.9", "x-forwarded-for": f"1.2.3.4, {CF_EDGE}"}
+        if presented is not None:
+            values["x-origin-auth"] = presented
+        assert _client_ip(scope, Headers(values), 1, secret) == CF_EDGE, presented
+    # The right secret but no usable CF-Connecting-IP: the D3 rule.
+    for value in (None, "", "not-an-ip", "1.2.3.4, 5.6.7.8"):
+        values = {"x-origin-auth": ORIGIN_SECRET, "x-forwarded-for": f"1.2.3.4, {CF_EDGE}"}
+        if value is not None:
+            values["cf-connecting-ip"] = value
+        assert _client_ip(scope, Headers(values), 1, secret) == CF_EDGE, value
+
+
+async def test_origin_secret_never_reaches_the_app_or_the_logs(
+    settings: Any, origin_auth_on: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The middleware strips ``X-Origin-Auth`` before the app; a captured header
+    dict redacts it; no log line carries it."""
+    import logging
+
+    from starlette.datastructures import Headers
+
+    from app.api.middleware import RequestContextMiddleware
+    from app.core.redaction import redact_value
+
+    seen: dict[str, Any] = {}
+
+    async def app(scope: Any, receive: Any, send: Any) -> None:
+        seen["headers"] = Headers(scope=scope)
+        seen["client_ip"] = scope["ecomsbd_context"].client_ip
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(_message: Any) -> None:
+        return None
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/v1/anything",
+        "client": ("10.9.8.7", 443),
+        "headers": [
+            (b"x-origin-auth", origin_auth_on.encode()),
+            (b"cf-connecting-ip", b"198.51.100.41"),
+            (b"x-forwarded-for", f"198.51.100.41, {CF_EDGE}".encode()),
+        ],
+    }
+    with caplog.at_level(logging.DEBUG):
+        await RequestContextMiddleware(app, settings=settings)(scope, receive, send)
+    assert seen["client_ip"] == "198.51.100.41"
+    assert "x-origin-auth" not in seen["headers"]
+    assert seen["headers"]["cf-connecting-ip"] == "198.51.100.41"
+    assert origin_auth_on not in caplog.text
+    assert origin_auth_on not in str(redact_value({"X-Origin-Auth": origin_auth_on}))
+
+
+@pytest.mark.usefixtures("market_flags", "origin_auth_on")
+async def test_visitors_on_one_cloudflare_edge_get_separate_limits(client: AsyncClient) -> None:
+    """With the Transform Rule's header, two visitors behind the same edge (same
+    rightmost X-Forwarded-For entry) have their own public rate-limit buckets."""
+
+    def via_edge(visitor: str) -> dict[str, str]:
+        return {
+            "X-Origin-Auth": ORIGIN_SECRET,
+            "CF-Connecting-IP": visitor,
+            "X-Forwarded-For": f"{visitor}, {CF_EDGE}",
+        }
+
+    for _ in range(120):
+        response = await client.get(
+            "/v1/public/market/categories", headers=via_edge("198.51.100.50")
+        )
+        assert response.status_code == 200, response.text
+    limited = await client.get("/v1/public/market/categories", headers=via_edge("198.51.100.50"))
+    assert limited.status_code == 429
+    neighbour = await client.get("/v1/public/market/categories", headers=via_edge("198.51.100.51"))
+    assert neighbour.status_code == 200, neighbour.text
+
+
+@pytest.mark.usefixtures("market_flags", "origin_auth_on")
+async def test_forged_cf_connecting_ip_without_the_origin_secret_is_ignored(
+    client: AsyncClient,
+) -> None:
+    """Straight to the origin (or with a wrong secret), a new CF-Connecting-IP on
+    every request still lands in the bucket of the address the proxy appended."""
+    for i in range(120):
+        headers = {
+            "CF-Connecting-IP": f"10.1.{i // 250}.{i % 250}",
+            "X-Forwarded-For": f"10.1.{i // 250}.{i % 250}, {CF_EDGE}",
+        }
+        if i % 2:
+            headers["X-Origin-Auth"] = "not-the-secret"
+        response = await client.get("/v1/public/market/categories", headers=headers)
+        assert response.status_code == 200, response.text
+    limited = await client.get(
+        "/v1/public/market/categories",
+        headers={
+            "CF-Connecting-IP": "203.0.113.201",
+            "X-Forwarded-For": f"203.0.113.201, {CF_EDGE}",
+        },
+    )
+    assert limited.status_code == 429
+
+
+def test_deployed_environments_refuse_a_short_origin_secret() -> None:
+    from tests.test_config import production_settings
+
+    with pytest.raises(ValueError, match="ORIGIN_AUTH_SECRET must be at least 32"):
+        production_settings(origin_auth_secret="short")
+    assert production_settings(origin_auth_secret="").origin_auth_secret is None
+    assert production_settings(origin_auth_secret="s" * 32).origin_auth_secret is not None
+
+
 @pytest.mark.usefixtures("market_flags")
 async def test_spoofed_forwarded_for_cannot_get_around_the_visitor_limit(
     client: AsyncClient,

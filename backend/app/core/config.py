@@ -378,6 +378,13 @@ class Settings(BaseSettings):
     #: (V5 WP-M7.1 follow-up D3); 0 = the TCP peer. Raise it only after checking
     #: that every hop appends (``docs/V5_SECURITY_PRIVACY_REVIEW.md`` finding 1).
     trusted_proxy_hops: int = Field(default=1, ge=0, le=5)
+    #: Trusted-origin mode (Cloudflare -> Northflank). A Cloudflare Transform Rule
+    #: on the API host adds ``X-Origin-Auth: <this value>``; a request carrying it
+    #: (compared in constant time) takes the client address from
+    #: ``CF-Connecting-IP``, which only Cloudflare can set on that path. Any other
+    #: request keeps the ``X-Forwarded-For`` rule above. Empty = off. Never logged
+    #: (``docs/runbooks/CLIENT_IP_CLOUDFLARE.md``).
+    origin_auth_secret: SecretStr | None = None
     request_body_limit_bytes: int = 2 * 1024 * 1024
     default_page_size: int = 30  # master spec section 106
     max_page_size: int = 100
@@ -874,6 +881,7 @@ class Settings(BaseSettings):
         "market_promo_fee_until",
         "market_link_hmac_key",
         "market_ip_hash_key",
+        "origin_auth_secret",
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
         "ai_market_model",
@@ -1349,6 +1357,7 @@ class Settings(BaseSettings):
             for name, secret in (
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),
+                ("ORIGIN_AUTH_SECRET", self.origin_auth_secret),
             ):
                 if secret is not None and len(secret.get_secret_value()) < 32:
                     problems.append(f"{name} must be at least 32 characters")

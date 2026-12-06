@@ -46,6 +46,14 @@ this WP with a test; **operator** needs a decision or a check on staging.
    Northflank appends the Cloudflare edge address, the rightmost entry is an
    edge (safe, but visitors on one edge share the OTP / login / public limits);
    then set `TRUSTED_PROXY_HOPS=2` after confirming that every hop appends.
+   **Before merge (2026-12-06): trusted-origin mode.** A Cloudflare Transform
+   Rule on `api.ecomsbd.com` adds `X-Origin-Auth: <ORIGIN_AUTH_SECRET>`; a
+   request whose header matches (constant-time compare) takes the address from
+   `CF-Connecting-IP`, so visitors on one edge get separate limits; without the
+   header a `CF-Connecting-IP` is ignored (a direct origin call cannot forge
+   it). The middleware strips the header before the app and the Sentry
+   scrubber redacts it. Off while the secret is empty
+   (`docs/runbooks/CLIENT_IP_CLOUDFLARE.md`; tests).
 2. **Fixed — anonymous events could steer the ranking.** Anonymous public-page
    impressions and opens were added to a listing's `all` counters, which the
    nightly posteriors and Trending read. A script could inflate a listing's
@@ -100,6 +108,8 @@ Pending legal review (not legal advice): `docs/legal/V5_PRIVACY_ADDENDUM_DRAFT.m
 and `docs/legal/V5_CREATOR_TERMS_DRAFT.md` (EN/BN).
 
 ## 4. Open items for the operator
+- Trusted-origin mode (finding 1): set `ORIGIN_AUTH_SECRET` on `ecomsbd-api`,
+  then the Cloudflare Transform Rule (`docs/runbooks/CLIENT_IP_CLOUDFLARE.md`).
 - The staging check in finding 1, now only to choose `TRUSTED_PROXY_HOPS`
   (send a request with `X-Forwarded-For: 192.0.2.1` and see whether the API's
   rightmost entry is the caller or a Cloudflare edge).

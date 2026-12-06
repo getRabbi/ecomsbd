@@ -17,6 +17,8 @@ Provides:
 
 from __future__ import annotations
 
+import hmac
+import ipaddress
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -37,15 +39,55 @@ log = get_logger("app.request")
 TRACE_HEADER = "x-trace-id"
 REQUEST_HEADER = "x-request-id"
 APP_VERSION_HEADER = "x-app-version"
+#: Set by the Cloudflare Transform Rule on the API host (trusted-origin mode).
+ORIGIN_AUTH_HEADER = "x-origin-auth"
+_ORIGIN_AUTH_HEADER_RAW = ORIGIN_AUTH_HEADER.encode("latin-1")
+CF_CONNECTING_IP_HEADER = "cf-connecting-ip"
 
 #: Paths excluded from access logging to keep probe noise out of the log.
 _QUIET_PATHS = frozenset({"/health/live", "/health/ready"})
 
 
-def _client_ip(scope: Scope, headers: Headers, trusted_hops: int = 1) -> str | None:
+def _from_trusted_origin(headers: Headers, origin_secret: bytes | None) -> bool:
+    """Whether the request carries the Cloudflare Transform Rule's secret.
+
+    Compared in constant time on bytes (Starlette decodes header bytes as
+    latin-1, so encoding back is lossless). ``None`` or empty = mode off.
+    """
+    if not origin_secret:
+        return False
+    presented = headers.get(ORIGIN_AUTH_HEADER)
+    if presented is None:
+        return False
+    return hmac.compare_digest(presented.encode("latin-1"), origin_secret)
+
+
+def _edge_client(headers: Headers) -> str | None:
+    """``CF-Connecting-IP`` when it is one valid address, else ``None``."""
+    value = (headers.get(CF_CONNECTING_IP_HEADER) or "").strip()
+    if not value:
+        return None
+    try:
+        return str(ipaddress.ip_address(value))[:64]
+    except ValueError:
+        return None
+
+
+def _client_ip(
+    scope: Scope,
+    headers: Headers,
+    trusted_hops: int = 1,
+    origin_secret: bytes | None = None,
+) -> str | None:
     """The client address as the nearest trusted proxy saw it.
 
-    Each proxy *appends* the address it received the request from to
+    Trusted-origin mode first (``ORIGIN_AUTH_SECRET`` set): a request whose
+    ``X-Origin-Auth`` equals the secret came through our Cloudflare zone, which
+    overwrites ``CF-Connecting-IP`` with the visitor's address, so that header
+    is the client. Without the secret a ``CF-Connecting-IP`` is ignored: anyone
+    can send one straight to the origin.
+
+    Otherwise each proxy *appends* the address it received the request from to
     ``X-Forwarded-For``, so the entries a client can write itself are on the
     left. With ``trusted_hops`` proxies in front of the API (``TRUSTED_PROXY_HOPS``)
     the client is the ``trusted_hops``-th entry from the right; the leftmost
@@ -53,6 +95,10 @@ def _client_ip(scope: Scope, headers: Headers, trusted_hops: int = 1) -> str | N
     a fresh rate-limit bucket). With fewer entries than hops, or no trusted hop
     at all, the TCP peer. Used for rate limiting; hashed before it is stored.
     """
+    if _from_trusted_origin(headers, origin_secret):
+        edge_client = _edge_client(headers)
+        if edge_client is not None:
+            return edge_client
     client = scope.get("client")
     peer = client[0] if client else None
     if trusted_hops <= 0:
@@ -83,11 +129,28 @@ class RequestContextMiddleware:
         trace_id = incoming_trace or uuid7().hex
         request_id = uuid7().hex
 
+        secret = self.settings.origin_auth_secret
+        client_ip = _client_ip(
+            scope,
+            headers,
+            self.settings.trusted_proxy_hops,
+            secret.get_secret_value().encode("utf-8") if secret is not None else None,
+        )
+        # The origin secret stops here: nothing after this middleware (handlers,
+        # error reports, request dumps) can see, log or echo it.
+        if ORIGIN_AUTH_HEADER in headers:
+            scope["headers"] = [
+                (name, value)
+                for name, value in scope["headers"]
+                if name.lower() != _ORIGIN_AUTH_HEADER_RAW
+            ]
+            headers = Headers(scope=scope)
+
         context = RequestContext(
             trace_id=trace_id,
             request_id=request_id,
             app_version=headers.get(APP_VERSION_HEADER),
-            client_ip=_client_ip(scope, headers, self.settings.trusted_proxy_hops),
+            client_ip=client_ip,
         )
         token = set_context(context)
         scope["ecomsbd_context"] = context
