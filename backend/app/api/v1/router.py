@@ -199,6 +199,7 @@ api_router.include_router(market_admin.router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)
+api_router.include_router(social.oauth_router)
 api_router.include_router(discovery.admin_router)
 
 __all__ = ["api_router"]

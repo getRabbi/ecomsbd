@@ -164,6 +164,7 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "market_sponsorships": T.MARKET,
     # V6 (spec §6.3): social channels, hires, campaigns.
     "social_channels": T.HIRE,
+    "social_connections": T.HIRE,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly

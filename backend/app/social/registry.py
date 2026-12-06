@@ -10,12 +10,14 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.config import Settings
 from app.social.port import (
     PLATFORM_CODES,
+    Connection,
     PlatformManifest,
     PlatformUnavailableError,
     SocialPlatform,
@@ -41,12 +43,20 @@ def _configured(code: str, settings: Settings) -> bool:
         return True
     if code == "youtube":
         return settings.youtube_api_key is not None
-    # Meta and TikTok: live adapters wait for app review (WP-H1.2, BLOCKED codes).
-    return False
+    if code in ("facebook_page", "instagram"):
+        # Live use waits for Meta App Review (BLOCKED: META_APP_REVIEW_REQUIRED).
+        return settings.meta_app_id is not None and settings.meta_app_secret is not None
+    # Live use waits for TikTok app approval (BLOCKED: TIKTOK_APP_APPROVAL_REQUIRED).
+    return settings.tiktok_client_key is not None and settings.tiktok_client_secret is not None
 
 
 async def platform_for(
-    code: str, db: AsyncSession, settings: Settings, **kw: Any
+    code: str,
+    db: AsyncSession,
+    settings: Settings,
+    *,
+    connection: Connection | None = None,
+    http: httpx.AsyncClient | None = None,
 ) -> SocialPlatform:
     if code not in PLATFORM_CODES:
         raise UnsupportedUrlError(f"unknown platform {code}")
@@ -57,9 +67,20 @@ async def platform_for(
         return _OVERRIDES[code]
     if not _configured(code, settings):
         raise PlatformUnavailableError(f"{code} is not available", reason=manifest.blocked_code)
-    from app.social.youtube import YouTubePublic
+    if code == "youtube":
+        from app.social.youtube import YouTubePublic
 
-    return YouTubePublic(settings, **kw)
+        return YouTubePublic(settings, http=http)
+    if connection is None:
+        raise PlatformUnavailableError(f"{code} needs a connection", reason="NOT_CONNECTED")
+    from app.social.connected import InstagramAdapter, MetaPageAdapter, TikTokAdapter
+
+    client = http or httpx.AsyncClient(timeout=20.0)
+    if code == "facebook_page":
+        return MetaPageAdapter(connection, http=client)
+    if code == "instagram":
+        return InstagramAdapter(connection, http=client)
+    return TikTokAdapter(connection, http=client)
 
 
 def cpm_supported(manifest: PlatformManifest, *, connection_live: bool) -> bool:

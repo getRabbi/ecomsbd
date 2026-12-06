@@ -1,17 +1,18 @@
 """V6 H1 (profiles, social connections, Explore): creators' social channels with
-ownership proof. RLS on, client roles revoked, every table."""
+ownership proof and their OAuth connections (encrypted tokens). RLS on, client
+roles revoked, every table."""
 
 from alembic import op
 import sqlalchemy as sa
 from app.db.rls import protect_tables
-from app.db.types import GUID, TZDateTime
+from app.db.types import GUID, JSONColumn, TZDateTime
 
 revision = "a61001"
 down_revision = "a57001"
 branch_labels = None
 depends_on = None
 
-_TABLES = ["social_channels"]
+_TABLES = ["social_channels", "social_connections"]
 
 
 def _stamps():
@@ -59,6 +60,29 @@ def upgrade():
         ),
     )
     _indexes("social_channels", "created_at", "tenant_id", "channel_id", "status")
+
+    op.create_table(
+        "social_connections",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        _tenant(),
+        sa.Column("platform", sa.String(24), nullable=False),
+        sa.Column("external_account_id", sa.String(64), nullable=False),
+        sa.Column("account_name", sa.String(200), nullable=True),
+        sa.Column("token_enc", sa.Text(), nullable=True),
+        sa.Column("refresh_token_enc", sa.Text(), nullable=True),
+        sa.Column("scopes", JSONColumn, nullable=False),
+        sa.Column("status", sa.String(16), nullable=False),
+        sa.Column("expires_at", TZDateTime(), nullable=True),
+        sa.Column("refresh_expires_at", TZDateTime(), nullable=True),
+        sa.Column("last_refreshed_at", TZDateTime(), nullable=True),
+        sa.Column("connected_by", GUID, nullable=True),
+        sa.Column("last_error", sa.String(40), nullable=True),
+        sa.UniqueConstraint(
+            "tenant_id", "platform", "external_account_id", name="uq_social_connections_account"
+        ),
+    )
+    _indexes("social_connections", "created_at", "tenant_id", "status", "expires_at")
     protect_tables(_TABLES)
 
 

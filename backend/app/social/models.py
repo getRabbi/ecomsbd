@@ -9,9 +9,15 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, PrimaryKeyMixin, TenantOwned, TimestampMixin
-from app.db.types import GUID, TZDateTime
+from app.db.types import GUID, JSONColumn, TZDateTime
 
-__all__ = ["SOCIAL_TABLES", "ChannelStatus", "SocialChannel"]
+__all__ = [
+    "SOCIAL_TABLES",
+    "ChannelStatus",
+    "ConnectionStatus",
+    "SocialChannel",
+    "SocialConnection",
+]
 
 
 class ChannelStatus:
@@ -55,4 +61,39 @@ class SocialChannel(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     connection_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
 
 
-SOCIAL_TABLES = ("social_channels",)
+class ConnectionStatus:
+    LIVE = "LIVE"
+    EXPIRED = "EXPIRED"
+    REVOKED = "REVOKED"
+
+
+class SocialConnection(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """A creator's OAuth connection to one account (Facebook Page, Instagram
+    professional account, TikTok user). Tokens are encrypted with
+    ``SOCIAL_TOKEN_ENC_KEY`` and bound to this row; they never leave the API
+    (invariant 7). Revoking clears them."""
+
+    __tablename__ = "social_connections"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "tenant_id", "platform", "external_account_id", name="uq_social_connections_account"
+        ),
+    )
+
+    platform: Mapped[str] = mapped_column(sa.String(24), nullable=False)
+    external_account_id: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    account_name: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
+    token_enc: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    refresh_token_enc: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    scopes: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(
+        sa.String(16), nullable=False, default=ConnectionStatus.LIVE, index=True
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True, index=True)
+    refresh_expires_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    last_refreshed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    connected_by: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+
+
+SOCIAL_TABLES = ("social_channels", "social_connections")
