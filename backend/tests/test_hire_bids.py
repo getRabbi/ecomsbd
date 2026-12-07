@@ -15,12 +15,12 @@ import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
-from app.campaigns.bids import bid_band
-from app.campaigns.brief import Requirements
-from app.campaigns.eligibility import REASONS, CreatorFacts, eligible
-from app.campaigns.models import CAMPAIGN_TABLES, CampaignCounter
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
+from app.hire_campaigns.bids import bid_band
+from app.hire_campaigns.brief import Requirements
+from app.hire_campaigns.eligibility import REASONS, CreatorFacts, eligible
+from app.hire_campaigns.models import HIRE_CAMPAIGN_TABLES, HireCampaignCounter
 from app.realtime.topics import TABLE_TOPICS
 from app.social.fakes import FakePlatform
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
@@ -71,7 +71,7 @@ def test_paid_work_needs_a_ready_adult_available_creator() -> None:
 
 def test_bid_counts_are_banded_and_tables_mapped() -> None:
     assert [bid_band(n) for n in (0, 4, 5, 24, 50, 900)] == ["<5", "<5", "<10", "<25", "50+", "50+"]
-    assert set(CAMPAIGN_TABLES) <= set(TABLE_TOPICS)
+    assert set(HIRE_CAMPAIGN_TABLES) <= set(TABLE_TOPICS)
 
 
 async def ready_creator(client: AsyncClient, name: str = "Rima") -> dict[str, Any]:
@@ -280,8 +280,8 @@ async def test_an_expired_counter_cannot_be_accepted(client: AsyncClient) -> Non
     )
     async with system_session("test: let the counter run out") as db:
         await db.execute(
-            sa.update(CampaignCounter)
-            .where(CampaignCounter.bid_id == uuid.UUID(bid["id"]))
+            sa.update(HireCampaignCounter)
+            .where(HireCampaignCounter.bid_id == uuid.UUID(bid["id"]))
             .values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
         )
     late = await client.post(

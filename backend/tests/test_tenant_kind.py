@@ -19,7 +19,6 @@ from typing import Any
 
 import sqlalchemy as sa
 from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute
 from httpx import AsyncClient
 
 from app.api.deps import REQUIRE_KIND_MARKER
@@ -27,6 +26,7 @@ from app.core.clock import utc_now
 from app.db.session import system_session
 from app.tenants.models import PLATFORM_TENANT_ID, Tenant, TenantKind, TenantUser
 from tests.conftest_commerce import signed_in_shop
+from tests.route_support import api_routes
 from tests.test_auth_flow import auth_header
 
 
@@ -155,19 +155,25 @@ _SHARED_MODULES = {
 }
 
 
+#: No workspace session at all: public reads, the operator's own token, signed
+#: provider calls and the OAuth return.
+_SHARED_PATHS = ("/public/", "/admin/", "/webhooks/", "/social/oauth/")
+
+
 def test_every_route_is_either_seller_only_or_listed_as_shared(settings) -> None:
     """A new router has to choose: mounted ``SELLER_ONLY`` or added above."""
     from app.main import create_app
 
-    app = create_app(settings)
+    routes = [*api_routes(create_app(settings), settings.api_v1_prefix)]
+    assert len(routes) > 400, "the route list is empty: this test would check nothing"
     unruled, misplaced = [], []
-    for route in app.routes:
-        if not isinstance(route, APIRoute) or not route.path.startswith(settings.api_v1_prefix):
-            continue
+    for route in routes:
         module = route.endpoint.__module__.rsplit(".", 1)[-1]
         ruled = _has_rule(route.dependant)
         if module in _SHARED_MODULES and ruled:
             misplaced.append(route.path)
+        if route.path.removeprefix(settings.api_v1_prefix).startswith(_SHARED_PATHS):
+            continue
         if module not in _SHARED_MODULES and not ruled:
             unruled.append(f"{module}: {route.path}")
     assert not unruled, f"seller routes without SELLER_ONLY: {unruled}"

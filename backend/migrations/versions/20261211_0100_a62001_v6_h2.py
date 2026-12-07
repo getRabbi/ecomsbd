@@ -12,11 +12,11 @@ branch_labels = None
 depends_on = None
 
 _TABLES = [
-    "campaigns",
-    "campaign_items",
-    "campaign_bids",
-    "campaign_counters",
-    "campaign_invites",
+    "hire_campaigns",
+    "hire_campaign_items",
+    "hire_campaign_bids",
+    "hire_campaign_counters",
+    "hire_campaign_invites",
 ]
 
 
@@ -40,7 +40,7 @@ def _indexes(table, *columns):
 
 def upgrade():
     op.create_table(
-        "campaigns",
+        "hire_campaigns",
         sa.Column("id", GUID, primary_key=True),
         *_stamps(),
         _tenant(),
@@ -60,25 +60,25 @@ def upgrade():
         sa.Column("published_at", TZDateTime(), nullable=True),
         sa.Column("closed_at", TZDateTime(), nullable=True),
         sa.Column("version", sa.Integer(), nullable=False),
-        sa.CheckConstraint("budget_paisa > 0", name="ck_campaigns_budget_positive"),
+        sa.CheckConstraint("budget_paisa > 0", name="ck_hire_campaigns_budget_positive"),
         sa.CheckConstraint(
             "per_creator_max_paisa > 0 AND per_creator_max_paisa <= budget_paisa",
-            name="ck_campaigns_per_creator_within_budget",
+            name="ck_hire_campaigns_per_creator_within_budget",
         ),
     )
     _indexes(
-        "campaigns", "created_at", "tenant_id", "category", "state", "apply_until", "published_at"
+        "hire_campaigns", "created_at", "tenant_id", "category", "state", "apply_until", "published_at"
     )
 
     op.create_table(
-        "campaign_items",
+        "hire_campaign_items",
         sa.Column("id", GUID, primary_key=True),
         *_stamps(),
         _tenant(),
         sa.Column(
             "campaign_id",
             GUID,
-            sa.ForeignKey("campaigns.id", ondelete="CASCADE"),
+            sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("position", sa.Integer(), nullable=False),
@@ -87,17 +87,17 @@ def upgrade():
         sa.Column("format", sa.String(24), nullable=False),
         sa.Column("platforms", JSONColumn, nullable=False),
     )
-    _indexes("campaign_items", "created_at", "tenant_id", "campaign_id")
+    _indexes("hire_campaign_items", "created_at", "tenant_id", "campaign_id")
 
     op.create_table(
-        "campaign_bids",
+        "hire_campaign_bids",
         sa.Column("id", GUID, primary_key=True),
         *_stamps(),
         *party_columns(),
         sa.Column(
             "campaign_id",
             GUID,
-            sa.ForeignKey("campaigns.id", ondelete="CASCADE"),
+            sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("item_id", GUID, nullable=False),
@@ -117,20 +117,20 @@ def upgrade():
         sa.Column("decline_reason", sa.String(300), nullable=True),
         sa.Column("hire_id", GUID, nullable=True),
         sa.Column("version", sa.Integer(), nullable=False),
-        sa.UniqueConstraint("item_id", "creator_tenant_id", name="uq_campaign_bids_item_creator"),
-        sa.CheckConstraint("funding_paisa >= 0", name="ck_campaign_bids_funding_not_negative"),
+        sa.UniqueConstraint("item_id", "creator_tenant_id", name="uq_hire_campaign_bids_item_creator"),
+        sa.CheckConstraint("funding_paisa >= 0", name="ck_hire_campaign_bids_funding_not_negative"),
     )
-    _indexes("campaign_bids", "created_at", "campaign_id", "state")
+    _indexes("hire_campaign_bids", "created_at", "campaign_id", "state")
 
     op.create_table(
-        "campaign_counters",
+        "hire_campaign_counters",
         sa.Column("id", GUID, primary_key=True),
         *_stamps(),
         *party_columns(),
         sa.Column(
             "bid_id",
             GUID,
-            sa.ForeignKey("campaign_bids.id", ondelete="CASCADE"),
+            sa.ForeignKey("hire_campaign_bids.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("terms", JSONColumn, nullable=False),
@@ -140,23 +140,23 @@ def upgrade():
         sa.Column("expires_at", TZDateTime(), nullable=False),
         sa.Column("answered_at", TZDateTime(), nullable=True),
     )
-    _indexes("campaign_counters", "created_at", "bid_id")
+    _indexes("hire_campaign_counters", "created_at", "bid_id")
 
     op.create_table(
-        "campaign_invites",
+        "hire_campaign_invites",
         sa.Column("id", GUID, primary_key=True),
         *_stamps(),
         *party_columns(),
         sa.Column(
             "campaign_id",
             GUID,
-            sa.ForeignKey("campaigns.id", ondelete="CASCADE"),
+            sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"),
             nullable=False,
         ),
         sa.Column("note", sa.String(300), nullable=True),
-        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_campaign_invites_creator"),
+        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_hire_campaign_invites_creator"),
     )
-    _indexes("campaign_invites", "created_at", "campaign_id")
+    _indexes("hire_campaign_invites", "created_at", "campaign_id")
     protect_tables(_TABLES)
 
 

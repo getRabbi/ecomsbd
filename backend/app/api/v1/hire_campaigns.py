@@ -21,16 +21,22 @@ from app.admin.models import AdminPermission
 from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
 from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.api.v1.hire_access import hire_access
-from app.campaigns.bids import MAX_INVITES, BidService
-from app.campaigns.brief import Brief, templates
-from app.campaigns.models import BidState, Campaign, CampaignBid, CampaignItem, CampaignState
-from app.campaigns.service import CampaignService, accepting, creator_view
 from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ErrorCode, ForbiddenError
 from app.creator_profiles import explore
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.hire_campaigns.bids import MAX_INVITES, BidService
+from app.hire_campaigns.brief import Brief, templates
+from app.hire_campaigns.models import (
+    BidState,
+    HireCampaign,
+    HireCampaignBid,
+    HireCampaignItem,
+    HireCampaignState,
+)
+from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
 from app.market.ai import MarketAi
 from app.tenants.roles import Permission
 
@@ -54,14 +60,14 @@ CreatorViewer = Annotated[
 
 def _service(
     db: DbSession, settings: SettingsDep, entitlements: EntitlementsDep
-) -> CampaignService:
-    return CampaignService(db, settings, entitlements=entitlements, ai=MarketAi(db, settings))
+) -> HireCampaignService:
+    return HireCampaignService(db, settings, entitlements=entitlements, ai=MarketAi(db, settings))
 
 
-Service = Annotated[CampaignService, Depends(_service)]
+Service = Annotated[HireCampaignService, Depends(_service)]
 
 
-def _view(row: Campaign, items: list[CampaignItem] | None = None) -> dict[str, Any]:
+def _view(row: HireCampaign, items: list[HireCampaignItem] | None = None) -> dict[str, Any]:
     return {
         "id": row.id,
         "title": row.title,
@@ -75,13 +81,15 @@ def _view(row: Campaign, items: list[CampaignItem] | None = None) -> dict[str, A
         "apply_until": row.apply_until,
         "published_at": row.published_at,
         # Support's words when it rejected the brief; the rule that held it stays internal.
-        "rejected_reason": row.moderation_reason if row.state == CampaignState.REJECTED else None,
+        "rejected_reason": row.moderation_reason
+        if row.state == HireCampaignState.REJECTED
+        else None,
         "version": row.version,
         **({"brief": row.brief, "items": [_item(i) for i in items]} if items is not None else {}),
     }
 
 
-def _item(row: CampaignItem) -> dict[str, Any]:
+def _item(row: HireCampaignItem) -> dict[str, Any]:
     return {
         "id": row.id,
         "format": row.format,
@@ -98,7 +106,7 @@ async def list_templates(principal: Seller) -> dict[str, Any]:
 
 @seller_router.get("", summary="My campaigns", dependencies=[CampaignsOn])
 async def list_campaigns(
-    principal: Seller, service: Service, state: Annotated[CampaignState | None, Query()] = None
+    principal: Seller, service: Service, state: Annotated[HireCampaignState | None, Query()] = None
 ) -> dict[str, Any]:
     return {"items": [_view(r) for r in await service.all(state=state)]}
 
@@ -201,7 +209,7 @@ Bids = Annotated[BidService, Depends(_bids)]
 CreatorManager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
 
 
-async def _bid_view(bids: BidService, row: CampaignBid) -> dict[str, Any]:
+async def _bid_view(bids: BidService, row: HireCampaignBid) -> dict[str, Any]:
     counter = await bids.open_counter(row.id) if row.state == BidState.COUNTERED else None
     return {
         "id": row.id,
@@ -394,9 +402,9 @@ class Decision(BaseModel):
 async def moderation(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
     admin.require(AdminPermission.MARKET_MODERATE)
     rows = await db.scalars(
-        sa.select(Campaign)
-        .where(Campaign.state == CampaignState.PENDING_REVIEW)
-        .order_by(Campaign.updated_at)
+        sa.select(HireCampaign)
+        .where(HireCampaign.state == HireCampaignState.PENDING_REVIEW)
+        .order_by(HireCampaign.updated_at)
         .limit(100)
     )
     return {
@@ -411,12 +419,12 @@ async def _decide(
     campaign_id: uuid.UUID, approve: bool, body: Decision, admin: Any, db: Any, settings: Any
 ) -> dict[str, Any]:
     admin.require(AdminPermission.MARKET_MODERATE)
-    service = CampaignService(db, settings)
+    service = HireCampaignService(db, settings)
     row = await service.decide(await service.get(campaign_id), approve=approve, reason=body.reason)
     await record_audit(
         db,
-        AuditAction.ADMIN_CAMPAIGN_DECIDED,
-        entity_type="campaigns",
+        AuditAction.ADMIN_HIRE_CAMPAIGN_DECIDED,
+        entity_type="hire_campaigns",
         entity_id=row.id,
         reason=body.reason,
         context={"approve": approve, "admin": admin.label},

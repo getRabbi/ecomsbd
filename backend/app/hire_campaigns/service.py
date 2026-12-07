@@ -16,33 +16,38 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.campaigns.brief import Brief, brief_text, problems
-from app.campaigns.models import ACTIVE_STATES, Campaign, CampaignItem, CampaignState
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
+from app.hire_campaigns.brief import Brief, brief_text, problems
+from app.hire_campaigns.models import (
+    ACTIVE_STATES,
+    HireCampaign,
+    HireCampaignItem,
+    HireCampaignState,
+)
 from app.market.ai import MarketAi
 from app.market.models import MarketListing
 from app.market.taxonomy import get_taxonomy
 from app.products.models import Product
 
-__all__ = ["CampaignService", "accepting", "creator_view"]
+__all__ = ["HireCampaignService", "accepting", "creator_view"]
 
-S = CampaignState
+S = HireCampaignState
 
 
-def accepting(campaign: Campaign, now: datetime | None = None) -> bool:
+def accepting(campaign: HireCampaign, now: datetime | None = None) -> bool:
     """Open and before ``apply_until`` (the job moves it to REVIEWING soon after)."""
     return campaign.state == S.OPEN and campaign.apply_until > (now or utc_now())
 
 
-def _state_error(campaign: Campaign) -> ConflictError:
+def _state_error(campaign: HireCampaign) -> ConflictError:
     return ConflictError(code=ErrorCode.HIRE_INVALID_STATE, details={"state": campaign.state})
 
 
-class CampaignService:
+class HireCampaignService:
     def __init__(
         self,
         db: AsyncSession,
@@ -56,24 +61,24 @@ class CampaignService:
         self.entitlements = entitlements
         self.ai = ai
 
-    async def get(self, campaign_id: uuid.UUID) -> Campaign:
-        row = await self.db.get(Campaign, campaign_id)
+    async def get(self, campaign_id: uuid.UUID) -> HireCampaign:
+        row = await self.db.get(HireCampaign, campaign_id)
         if row is None:
             raise NotFoundError()
         return row
 
-    async def all(self, *, state: str | None = None) -> list[Campaign]:
-        stmt = sa.select(Campaign).order_by(Campaign.created_at.desc()).limit(200)
+    async def all(self, *, state: str | None = None) -> list[HireCampaign]:
+        stmt = sa.select(HireCampaign).order_by(HireCampaign.created_at.desc()).limit(200)
         if state:
-            stmt = stmt.where(Campaign.state == state)
+            stmt = stmt.where(HireCampaign.state == state)
         return [*(await self.db.scalars(stmt)).all()]
 
-    async def create(self, tenant_id: uuid.UUID, brief: Brief) -> Campaign:
-        row = Campaign(tenant_id=tenant_id, state=S.DRAFT)
+    async def create(self, tenant_id: uuid.UUID, brief: Brief) -> HireCampaign:
+        row = HireCampaign(tenant_id=tenant_id, state=S.DRAFT)
         await self._write(row, brief)
         return row
 
-    async def update(self, row: Campaign, brief: Brief) -> Campaign:
+    async def update(self, row: HireCampaign, brief: Brief) -> HireCampaign:
         if row.state not in (S.DRAFT, S.REJECTED):
             raise _state_error(row)
         await self._write(row, brief)
@@ -83,7 +88,7 @@ class CampaignService:
         await self.db.flush()
         return row
 
-    async def extend(self, row: Campaign, apply_until: datetime) -> Campaign:
+    async def extend(self, row: HireCampaign, apply_until: datetime) -> HireCampaign:
         """Give creators longer; never shorter, and never past the draft date."""
         if not accepting(row):
             raise _state_error(row)
@@ -100,7 +105,7 @@ class CampaignService:
         await self.db.flush()
         return row
 
-    async def _write(self, row: Campaign, brief: Brief) -> None:
+    async def _write(self, row: HireCampaign, brief: Brief) -> None:
         category = get_taxonomy().get(brief.category)
         if category is None:
             raise ValidationError(
@@ -120,13 +125,15 @@ class CampaignService:
         items = await self._items(row.tenant_id, brief)
         self.db.add(row)
         await self.db.flush()
-        await self.db.execute(sa.delete(CampaignItem).where(CampaignItem.campaign_id == row.id))
+        await self.db.execute(
+            sa.delete(HireCampaignItem).where(HireCampaignItem.campaign_id == row.id)
+        )
         for item in items:
             item.campaign_id = row.id
             self.db.add(item)
         await self.db.flush()
 
-    async def _items(self, tenant_id: uuid.UUID, brief: Brief) -> list[CampaignItem]:
+    async def _items(self, tenant_id: uuid.UUID, brief: Brief) -> list[HireCampaignItem]:
         """The seller's own products and deals only: another shop's id is "not found"."""
         out = []
         for position, item in enumerate(brief.items):
@@ -151,7 +158,7 @@ class CampaignService:
                     )
                 ids[name] = wanted
             out.append(
-                CampaignItem(
+                HireCampaignItem(
                     tenant_id=tenant_id,
                     position=position,
                     format=item.format,
@@ -161,15 +168,15 @@ class CampaignService:
             )
         return out
 
-    async def items(self, campaign_id: uuid.UUID) -> list[CampaignItem]:
+    async def items(self, campaign_id: uuid.UUID) -> list[HireCampaignItem]:
         rows = await self.db.scalars(
-            sa.select(CampaignItem)
-            .where(CampaignItem.campaign_id == campaign_id)
-            .order_by(CampaignItem.position)
+            sa.select(HireCampaignItem)
+            .where(HireCampaignItem.campaign_id == campaign_id)
+            .order_by(HireCampaignItem.position)
         )
         return [*rows.all()]
 
-    async def publish(self, row: Campaign) -> Campaign:
+    async def publish(self, row: HireCampaign) -> HireCampaign:
         if row.state != S.DRAFT:
             raise _state_error(row)
         brief = Brief.model_validate(row.brief)
@@ -179,8 +186,10 @@ class CampaignService:
         if self.entitlements is not None:
             active = await self.db.scalar(
                 sa.select(sa.func.count())
-                .select_from(Campaign)
-                .where(Campaign.tenant_id == row.tenant_id, Campaign.state.in_(ACTIVE_STATES))
+                .select_from(HireCampaign)
+                .where(
+                    HireCampaign.tenant_id == row.tenant_id, HireCampaign.state.in_(ACTIVE_STATES)
+                )
             )
             await self.entitlements.require_within_limit(
                 row.tenant_id, Entitlement.HIRE_ACTIVE_CAMPAIGNS, current_count=int(active or 0)
@@ -207,7 +216,7 @@ class CampaignService:
                 return f"assist:{verdict.reason[:120]}"
         return None
 
-    async def decide(self, row: Campaign, *, approve: bool, reason: str) -> Campaign:
+    async def decide(self, row: HireCampaign, *, approve: bool, reason: str) -> HireCampaign:
         """Support's decision on a held brief (admin session)."""
         if row.state != S.PENDING_REVIEW:
             raise _state_error(row)
@@ -219,7 +228,7 @@ class CampaignService:
         await self.db.flush()
         return row
 
-    async def close(self, row: Campaign) -> Campaign:
+    async def close(self, row: HireCampaign) -> HireCampaign:
         """Stop taking applications; hires already made go on."""
         if row.state not in (S.OPEN, S.REVIEWING, S.RUNNING):
             raise _state_error(row)
@@ -228,7 +237,7 @@ class CampaignService:
         await self.db.flush()
         return row
 
-    async def cancel(self, row: Campaign) -> Campaign:
+    async def cancel(self, row: HireCampaign) -> HireCampaign:
         if row.state in (S.CLOSED, S.CANCELLED, S.RUNNING):
             raise _state_error(row)
         row.state = S.CANCELLED
@@ -237,7 +246,7 @@ class CampaignService:
         return row
 
 
-def creator_view(row: Campaign) -> dict[str, Any]:
+def creator_view(row: HireCampaign) -> dict[str, Any]:
     """What a creator reads: the brief without the seller's total budget."""
     brief = {k: v for k, v in row.brief.items() if k not in ("budget_paisa", "template_key")}
     return {

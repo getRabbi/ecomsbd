@@ -2,7 +2,7 @@
 
 A brief with a fixed price takes **applications** (pitch + samples, the brief's
 terms); a bidding brief takes **bids** per item (terms, delivery date, revisions).
-Both are :class:`CampaignBid` rows (``kind``): one row per creator and item, seen by
+Both are :class:`HireCampaignBid` rows (``kind``): one row per creator and item, seen by
 the seller and by that creator only (``PartyOwned``), so nobody sees another
 creator's price. A bid can be edited once and withdrawn until it is accepted. Open
 bids per creator are capped by level. The seller shortlists, counters or declines;
@@ -22,22 +22,6 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.campaigns.brief import Brief
-from app.campaigns.eligibility import eligible, facts_for, wanted_platforms
-from app.campaigns.models import (
-    OPEN_BIDS,
-    BidKind,
-    BidState,
-    Campaign,
-    CampaignBid,
-    CampaignCounter,
-    CampaignInvite,
-    CampaignItem,
-    CampaignState,
-    CounterState,
-    Visibility,
-)
-from app.campaigns.service import accepting
 from app.core.clock import business_date, utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
@@ -45,6 +29,22 @@ from app.creator_profiles.service import cpm_allowed, validated_terms
 from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.hire_campaigns.brief import Brief
+from app.hire_campaigns.eligibility import eligible, facts_for, wanted_platforms
+from app.hire_campaigns.models import (
+    OPEN_BIDS,
+    BidKind,
+    BidState,
+    CounterState,
+    HireCampaign,
+    HireCampaignBid,
+    HireCampaignCounter,
+    HireCampaignInvite,
+    HireCampaignItem,
+    HireCampaignState,
+    Visibility,
+)
+from app.hire_campaigns.service import accepting
 from app.hires.formats import CPM_MODELS
 from app.hires.terms import AnyTerms, funding_paisa, pricing_models
 from app.market.contracts import ContractService
@@ -78,31 +78,31 @@ class BidService:
 
     async def campaign_for_creator(
         self, campaign_id: uuid.UUID, creator_tenant_id: uuid.UUID
-    ) -> tuple[Campaign, list[CampaignItem]]:
+    ) -> tuple[HireCampaign, list[HireCampaignItem]]:
         """An open campaign that is public, or that invited this creator."""
         with allow_cross_tenant("opportunity: the campaign a creator may read"):
             row = await self.db.scalar(
-                sa.select(Campaign).where(
-                    Campaign.id == campaign_id, Campaign.state == CampaignState.OPEN
+                sa.select(HireCampaign).where(
+                    HireCampaign.id == campaign_id, HireCampaign.state == HireCampaignState.OPEN
                 )
             )
             if row is None:
                 raise NotFoundError()
             if row.visibility == Visibility.INVITE_ONLY and not await self.db.scalar(
-                sa.select(CampaignInvite.id).where(
-                    CampaignInvite.campaign_id == row.id,
-                    CampaignInvite.creator_tenant_id == creator_tenant_id,
+                sa.select(HireCampaignInvite.id).where(
+                    HireCampaignInvite.campaign_id == row.id,
+                    HireCampaignInvite.creator_tenant_id == creator_tenant_id,
                 )
             ):
                 raise NotFoundError()
             items = await self.db.scalars(
-                sa.select(CampaignItem)
-                .where(CampaignItem.campaign_id == row.id)
-                .order_by(CampaignItem.position)
+                sa.select(HireCampaignItem)
+                .where(HireCampaignItem.campaign_id == row.id)
+                .order_by(HireCampaignItem.position)
             )
             return row, [*items.all()]
 
-    async def reasons(self, campaign: Campaign, creator_tenant_id: uuid.UUID) -> list[str]:
+    async def reasons(self, campaign: HireCampaign, creator_tenant_id: uuid.UUID) -> list[str]:
         brief = Brief.model_validate(campaign.brief)
         facts = await facts_for(self.db, creator_tenant_id)
         return eligible(facts, brief.requirements, wanted_platforms(brief))
@@ -119,7 +119,7 @@ class BidService:
         revisions: int,
         pitch: str,
         samples: Sequence[str],
-    ) -> CampaignBid:
+    ) -> HireCampaignBid:
         campaign, items = await self.campaign_for_creator(campaign_id, creator_tenant_id)
         if not accepting(campaign):
             raise _state_error("apply_until_past")
@@ -136,7 +136,7 @@ class BidService:
         kind, priced, due = await self._priced(
             campaign, item, creator_tenant_id, platform, terms, delivery_date
         )
-        row = CampaignBid(
+        row = HireCampaignBid(
             seller_tenant_id=campaign.tenant_id,
             creator_tenant_id=creator_tenant_id,
             campaign_id=campaign.id,
@@ -172,10 +172,10 @@ class BidService:
         cap = BID_CAPS.get(int(level or 1), BID_CAPS[1])
         count = await self.db.scalar(
             sa.select(sa.func.count())
-            .select_from(CampaignBid)
+            .select_from(HireCampaignBid)
             .where(
-                CampaignBid.creator_tenant_id == creator_tenant_id,
-                CampaignBid.state.in_(OPEN_BIDS),
+                HireCampaignBid.creator_tenant_id == creator_tenant_id,
+                HireCampaignBid.state.in_(OPEN_BIDS),
             )
         )
         if int(count or 0) >= cap:
@@ -187,8 +187,8 @@ class BidService:
 
     async def _priced(
         self,
-        campaign: Campaign,
-        item: CampaignItem,
+        campaign: HireCampaign,
+        item: HireCampaignItem,
         creator_tenant_id: uuid.UUID,
         platform: str | None,
         raw: dict[str, Any] | None,
@@ -226,7 +226,7 @@ class BidService:
 
     async def _check_terms(
         self,
-        campaign: Campaign,
+        campaign: HireCampaign,
         brief: Brief,
         creator_tenant_id: uuid.UUID,
         platform: str | None,
@@ -251,14 +251,14 @@ class BidService:
 
     async def edit(
         self,
-        bid: CampaignBid,
+        bid: HireCampaignBid,
         *,
         terms: dict[str, Any] | None,
         delivery_date: date | None,
         revisions: int | None,
         pitch: str | None,
         samples: Sequence[str] | None,
-    ) -> CampaignBid:
+    ) -> HireCampaignBid:
         """Once, while the campaign takes bids and the seller has not answered."""
         campaign, items = await self.campaign_for_creator(bid.campaign_id, bid.creator_tenant_id)
         if bid.state not in (BidState.SUBMITTED, BidState.SHORTLISTED) or not accepting(campaign):
@@ -295,7 +295,7 @@ class BidService:
         await self.db.flush()
         return bid
 
-    async def withdraw(self, bid: CampaignBid) -> CampaignBid:
+    async def withdraw(self, bid: HireCampaignBid) -> HireCampaignBid:
         if bid.state not in OPEN_BIDS:
             raise _state_error(bid.state)
         await self._drop_counters(bid, CounterState.SUPERSEDED)
@@ -303,7 +303,7 @@ class BidService:
         await self.db.flush()
         return bid
 
-    async def answer_counter(self, bid: CampaignBid, *, accept: bool) -> CampaignBid:
+    async def answer_counter(self, bid: HireCampaignBid, *, accept: bool) -> HireCampaignBid:
         """Accepting a counter makes its terms the bid's; the seller still hires."""
         counter = await self.open_counter(bid.id)
         if bid.state != BidState.COUNTERED or counter is None:
@@ -325,22 +325,22 @@ class BidService:
 
     # ---------------------------------------------------------- shared ---
 
-    async def get(self, bid_id: uuid.UUID) -> CampaignBid:
+    async def get(self, bid_id: uuid.UUID) -> HireCampaignBid:
         """Party-scoped: only the seller and the bidding creator find it (H2)."""
-        row = await self.db.get(CampaignBid, bid_id)
+        row = await self.db.get(HireCampaignBid, bid_id)
         if row is None:
             raise NotFoundError()
         return row
 
-    async def open_counter(self, bid_id: uuid.UUID) -> CampaignCounter | None:
-        row: CampaignCounter | None = await self.db.scalar(
-            sa.select(CampaignCounter).where(
-                CampaignCounter.bid_id == bid_id, CampaignCounter.state == CounterState.OPEN
+    async def open_counter(self, bid_id: uuid.UUID) -> HireCampaignCounter | None:
+        row: HireCampaignCounter | None = await self.db.scalar(
+            sa.select(HireCampaignCounter).where(
+                HireCampaignCounter.bid_id == bid_id, HireCampaignCounter.state == CounterState.OPEN
             )
         )
         return row
 
-    async def _drop_counters(self, bid: CampaignBid, state: CounterState) -> None:
+    async def _drop_counters(self, bid: HireCampaignBid, state: CounterState) -> None:
         counter = await self.open_counter(bid.id)
         if counter is not None:
             counter.state = state
@@ -348,17 +348,17 @@ class BidService:
 
     async def bids(
         self, *, campaign_id: uuid.UUID | None = None, state: str | None = None
-    ) -> list[CampaignBid]:
-        stmt = sa.select(CampaignBid).order_by(CampaignBid.created_at.desc()).limit(500)
+    ) -> list[HireCampaignBid]:
+        stmt = sa.select(HireCampaignBid).order_by(HireCampaignBid.created_at.desc()).limit(500)
         if campaign_id is not None:
-            stmt = stmt.where(CampaignBid.campaign_id == campaign_id)
+            stmt = stmt.where(HireCampaignBid.campaign_id == campaign_id)
         if state is not None:
-            stmt = stmt.where(CampaignBid.state == state)
+            stmt = stmt.where(HireCampaignBid.state == state)
         return [*(await self.db.scalars(stmt)).all()]
 
     # ---------------------------------------------------------- seller ---
 
-    async def shortlist(self, bid: CampaignBid, on: bool) -> CampaignBid:
+    async def shortlist(self, bid: HireCampaignBid, on: bool) -> HireCampaignBid:
         wanted = (BidState.SUBMITTED, BidState.SHORTLISTED) if on else (BidState.SHORTLISTED,)
         if bid.state not in wanted or (not on and bid.agreed_at is not None):
             raise _state_error(bid.state)
@@ -367,18 +367,23 @@ class BidService:
         return bid
 
     async def counter(
-        self, bid: CampaignBid, *, terms: dict[str, Any], message: str | None, user_id: uuid.UUID
-    ) -> CampaignCounter:
+        self,
+        bid: HireCampaignBid,
+        *,
+        terms: dict[str, Any],
+        message: str | None,
+        user_id: uuid.UUID,
+    ) -> HireCampaignCounter:
         """New terms for the creator to accept or decline. Not on a fixed price."""
-        campaign = await self.db.get(Campaign, bid.campaign_id)
+        campaign = await self.db.get(HireCampaign, bid.campaign_id)
         if campaign is None:
             raise NotFoundError()
         if bid.kind != BidKind.BID or bid.state not in OPEN_BIDS:
             raise _state_error(bid.state)
         if campaign.state not in (
-            CampaignState.OPEN,
-            CampaignState.REVIEWING,
-            CampaignState.RUNNING,
+            HireCampaignState.OPEN,
+            HireCampaignState.REVIEWING,
+            HireCampaignState.RUNNING,
         ):
             raise _state_error(campaign.state)
         priced = validated_terms(
@@ -387,7 +392,7 @@ class BidService:
         brief = Brief.model_validate(campaign.brief)
         await self._check_terms(campaign, brief, bid.creator_tenant_id, bid.platform, priced)
         await self._drop_counters(bid, CounterState.SUPERSEDED)
-        row = CampaignCounter(
+        row = HireCampaignCounter(
             seller_tenant_id=bid.seller_tenant_id,
             creator_tenant_id=bid.creator_tenant_id,
             bid_id=bid.id,
@@ -403,7 +408,7 @@ class BidService:
         await self.db.flush()
         return row
 
-    async def decline(self, bid: CampaignBid, reason: str | None) -> CampaignBid:
+    async def decline(self, bid: HireCampaignBid, reason: str | None) -> HireCampaignBid:
         if bid.state not in OPEN_BIDS:
             raise _state_error(bid.state)
         await self._drop_counters(bid, CounterState.SUPERSEDED)
@@ -413,7 +418,7 @@ class BidService:
         return bid
 
     async def invite(
-        self, campaign: Campaign, handles: Sequence[str], note: str | None
+        self, campaign: HireCampaign, handles: Sequence[str], note: str | None
     ) -> dict[str, list[dict[str, str]]]:
         """Up to 20 at once; each handle is invited or skipped with a reason."""
         if not accepting(campaign):
@@ -429,7 +434,9 @@ class BidService:
         await self.db.flush()
         return {"sent": sent, "skipped": skipped}
 
-    async def _invite_one(self, campaign: Campaign, handle: str, note: str | None) -> str | None:
+    async def _invite_one(
+        self, campaign: HireCampaign, handle: str, note: str | None
+    ) -> str | None:
         with allow_cross_tenant("campaign invite: the creator behind a public handle"):
             creator = await self.db.scalar(
                 sa.select(CreatorProfile.tenant_id).where(
@@ -441,9 +448,9 @@ class BidService:
         if creator is None:
             return "not_found"
         exists = await self.db.scalar(
-            sa.select(CampaignInvite.id).where(
-                CampaignInvite.campaign_id == campaign.id,
-                CampaignInvite.creator_tenant_id == creator,
+            sa.select(HireCampaignInvite.id).where(
+                HireCampaignInvite.campaign_id == campaign.id,
+                HireCampaignInvite.creator_tenant_id == creator,
             )
         )
         if exists is not None:
@@ -459,10 +466,10 @@ class BidService:
             today: datetime = utc_now() - timedelta(hours=24)
             received = await self.db.scalar(
                 sa.select(sa.func.count())
-                .select_from(CampaignInvite)
+                .select_from(HireCampaignInvite)
                 .where(
-                    CampaignInvite.creator_tenant_id == creator,
-                    CampaignInvite.created_at >= today,
+                    HireCampaignInvite.creator_tenant_id == creator,
+                    HireCampaignInvite.created_at >= today,
                 )
             )
         if not facts.available:
@@ -472,7 +479,7 @@ class BidService:
         if int(received or 0) >= self.settings.market_invites_per_creator_daily:
             return "creator_invite_cap"
         self.db.add(
-            CampaignInvite(
+            HireCampaignInvite(
                 seller_tenant_id=campaign.tenant_id,
                 creator_tenant_id=creator,
                 campaign_id=campaign.id,
@@ -485,7 +492,7 @@ class BidService:
 
     async def opportunities(
         self, creator_tenant_id: uuid.UUID, *, limit: int = 50
-    ) -> list[tuple[Campaign, list[str], str, bool]]:
+    ) -> list[tuple[HireCampaign, list[str], str, bool]]:
         """Open campaigns newest first: ``(campaign, reasons, bid band, invited)``.
         Interim order until the discovery surface (WP-H5.4)."""
         now = utc_now()
@@ -494,33 +501,36 @@ class BidService:
             invited = {
                 *(
                     await self.db.scalars(
-                        sa.select(CampaignInvite.campaign_id).where(
-                            CampaignInvite.creator_tenant_id == creator_tenant_id
+                        sa.select(HireCampaignInvite.campaign_id).where(
+                            HireCampaignInvite.creator_tenant_id == creator_tenant_id
                         )
                     )
                 ).all()
             }
             rows = (
                 await self.db.scalars(
-                    sa.select(Campaign)
+                    sa.select(HireCampaign)
                     .where(
-                        Campaign.state == CampaignState.OPEN,
-                        Campaign.apply_until > now,
-                        sa.or_(Campaign.visibility == Visibility.PUBLIC, Campaign.id.in_(invited)),
+                        HireCampaign.state == HireCampaignState.OPEN,
+                        HireCampaign.apply_until > now,
+                        sa.or_(
+                            HireCampaign.visibility == Visibility.PUBLIC,
+                            HireCampaign.id.in_(invited),
+                        ),
                     )
-                    .order_by(Campaign.published_at.desc())
+                    .order_by(HireCampaign.published_at.desc())
                     .limit(limit)
                 )
             ).all()
             counts = dict(
                 (
                     await self.db.execute(
-                        sa.select(CampaignBid.campaign_id, sa.func.count())
+                        sa.select(HireCampaignBid.campaign_id, sa.func.count())
                         .where(
-                            CampaignBid.campaign_id.in_([r.id for r in rows]),
-                            CampaignBid.state != BidState.WITHDRAWN,
+                            HireCampaignBid.campaign_id.in_([r.id for r in rows]),
+                            HireCampaignBid.state != BidState.WITHDRAWN,
                         )
-                        .group_by(CampaignBid.campaign_id)
+                        .group_by(HireCampaignBid.campaign_id)
                     )
                 )
                 .tuples()

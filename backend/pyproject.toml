@@ -67,7 +67,7 @@ include = ["app*"]
 "app.sms_providers" = ["manifests/*.yaml"]
 "app.market" = ["*.yaml"]
 "app.hires" = ["*.yaml"]
-"app.campaigns" = ["*.yaml"]
+"app.hire_campaigns" = ["*.yaml"]
 "app.social" = ["manifests/*.yaml"]
 
 [tool.ruff]

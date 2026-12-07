@@ -15,22 +15,22 @@ from app.db.types import GUID, JSONColumn, Paisa, TZDateTime
 
 __all__ = [
     "ACTIVE_STATES",
-    "CAMPAIGN_TABLES",
+    "HIRE_CAMPAIGN_TABLES",
     "OPEN_BIDS",
     "BidKind",
     "BidState",
-    "Campaign",
-    "CampaignBid",
-    "CampaignCounter",
-    "CampaignInvite",
-    "CampaignItem",
-    "CampaignState",
     "CounterState",
+    "HireCampaign",
+    "HireCampaignBid",
+    "HireCampaignCounter",
+    "HireCampaignInvite",
+    "HireCampaignItem",
+    "HireCampaignState",
     "Visibility",
 ]
 
 
-class CampaignState(StrEnum):
+class HireCampaignState(StrEnum):
     DRAFT = "DRAFT"
     #: Held by moderation (§2.10.5); support opens or rejects it.
     PENDING_REVIEW = "PENDING_REVIEW"
@@ -46,10 +46,10 @@ class CampaignState(StrEnum):
 
 #: What counts against the ``hire_active_campaigns`` entitlement.
 ACTIVE_STATES = (
-    CampaignState.PENDING_REVIEW,
-    CampaignState.OPEN,
-    CampaignState.REVIEWING,
-    CampaignState.RUNNING,
+    HireCampaignState.PENDING_REVIEW,
+    HireCampaignState.OPEN,
+    HireCampaignState.REVIEWING,
+    HireCampaignState.RUNNING,
 )
 
 
@@ -58,11 +58,11 @@ class Visibility(StrEnum):
     INVITE_ONLY = "INVITE_ONLY"
 
 
-class Campaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+class HireCampaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     """The seller's brief that produces hires (H1). ``brief`` holds the validated
-    ``campaigns.brief.Brief``; the columns are what lists filter and jobs read."""
+    ``hire_campaigns.brief.Brief``; the columns are what lists filter and jobs read."""
 
-    __tablename__ = "campaigns"
+    __tablename__ = "hire_campaigns"
     __table_args__ = (
         sa.CheckConstraint("budget_paisa > 0", name="budget_positive"),
         sa.CheckConstraint(
@@ -75,7 +75,7 @@ class Campaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     category: Mapped[str] = mapped_column(sa.String(60), nullable=False, index=True)
     objective: Mapped[str] = mapped_column(sa.String(12), nullable=False)
     state: Mapped[str] = mapped_column(
-        sa.String(16), nullable=False, default=CampaignState.DRAFT, index=True
+        sa.String(16), nullable=False, default=HireCampaignState.DRAFT, index=True
     )
     visibility: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=Visibility.PUBLIC
@@ -94,13 +94,13 @@ class Campaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
 
 
-class CampaignItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+class HireCampaignItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     """One thing the brief asks for: a format on some platforms, for a product."""
 
-    __tablename__ = "campaign_items"
+    __tablename__ = "hire_campaign_items"
 
     campaign_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+        GUID, sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
     )
     position: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     product_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
@@ -129,18 +129,20 @@ class BidState(StrEnum):
 OPEN_BIDS = (BidState.SUBMITTED, BidState.SHORTLISTED, BidState.COUNTERED)
 
 
-class CampaignBid(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+class HireCampaignBid(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     """A creator's application or sealed bid for one item (H2). Party-owned: the
     seller and this creator read it, no other creator ever does."""
 
-    __tablename__ = "campaign_bids"
+    __tablename__ = "hire_campaign_bids"
     __table_args__ = (
-        sa.UniqueConstraint("item_id", "creator_tenant_id", name="uq_campaign_bids_item_creator"),
+        sa.UniqueConstraint(
+            "item_id", "creator_tenant_id", name="uq_hire_campaign_bids_item_creator"
+        ),
         sa.CheckConstraint("funding_paisa >= 0", name="funding_not_negative"),
     )
 
     campaign_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+        GUID, sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
     )
     item_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
     kind: Mapped[str] = mapped_column(sa.String(12), nullable=False)
@@ -171,13 +173,13 @@ class CounterState(StrEnum):
     SUPERSEDED = "SUPERSEDED"
 
 
-class CampaignCounter(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+class HireCampaignCounter(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     """The seller's other terms for one bid. At most one is OPEN."""
 
-    __tablename__ = "campaign_counters"
+    __tablename__ = "hire_campaign_counters"
 
     bid_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("campaign_bids.id", ondelete="CASCADE"), nullable=False, index=True
+        GUID, sa.ForeignKey("hire_campaign_bids.id", ondelete="CASCADE"), nullable=False, index=True
     )
     terms: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
     message: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
@@ -187,24 +189,26 @@ class CampaignCounter(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     answered_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
 
 
-class CampaignInvite(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+class HireCampaignInvite(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     """The seller asked this creator to apply; opens an INVITE_ONLY brief to them."""
 
-    __tablename__ = "campaign_invites"
+    __tablename__ = "hire_campaign_invites"
     __table_args__ = (
-        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_campaign_invites_creator"),
+        sa.UniqueConstraint(
+            "campaign_id", "creator_tenant_id", name="uq_hire_campaign_invites_creator"
+        ),
     )
 
     campaign_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+        GUID, sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
     )
     note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
 
 
-CAMPAIGN_TABLES = (
-    "campaigns",
-    "campaign_items",
-    "campaign_bids",
-    "campaign_counters",
-    "campaign_invites",
+HIRE_CAMPAIGN_TABLES = (
+    "hire_campaigns",
+    "hire_campaign_items",
+    "hire_campaign_bids",
+    "hire_campaign_counters",
+    "hire_campaign_invites",
 )

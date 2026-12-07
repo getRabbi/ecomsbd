@@ -9,8 +9,8 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from app.campaigns.brief import Brief, problems, templates
-from app.campaigns.models import CAMPAIGN_TABLES
+from app.hire_campaigns.brief import Brief, problems, templates
+from app.hire_campaigns.models import HIRE_CAMPAIGN_TABLES
 from app.realtime.topics import TABLE_TOPICS
 from tests.conftest_commerce import create_product, grant_plan
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
@@ -101,7 +101,7 @@ def test_templates_use_real_formats_and_carry_no_price() -> None:
 
 
 def test_campaign_tables_are_mapped_for_realtime() -> None:
-    assert set(CAMPAIGN_TABLES) <= set(TABLE_TOPICS)
+    assert set(HIRE_CAMPAIGN_TABLES) <= set(TABLE_TOPICS)
 
 
 async def _post(client: AsyncClient, shop: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:

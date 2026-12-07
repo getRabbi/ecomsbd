@@ -14,11 +14,11 @@ from datetime import datetime
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.campaigns.brief import Brief, Requirements
 from app.core.clock import utc_now
 from app.creator_profiles.models import PortfolioItem
 from app.creator_profiles.stats import Reading, median_views
 from app.creators.models import CreatorProfile
+from app.hire_campaigns.brief import Brief, Requirements
 from app.social.models import ChannelStatus, SocialChannel
 
 __all__ = ["REASONS", "CreatorFacts", "eligible", "facts_for", "wanted_platforms"]
