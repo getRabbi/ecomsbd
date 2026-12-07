@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/hire/work.dart';
 import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
+import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../hire/hire_screens.dart';
+import '../hire/opportunity_screens.dart';
 import '../market_deals/deal_inbox.dart';
 import '../market_trust/trust_views.dart';
 import 'creator_onboarding.dart';
@@ -55,7 +61,44 @@ class StudioTab extends ConsumerWidget {
             ),
           );
     } else if (destination == MarketDestination.deals) {
-      content = const MyDealsView();
+      content = ref.watch(creatorHireProvider)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // V6 WP-H2.5: paid work next to commission deals.
+                ListCard(
+                  children: <Widget>[
+                    ListCardRow(
+                      key: const ValueKey<String>('studio-opportunities'),
+                      icon: Icons.campaign_outlined,
+                      title: context.tr('hire.w.opportunities'),
+                      onTap: () => unawaited(
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const OpportunitiesScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    ListCardRow(
+                      key: const ValueKey<String>('studio-hires'),
+                      icon: Icons.work_outline_rounded,
+                      title: context.tr('hire.w.myHires'),
+                      onTap: () => unawaited(
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const HiresScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: EcomsbdSpacing.md),
+                const MyDealsView(),
+              ],
+            )
+          : const MyDealsView();
     } else if (destination == MarketDestination.inbox) {
       content = const DealInboxList();
     } else if (destination == MarketDestination.earnings) {

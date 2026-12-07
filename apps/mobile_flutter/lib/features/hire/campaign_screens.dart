@@ -1,0 +1,769 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/money.dart';
+import '../../data/hire/work.dart';
+import '../../design/components/states.dart';
+import '../../design/components/surfaces.dart';
+import '../../design/tokens.dart';
+import '../../l10n/app_locale.dart';
+import '../../l10n/app_strings.dart';
+import 'hire_page.dart';
+import 'hire_screens.dart';
+
+/// V6 WP-H2.5: the shop's hire campaigns (not the SMS campaigns).
+class HireCampaignsScreen extends ConsumerWidget {
+  const HireCampaignsScreen({super.key});
+
+  Future<void> _push(BuildContext context, Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final campaigns = ref.watch(hireCampaignsProvider);
+    return HirePage(
+      title: context.tr('hire.w.campaigns'),
+      description: context.tr('hire.w.campaignsHint'),
+      children: <Widget>[
+        Wrap(
+          spacing: EcomsbdSpacing.sm,
+          runSpacing: EcomsbdSpacing.sm,
+          children: <Widget>[
+            FilledButton.icon(
+              key: const ValueKey<String>('campaign-new'),
+              onPressed: () =>
+                  unawaited(_push(context, const NewHireCampaignScreen())),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.tr('hire.w.newCampaign')),
+            ),
+            OutlinedButton(
+              onPressed: () => unawaited(_push(context, const HiresScreen())),
+              child: Text(context.tr('hire.w.hires')),
+            ),
+          ],
+        ),
+        ...campaigns.when(
+          data: (rows) => rows.isEmpty
+              ? <Widget>[
+                  GlassCard(
+                    child: EmptyState(
+                      icon: Icons.campaign_outlined,
+                      title: context.tr('hire.w.noCampaigns'),
+                      message: '',
+                    ),
+                  ),
+                ]
+              : <Widget>[
+                  for (final c in rows)
+                    GlassCard(
+                      child: InkWell(
+                        key: ValueKey<String>('campaign-${c['id']}'),
+                        onTap: () => unawaited(
+                          _push(
+                            context,
+                            CampaignBidsScreen(campaignId: c['id'] as String),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Text(
+                              c['title'] as String,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            HireLine(
+                              context.tr('hire.w.state.${c['state']}'),
+                              taka((c['budget_paisa'] as num).toInt()),
+                            ),
+                            HireLine(
+                              context.tr('hire.w.applyUntil'),
+                              dhakaDay(c['apply_until'] as String),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+          loading: () => const <Widget>[
+            Center(child: CircularProgressIndicator()),
+          ],
+          error: (error, _) => <Widget>[
+            GlassCard(child: Text(errorText(error))),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+const _steps = <String>['product', 'objective', 'formats', 'budget', 'brief'];
+const _objectives = <String>['AWARENESS', 'TRAFFIC', 'SALES'];
+
+/// The wizard on the phone: the same five steps as the web, bidding briefs.
+class NewHireCampaignScreen extends ConsumerStatefulWidget {
+  const NewHireCampaignScreen({super.key});
+
+  @override
+  ConsumerState<NewHireCampaignScreen> createState() =>
+      _NewHireCampaignScreenState();
+}
+
+class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
+  int _step = 0;
+  String? _template;
+  String _category = '';
+  String _objective = 'AWARENESS';
+  String _format = '';
+  final List<String> _platforms = <String>[];
+  final List<String> _models = <String>['FLAT'];
+  final _title = TextEditingController();
+  final _budget = TextEditingController();
+  final _perCreator = TextEditingController();
+  final _messages = TextEditingController();
+  List<Json> _templates = const <Json>[];
+  List<Json> _formats = const <Json>[];
+  List<Json> _categories = const <Json>[];
+  Object? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _budget.dispose();
+    _perCreator.dispose();
+    _messages.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final repo = ref.read(hireWorkRepositoryProvider);
+    try {
+      final loaded = await Future.wait(<Future<List<Json>>>[
+        repo.templates(),
+        repo.formats(),
+        repo.categories(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _templates = loaded[0];
+        _formats = loaded[1];
+        _categories = loaded[2];
+      });
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  void _useTemplate(String? key) {
+    final chosen = _templates.where((t) => t['key'] == key).firstOrNull;
+    setState(() {
+      _template = chosen == null ? null : key;
+      if (chosen == null) return;
+      final bangla = activeAppLocale == AppLocale.bn;
+      if (_title.text.isEmpty) {
+        _title.text =
+            (bangla ? chosen['name_bn'] : chosen['name_en']) as String;
+      }
+      _objective = chosen['objective'] as String;
+      _format =
+          ((chosen['formats'] as List<dynamic>?) ?? const <dynamic>[])
+                  .firstOrNull
+              as String? ??
+          '';
+      _platforms
+        ..clear()
+        ..addAll(<String>[
+          ...((chosen['platforms'] as List<dynamic>?) ?? const <dynamic>[])
+              .take(1)
+              .cast<String>(),
+        ]);
+      _messages.text =
+          ((bangla ? chosen['key_messages_bn'] : chosen['key_messages_en'])
+                  as List<dynamic>)
+              .join('\n');
+    });
+  }
+
+  int? _taka(String text) {
+    final digits = normalizeDigits(text.replaceAll(',', '').trim());
+    return RegExp(r'^\d{1,9}$').hasMatch(digits)
+        ? int.parse(digits) * 100
+        : null;
+  }
+
+  Json? get _formatRow =>
+      _formats.where((f) => f['code'] == _format).firstOrNull;
+
+  /// What stops this step (``hire.w.problem.*``), as on the web.
+  List<String> get _problems {
+    final budget = _taka(_budget.text);
+    final each = _taka(_perCreator.text);
+    final needsPlatform =
+        ((_formatRow?['platforms'] as List<dynamic>?) ?? const <dynamic>[])
+            .isNotEmpty;
+    return switch (_step) {
+      0 => <String>[
+        if (_title.text.trim().length < 5) 'title',
+        if (_category.isEmpty) 'category',
+      ],
+      2 => <String>[
+        if (_format.isEmpty)
+          'format'
+        else if (needsPlatform && _platforms.isEmpty)
+          'platforms',
+      ],
+      3 => <String>[
+        if (budget == null) 'budget',
+        if (each == null || (budget != null && each > budget)) 'perCreator',
+        if (_models.isEmpty) 'models',
+      ],
+      4 => <String>[if (_lines.isEmpty) 'keyMessages'],
+      _ => const <String>[],
+    };
+  }
+
+  List<String> get _lines => _messages.text
+      .split('\n')
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .take(10)
+      .toList();
+
+  String _day(int days, {required bool end}) {
+    final day = DateTime.now()
+        .toUtc()
+        .add(Duration(hours: 6, days: days))
+        .toIso8601String()
+        .substring(0, 10);
+    return '${day}T${end ? '23:59:00' : '00:00:00'}+06:00';
+  }
+
+  Future<void> _save({required bool publish}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final repo = ref.read(hireWorkRepositoryProvider);
+    try {
+      final made = await repo.createCampaign(<String, dynamic>{
+        'title': _title.text.trim(),
+        'category': _category,
+        'objective': _objective,
+        'items': <Json>[
+          <String, dynamic>{'format': _format, 'platforms': _platforms},
+        ],
+        'pricing_mode': 'BIDDING',
+        'pricing_models': _models,
+        'budget_paisa': _taka(_budget.text),
+        'per_creator_max_paisa': _taka(_perCreator.text),
+        'key_messages': _lines,
+        'timeline': <String, dynamic>{
+          'apply_until': _day(7, end: true),
+          'draft_due': _day(14, end: true),
+          'publish_from': _day(15, end: false),
+          'publish_until': _day(25, end: true),
+        },
+        if (_template != null) 'template_key': _template,
+      });
+      if (publish) await repo.campaignStep(made['id'] as String, 'publish');
+      ref.invalidate(hireCampaignsProvider);
+      if (mounted) {
+        unawaited(
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  CampaignBidsScreen(campaignId: made['id'] as String),
+            ),
+          ),
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _check(
+    String key,
+    String label,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) => Row(
+    children: <Widget>[
+      Checkbox(
+        key: ValueKey<String>(key),
+        value: value,
+        onChanged: (v) => onChanged(v ?? false),
+      ),
+      Expanded(child: Text(label)),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final bangla = activeAppLocale == AppLocale.bn;
+    final problems = _problems;
+    final last = _step == _steps.length - 1;
+    final body = switch (_step) {
+      0 => <Widget>[
+        DropdownButton<String?>(
+          isExpanded: true,
+          value: _template,
+          hint: Text(context.tr('hire.w.template')),
+          items: <DropdownMenuItem<String?>>[
+            DropdownMenuItem<String?>(
+              child: Text(context.tr('hire.w.noTemplate')),
+            ),
+            for (final t in _templates)
+              DropdownMenuItem<String?>(
+                value: t['key'] as String,
+                child: Text(
+                  (bangla ? t['name_bn'] : t['name_en']) as String,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: _useTemplate,
+        ),
+        TextField(
+          key: const ValueKey<String>('campaign-title'),
+          controller: _title,
+          decoration: InputDecoration(labelText: context.tr('hire.w.title')),
+          onChanged: (_) => setState(() {}),
+        ),
+        DropdownButton<String>(
+          key: const ValueKey<String>('campaign-category'),
+          isExpanded: true,
+          value: _category.isEmpty ? null : _category,
+          hint: Text(context.tr('hire.w.category')),
+          items: <DropdownMenuItem<String>>[
+            for (final c in _categories)
+              DropdownMenuItem<String>(
+                value: c['slug'] as String,
+                child: Text(
+                  (bangla ? c['name_bn'] : c['name_en']) as String,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (v) => setState(() => _category = v ?? ''),
+        ),
+      ],
+      1 => <Widget>[
+        for (final o in _objectives)
+          _check(
+            'objective-$o',
+            context.tr('hire.w.objective.$o'),
+            _objective == o,
+            (_) => setState(() => _objective = o),
+          ),
+      ],
+      2 => <Widget>[
+        DropdownButton<String>(
+          key: const ValueKey<String>('campaign-format'),
+          isExpanded: true,
+          value: _format.isEmpty ? null : _format,
+          hint: Text(context.tr('hire.w.model')),
+          items: <DropdownMenuItem<String>>[
+            for (final f in _formats)
+              DropdownMenuItem<String>(
+                value: f['code'] as String,
+                child: Text(
+                  (bangla ? f['name_bn'] : f['name_en']) as String,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: (v) => setState(() {
+            _format = v ?? '';
+            _platforms.clear();
+          }),
+        ),
+        for (final p
+            in ((_formatRow?['platforms'] as List<dynamic>?) ??
+                    const <dynamic>[])
+                .cast<String>())
+          _check(
+            'platform-$p',
+            p,
+            _platforms.contains(p),
+            (on) =>
+                setState(() => on ? _platforms.add(p) : _platforms.remove(p)),
+          ),
+      ],
+      3 => <Widget>[
+        Text(context.tr('hire.w.models')),
+        for (final m
+            in ((_formatRow?['pricing'] as List<dynamic>?) ??
+                    const <dynamic>['FLAT'])
+                .cast<String>()
+                .where((m) => m != 'HYBRID' && m != 'CPA'))
+          _check(
+            'model-$m',
+            context.tr('hire.model.$m'),
+            _models.contains(m),
+            (on) => setState(() => on ? _models.add(m) : _models.remove(m)),
+          ),
+        TextField(
+          key: const ValueKey<String>('campaign-budget'),
+          controller: _budget,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: context.tr('hire.w.budget')),
+          onChanged: (_) => setState(() {}),
+        ),
+        TextField(
+          key: const ValueKey<String>('campaign-per-creator'),
+          controller: _perCreator,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: context.tr('hire.w.perCreator'),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
+      _ => <Widget>[
+        TextField(
+          key: const ValueKey<String>('campaign-messages'),
+          controller: _messages,
+          minLines: 3,
+          maxLines: 6,
+          decoration: InputDecoration(
+            labelText: context.tr('hire.w.keyMessages'),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+        Text(
+          context.tr('hire.w.disclosure'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    };
+    return HirePage(
+      title: context.tr('hire.w.newCampaign'),
+      description:
+          '${_step + 1}/${_steps.length} · ${context.tr('hire.w.step.${_steps[_step]}')}',
+      children: <Widget>[
+        if (_error != null) GlassCard(child: Text(errorText(_error!))),
+        GlassCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              ...body,
+              for (final p in problems)
+                Text(
+                  context.tr('hire.w.problem.$p'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              const SizedBox(height: EcomsbdSpacing.sm),
+              Wrap(
+                spacing: EcomsbdSpacing.sm,
+                runSpacing: EcomsbdSpacing.sm,
+                children: <Widget>[
+                  if (_step > 0)
+                    OutlinedButton(
+                      onPressed: () => setState(() => _step -= 1),
+                      child: Text(context.tr('hire.w.back')),
+                    ),
+                  if (!last)
+                    FilledButton(
+                      key: const ValueKey<String>('campaign-next'),
+                      onPressed: problems.isEmpty
+                          ? () => setState(() => _step += 1)
+                          : null,
+                      child: Text(context.tr('hire.w.next')),
+                    )
+                  else ...<Widget>[
+                    OutlinedButton(
+                      onPressed: _busy || problems.isNotEmpty
+                          ? null
+                          : () => unawaited(_save(publish: false)),
+                      child: Text(context.tr('hire.w.saveDraft')),
+                    ),
+                    FilledButton(
+                      key: const ValueKey<String>('campaign-publish'),
+                      onPressed: _busy || problems.isNotEmpty
+                          ? null
+                          : () => unawaited(_save(publish: true)),
+                      child: Text(context.tr('hire.w.publish')),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One campaign's sealed bids: shortlist, counter, decline, hire.
+class CampaignBidsScreen extends ConsumerStatefulWidget {
+  const CampaignBidsScreen({required this.campaignId, super.key});
+
+  final String campaignId;
+
+  @override
+  ConsumerState<CampaignBidsScreen> createState() => _CampaignBidsScreenState();
+}
+
+class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
+  Json? _campaign;
+  List<Json> _bids = const <Json>[];
+  Object? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final repo = ref.read(hireWorkRepositoryProvider);
+    try {
+      final campaign = await repo.campaign(widget.campaignId);
+      final bids = await repo.bids(widget.campaignId);
+      if (mounted) {
+        setState(() {
+          _campaign = campaign;
+          _bids = bids;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Future<void> _run(Future<void> Function() work) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await work();
+      await _load();
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _act(Json bid, String action) async {
+    final repo = ref.read(hireWorkRepositoryProvider);
+    final id = bid['id'] as String;
+    if (action == 'hire') return _hire(bid);
+    if (action == 'counter') return _counter(bid);
+    return _run(() => repo.bidStep(id, action));
+  }
+
+  Future<void> _counter(Json bid) async {
+    final price = TextEditingController();
+    final taka = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.tr('hire.w.action.counter')),
+        content: TextField(
+          key: const ValueKey<String>('counter-price'),
+          controller: price,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: context.tr('hire.w.counterPrice'),
+          ),
+        ),
+        actions: <Widget>[
+          FilledButton(
+            key: const ValueKey<String>('counter-send'),
+            onPressed: () => Navigator.of(context).pop(price.text),
+            child: Text(context.tr('hire.w.send')),
+          ),
+        ],
+      ),
+    );
+    price.dispose();
+    final digits = normalizeDigits((taka ?? '').trim());
+    if (!RegExp(r'^\d{1,9}$').hasMatch(digits)) return;
+    await _run(
+      () => ref
+          .read(hireWorkRepositoryProvider)
+          .bidStep(
+            bid['id'] as String,
+            'counter',
+            body: <String, dynamic>{
+              'terms': <String, dynamic>{
+                'model': 'FLAT',
+                'price_paisa': int.parse(digits) * 100,
+              },
+            },
+          ),
+    );
+  }
+
+  Future<void> _hire(Json bid) async {
+    final repo = ref.read(hireWorkRepositoryProvider);
+    final Json quote;
+    try {
+      quote = await repo.quote(bid['id'] as String);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+      return;
+    }
+    if (!mounted) return;
+    final protection = quote['protection'] as String?;
+    var consent = false;
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) => Padding(
+          padding: const EdgeInsets.all(EcomsbdSpacing.page),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              HireLine(
+                context.tr('hire.w.quote'),
+                taka((quote['funding_paisa'] as num).toInt()),
+              ),
+              HireLine(
+                context.tr('hire.w.fee'),
+                taka((quote['fee_paisa'] as num).toInt()),
+              ),
+              HireLine(
+                context.tr('hire.w.total'),
+                taka((quote['total_paisa'] as num).toInt()),
+              ),
+              if (quote['problem'] != null)
+                Text(context.tr('hire.w.problem.${quote['problem']}')),
+              if (protection != null)
+                Text(context.tr('hire.w.protection.$protection')),
+              if (protection == 'DIRECT_UNPROTECTED')
+                Row(
+                  children: <Widget>[
+                    Checkbox(
+                      value: consent,
+                      onChanged: (v) => setSheet(() => consent = v ?? false),
+                    ),
+                    Expanded(child: Text(context.tr('hire.w.unprotectedOk'))),
+                  ],
+                ),
+              FilledButton(
+                key: const ValueKey<String>('hire-confirm'),
+                onPressed:
+                    quote['problem'] != null ||
+                        (protection == 'DIRECT_UNPROTECTED' && !consent)
+                    ? null
+                    : () => Navigator.of(context).pop(true),
+                child: Text(context.tr('hire.w.confirmHire')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (go != true) return;
+    await _run(() async {
+      final made = await repo.bidStep(
+        bid['id'] as String,
+        'accept',
+        body: <String, dynamic>{'accept_unprotected': consent},
+      );
+      ref.invalidate(hireListProvider);
+      if (mounted) {
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => HireScreen(hireId: made['id'] as String),
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final campaign = _campaign;
+    final text = Theme.of(context).textTheme;
+    return HirePage(
+      title: campaign?['title'] as String? ?? context.tr('hire.w.bids'),
+      description: campaign == null
+          ? null
+          : '${context.tr('hire.w.state.${campaign['state']}')} · '
+                '${context.tr('hire.w.bidsUntil', <String, Object?>{'date': dhakaDay(campaign['apply_until'] as String)})}',
+      children: <Widget>[
+        if (_error != null) GlassCard(child: Text(errorText(_error!))),
+        if (campaign != null && campaign['state'] == 'DRAFT')
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => unawaited(
+                    _run(
+                      () => ref
+                          .read(hireWorkRepositoryProvider)
+                          .campaignStep(widget.campaignId, 'publish'),
+                    ),
+                  ),
+            child: Text(context.tr('hire.w.publish')),
+          ),
+        if (campaign != null && _bids.isEmpty)
+          GlassCard(
+            child: EmptyState(
+              icon: Icons.gavel_outlined,
+              title: context.tr('hire.w.noBids'),
+              message: '',
+            ),
+          ),
+        for (final bid in _bids)
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  ((bid['creator'] as Json?)?['display_name'] ?? '') as String,
+                  style: text.titleMedium,
+                ),
+                HireLine(
+                  context.tr('hire.w.bidState.${bid['state']}'),
+                  termsLine(bid['terms'] as Json, taka),
+                ),
+                HireLine(
+                  context.tr('hire.w.delivery', <String, Object?>{
+                    'date': bid['delivery_date'],
+                  }),
+                  context.tr('hire.w.revisions', <String, Object?>{
+                    'n': bid['revisions'],
+                  }),
+                ),
+                Text(bid['pitch'] as String? ?? '', style: text.bodySmall),
+                Wrap(
+                  spacing: EcomsbdSpacing.sm,
+                  runSpacing: EcomsbdSpacing.sm,
+                  children: <Widget>[
+                    for (final action in bidActions(bid))
+                      OutlinedButton(
+                        key: ValueKey<String>('bid-${bid['id']}-$action'),
+                        onPressed: _busy
+                            ? null
+                            : () => unawaited(_act(bid, action)),
+                        child: Text(context.tr('hire.w.action.$action')),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

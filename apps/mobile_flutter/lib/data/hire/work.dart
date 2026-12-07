@@ -1,0 +1,244 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_client.dart';
+import '../auth/auth_models.dart';
+
+/// V6 WP-H2.5 on the phone: campaigns, bids and hires (spec §7). Mirrors
+/// `/v1/hire/campaigns`, `/v1/opportunities` and `/v1/hires`; the rules match
+/// the web's `lib/hire-work.ts`.
+
+typedef Json = Map<String, dynamic>;
+
+List<Json> _items(Json json) => <Json>[
+  for (final item in json['items'] as List<dynamic>? ?? const <dynamic>[])
+    item as Json,
+];
+
+int _int(Object? value) => (value as num?)?.toInt() ?? 0;
+
+const hireStates = <String>[
+  'OFFERED',
+  'ACCEPTED',
+  'FUNDED',
+  'CONFIRMED',
+  'IN_PROGRESS',
+  'DRAFT_SUBMITTED',
+  'REVISION_REQUESTED',
+  'DRAFT_APPROVED',
+  'PUBLISHED',
+  'MEASURING',
+  'SETTLED',
+  'DECLINED',
+  'EXPIRED',
+  'CANCELLED',
+  'DISPUTED',
+  'RESOLVED',
+];
+const _beforeDraft = <String>['ACCEPTED', 'FUNDED', 'CONFIRMED', 'IN_PROGRESS'];
+const openBids = <String>['SUBMITTED', 'SHORTLISTED', 'COUNTERED'];
+const hireGroups = <String>['offers', 'starting', 'working', 'live', 'ended'];
+
+String hireGroup(String state) {
+  if (state == 'OFFERED') return 'offers';
+  if (state == 'ACCEPTED') return 'starting';
+  if (const <String>[
+    'FUNDED',
+    'CONFIRMED',
+    'IN_PROGRESS',
+    'DRAFT_SUBMITTED',
+    'REVISION_REQUESTED',
+    'DRAFT_APPROVED',
+  ].contains(state)) {
+    return 'working';
+  }
+  if (const <String>['PUBLISHED', 'MEASURING', 'DISPUTED'].contains(state)) {
+    return 'live';
+  }
+  return 'ended';
+}
+
+/// The buttons a side gets on a hire (milestones have their own).
+List<String> hireActions(
+  String state, {
+  required bool seller,
+  required String protection,
+}) {
+  if (state == 'OFFERED') {
+    return seller
+        ? const <String>['withdraw']
+        : const <String>['accept', 'decline'];
+  }
+  return <String>[
+    if (seller && state == 'ACCEPTED' && protection == 'ESCROW') 'fund',
+    if (_beforeDraft.contains(state)) 'cancel',
+  ];
+}
+
+List<String> milestoneActions(String state, {required bool iPay}) {
+  if (iPay) return state == 'DUE' ? const <String>['paid'] : const <String>[];
+  return state == 'MARKED'
+      ? const <String>['received', 'notReceived']
+      : const <String>[];
+}
+
+/// The seller's buttons on one bid.
+List<String> bidActions(Json bid) {
+  final state = bid['state'] as String? ?? '';
+  return <String>[
+    if (state == 'SUBMITTED') 'shortlist',
+    if (bid['kind'] == 'BID' && openBids.contains(state)) 'counter',
+    if (state == 'SUBMITTED' || state == 'SHORTLISTED') 'hire',
+    if (openBids.contains(state)) 'decline',
+  ];
+}
+
+List<String> myBidActions(Json bid) {
+  final state = bid['state'] as String? ?? '';
+  return <String>[
+    if (state == 'COUNTERED' && bid['counter'] != null) ...<String>[
+      'acceptCounter',
+      'declineCounter',
+    ],
+    if (openBids.contains(state)) 'withdraw',
+  ];
+}
+
+/// "৳1,500 flat", "৳150 / 1,000 views up to ৳8,000" and so on.
+String termsLine(Json terms, String Function(int) money) {
+  int at(String key) => _int(terms[key]);
+  switch (terms['model']) {
+    case 'FLAT':
+      return money(at('price_paisa'));
+    case 'CPM':
+      return '${money(at('rate_per_1000_paisa'))} / 1000 · ≤ ${money(at('cap_paisa'))}';
+    case 'FLAT_PLUS_CPM':
+      return '${money(at('base_paisa'))} + ${money(at('rate_per_1000_paisa'))} / 1000';
+    case 'CPC':
+      return '${money(at('rate_per_click_paisa'))} / click · ≤ ${money(at('cap_paisa'))}';
+    default:
+      return terms['model'] as String? ?? '';
+  }
+}
+
+@immutable
+class HireRow {
+  const HireRow(this.json);
+
+  final Json json;
+
+  String get id => json['id'] as String;
+  String get state => json['state'] as String? ?? '';
+  String get title => json['title'] as String? ?? '';
+  bool get seller => json['side'] != 'CREATOR';
+  String get protection => json['protection'] as String? ?? 'ESCROW';
+  bool get unprotected => json['unprotected'] == true;
+  Json get terms => json['terms'] as Json? ?? const <String, dynamic>{};
+  int get fundingPaisa => _int(json['funding_paisa']);
+  int get feePaisa => _int(json['seller_fee_paisa']);
+  int get totalPaisa => _int(json['total_paisa']);
+  int get netMaxPaisa => _int(json['net_max_paisa']);
+  String? get respondBy => json['respond_by'] as String?;
+  String? get fundBy => json['fund_by'] as String?;
+  String get draftDueAt => json['draft_due_at'] as String? ?? '';
+  String? get linkCode => json['link_code'] as String?;
+  String? get promoCode => json['promo_code'] as String?;
+  String get counterpart {
+    final c = json['counterpart'] as Json? ?? const <String, dynamic>{};
+    return (c['display_name'] ?? c['name'] ?? '') as String;
+  }
+
+  List<Json> get milestones => <Json>[
+    for (final m in json['milestones'] as List<dynamic>? ?? const <dynamic>[])
+      m as Json,
+  ];
+  List<Json> get timeline => <Json>[
+    for (final e in json['timeline'] as List<dynamic>? ?? const <dynamic>[])
+      e as Json,
+  ];
+  List<String> get actions =>
+      hireActions(state, seller: seller, protection: protection);
+}
+
+class HireWorkRepository {
+  const HireWorkRepository(this._api);
+
+  final ApiClient _api;
+
+  // seller
+  Future<List<Json>> campaigns() async =>
+      _items(await _api.get('/hire/campaigns'));
+  Future<Json> campaign(String id) => _api.get('/hire/campaigns/$id');
+  Future<List<Json>> templates() async =>
+      _items(await _api.get('/hire/campaigns/templates'));
+  Future<List<Json>> formats() async =>
+      _items(await _api.get('/hire/campaigns/formats'));
+  Future<List<Json>> categories() async =>
+      _items(await _api.get('/market/categories'));
+  Future<Json> createCampaign(Json brief) =>
+      _api.post('/hire/campaigns', body: brief);
+  Future<Json> campaignStep(String id, String step) =>
+      _api.post('/hire/campaigns/$id/$step');
+  Future<List<Json>> bids(String campaignId) async =>
+      _items(await _api.get('/hire/campaigns/$campaignId/bids'));
+  Future<Json> bidStep(String bidId, String step, {Json? body, Json? query}) =>
+      _api.post(
+        '/hire/bids/$bidId/$step',
+        body: body ?? const <String, dynamic>{},
+        query: query,
+      );
+  Future<Json> quote(String bidId) => _api.get('/hire/bids/$bidId/quote');
+
+  // both
+  Future<List<HireRow>> hires() async => <HireRow>[
+    for (final row in _items(await _api.get('/hires'))) HireRow(row),
+  ];
+  Future<HireRow> hire(String id) async =>
+      HireRow(await _api.get('/hires/$id'));
+  Future<HireRow> hireStep(
+    String id,
+    String step, [
+    Json body = const <String, dynamic>{},
+  ]) async => HireRow(await _api.post('/hires/$id/$step', body: body));
+
+  // creator
+  Future<List<Json>> opportunities() async =>
+      _items(await _api.get('/opportunities'));
+  Future<Json> opportunity(String id) => _api.get('/opportunities/$id');
+  Future<Json> submitBid(String campaignId, Json body) =>
+      _api.post('/opportunities/$campaignId/bids', body: body);
+  Future<Json> myBidStep(
+    String bidId,
+    String step, [
+    Json body = const <String, dynamic>{},
+  ]) => _api.post('/opportunities/bids/$bidId/$step', body: body);
+  Future<Json> aiPitch(String campaignId, String? itemId) => _api.post(
+    '/ai/pitch',
+    body: <String, dynamic>{'campaign_id': campaignId, 'item_id': itemId},
+  );
+}
+
+final hireWorkRepositoryProvider = Provider<HireWorkRepository>((ref) {
+  return HireWorkRepository(ref.watch(apiClientProvider));
+});
+
+final hireCampaignsProvider = FutureProvider.autoDispose<List<Json>>((ref) {
+  return ref.watch(hireWorkRepositoryProvider).campaigns();
+});
+
+final hireListProvider = FutureProvider.autoDispose<List<HireRow>>((ref) {
+  return ref.watch(hireWorkRepositoryProvider).hires();
+});
+
+final opportunitiesProvider = FutureProvider.autoDispose<List<Json>>((ref) {
+  return ref.watch(hireWorkRepositoryProvider).opportunities();
+});
+
+/// V6 is on for this creator workspace (Opportunities, My hires).
+final creatorHireProvider = Provider.autoDispose<bool>((ref) {
+  final profile = ref.watch(authControllerProvider).profile;
+  return profile != null &&
+      profile.hireAvailable &&
+      profile.activeTenant?.kind == WorkspaceKind.creator;
+});
