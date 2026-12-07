@@ -3,22 +3,29 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, PrimaryKeyMixin, TenantOwned, TimestampMixin
+from app.db.base import Base, PartyOwned, PrimaryKeyMixin, TenantOwned, TimestampMixin
 from app.db.types import GUID, JSONColumn, Paisa, TZDateTime
 
 __all__ = [
     "ACTIVE_STATES",
     "CAMPAIGN_TABLES",
+    "OPEN_BIDS",
+    "BidKind",
+    "BidState",
     "Campaign",
+    "CampaignBid",
+    "CampaignCounter",
+    "CampaignInvite",
     "CampaignItem",
     "CampaignState",
+    "CounterState",
     "Visibility",
 ]
 
@@ -102,4 +109,102 @@ class CampaignItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     platforms: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
 
 
-CAMPAIGN_TABLES = ("campaigns", "campaign_items")
+class BidKind(StrEnum):
+    #: A fixed-price brief: the creator applies at the brief's terms.
+    APPLICATION = "APPLICATION"
+    BID = "BID"
+
+
+class BidState(StrEnum):
+    SUBMITTED = "SUBMITTED"
+    SHORTLISTED = "SHORTLISTED"
+    #: The seller offered other terms; the creator's turn.
+    COUNTERED = "COUNTERED"
+    ACCEPTED = "ACCEPTED"
+    DECLINED = "DECLINED"
+    WITHDRAWN = "WITHDRAWN"
+    EXPIRED = "EXPIRED"
+
+
+OPEN_BIDS = (BidState.SUBMITTED, BidState.SHORTLISTED, BidState.COUNTERED)
+
+
+class CampaignBid(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """A creator's application or sealed bid for one item (H2). Party-owned: the
+    seller and this creator read it, no other creator ever does."""
+
+    __tablename__ = "campaign_bids"
+    __table_args__ = (
+        sa.UniqueConstraint("item_id", "creator_tenant_id", name="uq_campaign_bids_item_creator"),
+        sa.CheckConstraint("funding_paisa >= 0", name="funding_not_negative"),
+    )
+
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    kind: Mapped[str] = mapped_column(sa.String(12), nullable=False)
+    format: Mapped[str] = mapped_column(sa.String(24), nullable=False)
+    platform: Mapped[str | None] = mapped_column(sa.String(24), nullable=True)
+    terms: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
+    pricing_model: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    #: What the seller would fund (price or cap): for sorting, never an amount paid.
+    funding_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
+    delivery_date: Mapped[date] = mapped_column(sa.Date, nullable=False)
+    revisions: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=2)
+    pitch: Mapped[str] = mapped_column(sa.String(1000), nullable=False)
+    samples: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    state: Mapped[str] = mapped_column(sa.String(12), nullable=False, index=True)
+    edit_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    #: The creator accepted the seller's counter: these terms are agreed.
+    agreed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    decline_reason: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+    hire_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
+
+
+class CounterState(StrEnum):
+    OPEN = "OPEN"
+    ACCEPTED = "ACCEPTED"
+    DECLINED = "DECLINED"
+    #: Replaced by a newer counter, a withdrawal or a decline.
+    SUPERSEDED = "SUPERSEDED"
+
+
+class CampaignCounter(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """The seller's other terms for one bid. At most one is OPEN."""
+
+    __tablename__ = "campaign_counters"
+
+    bid_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("campaign_bids.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    terms: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
+    message: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    state: Mapped[str] = mapped_column(sa.String(12), nullable=False)
+    offered_by_user_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+    answered_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+
+
+class CampaignInvite(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """The seller asked this creator to apply; opens an INVITE_ONLY brief to them."""
+
+    __tablename__ = "campaign_invites"
+    __table_args__ = (
+        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_campaign_invites_creator"),
+    )
+
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+
+
+CAMPAIGN_TABLES = (
+    "campaigns",
+    "campaign_items",
+    "campaign_bids",
+    "campaign_counters",
+    "campaign_invites",
+)

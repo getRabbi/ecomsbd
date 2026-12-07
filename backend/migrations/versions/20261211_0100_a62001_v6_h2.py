@@ -1,9 +1,9 @@
-"""V6 H2 (campaigns, bids, direct hire): campaign briefs and their items. RLS on,
-client roles revoked, every table."""
+"""V6 H2 (campaigns, bids, direct hire): campaign briefs and their items, sealed
+bids and applications, counters, invites. RLS on, client roles revoked, every table."""
 
 from alembic import op
 import sqlalchemy as sa
-from app.db.rls import protect_tables
+from app.db.rls import party_columns, protect_tables
 from app.db.types import GUID, JSONColumn, Paisa, TZDateTime
 
 revision = "a62001"
@@ -11,7 +11,13 @@ down_revision = "a61001"
 branch_labels = None
 depends_on = None
 
-_TABLES = ["campaigns", "campaign_items"]
+_TABLES = [
+    "campaigns",
+    "campaign_items",
+    "campaign_bids",
+    "campaign_counters",
+    "campaign_invites",
+]
 
 
 def _stamps():
@@ -82,6 +88,75 @@ def upgrade():
         sa.Column("platforms", JSONColumn, nullable=False),
     )
     _indexes("campaign_items", "created_at", "tenant_id", "campaign_id")
+
+    op.create_table(
+        "campaign_bids",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        sa.Column(
+            "campaign_id",
+            GUID,
+            sa.ForeignKey("campaigns.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("item_id", GUID, nullable=False),
+        sa.Column("kind", sa.String(12), nullable=False),
+        sa.Column("format", sa.String(24), nullable=False),
+        sa.Column("platform", sa.String(24), nullable=True),
+        sa.Column("terms", JSONColumn, nullable=False),
+        sa.Column("pricing_model", sa.String(16), nullable=False),
+        sa.Column("funding_paisa", Paisa, nullable=False),
+        sa.Column("delivery_date", sa.Date(), nullable=False),
+        sa.Column("revisions", sa.Integer(), nullable=False),
+        sa.Column("pitch", sa.String(1000), nullable=False),
+        sa.Column("samples", JSONColumn, nullable=False),
+        sa.Column("state", sa.String(12), nullable=False),
+        sa.Column("edit_count", sa.Integer(), nullable=False),
+        sa.Column("agreed_at", TZDateTime(), nullable=True),
+        sa.Column("decline_reason", sa.String(300), nullable=True),
+        sa.Column("hire_id", GUID, nullable=True),
+        sa.Column("version", sa.Integer(), nullable=False),
+        sa.UniqueConstraint("item_id", "creator_tenant_id", name="uq_campaign_bids_item_creator"),
+        sa.CheckConstraint("funding_paisa >= 0", name="ck_campaign_bids_funding_not_negative"),
+    )
+    _indexes("campaign_bids", "created_at", "campaign_id", "state")
+
+    op.create_table(
+        "campaign_counters",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        sa.Column(
+            "bid_id",
+            GUID,
+            sa.ForeignKey("campaign_bids.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("terms", JSONColumn, nullable=False),
+        sa.Column("message", sa.String(500), nullable=True),
+        sa.Column("state", sa.String(12), nullable=False),
+        sa.Column("offered_by_user_id", GUID, nullable=True),
+        sa.Column("expires_at", TZDateTime(), nullable=False),
+        sa.Column("answered_at", TZDateTime(), nullable=True),
+    )
+    _indexes("campaign_counters", "created_at", "bid_id")
+
+    op.create_table(
+        "campaign_invites",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        sa.Column(
+            "campaign_id",
+            GUID,
+            sa.ForeignKey("campaigns.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("note", sa.String(300), nullable=True),
+        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_campaign_invites_creator"),
+    )
+    _indexes("campaign_invites", "created_at", "campaign_id")
     protect_tables(_TABLES)
 
 

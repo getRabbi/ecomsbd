@@ -173,6 +173,10 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "seller_shortlist_items": T.HIRE,
     "campaigns": T.HIRE,
     "campaign_items": T.HIRE,
+    # Party rows: only the seller and the one creator are told (sealed bids, H2).
+    "campaign_bids": T.HIRE,
+    "campaign_counters": T.HIRE,
+    "campaign_invites": T.HIRE,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly

@@ -1,0 +1,140 @@
+"""Who may apply or bid (V6 spec §2.5, §2.10.3–4). Deterministic, explained by codes.
+
+``eligible()`` is pure over :class:`CreatorFacts`; numbers count only when an API
+read them on a channel the creator proved. Paid work also needs the 18+
+attestation and the creator's own availability.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.campaigns.brief import Brief, Requirements
+from app.core.clock import utc_now
+from app.creator_profiles.models import PortfolioItem
+from app.creator_profiles.stats import Reading, median_views
+from app.creators.models import CreatorProfile
+from app.social.models import ChannelStatus, SocialChannel
+
+__all__ = ["REASONS", "CreatorFacts", "eligible", "facts_for", "wanted_platforms"]
+
+REASONS = (
+    "ONBOARDING",
+    "ADULT_ATTESTATION",
+    "NOT_AVAILABLE",
+    "LEVEL",
+    "NICHE",
+    "DISTRICT",
+    "LANGUAGE",
+    "FOLLOWERS",
+    "MEDIAN_VIEWS",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class CreatorFacts:
+    onboarded: bool = False
+    adult: bool = False
+    available: bool = True
+    level: int = 1
+    niches: frozenset[str] = frozenset()
+    districts: frozenset[str] = frozenset()
+    languages: frozenset[str] = frozenset()
+    #: Per platform, proven channels only.
+    followers: dict[str, int] = field(default_factory=dict)
+    median_views: dict[str, int] = field(default_factory=dict)
+
+
+def wanted_platforms(brief: Brief) -> set[str]:
+    return {p for item in brief.items for p in item.platforms}
+
+
+def _best(values: dict[str, int], platforms: set[str]) -> int:
+    return max((v for p, v in values.items() if not platforms or p in platforms), default=0)
+
+
+def eligible(facts: CreatorFacts, wants: Requirements, platforms: set[str]) -> list[str]:
+    """Reason codes why not; empty when the creator may apply."""
+    out: list[str] = []
+    if not facts.onboarded:
+        out.append("ONBOARDING")
+    if not facts.adult:
+        out.append("ADULT_ATTESTATION")
+    if not facts.available:
+        out.append("NOT_AVAILABLE")
+    if facts.level < wants.min_level:
+        out.append("LEVEL")
+    for wanted, have, code in (
+        (wants.niches, facts.niches, "NICHE"),
+        (wants.districts, facts.districts, "DISTRICT"),
+        (wants.languages, facts.languages, "LANGUAGE"),
+    ):
+        if wanted and not set(wanted) & have:
+            out.append(code)
+    if wants.min_followers and _best(facts.followers, platforms) < wants.min_followers:
+        out.append("FOLLOWERS")
+    if wants.min_median_views and _best(facts.median_views, platforms) < wants.min_median_views:
+        out.append("MEDIAN_VIEWS")
+    return out
+
+
+def _available(profile: CreatorProfile, now: datetime) -> bool:
+    if profile.availability_status == "BUSY":
+        return profile.available_from is not None and profile.available_from <= now
+    return profile.availability_status == "OPEN"
+
+
+async def facts_for(db: AsyncSession, creator_tenant_id: uuid.UUID) -> CreatorFacts:
+    """Read in the creator's own scope (or a system session)."""
+    profile = await db.scalar(
+        sa.select(CreatorProfile).where(CreatorProfile.tenant_id == creator_tenant_id)
+    )
+    if profile is None:
+        return CreatorFacts()
+    channels = (
+        await db.scalars(
+            sa.select(SocialChannel).where(
+                SocialChannel.tenant_id == creator_tenant_id,
+                SocialChannel.status == ChannelStatus.VERIFIED,
+            )
+        )
+    ).all()
+    followers: dict[str, int] = {}
+    medians: dict[str, int] = {}
+    for channel in channels:
+        followers[channel.platform] = max(
+            followers.get(channel.platform, 0), int(channel.followers or 0)
+        )
+        items = (
+            await db.scalars(
+                sa.select(PortfolioItem)
+                .where(
+                    PortfolioItem.tenant_id == creator_tenant_id,
+                    PortfolioItem.channel_row_id == channel.id,
+                    PortfolioItem.available,
+                )
+                .order_by(PortfolioItem.published_at.desc())
+                .limit(30)
+            )
+        ).all()
+        typical = median_views(
+            [Reading(i.views, i.likes, i.comments, i.source_level, i.published_at) for i in items]
+        )
+        if typical is not None:
+            medians[channel.platform] = max(medians.get(channel.platform, 0), typical)
+    return CreatorFacts(
+        onboarded=profile.onboarding_completed_at is not None,
+        adult=profile.adult_attested_at is not None,
+        available=_available(profile, utc_now()),
+        level=profile.level,
+        niches=frozenset(profile.niches or []),
+        districts=frozenset(profile.audience_districts or []),
+        languages=frozenset(profile.languages or []),
+        followers=followers,
+        median_views=medians,
+    )
