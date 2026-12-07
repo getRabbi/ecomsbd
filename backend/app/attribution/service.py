@@ -83,7 +83,7 @@ async def active_codes(db: AsyncSession, seller_tenant_id: uuid.UUID) -> dict[st
     rows = (
         (
             await db.execute(
-                sa.select(MarketPromoCode.code, MarketPromoCode.contract_id)
+                sa.select(MarketPromoCode.code, MarketContract.id)
                 .join(MarketContract, MarketContract.id == MarketPromoCode.contract_id)
                 .where(
                     MarketPromoCode.seller_tenant_id == seller_tenant_id,
@@ -205,8 +205,8 @@ class AttributionService:
                 MarketTrackingLink.seller_tenant_id == seller_tenant_id,
             )
         )
-        if link is None:
-            return None
+        if link is None or link.contract_id is None:
+            return None  # V6: a hire's own link, without a commission (hire_orders)
         contract = await self._db.get(MarketContract, link.contract_id)
         if contract is None or not self._active_at(contract, clicked_at):
             return None
@@ -337,7 +337,29 @@ class AttributionService:
         if not creator_code:
             return None
         candidates = await self.code_candidates(order.tenant_id, field_code=creator_code)
-        return await self.attach(order, candidates)
+        return await self._attach_or_hire(order, candidates, codes=[creator_code])
+
+    async def _attach_or_hire(
+        self,
+        order: Order,
+        candidates: list[Candidate],
+        *,
+        codes: list[str | None],
+        link: tuple[str, datetime] | None = None,
+    ) -> MarketOrderAttribution | None:
+        """V5 attribution, else the V6 hire whose code or link brought the order."""
+        attribution = await self.attach(order, candidates)
+        if attribution is None:
+            from app.hires.tracking import record_order
+
+            await record_order(
+                self._db,
+                self._settings,
+                order,
+                codes=[normalize_code(c) for c in codes if c],
+                link=link,
+            )
+        return attribution
 
     async def attach_from_draft(
         self, draft: Any, order: Order, *, creator_code: str | None
@@ -353,6 +375,7 @@ class AttributionService:
             text_codes=[draft.promo_code] if draft.promo_code else None,
         )
         link_code = draft.attribution_link_code
+        link: tuple[str, datetime] | None = None
         if link_code:
             identity = await self._db.get(ChatIdentity, draft.identity_id)
             clicked_at = identity.ref_at if identity is not None else None
@@ -369,9 +392,12 @@ class AttributionService:
                     clicked_at=clicked_at,
                     method=AttributionMethod.LANDING if landing else AttributionMethod.REF_LINK,
                 )
+                link = (link_code, clicked_at)
                 if candidate is not None:
                     candidates.append(candidate)
-        return await self.attach(order, candidates)
+        return await self._attach_or_hire(
+            order, candidates, codes=[field, draft.promo_code], link=link
+        )
 
     async def tag(
         self, seller_tenant_id: uuid.UUID, order_id: uuid.UUID, contract_id: uuid.UUID

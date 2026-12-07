@@ -258,15 +258,20 @@ async def on_message_created(session: AsyncSession, event: OutboxEvent) -> None:
         if to_seller
         else await _seller_name(session, thread.seller_tenant_id)
     )
-    listing = await session.get(MarketListing, thread.listing_id)
+    listing = await session.get(MarketListing, thread.listing_id) if thread.listing_id else None
+    subject = ""
+    if listing is None:
+        from app.hires.threads import subjects
+
+        subject = (await subjects(session, [thread])).get(thread.id, "")
     hour = utc_now().strftime("%Y%m%d%H")
     await _notify(
         recipient,
         kind="MARKET_MESSAGE",
         params={
             "who": who,
-            "deal": listing.title_en if listing else "",
-            "deal_bn": (listing.title_bn or listing.title_en) if listing else "",
+            "deal": listing.title_en if listing else subject,
+            "deal_bn": (listing.title_bn or listing.title_en) if listing else subject,
             "kind": message.kind,
         },
         dedupe_key=f"mkt-msg:{thread.id}:{hour}"

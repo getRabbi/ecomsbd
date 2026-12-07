@@ -170,6 +170,15 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="market",
         ),
+        NotificationKind.HIRE_UPDATE: AlertRule(
+            category=NotificationCategory.MARKET,
+            severity=Severity.ACTION,
+            # One per event and side (app.hires.notify).
+            cooldown=timedelta(days=3650),
+            audience=Permission.MARKET_VIEW,
+            worsen_min_delta=10**9,
+            route="hire",
+        ),
         NotificationKind.MARKET_MESSAGE: AlertRule(
             category=NotificationCategory.MARKET,
             severity=Severity.ACTION,

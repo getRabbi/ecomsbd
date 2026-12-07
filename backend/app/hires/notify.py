@@ -1,0 +1,172 @@
+"""Who hears about a campaign, a bid or a hire (V6 spec §2.10.10).
+
+One ``HIRE_UPDATE`` notification per event and side, written in that workspace's own
+session; the V5 dispatcher applies the market quiet hours and daily push cap.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.common.outbox import OutboxEvent
+from app.core.logging import get_logger
+from app.hire_campaigns.models import HireCampaign
+from app.hires.models import Hire
+from app.market.deal_models import Party
+from app.market.notify import _creator_name, _id, _notify, _seller_name
+from app.social.models import SocialConnection
+from app.tenants.roles import Permission
+
+__all__ = ["RECIPIENTS", "on_bid_changed", "on_campaign_changed", "on_hire_changed", "recipients"]
+
+log = get_logger(__name__)
+
+_SELLER, _CREATOR, _BOTH = (Party.SELLER,), (Party.CREATOR,), (Party.SELLER, Party.CREATOR)
+
+#: event → who is told; an empty tuple = the side that did not act.
+RECIPIENTS: dict[str, tuple[Party, ...]] = {
+    "CAMPAIGN_APPROVED": _SELLER,
+    "CAMPAIGN_REJECTED": _SELLER,
+    "BID_INVITED": _CREATOR,
+    "BID_RECEIVED": _SELLER,
+    "BID_COUNTERED": _CREATOR,
+    "BID_COUNTER_ACCEPTED": _SELLER,
+    "BID_COUNTER_DECLINED": _SELLER,
+    "BID_COUNTER_EXPIRED": _SELLER,
+    "BID_DECLINED": _CREATOR,
+    "BID_CLOSED": _CREATOR,
+    "HIRE_OFFERED": _CREATOR,
+    "HIRE_HIRED": _CREATOR,
+    "HIRE_ACCEPTED": _SELLER,
+    "HIRE_DECLINED": _SELLER,
+    "HIRE_WITHDRAWN": _CREATOR,
+    "HIRE_OFFER_EXPIRED": _BOTH,
+    "HIRE_FUNDING_EXPIRED": _BOTH,
+    "HIRE_FUNDED": _CREATOR,
+    "HIRE_CONFIRMED": _SELLER,
+    "HIRE_ADVANCE_MARKED": _CREATOR,
+    "HIRE_ADVANCE_NOT_RECEIVED": _SELLER,
+    "HIRE_RETURN_MARKED": _SELLER,
+    "HIRE_RETURN_NOT_RECEIVED": _CREATOR,
+    "HIRE_RETURN_RECEIVED": _CREATOR,
+    "HIRE_CANCELLED": (),
+    "HIRE_DRAFT_DUE": _CREATOR,
+    "HIRE_SOCIAL_EXPIRED": _CREATOR,
+}
+_PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
+
+
+def recipients(event: str, actor: str) -> tuple[Party, ...]:
+    if event == "HIRE_CONFIRMED" and actor == Party.SYSTEM:
+        return ()  # nothing to pay: the acceptance already said it
+    sides = RECIPIENTS.get(event)
+    if sides is None:
+        # Told nobody rather than retried forever; the timeline still has it.
+        log.info("hire event without a notice", extra={"hire_event": event})
+        return ()
+    if sides:
+        return sides
+    return tuple(side for side in _BOTH if side != actor)
+
+
+async def _tell(
+    session: AsyncSession,
+    event: OutboxEvent,
+    name: str,
+    *,
+    seller: uuid.UUID,
+    creator: uuid.UUID | None,
+    job: str,
+    target: dict[str, Any],
+) -> None:
+    actor = str((event.payload or {}).get("actor") or Party.SYSTEM)
+    for side in recipients(name, actor):
+        to_seller = side is Party.SELLER
+        tenant_id = seller if to_seller else creator
+        if tenant_id is None:
+            continue
+        if to_seller:
+            who = await _creator_name(session, creator) if creator else ""
+        else:
+            who = await _seller_name(session, seller)
+        await _notify(
+            tenant_id,
+            kind="HIRE_UPDATE",
+            params={"event": name, "who": who, "job": job},
+            dedupe_key=f"hire-n:{event.id}:{side}",
+            entity_type="hire",
+            entity_id=_id(target.get("hire_id") or target.get("campaign_id")),
+            target={"route": "hire_seller" if to_seller else "hire_studio", **target},
+            audience=Permission.HIRE_MANAGE if to_seller else Permission.MARKET_VIEW,
+        )
+
+
+async def on_campaign_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    payload = event.payload or {}
+    row = await session.get(HireCampaign, _id(payload.get("campaign_id")))
+    if row is not None:
+        await _tell(
+            session,
+            event,
+            f"CAMPAIGN_{payload.get('event')}",
+            seller=row.tenant_id,
+            creator=None,
+            job=row.title,
+            target={"campaign_id": str(row.id)},
+        )
+
+
+async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    payload = event.payload or {}
+    row = await session.get(HireCampaign, _id(payload.get("campaign_id")))
+    if row is not None:
+        target = {"campaign_id": str(row.id)}
+        if payload.get("bid_id"):
+            target["bid_id"] = str(payload["bid_id"])
+        await _tell(
+            session,
+            event,
+            f"BID_{payload.get('event')}",
+            seller=row.tenant_id,
+            creator=_id(payload.get("creator_tenant_id")),
+            job=row.title,
+            target=target,
+        )
+
+
+async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    payload = event.payload or {}
+    if payload.get("event") == "SOCIAL_EXPIRED":
+        await _social_expired(session, event)
+        return
+    hire = await session.get(Hire, _id(payload.get("hire_id")))
+    if hire is not None:
+        await _tell(
+            session,
+            event,
+            f"HIRE_{payload.get('event')}",
+            seller=hire.seller_tenant_id,
+            creator=hire.creator_tenant_id,
+            job=hire.title,
+            target={"hire_id": str(hire.id)},
+        )
+
+
+async def _social_expired(session: AsyncSession, event: OutboxEvent) -> None:
+    row = await session.get(SocialConnection, _id((event.payload or {}).get("connection_id")))
+    if row is None:
+        return
+    name = _PLATFORM_NAMES.get(row.platform, row.platform)
+    await _notify(
+        row.tenant_id,
+        kind="HIRE_UPDATE",
+        params={"event": "HIRE_SOCIAL_EXPIRED", "who": name, "job": ""},
+        dedupe_key=f"hire-n:{event.id}:CREATOR",
+        entity_type="social_connection",
+        entity_id=row.id,
+        target={"route": "hire_channels"},
+        audience=Permission.MARKET_VIEW,
+    )

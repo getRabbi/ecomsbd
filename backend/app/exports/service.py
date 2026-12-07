@@ -754,9 +754,9 @@ class ExportService:
             codes = dict(
                 (
                     await self._db.execute(
-                        sa.select(MarketPromoCode.contract_id, MarketPromoCode.code).where(
-                            MarketPromoCode.contract_id.in_(ids)
-                        )
+                        sa.select(MarketContract.id, MarketPromoCode.code)
+                        .join(MarketContract, MarketContract.id == MarketPromoCode.contract_id)
+                        .where(MarketContract.id.in_(ids))
                     )
                 )
                 .tuples()

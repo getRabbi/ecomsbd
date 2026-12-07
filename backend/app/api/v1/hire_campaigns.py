@@ -2,7 +2,8 @@
 
 * ``seller_router`` (SELLER, ``hire.manage``, ``hire_campaigns_enabled``): briefs
   and their lifecycle, templates.
-* ``seller_bids``: shortlist, counter, decline (WP-H2.2); the bid table is a campaign's.
+* ``seller_bids``: shortlist, counter, decline (WP-H2.2), accept → a hire (WP-H2.3);
+  the bid table is a campaign's.
 * ``creator_router`` (CREATOR): open campaigns, and the creator's own sealed bids.
 * ``admin_router``: briefs held by moderation.
 """
@@ -21,6 +22,7 @@ from app.admin.models import AdminPermission
 from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
 from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.api.v1.hire_access import hire_access
+from app.api.v1.hires import hire_view
 from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ErrorCode, ForbiddenError
@@ -37,6 +39,8 @@ from app.hire_campaigns.models import (
     HireCampaignState,
 )
 from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
+from app.hires.service import MAX_ADVANCE_BPS, HireService
+from app.hires.terms import parse_terms
 from app.market.ai import MarketAi
 from app.tenants.roles import Permission
 
@@ -295,6 +299,48 @@ async def counter(
     row = await bids.get(bid_id)
     await bids.counter(row, terms=body.terms, message=body.message, user_id=principal.user_id)
     return await _bid_view(bids, row)
+
+
+class AcceptBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: The seller's deal that pays the commission of a CPA or hybrid bid.
+    listing_id: uuid.UUID | None = None
+    #: Required when the hire would run without protected payment (§2.7).
+    accept_unprotected: bool = False
+    advance_bps: int = Field(default=MAX_ADVANCE_BPS, ge=0, le=MAX_ADVANCE_BPS)
+
+
+@seller_bids.get("/{bid_id}/quote", summary="What hiring on this bid costs")
+async def bid_quote(
+    bid_id: uuid.UUID, principal: Seller, bids: Bids, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    row = await bids.get(bid_id)
+    hires = HireService(db, settings)
+    return await hires.quote(row.seller_tenant_id, row.creator_tenant_id, parse_terms(row.terms))
+
+
+@seller_bids.post(
+    "/{bid_id}/accept", status_code=201, summary="Hire on this bid", dependencies=[CampaignsOn]
+)
+async def accept_bid(
+    bid_id: uuid.UUID,
+    body: AcceptBody,
+    principal: Seller,
+    bids: Bids,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    await bids.get(bid_id)  # party-scoped: another shop's bid is 404
+    hires = HireService(db, settings)
+    row = await hires.from_bid(
+        bid_id,
+        user_id=principal.user_id,
+        listing_id=body.listing_id,
+        accept_unprotected=body.accept_unprotected,
+        advance_bps=body.advance_bps,
+    )
+    return (await hire_view(db, hires, principal.require_tenant(), [row], detail=True))[0]
 
 
 @seller_bids.post("/{bid_id}/decline", summary="Decline a bid")

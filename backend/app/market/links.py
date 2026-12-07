@@ -23,7 +23,7 @@ import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from urllib.parse import quote, urlsplit
 
 import sqlalchemy as sa
@@ -33,8 +33,12 @@ from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import business_date, utc_now
 from app.core.config import Settings
+from app.core.errors import ConflictError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+
+if TYPE_CHECKING:
+    from app.market.deal_models import MarketLinkClick, MarketPromoCode, MarketTrackingLink
 
 __all__ = [
     "CLICK_FLOOD_PER_HOUR",
@@ -45,6 +49,8 @@ __all__ = [
     "classify_user_agent",
     "default_promo_code",
     "ip_hash",
+    "issue_link",
+    "issue_promo",
     "new_link_code",
     "normalize_link_code",
     "normalize_promo_code",
@@ -263,7 +269,7 @@ async def _destination(
     *,
     preferred: str,
     seller_tenant_id: uuid.UUID,
-    slug: str,
+    slug: str | None,
     title: str,
     code: str,
     promo: str | None,
@@ -277,7 +283,7 @@ async def _destination(
     order = [preferred, *[d for d in Destination if d != preferred]]
     for destination in order:
         if destination == Destination.FORM:
-            if await flags.is_enabled(FlagKey.MARKET_LANDING_ORDERS_ENABLED):
+            if slug and await flags.is_enabled(FlagKey.MARKET_LANDING_ORDERS_ENABLED):
                 return f"/o/{slug}?r={code}"
         elif destination == Destination.WHATSAPP:
             if seller is not None and seller.whatsapp_number_enc:
@@ -305,6 +311,63 @@ async def _destination(
     return None
 
 
+async def _record_click(
+    db: AsyncSession,
+    settings: Settings,
+    link: MarketTrackingLink,
+    *,
+    address: str,
+    user_agent: str | None,
+    referrer: str | None,
+    vid: str | None,
+) -> MarketLinkClick:
+    """One click row and the link's counters (which outlive the row)."""
+    from app.market.deal_models import MarketLinkClick, MarketTrackingLink
+
+    now = utc_now()
+    family, reason = classify_user_agent(user_agent)
+    hashed = ip_hash(settings, address, at=now)
+    if reason is None:
+        recent = int(
+            await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(MarketLinkClick)
+                .where(
+                    MarketLinkClick.link_id == link.id,
+                    MarketLinkClick.ip_hash == hashed,
+                    MarketLinkClick.clicked_at >= now - timedelta(hours=1),
+                )
+            )
+            or 0
+        )
+        if recent >= CLICK_FLOOD_PER_HOUR:
+            reason = "CLICK_FLOOD"
+    click = MarketLinkClick(
+        seller_tenant_id=link.seller_tenant_id,
+        creator_tenant_id=link.creator_tenant_id,
+        link_id=link.id,
+        clicked_at=now,
+        ip_hash=hashed,
+        ua_family=family,
+        is_bot=reason is not None,
+        bot_reason=reason,
+        referrer_host=_referrer_host(referrer),
+        vid_hash=_vid_hash(settings, vid),
+    )
+    db.add(click)
+    await db.execute(
+        sa.update(MarketTrackingLink)
+        .where(MarketTrackingLink.id == link.id)
+        .values(
+            clicks_total=MarketTrackingLink.clicks_total + 1,
+            clicks_human=MarketTrackingLink.clicks_human + (0 if reason else 1),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    await db.flush()
+    return click
+
+
 async def resolve_go(
     db: AsyncSession,
     settings: Settings,
@@ -320,7 +383,6 @@ async def resolve_go(
     from app.market.deal_models import (
         ContractStatus,
         MarketContract,
-        MarketLinkClick,
         MarketPromoCode,
         MarketTrackingLink,
     )
@@ -334,6 +396,16 @@ async def resolve_go(
     )
     if link is None:
         return GoResult("NOT_FOUND")
+    if link.contract_id is None:
+        return await _resolve_hire(
+            db,
+            settings,
+            link,
+            address=address,
+            user_agent=user_agent,
+            referrer=referrer,
+            vid=vid,
+        )
     contract = await db.get(MarketContract, link.contract_id)
     if contract is None:
         return GoResult("NOT_FOUND")
@@ -357,37 +429,6 @@ async def resolve_go(
     if not live or listing is None:
         return _fallback(handle, None)
 
-    now = utc_now()
-    family, reason = classify_user_agent(user_agent)
-    hashed = ip_hash(settings, address, at=now)
-    if reason is None:
-        recent = int(
-            await db.scalar(
-                sa.select(sa.func.count())
-                .select_from(MarketLinkClick)
-                .where(
-                    MarketLinkClick.link_id == link.id,
-                    MarketLinkClick.ip_hash == hashed,
-                    MarketLinkClick.clicked_at >= now - timedelta(hours=1),
-                )
-            )
-            or 0
-        )
-        if recent >= CLICK_FLOOD_PER_HOUR:
-            reason = "CLICK_FLOOD"
-    click = MarketLinkClick(
-        seller_tenant_id=contract.seller_tenant_id,
-        creator_tenant_id=contract.creator_tenant_id,
-        link_id=link.id,
-        clicked_at=now,
-        ip_hash=hashed,
-        ua_family=family,
-        is_bot=reason is not None,
-        bot_reason=reason,
-        referrer_host=_referrer_host(referrer),
-        vid_hash=_vid_hash(settings, vid),
-    )
-    db.add(click)
     # The contract's earlier human clicks come from the links' counters, which
     # outlive the click rows (WP-M7.1 follow-up D1): a contract whose old
     # clicks were pruned does not get a second "first click".
@@ -399,17 +440,16 @@ async def resolve_go(
         )
         or 0
     )
-    await db.execute(
-        sa.update(MarketTrackingLink)
-        .where(MarketTrackingLink.id == link.id)
-        .values(
-            clicks_total=MarketTrackingLink.clicks_total + 1,
-            clicks_human=MarketTrackingLink.clicks_human + (0 if reason else 1),
-        )
-        .execution_options(synchronize_session=False)
+    click = await _record_click(
+        db,
+        settings,
+        link,
+        address=address,
+        user_agent=user_agent,
+        referrer=referrer,
+        vid=vid,
     )
-    await db.flush()
-    if reason is None and earlier == 0:
+    if not click.is_bot and earlier == 0:
         await enqueue(
             db,
             OutboxTopic.MARKET_CONTRACT_CHANGED,
@@ -435,6 +475,123 @@ async def resolve_go(
         result = _fallback(handle, promo)
         return GoResult(result.kind, result.url, handle, promo, click.id)
     return GoResult("REDIRECT", url, handle, promo, click.id)
+
+
+async def _resolve_hire(
+    db: AsyncSession,
+    settings: Settings,
+    link: MarketTrackingLink,
+    *,
+    address: str,
+    user_agent: str | None,
+    referrer: str | None,
+    vid: str | None,
+) -> GoResult:
+    """V6: a hire's own link (no commission contract). The visitor goes where the
+    hire's deal sends them, or to the shop's WhatsApp / Messenger without a deal."""
+    from app.creators.models import CreatorProfile
+    from app.hires.models import STARTED, Hire
+    from app.market.deal_models import MarketPromoCode
+    from app.market.models import Destination, ListingStatus, MarketListing
+
+    hire = await db.get(Hire, link.hire_id) if link.hire_id else None
+    if hire is None:
+        return GoResult("NOT_FOUND")
+    handle = await db.scalar(
+        sa.select(CreatorProfile.handle).where(CreatorProfile.tenant_id == hire.creator_tenant_id)
+    )
+    if link.disabled_at is not None or hire.state not in STARTED:
+        return _fallback(handle, None)
+    promo = await db.scalar(
+        sa.select(MarketPromoCode.code).where(
+            MarketPromoCode.id == hire.promo_id, MarketPromoCode.disabled_at.is_(None)
+        )
+    )
+    click = await _record_click(
+        db, settings, link, address=address, user_agent=user_agent, referrer=referrer, vid=vid
+    )
+    listing = await db.get(MarketListing, hire.listing_id) if hire.listing_id else None
+    if listing is not None and listing.status != ListingStatus.ACTIVE:
+        listing = None
+    url = await _destination(
+        db,
+        settings,
+        preferred=listing.destination if listing else Destination.WHATSAPP,
+        seller_tenant_id=hire.seller_tenant_id,
+        slug=listing.slug if listing else None,
+        title=(listing.title_bn or listing.title_en) if listing else hire.title,
+        code=link.code,
+        promo=promo,
+    )
+    if url is None:
+        result = _fallback(handle, promo)
+        return GoResult(result.kind, result.url, handle, promo, click.id)
+    return GoResult("REDIRECT", url, handle, promo, click.id)
+
+
+async def issue_link(
+    db: AsyncSession,
+    *,
+    seller_tenant_id: uuid.UUID,
+    creator_tenant_id: uuid.UUID,
+    contract_id: uuid.UUID | None = None,
+    hire_id: uuid.UUID | None = None,
+    channel_tag: str | None = None,
+) -> MarketTrackingLink:
+    """A new link with a random code, for a contract, a hire or both."""
+    from app.market.deal_models import MarketTrackingLink
+
+    for _ in range(20):
+        code = new_link_code()
+        if not await code_taken(db, code):
+            break
+    else:  # pragma: no cover - 32^7 codes
+        raise ConflictError("Could not make a link code; try again")
+    link = MarketTrackingLink(
+        seller_tenant_id=seller_tenant_id,
+        creator_tenant_id=creator_tenant_id,
+        contract_id=contract_id,
+        hire_id=hire_id,
+        code=code,
+        channel_tag=channel_tag,
+    )
+    db.add(link)
+    await db.flush()
+    return link
+
+
+async def issue_promo(
+    db: AsyncSession,
+    *,
+    seller_tenant_id: uuid.UUID,
+    creator_tenant_id: uuid.UUID,
+    handle: str | None,
+    contract_id: uuid.UUID | None = None,
+    hire_id: uuid.UUID | None = None,
+) -> MarketPromoCode:
+    """A new promo code from the creator's handle, unique in the shop."""
+    from app.market.deal_models import MarketPromoCode
+
+    base = default_promo_code(handle)
+    code = base
+    for attempt in range(30):
+        if not await promo_taken(db, seller_tenant_id, code):
+            break
+        code = (
+            f"{base[:10]}{secrets.randbelow(90) + 10}"
+            if attempt < 20
+            else f"{base[:8]}{secrets.randbelow(9000) + 1000}"
+        )
+    promo = MarketPromoCode(
+        seller_tenant_id=seller_tenant_id,
+        creator_tenant_id=creator_tenant_id,
+        contract_id=contract_id,
+        hire_id=hire_id,
+        code=code,
+    )
+    db.add(promo)
+    await db.flush()
+    return promo
 
 
 async def code_taken(db: AsyncSession, code: str) -> bool:

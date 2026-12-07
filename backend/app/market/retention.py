@@ -286,11 +286,37 @@ async def _top_up_counters(db: Any, run: _Run, rows: list[Any], oldest_daily: da
     await db.flush()
 
 
+async def _hire_clicks(run: _Run, cutoff: datetime) -> None:
+    """V6: clicks on a hire's own link. The link's counters keep the totals (CPC
+    settles on them) and no deal counter is built from these, so the rows just go."""
+    from app.db.session import system_session
+    from app.market.deal_models import MarketLinkClick, MarketTrackingLink
+
+    old = (
+        sa.select(MarketLinkClick.id)
+        .join(MarketTrackingLink, MarketTrackingLink.id == MarketLinkClick.link_id)
+        .where(MarketTrackingLink.contract_id.is_(None), MarketLinkClick.clicked_at < cutoff)
+    )
+    while not run.exhausted():
+        async with system_session("retention: hire clicks") as db:
+            if run.dry_run:
+                count = await db.scalar(sa.select(sa.func.count()).select_from(old.subquery()))
+                run.report["clicks"] += int(count or 0)
+                return
+            ids = [*(await db.scalars(old.limit(run.batch))).all()]
+            if ids:
+                await db.execute(sa.delete(MarketLinkClick).where(MarketLinkClick.id.in_(ids)))
+        run.report["clicks"] += len(ids)
+        if len(ids) < run.batch:
+            return
+
+
 async def _clicks(run: _Run, now: datetime) -> None:
     from app.db.session import system_session
     from app.market.deal_models import MarketContract, MarketLinkClick, MarketTrackingLink
 
     cutoff = now - timedelta(days=run.settings.market_retention_click_days)
+    await _hire_clicks(run, cutoff)
     oldest_daily = business_date(at=now) - timedelta(
         days=run.settings.market_retention_counter_days
     )

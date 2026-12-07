@@ -43,6 +43,8 @@ from app.core.clock import utc_now
 from app.core.errors import NotFoundError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.hires.models import Hire
+from app.hires.tracking import hire_codes
 from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
 from app.market.terms import TermsV1
@@ -460,7 +462,30 @@ async def list_codes(
                 "customer_discount_bps": terms.customer_discount_bps if terms else 0,
             }
         )
+    # V6: codes of paid hires without a commission contract (no shopper discount).
+    hires = await hire_codes(db, principal.require_tenant())
+    for code in sorted(c for c in hires if c.startswith(needle) and c not in codes):
+        if len(items) >= 20:
+            break
+        items.append(await _hire_code(db, code, hires[code]))
     return {"items": items}
+
+
+async def _hire_code(db: DbSession, code: str, hire_id: uuid.UUID) -> dict[str, Any]:
+    with allow_cross_tenant("composer: the creator behind a hire's code"):
+        profile = await db.scalar(
+            sa.select(CreatorProfile)
+            .join(Hire, Hire.creator_tenant_id == CreatorProfile.tenant_id)
+            .where(Hire.id == hire_id)
+        )
+    return {
+        "code": code,
+        "contract_id": None,
+        "hire_id": hire_id,
+        "creator_name": profile.display_name if profile else "",
+        "creator_handle": profile.handle if profile else None,
+        "customer_discount_bps": 0,
+    }
 
 
 class CodeItem(BaseModel):
@@ -485,6 +510,10 @@ async def check_code(payload: CodeCheck, principal: Tagger, db: DbSession) -> di
     code = normalize_code(payload.code)
     contract_id = codes.get(code)
     if contract_id is None:
+        hires = await hire_codes(db, principal.require_tenant())
+        if code in hires:
+            found = await _hire_code(db, code, hires[code])
+            return {"valid": True, **found, "discount_paisa": 0}
         return {"valid": False, "code": code}
     contract = await db.get(MarketContract, contract_id)
     if contract is None:

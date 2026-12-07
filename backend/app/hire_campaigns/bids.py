@@ -45,9 +45,12 @@ from app.hire_campaigns.models import (
     Visibility,
 )
 from app.hire_campaigns.service import accepting
+from app.hires.access import creator_problem
+from app.hires.events import bid_event, invite_event
 from app.hires.formats import CPM_MODELS
 from app.hires.terms import AnyTerms, funding_paisa, pricing_models
 from app.market.contracts import ContractService
+from app.market.deal_models import Party
 from app.market.masking import mask_contacts
 
 __all__ = ["BID_CAPS", "BidService", "bid_band"]
@@ -163,6 +166,7 @@ class BidService:
             raise ConflictError(
                 "You already have a bid here", details={"reason": "bid_exists"}
             ) from exc
+        await bid_event(self.db, row, "RECEIVED", Party.CREATOR)
         return row
 
     async def _cap(self, creator_tenant_id: uuid.UUID) -> None:
@@ -321,6 +325,8 @@ class BidService:
             bid.version += 1
         bid.state = BidState.SHORTLISTED
         await self.db.flush()
+        event = "COUNTER_ACCEPTED" if accept else "COUNTER_DECLINED"
+        await bid_event(self.db, bid, event, Party.CREATOR)
         return bid
 
     # ---------------------------------------------------------- shared ---
@@ -406,6 +412,7 @@ class BidService:
         bid.state = BidState.COUNTERED
         bid.agreed_at = None
         await self.db.flush()
+        await bid_event(self.db, bid, "COUNTERED", Party.SELLER)
         return row
 
     async def decline(self, bid: HireCampaignBid, reason: str | None) -> HireCampaignBid:
@@ -415,6 +422,7 @@ class BidService:
         bid.state = BidState.DECLINED
         bid.decline_reason = mask_contacts(reason).text[:300] if reason else None
         await self.db.flush()
+        await bid_event(self.db, bid, "DECLINED", Party.SELLER)
         return bid
 
     async def invite(
@@ -462,7 +470,6 @@ class BidService:
         except AppError:
             return "self_deal"
         with allow_cross_tenant("campaign invite: the creator's invites today"):
-            facts = await facts_for(self.db, creator)
             today: datetime = utc_now() - timedelta(hours=24)
             received = await self.db.scalar(
                 sa.select(sa.func.count())
@@ -472,10 +479,10 @@ class BidService:
                     HireCampaignInvite.created_at >= today,
                 )
             )
-        if not facts.available:
-            return "not_available"
-        if not facts.adult:
-            return "not_ready"  # no 18+ attestation yet: commission deals only (§2.10.4)
+        problem = await creator_problem(self.db, creator)
+        if problem is not None:
+            # No 18+ attestation yet: commission deals only (§2.10.4).
+            return "not_ready" if problem == "adult_attestation" else problem
         if int(received or 0) >= self.settings.market_invites_per_creator_daily:
             return "creator_invite_cap"
         self.db.add(
@@ -486,6 +493,7 @@ class BidService:
                 note=note,
             )
         )
+        await invite_event(self.db, campaign, creator)
         return None
 
     # ----------------------------------------------------------- feed ----

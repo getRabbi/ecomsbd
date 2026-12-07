@@ -5,6 +5,9 @@ is funded. Publishing checks the brief, the plan's ``hire_active_campaigns`` and
 moderation (V5 rules: prohibited category or words, the optional classifier can
 only hold back); a held brief waits in ``PENDING_REVIEW`` for support. A published
 brief is fixed: creators price what they read. Only ``apply_until`` may move, later.
+
+Hiring does not stop the intake: an OPEN campaign keeps taking bids until
+``apply_until`` and is RUNNING (a hire is under way) or REVIEWING after it.
 """
 
 from __future__ import annotations
@@ -24,16 +27,24 @@ from app.entitlements.service import EntitlementService
 from app.hire_campaigns.brief import Brief, brief_text, problems
 from app.hire_campaigns.models import (
     ACTIVE_STATES,
+    OPEN_BIDS,
+    BidState,
+    CounterState,
     HireCampaign,
+    HireCampaignBid,
+    HireCampaignCounter,
     HireCampaignItem,
     HireCampaignState,
 )
+from app.hires.events import bid_event, campaign_event
+from app.hires.models import STARTED, Hire, HireState
 from app.market.ai import MarketAi
+from app.market.deal_models import Party
 from app.market.models import MarketListing
 from app.market.taxonomy import get_taxonomy
 from app.products.models import Product
 
-__all__ = ["HireCampaignService", "accepting", "creator_view"]
+__all__ = ["HireCampaignService", "accepting", "campaigns_due", "creator_view", "sync_phase"]
 
 S = HireCampaignState
 
@@ -226,24 +237,141 @@ class HireCampaignService:
         row.state = S.OPEN if approve else S.REJECTED
         row.published_at = utc_now() if approve else None
         await self.db.flush()
+        await campaign_event(self.db, row, "APPROVED" if approve else "REJECTED")
         return row
 
     async def close(self, row: HireCampaign) -> HireCampaign:
         """Stop taking applications; hires already made go on."""
         if row.state not in (S.OPEN, S.REVIEWING, S.RUNNING):
             raise _state_error(row)
-        row.state = S.CLOSED
-        row.closed_at = utc_now()
-        await self.db.flush()
+        await _close(self.db, row, S.CLOSED)
         return row
 
     async def cancel(self, row: HireCampaign) -> HireCampaign:
-        if row.state in (S.CLOSED, S.CANCELLED, S.RUNNING):
+        """Only while no hire is funded (§2.5); unpaid offers go with the campaign."""
+        from app.hires.service import HireService
+
+        if row.state in (S.CLOSED, S.CANCELLED):
             raise _state_error(row)
-        row.state = S.CANCELLED
-        row.closed_at = utc_now()
-        await self.db.flush()
+        if await self.db.scalar(
+            sa.select(Hire.id).where(Hire.campaign_id == row.id, Hire.state.in_(STARTED)).limit(1)
+        ):
+            raise ConflictError(
+                "A hire is already paid for; close the campaign instead",
+                code=ErrorCode.HIRE_INVALID_STATE,
+                details={"state": row.state, "reason": "hire_funded"},
+                message_bn="একটি হায়ারের টাকা দেওয়া হয়ে গেছে; ক্যাম্পেইনটি বন্ধ করুন",
+            )
+        await _close(self.db, row, S.CANCELLED)
+        await HireService(self.db, self.settings).cancel_unfunded(row.id)
         return row
+
+
+async def _close(db: AsyncSession, row: HireCampaign, state: HireCampaignState) -> None:
+    row.state = state
+    row.closed_at = utc_now()
+    await expire_bids(db, row)
+    await db.flush()
+
+
+async def expire_bids(db: AsyncSession, row: HireCampaign) -> int:
+    """Nobody can be hired from this campaign any more: open bids end, so they stop
+    counting against the creators' caps, and each bidder is told."""
+    bids = (
+        await db.scalars(
+            sa.select(HireCampaignBid).where(
+                HireCampaignBid.campaign_id == row.id, HireCampaignBid.state.in_(OPEN_BIDS)
+            )
+        )
+    ).all()
+    if bids:
+        await db.execute(
+            sa.update(HireCampaignCounter)
+            .where(
+                HireCampaignCounter.bid_id.in_([b.id for b in bids]),
+                HireCampaignCounter.state == CounterState.OPEN,
+            )
+            .values(state=CounterState.SUPERSEDED, answered_at=utc_now())
+            .execution_options(synchronize_session=False)
+        )
+    for bid in bids:
+        bid.state = BidState.EXPIRED
+        await bid_event(db, bid, "CLOSED", Party.SYSTEM)
+    await db.flush()
+    return len(bids)
+
+
+async def sync_phase(db: AsyncSession, row: HireCampaign, now: datetime | None = None) -> None:
+    """After a hire started or ended, or ``apply_until`` passed: RUNNING while a hire
+    is under way, else REVIEWING. An open intake is left alone."""
+    if row.state not in (S.OPEN, S.REVIEWING, S.RUNNING) or accepting(row, now):
+        return
+    hired = await db.scalar(
+        sa.select(Hire.id).where(Hire.campaign_id == row.id, Hire.state.in_(STARTED)).limit(1)
+    )
+    row.state = S.RUNNING if hired else S.REVIEWING
+    await db.flush()
+
+
+async def campaigns_due(db: AsyncSession, now: datetime | None = None) -> dict[str, int]:
+    """Part of ``hires_sla`` (system session): the end of the intake, unanswered
+    counters, and bids nobody can be hired on because the draft date has passed."""
+    now = now or utc_now()
+    counts = {"intake_ended": 0, "counters_expired": 0, "bids_expired": 0}
+    ended = await db.scalars(
+        sa.select(HireCampaign)
+        .where(HireCampaign.state == S.OPEN, HireCampaign.apply_until <= now)
+        .limit(500)
+    )
+    for row in ended.all():
+        await sync_phase(db, row, now)
+        counts["intake_ended"] += 1
+    counters = await db.execute(
+        sa.select(HireCampaignCounter, HireCampaignBid)
+        .join(HireCampaignBid, HireCampaignBid.id == HireCampaignCounter.bid_id)
+        .where(
+            HireCampaignCounter.state == CounterState.OPEN, HireCampaignCounter.expires_at <= now
+        )
+        .limit(500)
+    )
+    for counter, bid in counters.tuples().all():
+        counter.state = CounterState.EXPIRED
+        if bid.state == BidState.COUNTERED:
+            bid.state = BidState.SHORTLISTED
+            await bid_event(db, bid, "COUNTER_EXPIRED", Party.SYSTEM)
+        counts["counters_expired"] += 1
+    reviewing = await db.scalars(
+        sa.select(HireCampaign)
+        .where(
+            HireCampaign.state.in_((S.REVIEWING, S.RUNNING)),
+            sa.or_(
+                HireCampaign.state == S.REVIEWING,
+                sa.exists().where(
+                    HireCampaignBid.campaign_id == HireCampaign.id,
+                    HireCampaignBid.state.in_(OPEN_BIDS),
+                ),
+            ),
+        )
+        .order_by(HireCampaign.apply_until)
+        .limit(500)
+    )
+    for row in reviewing.all():
+        if Brief.model_validate(row.brief).timeline.draft_due > now:
+            continue
+        counts["bids_expired"] += await expire_bids(db, row)
+        unpaid = await db.scalar(
+            sa.select(Hire.id)
+            .where(
+                Hire.campaign_id == row.id,
+                Hire.state.in_((HireState.OFFERED, HireState.ACCEPTED)),
+            )
+            .limit(1)
+        )
+        if row.state == S.REVIEWING and unpaid is None:
+            row.state = S.CLOSED
+            row.closed_at = now
+    await db.flush()
+    return counts
 
 
 def creator_view(row: HireCampaign) -> dict[str, Any]:

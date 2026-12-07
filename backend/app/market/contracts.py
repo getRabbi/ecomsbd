@@ -71,9 +71,8 @@ from app.market.deal_models import (
 )
 from app.market.links import (
     MAX_LINKS_PER_CONTRACT,
-    code_taken,
-    default_promo_code,
-    new_link_code,
+    issue_link,
+    issue_promo,
     normalize_promo_code,
     promo_code_problem,
     promo_taken,
@@ -476,45 +475,22 @@ class ContractService:
     async def _issue_link(
         self, contract: MarketContract, *, channel_tag: str | None = None
     ) -> MarketTrackingLink:
-        for _ in range(20):
-            code = new_link_code()
-            if not await code_taken(self._db, code):
-                break
-        else:  # pragma: no cover - 32^7 codes
-            raise ConflictError("Could not make a link code; try again")
-        link = MarketTrackingLink(
+        return await issue_link(
+            self._db,
             seller_tenant_id=contract.seller_tenant_id,
             creator_tenant_id=contract.creator_tenant_id,
             contract_id=contract.id,
-            code=code,
             channel_tag=channel_tag,
         )
-        self._db.add(link)
-        await self._db.flush()
-        return link
 
     async def _issue_promo(self, contract: MarketContract, handle: str | None) -> MarketPromoCode:
-        import secrets
-
-        base = default_promo_code(handle)
-        code = base
-        for attempt in range(30):
-            if not await promo_taken(self._db, contract.seller_tenant_id, code):
-                break
-            code = (
-                f"{base[:10]}{secrets.randbelow(90) + 10}"
-                if attempt < 20
-                else f"{base[:8]}{secrets.randbelow(9000) + 1000}"
-            )
-        promo = MarketPromoCode(
+        return await issue_promo(
+            self._db,
             seller_tenant_id=contract.seller_tenant_id,
             creator_tenant_id=contract.creator_tenant_id,
+            handle=handle,
             contract_id=contract.id,
-            code=code,
         )
-        self._db.add(promo)
-        await self._db.flush()
-        return promo
 
     # -------------------------------------------------------- creator: take ---
 

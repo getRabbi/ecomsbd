@@ -297,7 +297,7 @@ class SponsorshipService:
             )
         seller = thread.seller_tenant_id
         await self._escrow().require_enabled(seller)
-        listing = await self._contracts.listing(thread.listing_id)
+        listing = await self._contracts.listing(threads.deal_id(thread))
         if await self._open_contract(thread) is None:
             await self._contracts.require_open(listing)
         fee = self._fee(fee_paisa, self._settings.market_min_commission_paisa)

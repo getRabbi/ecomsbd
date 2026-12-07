@@ -27,15 +27,19 @@ __all__ = ["hire_access", "social_errors"]
 
 
 def hire_access(
-    seller: Permission, creator: Permission = Permission.MARKET_MANAGE
+    seller: Permission | tuple[Permission, ...],
+    creator: Permission = Permission.MARKET_MANAGE,
 ) -> Callable[..., Coroutine[Any, Any, Principal]]:
+    """``seller`` may name several permissions: any one of them lets a shop in."""
+    wanted = seller if isinstance(seller, tuple) else (seller,)
+
     async def _dependency(
         principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
     ) -> Principal:
         is_creator = principal.tenant_kind == str(TenantKind.CREATOR)
-        needed = creator if is_creator else seller
-        if not principal.can(needed):
-            raise ForbiddenError(f"Your role does not allow {needed}")
+        needed = (creator,) if is_creator else wanted
+        if not any(principal.can(p) for p in needed):
+            raise ForbiddenError(f"Your role does not allow {needed[0]}")
         flags = FeatureFlagService(db)
         if not is_creator and not await flags.is_enabled(
             FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id

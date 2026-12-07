@@ -171,6 +171,8 @@ class CounterState(StrEnum):
     DECLINED = "DECLINED"
     #: Replaced by a newer counter, a withdrawal or a decline.
     SUPERSEDED = "SUPERSEDED"
+    #: Nobody answered in ``HIRE_ACCEPT_HOURS``.
+    EXPIRED = "EXPIRED"
 
 
 class HireCampaignCounter(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
