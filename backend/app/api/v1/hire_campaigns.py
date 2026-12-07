@@ -39,6 +39,7 @@ from app.hire_campaigns.models import (
     HireCampaignState,
 )
 from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
+from app.hires.formats import get_formats
 from app.hires.service import MAX_ADVANCE_BPS, HireService
 from app.hires.terms import parse_terms
 from app.market.ai import MarketAi
@@ -106,6 +107,12 @@ def _item(row: HireCampaignItem) -> dict[str, Any]:
 @seller_router.get("/templates", summary="Starting briefs", dependencies=[CampaignsOn])
 async def list_templates(principal: Seller) -> dict[str, Any]:
     return {"items": templates()}
+
+
+@seller_router.get("/formats", summary="The placement formats", dependencies=[CampaignsOn])
+async def list_formats(principal: Seller) -> dict[str, Any]:
+    """The catalogue the brief wizard offers (the creator's copy is ``/v1/hire-formats``)."""
+    return {"items": [f.as_dict() for f in get_formats().formats]}
 
 
 @seller_router.get("", summary="My campaigns", dependencies=[CampaignsOn])

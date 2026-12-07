@@ -114,6 +114,18 @@ async def _notices(tenant_id: uuid.UUID) -> list[str]:
         return [row.payload["params"]["event"] for row in rows.all()]
 
 
+async def _target(tenant_id: uuid.UUID, event: str) -> dict[str, Any]:
+    async with system_session("test: notice target") as db:
+        rows = await db.scalars(
+            sa.select(Notification).where(
+                Notification.tenant_id == tenant_id,
+                Notification.kind == str(NotificationKind.HIRE_UPDATE),
+            )
+        )
+        found = [r.payload["target"] for r in rows.all() if r.payload["params"]["event"] == event]
+    return found[0]
+
+
 def test_states_notices_and_tables() -> None:
     assert set(TRANSITIONS) == set(HireState)
     assert set(RECIPIENTS) == set(hire_templates.EN) == set(hire_templates.BN)
@@ -189,6 +201,13 @@ async def test_a_bid_becomes_a_funded_hire_and_a_cancel_returns_everything(
     await _deliver(shop)
     assert {"HIRE_HIRED", "HIRE_FUNDED"} <= set(await _notices(_id(creator)))
     assert "HIRE_CANCELLED" in await _notices(_id(shop))
+    assert await _target(_id(creator), "HIRE_FUNDED") == {"route": "hire_studio", "id": hire["id"]}
+    assert await _target(_id(shop), "BID_RECEIVED") == {
+        "route": "hire_campaign",
+        "id": campaign["id"],
+    }
+    formats = await client.get("/v1/hire/campaigns/formats", headers=shop_h)
+    assert {"SHORT_VIDEO", "UGC_ASSET"} <= {f["code"] for f in formats.json()["items"]}
 
 
 async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advance(

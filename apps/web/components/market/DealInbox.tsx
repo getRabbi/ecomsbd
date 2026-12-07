@@ -39,7 +39,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
         {threads.data && items.length === 0 ? <EmptyState title={t('deal.inbox.empty')} /> : null}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {items.map((thread) => {
-            const title = (locale === 'bn' ? thread.listing.title_bn : null) ?? thread.listing.title_en ?? '';
+            const title = (locale === 'bn' ? thread.listing.title_bn : null) ?? thread.listing.title_en ?? thread.subject ?? '';
             const who = thread.counterpart.handle ? `@${thread.counterpart.handle}` : thread.counterpart.name ?? '';
             return (
               <li key={thread.id}>
@@ -132,7 +132,9 @@ function Thread({ threadId, onRead }: { threadId: string; onRead: () => void }) 
   }
 
   const data = page.data;
-  const title = data ? ((locale === 'bn' ? data.thread.listing.title_bn : null) ?? data.thread.listing.title_en ?? '') : '';
+  const title = data
+    ? ((locale === 'bn' ? data.thread.listing.title_bn : null) ?? data.thread.listing.title_en ?? data.thread.subject ?? '')
+    : '';
   return (
     <Card title={title} hint={data?.thread.counterpart.name ?? undefined}>
       {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}

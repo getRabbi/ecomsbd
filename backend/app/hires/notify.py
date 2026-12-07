@@ -7,7 +7,6 @@ session; the V5 dispatcher applies the market quiet hours and daily push cap.
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,6 +71,13 @@ def recipients(event: str, actor: str) -> tuple[Party, ...]:
     return tuple(side for side in _BOTH if side != actor)
 
 
+#: Where a notice opens, per record and side (the clients map each route to a screen).
+_ROUTES = {
+    "hire": ("hire_seller", "hire_studio"),
+    "campaign": ("hire_campaign", "hire_opportunity"),
+}
+
+
 async def _tell(
     session: AsyncSession,
     event: OutboxEvent,
@@ -80,9 +86,10 @@ async def _tell(
     seller: uuid.UUID,
     creator: uuid.UUID | None,
     job: str,
-    target: dict[str, Any],
+    record: tuple[str, uuid.UUID],
 ) -> None:
     actor = str((event.payload or {}).get("actor") or Party.SYSTEM)
+    kind, record_id = record
     for side in recipients(name, actor):
         to_seller = side is Party.SELLER
         tenant_id = seller if to_seller else creator
@@ -97,9 +104,9 @@ async def _tell(
             kind="HIRE_UPDATE",
             params={"event": name, "who": who, "job": job},
             dedupe_key=f"hire-n:{event.id}:{side}",
-            entity_type="hire",
-            entity_id=_id(target.get("hire_id") or target.get("campaign_id")),
-            target={"route": "hire_seller" if to_seller else "hire_studio", **target},
+            entity_type="hire" if kind == "hire" else "hire_campaign",
+            entity_id=record_id,
+            target={"route": _ROUTES[kind][0 if to_seller else 1], "id": str(record_id)},
             audience=Permission.HIRE_MANAGE if to_seller else Permission.MARKET_VIEW,
         )
 
@@ -115,7 +122,7 @@ async def on_campaign_changed(session: AsyncSession, event: OutboxEvent) -> None
             seller=row.tenant_id,
             creator=None,
             job=row.title,
-            target={"campaign_id": str(row.id)},
+            record=("campaign", row.id),
         )
 
 
@@ -123,9 +130,6 @@ async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
     payload = event.payload or {}
     row = await session.get(HireCampaign, _id(payload.get("campaign_id")))
     if row is not None:
-        target = {"campaign_id": str(row.id)}
-        if payload.get("bid_id"):
-            target["bid_id"] = str(payload["bid_id"])
         await _tell(
             session,
             event,
@@ -133,7 +137,7 @@ async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
             seller=row.tenant_id,
             creator=_id(payload.get("creator_tenant_id")),
             job=row.title,
-            target=target,
+            record=("campaign", row.id),
         )
 
 
@@ -151,7 +155,7 @@ async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
             seller=hire.seller_tenant_id,
             creator=hire.creator_tenant_id,
             job=hire.title,
-            target={"hire_id": str(hire.id)},
+            record=("hire", hire.id),
         )
 
 

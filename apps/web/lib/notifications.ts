@@ -87,6 +87,13 @@ const WEB_ROUTES: Record<string, string> = {
   market_studio_inbox: '/studio/inbox',
   // V5 WP-M6.1: a level up → the Studio's level page.
   market_studio_level: '/studio/level',
+  // V6 WP-H2.3: hires and campaigns, per side; a social connection that ran out.
+  hire: '/creators/hires',
+  hire_seller: '/creators/hires',
+  hire_studio: '/studio/hires',
+  hire_campaign: '/creators/campaigns',
+  hire_opportunity: '/studio/opportunities',
+  hire_channels: '/studio/channels',
 };
 
 /** Targets whose id opens one record rather than the list. */
@@ -95,6 +102,10 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
   product: (id) => `/products?product=${encodeURIComponent(id)}`,
   customer: (id) => `/customers/${encodeURIComponent(id)}`,
   purchase_order: (id) => `/procurement/${encodeURIComponent(id)}`,
+  hire_seller: (id) => `/creators/hires/${encodeURIComponent(id)}`,
+  hire_studio: (id) => `/studio/hires/${encodeURIComponent(id)}`,
+  hire_campaign: (id) => `/creators/campaigns/${encodeURIComponent(id)}`,
+  hire_opportunity: (id) => `/studio/opportunities/${encodeURIComponent(id)}`,
 };
 
 export function hrefFor(notification: Pick<AppNotification, 'payload'>): string | null {

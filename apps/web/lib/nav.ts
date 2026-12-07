@@ -112,6 +112,8 @@ export const STUDIO_NAV: NavGroup[] = [
 export const STUDIO_HIRE_NAV: NavGroup = {
   labelKey: 'nav.studioHire',
   items: [
+    { href: '/studio/opportunities', labelKey: 'nav.studioOpportunities', icon: 'campaigns', permission: 'market.view' },
+    { href: '/studio/hires', labelKey: 'nav.studioHires', icon: 'document', permission: 'market.view' },
     { href: '/studio/channels', labelKey: 'nav.studioChannels', icon: 'insights', permission: 'market.view' },
     { href: '/studio/rate-card', labelKey: 'nav.studioRateCard', icon: 'money', permission: 'market.view' },
   ],
