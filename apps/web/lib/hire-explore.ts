@@ -1,0 +1,189 @@
+import type { ChannelProfile, ChannelStat, RatePackage } from './channel';
+
+/** V6 WP-H1.4: seller Explore, shortlists and compare (spec §3.2). Mirrors `/v1/creators/explore`. */
+
+export interface ExploreCard {
+  handle: string;
+  display_name: string;
+  avatar_urls: string[];
+  niches: string[];
+  level: number;
+  rating: string | null;
+  delivered_band: string | null;
+  stats: ChannelStat[];
+  rate_from_paisa: number | null;
+  availability: NonNullable<ChannelProfile['availability']>;
+  reasons: string[];
+}
+
+export interface ExplorePage {
+  items: ExploreCard[];
+  total: number;
+  next_offset: number | null;
+  advanced_filters: boolean;
+}
+
+export interface CompareCard extends ExploreCard {
+  packages: RatePackage[];
+}
+
+export interface Shortlist {
+  id: string;
+  name: string;
+  items: { id: string; note: string | null; creator: ExploreCard | null }[];
+}
+
+export const EXPLORE_SORTS = ['recommended', 'best_value', 'most_views', 'top_rated', 'new'] as const;
+export const EXPLORE_REASONS = ['NICHE_MATCH', 'VERIFIED_CHANNEL', 'TOP_RATED', 'OPEN_FOR_WORK'] as const;
+/** Filters of the advanced set (STARTER and up): the API refuses them on FREE. */
+export const ADVANCED_FIELDS = ['min_followers', 'min_median_views', 'max_price', 'format'] as const;
+export const MAX_COMPARE = 4;
+
+export interface ExploreFilters {
+  q: string;
+  platform: string;
+  niche: string;
+  verified: boolean;
+  available: boolean;
+  min_followers: string;
+  min_median_views: string;
+  /** Taka in the form, paisa in the query. */
+  max_price: string;
+  format: string;
+  sort: string;
+}
+
+export const NO_FILTERS: ExploreFilters = {
+  q: '', platform: '', niche: '', verified: false, available: false, min_followers: '', min_median_views: '',
+  max_price: '', format: '', sort: 'recommended',
+};
+
+/** The query for `/creators/explore`; blank and invalid values are left out. */
+export function exploreQuery(filters: ExploreFilters, offset = 0): string {
+  const query = new URLSearchParams();
+  for (const key of ['q', 'platform', 'niche', 'format'] as const) {
+    const value = filters[key].trim();
+    if (value) query.set(key, value);
+  }
+  if (filters.verified) query.set('verified', 'true');
+  if (filters.available) query.set('available', 'true');
+  for (const key of ['min_followers', 'min_median_views'] as const) {
+    if (/^\d{1,10}$/.test(filters[key].trim())) query.set(key, filters[key].trim());
+  }
+  if (/^\d{1,8}$/.test(filters.max_price.trim())) {
+    query.set('max_price_paisa', String(Number(filters.max_price.trim()) * 100));
+  }
+  query.set('sort', filters.sort);
+  if (offset) query.set('offset', String(offset));
+  return query.toString();
+}
+
+/** Tick or untick a creator for the comparison; a fifth one is not added. */
+export function toggleCompare(chosen: string[], handle: string): string[] {
+  if (chosen.includes(handle)) return chosen.filter((h) => h !== handle);
+  return chosen.length >= MAX_COMPARE ? chosen : [...chosen, handle];
+}
+
+/** The stat a card leads with: proven channels first, then the most typical views. */
+export function leadStat(stats: ChannelStat[]): ChannelStat | null {
+  const rank = (s: ChannelStat) => (s.source === 'L1' || s.source === 'L2' ? 1 : 0);
+  return (
+    [...stats].sort(
+      (a, b) => rank(b) - rank(a) || (b.median_views ?? -1) - (a.median_views ?? -1) || (b.followers ?? 0) - (a.followers ?? 0),
+    )[0] ?? null
+  );
+}
+
+export const exploreEn = {
+  'hire.ex.title': 'Explore creators',
+  'hire.ex.subtitle': 'Compare verified views and prices, then hire directly.',
+  'hire.ex.link': 'Explore creators to hire',
+  'hire.ex.search': 'Name, handle or style',
+  'hire.ex.any': 'Any',
+  'hire.ex.niche': 'Niche',
+  'hire.ex.sort': 'Sort',
+  'hire.ex.sort.recommended': 'Recommended for your products',
+  'hire.ex.sort.best_value': 'Most views per ৳',
+  'hire.ex.sort.most_views': 'Most views',
+  'hire.ex.sort.top_rated': 'Top rated',
+  'hire.ex.sort.new': 'New',
+  'hire.ex.verified': 'Verified channel only',
+  'hire.ex.available': 'Open for work now',
+  'hire.ex.minFollowers': 'Followers at least',
+  'hire.ex.minViews': 'Typical views at least',
+  'hire.ex.maxPrice': 'Price at most (৳)',
+  'hire.ex.upgrade': 'More filters come with the Starter plan.',
+  'hire.ex.empty': 'No creator matches. Remove a filter.',
+  'hire.ex.found': '{n} creators',
+  'hire.ex.more': 'Next page',
+  'hire.ex.first': 'First page',
+  'hire.ex.profile': 'Open profile',
+  'hire.ex.save': 'Save',
+  'hire.ex.saved': 'Saved',
+  'hire.ex.compare': 'Compare',
+  'hire.ex.comparing': 'Compare side by side',
+  'hire.ex.close': 'Close',
+  'hire.ex.lists': 'Shortlists',
+  'hire.ex.newList': 'New shortlist',
+  'hire.ex.create': 'Create',
+  'hire.ex.delete': 'Delete list',
+  'hire.ex.remove': 'Remove',
+  'hire.ex.gone': 'This creator is no longer listed.',
+  'hire.ex.saveTo': 'Save to',
+  'hire.ex.price': 'Price from',
+  'hire.ex.views': 'Typical views',
+  'hire.ex.followers': 'Followers',
+  'hire.ex.rating': 'Rating',
+  'hire.ex.packages': 'Packages',
+  'hire.ex.reason.NICHE_MATCH': 'Matches your products',
+  'hire.ex.reason.VERIFIED_CHANNEL': 'Verified channel',
+  'hire.ex.reason.TOP_RATED': 'Top rated',
+  'hire.ex.reason.OPEN_FOR_WORK': 'Open for work',
+};
+
+export const exploreBn: typeof exploreEn = {
+  'hire.ex.title': 'ক্রিয়েটর খুঁজুন',
+  'hire.ex.subtitle': 'যাচাই করা ভিউ ও দাম মিলিয়ে দেখুন, তারপর সরাসরি হায়ার করুন।',
+  'hire.ex.link': 'হায়ার করার জন্য ক্রিয়েটর খুঁজুন',
+  'hire.ex.search': 'নাম, হ্যান্ডেল বা স্টাইল',
+  'hire.ex.any': 'সব',
+  'hire.ex.niche': 'বিষয়',
+  'hire.ex.sort': 'সাজান',
+  'hire.ex.sort.recommended': 'আপনার প্রোডাক্টের জন্য মানানসই',
+  'hire.ex.sort.best_value': 'প্রতি টাকায় বেশি ভিউ',
+  'hire.ex.sort.most_views': 'বেশি ভিউ',
+  'hire.ex.sort.top_rated': 'সেরা রেটিং',
+  'hire.ex.sort.new': 'নতুন',
+  'hire.ex.verified': 'শুধু যাচাই করা চ্যানেল',
+  'hire.ex.available': 'এখন কাজ নিচ্ছেন',
+  'hire.ex.minFollowers': 'কমপক্ষে ফলোয়ার',
+  'hire.ex.minViews': 'কমপক্ষে সাধারণ ভিউ',
+  'hire.ex.maxPrice': 'সর্বোচ্চ দাম (৳)',
+  'hire.ex.upgrade': 'আরও ফিল্টার পাবেন স্টার্টার প্ল্যানে।',
+  'hire.ex.empty': 'কেউ মেলেনি। একটি ফিল্টার সরান।',
+  'hire.ex.found': '{n} জন ক্রিয়েটর',
+  'hire.ex.more': 'পরের পাতা',
+  'hire.ex.first': 'প্রথম পাতা',
+  'hire.ex.profile': 'প্রোফাইল দেখুন',
+  'hire.ex.save': 'সেভ করুন',
+  'hire.ex.saved': 'সেভ হয়েছে',
+  'hire.ex.compare': 'তুলনা করুন',
+  'hire.ex.comparing': 'পাশাপাশি তুলনা',
+  'hire.ex.close': 'বন্ধ করুন',
+  'hire.ex.lists': 'শর্টলিস্ট',
+  'hire.ex.newList': 'নতুন শর্টলিস্ট',
+  'hire.ex.create': 'তৈরি করুন',
+  'hire.ex.delete': 'লিস্ট মুছুন',
+  'hire.ex.remove': 'সরান',
+  'hire.ex.gone': 'এই ক্রিয়েটর এখন আর তালিকায় নেই।',
+  'hire.ex.saveTo': 'যেখানে সেভ হবে',
+  'hire.ex.price': 'শুরুর দাম',
+  'hire.ex.views': 'সাধারণ ভিউ',
+  'hire.ex.followers': 'ফলোয়ার',
+  'hire.ex.rating': 'রেটিং',
+  'hire.ex.packages': 'প্যাকেজ',
+  'hire.ex.reason.NICHE_MATCH': 'আপনার প্রোডাক্টের সাথে মেলে',
+  'hire.ex.reason.VERIFIED_CHANNEL': 'যাচাই করা চ্যানেল',
+  'hire.ex.reason.TOP_RATED': 'সেরা রেটিং',
+  'hire.ex.reason.OPEN_FOR_WORK': 'কাজ নিচ্ছেন',
+};

@@ -29,6 +29,7 @@ import { moneyEn, moneyBn } from './market-money';
 import { discoveryEn, discoveryBn } from './discovery';
 import { trustEn, trustBn } from './market-trust';
 import { hireEn, hireBn } from './hire';
+import { exploreEn, exploreBn } from './hire-explore';
 import { growthEn, growthBn } from './market-growth';
 
 /**
@@ -74,6 +75,7 @@ export const strings = {
     ...discoveryEn,
     ...trustEn,
     ...hireEn,
+    ...exploreEn,
     ...growthEn,
     'nav.insights': 'Insights',
     'ins.desktopSub': 'Period activity compared with the previous period. COD balances and stock show the current position.',
@@ -730,6 +732,7 @@ export const strings = {
     ...discoveryBn,
     ...trustBn,
     ...hireBn,
+    ...exploreBn,
     ...growthBn,
     'nav.insights': 'ব্যবসার বিশ্লেষণ',
     'ins.desktopSub': 'আগের সময়ের সঙ্গে এই সময়ের তুলনা। বাকি COD ও স্টক বর্তমান অবস্থার হিসাব।',

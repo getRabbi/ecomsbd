@@ -12,7 +12,15 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, PrimaryKeyMixin, TenantOwned, TimestampMixin
 from app.db.types import GUID, JSONColumn, TZDateTime
 
-__all__ = ["PROFILE_TABLES", "MediaKit", "PortfolioItem", "RateCard", "RateCardPackage"]
+__all__ = [
+    "PROFILE_TABLES",
+    "MediaKit",
+    "PortfolioItem",
+    "RateCard",
+    "RateCardPackage",
+    "SellerShortlist",
+    "SellerShortlistItem",
+]
 
 
 class PortfolioItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
@@ -96,4 +104,36 @@ class MediaKit(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     style_tags: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
 
 
-PROFILE_TABLES = ("portfolio_items", "rate_cards", "rate_card_packages", "media_kits")
+class SellerShortlist(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """A seller's own named list of creators ("Eid campaign"). Creators never see it."""
+
+    __tablename__ = "seller_shortlists"
+
+    name: Mapped[str] = mapped_column(sa.String(80), nullable=False)
+
+
+class SellerShortlistItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "seller_shortlist_items"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "shortlist_id", "creator_tenant_id", name="uq_seller_shortlist_items_creator"
+        ),
+    )
+
+    shortlist_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("seller_shortlists.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    creator_tenant_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+
+
+PROFILE_TABLES = (
+    "portfolio_items",
+    "rate_cards",
+    "rate_card_packages",
+    "media_kits",
+    "seller_shortlists",
+    "seller_shortlist_items",
+)

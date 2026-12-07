@@ -138,6 +138,7 @@ class AccountProfile {
     this.marketAvailable = false,
     this.marketSellerTab = 'TAB',
     this.marketCreatorSignup = false,
+    this.hireAvailable = false,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
@@ -160,6 +161,7 @@ class AccountProfile {
     marketAvailable: json['market_available'] as bool? ?? false,
     marketSellerTab: json['market_seller_tab'] as String? ?? 'TAB',
     marketCreatorSignup: json['market_creator_signup'] as bool? ?? false,
+    hireAvailable: json['hire_available'] as bool? ?? false,
   );
 
   final String userId;
@@ -169,6 +171,9 @@ class AccountProfile {
   final String sessionId;
   final String? tenantId;
   final String? role;
+
+  /// V6: `hire_enabled` is on for the active workspace.
+  final bool hireAvailable;
 
   /// Server-side permissions for the active role.
   ///

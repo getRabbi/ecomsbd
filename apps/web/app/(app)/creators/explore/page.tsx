@@ -1,0 +1,308 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+
+import { PageHeader } from '@/components/shell';
+import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { api } from '@/lib/api';
+import {
+  availabilityLine, count, FORMAT_CODES, formatName, money, platformName, termsLine, word,
+} from '@/lib/channel';
+import {
+  EXPLORE_SORTS, exploreQuery, leadStat, MAX_COMPARE, NO_FILTERS, toggleCompare,
+  type CompareCard, type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist,
+} from '@/lib/hire-explore';
+import type { StringKey } from '@/lib/i18n';
+import { SITE } from '@/lib/network';
+import { useSession } from '@/lib/session';
+import { useApi } from '@/lib/useApi';
+
+const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
+
+/** V6 WP-H1.4: the seller's Explore page (spec §3.2): filter, save, compare. */
+export default function ExplorePageView() {
+  const { t, locale } = useSession();
+  const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
+  const [draft, setDraft] = useState<ExploreFilters>(NO_FILTERS);
+  const [offset, setOffset] = useState(0);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [listId, setListId] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const page = useApi<ExplorePage>(`/creators/explore?${exploreQuery(filters, offset)}`);
+  const lists = useApi<{ items: Shortlist[] }>('/shortlists');
+  const compared = useApi<{ items: CompareCard[] }>(
+    chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
+  );
+  const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
+
+  const set = (changes: Partial<ExploreFilters>) => setDraft((f) => ({ ...f, ...changes }));
+  const active = lists.data?.items.find((l) => l.id === listId) ?? lists.data?.items[0];
+  const saved = new Set((active?.items ?? []).map((i) => i.creator?.handle));
+
+  function search(event: FormEvent) {
+    event.preventDefault();
+    setOffset(0);
+    setFilters(draft);
+  }
+
+  async function run(work: () => Promise<unknown>) {
+    setError(null);
+    try {
+      await work();
+      lists.reload();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  async function save(handle: string) {
+    await run(async () => {
+      const target = active ?? (await api.post<Shortlist>('/shortlists', { name: t('hire.ex.lists') }));
+      await api.post(`/shortlists/${target.id}/items`, { handle });
+      setListId(target.id);
+    });
+  }
+
+  const advanced = page.data?.advanced_filters ?? false;
+  return (
+    <>
+      <PageHeader title={t('hire.ex.title')} subtitle={t('hire.ex.subtitle')} />
+      <div className="content">
+        {error ? <ErrorState error={error} /> : null}
+        <Card title={t('hire.ex.search')}>
+          <form onSubmit={search} className="grid2">
+            <label className="field">
+              <span className="field__label">{t('hire.ex.search')}</span>
+              <input value={draft.q} maxLength={80} onChange={(e) => set({ q: e.target.value })} />
+            </label>
+            <label className="field">
+              <span className="field__label">{t('hire.rc.platform')}</span>
+              <select value={draft.platform} onChange={(e) => set({ platform: e.target.value })}>
+                <option value="">{t('hire.ex.any')}</option>
+                {PLATFORMS.map((p) => <option key={p} value={p}>{platformName(p)}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field__label">{t('hire.ex.niche')}</span>
+              <select value={draft.niche} onChange={(e) => set({ niche: e.target.value })}>
+                <option value="">{t('hire.ex.any')}</option>
+                {(categories.data?.items ?? []).map((c) => (
+                  <option key={c.slug} value={c.slug}>{locale === 'bn' ? c.name_bn : c.name_en}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field__label">{t('hire.ex.sort')}</span>
+              <select value={draft.sort} onChange={(e) => set({ sort: e.target.value })}>
+                {EXPLORE_SORTS.map((s) => <option key={s} value={s}>{t(`hire.ex.sort.${s}`)}</option>)}
+              </select>
+            </label>
+            <label className="choice">
+              <input type="checkbox" checked={draft.verified} onChange={(e) => set({ verified: e.target.checked })} />{' '}
+              {t('hire.ex.verified')}
+            </label>
+            <label className="choice">
+              <input type="checkbox" checked={draft.available} onChange={(e) => set({ available: e.target.checked })} />{' '}
+              {t('hire.ex.available')}
+            </label>
+            {advanced ? (
+              <>
+                {([['min_followers', 'hire.ex.minFollowers'], ['min_median_views', 'hire.ex.minViews'], ['max_price', 'hire.ex.maxPrice']] as const).map(([key, label]) => (
+                  <label key={key} className="field">
+                    <span className="field__label">{t(label)}</span>
+                    <input inputMode="numeric" value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />
+                  </label>
+                ))}
+                <label className="field">
+                  <span className="field__label">{t('hire.rc.format')}</span>
+                  <select value={draft.format} onChange={(e) => set({ format: e.target.value })}>
+                    <option value="">{t('hire.ex.any')}</option>
+                    {FORMAT_CODES.map((f) => <option key={f} value={f}>{formatName(f, locale)}</option>)}
+                  </select>
+                </label>
+              </>
+            ) : page.data ? (
+              <p className="muted">{t('hire.ex.upgrade')}</p>
+            ) : null}
+            <button className="btn btn--primary" type="submit">{t('common.search')}</button>
+          </form>
+        </Card>
+
+        {chosen.length >= 2 && compared.data ? (
+          <Compare items={compared.data.items} onClose={() => setChosen([])} />
+        ) : null}
+
+        {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
+        {!page.data && !page.error ? <LoadingRows rows={4} columns={3} /> : null}
+        {page.data && !page.data.items.length ? <EmptyState title={t('hire.ex.empty')} /> : null}
+        {page.data?.items.length ? (
+          <>
+            <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>
+            <div className="grid2">
+              {page.data.items.map((c) => (
+                <CreatorCard
+                  key={c.handle}
+                  card={c}
+                  saved={saved.has(c.handle)}
+                  comparing={chosen.includes(c.handle)}
+                  full={chosen.length >= MAX_COMPARE}
+                  onSave={() => void save(c.handle)}
+                  onCompare={() => setChosen((rows) => toggleCompare(rows, c.handle))}
+                />
+              ))}
+            </div>
+            {offset > 0 ? (
+              <button className="btn btn--ghost" type="button" onClick={() => setOffset(0)}>{t('hire.ex.first')}</button>
+            ) : null}{' '}
+            {page.data.next_offset !== null ? (
+              <button className="btn" type="button" onClick={() => setOffset(page.data!.next_offset!)}>{t('hire.ex.more')}</button>
+            ) : null}
+          </>
+        ) : null}
+
+        <Shortlists
+          lists={lists.data?.items ?? []}
+          activeId={active?.id ?? ''}
+          onPick={setListId}
+          onRun={run}
+        />
+      </div>
+    </>
+  );
+}
+
+function CreatorCard({
+  card, saved, comparing, full, onSave, onCompare,
+}: {
+  card: ExploreCard;
+  saved: boolean;
+  comparing: boolean;
+  full: boolean;
+  onSave: () => void;
+  onCompare: () => void;
+}) {
+  const { t, locale } = useSession();
+  const stat = leadStat(card.stats);
+  return (
+    <Card title={card.display_name} hint={`@${card.handle}`}>
+      {stat ? (
+        <p>
+          {platformName(stat.platform)}
+          {stat.followers !== null ? ` · ${count(stat.followers, locale)} ${t('hire.ch.followers')}` : ''}{' '}
+          <Chip label={word(stat.source, locale)} tone={stat.source === 'L0' ? 'neutral' : 'good'} />
+          {stat.median_views !== null ? <><br />{count(stat.median_views, locale)} {word('median', locale)}</> : null}
+        </p>
+      ) : null}
+      <p>
+        {card.rate_from_paisa !== null ? word('from', locale, { price: money(card.rate_from_paisa, locale) }) : '—'}
+        {' · '}{availabilityLine(card.availability, locale)}
+      </p>
+      <p>
+        {card.reasons.map((r) => <Chip key={r} label={t(`hire.ex.reason.${r}` as StringKey)} tone="good" />)}
+      </p>
+      <a className="btn btn--sm" href={`${SITE}/@${card.handle}`} target="_blank" rel="noopener noreferrer">{t('hire.ex.profile')}</a>{' '}
+      <button className="btn btn--sm" type="button" disabled={saved} onClick={onSave}>{t(saved ? 'hire.ex.saved' : 'hire.ex.save')}</button>{' '}
+      <label className="choice">
+        <input type="checkbox" checked={comparing} disabled={!comparing && full} onChange={onCompare} /> {t('hire.ex.compare')}
+      </label>
+    </Card>
+  );
+}
+
+function Compare({ items, onClose }: { items: CompareCard[]; onClose: () => void }) {
+  const { t, locale } = useSession();
+  const rows: [StringKey, (c: CompareCard) => string][] = [
+    ['hire.ex.price', (c) => (c.rate_from_paisa !== null ? money(c.rate_from_paisa, locale) : '—')],
+    ['hire.ex.views', (c) => {
+      const views = leadStat(c.stats)?.median_views;
+      return views ? count(views, locale) : '—';
+    }],
+    ['hire.ex.followers', (c) => {
+      const stat = leadStat(c.stats);
+      return stat?.followers ? `${count(stat.followers, locale)} (${word(stat.source, locale)})` : '—';
+    }],
+    ['hire.ex.rating', (c) => c.rating ?? '—'],
+  ];
+  return (
+    <Card title={t('hire.ex.comparing')}>
+      <div className="tablewrap">
+        <table className="table">
+          <thead><tr><th />{items.map((c) => <th key={c.handle}>{c.display_name}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(([label, value]) => (
+              <tr key={label}><td>{t(label)}</td>{items.map((c) => <td key={c.handle}>{value(c)}</td>)}</tr>
+            ))}
+            <tr>
+              <td>{t('hire.ex.packages')}</td>
+              {items.map((c) => (
+                <td key={c.handle}>
+                  {c.packages.map((p) => <div key={p.id}>{formatName(p.format, locale)}: {termsLine(p.terms, locale)}</div>)}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <button className="btn btn--ghost btn--sm" type="button" onClick={onClose}>{t('hire.ex.close')}</button>
+    </Card>
+  );
+}
+
+function Shortlists({
+  lists, activeId, onPick, onRun,
+}: {
+  lists: Shortlist[];
+  activeId: string;
+  onPick: (id: string) => void;
+  onRun: (work: () => Promise<unknown>) => Promise<void>;
+}) {
+  const { t } = useSession();
+  const [name, setName] = useState('');
+  const active = lists.find((l) => l.id === activeId);
+
+  function create(event: FormEvent) {
+    event.preventDefault();
+    void onRun(async () => {
+      const made = await api.post<Shortlist>('/shortlists', { name });
+      onPick(made.id);
+      setName('');
+    });
+  }
+
+  return (
+    <Card title={t('hire.ex.lists')}>
+      {lists.length ? (
+        <label className="field">
+          <span className="field__label">{t('hire.ex.saveTo')}</span>
+          <select value={activeId} onChange={(e) => onPick(e.target.value)}>
+            {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>
+      ) : null}
+      {active?.items.map((item) => (
+        <p key={item.id}>
+          {item.creator ? `${item.creator.display_name} (@${item.creator.handle})` : t('hire.ex.gone')}{' '}
+          <button
+            className="btn btn--ghost btn--sm"
+            type="button"
+            onClick={() => void onRun(() => api.delete(`/shortlists/${active.id}/items/${item.id}`))}
+          >
+            {t('hire.ex.remove')}
+          </button>
+        </p>
+      ))}
+      <form onSubmit={create}>
+        <label className="field">
+          <span className="field__label">{t('hire.ex.newList')}</span>
+          <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
+        </label>
+        <button className="btn btn--sm" type="submit">{t('hire.ex.create')}</button>{' '}
+        {active ? (
+          <button className="btn btn--ghost btn--sm" type="button" onClick={() => void onRun(() => api.delete(`/shortlists/${active.id}`))}>
+            {t('hire.ex.delete')}
+          </button>
+        ) : null}
+      </form>
+    </Card>
+  );
+}

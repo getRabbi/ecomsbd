@@ -1,6 +1,6 @@
 """V6 H1 (profiles, social connections, Explore): creators' social channels with
-ownership proof, their OAuth connections (encrypted tokens), portfolio, rate cards
-and media kits; V6 columns on creator profiles and the public creator projection.
+ownership proof, their OAuth connections (encrypted tokens), portfolio, rate cards,
+media kits and the sellers' shortlists; V6 columns on creator profiles and the public creator projection.
 RLS on, client roles revoked, every table."""
 
 from alembic import op
@@ -20,6 +20,8 @@ _TABLES = [
     "rate_cards",
     "rate_card_packages",
     "media_kits",
+    "seller_shortlists",
+    "seller_shortlist_items",
 ]
 
 
@@ -171,6 +173,41 @@ def upgrade():
         sa.UniqueConstraint("tenant_id", name="uq_media_kits_tenant_id"),
     )
     _indexes("media_kits", "created_at", "tenant_id")
+
+    op.create_table(
+        "seller_shortlists",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        _tenant(),
+        sa.Column("name", sa.String(80), nullable=False),
+    )
+    _indexes("seller_shortlists", "created_at", "tenant_id")
+
+    op.create_table(
+        "seller_shortlist_items",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        _tenant(),
+        sa.Column(
+            "shortlist_id",
+            GUID,
+            sa.ForeignKey("seller_shortlists.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column(
+            "creator_tenant_id",
+            GUID,
+            sa.ForeignKey("tenants.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("note", sa.String(300), nullable=True),
+        sa.UniqueConstraint(
+            "shortlist_id", "creator_tenant_id", name="uq_seller_shortlist_items_creator"
+        ),
+    )
+    _indexes(
+        "seller_shortlist_items", "created_at", "tenant_id", "shortlist_id", "creator_tenant_id"
+    )
 
     with op.batch_alter_table("creator_profiles") as batch:
         batch.add_column(

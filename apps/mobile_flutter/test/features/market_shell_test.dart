@@ -2,6 +2,7 @@ import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/data/analytics/analytics_providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
+import 'package:ecomsbd/data/hire/explore.dart';
 import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/components/pills.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
@@ -71,6 +72,8 @@ Widget _app(Widget home, AppLocale locale, List<Override> overrides) {
     key: UniqueKey(),
     overrides: <Override>[
       effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
+      // V6: the Creators tab asks whether hires are on for the signed-in role.
+      hireAvailableProvider.overrideWithValue(true),
       // M1 tabs read the market API; these tests are about the shell.
       creatorProfileProvider.overrideWith(
         (ref) async => const CreatorProfile(

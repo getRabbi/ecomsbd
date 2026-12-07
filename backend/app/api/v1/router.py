@@ -36,6 +36,7 @@ from app.api.v1 import (
     devices,
     discovery,
     documents,
+    explore,
     external_risk,
     feedback,
     forecasting,
@@ -202,6 +203,7 @@ api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)
 api_router.include_router(channel_profile.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(channel_profile.public_router)
+api_router.include_router(explore.router, dependencies=SELLER_ONLY)
 api_router.include_router(
     channel_profile.public_parts, prefix="/public/market/creators", include_in_schema=False
 )

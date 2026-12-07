@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
+import '../../data/hire/explore.dart';
 import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/pills.dart';
@@ -14,6 +15,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../hire/explore_screen.dart';
 import '../market_money/seller_money_screen.dart';
 import '../market_trust/trust_views.dart';
 import 'discover_creators.dart';
@@ -155,6 +157,12 @@ class _Deals extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final listings = ref.watch(marketListingsProvider);
+    final hire = ref.watch(hireAvailableProvider);
+    final explore = ListCardRow(
+      icon: Icons.travel_explore_outlined,
+      title: context.tr('hire.ex.link'),
+      onTap: () => unawaited(_push(context, const ExploreScreen())),
+    );
     final create = SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
@@ -165,14 +173,24 @@ class _Deals extends ConsumerWidget {
     );
     return listings.when(
       data: (items) => items.isEmpty
-          ? GlassCard(
-              child: EmptyState(
-                icon: MarketDestination.creators.icon,
-                title: context.tr('mkt.deals.empty'),
-                message: context.tr('mkt.creators.description'),
-                actionLabel: context.tr('mkt.deals.new'),
-                onAction: () => unawaited(_new(context, ref)),
-              ),
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                GlassCard(
+                  child: EmptyState(
+                    icon: MarketDestination.creators.icon,
+                    title: context.tr('mkt.deals.empty'),
+                    message: context.tr('mkt.creators.description'),
+                    actionLabel: context.tr('mkt.deals.new'),
+                    onAction: () => unawaited(_new(context, ref)),
+                  ),
+                ),
+                // Paid work needs no commission deal first.
+                if (hire) ...<Widget>[
+                  const SizedBox(height: EcomsbdSpacing.md),
+                  ListCard(children: <Widget>[explore]),
+                ],
+              ],
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -197,6 +215,8 @@ class _Deals extends ConsumerWidget {
                         _push(context, const DiscoverCreatorsScreen()),
                       ),
                     ),
+                    // V6 WP-H1.4: compare creators and prices for paid work.
+                    if (hire) explore,
                     ListCardRow(
                       icon: Icons.inbox_outlined,
                       title: context.tr('deal.seller.requests'),
