@@ -323,6 +323,48 @@ async def test_creator_signup_is_closed_until_the_flag(client: AsyncClient) -> N
     assert response.json()["code"] == "MARKET_DISABLED"
 
 
+async def test_listed_users_may_sign_up_while_the_flag_is_off(
+    client: AsyncClient, settings, monkeypatch
+) -> None:
+    from app.core.config import get_settings
+
+    listed, other = await sign_in(client, _phone()), await sign_in(client, _phone())
+
+    async def me(session: dict[str, Any]) -> dict[str, Any]:
+        return (await client.get("/v1/me", headers=auth_header(session))).json()
+
+    assert (await me(listed))["market_creator_signup"] is False
+    allowed = [uuid.UUID((await me(listed))["user_id"])]
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_creator_signup_allowlist", allowed)
+
+    # "Become a creator" shows for the listed user only (both clients read this field).
+    assert (await me(listed))["market_creator_signup"] is True
+    assert (await me(other))["market_creator_signup"] is False
+
+    body = {"display_name": "Pilot Creator"}
+    refused = await client.post("/v1/creators", json=body, headers=auth_header(other))
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "MARKET_DISABLED"
+    created = await client.post("/v1/creators", json=body, headers=auth_header(listed))
+    assert created.status_code == 201, created.text
+    assert [t["kind"] for t in (await me(listed))["tenants"]] == ["CREATOR"]
+    # Being listed opens sign-up only: still one workspace, and no shop access.
+    again = await client.post("/v1/creators", json=body, headers=auth_header(listed))
+    assert again.json()["code"] == "MARKET_CREATOR_EXISTS"
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_an_allowlist_does_not_close_open_sign_up(
+    client: AsyncClient, settings, monkeypatch
+) -> None:
+    from app.core.config import get_settings
+
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_creator_signup_allowlist", [uuid.uuid4()])
+    assert (await _creator(client))["tenant_id"]
+
+
 @pytest.mark.usefixtures("market_flags")
 async def test_a_creator_workspace_is_created_once_and_switched_to(client: AsyncClient) -> None:
     creator = await _creator(client)

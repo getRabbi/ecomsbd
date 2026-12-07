@@ -8,6 +8,7 @@ import 'package:ecomsbd/features/creator_studio/become_creator_screen.dart';
 import 'package:ecomsbd/features/creator_studio/creator_onboarding.dart';
 import 'package:ecomsbd/features/market_seller/creators_tab.dart';
 import 'package:ecomsbd/features/market_seller/new_deal_screen.dart';
+import 'package:ecomsbd/features/menu/more_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ import 'commerce_harness.dart';
 
 AccountProfile _profile({
   List<String> permissions = const <String>['settings.manage'],
+  bool creatorSignup = true,
 }) => AccountProfile.fromJson(<String, dynamic>{
   'user_id': 'user-1',
   'session_id': 'session-1',
@@ -40,7 +42,7 @@ AccountProfile _profile({
   'permissions': permissions,
   'needs_onboarding': false,
   'market_available': true,
-  'market_creator_signup': true,
+  'market_creator_signup': creatorSignup,
   'tenants': const <Map<String, dynamic>>[
     <String, dynamic>{
       'id': 'shop-1',
@@ -323,6 +325,34 @@ void main() {
       expect(find.textContaining('৳120 / delivered order'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    // The API decides per user: the global flag, or the sign-up allowlist.
+    for (final open in <bool>[true, false]) {
+      testWidgets('More ${open ? 'offers' : 'hides'} Become a creator', (
+        tester,
+      ) async {
+        final auth = AuthHarness();
+        addTearDown(auth.dispose);
+        await pumpCommerceScreen(
+          tester,
+          const MoreScreen(),
+          harness: CommerceHarness(
+            extraOverrides: <Override>[
+              authControllerProvider.overrideWith(
+                (ref) =>
+                    _Profiled(auth.repository, _profile(creatorSignup: open)),
+              ),
+            ],
+          ),
+        );
+        await tester.enterText(find.byType(TextField), 'creator');
+        await settle(tester);
+        expect(
+          find.text('Become a creator'),
+          open ? findsOneWidget : findsNothing,
+        );
+      });
+    }
 
     for (final locale in AppLocale.values) {
       testWidgets(

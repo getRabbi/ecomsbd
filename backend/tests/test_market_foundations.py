@@ -255,6 +255,17 @@ def test_blank_and_case_insensitive_values_are_read() -> None:
     assert dated.market_promo_fee_until == date(2027, 3, 31)
 
 
+def test_the_creator_signup_allowlist_reads_ids_from_the_environment(monkeypatch) -> None:
+    a, b = uuid.uuid4(), uuid.uuid4()
+    for raw, expected in (("", []), (f"{a}, {b}", [a, b]), (f'["{a}"]', [a])):
+        monkeypatch.setenv("MARKET_CREATOR_SIGNUP_ALLOWLIST", raw)
+        assert Settings(app_env=AppEnv.LOCAL).market_creator_signup_allowlist == expected
+    # A phone number or a handle is refused at start, never silently ignored.
+    monkeypatch.setenv("MARKET_CREATOR_SIGNUP_ALLOWLIST", "rima")
+    with pytest.raises(ValueError, match=r"(?i)market_creator_signup_allowlist"):
+        Settings(app_env=AppEnv.LOCAL)
+
+
 def test_the_market_model_falls_back_to_the_parse_model() -> None:
     assert Settings(app_env=AppEnv.LOCAL, ai_parse_model="m1").market_ai_model == "m1"
     both = Settings(app_env=AppEnv.LOCAL, ai_parse_model="m1", ai_market_model="m2")
