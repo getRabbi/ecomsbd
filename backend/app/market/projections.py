@@ -18,6 +18,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.logging import get_logger
 from app.creators.models import CreatorChannel, CreatorProfile
 from app.market.models import (
@@ -268,6 +269,14 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
         "rating": _public_rating(trust),
         "storefront_items": await _storefront(db, tenant_id),
     }
+    # V6 (§3.1): the channel profile, only where hires are on for the creator.
+    from app.creator_profiles.public import EMPTY, channel_projection
+
+    values.update(
+        await channel_projection(db, profile)
+        if await FeatureFlagService(db).is_enabled(FlagKey.HIRE_ENABLED, tenant_id=tenant_id)
+        else EMPTY
+    )
     if public is None:
         db.add(MarketPublicCreator(id=profile.id, **values))
     else:

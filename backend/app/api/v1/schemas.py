@@ -280,6 +280,9 @@ class MeResponse(BaseModel):
     market_seller_tab: str = "TAB"
     #: WP-M1.1: ``market_creator_signup_enabled`` (``POST /v1/creators`` is open).
     market_creator_signup: bool = False
+    #: V6: ``hire_enabled`` is on for the active workspace (a shop also needs its
+    #: market on). Clients show campaigns, hires and Explore only then.
+    hire_available: bool = False
 
 
 # --------------------------------------------------------------------------- #

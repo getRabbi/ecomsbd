@@ -108,14 +108,23 @@ export const STUDIO_NAV: NavGroup[] = [
   },
 ];
 
+/** V6 (`hire_enabled`): paid work in the Studio. */
+export const STUDIO_HIRE_NAV: NavGroup = {
+  labelKey: 'nav.studioHire',
+  items: [
+    { href: '/studio/channels', labelKey: 'nav.studioChannels', icon: 'insights', permission: 'market.view' },
+    { href: '/studio/rate-card', labelKey: 'nav.studioRateCard', icon: 'money', permission: 'market.view' },
+  ],
+};
+
 /**
  * The navigation for a workspace: the Studio for a creator, the shop's own
  * otherwise, with "Creators" only when the shop's market is on. A shop with
  * the market off gets exactly `NAV` (gate G-M0: no visible change).
  */
-export function navFor(kind: WorkspaceKind, marketAvailable: boolean): NavGroup[] {
+export function navFor(kind: WorkspaceKind, marketAvailable: boolean, hireAvailable = false): NavGroup[] {
   if (kind === 'CREATOR') {
-    return STUDIO_NAV;
+    return hireAvailable ? [STUDIO_NAV[0]!, STUDIO_HIRE_NAV, ...STUDIO_NAV.slice(1)] : STUDIO_NAV;
   }
   if (!marketAvailable) {
     return NAV;

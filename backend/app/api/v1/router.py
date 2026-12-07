@@ -21,6 +21,7 @@ from app.api.v1 import (
     autopilot,
     billing,
     campaigns,
+    channel_profile,
     chat_orders,
     confirmations,
     confirmations_public,
@@ -199,6 +200,11 @@ api_router.include_router(market_admin.router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)
+api_router.include_router(channel_profile.creator_router, dependencies=CREATOR_ONLY)
+api_router.include_router(channel_profile.public_router)
+api_router.include_router(
+    channel_profile.public_parts, prefix="/public/market/creators", include_in_schema=False
+)
 api_router.include_router(social.oauth_router)
 api_router.include_router(discovery.admin_router)
 

@@ -77,6 +77,13 @@ class CreatorProfile(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     receive_method_masked: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
     #: WP-M6.1: shown on the monthly leaderboard (off until the creator opts in).
     leaderboard_opt_in: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    #: V6 (§2.10.3): paid hires the creator takes at once, and whether they take any.
+    max_active_hires: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=3)
+    #: ``OPEN`` | ``BUSY`` (until ``available_from``) | ``CLOSED``.
+    availability_status: Mapped[str] = mapped_column(sa.String(8), nullable=False, default="OPEN")
+    available_from: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: V6 (§2.10.4): the creator attested to be 18 or older. A time, never a birth date.
+    adult_attested_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
 
 
 class CreatorChannel(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):

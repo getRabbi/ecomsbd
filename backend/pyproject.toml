@@ -67,6 +67,7 @@ include = ["app*"]
 "app.sms_providers" = ["manifests/*.yaml"]
 "app.market" = ["*.yaml"]
 "app.hires" = ["*.yaml"]
+"app.social" = ["manifests/*.yaml"]
 
 [tool.ruff]
 line-length = 100

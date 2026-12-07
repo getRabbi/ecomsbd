@@ -34,6 +34,8 @@ export interface Me {
   market_seller_tab?: 'TAB' | 'MORE';
   /** V5 WP-M1.1: creator sign-up (`POST /v1/creators`) is open. */
   market_creator_signup?: boolean;
+  /** V6: `hire_enabled` is on for the active workspace (absent on an older API). */
+  hire_available?: boolean;
 }
 
 /**

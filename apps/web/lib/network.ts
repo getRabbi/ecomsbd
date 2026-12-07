@@ -71,6 +71,8 @@ export interface Storefront {
   rating: string | null;
   /** Each item carries the creator's link code: its Order button is `/go/{code}`. */
   items: (DealCard & { order_code?: string | null })[];
+  /** V6 (§3.1): `null` while hires are off for the creator; absent on an older API. */
+  channel?: import('./channel').ChannelProfile | null;
 }
 
 export interface SellerPage {

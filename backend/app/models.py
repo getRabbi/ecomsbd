@@ -18,6 +18,7 @@ import app.autopilot.models
 import app.chat_orders.models
 import app.commissions.models
 import app.confirmations.models
+import app.creator_profiles.models
 import app.creators.models
 import app.delivery_rules.models
 import app.device_links.models

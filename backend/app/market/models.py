@@ -221,6 +221,16 @@ class MarketPublicCreator(Base, TimestampMixin):
     storefront_items: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONColumn, nullable=False, default=list
     )
+    #: V6 (§3.1), written by ``creator_profiles.public``: per-platform numbers with
+    #: their source label, portfolio cards, the published rate card and about block.
+    channel_stats: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, nullable=False, default=list
+    )
+    videos: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, nullable=False, default=list)
+    rate_card: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    rate_from_paisa: Mapped[int | None] = mapped_column(Paisa, nullable=True)
+    availability: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    about: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
 
 
 class MarketPublicSeller(Base, TimestampMixin):
