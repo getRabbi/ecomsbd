@@ -15,6 +15,7 @@ import app.analytics.network_models
 import app.attribution.models
 import app.automation.models
 import app.autopilot.models
+import app.campaigns.models
 import app.chat_orders.models
 import app.commissions.models
 import app.confirmations.models
