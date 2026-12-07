@@ -25,6 +25,9 @@ class AiUsagePurpose(StrEnum):
     MARKET_MODERATION = "market_moderation"
     #: WP-M6.3: three suggested replies in deal chat.
     MARKET_SMART_REPLY = "market_smart_reply"
+    #: V6 WP-H2.4: a campaign brief draft and a bid pitch draft (``app.hires.ai``).
+    HIRE_BRIEF = "hire_brief"
+    HIRE_PITCH = "hire_pitch"
 
 
 class AiUsageOutcome(StrEnum):
