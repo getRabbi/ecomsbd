@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { exposurePercent, hireIntelBn, hireIntelEn, predictionBar } from '../lib/hire-intel.ts';
+import {
+  budgetAdviceBody, exposurePercent, hireIntelBn, hireIntelEn, percentOf, predictionBar,
+} from '../lib/hire-intel.ts';
 
 /** V6 Phase H5 on the web: predictions, advice, Value Score, team, recommendations. */
 
@@ -33,4 +35,32 @@ test('the P10–P90 bar and the exposure share', () => {
   assert.deepEqual(predictionBar({ p10: 100, p25: 100, median: 100, p90: 100 }), { p25: 50, median: 50 });
   assert.equal(exposurePercent({ exposure: 0.6 }), 60);
   assert.equal(exposurePercent({ exposure: 1 }), null);
+});
+
+test('advice bodies, bands and acceptance mirror the API (H5.2)', () => {
+  assert.deepEqual(
+    budgetAdviceBody({ budget: '10,000', format: 'MIDROLL_SEGMENT', platforms: ['youtube'], category: '' }),
+    { budget_paisa: 1_000_000, format: 'MIDROLL_SEGMENT', platforms: ['youtube'], category: null },
+  );
+  assert.equal(budgetAdviceBody({ budget: '', format: 'X', platforms: ['youtube'], category: '' }), null);
+  assert.equal(budgetAdviceBody({ budget: '500', format: 'X', platforms: [], category: '' }), null);
+  assert.equal(percentOf(4_000), 40);
+  const prices = backend('discovery/hire/prices.py');
+  const band = /def as_dict[\s\S]*?return \{([\s\S]*?)\}/.exec(prices.slice(prices.indexOf('class Band')))[1];
+  assert.deepEqual(
+    [...band.matchAll(/"(\w+)":/g)].map((m) => m[1]),
+    ['p25_paisa', 'median_paisa', 'p75_paisa', 'source', 'settled_hires'],
+  );
+  for (const source of ['SEED', 'SETTLED']) {
+    assert.ok(prices.includes(`"${source}"`), source);
+    assert.ok(hireIntelEn[`hire.i.source.${source}`], source);
+  }
+  const advice = backend('discovery/hire/advice.py');
+  for (const basis of ['CREATORS', 'BENCHMARK']) {
+    assert.ok(advice.includes(`basis="${basis}"`), basis);
+    assert.ok(hireIntelEn[`hire.i.basis.${basis}`], basis);
+  }
+  for (const key of ['creators', 'typical_price_paisa', 'views', 'clicks', 'orders', 'delivered_orders', 'rates']) {
+    assert.ok(advice.includes(`"${key}":`), key);
+  }
 });

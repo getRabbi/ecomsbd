@@ -5,6 +5,9 @@ import 'package:ecomsbd/data/hire/work.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/hire/campaign_screens.dart';
+import 'package:ecomsbd/features/hire/hire_page.dart';
+import 'package:ecomsbd/features/hire/intel_widgets.dart';
+import 'package:ecomsbd/features/hire/opportunity_screens.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/hire_intel_strings.dart';
@@ -72,8 +75,9 @@ Future<AuthHarness> _pump(
   WidgetTester tester,
   AppLocale locale,
   Widget home,
-  void Function(AuthHarness) routes,
-) async {
+  void Function(AuthHarness) routes, {
+  bool creator = false,
+}) async {
   final auth = AuthHarness();
   routes(auth);
   tester.view.physicalSize = referencePhone * 3;
@@ -93,7 +97,10 @@ Future<AuthHarness> _pump(
         hireWorkRepositoryProvider.overrideWithValue(
           HireWorkRepository(auth.repository.api),
         ),
-        creatorHireProvider.overrideWithValue(false),
+        hireIntelRepositoryProvider.overrideWithValue(
+          HireIntelRepository(auth.repository.api),
+        ),
+        creatorHireProvider.overrideWithValue(creator),
       ],
       child: MaterialApp(
         theme: buildEcomsbdTheme(),
@@ -151,6 +158,39 @@ void main() {
     );
     expect(exposurePercent(<String, dynamic>{'exposure': 0.6}), 60);
     expect(exposurePercent(<String, dynamic>{'exposure': 1}), isNull);
+
+    // H5.2: the same advice body and per cent as the web's test.
+    expect(
+      budgetAdviceBody(
+        budgetPaisa: 1000000,
+        format: 'MIDROLL_SEGMENT',
+        platforms: <String>['youtube'],
+        category: '',
+      ),
+      <String, dynamic>{
+        'budget_paisa': 1000000,
+        'format': 'MIDROLL_SEGMENT',
+        'platforms': <String>['youtube'],
+        'category': null,
+      },
+    );
+    expect(
+      budgetAdviceBody(
+        budgetPaisa: null,
+        format: 'X',
+        platforms: <String>['youtube'],
+        category: '',
+      ),
+      isNull,
+    );
+    expect(percentOf(4000), 40);
+    final advice = File(
+      '../../backend/app/discovery/hire/advice.py',
+    ).readAsStringSync();
+    for (final basis in <String>['CREATORS', 'BENCHMARK']) {
+      expect(advice, contains('basis="$basis"'));
+      expect(hireIntelEn['hire.i.basis.$basis'], isNotNull);
+    }
   });
 
   for (final locale in AppLocale.values) {
@@ -191,10 +231,169 @@ void main() {
       );
       // The second creator has no verified videos: no prediction, said so.
       final none = find.text(
-        (locale == AppLocale.bn ? hireWorkBn : hireWorkEn)['hire.w.prediction']!,
+        (locale == AppLocale.bn
+            ? hireWorkBn
+            : hireWorkEn)['hire.w.prediction']!,
       );
       await scrollTo(tester, none);
       expect(none, findsOneWidget);
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('a creator sees a fair range (${locale.name})', (tester) async {
+      final auth = await _pump(
+        tester,
+        locale,
+        const OpportunityScreen(campaignId: 'c1'),
+        (auth) {
+          auth.adapter
+            ..onJson('GET', '/opportunities/c1', <String, dynamic>{
+              'id': 'c1',
+              'accepting': true,
+              'brief': <String, dynamic>{
+                'title': 'Eid panjabi review videos',
+                'pricing_mode': 'BIDDING',
+                'key_messages': <String>['Soft cotton, true to size'],
+              },
+              'items': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'i1',
+                  'format': 'MIDROLL_SEGMENT',
+                  'platforms': <String>['youtube'],
+                },
+              ],
+              'reasons': <String>[],
+              'my_bids': <dynamic>[],
+            })
+            ..onJson('GET', '/opportunities/c1/advice', <String, dynamic>{
+              'item_id': 'i1',
+              'platform': 'youtube',
+              'format': 'MIDROLL_SEGMENT',
+              'prediction': _prediction(),
+              'cpm': <String, dynamic>{
+                'p25_paisa': 6000,
+                'median_paisa': 9000,
+                'p75_paisa': 13000,
+                'source': 'SEED',
+                'settled_hires': 0,
+              },
+              'fair': <String, dynamic>{
+                'low_paisa': 77000,
+                'mid_paisa': 116000,
+                'high_paisa': 167000,
+              },
+              'acceptance': null,
+              'seeds_status': 'PLACEHOLDER',
+            });
+        },
+        creator: true,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('bid-platform')));
+      await settle(tester);
+      await tester.tap(find.text('youtube').last);
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+      final card = find.byKey(const ValueKey<String>('fair-range'));
+      await scrollTo(tester, card);
+      final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+      expect(
+        find.text(
+          strings['hire.i.fair']!
+              .replaceAll('{low}', taka(77000))
+              .replaceAll('{high}', taka(167000)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(strings['hire.i.source.SEED']!),
+        findsOneWidget,
+      );
+      expect(
+        auth.adapter.requests.any((r) => r.path == '/opportunities/c1/advice'),
+        isTrue,
+      );
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('a seller sees what a budget buys (${locale.name})', (
+      tester,
+    ) async {
+      final auth = await _pump(
+        tester,
+        locale,
+        const Scaffold(
+          body: SingleChildScrollView(
+            child: BudgetAdviceCard(
+              body: <String, dynamic>{
+                'budget_paisa': 1000000,
+                'format': 'MIDROLL_SEGMENT',
+                'platforms': <String>['youtube'],
+                'category': 'mens-fashion',
+              },
+            ),
+          ),
+        ),
+        (auth) {
+          auth.adapter.onJson(
+            'POST',
+            '/hire/campaigns/advice',
+            <String, dynamic>{
+              'budget_paisa': 1000000,
+              'format': 'MIDROLL_SEGMENT',
+              'platforms': <String>['youtube'],
+              'basis': 'CREATORS',
+              'creators': 8,
+              'typical_price_paisa': 116000,
+              'views': <String, dynamic>{
+                'p10': 41000,
+                'median': 62000,
+                'p90': 98000,
+              },
+              'clicks': <String, dynamic>{
+                'p10': 164,
+                'median': 248,
+                'p90': 392,
+              },
+              'orders': <String, dynamic>{'p10': 3, 'median': 5, 'p90': 8},
+              'delivered_orders': <String, dynamic>{
+                'p10': 2,
+                'median': 3,
+                'p90': 5,
+              },
+              'cpm': <String, dynamic>{'source': 'SEED'},
+              'rates': <String, dynamic>{
+                'ctr_bps': 40,
+                'conversion_bps': 200,
+                'delivered_bps': 7000,
+              },
+            },
+          );
+        },
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('budget-advice')));
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+      final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+      expect(
+        find.text(
+          strings['hire.i.creators']!
+              .replaceAll('{n}', '8')
+              .replaceAll('{price}', taka(116000)),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          strings['hire.i.span']!
+              .replaceAll('{low}', '41000')
+              .replaceAll('{high}', '98000')
+              .replaceAll('{mid}', '62000'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(strings['hire.i.basis.CREATORS']!), findsOneWidget);
+      final sent = auth.adapter.requests.firstWhere(
+        (r) => r.path == '/hire/campaigns/advice',
+      );
+      expect(sent.jsonBody['category'], 'mens-fashion');
       expectNoOverflow(tester);
     });
   }

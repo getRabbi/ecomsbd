@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { BudgetAdviceCard } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
@@ -235,6 +236,7 @@ export default function NewHireCampaignPage() {
                   </select>
                 </label>
               </div>
+              {state.pricingMode === 'SWARM' ? null : <BudgetAdviceCard state={state} />}
             </div>
           ) : null}
           {step === 4 ? (

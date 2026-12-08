@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/hire/intel.dart';
 import '../../data/hire/work.dart';
+import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'hire_page.dart';
@@ -33,7 +37,10 @@ class PredictionLine extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        HireLine(context.tr('hire.i.views'), '${prediction['median']} · $range'),
+        HireLine(
+          context.tr('hire.i.views'),
+          '${prediction['median']} · $range',
+        ),
         Semantics(
           label: range,
           child: SizedBox(
@@ -83,6 +90,202 @@ class PredictionLine extends StatelessWidget {
         const SizedBox(height: EcomsbdSpacing.xs),
         Text(notes.join(' · '), style: Theme.of(context).textTheme.bodySmall),
       ],
+    );
+  }
+}
+
+String _cpmLine(BuildContext context, Json cpm) =>
+    '${context.tr('hire.i.cpm', <String, Object?>{'mid': taka((cpm['median_paisa'] as num).toInt()), 'low': taka((cpm['p25_paisa'] as num).toInt()), 'high': taka((cpm['p75_paisa'] as num).toInt())})}'
+    ' · ${context.tr('hire.i.source.${cpm['source']}', <String, Object?>{'n': cpm['settled_hires']})}';
+
+/// H5.2: "Fair range for you" on the creator's bid sheet (advice only).
+class FairRangeCard extends ConsumerStatefulWidget {
+  const FairRangeCard({
+    required this.campaignId,
+    required this.platform,
+    this.itemId,
+    super.key,
+  });
+
+  final String campaignId;
+  final String platform;
+  final String? itemId;
+
+  @override
+  ConsumerState<FairRangeCard> createState() => _FairRangeCardState();
+}
+
+class _FairRangeCardState extends ConsumerState<FairRangeCard> {
+  Json? _advice;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(FairRangeCard old) {
+    super.didUpdateWidget(old);
+    if (old.platform != widget.platform || old.itemId != widget.itemId) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final got = await ref
+          .read(hireIntelRepositoryProvider)
+          .bidAdvice(widget.campaignId, widget.platform, itemId: widget.itemId);
+      if (mounted) setState(() => _advice = got);
+    } on Object {
+      if (mounted) setState(() => _advice = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _advice;
+    if (a == null) return const SizedBox.shrink();
+    final fair = a['fair'] as Json?;
+    final cpm = a['cpm'] as Json?;
+    final inside = (a['acceptance'] as Json?)?['inside'] as Json?;
+    final above = (a['acceptance'] as Json?)?['above'] as Json?;
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      key: const ValueKey<String>('fair-range'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          fair == null
+              ? context.tr('hire.i.fairNone')
+              : context.tr('hire.i.fair', <String, Object?>{
+                  'low': taka((fair['low_paisa'] as num).toInt()),
+                  'high': taka((fair['high_paisa'] as num).toInt()),
+                }),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        if (a['prediction'] is Json)
+          PredictionLine(prediction: a['prediction'] as Json),
+        if (cpm != null) Text(_cpmLine(context, cpm), style: small),
+        if (inside != null)
+          Text(
+            context.tr('hire.i.acceptInside', <String, Object?>{
+                  'pct': percentOf(inside['rate_bps'] as num),
+                  'n': inside['decided'],
+                }) +
+                (above == null
+                    ? ''
+                    : ' ${context.tr('hire.i.acceptAbove', <String, Object?>{'pct': percentOf(above['rate_bps'] as num), 'n': above['decided']})}'),
+            style: small,
+          ),
+        Text(context.tr('hire.i.adviceOnly'), style: small),
+      ],
+    );
+  }
+}
+
+/// H5.2: the seller's budget advisor on the wizard's budget step.
+class BudgetAdviceCard extends ConsumerStatefulWidget {
+  const BudgetAdviceCard({required this.body, super.key});
+
+  /// `null` until the budget, format and platforms are set.
+  final Json? body;
+
+  @override
+  ConsumerState<BudgetAdviceCard> createState() => _BudgetAdviceCardState();
+}
+
+class _BudgetAdviceCardState extends ConsumerState<BudgetAdviceCard> {
+  Json? _advice;
+  Object? _error;
+  bool _busy = false;
+
+  Future<void> _ask() async {
+    final body = widget.body;
+    if (body == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final got = await ref
+          .read(hireIntelRepositoryProvider)
+          .budgetAdvice(body);
+      if (mounted) setState(() => _advice = got);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _span(BuildContext context, String label, Json? span) {
+    if (span == null) return const SizedBox.shrink();
+    return HireLine(
+      context.tr(label),
+      context.tr('hire.i.span', <String, Object?>{
+        'low': span['p10'],
+        'high': span['p90'],
+        'mid': span['median'],
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _advice;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final views = a?['views'] as Json?;
+    final creators = a?['creators'] as num?;
+    final price = a?['typical_price_paisa'] as num?;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            context.tr('hire.i.budgetTitle'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          OutlinedButton(
+            key: const ValueKey<String>('budget-advice'),
+            onPressed: widget.body == null || _busy
+                ? null
+                : () => unawaited(_ask()),
+            child: Text(context.tr('hire.i.advise')),
+          ),
+          if (_error != null) Text(errorText(_error!), style: small),
+          if (a != null && views == null)
+            Text(context.tr('hire.i.noViews'), style: small),
+          if (views != null) ...<Widget>[
+            if (creators != null && price != null)
+              Text(
+                creators > 0
+                    ? context.tr('hire.i.creators', <String, Object?>{
+                        'n': creators,
+                        'price': taka(price.toInt()),
+                      })
+                    : context.tr('hire.i.noCreator', <String, Object?>{
+                        'price': taka(price.toInt()),
+                      }),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            _span(context, 'hire.i.budgetViews', views),
+            _span(context, 'hire.i.budgetClicks', a!['clicks'] as Json?),
+            _span(context, 'hire.i.budgetOrders', a['orders'] as Json?),
+            _span(
+              context,
+              'hire.i.budgetDelivered',
+              a['delivered_orders'] as Json?,
+            ),
+            if (a['basis'] != null)
+              Text(context.tr('hire.i.basis.${a['basis']}'), style: small),
+            if ((a['cpm'] as Json?)?['source'] == 'SEED')
+              Text(context.tr('hire.i.source.SEED'), style: small),
+            Text(context.tr('hire.i.adviceOnly'), style: small),
+          ],
+        ],
+      ),
     );
   }
 }

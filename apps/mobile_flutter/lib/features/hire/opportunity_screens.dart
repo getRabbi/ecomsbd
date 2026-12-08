@@ -11,6 +11,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'growth_widgets.dart';
 import 'hire_page.dart';
+import 'intel_widgets.dart';
 
 /// V6 WP-H2.5: open briefs for this creator, newest first with eligibility reasons.
 class OpportunitiesScreen extends ConsumerWidget {
@@ -371,6 +372,12 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
                         DropdownMenuItem<String>(value: p, child: Text(p)),
                     ],
                     onChanged: (v) => setState(() => _platform = v),
+                  ),
+                if (!_fixed && _platform != null)
+                  FairRangeCard(
+                    campaignId: widget.campaignId,
+                    platform: _platform!,
+                    itemId: _item?['id'] as String?,
                   ),
                 if (!_fixed)
                   TextField(

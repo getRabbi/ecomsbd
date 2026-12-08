@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/hire/intel.dart';
 import '../../data/hire/work.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
@@ -432,6 +433,14 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
             labelText: context.tr('hire.w.perCreator'),
           ),
           onChanged: (_) => setState(() {}),
+        ),
+        BudgetAdviceCard(
+          body: budgetAdviceBody(
+            budgetPaisa: _taka(_budget.text),
+            format: _format,
+            platforms: _platforms,
+            category: _category,
+          ),
         ),
       ],
       _ => <Widget>[

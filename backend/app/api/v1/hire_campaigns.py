@@ -25,7 +25,7 @@ from app.api.v1.hire_access import hire_access
 from app.api.v1.hires import hire_view
 from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
-from app.core.errors import ErrorCode, ForbiddenError
+from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
 from app.creator_profiles import explore
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
@@ -309,6 +309,32 @@ async def _handles(db: Any, tenant_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]
     return dict(rows.tuples().all())
 
 
+class BudgetAdviceBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    budget_paisa: int = Field(gt=0, le=10_000_000_000)
+    format: str = Field(max_length=24)
+    platforms: list[Annotated[str, Field(max_length=24)]] = Field(min_length=1, max_length=7)
+    category: str | None = Field(default=None, max_length=60)
+
+
+@seller_router.post("/advice", summary="What a budget buys (H5 §4.2)", dependencies=[CampaignsOn])
+async def budget_advice(body: BudgetAdviceBody, principal: Seller, db: DbSession) -> dict[str, Any]:
+    """Creators at the typical price, views P10–P90, clicks, orders. Advice only."""
+    from app.discovery.hire.advice import budget_advice as advise
+
+    if get_formats().get(body.format) is None:
+        raise ValidationError(details={"field": "format", "reason": "unknown"})
+    return await advise(
+        db,
+        principal.require_tenant(),
+        budget_paisa=body.budget_paisa,
+        fmt=body.format,
+        platforms=list(dict.fromkeys(body.platforms)),
+        category=body.category,
+    )
+
+
 @seller_router.get("/{campaign_id}/bids", summary="The bid table", dependencies=[CampaignsOn])
 async def bid_table(
     campaign_id: uuid.UUID, principal: Seller, service: Service, bids: Bids, db: DbSession
@@ -473,6 +499,32 @@ async def _my_slot(db: Any, campaign_id: uuid.UUID, tenant_id: uuid.UUID) -> dic
     return _slot(slot) if slot is not None else None
 
 
+@creator_router.get(
+    "/{campaign_id}/advice",
+    summary="Fair range for me on this brief (H5 §4.2)",
+    dependencies=[CampaignsOn],
+)
+async def bid_advice(
+    campaign_id: uuid.UUID,
+    principal: CreatorViewer,
+    bids: Bids,
+    platform: Annotated[str, Query(max_length=24)],
+    item_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> dict[str, Any]:
+    """Predicted views, the CPM band and the fair range for the creator's own channel,
+    and how often past bids inside and above such a range were hired. Advice only."""
+    from app.discovery.hire.advice import bid_advice as advise
+
+    tenant_id = principal.require_tenant()
+    _row, items = await bids.campaign_for_creator(campaign_id, tenant_id)
+    item = next((i for i in items if item_id is None or i.id == item_id), None)
+    if item is None:
+        raise NotFoundError()
+    if item.platforms and platform not in item.platforms:
+        raise ValidationError(details={"field": "platform", "reason": "not_in_brief"})
+    return {"item_id": item.id, **await advise(bids.db, tenant_id, item.format, platform)}
+
+
 @creator_router.post(
     "/{campaign_id}/bids", status_code=201, summary="Apply or bid", dependencies=[CampaignsOn]
 )
@@ -577,6 +629,38 @@ async def answer_counter(
 
 class Decision(BaseModel):
     reason: str = Field(min_length=3, max_length=200)
+
+
+@admin_router.get("/benchmarks", summary="Price seeds and settled-hire benchmarks (H5)")
+async def benchmarks(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
+    """Read only: the operator edits ``hires/price_seeds.yaml``; the job fills the cells."""
+    from dataclasses import asdict
+
+    from app.discovery.hire.prices import MIN_SETTLED, load_cells, load_seeds
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    seeds = load_seeds()
+    cells = await load_cells(db)
+    return {
+        "seeds": {"status": seeds.status, "cpm": [asdict(s) for s in seeds.cpm]},
+        "min_settled": MIN_SETTLED,
+        "cells": [
+            {
+                "platform": r.platform,
+                "format": r.format,
+                "tier": r.tier,
+                "niche": r.niche,
+                "settled_hires": r.n,
+                "answers": r.n >= MIN_SETTLED,
+                "cpm_p25_paisa": r.cpm_p25_paisa,
+                "cpm_median_paisa": r.cpm_median_paisa,
+                "cpm_p75_paisa": r.cpm_p75_paisa,
+                "raw_median_paisa": r.raw_median_paisa,
+                "computed_at": r.computed_at,
+            }
+            for r in sorted(cells.values(), key=lambda r: (r.platform, r.format, r.tier, r.niche))
+        ],
+    }
 
 
 @admin_router.get("/moderation", summary="Briefs waiting for review")

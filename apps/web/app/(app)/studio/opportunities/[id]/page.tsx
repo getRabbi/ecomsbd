@@ -3,6 +3,7 @@
 import { use, useState } from 'react';
 
 import { SwarmJoin } from '@/components/hire/Growth';
+import { FairRange } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
@@ -203,6 +204,7 @@ export default function OpportunityPage({ params }: { params: Promise<{ id: stri
                 </select>
               </label>
             </div>
+            {fixed || !platform ? null : <FairRange campaignId={id} itemId={item?.id} platform={platform} />}
             {fixed ? null : <TermsFields models={models.length ? models : ['FLAT']} value={terms} onChange={setTerms} />}
             <label className="field">
               <span className="field__label">{t('hire.w.pitch')}</span>
