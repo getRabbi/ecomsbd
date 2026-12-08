@@ -67,6 +67,8 @@ log = get_logger(__name__)
 FALLBACK_MODEL = "fallback:category"
 NEURONS_PER_M_TOKENS = 1075
 BATCH = 50
+#: Public video titles in a creator's text (V6 H5: similar creators, matching).
+CREATOR_TITLES = 8
 QUEUE_KEY = "disc:embq"
 DEGRADED_KEY = "disc:metric:embed_degraded:{}"
 
@@ -235,7 +237,8 @@ def listing_text(listing: Any) -> str:
     return "\n".join(p for p in parts if p)
 
 
-def creator_text(profile: Any, channels: Sequence[Any]) -> str:
+def creator_text(profile: Any, channels: Sequence[Any], titles: Sequence[str] = ()) -> str:
+    """Bio, niches, platforms and (V6 H5) what they film: a few public video titles."""
     from app.market.taxonomy import get_taxonomy
 
     taxonomy = get_taxonomy()
@@ -245,6 +248,7 @@ def creator_text(profile: Any, channels: Sequence[Any]) -> str:
         _clip(profile.bio_en, 500),
         " ".join(f"{c.name_en} {c.name_bn}" for c in niches if c),
         " ".join(sorted({str(ch.platform) for ch in channels})),
+        _clip(" · ".join(sorted(titles)), 600),
     ]
     return "\n".join(p for p in parts if p)
 
@@ -368,6 +372,7 @@ async def embed_entities(
 
     Runs in a system session. Returns counts: embedded, fallback, unchanged, skipped.
     """
+    from app.creator_profiles.models import PortfolioItem
     from app.creators.models import CreatorChannel, CreatorProfile
     from app.market.models import MarketListing
 
@@ -402,12 +407,29 @@ async def embed_entities(
                         )
                     )
                 ).all()
+                # The most viewed, so the text (and its embedding) rarely changes.
+                titles = (
+                    await db.scalars(
+                        sa.select(PortfolioItem.title)
+                        .where(
+                            PortfolioItem.tenant_id == profile.tenant_id,
+                            PortfolioItem.hidden.is_(False),
+                            PortfolioItem.available.is_(True),
+                            PortfolioItem.title.is_not(None),
+                        )
+                        .order_by(
+                            sa.func.coalesce(PortfolioItem.views, 0).desc(),
+                            PortfolioItem.content_id,
+                        )
+                        .limit(CREATOR_TITLES)
+                    )
+                ).all()
                 fallback = mean([await _category_sketch(db, n) for n in profile.niches or []])
                 texts.append(
                     (
                         entity_type,
                         entity_id,
-                        creator_text(profile, channels),
+                        creator_text(profile, channels, [t for t in titles if t]),
                         fallback if fallback is not None else fallback_sketch("creator"),
                     )
                 )

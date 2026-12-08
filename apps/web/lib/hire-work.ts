@@ -1,6 +1,6 @@
 import type { HireTerms } from './channel.ts';
 import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
-import type { PredictionView, ValueView } from './hire-intel.ts';
+import type { FIT_CHIPS, PredictionView, ValueView } from './hire-intel.ts';
 
 /**
  * V6 WP-H2.5: campaigns, bids and hires on the web (spec §7). Types mirror
@@ -34,7 +34,7 @@ export interface CampaignView {
   swarm?: SwarmMoney | null;
   objective: Objective;
   visibility: 'PUBLIC' | 'INVITE_ONLY';
-  pricing_mode: 'FIXED' | 'BIDDING';
+  pricing_mode: 'FIXED' | 'BIDDING' | 'SWARM';
   budget_paisa: number;
   per_creator_max_paisa: number;
   apply_until: string;
@@ -98,6 +98,9 @@ export interface OpportunityView {
   reasons: string[];
   bids: string;
   invited: boolean;
+  /** H5: why this brief suits the creator, and whether they bid already (the feed only). */
+  fit?: (typeof FIT_CHIPS)[number][];
+  answered?: boolean;
   items?: { id: string; format: string; platforms: string[] }[];
   my_bids?: BidView[];
   /** H4: a swarm's slots, and the creator's own place in it. */

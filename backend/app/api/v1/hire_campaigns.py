@@ -25,11 +25,17 @@ from app.api.v1.hire_access import hire_access
 from app.api.v1.hires import hire_view
 from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
-from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.core.errors import (
+    ConflictError,
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.creator_profiles import explore
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
-from app.hire_campaigns.bids import MAX_INVITES, BidService
+from app.hire_campaigns.bids import MAX_INVITES, BidService, bid_band
 from app.hire_campaigns.brief import Brief, templates
 from app.hire_campaigns.models import (
     OPEN_BIDS,
@@ -41,7 +47,7 @@ from app.hire_campaigns.models import (
     SwarmSlot,
 )
 from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
-from app.hire_campaigns.swarm import SwarmService, swarm_view
+from app.hire_campaigns.swarm import SwarmService, slot_price, swarm_view
 from app.hires.formats import get_formats
 from app.hires.service import MAX_ADVANCE_BPS, HireService
 from app.hires.terms import parse_terms
@@ -393,12 +399,15 @@ async def team_suggestion(
     budget: Annotated[int | None, Query(gt=0, le=10_000_000_000)] = None,
 ) -> dict[str, Any]:
     """Among the open bids, by Value Score and audience overlap; ``budget`` in paisa
-    (default: what the brief has left). A suggestion: nothing is hired here."""
+    (default: what the brief has left). A swarm takes no bids, so its team is who to
+    invite at the slot price. A suggestion: nothing is hired here."""
     from app.discovery.hire.bidscore import remaining_budget, score_bids
 
     campaign = await service.get(campaign_id)
     rows = await bids.bids(campaign_id=campaign_id)
     items = await service.items(campaign_id)
+    if campaign.pricing_mode == "SWARM":
+        return await _swarm_team(service, campaign, items, budget)
     scored = await score_bids(db, service.settings, campaign, items, rows)
     budget_paisa = budget if budget is not None else await remaining_budget(db, campaign)
     team = scored.team(rows, budget_paisa)
@@ -422,6 +431,7 @@ async def team_suggestion(
         )
     open_bids = sum(1 for r in rows if r.state in OPEN_BIDS)
     return {
+        "source": "BIDS",
         "budget_paisa": budget_paisa,
         "total_paisa": team.price_paisa,
         "left_paisa": budget_paisa - team.price_paisa,
@@ -431,6 +441,114 @@ async def team_suggestion(
         "open_bids": open_bids,
         "scored_bids": len(scored.scores),
     }
+
+
+async def _swarm_team(
+    service: HireCampaignService,
+    campaign: HireCampaign,
+    items: list[HireCampaignItem],
+    budget: int | None,
+) -> dict[str, Any]:
+    from app.discovery.hire.match import recommended
+    from app.discovery.hire.team import Candidate, celf
+
+    # A draft has its slots only in the brief: they are written when it opens.
+    slots = campaign.slots if campaign.slots is not None else int(campaign.brief.get("slots") or 0)
+    price = slot_price(campaign)
+    open_paisa = price * max(0, slots - campaign.slots_filled)
+    budget_paisa = min(budget, open_paisa) if budget is not None else open_paisa
+    people = await recommended(service.db, service.settings, campaign, items, limit=100)
+    by_id = {str(p.tenant_id): p for p in people if p.value is not None and not p.invite_capped}
+    team = celf(
+        [
+            Candidate(
+                id=key,
+                creator=key,
+                value=p.value.value if p.value else 0.0,
+                price_paisa=price,
+                platform=p.platform,
+                niches=tuple(p.row.niches),
+                districts=tuple(p.districts),
+            )
+            for key, p in by_id.items()
+        ],
+        budget_paisa,
+    )
+    members = []
+    for key in team.ids:
+        p = by_id[key]
+        prediction = p.prediction or {}
+        members.append(
+            {
+                "bid_id": None,
+                "handle": p.row.handle,
+                "display_name": p.row.display_name,
+                "platform": p.platform,
+                "format": p.format,
+                "funding_paisa": price,
+                "views": {k: prediction[k] for k in ("p10", "median", "p90")},
+                "value": p.value.as_dict() if p.value else None,
+            }
+        )
+    return {
+        "source": "CREATORS",
+        "budget_paisa": budget_paisa,
+        "total_paisa": team.price_paisa,
+        "left_paisa": budget_paisa - team.price_paisa,
+        "overlap_bps": round((1 - team.value / team.alone) * 10_000) if team.alone else 0,
+        "members": members,
+        "open_bids": 0,
+        "scored_bids": len(by_id),
+    }
+
+
+@seller_router.get(
+    "/{campaign_id}/recommended-creators",
+    summary="Who suits this brief (H5 §4.4)",
+    dependencies=[CampaignsOn],
+)
+async def recommended_creators(
+    campaign_id: uuid.UUID, principal: Seller, service: Service
+) -> dict[str, Any]:
+    """Creators who meet every requirement and are not on the brief yet, best first;
+    only what they publish, and what they would cost and reach."""
+    from app.discovery.hire.match import recommended
+
+    campaign = await service.get(campaign_id)
+    people = await recommended(
+        service.db, service.settings, campaign, await service.items(campaign_id)
+    )
+    return {"items": [p.view() for p in people], "can_invite": accepting(campaign)}
+
+
+class InviteTopBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int = Field(default=10, ge=1, le=10)
+    note: str | None = Field(default=None, max_length=300)
+
+
+@seller_router.post(
+    "/{campaign_id}/invite-top",
+    summary="Invite the best recommended creators",
+    dependencies=[CampaignsOn],
+)
+async def invite_top(
+    campaign_id: uuid.UUID, body: InviteTopBody, principal: Seller, service: Service
+) -> dict[str, Any]:
+    from app.discovery.hire.match import invite_top as run
+
+    campaign = await service.get(campaign_id)
+    if not accepting(campaign):
+        raise ConflictError(code=ErrorCode.HIRE_INVALID_STATE, details={"state": campaign.state})
+    return await run(
+        service.db,
+        service.settings,
+        campaign,
+        await service.items(campaign_id),
+        count=body.count,
+        note=body.note,
+    )
 
 
 @seller_router.post("/{campaign_id}/invites", summary="Invite creators", dependencies=[CampaignsOn])
@@ -513,11 +631,22 @@ async def decline(
 
 @creator_router.get("", summary="Campaigns I could work on", dependencies=[CampaignsOn])
 async def opportunities(principal: CreatorViewer, bids: Bids) -> dict[str, Any]:
-    rows = await bids.opportunities(principal.require_tenant())
+    """Ranked for this creator (H5 §4.4): invitations first, then the briefs that suit
+    them, then the ones they answered, then the ones they may not take and why."""
+    from app.discovery.hire.match import opportunities as feed
+
+    rows = await feed(bids.db, bids.settings, principal.require_tenant())
     return {
         "items": [
-            {**creator_view(row), "reasons": reasons, "bids": band, "invited": invited}
-            for row, reasons, band, invited in rows
+            {
+                **creator_view(o.campaign),
+                "reasons": o.reasons,
+                "fit": fit,
+                "bids": bid_band(o.bids),
+                "invited": o.invited,
+                "answered": o.answered,
+            }
+            for o, fit in rows
         ]
     }
 

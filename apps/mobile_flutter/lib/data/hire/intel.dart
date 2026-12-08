@@ -56,13 +56,31 @@ const bidSorts = <String>['newest', 'value', 'price', 'views'];
 /// `BADGES` in `backend/app/discovery/hire/value.py`.
 const valueBadges = <String>['BEST_VALUE', 'SAFEST', 'MOST_REACH'];
 
+/// `FIT` in `backend/app/discovery/hire/match.py`: why a brief suits a creator.
+const fitChips = <String>['NICHE', 'GOOD_PAY', 'TRUSTED_SHOP', 'NEW'];
+
+/// `WHY` there: why a creator suits a brief.
+const whyChips = <String>[
+  'NICHE',
+  'DISTRICT',
+  'VERIFIED',
+  'RELIABLE',
+  'NEW_CREATOR',
+];
+
+/// `INVITE_TOP_MAX` in `backend/app/discovery/recommend.py`.
+const inviteTopMax = 10;
+
+/// A bid's id, or in a swarm (nobody bids) the creator's handle.
+String memberKey(Json m) => m['bid_id'] as String? ?? '@${m['handle']}';
+
 /// The team as the seller edited it: who is left, what they cost, what stays.
 ({int count, int totalPaisa, int leftPaisa}) teamTotals(
   Json team,
   Set<String> dropped,
 ) {
   final kept = (team['members'] as List<dynamic>).cast<Json>().where(
-    (m) => !dropped.contains(m['bid_id']),
+    (m) => !dropped.contains(memberKey(m)),
   );
   final total = kept.fold<int>(
     0,
@@ -101,6 +119,20 @@ class HireIntelRepository {
   Future<Json> team(String campaignId, {int? budgetPaisa}) => _api.get(
     '/hire/campaigns/$campaignId/team-suggestion',
     query: <String, dynamic>{'budget': ?budgetPaisa},
+  );
+
+  /// Who suits a brief (seller, H5.4).
+  Future<Json> recommended(String campaignId) =>
+      _api.get('/hire/campaigns/$campaignId/recommended-creators');
+
+  Future<Json> invite(String campaignId, List<String> handles) => _api.post(
+    '/hire/campaigns/$campaignId/invites',
+    body: <String, dynamic>{'handles': handles},
+  );
+
+  Future<Json> inviteTop(String campaignId) => _api.post(
+    '/hire/campaigns/$campaignId/invite-top',
+    body: <String, dynamic>{'count': inviteTopMax},
   );
 }
 

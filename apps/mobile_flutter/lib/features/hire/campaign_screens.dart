@@ -738,7 +738,7 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
             ),
           ),
         if (_bids.length > 1) ...<Widget>[
-          if (campaign?['pricing_mode'] == 'BIDDING')
+          if (campaign != null && campaign['pricing_mode'] != 'SWARM')
             TeamSuggestionCard(campaignId: widget.campaignId),
           DropdownButton<String>(
             key: const ValueKey<String>('bid-sort'),
@@ -806,6 +806,14 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
               ],
             ),
           ),
+        if (campaign?['pricing_mode'] == 'SWARM' &&
+            const <String>['DRAFT', 'OPEN'].contains(campaign?['state']))
+          TeamSuggestionCard(
+            campaignId: widget.campaignId,
+            canInvite: campaign?['accepting'] == true,
+          ),
+        if (const <String>['DRAFT', 'OPEN'].contains(campaign?['state']))
+          RecommendedCreatorsCard(campaignId: widget.campaignId),
         if (campaign != null &&
             campaign['state'] != 'DRAFT' &&
             campaign['swarm'] is Json)

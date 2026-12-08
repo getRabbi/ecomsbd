@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -58,6 +59,25 @@ __all__ = ["BID_CAPS", "BidService", "bid_band"]
 #: Open applications and bids a creator may have at once, by level (spec §2.5).
 BID_CAPS = {1: 5, 2: 10, 3: 20, 4: 40}
 MAX_INVITES = 20
+
+
+#: Open briefs read for one creator's feed.
+MAX_OPENINGS = 200
+
+
+@dataclass(slots=True)
+class Opening:
+    """One open brief for one creator."""
+
+    campaign: HireCampaign
+    brief: Brief
+    #: Why the creator may not apply; empty when they may.
+    reasons: list[str]
+    #: Bids so far, exactly: for the ranking; creators only ever see :func:`bid_band`.
+    bids: int
+    invited: bool
+    #: This creator already bid or applied.
+    answered: bool
 
 
 def bid_band(count: int) -> str:
@@ -505,11 +525,11 @@ class BidService:
 
     # ----------------------------------------------------------- feed ----
 
-    async def opportunities(
-        self, creator_tenant_id: uuid.UUID, *, limit: int = 50
-    ) -> list[tuple[HireCampaign, list[str], str, bool]]:
-        """Open campaigns newest first: ``(campaign, reasons, bid band, invited)``.
-        Interim order until the discovery surface (WP-H5.4)."""
+    async def openings(
+        self, creator_tenant_id: uuid.UUID, *, limit: int = MAX_OPENINGS
+    ) -> list[Opening]:
+        """Open briefs this creator may read, newest first, with what decides their order
+        (``discovery.hire.match`` ranks them, H5 §4.4)."""
         now = utc_now()
         facts = await facts_for(self.db, creator_tenant_id)
         with allow_cross_tenant("opportunities: open campaigns for a creator"):
@@ -537,24 +557,33 @@ class BidService:
                     .limit(limit)
                 )
             ).all()
-            counts = dict(
-                (
+            mine = HireCampaignBid.creator_tenant_id == creator_tenant_id
+            counts = {
+                campaign: (int(total), int(own))
+                for campaign, total, own in (
                     await self.db.execute(
-                        sa.select(HireCampaignBid.campaign_id, sa.func.count())
-                        .where(
-                            HireCampaignBid.campaign_id.in_([r.id for r in rows]),
-                            HireCampaignBid.state != BidState.WITHDRAWN,
+                        sa.select(
+                            HireCampaignBid.campaign_id,
+                            sa.func.count().filter(HireCampaignBid.state != BidState.WITHDRAWN),
+                            sa.func.count().filter(mine),
                         )
+                        .where(HireCampaignBid.campaign_id.in_([r.id for r in rows]))
                         .group_by(HireCampaignBid.campaign_id)
                     )
-                )
-                .tuples()
-                .all()
-            )
+                ).all()
+            }
         out = []
         for row in rows:
             brief = Brief.model_validate(row.brief)
-            reasons = eligible(facts, brief.requirements, wanted_platforms(brief))
-            out.append((row, reasons, bid_band(int(counts.get(row.id, 0))), row.id in invited))
-        out.sort(key=lambda entry: (not entry[3], bool(entry[1])))
+            total, own = counts.get(row.id, (0, 0))
+            out.append(
+                Opening(
+                    campaign=row,
+                    brief=brief,
+                    reasons=eligible(facts, brief.requirements, wanted_platforms(brief)),
+                    bids=total,
+                    invited=row.id in invited,
+                    answered=own > 0,
+                )
+            )
         return out

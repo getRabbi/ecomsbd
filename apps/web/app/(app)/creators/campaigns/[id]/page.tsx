@@ -5,7 +5,7 @@ import { use, useState } from 'react';
 
 import { CampaignResults } from '@/components/hire/CampaignResults';
 import { SwarmSlots } from '@/components/hire/Growth';
-import { PredictionLine, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
+import { PredictionLine, RecommendedCreators, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
@@ -161,6 +161,10 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
             ) : null}
           </Card>
         ) : null}
+        {c?.pricing_mode === 'SWARM' && ['DRAFT', 'OPEN'].includes(c.state) ? (
+          <TeamSuggestion campaignId={id} canInvite={c.accepting} />
+        ) : null}
+        {c && ['DRAFT', 'OPEN'].includes(c.state) ? <RecommendedCreators campaignId={id} /> : null}
         {!bids.data && !bids.error ? <LoadingRows rows={3} columns={4} /> : null}
         {bids.data && bids.data.items.length === 0 ? (
           <Card>
@@ -169,7 +173,7 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
         ) : null}
         {bids.data && bids.data.items.length > 1 ? (
           <>
-            {c?.pricing_mode === 'BIDDING' ? <TeamSuggestion campaignId={id} /> : null}
+            {c && c.pricing_mode !== 'SWARM' ? <TeamSuggestion campaignId={id} canInvite={false} /> : null}
             <label className="field">
               <span className="field__label">{t('hire.i.sort')}</span>
               <select value={sort} onChange={(e) => setSort(e.target.value as BidSort)}>

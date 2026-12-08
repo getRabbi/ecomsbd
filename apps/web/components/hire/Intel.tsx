@@ -2,20 +2,24 @@
 
 import { useState } from 'react';
 
-import { Card, Chip, ErrorState, Row } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { count } from '@/lib/channel';
 import {
   budgetAdviceBody,
   budgetPaisa,
   exposurePercent,
+  INVITE_TOP,
+  memberKey,
   percentOf,
   predictionBar,
   teamTotals,
   type BidAdvice,
   type BudgetAdvice,
   type CpmBand,
+  type InviteResult,
   type PredictionView,
+  type RecommendedCreator,
   type Span,
   type TeamView,
   type ValueView,
@@ -196,12 +200,25 @@ export function ValueLine({ value }: { value: ValueView | null | undefined }) {
   );
 }
 
+function Invited({ result }: { result: InviteResult }) {
+  const { t } = useSession();
+  return (
+    <p className="muted">
+      {t('hire.w.invited', { n: result.sent.length })}
+      {result.skipped.length
+        ? ` · ${t('hire.w.skipped', { list: result.skipped.map((s) => `@${s.handle}`).join(', ') })}`
+        : ''}
+    </p>
+  );
+}
+
 /** H5.3: the suggested team (§4.5). The seller edits it; nothing is hired from here. */
-export function TeamSuggestion({ campaignId }: { campaignId: string }) {
+export function TeamSuggestion({ campaignId, canInvite }: { campaignId: string; canInvite: boolean }) {
   const { t, locale } = useSession();
   const [budget, setBudget] = useState('');
   const [team, setTeam] = useState<TeamView | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
+  const [invited, setInvited] = useState<InviteResult | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const typed = budgetPaisa(budget);
@@ -213,6 +230,30 @@ export function TeamSuggestion({ campaignId }: { campaignId: string }) {
       const query = typed === null ? undefined : { budget: typed };
       setTeam(await api.get<TeamView>(`/hire/campaigns/${campaignId}/team-suggestion`, query));
       setDropped([]);
+      setInvited(null);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inviteTeam() {
+    if (!team) return;
+    const kept = team.members.filter((m) => !dropped.includes(memberKey(m)) && m.handle);
+    setBusy(true);
+    setError(null);
+    try {
+      // The invite route takes 20 handles at a time.
+      const all: InviteResult = { sent: [], skipped: [] };
+      for (let i = 0; i < kept.length; i += 20) {
+        const answer = await api.post<InviteResult>(`/hire/campaigns/${campaignId}/invites`, {
+          handles: kept.slice(i, i + 20).map((m) => m.handle),
+        });
+        all.sent.push(...answer.sent);
+        all.skipped.push(...answer.skipped);
+      }
+      setInvited(all);
     } catch (caught) {
       setError(caught);
     } finally {
@@ -221,6 +262,7 @@ export function TeamSuggestion({ campaignId }: { campaignId: string }) {
   }
 
   const totals = team ? teamTotals(team, dropped) : null;
+  const swarm = team?.source === 'CREATORS';
   return (
     <Card title={t('hire.i.team')} hint={t('hire.i.teamHint')}>
       <label className="field">
@@ -240,12 +282,15 @@ export function TeamSuggestion({ campaignId }: { campaignId: string }) {
       {team && totals && team.members.length > 0 ? (
         <>
           {team.members.map((m) => (
-            <label key={m.bid_id} className="choice">
+            <label key={memberKey(m)} className="choice">
               <input
                 type="checkbox"
-                checked={!dropped.includes(m.bid_id)}
+                checked={!dropped.includes(memberKey(m))}
                 onChange={() =>
-                  setDropped((d) => (d.includes(m.bid_id) ? d.filter((x) => x !== m.bid_id) : [...d, m.bid_id]))
+                  setDropped((d) => {
+                    const key = memberKey(m);
+                    return d.includes(key) ? d.filter((x) => x !== key) : [...d, key];
+                  })
                 }
               />{' '}
               {m.display_name ?? `@${m.handle ?? ''}`} · {money(m.funding_paisa, locale)} ·{' '}
@@ -264,9 +309,92 @@ export function TeamSuggestion({ campaignId }: { campaignId: string }) {
           {dropped.length === 0 && team.overlap_bps >= 100 ? (
             <p className="muted">{t('hire.i.teamOverlap', { pct: percentOf(team.overlap_bps) })}</p>
           ) : null}
-          <p className="muted">{t('hire.i.teamEdit')}</p>
+          <p className="muted">{t(swarm ? 'hire.i.teamSwarm' : 'hire.i.teamEdit')}</p>
+          {swarm && canInvite ? (
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={busy || totals.count === 0 || invited !== null}
+              onClick={() => void inviteTeam()}
+            >
+              {t('hire.i.teamInvite')}
+            </button>
+          ) : null}
+          {invited ? <Invited result={invited} /> : null}
         </>
       ) : null}
+    </Card>
+  );
+}
+
+/** H5.4: who suits this brief (§4.4), to invite one by one or the best ten. */
+export function RecommendedCreators({ campaignId }: { campaignId: string }) {
+  const { t, locale } = useSession();
+  const found = useApi<{ items: RecommendedCreator[]; can_invite: boolean }>(
+    `/hire/campaigns/${campaignId}/recommended-creators`,
+  );
+  const [result, setResult] = useState<InviteResult | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function send(path: string, body: unknown) {
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await api.post<InviteResult>(`/hire/campaigns/${campaignId}/${path}`, body));
+      found.reload();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const people = found.data?.items ?? [];
+  const open = found.data?.can_invite ?? false;
+  const free = people.filter((p) => !p.invite_capped).length;
+  return (
+    <Card title={t('hire.i.rec')} hint={t('hire.i.recHint')}>
+      {found.error ? <ErrorState error={found.error} onRetry={found.reload} /> : null}
+      {error ? <ErrorState error={error} /> : null}
+      {result ? <Invited result={result} /> : null}
+      {found.data && people.length === 0 ? <EmptyState title={t('hire.i.recNone')} /> : null}
+      {open && free > 1 ? (
+        <button
+          type="button"
+          className="btn btn--primary"
+          disabled={busy}
+          onClick={() => void send('invite-top', { count: INVITE_TOP })}
+        >
+          {t('hire.i.recInviteTop', { n: Math.min(INVITE_TOP, free) })}
+        </button>
+      ) : null}
+      {people.map((p) => (
+        <div key={p.handle} className="stack">
+          <Row
+            label={`${p.display_name} · @${p.handle}`}
+            value={
+              p.price_paisa !== null && p.price_source
+                ? t(`hire.i.price.${p.price_source}` as StringKey, { price: money(p.price_paisa, locale) })
+                : ''
+            }
+          />
+          {p.prediction ? <PredictionLine prediction={p.prediction} /> : null}
+          <span className="toolbar">
+            {p.why.map((w) => <Chip key={w} label={t(`hire.i.why.${w}` as StringKey)} />)}
+            {open ? (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || p.invite_capped}
+                onClick={() => void send('invites', { handles: [p.handle] })}
+              >
+                {t(p.invite_capped ? 'hire.i.recCapped' : 'hire.i.recInvite')}
+              </button>
+            ) : null}
+          </span>
+        </div>
+      ))}
     </Card>
   );
 }

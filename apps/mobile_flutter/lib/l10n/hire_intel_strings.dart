@@ -57,6 +57,29 @@ const Map<String, String> hireIntelEn = <String, String>{
   'hire.i.teamOverlap': 'About {pct}% of their reach is the same audience.',
   'hire.i.teamEdit':
       'Untick anyone you do not want, then hire each one from their bid below.',
+  'hire.i.teamInvite': 'Invite this team',
+  'hire.i.teamSwarm':
+      'Creators to invite to the open slots. They join at your price.',
+  'hire.i.fit.NICHE': 'Your niche',
+  'hire.i.fit.GOOD_PAY': 'Covers your fair price',
+  'hire.i.fit.TRUSTED_SHOP': 'Delivers its orders',
+  'hire.i.fit.NEW': 'New brief',
+  'hire.i.answered': 'You answered this brief',
+  'hire.i.rec': 'Recommended for this brief',
+  'hire.i.recHint':
+      'They meet every requirement and are not on this brief yet.',
+  'hire.i.recNone': 'Nobody new meets these requirements yet.',
+  'hire.i.recInvite': 'Invite',
+  'hire.i.recInviteTop': 'Invite the top {n}',
+  'hire.i.recCapped': 'Has enough invites for today',
+  'hire.i.price.RATE_CARD': '{price}, their own price',
+  'hire.i.price.FAIR': 'About {price}, a fair price for their views',
+  'hire.i.price.BRIEF': '{price}, your price',
+  'hire.i.why.NICHE': 'Same niche',
+  'hire.i.why.DISTRICT': 'Audience in your districts',
+  'hire.i.why.VERIFIED': 'Verified views',
+  'hire.i.why.RELIABLE': 'Finishes on time',
+  'hire.i.why.NEW_CREATOR': 'New here',
 };
 
 const Map<String, String> hireIntelBn = <String, String>{
@@ -114,4 +137,26 @@ const Map<String, String> hireIntelBn = <String, String>{
   'hire.i.teamOverlap': 'তাদের দর্শকের প্রায় {pct}% একই মানুষ।',
   'hire.i.teamEdit':
       'যাকে চান না তার টিক তুলে দিন, তারপর নিচের বিড থেকে একজন একজন করে হায়ার করুন।',
+  'hire.i.teamInvite': 'এই টিমকে আমন্ত্রণ দিন',
+  'hire.i.teamSwarm':
+      'খালি স্লটে যাদের আমন্ত্রণ দেবেন। তারা আপনার দামে যোগ দেন।',
+  'hire.i.fit.NICHE': 'আপনার বিষয়',
+  'hire.i.fit.GOOD_PAY': 'আপনার ন্যায্য দাম মেলে',
+  'hire.i.fit.TRUSTED_SHOP': 'অর্ডার ঠিকমতো ডেলিভারি করে',
+  'hire.i.fit.NEW': 'নতুন ব্রিফ',
+  'hire.i.answered': 'আপনি এই ব্রিফে সাড়া দিয়েছেন',
+  'hire.i.rec': 'এই ব্রিফের জন্য প্রস্তাবিত',
+  'hire.i.recHint': 'তারা সব শর্ত পূরণ করেন এবং এখনো এই ব্রিফে নেই।',
+  'hire.i.recNone': 'এখনো নতুন কেউ এই শর্তগুলো পূরণ করেন না।',
+  'hire.i.recInvite': 'আমন্ত্রণ দিন',
+  'hire.i.recInviteTop': 'সেরা {n} জনকে আমন্ত্রণ দিন',
+  'hire.i.recCapped': 'আজ যথেষ্ট আমন্ত্রণ পেয়েছেন',
+  'hire.i.price.RATE_CARD': '{price}, তার নিজের দাম',
+  'hire.i.price.FAIR': 'প্রায় {price}, তার ভিউ অনুযায়ী ন্যায্য দাম',
+  'hire.i.price.BRIEF': '{price}, আপনার দাম',
+  'hire.i.why.NICHE': 'একই বিষয়',
+  'hire.i.why.DISTRICT': 'আপনার জেলায় দর্শক',
+  'hire.i.why.VERIFIED': 'যাচাই করা ভিউ',
+  'hire.i.why.RELIABLE': 'সময়মতো শেষ করেন',
+  'hire.i.why.NEW_CREATOR': 'এখানে নতুন',
 };

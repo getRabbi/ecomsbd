@@ -113,6 +113,18 @@ class _OpportunityCard extends StatelessWidget {
           HireLine(context.tr('hire.w.applyUntil'), dhakaDay(until)),
         if (opportunity['invited'] == true)
           Text(context.tr('hire.w.invitedChip')),
+        if (opportunity['answered'] == true)
+          Text(context.tr('hire.i.answered')),
+        if (reasons.isEmpty)
+          Wrap(
+            spacing: EcomsbdSpacing.sm,
+            children: <Widget>[
+              for (final fit
+                  in (opportunity['fit'] as List<dynamic>? ?? const <dynamic>[])
+                      .cast<String>())
+                Chip(label: Text(context.tr('hire.i.fit.$fit'))),
+            ],
+          ),
         Wrap(
           spacing: EcomsbdSpacing.sm,
           children: <Widget>[

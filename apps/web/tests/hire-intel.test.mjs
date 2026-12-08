@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  BID_SORTS, budgetAdviceBody, budgetPaisa, exposurePercent, hireIntelBn, hireIntelEn, percentOf, predictionBar,
-  teamTotals, VALUE_BADGES,
+  BID_SORTS, budgetAdviceBody, budgetPaisa, exposurePercent, FIT_CHIPS, hireIntelBn, hireIntelEn, INVITE_TOP, memberKey,
+  percentOf, predictionBar, teamTotals, VALUE_BADGES, WHY_CHIPS,
 } from '../lib/hire-intel.ts';
 
 /** V6 Phase H5 on the web: predictions, advice, Value Score, team, recommendations. */
@@ -66,11 +66,12 @@ test('advice bodies, bands and acceptance mirror the API (H5.2)', () => {
   }
 });
 
+const listed = (file, name) => {
+  const source = new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(backend(file))[1];
+  return [...source.matchAll(/"(\w+)"/g)].map((m) => m[1]);
+};
+
 test('sorts, badges and the edited team (H5.3)', () => {
-  const listed = (file, name) => {
-    const source = new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(backend(file))[1];
-    return [...source.matchAll(/"(\w+)"/g)].map((m) => m[1]);
-  };
   assert.deepEqual([...BID_SORTS], listed('discovery/hire/bidscore.py', 'SORTS'));
   assert.deepEqual([...VALUE_BADGES], listed('discovery/hire/value.py', 'BADGES'));
   for (const s of BID_SORTS) assert.ok(hireIntelEn[`hire.i.sort.${s}`], s);
@@ -84,4 +85,25 @@ test('sorts, badges and the edited team (H5.3)', () => {
   assert.equal(budgetPaisa('8,000'), 800_000);
   assert.equal(budgetPaisa('abc'), null);
   assert.equal(budgetPaisa(''), null);
+});
+
+test('why a brief suits a creator and a creator a brief (H5.4)', () => {
+  assert.deepEqual([...FIT_CHIPS], listed('discovery/hire/match.py', 'FIT'));
+  assert.deepEqual([...WHY_CHIPS], listed('discovery/hire/match.py', 'WHY'));
+  for (const f of FIT_CHIPS) assert.ok(hireIntelEn[`hire.i.fit.${f}`], f);
+  for (const w of WHY_CHIPS) assert.ok(hireIntelEn[`hire.i.why.${w}`], w);
+  const match = backend('discovery/hire/match.py');
+  for (const source of ['RATE_CARD', 'FAIR', 'BRIEF']) {
+    assert.ok(match.includes(`"${source}"`), source);
+    assert.ok(hireIntelEn[`hire.i.price.${source}`], source);
+  }
+  const view = /def view\(self\)[\s\S]*?return \{([\s\S]*?)\n {8}\}/.exec(match)[1];
+  for (const key of ['handle', 'price_source', 'prediction', 'value', 'why', 'invite_capped']) {
+    assert.ok(view.includes(`"${key}":`), key);
+  }
+  assert.equal(INVITE_TOP, Number(/^INVITE_TOP_MAX = (\d+)/m.exec(backend('discovery/recommend.py'))[1]));
+  // A swarm's team has no bids: the handle is the key.
+  assert.equal(memberKey({ bid_id: null, handle: 'rima' }), '@rima');
+  const team = { budget_paisa: 400_000, members: [{ bid_id: null, handle: 'rima', funding_paisa: 200_000 }] };
+  assert.deepEqual(teamTotals(team, ['@rima']), { count: 0, total_paisa: 0, left_paisa: 400_000 });
 });

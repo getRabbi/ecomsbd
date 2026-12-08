@@ -339,9 +339,16 @@ class ValueLine extends StatelessWidget {
 
 /// H5.3: the suggested team (§4.5). The seller edits it; nothing is hired here.
 class TeamSuggestionCard extends ConsumerStatefulWidget {
-  const TeamSuggestionCard({required this.campaignId, super.key});
+  const TeamSuggestionCard({
+    required this.campaignId,
+    this.canInvite = false,
+    super.key,
+  });
 
   final String campaignId;
+
+  /// A swarm that takes creators: its team is who to invite.
+  final bool canInvite;
 
   @override
   ConsumerState<TeamSuggestionCard> createState() => _TeamSuggestionCardState();
@@ -351,6 +358,7 @@ class _TeamSuggestionCardState extends ConsumerState<TeamSuggestionCard> {
   final _budget = TextEditingController();
   final Set<String> _dropped = <String>{};
   Json? _team;
+  Json? _invited;
   Object? _error;
   bool _busy = false;
 
@@ -380,8 +388,42 @@ class _TeamSuggestionCardState extends ConsumerState<TeamSuggestionCard> {
       if (mounted) {
         setState(() {
           _team = got;
+          _invited = null;
           _dropped.clear();
         });
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _inviteTeam(List<Json> members) async {
+    final handles = <String>[
+      for (final m in members)
+        if (!_dropped.contains(memberKey(m))) m['handle'] as String,
+    ];
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final sent = <dynamic>[];
+      final skipped = <dynamic>[];
+      // The invite route takes 20 handles at a time.
+      for (var i = 0; i < handles.length; i += 20) {
+        final end = i + 20 < handles.length ? i + 20 : handles.length;
+        final got = await ref
+            .read(hireIntelRepositoryProvider)
+            .invite(widget.campaignId, handles.sublist(i, end));
+        sent.addAll(got['sent'] as List<dynamic>);
+        skipped.addAll(got['skipped'] as List<dynamic>);
+      }
+      if (mounted) {
+        setState(
+          () => _invited = <String, dynamic>{'sent': sent, 'skipped': skipped},
+        );
       }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
@@ -397,6 +439,7 @@ class _TeamSuggestionCardState extends ConsumerState<TeamSuggestionCard> {
     final members = (team?['members'] as List<dynamic>? ?? const <dynamic>[])
         .cast<Json>();
     final totals = team == null ? null : teamTotals(team, _dropped);
+    final swarm = team?['source'] == 'CREATORS';
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -427,12 +470,12 @@ class _TeamSuggestionCardState extends ConsumerState<TeamSuggestionCard> {
             Row(
               children: <Widget>[
                 Checkbox(
-                  key: ValueKey<String>('team-${m['bid_id']}'),
-                  value: !_dropped.contains(m['bid_id']),
+                  key: ValueKey<String>('team-${memberKey(m)}'),
+                  value: !_dropped.contains(memberKey(m)),
                   onChanged: (on) => setState(
                     () => on ?? false
-                        ? _dropped.remove(m['bid_id'])
-                        : _dropped.add(m['bid_id'] as String),
+                        ? _dropped.remove(memberKey(m))
+                        : _dropped.add(memberKey(m)),
                   ),
                 ),
                 Expanded(
@@ -462,7 +505,175 @@ class _TeamSuggestionCardState extends ConsumerState<TeamSuggestionCard> {
                 }),
                 style: text.bodySmall,
               ),
-            Text(context.tr('hire.i.teamEdit'), style: text.bodySmall),
+            Text(
+              context.tr(swarm ? 'hire.i.teamSwarm' : 'hire.i.teamEdit'),
+              style: text.bodySmall,
+            ),
+            if (swarm && widget.canInvite)
+              FilledButton(
+                key: const ValueKey<String>('team-invite'),
+                onPressed: _busy || totals.count == 0 || _invited != null
+                    ? null
+                    : () => unawaited(_inviteTeam(members)),
+                child: Text(context.tr('hire.i.teamInvite')),
+              ),
+            if (_invited != null) InvitedLine(result: _invited!),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// How many invites went out, and who was left out.
+class InvitedLine extends StatelessWidget {
+  const InvitedLine({required this.result, super.key});
+
+  final Json result;
+
+  @override
+  Widget build(BuildContext context) {
+    final sent = (result['sent'] as List<dynamic>).length;
+    final skipped = (result['skipped'] as List<dynamic>).cast<Json>();
+    final names = skipped.map((s) => '@${s['handle']}').join(', ');
+    return Text(
+      context.tr('hire.w.invited', <String, Object?>{'n': sent}) +
+          (skipped.isEmpty
+              ? ''
+              : ' · ${context.tr('hire.w.skipped', <String, Object?>{'list': names})}'),
+      key: const ValueKey<String>('invited'),
+      style: Theme.of(context).textTheme.bodySmall,
+    );
+  }
+}
+
+/// H5.4: who suits this brief (§4.4), to invite one by one or the best ten.
+class RecommendedCreatorsCard extends ConsumerStatefulWidget {
+  const RecommendedCreatorsCard({required this.campaignId, super.key});
+
+  final String campaignId;
+
+  @override
+  ConsumerState<RecommendedCreatorsCard> createState() =>
+      _RecommendedCreatorsCardState();
+}
+
+class _RecommendedCreatorsCardState
+    extends ConsumerState<RecommendedCreatorsCard> {
+  Json? _page;
+  Json? _result;
+  Object? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final got = await ref
+          .read(hireIntelRepositoryProvider)
+          .recommended(widget.campaignId);
+      if (mounted) setState(() => _page = got);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    }
+  }
+
+  Future<void> _send(Future<Json> Function(HireIntelRepository) work) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final got = await work(ref.read(hireIntelRepositoryProvider));
+      if (mounted) setState(() => _result = got);
+      await _load();
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final page = _page;
+    final people = (page?['items'] as List<dynamic>? ?? const <dynamic>[])
+        .cast<Json>();
+    final open = page?['can_invite'] == true;
+    final free = people.where((p) => p['invite_capped'] != true).length;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(context.tr('hire.i.rec'), style: text.titleMedium),
+          Text(context.tr('hire.i.recHint'), style: text.bodySmall),
+          if (_error != null) Text(errorText(_error!), style: text.bodySmall),
+          if (_result != null) InvitedLine(result: _result!),
+          if (page != null && people.isEmpty)
+            Text(context.tr('hire.i.recNone'), style: text.bodySmall),
+          if (open && free > 1)
+            FilledButton(
+              key: const ValueKey<String>('invite-top'),
+              onPressed: _busy
+                  ? null
+                  : () => unawaited(
+                      _send((repo) => repo.inviteTop(widget.campaignId)),
+                    ),
+              child: Text(
+                context.tr('hire.i.recInviteTop', <String, Object?>{
+                  'n': free < inviteTopMax ? free : inviteTopMax,
+                }),
+              ),
+            ),
+          for (final p in people) ...<Widget>[
+            const Divider(),
+            Text(
+              '${p['display_name']} · @${p['handle']}',
+              style: text.titleSmall,
+            ),
+            if (p['price_paisa'] != null && p['price_source'] != null)
+              Text(
+                context.tr(
+                  'hire.i.price.${p['price_source']}',
+                  <String, Object?>{
+                    'price': taka((p['price_paisa'] as num).toInt()),
+                  },
+                ),
+              ),
+            if (p['prediction'] is Json)
+              PredictionLine(prediction: p['prediction'] as Json),
+            Wrap(
+              spacing: EcomsbdSpacing.sm,
+              children: <Widget>[
+                for (final why in (p['why'] as List<dynamic>).cast<String>())
+                  Chip(label: Text(context.tr('hire.i.why.$why'))),
+              ],
+            ),
+            if (open)
+              OutlinedButton(
+                key: ValueKey<String>('invite-${p['handle']}'),
+                onPressed: _busy || p['invite_capped'] == true
+                    ? null
+                    : () => unawaited(
+                        _send(
+                          (repo) => repo.invite(widget.campaignId, <String>[
+                            p['handle'] as String,
+                          ]),
+                        ),
+                      ),
+                child: Text(
+                  context.tr(
+                    p['invite_capped'] == true
+                        ? 'hire.i.recCapped'
+                        : 'hire.i.recInvite',
+                  ),
+                ),
+              ),
           ],
         ],
       ),

@@ -131,7 +131,8 @@ export interface ValueView {
 }
 
 export interface TeamMember {
-  bid_id: string;
+  /** `null` in a swarm: nobody bids, the team is who to invite. */
+  bid_id: string | null;
   handle: string | null;
   display_name: string | null;
   platform: string | null;
@@ -143,6 +144,7 @@ export interface TeamMember {
 
 /** `GET /v1/hire/campaigns/{id}/team-suggestion` (seller). */
 export interface TeamView {
+  source: 'BIDS' | 'CREATORS';
   budget_paisa: number;
   total_paisa: number;
   left_paisa: number;
@@ -152,12 +154,14 @@ export interface TeamView {
   scored_bids: number;
 }
 
+export const memberKey = (m: Pick<TeamMember, 'bid_id' | 'handle'>): string => m.bid_id ?? `@${m.handle ?? ''}`;
+
 /** The team as the seller edited it: who is left, what they cost, what stays. */
 export function teamTotals(
   team: Pick<TeamView, 'budget_paisa' | 'members'>,
   dropped: readonly string[],
 ): { count: number; total_paisa: number; left_paisa: number } {
-  const kept = team.members.filter((m) => !dropped.includes(m.bid_id));
+  const kept = team.members.filter((m) => !dropped.includes(memberKey(m)));
   const total = kept.reduce((sum, m) => sum + m.funding_paisa, 0);
   return { count: kept.length, total_paisa: total, left_paisa: team.budget_paisa - total };
 }
@@ -166,6 +170,35 @@ export function teamTotals(
 export function budgetPaisa(text: string): number | null {
   const taka = Number(text.replace(/,/g, '').trim());
   return Number.isFinite(taka) && taka > 0 ? Math.round(taka * 100) : null;
+}
+
+/** `FIT` in `backend/app/discovery/hire/match.py`: why a brief suits a creator. */
+export const FIT_CHIPS = ['NICHE', 'GOOD_PAY', 'TRUSTED_SHOP', 'NEW'] as const;
+/** `WHY` there: why a creator suits a brief. */
+export const WHY_CHIPS = ['NICHE', 'DISTRICT', 'VERIFIED', 'RELIABLE', 'NEW_CREATOR'] as const;
+/** `INVITE_TOP_MAX` in `backend/app/discovery/recommend.py`. */
+export const INVITE_TOP = 10;
+
+/** `GET /v1/hire/campaigns/{id}/recommended-creators` (seller). */
+export interface RecommendedCreator {
+  handle: string;
+  display_name: string;
+  level: number;
+  rating: string | null;
+  niches: string[];
+  platform: string | null;
+  format: string | null;
+  price_paisa: number | null;
+  price_source: 'RATE_CARD' | 'FAIR' | 'BRIEF' | null;
+  prediction: PredictionView | null;
+  value: ValueView | null;
+  why: (typeof WHY_CHIPS)[number][];
+  invite_capped: boolean;
+}
+
+export interface InviteResult {
+  sent: { handle: string }[];
+  skipped: { handle: string; reason: string }[];
 }
 
 export const hireIntelEn = {
@@ -216,6 +249,27 @@ export const hireIntelEn = {
   'hire.i.teamOver': '{n} creators · {total}, over the budget',
   'hire.i.teamOverlap': 'About {pct}% of their reach is the same audience.',
   'hire.i.teamEdit': 'Untick anyone you do not want, then hire each one from their bid below.',
+  'hire.i.teamInvite': 'Invite this team',
+  'hire.i.teamSwarm': 'Creators to invite to the open slots. They join at your price.',
+  'hire.i.fit.NICHE': 'Your niche',
+  'hire.i.fit.GOOD_PAY': 'Covers your fair price',
+  'hire.i.fit.TRUSTED_SHOP': 'Delivers its orders',
+  'hire.i.fit.NEW': 'New brief',
+  'hire.i.answered': 'You answered this brief',
+  'hire.i.rec': 'Recommended for this brief',
+  'hire.i.recHint': 'They meet every requirement and are not on this brief yet.',
+  'hire.i.recNone': 'Nobody new meets these requirements yet.',
+  'hire.i.recInvite': 'Invite',
+  'hire.i.recInviteTop': 'Invite the top {n}',
+  'hire.i.recCapped': 'Has enough invites for today',
+  'hire.i.price.RATE_CARD': '{price}, their own price',
+  'hire.i.price.FAIR': 'About {price}, a fair price for their views',
+  'hire.i.price.BRIEF': '{price}, your price',
+  'hire.i.why.NICHE': 'Same niche',
+  'hire.i.why.DISTRICT': 'Audience in your districts',
+  'hire.i.why.VERIFIED': 'Verified views',
+  'hire.i.why.RELIABLE': 'Finishes on time',
+  'hire.i.why.NEW_CREATOR': 'New here',
 };
 
 export const hireIntelBn: Record<keyof typeof hireIntelEn, string> = {
@@ -266,4 +320,25 @@ export const hireIntelBn: Record<keyof typeof hireIntelEn, string> = {
   'hire.i.teamOver': '{n} জন ক্রিয়েটর · {total}, বাজেটের বেশি',
   'hire.i.teamOverlap': 'তাদের দর্শকের প্রায় {pct}% একই মানুষ।',
   'hire.i.teamEdit': 'যাকে চান না তার টিক তুলে দিন, তারপর নিচের বিড থেকে একজন একজন করে হায়ার করুন।',
+  'hire.i.teamInvite': 'এই টিমকে আমন্ত্রণ দিন',
+  'hire.i.teamSwarm': 'খালি স্লটে যাদের আমন্ত্রণ দেবেন। তারা আপনার দামে যোগ দেন।',
+  'hire.i.fit.NICHE': 'আপনার বিষয়',
+  'hire.i.fit.GOOD_PAY': 'আপনার ন্যায্য দাম মেলে',
+  'hire.i.fit.TRUSTED_SHOP': 'অর্ডার ঠিকমতো ডেলিভারি করে',
+  'hire.i.fit.NEW': 'নতুন ব্রিফ',
+  'hire.i.answered': 'আপনি এই ব্রিফে সাড়া দিয়েছেন',
+  'hire.i.rec': 'এই ব্রিফের জন্য প্রস্তাবিত',
+  'hire.i.recHint': 'তারা সব শর্ত পূরণ করেন এবং এখনো এই ব্রিফে নেই।',
+  'hire.i.recNone': 'এখনো নতুন কেউ এই শর্তগুলো পূরণ করেন না।',
+  'hire.i.recInvite': 'আমন্ত্রণ দিন',
+  'hire.i.recInviteTop': 'সেরা {n} জনকে আমন্ত্রণ দিন',
+  'hire.i.recCapped': 'আজ যথেষ্ট আমন্ত্রণ পেয়েছেন',
+  'hire.i.price.RATE_CARD': '{price}, তার নিজের দাম',
+  'hire.i.price.FAIR': 'প্রায় {price}, তার ভিউ অনুযায়ী ন্যায্য দাম',
+  'hire.i.price.BRIEF': '{price}, আপনার দাম',
+  'hire.i.why.NICHE': 'একই বিষয়',
+  'hire.i.why.DISTRICT': 'আপনার জেলায় দর্শক',
+  'hire.i.why.VERIFIED': 'যাচাই করা ভিউ',
+  'hire.i.why.RELIABLE': 'সময়মতো শেষ করেন',
+  'hire.i.why.NEW_CREATOR': 'এখানে নতুন',
 };

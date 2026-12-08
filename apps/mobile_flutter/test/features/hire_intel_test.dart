@@ -223,6 +223,16 @@ void main() {
         .toList();
     expect(listed('bidscore.py', 'SORTS'), bidSorts);
     expect(listed('value.py', 'BADGES'), valueBadges);
+    expect(listed('match.py', 'FIT'), fitChips);
+    expect(listed('match.py', 'WHY'), whyChips);
+    expect(
+      File('../../backend/app/discovery/recommend.py').readAsStringSync(),
+      contains('INVITE_TOP_MAX = $inviteTopMax'),
+    );
+    expect(
+      memberKey(<String, dynamic>{'bid_id': null, 'handle': 'rima'}),
+      '@rima',
+    );
     final team = <String, dynamic>{
       'budget_paisa': 900000,
       'members': <dynamic>[_member('a', 400000), _member('b', 300000)],
@@ -359,6 +369,105 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    testWidgets('a seller invites who suits the brief (${locale.name})', (
+      tester,
+    ) async {
+      Map<String, dynamic> person(String handle, {bool capped = false}) =>
+          <String, dynamic>{
+            'handle': handle,
+            'display_name': 'Rima Styles and Everyday Fashion',
+            'level': 2,
+            'rating': '4.6',
+            'niches': <String>['kids'],
+            'platform': 'youtube',
+            'format': 'MIDROLL_SEGMENT',
+            'price_paisa': 300000,
+            'price_source': 'FAIR',
+            'prediction': _prediction(),
+            'value': _value(),
+            'why': whyChips,
+            'invite_capped': capped,
+          };
+      final auth = await _pump(
+        tester,
+        locale,
+        const Scaffold(
+          body: SingleChildScrollView(
+            child: RecommendedCreatorsCard(campaignId: 'c1'),
+          ),
+        ),
+        (auth) {
+          auth.adapter
+            ..onJson(
+              'GET',
+              '/hire/campaigns/c1/recommended-creators',
+              <String, dynamic>{
+                'can_invite': true,
+                'items': <dynamic>[
+                  person('rima'),
+                  person('nadia'),
+                  person('busy', capped: true),
+                ],
+              },
+            )
+            ..onJson('POST', '/hire/campaigns/c1/invite-top', <String, dynamic>{
+              'sent': <dynamic>[
+                <String, dynamic>{'handle': 'rima'},
+              ],
+              'skipped': <dynamic>[
+                <String, dynamic>{'handle': 'nadia', 'reason': 'capacity'},
+              ],
+            });
+        },
+      );
+      expectNoOverflow(tester);
+      final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+      expect(
+        find.text(strings['hire.i.recInviteTop']!.replaceAll('{n}', '2')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const ValueKey<String>('invite-busy')),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('invite-top')));
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+      expect(find.textContaining('@nadia'), findsNWidgets(2));
+      final sent = auth.adapter.requests.firstWhere(
+        (r) => r.path == '/hire/campaigns/c1/invite-top',
+      );
+      expect(sent.jsonBody['count'], 10);
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('a brief says why it fits (${locale.name})', (tester) async {
+      await _pump(tester, locale, const OpportunitiesScreen(), (auth) {
+        auth.adapter.onJson('GET', '/opportunities', <String, dynamic>{
+          'items': <dynamic>[
+            <String, dynamic>{
+              'id': 'c1',
+              'brief': <String, dynamic>{'title': 'Eid panjabi review videos'},
+              'reasons': <String>[],
+              'fit': fitChips,
+              'bids': '<5',
+              'invited': false,
+              'answered': true,
+            },
+          ],
+        });
+      }, creator: true);
+      final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+      for (final fit in fitChips) {
+        expect(find.text(strings['hire.i.fit.$fit']!), findsOneWidget);
+      }
+      expect(find.text(strings['hire.i.answered']!), findsOneWidget);
+      expectNoOverflow(tester);
     });
 
     testWidgets('a creator sees a fair range (${locale.name})', (tester) async {
