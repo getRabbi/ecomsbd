@@ -213,9 +213,12 @@ async def test_readings_follow_the_schedule_and_a_missing_post_ends_in_a_dispute
     assert work.next_reading_at is not None and work.published_at is not None
     assert work.next_reading_at - work.published_at == timedelta(days=1)
 
-    assert (await _run(start + timedelta(hours=3)))["read"] == 0  # nothing due yet
+    # Other tests' posts share this database: assert on this hire's own readings.
+    await _run(start + timedelta(hours=3))
+    assert len(await _snapshots(hire["id"])) == 1  # nothing due yet
     video.views, video.likes = 900, 40
-    assert (await _run(start + timedelta(days=1, hours=1)))["read"] == 1
+    await _run(start + timedelta(days=1, hours=1))
+    assert len(await _snapshots(hire["id"])) == 2
     path = f"/v1/hires/{hire['id']}"
     for who in (creator, shop):
         listed = (await client.get(f"{path}/snapshots", headers=auth_header(who))).json()["items"]
@@ -242,16 +245,17 @@ async def test_readings_follow_the_schedule_and_a_missing_post_ends_in_a_dispute
 
     # Gone, back, gone for good.
     video.available = False
-    assert (await _run(start + timedelta(days=2, hours=1)))["missing"] == 1
+    assert (await _run(start + timedelta(days=2, hours=1)))["missing"] >= 1
     assert (await _deliverable(hire["id"])).missing_since is not None
     video.available = True
-    assert (await _run(start + timedelta(days=3, hours=1)))["back"] == 1
+    assert (await _run(start + timedelta(days=3, hours=1)))["back"] >= 1
+    assert (await _deliverable(hire["id"])).missing_since is None
     video.available = False
-    assert (await _run(start + timedelta(days=4, hours=1)))["missing"] == 1
+    assert (await _run(start + timedelta(days=4, hours=1)))["missing"] >= 1
     missing = await _deliverable(hire["id"])
     assert missing.next_reading_at is not None and missing.missing_since is not None
     assert missing.next_reading_at <= missing.missing_since + timedelta(hours=24)
-    assert (await _run(start + timedelta(days=5, hours=2)))["removed"] == 1
+    assert (await _run(start + timedelta(days=5, hours=2)))["removed"] >= 1
     gone = (await client.get(path, headers=auth_header(creator))).json()
     assert gone["state"] == "DISPUTED"
     assert [e["event"] for e in gone["timeline"]][-5:] == [

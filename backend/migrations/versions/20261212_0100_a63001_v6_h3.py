@@ -1,6 +1,6 @@
 """V6 H3 (deliverables, verification, settlement): what a creator hands in for a hire,
 drafts to the live link and its live check; overlay kits; API readings (append-only)
-and view-integrity flags. RLS on, client roles revoked, every table."""
+and view-integrity flags; settlements. RLS on, client roles revoked, every table."""
 
 from alembic import op
 import sqlalchemy as sa
@@ -12,7 +12,13 @@ down_revision = "a62001"
 branch_labels = None
 depends_on = None
 
-_TABLES = ["hire_deliverables", "overlay_assets", "metric_snapshots", "metric_flags"]
+_TABLES = [
+    "hire_deliverables",
+    "overlay_assets",
+    "metric_snapshots",
+    "metric_flags",
+    "hire_settlements",
+]
 
 
 def _stamps():
@@ -166,10 +172,58 @@ def _metrics():
     op.create_index("ix_metric_flags_state", "metric_flags", ["state"])
 
 
+def _settlements():
+    op.create_table(
+        "hire_settlements",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        _hire_fk(),
+        sa.Column("kind", sa.String(12), nullable=False),
+        sa.Column("protection", sa.String(20), nullable=False),
+        sa.Column("settled_at", TZDateTime(), nullable=False),
+        sa.Column("quote", JSONColumn, nullable=False),
+        *(
+            sa.Column(name, Paisa, nullable=False)
+            for name in (
+                "gross_paisa",
+                "fee_seller_paisa",
+                "fee_creator_paisa",
+                "tds_paisa",
+                "holdback_paisa",
+                "payable_now_paisa",
+                "refund_seller_paisa",
+                "fee_seller_refund_paisa",
+                "cpa_paisa",
+                "kill_fee_paisa",
+                "direct_fee_paisa",
+            )
+        ),
+        sa.Column("views_settle", sa.BigInteger(), nullable=True),
+        sa.Column("clicks_verified", sa.Integer(), nullable=True),
+        sa.Column("recheck_due_at", TZDateTime(), nullable=True),
+        sa.Column("recheck_state", sa.String(20), nullable=True),
+        sa.Column("recheck", JSONColumn, nullable=True),
+        sa.Column("released_holdback_paisa", Paisa, nullable=False),
+        sa.Column("holdback_refund_paisa", Paisa, nullable=False),
+        sa.Column("rechecked_at", TZDateTime(), nullable=True),
+        sa.UniqueConstraint("hire_id", name="uq_hire_settlements_hire"),
+        sa.CheckConstraint(
+            "gross_paisa >= 0 AND holdback_paisa >= 0 AND kill_fee_paisa >= 0",
+            name="ck_hire_settlements_amounts_not_negative",
+        ),
+    )
+    op.create_index("ix_hire_settlements_created_at", "hire_settlements", ["created_at"])
+    op.create_index(
+        "ix_hire_settlements_recheck", "hire_settlements", ["recheck_state", "recheck_due_at"]
+    )
+
+
 def upgrade():
     _deliverables()
     _overlays()
     _metrics()
+    _settlements()
     protect_tables(_TABLES)
 
 

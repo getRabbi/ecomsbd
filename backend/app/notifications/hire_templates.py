@@ -64,6 +64,15 @@ EN: dict[str, tuple[str, str]] = {
     "HIRE_CONTENT_BACK": ("The post is back", "{job}: views are read again."),
     "HIRE_CONTENT_REMOVED": ("The post was removed", "{job}: it was not back in time."),
     "HIRE_UNDER_REVIEW": ("Views are being checked", "{job}: support looks at the readings."),
+    "HIRE_SETTLED": ("A hire is settled", "{job}: see what was paid and what is held."),
+    "HIRE_HOLDBACK_RELEASED": ("The held part was paid", "{job} is complete."),
+    "HIRE_HOLDBACK_REDUCED": ("The held part was reduced", "{job}: views fell at the recheck."),
+    "HIRE_HOLDBACK_REFUNDED": ("The held part went back", "{job}: the post came down too early."),
+    "HIRE_HOLDBACK_HELD": ("The held part waits for a dispute", "{job}: the post was removed."),
+    "HIRE_KILL_FEE": ("{who} rejected the draft", "{job}: the kill fee is paid to you."),
+    "HIRE_FINAL_MARKED": ("{who} says the final payment was sent", "{job}: check and confirm."),
+    "HIRE_FINAL_NOT_RECEIVED": ("The final payment has not arrived", "{who} waits: {job}."),
+    "HIRE_FINAL_RECEIVED": ("{who} received the final payment", "{job} is paid."),
 }
 
 BN: dict[str, tuple[str, str]] = {
@@ -122,4 +131,13 @@ BN: dict[str, tuple[str, str]] = {
     "HIRE_CONTENT_BACK": ("পোস্টটি আবার দেখা যাচ্ছে", "{job}: আবার ভিউ পড়া হচ্ছে।"),
     "HIRE_CONTENT_REMOVED": ("পোস্টটি সরানো হয়েছে", "{job}: সময়মতো ফিরে আসেনি।"),
     "HIRE_UNDER_REVIEW": ("ভিউ যাচাই হচ্ছে", "{job}: সাপোর্ট রিডিংগুলো দেখছে।"),
+    "HIRE_SETTLED": ("হায়ারের হিসাব হয়েছে", "{job}: কত দেওয়া হলো আর কত রাখা আছে দেখুন।"),
+    "HIRE_HOLDBACK_RELEASED": ("রেখে দেওয়া অংশ দেওয়া হয়েছে", "{job} সম্পূর্ণ।"),
+    "HIRE_HOLDBACK_REDUCED": ("রেখে দেওয়া অংশ কমেছে", "{job}: পুনর্যাচাইয়ে ভিউ কমেছে।"),
+    "HIRE_HOLDBACK_REFUNDED": ("রেখে দেওয়া অংশ ফেরত গেছে", "{job}: পোস্ট আগেই সরানো হয়েছে।"),
+    "HIRE_HOLDBACK_HELD": ("রেখে দেওয়া অংশ বিরোধের অপেক্ষায়", "{job}: পোস্ট সরানো হয়েছে।"),
+    "HIRE_KILL_FEE": ("{who} ড্রাফট বাতিল করেছেন", "{job}: কিল ফি আপনাকে দেওয়া হয়েছে।"),
+    "HIRE_FINAL_MARKED": ("{who} শেষ টাকা পাঠিয়েছেন বলছেন", "{job}: দেখে নিশ্চিত করুন।"),
+    "HIRE_FINAL_NOT_RECEIVED": ("শেষ টাকা এখনো পৌঁছায়নি", "{who} অপেক্ষায় আছেন: {job}।"),
+    "HIRE_FINAL_RECEIVED": ("{who} শেষ টাকা পেয়েছেন", "{job}-এর টাকা মিটেছে।"),
 }

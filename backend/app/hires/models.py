@@ -10,6 +10,7 @@
   commission, so results show for every pricing model (§2.10.2). Never a customer.
 * ``hire_deliverables`` (``a63001``): the drafts, the approval and the live link with
   its live check (§2.5, §2.10.6, WP-H3.1).
+* ``hire_settlements`` (``a63001``): what ``settle()`` and the recheck decided (WP-H3.4).
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ __all__ = [
     "HireEvent",
     "HireMilestone",
     "HireOrder",
+    "HireSettlement",
     "HireSource",
     "HireState",
     "LiveCheck",
@@ -301,6 +303,8 @@ class DeliverableState(StrEnum):
     FIX_NEEDED = "FIX_NEEDED"
     #: Not fixed in time: the hire went to a dispute.
     FAILED = "FAILED"
+    #: Rejected after the last revision round: the kill fee was paid (§2.6).
+    REJECTED = "REJECTED"
 
 
 class LiveCheck(StrEnum):
@@ -391,4 +395,59 @@ class HireDeliverable(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
 
 
-HIRE_TABLES = ("hires", "hire_events", "hire_milestones", "hire_orders", "hire_deliverables")
+class HireSettlement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """What ``settle()`` decided for a hire and what the recheck did with the holdback
+    (spec §2.3, §2.7, H4; WP-H3.4). Written once per step, never edited: the amounts
+    are ``settle()``'s, the money moved through the market ledger under the hire's keys.
+    """
+
+    __tablename__ = "hire_settlements"
+    __table_args__ = (
+        sa.UniqueConstraint("hire_id", name="uq_hire_settlements_hire"),
+        sa.Index("ix_hire_settlements_recheck", "recheck_state", "recheck_due_at"),
+        sa.CheckConstraint(
+            "gross_paisa >= 0 AND holdback_paisa >= 0 AND kill_fee_paisa >= 0",
+            name="amounts_not_negative",
+        ),
+    )
+
+    hire_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("hires.id", ondelete="CASCADE"), nullable=False
+    )
+    #: ``SETTLED`` (settle day or UGC hand-over) | ``KILL_FEE`` (rejected after the last round).
+    kind: Mapped[str] = mapped_column(sa.String(12), nullable=False)
+    protection: Mapped[str] = mapped_column(sa.String(20), nullable=False)
+    settled_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+    #: ``Settlement.as_dict()``: every step with its numbers (``explain``).
+    quote: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
+    gross_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    fee_seller_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    fee_creator_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    tds_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    holdback_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    payable_now_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    refund_seller_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    fee_seller_refund_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    cpa_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    kill_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: DIRECT: the seller fee goes on the monthly V5 fee invoice.
+    direct_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    views_settle: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    clicks_verified: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    recheck_due_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: RELEASED | REDUCED | REFUNDED | HELD_FOR_DISPUTE | NOTHING_HELD (``None`` = waiting).
+    recheck_state: Mapped[str | None] = mapped_column(sa.String(20), nullable=True)
+    recheck: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    released_holdback_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    holdback_refund_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    rechecked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+
+
+HIRE_TABLES = (
+    "hires",
+    "hire_events",
+    "hire_milestones",
+    "hire_orders",
+    "hire_deliverables",
+    "hire_settlements",
+)

@@ -10,6 +10,7 @@ import {
   type DeliverAction, type HireWithWork, type ImageRef, type Stamp,
 } from '@/lib/hire-deliver';
 import type { StringKey } from '@/lib/i18n';
+import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 
 interface StampRow {
@@ -118,6 +119,8 @@ export function DeliverableCard({
       });
     } else if (action === 'approve' && work) {
       await run(`${path}/drafts/${work.id}/approve`);
+    } else if (action === 'reject' && work) {
+      await run(`${path}/drafts/${work.id}/reject`, { reason: note.trim() || null });
     } else if (action === 'revise' && work) {
       await run(`${path}/drafts/${work.id}/request-revision`, { note: note.trim() });
     } else if (action === 'confirm' && work) {
@@ -166,6 +169,25 @@ export function DeliverableCard({
           label={t('hire.d.views', { n: hire.metrics.latest.views.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US') })}
           value={`${hire.metrics.latest.verified ? t('hire.d.verified') : ''} · ${t('hire.d.readAt', { date: dateLine(hire.metrics.latest.read_at, locale) })}`}
         />
+      ) : null}
+      {hire.settlement ? (
+        <div className="stack">
+          <strong>{t('hire.d.settled')}</strong>
+          {hire.settlement.kind === 'KILL_FEE' ? (
+            <Row label={t('hire.d.killFee')} value={money(hire.settlement.kill_fee_paisa, locale)} />
+          ) : (
+            <Row label={t('hire.d.gross')} value={money(hire.settlement.gross_paisa, locale)} />
+          )}
+          {hire.settlement.holdback_paisa > 0 ? <Row label={t('hire.d.held')} value={money(hire.settlement.holdback_paisa, locale)} /> : null}
+          {hire.settlement.net_now_paisa !== undefined ? <Row label={t('hire.d.paidNow')} value={money(hire.settlement.net_now_paisa, locale)} /> : null}
+          <Row label={t('hire.d.fee')} value={money(hire.settlement.fee_paisa, locale)} />
+          {hire.settlement.refund_paisa ? <Row label={t('hire.d.refund')} value={money(hire.settlement.refund_paisa, locale)} /> : null}
+          {hire.settlement.recheck_state ? (
+            <Row label={t(`hire.d.recheck.${hire.settlement.recheck_state}` as StringKey)} value={hire.settlement.released_holdback_paisa ? money(hire.settlement.released_holdback_paisa, locale) : ''} />
+          ) : hire.settlement.recheck_due_at ? (
+            <Row label={t('hire.d.recheckOn', { date: dateLine(hire.settlement.recheck_due_at, locale) })} value="" />
+          ) : null}
+        </div>
       ) : null}
       {hire.metrics?.under_review ? <p className="notice notice--warn">{t('hire.d.underReview')}</p> : null}
       {hire.metrics?.missing_since && !hire.metrics.removed_at ? (
@@ -257,7 +279,8 @@ export function DeliverableCard({
 
       {hire.side === 'SELLER' && actions.length ? (
         <div className="stack">
-          {actions.includes('revise') ? (
+          {actions.includes('reject') ? <p className="notice notice--warn">{t('hire.d.rejectHint')}</p> : null}
+          {actions.includes('revise') || actions.includes('reject') ? (
             <label className="field">
               <span className="field__label">{t('hire.d.askChanges')}</span>
               <textarea value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />

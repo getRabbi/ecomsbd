@@ -55,7 +55,7 @@ from app.discovery.stats import discovery_stats_nightly
 from app.discovery.train import discovery_eval, discovery_train
 from app.disputes.service import market_disputes_sla
 from app.forecasting.jobs import snapshot_demand_forecasts
-from app.hires.jobs import hires_sla
+from app.hires.jobs import hires_settle, hires_sla
 from app.imports.jobs import commit_import_job, sweep_stuck_imports
 from app.intake.jobs import scan_device_health
 from app.integrations.jobs import (
@@ -315,6 +315,8 @@ class WorkerSettings:
         cron(market_digest, hour={4}, minute=0, timeout=1200),
         # V6: hire offers, payments, counters and drafts that run out: every 15 minutes.
         cron(hires_sla, minute={4, 19, 34, 49}, timeout=300),
+        # V6: settle days, UGC hand-overs and +30-day rechecks: every 30 minutes.
+        cron(hires_settle, minute={7, 37}, timeout=600),
         # V6: refresh or expire creators' social connections: hourly.
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.

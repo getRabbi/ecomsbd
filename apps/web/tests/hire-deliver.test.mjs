@@ -81,7 +81,8 @@ test('each side gets its own buttons at each step', () => {
   assert.deepEqual(deliverActions(creator('PUBLISHED'), work('PUBLISHED')), []);
   assert.deepEqual(deliverActions(seller('FUNDED'), null), []);
   assert.deepEqual(deliverActions(seller('DRAFT_SUBMITTED'), work('IN_REVIEW')), ['approve', 'revise']);
-  assert.deepEqual(deliverActions(seller('DRAFT_SUBMITTED'), work('IN_REVIEW', { revisions_left: 0 })), ['approve']);
+  // Every round used: approve, or reject and pay the kill fee (§2.6).
+  assert.deepEqual(deliverActions(seller('DRAFT_SUBMITTED'), work('IN_REVIEW', { revisions_left: 0 })), ['approve', 'reject']);
   const due = { seller_confirm_due_at: '2027-01-01T00:00:00Z' };
   assert.deepEqual(deliverActions(seller('PUBLISHED'), work('PUBLISHED', due)), ['confirm']);
   assert.deepEqual(deliverActions(seller('MEASURING'), work('LIVE', { ...due, seller_confirmed_at: '2027-01-01T01:00:00Z' })), []);

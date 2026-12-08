@@ -186,7 +186,7 @@ void main() {
         format: 'SHORT_VIDEO',
         work: work('IN_REVIEW', <String, dynamic>{'revisions_left': 0}),
       ),
-      <String>['approve'],
+      <String>['approve', 'reject'],
     );
     expect(
       deliverActions(

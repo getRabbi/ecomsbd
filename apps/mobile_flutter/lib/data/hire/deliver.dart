@@ -14,6 +14,7 @@ const deliverableStates = <String>[
   'LIVE',
   'FIX_NEEDED',
   'FAILED',
+  'REJECTED',
 ];
 
 /// Formats whose proof needs timestamps (`formats.yaml`).
@@ -70,7 +71,8 @@ List<String> deliverActions(
   return <String>[
     if (state == 'DRAFT_SUBMITTED' && workState == 'IN_REVIEW') ...<String>[
       'approve',
-      if (((work['revisions_left'] as num?) ?? 0) > 0) 'revise',
+      // Every round used: reject and pay the kill fee instead (§2.6).
+      if (((work['revisions_left'] as num?) ?? 0) > 0) 'revise' else 'reject',
     ],
     if (work['seller_confirm_due_at'] != null &&
         work['seller_confirmed_at'] == null &&
@@ -103,6 +105,7 @@ String deliverPath(String action, String? deliverableId) => switch (action) {
   'publish' => 'publish',
   'approve' => 'drafts/$deliverableId/approve',
   'revise' => 'drafts/$deliverableId/request-revision',
+  'reject' => 'drafts/$deliverableId/reject',
   'confirm' => 'deliverables/$deliverableId/confirm',
   _ => 'cancel',
 };

@@ -11,7 +11,7 @@ from app.core.logging import get_logger
 from app.hires import notify
 from app.worker.jobs import register_handler
 
-__all__ = ["hires_sla", "on_bid_changed", "on_campaign_changed", "on_hire_changed"]
+__all__ = ["hires_settle", "hires_sla", "on_bid_changed", "on_campaign_changed", "on_hire_changed"]
 
 log = get_logger(__name__)
 
@@ -50,4 +50,18 @@ async def hires_sla(ctx: dict[str, Any] | None = None) -> dict[str, int]:
     async with system_session("hires: campaigns due") as db:
         counts |= await campaigns_due(db)
     log.info("hires sla", extra=counts)
+    return counts
+
+
+async def hires_settle(ctx: dict[str, Any] | None = None) -> dict[str, int]:
+    """Every 30 minutes (spec §6.5): settle days, UGC hand-overs and +30-day rechecks.
+    Amounts come only from ``settle()``/``recheck()``; every ledger entry has the
+    hire's business key, so a second run moves nothing."""
+    from app.core.config import get_settings
+    from app.db.session import system_session
+    from app.hires.money import HireMoney
+
+    async with system_session("hires: settle and recheck") as db:
+        counts = await HireMoney(db, get_settings()).run_due()
+    log.info("hires settle", extra=counts)
     return counts

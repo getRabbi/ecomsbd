@@ -75,6 +75,16 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     "HIRE_CONTENT_BACK": _BOTH,
     "HIRE_CONTENT_REMOVED": _BOTH,
     "HIRE_UNDER_REVIEW": _BOTH,
+    # H3.4 settlement.
+    "HIRE_SETTLED": _BOTH,
+    "HIRE_HOLDBACK_RELEASED": _BOTH,
+    "HIRE_HOLDBACK_REDUCED": _BOTH,
+    "HIRE_HOLDBACK_REFUNDED": _BOTH,
+    "HIRE_HOLDBACK_HELD": _BOTH,
+    "HIRE_KILL_FEE": _CREATOR,
+    "HIRE_FINAL_MARKED": _CREATOR,
+    "HIRE_FINAL_NOT_RECEIVED": _SELLER,
+    "HIRE_FINAL_RECEIVED": _SELLER,
 }
 _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
 

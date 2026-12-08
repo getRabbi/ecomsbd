@@ -9,6 +9,7 @@ import type { HireView } from './hire-work';
 /** `HireDeliverable.state` in the API. */
 export const DELIVERABLE_STATES = [
   'DRAFTING', 'IN_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'FILES_DELIVERED', 'PUBLISHED', 'LIVE', 'FIX_NEEDED', 'FAILED',
+  'REJECTED',
 ] as const;
 export type DeliverableState = (typeof DELIVERABLE_STATES)[number];
 
@@ -75,14 +76,32 @@ export interface MetricsView {
   under_review: boolean;
 }
 
+/** What `settle()` decided, as this side sees it (WP-H3.4). */
+export interface SettlementView {
+  kind: 'SETTLED' | 'KILL_FEE';
+  settled_at: string;
+  gross_paisa: number;
+  holdback_paisa: number;
+  kill_fee_paisa: number;
+  views_settle: number | null;
+  clicks_verified: number | null;
+  recheck_due_at: string | null;
+  recheck_state: string | null;
+  released_holdback_paisa: number;
+  fee_paisa: number;
+  refund_paisa?: number;
+  net_now_paisa?: number;
+}
+
 /** A hire as the detail route answers it: with its deliverable and readings. */
 export type HireWithWork = HireView & {
   deliverable?: DeliverableView | null;
   deliverable_state?: DeliverableState | null;
   metrics?: MetricsView | null;
+  settlement?: SettlementView | null;
 };
 
-export type DeliverAction ='draft' | 'files' | 'publish' | 'approve' | 'revise' | 'confirm' | 'lateCancel';
+export type DeliverAction = 'draft' | 'files' | 'publish' | 'approve' | 'revise' | 'reject' | 'confirm' | 'lateCancel';
 
 const FIRST_DRAFT: readonly string[] = ['FUNDED', 'CONFIRMED', 'IN_PROGRESS', 'REVISION_REQUESTED'];
 
@@ -106,7 +125,7 @@ export function deliverActions(
   const out: DeliverAction[] = [];
   if (hire.state === 'DRAFT_SUBMITTED' && work.state === 'IN_REVIEW') {
     out.push('approve');
-    if (work.revisions_left > 0) out.push('revise');
+    out.push(work.revisions_left > 0 ? 'revise' : 'reject');
   }
   if (work.seller_confirm_due_at && !work.seller_confirmed_at && (work.state === 'PUBLISHED' || work.state === 'LIVE')) {
     out.push('confirm');
@@ -219,6 +238,22 @@ export const deliverEn = {
   'hire.d.verified': 'Verified views ✓',
   'hire.d.underReview': 'Views are being checked by support',
   'hire.d.missingSince': 'The post cannot be seen since {date}',
+  'hire.d.dState.REJECTED': 'Rejected — kill fee paid',
+  'hire.d.action.reject': 'Reject (pays the kill fee)',
+  'hire.d.rejectHint': 'Every change round is used. Rejecting pays the creator 30 % of the flat price and returns the rest.',
+  'hire.d.settled': 'Settlement',
+  'hire.d.gross': 'Earned',
+  'hire.d.held': 'Held until the recheck',
+  'hire.d.paidNow': 'Paid now (after fees)',
+  'hire.d.fee': 'Fee',
+  'hire.d.refund': 'Back to your wallet',
+  'hire.d.killFee': 'Kill fee',
+  'hire.d.recheckOn': 'Recheck on {date}',
+  'hire.d.recheck.RELEASED': 'Held part paid',
+  'hire.d.recheck.REDUCED': 'Held part reduced (views fell)',
+  'hire.d.recheck.REFUNDED': 'Held part returned to the seller',
+  'hire.d.recheck.HELD_FOR_DISPUTE': 'Held part waits for a dispute',
+  'hire.d.recheck.NOTHING_HELD': 'Nothing held',
   'hire.d.reason.timestamps_required': 'Add where the segment or overlay sits.',
   'hire.d.reason.on_screen_too_short': 'It is on screen too briefly for this format.',
   'hire.d.reason.segment_length': 'The segment is too short or too long for this format.',
@@ -281,6 +316,22 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.verified': 'যাচাই করা ভিউ ✓',
   'hire.d.underReview': 'সাপোর্ট ভিউ যাচাই করছে',
   'hire.d.missingSince': '{date} থেকে পোস্টটি দেখা যাচ্ছে না',
+  'hire.d.dState.REJECTED': 'বাতিল — কিল ফি দেওয়া হয়েছে',
+  'hire.d.action.reject': 'বাতিল করুন (কিল ফি দিতে হবে)',
+  'hire.d.rejectHint': 'সব বদলের রাউন্ড শেষ। বাতিল করলে ক্রিয়েটর ফ্ল্যাট দামের ৩০% পাবেন, বাকিটা ফেরত।',
+  'hire.d.settled': 'হিসাব',
+  'hire.d.gross': 'আয়',
+  'hire.d.held': 'পুনর্যাচাই পর্যন্ত রাখা',
+  'hire.d.paidNow': 'এখন দেওয়া হলো (ফি বাদে)',
+  'hire.d.fee': 'ফি',
+  'hire.d.refund': 'আপনার ওয়ালেটে ফেরত',
+  'hire.d.killFee': 'কিল ফি',
+  'hire.d.recheckOn': '{date}-এ পুনর্যাচাই',
+  'hire.d.recheck.RELEASED': 'রাখা অংশ দেওয়া হয়েছে',
+  'hire.d.recheck.REDUCED': 'রাখা অংশ কমেছে (ভিউ কমেছে)',
+  'hire.d.recheck.REFUNDED': 'রাখা অংশ সেলারকে ফেরত',
+  'hire.d.recheck.HELD_FOR_DISPUTE': 'রাখা অংশ বিরোধের অপেক্ষায়',
+  'hire.d.recheck.NOTHING_HELD': 'কিছু রাখা হয়নি',
   'hire.d.reason.timestamps_required': 'সেগমেন্ট বা ওভারলে কোথায় আছে লিখুন।',
   'hire.d.reason.on_screen_too_short': 'এই ফরম্যাটের জন্য স্ক্রিনে খুব কম সময় আছে।',
   'hire.d.reason.segment_length': 'এই ফরম্যাটের জন্য সেগমেন্ট খুব ছোট বা বড়।',

@@ -118,6 +118,7 @@ class _DeliverableCardState extends State<DeliverableCard> {
         'timestamps': timed ? stamps : null,
       },
       'revise' => <String, dynamic>{'note': note},
+      'reject' => <String, dynamic>{'reason': note.isEmpty ? null : note},
       _ => const <String, dynamic>{},
     };
     await widget.onStep(
@@ -153,6 +154,44 @@ class _DeliverableCardState extends State<DeliverableCard> {
             'date': dhakaDay(missing),
           }),
           style: warn,
+        ),
+    ];
+  }
+
+  List<Widget> _settlement(BuildContext context, Json? row) {
+    if (row == null) return const <Widget>[];
+    int paisa(String key) => (row[key] as num?)?.toInt() ?? 0;
+    final recheck = row['recheck_state'] as String?;
+    final due = row['recheck_due_at'] as String?;
+    return <Widget>[
+      const SizedBox(height: EcomsbdSpacing.sm),
+      Text(
+        context.tr('hire.d.settled'),
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      if (row['kind'] == 'KILL_FEE')
+        HireLine(context.tr('hire.d.killFee'), taka(paisa('kill_fee_paisa')))
+      else
+        HireLine(context.tr('hire.d.gross'), taka(paisa('gross_paisa'))),
+      if (paisa('holdback_paisa') > 0)
+        HireLine(context.tr('hire.d.held'), taka(paisa('holdback_paisa'))),
+      if (row['net_now_paisa'] != null)
+        HireLine(context.tr('hire.d.paidNow'), taka(paisa('net_now_paisa'))),
+      HireLine(context.tr('hire.d.fee'), taka(paisa('fee_paisa'))),
+      if (paisa('refund_paisa') > 0)
+        HireLine(context.tr('hire.d.refund'), taka(paisa('refund_paisa'))),
+      if (recheck != null)
+        HireLine(
+          context.tr('hire.d.recheck.$recheck'),
+          paisa('released_holdback_paisa') > 0
+              ? taka(paisa('released_holdback_paisa'))
+              : '',
+        )
+      else if (due != null)
+        Text(
+          context.tr('hire.d.recheckOn', <String, Object?>{
+            'date': dhakaDay(due),
+          }),
         ),
     ];
   }
@@ -250,6 +289,7 @@ class _DeliverableCardState extends State<DeliverableCard> {
               style: text.bodySmall,
             ),
           ..._metrics(context, hire.metrics),
+          ..._settlement(context, hire.settlement),
           if (creatorForm) ...<Widget>[
             const SizedBox(height: EcomsbdSpacing.sm),
             TextField(
@@ -357,7 +397,12 @@ class _DeliverableCardState extends State<DeliverableCard> {
               ),
           ],
           if (hire.seller && actions.isNotEmpty) ...<Widget>[
-            if (actions.contains('revise'))
+            if (actions.contains('reject'))
+              Text(
+                context.tr('hire.d.rejectHint'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            if (actions.contains('revise') || actions.contains('reject'))
               TextField(
                 key: const ValueKey<String>('deliver-revise-note'),
                 controller: _note,

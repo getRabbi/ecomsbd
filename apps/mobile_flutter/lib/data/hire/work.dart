@@ -139,6 +139,9 @@ class HireRow {
 
   /// The post's newest API reading (WP-H3.3); `null` before publishing.
   Json? get metrics => json['metrics'] as Json?;
+
+  /// What `settle()` decided, as this side sees it (WP-H3.4).
+  Json? get settlement => json['settlement'] as Json?;
   bool get seller => json['side'] != 'CREATOR';
   String get protection => json['protection'] as String? ?? 'ESCROW';
   bool get unprotected => json['unprotected'] == true;

@@ -38,6 +38,7 @@ from app.hires.models import (
     HireState,
     Protection,
 )
+from app.hires.money import HireMoney, hire_settlement, settlement_view
 from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
 from app.hires.settlement import fee_paisa
 from app.hires.terms import AnyTerms
@@ -322,6 +323,9 @@ async def hire_view(
             ]
             view["deliverable"] = await deliverable_view(service.settings, row, work)
             view["metrics"] = await metrics_view(db, work)
+            view["settlement"] = settlement_view(
+                await hire_settlement(db, row.id), seller=mine is Party.SELLER
+            )
         out.append(view)
     return out
 
@@ -429,6 +433,10 @@ class RevisionIn(BaseModel):
     note: str = Field(min_length=5, max_length=1000)
 
 
+class RejectIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=300)
+
+
 @seller_router.post("/{hire_id}/drafts/{deliverable_id}/approve", summary="Approve the draft")
 async def approve_draft(
     hire_id: uuid.UUID,
@@ -457,6 +465,23 @@ async def request_revision(
 ) -> dict[str, Any]:
     hire = await service.get(hire_id, lock=True)
     await work.request_revision(hire, deliverable_id, body.note)
+    return await _one(db, service, principal, hire)
+
+
+@seller_router.post(
+    "/{hire_id}/drafts/{deliverable_id}/reject",
+    summary="Reject the draft after the last revision (the creator gets the kill fee)",
+)
+async def reject_draft(
+    hire_id: uuid.UUID,
+    deliverable_id: uuid.UUID,
+    body: RejectIn,
+    principal: Manager,
+    service: Service,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    await HireMoney(db, service.settings, service).reject(hire, deliverable_id, body.reason)
     return await _one(db, service, principal, hire)
 
 
