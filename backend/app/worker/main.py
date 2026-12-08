@@ -72,6 +72,7 @@ from app.market_ledger.service import market_ledger_invariants
 from app.market_ledger.statements import market_statements_daily, market_statements_weekly
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
+from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
@@ -318,6 +319,12 @@ class WorkerSettings:
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.
         cron(portfolio_sync, hour={19}, minute=30, timeout=1200),
+        # V6: API readings of published posts (live checks run in hires_sla): every 30 minutes.
+        cron(metrics_snapshot, minute={11, 41}, timeout=600),
+        # V6: view-integrity rules on posts with new readings: hourly.
+        cron(metrics_integrity, minute={26}, timeout=300),
+        # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
+        cron(metrics_retention, hour={21}, minute=15, timeout=600),
     ]
 
     on_startup = startup

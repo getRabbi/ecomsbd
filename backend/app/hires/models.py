@@ -378,6 +378,16 @@ class HireDeliverable(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     evidence: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
     #: Images stored for this hire so far (a cap keeps storage inside the free tier).
     upload_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    #: The snapshot scheduler (H3.3): the next API reading, and the last one taken.
+    next_reading_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True, index=True)
+    last_read_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: A LIVE post the API stopped returning: when it was first missing, and when it
+    #: was taken as removed (not back within ``HIRE_LIVE_FIX_HOURS``, §2.6).
+    missing_since: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    removed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: ``VIEW_SPIKE`` under review: the holdback is extended (bounded) until cleared.
+    integrity_hold: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    integrity_checked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
 
 

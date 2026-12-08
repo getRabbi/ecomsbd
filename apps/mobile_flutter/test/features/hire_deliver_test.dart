@@ -250,9 +250,7 @@ void main() {
       expectNoOverflow(tester);
     });
 
-    testWidgets('the seller asks for changes (${locale.name})', (
-      tester,
-    ) async {
+    testWidgets('the seller asks for changes (${locale.name})', (tester) async {
       final auth = await _pump(tester, locale, (auth) {
         auth.adapter
           ..onJson(
@@ -325,6 +323,39 @@ void main() {
       ]);
       expectNoOverflow(tester);
     });
+
+    testWidgets(
+      'verified views and a review show on the hire (${locale.name})',
+      (tester) async {
+        await _pump(tester, locale, (auth) {
+          auth.adapter.onJson('GET', '/hires/h1', <String, dynamic>{
+            ..._hire(state: 'MEASURING', deliverable: _work('LIVE')),
+            'metrics': <String, dynamic>{
+              'readings': 3,
+              'latest': <String, dynamic>{
+                'read_at': _future,
+                'views': 4200,
+                'available': true,
+                'verified': true,
+              },
+              'missing_since': null,
+              'removed_at': null,
+              'under_review': true,
+            },
+          });
+        });
+        expectNoOverflow(tester);
+        final strings = context(tester);
+        final views = find.text(
+          strings.tr('hire.d.views', <String, Object?>{'n': 4200}),
+        );
+        await scrollTo(tester, views);
+        expect(views, findsOneWidget);
+        expect(find.text(strings.tr('hire.d.verified')), findsOneWidget);
+        expect(find.text(strings.tr('hire.d.underReview')), findsOneWidget);
+        expectNoOverflow(tester);
+      },
+    );
   }
 }
 

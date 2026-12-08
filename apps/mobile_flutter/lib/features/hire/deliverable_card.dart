@@ -130,6 +130,33 @@ class _DeliverableCardState extends State<DeliverableCard> {
     }
   }
 
+  List<Widget> _metrics(BuildContext context, Json? metrics) {
+    if (metrics == null) return const <Widget>[];
+    final text = Theme.of(context).textTheme;
+    final warn = text.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.error,
+    );
+    final latest = metrics['latest'] as Json?;
+    final views = (latest?['views'] as num?)?.toInt();
+    final missing = metrics['missing_since'] as String?;
+    return <Widget>[
+      if (latest != null && latest['available'] == true && views != null)
+        HireLine(
+          context.tr('hire.d.views', <String, Object?>{'n': views}),
+          latest['verified'] == true ? context.tr('hire.d.verified') : '',
+        ),
+      if (metrics['under_review'] == true)
+        Text(context.tr('hire.d.underReview'), style: warn),
+      if (missing != null && metrics['removed_at'] == null)
+        Text(
+          context.tr('hire.d.missingSince', <String, Object?>{
+            'date': dhakaDay(missing),
+          }),
+          style: warn,
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final hire = widget.hire;
@@ -222,6 +249,7 @@ class _DeliverableCardState extends State<DeliverableCard> {
               }),
               style: text.bodySmall,
             ),
+          ..._metrics(context, hire.metrics),
           if (creatorForm) ...<Widget>[
             const SizedBox(height: EcomsbdSpacing.sm),
             TextField(
@@ -316,8 +344,7 @@ class _DeliverableCardState extends State<DeliverableCard> {
             for (final action in actions)
               FilledButton(
                 key: ValueKey<String>('deliver-$action'),
-                onPressed:
-                    widget.busy || (action == 'publish' && !_disclosure)
+                onPressed: widget.busy || (action == 'publish' && !_disclosure)
                     ? null
                     : () => unawaited(_act(action)),
                 child: Text(

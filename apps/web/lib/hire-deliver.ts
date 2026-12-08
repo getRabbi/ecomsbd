@@ -66,8 +66,21 @@ export interface DeliverableView {
   evidence: ImageRef[];
 }
 
-/** A hire as the detail route answers it: with its deliverable. */
-export type HireWithWork = HireView & { deliverable?: DeliverableView | null; deliverable_state?: DeliverableState | null };
+/** The post's newest API reading (WP-H3.3). */
+export interface MetricsView {
+  readings: number;
+  latest: { read_at: string; views: number | null; likes: number | null; comments: number | null; available: boolean; verified: boolean } | null;
+  missing_since: string | null;
+  removed_at: string | null;
+  under_review: boolean;
+}
+
+/** A hire as the detail route answers it: with its deliverable and readings. */
+export type HireWithWork = HireView & {
+  deliverable?: DeliverableView | null;
+  deliverable_state?: DeliverableState | null;
+  metrics?: MetricsView | null;
+};
 
 export type DeliverAction ='draft' | 'files' | 'publish' | 'approve' | 'revise' | 'confirm' | 'lateCancel';
 
@@ -201,6 +214,11 @@ export const deliverEn = {
   'hire.d.action.revise': 'Ask for changes',
   'hire.d.action.confirm': 'The post is up as agreed',
   'hire.d.action.lateCancel': 'Cancel: not published in time',
+  'hire.d.views': '{n} views',
+  'hire.d.readAt': 'read {date}',
+  'hire.d.verified': 'Verified views ✓',
+  'hire.d.underReview': 'Views are being checked by support',
+  'hire.d.missingSince': 'The post cannot be seen since {date}',
   'hire.d.reason.timestamps_required': 'Add where the segment or overlay sits.',
   'hire.d.reason.on_screen_too_short': 'It is on screen too briefly for this format.',
   'hire.d.reason.segment_length': 'The segment is too short or too long for this format.',
@@ -258,6 +276,11 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.action.revise': 'বদল চান',
   'hire.d.action.confirm': 'পোস্ট কথামতো আছে',
   'hire.d.action.lateCancel': 'বাতিল: সময়মতো পোস্ট হয়নি',
+  'hire.d.views': '{n} ভিউ',
+  'hire.d.readAt': '{date}-এ পড়া',
+  'hire.d.verified': 'যাচাই করা ভিউ ✓',
+  'hire.d.underReview': 'সাপোর্ট ভিউ যাচাই করছে',
+  'hire.d.missingSince': '{date} থেকে পোস্টটি দেখা যাচ্ছে না',
   'hire.d.reason.timestamps_required': 'সেগমেন্ট বা ওভারলে কোথায় আছে লিখুন।',
   'hire.d.reason.on_screen_too_short': 'এই ফরম্যাটের জন্য স্ক্রিনে খুব কম সময় আছে।',
   'hire.d.reason.segment_length': 'এই ফরম্যাটের জন্য সেগমেন্ট খুব ছোট বা বড়।',

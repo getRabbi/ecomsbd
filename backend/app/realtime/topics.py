@@ -213,6 +213,11 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_handle_redirects",
         # one row per /go click: far too frequent to refresh a screen for
         "market_link_clicks",
+        # V6 H3.3: API readings are written by the scheduler many times a day (the
+        # deliverable row refreshes both sides); flags are support's queue (the
+        # hire's UNDER_REVIEW event refreshes the hire)
+        "metric_snapshots",
+        "metric_flags",
         # every commission move also changes market_commissions (which refreshes);
         # hold segments are a system table
         "market_commission_transitions",

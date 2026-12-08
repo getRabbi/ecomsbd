@@ -161,6 +161,16 @@ export function DeliverableCard({
       ) : null}
       {work?.fix_by && work.state === 'FIX_NEEDED' ? <p className="notice notice--warn">{t('hire.d.fixBy', { date: dateLine(work.fix_by, locale) })}</p> : null}
       {work?.keep_live_until ? <Row label={t('hire.d.keepLive', { date: dateLine(work.keep_live_until, locale) })} value="" /> : null}
+      {hire.metrics?.latest?.available && hire.metrics.latest.views !== null ? (
+        <Row
+          label={t('hire.d.views', { n: hire.metrics.latest.views.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US') })}
+          value={`${hire.metrics.latest.verified ? t('hire.d.verified') : ''} · ${t('hire.d.readAt', { date: dateLine(hire.metrics.latest.read_at, locale) })}`}
+        />
+      ) : null}
+      {hire.metrics?.under_review ? <p className="notice notice--warn">{t('hire.d.underReview')}</p> : null}
+      {hire.metrics?.missing_since && !hire.metrics.removed_at ? (
+        <p className="notice notice--warn">{t('hire.d.missingSince', { date: dateLine(hire.metrics.missing_since, locale) })}</p>
+      ) : null}
       <Thumbs images={work?.evidence ?? []} />
 
       {creatorForm ? (

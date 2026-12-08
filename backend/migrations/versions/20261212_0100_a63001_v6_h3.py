@@ -1,6 +1,6 @@
 """V6 H3 (deliverables, verification, settlement): what a creator hands in for a hire,
-drafts to the live link and its live check; overlay kits. RLS on, client roles revoked,
-every table."""
+drafts to the live link and its live check; overlay kits; API readings (append-only)
+and view-integrity flags. RLS on, client roles revoked, every table."""
 
 from alembic import op
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ down_revision = "a62001"
 branch_labels = None
 depends_on = None
 
-_TABLES = ["hire_deliverables", "overlay_assets"]
+_TABLES = ["hire_deliverables", "overlay_assets", "metric_snapshots", "metric_flags"]
 
 
 def _stamps():
@@ -66,6 +66,12 @@ def _deliverables():
         sa.Column("seller_confirmed_by", sa.String(12), nullable=True),
         sa.Column("evidence", JSONColumn, nullable=False),
         sa.Column("upload_count", sa.Integer(), nullable=False),
+        sa.Column("next_reading_at", TZDateTime(), nullable=True),
+        sa.Column("last_read_at", TZDateTime(), nullable=True),
+        sa.Column("missing_since", TZDateTime(), nullable=True),
+        sa.Column("removed_at", TZDateTime(), nullable=True),
+        sa.Column("integrity_hold", sa.Boolean(), nullable=False),
+        sa.Column("integrity_checked_at", TZDateTime(), nullable=True),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.UniqueConstraint("hire_id", name="uq_hire_deliverables_hire"),
         sa.CheckConstraint(
@@ -74,6 +80,9 @@ def _deliverables():
     )
     op.create_index("ix_hire_deliverables_created_at", "hire_deliverables", ["created_at"])
     op.create_index("ix_hire_deliverables_state", "hire_deliverables", ["state"])
+    op.create_index(
+        "ix_hire_deliverables_next_reading_at", "hire_deliverables", ["next_reading_at"]
+    )
 
 
 def _overlays():
@@ -101,9 +110,66 @@ def _overlays():
     op.create_index("ix_overlay_assets_created_at", "overlay_assets", ["created_at"])
 
 
+def _deliverable_fk():
+    return sa.Column(
+        "deliverable_id",
+        GUID,
+        sa.ForeignKey("hire_deliverables.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+
+def _metrics():
+    op.create_table(
+        "metric_snapshots",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        _hire_fk(),
+        _deliverable_fk(),
+        sa.Column("platform", sa.String(24), nullable=False),
+        sa.Column("content_id", sa.String(64), nullable=False),
+        sa.Column("source_level", sa.String(2), nullable=False),
+        sa.Column("purpose", sa.String(12), nullable=False),
+        sa.Column("available", sa.Boolean(), nullable=False),
+        sa.Column("views", sa.BigInteger(), nullable=True),
+        sa.Column("likes", sa.BigInteger(), nullable=True),
+        sa.Column("comments", sa.BigInteger(), nullable=True),
+        sa.Column("shares", sa.BigInteger(), nullable=True),
+        sa.Column("raw_hash", sa.String(64), nullable=True),
+        sa.Column("read_at", TZDateTime(), nullable=False),
+    )
+    op.create_index("ix_metric_snapshots_created_at", "metric_snapshots", ["created_at"])
+    op.create_index("ix_metric_snapshots_hire_id", "metric_snapshots", ["hire_id"])
+    op.create_index(
+        "ix_metric_snapshots_deliverable_read", "metric_snapshots", ["deliverable_id", "read_at"]
+    )
+
+    op.create_table(
+        "metric_flags",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        _hire_fk(),
+        _deliverable_fk(),
+        sa.Column("code", sa.String(24), nullable=False),
+        sa.Column("state", sa.String(10), nullable=False),
+        sa.Column("details", JSONColumn, nullable=False),
+        sa.Column("raised_at", TZDateTime(), nullable=False),
+        sa.Column("decided_at", TZDateTime(), nullable=True),
+        sa.Column("decided_by", sa.String(64), nullable=True),
+        sa.Column("note", sa.String(500), nullable=True),
+        sa.UniqueConstraint("deliverable_id", "code", name="uq_metric_flags_code"),
+    )
+    op.create_index("ix_metric_flags_created_at", "metric_flags", ["created_at"])
+    op.create_index("ix_metric_flags_hire_id", "metric_flags", ["hire_id"])
+    op.create_index("ix_metric_flags_state", "metric_flags", ["state"])
+
+
 def upgrade():
     _deliverables()
     _overlays()
+    _metrics()
     protect_tables(_TABLES)
 
 

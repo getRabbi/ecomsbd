@@ -136,6 +136,9 @@ class HireRow {
 
   /// What the creator hands in (WP-H3.1); `null` before the first draft.
   Json? get deliverable => json['deliverable'] as Json?;
+
+  /// The post's newest API reading (WP-H3.3); `null` before publishing.
+  Json? get metrics => json['metrics'] as Json?;
   bool get seller => json['side'] != 'CREATOR';
   String get protection => json['protection'] as String? ?? 'ESCROW';
   bool get unprotected => json['unprotected'] == true;

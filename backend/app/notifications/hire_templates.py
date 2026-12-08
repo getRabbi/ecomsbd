@@ -57,6 +57,13 @@ EN: dict[str, tuple[str, str]] = {
     "HIRE_SELLER_CONFIRMED": ("{who} confirmed your post", "{job}: results are measured now."),
     "HIRE_SELLER_AUTO_CONFIRMED": ("A post was confirmed", "{job}: no answer came in 72 hours."),
     "HIRE_LATE_CANCELLED": ("{who} cancelled a late hire", "{job}: it was not published in time."),
+    "HIRE_CONTENT_MISSING": (
+        "The post cannot be seen",
+        "{job}: if it is not back within 24 hours it counts as removed.",
+    ),
+    "HIRE_CONTENT_BACK": ("The post is back", "{job}: views are read again."),
+    "HIRE_CONTENT_REMOVED": ("The post was removed", "{job}: it was not back in time."),
+    "HIRE_UNDER_REVIEW": ("Views are being checked", "{job}: support looks at the readings."),
 }
 
 BN: dict[str, tuple[str, str]] = {
@@ -108,4 +115,11 @@ BN: dict[str, tuple[str, str]] = {
     "HIRE_SELLER_CONFIRMED": ("{who} আপনার পোস্ট নিশ্চিত করেছেন", "{job}: এখন ফলাফল মাপা হচ্ছে।"),
     "HIRE_SELLER_AUTO_CONFIRMED": ("পোস্ট নিশ্চিত হয়েছে", "{job}: ৭২ ঘণ্টায় কোনো উত্তর আসেনি।"),
     "HIRE_LATE_CANCELLED": ("{who} দেরির হায়ার বাতিল করেছেন", "{job}: সময়মতো পোস্ট হয়নি।"),
+    "HIRE_CONTENT_MISSING": (
+        "পোস্টটি দেখা যাচ্ছে না",
+        "{job}: ২৪ ঘণ্টার মধ্যে ফিরে না এলে সরিয়ে ফেলা ধরা হবে।",
+    ),
+    "HIRE_CONTENT_BACK": ("পোস্টটি আবার দেখা যাচ্ছে", "{job}: আবার ভিউ পড়া হচ্ছে।"),
+    "HIRE_CONTENT_REMOVED": ("পোস্টটি সরানো হয়েছে", "{job}: সময়মতো ফিরে আসেনি।"),
+    "HIRE_UNDER_REVIEW": ("ভিউ যাচাই হচ্ছে", "{job}: সাপোর্ট রিডিংগুলো দেখছে।"),
 }

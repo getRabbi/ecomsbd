@@ -70,6 +70,11 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     "HIRE_SELLER_CONFIRMED": _CREATOR,
     "HIRE_SELLER_AUTO_CONFIRMED": _BOTH,
     "HIRE_LATE_CANCELLED": _CREATOR,
+    # H3.3 metrics.
+    "HIRE_CONTENT_MISSING": _BOTH,
+    "HIRE_CONTENT_BACK": _BOTH,
+    "HIRE_CONTENT_REMOVED": _BOTH,
+    "HIRE_UNDER_REVIEW": _BOTH,
 }
 _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
 

@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -32,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
-from app.hires.formats import API_PLATFORMS, CPM_MODELS, Format, get_formats
+from app.hires.formats import CPM_MODELS, Format, get_formats
 from app.hires.models import (
     DeliverableState,
     Hire,
@@ -50,15 +49,10 @@ from app.hires.terms import (
 )
 from app.market.deal_models import Party
 from app.market.masking import mask_contacts
-from app.social.models import ChannelStatus, ConnectionStatus, SocialChannel, SocialConnection
-from app.social.port import (
-    ContentRef,
-    PlatformUnavailableError,
-    SocialPlatform,
-    StatsReading,
-    get_manifest,
-)
-from app.social.registry import platform_for
+from app.metrics.models import ReadingPurpose
+from app.metrics.snapshots import SnapshotService, adapter_for, reading_ok
+from app.social.models import ChannelStatus, SocialChannel
+from app.social.port import ContentRef, PlatformUnavailableError, SocialPlatform
 
 __all__ = [
     "LIVE_CHECK_AFTER",
@@ -83,7 +77,6 @@ MAX_UPLOADS = 20
 _FIRST_DRAFT = (S.FUNDED, S.CONFIRMED, S.IN_PROGRESS)
 _TIMED_PROOFS = {"TIMESTAMPS", "SEGMENT_TIMESTAMPS"}
 #: Adapter failures that pass (retry later) rather than mean "no API here".
-_TRANSIENT = ("NETWORK", "RATE_LIMITED", "HTTP_")
 _BATCH = 500
 
 
@@ -143,29 +136,6 @@ def keep_live_days(terms_raw: dict[str, Any]) -> int | None:
     if isinstance(base, FlatTerms | FlatPlusCpmTerms):
         return base.min_live_days
     return None
-
-
-def reading_ok(reading: StatsReading | None, ref: ContentRef) -> bool:
-    """Up, public and still on the channel it was published on."""
-    if reading is None or not reading.available:
-        return False
-    if reading.privacy not in (None, "public"):
-        return False
-    return (
-        reading.channel_id is None
-        or ref.channel_id is None
-        or (reading.channel_id == ref.channel_id)
-    )
-
-
-def _ref(raw: dict[str, Any]) -> ContentRef:
-    return ContentRef(
-        platform=str(raw["platform"]),
-        content_id=str(raw["content_id"]),
-        kind=str(raw["kind"]),
-        url=str(raw["url"]),
-        channel_id=raw.get("channel_id"),
-    )
 
 
 class DeliverableService:
@@ -412,31 +382,7 @@ class DeliverableService:
 
     async def _adapter(self, hire: Hire) -> tuple[SocialPlatform | None, str | None]:
         """The platform's adapter, or ``None`` and why it does not serve (no API here)."""
-        platform = hire.platform
-        if platform not in API_PLATFORMS:
-            return None, "NO_API"
-        connection = None
-        if get_manifest(platform).needs_connection:
-            from app.social.connections import ConnectionService
-
-            live = await self.db.scalar(
-                sa.select(SocialConnection)
-                .where(
-                    SocialConnection.tenant_id == hire.creator_tenant_id,
-                    SocialConnection.platform == platform,
-                    SocialConnection.status == ConnectionStatus.LIVE,
-                )
-                .limit(1)
-            )
-            connection = (
-                ConnectionService(self.db, self.settings).connection(live) if live else None
-            )
-        try:
-            return await platform_for(platform, self.db, self.settings, connection=connection), None
-        except PlatformUnavailableError as exc:
-            if (exc.reason or "HTTP_").startswith(_TRANSIENT):
-                raise
-            return None, exc.reason
+        return await adapter_for(self.db, self.settings, hire.platform, hire.creator_tenant_id)
 
     async def publish(
         self,
@@ -634,35 +580,27 @@ class DeliverableService:
             HireDeliverable.live_check_due_at <= now,
             Hire.state == S.PUBLISHED,
         )
-        groups: dict[tuple[str, uuid.UUID | None], list[tuple[HireDeliverable, Hire]]] = (
-            defaultdict(list)
-        )
-        for row, hire in due:
-            platform = str(row.platform)
-            owner = hire.creator_tenant_id if get_manifest(platform).needs_connection else None
-            groups[(platform, owner)].append((row, hire))
+        snapshots = SnapshotService(self.db, self.settings)
+        try:
+            found = await snapshots.read(due, ReadingPurpose.LIVE_CHECK, now)
+        except PlatformUnavailableError:
+            return 0, 0
         ok = failed = 0
-        for items in groups.values():
-            try:
-                adapter, _ = await self._adapter(items[0][1])
-                if adapter is None:
-                    continue
-                refs = [_ref(row.content_ref or {}) for row, _ in items]
-                readings = await adapter.read_stats(refs)
-            except PlatformUnavailableError:
-                continue
-            found = {r.ref.content_id: r for r in readings}
-            for (row, hire), ref in zip(items, refs, strict=True):
-                row.live_checked_at = now
-                if reading_ok(found.get(ref.content_id), ref):
-                    row.state = D.LIVE
-                    await self._step(hire, row, "LIVE_CHECK_OK", Party.SYSTEM, to=S.MEASURING)
-                    ok += 1
-                else:
-                    row.state = D.FIX_NEEDED
-                    row.fix_by = now + timedelta(hours=self.settings.hire_live_fix_hours)
-                    await self._step(hire, row, "LIVE_CHECK_FAILED", Party.SYSTEM)
-                    failed += 1
+        for row, hire in due:
+            if row.id not in found:
+                continue  # the platform did not answer: the next run checks again
+            reading, ref = found[row.id]
+            row.live_checked_at = now
+            if reading_ok(reading, ref):
+                row.state = D.LIVE
+                snapshots.plan_next(row, hire, now)
+                await self._step(hire, row, "LIVE_CHECK_OK", Party.SYSTEM, to=S.MEASURING)
+                ok += 1
+            else:
+                row.state = D.FIX_NEEDED
+                row.fix_by = now + timedelta(hours=self.settings.hire_live_fix_hours)
+                await self._step(hire, row, "LIVE_CHECK_FAILED", Party.SYSTEM)
+                failed += 1
         return ok, failed
 
     async def late(self, hire: Hire, now: datetime | None = None) -> bool:

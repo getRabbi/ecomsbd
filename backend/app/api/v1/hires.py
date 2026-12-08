@@ -42,6 +42,7 @@ from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
 from app.hires.settlement import fee_paisa
 from app.hires.terms import AnyTerms
 from app.market.deal_models import MarketPromoCode, MarketTrackingLink, Party
+from app.metrics.models import FlagState, MetricFlag, MetricSnapshot
 from app.tenants.roles import Permission
 
 __all__ = ["creator_router", "hire_view", "seller_router", "shared_router"]
@@ -170,6 +171,49 @@ def _event_view(row: HireEvent) -> dict[str, Any]:
     }
 
 
+async def metrics_view(db: DbSession, row: HireDeliverable | None) -> dict[str, Any] | None:
+    """The newest API reading of the post and whether its views are under review."""
+    if row is None or row.published_at is None:
+        return None
+    latest = await db.scalar(
+        sa.select(MetricSnapshot)
+        .where(MetricSnapshot.deliverable_id == row.id)
+        .order_by(MetricSnapshot.read_at.desc())
+        .limit(1)
+    )
+    readings = await db.scalar(
+        sa.select(sa.func.count())
+        .select_from(MetricSnapshot)
+        .where(MetricSnapshot.deliverable_id == row.id)
+    )
+    open_flags = await db.scalar(
+        sa.select(sa.func.count())
+        .select_from(MetricFlag)
+        .where(MetricFlag.deliverable_id == row.id, MetricFlag.state == FlagState.OPEN)
+    )
+    return {
+        "readings": int(readings or 0),
+        "latest": _snapshot_view(latest) if latest else None,
+        "next_reading_at": row.next_reading_at,
+        "missing_since": row.missing_since,
+        "removed_at": row.removed_at,
+        "under_review": row.integrity_hold or bool(open_flags),
+    }
+
+
+def _snapshot_view(row: MetricSnapshot) -> dict[str, Any]:
+    return {
+        "read_at": row.read_at,
+        "views": row.views,
+        "likes": row.likes,
+        "comments": row.comments,
+        "available": row.available,
+        "level": row.source_level,
+        "verified": row.source_level in ("L1", "L2"),
+        "purpose": row.purpose,
+    }
+
+
 async def hire_view(
     db: DbSession,
     service: HireService,
@@ -277,6 +321,7 @@ async def hire_view(
                 _milestone_view(m, mine) for m in await service.milestones(row.id)
             ]
             view["deliverable"] = await deliverable_view(service.settings, row, work)
+            view["metrics"] = await metrics_view(db, work)
         out.append(view)
     return out
 
@@ -595,6 +640,20 @@ async def detail(
     hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
 ) -> dict[str, Any]:
     return await _one(db, service, principal, await service.get(hire_id))
+
+
+@shared_router.get("/{hire_id}/snapshots", summary="The post's API readings")
+async def snapshots(
+    hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
+) -> dict[str, Any]:
+    hire = await service.get(hire_id)
+    rows = await db.scalars(
+        sa.select(MetricSnapshot)
+        .where(MetricSnapshot.hire_id == hire.id)
+        .order_by(MetricSnapshot.read_at)
+        .limit(500)
+    )
+    return {"items": [_snapshot_view(r) for r in rows.all()]}
 
 
 @shared_router.post("/{hire_id}/cancel", summary="Cancel before a draft is in")
