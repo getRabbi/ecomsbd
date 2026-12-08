@@ -5,6 +5,7 @@ import { use, useState } from 'react';
 
 import { CampaignResults } from '@/components/hire/CampaignResults';
 import { SwarmSlots } from '@/components/hire/Growth';
+import { PredictionLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
@@ -174,14 +175,18 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
             <Row label={t('hire.rc.format')} value={`${formatName(bid.format, locale)}${bid.platform ? ` · ${platformName(bid.platform)}` : ''}`} />
             <Row label={t('hire.rc.model')} value={termsLine(bid.terms, locale)} />
             <Row label={t('hire.w.quote')} value={money(bid.funding_paisa, locale)} />
-            <Row
-              label={t('hire.ex.views')}
-              value={
-                bid.creator?.median_views != null
-                  ? `${bid.creator.median_views} · ${t(bid.creator.verified ? 'hire.w.verified' : 'hire.w.unverified')}`
-                  : t('hire.w.prediction')
-              }
-            />
+            {bid.prediction ? (
+              <PredictionLine prediction={bid.prediction} />
+            ) : (
+              <Row
+                label={t('hire.ex.views')}
+                value={
+                  bid.creator?.median_views != null
+                    ? `${bid.creator.median_views} · ${t(bid.creator.verified ? 'hire.w.verified' : 'hire.w.unverified')}`
+                    : t('hire.w.prediction')
+                }
+              />
+            )}
             <Row label={t('hire.w.delivery', { date: dateLine(bid.delivery_date, locale) })} value={t('hire.w.revisions', { n: bid.revisions })} />
             {bid.agreed_at ? <Chip label={t('hire.w.agreed')} tone="good" /> : null}
             <p>{bid.pitch}</p>

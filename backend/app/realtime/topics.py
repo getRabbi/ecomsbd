@@ -221,6 +221,10 @@ SILENT_TABLES: frozenset[str] = frozenset(
         # hire's UNDER_REVIEW event refreshes the hire)
         "metric_snapshots",
         "metric_flags",
+        # V6 H5: nightly system rows (view models per creator, price benchmarks);
+        # screens read them on load
+        "creator_metric_models",
+        "price_benchmarks",
         # every commission move also changes market_commissions (which refreshes);
         # hold segments are a system table
         "market_commission_transitions",

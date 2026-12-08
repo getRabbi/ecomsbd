@@ -1,5 +1,6 @@
 import type { HireTerms } from './channel.ts';
 import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
+import type { PredictionView } from './hire-intel.ts';
 
 /**
  * V6 WP-H2.5: campaigns, bids and hires on the web (spec §7). Types mirror
@@ -82,6 +83,8 @@ export interface BidView {
     median_views: number | null;
     verified: boolean;
   };
+  /** H5: P10–P90 of the placement for this platform and format; `null` without verified videos. */
+  prediction?: PredictionView | null;
 }
 
 export interface OpportunityView {
@@ -453,7 +456,7 @@ export const workEn = {
   'hire.w.skipped': 'Skipped: {list}',
   'hire.w.delivery': 'Draft by {date}',
   'hire.w.revisions': '{n} revisions',
-  'hire.w.prediction': 'Predicted views come later',
+  'hire.w.prediction': 'No prediction yet: no verified videos here',
   'hire.w.verified': 'Verified views',
   'hire.w.unverified': 'Not verified yet',
   'hire.w.action.shortlist': 'Shortlist',
@@ -653,7 +656,7 @@ export const workBn: typeof workEn = {
   'hire.w.skipped': 'বাদ পড়েছে: {list}',
   'hire.w.delivery': '{date}-এর মধ্যে ড্রাফট',
   'hire.w.revisions': '{n} বার সংশোধন',
-  'hire.w.prediction': 'সম্ভাব্য ভিউ পরে দেখানো হবে',
+  'hire.w.prediction': 'এখনো অনুমান নেই: এখানে যাচাই করা ভিডিও নেই',
   'hire.w.verified': 'যাচাই করা ভিউ',
   'hire.w.unverified': 'এখনো যাচাই হয়নি',
   'hire.w.action.shortlist': 'শর্টলিস্ট করুন',

@@ -34,6 +34,7 @@ import { workEn, workBn } from './hire-work';
 import { deliverEn, deliverBn } from './hire-deliver';
 import { ovEn, ovBn } from './overlay';
 import { hireGrowthEn, hireGrowthBn } from './hire-growth';
+import { hireIntelEn, hireIntelBn } from './hire-intel';
 import { growthEn, growthBn } from './market-growth';
 
 /**
@@ -84,6 +85,7 @@ export const strings = {
     ...deliverEn,
     ...ovEn,
     ...hireGrowthEn,
+    ...hireIntelEn,
     ...growthEn,
     'nav.insights': 'Insights',
     'ins.desktopSub': 'Period activity compared with the previous period. COD balances and stock show the current position.',
@@ -745,6 +747,7 @@ export const strings = {
     ...deliverBn,
     ...ovBn,
     ...hireGrowthBn,
+    ...hireIntelBn,
     ...growthBn,
     'nav.insights': 'ব্যবসার বিশ্লেষণ',
     'ins.desktopSub': 'আগের সময়ের সঙ্গে এই সময়ের তুলনা। বাকি COD ও স্টক বর্তমান অবস্থার হিসাব।',

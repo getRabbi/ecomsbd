@@ -313,9 +313,14 @@ async def _handles(db: Any, tenant_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]
 async def bid_table(
     campaign_id: uuid.UUID, principal: Seller, service: Service, bids: Bids, db: DbSession
 ) -> dict[str, Any]:
-    """Each bid with the creator's public card. Predictions are filled in H5."""
+    """Each bid with the creator's public card and the predicted views of what the
+    creator offers (H5 §4.1: P10–P90 of the placement, for that platform and format)."""
+    from app.discovery.hire.service import load_factors, load_models, view_prediction
+
     await service.get(campaign_id)
     rows = await bids.bids(campaign_id=campaign_id)
+    models = await load_models(db, [r.creator_tenant_id for r in rows])
+    factors = await load_factors(db) if models else {}
     handles: dict[uuid.UUID, str] = {}
     if rows:
         with allow_cross_tenant("bid table: the bidders' public handles"):
@@ -337,7 +342,9 @@ async def bid_table(
             "median_views": card.median_views(row.platform) if card else None,
             "verified": card.proven(row.platform) if card else False,
         }
-        out.append({**await _bid_view(bids, row), "creator": creator, "prediction": None})
+        model = models.get((row.creator_tenant_id, row.platform or ""))
+        prediction = view_prediction(model, row.format, factors)
+        out.append({**await _bid_view(bids, row), "creator": creator, "prediction": prediction})
     return {"items": out}
 
 

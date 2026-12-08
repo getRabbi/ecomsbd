@@ -12,6 +12,7 @@ import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import 'growth_widgets.dart';
 import 'hire_extras.dart';
+import 'intel_widgets.dart';
 import 'hire_page.dart';
 import 'hire_screens.dart';
 
@@ -739,6 +740,13 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
                   context.tr('hire.w.bidState.${bid['state']}'),
                   termsLine(bid['terms'] as Json, taka),
                 ),
+                if (bid['prediction'] is Json)
+                  PredictionLine(prediction: bid['prediction'] as Json)
+                else
+                  HireLine(
+                    context.tr('hire.i.views'),
+                    context.tr('hire.w.prediction'),
+                  ),
                 HireLine(
                   context.tr('hire.w.delivery', <String, Object?>{
                     'date': bid['delivery_date'],
