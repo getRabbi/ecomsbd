@@ -166,6 +166,11 @@ export function HireDetail({ id }: { id: string }) {
               {t('hire.w.chat')}
             </Link>
           ) : null}
+          {h.link_code ? (
+            <Link className="btn" href={`${seller ? '/creators/overlays' : '/studio/overlays'}?hire=${h.id}&format=${h.format}`}>
+              {t('ov.open')}
+            </Link>
+          ) : null}
         </Card>
       ) : null}
 

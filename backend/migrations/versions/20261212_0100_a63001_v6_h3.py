@@ -1,17 +1,18 @@
 """V6 H3 (deliverables, verification, settlement): what a creator hands in for a hire,
-drafts to the live link and its live check. RLS on, client roles revoked, every table."""
+drafts to the live link and its live check; overlay kits. RLS on, client roles revoked,
+every table."""
 
 from alembic import op
 import sqlalchemy as sa
 from app.db.rls import party_columns, protect_tables
-from app.db.types import GUID, JSONColumn, TZDateTime
+from app.db.types import GUID, JSONColumn, Paisa, TZDateTime
 
 revision = "a63001"
 down_revision = "a62001"
 branch_labels = None
 depends_on = None
 
-_TABLES = ["hire_deliverables"]
+_TABLES = ["hire_deliverables", "overlay_assets"]
 
 
 def _stamps():
@@ -75,8 +76,34 @@ def _deliverables():
     op.create_index("ix_hire_deliverables_state", "hire_deliverables", ["state"])
 
 
+def _overlays():
+    op.create_table(
+        "overlay_assets",
+        sa.Column("id", GUID, primary_key=True),
+        *_stamps(),
+        *party_columns(),
+        sa.Column("hire_id", GUID, sa.ForeignKey("hires.id", ondelete="CASCADE"), nullable=True),
+        sa.Column("contract_id", GUID, nullable=True),
+        sa.Column("title", sa.String(120), nullable=False),
+        sa.Column("price_paisa", Paisa, nullable=True),
+        sa.Column("code", sa.String(12), nullable=True),
+        sa.Column("link_code", sa.String(12), nullable=False),
+        sa.Column("message", sa.String(60), nullable=True),
+        sa.Column("photo_key", sa.String(400), nullable=True),
+        sa.Column("made_by", sa.String(12), nullable=False),
+        sa.Column("version", sa.Integer(), nullable=False),
+        sa.UniqueConstraint("hire_id", name="uq_overlay_assets_hire"),
+        sa.UniqueConstraint("contract_id", name="uq_overlay_assets_contract"),
+        sa.CheckConstraint(
+            "(hire_id IS NULL) <> (contract_id IS NULL)", name="ck_overlay_assets_one_source"
+        ),
+    )
+    op.create_index("ix_overlay_assets_created_at", "overlay_assets", ["created_at"])
+
+
 def upgrade():
     _deliverables()
+    _overlays()
     protect_tables(_TABLES)
 
 

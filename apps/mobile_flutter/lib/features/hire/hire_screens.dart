@@ -10,6 +10,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'deliverable_card.dart';
 import 'hire_page.dart';
+import 'overlay_studio_screen.dart';
 
 /// V6 WP-H2.5: hires grouped by what happens next (shop "Hires", creator "My hires").
 class HiresScreen extends ConsumerWidget {
@@ -340,6 +341,24 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                   ),
                 if (hire.promoCode != null)
                   HireLine(context.tr('hire.w.code'), hire.promoCode!),
+                if (hire.linkCode != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const ValueKey<String>('hire-overlays'),
+                      onPressed: () => unawaited(
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => OverlayStudioScreen(
+                              hireId: hire.id,
+                              format: hire.format,
+                            ),
+                          ),
+                        ),
+                      ),
+                      child: Text(context.tr('ov.open')),
+                    ),
+                  ),
               ],
             ),
           ),

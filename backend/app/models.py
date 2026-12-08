@@ -36,6 +36,7 @@ import app.market.sponsor_models
 import app.market_ledger.models
 import app.messaging.models
 import app.order_sources.models
+import app.overlay_studio.models
 import app.procurement.models
 import app.product_events.models
 import app.public_api.models

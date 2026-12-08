@@ -99,6 +99,8 @@ dev_dependencies:
   build_runner: ^2.4.13
   drift_dev: ^2.21.0
   http: ^1.6.0
+  # V6 WP-H3.2: checks the server's QR encoder module by module (tests only).
+  qr: ^3.0.3
 
   # Generates the launcher icons from the sources in assets/icon (configured
   # at the end of this file). Build-time only; nothing from it ships in the app.
