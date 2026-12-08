@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { DeliverableCard } from '@/components/hire/DeliverableCard';
+import { HireExtras } from '@/components/hire/HireExtras';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
@@ -130,6 +131,7 @@ export function HireDetail({ id }: { id: string }) {
       ) : null}
 
       <DeliverableCard hire={h} busy={busy} run={run} onError={setError} />
+      <HireExtras hire={h} busy={busy} run={run} onError={setError} />
 
       {h.milestones?.length ? (
         <Card title={t('hire.w.milestones')}>

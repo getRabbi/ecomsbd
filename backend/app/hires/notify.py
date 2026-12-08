@@ -85,6 +85,9 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     "HIRE_FINAL_MARKED": _CREATOR,
     "HIRE_FINAL_NOT_RECEIVED": _SELLER,
     "HIRE_FINAL_RECEIVED": _SELLER,
+    # H3.5 disputes.
+    "HIRE_DISPUTE_OPENED": (),
+    "HIRE_DISPUTE_RESOLVED": _BOTH,
 }
 _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
 

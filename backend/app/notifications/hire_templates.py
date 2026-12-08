@@ -73,6 +73,8 @@ EN: dict[str, tuple[str, str]] = {
     "HIRE_FINAL_MARKED": ("{who} says the final payment was sent", "{job}: check and confirm."),
     "HIRE_FINAL_NOT_RECEIVED": ("The final payment has not arrived", "{who} waits: {job}."),
     "HIRE_FINAL_RECEIVED": ("{who} received the final payment", "{job} is paid."),
+    "HIRE_DISPUTE_OPENED": ("{who} opened a dispute", "{job}: answer within 72 hours."),
+    "HIRE_DISPUTE_RESOLVED": ("A dispute was decided", "{job}: see the outcome."),
 }
 
 BN: dict[str, tuple[str, str]] = {
@@ -140,4 +142,6 @@ BN: dict[str, tuple[str, str]] = {
     "HIRE_FINAL_MARKED": ("{who} শেষ টাকা পাঠিয়েছেন বলছেন", "{job}: দেখে নিশ্চিত করুন।"),
     "HIRE_FINAL_NOT_RECEIVED": ("শেষ টাকা এখনো পৌঁছায়নি", "{who} অপেক্ষায় আছেন: {job}।"),
     "HIRE_FINAL_RECEIVED": ("{who} শেষ টাকা পেয়েছেন", "{job}-এর টাকা মিটেছে।"),
+    "HIRE_DISPUTE_OPENED": ("{who} অভিযোগ করেছেন", "{job}: ৭২ ঘণ্টার মধ্যে উত্তর দিন।"),
+    "HIRE_DISPUTE_RESOLVED": ("অভিযোগের সিদ্ধান্ত হয়েছে", "{job}: ফলাফল দেখুন।"),
 }

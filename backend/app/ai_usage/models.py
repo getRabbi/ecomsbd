@@ -28,6 +28,9 @@ class AiUsagePurpose(StrEnum):
     #: V6 WP-H2.4: a campaign brief draft and a bid pitch draft (``app.hires.ai``).
     HIRE_BRIEF = "hire_brief"
     HIRE_PITCH = "hire_pitch"
+    #: V6 WP-H3.5: a creator's video script and a seller's revision notes.
+    HIRE_SCRIPT = "hire_script"
+    HIRE_REVIEW = "hire_review"
 
 
 class AiUsageOutcome(StrEnum):

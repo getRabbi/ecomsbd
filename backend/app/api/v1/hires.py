@@ -28,7 +28,9 @@ from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError, ValidationError
+from app.disputes.models import MarketDispute
 from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
+from app.hires.disputes import HireDisputes
 from app.hires.models import (
     DeliverableState,
     Hire,
@@ -215,6 +217,23 @@ def _snapshot_view(row: MetricSnapshot) -> dict[str, Any]:
     }
 
 
+def _dispute_view(row: MarketDispute | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    return {
+        "id": row.id,
+        "kind": row.kind,
+        "state": row.state,
+        "opened_by_side": row.opened_by_side,
+        "support_opened": row.support_opened,
+        "summary": row.summary,
+        "respond_by": row.respond_by,
+        "outcome": row.outcome,
+        "resolution_note": row.resolution_note,
+        "adjustment_paisa": row.adjustment_paisa,
+    }
+
+
 async def hire_view(
     db: DbSession,
     service: HireService,
@@ -325,6 +344,9 @@ async def hire_view(
             view["metrics"] = await metrics_view(db, work)
             view["settlement"] = settlement_view(
                 await hire_settlement(db, row.id), seller=mine is Party.SELLER
+            )
+            view["dispute"] = _dispute_view(
+                await HireDisputes(db, service.settings).for_hire(row.id)
             )
         out.append(view)
     return out
@@ -679,6 +701,26 @@ async def snapshots(
         .limit(500)
     )
     return {"items": [_snapshot_view(r) for r in rows.all()]}
+
+
+class DisputeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: Seller: DELIVERABLE_QUALITY or METRICS; creator: METRICS.
+    kind: str = Field(min_length=3, max_length=24)
+    summary: str = Field(min_length=10, max_length=1000)
+
+
+@shared_router.post("/{hire_id}/disputes", status_code=201, summary="Open a dispute about the post")
+async def open_dispute(
+    hire_id: uuid.UUID, body: DisputeIn, principal: Manager, service: Service, db: DbSession
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    side = side_of(hire, principal.require_tenant())
+    await HireDisputes(db, service.settings, service).open(
+        hire, side=side, kind=body.kind, summary=body.summary, user_id=principal.user_id
+    )
+    return await _one(db, service, principal, hire)
 
 
 @shared_router.post("/{hire_id}/cancel", summary="Cancel before a draft is in")

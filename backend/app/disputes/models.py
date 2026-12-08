@@ -1,7 +1,7 @@
 """Dispute rows (V5 spec §3.11, §6.5, migration ``a54001``).
 
 * ``market_disputes`` (party): one dispute between a seller and a creator,
-  linked to a commission, a statement, an attribution or a contract.
+  linked to a commission, a statement, an attribution, a contract or (V6) a hire.
 * ``market_dispute_events`` (party, append-only): what each side (or support)
   said, with up to five evidence images per dispute.
 """
@@ -20,6 +20,7 @@ from app.db.base import Base, PartyOwned, PrimaryKeyMixin, TimestampMixin
 from app.db.types import GUID, JSONColumn, Paisa, TZDateTime
 
 __all__ = [
+    "HIRE_DISPUTE_KINDS",
     "OPEN_DISPUTE_STATES",
     "DisputeEventKind",
     "DisputeKind",
@@ -36,6 +37,22 @@ class DisputeKind(StrEnum):
     NON_PAYMENT = "NON_PAYMENT"
     CONTENT_BREACH = "CONTENT_BREACH"
     FRAUD = "FRAUD"
+    #: V6 (spec §6.1): about a hire's post (opened from the hire, never a commission).
+    DELIVERABLE_QUALITY = "DELIVERABLE_QUALITY"
+    NOT_PUBLISHED = "NOT_PUBLISHED"
+    REMOVED_EARLY = "REMOVED_EARLY"
+    METRICS = "METRICS"
+
+
+#: Disputes about a hire: opened from the hire and resolved with its money (WP-H3.5).
+HIRE_DISPUTE_KINDS = frozenset(
+    {
+        DisputeKind.DELIVERABLE_QUALITY,
+        DisputeKind.NOT_PUBLISHED,
+        DisputeKind.REMOVED_EARLY,
+        DisputeKind.METRICS,
+    }
+)
 
 
 class DisputeState(StrEnum):
@@ -98,6 +115,9 @@ class MarketDispute(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     adjustment_direction: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     adjustment_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     reattribute_contract_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: V6 WP-H3.5: the hire it is about, and the hire's state before the dispute.
+    hire_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True, index=True)
+    hire_from_state: Mapped[str | None] = mapped_column(sa.String(20), nullable=True)
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
 
 

@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  API_PLATFORMS, clock, deliverActions, deliverBn, deliverEn, DELIVERABLE_STATES, FILE_FORMATS, parseClock,
-  stampProblems, TIMED_FORMATS,
+  API_PLATFORMS, clock, deliverActions, deliverBn, deliverEn, DELIVERABLE_STATES, disputeKinds, FILE_FORMATS, parseClock,
+  SCRIPT_STATES, stampProblems, TIMED_FORMATS,
 } from '../lib/hire-deliver.ts';
+import { moneyBn, moneyEn } from '../lib/market-money.ts';
 
 /** V6 WP-H3.1: the draft and publish steps on the web. */
 
@@ -91,4 +92,21 @@ test('each side gets its own buttons at each step', () => {
   assert.deepEqual(deliverActions(seller('DRAFT_APPROVED'), late, now), ['lateCancel']);
   const notYet = work('APPROVED', { late_cancel_from: '2027-01-11T00:00:00Z' });
   assert.deepEqual(deliverActions(seller('DRAFT_APPROVED'), notYet, now), []);
+});
+
+test('hire disputes: kinds labelled, each side may open what the API allows', () => {
+  const models = backend('disputes/models.py');
+  const kinds = /HIRE_DISPUTE_KINDS = frozenset\(\s*\{([\s\S]*?)\}/.exec(models)[1];
+  for (const [, kind] of kinds.matchAll(/DisputeKind\.(\w+)/g)) {
+    assert.ok(moneyEn[`dispute.kind.${kind}`] && moneyBn[`dispute.kind.${kind}`], kind);
+  }
+  const allowed = backend('hires/disputes.py');
+  assert.match(allowed, /Party\.CREATOR: \{DisputeKind\.METRICS:/);
+  assert.deepEqual(disputeKinds({ state: 'MEASURING', side: 'SELLER' }, false), ['DELIVERABLE_QUALITY', 'METRICS']);
+  assert.deepEqual(disputeKinds({ state: 'PUBLISHED', side: 'SELLER' }, false), ['DELIVERABLE_QUALITY']);
+  assert.deepEqual(disputeKinds({ state: 'MEASURING', side: 'CREATOR' }, false), ['METRICS']);
+  assert.deepEqual(disputeKinds({ state: 'PUBLISHED', side: 'CREATOR' }, false), []);
+  assert.deepEqual(disputeKinds({ state: 'MEASURING', side: 'SELLER' }, true), []);
+  const scripted = /_SCRIPT_STATES = \(([\s\S]*?)\)/.exec(backend('../app/api/v1/hire_ai.py'))[1];
+  assert.deepEqual([...SCRIPT_STATES], [...scripted.matchAll(/HireState\.(\w+)/g)].map((m) => m[1]));
 });

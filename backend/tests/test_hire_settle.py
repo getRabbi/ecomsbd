@@ -100,6 +100,13 @@ async def _settle(now: datetime) -> dict[str, int]:
         return await HireMoney(db, get_settings()).run_due(now)
 
 
+async def _maybe(hire_id: str) -> HireSettlement | None:
+    async with system_session("test: settlement or none") as db:
+        return await db.scalar(
+            sa.select(HireSettlement).where(HireSettlement.hire_id == uuid.UUID(hire_id))
+        )
+
+
 async def _record(hire_id: str) -> HireSettlement:
     async with system_session("test: settlement") as db:
         row = await db.scalar(
@@ -124,8 +131,10 @@ async def test_a_cpm_hire_settles_and_rechecks_exactly_as_appendix_a1(
 
         video.views = 42_300
         await _read(published + timedelta(days=7, minutes=1))
-        assert (await _settle(published + timedelta(days=6)))["settled"] == 0  # not yet
-        assert (await _settle(published + timedelta(days=7, minutes=2)))["settled"] == 1
+        # Other tests' hires share this database: assert on this hire's own record.
+        await _settle(published + timedelta(days=6))
+        assert await _maybe(hire["id"]) is None  # not yet
+        assert (await _settle(published + timedelta(days=7, minutes=2)))["settled"] >= 1
         record = await _record(hire["id"])
         # A.1: ৳150 per 1,000, cap ৳8,000, 42,300 views → ৳6,345; ৳1,269 held; ৳5,076 now.
         assert (record.gross_paisa, record.holdback_paisa, record.payable_now_paisa) == (
@@ -153,19 +162,21 @@ async def test_a_cpm_hire_settles_and_rechecks_exactly_as_appendix_a1(
         assert theirs["settlement"]["fee_paisa"] == 25_380
         assert "fees" not in {s["step"] for s in theirs["settlement"]["explain"]}
         assert "total_paisa" not in theirs
-        assert (await _settle(published + timedelta(days=8)))["settled"] == 0  # once only
+        await _settle(published + timedelta(days=8))  # once only: same record, same entries
+        assert (await _record(hire["id"])).id == record.id
 
         if v30 is None:
             # Taken down after settling: missing at the recheck reading, gone a day later.
             video.available = False
             await _read(published + timedelta(days=30, minutes=1))
-            assert (await _settle(published + timedelta(days=30, minutes=2)))["rechecked"] == 0
+            await _settle(published + timedelta(days=30, minutes=2))
+            assert (await _record(hire["id"])).recheck_state is None  # inside the fix window
             await _read(published + timedelta(days=31, minutes=2))
-            assert (await _settle(published + timedelta(days=31, minutes=3)))["rechecked"] == 1
+            assert (await _settle(published + timedelta(days=31, minutes=3)))["rechecked"] >= 1
         else:
             video.views = v30
             await _read(published + timedelta(days=30, minutes=1))
-            assert (await _settle(published + timedelta(days=30, minutes=2)))["rechecked"] == 1
+            assert (await _settle(published + timedelta(days=30, minutes=2)))["rechecked"] >= 1
         record = await _record(hire["id"])
         outcomes[case] = (record.recheck_state, record.released_holdback_paisa)
         after = await _balances(_id(creator))
@@ -258,9 +269,10 @@ async def test_a_rejected_draft_pays_the_kill_fee_and_ugc_settles_on_hand_over(
         f"{upath}/drafts", json={"url": "https://drive.test/u"}, headers=ustudio
     )
     await client.post(f"{upath}/drafts/{sent.json()['deliverable']['id']}/approve", headers=shop_h)
-    assert (await _settle(utc_now()))["settled"] == 0  # files not handed over yet
+    await _settle(utc_now())
+    assert await _maybe(ugc["id"]) is None  # files not handed over yet
     await client.post(f"{upath}/files", json={"url": "https://drive.test/final"}, headers=ustudio)
-    assert (await _settle(utc_now()))["settled"] == 1
+    assert (await _settle(utc_now()))["settled"] >= 1
     record = await _record(ugc["id"])
     assert (record.gross_paisa, record.holdback_paisa, record.recheck_state) == (
         200_000,
@@ -314,7 +326,7 @@ async def test_a_direct_hire_ends_with_a_final_milestone_and_an_invoiced_fee(
     await _due(utc_now() + timedelta(hours=2))
     hire_id = made.json()["id"]
     published = await _published_at(hire_id)
-    assert (await _settle(published + timedelta(days=7, minutes=5)))["settled"] == 1
+    assert (await _settle(published + timedelta(days=7, minutes=5)))["settled"] >= 1
     record = await _record(hire_id)
     # Nothing held: ৳4,000 owed, ৳1,000 advance confirmed → FINAL ৳3,000; fee ৳400 invoiced.
     assert (record.holdback_paisa, record.direct_fee_paisa, record.fee_creator_paisa) == (
@@ -340,7 +352,7 @@ async def test_a_direct_hire_ends_with_a_final_milestone_and_an_invoiced_fee(
     assert invoice is not None and invoice.amount_paisa >= 40_000
     await _invariants_ok()
     # Unprotected: nothing held, so the recheck holds nothing either.
-    assert (await _settle(published + timedelta(days=30, minutes=5)))["rechecked"] == 1
+    assert (await _settle(published + timedelta(days=30, minutes=5)))["rechecked"] >= 1
     assert (await _record(hire_id)).recheck_state == "NOTHING_HELD"
 
 
@@ -353,7 +365,7 @@ async def test_a_cpm_amount_waits_for_an_api_reading(
     published = await _published_at(hire["id"])
     # Only the +1 h live check was read: nothing near day 7, so nothing settles.
     counts = await _settle(published + timedelta(days=7, minutes=5))
-    assert counts["settled"] == 0 and counts["waiting"] >= 1
+    assert counts["waiting"] >= 1 and await _maybe(hire["id"]) is None
     view = (await client.get(f"/v1/hires/{hire['id']}", headers=auth_header(creator))).json()
     assert (view["state"], view["settlement"]) == ("MEASURING", None)
     await _invariants_ok()

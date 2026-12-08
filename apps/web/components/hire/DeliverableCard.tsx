@@ -73,6 +73,7 @@ export function DeliverableCard({
   const [rows, setRows] = useState<StampRow[]>(() => toRows(work?.timestamps ?? []));
   const [disclosure, setDisclosure] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [aiOff, setAiOff] = useState(false);
   const timed = TIMED_FORMATS.includes(hire.format);
   const noApi = !hire.platform || !API_PLATFORMS.includes(hire.platform);
   const files = FILE_FORMATS.includes(hire.format);
@@ -92,6 +93,20 @@ export function DeliverableCard({
       onError(caught);
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function clearNotes() {
+    setAiOff(false);
+    try {
+      const answer = await api.post<{ available: boolean; draft?: { notes: string[] } }>('/ai/review-notes', {
+        hire_id: hire.id,
+        feedback: note.trim(),
+      });
+      if (answer.available && answer.draft) setNote(answer.draft.notes.map((line) => `• ${line}`).join(String.fromCharCode(10)).slice(0, 1000));
+      else setAiOff(true);
+    } catch (caught) {
+      onError(caught);
     }
   }
 
@@ -285,6 +300,14 @@ export function DeliverableCard({
               <span className="field__label">{t('hire.d.askChanges')}</span>
               <textarea value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
             </label>
+          ) : null}
+          {actions.includes('revise') ? (
+            <div className="toolbar">
+              <button type="button" className="btn" disabled={busy || note.trim().length < 5} onClick={() => void clearNotes()}>
+                {t('hire.d.aiReview')}
+              </button>
+              {aiOff ? <span className="muted">{t('hire.d.aiOff')}</span> : null}
+            </div>
           ) : null}
           <div className="toolbar">
             {actions.map((action) => (

@@ -195,6 +195,11 @@ class HireService:
             raise _state_error(before)
         hire.state = to
         await self._note(hire, event, actor, before=before, **data)
+        if to == S.DISPUTED and actor is Party.SYSTEM:
+            # A rule (not a party) sent it here: its dispute opens on its own (H3.5).
+            from app.hires.disputes import HireDisputes
+
+            await HireDisputes(self.db, self.settings, self).on_system_dispute(hire, event, before)
 
     async def _note(
         self, hire: Hire, event: str, actor: Party, *, before: str | None = None, **data: Any

@@ -215,6 +215,15 @@ void main() {
     expect(parseClock('x'), isNull);
     expect(clock(65), '1:05');
     expect(deliverPath('revise', 'd1'), 'drafts/d1/request-revision');
+    expect(disputeKinds('MEASURING', seller: true, open: false), <String>[
+      'DELIVERABLE_QUALITY',
+      'METRICS',
+    ]);
+    expect(disputeKinds('MEASURING', seller: false, open: false), <String>[
+      'METRICS',
+    ]);
+    expect(disputeKinds('MEASURING', seller: true, open: true), isEmpty);
+    expect(disputeKinds('PUBLISHED', seller: false, open: false), isEmpty);
   });
 
   for (final locale in AppLocale.values) {
@@ -356,6 +365,57 @@ void main() {
         expectNoOverflow(tester);
       },
     );
+
+    testWidgets('a seller opens a dispute about the post (${locale.name})', (
+      tester,
+    ) async {
+      final auth = await _pump(tester, locale, (auth) {
+        auth.adapter
+          ..onJson(
+            'GET',
+            '/hires/h1',
+            _hire(
+              state: 'MEASURING',
+              side: 'SELLER',
+              deliverable: _work('LIVE'),
+            ),
+          )
+          ..onJson('POST', '/hires/h1/disputes', <String, dynamic>{
+            ..._hire(
+              state: 'DISPUTED',
+              side: 'SELLER',
+              deliverable: _work('LIVE'),
+            ),
+            'dispute': <String, dynamic>{
+              'id': 'x1',
+              'kind': 'DELIVERABLE_QUALITY',
+              'state': 'OPEN',
+              'summary': 'The segment is 5 seconds, not 30',
+              'respond_by': _future,
+              'outcome': null,
+            },
+          });
+      });
+      expectNoOverflow(tester);
+      await _tap(
+        tester,
+        find.byKey(const ValueKey<String>('dispute-DELIVERABLE_QUALITY')),
+      );
+      await _type(
+        tester,
+        'dispute-summary',
+        'The segment is 5 seconds, not 30',
+      );
+      await _tap(tester, find.byKey(const ValueKey<String>('dispute-send')));
+      final sent = auth.adapter.requests.firstWhere(
+        (r) => r.path == '/hires/h1/disputes',
+      );
+      expect(sent.jsonBody, <String, dynamic>{
+        'kind': 'DELIVERABLE_QUALITY',
+        'summary': 'The segment is 5 seconds, not 30',
+      });
+      expectNoOverflow(tester);
+    });
   }
 }
 

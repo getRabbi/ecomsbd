@@ -109,3 +109,20 @@ String deliverPath(String action, String? deliverableId) => switch (action) {
   'confirm' => 'deliverables/$deliverableId/confirm',
   _ => 'cancel',
 };
+
+/// What a side may dispute from the hire now (`app/hires/disputes.py`).
+List<String> disputeKinds(
+  String state, {
+  required bool seller,
+  required bool open,
+}) {
+  if (open) return const <String>[];
+  final measuring = state == 'MEASURING' || state == 'SETTLED';
+  if (seller) {
+    return <String>[
+      if (measuring || state == 'PUBLISHED') 'DELIVERABLE_QUALITY',
+      if (measuring) 'METRICS',
+    ];
+  }
+  return measuring ? const <String>['METRICS'] : const <String>[];
+}

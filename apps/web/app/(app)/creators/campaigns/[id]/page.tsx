@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 
+import { CampaignResults } from '@/components/hire/CampaignResults';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
@@ -17,7 +18,7 @@ import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** V6 WP-H2.5: one campaign and its sealed bids (spec §7 "Bids screen"). */
+/** V6 WP-H2.5: one campaign and its sealed bids (spec §7 "Bids screen"); its results (WP-H3.5). */
 export default function HireCampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { t, locale } = useSession();
@@ -276,6 +277,7 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
           )}
         </Drawer>
       ) : null}
+      {campaign.data && campaign.data.state !== 'DRAFT' ? <CampaignResults campaignId={id} /> : null}
     </>
   );
 }

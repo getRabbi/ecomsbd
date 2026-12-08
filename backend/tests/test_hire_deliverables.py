@@ -314,9 +314,11 @@ async def test_drafts_revisions_publish_and_the_api_live_check(
     assert keep - published_at == timedelta(days=30)
     assert posted["seller_confirm_due_at"] is None  # a Short needs no seller confirmation
 
-    assert (await _due(utc_now()))["live_ok"] == 0  # not one hour yet
+    # Other tests' hires share this database: assert on this hire's own rows.
+    await _due(utc_now())
+    assert (await _row(hire["id"])).state == "PUBLISHED"  # not one hour yet
     counts = await _due(utc_now() + timedelta(hours=2))
-    assert counts["live_ok"] == 1
+    assert counts["live_ok"] >= 1
     measuring = (await client.get(path, headers=studio)).json()
     assert (measuring["state"], measuring["deliverable"]["state"]) == ("MEASURING", "LIVE")
     assert _events(measuring) == [
@@ -332,7 +334,7 @@ async def test_drafts_revisions_publish_and_the_api_live_check(
         "PUBLISHED",
         "LIVE_CHECK_OK",
     ]
-    assert (await _due(utc_now() + timedelta(hours=3)))["live_ok"] == 0
+    await _due(utc_now() + timedelta(hours=3))
 
     outsider = await _seller(client)
     assert (await client.get(path, headers=auth_header(outsider))).status_code == 404
@@ -445,7 +447,8 @@ async def test_no_api_platform_needs_the_sellers_confirmation_or_72_hours(
         assert (work["live_check"], work["seller_confirm_due_at"] is not None) == ("SELLER", True)
         assert work["timestamps"] == [{"start_s": 5, "end_s": 20, "label": "bar"}]
         assert len(work["evidence"]) == 1
-        assert (await _due(utc_now() + timedelta(hours=2)))["live_ok"] == 0  # no API reads
+        await _due(utc_now() + timedelta(hours=2))
+        assert (await _row(hire["id"])).state == "PUBLISHED"  # no API reads
         if confirm:
             assert (
                 await client.post(f"{path}/deliverables/{did}/confirm", headers=studio)
@@ -473,8 +476,9 @@ async def test_auto_approve_publish_window_and_the_late_cancel_refund(
     hire = await _funded(client, shop, creator)
     path = f"/v1/hires/{hire['id']}"
     await client.post(f"{path}/drafts", json={"url": "https://drive.test/a"}, headers=studio)
-    assert (await _due(utc_now() + timedelta(hours=71)))["auto_approved"] == 0
-    assert (await _due(utc_now() + timedelta(hours=73)))["auto_approved"] == 1
+    await _due(utc_now() + timedelta(hours=71))
+    assert (await _row(hire["id"])).state == "IN_REVIEW"
+    assert (await _due(utc_now() + timedelta(hours=73)))["auto_approved"] >= 1
     approved = (await client.get(path, headers=studio)).json()
     assert (approved["state"], approved["deliverable"]["approved_by"]) == (
         "DRAFT_APPROVED",
@@ -494,7 +498,8 @@ async def test_auto_approve_publish_window_and_the_late_cancel_refund(
     assert early.json()["details"]["reason"] == "window_not_open", early.text
 
     reminders = await _due(utc_now() + timedelta(days=8))
-    assert reminders["publish_reminders"] == 1
+    assert reminders["publish_reminders"] >= 1
+    assert (await _row(hire["id"])).publish_reminded_at is not None
     assert (await client.post(f"{path}/cancel", json={}, headers=shop_h)).status_code == 409
     past = utc_now() - timedelta(days=4)
     await _system(

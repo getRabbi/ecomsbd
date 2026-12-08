@@ -289,7 +289,7 @@ class HireMoney:
         """Move what was decided: ESCROW through the ledger, DIRECT as milestones."""
         if hire.protection == Protection.COMMISSION_ONLY:
             return
-        paid = record.kill_fee_paisa or (record.payable_now_paisa if result else 0)
+        paid = record.payable_now_paisa
         if hire.protection == Protection.DIRECT_UNPROTECTED:
             record.direct_fee_paisa = record.fee_seller_paisa
             await self._direct_final(hire, record.kill_fee_paisa or record.gross_paisa)

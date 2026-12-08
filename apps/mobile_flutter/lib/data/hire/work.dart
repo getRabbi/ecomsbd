@@ -142,6 +142,9 @@ class HireRow {
 
   /// What `settle()` decided, as this side sees it (WP-H3.4).
   Json? get settlement => json['settlement'] as Json?;
+
+  /// The hire's dispute (WP-H3.5), if one was opened.
+  Json? get dispute => json['dispute'] as Json?;
   bool get seller => json['side'] != 'CREATOR';
   String get protection => json['protection'] as String? ?? 'ESCROW';
   bool get unprotected => json['unprotected'] == true;
@@ -200,6 +203,8 @@ class HireWorkRepository {
         query: query,
       );
   Future<Json> quote(String bidId) => _api.get('/hire/bids/$bidId/quote');
+  Future<Json> dashboard(String campaignId) =>
+      _api.get('/hire/campaigns/$campaignId/dashboard');
 
   // both
   Future<List<HireRow>> hires() async => <HireRow>[

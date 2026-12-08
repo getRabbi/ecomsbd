@@ -99,6 +99,7 @@ export type HireWithWork = HireView & {
   deliverable_state?: DeliverableState | null;
   metrics?: MetricsView | null;
   settlement?: SettlementView | null;
+  dispute?: HireDisputeView | null;
 };
 
 export type DeliverAction = 'draft' | 'files' | 'publish' | 'approve' | 'revise' | 'reject' | 'confirm' | 'lateCancel';
@@ -138,6 +139,35 @@ export function deliverActions(
   }
   return out;
 }
+
+/** The hire's dispute, as both sides see it (WP-H3.5). */
+export interface HireDisputeView {
+  id: string;
+  kind: string;
+  state: string;
+  opened_by_side: 'SELLER' | 'CREATOR';
+  support_opened: boolean;
+  summary: string;
+  respond_by: string;
+  outcome: string | null;
+  resolution_note: string | null;
+}
+
+/** What a side may dispute from the hire now (`app/hires/disputes.py` `_PARTY_KINDS`). */
+export function disputeKinds(hire: Pick<HireView, 'state' | 'side'>, open: boolean): string[] {
+  if (open) return [];
+  const measuring = hire.state === 'MEASURING' || hire.state === 'SETTLED';
+  if (hire.side === 'SELLER') {
+    return [
+      ...(measuring || hire.state === 'PUBLISHED' ? ['DELIVERABLE_QUALITY'] : []),
+      ...(measuring ? ['METRICS'] : []),
+    ];
+  }
+  return measuring ? ['METRICS'] : [];
+}
+
+/** The creator may ask the AI for a script while the work is still to be done. */
+export const SCRIPT_STATES: readonly string[] = ['FUNDED', 'CONFIRMED', 'IN_PROGRESS', 'REVISION_REQUESTED'];
 
 /** What the API refuses about timestamps, as its reason codes (`check_timestamps`). */
 export function stampProblems(
@@ -254,6 +284,29 @@ export const deliverEn = {
   'hire.d.recheck.REFUNDED': 'Held part returned to the seller',
   'hire.d.recheck.HELD_FOR_DISPUTE': 'Held part waits for a dispute',
   'hire.d.recheck.NOTHING_HELD': 'Nothing held',
+  'hire.d.dispute': 'Dispute',
+  'hire.d.disputeOpen': 'Open a dispute',
+  'hire.d.disputeHint': 'The hire’s money stays held until support decides.',
+  'hire.d.disputeWhat': 'What went wrong?',
+  'hire.d.disputeSend': 'Send to support',
+  'hire.d.disputeBy': 'The other side answers by {date}.',
+  'hire.d.disputeOutcome': 'Decided: {outcome}',
+  'hire.d.aiScript': 'Write a script with AI',
+  'hire.d.aiScriptLength': 'Length',
+  'hire.d.aiReview': 'Make my notes clear with AI',
+  'hire.d.aiOff': 'AI help is not available now; write it yourself.',
+  'hire.d.dash.title': 'Results',
+  'hire.d.dash.hint': 'Verified views, clicks on each hire’s link, orders and spend.',
+  'hire.d.dash.views': 'Views',
+  'hire.d.dash.clicks': 'Clicks',
+  'hire.d.dash.orders': 'Orders',
+  'hire.d.dash.spent': 'Spent',
+  'hire.d.dash.committed': 'Committed',
+  'hire.d.dash.perThousand': 'Per 1,000 views',
+  'hire.d.dash.perClick': 'Per click',
+  'hire.d.dash.perOrder': 'Per order',
+  'hire.d.dash.total': 'All hires',
+  'hire.d.dash.none': 'Results show here once a hire is paid for.',
   'hire.d.reason.timestamps_required': 'Add where the segment or overlay sits.',
   'hire.d.reason.on_screen_too_short': 'It is on screen too briefly for this format.',
   'hire.d.reason.segment_length': 'The segment is too short or too long for this format.',
@@ -332,6 +385,29 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.recheck.REFUNDED': 'রাখা অংশ সেলারকে ফেরত',
   'hire.d.recheck.HELD_FOR_DISPUTE': 'রাখা অংশ বিরোধের অপেক্ষায়',
   'hire.d.recheck.NOTHING_HELD': 'কিছু রাখা হয়নি',
+  'hire.d.dispute': 'অভিযোগ',
+  'hire.d.disputeOpen': 'অভিযোগ করুন',
+  'hire.d.disputeHint': 'সাপোর্টের সিদ্ধান্ত পর্যন্ত হায়ারের টাকা আটকে থাকবে।',
+  'hire.d.disputeWhat': 'কী সমস্যা হয়েছে?',
+  'hire.d.disputeSend': 'সাপোর্টে পাঠান',
+  'hire.d.disputeBy': 'অন্য পক্ষ {date}-এর মধ্যে উত্তর দেবেন।',
+  'hire.d.disputeOutcome': 'সিদ্ধান্ত: {outcome}',
+  'hire.d.aiScript': 'AI দিয়ে স্ক্রিপ্ট লিখুন',
+  'hire.d.aiScriptLength': 'দৈর্ঘ্য',
+  'hire.d.aiReview': 'AI দিয়ে নোট পরিষ্কার করুন',
+  'hire.d.aiOff': 'এখন AI সাহায্য নেই; নিজে লিখুন।',
+  'hire.d.dash.title': 'ফলাফল',
+  'hire.d.dash.hint': 'যাচাই করা ভিউ, প্রতিটি হায়ারের লিংকে ক্লিক, অর্ডার ও খরচ।',
+  'hire.d.dash.views': 'ভিউ',
+  'hire.d.dash.clicks': 'ক্লিক',
+  'hire.d.dash.orders': 'অর্ডার',
+  'hire.d.dash.spent': 'খরচ',
+  'hire.d.dash.committed': 'আটকে রাখা',
+  'hire.d.dash.perThousand': 'প্রতি ১,০০০ ভিউ',
+  'hire.d.dash.perClick': 'প্রতি ক্লিক',
+  'hire.d.dash.perOrder': 'প্রতি অর্ডার',
+  'hire.d.dash.total': 'সব হায়ার',
+  'hire.d.dash.none': 'টাকা দেওয়া হলে এখানে ফলাফল দেখাবে।',
   'hire.d.reason.timestamps_required': 'সেগমেন্ট বা ওভারলে কোথায় আছে লিখুন।',
   'hire.d.reason.on_screen_too_short': 'এই ফরম্যাটের জন্য স্ক্রিনে খুব কম সময় আছে।',
   'hire.d.reason.segment_length': 'এই ফরম্যাটের জন্য সেগমেন্ট খুব ছোট বা বড়।',

@@ -1,6 +1,7 @@
 """V6 H3 (deliverables, verification, settlement): what a creator hands in for a hire,
 drafts to the live link and its live check; overlay kits; API readings (append-only)
-and view-integrity flags; settlements. RLS on, client roles revoked, every table."""
+and view-integrity flags; settlements; V5 disputes may be about a hire. RLS on, client
+roles revoked, every table."""
 
 from alembic import op
 import sqlalchemy as sa
@@ -219,14 +220,34 @@ def _settlements():
     )
 
 
+def _v5_disputes():
+    """A V5 dispute may be about a hire (spec §6.1 new kinds; WP-H3.5)."""
+    with op.batch_alter_table("market_disputes") as batch:
+        batch.add_column(sa.Column("hire_id", GUID, nullable=True))
+        batch.add_column(sa.Column("hire_from_state", sa.String(20), nullable=True))
+        batch.create_index("ix_market_disputes_hire_id", ["hire_id"])
+
+
+def _v5_disputes_back():
+    op.execute("DELETE FROM market_dispute_events WHERE dispute_id IN "
+               "(SELECT id FROM market_disputes WHERE hire_id IS NOT NULL)")
+    op.execute("DELETE FROM market_disputes WHERE hire_id IS NOT NULL")
+    with op.batch_alter_table("market_disputes") as batch:
+        batch.drop_index("ix_market_disputes_hire_id")
+        batch.drop_column("hire_from_state")
+        batch.drop_column("hire_id")
+
+
 def upgrade():
     _deliverables()
     _overlays()
     _metrics()
     _settlements()
+    _v5_disputes()
     protect_tables(_TABLES)
 
 
 def downgrade():
+    _v5_disputes_back()
     for table in reversed(_TABLES):
         op.drop_table(table)

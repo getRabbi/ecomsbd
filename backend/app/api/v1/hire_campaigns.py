@@ -250,6 +250,23 @@ async def _bid_view(bids: BidService, row: HireCampaignBid) -> dict[str, Any]:
     }
 
 
+@seller_router.get(
+    "/{campaign_id}/dashboard", summary="Results per hire: views, clicks, orders, spend"
+)
+async def dashboard(
+    campaign_id: uuid.UUID, principal: Seller, service: Service, db: DbSession
+) -> dict[str, Any]:
+    """Live campaign dashboard (spec §5): readable even after the campaigns flag is off."""
+    from app.api.v1.market_deals import _counterparts
+    from app.hires.dashboard import campaign_dashboard
+    from app.market.deal_models import Party
+
+    campaign = await service.get(campaign_id)
+    hires = await HireService(db, service.settings).hires(campaign_id=campaign.id)
+    cards = await _counterparts(db, Party.SELLER, hires) if hires else {}
+    return {"campaign_id": campaign.id, **await campaign_dashboard(db, hires, cards)}
+
+
 @seller_router.get("/{campaign_id}/bids", summary="The bid table", dependencies=[CampaignsOn])
 async def bid_table(
     campaign_id: uuid.UUID, principal: Seller, service: Service, bids: Bids, db: DbSession

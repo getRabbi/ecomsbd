@@ -220,6 +220,7 @@ api_router.include_router(hires.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(hires.shared_router, dependencies=MARKET_KINDS)
 api_router.include_router(overlays.router, dependencies=MARKET_KINDS)
 api_router.include_router(metrics_admin.admin_router)
+api_router.include_router(metrics_admin.disputes_router)
 api_router.include_router(
     channel_profile.public_parts, prefix="/public/market/creators", include_in_schema=False
 )
