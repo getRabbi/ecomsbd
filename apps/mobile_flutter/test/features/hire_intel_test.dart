@@ -69,7 +69,30 @@ Map<String, dynamic> _bid(String id, {Map<String, dynamic>? prediction}) =>
         'display_name': 'Rima Styles and Everyday Fashion',
       },
       'prediction': prediction,
+      'value': prediction == null ? null : _value(),
     };
+
+Map<String, dynamic> _value() => <String, dynamic>{
+  'score': 7.36,
+  'rank': 1,
+  'expected_cost_paisa': 400000,
+  'views_per_taka': 1.48,
+  'reliability': 0.92,
+  'new': false,
+  'on_time': <String, dynamic>{'done': 19, 'of': 20},
+  'badges': <String>['BEST_VALUE', 'SAFEST'],
+};
+
+Map<String, dynamic> _member(String id, int funding) => <String, dynamic>{
+  'bid_id': id,
+  'handle': id,
+  'display_name': 'Creator $id with a long display name',
+  'platform': 'youtube',
+  'format': 'MIDROLL_SEGMENT',
+  'funding_paisa': funding,
+  'views': <String, dynamic>{'p10': 4625, 'median': 7730, 'p90': 12921},
+  'value': _value(),
+};
 
 Future<AuthHarness> _pump(
   WidgetTester tester,
@@ -184,6 +207,32 @@ void main() {
       isNull,
     );
     expect(percentOf(4000), 40);
+
+    // H5.3: sorts, badges and the edited team.
+    List<String> listed(String file, String name) => RegExp('"(\\w+)"')
+        .allMatches(
+          RegExp('\n$name = \\(([^)]*)\\)')
+              .firstMatch(
+                File(
+                  '../../backend/app/discovery/hire/$file',
+                ).readAsStringSync().replaceAll('\r\n', '\n'),
+              )!
+              .group(1)!,
+        )
+        .map((m) => m.group(1)!)
+        .toList();
+    expect(listed('bidscore.py', 'SORTS'), bidSorts);
+    expect(listed('value.py', 'BADGES'), valueBadges);
+    final team = <String, dynamic>{
+      'budget_paisa': 900000,
+      'members': <dynamic>[_member('a', 400000), _member('b', 300000)],
+    };
+    expect(teamTotals(team, <String>{}), (
+      count: 2,
+      totalPaisa: 700000,
+      leftPaisa: 200000,
+    ));
+    expect(teamTotals(team, <String>{'a'}).leftPaisa, 600000);
     final advice = File(
       '../../backend/app/discovery/hire/advice.py',
     ).readAsStringSync();
@@ -238,6 +287,78 @@ void main() {
       await scrollTo(tester, none);
       expect(none, findsOneWidget);
       expectNoOverflow(tester);
+    });
+
+    testWidgets('bids are ranked and a team is suggested (${locale.name})', (
+      tester,
+    ) async {
+      final auth = await _pump(
+        tester,
+        locale,
+        const CampaignBidsScreen(campaignId: 'c1'),
+        (auth) {
+          auth.adapter
+            ..onJson('GET', '/hire/campaigns/c1', <String, dynamic>{
+              'id': 'c1',
+              'title': 'Eid panjabi review videos for the whole family',
+              'state': 'OPEN',
+              'pricing_mode': 'BIDDING',
+              'apply_until': _future,
+            })
+            ..onJson('GET', '/hire/campaigns/c1/bids', <String, dynamic>{
+              'items': <Map<String, dynamic>>[
+                _bid('b1', prediction: _prediction()),
+                _bid('b2'),
+              ],
+            })
+            ..onJson(
+              'GET',
+              '/hire/campaigns/c1/team-suggestion',
+              <String, dynamic>{
+                'budget_paisa': 900000,
+                'total_paisa': 700000,
+                'left_paisa': 200000,
+                'overlap_bps': 1700,
+                'members': <dynamic>[
+                  _member('a', 400000),
+                  _member('b', 300000),
+                ],
+                'open_bids': 2,
+                'scored_bids': 2,
+              },
+            );
+        },
+      );
+      final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+      String total(int n, int sum, int left) => strings['hire.i.teamTotal']!
+          .replaceAll('{n}', '$n')
+          .replaceAll('{total}', taka(sum))
+          .replaceAll('{left}', taka(left));
+      await tester.tap(find.byKey(const ValueKey<String>('team-ask')));
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+      expect(find.text(total(2, 700000, 200000)), findsOneWidget);
+      expectNoOverflow(tester);
+      await tester.tap(find.byKey(const ValueKey<String>('team-a')));
+      await settle(tester);
+      expect(find.text(total(1, 300000, 600000)), findsOneWidget);
+      final badge = find.text(strings['hire.i.badge.SAFEST']!);
+      await scrollTo(tester, badge);
+      expect(badge, findsOneWidget);
+      expect(
+        find.text(
+          strings['hire.i.onTime']!
+              .replaceAll('{done}', '19')
+              .replaceAll('{of}', '20'),
+        ),
+        findsOneWidget,
+      );
+      expectNoOverflow(tester);
+      expect(
+        auth.adapter.requests.any(
+          (r) => r.path == '/hire/campaigns/c1/team-suggestion',
+        ),
+        isTrue,
+      );
     });
 
     testWidgets('a creator sees a fair range (${locale.name})', (tester) async {

@@ -1,6 +1,6 @@
 import type { HireTerms } from './channel.ts';
 import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
-import type { PredictionView } from './hire-intel.ts';
+import type { PredictionView, ValueView } from './hire-intel.ts';
 
 /**
  * V6 WP-H2.5: campaigns, bids and hires on the web (spec §7). Types mirror
@@ -85,6 +85,8 @@ export interface BidView {
   };
   /** H5: P10–P90 of the placement for this platform and format; `null` without verified videos. */
   prediction?: PredictionView | null;
+  /** H5: the Value Score of an open bid; `null` when it cannot be ranked. */
+  value?: ValueView | null;
 }
 
 export interface OpportunityView {

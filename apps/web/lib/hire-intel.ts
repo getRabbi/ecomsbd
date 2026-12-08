@@ -112,6 +112,62 @@ export function budgetAdviceBody(
   };
 }
 
+/** `SORTS` in `backend/app/discovery/hire/bidscore.py`. */
+export const BID_SORTS = ['newest', 'value', 'price', 'views'] as const;
+export type BidSort = (typeof BID_SORTS)[number];
+/** `BADGES` in `backend/app/discovery/hire/value.py`. */
+export const VALUE_BADGES = ['BEST_VALUE', 'SAFEST', 'MOST_REACH'] as const;
+
+/** `Score.as_dict()`: what a bid gives per taka (§4.3). */
+export interface ValueView {
+  score: number;
+  rank: number;
+  expected_cost_paisa: number;
+  views_per_taka: number;
+  reliability: number;
+  new: boolean;
+  on_time: { done: number; of: number };
+  badges: (typeof VALUE_BADGES)[number][];
+}
+
+export interface TeamMember {
+  bid_id: string;
+  handle: string | null;
+  display_name: string | null;
+  platform: string | null;
+  format: string;
+  funding_paisa: number;
+  views: Span;
+  value: ValueView;
+}
+
+/** `GET /v1/hire/campaigns/{id}/team-suggestion` (seller). */
+export interface TeamView {
+  budget_paisa: number;
+  total_paisa: number;
+  left_paisa: number;
+  overlap_bps: number;
+  members: TeamMember[];
+  open_bids: number;
+  scored_bids: number;
+}
+
+/** The team as the seller edited it: who is left, what they cost, what stays. */
+export function teamTotals(
+  team: Pick<TeamView, 'budget_paisa' | 'members'>,
+  dropped: readonly string[],
+): { count: number; total_paisa: number; left_paisa: number } {
+  const kept = team.members.filter((m) => !dropped.includes(m.bid_id));
+  const total = kept.reduce((sum, m) => sum + m.funding_paisa, 0);
+  return { count: kept.length, total_paisa: total, left_paisa: team.budget_paisa - total };
+}
+
+/** ৳ as typed → paisa for the team budget; `null` when it is not an amount. */
+export function budgetPaisa(text: string): number | null {
+  const taka = Number(text.replace(/,/g, '').trim());
+  return Number.isFinite(taka) && taka > 0 ? Math.round(taka * 100) : null;
+}
+
 export const hireIntelEn = {
   'hire.i.views': 'Predicted views',
   'hire.i.range': '{low}–{high} in 8 of 10 posts',
@@ -138,6 +194,28 @@ export const hireIntelEn = {
   'hire.i.basis.CREATORS': 'Simulated over creators with verified views.',
   'hire.i.noViews': 'This format has no views to count (no API or no post of its own).',
   'hire.i.adviceOnly': 'Estimates only: they never change a price or a payment.',
+  'hire.i.sort': 'Sort bids',
+  'hire.i.sort.newest': 'Newest',
+  'hire.i.sort.value': 'Best value',
+  'hire.i.sort.price': 'Lowest price',
+  'hire.i.sort.views': 'Most views',
+  'hire.i.value': 'Value',
+  'hire.i.valueLine': '#{rank} · {views} views per ৳, even in a weak week',
+  'hire.i.noScore': 'Not ranked: no verified videos or no fixed price',
+  'hire.i.onTime': '{done} of {of} hires on time',
+  'hire.i.newCreator': 'New here: no record yet',
+  'hire.i.badge.BEST_VALUE': 'Best value',
+  'hire.i.badge.SAFEST': 'Safest',
+  'hire.i.badge.MOST_REACH': 'Most reach',
+  'hire.i.team': 'Suggested team',
+  'hire.i.teamHint': 'The open bids that give the most for your budget together. Creators who share an audience count less.',
+  'hire.i.teamBudget': 'Budget (৳)',
+  'hire.i.teamAsk': 'Suggest a team',
+  'hire.i.teamNone': 'No ranked bid fits this budget yet.',
+  'hire.i.teamTotal': '{n} creators · {total} · {left} left',
+  'hire.i.teamOver': '{n} creators · {total}, over the budget',
+  'hire.i.teamOverlap': 'About {pct}% of their reach is the same audience.',
+  'hire.i.teamEdit': 'Untick anyone you do not want, then hire each one from their bid below.',
 };
 
 export const hireIntelBn: Record<keyof typeof hireIntelEn, string> = {
@@ -166,4 +244,26 @@ export const hireIntelBn: Record<keyof typeof hireIntelEn, string> = {
   'hire.i.basis.CREATORS': 'যাচাই করা ভিউসহ ক্রিয়েটরদের দিয়ে হিসাব করা।',
   'hire.i.noViews': 'এই ফরম্যাটে গোনার মতো ভিউ নেই (API নেই বা নিজের পোস্ট নেই)।',
   'hire.i.adviceOnly': 'শুধু অনুমান: এতে কোনো দাম বা পেমেন্ট বদলায় না।',
+  'hire.i.sort': 'বিড সাজান',
+  'hire.i.sort.newest': 'নতুন আগে',
+  'hire.i.sort.value': 'সেরা ভ্যালু',
+  'hire.i.sort.price': 'কম দাম আগে',
+  'hire.i.sort.views': 'বেশি ভিউ আগে',
+  'hire.i.value': 'ভ্যালু',
+  'hire.i.valueLine': '#{rank} · খারাপ সপ্তাহেও প্রতি ৳-এ {views} ভিউ',
+  'hire.i.noScore': 'র‍্যাংক নেই: যাচাই করা ভিডিও বা নির্দিষ্ট দাম নেই',
+  'hire.i.onTime': '{of}টা হায়ারের {done}টা সময়মতো',
+  'hire.i.newCreator': 'এখানে নতুন: এখনো রেকর্ড নেই',
+  'hire.i.badge.BEST_VALUE': 'সেরা ভ্যালু',
+  'hire.i.badge.SAFEST': 'সবচেয়ে নিরাপদ',
+  'hire.i.badge.MOST_REACH': 'সবচেয়ে বেশি দর্শক',
+  'hire.i.team': 'প্রস্তাবিত টিম',
+  'hire.i.teamHint': 'আপনার বাজেটে যে খোলা বিডগুলো একসঙ্গে সবচেয়ে বেশি দেয়। একই দর্শকের ক্রিয়েটরদের কম ধরা হয়।',
+  'hire.i.teamBudget': 'বাজেট (৳)',
+  'hire.i.teamAsk': 'টিম সাজেস্ট করুন',
+  'hire.i.teamNone': 'এই বাজেটে এখনো র‍্যাংক করা কোনো বিড মেলে না।',
+  'hire.i.teamTotal': '{n} জন ক্রিয়েটর · {total} · বাকি {left}',
+  'hire.i.teamOver': '{n} জন ক্রিয়েটর · {total}, বাজেটের বেশি',
+  'hire.i.teamOverlap': 'তাদের দর্শকের প্রায় {pct}% একই মানুষ।',
+  'hire.i.teamEdit': 'যাকে চান না তার টিক তুলে দিন, তারপর নিচের বিড থেকে একজন একজন করে হায়ার করুন।',
 };

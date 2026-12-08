@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
@@ -32,6 +32,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.hire_campaigns.bids import MAX_INVITES, BidService
 from app.hire_campaigns.brief import Brief, templates
 from app.hire_campaigns.models import (
+    OPEN_BIDS,
     BidState,
     HireCampaign,
     HireCampaignBid,
@@ -337,41 +338,99 @@ async def budget_advice(body: BudgetAdviceBody, principal: Seller, db: DbSession
 
 @seller_router.get("/{campaign_id}/bids", summary="The bid table", dependencies=[CampaignsOn])
 async def bid_table(
-    campaign_id: uuid.UUID, principal: Seller, service: Service, bids: Bids, db: DbSession
+    campaign_id: uuid.UUID,
+    principal: Seller,
+    service: Service,
+    bids: Bids,
+    db: DbSession,
+    sort: Annotated[Literal["newest", "value", "price", "views"], Query()] = "newest",
 ) -> dict[str, Any]:
-    """Each bid with the creator's public card and the predicted views of what the
-    creator offers (H5 §4.1: P10–P90 of the placement, for that platform and format)."""
-    from app.discovery.hire.service import load_factors, load_models, view_prediction
+    """Each bid with the creator's public card, the predicted views of what they offer
+    (P10–P90 of the placement) and, while the bid is open, its Value Score (H5)."""
+    from app.discovery.hire.bidscore import score_bids, sort_bids
 
-    await service.get(campaign_id)
+    campaign = await service.get(campaign_id)
     rows = await bids.bids(campaign_id=campaign_id)
-    models = await load_models(db, [r.creator_tenant_id for r in rows])
-    factors = await load_factors(db) if models else {}
-    handles: dict[uuid.UUID, str] = {}
-    if rows:
-        with allow_cross_tenant("bid table: the bidders' public handles"):
-            found = await db.execute(
-                sa.select(CreatorProfile.tenant_id, CreatorProfile.handle).where(
-                    CreatorProfile.tenant_id.in_({r.creator_tenant_id for r in rows})
-                )
-            )
-            handles = {t: h for t, h in found.all() if h}
-    cards = {c.handle: c for c in await explore.load(db, handles=list(handles.values()))}
+    items = await service.items(campaign_id)
+    scored = await score_bids(db, service.settings, campaign, items, rows)
+    handles = [p.handle for p in scored.people.values() if p.handle]
+    cards = {c.handle: c for c in await explore.load(db, handles=handles)}
     out = []
-    for row in rows:
-        card = cards.get(handles.get(row.creator_tenant_id, ""))
+    for row in sort_bids(rows, scored, sort):
+        who = scored.people.get(row.creator_tenant_id)
+        card = cards.get((who.handle if who else None) or "")
+        score = scored.scores.get(row.id)
         creator = {
-            "handle": handles.get(row.creator_tenant_id),
+            "handle": (who.handle or None) if who else None,
             "display_name": card.display_name if card else None,
             "level": card.level if card else None,
             "rating": card.rating if card else None,
             "median_views": card.median_views(row.platform) if card else None,
             "verified": card.proven(row.platform) if card else False,
         }
-        model = models.get((row.creator_tenant_id, row.platform or ""))
-        prediction = view_prediction(model, row.format, factors)
-        out.append({**await _bid_view(bids, row), "creator": creator, "prediction": prediction})
-    return {"items": out}
+        out.append(
+            {
+                **await _bid_view(bids, row),
+                "creator": creator,
+                "prediction": scored.predictions.get(row.id),
+                "value": score.as_dict() if score else None,
+            }
+        )
+    return {"items": out, "objective": campaign.objective}
+
+
+@seller_router.get(
+    "/{campaign_id}/team-suggestion",
+    summary="The best team a budget buys (H5 §4.5)",
+    dependencies=[CampaignsOn],
+)
+async def team_suggestion(
+    campaign_id: uuid.UUID,
+    principal: Seller,
+    service: Service,
+    bids: Bids,
+    db: DbSession,
+    budget: Annotated[int | None, Query(gt=0, le=10_000_000_000)] = None,
+) -> dict[str, Any]:
+    """Among the open bids, by Value Score and audience overlap; ``budget`` in paisa
+    (default: what the brief has left). A suggestion: nothing is hired here."""
+    from app.discovery.hire.bidscore import remaining_budget, score_bids
+
+    campaign = await service.get(campaign_id)
+    rows = await bids.bids(campaign_id=campaign_id)
+    items = await service.items(campaign_id)
+    scored = await score_bids(db, service.settings, campaign, items, rows)
+    budget_paisa = budget if budget is not None else await remaining_budget(db, campaign)
+    team = scored.team(rows, budget_paisa)
+    by_id = {str(r.id): r for r in rows}
+    members = []
+    for ident in team.ids:
+        row = by_id[ident]
+        who = scored.people.get(row.creator_tenant_id)
+        prediction = scored.predictions[row.id] or {}
+        members.append(
+            {
+                "bid_id": row.id,
+                "handle": who.handle if who else None,
+                "display_name": who.name if who else None,
+                "platform": row.platform,
+                "format": row.format,
+                "funding_paisa": row.funding_paisa,
+                "views": {k: prediction[k] for k in ("p10", "median", "p90")},
+                "value": scored.scores[row.id].as_dict(),
+            }
+        )
+    open_bids = sum(1 for r in rows if r.state in OPEN_BIDS)
+    return {
+        "budget_paisa": budget_paisa,
+        "total_paisa": team.price_paisa,
+        "left_paisa": budget_paisa - team.price_paisa,
+        #: The part of the members' value lost to audiences they share.
+        "overlap_bps": round((1 - team.value / team.alone) * 10_000) if team.alone else 0,
+        "members": members,
+        "open_bids": open_bids,
+        "scored_bids": len(scored.scores),
+    }
 
 
 @seller_router.post("/{campaign_id}/invites", summary="Invite creators", dependencies=[CampaignsOn])

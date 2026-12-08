@@ -2,19 +2,23 @@
 
 import { useState } from 'react';
 
-import { Card, ErrorState, Row } from '@/components/ui';
+import { Card, Chip, ErrorState, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { count } from '@/lib/channel';
 import {
   budgetAdviceBody,
+  budgetPaisa,
   exposurePercent,
   percentOf,
   predictionBar,
+  teamTotals,
   type BidAdvice,
   type BudgetAdvice,
   type CpmBand,
   type PredictionView,
   type Span,
+  type TeamView,
+  type ValueView,
 } from '@/lib/hire-intel';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
@@ -164,6 +168,103 @@ export function BudgetAdviceCard({
           {advice.basis ? <p className="muted">{t(`hire.i.basis.${advice.basis}` as StringKey)}</p> : null}
           {advice.cpm?.source === 'SEED' ? <p className="muted">{t('hire.i.source.SEED')}</p> : null}
           <p className="muted">{t('hire.i.adviceOnly')}</p>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+/** H5.3: a bid's Value Score, its badges and the creator's record. */
+export function ValueLine({ value }: { value: ValueView | null | undefined }) {
+  const { t, locale } = useSession();
+  if (!value) return <Row label={t('hire.i.value')} value={t('hire.i.noScore')} />;
+  return (
+    <>
+      <Row
+        label={t('hire.i.value')}
+        value={t('hire.i.valueLine', { rank: value.rank, views: count(value.views_per_taka, locale) })}
+      />
+      <p className="muted">
+        {value.new ? t('hire.i.newCreator') : t('hire.i.onTime', { done: value.on_time.done, of: value.on_time.of })}
+      </p>
+      {value.badges.length ? (
+        <span className="toolbar">
+          {value.badges.map((b) => <Chip key={b} label={t(`hire.i.badge.${b}` as StringKey)} tone="good" />)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** H5.3: the suggested team (§4.5). The seller edits it; nothing is hired from here. */
+export function TeamSuggestion({ campaignId }: { campaignId: string }) {
+  const { t, locale } = useSession();
+  const [budget, setBudget] = useState('');
+  const [team, setTeam] = useState<TeamView | null>(null);
+  const [dropped, setDropped] = useState<string[]>([]);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const typed = budgetPaisa(budget);
+
+  async function ask() {
+    setBusy(true);
+    setError(null);
+    try {
+      const query = typed === null ? undefined : { budget: typed };
+      setTeam(await api.get<TeamView>(`/hire/campaigns/${campaignId}/team-suggestion`, query));
+      setDropped([]);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const totals = team ? teamTotals(team, dropped) : null;
+  return (
+    <Card title={t('hire.i.team')} hint={t('hire.i.teamHint')}>
+      <label className="field">
+        <span className="field__label">{t('hire.i.teamBudget')}</span>
+        <input inputMode="numeric" value={budget} onChange={(e) => setBudget(e.target.value)} />
+      </label>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy || (budget.trim() !== '' && typed === null)}
+        onClick={() => void ask()}
+      >
+        {t('hire.i.teamAsk')}
+      </button>
+      {error ? <ErrorState error={error} /> : null}
+      {team && team.members.length === 0 ? <p className="muted">{t('hire.i.teamNone')}</p> : null}
+      {team && totals && team.members.length > 0 ? (
+        <>
+          {team.members.map((m) => (
+            <label key={m.bid_id} className="choice">
+              <input
+                type="checkbox"
+                checked={!dropped.includes(m.bid_id)}
+                onChange={() =>
+                  setDropped((d) => (d.includes(m.bid_id) ? d.filter((x) => x !== m.bid_id) : [...d, m.bid_id]))
+                }
+              />{' '}
+              {m.display_name ?? `@${m.handle ?? ''}`} · {money(m.funding_paisa, locale)} ·{' '}
+              {t('hire.i.range', { low: count(m.views.p10, locale), high: count(m.views.p90, locale) })}
+            </label>
+          ))}
+          <p>
+            <strong>
+              {t(totals.left_paisa < 0 ? 'hire.i.teamOver' : 'hire.i.teamTotal', {
+                n: totals.count,
+                total: money(totals.total_paisa, locale),
+                left: money(Math.max(0, totals.left_paisa), locale),
+              })}
+            </strong>
+          </p>
+          {dropped.length === 0 && team.overlap_bps >= 100 ? (
+            <p className="muted">{t('hire.i.teamOverlap', { pct: percentOf(team.overlap_bps) })}</p>
+          ) : null}
+          <p className="muted">{t('hire.i.teamEdit')}</p>
         </>
       ) : null}
     </Card>

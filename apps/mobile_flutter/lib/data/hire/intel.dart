@@ -50,6 +50,31 @@ Json? budgetAdviceBody({
   };
 }
 
+/// `SORTS` in `backend/app/discovery/hire/bidscore.py`.
+const bidSorts = <String>['newest', 'value', 'price', 'views'];
+
+/// `BADGES` in `backend/app/discovery/hire/value.py`.
+const valueBadges = <String>['BEST_VALUE', 'SAFEST', 'MOST_REACH'];
+
+/// The team as the seller edited it: who is left, what they cost, what stays.
+({int count, int totalPaisa, int leftPaisa}) teamTotals(
+  Json team,
+  Set<String> dropped,
+) {
+  final kept = (team['members'] as List<dynamic>).cast<Json>().where(
+    (m) => !dropped.contains(m['bid_id']),
+  );
+  final total = kept.fold<int>(
+    0,
+    (sum, m) => sum + (m['funding_paisa'] as num).toInt(),
+  );
+  return (
+    count: kept.length,
+    totalPaisa: total,
+    leftPaisa: (team['budget_paisa'] as num).toInt() - total,
+  );
+}
+
 class HireIntelRepository {
   HireIntelRepository(this._api);
 
@@ -71,6 +96,12 @@ class HireIntelRepository {
   /// What a budget buys (seller, H5.2).
   Future<Json> budgetAdvice(Json body) =>
       _api.post('/hire/campaigns/advice', body: body);
+
+  /// The best team among the open bids (seller, H5.3).
+  Future<Json> team(String campaignId, {int? budgetPaisa}) => _api.get(
+    '/hire/campaigns/$campaignId/team-suggestion',
+    query: <String, dynamic>{'budget': ?budgetPaisa},
+  );
 }
 
 final hireIntelRepositoryProvider = Provider<HireIntelRepository>((ref) {

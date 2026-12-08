@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  budgetAdviceBody, exposurePercent, hireIntelBn, hireIntelEn, percentOf, predictionBar,
+  BID_SORTS, budgetAdviceBody, budgetPaisa, exposurePercent, hireIntelBn, hireIntelEn, percentOf, predictionBar,
+  teamTotals, VALUE_BADGES,
 } from '../lib/hire-intel.ts';
 
 /** V6 Phase H5 on the web: predictions, advice, Value Score, team, recommendations. */
@@ -63,4 +64,24 @@ test('advice bodies, bands and acceptance mirror the API (H5.2)', () => {
   for (const key of ['creators', 'typical_price_paisa', 'views', 'clicks', 'orders', 'delivered_orders', 'rates']) {
     assert.ok(advice.includes(`"${key}":`), key);
   }
+});
+
+test('sorts, badges and the edited team (H5.3)', () => {
+  const listed = (file, name) => {
+    const source = new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(backend(file))[1];
+    return [...source.matchAll(/"(\w+)"/g)].map((m) => m[1]);
+  };
+  assert.deepEqual([...BID_SORTS], listed('discovery/hire/bidscore.py', 'SORTS'));
+  assert.deepEqual([...VALUE_BADGES], listed('discovery/hire/value.py', 'BADGES'));
+  for (const s of BID_SORTS) assert.ok(hireIntelEn[`hire.i.sort.${s}`], s);
+  for (const b of VALUE_BADGES) assert.ok(hireIntelEn[`hire.i.badge.${b}`], b);
+  const team = {
+    budget_paisa: 900_000,
+    members: [{ bid_id: 'a', funding_paisa: 400_000 }, { bid_id: 'b', funding_paisa: 300_000 }],
+  };
+  assert.deepEqual(teamTotals(team, []), { count: 2, total_paisa: 700_000, left_paisa: 200_000 });
+  assert.deepEqual(teamTotals(team, ['a']), { count: 1, total_paisa: 300_000, left_paisa: 600_000 });
+  assert.equal(budgetPaisa('8,000'), 800_000);
+  assert.equal(budgetPaisa('abc'), null);
+  assert.equal(budgetPaisa(''), null);
 });

@@ -58,7 +58,10 @@ class OverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / canvasSize.width, size.height / canvasSize.height);
+    canvas.scale(
+      size.width / canvasSize.width,
+      size.height / canvasSize.height,
+    );
     for (final e in layout) {
       switch (e['type']) {
         case 'rect':
@@ -273,8 +276,7 @@ class _OverlayStudioScreenState extends ConsumerState<OverlayStudioScreen> {
                             painter: OverlayPainter(
                               layout: <Json>[
                                 for (final e
-                                    in (template['layouts']
-                                                as Json)[_aspect]
+                                    in (template['layouts'] as Json)[_aspect]
                                             as List<dynamic>? ??
                                         const <dynamic>[])
                                   e as Json,

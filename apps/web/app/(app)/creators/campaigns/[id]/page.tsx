@@ -5,15 +5,16 @@ import { use, useState } from 'react';
 
 import { CampaignResults } from '@/components/hire/CampaignResults';
 import { SwarmSlots } from '@/components/hire/Growth';
-import { PredictionLine } from '@/components/hire/Intel';
+import { PredictionLine, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import { buildTerms, splitList } from '@/lib/hire';
+import { BID_SORTS, type BidSort } from '@/lib/hire-intel';
 import {
-  bidActions, type BidAction, type BidView, type CampaignView, type HireView, type QuoteView,
+  bidActions, OPEN_BIDS, type BidAction, type BidView, type CampaignView, type HireView, type QuoteView,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
@@ -26,7 +27,8 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
   const { t, locale } = useSession();
   const router = useRouter();
   const campaign = useApi<CampaignView>(`/hire/campaigns/${id}`);
-  const bids = useApi<{ items: BidView[] }>(`/hire/campaigns/${id}/bids`);
+  const [sort, setSort] = useState<BidSort>('value');
+  const bids = useApi<{ items: BidView[] }>(`/hire/campaigns/${id}/bids`, { sort });
   const listings = useApi<{ items: { id: string; title_en: string }[] }>('/market/listings');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -165,6 +167,17 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
             <EmptyState title={t('hire.w.noBids')} />
           </Card>
         ) : null}
+        {bids.data && bids.data.items.length > 1 ? (
+          <>
+            {c?.pricing_mode === 'BIDDING' ? <TeamSuggestion campaignId={id} /> : null}
+            <label className="field">
+              <span className="field__label">{t('hire.i.sort')}</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as BidSort)}>
+                {BID_SORTS.map((s) => <option key={s} value={s}>{t(`hire.i.sort.${s}` as StringKey)}</option>)}
+              </select>
+            </label>
+          </>
+        ) : null}
         {bids.data?.items.map((bid) => (
           <Card
             key={bid.id}
@@ -187,6 +200,7 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
                 }
               />
             )}
+            {OPEN_BIDS.includes(bid.state) ? <ValueLine value={bid.value} /> : null}
             <Row label={t('hire.w.delivery', { date: dateLine(bid.delivery_date, locale) })} value={t('hire.w.revisions', { n: bid.revisions })} />
             {bid.agreed_at ? <Chip label={t('hire.w.agreed')} tone="good" /> : null}
             <p>{bid.pitch}</p>

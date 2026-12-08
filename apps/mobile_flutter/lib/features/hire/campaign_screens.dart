@@ -532,6 +532,7 @@ class CampaignBidsScreen extends ConsumerStatefulWidget {
 class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
   Json? _campaign;
   List<Json> _bids = const <Json>[];
+  String _sort = 'value';
   Object? _error;
   bool _busy = false;
 
@@ -545,7 +546,7 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
     final repo = ref.read(hireWorkRepositoryProvider);
     try {
       final campaign = await repo.campaign(widget.campaignId);
-      final bids = await repo.bids(widget.campaignId);
+      final bids = await repo.bids(widget.campaignId, sort: _sort);
       if (mounted) {
         setState(() {
           _campaign = campaign;
@@ -736,6 +737,27 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
               message: '',
             ),
           ),
+        if (_bids.length > 1) ...<Widget>[
+          if (campaign?['pricing_mode'] == 'BIDDING')
+            TeamSuggestionCard(campaignId: widget.campaignId),
+          DropdownButton<String>(
+            key: const ValueKey<String>('bid-sort'),
+            isExpanded: true,
+            value: _sort,
+            items: <DropdownMenuItem<String>>[
+              for (final s in bidSorts)
+                DropdownMenuItem<String>(
+                  value: s,
+                  child: Text(context.tr('hire.i.sort.$s')),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => _sort = v);
+              unawaited(_load());
+            },
+          ),
+        ],
         for (final bid in _bids)
           GlassCard(
             child: Column(
@@ -756,6 +778,8 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
                     context.tr('hire.i.views'),
                     context.tr('hire.w.prediction'),
                   ),
+                if (openBids.contains(bid['state']))
+                  ValueLine(value: bid['value'] as Json?),
                 HireLine(
                   context.tr('hire.w.delivery', <String, Object?>{
                     'date': bid['delivery_date'],

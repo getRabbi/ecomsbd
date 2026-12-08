@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/money.dart';
 import '../../data/hire/intel.dart';
 import '../../data/hire/work.dart';
 import '../../design/components/surfaces.dart';
@@ -283,6 +284,185 @@ class _BudgetAdviceCardState extends ConsumerState<BudgetAdviceCard> {
             if ((a['cpm'] as Json?)?['source'] == 'SEED')
               Text(context.tr('hire.i.source.SEED'), style: small),
             Text(context.tr('hire.i.adviceOnly'), style: small),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// H5.3: a bid's Value Score, its badges and the creator's record.
+class ValueLine extends StatelessWidget {
+  const ValueLine({required this.value, super.key});
+
+  final Json? value;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = value;
+    if (v == null) {
+      return HireLine(context.tr('hire.i.value'), context.tr('hire.i.noScore'));
+    }
+    final onTime = v['on_time'] as Json;
+    final badges = (v['badges'] as List<dynamic>).cast<String>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        HireLine(
+          context.tr('hire.i.value'),
+          context.tr('hire.i.valueLine', <String, Object?>{
+            'rank': v['rank'],
+            'views': v['views_per_taka'],
+          }),
+        ),
+        Text(
+          v['new'] == true
+              ? context.tr('hire.i.newCreator')
+              : context.tr('hire.i.onTime', <String, Object?>{
+                  'done': onTime['done'],
+                  'of': onTime['of'],
+                }),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (badges.isNotEmpty)
+          Wrap(
+            spacing: EcomsbdSpacing.sm,
+            children: <Widget>[
+              for (final badge in badges)
+                Chip(label: Text(context.tr('hire.i.badge.$badge'))),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// H5.3: the suggested team (§4.5). The seller edits it; nothing is hired here.
+class TeamSuggestionCard extends ConsumerStatefulWidget {
+  const TeamSuggestionCard({required this.campaignId, super.key});
+
+  final String campaignId;
+
+  @override
+  ConsumerState<TeamSuggestionCard> createState() => _TeamSuggestionCardState();
+}
+
+class _TeamSuggestionCardState extends ConsumerState<TeamSuggestionCard> {
+  final _budget = TextEditingController();
+  final Set<String> _dropped = <String>{};
+  Json? _team;
+  Object? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _budget.dispose();
+    super.dispose();
+  }
+
+  /// `null`: not an amount. An empty field asks for what the brief has left.
+  int? get _typed {
+    final digits = normalizeDigits(_budget.text.replaceAll(',', '').trim());
+    return RegExp(r'^[1-9]\d{0,8}$').hasMatch(digits)
+        ? int.parse(digits) * 100
+        : null;
+  }
+
+  Future<void> _ask() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final got = await ref
+          .read(hireIntelRepositoryProvider)
+          .team(widget.campaignId, budgetPaisa: _typed);
+      if (mounted) {
+        setState(() {
+          _team = got;
+          _dropped.clear();
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final team = _team;
+    final members = (team?['members'] as List<dynamic>? ?? const <dynamic>[])
+        .cast<Json>();
+    final totals = team == null ? null : teamTotals(team, _dropped);
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(context.tr('hire.i.team'), style: text.titleMedium),
+          Text(context.tr('hire.i.teamHint'), style: text.bodySmall),
+          TextField(
+            key: const ValueKey<String>('team-budget'),
+            controller: _budget,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: context.tr('hire.i.teamBudget'),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          OutlinedButton(
+            key: const ValueKey<String>('team-ask'),
+            onPressed:
+                _busy || (_budget.text.trim().isNotEmpty && _typed == null)
+                ? null
+                : () => unawaited(_ask()),
+            child: Text(context.tr('hire.i.teamAsk')),
+          ),
+          if (_error != null) Text(errorText(_error!), style: text.bodySmall),
+          if (team != null && members.isEmpty)
+            Text(context.tr('hire.i.teamNone'), style: text.bodySmall),
+          for (final m in members)
+            Row(
+              children: <Widget>[
+                Checkbox(
+                  key: ValueKey<String>('team-${m['bid_id']}'),
+                  value: !_dropped.contains(m['bid_id']),
+                  onChanged: (on) => setState(
+                    () => on ?? false
+                        ? _dropped.remove(m['bid_id'])
+                        : _dropped.add(m['bid_id'] as String),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    '${m['display_name'] ?? '@${m['handle']}'}'
+                    ' · ${taka((m['funding_paisa'] as num).toInt())}',
+                  ),
+                ),
+              ],
+            ),
+          if (totals != null && members.isNotEmpty) ...<Widget>[
+            Text(
+              context.tr(
+                totals.leftPaisa < 0 ? 'hire.i.teamOver' : 'hire.i.teamTotal',
+                <String, Object?>{
+                  'n': totals.count,
+                  'total': taka(totals.totalPaisa),
+                  'left': taka(totals.leftPaisa < 0 ? 0 : totals.leftPaisa),
+                },
+              ),
+              style: text.titleSmall,
+            ),
+            if (_dropped.isEmpty && (team!['overlap_bps'] as num) >= 100)
+              Text(
+                context.tr('hire.i.teamOverlap', <String, Object?>{
+                  'pct': percentOf(team['overlap_bps'] as num),
+                }),
+                style: text.bodySmall,
+              ),
+            Text(context.tr('hire.i.teamEdit'), style: text.bodySmall),
           ],
         ],
       ),

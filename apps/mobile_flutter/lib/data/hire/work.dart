@@ -194,8 +194,13 @@ class HireWorkRepository {
       _api.post('/hire/campaigns', body: brief);
   Future<Json> campaignStep(String id, String step) =>
       _api.post('/hire/campaigns/$id/$step');
-  Future<List<Json>> bids(String campaignId) async =>
-      _items(await _api.get('/hire/campaigns/$campaignId/bids'));
+  Future<List<Json>> bids(String campaignId, {String sort = 'newest'}) async =>
+      _items(
+        await _api.get(
+          '/hire/campaigns/$campaignId/bids',
+          query: <String, dynamic>{'sort': sort},
+        ),
+      );
   Future<Json> bidStep(String bidId, String step, {Json? body, Json? query}) =>
       _api.post(
         '/hire/bids/$bidId/$step',
