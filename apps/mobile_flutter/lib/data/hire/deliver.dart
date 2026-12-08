@@ -30,6 +30,26 @@ const timedFormats = <String>[
 /// Nothing to publish: the approved files are handed over.
 const fileFormats = <String>['UGC_ASSET'];
 
+/// Each platform's own help page on its paid-partnership label (§2.9;
+/// web `DISCLOSURE_HELP`). WhatsApp has none.
+const disclosureHelp = <String, String>{
+  'youtube': 'https://support.google.com/youtube/answer/154235',
+  'facebook_page': 'https://www.facebook.com/business/help/213764212711862',
+  'facebook_profile': 'https://www.facebook.com/business/help/213764212711862',
+  'facebook_group': 'https://www.facebook.com/business/help/213764212711862',
+  'instagram': 'https://help.instagram.com/1109894795810258',
+  'tiktok':
+      'https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service',
+};
+
+/// Which how-to text a platform gets (`hire.d.disclosureSteps.*`): its own
+/// label switch, or a line written into the post where it has none.
+String disclosureSteps(String? platform) => switch (platform) {
+  'facebook_page' || 'facebook_profile' => 'facebook',
+  'youtube' || 'instagram' || 'tiktok' => platform!,
+  _ => 'text',
+};
+
 const _firstDraft = <String>[
   'FUNDED',
   'CONFIRMED',

@@ -6,7 +6,7 @@ import { Card, Chip, Row } from '@/components/ui';
 import { api, ApiError, upload } from '@/lib/api';
 import { dateLine } from '@/lib/channel';
 import {
-  API_PLATFORMS, clock, deliverActions, DISCLOSURE_HELP, FILE_FORMATS, MAX_IMAGES, parseClock, TIMED_FORMATS,
+  API_PLATFORMS, clock, deliverActions, DISCLOSURE_HELP, disclosureSteps, FILE_FORMATS, MAX_IMAGES, parseClock, TIMED_FORMATS,
   type DeliverAction, type HireWithWork, type ImageRef, type Stamp,
 } from '@/lib/hire-deliver';
 import type { StringKey } from '@/lib/i18n';
@@ -265,12 +265,20 @@ export function DeliverableCard({
             </label>
           ) : null}
           {publishing ? (
-            <label className="choice">
-              <input type="checkbox" checked={disclosure} onChange={(e) => setDisclosure(e.target.checked)} /> {t('hire.d.disclosure')}{' '}
-              {hire.platform && DISCLOSURE_HELP[hire.platform] ? (
-                <a href={DISCLOSURE_HELP[hire.platform]} target="_blank" rel="noreferrer">{t('hire.d.disclosureHelp')}</a>
-              ) : null}
-            </label>
+            <>
+              <label className="choice">
+                <input type="checkbox" checked={disclosure} onChange={(e) => setDisclosure(e.target.checked)} /> {t('hire.d.disclosure')}
+              </label>
+              <p className="muted">
+                {t(`hire.d.disclosureSteps.${disclosureSteps(hire.platform)}` as StringKey)}
+                {hire.platform && DISCLOSURE_HELP[hire.platform] ? (
+                  <>
+                    {' '}{t('hire.d.disclosureNote')}{' '}
+                    <a href={DISCLOSURE_HELP[hire.platform]} target="_blank" rel="noreferrer">{t('hire.d.disclosureHelp')}</a>
+                  </>
+                ) : null}
+              </p>
+            </>
           ) : null}
           <div className="toolbar">
             {actions.includes('draft') ? (

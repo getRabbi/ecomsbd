@@ -140,6 +140,28 @@ void main() {
         .map((m) => m.group(1))
         .toSet();
     expect(hireDeliverEn.keys.toSet(), webKeys);
+    // §2.9: the same help page per platform as the web, and steps for each.
+    final helpBlock = RegExp(
+      r'DISCLOSURE_HELP: Record<string, string> = \{([\s\S]*?)\};',
+    ).firstMatch(web)!.group(1)!;
+    expect(disclosureHelp, <String, String>{
+      for (final m in RegExp(
+        r"^  (\w+): '([^']+)',",
+        multiLine: true,
+      ).allMatches(helpBlock))
+        m.group(1)!: m.group(2)!,
+    });
+    for (final platform in <String?>[
+      ...disclosureHelp.keys,
+      'whatsapp',
+      null,
+    ]) {
+      expect(
+        hireDeliverEn['hire.d.disclosureSteps.${disclosureSteps(platform)}'],
+        isNotNull,
+        reason: '$platform',
+      );
+    }
     final models = File('../../backend/app/hires/models.py').readAsStringSync();
     final body = RegExp(
       r'class DeliverableState\(StrEnum\):([\s\S]*?)\n\n\n',
@@ -315,6 +337,15 @@ void main() {
       });
       expectNoOverflow(tester);
       await _type(tester, 'deliver-url', 'https://youtu.be/abcdefghijk');
+      final steps = find.byKey(
+        const ValueKey<String>('deliver-disclosure-steps'),
+      );
+      await scrollTo(tester, steps);
+      expect(tester.widget<Text>(steps).data, contains('YouTube Studio'));
+      expect(
+        find.byKey(const ValueKey<String>('deliver-disclosure-help')),
+        findsOneWidget,
+      );
       final publish = find.byKey(const ValueKey<String>('deliver-publish'));
       await scrollTo(tester, publish);
       expect(tester.widget<FilledButton>(publish).onPressed, isNull);

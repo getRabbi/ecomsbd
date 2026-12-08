@@ -342,9 +342,9 @@ class DeliverableService:
             raise _state_error(hire.state)
         if row.revision_count >= hire.revisions_allowed:
             raise _problem(
-                "Every revision round is used: approve the draft or open a dispute",
+                "Every revision round is used: approve the draft or reject it with the kill fee",
                 "revisions_used",
-                "সব রিভিশন শেষ: ড্রাফট অনুমোদন করুন বা বিরোধ জানান",
+                "সব রিভিশন শেষ: ড্রাফট অনুমোদন করুন বা কিল ফি দিয়ে বাতিল করুন",
                 revisions_allowed=hire.revisions_allowed,
             )
         row.revision_count += 1

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  API_PLATFORMS, clock, deliverActions, deliverBn, deliverEn, DELIVERABLE_STATES, disputeKinds, FILE_FORMATS, parseClock,
+  API_PLATFORMS, clock, deliverActions, deliverBn, deliverEn, DELIVERABLE_STATES, DISCLOSURE_HELP, disclosureSteps,
+  disputeKinds, FILE_FORMATS, parseClock,
   SCRIPT_STATES, stampProblems, TIMED_FORMATS,
 } from '../lib/hire-deliver.ts';
 import { moneyBn, moneyEn } from '../lib/market-money.ts';
@@ -46,6 +47,25 @@ test('states, formats, platforms and reasons mirror the API', () => {
   for (const key of Object.keys(deliverEn).filter((k) => k.startsWith('hire.d.reason.'))) {
     assert.ok(service.includes(`"${key.slice('hire.d.reason.'.length)}"`), key);
   }
+});
+
+test('every platform says how to show the paid-partnership label, with its own help page (§2.9)', () => {
+  const all = /^PLATFORMS = \(\*API_PLATFORMS, ([^)]*)\)/m.exec(backend('hires/formats.py'))[1];
+  const platforms = [...API_PLATFORMS, ...[...all.matchAll(/"(\w+)"/g)].map((m) => m[1])];
+  for (const platform of platforms) {
+    assert.ok(deliverEn[`hire.d.disclosureSteps.${disclosureSteps(platform)}`], platform);
+    const help = DISCLOSURE_HELP[platform];
+    if (platform === 'whatsapp') {
+      assert.equal(help, undefined);
+      assert.equal(disclosureSteps(platform), 'text');
+      continue;
+    }
+    // an article about the label (its id or slug), never a help centre's front page
+    assert.match(help, /^https:\/\/[^/]+\/(.+\/)?(\d{6,}|[a-z]+(-[a-z]+){3,})$/, platform);
+  }
+  assert.equal(disclosureSteps('facebook_group'), 'text');
+  assert.equal(disclosureSteps('facebook_profile'), 'facebook');
+  assert.equal(disclosureSteps(null), 'text');
 });
 
 test('timestamps follow the same rules as the API', () => {

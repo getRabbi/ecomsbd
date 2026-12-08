@@ -24,9 +24,10 @@ const overlayEn = <String, String>{
   'ov.guide1':
       'Open your video in CapCut and move to where the overlay should start.',
   'ov.guide2': 'Tap Overlay → Add overlay and pick the PNG from your photos.',
-  'ov.guide3': 'Stretch it to fill the frame: the empty parts are see-through.',
+  'ov.guide3':
+      'Pinch to stretch it over the whole frame: the empty parts are see-through.',
   'ov.guide4': 'Drag its end so it stays on screen at least {seconds} seconds.',
-  'ov.guide5': 'Export, then paste the times in the draft (from and to).',
+  'ov.guide5': 'Export, then enter its start and end times in the draft.',
   'ov.minSeconds':
       'This job needs it on screen for at least {seconds} seconds.',
 };
@@ -51,8 +52,8 @@ const overlayBn = <String, String>{
   'ov.guideTitle': 'CapCut-এ কীভাবে বসাবেন',
   'ov.guide1': 'CapCut-এ ভিডিও খুলে যেখান থেকে ওভারলে শুরু হবে সেখানে যান।',
   'ov.guide2': 'Overlay → Add overlay চেপে ফটো থেকে PNG বেছে নিন।',
-  'ov.guide3': 'পুরো ফ্রেম জুড়ে টেনে দিন: ফাঁকা অংশ স্বচ্ছ থাকবে।',
+  'ov.guide3': 'দুই আঙুলে টেনে পুরো ফ্রেম জুড়ে বসান: ফাঁকা অংশ স্বচ্ছ থাকবে।',
   'ov.guide4': 'শেষ প্রান্ত টেনে অন্তত {seconds} সেকেন্ড স্ক্রিনে রাখুন।',
-  'ov.guide5': 'এক্সপোর্ট করে ড্রাফটে সময় (থেকে ও পর্যন্ত) লিখে দিন।',
+  'ov.guide5': 'এক্সপোর্ট করে ড্রাফটে ওভারলের শুরু ও শেষের সময় লিখে দিন।',
   'ov.minSeconds': 'এই কাজে অন্তত {seconds} সেকেন্ড স্ক্রিনে রাখতে হবে।',
 };

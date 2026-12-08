@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/hire/deliver.dart';
 import '../../data/hire/work.dart';
@@ -380,6 +381,33 @@ class _DeliverableCardState extends State<DeliverableCard> {
                   Expanded(child: Text(context.tr('hire.d.disclosure'))),
                 ],
               ),
+            if (publishing) ...<Widget>[
+              Text(
+                [
+                  context.tr(
+                    'hire.d.disclosureSteps.${disclosureSteps(hire.platform)}',
+                  ),
+                  if (disclosureHelp.containsKey(hire.platform))
+                    context.tr('hire.d.disclosureNote'),
+                ].join(' '),
+                key: const ValueKey<String>('deliver-disclosure-steps'),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (disclosureHelp[hire.platform] case final String help)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const ValueKey<String>('deliver-disclosure-help'),
+                    onPressed: () => unawaited(
+                      launchUrl(
+                        Uri.parse(help),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
+                    child: Text(context.tr('hire.d.disclosureHelp')),
+                  ),
+                ),
+            ],
             const SizedBox(height: EcomsbdSpacing.sm),
             for (final action in actions)
               FilledButton(

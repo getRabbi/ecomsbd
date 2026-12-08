@@ -203,15 +203,24 @@ export function clock(seconds: number): string {
   return `${m}:${s}`;
 }
 
-/** How each platform's paid-partnership label is turned on (§2.9; operator reviews the texts). */
+/** Each platform's own help page on its paid-partnership label (§2.9); WhatsApp has none. */
 export const DISCLOSURE_HELP: Record<string, string> = {
   youtube: 'https://support.google.com/youtube/answer/154235',
-  facebook_page: 'https://www.facebook.com/business/help',
-  facebook_profile: 'https://www.facebook.com/business/help',
-  facebook_group: 'https://www.facebook.com/business/help',
-  instagram: 'https://help.instagram.com',
-  tiktok: 'https://support.tiktok.com',
+  facebook_page: 'https://www.facebook.com/business/help/213764212711862',
+  facebook_profile: 'https://www.facebook.com/business/help/213764212711862',
+  facebook_group: 'https://www.facebook.com/business/help/213764212711862',
+  instagram: 'https://help.instagram.com/1109894795810258',
+  tiktok: 'https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service',
 };
+
+/**
+ * Which how-to text a platform gets (`hire.d.disclosureSteps.*`): its own label
+ * switch, or a line written into the post where it has none (groups, WhatsApp).
+ */
+export function disclosureSteps(platform: string | null | undefined): string {
+  if (platform === 'facebook_page' || platform === 'facebook_profile') return 'facebook';
+  return platform === 'youtube' || platform === 'instagram' || platform === 'tiktok' ? platform : 'text';
+}
 
 // -------------------------------------------------------------- strings ---
 
@@ -241,7 +250,7 @@ export const deliverEn = {
   'hire.d.sendDraft': 'Send the draft',
   'hire.d.round': 'Round {n}',
   'hire.d.revisionsLeft': '{n} change rounds left',
-  'hire.d.reviewBy': 'The seller answers by {date}; then it is approved.',
+  'hire.d.reviewBy': 'The seller answers by {date}; if not, the draft is approved.',
   'hire.d.askChanges': 'What should change?',
   'hire.d.changesAsked': 'The seller asked:',
   'hire.d.publishBy': 'Publish by {date}',
@@ -249,12 +258,18 @@ export const deliverEn = {
   'hire.d.liveLink': 'Link to the live post',
   'hire.d.disclosure': 'The paid partnership / paid promotion label is on.',
   'hire.d.disclosureHelp': 'How to turn the label on',
+  'hire.d.disclosureSteps.youtube': 'YouTube Studio → Content → the video → Paid promotion: tick that the video has paid promotion, then Save. In the YouTube Studio app: Content → the video → Edit → Paid promotion → turn it on → Save.',
+  'hire.d.disclosureSteps.facebook': 'Post from your Page or professional-mode profile, add the "Paid partnership" label and tag the shop\'s Page as the business partner. No such option? Turn on Meta\'s branded content tools for your Page first.',
+  'hire.d.disclosureSteps.instagram': 'Once: your profile → Menu → Business or Creator tools → Branded content → set up the tools. Then, on the screen where you share, turn on "Add paid partnership label" and pick the shop.',
+  'hire.d.disclosureSteps.tiktok': 'Before you post: More options → turn on "Disclose post content" → choose "Branded content", so the post shows "Paid partnership".',
+  'hire.d.disclosureSteps.text': 'This place has no label switch: write "Paid partnership" (or #ad) at the start of the post, where viewers see it first.',
+  'hire.d.disclosureNote': 'Menu names can differ between app versions; the help page has the latest steps.',
   'hire.d.screenshots': 'Screenshots (up to 3)',
   'hire.d.screenshotsHint': 'This platform has no API: the seller checks the post, so add screenshots.',
   'hire.d.publishNow': 'Publish',
   'hire.d.fixBy': 'Fix it by {date}, or it goes to a dispute.',
   'hire.d.checkApi': 'An API reading checks the post one hour after you publish.',
-  'hire.d.checkSeller': 'The seller confirms the post by {date}; then it is confirmed.',
+  'hire.d.checkSeller': 'The seller confirms the post by {date}; if not, it counts as confirmed.',
   'hire.d.keepLive': 'Keep it up until {date}.',
   'hire.d.late': 'Published late',
   'hire.d.filesLink': 'Link to the final files',
@@ -326,7 +341,7 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.dState.PUBLISHED': 'পোস্ট হয়েছে — যাচাই হচ্ছে',
   'hire.d.dState.LIVE': 'লাইভ',
   'hire.d.dState.FIX_NEEDED': 'দেখা যাচ্ছে না — ঠিক করুন',
-  'hire.d.dState.FAILED': 'ঠিক হয়নি — বিরোধে',
+  'hire.d.dState.FAILED': 'ঠিক হয়নি — অভিযোগ খোলা হয়েছে',
   'hire.d.draftLink': 'ড্রাফটের লিংক (আনলিস্টেড ভিডিও, ড্রাইভ, প্রিভিউ)',
   'hire.d.draftHint': 'একটি লিংক বা সর্বোচ্চ ৩টি ছবি। ecomsbd ভিডিও রাখে না।',
   'hire.d.images': 'ছবি (সর্বোচ্চ ৩টি, প্রতিটি ২০ MB)',
@@ -350,10 +365,16 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.liveLink': 'লাইভ পোস্টের লিংক',
   'hire.d.disclosure': 'পেইড পার্টনারশিপ / পেইড প্রোমোশন লেবেল চালু আছে।',
   'hire.d.disclosureHelp': 'লেবেল কীভাবে চালু করবেন',
+  'hire.d.disclosureSteps.youtube': 'YouTube Studio → Content → ভিডিওটি → Paid promotion: ভিডিওতে পেইড প্রোমোশন আছে, এই বক্সে টিক দিয়ে Save করুন। YouTube Studio অ্যাপে: Content → ভিডিও → Edit → Paid promotion → চালু করুন → Save।',
+  'hire.d.disclosureSteps.facebook': 'পেজ বা প্রফেশনাল মোডের প্রোফাইল থেকে পোস্ট করুন, "Paid partnership" লেবেল যোগ করে শপের পেজকে বিজনেস পার্টনার হিসেবে ট্যাগ করুন। অপশনটি না দেখলে আগে পেজে Meta-র branded content টুল চালু করুন।',
+  'hire.d.disclosureSteps.instagram': 'একবারই: প্রোফাইল → Menu → Business বা Creator tools → Branded content → টুল সেটআপ করুন। তারপর শেয়ার করার স্ক্রিনে "Add paid partnership label" চালু করে শপকে বেছে নিন।',
+  'hire.d.disclosureSteps.tiktok': 'পোস্ট করার আগে: More options → "Disclose post content" চালু করুন → "Branded content" বেছে নিন, তাহলে পোস্টে "Paid partnership" দেখাবে।',
+  'hire.d.disclosureSteps.text': 'এখানে লেবেলের সুইচ নেই: পোস্টের শুরুতেই "পেইড পার্টনারশিপ" (বা #ad) লিখে দিন, যাতে দর্শক প্রথমেই দেখেন।',
+  'hire.d.disclosureNote': 'অ্যাপের ভার্সন ভেদে মেনুর নাম আলাদা হতে পারে; সর্বশেষ ধাপ হেল্প পেজে আছে।',
   'hire.d.screenshots': 'স্ক্রিনশট (সর্বোচ্চ ৩টি)',
   'hire.d.screenshotsHint': 'এই প্ল্যাটফর্মে API নেই: সেলার পোস্ট দেখবেন, তাই স্ক্রিনশট দিন।',
   'hire.d.publishNow': 'পোস্ট জমা দিন',
-  'hire.d.fixBy': '{date}-এর মধ্যে ঠিক করুন, নইলে বিরোধে যাবে।',
+  'hire.d.fixBy': '{date}-এর মধ্যে ঠিক করুন, নইলে অভিযোগ খোলা হবে।',
   'hire.d.checkApi': 'পোস্ট করার এক ঘণ্টা পর API দিয়ে যাচাই হবে।',
   'hire.d.checkSeller': 'সেলার {date}-এর মধ্যে নিশ্চিত করবেন; না করলে নিশ্চিত ধরা হবে।',
   'hire.d.keepLive': '{date} পর্যন্ত পোস্ট রেখে দিন।',
@@ -371,7 +392,7 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.missingSince': '{date} থেকে পোস্টটি দেখা যাচ্ছে না',
   'hire.d.dState.REJECTED': 'বাতিল — কিল ফি দেওয়া হয়েছে',
   'hire.d.action.reject': 'বাতিল করুন (কিল ফি দিতে হবে)',
-  'hire.d.rejectHint': 'সব বদলের রাউন্ড শেষ। বাতিল করলে ক্রিয়েটর ফ্ল্যাট দামের ৩০% পাবেন, বাকিটা ফেরত।',
+  'hire.d.rejectHint': 'সব বদলের রাউন্ড শেষ। বাতিল করলে ক্রিয়েটর ফ্ল্যাট দামের ৩০% পাবেন, বাকিটা আপনার ওয়ালেটে ফেরত আসবে।',
   'hire.d.settled': 'হিসাব',
   'hire.d.gross': 'আয়',
   'hire.d.held': 'পুনর্যাচাই পর্যন্ত রাখা',
@@ -383,7 +404,7 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.recheck.RELEASED': 'রাখা অংশ দেওয়া হয়েছে',
   'hire.d.recheck.REDUCED': 'রাখা অংশ কমেছে (ভিউ কমেছে)',
   'hire.d.recheck.REFUNDED': 'রাখা অংশ সেলারকে ফেরত',
-  'hire.d.recheck.HELD_FOR_DISPUTE': 'রাখা অংশ বিরোধের অপেক্ষায়',
+  'hire.d.recheck.HELD_FOR_DISPUTE': 'রাখা অংশ অভিযোগের সিদ্ধান্তের অপেক্ষায়',
   'hire.d.recheck.NOTHING_HELD': 'কিছু রাখা হয়নি',
   'hire.d.dispute': 'অভিযোগ',
   'hire.d.disputeOpen': 'অভিযোগ করুন',
