@@ -1,6 +1,6 @@
-"""Review rows (V5 spec §3.12, §6.7, migration ``a56001``).
+"""Review rows (V5 spec §3.12, §6.7, migration ``a56001``; V6 §2.10.9, ``a66001``).
 
-``market_reviews`` (party): one side's review of one contract, 1-5 stars,
+``market_reviews`` (party): one side's review of one contract or one V6 hire, 1-5 stars,
 tags from a fixed list and a short masked text. Double-blind: neither side
 reads the other's review until both have written one, or until 14 days after
 the first one (``reveal_due_at``); after that the window is closed. A review
@@ -25,17 +25,23 @@ class MarketReview(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     __tablename__ = "market_reviews"
     __table_args__ = (
         sa.UniqueConstraint("contract_id", "author_side", name="uq_market_reviews_contract_side"),
+        sa.UniqueConstraint("hire_id", "author_side", name="uq_market_reviews_hire_side"),
+        sa.CheckConstraint("(contract_id IS NULL) <> (hire_id IS NULL)", name="one_subject"),
         sa.CheckConstraint("stars BETWEEN 1 AND 5", name="stars_range"),
     )
 
-    contract_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("market_contracts.id", ondelete="RESTRICT"), nullable=False, index=True
+    #: What the review is about: a V5 contract or a V6 hire, exactly one of them.
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, sa.ForeignKey("market_contracts.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    hire_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, sa.ForeignKey("hires.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     #: ``SELLER`` or ``CREATOR``: who wrote it. The review is about the other side.
     author_side: Mapped[str] = mapped_column(sa.String(8), nullable=False)
     author_user_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     stars: Mapped[int] = mapped_column(sa.Integer, nullable=False)
-    #: Tag codes from ``app.reviews.trust.TAGS[author_side]``.
+    #: Tag codes from ``app.reviews.trust.TAGS[author_side]`` (a hire: ``HIRE_TAGS``).
     tags: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
     #: Contact details masked on write (§3.14); the original is not kept.
     text: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)

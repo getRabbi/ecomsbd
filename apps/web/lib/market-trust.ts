@@ -41,7 +41,9 @@ export const TEXT_MAX = 500;
 
 export interface ReviewView {
   id: string;
-  contract_id: string;
+  /** A V5 contract or a V6 hire: exactly one of the two. */
+  contract_id: string | null;
+  hire_id?: string | null;
   author_side: Side;
   stars: number;
   tags: string[];
@@ -144,9 +146,10 @@ export function starLine(stars: number): string {
   return '★'.repeat(n) + '☆'.repeat(5 - n);
 }
 
-/** Toggle a tag, keeping at most {@link MAX_TAGS}; unknown tags are ignored. */
-export function toggleTag(side: Side, picked: readonly string[], tag: string): string[] {
-  if (!REVIEW_TAGS[side].includes(tag)) return [...picked];
+/** Toggle a tag of `side` (or of an explicit list), keeping at most {@link MAX_TAGS}; unknown tags are ignored. */
+export function toggleTag(side: Side | readonly string[], picked: readonly string[], tag: string): string[] {
+  const allowed = typeof side === 'string' ? REVIEW_TAGS[side] : side;
+  if (!allowed.includes(tag)) return [...picked];
   if (picked.includes(tag)) return picked.filter((t) => t !== tag);
   if (picked.length >= MAX_TAGS) return [...picked];
   return [...picked, tag];

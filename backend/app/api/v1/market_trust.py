@@ -102,9 +102,18 @@ async def _counterparts(
 async def _decorate(
     db: DbSession, side: Party, items: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Add the deal's title and the other party's card to contract-keyed items."""
-    contract_ids = {uuid.UUID(item["contract_id"]) for item in items}
+    """Add the deal's (or hire's) title and the other party's card."""
+    from app.hires.models import Hire
+
+    contract_ids = {uuid.UUID(item["contract_id"]) for item in items if item.get("contract_id")}
+    hire_ids = {uuid.UUID(item["hire_id"]) for item in items if item.get("hire_id")}
     contracts: dict[uuid.UUID, MarketContract] = {}
+    hires: dict[uuid.UUID, Hire] = {}
+    if hire_ids:
+        hires = {
+            row.id: row
+            for row in (await db.scalars(sa.select(Hire).where(Hire.id.in_(hire_ids)))).all()
+        }
     if contract_ids:
         contracts = {
             row.id: row
@@ -118,22 +127,24 @@ async def _decorate(
     cards = await _counterparts(
         db,
         side,
-        {c.seller_tenant_id for c in contracts.values()},
-        {c.creator_tenant_id for c in contracts.values()},
+        {c.seller_tenant_id for c in contracts.values()}
+        | {h.seller_tenant_id for h in hires.values()},
+        {c.creator_tenant_id for c in contracts.values()}
+        | {h.creator_tenant_id for h in hires.values()},
     )
     out = []
     for item in items:
-        contract = contracts.get(uuid.UUID(item["contract_id"]))
-        if contract is None:
+        subject: MarketContract | Hire | None
+        if item.get("hire_id"):
+            subject = hire = hires.get(uuid.UUID(item["hire_id"]))
+            deal = {"title_en": hire.title, "title_bn": hire.title} if hire else {}
+        else:
+            subject = contract = contracts.get(uuid.UUID(item["contract_id"]))
+            deal = titles.get(contract.listing_id, {}) if contract else {}
+        if subject is None:
             continue
-        other = contract.creator_tenant_id if side is Party.SELLER else contract.seller_tenant_id
-        out.append(
-            {
-                **item,
-                "deal": titles.get(contract.listing_id, {}),
-                "counterpart": cards.get(other, {}),
-            }
-        )
+        other = subject.creator_tenant_id if side is Party.SELLER else subject.seller_tenant_id
+        out.append({**item, "deal": deal, "counterpart": cards.get(other, {})})
     return out
 
 

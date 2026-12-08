@@ -274,8 +274,17 @@ class PendingReviewsCard extends ConsumerWidget {
                     showModalBottomSheet<void>(
                       context: context,
                       isScrollControlled: true,
-                      builder: (_) =>
-                          ReviewSheet(side: side, contractId: item.contractId),
+                      builder: (_) => ReviewSheet(
+                        tags: reviewTags[side] ?? const <String>[],
+                        send: ({required stars, required tags, text}) => ref
+                            .read(trustRepositoryProvider)
+                            .write(
+                              contractId: item.contractId,
+                              stars: stars,
+                              tags: tags,
+                              text: text,
+                            ),
+                      ),
                     ),
                   ),
                 ),
@@ -309,15 +318,16 @@ class ReceivedReviewsCard extends ConsumerWidget {
           for (final review in reviews.take(20))
             Padding(
               padding: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
-              child: GlassCard(child: _ReviewBody(review: review)),
+              child: GlassCard(child: ReviewBody(review: review)),
             ),
       ],
     );
   }
 }
 
-class _ReviewBody extends StatelessWidget {
-  const _ReviewBody({required this.review});
+/// One review: stars, deal, tags and words (V5 deals and V6 hires).
+class ReviewBody extends StatelessWidget {
+  const ReviewBody({required this.review, super.key});
 
   final TrustReview review;
 
@@ -327,7 +337,10 @@ class _ReviewBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
-          '${starLine(review.stars)} · ${review.deal}',
+          <String>[
+            starLine(review.stars),
+            if (review.deal.isNotEmpty) review.deal,
+          ].join(' · '),
           style: EcomsbdType.bodyStrong,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -572,11 +585,19 @@ class _BadgesCard extends StatelessWidget {
   }
 }
 
-class ReviewSheet extends ConsumerStatefulWidget {
-  const ReviewSheet({required this.side, required this.contractId, super.key});
+typedef SendReview =
+    Future<void> Function({
+      required int stars,
+      required List<String> tags,
+      String? text,
+    });
 
-  final String side;
-  final String contractId;
+/// Stars, tags of the subject's own list and a few words; pops `true` once sent.
+class ReviewSheet extends ConsumerStatefulWidget {
+  const ReviewSheet({required this.tags, required this.send, super.key});
+
+  final List<String> tags;
+  final SendReview send;
 
   @override
   ConsumerState<ReviewSheet> createState() => _ReviewSheetState();
@@ -601,18 +622,11 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
       _message = null;
     });
     try {
-      await ref
-          .read(trustRepositoryProvider)
-          .write(
-            contractId: widget.contractId,
-            stars: _stars,
-            tags: _tags,
-            text: _text.text,
-          );
+      await widget.send(stars: _stars, tags: _tags, text: _text.text);
       ref
         ..invalidate(pendingReviewsProvider)
         ..invalidate(reviewsProvider('received'));
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) Navigator.of(context).pop(true);
     } on ApiError catch (error) {
       if (mounted) setState(() => _message = error.displayMessage);
     } finally {
@@ -622,7 +636,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final tags = reviewTags[widget.side] ?? const <String>[];
+    final tags = widget.tags;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         EcomsbdSpacing.page,
@@ -668,7 +682,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                         !_tags.contains(tag) && _tags.length >= maxReviewTags
                         ? null
                         : (_) => setState(
-                            () => _tags = toggleTag(widget.side, _tags, tag),
+                            () => _tags = toggleTagOf(tags, _tags, tag),
                           ),
                   ),
               ],

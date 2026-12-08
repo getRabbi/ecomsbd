@@ -42,6 +42,7 @@ from app.hires.models import (
 )
 from app.hires.money import HireMoney, hire_settlement, settlement_view
 from app.hires.result_card import ResultCards
+from app.hires.reviews import HireReviews
 from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
 from app.hires.settlement import fee_paisa
 from app.hires.terms import AnyTerms
@@ -350,8 +351,16 @@ async def hire_view(
             view["dispute"] = _dispute_view(
                 await HireDisputes(db, service.settings).for_hire(row.id)
             )
+            view["review"] = {
+                **await HireReviews(db, service.settings).view(row, mine),
+                "enabled": await _reviews_on(db),
+            }
         out.append(view)
     return out
+
+
+async def _reviews_on(db: DbSession) -> bool:
+    return await FeatureFlagService(db).is_enabled(FlagKey.MARKET_REVIEWS_ENABLED)
 
 
 async def _one(
@@ -754,6 +763,33 @@ async def open_dispute(
     side = side_of(hire, principal.require_tenant())
     await HireDisputes(db, service.settings, service).open(
         hire, side=side, kind=body.kind, summary=body.summary, user_id=principal.user_id
+    )
+    return await _one(db, service, principal, hire)
+
+
+class ReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    stars: int = Field(ge=1, le=5)
+    tags: list[str] = Field(default_factory=list, max_length=8)
+    text: str | None = Field(default=None, max_length=1000)
+
+
+@shared_router.post("/{hire_id}/review", status_code=201, summary="Review the other side")
+async def write_review(
+    hire_id: uuid.UUID, body: ReviewIn, principal: Manager, service: Service, db: DbSession
+) -> dict[str, Any]:
+    if not await _reviews_on(db):
+        raise ForbiddenError(code=ErrorCode.FEATURE_DISABLED, details={"feature": "market_reviews"})
+    hire = await service.get(hire_id, lock=True)
+    side = side_of(hire, principal.require_tenant())
+    await HireReviews(db, service.settings).submit(
+        hire,
+        side,
+        stars=body.stars,
+        tags=body.tags,
+        text=body.text,
+        user_id=principal.user_id,
     )
     return await _one(db, service, principal, hire)
 

@@ -13,6 +13,7 @@ import 'growth_widgets.dart';
 import 'hire_extras.dart';
 import 'hire_page.dart';
 import 'overlay_studio_screen.dart';
+import 'review_card.dart';
 
 /// V6 WP-H2.5: hires grouped by what happens next (shop "Hires", creator "My hires").
 class HiresScreen extends ConsumerWidget {
@@ -301,6 +302,12 @@ class _HireScreenState extends ConsumerState<HireScreen> {
         ResultCardSection(
           key: ValueKey<String>('card-${hire.json['result_card']}'),
           hire: hire,
+          onChanged: () => unawaited(_load()),
+        ),
+        HireReviewCard(
+          hireId: widget.hireId,
+          side: hire.json['side'] as String? ?? 'CREATOR',
+          review: hire.json['review'] as Json?,
           onChanged: () => unawaited(_load()),
         ),
         HireDisputeCard(

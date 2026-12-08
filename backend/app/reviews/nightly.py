@@ -52,6 +52,7 @@ __all__ = [
     "creator_levels",
     "delivered_clause",
     "failed_clause",
+    "hire_ratings",
     "leaderboard",
     "month_start",
     "ratings",
@@ -143,6 +144,40 @@ async def ratings(db: AsyncSession, now: datetime) -> dict[str, dict[str, dict[s
                 "reviews": count,
                 "rating_mean": round(mean, 3),
             }
+    return out
+
+
+async def hire_ratings(
+    db: AsyncSession, now: datetime, creators: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """The same Bayesian rating from revealed reviews of **hires** only, against the mean
+    of all of them (V6 §2.10.9: the "Top rated" badge and the public hire record)."""
+    written = sa.and_(
+        MarketReview.hire_id.is_not(None),
+        MarketReview.author_side == "SELLER",
+        sa.or_(MarketReview.revealed_at.is_not(None), MarketReview.reveal_due_at <= now),
+    )
+    total, stars_all = (
+        await db.execute(sa.select(sa.func.count(), sa.func.sum(MarketReview.stars)).where(written))
+    ).one()
+    if not total:
+        return {}
+    mean = int(stars_all or 0) / int(total)
+    out: dict[uuid.UUID, dict[str, Any]] = {}
+    for start in range(0, len(creators), PROFILE_CHUNK):
+        rows = await db.execute(
+            sa.select(
+                MarketReview.creator_tenant_id, sa.func.count(), sa.func.sum(MarketReview.stars)
+            )
+            .where(
+                written,
+                MarketReview.creator_tenant_id.in_(creators[start : start + PROFILE_CHUNK]),
+            )
+            .group_by(MarketReview.creator_tenant_id)
+        )
+        for creator, count, stars in rows.all():
+            value = bayesian_rating(int(stars or 0), int(count), mean)
+            out[creator] = {"rating": rating_text(value), "reviews": int(count)}
     return out
 
 

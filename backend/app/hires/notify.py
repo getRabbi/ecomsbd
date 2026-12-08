@@ -93,6 +93,8 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     # H3.5 disputes.
     "HIRE_DISPUTE_OPENED": (),
     "HIRE_DISPUTE_RESOLVED": _BOTH,
+    # H6: a review waits (double-blind: the notice never carries its stars).
+    "HIRE_REVIEWED": (),
 }
 _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
 

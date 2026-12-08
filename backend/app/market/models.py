@@ -233,6 +233,8 @@ class MarketPublicCreator(Base, TimestampMixin):
     about: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
     #: V6 H4: earned badges, written nightly by ``creator_profiles.growth``.
     badges: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    #: V6 H6: finished hires, on time and hire reviews, each only from k = 5.
+    hire_record: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
 
 
 class MarketPublicSeller(Base, TimestampMixin):

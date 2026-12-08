@@ -26,12 +26,12 @@ from app.commissions.models import MarketCommission
 from app.core.clock import utc_now
 from app.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
 from app.db.tenancy import allow_cross_tenant
-from app.market.deal_models import MarketContract, Party
+from app.market.deal_models import ContractSource, MarketContract, Party
 from app.market.masking import mask_contacts
 from app.reviews.models import MarketReview
 from app.reviews.trust import MAX_TAGS, OPEN_AFTER_RELEASE_DAYS, REVIEW_WINDOW_DAYS, TAGS, TEXT_MAX
 
-__all__ = ["ReviewService", "is_revealed", "review_view", "window_of"]
+__all__ = ["ReviewService", "clean_review", "is_revealed", "review_view", "window_of"]
 
 PENDING_LIMIT = 50
 LIST_LIMIT = 50
@@ -44,7 +44,11 @@ def is_revealed(row: MarketReview, now: datetime) -> bool:
 def window_of(
     contract: MarketContract, first_release: datetime | None
 ) -> tuple[datetime | None, datetime | None]:
-    """``(opens_at, closes_at)``; ``(None, None)`` while it is not reviewable yet."""
+    """``(opens_at, closes_at)``; ``(None, None)`` while it is not reviewable yet.
+    The contract a V6 hire opened for its CPA part never is: the hire itself is
+    reviewed (``app.hires.reviews``), so one job gets one review per side."""
+    if contract.source == ContractSource.HIRE:
+        return None, None
     candidates = [contract.ended_at] if contract.ended_at is not None else []
     if first_release is not None:
         candidates.append(first_release + timedelta(days=OPEN_AFTER_RELEASE_DAYS))
@@ -57,7 +61,8 @@ def window_of(
 def review_view(row: MarketReview, now: datetime) -> dict[str, Any]:
     return {
         "id": str(row.id),
-        "contract_id": str(row.contract_id),
+        "contract_id": str(row.contract_id) if row.contract_id else None,
+        "hire_id": str(row.hire_id) if row.hire_id else None,
         "author_side": row.author_side,
         "stars": row.stars,
         "tags": list(row.tags or []),
@@ -70,6 +75,31 @@ def review_view(row: MarketReview, now: datetime) -> dict[str, Any]:
 
 def _invalid(field: str, reason: str, en: str, bn: str) -> ValidationError:
     return ValidationError(en, details={"field": field, "reason": reason}, message_bn=bn)
+
+
+def clean_review(
+    allowed: tuple[str, ...], stars: int, tags: list[str], text: str | None
+) -> tuple[int, list[str], str | None, bool]:
+    """``(stars, tags, masked text, was anything masked)``, or a validation error."""
+    if not isinstance(stars, int) or not 1 <= stars <= 5:
+        raise _invalid("stars", "range", "Choose 1 to 5 stars", "১ থেকে ৫ তারা বেছে নিন")
+    picked: list[str] = []
+    for tag in tags:
+        code = str(tag).strip().upper()
+        if code not in allowed:
+            raise _invalid("tags", "unknown", "Pick tags from the list", "তালিকা থেকে ট্যাগ বেছে নিন")
+        if code not in picked:
+            picked.append(code)
+    if len(picked) > MAX_TAGS:
+        raise _invalid("tags", "too_many", "Pick at most 5 tags", "সর্বোচ্চ ৫টি ট্যাগ বেছে নিন")
+    clean = " ".join((text or "").split()) or None
+    masked = False
+    if clean is not None:
+        if len(clean) > TEXT_MAX:
+            raise _invalid("text", "length", "Keep it under 500 characters", "৫০০ অক্ষরের মধ্যে লিখুন")
+        result = mask_contacts(clean)
+        clean, masked = result.text, result.masked
+    return stars, picked, clean, masked
 
 
 class ReviewService:
@@ -119,33 +149,6 @@ class ReviewService:
 
     # ------------------------------------------------------------- writing ---
 
-    @staticmethod
-    def _clean(side: Party, stars: int, tags: list[str], text: str | None) -> tuple[Any, ...]:
-        if not isinstance(stars, int) or not 1 <= stars <= 5:
-            raise _invalid("stars", "range", "Choose 1 to 5 stars", "১ থেকে ৫ তারা বেছে নিন")
-        allowed = TAGS[str(side)]
-        picked: list[str] = []
-        for tag in tags:
-            code = str(tag).strip().upper()
-            if code not in allowed:
-                raise _invalid(
-                    "tags", "unknown", "Pick tags from the list", "তালিকা থেকে ট্যাগ বেছে নিন"
-                )
-            if code not in picked:
-                picked.append(code)
-        if len(picked) > MAX_TAGS:
-            raise _invalid("tags", "too_many", "Pick at most 5 tags", "সর্বোচ্চ ৫টি ট্যাগ বেছে নিন")
-        clean = " ".join((text or "").split()) or None
-        masked = False
-        if clean is not None:
-            if len(clean) > TEXT_MAX:
-                raise _invalid(
-                    "text", "length", "Keep it under 500 characters", "৫০০ অক্ষরের মধ্যে লিখুন"
-                )
-            result = mask_contacts(clean)
-            clean, masked = result.text, result.masked
-        return stars, picked, clean, masked
-
     async def submit(
         self,
         tenant_id: uuid.UUID,
@@ -164,7 +167,7 @@ class ReviewService:
         if contract is None:
             raise NotFoundError("Contract not found")
         side = self.side_of(contract, tenant_id)
-        stars, picked, clean, masked = self._clean(side, stars, tags, text)
+        stars, picked, clean, masked = clean_review(TAGS[str(side)], stars, tags, text)
         now = self.now()
         first = (await self.first_releases([contract.id])).get(contract.id)
         opens, closes = window_of(contract, first)

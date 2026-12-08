@@ -42,6 +42,7 @@ import 'hire_work_strings.dart';
 import 'overlay_strings.dart';
 import 'hire_growth_strings.dart';
 import 'hire_intel_strings.dart';
+import 'hire_review_strings.dart';
 import 'market_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
@@ -71,6 +72,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...overlayBn,
   ...hireGrowthBn,
   ...hireIntelBn,
+  ...hireReviewBn,
   ...growthBn,
   ...integrationsBn,
   ...sellerOpsBn,
@@ -134,6 +136,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...overlayEn,
   ...hireGrowthEn,
   ...hireIntelEn,
+  ...hireReviewEn,
   ...growthEn,
   ...integrationsEn,
   ...sellerOpsEn,

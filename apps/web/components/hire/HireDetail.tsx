@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { DeliverableCard } from '@/components/hire/DeliverableCard';
 import { ResultCard } from '@/components/hire/Growth';
 import { HireExtras } from '@/components/hire/HireExtras';
+import { HireReviewCard } from '@/components/hire/Review';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
@@ -134,6 +135,7 @@ export function HireDetail({ id }: { id: string }) {
       <DeliverableCard hire={h} busy={busy} run={run} onError={setError} />
       <HireExtras hire={h} busy={busy} run={run} onError={setError} />
       <ResultCard hire={h} onChanged={hire.reload} />
+      <HireReviewCard hire={h} onChanged={hire.reload} />
 
       {h.milestones?.length ? (
         <Card title={t('hire.w.milestones')}>
