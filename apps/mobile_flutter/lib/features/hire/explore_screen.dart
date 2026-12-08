@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'growth_widgets.dart';
+import 'hire_seen.dart';
 
 const _platforms = <String, String>{
   'youtube': 'YouTube',
@@ -140,12 +141,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         padding: const EdgeInsets.only(
                           bottom: EcomsbdSpacing.sm,
                         ),
-                        child: CreatorCard(
-                          creator: creator,
-                          saved: saved.contains(creator.handle),
-                          comparing: _chosen.contains(creator.handle),
-                          onSave: () => unawaited(_save(creator.handle)),
-                          onCompare: () => _compare(creator.handle),
+                        child: HireSeen(
+                          key: ValueKey<String>('seen-${creator.handle}'),
+                          surface: 'explore',
+                          id: creator.handle,
+                          child: CreatorCard(
+                            creator: creator,
+                            saved: saved.contains(creator.handle),
+                            comparing: _chosen.contains(creator.handle),
+                            onSave: () => unawaited(_save(creator.handle)),
+                            onCompare: () => _compare(creator.handle),
+                          ),
                         ),
                       ),
                   ],

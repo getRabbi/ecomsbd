@@ -4,7 +4,9 @@ Pops the Redis buffer in chunks and folds each chunk into:
 
 * ``discovery_item_daily`` counters per (BDT day, listing, surface) plus the
   ``all`` surface the ranking reads, and per creator for server events;
-  anonymous public-page events count on the ``public`` surface only;
+  anonymous public-page events count on the ``public`` surface only; V6's
+  campaign and creator events count under their own entity types
+  (:mod:`app.discovery.hire.signals`) and go no further;
 * ``discovery_interactions`` for share/copy events (save, hide, take, apply and
   follow are written by their endpoints);
 * ``discovery_samples``: **every positive** (an open for the ``open`` head, a
@@ -236,6 +238,7 @@ async def fold(
         item_from_record,
         listing_records,
     )
+    from app.discovery.hire.signals import count_events
     from app.discovery.learned import base_margins, featurize
     from app.discovery.scoring import update_interest
     from app.discovery.vectors import pack_f16
@@ -248,6 +251,8 @@ async def fold(
     await _resolve_slugs(db, events)
 
     increments: dict[tuple[date, str, uuid.UUID, str], Counter[str]] = defaultdict(Counter)
+    await count_events(db, [e for e in events if e.kind == "h"], increments)
+    events = [e for e in events if e.kind != "h"]
     listing_deltas: dict[str, Counter[str]] = defaultdict(Counter)
     fatigue: dict[str, dict[str, int | None]] = defaultdict(dict)
     interactions: list[DiscoveryInteraction] = []

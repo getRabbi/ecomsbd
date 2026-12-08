@@ -35,6 +35,7 @@ from app.core.errors import (
 from app.creator_profiles import explore
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.discovery.hire.signals import served
 from app.hire_campaigns.bids import MAX_INVITES, BidService, bid_band
 from app.hire_campaigns.brief import Brief, templates
 from app.hire_campaigns.models import (
@@ -518,7 +519,7 @@ async def recommended_creators(
     people = await recommended(
         service.db, service.settings, campaign, await service.items(campaign_id)
     )
-    return {"items": [p.view() for p in people], "can_invite": accepting(campaign)}
+    return served() | {"items": [p.view() for p in people], "can_invite": accepting(campaign)}
 
 
 class InviteTopBody(BaseModel):
@@ -636,7 +637,7 @@ async def opportunities(principal: CreatorViewer, bids: Bids) -> dict[str, Any]:
     from app.discovery.hire.match import opportunities as feed
 
     rows = await feed(bids.db, bids.settings, principal.require_tenant())
-    return {
+    return served() | {
         "items": [
             {
                 **creator_view(o.campaign),
@@ -817,6 +818,16 @@ async def answer_counter(
 
 class Decision(BaseModel):
     reason: str = Field(min_length=3, max_length=200)
+
+
+@admin_router.get("/funnel", summary="Seen, opened, asked, hired per list (H6)")
+async def hire_funnel(
+    admin: CurrentAdmin, db: AdminDb, days: Annotated[int, Query(ge=1, le=180)] = 30
+) -> dict[str, Any]:
+    from app.discovery.hire.signals import funnel
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    return {"days": days, "items": await funnel(db, days=days)}
 
 
 @admin_router.get("/benchmarks", summary="Price seeds and settled-hire benchmarks (H5)")

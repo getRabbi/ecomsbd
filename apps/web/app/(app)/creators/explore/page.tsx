@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { Badges, Leaderboard } from '@/components/hire/Growth';
+import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -13,6 +14,7 @@ import {
   EXPLORE_SORTS, exploreQuery, leadStat, MAX_COMPARE, NO_FILTERS, toggleCompare,
   type CompareCard, type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist,
 } from '@/lib/hire-explore';
+import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { StringKey } from '@/lib/i18n';
 import { SITE } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -29,7 +31,8 @@ export default function ExplorePageView() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [listId, setListId] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const page = useApi<ExplorePage>(`/creators/explore?${exploreQuery(filters, offset)}`);
+  const page = useApi<Served & ExplorePage>(`/creators/explore?${exploreQuery(filters, offset)}`);
+  const events = useDiscoveryEvents(CREATOR_EVENTS);
   const lists = useApi<{ items: Shortlist[] }>('/shortlists');
   const compared = useApi<{ items: CompareCard[] }>(
     chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
@@ -141,16 +144,23 @@ export default function ExplorePageView() {
           <>
             <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>
             <div className="grid2">
-              {page.data.items.map((c) => (
-                <CreatorCard
+              {page.data.items.map((c, index) => (
+                <div
                   key={c.handle}
-                  card={c}
-                  saved={saved.has(c.handle)}
-                  comparing={chosen.includes(c.handle)}
-                  full={chosen.length >= MAX_COMPARE}
-                  onSave={() => void save(c.handle)}
-                  onCompare={() => setChosen((rows) => toggleCompare(rows, c.handle))}
-                />
+                  ref={events.watch(c.handle, {
+                    surface: 'explore', request_id: page.data?.request_id ?? '', position: offset + index + 1,
+                  })}
+                >
+                  <CreatorCard
+                    card={c}
+                    onOpen={() => events.track({ type: 'open', creator_handle: c.handle, surface: 'explore' })}
+                    saved={saved.has(c.handle)}
+                    comparing={chosen.includes(c.handle)}
+                    full={chosen.length >= MAX_COMPARE}
+                    onSave={() => void save(c.handle)}
+                    onCompare={() => setChosen((rows) => toggleCompare(rows, c.handle))}
+                  />
+                </div>
               ))}
             </div>
             {offset > 0 ? (
@@ -174,9 +184,10 @@ export default function ExplorePageView() {
 }
 
 function CreatorCard({
-  card, saved, comparing, full, onSave, onCompare,
+  card, saved, comparing, full, onOpen, onSave, onCompare,
 }: {
   card: ExploreCard;
+  onOpen: () => void;
   saved: boolean;
   comparing: boolean;
   full: boolean;
@@ -203,7 +214,7 @@ function CreatorCard({
         <Badges codes={card.badges} />{' '}
         {card.reasons.map((r) => <Chip key={r} label={t(`hire.ex.reason.${r}` as StringKey)} tone="good" />)}
       </p>
-      <a className="btn btn--sm" href={`${SITE}/@${card.handle}`} target="_blank" rel="noopener noreferrer">{t('hire.ex.profile')}</a>{' '}
+      <a className="btn btn--sm" href={`${SITE}/@${card.handle}`} target="_blank" rel="noopener noreferrer" onClick={onOpen}>{t('hire.ex.profile')}</a>{' '}
       <button className="btn btn--sm" type="button" disabled={saved} onClick={onSave}>{t(saved ? 'hire.ex.saved' : 'hire.ex.save')}</button>{' '}
       <label className="choice">
         <input type="checkbox" checked={comparing} disabled={!comparing && full} onChange={onCompare} /> {t('hire.ex.compare')}
@@ -313,15 +324,22 @@ function Shortlists({
 /** H4: this week's rising creators (a new order every Dhaka week) and the boards. */
 function Spotlight() {
   const { t, locale } = useSession();
-  const rail = useApi<{ week: string; items: ExploreCard[] }>('/creators/spotlight');
+  const rail = useApi<Served & { week: string; items: ExploreCard[] }>('/creators/spotlight');
+  const events = useDiscoveryEvents(CREATOR_EVENTS);
   const [boards, setBoards] = useState(false);
   return (
     <>
       {rail.data?.items.length ? (
         <Card title={t('hire.g.spotlight')} hint={t('hire.g.spotlightHint')}>
           <div className="toolbar">
-            {rail.data.items.map((c) => (
-              <a key={c.handle} className="chip chip--good" href={`${SITE}/@${c.handle}`} target="_blank" rel="noopener noreferrer">
+            {rail.data.items.map((c, index) => (
+              <a
+                key={c.handle} className="chip chip--good" href={`${SITE}/@${c.handle}`} target="_blank" rel="noopener noreferrer"
+                ref={events.watch(c.handle, {
+                  surface: 'spotlight', request_id: rail.data?.request_id ?? '', position: index + 1,
+                })}
+                onClick={() => events.track({ type: 'open', creator_handle: c.handle, surface: 'spotlight' })}
+              >
                 {c.display_name} @{c.handle}
                 {c.rate_from_paisa !== null ? ` · ${word('from', locale, { price: money(c.rate_from_paisa, locale) })}` : ''}
               </a>

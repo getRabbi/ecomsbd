@@ -22,6 +22,7 @@ from app.creator_profiles.models import SellerShortlist, SellerShortlistItem
 from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.discovery.hire.signals import served
 from app.discovery.models import DiscoveryEntityStats
 from app.entitlements.catalog import Entitlement
 from app.market.images import image_urls
@@ -105,7 +106,7 @@ async def explore(
     rows = await engine.explore(db, tenant_id, filters, query.sort)
     page = rows[query.offset : query.offset + query.limit]
     end = query.offset + len(page)
-    return {
+    return served() | {
         "items": [await _card(r, settings) for r in page],
         "total": len(rows),
         "next_offset": end if end < len(rows) else None,
@@ -118,7 +119,7 @@ async def creator_spotlight(
     principal: Seller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     week, rows = await growth.spotlight(db)
-    return {"week": week, "items": [await _card(r, settings) for r in rows]}
+    return served() | {"week": week, "items": [await _card(r, settings) for r in rows]}
 
 
 async def _boards_on(

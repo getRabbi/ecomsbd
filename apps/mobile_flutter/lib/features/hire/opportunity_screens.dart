@@ -11,6 +11,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'growth_widgets.dart';
 import 'hire_page.dart';
+import 'hire_seen.dart';
 import 'intel_widgets.dart';
 
 /// V6 WP-H2.5: open briefs for this creator, newest first with eligibility reasons.
@@ -52,19 +53,24 @@ class OpportunitiesScreen extends ConsumerWidget {
                 ]
               : <Widget>[
                   for (final o in rows)
-                    GlassCard(
-                      child: InkWell(
-                        key: ValueKey<String>('opportunity-${o['id']}'),
-                        onTap: () => unawaited(
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => OpportunityScreen(
-                                campaignId: o['id'] as String,
+                    HireSeen(
+                      key: ValueKey<String>('seen-${o['id']}'),
+                      surface: 'opportunities',
+                      id: o['id'] as String,
+                      child: GlassCard(
+                        child: InkWell(
+                          key: ValueKey<String>('opportunity-${o['id']}'),
+                          onTap: () => unawaited(
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => OpportunityScreen(
+                                  campaignId: o['id'] as String,
+                                ),
                               ),
                             ),
                           ),
+                          child: _OpportunityCard(opportunity: o),
                         ),
-                        child: _OpportunityCard(opportunity: o),
                       ),
                     ),
                 ],
@@ -162,6 +168,14 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_opened());
+  }
+
+  /// Once per visit, whatever led here (the feed, a notice, the digest).
+  Future<void> _opened() async {
+    await Future<void>.value();
+    if (!mounted) return;
+    ref.read(hireEventsProvider).hireOpened('opportunities', widget.campaignId);
   }
 
   @override

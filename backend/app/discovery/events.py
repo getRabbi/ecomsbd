@@ -12,6 +12,8 @@ Three producers write one compact JSON line each to the list ``disc:ev``:
 * **server** events from services: ``link_click``, ``order_attributed``,
   ``delivered``, ``returned``, ``commission_released``, ``review_submitted``.
 * **anonymous** events from the public pages: aggregate counters only.
+* **hire** events (V6, kind ``h``): campaigns and creators instead of deals, written by
+  :mod:`app.discovery.hire.signals` into the same buffer.
 
 The rollup (:mod:`app.discovery.rollup`) folds the buffer into counters,
 interactions and samples every five minutes. Raw events are never stored one
@@ -102,7 +104,7 @@ class Event:
     """One buffered line (short keys keep the buffer small)."""
 
     type: str
-    kind: str  # c(lient) / a(ction) / s(erver) / p(ublic)
+    kind: str  # c(lient) / a(ction) / s(erver) / p(ublic) / h(ire, V6)
     at: float
     viewer: str | None = None
     listing: str | None = None
@@ -115,6 +117,9 @@ class Event:
     platform: str | None = None
     value_paisa: int = 0
     id: str | None = None
+    #: V6 only: what was seen (``HIRE_BRIEF`` or ``HIRE_CREATOR``) instead of a listing.
+    entity: str | None = None
+    entity_id: str | None = None
 
     def dumps(self) -> str:
         raw = {
@@ -132,6 +137,8 @@ class Event:
             "pf": self.platform,
             "vp": self.value_paisa or None,
             "id": self.id,
+            "et": self.entity,
+            "e": self.entity_id,
         }
         return json.dumps({k: v for k, v in raw.items() if v is not None}, separators=(",", ":"))
 
@@ -154,6 +161,8 @@ class Event:
                 platform=raw.get("pf"),
                 value_paisa=int(raw.get("vp") or 0),
                 id=raw.get("id"),
+                entity=raw.get("et"),
+                entity_id=raw.get("e"),
             )
         except (ValueError, KeyError, TypeError):
             return None

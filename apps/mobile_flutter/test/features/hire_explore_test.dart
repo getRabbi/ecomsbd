@@ -1,7 +1,9 @@
 import 'package:ecomsbd/data/hire/explore.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
+import 'package:ecomsbd/features/creator_studio/discovery_feed.dart';
 import 'package:ecomsbd/features/hire/explore_screen.dart';
+import 'package:ecomsbd/features/hire/hire_seen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/hire_strings.dart';
@@ -74,6 +76,12 @@ Future<AuthHarness> _pump(WidgetTester tester, AppLocale locale) async {
         exploreRepositoryProvider.overrideWithValue(
           ExploreRepository(auth.repository.api),
         ),
+        // The real one sends on close, after the test's last frame.
+        hireEventsProvider.overrideWith((ref) {
+          final events = DiscoveryEvents.to((batch) async {});
+          ref.onDispose(events.dispose);
+          return events;
+        }),
       ],
       child: MaterialApp(
         theme: buildEcomsbdTheme(),

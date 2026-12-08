@@ -10,6 +10,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'hire_page.dart';
+import 'hire_seen.dart';
 
 /// V6 Phase H5 on the phone: predictions, advice, Value Score, team and
 /// recommendations.
@@ -632,9 +633,14 @@ class _RecommendedCreatorsCardState
             ),
           for (final p in people) ...<Widget>[
             const Divider(),
-            Text(
-              '${p['display_name']} · @${p['handle']}',
-              style: text.titleSmall,
+            HireSeen(
+              key: ValueKey<String>('seen-${p['handle']}'),
+              surface: 'brief_creators',
+              id: p['handle'] as String,
+              child: Text(
+                '${p['display_name']} · @${p['handle']}',
+                style: text.titleSmall,
+              ),
             ),
             if (p['price_paisa'] != null && p['price_source'] != null)
               Text(

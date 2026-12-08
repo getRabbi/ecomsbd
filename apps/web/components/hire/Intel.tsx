@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { Card, Chip, EmptyState, ErrorState, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { count } from '@/lib/channel';
@@ -24,6 +25,7 @@ import {
   type TeamView,
   type ValueView,
 } from '@/lib/hire-intel';
+import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -330,9 +332,10 @@ export function TeamSuggestion({ campaignId, canInvite }: { campaignId: string; 
 /** H5.4: who suits this brief (§4.4), to invite one by one or the best ten. */
 export function RecommendedCreators({ campaignId }: { campaignId: string }) {
   const { t, locale } = useSession();
-  const found = useApi<{ items: RecommendedCreator[]; can_invite: boolean }>(
+  const found = useApi<Served & { items: RecommendedCreator[]; can_invite: boolean }>(
     `/hire/campaigns/${campaignId}/recommended-creators`,
   );
+  const events = useDiscoveryEvents(CREATOR_EVENTS);
   const [result, setResult] = useState<InviteResult | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -369,8 +372,14 @@ export function RecommendedCreators({ campaignId }: { campaignId: string }) {
           {t('hire.i.recInviteTop', { n: Math.min(INVITE_TOP, free) })}
         </button>
       ) : null}
-      {people.map((p) => (
-        <div key={p.handle} className="stack">
+      {people.map((p, index) => (
+        <div
+          key={p.handle}
+          className="stack"
+          ref={events.watch(p.handle, {
+            surface: 'brief_creators', request_id: found.data?.request_id ?? '', position: index + 1,
+          })}
+        >
           <Row
             label={`${p.display_name} · @${p.handle}`}
             value={

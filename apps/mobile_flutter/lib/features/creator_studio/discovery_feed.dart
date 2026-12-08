@@ -28,11 +28,14 @@ String get _platform =>
 /// background and when the feed closes. Counters only: a failed send is
 /// dropped.
 class DiscoveryEvents {
-  DiscoveryEvents(this._repository) {
+  DiscoveryEvents(DiscoveryRepository repository) : this.to(repository.events);
+
+  /// The same batching to another route (V6 paid-work lists).
+  DiscoveryEvents.to(this._post) {
     _timer = Timer.periodic(eventFlushEvery, (_) => flush());
   }
 
-  final DiscoveryRepository _repository;
+  final Future<void> Function(List<Map<String, dynamic>>) _post;
   final EventBatch _batch = EventBatch();
   final ImpressionLedger _ledger = ImpressionLedger();
   Timer? _timer;
@@ -48,7 +51,7 @@ class DiscoveryEvents {
 
   /// A card seen (≥ 50% for ≥ 1 s): counted once per feed response.
   void impression(String listingId, FeedPosition where) {
-    if (_ledger.seen(where.requestId, listingId)) {
+    if (seenOnce(where.requestId, listingId)) {
       track(<String, dynamic>{
         'type': 'impression',
         'listing_id': listingId,
@@ -56,6 +59,9 @@ class DiscoveryEvents {
       });
     }
   }
+
+  /// `true` the first time [id] is seen in [list] (a feed response or a screen).
+  bool seenOnce(String list, String id) => _ledger.seen(list, id);
 
   void flush() => _send(_batch.drain());
 
@@ -67,16 +73,13 @@ class DiscoveryEvents {
 
   void _send(List<Map<String, dynamic>> events) {
     if (events.isEmpty) return;
-    unawaited(_post(_repository, events));
+    unawaited(_quietly(() => _post(events)));
   }
 }
 
-Future<void> _post(
-  DiscoveryRepository repository,
-  List<Map<String, dynamic>> events,
-) async {
+Future<void> _quietly(Future<void> Function() send) async {
   try {
-    await repository.events(events);
+    await send();
   } on Object {
     // A counter, not a record: the next batch carries on.
   }

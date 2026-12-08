@@ -93,6 +93,9 @@ export interface ClientEvent {
   type: ClientEventType;
   id: string;
   listing_id?: string;
+  /** V6 (`lib/hire-signals.ts`): a campaign or a creator instead of a deal. */
+  campaign_id?: string;
+  creator_handle?: string;
   surface?: string;
   request_id?: string;
   position?: number;
@@ -100,6 +103,14 @@ export interface ClientEvent {
   dwell_bucket?: string;
   query_hash?: string;
 }
+
+/** Where events go and what they are about. */
+export interface EventSink {
+  path: string;
+  subject: 'listing_id' | 'campaign_id' | 'creator_handle';
+}
+
+export const DEAL_EVENTS: EventSink = { path: '/discovery/events', subject: 'listing_id' };
 
 /** Where a card was served: carried to the deal page and back on take / apply. */
 export interface FeedPosition {
