@@ -9,6 +9,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'deliverable_card.dart';
+import 'growth_widgets.dart';
 import 'hire_extras.dart';
 import 'hire_page.dart';
 import 'overlay_studio_screen.dart';
@@ -296,6 +297,11 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                 .read(hireWorkRepositoryProvider)
                 .hireStep(widget.hireId, path, body),
           ),
+        ),
+        ResultCardSection(
+          key: ValueKey<String>('card-${hire.json['result_card']}'),
+          hire: hire,
+          onChanged: () => unawaited(_load()),
         ),
         HireDisputeCard(
           key: ValueKey<String>('dispute-${hire.json['version']}'),

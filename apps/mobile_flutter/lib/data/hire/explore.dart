@@ -42,6 +42,7 @@ class ExploreCreator {
     required this.availability,
     this.rateFromPaisa,
     this.rating,
+    this.badges = const <String>[],
   });
 
   factory ExploreCreator.fromJson(Map<String, dynamic> json) => ExploreCreator(
@@ -60,6 +61,10 @@ class ExploreCreator {
         'OPEN',
     rateFromPaisa: json['rate_from_paisa'] as int?,
     rating: json['rating'] as String?,
+    badges: <String>[
+      for (final b in json['badges'] as List<dynamic>? ?? const <dynamic>[])
+        b as String,
+    ],
   );
 
   final String handle;
@@ -69,6 +74,9 @@ class ExploreCreator {
   final String availability;
   final int? rateFromPaisa;
   final String? rating;
+
+  /// H4: earned badges (`creator_profiles/growth.py`).
+  final List<String> badges;
 
   /// Proven channels first, then the most typical views: never the biggest claim.
   ChannelStat? get lead {

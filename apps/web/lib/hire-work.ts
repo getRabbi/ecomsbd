@@ -1,4 +1,5 @@
 import type { HireTerms } from './channel.ts';
+import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
 
 /**
  * V6 WP-H2.5: campaigns, bids and hires on the web (spec §7). Types mirror
@@ -28,6 +29,8 @@ export interface CampaignView {
   title: string;
   state: string;
   accepting: boolean;
+  /** H4: a swarm's slots and where its money is. */
+  swarm?: SwarmMoney | null;
   objective: Objective;
   visibility: 'PUBLIC' | 'INVITE_ONLY';
   pricing_mode: 'FIXED' | 'BIDDING';
@@ -92,6 +95,9 @@ export interface OpportunityView {
   invited: boolean;
   items?: { id: string; format: string; platforms: string[] }[];
   my_bids?: BidView[];
+  /** H4: a swarm's slots, and the creator's own place in it. */
+  swarm?: SwarmView | null;
+  my_slot?: SlotView | null;
 }
 
 export interface MilestoneView {
@@ -109,6 +115,8 @@ export interface HireView {
   state: HireState;
   source: string;
   campaign_id: string | null;
+  /** H4: REQUESTED → ALLOWED | REFUSED. */
+  result_card?: string | null;
   title: string;
   format: string;
   platform: string | null;
@@ -156,7 +164,9 @@ export interface WizardState {
   objective: Objective;
   format: string;
   platforms: string[];
-  pricingMode: 'FIXED' | 'BIDDING';
+  pricingMode: 'FIXED' | 'BIDDING' | 'SWARM';
+  /** SWARM only (H4): how many creators may join. */
+  slots: string;
   pricingModels: string[];
   fixedTerms: HireTerms | null;
   budget: string;
@@ -187,7 +197,7 @@ export function dhakaToday(now = new Date()): string {
 export function emptyWizard(today: string): WizardState {
   return {
     template: null, title: '', category: '', productId: '', objective: 'AWARENESS', format: '', platforms: [],
-    pricingMode: 'BIDDING', pricingModels: ['FLAT'], fixedTerms: null, budget: '', perCreator: '', settleDays: 7,
+    pricingMode: 'BIDDING', pricingModels: ['FLAT'], fixedTerms: null, slots: '', budget: '', perCreator: '', settleDays: 7,
     applyUntil: addDays(today, 7), draftDue: addDays(today, 14), publishFrom: addDays(today, 15),
     publishUntil: addDays(today, 25), keyMessages: '', dos: '', donts: '', visibility: 'PUBLIC', minLevel: 1,
   };
@@ -233,6 +243,9 @@ export function stepProblems(state: WizardState, step: number, today: string, pl
   } else if (step === 2) {
     if (!state.format) out.push('format');
     else if (platformsRequired && state.platforms.length === 0) out.push('platforms');
+  } else if (step === 3 && state.pricingMode === 'SWARM') {
+    const price = state.fixedTerms?.model === 'FLAT' ? Number(state.fixedTerms.price_paisa) : null;
+    out.push(...swarmProblems(state.slots, price));
   } else if (step === 3) {
     const budget = taka(state.budget);
     const each = taka(state.perCreator);
@@ -254,7 +267,7 @@ export function stepProblems(state: WizardState, step: number, today: string, pl
 
 /** The brief `POST /v1/hire/campaigns` takes (`backend/app/hire_campaigns/brief.py`). */
 export function briefOf(state: WizardState): Record<string, unknown> {
-  const fixed = state.pricingMode === 'FIXED' && state.fixedTerms
+  const fixed = state.pricingMode !== 'BIDDING' && state.fixedTerms
     ? { ...state.fixedTerms, settle_days: state.settleDays }
     : null;
   return {
@@ -280,6 +293,9 @@ export function briefOf(state: WizardState): Record<string, unknown> {
     },
     visibility: state.visibility,
     ...(state.template ? { template_key: state.template } : {}),
+    ...(state.pricingMode === 'SWARM' && state.fixedTerms
+      ? swarmShape(Number(state.slots), Number(state.fixedTerms.price_paisa), state.settleDays)
+      : {}),
   };
 }
 

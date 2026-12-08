@@ -17,10 +17,21 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 from app.hires.formats import PRICING_MODELS, get_formats
 from app.hires.terms import check_format, funding_paisa, parse_terms, pricing_models
 
-__all__ = ["Brief", "Item", "Requirements", "Timeline", "brief_text", "problems", "templates"]
+__all__ = [
+    "MAX_SLOTS",
+    "Brief",
+    "Item",
+    "Requirements",
+    "Timeline",
+    "brief_text",
+    "problems",
+    "templates",
+]
 
 _TEMPLATES = Path(__file__).resolve().parent / "templates.yaml"
 Line = Annotated[str, Field(min_length=1, max_length=200)]
+#: A swarm brief's largest number of creators (spec §5 "many micro-creators").
+MAX_SLOTS = 200
 
 
 class Item(BaseModel):
@@ -72,10 +83,12 @@ class Brief(BaseModel):
     category: str = Field(max_length=60)
     objective: Literal["AWARENESS", "TRAFFIC", "SALES"]
     items: list[Item] = Field(min_length=1, max_length=6)
-    pricing_mode: Literal["FIXED", "BIDDING"]
+    pricing_mode: Literal["FIXED", "BIDDING", "SWARM"]
     pricing_models: list[str] = Field(min_length=1, max_length=6)
-    #: ``FIXED`` only: the terms every accepted creator gets.
+    #: ``FIXED`` and ``SWARM``: the terms every accepted creator gets.
     fixed_terms: dict[str, Any] | None = None
+    #: ``SWARM`` only (H4): how many creators may join at the fixed price.
+    slots: int | None = Field(default=None, ge=2, le=MAX_SLOTS)
     budget_paisa: int = Field(gt=0, le=10_000_000_000)
     per_creator_max_paisa: int = Field(gt=0, le=10_000_000_000)
     settle_days: Literal[7, 14, 30] = 7
@@ -118,7 +131,7 @@ def problems(brief: Brief, *, now: datetime) -> list[dict[str, str]]:
         targets: list[str | None] = [*item.platforms] or [None]
         if not any(fmt.allows(m, p) for m in brief.pricing_models for p in targets):
             add(f"{where}.format", "no_allowed_pricing")
-        if brief.pricing_mode == "FIXED" and brief.fixed_terms is not None:
+        if brief.pricing_mode in ("FIXED", "SWARM") and brief.fixed_terms is not None:
             try:
                 terms = parse_terms(brief.fixed_terms)
             except ValueError:
@@ -127,7 +140,11 @@ def problems(brief: Brief, *, now: datetime) -> list[dict[str, str]]:
                 add(f"{where}.format", "fixed_terms_not_allowed")
     if brief.per_creator_max_paisa > brief.budget_paisa:
         add("per_creator_max_paisa", "above_budget")
-    if brief.pricing_mode == "FIXED":
+    if brief.pricing_mode == "SWARM":
+        _swarm_problems(brief, add)
+    elif brief.slots is not None:
+        add("slots", "swarm_only")
+    if brief.pricing_mode in ("FIXED", "SWARM"):
         if brief.fixed_terms is None:
             add("fixed_terms", "required")
         else:
@@ -152,6 +169,27 @@ def problems(brief: Brief, *, now: datetime) -> list[dict[str, str]]:
     if timeline.publish_until > now + timedelta(days=180):
         add("timeline.publish_until", "too_late")
     return out
+
+
+def _swarm_problems(brief: Brief, add: Any) -> None:
+    """H12: one brief, one fixed price (FLAT, never an auction), ``slots`` creators;
+    the budget is exactly ``slots × price`` (§2.10.7 funds it at publish)."""
+    if brief.slots is None:
+        add("slots", "required")
+    if len(brief.items) != 1:
+        add("items", "swarm_one_item")
+    if brief.fixed_terms is None:
+        return
+    try:
+        terms = parse_terms(brief.fixed_terms)
+    except ValueError:
+        return
+    if pricing_models(terms) != ("FLAT",):
+        add("fixed_terms", "swarm_flat_only")
+        return
+    price = funding_paisa(terms)
+    if brief.slots is not None and brief.budget_paisa != brief.slots * price:
+        add("budget_paisa", "swarm_slots_times_price")
 
 
 def brief_text(brief: Brief) -> str:

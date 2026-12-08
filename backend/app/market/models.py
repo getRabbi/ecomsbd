@@ -231,6 +231,8 @@ class MarketPublicCreator(Base, TimestampMixin):
     rate_from_paisa: Mapped[int | None] = mapped_column(Paisa, nullable=True)
     availability: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
     about: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    #: V6 H4: earned badges, written nightly by ``creator_profiles.growth``.
+    badges: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
 
 
 class MarketPublicSeller(Base, TimestampMixin):

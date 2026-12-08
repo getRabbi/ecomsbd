@@ -11,6 +11,10 @@ __all__ = ["BN", "EN"]
 EN: dict[str, tuple[str, str]] = {
     "CAMPAIGN_APPROVED": ("Your campaign is live", "{job} is open for creators."),
     "CAMPAIGN_REJECTED": ("Your campaign needs changes", "{job}: read the reason and fix it."),
+    "CAMPAIGN_SLOTS_REFUNDED": (
+        "Unfilled slots refunded",
+        "{job}: the money of the empty slots is back in your wallet.",
+    ),
     "BID_INVITED": ("{who} invited you", "{job}: read the brief and apply."),
     "BID_RECEIVED": ("New bid from {who}", "For {job}. Open to compare."),
     "BID_COUNTERED": ("{who} offered other terms", "{job}: accept or decline in time."),
@@ -21,6 +25,16 @@ EN: dict[str, tuple[str, str]] = {
     "BID_CLOSED": ("A campaign you bid on has closed", "{job}. Your bid is no longer open."),
     "HIRE_OFFERED": ("{who} wants to hire you", "{job}: answer within 48 hours."),
     "HIRE_HIRED": ("{who} accepted your bid", "{job}: start when the money is secured."),
+    "HIRE_JOINED": ("{who} took a slot", "{job}: paid from the campaign's money; the work starts."),
+    "HIRE_RESULT_CARD_REQUESTED": (
+        "{who} asks to share a result card",
+        "{job}: say yes or no; nothing is shared without your yes.",
+    ),
+    "HIRE_RESULT_CARD_ALLOWED": ("{who} said yes to your result card", "{job}: make and share it."),
+    "HIRE_RESULT_CARD_REFUSED": (
+        "{who} said no to a result card",
+        "{job}: keep the results private.",
+    ),
     "HIRE_ACCEPTED": ("{who} said yes", "{job}: pay now so the work can start."),
     "HIRE_DECLINED": ("{who} declined your offer", "{job}. You can offer it to someone else."),
     "HIRE_WITHDRAWN": ("{who} took the offer back", "{job}. Nothing was paid."),
@@ -80,6 +94,10 @@ EN: dict[str, tuple[str, str]] = {
 BN: dict[str, tuple[str, str]] = {
     "CAMPAIGN_APPROVED": ("আপনার ক্যাম্পেইন চালু হয়েছে", "{job} ক্রিয়েটরদের জন্য খোলা।"),
     "CAMPAIGN_REJECTED": ("ক্যাম্পেইনে কিছু বদলাতে হবে", "{job}: কারণটি পড়ে ঠিক করুন।"),
+    "CAMPAIGN_SLOTS_REFUNDED": (
+        "খালি স্লটের টাকা ফেরত",
+        "{job}: খালি স্লটগুলোর টাকা আপনার ওয়ালেটে ফিরে এসেছে।",
+    ),
     "BID_INVITED": ("{who} আপনাকে আমন্ত্রণ জানিয়েছেন", "{job}: ব্রিফ পড়ে আবেদন করুন।"),
     "BID_RECEIVED": ("{who} বিড করেছেন", "{job}-এর জন্য। খুলে তুলনা করুন।"),
     "BID_COUNTERED": ("{who} অন্য শর্ত দিয়েছেন", "{job}: সময়ের মধ্যে উত্তর দিন।"),
@@ -90,6 +108,13 @@ BN: dict[str, tuple[str, str]] = {
     "BID_CLOSED": ("আপনার বিড করা ক্যাম্পেইন বন্ধ হয়েছে", "{job}। বিডটি আর খোলা নেই।"),
     "HIRE_OFFERED": ("{who} আপনাকে হায়ার করতে চান", "{job}: ৪৮ ঘণ্টার মধ্যে উত্তর দিন।"),
     "HIRE_HIRED": ("{who} আপনার বিড নিয়েছেন", "{job}: টাকা নিশ্চিত হলে কাজ শুরু করুন।"),
+    "HIRE_JOINED": ("{who} একটি স্লট নিয়েছেন", "{job}: ক্যাম্পেইনের টাকা থেকে দেওয়া; কাজ শুরু।"),
+    "HIRE_RESULT_CARD_REQUESTED": (
+        "{who} রেজাল্ট কার্ড শেয়ার করতে চান",
+        "{job}: হ্যাঁ বা না বলুন; আপনার সম্মতি ছাড়া কিছু শেয়ার হবে না।",
+    ),
+    "HIRE_RESULT_CARD_ALLOWED": ("{who} রেজাল্ট কার্ডে রাজি", "{job}: কার্ড বানিয়ে শেয়ার করুন।"),
+    "HIRE_RESULT_CARD_REFUSED": ("{who} রেজাল্ট কার্ডে রাজি নন", "{job}: ফলাফল নিজের কাছে রাখুন।"),
     "HIRE_ACCEPTED": ("{who} রাজি হয়েছেন", "{job}: কাজ শুরু করতে এখন টাকা দিন।"),
     "HIRE_DECLINED": ("{who} অফারটি নেননি", "{job}। অন্য কাউকে অফার দিতে পারেন।"),
     "HIRE_WITHDRAWN": ("{who} অফার ফিরিয়ে নিয়েছেন", "{job}। কোনো টাকা লেনদেন হয়নি।"),

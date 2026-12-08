@@ -2,6 +2,7 @@
 
 import { use, useState } from 'react';
 
+import { SwarmJoin } from '@/components/hire/Growth';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
@@ -42,6 +43,7 @@ export default function OpportunityPage({ params }: { params: Promise<{ id: stri
     timeline?: Record<string, string>;
   };
   const fixed = brief.pricing_mode === 'FIXED';
+  const swarm = o.swarm ?? null;
   const items = o.items ?? [];
   const item = items.find((i) => i.id === (editing?.item_id ?? itemId)) ?? items[0];
   const models = (brief.pricing_models ?? []).filter((m) => m in TERM_FIELDS);
@@ -115,7 +117,7 @@ export default function OpportunityPage({ params }: { params: Promise<{ id: stri
   }
 
   const mine = o.my_bids ?? [];
-  const canBid = o.accepting && o.reasons.length === 0;
+  const canBid = !swarm && o.accepting && o.reasons.length === 0;
   return (
     <>
       <PageHeader title={brief.title ?? t('hire.w.opportunities')} subtitle={t('hire.w.opportunitiesHint')} />
@@ -136,6 +138,18 @@ export default function OpportunityPage({ params }: { params: Promise<{ id: stri
             ))}
           </div>
         </Card>
+
+        {swarm ? (
+          <SwarmJoin
+            campaignId={id}
+            swarm={swarm}
+            accepting={o.accepting}
+            reasons={o.reasons}
+            platforms={items[0]?.platforms ?? []}
+            mySlot={o.my_slot}
+            onJoined={page.reload}
+          />
+        ) : null}
 
         {mine.length ? (
           <Card title={t('hire.w.myBids')}>

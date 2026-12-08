@@ -289,6 +289,8 @@ class HireService:
         publish_from: datetime | None = None,
         publish_by: datetime | None = None,
         bid: HireCampaignBid | None = None,
+        campaign_id: uuid.UUID | None = None,
+        announce: bool = True,
     ) -> Hire:
         await self.contracts.require_not_self(seller_tenant_id, creator_tenant_id)
         await require_creator(self.db, creator_tenant_id)
@@ -305,7 +307,7 @@ class HireService:
         hire = Hire(
             seller_tenant_id=seller_tenant_id,
             creator_tenant_id=creator_tenant_id,
-            campaign_id=bid.campaign_id if bid else None,
+            campaign_id=bid.campaign_id if bid else campaign_id,
             bid_id=bid.id if bid else None,
             source=source,
             state=S.OFFERED,
@@ -342,7 +344,7 @@ class HireService:
         if bid is not None and not direct:
             # The bid (or the accepted counter) is the creator's yes to these terms.
             await self._accepted(hire, "HIRED", Party.SELLER)
-        else:
+        elif announce:
             await self._note(hire, "OFFERED", Party.SELLER)
         return hire
 
@@ -427,6 +429,67 @@ class HireService:
         bid.state = BidState.ACCEPTED
         bid.hire_id = hire.id
         await self.db.flush()
+        return hire
+
+    async def from_swarm(
+        self,
+        campaign: HireCampaign,
+        item: HireCampaignItem,
+        creator_tenant_id: uuid.UUID,
+        *,
+        platform: str | None,
+        user_id: uuid.UUID,
+    ) -> Hire:
+        """A creator joined a swarm (H4, H12): hired at the brief's fixed price and
+        funded at once from the money the campaign reserved when it opened."""
+        brief = Brief.model_validate(campaign.brief)
+        terms = parse_terms(brief.fixed_terms or {})
+        protection = await protection_for(
+            self.db, self.settings, campaign.tenant_id, creator_tenant_id, funding_paisa(terms)
+        )
+        if protection is not Protection.ESCROW:
+            raise ConflictError(
+                "A swarm slot is paid from held money only",
+                code=ErrorCode.HIRE_INVALID_STATE,
+                details={"reason": "escrow_required"},
+                message_bn="সোয়ার্ম স্লটের টাকা শুধু জমা রাখা টাকা থেকে দেওয়া হয়",
+            )
+        posts = get_formats().require(item.format).publishes
+        hire = await self._create(
+            campaign.tenant_id,
+            creator_tenant_id,
+            source=HireSource.SWARM,
+            title=campaign.title,
+            fmt=item.format,
+            platform=platform,
+            terms=terms,
+            brief={k: v for k, v in campaign.brief.items() if k in _BRIEF_KEYS},
+            revisions=self.settings.hire_max_revisions,
+            draft_due_at=brief.timeline.draft_due,
+            user_id=user_id,
+            accept_unprotected=False,
+            advance_bps=0,
+            listing_id=item.listing_id,
+            product_id=item.product_id,
+            publish_from=brief.timeline.publish_from if posts else None,
+            publish_by=brief.timeline.publish_until if posts else None,
+            campaign_id=campaign.id,
+            announce=False,
+        )
+        # Every slot costs what was reserved for it at publish, whatever the plan now.
+        hire.seller_fee_bps = campaign.swarm_fee_bps or hire.seller_fee_bps
+        hire.seller_fee_paisa = fee_paisa(hire.funding_paisa, hire.seller_fee_bps)
+        cost = hire.funding_paisa + hire.seller_fee_paisa
+        if cost > campaign.swarm_pool_paisa:
+            raise ConflictError(
+                "Every slot is taken",
+                code=ErrorCode.HIRE_INVALID_STATE,
+                details={"reason": "slots_full"},
+                message_bn="সব স্লট পূর্ণ হয়ে গেছে",
+            )
+        await self._accepted(hire, "JOINED", Party.CREATOR)
+        hire.reserved_paisa = cost
+        await self._start(hire, S.FUNDED, "FUNDED", Party.SYSTEM)
         return hire
 
     async def _check_budget(self, campaign: HireCampaign, funding: int) -> None:
@@ -656,10 +719,16 @@ class HireService:
         return hire
 
     async def _refund(self, hire: Hire, *, actor: str) -> None:
-        """Everything still reserved goes back to the wallet, the fee included."""
+        """Everything still reserved goes back to the wallet, the fee included; a
+        swarm slot's money goes back to its campaign while the intake is open (H4)."""
         amount = hire.reserved_paisa
         if amount <= 0:
             return
+        if hire.source == HireSource.SWARM:
+            from app.hire_campaigns.swarm import release_slot
+
+            if await release_slot(self.db, hire):
+                return
         await self.ledger.post(
             EntryKind.HIRE_REFUND,
             f"hire-refund:{hire.id}:cancel",

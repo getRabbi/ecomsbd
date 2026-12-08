@@ -2,7 +2,7 @@ import Link from 'next/link';
 
 import {
   availabilityLine, CHANNEL_TABS, count, dateLine, embedUrl, formatName, money, percent, platformName, termsLine,
-  word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type RatePackage,
+  word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type ChannelWord, type RatePackage,
 } from '@/lib/channel';
 import { APP, localPath, type NetLocale } from '@/lib/network';
 
@@ -14,6 +14,21 @@ export function hireHref(handle: string, packageId?: string): string {
   const query = new URLSearchParams({ handle, ...(packageId ? { package: packageId } : {}) });
   return `${APP}/creators/hire?${query.toString()}`;
 }
+
+/** H4: the badges the creator earned (never bought or declared). */
+export function BadgeStrip({ badges, locale }: { badges?: string[]; locale: NetLocale }) {
+  const known = (badges ?? []).filter((b): b is ChannelWord => b in BADGE_WORDS);
+  if (!known.length) return null;
+  return (
+    <p>
+      {known.map((b) => (
+        <span key={b} className={styles.badge}>{word(b, locale)}</span>
+      ))}
+    </p>
+  );
+}
+
+const BADGE_WORDS = { VERIFIED_VIEWS: 1, TOP_RATED: 1, ON_TIME_PRO: 1, RISING: 1, LIVE_SELLER: 1 } as const;
 
 export function StatsStrip({ stats, locale }: { stats: ChannelStat[]; locale: NetLocale }) {
   if (!stats.length) return null;

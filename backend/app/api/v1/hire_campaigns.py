@@ -37,8 +37,10 @@ from app.hire_campaigns.models import (
     HireCampaignBid,
     HireCampaignItem,
     HireCampaignState,
+    SwarmSlot,
 )
 from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
+from app.hire_campaigns.swarm import SwarmService, swarm_view
 from app.hires.formats import get_formats
 from app.hires.service import MAX_ADVANCE_BPS, HireService
 from app.hires.terms import parse_terms
@@ -90,7 +92,22 @@ def _view(row: HireCampaign, items: list[HireCampaignItem] | None = None) -> dic
         if row.state == HireCampaignState.REJECTED
         else None,
         "version": row.version,
+        "swarm": _swarm_money(row),
         **({"brief": row.brief, "items": [_item(i) for i in items]} if items is not None else {}),
+    }
+
+
+def _swarm_money(row: HireCampaign) -> dict[str, Any] | None:
+    """The seller's view of a swarm: the slots and where the money is (H4)."""
+    view = swarm_view(row)
+    if view is None:
+        return None
+    return {
+        **view,
+        "fee_bps": row.swarm_fee_bps,
+        "funded_paisa": row.swarm_funded_paisa,
+        "unassigned_paisa": row.swarm_pool_paisa,
+        "refunded_paisa": row.swarm_refunded_paisa,
     }
 
 
@@ -267,6 +284,31 @@ async def dashboard(
     return {"campaign_id": campaign.id, **await campaign_dashboard(db, hires, cards)}
 
 
+@seller_router.get("/{campaign_id}/slots", summary="Who took the swarm's slots")
+async def swarm_slots(
+    campaign_id: uuid.UUID, principal: Seller, service: Service, settings: SettingsDep
+) -> dict[str, Any]:
+    row = await service.get(campaign_id)
+    slots = await SwarmService(service.db, settings).slots(row.id)
+    handles = await _handles(service.db, [s.creator_tenant_id for s in slots])
+    return {
+        "swarm": _swarm_money(row),
+        "items": [{**_slot(s), "handle": handles.get(s.creator_tenant_id)} for s in slots],
+    }
+
+
+async def _handles(db: Any, tenant_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    if not tenant_ids:
+        return {}
+    with allow_cross_tenant("swarm slots: the creators' public handles"):
+        rows = await db.execute(
+            sa.select(CreatorProfile.tenant_id, CreatorProfile.handle).where(
+                CreatorProfile.tenant_id.in_(tenant_ids)
+            )
+        )
+    return dict(rows.tuples().all())
+
+
 @seller_router.get("/{campaign_id}/bids", summary="The bid table", dependencies=[CampaignsOn])
 async def bid_table(
     campaign_id: uuid.UUID, principal: Seller, service: Service, bids: Bids, db: DbSession
@@ -406,7 +448,22 @@ async def opportunity(
         ],
         "reasons": await bids.reasons(row, tenant_id),
         "my_bids": [await _bid_view(bids, b) for b in await bids.bids(campaign_id=row.id)],
+        "my_slot": await _my_slot(bids.db, row.id, tenant_id),
     }
+
+
+async def _my_slot(db: Any, campaign_id: uuid.UUID, tenant_id: uuid.UUID) -> dict[str, Any] | None:
+    """The creator's own place in a swarm (a party row: theirs only)."""
+    slot = await db.scalar(
+        sa.select(SwarmSlot)
+        .where(
+            SwarmSlot.campaign_id == campaign_id,
+            SwarmSlot.creator_tenant_id == tenant_id,
+            SwarmSlot.state == "FILLED",
+        )
+        .limit(1)
+    )
+    return _slot(slot) if slot is not None else None
 
 
 @creator_router.post(
@@ -427,6 +484,53 @@ async def submit_bid(
         samples=[str(u) for u in body.samples],
     )
     return await _bid_view(bids, row)
+
+
+class JoinBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    platform: str | None = Field(default=None, max_length=24)
+
+
+async def _swarm_on(db: DbSession) -> None:
+    if not await FeatureFlagService(db).is_enabled(FlagKey.HIRE_SWARM_ENABLED):
+        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED, details={"feature": "swarm"})
+
+
+SwarmOn = Depends(_swarm_on)
+
+
+def _slot(row: SwarmSlot) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "position": row.position,
+        "platform": row.platform,
+        "state": row.state,
+        "hire_id": row.hire_id,
+        "joined_at": row.joined_at,
+        "released_at": row.released_at,
+    }
+
+
+@creator_router.post(
+    "/{campaign_id}/join",
+    status_code=201,
+    summary="Take a swarm slot: hired and paid for at once",
+    dependencies=[CampaignsOn, SwarmOn],
+)
+async def join_swarm(
+    campaign_id: uuid.UUID,
+    body: JoinBody,
+    principal: CreatorManager,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    slot, hire = await SwarmService(db, settings).join(
+        campaign_id, principal.require_tenant(), platform=body.platform, user_id=principal.user_id
+    )
+    hires = HireService(db, settings)
+    view = (await hire_view(db, hires, principal.require_tenant(), [hire], detail=True))[0]
+    return {"slot": _slot(slot), "hire": view}
 
 
 @creator_router.patch("/bids/{bid_id}", summary="Change my bid once", dependencies=[CampaignsOn])

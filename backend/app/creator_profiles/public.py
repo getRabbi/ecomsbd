@@ -230,6 +230,7 @@ def channel_card(row: MarketPublicCreator) -> dict[str, Any]:
         "availability": row.availability,
         "about": row.about,
         "media_kit": row.about is not None,
+        "badges": list(row.badges or []),
     }
 
 

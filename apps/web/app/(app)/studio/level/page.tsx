@@ -8,6 +8,7 @@ import {
   PendingReviews,
   ReviewList,
 } from '@/components/market/TrustViews';
+import { Leaderboard } from '@/components/hire/Growth';
 import { ReferralCard } from '@/components/market/ReferralCard';
 import { PageHeader } from '@/components/shell';
 import { ErrorState } from '@/components/ui';
@@ -30,6 +31,7 @@ export default function StudioLevelPage() {
         <div className="grid2">
           {trust.data?.kind === 'CREATOR' ? <CreatorLevelCard trust={trust.data} /> : null}
           <LeaderboardCard />
+          <Leaderboard />
         </div>
         <ReferralCard />
         <PendingReviews side="CREATOR" onWritten={() => setWritten((n) => n + 1)} />

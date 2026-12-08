@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { Badges, Leaderboard } from '@/components/hire/Growth';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -69,6 +70,7 @@ export default function ExplorePageView() {
       <PageHeader title={t('hire.ex.title')} subtitle={t('hire.ex.subtitle')} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
+        <Spotlight />
         <Card title={t('hire.ex.search')}>
           <form onSubmit={search} className="grid2">
             <label className="field">
@@ -198,6 +200,7 @@ function CreatorCard({
         {' · '}{availabilityLine(card.availability, locale)}
       </p>
       <p>
+        <Badges codes={card.badges} />{' '}
         {card.reasons.map((r) => <Chip key={r} label={t(`hire.ex.reason.${r}` as StringKey)} tone="good" />)}
       </p>
       <a className="btn btn--sm" href={`${SITE}/@${card.handle}`} target="_blank" rel="noopener noreferrer">{t('hire.ex.profile')}</a>{' '}
@@ -304,5 +307,30 @@ function Shortlists({
         ) : null}
       </form>
     </Card>
+  );
+}
+
+/** H4: this week's rising creators (a new order every Dhaka week) and the boards. */
+function Spotlight() {
+  const { t, locale } = useSession();
+  const rail = useApi<{ week: string; items: ExploreCard[] }>('/creators/spotlight');
+  const [boards, setBoards] = useState(false);
+  return (
+    <>
+      {rail.data?.items.length ? (
+        <Card title={t('hire.g.spotlight')} hint={t('hire.g.spotlightHint')}>
+          <div className="toolbar">
+            {rail.data.items.map((c) => (
+              <a key={c.handle} className="chip chip--good" href={`${SITE}/@${c.handle}`} target="_blank" rel="noopener noreferrer">
+                {c.display_name} @{c.handle}
+                {c.rate_from_paisa !== null ? ` · ${word('from', locale, { price: money(c.rate_from_paisa, locale) })}` : ''}
+              </a>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+      <button type="button" className="btn btn--sm" onClick={() => setBoards((v) => !v)}>{t('hire.g.boards')}</button>
+      {boards ? <Leaderboard /> : null}
+    </>
   );
 }

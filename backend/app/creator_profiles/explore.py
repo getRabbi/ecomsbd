@@ -99,6 +99,7 @@ class Row:
     availability: dict[str, Any]
     about: dict[str, Any]
     created_at: datetime
+    badges: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
     score: float = 0.0
 
@@ -141,6 +142,7 @@ async def load(db: AsyncSession, *, handles: Sequence[str] | None = None) -> lis
             m.availability,
             m.about,
             m.created_at,
+            m.badges,
         )
         .order_by(m.created_at.desc())
         .limit(MAX_SCAN)
@@ -162,6 +164,7 @@ async def load(db: AsyncSession, *, handles: Sequence[str] | None = None) -> lis
             availability=dict(r.availability),
             about=dict(r.about or {}),
             created_at=r.created_at,
+            badges=list(r.badges or []),
         )
         for r in (await db.execute(stmt)).all()
         if r.availability
