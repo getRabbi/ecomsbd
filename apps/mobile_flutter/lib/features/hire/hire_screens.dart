@@ -8,6 +8,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import 'deliverable_card.dart';
 import 'hire_page.dart';
 
 /// V6 WP-H2.5: hires grouped by what happens next (shop "Hires", creator "My hires").
@@ -284,6 +285,16 @@ class _HireScreenState extends ConsumerState<HireScreen> {
               ],
             ),
           ),
+        DeliverableCard(
+          key: ValueKey<String>('deliverable-${hire.json['version']}'),
+          hire: hire,
+          busy: _busy,
+          onStep: (path, body) => _run(
+            () => ref
+                .read(hireWorkRepositoryProvider)
+                .hireStep(widget.hireId, path, body),
+          ),
+        ),
         if (hire.milestones.isNotEmpty)
           GlassCard(
             child: Column(

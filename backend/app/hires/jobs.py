@@ -33,15 +33,20 @@ async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
 
 async def hires_sla(ctx: dict[str, Any] | None = None) -> dict[str, int]:
     """Every 15 minutes: offers, unpaid hires and counters that ran out, the end of a
-    campaign's intake, draft reminders. Bounded batches; running it twice adds nothing.
+    campaign's intake, draft reminders; drafts not reviewed in time, posts not confirmed
+    in time, live checks, unfixed posts, publish reminders (H3.1). Bounded batches;
+    running it twice adds nothing.
     Runs whatever the flags say: a switched-off feature must not strand anyone."""
     from app.core.config import get_settings
     from app.db.session import system_session
     from app.hire_campaigns.service import campaigns_due
+    from app.hires.deliverables import DeliverableService
     from app.hires.service import HireService
 
     async with system_session("hires: sla timers") as db:
         counts = await HireService(db, get_settings()).run_due()
+    async with system_session("hires: deliverables due") as db:
+        counts |= await DeliverableService(db, get_settings()).run_due()
     async with system_session("hires: campaigns due") as db:
         counts |= await campaigns_due(db)
     log.info("hires sla", extra=counts)

@@ -1,0 +1,361 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../data/hire/deliver.dart';
+import '../../data/hire/work.dart';
+import '../../design/components/surfaces.dart';
+import '../../design/tokens.dart';
+import '../../l10n/app_strings.dart';
+import 'hire_page.dart';
+
+/// V6 WP-H3.1: the hire page's draft and publish steps (spec §7): the creator
+/// sends a draft link (timestamps where the format needs them), the seller
+/// approves or asks for changes, the creator publishes with the disclosure tick
+/// (or hands over UGC files), the live check, the seller's confirmation.
+class DeliverableCard extends StatefulWidget {
+  const DeliverableCard({
+    required this.hire,
+    required this.busy,
+    required this.onStep,
+    super.key,
+  });
+
+  final HireRow hire;
+  final bool busy;
+
+  /// Posts one step (`/v1/hires/{id}/{path}`) and shows the answer.
+  final Future<void> Function(String path, Json body) onStep;
+
+  @override
+  State<DeliverableCard> createState() => _DeliverableCardState();
+}
+
+class _StampRow {
+  final from = TextEditingController();
+  final to = TextEditingController();
+  final label = TextEditingController();
+
+  void dispose() {
+    from.dispose();
+    to.dispose();
+    label.dispose();
+  }
+}
+
+class _DeliverableCardState extends State<DeliverableCard> {
+  final _url = TextEditingController();
+  final _note = TextEditingController();
+  final _rows = <_StampRow>[];
+  bool _disclosure = false;
+  String? _stampError;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final s
+        in widget.hire.deliverable?['timestamps'] as List<dynamic>? ??
+            const <dynamic>[]) {
+      final stamp = s as Json;
+      _rows.add(
+        _StampRow()
+          ..from.text = clock((stamp['start_s'] as num).toInt())
+          ..to.text = clock((stamp['end_s'] as num).toInt())
+          ..label.text = stamp['label'] as String? ?? '',
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _note.dispose();
+    for (final row in _rows) {
+      row.dispose();
+    }
+    super.dispose();
+  }
+
+  List<Json>? _stamps() {
+    final out = <Json>[];
+    for (final row in _rows) {
+      final start = parseClock(row.from.text);
+      final end = parseClock(row.to.text);
+      if (start == null || end == null) return null;
+      final label = row.label.text.trim();
+      out.add(<String, dynamic>{
+        'start_s': start,
+        'end_s': end,
+        'label': label.isEmpty ? null : label,
+      });
+    }
+    return out;
+  }
+
+  Future<void> _act(String action) async {
+    final hire = widget.hire;
+    final timed = timedFormats.contains(hire.format);
+    final stamps = timed ? _stamps() : const <Json>[];
+    if (stamps == null && (action == 'draft' || action == 'publish')) {
+      setState(
+        () => _stampError = context.tr('hire.d.reason.timestamps_order'),
+      );
+      return;
+    }
+    setState(() => _stampError = null);
+    final url = _url.text.trim();
+    final note = _note.text.trim();
+    final body = switch (action) {
+      'draft' => <String, dynamic>{
+        'url': url.isEmpty ? null : url,
+        'note': note.isEmpty ? null : note,
+        'timestamps': stamps,
+      },
+      'files' => <String, dynamic>{'url': url},
+      'publish' => <String, dynamic>{
+        'url': url,
+        'disclosure': _disclosure,
+        'timestamps': timed ? stamps : null,
+      },
+      'revise' => <String, dynamic>{'note': note},
+      _ => const <String, dynamic>{},
+    };
+    await widget.onStep(
+      deliverPath(action, hire.deliverable?['id'] as String?),
+      body,
+    );
+    if (mounted) {
+      _url.clear();
+      _note.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hire = widget.hire;
+    final work = hire.deliverable;
+    final actions = deliverActions(
+      hire.state,
+      seller: hire.seller,
+      format: hire.format,
+      work: work,
+    );
+    if (work == null && actions.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final state = work?['state'] as String?;
+    String? date(String key) {
+      final value = work?[key] as String?;
+      return value == null ? null : dhakaDay(value);
+    }
+
+    final publishing = actions.contains('publish');
+    final creatorForm =
+        actions.contains('draft') || publishing || actions.contains('files');
+    final timed =
+        timedFormats.contains(hire.format) && !actions.contains('files');
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(context.tr('hire.d.title'), style: text.titleMedium),
+          if (state != null) Text(context.tr('hire.d.dState.$state')),
+          if (work?['draft_url'] != null)
+            HireLine(
+              context.tr('hire.d.round', <String, Object?>{
+                'n': ((work!['revision_count'] as num?) ?? 0).toInt() + 1,
+              }),
+              work['draft_url'] as String,
+            ),
+          if (work?['revision_note'] != null && state == 'CHANGES_REQUESTED')
+            Text(
+              '${context.tr('hire.d.changesAsked')} ${work!['revision_note']}',
+              style: text.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          if (state == 'IN_REVIEW' && date('review_due_at') != null)
+            Text(
+              context.tr('hire.d.reviewBy', <String, Object?>{
+                'date': date('review_due_at'),
+              }),
+              style: text.bodySmall,
+            ),
+          if (state == 'APPROVED' && date('publish_due_at') != null)
+            Text(
+              context.tr('hire.d.publishBy', <String, Object?>{
+                'date': date('publish_due_at'),
+              }),
+            ),
+          if (work?['files_url'] != null)
+            HireLine(
+              context.tr('hire.d.filesLink'),
+              work!['files_url'] as String,
+            ),
+          if (work?['published_url'] != null)
+            HireLine(
+              context.tr('hire.d.liveLink'),
+              work!['published_url'] as String,
+            ),
+          if (state == 'FIX_NEEDED' && date('fix_by') != null)
+            Text(
+              context.tr('hire.d.fixBy', <String, Object?>{
+                'date': date('fix_by'),
+              }),
+              style: text.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          if (state == 'PUBLISHED' && work?['live_check'] == 'API')
+            Text(context.tr('hire.d.checkApi'), style: text.bodySmall),
+          if (work?['seller_confirm_due_at'] != null &&
+              work?['seller_confirmed_at'] == null)
+            Text(
+              context.tr('hire.d.checkSeller', <String, Object?>{
+                'date': date('seller_confirm_due_at'),
+              }),
+              style: text.bodySmall,
+            ),
+          if (date('keep_live_until') != null)
+            Text(
+              context.tr('hire.d.keepLive', <String, Object?>{
+                'date': date('keep_live_until'),
+              }),
+              style: text.bodySmall,
+            ),
+          if (creatorForm) ...<Widget>[
+            const SizedBox(height: EcomsbdSpacing.sm),
+            TextField(
+              key: const ValueKey<String>('deliver-url'),
+              controller: _url,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  publishing
+                      ? 'hire.d.liveLink'
+                      : actions.contains('files')
+                      ? 'hire.d.filesLink'
+                      : 'hire.d.draftLink',
+                ),
+              ),
+            ),
+            if (actions.contains('draft'))
+              Text(context.tr('hire.d.draftHint'), style: text.bodySmall),
+            if (timed) ...<Widget>[
+              const SizedBox(height: EcomsbdSpacing.sm),
+              Text(context.tr('hire.d.stamps'), style: text.labelLarge),
+              Text(context.tr('hire.d.stampsHint'), style: text.bodySmall),
+              for (final (index, row) in _rows.indexed)
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        key: ValueKey<String>('stamp-from-$index'),
+                        controller: row.from,
+                        decoration: InputDecoration(
+                          labelText: context.tr('hire.d.from'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: EcomsbdSpacing.sm),
+                    Expanded(
+                      child: TextField(
+                        key: ValueKey<String>('stamp-to-$index'),
+                        controller: row.to,
+                        decoration: InputDecoration(
+                          labelText: context.tr('hire.d.to'),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('hire.d.removeStamp'),
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() {
+                        _rows.removeAt(index).dispose();
+                      }),
+                    ),
+                  ],
+                ),
+              if (_rows.length < 10)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const ValueKey<String>('stamp-add'),
+                    onPressed: () => setState(() => _rows.add(_StampRow())),
+                    child: Text(context.tr('hire.d.addStamp')),
+                  ),
+                ),
+              if (_stampError != null)
+                Text(
+                  _stampError!,
+                  style: text.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+            ],
+            if (actions.contains('draft'))
+              TextField(
+                key: const ValueKey<String>('deliver-note'),
+                controller: _note,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: context.tr('hire.d.note'),
+                ),
+              ),
+            if (publishing)
+              Row(
+                children: <Widget>[
+                  Checkbox(
+                    key: const ValueKey<String>('deliver-disclosure'),
+                    value: _disclosure,
+                    onChanged: (v) => setState(() => _disclosure = v ?? false),
+                  ),
+                  Expanded(child: Text(context.tr('hire.d.disclosure'))),
+                ],
+              ),
+            const SizedBox(height: EcomsbdSpacing.sm),
+            for (final action in actions)
+              FilledButton(
+                key: ValueKey<String>('deliver-$action'),
+                onPressed:
+                    widget.busy || (action == 'publish' && !_disclosure)
+                    ? null
+                    : () => unawaited(_act(action)),
+                child: Text(
+                  context.tr(switch (action) {
+                    'draft' => 'hire.d.sendDraft',
+                    'files' => 'hire.d.sendFiles',
+                    _ => 'hire.d.publishNow',
+                  }),
+                ),
+              ),
+          ],
+          if (hire.seller && actions.isNotEmpty) ...<Widget>[
+            if (actions.contains('revise'))
+              TextField(
+                key: const ValueKey<String>('deliver-revise-note'),
+                controller: _note,
+                maxLength: 1000,
+                decoration: InputDecoration(
+                  labelText: context.tr('hire.d.askChanges'),
+                ),
+              ),
+            Wrap(
+              spacing: EcomsbdSpacing.sm,
+              runSpacing: EcomsbdSpacing.sm,
+              children: <Widget>[
+                for (final action in actions)
+                  OutlinedButton(
+                    key: ValueKey<String>('deliver-$action'),
+                    onPressed: widget.busy
+                        ? null
+                        : () => unawaited(_act(action)),
+                    child: Text(context.tr('hire.d.action.$action')),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

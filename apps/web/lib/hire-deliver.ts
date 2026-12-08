@@ -1,0 +1,268 @@
+/**
+ * V6 WP-H3.1: what a creator hands in for a hire (spec §2.4-§2.6, §2.9, §2.10.6):
+ * drafts, the seller's review, the live link with the disclosure tick, the live
+ * check, UGC files. Rules mirror `backend/app/hires/deliverables.py`; the API decides.
+ */
+
+import type { HireView } from './hire-work';
+
+/** `HireDeliverable.state` in the API. */
+export const DELIVERABLE_STATES = [
+  'DRAFTING', 'IN_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'FILES_DELIVERED', 'PUBLISHED', 'LIVE', 'FIX_NEEDED', 'FAILED',
+] as const;
+export type DeliverableState = (typeof DELIVERABLE_STATES)[number];
+
+/** Formats whose proof needs timestamps (`formats.yaml`: TIMESTAMPS / SEGMENT_TIMESTAMPS). */
+export const TIMED_FORMATS: readonly string[] = [
+  'MIDROLL_SEGMENT', 'OVERLAY_LOWER_THIRD', 'OVERLAY_CORNER', 'OVERLAY_TOP_BANNER', 'END_CARD', 'LIVE_SHOUTOUT',
+];
+/** Formats with nothing to publish: the approved files are handed over. */
+export const FILE_FORMATS: readonly string[] = ['UGC_ASSET'];
+/** Platforms an API can check; the rest are confirmed by the seller (§2.10.6). */
+export const API_PLATFORMS: readonly string[] = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
+export const MAX_IMAGES = 3;
+export const MAX_UPLOAD_BYTES = 20_000_000;
+
+export interface Stamp {
+  start_s: number;
+  end_s: number;
+  label?: string | null;
+}
+
+export interface ImageRef {
+  key: string;
+  url: string;
+}
+
+export interface DeliverableView {
+  id: string;
+  state: DeliverableState;
+  format: string;
+  platform: string | null;
+  draft_url: string | null;
+  draft_images: ImageRef[];
+  draft_note: string | null;
+  draft_submitted_at: string | null;
+  review_due_at: string | null;
+  revision_count: number;
+  revisions_left: number;
+  revision_note: string | null;
+  timestamps: Stamp[];
+  approved_at: string | null;
+  approved_by: string | null;
+  publish_due_at: string | null;
+  late_cancel_from: string | null;
+  files_url: string | null;
+  published_url: string | null;
+  published_at: string | null;
+  published_late: boolean;
+  keep_live_until: string | null;
+  live_check: 'API' | 'SELLER' | null;
+  live_check_due_at: string | null;
+  fix_by: string | null;
+  seller_confirm_due_at: string | null;
+  seller_confirmed_at: string | null;
+  seller_confirmed_by: string | null;
+  evidence: ImageRef[];
+}
+
+/** A hire as the detail route answers it: with its deliverable. */
+export type HireWithWork = HireView & { deliverable?: DeliverableView | null; deliverable_state?: DeliverableState | null };
+
+export type DeliverAction ='draft' | 'files' | 'publish' | 'approve' | 'revise' | 'confirm' | 'lateCancel';
+
+const FIRST_DRAFT: readonly string[] = ['FUNDED', 'CONFIRMED', 'IN_PROGRESS', 'REVISION_REQUESTED'];
+
+/** The deliverable buttons a side gets (the hire's own buttons are `hireActions`). */
+export function deliverActions(
+  hire: Pick<HireView, 'state' | 'side' | 'format'>,
+  work: Pick<DeliverableView, 'state' | 'revisions_left' | 'seller_confirm_due_at' | 'seller_confirmed_at' | 'late_cancel_from'> | null,
+  now = new Date(),
+): DeliverAction[] {
+  const files = FILE_FORMATS.includes(hire.format);
+  if (hire.side === 'CREATOR') {
+    if (FIRST_DRAFT.includes(hire.state)) return ['draft'];
+    if (hire.state === 'DRAFT_APPROVED' && work) {
+      if (files) return work.state === 'APPROVED' || work.state === 'FILES_DELIVERED' ? ['files'] : [];
+      return work.state === 'APPROVED' ? ['publish'] : [];
+    }
+    if (hire.state === 'PUBLISHED' && work?.state === 'FIX_NEEDED') return ['publish'];
+    return [];
+  }
+  if (!work) return [];
+  const out: DeliverAction[] = [];
+  if (hire.state === 'DRAFT_SUBMITTED' && work.state === 'IN_REVIEW') {
+    out.push('approve');
+    if (work.revisions_left > 0) out.push('revise');
+  }
+  if (work.seller_confirm_due_at && !work.seller_confirmed_at && (work.state === 'PUBLISHED' || work.state === 'LIVE')) {
+    out.push('confirm');
+  }
+  if (
+    hire.state === 'DRAFT_APPROVED' && work.state === 'APPROVED' && work.late_cancel_from &&
+    new Date(work.late_cancel_from).getTime() <= now.getTime()
+  ) {
+    out.push('lateCancel');
+  }
+  return out;
+}
+
+/** What the API refuses about timestamps, as its reason codes (`check_timestamps`). */
+export function stampProblems(
+  format: { proofs: readonly string[]; min_on_screen_seconds: number | null; segment_seconds: readonly [number, number] | null },
+  stamps: readonly Stamp[],
+): string[] {
+  const timed = format.proofs.some((p) => p === 'TIMESTAMPS' || p === 'SEGMENT_TIMESTAMPS');
+  if (!stamps.length) return timed ? ['timestamps_required'] : [];
+  const problems: string[] = [];
+  let total = 0;
+  for (const s of stamps) {
+    if (s.start_s < 0 || s.end_s <= s.start_s) problems.push('timestamps_order');
+    total += Math.max(0, s.end_s - s.start_s);
+  }
+  if (!timed) return problems;
+  if (format.min_on_screen_seconds && total < format.min_on_screen_seconds) problems.push('on_screen_too_short');
+  if (format.segment_seconds && (total < format.segment_seconds[0] || total > format.segment_seconds[1])) {
+    problems.push('segment_length');
+  }
+  return problems;
+}
+
+/** "1:05" → 65 seconds; "" or nonsense → null. */
+export function parseClock(text: string): number | null {
+  const parts = text.trim().split(':');
+  if (parts.length > 3 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  return parts.reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+export function clock(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = String(seconds % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+/** How each platform's paid-partnership label is turned on (§2.9; operator reviews the texts). */
+export const DISCLOSURE_HELP: Record<string, string> = {
+  youtube: 'https://support.google.com/youtube/answer/154235',
+  facebook_page: 'https://www.facebook.com/business/help',
+  facebook_profile: 'https://www.facebook.com/business/help',
+  facebook_group: 'https://www.facebook.com/business/help',
+  instagram: 'https://help.instagram.com',
+  tiktok: 'https://support.tiktok.com',
+};
+
+// -------------------------------------------------------------- strings ---
+
+export const deliverEn = {
+  'hire.d.title': 'The work',
+  'hire.d.dState.DRAFTING': 'Waiting for the draft',
+  'hire.d.dState.IN_REVIEW': 'Draft waiting for review',
+  'hire.d.dState.CHANGES_REQUESTED': 'Changes asked for',
+  'hire.d.dState.APPROVED': 'Draft approved',
+  'hire.d.dState.FILES_DELIVERED': 'Files handed over',
+  'hire.d.dState.PUBLISHED': 'Published — being checked',
+  'hire.d.dState.LIVE': 'Live',
+  'hire.d.dState.FIX_NEEDED': 'Cannot be seen — fix it',
+  'hire.d.dState.FAILED': 'Not fixed — in dispute',
+  'hire.d.draftLink': 'Draft link (unlisted video, Drive, preview)',
+  'hire.d.draftHint': 'A link or up to 3 images. ecomsbd does not keep videos.',
+  'hire.d.images': 'Images (up to 3, 20 MB each)',
+  'hire.d.addImage': 'Add an image',
+  'hire.d.note': 'Note for the seller',
+  'hire.d.stamps': 'Where it sits in the video',
+  'hire.d.stampsHint': 'Start and end as m:ss, e.g. 1:05 to 1:50.',
+  'hire.d.from': 'From',
+  'hire.d.to': 'To',
+  'hire.d.label': 'What',
+  'hire.d.addStamp': 'Add a time',
+  'hire.d.removeStamp': 'Remove',
+  'hire.d.sendDraft': 'Send the draft',
+  'hire.d.round': 'Round {n}',
+  'hire.d.revisionsLeft': '{n} change rounds left',
+  'hire.d.reviewBy': 'The seller answers by {date}; then it is approved.',
+  'hire.d.askChanges': 'What should change?',
+  'hire.d.changesAsked': 'The seller asked:',
+  'hire.d.publishBy': 'Publish by {date}',
+  'hire.d.lateFrom': 'From {date} the seller may cancel with a full refund.',
+  'hire.d.liveLink': 'Link to the live post',
+  'hire.d.disclosure': 'The paid partnership / paid promotion label is on.',
+  'hire.d.disclosureHelp': 'How to turn the label on',
+  'hire.d.screenshots': 'Screenshots (up to 3)',
+  'hire.d.screenshotsHint': 'This platform has no API: the seller checks the post, so add screenshots.',
+  'hire.d.publishNow': 'Publish',
+  'hire.d.fixBy': 'Fix it by {date}, or it goes to a dispute.',
+  'hire.d.checkApi': 'An API reading checks the post one hour after you publish.',
+  'hire.d.checkSeller': 'The seller confirms the post by {date}; then it is confirmed.',
+  'hire.d.keepLive': 'Keep it up until {date}.',
+  'hire.d.late': 'Published late',
+  'hire.d.filesLink': 'Link to the final files',
+  'hire.d.sendFiles': 'Hand over the files',
+  'hire.d.action.approve': 'Approve the draft',
+  'hire.d.action.revise': 'Ask for changes',
+  'hire.d.action.confirm': 'The post is up as agreed',
+  'hire.d.action.lateCancel': 'Cancel: not published in time',
+  'hire.d.reason.timestamps_required': 'Add where the segment or overlay sits.',
+  'hire.d.reason.on_screen_too_short': 'It is on screen too briefly for this format.',
+  'hire.d.reason.segment_length': 'The segment is too short or too long for this format.',
+  'hire.d.reason.timestamps_order': 'Each time must end after it starts.',
+  'hire.d.reason.not_your_channel': 'This post is not on a channel you have proven.',
+  'hire.d.reason.window_not_open': 'The brief’s publish window has not opened yet.',
+  'hire.d.reason.revisions_used': 'Every change round is used.',
+};
+
+export const deliverBn: typeof deliverEn = {
+  'hire.d.title': 'কাজ',
+  'hire.d.dState.DRAFTING': 'ড্রাফটের অপেক্ষায়',
+  'hire.d.dState.IN_REVIEW': 'ড্রাফট দেখার অপেক্ষায়',
+  'hire.d.dState.CHANGES_REQUESTED': 'বদল চাওয়া হয়েছে',
+  'hire.d.dState.APPROVED': 'ড্রাফট অনুমোদিত',
+  'hire.d.dState.FILES_DELIVERED': 'ফাইল দেওয়া হয়েছে',
+  'hire.d.dState.PUBLISHED': 'পোস্ট হয়েছে — যাচাই হচ্ছে',
+  'hire.d.dState.LIVE': 'লাইভ',
+  'hire.d.dState.FIX_NEEDED': 'দেখা যাচ্ছে না — ঠিক করুন',
+  'hire.d.dState.FAILED': 'ঠিক হয়নি — বিরোধে',
+  'hire.d.draftLink': 'ড্রাফটের লিংক (আনলিস্টেড ভিডিও, ড্রাইভ, প্রিভিউ)',
+  'hire.d.draftHint': 'একটি লিংক বা সর্বোচ্চ ৩টি ছবি। ecomsbd ভিডিও রাখে না।',
+  'hire.d.images': 'ছবি (সর্বোচ্চ ৩টি, প্রতিটি ২০ MB)',
+  'hire.d.addImage': 'ছবি যোগ করুন',
+  'hire.d.note': 'সেলারের জন্য নোট',
+  'hire.d.stamps': 'ভিডিওর কোথায় আছে',
+  'hire.d.stampsHint': 'শুরু ও শেষ m:ss হিসেবে, যেমন 1:05 থেকে 1:50।',
+  'hire.d.from': 'থেকে',
+  'hire.d.to': 'পর্যন্ত',
+  'hire.d.label': 'কী',
+  'hire.d.addStamp': 'সময় যোগ করুন',
+  'hire.d.removeStamp': 'বাদ দিন',
+  'hire.d.sendDraft': 'ড্রাফট পাঠান',
+  'hire.d.round': 'রাউন্ড {n}',
+  'hire.d.revisionsLeft': 'আরও {n} বার বদল চাওয়া যাবে',
+  'hire.d.reviewBy': 'সেলার {date}-এর মধ্যে জানাবেন; না জানালে অনুমোদিত হবে।',
+  'hire.d.askChanges': 'কী বদলাতে হবে?',
+  'hire.d.changesAsked': 'সেলার চেয়েছেন:',
+  'hire.d.publishBy': '{date}-এর মধ্যে পোস্ট করুন',
+  'hire.d.lateFrom': '{date} থেকে সেলার পুরো টাকা ফেরত নিয়ে বাতিল করতে পারবেন।',
+  'hire.d.liveLink': 'লাইভ পোস্টের লিংক',
+  'hire.d.disclosure': 'পেইড পার্টনারশিপ / পেইড প্রোমোশন লেবেল চালু আছে।',
+  'hire.d.disclosureHelp': 'লেবেল কীভাবে চালু করবেন',
+  'hire.d.screenshots': 'স্ক্রিনশট (সর্বোচ্চ ৩টি)',
+  'hire.d.screenshotsHint': 'এই প্ল্যাটফর্মে API নেই: সেলার পোস্ট দেখবেন, তাই স্ক্রিনশট দিন।',
+  'hire.d.publishNow': 'পোস্ট জমা দিন',
+  'hire.d.fixBy': '{date}-এর মধ্যে ঠিক করুন, নইলে বিরোধে যাবে।',
+  'hire.d.checkApi': 'পোস্ট করার এক ঘণ্টা পর API দিয়ে যাচাই হবে।',
+  'hire.d.checkSeller': 'সেলার {date}-এর মধ্যে নিশ্চিত করবেন; না করলে নিশ্চিত ধরা হবে।',
+  'hire.d.keepLive': '{date} পর্যন্ত পোস্ট রেখে দিন।',
+  'hire.d.late': 'দেরিতে পোস্ট হয়েছে',
+  'hire.d.filesLink': 'চূড়ান্ত ফাইলের লিংক',
+  'hire.d.sendFiles': 'ফাইল দিন',
+  'hire.d.action.approve': 'ড্রাফট অনুমোদন করুন',
+  'hire.d.action.revise': 'বদল চান',
+  'hire.d.action.confirm': 'পোস্ট কথামতো আছে',
+  'hire.d.action.lateCancel': 'বাতিল: সময়মতো পোস্ট হয়নি',
+  'hire.d.reason.timestamps_required': 'সেগমেন্ট বা ওভারলে কোথায় আছে লিখুন।',
+  'hire.d.reason.on_screen_too_short': 'এই ফরম্যাটের জন্য স্ক্রিনে খুব কম সময় আছে।',
+  'hire.d.reason.segment_length': 'এই ফরম্যাটের জন্য সেগমেন্ট খুব ছোট বা বড়।',
+  'hire.d.reason.timestamps_order': 'প্রতিটি সময় শুরুর পরে শেষ হতে হবে।',
+  'hire.d.reason.not_your_channel': 'এই পোস্ট আপনার যাচাই করা চ্যানেলে নেই।',
+  'hire.d.reason.window_not_open': 'ব্রিফের পোস্ট করার সময় এখনো শুরু হয়নি।',
+  'hire.d.reason.revisions_used': 'সব বদলের রাউন্ড শেষ।',
+};

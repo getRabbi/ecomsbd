@@ -131,6 +131,11 @@ class HireRow {
   String get id => json['id'] as String;
   String get state => json['state'] as String? ?? '';
   String get title => json['title'] as String? ?? '';
+  String get format => json['format'] as String? ?? '';
+  String? get platform => json['platform'] as String?;
+
+  /// What the creator hands in (WP-H3.1); `null` before the first draft.
+  Json? get deliverable => json['deliverable'] as Json?;
   bool get seller => json['side'] != 'CREATOR';
   String get protection => json['protection'] as String? ?? 'ESCROW';
   bool get unprotected => json['unprotected'] == true;

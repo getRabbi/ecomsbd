@@ -831,6 +831,12 @@ class Settings(BaseSettings):
     #: Kill fee on the FLAT part after two rejected revisions (spec §2.6).
     hire_kill_fee_bps: int = Field(default=3000, ge=0, le=10_000)
     hire_max_revisions: int = Field(default=2, ge=0, le=10)
+    #: Publish (UGC: hand over the files) within these days of approval, inside the
+    #: brief's window; the seller may cancel with a full refund this many days late
+    #: (spec §2.5); a failed live check gets these hours to be fixed (spec §2.4).
+    hire_publish_days: int = Field(default=7, ge=1, le=90)
+    hire_publish_late_days: int = Field(default=3, ge=0, le=30)
+    hire_live_fix_hours: int = Field(default=24, ge=1, le=168)
     #: REQUIRED WHEN ``social_youtube_enabled``: YouTube Data API v3 key (no creator login).
     youtube_api_key: SecretStr | None = None
     #: YouTube units a day for every V6 job together (default quota 10,000; §1.4).

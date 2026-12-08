@@ -181,6 +181,8 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "hire_events": T.HIRE,
     "hire_milestones": T.HIRE,
     "hire_orders": T.HIRE,
+    # V6 H3: what the creator hands in (both parties).
+    "hire_deliverables": T.HIRE,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly

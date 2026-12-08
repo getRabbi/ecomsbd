@@ -1,0 +1,332 @@
+import 'dart:io';
+
+import 'package:ecomsbd/data/hire/deliver.dart';
+import 'package:ecomsbd/data/hire/work.dart';
+import 'package:ecomsbd/design/glass.dart';
+import 'package:ecomsbd/design/theme.dart';
+import 'package:ecomsbd/features/hire/hire_screens.dart';
+import 'package:ecomsbd/l10n/app_locale.dart';
+import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:ecomsbd/l10n/hire_deliver_strings.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../data/auth_harness.dart';
+import '../helpers.dart';
+import 'commerce_harness.dart';
+
+/// V6 WP-H3.1 on the phone: the creator sends a draft with its timestamps, the
+/// seller asks for changes or approves, the creator publishes only after the
+/// disclosure tick; 360×800 in English and Bangla.
+
+const _future = '2099-01-01T00:00:00+06:00';
+
+Map<String, dynamic> _hire({
+  String state = 'FUNDED',
+  String side = 'CREATOR',
+  String format = 'OVERLAY_LOWER_THIRD',
+  Map<String, dynamic>? deliverable,
+}) => <String, dynamic>{
+  'id': 'h1',
+  'state': state,
+  'side': side,
+  'title': 'Eid panjabi review videos for the whole family',
+  'format': format,
+  'platform': 'youtube',
+  'terms': <String, dynamic>{'model': 'FLAT', 'price_paisa': 300000},
+  'funding_paisa': 300000,
+  'seller_fee_paisa': 30000,
+  'total_paisa': 330000,
+  'net_max_paisa': 285000,
+  'protection': 'ESCROW',
+  'unprotected': false,
+  'respond_by': null,
+  'fund_by': null,
+  'draft_due_at': _future,
+  'counterpart': <String, dynamic>{'name': 'Noor Fashion House'},
+  'milestones': <dynamic>[],
+  'timeline': <dynamic>[],
+  'version': state.length,
+  'deliverable': deliverable,
+};
+
+Map<String, dynamic> _work(String state, {Map<String, dynamic>? more}) =>
+    <String, dynamic>{
+      'id': 'd1',
+      'state': state,
+      'draft_url': 'https://drive.google.com/file/d/abc/view',
+      'revision_count': 0,
+      'revisions_left': 2,
+      'revision_note': null,
+      'review_due_at': _future,
+      'publish_due_at': _future,
+      'timestamps': <dynamic>[
+        <String, dynamic>{'start_s': 65, 'end_s': 80, 'label': 'bar'},
+      ],
+      'seller_confirm_due_at': null,
+      'seller_confirmed_at': null,
+      'late_cancel_from': null,
+      ...?more,
+    };
+
+Future<AuthHarness> _pump(
+  WidgetTester tester,
+  AppLocale locale,
+  void Function(AuthHarness) routes,
+) async {
+  final auth = AuthHarness();
+  routes(auth);
+  tester.view.physicalSize = referencePhone * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    auth.dispose();
+    activeAppLocale = AppLocale.en;
+  });
+  activeAppLocale = locale;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: <Override>[
+        effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
+        hireWorkRepositoryProvider.overrideWithValue(
+          HireWorkRepository(auth.repository.api),
+        ),
+        creatorHireProvider.overrideWithValue(true),
+      ],
+      child: MaterialApp(
+        theme: buildEcomsbdTheme(),
+        locale: locale.locale,
+        supportedLocales: const <Locale>[Locale('bn'), Locale('en')],
+        localizationsDelegates: const <LocalizationsDelegate<Object>>[
+          AppStrings.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: const HireScreen(hireId: 'h1'),
+      ),
+    ),
+  );
+  await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+  return auth;
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await scrollTo(tester, finder);
+  await tester.ensureVisible(finder);
+  await settle(tester);
+  await tester.tap(finder);
+  await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+}
+
+Future<void> _type(WidgetTester tester, String key, String text) async {
+  final field = find.byKey(ValueKey<String>(key));
+  await scrollTo(tester, field);
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await settle(tester);
+}
+
+void main() {
+  test('strings, states and buttons match the API and the web', () {
+    expect(hireDeliverBn.keys.toSet(), hireDeliverEn.keys.toSet());
+    final web = File('../web/lib/hire-deliver.ts').readAsStringSync();
+    final webKeys = RegExp(r"^  '(hire\.d\.[^']+)':", multiLine: true)
+        .allMatches(web.substring(0, web.indexOf('export const deliverBn')))
+        .map((m) => m.group(1))
+        .toSet();
+    expect(hireDeliverEn.keys.toSet(), webKeys);
+    final models = File('../../backend/app/hires/models.py').readAsStringSync();
+    final body = RegExp(
+      r'class DeliverableState\(StrEnum\):([\s\S]*?)\n\n\n',
+    ).firstMatch(models)!.group(1)!;
+    expect(
+      RegExp(
+        r'^ {4}([A-Z_]+) = "',
+        multiLine: true,
+      ).allMatches(body).map((m) => m.group(1)),
+      deliverableStates,
+    );
+    for (final state in deliverableStates) {
+      expect(hireDeliverEn['hire.d.dState.$state'], isNotNull, reason: state);
+    }
+
+    Map<String, dynamic> work(String state, [Map<String, dynamic>? more]) =>
+        _work(state, more: more);
+    expect(
+      deliverActions('FUNDED', seller: false, format: 'SHORT_VIDEO'),
+      <String>['draft'],
+    );
+    expect(
+      deliverActions(
+        'DRAFT_APPROVED',
+        seller: false,
+        format: 'UGC_ASSET',
+        work: work('APPROVED'),
+      ),
+      <String>['files'],
+    );
+    expect(
+      deliverActions(
+        'PUBLISHED',
+        seller: false,
+        format: 'SHORT_VIDEO',
+        work: work('FIX_NEEDED'),
+      ),
+      <String>['publish'],
+    );
+    expect(
+      deliverActions(
+        'DRAFT_SUBMITTED',
+        seller: true,
+        format: 'SHORT_VIDEO',
+        work: work('IN_REVIEW', <String, dynamic>{'revisions_left': 0}),
+      ),
+      <String>['approve'],
+    );
+    expect(
+      deliverActions(
+        'PUBLISHED',
+        seller: true,
+        format: 'SHORT_VIDEO',
+        work: work('PUBLISHED', <String, dynamic>{
+          'seller_confirm_due_at': _future,
+        }),
+      ),
+      <String>['confirm'],
+    );
+    expect(
+      deliverActions(
+        'DRAFT_APPROVED',
+        seller: true,
+        format: 'SHORT_VIDEO',
+        work: work('APPROVED', <String, dynamic>{
+          'late_cancel_from': '2027-01-09T00:00:00Z',
+        }),
+        now: DateTime.utc(2027, 1, 10),
+      ),
+      <String>['lateCancel'],
+    );
+    expect(parseClock('1:05'), 65);
+    expect(parseClock('x'), isNull);
+    expect(clock(65), '1:05');
+    expect(deliverPath('revise', 'd1'), 'drafts/d1/request-revision');
+  });
+
+  for (final locale in AppLocale.values) {
+    testWidgets('a creator sends a draft with its times (${locale.name})', (
+      tester,
+    ) async {
+      final auth = await _pump(tester, locale, (auth) {
+        auth.adapter
+          ..onJson('GET', '/hires/h1', _hire())
+          ..onJson(
+            'POST',
+            '/hires/h1/drafts',
+            _hire(state: 'DRAFT_SUBMITTED', deliverable: _work('IN_REVIEW')),
+          );
+      });
+      expectNoOverflow(tester);
+      await _type(tester, 'deliver-url', 'https://drive.google.com/d/x');
+      await _tap(tester, find.byKey(const ValueKey<String>('stamp-add')));
+      await _type(tester, 'stamp-from-0', '1:05');
+      await _type(tester, 'stamp-to-0', '1:20');
+      await _tap(tester, find.byKey(const ValueKey<String>('deliver-draft')));
+      final sent = auth.adapter.requests.firstWhere(
+        (r) => r.path == '/hires/h1/drafts',
+      );
+      expect(sent.jsonBody['url'], 'https://drive.google.com/d/x');
+      expect(sent.jsonBody['timestamps'], <dynamic>[
+        <String, dynamic>{'start_s': 65, 'end_s': 80, 'label': null},
+      ]);
+      expect(
+        find.text(context(tester).tr('hire.d.dState.IN_REVIEW')),
+        findsOneWidget,
+      );
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('the seller asks for changes (${locale.name})', (
+      tester,
+    ) async {
+      final auth = await _pump(tester, locale, (auth) {
+        auth.adapter
+          ..onJson(
+            'GET',
+            '/hires/h1',
+            _hire(
+              state: 'DRAFT_SUBMITTED',
+              side: 'SELLER',
+              deliverable: _work('IN_REVIEW'),
+            ),
+          )
+          ..onJson(
+            'POST',
+            '/hires/h1/drafts/d1/request-revision',
+            _hire(
+              state: 'REVISION_REQUESTED',
+              side: 'SELLER',
+              deliverable: _work('CHANGES_REQUESTED'),
+            ),
+          );
+      });
+      expectNoOverflow(tester);
+      expect(
+        find.byKey(const ValueKey<String>('deliver-approve')),
+        findsOneWidget,
+      );
+      await _type(tester, 'deliver-revise-note', 'Show the collar closer');
+      await _tap(tester, find.byKey(const ValueKey<String>('deliver-revise')));
+      final sent = auth.adapter.requests.firstWhere(
+        (r) => r.path == '/hires/h1/drafts/d1/request-revision',
+      );
+      expect(sent.jsonBody, <String, dynamic>{
+        'note': 'Show the collar closer',
+      });
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('publishing needs the disclosure tick (${locale.name})', (
+      tester,
+    ) async {
+      final auth = await _pump(tester, locale, (auth) {
+        auth.adapter
+          ..onJson(
+            'GET',
+            '/hires/h1',
+            _hire(state: 'DRAFT_APPROVED', deliverable: _work('APPROVED')),
+          )
+          ..onJson(
+            'POST',
+            '/hires/h1/publish',
+            _hire(state: 'PUBLISHED', deliverable: _work('PUBLISHED')),
+          );
+      });
+      expectNoOverflow(tester);
+      await _type(tester, 'deliver-url', 'https://youtu.be/abcdefghijk');
+      final publish = find.byKey(const ValueKey<String>('deliver-publish'));
+      await scrollTo(tester, publish);
+      expect(tester.widget<FilledButton>(publish).onPressed, isNull);
+      await _tap(
+        tester,
+        find.byKey(const ValueKey<String>('deliver-disclosure')),
+      );
+      await _tap(tester, publish);
+      final sent = auth.adapter.requests.firstWhere(
+        (r) => r.path == '/hires/h1/publish',
+      );
+      expect(sent.jsonBody['disclosure'], true);
+      expect(sent.jsonBody['timestamps'], <dynamic>[
+        <String, dynamic>{'start_s': 65, 'end_s': 80, 'label': 'bar'},
+      ]);
+      expectNoOverflow(tester);
+    });
+  }
+}
+
+BuildContext context(WidgetTester tester) =>
+    tester.element(find.byType(HireScreen));

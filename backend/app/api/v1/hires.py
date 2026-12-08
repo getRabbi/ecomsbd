@@ -2,8 +2,9 @@
 
 * ``seller_router`` (SELLER): a direct offer from a rate-card package or custom
   terms (``hire_direct_enabled``), its price before saying yes, funding (ESCROW,
-  ``hire.money``).
-* ``creator_router`` (CREATOR): accept or decline an offer.
+  ``hire.money``); approve a draft or ask for changes, confirm a post (H3.1).
+* ``creator_router`` (CREATOR): accept or decline an offer; images, drafts, UGC
+  files and the live link (H3.1).
 * ``shared_router`` (both): the hires, one hire with its timeline, cancel before a
   draft, DIRECT milestones (the payer marks, the payee confirms).
 
@@ -17,16 +18,26 @@ from datetime import date, timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
 from app.api.deps import DbSession, Principal, SettingsDep
-from app.api.v1.hire_access import hire_access
+from app.api.v1.hire_access import hire_access, social_errors
 from app.api.v1.market_deals import _counterparts
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
+from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError, ValidationError
-from app.hires.models import Hire, HireEvent, HireMilestone, HireState, Protection
+from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
+from app.hires.models import (
+    DeliverableState,
+    Hire,
+    HireDeliverable,
+    HireEvent,
+    HireMilestone,
+    HireState,
+    Protection,
+)
 from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
 from app.hires.settlement import fee_paisa
 from app.hires.terms import AnyTerms
@@ -62,7 +73,76 @@ def _service(db: DbSession, settings: SettingsDep) -> HireService:
 Service = Annotated[HireService, Depends(_service)]
 
 
+def _deliverables(db: DbSession, settings: SettingsDep) -> DeliverableService:
+    return DeliverableService(db, settings)
+
+
+Deliverables = Annotated[DeliverableService, Depends(_deliverables)]
+
+
 # ----------------------------------------------------------------- views ---
+
+#: Long enough for an open hire page; presigning is local (no bucket round trip).
+_IMAGE_URL_SECONDS = 3600
+
+
+async def _image_urls(settings: Settings, keys: list[str] | None) -> list[dict[str, str]]:
+    if not keys or not settings.r2_configured:
+        return [{"key": k, "url": ""} for k in keys or []]
+    from app.common.object_storage import ObjectStorage
+
+    storage = ObjectStorage(settings)
+    return [
+        {"key": k, "url": await storage.presigned_get_url(k, expires_seconds=_IMAGE_URL_SECONDS)}
+        for k in keys
+        if k.startswith("hires/")
+    ]
+
+
+async def deliverable_view(
+    settings: Settings, hire: Hire, row: HireDeliverable | None
+) -> dict[str, Any] | None:
+    """Both sides see the same deliverable: links, rounds, dates, the live check."""
+    if row is None:
+        return None
+    late_from = None
+    if row.state == DeliverableState.APPROVED and row.publish_due_at is not None:
+        late_from = row.publish_due_at + timedelta(days=settings.hire_publish_late_days)
+    return {
+        "id": row.id,
+        "state": row.state,
+        "format": row.format,
+        "platform": row.platform,
+        "draft_url": row.draft_url,
+        "draft_images": await _image_urls(settings, row.draft_images),
+        "draft_note": row.draft_note,
+        "draft_submitted_at": row.draft_submitted_at,
+        "review_due_at": row.review_due_at,
+        "revision_count": row.revision_count,
+        "revisions_left": max(0, hire.revisions_allowed - row.revision_count),
+        "revision_note": row.revision_note,
+        "timestamps": row.timestamps,
+        "approved_at": row.approved_at,
+        "approved_by": row.approved_by,
+        "publish_due_at": row.publish_due_at,
+        "late_cancel_from": late_from,
+        "files_url": row.files_url,
+        "files_delivered_at": row.files_delivered_at,
+        "published_url": row.published_url,
+        "published_at": row.published_at,
+        "published_late": row.published_late,
+        "disclosure_confirmed": row.disclosure_confirmed,
+        "keep_live_until": row.keep_live_until,
+        "live_check": row.live_check,
+        "live_check_due_at": row.live_check_due_at,
+        "live_checked_at": row.live_checked_at,
+        "fix_by": row.fix_by,
+        "seller_confirm_due_at": row.seller_confirm_due_at,
+        "seller_confirmed_at": row.seller_confirmed_at,
+        "seller_confirmed_by": row.seller_confirmed_by,
+        "evidence": await _image_urls(settings, row.evidence),
+        "version": row.version,
+    }
 
 
 def _milestone_view(row: HireMilestone, side: Party) -> dict[str, Any]:
@@ -125,9 +205,18 @@ async def hire_view(
         .tuples()
         .all()
     )
+    handed_in = {
+        d.hire_id: d
+        for d in (
+            await db.scalars(
+                sa.select(HireDeliverable).where(HireDeliverable.hire_id.in_([r.id for r in rows]))
+            )
+        ).all()
+    }
     out = []
     for row in rows:
         mine = side_of(row, tenant_id)
+        work = handed_in.get(row.id)
         view: dict[str, Any] = {
             "id": row.id,
             "state": row.state,
@@ -166,6 +255,7 @@ async def hire_view(
             ),
             "side": mine,
             "version": row.version,
+            "deliverable_state": work.state if work else None,
         }
         if mine is Party.SELLER:
             view |= {
@@ -186,6 +276,7 @@ async def hire_view(
             view["milestones"] = [
                 _milestone_view(m, mine) for m in await service.milestones(row.id)
             ]
+            view["deliverable"] = await deliverable_view(service.settings, row, work)
         out.append(view)
     return out
 
@@ -289,6 +380,57 @@ async def fund(hire_id: uuid.UUID, principal: Money, service: Service, db: DbSes
     return await _one(db, service, principal, row)
 
 
+class RevisionIn(BaseModel):
+    note: str = Field(min_length=5, max_length=1000)
+
+
+@seller_router.post("/{hire_id}/drafts/{deliverable_id}/approve", summary="Approve the draft")
+async def approve_draft(
+    hire_id: uuid.UUID,
+    deliverable_id: uuid.UUID,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    await work.approve(hire, deliverable_id)
+    return await _one(db, service, principal, hire)
+
+
+@seller_router.post(
+    "/{hire_id}/drafts/{deliverable_id}/request-revision", summary="Ask for changes"
+)
+async def request_revision(
+    hire_id: uuid.UUID,
+    deliverable_id: uuid.UUID,
+    body: RevisionIn,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    await work.request_revision(hire, deliverable_id, body.note)
+    return await _one(db, service, principal, hire)
+
+
+@seller_router.post(
+    "/{hire_id}/deliverables/{deliverable_id}/confirm", summary="The post is up as agreed"
+)
+async def confirm_live(
+    hire_id: uuid.UUID,
+    deliverable_id: uuid.UUID,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    await work.confirm(hire, deliverable_id)
+    return await _one(db, service, principal, hire)
+
+
 # --------------------------------------------------------------- creator ---
 
 
@@ -316,6 +458,121 @@ async def decline(
 ) -> dict[str, Any]:
     row = await service.decline(await service.get(hire_id, lock=True), body.reason)
     return await _one(db, service, principal, row)
+
+
+class Stamp(BaseModel):
+    """Where a segment or an overlay sits, in seconds from the start."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start_s: int = Field(ge=0, le=86_400)
+    end_s: int = Field(ge=1, le=86_400)
+    label: str | None = Field(default=None, max_length=40)
+
+
+ImageKeys = Annotated[list[Annotated[str, Field(max_length=120)]], Field(max_length=MAX_IMAGES)]
+
+
+class DraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: An unlisted or private link (YouTube unlisted, Drive, a draft preview); no files.
+    url: HttpUrl | None = None
+    #: Keys from ``POST /hires/{id}/uploads``.
+    images: ImageKeys = Field(default_factory=list)
+    note: str | None = Field(default=None, max_length=500)
+    timestamps: list[Stamp] = Field(default_factory=list, max_length=10)
+
+
+class FilesIn(BaseModel):
+    url: HttpUrl
+
+
+class PublishIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: HttpUrl
+    #: Spec §2.9: the paid-partnership / paid-promotion label is on.
+    disclosure: bool = False
+    #: Where the segment or overlay sits in the live post; default: the draft's.
+    timestamps: list[Stamp] | None = Field(default=None, max_length=10)
+    #: Up to three screenshots (keys from the upload route), for a platform without an API.
+    evidence: ImageKeys = Field(default_factory=list)
+
+
+def _stamps(rows: list[Stamp] | None) -> list[dict[str, Any]] | None:
+    return None if rows is None else [s.model_dump() for s in rows]
+
+
+@creator_router.post(
+    "/{hire_id}/uploads", status_code=201, summary="Store an image for a draft or a screenshot"
+)
+async def upload(
+    hire_id: uuid.UUID,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    image: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    content = await image.read(MAX_UPLOAD_BYTES + 1)
+    key = await work.store_image(hire, content)
+    return {"key": key, "url": (await _image_urls(service.settings, [key]))[0]["url"]}
+
+
+@creator_router.post("/{hire_id}/drafts", status_code=201, summary="Hand in a draft")
+async def submit_draft(
+    hire_id: uuid.UUID,
+    body: DraftIn,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    await work.submit_draft(
+        hire,
+        url=str(body.url) if body.url else None,
+        images=body.images,
+        note=body.note,
+        timestamps=_stamps(body.timestamps) or [],
+    )
+    return await _one(db, service, principal, hire)
+
+
+@creator_router.post("/{hire_id}/files", summary="Hand over the approved UGC files (a link)")
+async def deliver_files(
+    hire_id: uuid.UUID,
+    body: FilesIn,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    await work.deliver_files(hire, str(body.url))
+    return await _one(db, service, principal, hire)
+
+
+@creator_router.post("/{hire_id}/publish", summary="Paste the live link")
+async def publish(
+    hire_id: uuid.UUID,
+    body: PublishIn,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+    db: DbSession,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    with social_errors():
+        await work.publish(
+            hire,
+            url=str(body.url),
+            disclosure=body.disclosure,
+            timestamps=_stamps(body.timestamps),
+            evidence=body.evidence,
+        )
+    return await _one(db, service, principal, hire)
 
 
 # ---------------------------------------------------------------- shared ---

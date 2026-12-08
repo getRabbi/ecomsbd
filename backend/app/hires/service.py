@@ -761,11 +761,17 @@ class HireService:
     async def cancel(
         self, hire: Hire, *, side: Party, reason: str | None, actor: str = "SYSTEM"
     ) -> Hire:
-        """Before a draft (§2.6): either side, with everything funded returned."""
+        """Before a draft (§2.6): either side, with everything funded returned. After
+        approval the seller may too once the creator is ``HIRE_PUBLISH_LATE_DAYS`` late."""
         if hire.state == S.OFFERED and side is not Party.CREATOR:
             await self._end(hire, S.CANCELLED, "WITHDRAWN", side, reason)
             return hire
-        if hire.state not in BEFORE_DRAFT:
+        late = False
+        if hire.state == S.DRAFT_APPROVED and side is Party.SELLER:
+            from app.hires.deliverables import DeliverableService
+
+            late = await DeliverableService(self.db, self.settings, self).late(hire)
+        if hire.state not in BEFORE_DRAFT and not late:
             raise _state_error(hire.state)
         back_by = utc_now() + timedelta(days=self.settings.market_statement_due_days)
         for row in await self.milestones(hire.id):
@@ -783,7 +789,7 @@ class HireService:
         await tracking.disable(self.db, hire)
         if hire.contract_owned and hire.v5_contract_id is not None:
             await self.contracts.end(hire.v5_contract_id, side=side, reason="HIRE_CANCELLED")
-        await self._end(hire, S.CANCELLED, "CANCELLED", side, reason)
+        await self._end(hire, S.CANCELLED, "LATE_CANCELLED" if late else "CANCELLED", side, reason)
         return hire
 
     async def cancel_unfunded(self, campaign_id: uuid.UUID) -> None:
