@@ -75,6 +75,15 @@ EVENT_TYPES: tuple[str, ...] = (
     "market.commission.earned",
     "market.commission.released",
     "market.commission.voided",
+    "hire.campaign.approved",
+    "hire.campaign.rejected",
+    "hire.bid.received",
+    "hire.started",
+    "hire.post.live",
+    "hire.settled",
+    "hire.ended",
+    "hire.disputed",
+    "hire.dispute_resolved",
     "webhook.test",
 )
 

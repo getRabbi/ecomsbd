@@ -237,3 +237,68 @@ async def test_deleting_a_shop_calls_off_its_campaigns_and_unstarted_hires(
         assert row is not None and row.state == "CANCELLED"
         hire = await db.get(Hire, uuid.UUID(funded["id"]))
         assert hire is not None and hire.state == "CANCELLED" and hire.refunded_paisa > 0
+
+
+# ---------------------------------------------------------------- webhooks ---
+
+
+def test_hire_samples_carry_identifiers_only() -> None:
+    from app.hires.webhooks import TOPICS
+    from app.public_api import webhooks
+
+    assert TOPICS <= webhooks.TOPICS and len(TOPICS) == 9
+    for topic in TOPICS:
+        sample = webhooks.sample_event(topic)
+        assert sample["type"] == topic and sample["data"]
+        assert set(sample["data"]) <= {"campaign_id", "bid_id", "hire_id", "status", "reason"}
+        assert "paisa" not in str(sample) and "phone" not in str(sample)
+
+
+@pytest.mark.usefixtures("escrow_on")
+async def test_the_shop_hears_its_hires_once_and_without_money(client: AsyncClient) -> None:
+    from app.common.outbox import OutboxEvent
+    from app.public_api.models import WebhookDelivery, WebhookEndpoint
+    from app.worker.jobs import HANDLERS
+
+    shop = await _seller(client)
+    async with system_session("test: an endpoint") as db:
+        db.add(
+            WebhookEndpoint(
+                tenant_id=_id(shop),
+                url="https://hooks.example.com/ecomsbd",
+                topics=["hire.bid.received", "hire.started", "hire.ended"],
+                enabled=True,
+                secret_enc="not-used-here",
+            )
+        )
+    creator = await ready_creator(client)
+    campaign = await open_campaign(client, shop)
+    assert (await submit(client, creator, campaign)).status_code == 201
+    funded = await _funded(client, shop, creator)
+
+    async def run() -> None:
+        async with system_session("test: hire events") as db:
+            events = (
+                await db.scalars(
+                    sa.select(OutboxEvent).where(
+                        OutboxEvent.tenant_id == _id(shop), OutboxEvent.topic.like("hire%")
+                    )
+                )
+            ).all()
+        for event in events:
+            async with system_session("test: hire handler") as db:
+                await HANDLERS[event.topic](db, event)
+
+    await run()
+    await run()  # at-least-once outbox: one delivery per endpoint all the same
+    async with system_session("test: deliveries") as db:
+        rows = (
+            await db.scalars(
+                sa.select(WebhookDelivery).where(WebhookDelivery.tenant_id == _id(shop))
+            )
+        ).all()
+    kinds = sorted(r.payload["type"] for r in rows)
+    assert kinds == ["hire.bid.received", "hire.started"], kinds
+    started = next(r.payload for r in rows if r.payload["type"] == "hire.started")
+    assert started["data"] == {"hire_id": funded["id"], "status": "FUNDED", "reason": "FUNDED"}
+    assert "paisa" not in str([r.payload for r in rows])

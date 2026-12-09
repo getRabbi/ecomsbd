@@ -178,10 +178,28 @@ Creator marketplace topics (ecomsbd Network; sent to the shop's endpoints only):
 | `market.commission.released` | the return hold ended: the commission is due | `order_id`, `contract_id`, `commission_id` |
 | `market.commission.voided` | returned, cancelled or revoked: nothing is due | `order_id`, `contract_id`, `commission_id` |
 
+Creator hire topics (V6 paid work; sent to the shop's endpoints only). `reason` is the
+step that happened, so one topic can stand for several of them:
+
+| Topic | When | `data` |
+| --- | --- | --- |
+| `hire.campaign.approved` | a campaign held for review was approved and is open to creators | `campaign_id`, `reason` |
+| `hire.campaign.rejected` | a campaign held for review needs changes | `campaign_id`, `reason` |
+| `hire.bid.received` | a creator bid on or applied to one of your campaigns | `campaign_id`, `bid_id`, `reason` |
+| `hire.started` | a hire is paid for (`FUNDED`) or its advance confirmed (`CONFIRMED`): the work starts | `hire_id`, `campaign_id`, `status`, `reason` |
+| `hire.post.live` | the post passed its live check, or you (or the 72 hours) confirmed it | `hire_id`, `campaign_id`, `status`, `reason` |
+| `hire.settled` | the settle day (or a kill fee) decided what the creator gets | `hire_id`, `campaign_id`, `status`, `reason` |
+| `hire.ended` | declined, withdrawn, cancelled, cancelled late or run out before the work | `hire_id`, `campaign_id`, `status`, `reason` |
+| `hire.disputed` | a dispute about the post opened | `hire_id`, `campaign_id`, `status`, `reason` |
+| `hire.dispute_resolved` | support decided it | `hire_id`, `campaign_id`, `status`, `reason` |
+
+`campaign_id` is left out for a direct hire (one without a campaign). Amounts are never in
+a delivery: read the hire with your session in the app.
+
 `data` holds identifiers and states only: `order_id`, `consignment_id`, `import_id`,
 `status`, `old_status`, `new_status`, `from`, `to`, `changed`, `provider`, `tracking_code`,
-`product_id`, `variant_id`, `sku`, `stock_on_hand`, `reason`, `contract_id`, `listing_id` and
-`commission_id`. Customer data, creator payout details and money (commission amounts
+`product_id`, `variant_id`, `sku`, `stock_on_hand`, `reason`, `contract_id`, `listing_id`,
+`commission_id`, `campaign_id`, `bid_id` and `hire_id`. Customer data, creator payout details and money (commission amounts
 included) are never included. Fetch the order with your key when you need more.
 
 Every SDK lists these types as `EVENT_TYPES` (JavaScript also exports the `EventType`

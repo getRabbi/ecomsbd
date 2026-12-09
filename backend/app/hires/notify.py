@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.outbox import OutboxEvent
 from app.core.logging import get_logger
 from app.hire_campaigns.models import HireCampaign
+from app.hires import webhooks
 from app.hires.models import Hire
 from app.market.deal_models import Party
 from app.market.notify import _creator_name, _id, _notify, _seller_name
@@ -168,6 +169,7 @@ async def on_campaign_changed(session: AsyncSession, event: OutboxEvent) -> None
             job=row.title,
             record=("campaign", row.id),
         )
+        await webhooks.on_event(session, event, row.tenant_id, {"campaign_id": str(row.id)})
 
 
 async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
@@ -183,6 +185,8 @@ async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
             job=row.title,
             record=("campaign", row.id),
         )
+        ids = {"campaign_id": str(row.id), "bid_id": payload.get("bid_id")}
+        await webhooks.on_event(session, event, row.tenant_id, ids)
 
 
 async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
@@ -201,6 +205,12 @@ async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
             job=hire.title,
             record=("hire", hire.id),
         )
+        ids = {
+            "hire_id": str(hire.id),
+            "campaign_id": str(hire.campaign_id) if hire.campaign_id else None,
+            "status": hire.state,
+        }
+        await webhooks.on_event(session, event, hire.seller_tenant_id, ids)
 
 
 async def _social_expired(session: AsyncSession, event: OutboxEvent) -> None:
