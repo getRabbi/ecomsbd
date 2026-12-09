@@ -78,7 +78,7 @@ class PriceBenchmark(Base, PrimaryKeyMixin, TimestampMixin):
     #: Follower band (``NANO`` … ``MEGA``) or ``*``.
     tier: Mapped[str] = mapped_column(sa.String(12), nullable=False)
     niche: Mapped[str] = mapped_column(sa.String(60), nullable=False)
-    #: Settled hires in the cell.
+    #: Data points in the cell (published rate cards, accepted bids, settled hires).
     n: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     cpm_p25_paisa: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)
     cpm_median_paisa: Mapped[int] = mapped_column(sa.BigInteger, nullable=False)

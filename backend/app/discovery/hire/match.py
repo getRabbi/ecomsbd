@@ -43,7 +43,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.discovery.features import _stats
 from app.discovery.hire.models import CreatorMetricModel
 from app.discovery.hire.predict import factors_for
-from app.discovery.hire.prices import choose_band, fair_range, load_cells, load_seeds, tier_parts
+from app.discovery.hire.prices import choose_band, fair_range, load_cells, tier_parts
 from app.discovery.hire.service import Models, load_factors, load_models, view_prediction
 from app.discovery.hire.signals import Counts, brief_counts
 from app.discovery.hire.value import (
@@ -254,7 +254,9 @@ def _fair(
     prediction = view_prediction(model, fmt, factors)
     if model is None or prediction is None:
         return None
-    band = choose_band(cells, load_seeds(), model.platform, fmt, *tier_parts(model.tier))
+    band = choose_band(cells, model.platform, fmt, *tier_parts(model.tier))
+    if band is None:
+        return None  # not enough market data for a fair price: none is invented
     return fair_range(int(prediction["content"]["median"]), band)
 
 

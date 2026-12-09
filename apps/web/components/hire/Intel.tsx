@@ -12,6 +12,7 @@ import {
   exposurePercent,
   INVITE_TOP,
   memberKey,
+  NOT_ENOUGH_DATA,
   percentOf,
   predictionBar,
   teamTotals,
@@ -72,7 +73,7 @@ function CpmLine({ cpm }: { cpm: CpmBand }) {
         high: money(cpm.p75_paisa, locale),
       })}
       {' · '}
-      {t(`hire.i.source.${cpm.source}` as StringKey, { n: cpm.settled_hires })}
+      {t('hire.i.dataPoints', { n: cpm.data_points })}
     </p>
   );
 }
@@ -92,6 +93,8 @@ export function FairRange({ campaignId, itemId, platform }: { campaignId: string
         <strong>
           {t('hire.i.fair', { low: money(a.fair.low_paisa, locale), high: money(a.fair.high_paisa, locale) })}
         </strong>
+      ) : a.status === NOT_ENOUGH_DATA ? (
+        <p>{t('hire.i.notEnoughData')}</p>
       ) : (
         <p>{t('hire.i.fairNone')}</p>
       )}
@@ -110,16 +113,20 @@ export function FairRange({ campaignId, itemId, platform }: { campaignId: string
   );
 }
 
-function SpanRow({ label, span }: { label: StringKey; span: Span }) {
+function SpanRow({ label, span }: { label: StringKey; span: Span | null }) {
   const { t, locale } = useSession();
   return (
     <Row
       label={t(label)}
-      value={t('hire.i.span', {
-        low: count(span.p10, locale),
-        high: count(span.p90, locale),
-        mid: count(span.median, locale),
-      })}
+      value={
+        span
+          ? t('hire.i.span', {
+              low: count(span.p10, locale),
+              high: count(span.p90, locale),
+              mid: count(span.median, locale),
+            })
+          : t('hire.i.notEnoughData')
+      }
     />
   );
 }
@@ -155,7 +162,8 @@ export function BudgetAdviceCard({
         {t('hire.i.advise')}
       </button>
       {error ? <ErrorState error={error} /> : null}
-      {advice && !advice.views ? <p className="muted">{t('hire.i.noViews')}</p> : null}
+      {advice?.status === NOT_ENOUGH_DATA ? <p>{t('hire.i.notEnoughData')}</p> : null}
+      {advice?.status === 'NO_VIEWS' ? <p className="muted">{t('hire.i.noViews')}</p> : null}
       {advice?.views ? (
         <>
           {advice.creators !== null && advice.typical_price_paisa !== null ? (
@@ -168,11 +176,11 @@ export function BudgetAdviceCard({
             </p>
           ) : null}
           <SpanRow label="hire.i.budgetViews" span={advice.views} />
-          {advice.clicks ? <SpanRow label="hire.i.budgetClicks" span={advice.clicks} /> : null}
-          {advice.orders ? <SpanRow label="hire.i.budgetOrders" span={advice.orders} /> : null}
-          {advice.delivered_orders ? <SpanRow label="hire.i.budgetDelivered" span={advice.delivered_orders} /> : null}
+          <SpanRow label="hire.i.budgetClicks" span={advice.clicks} />
+          <SpanRow label="hire.i.budgetOrders" span={advice.orders} />
+          <SpanRow label="hire.i.budgetDelivered" span={advice.delivered_orders} />
           {advice.basis ? <p className="muted">{t(`hire.i.basis.${advice.basis}` as StringKey)}</p> : null}
-          {advice.cpm?.source === 'SEED' ? <p className="muted">{t('hire.i.source.SEED')}</p> : null}
+          {advice.cpm ? <CpmLine cpm={advice.cpm} /> : null}
           <p className="muted">{t('hire.i.adviceOnly')}</p>
         </>
       ) : null}

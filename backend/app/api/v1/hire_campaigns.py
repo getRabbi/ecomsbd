@@ -830,27 +830,25 @@ async def hire_funnel(
     return {"days": days, "items": await funnel(db, days=days)}
 
 
-@admin_router.get("/benchmarks", summary="Price seeds and settled-hire benchmarks (H5)")
+@admin_router.get("/benchmarks", summary="Price benchmarks from market data (H5)")
 async def benchmarks(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
-    """Read only: the operator edits ``hires/price_seeds.yaml``; the job fills the cells."""
-    from dataclasses import asdict
-
-    from app.discovery.hire.prices import MIN_SETTLED, load_cells, load_seeds
+    """Read only: the nightly job fills the cells from published rate cards, accepted
+    bids and settled hires; a cell answers from ``min_data_points``."""
+    from app.discovery.hire.prices import MIN_DATA_POINTS, WEIGHTS, load_cells
 
     admin.require(AdminPermission.MARKET_MODERATE)
-    seeds = load_seeds()
     cells = await load_cells(db)
     return {
-        "seeds": {"status": seeds.status, "cpm": [asdict(s) for s in seeds.cpm]},
-        "min_settled": MIN_SETTLED,
+        "min_data_points": MIN_DATA_POINTS,
+        "weights": dict(WEIGHTS),
         "cells": [
             {
                 "platform": r.platform,
                 "format": r.format,
                 "tier": r.tier,
                 "niche": r.niche,
-                "settled_hires": r.n,
-                "answers": r.n >= MIN_SETTLED,
+                "data_points": r.n,
+                "answers": r.n >= MIN_DATA_POINTS,
                 "cpm_p25_paisa": r.cpm_p25_paisa,
                 "cpm_median_paisa": r.cpm_median_paisa,
                 "cpm_p75_paisa": r.cpm_p75_paisa,
