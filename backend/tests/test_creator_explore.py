@@ -1,0 +1,201 @@
+"""V6 WP-H1.4: seller Explore, shortlists, compare (spec §3.2; gate G-H1).
+
+Pure filters and sorts on fixed rows; then the API over the public projection:
+an unproven or unpublished number never shows as verified, advanced filters are a
+plan entitlement, shortlists are the seller's own, a hidden creator drops out.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from httpx import AsyncClient
+
+from app.creator_profiles.explore import Filters, Row, matches, recommend
+from app.creator_profiles.jobs import sync_channel
+from app.realtime.topics import TABLE_TOPICS
+from app.social.fakes import FakePlatform
+from tests.conftest_commerce import grant_plan
+from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.test_auth_flow import auth_header
+from tests.test_channel_profile import FLAT, _project, _ready
+from tests.test_market_supply import _creator, _seller, market_flags  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("market_flags", "hire_fakes")
+
+
+def _stat(platform: str = "youtube", **kw: Any) -> dict[str, Any]:
+    return {"platform": platform, "followers": 10_000, "source": "L1", "median_views": 5_000, **kw}
+
+
+def _row(**kw: Any) -> Row:
+    values: dict[str, Any] = {
+        "handle": "rima",
+        "display_name": "Rima",
+        "avatar_key": None,
+        "niches": ["mens-fashion"],
+        "level": 2,
+        "rating": "4.6",
+        "delivered_band": None,
+        "stats": [_stat()],
+        "packages": [
+            {
+                "format": "SHORT_VIDEO",
+                "platform": "youtube",
+                "terms": {"model": "FLAT", "price_paisa": 300_000},
+            }
+        ],
+        "rate_from_paisa": 300_000,
+        "availability": {"status": "OPEN", "until": None},
+        "about": {"districts": ["Dhaka"], "languages": ["bn"], "style_tags": ["Studio"]},
+        "created_at": datetime.now(UTC),
+    }
+    return Row(**{**values, **kw})
+
+
+@pytest.mark.parametrize(
+    ("filters", "expected"),
+    [
+        (Filters(), True),
+        (Filters(q="studio"), True),
+        (Filters(q="nobody"), False),
+        (Filters(platform="youtube", verified=True), True),
+        (Filters(platform="tiktok"), False),
+        (Filters(niche="kids"), False),
+        (Filters(district="Dhaka", language="bn"), True),
+        (Filters(district="Sylhet"), False),
+        (Filters(min_followers=10_001), False),
+        (Filters(max_followers=10_000), True),
+        (Filters(min_median_views=5_000, max_median_views=5_000), True),
+        (Filters(max_price_paisa=299_999), False),
+        (Filters(format="SHORT_VIDEO", pricing_model="FLAT"), True),
+        (Filters(format="SHORT_VIDEO", pricing_model="CPM"), False),
+        (Filters(format="GIVEAWAY"), False),
+        (Filters(min_rating=4.5), True),
+        (Filters(min_rating=4.7), False),
+    ],
+)
+def test_filters(filters: Filters, expected: bool) -> None:
+    assert matches(_row(), filters) is expected
+
+
+def test_unknown_numbers_never_pass_a_range_and_declared_is_not_verified() -> None:
+    bare = _row(stats=[_stat(source="L0", median_views=None)], rate_from_paisa=None, rating=None)
+    assert not matches(bare, Filters(min_median_views=0))
+    assert not matches(bare, Filters(max_price_paisa=10**9))
+    assert not matches(bare, Filters(verified=True))
+    assert not matches(bare, Filters(min_rating=1))
+    later = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    past = (datetime.now(UTC) - timedelta(days=3)).isoformat()
+    for availability, open_now in (
+        ({"status": "BUSY", "until": later}, False),
+        ({"status": "BUSY", "until": past}, True),
+        ({"status": "CLOSED", "until": None}, False),
+    ):
+        assert matches(_row(availability=availability), Filters(available=True)) is open_now
+
+
+def test_recommended_explains_itself() -> None:
+    fit, reasons = recommend(_row(), {"mens-fashion"}, None)
+    other, _ = recommend(_row(niches=["kids"]), {"mens-fashion"}, None)
+    assert fit > other
+    assert reasons == ["NICHE_MATCH", "VERIFIED_CHANNEL", "TOP_RATED", "OPEN_FOR_WORK"]
+
+
+def test_shortlist_tables_are_mapped_for_realtime() -> None:
+    assert {"seller_shortlists", "seller_shortlist_items"} <= set(TABLE_TOPICS)
+
+
+async def _hireable(
+    client: AsyncClient, fakes: dict[str, FakePlatform]
+) -> tuple[dict[str, Any], str]:
+    creator, handle, _ = await _ready(client, fakes)
+    await sync_channel(uuid.UUID(creator["channel_row"]))
+    await client.put(
+        "/v1/rate-card", json={"published": True, "packages": [FLAT]}, headers=auth_header(creator)
+    )
+    await _project(creator)
+    return creator, handle
+
+
+async def test_explore_shortlist_and_compare(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform]
+) -> None:
+    creator, handle = await _hireable(client, hire_fakes)
+    _, second = await _hireable(client, hire_fakes)
+    shop = await _seller(client)
+    headers = auth_header(shop)
+    found = await client.get(f"/v1/creators/explore?q={handle}&verified=true", headers=headers)
+    assert found.status_code == 200, found.text
+    [card] = found.json()["items"]
+    youtube = next(s for s in card["stats"] if s["platform"] == "youtube")
+    assert (card["handle"], card["rate_from_paisa"]) == (handle, 300_000)
+    assert youtube["source"] == "L1" and "VERIFIED_CHANNEL" in card["reasons"]
+    # Nothing private reaches a seller (G-H1).
+    assert str(creator["tenant_id"]) not in json.dumps(found.json())
+    for word in ("token", "ownership", "payout", "phone", "tenant"):
+        assert word not in json.dumps(found.json())
+
+    page = await client.get("/v1/creators/explore?limit=1&sort=new", headers=headers)
+    assert page.json()["next_offset"] == 1 and page.json()["total"] >= 2
+
+    made = await client.post("/v1/shortlists", json={"name": "Eid campaign"}, headers=headers)
+    assert made.status_code == 201, made.text
+    path = f"/v1/shortlists/{made.json()['id']}"
+    await client.post(f"{path}/items", json={"handle": handle, "note": "good"}, headers=headers)
+    again = await client.post(f"{path}/items", json={"handle": f"@{handle}"}, headers=headers)
+    assert [i["creator"]["handle"] for i in again.json()["items"]] == [handle]  # saved once
+    missing = await client.post(f"{path}/items", json={"handle": "nobody-here"}, headers=headers)
+    assert missing.status_code == 404
+
+    both = await client.get(f"/v1/creators/compare?ids={second},{handle},gone1", headers=headers)
+    assert [c["handle"] for c in both.json()["items"]] == [second, handle]
+    assert both.json()["items"][0]["packages"][0]["terms"]["price_paisa"] == 300_000
+    five = await client.get("/v1/creators/compare?ids=a1a,b1b,c1c,d1d,e1e", headers=headers)
+    assert five.status_code == 422
+    alike = await client.get(f"/v1/creators/{handle}/similar", headers=headers)
+    assert alike.status_code == 200
+    assert handle not in [c["handle"] for c in alike.json()["items"]]
+
+    # Another shop sees none of it; a creator has no Explore.
+    other = await _seller(client)
+    assert (await client.get("/v1/shortlists", headers=auth_header(other))).json()["items"] == []
+    stolen = await client.delete(path, headers=auth_header(other))
+    assert stolen.status_code == 404
+    mine = await client.get("/v1/creators/explore", headers=auth_header(creator))
+    assert mine.status_code in (403, 404)
+
+    # The creator hides the storefront: gone from Explore, the saved row stays, empty.
+    await client.patch(
+        "/v1/market/creator/profile",
+        json={"storefront_enabled": False},
+        headers=auth_header(creator),
+    )
+    await _project(creator)
+    after = await client.get(f"/v1/creators/explore?q={handle}", headers=headers)
+    assert after.json()["items"] == []
+    saved = (await client.get("/v1/shortlists", headers=headers)).json()["items"][0]["items"]
+    assert [i["creator"] for i in saved] == [None]
+    item = saved[0]["id"]
+    assert (await client.delete(f"{path}/items/{item}", headers=headers)).status_code == 204
+    assert (await client.delete(path, headers=headers)).status_code == 204
+
+
+async def test_advanced_filters_need_the_plan_and_flags_refuse(client: AsyncClient) -> None:
+    shop = await _seller(client)  # the Free plan a new shop gets
+    headers = auth_header(shop)
+    simple = await client.get("/v1/creators/explore?platform=youtube", headers=headers)
+    assert simple.status_code == 200 and simple.json()["advanced_filters"] is False
+    refused = await client.get("/v1/creators/explore?min_followers=1000", headers=headers)
+    assert refused.status_code in (402, 403), refused.text
+    await grant_plan(str(shop["tenant_id"]), "starter")
+    allowed = await client.get("/v1/creators/explore?min_followers=1000", headers=headers)
+    assert allowed.status_code == 200 and allowed.json()["advanced_filters"] is True
+
+    await set_flags(["creator_explore_enabled"], enabled=False)
+    off = await client.get("/v1/creators/explore", headers=headers)
+    assert off.status_code == 403 and off.json()["code"] == "HIRE_DISABLED"

@@ -91,7 +91,7 @@ function Sidebar({
   const { t } = useSession();
   const { permissions, current, me } = useShop();
   const kind = workspaceKind(current ?? undefined);
-  const groups = visibleNav(navFor(kind, me?.market_available === true), permissions);
+  const groups = visibleNav(navFor(kind, me?.market_available === true, me?.hire_available === true), permissions);
 
   return (
     <aside className="sidebar">

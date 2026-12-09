@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { channelTab, dateLine, profileJsonLd, word, type ChannelProfile, type ChannelVideo } from '@/lib/channel';
 import { studioHref } from '@/lib/market-growth';
 import { publicGet } from '@/lib/network-api';
 import {
@@ -30,7 +31,9 @@ import {
   type Storefront,
 } from '@/lib/network';
 
+import { AboutBlock, HireBar, PackageList, StatsStrip, TabBar, VideoGrid } from './channel-views';
 import { LandingForm } from './landing-form';
+import { PrintButton } from './print-button';
 import styles from './network.module.css';
 
 /**
@@ -359,9 +362,12 @@ export async function StorefrontView({
   handle,
   locale,
   code,
+  tab: rawTab,
 }: {
   handle: string;
   locale: NetLocale;
+  /** V6 channel profile tab (`?tab=`). */
+  tab?: string;
   /** A promo code from a `/go` link that had nowhere else to send the shopper. */
   code?: string | null;
 }) {
@@ -403,7 +409,113 @@ export async function StorefrontView({
           ))}
         </p>
       ) : null}
-      {store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>}
+      {store.channel ? (
+        <ChannelTabs store={store} channel={store.channel} locale={locale} tab={channelTab(rawTab)} />
+      ) : store.items.length ? (
+        <Grid deals={store.items} locale={locale} />
+      ) : (
+        <p className={styles.muted}>{c.storefrontEmpty}</p>
+      )}
+    </Shell>
+  );
+}
+
+/** V6 (§3.1): the storefront as a channel page. Without `channel` the V5 page is unchanged. */
+async function ChannelTabs({
+  store,
+  channel,
+  locale,
+  tab,
+}: {
+  store: Storefront;
+  channel: ChannelProfile;
+  locale: NetLocale;
+  tab: ReturnType<typeof channelTab>;
+}) {
+  const c = copy[locale];
+  let videos: ChannelVideo[] = channel.videos;
+  if (tab === 'videos') {
+    const all = await publicGet<{ items: ChannelVideo[] }>(`/creators/${encodeURIComponent(store.handle)}/videos`);
+    videos = all.ok ? all.data.items : channel.videos;
+  }
+  const packages = channel.rate_card?.packages ?? [];
+  const note = locale === 'bn'
+    ? channel.rate_card?.note_bn ?? channel.rate_card?.note_en
+    : channel.rate_card?.note_en ?? channel.rate_card?.note_bn;
+  const jsonLd = JSON.stringify(profileJsonLd(store, channel, SITE)).replace(/</g, '\\u003c');
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <HireBar handle={store.handle} channel={channel} locale={locale} />
+      <StatsStrip stats={channel.stats} locale={locale} />
+      <TabBar handle={store.handle} active={tab} locale={locale} />
+      {tab === 'home' ? (
+        <>
+          {videos.length ? <VideoGrid videos={videos} locale={locale} /> : null}
+          {packages.length ? <PackageList handle={store.handle} packages={packages.slice(0, 3)} locale={locale} /> : null}
+          {store.items.length ? <Grid deals={store.items} locale={locale} /> : null}
+        </>
+      ) : null}
+      {tab === 'videos' ? <VideoGrid videos={videos} locale={locale} /> : null}
+      {tab === 'rates' ? (
+        <>
+          {note ? <p>{note}</p> : null}
+          {packages.length ? (
+            <PackageList handle={store.handle} packages={packages} locale={locale} />
+          ) : (
+            <p className={styles.muted}>{word('noRates', locale)}</p>
+          )}
+        </>
+      ) : null}
+      {tab === 'shop' ? (
+        store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>
+      ) : null}
+      {tab === 'about' ? <AboutBlock about={channel.about} locale={locale} /> : null}
+    </>
+  );
+}
+
+// ------------------------------------------------------ /@handle/media-kit ---
+
+type MediaKit = Omit<Storefront, 'items' | 'links' | 'avatar_urls' | 'channel'> & ChannelProfile;
+
+export async function mediaKitMetadata(handle: string, locale: NetLocale): Promise<Metadata> {
+  return {
+    title: `@${handle} | ${word('mediaKit', locale)} | ${copy[locale].network}`,
+    alternates: alternates(`/@${handle}/media-kit`, locale),
+    robots: { index: false, follow: true },
+  };
+}
+
+/** The shareable media kit; "PDF" is the browser's own print-to-PDF. */
+export async function MediaKitView({ handle, locale }: { handle: string; locale: NetLocale }) {
+  const result = await publicGet<MediaKit>(`/creators/${encodeURIComponent(handle)}/media-kit`);
+  if (!result.ok) {
+    notFound();
+  }
+  const kit = result.data;
+  const bio = locale === 'bn' ? kit.bio_bn ?? kit.bio_en : kit.bio_en ?? kit.bio_bn;
+  const read = kit.stats.map((s) => s.read_at).filter((d): d is string => Boolean(d)).sort().at(-1);
+  return (
+    <Shell locale={locale} path={`/@${kit.handle}/media-kit`}>
+      <section className={styles.hero}>
+        <h1>{kit.display_name}</h1>
+        <p className={styles.muted}>@{kit.handle} · {kit.niches.join(', ')}</p>
+        {bio ? <p className={styles.sub}>{bio}</p> : null}
+        <PrintButton label={word('print', locale)} />
+      </section>
+      <StatsStrip stats={kit.stats} locale={locale} />
+      <AboutBlock about={kit.about} locale={locale} />
+      {kit.rate_card ? <PackageList handle={kit.handle} packages={kit.rate_card.packages} locale={locale} hire={false} /> : null}
+      <ul className={styles.list}>
+        {kit.videos.map((v) => (
+          <li key={v.url}>
+            <a href={v.url} rel="nofollow noopener" target="_blank">{v.title ?? v.url}</a>
+            {v.views !== null ? ` · ${number(v.views, locale)} ${word('views', locale)}` : ''}
+          </li>
+        ))}
+      </ul>
+      {read ? <p className={styles.muted}>{word('generated', locale, { date: dateLine(read, locale) })}</p> : null}
     </Shell>
   );
 }

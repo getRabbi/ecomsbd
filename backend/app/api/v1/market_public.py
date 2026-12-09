@@ -51,6 +51,7 @@ from app.core.errors import (
     ServiceUnavailableError,
     ValidationError,
 )
+from app.creator_profiles.public import channel_view
 from app.creators.handles import normalize_handle
 from app.creators.models import MarketHandleRedirect
 from app.market.images import image_urls
@@ -274,6 +275,8 @@ async def creator(
         "delivered_band": row.delivered_band,
         "rating": row.rating,
         "items": items,
+        # V6 (§3.1): the channel profile, or null while hires are off for the creator.
+        "channel": await channel_view(db, row),
     }
 
 

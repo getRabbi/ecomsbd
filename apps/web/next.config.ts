@@ -84,6 +84,17 @@ const nextConfig: NextConfig = {
           has: [{ type: 'host', value: PUBLIC_HOST }],
           destination: '/ecomsbd/bn',
         },
+        // V6 WP-H1.3: the shareable media kit, before the storefront rule.
+        {
+          source: '/@:handle/media-kit',
+          has: [{ type: 'host', value: PUBLIC_HOST }],
+          destination: '/u/:handle/media-kit',
+        },
+        {
+          source: '/bn/@:handle/media-kit',
+          has: [{ type: 'host', value: PUBLIC_HOST }],
+          destination: '/bn/u/:handle/media-kit',
+        },
         // V5 WP-M1.4: creator storefronts live at `/@handle` (and `/bn/@handle`).
         {
           source: '/@:handle',

@@ -18,7 +18,7 @@ import { useApi } from '@/lib/useApi';
  */
 export default function CreatorsOverviewPage() {
   const { t } = useSession();
-  const { can } = useShop();
+  const { can, me } = useShop();
   const settings = useApi<MarketSettings>('/market/settings');
   const listings = useApi<{ items: ListingView[] }>(settings.data?.joined ? '/market/listings' : null);
   const [busy, setBusy] = useState(false);
@@ -91,6 +91,11 @@ export default function CreatorsOverviewPage() {
                 <Link className="btn" href="/creators/discover">
                   {t('disc.seller.discover')}
                 </Link>
+                {me?.hire_available && can('hire.manage') ? (
+                  <Link className="btn btn--primary" href="/creators/explore">
+                    {t('hire.ex.link')}
+                  </Link>
+                ) : null}
               </div>
             </Card>
             <Card title={t('money.overview')} hint={t('money.subtitle')}>

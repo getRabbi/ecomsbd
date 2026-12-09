@@ -219,6 +219,12 @@ class ErrorCode(StrEnum):
     SOCIAL_PLATFORM_UNAVAILABLE = "SOCIAL_PLATFORM_UNAVAILABLE"
     #: V6: Today's platform API budget is used up; readings continue tomorrow.
     SOCIAL_QUOTA_EXHAUSTED = "SOCIAL_QUOTA_EXHAUSTED"
+    #: V6: The link is not a video or channel link this platform's adapter reads.
+    SOCIAL_URL_UNSUPPORTED = "SOCIAL_URL_UNSUPPORTED"
+    #: V6: The ownership code was not found where the creator said it would be.
+    SOCIAL_OWNERSHIP_UNPROVEN = "SOCIAL_OWNERSHIP_UNPROVEN"
+    #: V6: Another creator workspace has already proven this channel.
+    SOCIAL_CHANNEL_CLAIMED = "SOCIAL_CHANNEL_CLAIMED"
 
 
 #: code -> (http status, Bangla message, English message, retryable)
@@ -715,6 +721,24 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         "আজকের প্ল্যাটফর্ম রিডিং-এর সীমা শেষ। কাল আবার চেষ্টা হবে।",
         "Today's platform reading budget is used up. It continues tomorrow.",
         True,
+    ),
+    ErrorCode.SOCIAL_URL_UNSUPPORTED: (
+        422,
+        "এই লিংকটি চেনা যায়নি। চ্যানেল বা পাবলিক ভিডিওর পুরো লিংক দিন।",
+        "This link is not recognised. Paste the full link of the channel or a public video.",
+        False,
+    ),
+    ErrorCode.SOCIAL_OWNERSHIP_UNPROVEN: (
+        409,
+        "চ্যানেলের বিবরণে বা ভিডিওর বিবরণে কোডটি পাওয়া যায়নি। কোডটি বসিয়ে সেভ করে আবার চেষ্টা করুন।",
+        "The code was not found in the channel or video description. Add it, save, and try again.",
+        False,
+    ),
+    ErrorCode.SOCIAL_CHANNEL_CLAIMED: (
+        409,
+        "এই চ্যানেলটি অন্য একটি ক্রিয়েটর অ্যাকাউন্টে যাচাই করা আছে। ভুল মনে হলে সাপোর্টে জানান।",
+        "This channel is already verified by another creator account. Contact support if this is wrong.",
+        False,
     ),
 }
 

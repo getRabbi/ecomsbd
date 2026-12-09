@@ -42,6 +42,7 @@ from app.couriers.jobs import (
     sync_courier_returns,
 )
 from app.couriers.live_verification import record_courier_live_verifications
+from app.creator_profiles.jobs import portfolio_sync
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
 from app.discovery.budget import market_db_size_guard
@@ -72,6 +73,7 @@ from app.messaging.jobs import dispatch_messages
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
+from app.social.connections import social_token_refresh
 from app.worker.jobs import dispatch_outbox
 from app.worker.maintenance import (
     dispatch_notifications,
@@ -308,6 +310,10 @@ class WorkerSettings:
         cron(market_db_size_guard, minute={17}, timeout=120),
         # Creator digest and seller to-dos: 10:00 Dhaka.
         cron(market_digest, hour={4}, minute=0, timeout=1200),
+        # V6: refresh or expire creators' social connections: hourly.
+        cron(social_token_refresh, minute={41}, timeout=300),
+        # V6: recent items and stats of proven channels: 01:30 Dhaka.
+        cron(portfolio_sync, hour={19}, minute=30, timeout=1200),
     ]
 
     on_startup = startup

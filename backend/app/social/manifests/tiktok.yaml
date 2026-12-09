@@ -1,0 +1,15 @@
+# TikTok Display API: view_count via /v2/video/query/ (V6 §0.3). Needs the creator's
+# Login Kit authorisation and TikTok app approval (user.info.basic, video.list).
+code: tiktok
+name: TikTok
+flag: social_tiktok_enabled
+level: L2
+verified_views: false
+needs_connection: true
+account_types: [personal, business]
+batch_size: 20
+quota_cost: {video.query: 1, user.info: 1}
+audience_breakdown: false
+embed: true
+rate_limit: {per_second: 2}
+blocked_code: TIKTOK_APP_APPROVAL_REQUIRED

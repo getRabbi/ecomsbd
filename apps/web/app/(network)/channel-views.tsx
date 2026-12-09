@@ -1,0 +1,150 @@
+import Link from 'next/link';
+
+import {
+  availabilityLine, CHANNEL_TABS, count, dateLine, embedUrl, formatName, money, percent, platformName, termsLine,
+  word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type RatePackage,
+} from '@/lib/channel';
+import { APP, localPath, type NetLocale } from '@/lib/network';
+
+import styles from './network.module.css';
+
+/** Pieces of the V6 channel profile (spec §3.1): server-rendered, no client code. */
+
+export function hireHref(handle: string, packageId?: string): string {
+  const query = new URLSearchParams({ handle, ...(packageId ? { package: packageId } : {}) });
+  return `${APP}/creators/hire?${query.toString()}`;
+}
+
+export function StatsStrip({ stats, locale }: { stats: ChannelStat[]; locale: NetLocale }) {
+  if (!stats.length) return null;
+  return (
+    <div className={styles.grid}>
+      {stats.map((s) => (
+        <div key={`${s.platform}|${s.url}`} className={styles.panel}>
+          <strong>{platformName(s.platform)}</strong>
+          <p>
+            {s.followers !== null ? `${count(s.followers, locale)} ${word('followers', locale)}` : '—'}{' '}
+            <span className={styles.badge}>{word(s.source, locale)}</span>
+          </p>
+          {s.median_views !== null ? (
+            <p className={styles.muted}>{count(s.median_views, locale)} {word('median', locale)}</p>
+          ) : null}
+          {s.engagement_bps !== null ? (
+            <p className={styles.muted}>{percent(s.engagement_bps, locale)} {word('engagement', locale)}</p>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TabBar({ handle, active, locale }: { handle: string; active: ChannelTab; locale: NetLocale }) {
+  const base = localPath(`/@${handle}`, locale);
+  return (
+    <nav className={styles.filters}>
+      {CHANNEL_TABS.map((tab) => (
+        <Link
+          prefetch={false}
+          key={tab}
+          className={tab === active ? `${styles.chip} ${styles.chipActive}` : styles.chip}
+          href={tab === 'home' ? base : `${base}?tab=${tab}`}
+        >
+          {word(tab, locale)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+export function VideoGrid({ videos, locale }: { videos: ChannelVideo[]; locale: NetLocale }) {
+  if (!videos.length) return <p className={styles.muted}>{word('noVideos', locale)}</p>;
+  return (
+    <div className={styles.grid}>
+      {videos.map((v) => {
+        const src = embedUrl(v);
+        return (
+          <article key={`${v.platform}|${v.content_id}`} className={styles.card}>
+            {src ? (
+              <iframe
+                src={src} title={v.title ?? platformName(v.platform)} loading="lazy" allowFullScreen
+                sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
+                style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }}
+              />
+            ) : null}
+            <div className={styles.cardBody}>
+              <a className={styles.cardTitle} href={v.url} rel="nofollow noopener" target="_blank">
+                {v.title ?? platformName(v.platform)}
+              </a>
+              <p className={styles.muted}>
+                {platformName(v.platform)}
+                {v.views !== null ? ` · ${count(v.views, locale)} ${word('views', locale)}` : ''}
+                {v.published_at ? ` · ${dateLine(v.published_at, locale)}` : ''}
+              </p>
+              {v.views !== null ? <span className={styles.badge}>{word(v.source, locale)}</span> : null}
+              {v.sponsored ? <span className={styles.badge}>{word('sponsored', locale)}</span> : null}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PackageList({
+  handle, packages, locale, hire = true,
+}: { handle: string; packages: RatePackage[]; locale: NetLocale; hire?: boolean }) {
+  return (
+    <div className={styles.grid}>
+      {packages.map((p) => (
+        <article key={p.id} className={styles.panel}>
+          <h3>{p.title ?? formatName(p.format, locale)}</h3>
+          <p className={styles.muted}>{[formatName(p.format, locale), platformName(p.platform)].filter(Boolean).join(' · ')}</p>
+          <p className={styles.earn}>{termsLine(p.terms, locale)}</p>
+          <p className={styles.muted}>
+            {word('days', locale, { n: count(p.delivery_days, locale) })} · {word('revisions', locale, { n: count(p.revisions, locale) })}
+          </p>
+          {p.extras.rush_days && p.extras.rush_paisa ? (
+            <p className={styles.muted}>
+              {word('rush', locale, { n: count(p.extras.rush_days, locale), price: money(p.extras.rush_paisa, locale) })}
+            </p>
+          ) : null}
+          {hire ? <a className={styles.button} href={hireHref(handle, p.id)}>{word('hirePackage', locale)}</a> : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+export function AboutBlock({ about, locale }: { about: ChannelProfile['about']; locale: NetLocale }) {
+  if (!about) return null;
+  const headline = locale === 'bn' ? about.headline_bn ?? about.headline_en : about.headline_en ?? about.headline_bn;
+  const rows: [Parameters<typeof word>[0], string[]][] = [
+    ['styles', about.style_tags], ['brands', about.brands], ['districts', about.districts], ['languages', about.languages],
+  ];
+  return (
+    <section className={styles.panel}>
+      {headline ? <p>{headline}</p> : null}
+      {rows.filter(([, items]) => items.length).map(([key, items]) => (
+        <p key={key}><strong>{word(key, locale)}:</strong> {items.join(', ')}</p>
+      ))}
+    </section>
+  );
+}
+
+export function HireBar({ handle, channel, locale }: { handle: string; channel: ChannelProfile; locale: NetLocale }) {
+  const line = availabilityLine(channel.availability, locale);
+  return (
+    <p className={styles.filters}>
+      {line ? <span className={styles.badge}>{line}</span> : null}
+      {channel.rate_from_paisa !== null ? (
+        <span className={styles.badge}>{word('from', locale, { price: money(channel.rate_from_paisa, locale) })}</span>
+      ) : null}
+      {channel.availability?.status !== 'CLOSED' ? (
+        <a className={styles.button} href={hireHref(handle)}>{word('hire', locale)}</a>
+      ) : null}
+      {channel.media_kit ? (
+        <Link prefetch={false} className={styles.ghost} href={localPath(`/@${handle}/media-kit`, locale)}>{word('mediaKit', locale)}</Link>
+      ) : null}
+    </p>
+  );
+}

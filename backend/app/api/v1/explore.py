@@ -1,0 +1,273 @@
+"""V6 seller Explore, shortlists and compare (spec §3.2, §6.4, WP-H1.4).
+Needs ``hire_enabled`` + ``market_enabled`` for the shop and the global
+``creator_explore_enabled``; the advanced filters are a plan entitlement."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any, Literal
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
+from app.api.v1.hire_access import hire_access
+from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.creator_profiles import explore as engine
+from app.creator_profiles.models import SellerShortlist, SellerShortlistItem
+from app.creators.handles import normalize_handle
+from app.creators.models import CreatorProfile
+from app.db.tenancy import allow_cross_tenant
+from app.entitlements.catalog import Entitlement
+from app.market.images import image_urls
+from app.market.models import MarketPublicCreator
+from app.tenants.roles import Permission
+
+router = APIRouter(tags=["creator-explore"])
+MAX_LISTS = 30
+MAX_ITEMS = 200
+
+
+async def _explore_on(
+    principal: Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))], db: DbSession
+) -> Principal:
+    if not await FeatureFlagService(db).is_enabled(FlagKey.CREATOR_EXPLORE_ENABLED):
+        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
+    return principal
+
+
+Seller = Annotated[Principal, Depends(_explore_on)]
+
+
+class ExploreQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    q: str | None = Field(default=None, max_length=80)
+    platform: str | None = Field(default=None, max_length=24)
+    niche: str | None = Field(default=None, max_length=40)
+    district: str | None = Field(default=None, max_length=40)
+    verified: bool = False
+    available: bool = False
+    min_followers: int | None = Field(default=None, ge=0)
+    max_followers: int | None = Field(default=None, ge=0)
+    min_median_views: int | None = Field(default=None, ge=0)
+    max_median_views: int | None = Field(default=None, ge=0)
+    min_price_paisa: int | None = Field(default=None, ge=0)
+    max_price_paisa: int | None = Field(default=None, ge=0)
+    format: str | None = Field(default=None, max_length=24)
+    pricing_model: Literal["FLAT", "CPM", "FLAT_PLUS_CPM", "CPC"] | None = None
+    language: str | None = Field(default=None, max_length=20)
+    min_rating: float | None = Field(default=None, ge=0, le=5)
+    sort: Literal["recommended", "best_value", "most_views", "top_rated", "new"] = "recommended"
+    offset: int = Field(default=0, ge=0, le=2000)
+    limit: int = Field(default=24, ge=1, le=48)
+
+
+async def _card(row: engine.Row, settings: SettingsDep) -> dict[str, Any]:
+    return {
+        "handle": row.handle,
+        "display_name": row.display_name,
+        "avatar_urls": await image_urls(settings, [row.avatar_key] if row.avatar_key else []),
+        "niches": row.niches,
+        "level": row.level,
+        "rating": row.rating,
+        "delivered_band": row.delivered_band,
+        "stats": row.stats,
+        "rate_from_paisa": row.rate_from_paisa,
+        "availability": row.availability,
+        "reasons": row.reasons,
+    }
+
+
+@router.get("/creators/explore", summary="Find creators to hire")
+async def explore(
+    query: Annotated[ExploreQuery, Query()],
+    principal: Seller,
+    db: DbSession,
+    settings: SettingsDep,
+    entitlements: EntitlementsDep,
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    filters = engine.Filters(**query.model_dump(exclude={"sort", "offset", "limit"}))
+    advanced = await entitlements.is_allowed(
+        tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS
+    )
+    if filters.advanced() and not advanced:
+        await entitlements.require(tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS)
+    rows = await engine.explore(db, tenant_id, filters, query.sort)
+    page = rows[query.offset : query.offset + query.limit]
+    end = query.offset + len(page)
+    return {
+        "items": [await _card(r, settings) for r in page],
+        "total": len(rows),
+        "next_offset": end if end < len(rows) else None,
+        "advanced_filters": advanced,
+    }
+
+
+@router.get("/creators/compare", summary="Compare up to four creators")
+async def compare(
+    ids: Annotated[str, Query(min_length=1, max_length=200)],
+    principal: Seller,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    handles = list(dict.fromkeys(h.strip() for h in ids.split(",") if h.strip()))
+    if len(handles) > 4:
+        raise ValidationError(
+            "Compare at most four creators", details={"field": "ids", "reason": "limit"}
+        )
+    return {
+        "items": [
+            {**await _card(r, settings), "packages": r.packages, "about": r.about}
+            for r in await engine.compare(db, handles)
+        ]
+    }
+
+
+@router.get("/creators/{handle}/similar", summary="Similar creators")
+async def similar(
+    handle: str, principal: Seller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    return {"items": [await _card(r, settings) for r in await engine.similar(db, handle)]}
+
+
+# ----------------------------------------------------------- shortlists ---
+
+
+class ListBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class ItemBody(BaseModel):
+    handle: str = Field(min_length=3, max_length=40)
+    note: str | None = Field(default=None, max_length=300)
+
+
+async def _list(db: DbSession, list_id: uuid.UUID) -> SellerShortlist:
+    row = await db.get(SellerShortlist, list_id)
+    if row is None:
+        raise NotFoundError()
+    return row
+
+
+async def _view(db: DbSession, settings: SettingsDep, row: SellerShortlist) -> dict[str, Any]:
+    items = (
+        await db.scalars(
+            sa.select(SellerShortlistItem)
+            .where(SellerShortlistItem.shortlist_id == row.id)
+            .order_by(SellerShortlistItem.created_at.desc())
+        )
+    ).all()
+    handles: dict[uuid.UUID, str] = {}
+    if items:
+        with allow_cross_tenant("shortlist: the saved creators' current public handles"):
+            found = await db.execute(
+                sa.select(CreatorProfile.tenant_id, CreatorProfile.handle).where(
+                    CreatorProfile.tenant_id.in_([i.creator_tenant_id for i in items])
+                )
+            )
+            handles = {tenant: handle for tenant, handle in found.all() if handle}
+    cards = {r.handle: r for r in await engine.load(db, handles=list(handles.values()))}
+    out = []
+    for item in items:
+        handle = handles.get(item.creator_tenant_id)
+        card = cards.get(handle or "")
+        out.append(
+            {
+                "id": item.id,
+                "note": item.note,
+                # A creator who left or hid the profile stays listed, without data.
+                "creator": await _card(card, settings) if card else None,
+            }
+        )
+    return {"id": row.id, "name": row.name, "created_at": row.created_at, "items": out}
+
+
+@router.get("/shortlists", summary="My shortlists")
+async def shortlists(principal: Seller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    rows = (
+        await db.scalars(sa.select(SellerShortlist).order_by(SellerShortlist.created_at.desc()))
+    ).all()
+    return {"items": [await _view(db, settings, r) for r in rows]}
+
+
+@router.post("/shortlists", status_code=201, summary="New shortlist")
+async def create_shortlist(
+    body: ListBody, principal: Seller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    count = await db.scalar(sa.select(sa.func.count()).select_from(SellerShortlist))
+    if int(count or 0) >= MAX_LISTS:
+        raise ValidationError(
+            "Delete a shortlist first", details={"field": "name", "reason": "limit"}
+        )
+    row = SellerShortlist(name=body.name.strip())
+    db.add(row)
+    await db.flush()
+    return await _view(db, settings, row)
+
+
+@router.delete("/shortlists/{list_id}", status_code=204, summary="Delete a shortlist")
+async def delete_shortlist(list_id: uuid.UUID, principal: Seller, db: DbSession) -> Response:
+    row = await _list(db, list_id)
+    await db.execute(
+        sa.delete(SellerShortlistItem).where(SellerShortlistItem.shortlist_id == row.id)
+    )
+    await db.delete(row)
+    await db.flush()
+    return Response(status_code=204)
+
+
+@router.post("/shortlists/{list_id}/items", status_code=201, summary="Save a creator")
+async def add_item(
+    list_id: uuid.UUID, body: ItemBody, principal: Seller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    row = await _list(db, list_id)
+    public = await db.scalar(
+        sa.select(MarketPublicCreator.id).where(
+            MarketPublicCreator.handle == normalize_handle(body.handle)
+        )
+    )
+    if public is None:
+        raise NotFoundError("Creator not found")
+    with allow_cross_tenant("shortlist: the workspace behind a public creator"):
+        creator = await db.scalar(
+            sa.select(CreatorProfile.tenant_id).where(CreatorProfile.id == public)
+        )
+    if creator is None:
+        raise NotFoundError("Creator not found")
+    item = await db.scalar(
+        sa.select(SellerShortlistItem).where(
+            SellerShortlistItem.shortlist_id == row.id,
+            SellerShortlistItem.creator_tenant_id == creator,
+        )
+    )
+    if item is None:
+        count = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(SellerShortlistItem)
+            .where(SellerShortlistItem.shortlist_id == row.id)
+        )
+        if int(count or 0) >= MAX_ITEMS:
+            raise ValidationError(
+                "This shortlist is full", details={"field": "handle", "reason": "limit"}
+            )
+        item = SellerShortlistItem(shortlist_id=row.id, creator_tenant_id=creator)
+        db.add(item)
+    item.note = body.note
+    await db.flush()
+    return await _view(db, settings, row)
+
+
+@router.delete("/shortlists/{list_id}/items/{item_id}", status_code=204, summary="Remove a creator")
+async def remove_item(
+    list_id: uuid.UUID, item_id: uuid.UUID, principal: Seller, db: DbSession
+) -> Response:
+    item = await db.get(SellerShortlistItem, item_id)
+    if item is None or item.shortlist_id != list_id:
+        raise NotFoundError()
+    await db.delete(item)
+    await db.flush()
+    return Response(status_code=204)

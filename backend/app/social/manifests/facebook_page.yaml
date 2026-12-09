@@ -1,0 +1,17 @@
+# Facebook Page videos and Reels: total_video_views via /{video-id}/video_insights (V6 §0.3).
+# Needs the creator's Page connection (ANALYZE task) and Meta App Review
+# (pages_read_engagement, read_insights). Until the review passes the capability is
+# unverified, so it is unsupported: verified_views false, no CPM (ADR 0010).
+code: facebook_page
+name: Facebook Page
+flag: social_meta_enabled
+level: L2
+verified_views: false
+needs_connection: true
+account_types: [page]
+batch_size: 50
+quota_cost: {video_insights: 1, page: 1}
+audience_breakdown: true
+embed: true
+rate_limit: {per_second: 2}
+blocked_code: META_APP_REVIEW_REQUIRED

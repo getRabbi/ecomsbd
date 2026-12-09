@@ -1,0 +1,314 @@
+"""Seller Explore (V6 WP-H1.4, spec §3.2): filter, sort, compare, similar creators.
+
+Reads only the creators' public projection (``market_public_creators``), so a
+seller sees exactly what each creator published (invariant 7). The filtering is
+pure Python over one bounded read of the light columns: JSON filters behave the
+same on PostgreSQL and SQLite, and the read stays small at launch size
+(``MAX_SCAN`` newest projections, no videos).
+
+"Recommended" is a deterministic, explainable score until the V5 discovery
+surface takes over (WP-H5.4): niche overlap with the shop's own deals, proven
+channel, typical views, rating, open for work. Scores rank; they move no money.
+"""
+
+from __future__ import annotations
+
+import math
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.clock import utc_now
+from app.creators.handles import normalize_handle
+from app.hires.terms import parse_terms, pricing_models
+from app.market.models import ListingStatus, MarketListing, MarketPublicCreator
+
+__all__ = [
+    "ADVANCED",
+    "SORTS",
+    "Filters",
+    "Row",
+    "compare",
+    "explore",
+    "load",
+    "matches",
+    "similar",
+]
+
+MAX_SCAN = 2000
+SORTS = ("recommended", "best_value", "most_views", "top_rated", "new")
+#: Filters of the ``creator_explore_advanced_filters`` entitlement (STARTER and up);
+#: niche, platform, district and text stay free.
+ADVANCED = frozenset(
+    {
+        "min_followers",
+        "max_followers",
+        "min_median_views",
+        "max_median_views",
+        "min_price_paisa",
+        "max_price_paisa",
+        "format",
+        "pricing_model",
+        "language",
+        "min_rating",
+    }
+)
+_VERIFIED = ("L1", "L2")
+
+
+@dataclass(frozen=True, slots=True)
+class Filters:
+    q: str | None = None
+    platform: str | None = None
+    niche: str | None = None
+    district: str | None = None
+    verified: bool = False
+    available: bool = False
+    min_followers: int | None = None
+    max_followers: int | None = None
+    min_median_views: int | None = None
+    max_median_views: int | None = None
+    min_price_paisa: int | None = None
+    max_price_paisa: int | None = None
+    format: str | None = None
+    pricing_model: str | None = None
+    language: str | None = None
+    min_rating: float | None = None
+
+    def advanced(self) -> list[str]:
+        return sorted(name for name in ADVANCED if getattr(self, name) is not None)
+
+
+@dataclass(slots=True)
+class Row:
+    handle: str
+    display_name: str
+    avatar_key: str | None
+    niches: list[str]
+    level: int
+    rating: str | None
+    delivered_band: str | None
+    stats: list[dict[str, Any]]
+    packages: list[dict[str, Any]]
+    rate_from_paisa: int | None
+    availability: dict[str, Any]
+    about: dict[str, Any]
+    created_at: datetime
+    reasons: list[str] = field(default_factory=list)
+    score: float = 0.0
+
+    def on(self, platform: str | None) -> list[dict[str, Any]]:
+        return [s for s in self.stats if platform is None or s.get("platform") == platform]
+
+    def followers(self, platform: str | None) -> int:
+        return max((int(s.get("followers") or 0) for s in self.on(platform)), default=0)
+
+    def median_views(self, platform: str | None) -> int | None:
+        values = [int(s["median_views"]) for s in self.on(platform) if s.get("median_views")]
+        return max(values) if values else None
+
+    def proven(self, platform: str | None) -> bool:
+        return any(s.get("source") in _VERIFIED for s in self.on(platform))
+
+    def open_now(self) -> bool:
+        status = self.availability.get("status")
+        if status == "BUSY":
+            until = self.availability.get("until")
+            return bool(until) and datetime.fromisoformat(str(until)) <= utc_now()
+        return status == "OPEN"
+
+
+async def load(db: AsyncSession, *, handles: Sequence[str] | None = None) -> list[Row]:
+    """Creators whose channel profile is on (``availability`` is only then written)."""
+    m = MarketPublicCreator
+    stmt = (
+        sa.select(
+            m.handle,
+            m.display_name,
+            m.avatar_key,
+            m.niches,
+            m.level,
+            m.rating,
+            m.delivered_band,
+            m.channel_stats,
+            m.rate_card,
+            m.rate_from_paisa,
+            m.availability,
+            m.about,
+            m.created_at,
+        )
+        .order_by(m.created_at.desc())
+        .limit(MAX_SCAN)
+    )
+    if handles is not None:
+        stmt = stmt.where(m.handle.in_([normalize_handle(h) for h in handles]))
+    return [
+        Row(
+            handle=r.handle,
+            display_name=r.display_name,
+            avatar_key=r.avatar_key,
+            niches=list(r.niches or []),
+            level=r.level,
+            rating=r.rating,
+            delivered_band=r.delivered_band,
+            stats=list(r.channel_stats or []),
+            packages=list((r.rate_card or {}).get("packages") or []),
+            rate_from_paisa=r.rate_from_paisa,
+            availability=dict(r.availability),
+            about=dict(r.about or {}),
+            created_at=r.created_at,
+        )
+        for r in (await db.execute(stmt)).all()
+        if r.availability
+    ]
+
+
+def _between(value: int | None, low: int | None, high: int | None) -> bool:
+    """An unknown value never passes a range filter: it is not inside it."""
+    if low is None and high is None:
+        return True
+    return value is not None and (low is None or value >= low) and (high is None or value <= high)
+
+
+def _rating(row: Row) -> float | None:
+    try:
+        return float(row.rating) if row.rating else None
+    except ValueError:
+        return None
+
+
+def matches(row: Row, f: Filters) -> bool:
+    if f.q:
+        text = f"{row.handle} {row.display_name} {' '.join(row.about.get('style_tags') or [])}"
+        if f.q.casefold() not in text.casefold():
+            return False
+    if f.platform and not row.on(f.platform):
+        return False
+    if f.niche and f.niche not in row.niches:
+        return False
+    if f.district and f.district not in (row.about.get("districts") or []):
+        return False
+    if f.verified and not row.proven(f.platform):
+        return False
+    if f.available and not row.open_now():
+        return False
+    if f.language and f.language not in (row.about.get("languages") or []):
+        return False
+    if not _between(row.followers(f.platform), f.min_followers, f.max_followers):
+        return False
+    if not _between(row.median_views(f.platform), f.min_median_views, f.max_median_views):
+        return False
+    if not _between(row.rate_from_paisa, f.min_price_paisa, f.max_price_paisa):
+        return False
+    if f.min_rating is not None and (_rating(row) or 0) < f.min_rating:
+        return False
+    if f.format or f.pricing_model:
+        return any(
+            (f.format is None or p.get("format") == f.format)
+            and (f.platform is None or p.get("platform") in (None, f.platform))
+            and (
+                f.pricing_model is None
+                or f.pricing_model in pricing_models(parse_terms(p["terms"]))
+            )
+            for p in row.packages
+        )
+    return True
+
+
+def _value(row: Row, platform: str | None) -> float:
+    """Typical verified views per taka of the cheapest fixed price; unknown = last."""
+    views = row.median_views(platform)
+    if not views or not row.rate_from_paisa:
+        return -1.0
+    return views * 100 / row.rate_from_paisa
+
+
+def recommend(row: Row, shop_niches: set[str], platform: str | None) -> tuple[float, list[str]]:
+    score, reasons = 0.0, []
+    shared = shop_niches & set(row.niches)
+    if shared:
+        score += 3.0 * len(shared) / max(1, len(shop_niches))
+        reasons.append("NICHE_MATCH")
+    if row.proven(platform):
+        score += 1.5
+        reasons.append("VERIFIED_CHANNEL")
+    views = row.median_views(platform)
+    if views:
+        score += math.log10(1 + views) / 3
+    rating = _rating(row)
+    if rating is not None and rating >= 4.5:
+        score += 0.5
+        reasons.append("TOP_RATED")
+    if row.open_now():
+        score += 0.5
+        reasons.append("OPEN_FOR_WORK")
+    if row.packages:
+        score += 0.25
+    return score + 0.1 * row.level, reasons
+
+
+async def shop_niches(db: AsyncSession, seller_tenant_id: uuid.UUID) -> set[str]:
+    rows = await db.scalars(
+        sa.select(MarketListing.category)
+        .where(
+            MarketListing.tenant_id == seller_tenant_id,
+            MarketListing.status == ListingStatus.ACTIVE,
+        )
+        .distinct()
+        .limit(50)
+    )
+    return {str(c) for c in rows.all() if c}
+
+
+async def explore(
+    db: AsyncSession, seller_tenant_id: uuid.UUID, filters: Filters, sort: str
+) -> list[Row]:
+    rows = [r for r in await load(db) if matches(r, filters)]
+    niches = await shop_niches(db, seller_tenant_id)
+    for row in rows:
+        row.score, row.reasons = recommend(row, niches, filters.platform)
+    platform = filters.platform
+    if sort == "best_value":
+        rows.sort(key=lambda r: (-_value(r, platform), r.handle))
+    elif sort == "most_views":
+        rows.sort(key=lambda r: (-(r.median_views(platform) or -1), r.handle))
+    elif sort == "top_rated":
+        rows.sort(key=lambda r: (-(_rating(r) or 0), r.handle))
+    elif sort == "new":
+        rows.sort(key=lambda r: (r.created_at, r.handle), reverse=True)
+    else:
+        rows.sort(key=lambda r: (-r.score, r.handle))
+    return rows
+
+
+async def compare(db: AsyncSession, handles: Sequence[str]) -> list[Row]:
+    """Up to four, in the order asked; a hidden or unknown creator is left out."""
+    by_handle = {r.handle: r for r in await load(db, handles=handles)}
+    return [by_handle[h] for h in map(normalize_handle, handles) if h in by_handle]
+
+
+async def similar(db: AsyncSession, handle: str, *, limit: int = 8) -> list[Row]:
+    """Shared niches first, then shared platforms, then the closest typical views."""
+    rows = await load(db)
+    wanted = normalize_handle(handle)
+    me = next((r for r in rows if r.handle == wanted), None)
+    if me is None:
+        return []
+    platforms = {s.get("platform") for s in me.stats}
+    views = math.log10(1 + (me.median_views(None) or 0))
+
+    def key(row: Row) -> tuple[int, int, float, str]:
+        return (
+            -len(set(me.niches) & set(row.niches)),
+            -len(platforms & {s.get("platform") for s in row.stats}),
+            abs(views - math.log10(1 + (row.median_views(None) or 0))),
+            row.handle,
+        )
+
+    close = [r for r in rows if r.handle != wanted and set(me.niches) & set(r.niches)]
+    return sorted(close, key=key)[:limit]
