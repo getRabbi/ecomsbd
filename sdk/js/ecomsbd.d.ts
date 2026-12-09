@@ -28,6 +28,15 @@ export type EventType =
   | 'market.commission.earned'
   | 'market.commission.released'
   | 'market.commission.voided'
+  | 'hire.campaign.approved'
+  | 'hire.campaign.rejected'
+  | 'hire.bid.received'
+  | 'hire.started'
+  | 'hire.post.live'
+  | 'hire.settled'
+  | 'hire.ended'
+  | 'hire.disputed'
+  | 'hire.dispute_resolved'
   | 'webhook.test';
 
 export declare const EVENT_TYPES: ReadonlyArray<EventType>;
@@ -53,6 +62,9 @@ export interface WebhookEventData {
   contract_id?: string;
   listing_id?: string;
   commission_id?: string;
+  campaign_id?: string;
+  bid_id?: string;
+  hire_id?: string;
   test?: boolean;
 }
 

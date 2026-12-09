@@ -6,9 +6,10 @@
   brief's fixed price or the creator's fair price up to the brief's maximum; times V5's
   seller quality, freshness and congestion (bids per place). V5's :func:`rank_feed`
   then orders: MMR, at most two briefs of a shop and four of a category in the top ten,
-  exploration slots for young briefs. Until Opportunities events exist (§2.10.12, H6)
-  bids are the only exposure known, so a brief counts as "owed exposure" for 72 hours
-  or until it has five bids. Eligibility (the brief's own rules) comes first: invited,
+  exploration slots for young briefs. The rates read what the events counted
+  (§2.10.12, :mod:`~app.discovery.hire.signals`): a brief seen often and opened rarely
+  sinks. A young brief is owed V5's minimum impressions for 72 hours, or five bids,
+  whichever comes first. Eligibility (the brief's own rules) comes first: invited,
   then open to this creator, then already answered, then not eligible, with the reasons.
 * **Recommended for this brief** (brief → creators): ``P(accept invite) · VS · fit``
   over the creators who meet every requirement, MMR across niches and platforms. VS is
@@ -44,6 +45,7 @@ from app.discovery.hire.models import CreatorMetricModel
 from app.discovery.hire.predict import factors_for
 from app.discovery.hire.prices import choose_band, fair_range, load_cells, tier_parts
 from app.discovery.hire.service import Models, load_factors, load_models, view_prediction
+from app.discovery.hire.signals import Counts, brief_counts
 from app.discovery.hire.value import (
     Offer,
     Record,
@@ -103,8 +105,11 @@ FIT = ("NICHE", "GOOD_PAY", "TRUSTED_SHOP", "NEW")
 #: Why a creator suits a brief (chips on the recommendation).
 WHY = ("NICHE", "DISTRICT", "VERIFIED", "RELIABLE", "NEW_CREATOR")
 FEED_LIMIT = 50
-#: A young brief is owed exposure until it has this many bids.
+#: A young brief is owed exposure until it has this many bids, or V5's minimum
+#: impressions (``MARKET_NEW_LISTING_MIN_IMPRESSIONS``).
 OWED_BIDS = 5
+MIN_IMPRESSIONS = 150
+NOT_SEEN = Counts()
 BIDS_PER_PLACE = 5
 TRUSTED_LB = 0.8
 #: A quarter of bids is hired, a quarter of invites answered, until the record says more.
@@ -156,6 +161,8 @@ def score_opening(
     hired: int,
     decided: int,
     now: datetime,
+    seen: Counts = NOT_SEEN,
+    min_impressions: int = MIN_IMPRESSIONS,
 ) -> Scored:
     """Pure: one brief for one creator (the module doc has the formula)."""
     campaign = opening.campaign
@@ -167,14 +174,19 @@ def score_opening(
         sketch=fallback_sketch(campaign.category),
         age_days=age.total_seconds() / 86_400,
         live_hours=age.total_seconds() / 3_600,
-        live_impressions=opening.bids,
+        # Five bids are worth the whole minimum: the brief has found its creators.
+        live_impressions=max(seen.impressions, min_impressions * opening.bids // OWED_BIDS),
         seller_lb=seller_lb,
     )
+    # Only a complete count moves the rates. An app that sends no events yet adds bids
+    # without the impressions and opens behind them, and successes alone would flatter.
+    if seen.impressions >= seen.opens >= opening.bids:
+        item.impressions, item.opens, item.takes = seen.impressions, seen.opens, opening.bids
     p_open, p_take, _sales, fit = stage_a_predict(viewer, item)
     # After the rates: nobody counted these impressions, the number only tells
     # ``rank_feed`` that a brief with bids needs no exploration slot any more.
     if opening.bids >= OWED_BIDS:
-        item.impressions = UNCERTAIN_IMPRESSIONS
+        item.impressions = max(item.impressions, UNCERTAIN_IMPRESSIONS)
     p_hire = 1.0 if campaign.pricing_mode == "SWARM" else beta_mean(*HIRE_PRIOR, hired, decided)
     earnings = _earnings(campaign, fair)
     expected = p_open * p_take * p_hire * earnings
@@ -294,6 +306,8 @@ async def opportunities(
     sellers = {o.campaign.tenant_id for o in openings}
     trust = await _stats(db, "SELLER", [str(s) for s in sellers])
     hires = await _hire_records(db, sellers)
+    seen = await brief_counts(db, [o.campaign.id for o in openings])
+    owed = settings.market_new_listing_min_impressions
     scored: dict[str, Scored] = {}
     for opening in openings:
         campaign = opening.campaign
@@ -307,6 +321,8 @@ async def opportunities(
             hired=hired,
             decided=decided,
             now=now,
+            seen=seen.get(campaign.id, NOT_SEEN),
+            min_impressions=owed,
         )
 
     seed = f"{creator_tenant_id}:{business_date()}"
@@ -320,7 +336,7 @@ async def opportunities(
             entries,
             k=len(entries),
             rng=rng,
-            min_impressions=OWED_BIDS,
+            min_impressions=owed,
             explore=explore_slots,
         )
         return [by_id[s.item.id] for s in order]

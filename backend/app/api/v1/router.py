@@ -42,6 +42,7 @@ from app.api.v1 import (
     forecasting,
     hire_ai,
     hire_campaigns,
+    hire_signals,
     hires,
     imports,
     insights,
@@ -219,6 +220,7 @@ api_router.include_router(hire_ai.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(hire_ai.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(hires.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(hires.shared_router, dependencies=MARKET_KINDS)
+api_router.include_router(hire_signals.router, dependencies=MARKET_KINDS)
 api_router.include_router(overlays.router, dependencies=MARKET_KINDS)
 api_router.include_router(metrics_admin.admin_router)
 api_router.include_router(metrics_admin.disputes_router)

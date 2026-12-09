@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { api } from '@/lib/api';
 import {
+  DEAL_EVENTS,
   EventBatch,
   eventId,
   FLUSH_MS,
@@ -11,6 +12,7 @@ import {
   VISIBLE_MS,
   VISIBLE_RATIO,
   type ClientEvent,
+  type EventSink,
   type FeedPosition,
 } from '@/lib/discovery';
 
@@ -25,9 +27,11 @@ interface Watched {
  * for ≥ 1 s, once per feed response), opens, shares and searches, batched to
  * `POST /v1/discovery/events` every 15 s, at 20 events, when the page is
  * hidden and when the feed unmounts. Counters only: a failed send is dropped,
- * never retried into the user's way.
+ * never retried into the user's way. A V6 list passes its own `sink` (a module
+ * constant of `lib/hire-signals.ts`).
  */
-export function useDiscoveryEvents() {
+export function useDiscoveryEvents(sink: EventSink = DEAL_EVENTS) {
+  const { path, subject } = sink;
   const batch = useRef(new EventBatch());
   const ledger = useRef(new ImpressionLedger());
   const watched = useRef(new Map<Element, Watched>());
@@ -36,8 +40,8 @@ export function useDiscoveryEvents() {
 
   const send = useCallback((events: ClientEvent[]) => {
     if (events.length === 0) return;
-    void api.post('/discovery/events', { events }).catch(() => undefined);
-  }, []);
+    void api.post(path, { events }).catch(() => undefined);
+  }, [path]);
 
   const track = useCallback(
     (event: Omit<ClientEvent, 'id' | 'platform'>) => {
@@ -61,7 +65,7 @@ export function useDiscoveryEvents() {
             entry.timer ??= setTimeout(() => {
               entry.timer = null;
               if (ledger.current.seen(entry.where.request_id, entry.listingId)) {
-                track({ type: 'impression', listing_id: entry.listingId, ...entry.where });
+                track({ type: 'impression', [subject]: entry.listingId, ...entry.where });
               }
             }, VISIBLE_MS);
           } else if (entry.timer) {
@@ -94,7 +98,7 @@ export function useDiscoveryEvents() {
       window.removeEventListener('pagehide', flush);
       flush();
     };
-  }, [flush, track]);
+  }, [flush, subject, track]);
 
   /**
    * A ref callback for one card: `ref={watch(item.id, where)}`. The same

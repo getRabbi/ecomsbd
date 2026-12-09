@@ -4,6 +4,7 @@
  * check, UGC files. Rules mirror `backend/app/hires/deliverables.py`; the API decides.
  */
 
+import type { HireReview } from './hire-review';
 import type { HireView } from './hire-work';
 
 /** `HireDeliverable.state` in the API. */
@@ -95,6 +96,8 @@ export interface SettlementView {
 
 /** A hire as the detail route answers it: with its deliverable and readings. */
 export type HireWithWork = HireView & {
+  /** H6.1: both sides' reviews (`lib/hire-review.ts`). */
+  review?: HireReview | null;
   deliverable?: DeliverableView | null;
   deliverable_state?: DeliverableState | null;
   metrics?: MetricsView | null;

@@ -22,6 +22,7 @@ from app.discovery.scoring import wilson_lower_bound
 
 __all__ = [
     "BADGES",
+    "HIRE_TAGS",
     "LEVEL_NAMES",
     "LEVEL_RULES",
     "MAX_TAGS",
@@ -74,6 +75,29 @@ TAGS: dict[str, tuple[str, ...]] = {
         "LATE_PAYMENT",
         "SLOW_REPLY",
         "MANY_RETURNS",
+    ),
+}
+#: A V6 hire's tags (§3.1: quality, on time, communication, results).
+HIRE_TAGS: dict[str, tuple[str, ...]] = {
+    "SELLER": (
+        "GREAT_CONTENT",
+        "ON_BRIEF",
+        "POSTED_ON_TIME",
+        "GOOD_RESULTS",
+        "EASY_TO_WORK_WITH",
+        "SLOW_TO_POST",
+        "OFF_BRIEF",
+        "LOW_EFFORT",
+    ),
+    "CREATOR": (
+        "PAYS_ON_TIME",
+        "GOOD_PRODUCT",
+        "FAST_REPLY",
+        "CLEAR_BRIEF",
+        "FAIR_CHANGES",
+        "LATE_PAYMENT",
+        "SLOW_REPLY",
+        "MANY_CHANGES",
     ),
 }
 

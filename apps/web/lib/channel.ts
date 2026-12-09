@@ -64,9 +64,20 @@ export interface ChannelProfile {
     languages: string[];
   } | null;
   media_kit: boolean;
+  /** H6: finished hires, on time, reviews of hires; each part only from 5 (`backend/app/hires/reviews.py`). */
+  hire_record?: HireRecord | null;
 }
 
-export const CHANNEL_TABS = ['home', 'videos', 'rates', 'shop', 'about'] as const;
+export interface HireRecord {
+  finished_band?: string;
+  on_time_bps?: number;
+  rating?: string;
+  reviews?: number;
+  tags?: string[];
+  recent?: { stars: number; tags: string[]; month: string }[];
+}
+
+export const CHANNEL_TABS = ['home', 'videos', 'rates', 'reviews', 'shop', 'about'] as const;
 export type ChannelTab = (typeof CHANNEL_TABS)[number];
 
 /** `?tab=`: anything unknown is Home. */
@@ -115,7 +126,9 @@ export function formatName(code: string, locale: NetLocale): string {
 
 const words = {
   en: {
-    home: 'Home', videos: 'Videos', rates: 'Rate card', shop: 'Shop', about: 'About',
+    home: 'Home', videos: 'Videos', rates: 'Rate card', reviews: 'Reviews', shop: 'Shop', about: 'About',
+    hires: '{n} finished hires', onTime: '{n} on time', rating: '★ {rating} · {n} reviews of paid work',
+    noReviews: 'Reviews show here once 5 sellers have written one.', mostSaid: 'Sellers often say',
     L0: 'Creator-reported', L1: 'Verified ✓', L2: 'Verified ✓', SUPPORT: 'Checked by ecomsbd',
     followers: 'followers', median: 'median views (last 10)', engagement: 'engagement',
     open: 'Open for work', busy: 'Busy until {date}', closed: 'Not taking work',
@@ -131,7 +144,9 @@ const words = {
     LIVE_SELLER: 'Live seller',
   },
   bn: {
-    home: 'হোম', videos: 'ভিডিও', rates: 'রেট কার্ড', shop: 'শপ', about: 'পরিচিতি',
+    home: 'হোম', videos: 'ভিডিও', rates: 'রেট কার্ড', reviews: 'রিভিউ', shop: 'শপ', about: 'পরিচিতি',
+    hires: '{n}টি হায়ার শেষ', onTime: '{n} সময়মতো', rating: '★ {rating} · পেইড কাজের {n}টি রিভিউ',
+    noReviews: '৫ জন সেলার রিভিউ দিলে এখানে দেখা যাবে।', mostSaid: 'সেলাররা প্রায়ই বলেন',
     L0: 'ক্রিয়েটরের দেওয়া তথ্য', L1: 'যাচাই করা ✓', L2: 'যাচাই করা ✓', SUPPORT: 'ecomsbd যাচাই করেছে',
     followers: 'ফলোয়ার', median: 'মাঝামাঝি ভিউ (শেষ ১০)', engagement: 'এনগেজমেন্ট',
     open: 'কাজ নিচ্ছেন', busy: '{date} পর্যন্ত ব্যস্ত', closed: 'এখন কাজ নিচ্ছেন না',

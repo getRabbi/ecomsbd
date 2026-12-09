@@ -31,7 +31,9 @@ import {
   type Storefront,
 } from '@/lib/network';
 
-import { AboutBlock, BadgeStrip, HireBar, PackageList, StatsStrip, TabBar, VideoGrid } from './channel-views';
+import {
+  AboutBlock, BadgeStrip, HireBar, HireRecordLine, PackageList, ReviewsBlock, StatsStrip, TabBar, VideoGrid,
+} from './channel-views';
 import { LandingForm } from './landing-form';
 import { PrintButton } from './print-button';
 import styles from './network.module.css';
@@ -448,6 +450,7 @@ async function ChannelTabs({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <HireBar handle={store.handle} channel={channel} locale={locale} />
       <BadgeStrip badges={channel.badges} locale={locale} />
+      <HireRecordLine record={channel.hire_record} locale={locale} />
       <StatsStrip stats={channel.stats} locale={locale} />
       <TabBar handle={store.handle} active={tab} locale={locale} />
       {tab === 'home' ? (
@@ -468,6 +471,7 @@ async function ChannelTabs({
           )}
         </>
       ) : null}
+      {tab === 'reviews' ? <ReviewsBlock record={channel.hire_record} locale={locale} /> : null}
       {tab === 'shop' ? (
         store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>
       ) : null}

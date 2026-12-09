@@ -89,6 +89,12 @@ EN: dict[str, tuple[str, str]] = {
     "HIRE_FINAL_RECEIVED": ("{who} received the final payment", "{job} is paid."),
     "HIRE_DISPUTE_OPENED": ("{who} opened a dispute", "{job}: answer within 72 hours."),
     "HIRE_DISPUTE_RESOLVED": ("A dispute was decided", "{job}: see the outcome."),
+    "HIRE_REVIEWED": (
+        "{who} reviewed your work together",
+        "{job}: write yours to read it; the window is 14 days.",
+    ),
+    "DIGEST_CAMPAIGNS": ("New paid work for you: {who}", "{job}. Open to see what it pays."),
+    "DIGEST_BIDS": ("Bids waiting for your answer: {who}", "{job}. Compare them and hire."),
 }
 
 BN: dict[str, tuple[str, str]] = {
@@ -169,4 +175,10 @@ BN: dict[str, tuple[str, str]] = {
     "HIRE_FINAL_RECEIVED": ("{who} শেষ টাকা পেয়েছেন", "{job}-এর টাকা মিটেছে।"),
     "HIRE_DISPUTE_OPENED": ("{who} অভিযোগ করেছেন", "{job}: ৭২ ঘণ্টার মধ্যে উত্তর দিন।"),
     "HIRE_DISPUTE_RESOLVED": ("অভিযোগের সিদ্ধান্ত হয়েছে", "{job}: ফলাফল দেখুন।"),
+    "HIRE_REVIEWED": (
+        "{who} আপনাদের কাজের রিভিউ দিয়েছেন",
+        "{job}: আপনারটি লিখলে পড়তে পারবেন; সময় ১৪ দিন।",
+    ),
+    "DIGEST_CAMPAIGNS": ("আপনার জন্য নতুন পেইড কাজ: {who}টি", "{job}। কত দেবে খুলে দেখুন।"),
+    "DIGEST_BIDS": ("আপনার উত্তরের অপেক্ষায় বিড: {who}টি", "{job}। তুলনা করে হায়ার করুন।"),
 }

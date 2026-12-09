@@ -57,6 +57,16 @@ TOPICS = frozenset(
         "market.commission.earned",
         "market.commission.released",
         "market.commission.voided",
+        # V6 WP-H6.4: the shop's creator campaigns and hires (app.hires.webhooks).
+        "hire.campaign.approved",
+        "hire.campaign.rejected",
+        "hire.bid.received",
+        "hire.started",
+        "hire.post.live",
+        "hire.settled",
+        "hire.ended",
+        "hire.disputed",
+        "hire.dispute_resolved",
     }
 )
 #: Payload fields a subscriber may receive. Identifiers and states only: no
@@ -82,6 +92,9 @@ DATA_FIELDS = frozenset(
         "contract_id",
         "listing_id",
         "commission_id",
+        "campaign_id",
+        "bid_id",
+        "hire_id",
     }
 )
 
@@ -277,6 +290,13 @@ def sample_event(topic: str, shop_id: str = "00000000-0000-0000-0000-00000000000
         data = {"contract_id": placeholder, "listing_id": placeholder}
     if topic == "market.order.attributed" or topic.startswith("market.commission."):
         data = {"order_id": placeholder, "contract_id": placeholder, "commission_id": placeholder}
+    if topic.startswith("hire.campaign."):
+        data = {"campaign_id": placeholder, "reason": topic.rsplit(".", 1)[1].upper()}
+    if topic == "hire.bid.received":
+        data = {"campaign_id": placeholder, "bid_id": placeholder, "reason": "RECEIVED"}
+    if topic.startswith("hire.") and not topic.startswith(("hire.campaign.", "hire.bid.")):
+        data = {"hire_id": placeholder, "campaign_id": placeholder, "status": "SETTLED"}
+        data["reason"] = "SETTLED"
     return {
         "id": placeholder,
         "type": topic,

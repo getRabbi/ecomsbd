@@ -1,8 +1,10 @@
 """Badges, niche leaderboards and the Spotlight rail (V6 WP-H4, spec §5).
 
 * **Badges** (nightly, on the public projection): ``VERIFIED_VIEWS`` (a proven
-  channel with typical views read from the platform), ``TOP_RATED`` (rating ≥ 4.5),
-  ``ON_TIME_PRO`` (≥ 5 hires handed in, ≥ 90 % on time), ``RISING`` (a level up in
+  channel with typical views read from the platform), ``TOP_RATED`` (rating ≥ 4.5 from
+  reviews of their hires, or of their V5 deals while they have under 5 hire reviews),
+  ``ON_TIME_PRO`` (≥ 5 hires handed in, ≥ 90 % on time, and fewer than one hire review
+  in five says "slow to post"), ``RISING`` (a level up in
   60 days, or new in 90 days with verified views) and ``LIVE_SELLER`` (delivered
   sales through V5 deals in the last 30 days). Every badge comes from recorded
   facts; none is bought or declared.
@@ -37,6 +39,9 @@ from app.creators.models import CreatorLevelHistory, CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire, HireDeliverable, HireSettlement
 from app.market.models import MarketPublicCreator
+from app.reviews.models import MarketReview
+from app.reviews.nightly import hire_ratings
+from app.reviews.trust import PUBLIC_MIN_REVIEWS
 
 __all__ = [
     "BADGES",
@@ -76,6 +81,9 @@ class Facts:
     new: bool = False
     levelled_up: bool = False
     delivered_recent: int = 0
+    #: Revealed hire reviews, and how many of them say the creator was late.
+    hire_reviews: int = 0
+    said_late: int = 0
 
 
 def badges_for(f: Facts) -> list[str]:
@@ -85,7 +93,10 @@ def badges_for(f: Facts) -> list[str]:
         out.append("VERIFIED_VIEWS")
     if f.rating is not None and f.rating >= TOP_RATED_MIN:
         out.append("TOP_RATED")
-    if f.handed_in >= ON_TIME_MIN_HIRES and f.on_time * 10_000 >= ON_TIME_MIN_BPS * f.handed_in:
+    # Our own clock first; what the shops wrote can only take the badge away.
+    said_late = f.hire_reviews >= PUBLIC_MIN_REVIEWS and f.said_late * 5 >= f.hire_reviews
+    on_time = f.on_time * 10_000 >= ON_TIME_MIN_BPS * f.handed_in
+    if f.handed_in >= ON_TIME_MIN_HIRES and on_time and not said_late:
         out.append("ON_TIME_PRO")
     if f.levelled_up or (f.new and f.verified_views):
         out.append("RISING")
@@ -107,6 +118,21 @@ def _rating(value: str | None) -> float | None:
 
 async def _counts(db: AsyncSession, stmt: Any) -> dict[uuid.UUID, int]:
     return {k: int(v or 0) for k, v in (await db.execute(stmt)).tuples().all()}
+
+
+async def _said_late(db: AsyncSession, now: datetime) -> dict[uuid.UUID, int]:
+    """Revealed hire reviews with the "slow to post" tag, per creator."""
+    out: dict[uuid.UUID, int] = defaultdict(int)
+    rows = await db.execute(
+        sa.select(MarketReview.creator_tenant_id, MarketReview.tags).where(
+            MarketReview.hire_id.is_not(None),
+            MarketReview.author_side == "SELLER",
+            sa.or_(MarketReview.revealed_at.is_not(None), MarketReview.reveal_due_at <= now),
+        )
+    )
+    for creator, tags in rows.all():
+        out[creator] += "SLOW_TO_POST" in (tags or [])
+    return out
 
 
 async def write_badges(db: AsyncSession, now: datetime | None = None) -> dict[str, int]:
@@ -162,6 +188,8 @@ async def write_badges(db: AsyncSession, now: datetime | None = None) -> dict[st
             )
             .group_by(MarketCommission.creator_tenant_id),
         )
+        rated = await hire_ratings(db, now, [tenant for tenant, _at in profiles.values()])
+        slow = await _said_late(db, now)
         changed = 0
         rows = (await db.scalars(sa.select(MarketPublicCreator))).all()
         for row in rows:
@@ -169,9 +197,13 @@ async def write_badges(db: AsyncSession, now: datetime | None = None) -> dict[st
             if tenant_id is None:
                 continue
             done = handed.get(tenant_id, 0)
+            hired = rated.get(tenant_id, {"reviews": 0, "rating": None})
+            own = hired["reviews"] >= PUBLIC_MIN_REVIEWS
             facts = Facts(
                 verified_views=_verified(row.channel_stats),
-                rating=_rating(row.rating),
+                rating=_rating(hired["rating"] if own else row.rating),
+                hire_reviews=int(hired["reviews"]),
+                said_late=slow.get(tenant_id, 0),
                 handed_in=done,
                 on_time=done - min(done, late.get(tenant_id, 0)),
                 new=created_at is not None and created_at >= now - timedelta(days=NEW_DAYS),

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.outbox import OutboxEvent, OutboxTopic
 from app.core.logging import get_logger
+from app.discovery.hire import signals
 from app.hires import notify
 from app.worker.jobs import register_handler
 
@@ -24,11 +25,13 @@ async def on_campaign_changed(session: AsyncSession, event: OutboxEvent) -> None
 @register_handler(OutboxTopic.HIRE_BID_CHANGED)
 async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
     await notify.on_bid_changed(session, event)
+    await signals.on_bid(session, event)
 
 
 @register_handler(OutboxTopic.HIRE_CHANGED)
 async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
     await notify.on_hire_changed(session, event)
+    await signals.on_hire(session, event)
 
 
 async def hires_sla(ctx: dict[str, Any] | None = None) -> dict[str, int]:

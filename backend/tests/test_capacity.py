@@ -240,8 +240,11 @@ def test_bench_refuses_remote_databases() -> None:
 def test_bench_covers_every_v5_cron() -> None:
     source = WORKER_MAIN.read_text(encoding="utf-8")
     crons = set(re.findall(r"cron\(\s*([a-z_]+)", source))
-    v5 = {name for name in crons if name.startswith(("market_", "discovery_", "commissions_"))}
-    assert v5 == set(bench.JOBS)
+    prefixes = ("market_", "discovery_", "commissions_")
+    v5 = {name for name in crons if name.startswith(prefixes)}
+    # V6 jobs are benched too (WP-H6.5, ``test_hire_capacity``); every job is a real cron.
+    assert v5 == {name for name in bench.JOBS if name.startswith(prefixes)}
+    assert set(bench.JOBS) <= crons
     assert set(bench.NIGHTLY) <= set(bench.JOBS)
 
 

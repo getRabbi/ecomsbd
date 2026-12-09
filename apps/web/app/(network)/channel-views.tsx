@@ -2,8 +2,11 @@ import Link from 'next/link';
 
 import {
   availabilityLine, CHANNEL_TABS, count, dateLine, embedUrl, formatName, money, percent, platformName, termsLine,
-  word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type ChannelWord, type RatePackage,
+  word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type ChannelWord, type HireRecord,
+  type RatePackage,
 } from '@/lib/channel';
+import { hireReviewBn, hireReviewEn } from '@/lib/hire-review';
+import { starLine, trustBn, trustEn } from '@/lib/market-trust';
 import { APP, localPath, type NetLocale } from '@/lib/network';
 
 import styles from './network.module.css';
@@ -50,6 +53,55 @@ export function StatsStrip({ stats, locale }: { stats: ChannelStat[]; locale: Ne
         </div>
       ))}
     </div>
+  );
+}
+
+/** H6: what the creator's finished hires say (bands and shares from 5, never a count below). */
+export function HireRecordLine({ record, locale }: { record?: HireRecord | null; locale: NetLocale }) {
+  if (!record) return null;
+  return (
+    <p>
+      {record.rating && record.reviews ? (
+        <span className={styles.badge}>
+          {word('rating', locale, { rating: record.rating, n: count(record.reviews, locale) })}
+        </span>
+      ) : null}
+      {record.finished_band ? (
+        <span className={styles.badge}>{word('hires', locale, { n: record.finished_band })}</span>
+      ) : null}
+      {record.on_time_bps !== undefined ? (
+        <span className={styles.badge}>{word('onTime', locale, { n: percent(record.on_time_bps, locale) })}</span>
+      ) : null}
+    </p>
+  );
+}
+
+function tagWord(tag: string, locale: NetLocale): string {
+  const key = `trust.tag.${tag}`;
+  const own = (locale === 'bn' ? hireReviewBn : hireReviewEn) as Record<string, string>;
+  const shared = (locale === 'bn' ? trustBn : trustEn) as Record<string, string>;
+  return own[key] ?? shared[key] ?? tag;
+}
+
+/** The Reviews tab: stars, tags and the month. No text, shop or job (those stay in the workspace). */
+export function ReviewsBlock({ record, locale }: { record?: HireRecord | null; locale: NetLocale }) {
+  if (!record?.recent?.length) return <p className={styles.muted}>{word('noReviews', locale)}</p>;
+  return (
+    <section className={styles.panel}>
+      {record.tags?.length ? (
+        <p>
+          <strong>{word('mostSaid', locale)}:</strong>{' '}
+          {record.tags.map((tag) => <span key={tag} className={styles.badge}>{tagWord(tag, locale)}</span>)}
+        </p>
+      ) : null}
+      {record.recent.map((review, index) => (
+        <p key={`${review.month}-${index}`}>
+          <span aria-label={`${review.stars}/5`}>{starLine(review.stars)}</span>{' '}
+          <span className={styles.muted}>{review.month}</span>{' '}
+          {review.tags.map((tag) => <span key={tag} className={styles.badge}>{tagWord(tag, locale)}</span>)}
+        </p>
+      ))}
+    </section>
   );
 }
 

@@ -19,13 +19,16 @@ from app.core.config import Settings
 from app.core.logging import get_logger
 from app.social.port import PlatformUnavailableError, QuotaExhaustedError
 
-__all__ = ["ALERT_SHARE_BPS", "PURPOSE_BUDGETS", "QuotaBucket", "usage"]
+__all__ = ["ALERT_SHARE_BPS", "PORTFOLIO_RESERVE_UNITS", "PURPOSE_BUDGETS", "QuotaBucket", "usage"]
 
 log = get_logger(__name__)
 
 #: Units per day by purpose (spec §1.4); the platform total is the settings value.
 PURPOSE_BUDGETS: dict[str, int] = {"snapshots": 3000, "portfolio": 2000}
 ALERT_SHARE_BPS = 7000
+#: Units of the portfolio share the nightly sync leaves for the day's interactive calls
+#: (a creator adding a channel or proving it): the sync stops before it reaches them.
+PORTFOLIO_RESERVE_UNITS = 500
 _KEY = "social:quota:{platform}:{purpose}:{day}"
 _ALERT_KEY = "social:quota:alert:{platform}:{purpose}:{day}"
 _TTL = 2 * 86_400
@@ -71,6 +74,16 @@ class QuotaBucket:
         if used * 10_000 >= self.budget(purpose) * ALERT_SHARE_BPS:
             await self._alert(purpose, used)
         return used
+
+    async def used(self, purpose: str) -> int:
+        """Units taken today for ``purpose`` (0 when the counter cannot be read)."""
+        key = _KEY.format(
+            platform=self.platform, purpose=_purpose(purpose), day=self.today.isoformat()
+        )
+        try:
+            return int(await get_cache().get(key) or 0)
+        except Exception:
+            return 0
 
     async def _total_used(self) -> int:
         total = 0

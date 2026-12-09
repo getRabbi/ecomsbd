@@ -1,15 +1,17 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 
 import { SwarmJoin } from '@/components/hire/Growth';
 import { FairRange } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
+import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine, type HireTerms } from '@/lib/channel';
 import { buildTerms, paisaToTaka, splitList, TERM_FIELDS } from '@/lib/hire';
+import { BRIEF_EVENTS } from '@/lib/hire-signals';
 import { myBidActions, type BidView, type MyBidAction, type OpportunityView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -31,6 +33,13 @@ export default function OpportunityPage({ params }: { params: Promise<{ id: stri
   const [aiOff, setAiOff] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const { track, flush } = useDiscoveryEvents(BRIEF_EVENTS);
+  const loaded = page.data !== null && page.data !== undefined;
+  useEffect(() => {
+    if (!loaded) return;
+    track({ type: 'open', campaign_id: id, surface: 'opportunities' });
+    flush();
+  }, [flush, id, loaded, track]);
 
   if (page.error) return <ErrorState error={page.error} onRetry={page.reload} />;
   if (!page.data) return <LoadingRows rows={4} columns={2} />;

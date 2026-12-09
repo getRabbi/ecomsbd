@@ -42,6 +42,7 @@ import 'hire_work_strings.dart';
 import 'overlay_strings.dart';
 import 'hire_growth_strings.dart';
 import 'hire_intel_strings.dart';
+import 'hire_review_strings.dart';
 import 'market_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
@@ -71,6 +72,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...overlayBn,
   ...hireGrowthBn,
   ...hireIntelBn,
+  ...hireReviewBn,
   ...growthBn,
   ...integrationsBn,
   ...sellerOpsBn,
@@ -134,6 +136,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...overlayEn,
   ...hireGrowthEn,
   ...hireIntelEn,
+  ...hireReviewEn,
   ...growthEn,
   ...integrationsEn,
   ...sellerOpsEn,
@@ -2320,6 +2323,9 @@ const Map<String, String> _secEn = <String, String>{
   'priv.profitSummary': 'Profit summary',
   'priv.creatorEarnings': 'My earnings',
   'priv.creatorDeals': 'My deals',
+  'priv.creatorHires': 'My hires and bids',
+  'priv.creatorChannels': 'My channels and rate card',
+  'priv.shopHires': 'Creator campaigns and hires',
   'priv.ready': 'Ready',
   'priv.recentExports': 'Recent exports',
   'priv.removedPermanently': 'Permanently removed',
@@ -3173,6 +3179,9 @@ const Map<String, String> _secBn = <String, String>{
   'priv.profitSummary': 'লাভের সারসংক্ষেপ',
   'priv.creatorEarnings': 'আমার আয়',
   'priv.creatorDeals': 'আমার ডিল',
+  'priv.creatorHires': 'আমার হায়ার ও বিড',
+  'priv.creatorChannels': 'আমার চ্যানেল ও রেট কার্ড',
+  'priv.shopHires': 'ক্রিয়েটর ক্যাম্পেইন ও হায়ার',
   'priv.ready': 'তৈরি',
   'priv.recentExports': 'আগের ডাউনলোড',
   'priv.removedPermanently': 'একেবারে মুছে ফেলা হবে',

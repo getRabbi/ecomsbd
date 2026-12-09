@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'hire_page.dart';
+import 'hire_seen.dart';
 
 /// V6 WP-H4 on the phone: badges, swarm join and slots, Spotlight, niche
 /// leaderboards and the result card (spec §5).
@@ -287,7 +288,13 @@ class _SpotlightRailState extends ConsumerState<SpotlightRail> {
             runSpacing: EcomsbdSpacing.xs,
             children: <Widget>[
               for (final c in _items)
-                Chip(label: Text('${c['display_name']} @${c['handle']}')),
+                HireSeen(
+                  surface: 'spotlight',
+                  id: c['handle'] as String,
+                  child: Chip(
+                    label: Text('${c['display_name']} @${c['handle']}'),
+                  ),
+                ),
             ],
           ),
         ],

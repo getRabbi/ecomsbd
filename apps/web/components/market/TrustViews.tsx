@@ -59,18 +59,19 @@ export function RatingLine({ rating, reviews }: { rating: string | null; reviews
 // ------------------------------------------------------------- review form ---
 
 export function ReviewForm({
-  side,
-  contractId,
+  tags,
+  path,
+  subject,
   onDone,
   onCancel,
 }: {
-  side: Side;
-  contractId: string;
+  tags: readonly string[];
+  path: string;
+  subject?: { contract_id: string };
   onDone: () => void;
   onCancel: () => void;
 }) {
   const { t } = useSession();
-  const tags = REVIEW_TAGS[side];
   const [stars, setStars] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState('');
@@ -83,8 +84,8 @@ export function ReviewForm({
     setBusy(true);
     setError(null);
     try {
-      await api.post('/market/reviews', {
-        contract_id: contractId,
+      await api.post(path, {
+        ...subject,
         stars,
         tags: picked,
         text: text.trim() || null,
@@ -126,7 +127,7 @@ export function ReviewForm({
               aria-pressed={picked.includes(tag)}
               className={picked.includes(tag) ? 'btn btn--sm btn--primary' : 'btn btn--sm'}
               disabled={!picked.includes(tag) && picked.length >= MAX_TAGS}
-              onClick={() => setPicked((current) => toggleTag(side, current, tag))}
+              onClick={() => setPicked((current) => toggleTag(tags, current, tag))}
             >
               {t(`trust.tag.${tag}` as StringKey)}
             </button>
@@ -188,8 +189,9 @@ export function PendingReviews({ side, onWritten }: { side: Side; onWritten: () 
               </div>
               {open === item.contract_id ? (
                 <ReviewForm
-                  side={side}
-                  contractId={item.contract_id}
+                  tags={REVIEW_TAGS[side]}
+                  path="/market/reviews"
+                  subject={{ contract_id: item.contract_id }}
                   onCancel={() => setOpen(null)}
                   onDone={() => {
                     setOpen(null);

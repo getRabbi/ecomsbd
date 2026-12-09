@@ -42,9 +42,11 @@ interface ExportJob {
   download_token?: string | null;
 }
 
-const EXPORT_KINDS = ['ORDERS', 'CUSTOMERS', 'PRODUCTS', 'PAYOUTS', 'RECONCILIATION', 'PROFIT_SUMMARY'] as const;
-/** V5 WP-M7.2: a creator workspace exports its own earnings and deals. */
-export const CREATOR_EXPORT_KINDS = ['CREATOR_EARNINGS', 'CREATOR_DEALS'] as const;
+const EXPORT_KINDS = [
+  'ORDERS', 'CUSTOMERS', 'PRODUCTS', 'PAYOUTS', 'RECONCILIATION', 'PROFIT_SUMMARY', 'HIRES',
+] as const;
+/** V5 WP-M7.2: a creator workspace exports its own earnings and deals; V6 its hires and channels. */
+export const CREATOR_EXPORT_KINDS = ['CREATOR_EARNINGS', 'CREATOR_DEALS', 'CREATOR_HIRES', 'CREATOR_CHANNELS'] as const;
 
 /** Account identity, sign-in security and active sessions. */
 export function AccountSecurity() {

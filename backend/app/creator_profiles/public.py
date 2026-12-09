@@ -18,6 +18,7 @@ from app.creator_profiles.models import MediaKit, PortfolioItem, RateCard, RateC
 from app.creator_profiles.stats import Reading, engagement_bps, median_views, price_from_paisa
 from app.creators.models import CreatorChannel, CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.hires.reviews import hire_record
 from app.hires.terms import FlatTerms, parse_terms
 from app.market.models import MarketPublicCreator
 from app.social.models import ChannelStatus, SocialChannel
@@ -42,6 +43,7 @@ EMPTY: dict[str, Any] = {
     "rate_from_paisa": None,
     "availability": None,
     "about": None,
+    "hire_record": None,
 }
 
 
@@ -206,6 +208,7 @@ async def channel_projection(db: AsyncSession, profile: CreatorProfile) -> dict[
             if kit is not None
             else None
         ),
+        "hire_record": await hire_record(db, tenant_id),
     }
 
 
@@ -230,6 +233,7 @@ def channel_card(row: MarketPublicCreator) -> dict[str, Any]:
         "availability": row.availability,
         "about": row.about,
         "media_kit": row.about is not None,
+        "hire_record": row.hire_record,
         "badges": list(row.badges or []),
     }
 

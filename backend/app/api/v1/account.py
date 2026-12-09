@@ -443,6 +443,7 @@ class DeletionRequestResponse(BaseModel):
     "/privacy", response_model=PrivacyStatusResponse, summary="What deletion would do"
 )
 async def privacy_status(principal: TenantPrincipal, db: DbSession) -> PrivacyStatusResponse:
+    from app.common.feature_flags import FeatureFlagService, FlagKey
     from app.privacy.market import ANONYMISED as MARKET_ANONYMISED
     from app.privacy.market import RETAINED as MARKET_RETAINED
     from app.tenants.models import TenantKind
@@ -472,6 +473,15 @@ async def privacy_status(principal: TenantPrincipal, db: DbSession) -> PrivacySt
         # V5 WP-M7.2: what happens to the marketplace side.
         anonymised += list(MARKET_ANONYMISED)
         retained += list(MARKET_RETAINED)
+    if await FeatureFlagService(db).is_enabled(
+        FlagKey.HIRE_ENABLED, tenant_id=principal.require_tenant()
+    ):
+        # V6 (spec §2.10.11): hires, social accounts, the channel profile.
+        from app.privacy.hires import ANONYMISED as HIRE_ANONYMISED
+        from app.privacy.hires import RETAINED as HIRE_RETAINED
+
+        anonymised += list(HIRE_ANONYMISED)
+        retained += list(HIRE_RETAINED)
     retained.append("The audit record of the deletion itself")
     return PrivacyStatusResponse(
         retention_note=RETENTION_NOTE,

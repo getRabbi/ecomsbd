@@ -45,10 +45,16 @@ String starLine(int stars) {
 }
 
 /// Toggle a tag, keeping at most [maxReviewTags]; another side's tag is ignored.
-List<String> toggleTag(String side, List<String> picked, String tag) {
-  if (!(reviewTags[side] ?? const <String>[]).contains(tag)) {
-    return List<String>.of(picked);
-  }
+List<String> toggleTag(String side, List<String> picked, String tag) =>
+    toggleTagOf(reviewTags[side] ?? const <String>[], picked, tag);
+
+/// The same for any list of tags (a V6 hire has its own).
+List<String> toggleTagOf(
+  List<String> allowed,
+  List<String> picked,
+  String tag,
+) {
+  if (!allowed.contains(tag)) return List<String>.of(picked);
   if (picked.contains(tag)) return <String>[...picked.where((t) => t != tag)];
   if (picked.length >= maxReviewTags) return List<String>.of(picked);
   return <String>[...picked, tag];

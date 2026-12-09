@@ -1,4 +1,4 @@
-"""Every V5 cron job in its own process: seconds, peak memory, rows written.
+"""Every V5 and V6 cron job in its own process: seconds, peak memory, rows written.
 
 ``python -m app.capacity.bench --database-url sqlite+aiosqlite:///bench.db --create-schema --seed``
 
@@ -10,8 +10,12 @@
 2. Each job then runs in a child process (``--child JOB``) so one job's memory
    never counts against the next. The child reports the process's working set
    before the job (imports), its peak, the seconds, the job's own report, and
-   rows written per V5 table. ``discovery_rollup`` first loads a day of events
+   rows written per V5 and V6 table. ``discovery_rollup`` first loads a day of events
    (60 × DAC, the backlog after a long outage) into its in-process buffer.
+3. V6 (WP-H6.5): one proven YouTube channel with ten portfolio videos per creator and
+   ``--live`` published hires due for a reading. The platform jobs talk to an in-process
+   stand-in for YouTube (:class:`BenchYouTube`), never the internet; the quota bucket is
+   the real one.
 
 Budgets (§1.7, §4.12): peak ≤ ``DISCOVERY_JOB_MAX_RSS_MB`` (200 MB), ≤ 15 min a
 run, and the nightly discovery jobs done between 02:00 and 05:00 BDT.
@@ -41,7 +45,7 @@ from urllib.parse import urlsplit
 
 __all__ = ["JOBS", "NIGHTLY", "check_budgets", "refuse_remote", "seed"]
 
-#: Every V5 cron in ``app/worker/main.py``, by name.
+#: Every V5 and V6 cron in ``app/worker/main.py``, by name.
 JOBS: dict[str, str] = {
     "market_projection_sync": "app.market.jobs:market_projection_sync",
     "market_retention_prune": "app.market.jobs:market_retention_prune",
@@ -64,13 +68,31 @@ JOBS: dict[str, str] = {
     "discovery_eval": "app.discovery.train:discovery_eval",
     "market_db_size_guard": "app.discovery.budget:market_db_size_guard",
     "market_digest": "app.discovery.notify:market_digest",
+    # V6 (WP-H6.5).
+    "hires_sla": "app.hires.jobs:hires_sla",
+    "hires_settle": "app.hires.jobs:hires_settle",
+    "campaign_digest": "app.hires.digest:campaign_digest",
+    "social_token_refresh": "app.social.connections:social_token_refresh",
+    "portfolio_sync": "app.creator_profiles.jobs:portfolio_sync",
+    "metrics_snapshot": "app.metrics.jobs:metrics_snapshot",
+    "metrics_integrity": "app.metrics.jobs:metrics_integrity",
+    "metrics_retention": "app.metrics.jobs:metrics_retention",
+    "creator_metric_models": "app.discovery.hire.viewmodels:creator_metric_models",
+    "price_benchmarks": "app.discovery.hire.prices:price_benchmarks",
+    "creator_growth_nightly": "app.creator_profiles.growth:creator_growth_nightly",
 }
+#: The V6 jobs that call a platform: the child installs :class:`BenchYouTube`.
+SOCIAL_JOBS = ("portfolio_sync", "metrics_snapshot")
 #: Run back to back from 02:00; must be done by 05:00 BDT (§4.12).
 NIGHTLY = (
     "discovery_stats_nightly",
     "discovery_neighbors_nightly",
     "discovery_train",
     "discovery_eval",
+    # V6 nightlies start at fixed times in the same window; counted back to back.
+    "creator_metric_models",
+    "price_benchmarks",
+    "creator_growth_nightly",
 )
 NIGHTLY_WINDOW_SECONDS = 3 * 3600
 MAX_JOB_SECONDS = 15 * 60
@@ -97,7 +119,18 @@ def _v5_tables() -> list[str]:
     import app.models  # noqa: F401 - registers every table
     from app.db.base import Base
 
-    prefixes = ("market_", "discovery_", "creator_")
+    prefixes = (
+        "market_",
+        "discovery_",
+        "creator_",
+        "hire",
+        "social_",
+        "metric_",
+        "portfolio_",
+        "rate_card",
+        "swarm_",
+        "price_benchmarks",
+    )
     names = [n for n in Base.metadata.tables if n.startswith(prefixes)]
     return sorted([*names, "outbox_events", "notifications"])
 
@@ -130,7 +163,165 @@ async def _insert(db: Any, table: Any, rows: list[dict[str, Any]]) -> None:
         await db.execute(sa.insert(table), rows[start : start + INSERT_CHUNK])
 
 
-async def seed(dac: int, days: int, *, rng_seed: int = 20261206) -> dict[str, int]:
+def _bench_youtube() -> Any:
+    """YouTube for the bench: every id it is asked about exists and has views."""
+    from app.core.clock import utc_now
+    from app.social.fakes import FakePlatform
+    from app.social.port import ChannelStats, ContentRef, StatsReading
+
+    class BenchYouTube(FakePlatform):
+        async def read_stats(
+            self, refs: list[ContentRef], *, purpose: str = "snapshots"
+        ) -> list[StatsReading]:
+            from app.core.config import get_settings
+            from app.social.quota import QuotaBucket
+
+            now, out = utc_now(), []
+            for start in range(0, len(refs), 50):
+                await QuotaBucket("youtube", get_settings()).take(1, purpose=purpose)
+                for ref in refs[start : start + 50]:
+                    views = 1000 + (hash(ref.content_id) % 50_000)
+                    out.append(
+                        StatsReading(
+                            ref=ref,
+                            read_at=now,
+                            available=True,
+                            views=views,
+                            likes=views // 30,
+                            comments=views // 300,
+                            channel_id=ref.channel_id,
+                            privacy="public",
+                        )
+                    )
+            return out
+
+        async def channel_profile(self, conn: Any, channel_id: str) -> ChannelStats:
+            from app.core.config import get_settings
+            from app.social.quota import QuotaBucket
+
+            await QuotaBucket("youtube", get_settings()).take(1, purpose="portfolio")
+            return ChannelStats(platform="youtube", channel_id=channel_id, followers=20_000)
+
+        async def recent_items(self, conn: Any, channel_id: str, limit: int) -> list[ContentRef]:
+            from app.core.config import get_settings
+            from app.social.quota import QuotaBucket
+
+            await QuotaBucket("youtube", get_settings()).take(1, purpose="portfolio")
+            return [
+                ContentRef("youtube", f"{channel_id[2:12]}v{n:02d}", "video", f"u{n}", channel_id)
+                for n in range(min(limit, 10))
+            ]
+
+    return BenchYouTube("youtube")
+
+
+async def seed_hires(
+    creators: Sequence[uuid.UUID], sellers: Sequence[uuid.UUID], live: int, rng: random.Random
+) -> list[tuple[Any, list[dict[str, Any]]]]:
+    """V6 rows: a proven channel and ten videos per creator, ``live`` hires being read."""
+    from app.creator_profiles.models import PortfolioItem
+    from app.hires.models import Hire, HireDeliverable
+    from app.social.models import SocialChannel
+
+    now = datetime.now(UTC)
+    channels, videos, hires, posts = [], [], [], []
+    for i, creator in enumerate(creators):
+        channel_row, channel_id = uuid.uuid4(), "UC" + uuid.uuid4().hex[:22]
+        channels.append(
+            {
+                "id": channel_row,
+                "tenant_id": creator,
+                "platform": "youtube",
+                "channel_id": channel_id,
+                "url": f"https://www.youtube.com/channel/{channel_id}",
+                "ownership_code": f"ECOMSBD-B{i:06d}",
+                "status": "VERIFIED",
+                "verified_level": "L1",
+                "followers": rng.randint(1_000, 400_000),
+                "stats_read_at": now - timedelta(days=rng.randint(1, 30)),
+            }
+        )
+        for n in range(10):
+            published = now - timedelta(days=8 + n * 6)
+            views = rng.randint(500, 80_000)
+            videos.append(
+                {
+                    "id": uuid.uuid4(),
+                    "tenant_id": creator,
+                    "channel_row_id": channel_row,
+                    "platform": "youtube",
+                    "content_id": f"{channel_id[2:12]}v{n:02d}",
+                    "kind": "VIDEO",
+                    "url": f"https://youtu.be/{channel_id[2:12]}v{n:02d}",
+                    "published_at": published,
+                    "views": views,
+                    "views_d7": views,
+                    "views_d7_at": published + timedelta(days=7),
+                    "source_level": "L1",
+                }
+            )
+    flat = {"model": "FLAT", "price_paisa": 200_000, "settle_days": 7}
+    for i in range(live):
+        creator = creators[i % len(creators)]
+        hire_id = uuid.uuid4()
+        parties = {"seller_tenant_id": sellers[i % len(sellers)], "creator_tenant_id": creator}
+        published = now - timedelta(days=rng.randint(0, 36), hours=rng.randint(0, 23))
+        hires.append(
+            {
+                "id": hire_id,
+                **parties,
+                "source": "CUSTOM",
+                "state": "MEASURING",
+                "title": f"Bench hire {i}",
+                "format": "DEDICATED_VIDEO",
+                "platform": "youtube",
+                "brief": {},
+                "terms": flat,
+                "pricing_model": "FLAT",
+                "funding_paisa": 200_000,
+                "seller_fee_bps": 500,
+                "seller_fee_paisa": 10_000,
+                "creator_fee_bps": 500,
+                "protection": "DIRECT_UNPROTECTED",
+                "respond_by": published,
+                "draft_due_at": published,
+                "started_at": published - timedelta(days=5),
+            }
+        )
+        video = f"bh{i:09d}"
+        posts.append(
+            {
+                "id": uuid.uuid4(),
+                **parties,
+                "hire_id": hire_id,
+                "format": "DEDICATED_VIDEO",
+                "platform": "youtube",
+                "state": "LIVE",
+                "draft_images": [],
+                "timestamps": [],
+                "evidence": [],
+                "published_url": f"https://youtu.be/{video}",
+                "content_ref": {
+                    "platform": "youtube",
+                    "content_id": video,
+                    "kind": "video",
+                    "url": f"https://youtu.be/{video}",
+                },
+                "published_at": published,
+                "live_check": "API",
+                "live_checked_at": published + timedelta(hours=1),
+                "next_reading_at": now - timedelta(minutes=rng.randint(1, 120)),
+            }
+        )
+    return [
+        (SocialChannel.__table__, channels),
+        (PortfolioItem.__table__, videos),
+        (Hire.__table__, hires),
+        (HireDeliverable.__table__, posts),
+    ]
+
+
+async def seed(dac: int, days: int, *, rng_seed: int = 20261206, live: int = 0) -> dict[str, int]:
     """Write the synthetic market. Returns rows written per table."""
     from app.capacity.projection import Activity
     from app.creators.models import CreatorProfile
@@ -327,6 +518,7 @@ async def seed(dac: int, days: int, *, rng_seed: int = 20261206) -> dict[str, in
         (DiscoveryItemDaily.__table__, counters),
         (DiscoverySample.__table__, samples),
         (DiscoveryInteraction.__table__, interactions),
+        *(await seed_hires(creators, sellers, live, rng) if live else []),
     ]
     async with system_session("capacity bench: synthetic market") as db:
         for table, rows in plan:
@@ -335,11 +527,15 @@ async def seed(dac: int, days: int, *, rng_seed: int = 20261206) -> dict[str, in
         # The digest and new-match jobs return early while their flag is off.
         from app.common.feature_flags import FeatureFlag, FlagKey
 
-        db.add(
-            FeatureFlag(
-                key=str(FlagKey.MARKET_DIGEST_ENABLED), enabled=True, rollout_percentage=100
-            )
-        )
+        on = [FlagKey.MARKET_DIGEST_ENABLED]
+        if live:
+            on += [
+                FlagKey.HIRE_ENABLED,
+                FlagKey.HIRE_CAMPAIGNS_ENABLED,
+                FlagKey.SOCIAL_YOUTUBE_ENABLED,
+            ]
+        for flag in on:
+            db.add(FeatureFlag(key=str(flag), enabled=True, rollout_percentage=100))
     return written
 
 
@@ -416,6 +612,10 @@ async def _child(name: str, dac: int) -> dict[str, Any]:
 
     tables = _v5_tables()
     _job(name)  # import before measuring the baseline
+    if name in SOCIAL_JOBS:
+        from app.social import registry
+
+        registry.override("youtube", _bench_youtube())
     prepared = await _prepare_rollup(dac) if name == "discovery_rollup" else 0
     before = await _counts(tables)
     baseline = rss_mb()
@@ -482,12 +682,13 @@ def render(results: Sequence[dict[str, Any]], verdict: dict[str, Any]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="V5 cron jobs: time, memory, rows")
+    parser = argparse.ArgumentParser(description="V5 and V6 cron jobs: time, memory, rows")
     parser.add_argument("--database-url", default=os.environ.get("DATABASE_URL", ""))
     parser.add_argument("--create-schema", action="store_true", help="SQLite: create the tables")
     parser.add_argument("--seed", action="store_true", help="write the synthetic market first")
     parser.add_argument("--dac", type=int, default=1000)
     parser.add_argument("--days", type=int, default=30)
+    parser.add_argument("--live", type=int, default=0, help="V6: published hires being read")
     parser.add_argument("--jobs", default=",".join(JOBS))
     parser.add_argument("--child", help=argparse.SUPPRESS)
     parser.add_argument("--out", help="write the JSON results here")
@@ -510,7 +711,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         asyncio.run(_create_schema(args.database_url))
     if args.seed:
         started = time.perf_counter()
-        written = asyncio.run(seed(args.dac, args.days))
+        written = asyncio.run(seed(args.dac, args.days, live=args.live))
         print(f"seeded in {time.perf_counter() - started:.0f} s: {written}", file=sys.stderr)
     results = []
     for name in [j.strip() for j in args.jobs.split(",") if j.strip()]:

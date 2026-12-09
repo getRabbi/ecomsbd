@@ -275,6 +275,9 @@ class ExportJob {
     'PROFIT_SUMMARY' => 'Profit summary',
     'CREATOR_EARNINGS' => 'My earnings',
     'CREATOR_DEALS' => 'My deals',
+    'CREATOR_HIRES' => 'My hires and bids',
+    'CREATOR_CHANNELS' => 'My channels and rate card',
+    'HIRES' => 'Creator campaigns and hires',
     _ => kind,
   };
 }
