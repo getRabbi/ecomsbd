@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
 
-import { HomePage } from './home';
-import { homeMetadata } from './metadata';
+import { siteMetadata } from '@/components/site/metadata';
+import { SiteHome } from '@/components/site/SiteHome';
 
-export const metadata: Metadata = homeMetadata('en');
+export const metadata: Metadata = siteMetadata('/', 'en');
 
 /**
  * The public homepage: ecomsbd.com/ (rewritten here) and the App Store
- * Marketing URL. Static: no session, no API calls.
+ * Marketing URL. WP-S1: server-rendered from the API's site config; the edge
+ * caches the HTML for a minute (next.config.ts).
  */
 export default function MarketingPage() {
-  return <HomePage locale="en" />;
+  return <SiteHome locale="en" />;
 }

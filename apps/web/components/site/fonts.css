@@ -1,0 +1,79 @@
+/*
+ * WP-S1: the public site's two faces, self-hosted (no third-party font host).
+ *
+ * Reddit Sans (the product typeface) and Noto Sans Bengali, the same files the
+ * Flutter app ships (apps/mobile_flutter/assets/fonts), subset to WOFF2 with
+ * fontTools (`pyftsubset --layout-features='*'`, so conjuncts still shape).
+ * `unicode-range` keeps an English page from downloading Bangla glyphs: the
+ * taka sign has its own tiny file for that reason.
+ *
+ * No `local()` fallback faces: measured on 2026-12-10, a size-adjusted
+ * `local()` fallback cost ~3 s of layout on a 4x-throttled phone profile (font
+ * matching runs on every text run), against CLS that is already 0 without it.
+ */
+
+@font-face {
+  font-family: 'Reddit Sans';
+  src: url('/fonts/reddit-sans-400.v1.woff2') format('woff2');
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Reddit Sans';
+  src: url('/fonts/reddit-sans-600.v1.woff2') format('woff2');
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Reddit Sans';
+  src: url('/fonts/reddit-sans-800.v1.woff2') format('woff2');
+  font-weight: 800 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Noto Sans Bengali';
+  src: url('/fonts/noto-sans-bengali-400.v1.woff2') format('woff2');
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0964-0965, U+0980-09F2, U+09F4-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Noto Sans Bengali';
+  src: url('/fonts/noto-sans-bengali-700.v1.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0964-0965, U+0980-09F2, U+09F4-09FF, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Noto Sans Bengali';
+  src: url('/fonts/taka-400.v1.woff2') format('woff2');
+  font-weight: 300 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+09F3;
+}
+
+@font-face {
+  font-family: 'Noto Sans Bengali';
+  src: url('/fonts/taka-700.v1.woff2') format('woff2');
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+09F3;
+}

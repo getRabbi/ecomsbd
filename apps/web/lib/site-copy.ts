@@ -1,0 +1,728 @@
+/**
+ * WP-S1: every word on the public site, Bangla first, English beside it.
+ *
+ * Paired like the legal pages, so the two languages cannot drift apart (a test
+ * compares their shapes). Each line is a public claim: it describes how the
+ * product works, and the page decides from the site config whether the
+ * feature it belongs to is live, "Coming soon" or hidden. Nothing here counts
+ * users, quotes a customer or names a partner.
+ */
+
+export type SiteLocale = 'en' | 'bn';
+
+const bn = {
+  meta: {
+    title: 'ecomsbd — ফেসবুক সেলার আর ক্রিয়েটরদের নেটওয়ার্ক',
+    description:
+      'ক্রিয়েটরদের দিয়ে পণ্য বিক্রি করান, কমিশন দিন শুধু ডেলিভারি হওয়া অর্ডারে। অর্ডার, কুরিয়ার আর COD-এর হিসাব এক জায়গায়।',
+    ogAlt: 'ecomsbd — সেলার আর ক্রিয়েটরদের নেটওয়ার্ক',
+  },
+  common: {
+    preview: 'প্রিভিউ · নমুনা তথ্য',
+    previewShop: 'প্রিভিউ · নমুনা দোকান',
+    live: 'চালু',
+    soon: 'শীঘ্রই আসছে',
+    skip: 'মূল অংশে যান',
+  },
+  nav: {
+    label: 'প্রধান মেনু',
+    sellers: 'সেলারদের জন্য',
+    creators: 'ক্রিয়েটরদের জন্য',
+    deals: 'ডিল',
+    explore: 'ক্রিয়েটর খুঁজুন',
+    fees: 'ফি',
+    howItWorks: 'কীভাবে কাজ করে',
+    login: 'লগ ইন',
+    getStarted: 'শুরু করুন',
+    menu: 'মেনু',
+    imSeller: 'আমি সেলার',
+    imSellerHint: 'শপ চালাই, ক্রিয়েটরদের দিয়ে বিক্রি করাতে চাই',
+    imCreator: 'আমি ক্রিয়েটর',
+    imCreatorHint: 'কনটেন্ট বানাই, ডিল থেকে আয় করতে চাই',
+    switchTo: 'English',
+    switchToLabel: 'Read this page in English',
+  },
+  hero: {
+    eyebrow: 'ফেসবুক সেলার আর ক্রিয়েটরদের নেটওয়ার্ক',
+    title: ['পেজের পণ্য।', 'ক্রিয়েটরের ভিডিও।', 'ডেলিভারি হলে কমিশন।'],
+    lead: 'ecomsbd-তে সেলাররা ক্রিয়েটরদের দিয়ে পণ্য বিক্রি করান, আর অর্ডার, কুরিয়ার ও COD-এর হিসাব থাকে এক জায়গায়। ক্রিয়েটররা ডিল বেছে নেন, নিজের লিংক শেয়ার করেন, আর ডেলিভারি হওয়া প্রতিটি অর্ডারে আয় করেন।',
+    seller: {
+      label: 'সেলার',
+      value: 'ক্রিয়েটর খুঁজুন, ডিল দিন, অর্ডার আর কুরিয়ার এক জায়গা থেকে চালান।',
+      cta: 'সেলার হিসেবে শুরু করুন',
+      note: 'ফ্রি প্ল্যানে শুরু',
+    },
+    creator: {
+      label: 'ক্রিয়েটর',
+      value: 'ডিল বেছে নিন, নিজের লিংক শেয়ার করুন, ডেলিভারি হওয়া অর্ডারে কমিশন পান।',
+      cta: 'ক্রিয়েটর হিসেবে শুরু করুন',
+      ctaEarly: 'আর্লি অ্যাক্সেস চান',
+      note: 'ক্রিয়েটরদের জন্য কমিশন ডিলে কোনো ফি নেই',
+      noteEarly: 'ক্রিয়েটর সাইন-আপ ধাপে ধাপে খুলছে',
+    },
+    counts: { deals: '{n}টি লাইভ ডিল', creators: '{n} জন ক্রিয়েটর' },
+    flow: {
+      label: 'একটা অর্ডারের পথ',
+      steps: ['ডিল', 'শেয়ার', 'অর্ডার', 'ডেলিভারি', 'কমিশন'],
+      product: 'সুতির থ্রি-পিস',
+      shop: 'তাঁতঘর',
+      perDelivered: 'প্রতি ডেলিভারিতে',
+      shared: 'লিংক শেয়ার করেছেন',
+      order: 'নতুন অর্ডার',
+      district: 'মিরপুর, ঢাকা',
+      code: 'কোড',
+      delivered: 'ডেলিভারড',
+      commission: 'কমিশন',
+      payable: 'রিটার্নের সময় পার হলে পেমেন্টযোগ্য',
+    },
+  },
+  how: {
+    eyebrow: 'কীভাবে কাজ করে',
+    title: 'তিন ধাপে শুরু',
+    tabs: { seller: 'সেলার', creator: 'ক্রিয়েটর' },
+    seller: [
+      {
+        title: 'শপ আর কুরিয়ার যুক্ত করুন',
+        body: 'পেজের ইনবক্সের মেসেজ থেকে অর্ডার তুলুন, Steadfast, Pathao বা RedX-এ বুকিং দিন।',
+      },
+      {
+        title: 'ডিল বা ক্যাম্পেইন দিন',
+        body: 'প্রতিটি ডেলিভারড অর্ডারে কত কমিশন, ঠিক করুন। অথবা বাজেটসহ একটা ব্রিফ দিন।',
+      },
+      {
+        title: 'ক্রিয়েটর বিক্রি করবেন, আপনি পাঠাবেন',
+        body: 'অর্ডার আসে ক্রিয়েটরের কোডসহ। ডেলিভারি না হলে কমিশন নেই।',
+      },
+    ],
+    creator: [
+      {
+        title: 'প্রোফাইল আর চ্যানেল যুক্ত করুন',
+        body: 'YouTube, Facebook, Instagram বা TikTok চ্যানেল যোগ করুন, নিজের রেট কার্ড বানান।',
+      },
+      {
+        title: 'ডিল নিন বা ক্যাম্পেইনে বিড করুন',
+        body: 'কোন পণ্যে কত কমিশন, নেওয়ার আগেই দেখে নিন।',
+      },
+      {
+        title: 'শেয়ার করুন, আয় করুন',
+        body: 'আপনার লিংক বা কোড থেকে আসা প্রতিটি ডেলিভারড অর্ডার আপনার আয়ে যোগ হয়।',
+      },
+    ],
+    payDirect: 'সেলার সাপ্তাহিক স্টেটমেন্ট ধরে bKash, Nagad বা ব্যাংকে পেমেন্ট করেন।',
+    payEscrow: 'পেমেন্ট আসে আমাদের পেমেন্ট পার্টনারের মাধ্যমে।',
+    more: 'বিস্তারিত দেখুন',
+  },
+  modes: {
+    eyebrow: 'একসাথে কাজের ধরন',
+    title: 'চারভাবে একসাথে কাজ',
+    lead: 'বিক্রির উপর কমিশন, নাকি নির্দিষ্ট কাজের জন্য পেমেন্ট — যেটা আপনার পণ্যের জন্য ঠিক।',
+    payLabel: 'পেমেন্ট',
+    items: {
+      commission: {
+        name: 'কমিশন ডিল',
+        body: 'প্রতিটি ডেলিভারড অর্ডারে নির্দিষ্ট টাকা বা শতাংশ। যত ক্রিয়েটর চান, ডিলটা নিতে পারেন।',
+        pay: 'ডেলিভারির পর, প্রতি অর্ডারে',
+      },
+      campaign: {
+        name: 'ক্যাম্পেইন ও বিড',
+        body: 'ব্রিফ আর বাজেট দিন। ক্রিয়েটররা সিল করা বিড পাঠান, আপনি শর্টলিস্ট করে হায়ার করেন।',
+        pay: 'যে দামে হায়ার, সেই দামে',
+      },
+      direct: {
+        name: 'সরাসরি হায়ার',
+        body: 'ক্রিয়েটরের রেট কার্ড থেকে প্যাকেজ বেছে এক ধাপেই হায়ার করুন।',
+        pay: 'প্যাকেজের দামে',
+      },
+      swarm: {
+        name: 'সোয়ার্ম',
+        body: 'এক দামে একসাথে অনেক ছোট ক্রিয়েটর — নতুন পণ্য লঞ্চের জন্য।',
+        pay: 'প্রতি স্লটে এক দাম',
+      },
+    },
+    bids: {
+      creator: 'ক্রিয়েটর',
+      platform: 'প্ল্যাটফর্ম',
+      views: 'মিডিয়ান ভিউ',
+      bid: 'বিড',
+      sealed: 'অন্য ক্রিয়েটররা দেখেন না',
+    },
+    hire: ['হায়ার', 'স্ক্রিপ্ট অনুমোদন', 'পোস্ট', 'পোস্ট যাচাই', 'সেটেল'],
+    swarm: { filled: '{n}টি স্লটের {m}টি পূর্ণ', perSlot: 'প্রতি স্লট' },
+  },
+  placements: {
+    eyebrow: 'স্পনসরড কনটেন্ট',
+    title: 'ভিডিওর ঠিক কোথায় আপনার ব্র্যান্ড',
+    lead: 'হায়ারের আগেই প্লেসমেন্ট, সময় আর দামের ধরন ঠিক করুন। চুক্তিতে যা লেখা, পোস্ট সেটার সাথেই মেলানো হয়।',
+    tabsLabel: 'প্লেসমেন্ট',
+    items: {
+      midroll: { name: 'মিড-রোল সেগমেন্ট', body: 'ভিডিওর মাঝখানে আপনার পণ্যের জন্য আলাদা একটা অংশ।' },
+      lowerThird: { name: 'লোয়ার-থার্ড', body: 'নিচের দিকে আপনার নাম, অফার আর কোডসহ একটা ব্যানার।' },
+      corner: { name: 'কর্নার ব্যাজ', body: 'কোণে ছোট লোগো আর QR — পুরো ভিডিও জুড়ে বা নির্দিষ্ট সময়ে।' },
+      topBanner: { name: 'টপ ব্যানার', body: 'উপরের দিকে সরু একটা অফার লাইন।' },
+      endCard: { name: 'এন্ড কার্ড', body: 'ভিডিওর শেষে পণ্য, দাম আর অর্ডারের লিংক।' },
+      short: { name: 'শর্ট / রিল', body: 'খাড়া ছোট ভিডিও, ক্যাপশনে কোড আর লিংক।' },
+    },
+    frame: {
+      title: 'এক বাজেটে পাঁচটা ঈদ লুক',
+      channel: 'মিতু স্টাইলস',
+      sponsored: 'স্পনসরড',
+      offer: '১০% ছাড় · কোড MITU10',
+      segment: 'স্পনসরড অংশ',
+      order: 'অর্ডার করুন',
+      caption: 'থ্রি-পিসটা কোথায় পাবেন? কোড MITU10 — লিংক নিচে',
+    },
+    pricingTitle: 'দামের ধরন',
+    pricing: {
+      flat: { name: 'ফ্ল্যাট ফি', body: 'একটা কাজের জন্য একটা দাম।' },
+      cpm: { name: 'প্রতি ১,০০০ যাচাইকৃত ভিউ', body: 'ভিউ পড়া হয় প্ল্যাটফর্মের API থেকে, সর্বোচ্চ সীমাসহ।' },
+      cpc: { name: 'প্রতি ক্লিক', body: 'ecomsbd লিংকে আসল ক্লিক, বট বাদ দিয়ে।' },
+      delivered: { name: 'ডেলিভারড অর্ডারে', body: 'কোড বা লিংক থেকে আসা ডেলিভারড অর্ডারে কমিশন।' },
+    },
+  },
+  trust: {
+    eyebrow: 'দুই পক্ষের সুরক্ষা',
+    title: 'যে নিয়মগুলো আজ চালু',
+    items: {
+      delivered: {
+        title: 'শুধু ডেলিভারিতে কমিশন',
+        body: 'কুরিয়ার ডেলিভারড না দেখালে কমিশন গোনা হয় না। রিটার্ন বা বাতিল হলে কমিশনও বাতিল।',
+      },
+      customers: {
+        title: 'কাস্টমারের তথ্য শুধু আপনার',
+        body: 'ক্রিয়েটর দেখেন অর্ডারের নম্বর, জেলা আর স্ট্যাটাস। কাস্টমারের নাম, ফোন বা ঠিকানা কখনো না।',
+      },
+      verified: {
+        title: 'যাচাইকৃত ভিউ: {platforms}',
+        body: 'ভিউ নেওয়া হয় প্ল্যাটফর্মের API থেকে, স্ক্রিনশট থেকে নয়।',
+      },
+      hold: {
+        title: 'পেমেন্টের আগে হোল্ড',
+        body: 'রিটার্নের সময় পার না হওয়া পর্যন্ত টাকা পেমেন্টযোগ্য হয় না।',
+      },
+      disputes: {
+        title: 'বিরোধ নিষ্পত্তি',
+        body: 'যেকোনো পক্ষ বিরোধ খুলতে পারেন; সাপোর্ট দুই পক্ষের প্রমাণ দেখে সিদ্ধান্ত দেয়।',
+      },
+      masked: {
+        title: 'ডিলের আগে নম্বর গোপন',
+        body: 'ডিল শুরুর আগে মেসেজে ফোন, bKash/Nagad নম্বর আর লিংক লুকানো থাকে।',
+      },
+      sealed: {
+        title: 'সিল করা বিড',
+        body: 'একজন ক্রিয়েটর অন্যদের বিড দেখতে পান না।',
+      },
+      escrow: {
+        title: 'পেমেন্ট সুরক্ষা',
+        body: 'কাজ যাচাই না হওয়া পর্যন্ত টাকা আমাদের পেমেন্ট পার্টনারের কাছে থাকে।',
+      },
+    },
+  },
+  live: {
+    dealsTitle: 'এখন চলছে এমন ডিল',
+    dealsAll: 'সব ডিল',
+    creatorsTitle: 'উঠতি ক্রিয়েটর',
+    creatorsAll: 'ক্রিয়েটর খুঁজুন',
+    perDelivered: 'প্রতি ডেলিভারিতে',
+    by: '{seller}',
+    from: '{amount} থেকে',
+    level: 'লেভেল {n}',
+    views: 'মিডিয়ান ভিউ',
+  },
+  business: {
+    eyebrow: 'সেলারদের জন্য',
+    title: 'ক্রিয়েটর আর পুরো ব্যবসা, এক জায়গায়',
+    lead: 'শুধু নেটওয়ার্ক দিয়ে শুরু করুন। যখন চান, পুরো বিজনেস ড্যাশবোর্ড চালু করুন — ফ্রি, আর যেকোনো সময় আবার বন্ধ করা যায়।',
+    network: {
+      title: 'নেটওয়ার্ক',
+      items: [
+        'ক্রিয়েটর খোঁজা আর তুলনা',
+        'কমিশন ডিল আর ক্যাম্পেইন',
+        'হায়ার, ডেলিভারেবল আর পেমেন্ট',
+        'অর্ডার আর কুরিয়ার — কমিশনের হিসাবের জন্য',
+      ],
+    },
+    dashboard: {
+      title: 'বিজনেস ড্যাশবোর্ড',
+      items: [
+        'প্রতিটি অর্ডারের লাভ',
+        'COD রিকনসিলিয়েশন',
+        'ইনভেন্টরি আর কেনাকাটা',
+        'অটোমেশন',
+        'SMS ক্যাম্পেইন',
+        'ইনবক্সের মেসেজ থেকে অর্ডার',
+      ],
+    },
+    switcher: { network: 'নেটওয়ার্ক', business: 'বিজনেস' },
+    turnOn: 'চালু করুন',
+    turnOnNote: 'ফ্রি · যেকোনো সময় বন্ধ করা যায়',
+    cta: 'সেলার হিসেবে শুরু করুন',
+    screen: {
+      today: 'আজকের অর্ডার',
+      toShip: 'পাঠানো বাকি',
+      codDue: 'কুরিয়ারের কাছে COD',
+      profit: 'এই মাসের লাভ',
+      orders: 'অর্ডার',
+      order: 'অর্ডার',
+      amount: 'COD',
+      courier: 'কুরিয়ার',
+      status: 'স্ট্যাটাস',
+      statuses: ['কনফার্মড', 'পথে', 'ডেলিভারড', 'ডেলিভারড'],
+      reconcile: 'রিকনসিলিয়েশন',
+      matched: 'Steadfast পেমেন্ট মিলেছে',
+      mismatch: '২টি পার্সেলের অঙ্কে গরমিল',
+    },
+  },
+  fees: {
+    eyebrow: 'ফি',
+    title: 'কত দেবেন, আগেই জানুন',
+    lead: 'ফ্রিতে শুরু করুন। প্ল্যান নিলে ফি কমে, সীমা বাড়ে।',
+    plan: 'প্ল্যান',
+    monthly: 'মাসিক',
+    perMonth: '/মাস',
+    free: 'ফ্রি',
+    dealFee: 'কমিশন ডিলে প্ল্যাটফর্ম ফি',
+    dealFeeNote: 'কমিশনের উপর, সেলার দেন',
+    hireFee: 'হায়ারে সেলারের ফি',
+    hireFeeNote: 'হায়ারের অঙ্কের উপর',
+    orders: 'মাসে অর্ডার',
+    couriers: 'কুরিয়ার অ্যাকাউন্ট',
+    sms: 'মাসে SMS',
+    team: 'টিম মেম্বার',
+    unlimited: 'আনলিমিটেড',
+    creators: 'ক্রিয়েটরদের জন্য: কমিশন ডিলে কোনো ফি নেই।',
+    creatorsHire: 'হায়ারে ক্রিয়েটরের ফি {fee}।',
+    save: 'প্ল্যানে ফি কম: Starter-এ কমিশন ডিলের ফি {from} থেকে নেমে {to}।',
+    promo: 'লঞ্চ অফার: {until} পর্যন্ত কমিশন ডিলের ফি {fee}।',
+    all: 'সব ফি দেখুন',
+  },
+  faq: {
+    eyebrow: 'প্রশ্নোত্তর',
+    title: 'যা সবাই জানতে চান',
+    what: {
+      q: 'ecomsbd কী?',
+      a: 'ফেসবুক পেজে যারা বিক্রি করেন তাদের জন্য একটা প্ল্যাটফর্ম: অর্ডার, কুরিয়ার, COD আর লাভের হিসাব এক জায়গায়; সাথে একটা নেটওয়ার্ক, যেখানে ক্রিয়েটররা আপনার পণ্য বিক্রি করেন।',
+    },
+    pay: {
+      q: 'কমিশন কখন, কীভাবে দিতে হয়?',
+      direct:
+        'শুধু ডেলিভারড অর্ডারের কমিশন। রিটার্নের সময় পার হলে কমিশন সাপ্তাহিক স্টেটমেন্টে ওঠে; আপনি ক্রিয়েটরকে bKash, Nagad বা ব্যাংকে পাঠিয়ে “পেইড” দেন। প্ল্যাটফর্ম ফি মাসে একবার বিল হয়।',
+      escrow:
+        'শুধু ডেলিভারড অর্ডারের কমিশন। আপনি আগে ওয়ালেটে টাকা রাখেন; রিটার্নের সময় পার হলে কমিশন ক্রিয়েটরের কাছে যায়, ফি কেটে।',
+    },
+    returns: {
+      q: 'অর্ডার রিটার্ন হলে কী হয়?',
+      a: 'পেমেন্টের আগে রিটার্ন বা বাতিল হলে কমিশন বাতিল। পেমেন্টের পরে হলে পরের হিসাবে সমন্বয় হয়।',
+    },
+    couriers: {
+      q: 'কোন কোন কুরিয়ার চলে?',
+      a: '{couriers} — অ্যাপ থেকেই বুকিং আর ট্র্যাকিং।',
+    },
+    customers: {
+      q: 'ক্রিয়েটর কি আমার কাস্টমারের তথ্য দেখেন?',
+      a: 'না। ক্রিয়েটর দেখেন অর্ডারের নম্বর, জেলা, পণ্য আর স্ট্যাটাস। কাস্টমারের নাম, ফোন বা ঠিকানা কখনো না।',
+    },
+    plan: {
+      q: 'শুরু করতে কি প্ল্যান কিনতে হবে?',
+      a: 'না, ফ্রি প্ল্যানে শুরু করা যায়। বেশি অর্ডার, বেশি কুরিয়ার অ্যাকাউন্ট আর কম ফি চাইলে প্ল্যান নিন; bKash বা Nagad-এ পেমেন্ট করা যায়।',
+    },
+    join: {
+      q: 'ক্রিয়েটর হিসেবে কীভাবে যোগ দেব?',
+      open: 'সাইন আপ করে “ক্রিয়েটর” বেছে নিন, চ্যানেল যোগ করুন, তারপর ডিল নিন।',
+      closed: 'ক্রিয়েটর সাইন-আপ এখন ধাপে ধাপে খুলছে। সাইন আপ করে আর্লি অ্যাক্সেস চান; জায়গা খুললে আমরা জানাব।',
+    },
+    views: {
+      q: 'ভিউ কীভাবে যাচাই হয়?',
+      a: '{platforms}-এ ভিউ সরাসরি প্ল্যাটফর্মের API থেকে, নির্দিষ্ট দিনে পড়া হয়। স্ক্রিনশট লাগে না।',
+    },
+  },
+  footer: {
+    tagline: 'বাংলাদেশের ফেসবুক সেলার আর ক্রিয়েটরদের জন্য।',
+    product: 'প্রোডাক্ট',
+    help: 'সহায়তা',
+    legal: 'আইনি',
+    support: 'সাপোর্ট',
+    android: 'Android অ্যাপ',
+    terms: 'শর্তাবলি',
+    privacy: 'প্রাইভেসি পলিসি',
+    deletion: 'অ্যাকাউন্ট মুছে ফেলা',
+    rights: 'সর্বস্বত্ব সংরক্ষিত।',
+    noTrackers: 'এই সাইটে কোনো থার্ড-পার্টি ট্র্যাকার নেই।',
+  },
+};
+
+export type SiteCopy = typeof bn;
+
+const en: SiteCopy = {
+  meta: {
+    title: 'ecomsbd — the network for Facebook sellers and creators',
+    description:
+      'Get creators to sell your products and pay commission only on delivered orders. Orders, courier and COD in one place.',
+    ogAlt: 'ecomsbd — the network for sellers and creators',
+  },
+  common: {
+    preview: 'Preview · sample data',
+    previewShop: 'Preview · sample shop',
+    live: 'Live',
+    soon: 'Coming soon',
+    skip: 'Skip to content',
+  },
+  nav: {
+    label: 'Main',
+    sellers: 'For sellers',
+    creators: 'For creators',
+    deals: 'Deals',
+    explore: 'Explore',
+    fees: 'Fees',
+    howItWorks: 'How it works',
+    login: 'Log in',
+    getStarted: 'Get started',
+    menu: 'Menu',
+    imSeller: "I'm a seller",
+    imSellerHint: 'I run a shop and want creators to sell for me',
+    imCreator: "I'm a creator",
+    imCreatorHint: 'I make content and want to earn from deals',
+    switchTo: 'বাংলা',
+    switchToLabel: 'এই পাতা বাংলায় পড়ুন',
+  },
+  hero: {
+    eyebrow: 'The network for Facebook sellers and creators',
+    title: ["Your Page's products.", "A creator's video.", 'Commission on delivery.'],
+    lead: 'On ecomsbd, sellers get creators to sell their products, with orders, courier and COD kept in one place. Creators pick deals, share their own link, and earn on every delivered order.',
+    seller: {
+      label: 'Seller',
+      value: 'Find creators, post deals, and run orders and courier from one place.',
+      cta: 'Start as a seller',
+      note: 'Start on the Free plan',
+    },
+    creator: {
+      label: 'Creator',
+      value: 'Pick deals, share your own link, and earn commission on delivered orders.',
+      cta: 'Start as a creator',
+      ctaEarly: 'Request early access',
+      note: 'No fee for creators on commission deals',
+      noteEarly: 'Creator sign-up is opening in stages',
+    },
+    counts: { deals: '{n} live deals', creators: '{n} creators' },
+    flow: {
+      label: 'One order, start to finish',
+      steps: ['Deal', 'Share', 'Order', 'Delivered', 'Commission'],
+      product: 'Cotton three-piece',
+      shop: 'Taant Ghor',
+      perDelivered: 'per delivered order',
+      shared: 'shared the link',
+      order: 'New order',
+      district: 'Mirpur, Dhaka',
+      code: 'Code',
+      delivered: 'Delivered',
+      commission: 'Commission',
+      payable: 'payable once the return window passes',
+    },
+  },
+  how: {
+    eyebrow: 'How it works',
+    title: 'Three steps to start',
+    tabs: { seller: 'Seller', creator: 'Creator' },
+    seller: [
+      {
+        title: 'Set up your shop and courier',
+        body: 'Take orders from your Page inbox messages and book them with Steadfast, Pathao or RedX.',
+      },
+      {
+        title: 'Post a deal or a campaign',
+        body: 'Set the commission for each delivered order, or post a brief with a budget.',
+      },
+      {
+        title: 'Creators sell, you ship',
+        body: "Orders arrive with the creator's code. No delivery, no commission.",
+      },
+    ],
+    creator: [
+      {
+        title: 'Set up your profile and channels',
+        body: 'Add your YouTube, Facebook, Instagram or TikTok channels and build your rate card.',
+      },
+      {
+        title: 'Take a deal or bid on a campaign',
+        body: 'See the commission on every product before you take it.',
+      },
+      {
+        title: 'Share and earn',
+        body: 'Every delivered order from your link or code adds to your earnings.',
+      },
+    ],
+    payDirect: 'Sellers pay on a weekly statement by bKash, Nagad or bank.',
+    payEscrow: 'Payouts come through our payment partner.',
+    more: 'See the details',
+  },
+  modes: {
+    eyebrow: 'Ways to work together',
+    title: 'Four ways to work together',
+    lead: 'Pay on sales, or pay for a piece of work — whichever suits the product.',
+    payLabel: 'Payment',
+    items: {
+      commission: {
+        name: 'Commission deal',
+        body: 'A fixed amount or a percentage on each delivered order. Any number of creators can take the deal.',
+        pay: 'After delivery, per order',
+      },
+      campaign: {
+        name: 'Campaign & bids',
+        body: 'Post a brief and a budget. Creators send sealed bids; you shortlist and hire.',
+        pay: 'The price you hire at',
+      },
+      direct: {
+        name: 'Direct hire',
+        body: "Choose a package from a creator's rate card and hire in one step.",
+        pay: "The package's price",
+      },
+      swarm: {
+        name: 'Swarm',
+        body: 'One fixed price, many smaller creators at once — built for launches.',
+        pay: 'One price per slot',
+      },
+    },
+    bids: {
+      creator: 'Creator',
+      platform: 'Platform',
+      views: 'Median views',
+      bid: 'Bid',
+      sealed: 'Other creators never see these',
+    },
+    hire: ['Hired', 'Script approved', 'Published', 'Post checked', 'Settled'],
+    swarm: { filled: '{m} of {n} slots filled', perSlot: 'per slot' },
+  },
+  placements: {
+    eyebrow: 'Sponsored content',
+    title: 'Exactly where your brand sits in the video',
+    lead: 'Agree the placement, timing and pricing before you hire. The post is checked against what the agreement says.',
+    tabsLabel: 'Placements',
+    items: {
+      midroll: { name: 'Mid-roll segment', body: 'A dedicated segment about your product inside the video.' },
+      lowerThird: { name: 'Lower-third', body: 'A strip across the bottom with your name, offer and code.' },
+      corner: { name: 'Corner badge', body: 'A small logo and QR in the corner — for the whole video or a set time.' },
+      topBanner: { name: 'Top banner', body: 'A slim offer line across the top.' },
+      endCard: { name: 'End card', body: 'Your product, price and order link at the end.' },
+      short: { name: 'Short / Reel', body: 'A vertical short video, with the code and link in the caption.' },
+    },
+    frame: {
+      title: 'Five Eid looks on one budget',
+      channel: 'Mitu Styles',
+      sponsored: 'Sponsored',
+      offer: '10% off · code MITU10',
+      segment: 'Sponsored segment',
+      order: 'Order now',
+      caption: 'Where to get the three-piece? Code MITU10 — link below',
+    },
+    pricingTitle: 'Pricing models',
+    pricing: {
+      flat: { name: 'Flat fee', body: 'One price for the piece of work.' },
+      cpm: { name: 'Per 1,000 verified views', body: "Views read from the platform's API, with a cap." },
+      cpc: { name: 'Per click', body: 'Real clicks on the ecomsbd link, bots excluded.' },
+      delivered: { name: 'On delivered orders', body: 'Commission on delivered orders from the code or link.' },
+    },
+  },
+  trust: {
+    eyebrow: 'Protection for both sides',
+    title: 'The rules that are live today',
+    items: {
+      delivered: {
+        title: 'Commission on delivery only',
+        body: 'Commission counts only when the courier marks the parcel delivered. Returns and cancellations void it.',
+      },
+      customers: {
+        title: 'Your customers stay yours',
+        body: "Creators see the order number, district and status — never the customer's name, phone or address.",
+      },
+      verified: {
+        title: 'Verified views on {platforms}',
+        body: "Views come from the platform's API, not from screenshots.",
+      },
+      hold: {
+        title: 'A hold before payout',
+        body: 'Money becomes payable only after the return window has passed.',
+      },
+      disputes: {
+        title: 'Disputes',
+        body: "Either side can open a dispute; support looks at both sides' evidence and decides.",
+      },
+      masked: {
+        title: 'Contacts hidden before a deal',
+        body: 'Before a deal starts, phone and bKash/Nagad numbers and links in messages stay hidden.',
+      },
+      sealed: {
+        title: 'Sealed bids',
+        body: "No creator can see another creator's bid.",
+      },
+      escrow: {
+        title: 'Payment protection',
+        body: 'Money stays with our payment partner until the work is checked.',
+      },
+    },
+  },
+  live: {
+    dealsTitle: 'Live deals right now',
+    dealsAll: 'All deals',
+    creatorsTitle: 'Rising creators',
+    creatorsAll: 'Explore creators',
+    perDelivered: 'per delivered order',
+    by: '{seller}',
+    from: 'from {amount}',
+    level: 'Level {n}',
+    views: 'Median views',
+  },
+  business: {
+    eyebrow: 'For sellers',
+    title: 'Your creators and your whole business, in one place',
+    lead: 'Start with the Network alone. Turn on the full business dashboard whenever you want — free, and you can switch it off again.',
+    network: {
+      title: 'Network',
+      items: [
+        'Find and compare creators',
+        'Commission deals and campaigns',
+        'Hires, deliverables and payments',
+        'Orders and courier — commission is counted from them',
+      ],
+    },
+    dashboard: {
+      title: 'Business dashboard',
+      items: [
+        'Profit on every order',
+        'COD reconciliation',
+        'Inventory and purchasing',
+        'Automation',
+        'SMS campaigns',
+        'Orders from inbox messages',
+      ],
+    },
+    switcher: { network: 'Network', business: 'Business' },
+    turnOn: 'Turn on',
+    turnOnNote: 'Free · switch it off any time',
+    cta: 'Start as a seller',
+    screen: {
+      today: "Today's orders",
+      toShip: 'To ship',
+      codDue: 'COD with couriers',
+      profit: 'Profit this month',
+      orders: 'Orders',
+      order: 'Order',
+      amount: 'COD',
+      courier: 'Courier',
+      status: 'Status',
+      statuses: ['Confirmed', 'In transit', 'Delivered', 'Delivered'],
+      reconcile: 'Reconciliation',
+      matched: 'Steadfast payout matched',
+      mismatch: '2 parcels with a different amount',
+    },
+  },
+  fees: {
+    eyebrow: 'Fees',
+    title: 'Know what you pay, up front',
+    lead: 'Start free. A plan lowers your fees and raises your limits.',
+    plan: 'Plan',
+    monthly: 'Monthly',
+    perMonth: '/month',
+    free: 'Free',
+    dealFee: 'Platform fee on commission deals',
+    dealFeeNote: 'of the commission, paid by the seller',
+    hireFee: 'Seller fee on hires',
+    hireFeeNote: 'of the hire amount',
+    orders: 'Orders a month',
+    couriers: 'Courier accounts',
+    sms: 'SMS a month',
+    team: 'Team members',
+    unlimited: 'Unlimited',
+    creators: 'For creators: no fee on commission deals.',
+    creatorsHire: 'Creator fee on hires: {fee}.',
+    save: 'Save on fees with a plan: on Starter the deal fee drops from {from} to {to}.',
+    promo: 'Launch offer: {fee} deal fee until {until}.',
+    all: 'See all fees',
+  },
+  faq: {
+    eyebrow: 'Questions',
+    title: 'What people ask first',
+    what: {
+      q: 'What is ecomsbd?',
+      a: 'A platform for people who sell on Facebook Pages: orders, courier, COD and profit in one place, plus a network where creators sell your products.',
+    },
+    pay: {
+      q: 'When and how do I pay commission?',
+      direct:
+        'Only for delivered orders. Once the return window passes, the commission goes on a weekly statement; you pay the creator by bKash, Nagad or bank and mark it paid. The platform fee is billed once a month.',
+      escrow:
+        'Only for delivered orders. You keep a balance in your wallet; once the return window passes, the commission goes to the creator, less the fee.',
+    },
+    returns: {
+      q: 'What if an order is returned?',
+      a: "If it's returned or cancelled before payout, the commission is void. If it happens after, it's adjusted on the next statement.",
+    },
+    couriers: {
+      q: 'Which couriers work?',
+      a: '{couriers} — book and track from the app.',
+    },
+    customers: {
+      q: 'Can creators see my customers?',
+      a: "No. Creators see the order number, district, items and status — never the customer's name, phone or address.",
+    },
+    plan: {
+      q: 'Do I need a paid plan to start?',
+      a: 'No, you can start on Free. Take a plan for more orders, more courier accounts and lower fees; you can pay by bKash or Nagad.',
+    },
+    join: {
+      q: 'How do I join as a creator?',
+      open: 'Sign up, choose "Creator", add your channels, then take deals.',
+      closed: "Creator sign-up is opening in stages. Sign up and request early access; we'll tell you when there's a place.",
+    },
+    views: {
+      q: 'How are views verified?',
+      a: "On {platforms}, views are read from the platform's API on set days. No screenshots.",
+    },
+  },
+  footer: {
+    tagline: "For Bangladesh's Facebook sellers and creators.",
+    product: 'Product',
+    help: 'Help',
+    legal: 'Legal',
+    support: 'Support',
+    android: 'Android app',
+    terms: 'Terms',
+    privacy: 'Privacy policy',
+    deletion: 'Account deletion',
+    rights: 'All rights reserved.',
+    noTrackers: 'No third-party trackers on this site.',
+  },
+};
+
+export const siteCopy: Record<SiteLocale, SiteCopy> = { bn, en };
+
+/** Public paths, Bangla under `/bn`. The home is `/` and `/bn`. */
+export function sitePath(path: string, locale: SiteLocale): string {
+  if (locale === 'en') return path;
+  return path === '/' ? '/bn' : `/bn${path}`;
+}
+
+export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.ecomsbd.app';
+
+export const LEGAL = {
+  terms: { en: '/terms', bn: '/terms/bn' },
+  privacy: { en: '/privacy-policy', bn: '/privacy-policy/bn' },
+  deletion: { en: '/account-deletion', bn: '/account-deletion/bn' },
+  support: { en: '/ecomsbd-support', bn: '/ecomsbd-support' },
+} as const;
+
+export const PLATFORM_NAMES: Record<string, string> = {
+  youtube: 'YouTube',
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+};
+
+export function fillCopy(template: string, values: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_m, key: string) => values[key] ?? '');
+}
+
+/** "YouTube and Facebook" / "YouTube ও Facebook". */
+export function listWords(words: string[], locale: SiteLocale): string {
+  if (words.length <= 1) return words.join('');
+  const joiner = locale === 'bn' ? ' ও ' : ' and ';
+  return `${words.slice(0, -1).join(', ')}${joiner}${words[words.length - 1]}`;
+}

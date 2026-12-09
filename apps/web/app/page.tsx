@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
-import { useSession } from '@/lib/session';
+import { SessionProvider, useSession } from '@/lib/session';
 
 /**
  * The entry point decides where a visitor belongs, and nothing else.
@@ -13,6 +13,14 @@ import { useSession } from '@/lib/session';
  * load, which looks exactly like being signed out.
  */
 export default function IndexPage() {
+  return (
+    <SessionProvider>
+      <IndexRedirect />
+    </SessionProvider>
+  );
+}
+
+function IndexRedirect() {
   const router = useRouter();
   const { session, loading, t } = useSession();
 

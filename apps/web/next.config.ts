@@ -135,6 +135,13 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: 'Cache-Control', value: NETWORK_CACHE_CONTROL }],
       })),
+      // WP-S1: the public home renders from the API's site config, the same for
+      // every visitor, so the apex caches it like the network pages.
+      ...['/', '/bn'].map((source) => ({
+        source,
+        has: [{ type: 'host' as const, value: PUBLIC_HOST }],
+        headers: [{ key: 'Cache-Control', value: NETWORK_CACHE_CONTROL }],
+      })),
       {
         source: '/ecomsbd/whatsapp-connect',
         headers: [

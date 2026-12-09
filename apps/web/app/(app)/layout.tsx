@@ -7,7 +7,7 @@ import { RealtimeBridge } from '@/components/RealtimeBridge';
 import { Shell } from '@/components/shell';
 import { ShopGate } from '@/components/ShopSetup';
 import { AccessProvider } from '@/lib/access-context';
-import { useSession } from '@/lib/session';
+import { SessionProvider, useSession } from '@/lib/session';
 import { ShopProvider, useShop } from '@/lib/shop';
 
 /**
@@ -24,6 +24,14 @@ import { ShopProvider, useShop } from '@/lib/shop';
  * is not an interruption and gets neither.
  */
 export default function AppLayout({ children }: { children: ReactNode }) {
+  return (
+    <SessionProvider>
+      <AppFrame>{children}</AppFrame>
+    </SessionProvider>
+  );
+}
+
+function AppFrame({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { session, loading, t, endedByUser } = useSession();
   const hadSession = useRef(false);
