@@ -1056,7 +1056,10 @@ def _message_view(
 async def _thread_views(
     db: DbSession, settings: Settings, side: Party, threads: ThreadService, rows: list[MarketThread]
 ) -> list[dict[str, Any]]:
-    listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
+    from app.hires.threads import subjects
+
+    listings = await _listing_cards(db, settings, {r.listing_id for r in rows if r.listing_id})
+    titles = await subjects(db, [r for r in rows if r.listing_id is None])
     others = await _counterparts(db, side, rows)
     last = await threads.last_messages([row.id for row in rows])
     views = []
@@ -1065,7 +1068,11 @@ async def _thread_views(
         views.append(
             {
                 "id": row.id,
-                "listing": listings.get(row.listing_id, {}),
+                "listing": listings.get(row.listing_id, {}) if row.listing_id else {},
+                # V6: what a hire's chat is about, without a deal.
+                "subject": titles.get(row.id),
+                "hire_id": row.hire_id,
+                "campaign_id": row.campaign_id,
                 "counterpart": others.get(_other(side, row), {}),
                 "contract_id": row.contract_id,
                 "last_message_at": row.last_message_at,

@@ -25,6 +25,8 @@ import app.device_links.models
 import app.discovery.models
 import app.disputes.models
 import app.forecasting.models
+import app.hire_campaigns.models
+import app.hires.models
 import app.intake.models
 import app.integrations.models
 import app.integrations.sync_models

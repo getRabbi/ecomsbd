@@ -54,6 +54,7 @@ from app.core.errors import (
 from app.creator_profiles.public import channel_view
 from app.creators.handles import normalize_handle
 from app.creators.models import MarketHandleRedirect
+from app.hires.models import STARTED, Hire
 from app.market.images import image_urls
 from app.market.links import ip_hash, resolve_go, verify_signature
 from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
@@ -506,6 +507,18 @@ async def landing_order(
                     MarketContract.status == ContractStatus.ACTIVE,
                 )
             )
+            if found is None:
+                # V6: a hire's own link on this deal (no commission contract).
+                found = await db.scalar(
+                    sa.select(MarketTrackingLink.code)
+                    .join(Hire, Hire.id == MarketTrackingLink.hire_id)
+                    .where(
+                        MarketTrackingLink.code == code,
+                        MarketTrackingLink.disabled_at.is_(None),
+                        Hire.listing_id == listing.id,
+                        Hire.state.in_(STARTED),
+                    )
+                )
             link_code = found
         owner = await db.scalar(
             sa.select(TenantUser.user_id).where(

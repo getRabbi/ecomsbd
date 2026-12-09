@@ -181,6 +181,9 @@ class ConnectionService:
         row.status = ConnectionStatus.EXPIRED
         row.last_error = reason[:40]
         await self.db.flush()
+        from app.hires.events import connection_expired_event
+
+        await connection_expired_event(self.db, row.id, row.tenant_id)
 
     async def refresh_due(self, *, limit: int = 200) -> dict[str, int]:
         """Across tenants (system session): refresh or expire. Bounded per run."""

@@ -171,6 +171,16 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "media_kits": T.HIRE,
     "seller_shortlists": T.HIRE,
     "seller_shortlist_items": T.HIRE,
+    "hire_campaigns": T.HIRE,
+    "hire_campaign_items": T.HIRE,
+    # Party rows: only the seller and the one creator are told (sealed bids, H2).
+    "hire_campaign_bids": T.HIRE,
+    "hire_campaign_counters": T.HIRE,
+    "hire_campaign_invites": T.HIRE,
+    "hires": T.HIRE,
+    "hire_events": T.HIRE,
+    "hire_milestones": T.HIRE,
+    "hire_orders": T.HIRE,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly

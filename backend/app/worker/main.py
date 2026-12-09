@@ -21,6 +21,7 @@ import app.billing.jobs  # registers the billing outbox handlers
 import app.confirmations.jobs  # registers the confirmation outbox handlers
 import app.discovery.jobs  # registers the discovery embed handler (V5 M5)
 import app.feedback.jobs  # registers the feedback outbox handler (launch run 19)
+import app.hires.jobs  # registers the hire outbox handlers (V6)
 import app.market.jobs  # registers the market outbox handlers (V5)
 import app.referrals.jobs  # registers the referral outbox handler
 import app.voice.jobs  # noqa: F401  (registers the voice outbox handlers)
@@ -54,6 +55,7 @@ from app.discovery.stats import discovery_stats_nightly
 from app.discovery.train import discovery_eval, discovery_train
 from app.disputes.service import market_disputes_sla
 from app.forecasting.jobs import snapshot_demand_forecasts
+from app.hires.jobs import hires_sla
 from app.imports.jobs import commit_import_job, sweep_stuck_imports
 from app.intake.jobs import scan_device_health
 from app.integrations.jobs import (
@@ -310,6 +312,8 @@ class WorkerSettings:
         cron(market_db_size_guard, minute={17}, timeout=120),
         # Creator digest and seller to-dos: 10:00 Dhaka.
         cron(market_digest, hour={4}, minute=0, timeout=1200),
+        # V6: hire offers, payments, counters and drafts that run out: every 15 minutes.
+        cron(hires_sla, minute={4, 19, 34, 49}, timeout=300),
         # V6: refresh or expire creators' social connections: hourly.
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.

@@ -215,6 +215,7 @@ class ThreadSummary {
     required this.counterpart,
     required this.unread,
     this.lastBody,
+    this.subject,
   });
 
   factory ThreadSummary.fromJson(Map<String, dynamic> json) => ThreadSummary(
@@ -227,15 +228,22 @@ class ThreadSummary {
     unread: (json['unread'] as num?)?.toInt() ?? 0,
     lastBody:
         (json['last_message'] as Map<String, dynamic>?)?['body'] as String?,
+    subject: json['subject'] as String?,
   );
 
   final String id;
   final Map<String, dynamic> listing;
+
+  /// V6: what a hire's chat is about (it has no deal).
+  final String? subject;
   final Counterpart counterpart;
   final int unread;
   final String? lastBody;
 
-  String title({required bool bangla}) => _title(listing, bangla: bangla);
+  String title({required bool bangla}) {
+    final deal = _title(listing, bangla: bangla);
+    return deal.isEmpty ? (subject ?? '') : deal;
+  }
 }
 
 @immutable

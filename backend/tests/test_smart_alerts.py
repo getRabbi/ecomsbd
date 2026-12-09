@@ -790,6 +790,11 @@ class TestPushAndWording:
                 "deal": "Cotton Panjabi",
                 "deal_bn": "কটন পাঞ্জাবি",
             },
+            NotificationKind.HIRE_UPDATE: {
+                "event": "HIRE_OFFERED",
+                "who": "Noor Fashion",
+                "job": "Panjabi short video",
+            },
             NotificationKind.MARKET_MESSAGE: {"who": "Noor Fashion", "deal": "Panjabi"},
             NotificationKind.MARKET_NEW_MATCH: {
                 "deal": "Cotton Panjabi",

@@ -1,0 +1,40 @@
+# V6 campaign templates (spec WP-H2.1): a starting brief, never a price. The BD
+# calendar templates (Eid, Puja, Boishakh, 11.11) join in Phase H4.
+schema: 1
+templates:
+  - key: product-launch-video
+    name_en: Launch a new product
+    name_bn: নতুন প্রোডাক্ট লঞ্চ
+    objective: AWARENESS
+    formats: [DEDICATED_VIDEO, MIDROLL_SEGMENT]
+    platforms: [youtube]
+    pricing_models: [FLAT, CPM, FLAT_PLUS_CPM]
+    key_messages_en: ["What the product is and who it is for", "One honest result or use"]
+    key_messages_bn: ["প্রোডাক্টটি কী এবং কার জন্য", "নিজে ব্যবহার করে পাওয়া একটি সত্যি ফল"]
+  - key: short-video-push
+    name_en: Many short videos
+    name_bn: অনেকগুলো শর্ট ভিডিও
+    objective: AWARENESS
+    formats: [SHORT_VIDEO]
+    platforms: [youtube, facebook_page, instagram, tiktok]
+    pricing_models: [FLAT]
+    key_messages_en: ["Show the product in the first 3 seconds", "Say the price"]
+    key_messages_bn: ["প্রথম ৩ সেকেন্ডে প্রোডাক্ট দেখান", "দাম বলুন"]
+  - key: sales-with-code
+    name_en: Sales with a code
+    name_bn: কোড দিয়ে বিক্রি
+    objective: SALES
+    formats: [PINNED_LINK, LIVE_SELLING]
+    platforms: [facebook_page, youtube]
+    pricing_models: [CPA, CPC, HYBRID, FLAT]
+    key_messages_en: ["Say the code twice", "Cash on delivery is available"]
+    key_messages_bn: ["কোডটি দুইবার বলুন", "ক্যাশ অন ডেলিভারি আছে"]
+  - key: ugc-for-ads
+    name_en: Videos for my own ads (UGC)
+    name_bn: নিজের বিজ্ঞাপনের ভিডিও (UGC)
+    objective: SALES
+    formats: [UGC_ASSET]
+    platforms: []
+    pricing_models: [FLAT]
+    key_messages_en: ["Film in daylight, vertical 9:16", "No music you do not own"]
+    key_messages_bn: ["দিনের আলোয়, লম্বা ৯:১৬ মাপে ভিডিও করুন", "অন্যের গান ব্যবহার করবেন না"]

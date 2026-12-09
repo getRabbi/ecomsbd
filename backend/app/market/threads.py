@@ -192,8 +192,33 @@ class ThreadService:
         await self._db.flush()
         return thread, list(reversed(rows))
 
+    @staticmethod
+    def deal_id(thread: MarketThread) -> uuid.UUID:
+        """The listing a commission offer is about; a hire's chat has none."""
+        if thread.listing_id is None:
+            raise ConflictError(
+                "Commission offers belong to a deal's chat",
+                details={"reason": "hire_thread"},
+                message_bn="কমিশনের অফার ডিলের চ্যাটে দিন",
+            )
+        return thread.listing_id
+
     async def unmasked(self, thread: MarketThread) -> bool:
-        """Contact details flow freely once the two have an ACTIVE contract."""
+        """Contact details flow freely once the two have an ACTIVE contract, or a V6
+        hire the creator accepted (spec V6 §2.10.1)."""
+        from app.hires.models import STARTED, Hire, HireState
+
+        hired = await self._db.scalar(
+            sa.select(Hire.id)
+            .where(
+                Hire.seller_tenant_id == thread.seller_tenant_id,
+                Hire.creator_tenant_id == thread.creator_tenant_id,
+                Hire.state.in_((HireState.ACCEPTED, *STARTED)),
+            )
+            .limit(1)
+        )
+        if hired is not None:
+            return True
         return (
             await self._db.scalar(
                 sa.select(MarketContract.id)
@@ -381,7 +406,7 @@ class ThreadService:
                 details={"field": "terms", "reason": "shape"},
                 message_bn="অফারের শর্ত সঠিক নয়",
             ) from exc
-        listing = await self._contracts.listing(thread.listing_id)
+        listing = await self._contracts.listing(self.deal_id(thread))
         problems = check_bounds(
             terms, price_paisa=listing.display_price_paisa, settings=self._settings
         )
@@ -459,7 +484,7 @@ class ThreadService:
     ) -> tuple[MarketMessage, MarketContract]:
         message, thread, side = await self._open_offer(message_id, tenant_id)
         terms = TermsV1.model_validate(message.offer_terms)
-        listing = await self._contracts.listing(thread.listing_id, lock=True)
+        listing = await self._contracts.listing(self.deal_id(thread), lock=True)
         existing = await self._db.scalar(
             sa.select(MarketContract).where(
                 MarketContract.listing_id == listing.id,

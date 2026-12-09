@@ -47,6 +47,7 @@ from app.core.clock import business_date, utc_now
 from app.core.context import use_context
 from app.core.errors import AppError
 from app.db.session import system_session
+from app.db.tenancy import allow_cross_tenant
 from app.market_ledger.book import (
     LedgerError,
     Line,
@@ -71,6 +72,8 @@ from app.market_ledger.models import (
     EntryKind,
     MarketFeeInvoice,
     MarketJournalEntry,
+    MarketRailOperation,
+    MarketReconRun,
 )
 from app.market_ledger.service import LedgerService
 from app.market_ledger.statements import StatementService, seller_overdue
@@ -714,8 +717,42 @@ async def test_escrow_reserve_release_payout_clawback_and_refund(
         assert await ledger.balance(seller, A.SELLER_WALLET) == 24_000
         assert (await ledger.check_invariants())["ok"]
         escrow = EscrowService(sdb, settings)
-        run = await escrow.recon(business_date())
-        assert run.status == "OK", run.mismatches
+        # The test database is shared by the whole session and other tests move
+        # money on the fake rail too (hire funding, sponsored deposits), while
+        # this test reset the rail at its start: the day's recon also lists
+        # their operations, which the reset rail no longer knows. Check this
+        # test's own operations, and that nothing else is a real mismatch.
+        with allow_cross_tenant("test: this test's rail operations"):
+            own = {
+                str(ref): int(amount)
+                for ref, amount in (
+                    await sdb.execute(
+                        sa.select(
+                            MarketRailOperation.provider_ref, MarketRailOperation.amount_paisa
+                        ).where(
+                            MarketRailOperation.tenant_id.in_([seller, creator]),
+                            MarketRailOperation.status == "SUCCEEDED",
+                        )
+                    )
+                ).all()
+            }
+        # two deposits, the payout and the refund that went through
+        assert sorted(own.values()) == [1_000, 5_000, 10_000, 20_000], own
+        day = business_date()
+        statement = await escrow.rail().statement(day)
+        assert {line.provider_ref: line.amount_paisa for line in statement} == own
+        await sdb.execute(
+            sa.delete(MarketReconRun).where(
+                MarketReconRun.rail == "fake", MarketReconRun.day == day.isoformat()
+            )
+        )
+        run = await escrow.recon(day)
+        # Every rail line is ours with the same amount; what is left can only be
+        # earlier tests' operations that the reset rail does not list.
+        assert all(
+            m["provider_ref"] not in own and m["rail_paisa"] is None for m in run.mismatches
+        ), run.mismatches
+        assert run.rail_total_paisa == sum(own.values())
         assert await escrow.publish_problem(seller) is None
         _patch(monkeypatch, settings, market_min_wallet_to_publish_paisa=100_000)
         assert await escrow.publish_problem(seller) == "wallet_low"
@@ -741,8 +778,6 @@ async def test_the_rail_webhook_is_signed_and_applies_once(
     )
     assert deposit.json()["status"] == "PROCESSING" and deposit.json()["redirect_url"]
     async with system_session("test: rail ref") as sdb:
-        from app.market_ledger.models import MarketRailOperation
-
         ref = await sdb.scalar(
             sa.select(MarketRailOperation.provider_ref).where(
                 MarketRailOperation.id == uuid.UUID(deposit.json()["id"])

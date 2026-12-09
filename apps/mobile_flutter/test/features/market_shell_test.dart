@@ -3,6 +3,7 @@ import 'package:ecomsbd/data/analytics/analytics_providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/hire/explore.dart';
+import 'package:ecomsbd/data/hire/work.dart';
 import 'package:ecomsbd/data/market/market.dart';
 import 'package:ecomsbd/design/components/pills.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
@@ -315,12 +316,23 @@ void main() {
         testWidgets(
           'the Studio ${destination.name} tab fits (${locale.name})',
           (tester) async {
+            // V6: the deals tab also lists paid work (Opportunities, My hires).
+            final hire = destination == MarketDestination.deals;
             await _pump(
               tester,
               Scaffold(body: StudioTab(destination: destination)),
               locale: locale,
+              overrides: <Override>[
+                creatorHireProvider.overrideWithValue(hire),
+              ],
             );
             expect(tester.takeException(), isNull);
+            if (hire) {
+              expect(
+                find.byKey(const ValueKey<String>('studio-opportunities')),
+                findsOneWidget,
+              );
+            }
           },
         );
       }

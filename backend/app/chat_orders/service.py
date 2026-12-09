@@ -532,8 +532,9 @@ async def _attribution_evidence(
     or a Messenger ``ref``). Cheap when the shop has no market codes."""
     from app.attribution.codes import detect_codes
     from app.attribution.service import active_codes
+    from app.hires.tracking import hire_codes
 
-    codes = await active_codes(db, draft.tenant_id)
+    codes = {**await hire_codes(db, draft.tenant_id), **await active_codes(db, draft.tenant_id)}
     if codes:
         hits = detect_codes(await transcript(db, draft), frozenset(codes))
         draft.promo_code = hits[0][0] if hits else None

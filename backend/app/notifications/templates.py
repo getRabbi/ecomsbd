@@ -17,6 +17,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from app.common.money import format_bdt
+from app.notifications import hire_templates
 from app.notifications.models import NotificationKind
 
 __all__ = ["normalize_locale", "render"]
@@ -901,6 +902,17 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
     return title.format(**values), body.format(**values)
 
 
+def _hire_update(p: Params, locale: str) -> tuple[str, str]:
+    """The other side's name and the job's title only."""
+    table = hire_templates.BN if locale == "bn" else hire_templates.EN
+    title, body = table[str(p.get("event") or "HIRE_OFFERED")]
+    values = {
+        "who": str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone"),
+        "job": str(p.get("job") or "").strip() or ("কাজটি" if locale == "bn" else "The job"),
+    }
+    return title.format(**values), body.format(**values)
+
+
 def _market_message(p: Params, locale: str) -> tuple[str, str]:
     """Never the message text: a push is shown on a lock screen."""
     who = str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone")
@@ -964,6 +976,7 @@ def _market_digest(p: Params, locale: str) -> tuple[str, str]:
 
 _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.MARKET_DEAL_UPDATE: _market_deal_update,
+    NotificationKind.HIRE_UPDATE: _hire_update,
     NotificationKind.MARKET_NEW_MATCH: _market_new_match,
     NotificationKind.MARKET_DIGEST: _market_digest,
     NotificationKind.MARKET_MESSAGE: _market_message,

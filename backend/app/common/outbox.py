@@ -189,6 +189,15 @@ class OutboxTopic(StrEnum):
     #: (payload ``entity_type``, ``entity_id``). Queued for the batched
     #: ``discovery_embed`` job. Handled in app.discovery.jobs.
     DISCOVERY_EMBED_REQUESTED = "discovery.embed_requested"
+    #: V6 WP-H2.3: a hire campaign was approved or rejected by support (payload
+    #: ``event``). Handled in app.hires.jobs.
+    HIRE_CAMPAIGN_CHANGED = "hire_campaign.changed"
+    #: V6: an invite, a bid, a counter or its answer (payload ``event``, ``actor``).
+    #: Handled in app.hires.jobs.
+    HIRE_BID_CHANGED = "hire_bid.changed"
+    #: V6: a hire took a step (payload ``event``, ``actor``, ``hire_id``), or a
+    #: creator's social connection ran out. Handled in app.hires.jobs.
+    HIRE_CHANGED = "hire.changed"
 
 
 class OutboxEvent(Base):

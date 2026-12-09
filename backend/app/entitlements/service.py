@@ -209,6 +209,8 @@ class EntitlementService:
         values[Entitlement.AI_PARSE_MONTHLY] = self._settings.ai_parse_monthly_shop_cap
         # V5 WP-M1.3: marketplace AI has a per-tenant month in free launch too.
         values[Entitlement.MARKET_AI_MONTHLY] = self._settings.market_ai_monthly_shop_cap
+        # V6: hire brief and pitch drafts, the same month on their own counter.
+        values[Entitlement.HIRE_AI_MONTHLY] = self._settings.market_ai_monthly_shop_cap
         return replace(plan, entitlements=values)
 
     # ------------------------------------------------------------ snapshot ---

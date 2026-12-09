@@ -261,13 +261,16 @@ async def create_order(
     """
     attribution = None
     if payload.creator_code:
+        from app.attribution.codes import normalize_code
         from app.attribution.service import AttributionService
         from app.core.config import get_settings
+        from app.hires.tracking import hire_codes
 
         attribution = AttributionService(db, get_settings())
+        tenant_id = principal.require_tenant()
         if not await attribution.code_candidates(
-            principal.require_tenant(), field_code=payload.creator_code
-        ):
+            tenant_id, field_code=payload.creator_code
+        ) and normalize_code(payload.creator_code) not in await hire_codes(db, tenant_id):
             raise ValidationError(
                 "No active creator code like that in this shop",
                 details={"field": "creator_code", "reason": "unknown"},

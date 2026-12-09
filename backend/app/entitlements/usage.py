@@ -68,14 +68,16 @@ METERED_ENTITLEMENTS: dict[Entitlement, UsagePeriod] = {
     Entitlement.VOICE_CALLS_MONTHLY: UsagePeriod.MONTHLY,
     #: V5 WP-M1.3: copilot and content kit calls.
     Entitlement.MARKET_AI_MONTHLY: UsagePeriod.MONTHLY,
+    #: V6 WP-H2.4: brief and pitch drafts.
+    Entitlement.HIRE_AI_MONTHLY: UsagePeriod.MONTHLY,
 }
 
-#: The quotas a shop's plan usage shows. Marketplace quotas are shown on the
-#: market screens instead, so a shop without the market sees no new row (V5).
+#: The quotas a shop's plan usage shows. Marketplace and hire quotas are shown on
+#: their own screens instead, so a shop without them sees no new row (V5, V6).
 PLAN_USAGE_ENTITLEMENTS: tuple[Entitlement, ...] = tuple(
     entitlement
     for entitlement in METERED_ENTITLEMENTS
-    if not str(entitlement).startswith("market_")
+    if not str(entitlement).startswith(("market_", "hire_"))
 )
 
 

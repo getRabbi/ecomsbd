@@ -1,0 +1,500 @@
+"""V6 campaign routes (spec §6.4, WP-H2.1).
+
+* ``seller_router`` (SELLER, ``hire.manage``, ``hire_campaigns_enabled``): briefs
+  and their lifecycle, templates.
+* ``seller_bids``: shortlist, counter, decline (WP-H2.2), accept → a hire (WP-H2.3);
+  the bid table is a campaign's.
+* ``creator_router`` (CREATOR): open campaigns, and the creator's own sealed bids.
+* ``admin_router``: briefs held by moderation.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Annotated, Any
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl
+
+from app.admin.models import AdminPermission
+from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
+from app.api.v1.admin import AdminDb, CurrentAdmin
+from app.api.v1.hire_access import hire_access
+from app.api.v1.hires import hire_view
+from app.common.audit import AuditAction, record_audit
+from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.core.errors import ErrorCode, ForbiddenError
+from app.creator_profiles import explore
+from app.creators.models import CreatorProfile
+from app.db.tenancy import allow_cross_tenant
+from app.hire_campaigns.bids import MAX_INVITES, BidService
+from app.hire_campaigns.brief import Brief, templates
+from app.hire_campaigns.models import (
+    BidState,
+    HireCampaign,
+    HireCampaignBid,
+    HireCampaignItem,
+    HireCampaignState,
+)
+from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
+from app.hires.formats import get_formats
+from app.hires.service import MAX_ADVANCE_BPS, HireService
+from app.hires.terms import parse_terms
+from app.market.ai import MarketAi
+from app.tenants.roles import Permission
+
+#: ``/v1/campaigns`` is V3.3's SMS campaigns, used by shipped clients, so V6 lives here.
+seller_router = APIRouter(prefix="/hire/campaigns", tags=["hire-campaigns"])
+creator_router = APIRouter(prefix="/opportunities", tags=["hire-campaigns"])
+admin_router = APIRouter(prefix="/admin/hire-campaigns", tags=["admin"], include_in_schema=False)
+
+
+async def _campaigns_on(db: DbSession) -> None:
+    if not await FeatureFlagService(db).is_enabled(FlagKey.HIRE_CAMPAIGNS_ENABLED):
+        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
+
+
+CampaignsOn = Depends(_campaigns_on)
+Seller = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
+CreatorViewer = Annotated[
+    Principal, Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW))
+]
+
+
+def _service(
+    db: DbSession, settings: SettingsDep, entitlements: EntitlementsDep
+) -> HireCampaignService:
+    return HireCampaignService(db, settings, entitlements=entitlements, ai=MarketAi(db, settings))
+
+
+Service = Annotated[HireCampaignService, Depends(_service)]
+
+
+def _view(row: HireCampaign, items: list[HireCampaignItem] | None = None) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "title": row.title,
+        "state": row.state,
+        "accepting": accepting(row),
+        "objective": row.objective,
+        "visibility": row.visibility,
+        "pricing_mode": row.pricing_mode,
+        "budget_paisa": row.budget_paisa,
+        "per_creator_max_paisa": row.per_creator_max_paisa,
+        "apply_until": row.apply_until,
+        "published_at": row.published_at,
+        # Support's words when it rejected the brief; the rule that held it stays internal.
+        "rejected_reason": row.moderation_reason
+        if row.state == HireCampaignState.REJECTED
+        else None,
+        "version": row.version,
+        **({"brief": row.brief, "items": [_item(i) for i in items]} if items is not None else {}),
+    }
+
+
+def _item(row: HireCampaignItem) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "format": row.format,
+        "platforms": list(row.platforms or []),
+        "product_id": row.product_id,
+        "listing_id": row.listing_id,
+    }
+
+
+@seller_router.get("/templates", summary="Starting briefs", dependencies=[CampaignsOn])
+async def list_templates(principal: Seller) -> dict[str, Any]:
+    return {"items": templates()}
+
+
+@seller_router.get("/formats", summary="The placement formats", dependencies=[CampaignsOn])
+async def list_formats(principal: Seller) -> dict[str, Any]:
+    """The catalogue the brief wizard offers (the creator's copy is ``/v1/hire-formats``)."""
+    return {"items": [f.as_dict() for f in get_formats().formats]}
+
+
+@seller_router.get("", summary="My campaigns", dependencies=[CampaignsOn])
+async def list_campaigns(
+    principal: Seller, service: Service, state: Annotated[HireCampaignState | None, Query()] = None
+) -> dict[str, Any]:
+    return {"items": [_view(r) for r in await service.all(state=state)]}
+
+
+@seller_router.post("", status_code=201, summary="Save a draft brief", dependencies=[CampaignsOn])
+async def create(brief: Brief, principal: Seller, service: Service) -> dict[str, Any]:
+    row = await service.create(principal.require_tenant(), brief)
+    return _view(row, await service.items(row.id))
+
+
+@seller_router.get("/{campaign_id}", summary="One campaign", dependencies=[CampaignsOn])
+async def detail(campaign_id: uuid.UUID, principal: Seller, service: Service) -> dict[str, Any]:
+    row = await service.get(campaign_id)
+    return _view(row, await service.items(row.id))
+
+
+@seller_router.put("/{campaign_id}", summary="Replace a draft brief", dependencies=[CampaignsOn])
+async def update(
+    campaign_id: uuid.UUID, brief: Brief, principal: Seller, service: Service
+) -> dict[str, Any]:
+    row = await service.update(await service.get(campaign_id), brief)
+    return _view(row, await service.items(row.id))
+
+
+class ExtendBody(BaseModel):
+    apply_until: AwareDatetime
+
+
+@seller_router.patch("/{campaign_id}", summary="Give creators longer", dependencies=[CampaignsOn])
+async def extend(
+    campaign_id: uuid.UUID, body: ExtendBody, principal: Seller, service: Service
+) -> dict[str, Any]:
+    until: datetime = body.apply_until
+    return _view(await service.extend(await service.get(campaign_id), until))
+
+
+@seller_router.post("/{campaign_id}/publish", summary="Publish", dependencies=[CampaignsOn])
+async def publish(campaign_id: uuid.UUID, principal: Seller, service: Service) -> dict[str, Any]:
+    return _view(await service.publish(await service.get(campaign_id)))
+
+
+# Closing and cancelling stay possible with campaigns switched off (kill switch).
+@seller_router.post("/{campaign_id}/close", summary="Stop taking applications")
+async def close(campaign_id: uuid.UUID, principal: Seller, service: Service) -> dict[str, Any]:
+    return _view(await service.close(await service.get(campaign_id)))
+
+
+@seller_router.post("/{campaign_id}/cancel", summary="Cancel before any funded hire")
+async def cancel(campaign_id: uuid.UUID, principal: Seller, service: Service) -> dict[str, Any]:
+    return _view(await service.cancel(await service.get(campaign_id)))
+
+
+# ------------------------------------------------------- bids (WP-H2.2) ---
+
+
+class BidBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_id: uuid.UUID
+    platform: str | None = Field(default=None, max_length=24)
+    #: Bidding briefs only; a fixed-price brief sets them.
+    terms: dict[str, Any] | None = None
+    delivery_date: date | None = None
+    revisions: int = Field(default=2, ge=0, le=5)
+    pitch: str = Field(min_length=10, max_length=1000)
+    samples: list[HttpUrl] = Field(default_factory=list, max_length=5)
+
+
+class BidEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    terms: dict[str, Any] | None = None
+    delivery_date: date | None = None
+    revisions: int | None = Field(default=None, ge=0, le=5)
+    pitch: str | None = Field(default=None, min_length=10, max_length=1000)
+    samples: list[HttpUrl] | None = Field(default=None, max_length=5)
+
+
+class CounterBody(BaseModel):
+    terms: dict[str, Any]
+    message: str | None = Field(default=None, max_length=500)
+
+
+class DeclineBody(BaseModel):
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class InviteBody(BaseModel):
+    handles: list[Annotated[str, Field(min_length=3, max_length=40)]] = Field(
+        min_length=1, max_length=MAX_INVITES
+    )
+    note: str | None = Field(default=None, max_length=300)
+
+
+def _bids(db: DbSession, settings: SettingsDep) -> BidService:
+    return BidService(db, settings)
+
+
+Bids = Annotated[BidService, Depends(_bids)]
+CreatorManager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
+
+
+async def _bid_view(bids: BidService, row: HireCampaignBid) -> dict[str, Any]:
+    counter = await bids.open_counter(row.id) if row.state == BidState.COUNTERED else None
+    return {
+        "id": row.id,
+        "campaign_id": row.campaign_id,
+        "item_id": row.item_id,
+        "kind": row.kind,
+        "format": row.format,
+        "platform": row.platform,
+        "terms": row.terms,
+        "pricing_model": row.pricing_model,
+        "funding_paisa": row.funding_paisa,
+        "delivery_date": row.delivery_date,
+        "revisions": row.revisions,
+        "pitch": row.pitch,
+        "samples": list(row.samples or []),
+        "state": row.state,
+        "can_edit": row.edit_count < 1,
+        "agreed_at": row.agreed_at,
+        "decline_reason": row.decline_reason,
+        "hire_id": row.hire_id,
+        "created_at": row.created_at,
+        "counter": (
+            {"terms": counter.terms, "message": counter.message, "expires_at": counter.expires_at}
+            if counter
+            else None
+        ),
+    }
+
+
+@seller_router.get("/{campaign_id}/bids", summary="The bid table", dependencies=[CampaignsOn])
+async def bid_table(
+    campaign_id: uuid.UUID, principal: Seller, service: Service, bids: Bids, db: DbSession
+) -> dict[str, Any]:
+    """Each bid with the creator's public card. Predictions are filled in H5."""
+    await service.get(campaign_id)
+    rows = await bids.bids(campaign_id=campaign_id)
+    handles: dict[uuid.UUID, str] = {}
+    if rows:
+        with allow_cross_tenant("bid table: the bidders' public handles"):
+            found = await db.execute(
+                sa.select(CreatorProfile.tenant_id, CreatorProfile.handle).where(
+                    CreatorProfile.tenant_id.in_({r.creator_tenant_id for r in rows})
+                )
+            )
+            handles = {t: h for t, h in found.all() if h}
+    cards = {c.handle: c for c in await explore.load(db, handles=list(handles.values()))}
+    out = []
+    for row in rows:
+        card = cards.get(handles.get(row.creator_tenant_id, ""))
+        creator = {
+            "handle": handles.get(row.creator_tenant_id),
+            "display_name": card.display_name if card else None,
+            "level": card.level if card else None,
+            "rating": card.rating if card else None,
+            "median_views": card.median_views(row.platform) if card else None,
+            "verified": card.proven(row.platform) if card else False,
+        }
+        out.append({**await _bid_view(bids, row), "creator": creator, "prediction": None})
+    return {"items": out}
+
+
+@seller_router.post("/{campaign_id}/invites", summary="Invite creators", dependencies=[CampaignsOn])
+async def invite(
+    campaign_id: uuid.UUID, body: InviteBody, principal: Seller, service: Service, bids: Bids
+) -> dict[str, Any]:
+    return await bids.invite(await service.get(campaign_id), body.handles, body.note)
+
+
+seller_bids = APIRouter(prefix="/hire/bids", tags=["hire-campaigns"])
+
+
+@seller_bids.post("/{bid_id}/shortlist", summary="Shortlist a bid")
+async def shortlist(
+    bid_id: uuid.UUID, principal: Seller, bids: Bids, on: Annotated[bool, Query()] = True
+) -> dict[str, Any]:
+    return await _bid_view(bids, await bids.shortlist(await bids.get(bid_id), on))
+
+
+@seller_bids.post("/{bid_id}/counter", summary="Offer other terms", dependencies=[CampaignsOn])
+async def counter(
+    bid_id: uuid.UUID, body: CounterBody, principal: Seller, bids: Bids
+) -> dict[str, Any]:
+    row = await bids.get(bid_id)
+    await bids.counter(row, terms=body.terms, message=body.message, user_id=principal.user_id)
+    return await _bid_view(bids, row)
+
+
+class AcceptBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    #: The seller's deal that pays the commission of a CPA or hybrid bid.
+    listing_id: uuid.UUID | None = None
+    #: Required when the hire would run without protected payment (§2.7).
+    accept_unprotected: bool = False
+    advance_bps: int = Field(default=MAX_ADVANCE_BPS, ge=0, le=MAX_ADVANCE_BPS)
+
+
+@seller_bids.get("/{bid_id}/quote", summary="What hiring on this bid costs")
+async def bid_quote(
+    bid_id: uuid.UUID, principal: Seller, bids: Bids, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    row = await bids.get(bid_id)
+    hires = HireService(db, settings)
+    return await hires.quote(row.seller_tenant_id, row.creator_tenant_id, parse_terms(row.terms))
+
+
+@seller_bids.post(
+    "/{bid_id}/accept", status_code=201, summary="Hire on this bid", dependencies=[CampaignsOn]
+)
+async def accept_bid(
+    bid_id: uuid.UUID,
+    body: AcceptBody,
+    principal: Seller,
+    bids: Bids,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    await bids.get(bid_id)  # party-scoped: another shop's bid is 404
+    hires = HireService(db, settings)
+    row = await hires.from_bid(
+        bid_id,
+        user_id=principal.user_id,
+        listing_id=body.listing_id,
+        accept_unprotected=body.accept_unprotected,
+        advance_bps=body.advance_bps,
+    )
+    return (await hire_view(db, hires, principal.require_tenant(), [row], detail=True))[0]
+
+
+@seller_bids.post("/{bid_id}/decline", summary="Decline a bid")
+async def decline(
+    bid_id: uuid.UUID, body: DeclineBody, principal: Seller, bids: Bids
+) -> dict[str, Any]:
+    return await _bid_view(bids, await bids.decline(await bids.get(bid_id), body.reason))
+
+
+# -------------------------------------------------------------- creator ---
+
+
+@creator_router.get("", summary="Campaigns I could work on", dependencies=[CampaignsOn])
+async def opportunities(principal: CreatorViewer, bids: Bids) -> dict[str, Any]:
+    rows = await bids.opportunities(principal.require_tenant())
+    return {
+        "items": [
+            {**creator_view(row), "reasons": reasons, "bids": band, "invited": invited}
+            for row, reasons, band, invited in rows
+        ]
+    }
+
+
+@creator_router.get("/bids/mine", summary="My applications and bids")
+async def my_bids(principal: CreatorViewer, bids: Bids) -> dict[str, Any]:
+    return {"items": [await _bid_view(bids, row) for row in await bids.bids()]}
+
+
+@creator_router.get("/{campaign_id}", summary="A campaign's brief", dependencies=[CampaignsOn])
+async def opportunity(
+    campaign_id: uuid.UUID, principal: CreatorViewer, bids: Bids
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    row, items = await bids.campaign_for_creator(campaign_id, tenant_id)
+    return {
+        **creator_view(row),
+        "items": [
+            {"id": i.id, "format": i.format, "platforms": list(i.platforms or [])} for i in items
+        ],
+        "reasons": await bids.reasons(row, tenant_id),
+        "my_bids": [await _bid_view(bids, b) for b in await bids.bids(campaign_id=row.id)],
+    }
+
+
+@creator_router.post(
+    "/{campaign_id}/bids", status_code=201, summary="Apply or bid", dependencies=[CampaignsOn]
+)
+async def submit_bid(
+    campaign_id: uuid.UUID, body: BidBody, principal: CreatorManager, bids: Bids
+) -> dict[str, Any]:
+    row = await bids.submit(
+        campaign_id,
+        principal.require_tenant(),
+        item_id=body.item_id,
+        platform=body.platform,
+        terms=body.terms,
+        delivery_date=body.delivery_date,
+        revisions=body.revisions,
+        pitch=body.pitch,
+        samples=[str(u) for u in body.samples],
+    )
+    return await _bid_view(bids, row)
+
+
+@creator_router.patch("/bids/{bid_id}", summary="Change my bid once", dependencies=[CampaignsOn])
+async def edit_bid(
+    bid_id: uuid.UUID, body: BidEdit, principal: CreatorManager, bids: Bids
+) -> dict[str, Any]:
+    row = await bids.edit(
+        await bids.get(bid_id),
+        terms=body.terms,
+        delivery_date=body.delivery_date,
+        revisions=body.revisions,
+        pitch=body.pitch,
+        samples=[str(u) for u in body.samples] if body.samples is not None else None,
+    )
+    return await _bid_view(bids, row)
+
+
+@creator_router.post("/bids/{bid_id}/withdraw", summary="Withdraw my bid")
+async def withdraw_bid(bid_id: uuid.UUID, principal: CreatorManager, bids: Bids) -> dict[str, Any]:
+    return await _bid_view(bids, await bids.withdraw(await bids.get(bid_id)))
+
+
+class CounterAnswer(BaseModel):
+    accept: bool
+
+
+@creator_router.post("/bids/{bid_id}/counter", summary="Accept or decline the seller's terms")
+async def answer_counter(
+    bid_id: uuid.UUID, body: CounterAnswer, principal: CreatorManager, bids: Bids
+) -> dict[str, Any]:
+    row = await bids.answer_counter(await bids.get(bid_id), accept=body.accept)
+    return await _bid_view(bids, row)
+
+
+# ---------------------------------------------------------------- admin ---
+
+
+class Decision(BaseModel):
+    reason: str = Field(min_length=3, max_length=200)
+
+
+@admin_router.get("/moderation", summary="Briefs waiting for review")
+async def moderation(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
+    admin.require(AdminPermission.MARKET_MODERATE)
+    rows = await db.scalars(
+        sa.select(HireCampaign)
+        .where(HireCampaign.state == HireCampaignState.PENDING_REVIEW)
+        .order_by(HireCampaign.updated_at)
+        .limit(100)
+    )
+    return {
+        "items": [
+            {"id": r.id, "tenant_id": r.tenant_id, "held_by": r.moderation_reason, "brief": r.brief}
+            for r in rows.all()
+        ]
+    }
+
+
+async def _decide(
+    campaign_id: uuid.UUID, approve: bool, body: Decision, admin: Any, db: Any, settings: Any
+) -> dict[str, Any]:
+    admin.require(AdminPermission.MARKET_MODERATE)
+    service = HireCampaignService(db, settings)
+    row = await service.decide(await service.get(campaign_id), approve=approve, reason=body.reason)
+    await record_audit(
+        db,
+        AuditAction.ADMIN_HIRE_CAMPAIGN_DECIDED,
+        entity_type="hire_campaigns",
+        entity_id=row.id,
+        reason=body.reason,
+        context={"approve": approve, "admin": admin.label},
+        tenant_id=row.tenant_id,
+    )
+    return {"id": row.id, "state": row.state}
+
+
+@admin_router.post("/{campaign_id}/approve", summary="Open a held brief")
+async def approve(
+    campaign_id: uuid.UUID, body: Decision, admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> dict[str, Any]:
+    return await _decide(campaign_id, True, body, admin, db, settings)
+
+
+@admin_router.post("/{campaign_id}/reject", summary="Reject a held brief, with a reason")
+async def reject(
+    campaign_id: uuid.UUID, body: Decision, admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> dict[str, Any]:
+    return await _decide(campaign_id, False, body, admin, db, settings)

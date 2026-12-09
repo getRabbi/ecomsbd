@@ -15,7 +15,9 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../hire/campaign_screens.dart';
 import '../hire/explore_screen.dart';
+import '../hire/hire_screens.dart';
 import '../market_money/seller_money_screen.dart';
 import '../market_trust/trust_views.dart';
 import 'discover_creators.dart';
@@ -163,6 +165,22 @@ class _Deals extends ConsumerWidget {
       title: context.tr('hire.ex.link'),
       onTap: () => unawaited(_push(context, const ExploreScreen())),
     );
+    // V6 WP-H2.5: campaigns with bids, and every hire.
+    final hireRows = <Widget>[
+      explore,
+      ListCardRow(
+        key: const ValueKey<String>('creators-campaigns'),
+        icon: Icons.campaign_outlined,
+        title: context.tr('hire.w.campaigns'),
+        onTap: () => unawaited(_push(context, const HireCampaignsScreen())),
+      ),
+      ListCardRow(
+        key: const ValueKey<String>('creators-hires'),
+        icon: Icons.work_outline_rounded,
+        title: context.tr('hire.w.hires'),
+        onTap: () => unawaited(_push(context, const HiresScreen())),
+      ),
+    ];
     final create = SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
@@ -188,7 +206,7 @@ class _Deals extends ConsumerWidget {
                 // Paid work needs no commission deal first.
                 if (hire) ...<Widget>[
                   const SizedBox(height: EcomsbdSpacing.md),
-                  ListCard(children: <Widget>[explore]),
+                  ListCard(children: hireRows),
                 ],
               ],
             )
@@ -216,7 +234,7 @@ class _Deals extends ConsumerWidget {
                       ),
                     ),
                     // V6 WP-H1.4: compare creators and prices for paid work.
-                    if (hire) explore,
+                    if (hire) ...hireRows,
                     ListCardRow(
                       icon: Icons.inbox_outlined,
                       title: context.tr('deal.seller.requests'),

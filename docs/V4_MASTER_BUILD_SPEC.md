@@ -142,6 +142,12 @@ and `alembic upgrade head && alembic downgrade -1 && alembic upgrade head`.
   irreversible actions.
 - Never weaken or delete a previously green test to make it pass.
 - Same error 3 times → record error + attempts in the ledger, mark `PARTIAL`, next WP.
+- Never use production credentials (Supabase service-role key, admin APIs, database writes)
+  without asking the operator first in chat, even for test users. Blocked → stop and ask.
+  (Operator, 2026-12-08.)
+- Never overwrite an existing file you did not create in the current version's work without
+  checking `git log` for it first. Existing routes, tables and modules keep their names.
+  (Operator, 2026-12-08.)
 
 **Credit discipline**
 - After 2 WPs, or before context gets long: ledger fully updated, commit, say

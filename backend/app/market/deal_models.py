@@ -10,8 +10,10 @@ read it, a third workspace gets 404, and the two party columns never change.
   creator accepts it or the notice period passes (§3.3).
 * ``market_applications`` / ``market_invites``: the APPROVAL and INVITE starts.
 * ``market_threads`` / ``market_messages``: deal chat, masked before a contract
-  (§3.14), offers that create or update a contract.
-* ``market_tracking_links`` / ``market_promo_codes``: what the creator shares.
+  (§3.14), offers that create or update a contract. V6: a hire or a campaign's
+  creator has a thread without a listing (``hire_id`` / ``campaign_id``).
+* ``market_tracking_links`` / ``market_promo_codes``: what the creator shares, for
+  a contract, a V6 hire (``hire_id``) or both.
 * ``market_link_clicks``: one row per ``/go`` click (hashed address, bot flags),
   kept 90 days.
 * ``market_contract_posts``: proof of promotion; ``market_sample_requests``:
@@ -68,6 +70,8 @@ class ContractSource(StrEnum):
     CUSTOM_OFFER = "CUSTOM_OFFER"
     #: A sponsored offer was accepted (WP-M6.4).
     SPONSORED = "SPONSORED"
+    #: The CPA part of a V6 hire.
+    HIRE = "HIRE"
 
 
 class ContractStatus(StrEnum):
@@ -207,12 +211,18 @@ class MarketThread(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     __tablename__ = "market_threads"
     __table_args__ = (
         sa.UniqueConstraint("listing_id", "creator_tenant_id", name="uq_market_threads_pair"),
+        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_market_threads_campaign"),
     )
 
-    listing_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("market_listings.id", ondelete="RESTRICT"), nullable=False, index=True
+    #: ``None`` for a V6 thread about a hire campaign or a direct hire.
+    listing_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, sa.ForeignKey("market_listings.id", ondelete="RESTRICT"), nullable=True, index=True
     )
     contract_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: V6: the hire campaign the two talk about (bids, invites, its hires).
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: V6: the newest hire between the two in this thread.
+    hire_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     last_message_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     seller_unread: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     creator_unread: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
@@ -242,9 +252,11 @@ class MarketTrackingLink(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     __tablename__ = "market_tracking_links"
     __table_args__ = (sa.UniqueConstraint("code", name="uq_market_tracking_links_code"),)
 
-    contract_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("market_contracts.id", ondelete="CASCADE"), nullable=False, index=True
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, sa.ForeignKey("market_contracts.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    #: V6: the hire this link belongs to (no contract unless it has a CPA part).
+    hire_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True, index=True)
     #: 7 characters of Crockford base32, random, upper-case.
     code: Mapped[str] = mapped_column(sa.String(7), nullable=False)
     channel_tag: Mapped[str | None] = mapped_column(sa.String(24), nullable=True)
@@ -266,9 +278,11 @@ class MarketPromoCode(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
         sa.UniqueConstraint("seller_tenant_id", "code", name="uq_market_promo_codes_seller_code"),
     )
 
-    contract_id: Mapped[uuid.UUID] = mapped_column(
-        GUID, sa.ForeignKey("market_contracts.id", ondelete="CASCADE"), nullable=False, index=True
+    contract_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID, sa.ForeignKey("market_contracts.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    #: V6: the hire this code belongs to.
+    hire_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True, index=True)
     code: Mapped[str] = mapped_column(sa.String(12), nullable=False)
     #: The creator may change the default code once.
     edited_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)

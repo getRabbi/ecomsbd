@@ -107,6 +107,9 @@ export interface SampleView {
 export interface ThreadView {
   id: string;
   listing: Partial<ListingCard>;
+  /** V6: what a hire's chat is about (it has no deal). */
+  subject?: string | null;
+  hire_id?: string | null;
   counterpart: Counterpart;
   contract_id: string | null;
   last_message_at: string | null;

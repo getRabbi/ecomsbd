@@ -169,6 +169,9 @@ class NotificationKind(StrEnum):
     #: V5 WP-M5.7: 10:00 BDT digest. Creator: the top 3 new matches held back
     #: from a push. Seller: the to-dos (applications, samples, statements).
     MARKET_DIGEST = "MARKET_DIGEST"
+    #: V6 WP-H2.3: a campaign, bid or hire moved, or a social connection ran out
+    #: (``params.event``, :mod:`app.notifications.hire_templates`).
+    HIRE_UPDATE = "HIRE_UPDATE"
 
 
 class NotificationCategory(StrEnum):

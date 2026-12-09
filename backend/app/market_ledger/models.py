@@ -90,6 +90,13 @@ class EntryKind(StrEnum):
     STATEMENT_SETTLED = "STATEMENT_SETTLED"
     FEE_INVOICE = "FEE_INVOICE"
     FEE_PAID = "FEE_PAID"
+    # V6 hires (spec §2.7). FUND and REFUND move money between the seller's wallet
+    # and reserve; the settlement kinds are posted from H3.4 on.
+    HIRE_FUND = "HIRE_FUND"
+    HIRE_RELEASE = "HIRE_RELEASE"
+    HIRE_HOLDBACK = "HIRE_HOLDBACK"
+    HIRE_REFUND = "HIRE_REFUND"
+    HIRE_KILL_FEE = "HIRE_KILL_FEE"
 
 
 class StatementState(StrEnum):
