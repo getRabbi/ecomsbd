@@ -482,8 +482,17 @@ async def test_the_public_routes_are_rate_limited(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ):
     from app.api.v1 import confirmations_public
+    from app.common.cache import RateLimiter
 
     monkeypatch.setattr(confirmations_public, "ANSWERS_PER_MINUTE", 2)
+    # RateLimiter counts in fixed clock windows: three calls that straddle a minute
+    # boundary start a fresh count and the third answers 200 (CI, 2026-12-09). Pin
+    # the window; the cache backend is new for every test, so the count is this test's.
+    monkeypatch.setattr(
+        RateLimiter,
+        "_key",
+        staticmethod(lambda scope, identity, window_seconds: f"rl:{scope}:{identity}:test"),
+    )
     token = uuid.uuid4().hex[:22]
     statuses = [
         (await client.post(_page(token), json={"result": "confirm"})).status_code for _ in range(3)
