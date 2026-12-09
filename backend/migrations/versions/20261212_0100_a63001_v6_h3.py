@@ -229,8 +229,10 @@ def _v5_disputes():
 
 
 def _v5_disputes_back():
-    op.execute("DELETE FROM market_dispute_events WHERE dispute_id IN "
-               "(SELECT id FROM market_disputes WHERE hire_id IS NOT NULL)")
+    op.execute(
+        "DELETE FROM market_dispute_events WHERE dispute_id IN "
+        "(SELECT id FROM market_disputes WHERE hire_id IS NOT NULL)"
+    )
     op.execute("DELETE FROM market_disputes WHERE hire_id IS NOT NULL")
     with op.batch_alter_table("market_disputes") as batch:
         batch.drop_index("ix_market_disputes_hire_id")

@@ -115,7 +115,9 @@ double fitFont(
 Color hexColour(String hex) {
   final value = hex.replaceFirst('#', '');
   final rgb = int.parse(value.substring(0, 6), radix: 16);
-  final alpha = value.length == 8 ? int.parse(value.substring(6), radix: 16) : 255;
+  final alpha = value.length == 8
+      ? int.parse(value.substring(6), radix: 16)
+      : 255;
   return Color((alpha << 24) | rgb);
 }
 
