@@ -131,6 +131,20 @@ class HireRow {
   String get id => json['id'] as String;
   String get state => json['state'] as String? ?? '';
   String get title => json['title'] as String? ?? '';
+  String get format => json['format'] as String? ?? '';
+  String? get platform => json['platform'] as String?;
+
+  /// What the creator hands in (WP-H3.1); `null` before the first draft.
+  Json? get deliverable => json['deliverable'] as Json?;
+
+  /// The post's newest API reading (WP-H3.3); `null` before publishing.
+  Json? get metrics => json['metrics'] as Json?;
+
+  /// What `settle()` decided, as this side sees it (WP-H3.4).
+  Json? get settlement => json['settlement'] as Json?;
+
+  /// The hire's dispute (WP-H3.5), if one was opened.
+  Json? get dispute => json['dispute'] as Json?;
   bool get seller => json['side'] != 'CREATOR';
   String get protection => json['protection'] as String? ?? 'ESCROW';
   bool get unprotected => json['unprotected'] == true;
@@ -189,6 +203,8 @@ class HireWorkRepository {
         query: query,
       );
   Future<Json> quote(String bidId) => _api.get('/hire/bids/$bidId/quote');
+  Future<Json> dashboard(String campaignId) =>
+      _api.get('/hire/campaigns/$campaignId/dashboard');
 
   // both
   Future<List<HireRow>> hires() async => <HireRow>[

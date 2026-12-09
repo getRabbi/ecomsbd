@@ -684,7 +684,7 @@ export const workBn: typeof workEn = {
   'hire.w.hireState.DECLINED': 'না বলেছেন',
   'hire.w.hireState.EXPIRED': 'সময় শেষ',
   'hire.w.hireState.CANCELLED': 'বাতিল',
-  'hire.w.hireState.DISPUTED': 'বিরোধ চলছে',
+  'hire.w.hireState.DISPUTED': 'অভিযোগ চলছে',
   'hire.w.hireState.RESOLVED': 'মীমাংসা হয়েছে',
   'hire.w.group.offers': 'অফার',
   'hire.w.group.starting': 'শুরুর অপেক্ষা',

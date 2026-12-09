@@ -69,6 +69,7 @@ include = ["app*"]
 "app.hires" = ["*.yaml"]
 "app.hire_campaigns" = ["*.yaml"]
 "app.social" = ["manifests/*.yaml"]
+"app.overlay_studio" = ["*.yaml"]
 
 [tool.ruff]
 line-length = 100

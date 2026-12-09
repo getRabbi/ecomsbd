@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { Card } from '@/components/ui';
@@ -11,13 +12,16 @@ import {
   type ContractView,
 } from '@/lib/market-deals';
 import { useSession } from '@/lib/session';
+import { useShop } from '@/lib/shop';
 
 /**
  * The share sheet after a creator takes a deal (V5 §5.3.4): the tracking link,
- * the promo code and a caption, with copy and one-tap Facebook / WhatsApp.
+ * the promo code and a caption, with copy and one-tap Facebook / WhatsApp; with V6 on,
+ * Overlay Studio for the deal's code and QR (WP-H3.2).
  */
 export function DealShare({ contract }: { contract: ContractView }) {
   const { t, locale } = useSession();
+  const { me } = useShop();
   const [copied, setCopied] = useState<string | null>(null);
   const link = contract.links.find((item) => item.active) ?? contract.links[0];
   if (!link) return null;
@@ -60,6 +64,11 @@ export function DealShare({ contract }: { contract: ContractView }) {
           <a className="btn" href={whatsappShare(caption)} target="_blank" rel="noopener noreferrer">
             {t('deal.share.whatsapp')}
           </a>
+          {me?.hire_available ? (
+            <Link className="btn" href={`/studio/overlays?contract=${contract.id}`}>
+              {t('ov.open')}
+            </Link>
+          ) : null}
         </div>
       </div>
     </Card>

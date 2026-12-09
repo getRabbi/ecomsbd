@@ -181,6 +181,10 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "hire_events": T.HIRE,
     "hire_milestones": T.HIRE,
     "hire_orders": T.HIRE,
+    # V6 H3: what the creator hands in (both parties).
+    "hire_deliverables": T.HIRE,
+    "overlay_assets": T.HIRE,
+    "hire_settlements": T.HIRE,
 }
 
 #: The table whose row *is* the topic's entity. A commit that changed exactly
@@ -210,6 +214,11 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_handle_redirects",
         # one row per /go click: far too frequent to refresh a screen for
         "market_link_clicks",
+        # V6 H3.3: API readings are written by the scheduler many times a day (the
+        # deliverable row refreshes both sides); flags are support's queue (the
+        # hire's UNDER_REVIEW event refreshes the hire)
+        "metric_snapshots",
+        "metric_flags",
         # every commission move also changes market_commissions (which refreshes);
         # hold segments are a system table
         "market_commission_transitions",

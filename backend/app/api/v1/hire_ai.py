@@ -1,6 +1,7 @@
-"""V6 AI helpers (spec §4.6, §6.4, WP-H2.4): ``POST /v1/ai/brief`` for a shop,
-``POST /v1/ai/pitch`` for a creator. Off, out of allowance or down: ``available``
-is false and the person writes it themselves (like the V5 copilot)."""
+"""V6 AI helpers (spec §4.6, §6.4): ``POST /v1/ai/brief`` and ``/v1/ai/review-notes``
+for a shop, ``POST /v1/ai/pitch`` and ``/v1/ai/script`` for a creator (WP-H2.4, H3.5).
+Off, out of allowance or down: ``available`` is false and the person writes it
+themselves (like the V5 copilot)."""
 
 from __future__ import annotations
 
@@ -13,13 +14,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.hire_access import hire_access
-from app.core.errors import ValidationError
+from app.core.errors import ConflictError, ErrorCode, ValidationError
 from app.creator_profiles.models import PortfolioItem
 from app.creators.models import CreatorProfile
 from app.hire_campaigns.bids import BidService
 from app.hire_campaigns.service import creator_view
 from app.hires.ai import HireAi
 from app.hires.formats import get_formats
+from app.hires.models import HireDeliverable, HireState
+from app.hires.service import HireService
 from app.market.models import MarketListing
 from app.products.models import Product
 from app.social.models import ChannelStatus, SocialChannel
@@ -158,6 +161,79 @@ async def pitch(
     me, videos = await _me(db, tenant_id)
     draft = await HireAi(db, settings).pitch_draft(
         tenant_id, brief=asked, creator=me, videos=videos, notes=body.notes
+    )
+    if draft is None:
+        return {"available": False}
+    return {"available": True, "draft": draft.model_dump()}
+
+
+_SCRIPT_STATES = (
+    HireState.FUNDED,
+    HireState.CONFIRMED,
+    HireState.IN_PROGRESS,
+    HireState.REVISION_REQUESTED,
+)
+
+
+class ScriptAsk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hire_id: uuid.UUID
+    duration_s: Literal[30, 60, 90] = 60
+    notes: str = Field(default="", max_length=300)
+
+
+@creator_router.post("/script", summary="AI draft of a script for one of my hires")
+async def script(
+    body: ScriptAsk, principal: Manager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    hire = await HireService(db, settings).get(body.hire_id)
+    if hire.state not in _SCRIPT_STATES:
+        raise ConflictError(code=ErrorCode.HIRE_INVALID_STATE, details={"state": hire.state})
+    fmt = get_formats().require(hire.format)
+    draft = await HireAi(db, settings).script_draft(
+        tenant_id,
+        brief=hire.brief,
+        hire={
+            "title": hire.title,
+            "format": fmt.name_en,
+            "platform": hire.platform,
+            "segment_seconds": list(fmt.segment_seconds) if fmt.segment_seconds else None,
+        },
+        duration_s=body.duration_s,
+        notes=body.notes,
+    )
+    if draft is None:
+        return {"available": False}
+    return {"available": True, "draft": draft.model_dump()}
+
+
+class ReviewAsk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    hire_id: uuid.UUID
+    feedback: str = Field(min_length=5, max_length=1000)
+
+
+@seller_router.post("/review-notes", summary="AI: my rough feedback as clear revision notes")
+async def review_notes(
+    body: ReviewAsk, principal: Manager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    hire = await HireService(db, settings).get(body.hire_id)
+    work = await db.scalar(sa.select(HireDeliverable).where(HireDeliverable.hire_id == hire.id))
+    if hire.state != HireState.DRAFT_SUBMITTED or work is None:
+        raise ConflictError(code=ErrorCode.HIRE_INVALID_STATE, details={"state": hire.state})
+    draft = await HireAi(db, settings).review_notes(
+        tenant_id,
+        brief=hire.brief,
+        draft={
+            "note": work.draft_note,
+            "timestamps": work.timestamps,
+            "round": work.revision_count + 1,
+        },
+        feedback=body.feedback,
     )
     if draft is None:
         return {"available": False}

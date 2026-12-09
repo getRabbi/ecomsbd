@@ -73,10 +73,24 @@ class FeeInvoiceService:
         self._ledger = LedgerService(db)
 
     async def _fees_before(self, seller: uuid.UUID, end: datetime) -> int:
-        return int(
+        statements = int(
             await self._db.scalar(
                 sa.select(sa.func.coalesce(sa.func.sum(MarketStatement.fee_paisa), 0)).where(
                     MarketStatement.seller_tenant_id == seller, MarketStatement.created_at < end
+                )
+            )
+            or 0
+        )
+        return statements + await self._hire_fees_before(seller, end)
+
+    async def _hire_fees_before(self, seller: uuid.UUID, end: datetime) -> int:
+        """V6 DIRECT-Unprotected hires: the seller fee is invoiced monthly as here (§2.7)."""
+        from app.hires.models import HireSettlement
+
+        return int(
+            await self._db.scalar(
+                sa.select(sa.func.coalesce(sa.func.sum(HireSettlement.direct_fee_paisa), 0)).where(
+                    HireSettlement.seller_tenant_id == seller, HireSettlement.settled_at < end
                 )
             )
             or 0
@@ -167,7 +181,21 @@ class FeeInvoiceService:
                     .limit(5000)
                 )
             ).all()
-        return list(rows)
+            from app.hires.models import HireSettlement
+
+            hires = (
+                await self._db.scalars(
+                    sa.select(HireSettlement.seller_tenant_id)
+                    .where(
+                        HireSettlement.settled_at >= start,
+                        HireSettlement.settled_at < end,
+                        HireSettlement.direct_fee_paisa > 0,
+                    )
+                    .distinct()
+                    .limit(5000)
+                )
+            ).all()
+        return list(dict.fromkeys([*rows, *hires]))
 
     async def get(self, invoice_id: uuid.UUID) -> MarketFeeInvoice:
         row = await self._db.get(MarketFeeInvoice, invoice_id)

@@ -1,0 +1,99 @@
+# V6 Overlay Studio templates (spec §5, §6.1, WP-H3.2). Data, not code: each template is a
+# layout of boxes per size, drawn by the web (canvas) and the phone (CustomPainter) into a
+# PNG; the server renders nothing. Coordinates are pixels of the canvas named in `sizes`.
+#
+# Element types: rect (fill, radius), image (slot photo; skipped without a photo),
+# text (slot, size = largest font px, shrunk to fit the box; weight; color; align),
+# qr (the kit's QR for ecomsbd.com/go/{code}, on white with a 4-module quiet zone).
+# Text slots: title, price, code_line, cta, message, link (the clients fill them in EN/BN).
+# Colours: #RRGGBB or #RRGGBBAA. `transparent: true` = nothing outside the boxes.
+schema: 1
+sizes:
+  "16:9": [1920, 1080]
+  "9:16": [1080, 1920]
+templates:
+  - code: LOWER_THIRD_CLASSIC
+    kind: LOWER_THIRD
+    formats: [OVERLAY_LOWER_THIRD, MIDROLL_SEGMENT, DEDICATED_VIDEO, SHORT_VIDEO, LIVE_SHOUTOUT]
+    name_en: Lower third with QR
+    name_bn: নিচের বার, QR সহ
+    transparent: true
+    layouts:
+      "16:9":
+        - {type: rect, x: 96, y: 820, w: 1728, h: 180, fill: "#111827E6", radius: 28}
+        - {type: image, slot: photo, x: 116, y: 840, w: 140, h: 140, radius: 16}
+        - {type: text, slot: title, x: 284, y: 846, w: 980, h: 64, size: 52, weight: 700, color: "#FFFFFF", align: left}
+        - {type: text, slot: price, x: 284, y: 918, w: 600, h: 60, size: 48, weight: 700, color: "#FACC15", align: left}
+        - {type: rect, x: 1284, y: 875, w: 340, h: 72, fill: "#FACC15", radius: 36}
+        - {type: text, slot: code_line, x: 1284, y: 875, w: 340, h: 72, size: 38, weight: 700, color: "#111827", align: center}
+        - {type: qr, x: 1648, y: 832, w: 156, h: 156}
+      "9:16":
+        - {type: rect, x: 60, y: 1460, w: 960, h: 320, fill: "#111827E6", radius: 28}
+        - {type: image, slot: photo, x: 84, y: 1484, w: 150, h: 150, radius: 16}
+        - {type: text, slot: title, x: 256, y: 1490, w: 540, h: 60, size: 44, weight: 700, color: "#FFFFFF", align: left}
+        - {type: text, slot: price, x: 256, y: 1560, w: 540, h: 56, size: 42, weight: 700, color: "#FACC15", align: left}
+        - {type: qr, x: 826, y: 1484, w: 170, h: 170}
+        - {type: rect, x: 84, y: 1672, w: 440, h: 76, fill: "#FACC15", radius: 38}
+        - {type: text, slot: code_line, x: 84, y: 1672, w: 440, h: 76, size: 38, weight: 700, color: "#111827", align: center}
+        - {type: text, slot: link, x: 544, y: 1684, w: 452, h: 52, size: 30, weight: 400, color: "#E5E7EB", align: right}
+  - code: CORNER_BADGE
+    kind: CORNER
+    formats: [OVERLAY_CORNER]
+    name_en: Corner badge
+    name_bn: কোণার ব্যাজ
+    transparent: true
+    layouts:
+      "16:9":
+        - {type: rect, x: 1480, y: 56, w: 384, h: 148, fill: "#FFFFFFEE", radius: 24}
+        - {type: image, slot: photo, x: 1496, y: 72, w: 116, h: 116, radius: 16}
+        - {type: text, slot: code_line, x: 1626, y: 80, w: 226, h: 50, size: 34, weight: 700, color: "#111827", align: left}
+        - {type: text, slot: price, x: 1626, y: 134, w: 226, h: 48, size: 32, weight: 700, color: "#B45309", align: left}
+      "9:16":
+        - {type: rect, x: 676, y: 96, w: 364, h: 148, fill: "#FFFFFFEE", radius: 24}
+        - {type: image, slot: photo, x: 692, y: 112, w: 116, h: 116, radius: 16}
+        - {type: text, slot: code_line, x: 822, y: 120, w: 206, h: 50, size: 32, weight: 700, color: "#111827", align: left}
+        - {type: text, slot: price, x: 822, y: 174, w: 206, h: 48, size: 30, weight: 700, color: "#B45309", align: left}
+  - code: TOP_BANNER_SALE
+    kind: TOP_BANNER
+    formats: [OVERLAY_TOP_BANNER]
+    name_en: Top sale banner
+    name_bn: ওপরের সেল ব্যানার
+    transparent: true
+    layouts:
+      "16:9":
+        - {type: rect, x: 0, y: 0, w: 1920, h: 124, fill: "#DC2626E6", radius: 0}
+        - {type: text, slot: message, x: 60, y: 22, w: 1300, h: 80, size: 58, weight: 700, color: "#FFFFFF", align: left}
+        - {type: rect, x: 1412, y: 26, w: 452, h: 72, fill: "#FFFFFF", radius: 36}
+        - {type: text, slot: code_line, x: 1412, y: 26, w: 452, h: 72, size: 40, weight: 700, color: "#DC2626", align: center}
+      "9:16":
+        - {type: rect, x: 0, y: 0, w: 1080, h: 214, fill: "#DC2626E6", radius: 0}
+        - {type: text, slot: message, x: 40, y: 24, w: 1000, h: 76, size: 52, weight: 700, color: "#FFFFFF", align: center}
+        - {type: rect, x: 280, y: 118, w: 520, h: 72, fill: "#FFFFFF", radius: 36}
+        - {type: text, slot: code_line, x: 280, y: 118, w: 520, h: 72, size: 40, weight: 700, color: "#DC2626", align: center}
+  - code: END_CARD_PRODUCT
+    kind: END_CARD
+    formats: [END_CARD, DEDICATED_VIDEO, MIDROLL_SEGMENT, SHORT_VIDEO, LIVE_SELLING]
+    name_en: End card with QR
+    name_bn: শেষের কার্ড, QR সহ
+    transparent: false
+    layouts:
+      "16:9":
+        - {type: rect, x: 0, y: 0, w: 1920, h: 1080, fill: "#0F172A", radius: 0}
+        - {type: image, slot: photo, x: 120, y: 140, w: 800, h: 800, radius: 32}
+        - {type: text, slot: title, x: 1000, y: 170, w: 820, h: 100, size: 72, weight: 700, color: "#FFFFFF", align: left}
+        - {type: text, slot: price, x: 1000, y: 290, w: 820, h: 90, size: 64, weight: 700, color: "#FACC15", align: left}
+        - {type: qr, x: 1000, y: 430, w: 360, h: 360}
+        - {type: text, slot: cta, x: 1400, y: 500, w: 420, h: 70, size: 42, weight: 700, color: "#FFFFFF", align: left}
+        - {type: rect, x: 1400, y: 600, w: 420, h: 84, fill: "#FACC15", radius: 42}
+        - {type: text, slot: code_line, x: 1400, y: 600, w: 420, h: 84, size: 42, weight: 700, color: "#111827", align: center}
+        - {type: text, slot: link, x: 1000, y: 830, w: 820, h: 56, size: 36, weight: 400, color: "#CBD5E1", align: left}
+      "9:16":
+        - {type: rect, x: 0, y: 0, w: 1080, h: 1920, fill: "#0F172A", radius: 0}
+        - {type: image, slot: photo, x: 140, y: 150, w: 800, h: 800, radius: 32}
+        - {type: text, slot: title, x: 80, y: 1000, w: 920, h: 90, size: 64, weight: 700, color: "#FFFFFF", align: center}
+        - {type: text, slot: price, x: 80, y: 1100, w: 920, h: 80, size: 58, weight: 700, color: "#FACC15", align: center}
+        - {type: qr, x: 390, y: 1220, w: 300, h: 300}
+        - {type: text, slot: cta, x: 80, y: 1550, w: 920, h: 64, size: 42, weight: 700, color: "#FFFFFF", align: center}
+        - {type: rect, x: 290, y: 1640, w: 500, h: 84, fill: "#FACC15", radius: 42}
+        - {type: text, slot: code_line, x: 290, y: 1640, w: 500, h: 84, size: 42, weight: 700, color: "#111827", align: center}
+        - {type: text, slot: link, x: 80, y: 1760, w: 920, h: 56, size: 34, weight: 400, color: "#CBD5E1", align: center}

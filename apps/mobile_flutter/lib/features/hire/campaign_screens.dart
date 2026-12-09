@@ -10,6 +10,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import 'hire_extras.dart';
 import 'hire_page.dart';
 import 'hire_screens.dart';
 
@@ -763,6 +764,8 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
               ],
             ),
           ),
+        if (campaign != null && campaign['state'] != 'DRAFT')
+          CampaignResultsCard(campaignId: widget.campaignId),
       ],
     );
   }

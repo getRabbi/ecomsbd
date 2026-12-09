@@ -45,6 +45,7 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.disputes.models import (
+    HIRE_DISPUTE_KINDS,
     OPEN_DISPUTE_STATES,
     DisputeEventKind,
     DisputeKind,
@@ -247,6 +248,12 @@ class DisputeService:
                 details={"field": "kind", "reason": "unknown"},
                 message_bn="অভিযোগের ধরন বেছে নিন",
             ) from None
+        if dispute_kind in HIRE_DISPUTE_KINDS:
+            raise ValidationError(
+                "Open it from the hire",
+                details={"field": "kind", "reason": "hire_kind"},
+                message_bn="হায়ারের পাতা থেকে অভিযোগ করুন",
+            )
         text = _text(summary, 1000, field="summary")
         target = await self._target(
             dispute_kind,
@@ -558,6 +565,11 @@ class DisputeService:
             if dispute.outcome == decided:
                 return dispute
             raise ConflictError("This dispute is closed", details={"reason": "closed"})
+        if dispute.hire_id is not None:
+            # A hire's money is decided by the hire's resolution (WP-H3.5).
+            raise ValidationError(
+                "Resolve it from the hire", details={"field": "dispute_id", "reason": "hire"}
+            )
         text = _text(note, 1000, field="note")
         kind = DisputeKind(dispute.kind)
         upheld = decided in (DisputeOutcome.UPHELD, DisputeOutcome.PARTIAL)

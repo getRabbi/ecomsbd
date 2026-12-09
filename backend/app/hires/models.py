@@ -8,6 +8,9 @@
   other says it arrived. ecomsbd holds nothing.
 * ``hire_orders``: orders that came through a hire's own code or link and earn no V5
   commission, so results show for every pricing model (§2.10.2). Never a customer.
+* ``hire_deliverables`` (``a63001``): the drafts, the approval and the live link with
+  its live check (§2.5, §2.10.6, WP-H3.1).
+* ``hire_settlements`` (``a63001``): what ``settle()`` and the recheck decided (WP-H3.4).
 """
 
 from __future__ import annotations
@@ -29,12 +32,16 @@ __all__ = [
     "STARTED",
     "TRANSITIONS",
     "WORKING",
+    "DeliverableState",
     "Hire",
+    "HireDeliverable",
     "HireEvent",
     "HireMilestone",
     "HireOrder",
+    "HireSettlement",
     "HireSource",
     "HireState",
+    "LiveCheck",
     "MilestoneKind",
     "MilestoneState",
     "Protection",
@@ -278,4 +285,169 @@ class HireOrder(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     item_revenue_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
 
 
-HIRE_TABLES = ("hires", "hire_events", "hire_milestones", "hire_orders")
+class DeliverableState(StrEnum):
+    #: Nothing handed in yet.
+    DRAFTING = "DRAFTING"
+    #: A draft waits for the seller (``review_due_at``, then auto-approved).
+    IN_REVIEW = "IN_REVIEW"
+    CHANGES_REQUESTED = "CHANGES_REQUESTED"
+    #: Approved: the creator publishes (or, for UGC, hands over the files).
+    APPROVED = "APPROVED"
+    #: UGC only: the final files are handed over; nothing is published (§2.5).
+    FILES_DELIVERED = "FILES_DELIVERED"
+    #: The live link is in; the live check is pending.
+    PUBLISHED = "PUBLISHED"
+    #: The live check passed (API reading, or the seller's confirmation).
+    LIVE = "LIVE"
+    #: The live check failed: the creator fixes it by ``fix_by``, else a dispute.
+    FIX_NEEDED = "FIX_NEEDED"
+    #: Not fixed in time: the hire went to a dispute.
+    FAILED = "FAILED"
+    #: Rejected after the last revision round: the kill fee was paid (§2.6).
+    REJECTED = "REJECTED"
+
+
+class LiveCheck(StrEnum):
+    #: The platform's API reads the link (L1/L2).
+    API = "API"
+    #: No API for this platform: the seller confirms within 72 h, else it is auto-confirmed
+    #: (§2.10.6); never CPM.
+    SELLER = "SELLER"
+
+
+class HireDeliverable(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """What the creator hands in for a hire: drafts, then the live link (§2.5, H6).
+
+    Links, never video files: a draft is an unlisted/private link or up to three images;
+    UGC hands over a file link. Every draft, request and approval is also a
+    ``hire_events`` row, so the timeline keeps each round.
+    """
+
+    __tablename__ = "hire_deliverables"
+    __table_args__ = (
+        sa.UniqueConstraint("hire_id", name="uq_hire_deliverables_hire"),
+        sa.Index("ix_hire_deliverables_state", "state"),
+        sa.CheckConstraint("revision_count >= 0", name="revisions_not_negative"),
+    )
+
+    hire_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("hires.id", ondelete="CASCADE"), nullable=False
+    )
+    format: Mapped[str] = mapped_column(sa.String(24), nullable=False)
+    platform: Mapped[str | None] = mapped_column(sa.String(24), nullable=True)
+    state: Mapped[str] = mapped_column(
+        sa.String(20), nullable=False, default=DeliverableState.DRAFTING
+    )
+    draft_url: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    #: Object-storage keys of draft images (≤ 3, ≤ 20 MB each).
+    draft_images: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    draft_note: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    draft_submitted_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: The seller answers by then, else the draft is approved (H7).
+    review_due_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    revision_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    revision_note: Mapped[str | None] = mapped_column(sa.String(1000), nullable=True)
+    #: ``[{"start_s", "end_s", "label"}]``: where a segment or an overlay sits.
+    timestamps: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, nullable=False, default=list
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: ``SELLER`` | ``SYSTEM`` (auto-approved).
+    approved_by: Mapped[str | None] = mapped_column(sa.String(12), nullable=True)
+    #: Publish (or hand over UGC files) by then; the seller may cancel 3 days after it.
+    publish_due_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    publish_reminded_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    files_url: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    files_delivered_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    published_url: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
+    #: ``ContentRef`` of the live link (API platforms), for snapshots.
+    content_ref: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    #: The creator's proven channel the live link belongs to (ownership match).
+    channel_row_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    published_late: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    disclosure_confirmed: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    #: A FLAT part is paid only if the content stays up until then (``min_live_days``).
+    keep_live_until: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    live_check: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
+    live_check_due_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    live_checked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    fix_by: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: Seller confirmation: the live check without an API, and formats whose proof
+    #: includes ``SELLER_CONFIRM`` (segments, overlays); auto after ``HIRE_REVIEW_HOURS``.
+    seller_confirm_due_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    seller_confirmed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    seller_confirmed_by: Mapped[str | None] = mapped_column(sa.String(12), nullable=True)
+    #: Object-storage keys of up to three screenshots (no-API live check).
+    evidence: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    #: Images stored for this hire so far (a cap keeps storage inside the free tier).
+    upload_count: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    #: The snapshot scheduler (H3.3): the next API reading, and the last one taken.
+    next_reading_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True, index=True)
+    last_read_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: A LIVE post the API stopped returning: when it was first missing, and when it
+    #: was taken as removed (not back within ``HIRE_LIVE_FIX_HOURS``, §2.6).
+    missing_since: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    removed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: ``VIEW_SPIKE`` under review: the holdback is extended (bounded) until cleared.
+    integrity_hold: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    integrity_checked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
+
+
+class HireSettlement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """What ``settle()`` decided for a hire and what the recheck did with the holdback
+    (spec §2.3, §2.7, H4; WP-H3.4). Written once per step, never edited: the amounts
+    are ``settle()``'s, the money moved through the market ledger under the hire's keys.
+    """
+
+    __tablename__ = "hire_settlements"
+    __table_args__ = (
+        sa.UniqueConstraint("hire_id", name="uq_hire_settlements_hire"),
+        sa.Index("ix_hire_settlements_recheck", "recheck_state", "recheck_due_at"),
+        sa.CheckConstraint(
+            "gross_paisa >= 0 AND holdback_paisa >= 0 AND kill_fee_paisa >= 0",
+            name="amounts_not_negative",
+        ),
+    )
+
+    hire_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("hires.id", ondelete="CASCADE"), nullable=False
+    )
+    #: ``SETTLED`` (settle day or UGC hand-over) | ``KILL_FEE`` (rejected after the last round).
+    kind: Mapped[str] = mapped_column(sa.String(12), nullable=False)
+    protection: Mapped[str] = mapped_column(sa.String(20), nullable=False)
+    settled_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+    #: ``Settlement.as_dict()``: every step with its numbers (``explain``).
+    quote: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
+    gross_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    fee_seller_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    fee_creator_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    tds_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    holdback_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    payable_now_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    refund_seller_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    fee_seller_refund_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    cpa_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    kill_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: DIRECT: the seller fee goes on the monthly V5 fee invoice.
+    direct_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    views_settle: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    clicks_verified: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    recheck_due_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: RELEASED | REDUCED | REFUNDED | HELD_FOR_DISPUTE | NOTHING_HELD (``None`` = waiting).
+    recheck_state: Mapped[str | None] = mapped_column(sa.String(20), nullable=True)
+    recheck: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    released_holdback_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    holdback_refund_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    rechecked_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+
+
+HIRE_TABLES = (
+    "hires",
+    "hire_events",
+    "hire_milestones",
+    "hire_orders",
+    "hire_deliverables",
+    "hire_settlements",
+)

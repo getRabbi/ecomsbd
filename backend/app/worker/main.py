@@ -55,7 +55,7 @@ from app.discovery.stats import discovery_stats_nightly
 from app.discovery.train import discovery_eval, discovery_train
 from app.disputes.service import market_disputes_sla
 from app.forecasting.jobs import snapshot_demand_forecasts
-from app.hires.jobs import hires_sla
+from app.hires.jobs import hires_settle, hires_sla
 from app.imports.jobs import commit_import_job, sweep_stuck_imports
 from app.intake.jobs import scan_device_health
 from app.integrations.jobs import (
@@ -72,6 +72,7 @@ from app.market_ledger.service import market_ledger_invariants
 from app.market_ledger.statements import market_statements_daily, market_statements_weekly
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
+from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
@@ -314,10 +315,18 @@ class WorkerSettings:
         cron(market_digest, hour={4}, minute=0, timeout=1200),
         # V6: hire offers, payments, counters and drafts that run out: every 15 minutes.
         cron(hires_sla, minute={4, 19, 34, 49}, timeout=300),
+        # V6: settle days, UGC hand-overs and +30-day rechecks: every 30 minutes.
+        cron(hires_settle, minute={7, 37}, timeout=600),
         # V6: refresh or expire creators' social connections: hourly.
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.
         cron(portfolio_sync, hour={19}, minute=30, timeout=1200),
+        # V6: API readings of published posts (live checks run in hires_sla): every 30 minutes.
+        cron(metrics_snapshot, minute={11, 41}, timeout=600),
+        # V6: view-integrity rules on posts with new readings: hourly.
+        cron(metrics_integrity, minute={26}, timeout=300),
+        # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
+        cron(metrics_retention, hour={21}, minute=15, timeout=600),
     ]
 
     on_startup = startup

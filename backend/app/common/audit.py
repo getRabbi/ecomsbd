@@ -216,6 +216,8 @@ class AuditAction(StrEnum):
     #: V5 WP-M1.2: a held marketplace listing approved or rejected.
     ADMIN_MARKET_LISTING_DECIDED = "admin.market_listing_decided"
     ADMIN_HIRE_CAMPAIGN_DECIDED = "admin.hire_campaign_decided"
+    #: V6 WP-H3.3: support decided a view-integrity flag on a hire's post.
+    ADMIN_METRIC_FLAG_DECIDED = "admin.metric_flag_decided"
     # V5 WP-M3.1 / M3.4: support revoked an attribution; decided an integrity hold.
     ADMIN_MARKET_ATTRIBUTION_REVOKED = "admin.market_attribution_revoked"
     ADMIN_MARKET_INTEGRITY_DECIDED = "admin.market_integrity_decided"

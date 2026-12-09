@@ -95,7 +95,10 @@ export interface RailOperation {
   created_at: string;
 }
 
-export type DisputeKind = 'ATTRIBUTION' | 'COMMISSION_AMOUNT' | 'NON_PAYMENT' | 'CONTENT_BREACH' | 'FRAUD';
+export type DisputeKind =
+  | 'ATTRIBUTION' | 'COMMISSION_AMOUNT' | 'NON_PAYMENT' | 'CONTENT_BREACH' | 'FRAUD'
+  // V6 WP-H3.5: disputes about a hire's post (opened from the hire).
+  | 'DELIVERABLE_QUALITY' | 'NOT_PUBLISHED' | 'REMOVED_EARLY' | 'METRICS';
 export type DisputeState = 'OPEN' | 'RESPONDED' | 'IN_MEDIATION' | 'RESOLVED' | 'WITHDRAWN';
 
 export interface DisputeEvent {
@@ -271,6 +274,10 @@ export const moneyEn = {
   'dispute.kind.NON_PAYMENT': 'A payment did not arrive',
   'dispute.kind.CONTENT_BREACH': 'Content against the deal',
   'dispute.kind.FRAUD': 'Fraud',
+  'dispute.kind.DELIVERABLE_QUALITY': 'The post is not as agreed',
+  'dispute.kind.NOT_PUBLISHED': 'The post never went live',
+  'dispute.kind.REMOVED_EARLY': 'The post came down early',
+  'dispute.kind.METRICS': 'The views or results',
   'dispute.state.OPEN': 'Waiting for an answer',
   'dispute.state.RESPONDED': 'Answered',
   'dispute.state.IN_MEDIATION': 'ecomsbd is reviewing',
@@ -388,6 +395,10 @@ export const moneyBn: Record<MoneyKey, string> = {
   'dispute.kind.NON_PAYMENT': 'টাকা আসেনি',
   'dispute.kind.CONTENT_BREACH': 'ডিলের নিয়ম ভাঙা কনটেন্ট',
   'dispute.kind.FRAUD': 'প্রতারণা',
+  'dispute.kind.DELIVERABLE_QUALITY': 'পোস্ট কথামতো হয়নি',
+  'dispute.kind.NOT_PUBLISHED': 'পোস্ট লাইভ হয়নি',
+  'dispute.kind.REMOVED_EARLY': 'পোস্ট আগেই সরানো হয়েছে',
+  'dispute.kind.METRICS': 'ভিউ বা ফলাফল',
   'dispute.state.OPEN': 'উত্তরের অপেক্ষায়',
   'dispute.state.RESPONDED': 'উত্তর এসেছে',
   'dispute.state.IN_MEDIATION': 'ecomsbd দেখছে',

@@ -178,6 +178,19 @@ class ApiClient {
     return data is String ? data : '';
   }
 
+  /// GET raw bytes, such as an image the API reads from storage (V6 overlay
+  /// photos). Errors still arrive as the API's JSON error shape.
+  Future<List<int>> getBytes(String path) async {
+    final response = await _sendRaw(
+      () => _dio.get<dynamic>(
+        path,
+        options: Options(responseType: ResponseType.bytes),
+      ),
+    );
+    final data = response.data;
+    return data is List<int> ? data : const <int>[];
+  }
+
   /// POST for a rendered text document (bulk invoices and labels).
   Future<String> postText(String path, {Object? body}) async {
     final response = await _sendRaw(

@@ -3,11 +3,14 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { DeliverableCard } from '@/components/hire/DeliverableCard';
+import { HireExtras } from '@/components/hire/HireExtras';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
+import type { HireWithWork } from '@/lib/hire-deliver';
 import {
-  goLink, hireActions, milestoneActions, timeLeft, type HireAction, type HireView, type MilestoneAction,
+  goLink, hireActions, milestoneActions, timeLeft, type HireAction, type MilestoneAction,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { money, SITE } from '@/lib/network';
@@ -17,11 +20,12 @@ import { useApi } from '@/lib/useApi';
 /**
  * V6 WP-H2.5: one hire for either side (spec §7 "Hire page"): what, for how
  * much and how it is paid, the next step with its countdown, the payments
- * between the two (DIRECT), the link and code, the timeline.
+ * between the two (DIRECT), the link and code, the timeline; the draft and publish
+ * steps (WP-H3.1).
  */
 export function HireDetail({ id }: { id: string }) {
   const { t, locale } = useSession();
-  const hire = useApi<HireView>(`/hires/${id}`);
+  const hire = useApi<HireWithWork>(`/hires/${id}`);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -126,6 +130,9 @@ export function HireDetail({ id }: { id: string }) {
         </Card>
       ) : null}
 
+      <DeliverableCard hire={h} busy={busy} run={run} onError={setError} />
+      <HireExtras hire={h} busy={busy} run={run} onError={setError} />
+
       {h.milestones?.length ? (
         <Card title={t('hire.w.milestones')}>
           {h.milestones.map((m) => (
@@ -159,6 +166,11 @@ export function HireDetail({ id }: { id: string }) {
           {h.thread_id ? (
             <Link className="btn" href={`${seller ? '/creators/inbox' : '/studio/inbox'}?thread=${h.thread_id}`}>
               {t('hire.w.chat')}
+            </Link>
+          ) : null}
+          {h.link_code ? (
+            <Link className="btn" href={`${seller ? '/creators/overlays' : '/studio/overlays'}?hire=${h.id}&format=${h.format}`}>
+              {t('ov.open')}
             </Link>
           ) : null}
         </Card>
