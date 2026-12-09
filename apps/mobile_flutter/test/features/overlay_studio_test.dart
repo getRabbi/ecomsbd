@@ -22,8 +22,7 @@ import 'commerce_harness.dart';
 /// package module by module; strings and rules match the web; the studio
 /// paints every template at 360×800 in English and Bangla.
 
-String _backend(String path) =>
-    File('../../backend/$path').readAsStringSync();
+String _backend(String path) => File('../../backend/$path').readAsStringSync();
 
 Map<String, dynamic> _kit() => <String, dynamic>{
   'id': 'k1',
@@ -40,8 +39,8 @@ Map<String, dynamic> _kit() => <String, dynamic>{
     'mask': 4,
     'rows':
         ((jsonDecode(_backend('tests/fixtures/overlay_qr.json'))
-                    as Map<String, dynamic>)['https://ecomsbd.com/go/AB12CD3']
-                as Map<String, dynamic>)['rows'],
+                as Map<String, dynamic>)['https://ecomsbd.com/go/AB12CD3']
+            as Map<String, dynamic>)['rows'],
   },
   'sizes': <String, dynamic>{
     '16:9': <int>[1920, 1080],
@@ -147,9 +146,7 @@ void main() {
     final formats = _backend('app/hires/formats.yaml');
     final minimums = <String, int>{};
     for (final block in formats.split('\n  - code: ').skip(1)) {
-      final seconds = RegExp(
-        r'min_on_screen_seconds: (\d+)',
-      ).firstMatch(block);
+      final seconds = RegExp(r'min_on_screen_seconds: (\d+)').firstMatch(block);
       if (seconds != null) {
         minimums[block.split('\n').first.trim()] = int.parse(seconds.group(1)!);
       }
