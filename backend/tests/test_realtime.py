@@ -80,7 +80,9 @@ class Socket:
             if message["type"] not in ("ping", "pong"):
                 return message
 
-    async def expect_close(self, within: float = 3.0) -> int:
+    async def expect_close(self, within: float = 10.0) -> int:
+        """The close code the server sends. The deadline only matters when no close
+        comes: 3 s was missed once on the PostgreSQL CI step (PR #95, a slow runner)."""
         deadline = time.monotonic() + within
         while True:
             try:
