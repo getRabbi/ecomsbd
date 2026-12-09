@@ -243,7 +243,9 @@ async def test_explore_pages_are_limited_per_shop(
     shop = await _seller(client)
     monkeypatch.setattr("app.api.v1.explore.EXPLORE_PER_MINUTE", 2)
     for _ in range(2):
-        assert (await client.get("/v1/creators/explore", headers=auth_header(shop))).status_code == 200
+        assert (
+            await client.get("/v1/creators/explore", headers=auth_header(shop))
+        ).status_code == 200
     limited = await client.get("/v1/creators/explore", headers=auth_header(shop))
     assert limited.status_code == 429
     other = await client.get("/v1/creators/explore", headers=auth_header(await _seller(client)))
