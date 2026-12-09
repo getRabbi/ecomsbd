@@ -22,8 +22,8 @@ import app.creator_profiles.models
 import app.creators.models
 import app.delivery_rules.models
 import app.device_links.models
-import app.discovery.models
 import app.discovery.hire.models
+import app.discovery.models
 import app.disputes.models
 import app.forecasting.models
 import app.hire_campaigns.models
