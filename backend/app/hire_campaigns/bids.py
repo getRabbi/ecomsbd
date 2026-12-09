@@ -124,6 +124,13 @@ class BidService:
         samples: Sequence[str],
     ) -> HireCampaignBid:
         campaign, items = await self.campaign_for_creator(campaign_id, creator_tenant_id)
+        if campaign.pricing_mode == "SWARM":
+            raise ConflictError(
+                "Join this campaign instead: it pays one fixed price per slot",
+                code=ErrorCode.HIRE_INVALID_STATE,
+                details={"reason": "join_instead"},
+                message_bn="এই ক্যাম্পেইনে যোগ দিন: প্রতি স্লটে একই দাম",
+            )
         if not accepting(campaign):
             raise _state_error("apply_until_past")
         await ContractService(self.db, self.settings).require_not_self(

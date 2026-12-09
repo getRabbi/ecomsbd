@@ -13,6 +13,8 @@ export interface ExploreCard {
   stats: ChannelStat[];
   rate_from_paisa: number | null;
   availability: NonNullable<ChannelProfile['availability']>;
+  /** H4: earned badges (`creator_profiles/growth.py`). */
+  badges?: string[];
   reasons: string[];
 }
 

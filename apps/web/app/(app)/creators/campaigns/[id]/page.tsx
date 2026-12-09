@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 
 import { CampaignResults } from '@/components/hire/CampaignResults';
+import { SwarmSlots } from '@/components/hire/Growth';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
@@ -277,6 +278,7 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
           )}
         </Drawer>
       ) : null}
+      {campaign.data?.swarm && campaign.data.state !== 'DRAFT' ? <SwarmSlots campaignId={id} swarm={campaign.data.swarm} /> : null}
       {campaign.data && campaign.data.state !== 'DRAFT' ? <CampaignResults campaignId={id} /> : null}
     </>
   );

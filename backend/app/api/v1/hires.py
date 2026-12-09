@@ -41,6 +41,7 @@ from app.hires.models import (
     Protection,
 )
 from app.hires.money import HireMoney, hire_settlement, settlement_view
+from app.hires.result_card import ResultCards
 from app.hires.service import MAX_ADVANCE_BPS, HireService, payer_of, side_of
 from app.hires.settlement import fee_paisa
 from app.hires.terms import AnyTerms
@@ -320,6 +321,7 @@ async def hire_view(
             "side": mine,
             "version": row.version,
             "deliverable_state": work.state if work else None,
+            "result_card": row.result_card,
         }
         if mine is Party.SELLER:
             view |= {
@@ -701,6 +703,39 @@ async def snapshots(
         .limit(500)
     )
     return {"items": [_snapshot_view(r) for r in rows.all()]}
+
+
+class ConsentIn(BaseModel):
+    allow: bool
+
+
+@shared_router.post("/{hire_id}/result-card", summary="Ask the seller to share a result card")
+async def ask_result_card(
+    hire_id: uuid.UUID, principal: Manager, service: Service, db: DbSession
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    side = side_of(hire, principal.require_tenant())
+    await ResultCards(db, service.settings).request(hire, side)
+    return await _one(db, service, principal, hire)
+
+
+@shared_router.post("/{hire_id}/result-card/consent", summary="Say yes or no to a result card")
+async def result_card_consent(
+    hire_id: uuid.UUID, body: ConsentIn, principal: Manager, service: Service, db: DbSession
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    side = side_of(hire, principal.require_tenant())
+    await ResultCards(db, service.settings).consent(hire, side, allow=body.allow)
+    return await _one(db, service, principal, hire)
+
+
+@shared_router.get("/{hire_id}/result-card", summary="The result card's numbers")
+async def result_card(
+    hire_id: uuid.UUID, principal: Manager, service: Service, db: DbSession
+) -> dict[str, Any]:
+    hire = await service.get(hire_id)
+    side_of(hire, principal.require_tenant())
+    return await ResultCards(db, service.settings).card(hire)
 
 
 class DisputeIn(BaseModel):

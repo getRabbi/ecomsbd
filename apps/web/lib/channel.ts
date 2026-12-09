@@ -52,6 +52,8 @@ export interface ChannelProfile {
   video_count: number;
   rate_card: { note_en: string | null; note_bn: string | null; packages: RatePackage[] } | null;
   rate_from_paisa: number | null;
+  /** H4: earned badges (`backend/app/creator_profiles/growth.py`). */
+  badges?: string[];
   availability: { status: 'OPEN' | 'BUSY' | 'CLOSED'; until: string | null } | null;
   about: {
     headline_en: string | null;
@@ -125,6 +127,8 @@ const words = {
     flat: '{price}', cpm: '{rate} per 1,000 verified views, up to {cap}',
     flatCpm: '{base} + {rate} per 1,000 views, up to {cap}', cpc: '{rate} per click, up to {cap}',
     cpa: 'Commission on delivered orders', plusCpa: '{base} + commission on delivered orders',
+    VERIFIED_VIEWS: 'Verified views', TOP_RATED: 'Top rated', ON_TIME_PRO: 'On-time pro', RISING: 'Rising',
+    LIVE_SELLER: 'Live seller',
   },
   bn: {
     home: 'হোম', videos: 'ভিডিও', rates: 'রেট কার্ড', shop: 'শপ', about: 'পরিচিতি',
@@ -139,6 +143,8 @@ const words = {
     flat: '{price}', cpm: 'প্রতি ১,০০০ যাচাই করা ভিউ {rate}, সর্বোচ্চ {cap}',
     flatCpm: '{base} + প্রতি ১,০০০ ভিউ {rate}, সর্বোচ্চ {cap}', cpc: 'প্রতি ক্লিক {rate}, সর্বোচ্চ {cap}',
     cpa: 'ডেলিভারি হওয়া অর্ডারে কমিশন', plusCpa: '{base} + ডেলিভারি হওয়া অর্ডারে কমিশন',
+    VERIFIED_VIEWS: 'যাচাই করা ভিউ', TOP_RATED: 'সেরা রেটিং', ON_TIME_PRO: 'সময়মতো কাজ', RISING: 'উঠতি',
+    LIVE_SELLER: 'লাইভ বিক্রেতা',
   },
 } as const;
 

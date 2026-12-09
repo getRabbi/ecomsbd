@@ -14,18 +14,23 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
 from app.api.v1.hire_access import hire_access
 from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.core.clock import business_date
 from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
 from app.creator_profiles import explore as engine
+from app.creator_profiles import growth
 from app.creator_profiles.models import SellerShortlist, SellerShortlistItem
 from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.discovery.models import DiscoveryEntityStats
 from app.entitlements.catalog import Entitlement
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
 from app.tenants.roles import Permission
 
 router = APIRouter(tags=["creator-explore"])
+#: H4 niche leaderboards: sellers (Explore) and creators (their own standing) read them.
+boards_router = APIRouter(tags=["creator-explore"])
 MAX_LISTS = 30
 MAX_ITEMS = 200
 
@@ -77,6 +82,7 @@ async def _card(row: engine.Row, settings: SettingsDep) -> dict[str, Any]:
         "stats": row.stats,
         "rate_from_paisa": row.rate_from_paisa,
         "availability": row.availability,
+        "badges": row.badges,
         "reasons": row.reasons,
     }
 
@@ -104,6 +110,56 @@ async def explore(
         "total": len(rows),
         "next_offset": end if end < len(rows) else None,
         "advanced_filters": advanced,
+    }
+
+
+@router.get("/creators/spotlight", summary="This week's rising creators (Spotlight)")
+async def creator_spotlight(
+    principal: Seller, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    week, rows = await growth.spotlight(db)
+    return {"week": week, "items": [await _card(r, settings) for r in rows]}
+
+
+async def _boards_on(
+    principal: Annotated[
+        Principal, Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW))
+    ],
+    db: DbSession,
+) -> Principal:
+    if not await FeatureFlagService(db).is_enabled(FlagKey.CREATOR_EXPLORE_ENABLED):
+        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
+    return principal
+
+
+@boards_router.get("/creators/leaderboards", summary="Monthly niche leaderboards (opt-in)")
+async def niche_leaderboard(
+    principal: Annotated[Principal, Depends(_boards_on)],
+    db: DbSession,
+    metric: Literal["VIEWS", "SALES"] = "VIEWS",
+    niche: str = Query(default=growth.ALL, max_length=40),
+    month: str | None = Query(default=None, pattern=r"^\d{4}-\d{2}$"),
+) -> dict[str, Any]:
+    month = month or business_date().strftime("%Y-%m")
+    board = dict(
+        await db.scalar(
+            sa.select(DiscoveryEntityStats.params).where(
+                DiscoveryEntityStats.entity_type == "GLOBAL",
+                DiscoveryEntityStats.entity_id == f"niche_board:{month}:{metric}",
+            )
+        )
+        or {}
+    )
+    niches = board.get("niches") or {}
+    part = niches.get(niche) or {}
+    return {
+        "month": month,
+        "metric": metric,
+        "niche": niche,
+        "niches": sorted(niches),
+        "entries": part.get("entries") or [],
+        "count": int(part.get("count") or 0),
+        "updated_at": board.get("updated_at"),
     }
 
 

@@ -43,6 +43,7 @@ from app.couriers.jobs import (
     sync_courier_returns,
 )
 from app.couriers.live_verification import record_courier_live_verifications
+from app.creator_profiles.growth import creator_growth_nightly
 from app.creator_profiles.jobs import portfolio_sync
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
@@ -327,6 +328,8 @@ class WorkerSettings:
         cron(metrics_integrity, minute={26}, timeout=300),
         # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
+        # V6 H4: badges and this month's niche leaderboards: 03:45 Dhaka.
+        cron(creator_growth_nightly, hour={21}, minute=45, timeout=900),
     ]
 
     on_startup = startup

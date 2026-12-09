@@ -9,6 +9,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import 'growth_widgets.dart';
 import 'hire_page.dart';
 
 /// V6 WP-H2.5: open briefs for this creator, newest first with eligibility reasons.
@@ -21,40 +22,59 @@ class OpportunitiesScreen extends ConsumerWidget {
     return HirePage(
       title: context.tr('hire.w.opportunities'),
       description: context.tr('hire.w.opportunitiesHint'),
-      children: feed.when(
-        data: (rows) => rows.isEmpty
-            ? <Widget>[
-                GlassCard(
-                  child: EmptyState(
-                    icon: Icons.campaign_outlined,
-                    title: context.tr('hire.w.noOpportunities'),
-                    message: '',
-                  ),
+      children: <Widget>[
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey<String>('opportunities-boards'),
+            icon: const Icon(Icons.leaderboard_outlined),
+            label: Text(context.tr('hire.g.boards')),
+            onPressed: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LeaderboardScreen(),
                 ),
-              ]
-            : <Widget>[
-                for (final o in rows)
+              ),
+            ),
+          ),
+        ),
+        ...feed.when(
+          data: (rows) => rows.isEmpty
+              ? <Widget>[
                   GlassCard(
-                    child: InkWell(
-                      key: ValueKey<String>('opportunity-${o['id']}'),
-                      onTap: () => unawaited(
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => OpportunityScreen(
-                              campaignId: o['id'] as String,
+                    child: EmptyState(
+                      icon: Icons.campaign_outlined,
+                      title: context.tr('hire.w.noOpportunities'),
+                      message: '',
+                    ),
+                  ),
+                ]
+              : <Widget>[
+                  for (final o in rows)
+                    GlassCard(
+                      child: InkWell(
+                        key: ValueKey<String>('opportunity-${o['id']}'),
+                        onTap: () => unawaited(
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => OpportunityScreen(
+                                campaignId: o['id'] as String,
+                              ),
                             ),
                           ),
                         ),
+                        child: _OpportunityCard(opportunity: o),
                       ),
-                      child: _OpportunityCard(opportunity: o),
                     ),
-                  ),
-              ],
-        loading: () => const <Widget>[
-          Center(child: CircularProgressIndicator()),
-        ],
-        error: (error, _) => <Widget>[GlassCard(child: Text(errorText(error)))],
-      ),
+                ],
+          loading: () => const <Widget>[
+            Center(child: CircularProgressIndicator()),
+          ],
+          error: (error, _) => <Widget>[
+            GlassCard(child: Text(errorText(error))),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -246,7 +266,11 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
     final platforms =
         (_item?['platforms'] as List<dynamic>? ?? const <dynamic>[])
             .cast<String>();
-    final canBid = page['accepting'] == true && reasons.isEmpty && mine.isEmpty;
+    final canBid =
+        page['swarm'] == null &&
+        page['accepting'] == true &&
+        reasons.isEmpty &&
+        mine.isEmpty;
     final ready =
         _pitch.text.trim().length >= 10 &&
         (_fixed || _pricePaisa != null) &&
@@ -280,6 +304,15 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
             ],
           ),
         ),
+        if (page['swarm'] is Json)
+          SwarmJoinCard(
+            campaignId: widget.campaignId,
+            opportunity: page,
+            onJoined: () {
+              ref.invalidate(opportunitiesProvider);
+              unawaited(_load());
+            },
+          ),
         if (mine.isNotEmpty)
           GlassCard(
             child: Column(

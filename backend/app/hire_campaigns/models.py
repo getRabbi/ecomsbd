@@ -17,6 +17,7 @@ __all__ = [
     "ACTIVE_STATES",
     "HIRE_CAMPAIGN_TABLES",
     "OPEN_BIDS",
+    "SWARM_TABLES",
     "BidKind",
     "BidState",
     "CounterState",
@@ -26,6 +27,8 @@ __all__ = [
     "HireCampaignInvite",
     "HireCampaignItem",
     "HireCampaignState",
+    "SlotState",
+    "SwarmSlot",
     "Visibility",
 ]
 
@@ -69,6 +72,10 @@ class HireCampaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
             "per_creator_max_paisa > 0 AND per_creator_max_paisa <= budget_paisa",
             name="per_creator_within_budget",
         ),
+        sa.CheckConstraint(
+            "slots_filled >= 0 AND swarm_pool_paisa >= 0 AND swarm_funded_paisa >= 0",
+            name="swarm_money_not_negative",
+        ),
     )
 
     title: Mapped[str] = mapped_column(sa.String(120), nullable=False)
@@ -80,7 +87,8 @@ class HireCampaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     visibility: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=Visibility.PUBLIC
     )
-    #: ``FIXED`` (creators apply at the brief's price) | ``BIDDING``.
+    #: ``FIXED`` (creators apply at the brief's price) | ``BIDDING`` | ``SWARM``
+    #: (H4, H12: one fixed price for ``slots`` creators who join and are hired at once).
     pricing_mode: Mapped[str] = mapped_column(sa.String(8), nullable=False)
     brief: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
     budget_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
@@ -92,6 +100,17 @@ class HireCampaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     published_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True, index=True)
     closed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
+    # ------------------------------------------------ swarm (H4, §2.10.7) ---
+    slots: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    slots_filled: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
+    #: The seller fee rate frozen when the slots were funded (every slot pays the same).
+    swarm_fee_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    #: ``slots × (price + fee)`` moved into the reserve when the campaign opened.
+    swarm_funded_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: What of that is in no hire yet (unfilled or released slots).
+    swarm_pool_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: The unfilled part returned to the wallet when the intake ended.
+    swarm_refunded_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
 
 
 class HireCampaignItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
@@ -206,6 +225,35 @@ class HireCampaignInvite(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     )
     note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
 
+
+class SlotState(StrEnum):
+    #: The creator joined and holds a funded hire.
+    FILLED = "FILLED"
+    #: The hire was cancelled while the intake was open: the slot is free again.
+    RELEASED = "RELEASED"
+
+
+class SwarmSlot(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """One creator's place in a swarm campaign (§6.3 ``swarm_slots``, H12): joined at
+    the brief's fixed price, auto-accepted, paid from the money funded at publish."""
+
+    __tablename__ = "swarm_slots"
+    __table_args__ = (
+        sa.UniqueConstraint("campaign_id", "creator_tenant_id", name="uq_swarm_slots_creator"),
+    )
+
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("hire_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    position: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    platform: Mapped[str | None] = mapped_column(sa.String(24), nullable=True)
+    hire_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False, index=True)
+    state: Mapped[str] = mapped_column(sa.String(10), nullable=False, default=SlotState.FILLED)
+    joined_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+    released_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+
+
+SWARM_TABLES = ("swarm_slots",)
 
 HIRE_CAMPAIGN_TABLES = (
     "hire_campaigns",

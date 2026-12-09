@@ -184,7 +184,7 @@ export default function NewHireCampaignPage() {
           {step === 3 ? (
             <div className="stack">
               <div className="grid2">
-                {(['BIDDING', 'FIXED'] as const).map((mode) => (
+                {(['BIDDING', 'FIXED', 'SWARM'] as const).map((mode) => (
                   <label key={mode} className="choice">
                     <input type="radio" checked={state.pricingMode === mode} onChange={() => set({ pricingMode: mode })} />{' '}
                     {t(`hire.w.mode.${mode}` as StringKey)}
@@ -205,10 +205,20 @@ export default function NewHireCampaignPage() {
                     </label>
                   ))}
                 </div>
+              ) : state.pricingMode === 'SWARM' ? (
+                <>
+                  <p className="muted">{t('hire.g.swarmHint')}</p>
+                  <TermsFields models={['FLAT']} value={fixed} onChange={setFixed} />
+                  <label className="field">
+                    <span className="field__label">{t('hire.g.slots')}</span>
+                    <input inputMode="numeric" value={state.slots} onChange={(e) => set({ slots: e.target.value })} />
+                  </label>
+                </>
               ) : (
                 <TermsFields models={models} value={fixed} onChange={setFixed} />
               )}
               <div className="grid2">
+                {state.pricingMode === 'SWARM' ? null : (<>
                 <label className="field">
                   <span className="field__label">{t('hire.w.budget')}</span>
                   <input inputMode="numeric" value={state.budget} onChange={(e) => set({ budget: e.target.value })} />
@@ -217,6 +227,7 @@ export default function NewHireCampaignPage() {
                   <span className="field__label">{t('hire.w.perCreator')}</span>
                   <input inputMode="numeric" value={state.perCreator} onChange={(e) => set({ perCreator: e.target.value })} />
                 </label>
+                </>)}
                 <label className="field">
                   <span className="field__label">{t('hire.w.settleDays')}</span>
                   <select value={state.settleDays} onChange={(e) => set({ settleDays: Number(e.target.value) as 7 | 14 | 30 })}>

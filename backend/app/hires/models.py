@@ -199,6 +199,9 @@ class Hire(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     #: The V5 contract of the CPA part; ``contract_owned`` when this hire opened it.
     v5_contract_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True, index=True)
     contract_owned: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
+    #: H4 result card: ``REQUESTED`` (creator) → ``ALLOWED`` | ``REFUSED`` (seller).
+    result_card: Mapped[str | None] = mapped_column(sa.String(10), nullable=True)
+    result_card_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     link_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     promo_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     thread_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)

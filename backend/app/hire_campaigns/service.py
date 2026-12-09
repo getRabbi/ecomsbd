@@ -19,9 +19,17 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from app.core.errors import (
+    AppError,
+    ConflictError,
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
 from app.hire_campaigns.brief import Brief, brief_text, problems
@@ -35,6 +43,13 @@ from app.hire_campaigns.models import (
     HireCampaignCounter,
     HireCampaignItem,
     HireCampaignState,
+)
+from app.hire_campaigns.swarm import (
+    SWARM,
+    SwarmService,
+    intake_open,
+    refund_pool,
+    swarm_view,
 )
 from app.hires.events import bid_event, campaign_event
 from app.hires.models import STARTED, Hire, HireState
@@ -50,8 +65,10 @@ S = HireCampaignState
 
 
 def accepting(campaign: HireCampaign, now: datetime | None = None) -> bool:
-    """Open and before ``apply_until`` (the job moves it to REVIEWING soon after)."""
-    return campaign.state == S.OPEN and campaign.apply_until > (now or utc_now())
+    """Open and before ``apply_until`` (the job moves it to REVIEWING soon after);
+    a swarm also needs a free slot."""
+    open_ = campaign.state == S.OPEN and campaign.apply_until > (now or utc_now())
+    return open_ and (campaign.slots is None or campaign.slots_filled < campaign.slots)
 
 
 def _state_error(campaign: HireCampaign) -> ConflictError:
@@ -101,7 +118,7 @@ class HireCampaignService:
 
     async def extend(self, row: HireCampaign, apply_until: datetime) -> HireCampaign:
         """Give creators longer; never shorter, and never past the draft date."""
-        if not accepting(row):
+        if not intake_open(row):
             raise _state_error(row)
         brief = Brief.model_validate(row.brief)
         if not row.apply_until < apply_until < brief.timeline.draft_due:
@@ -194,6 +211,15 @@ class HireCampaignService:
         found = problems(brief, now=utc_now())
         if found:
             raise ValidationError("The brief is not ready", details={**found[0], "problems": found})
+        swarm = SwarmService(self.db, self.settings) if brief.pricing_mode == SWARM else None
+        if swarm is not None:
+            if not await FeatureFlagService(self.db).is_enabled(
+                FlagKey.HIRE_SWARM_ENABLED, tenant_id=row.tenant_id
+            ):
+                raise ForbiddenError(code=ErrorCode.HIRE_DISABLED, details={"feature": "swarm"})
+            if self.entitlements is not None:
+                await self.entitlements.require(row.tenant_id, Entitlement.HIRE_SWARM)
+            await swarm.check_wallet(row)
         if self.entitlements is not None:
             active = await self.db.scalar(
                 sa.select(sa.func.count())
@@ -210,6 +236,8 @@ class HireCampaignService:
         row.state = S.PENDING_REVIEW if reason else S.OPEN
         row.published_at = None if reason else utc_now()
         await self.db.flush()
+        if swarm is not None and not reason:
+            await swarm.fund(row)
         return row
 
     async def _moderate(self, tenant_id: uuid.UUID, brief: Brief) -> str | None:
@@ -234,6 +262,9 @@ class HireCampaignService:
         row.moderation_reason = None if approve else reason[:200]
         if approve and row.apply_until <= utc_now():
             raise AppError(code=ErrorCode.HIRE_INVALID_STATE, details={"state": "apply_until_past"})
+        if approve and row.pricing_mode == SWARM:
+            # The slots are funded when the swarm opens; a short wallet keeps it held.
+            await SwarmService(self.db, self.settings).fund(row)
         row.state = S.OPEN if approve else S.REJECTED
         row.published_at = utc_now() if approve else None
         await self.db.flush()
@@ -271,6 +302,7 @@ async def _close(db: AsyncSession, row: HireCampaign, state: HireCampaignState) 
     row.state = state
     row.closed_at = utc_now()
     await expire_bids(db, row)
+    await refund_pool(db, row)
     await db.flush()
 
 
@@ -304,7 +336,8 @@ async def expire_bids(db: AsyncSession, row: HireCampaign) -> int:
 async def sync_phase(db: AsyncSession, row: HireCampaign, now: datetime | None = None) -> None:
     """After a hire started or ended, or ``apply_until`` passed: RUNNING while a hire
     is under way, else REVIEWING. An open intake is left alone."""
-    if row.state not in (S.OPEN, S.REVIEWING, S.RUNNING) or accepting(row, now):
+    open_intake = row.state == S.OPEN and row.apply_until > (now or utc_now())
+    if row.state not in (S.OPEN, S.REVIEWING, S.RUNNING) or open_intake:
         return
     hired = await db.scalar(
         sa.select(Hire.id).where(Hire.campaign_id == row.id, Hire.state.in_(STARTED)).limit(1)
@@ -325,6 +358,7 @@ async def campaigns_due(db: AsyncSession, now: datetime | None = None) -> dict[s
     )
     for row in ended.all():
         await sync_phase(db, row, now)
+        await refund_pool(db, row)
         counts["intake_ended"] += 1
     counters = await db.execute(
         sa.select(HireCampaignCounter, HireCampaignBid)
@@ -383,4 +417,5 @@ def creator_view(row: HireCampaign) -> dict[str, Any]:
         "accepting": accepting(row),
         "published_at": row.published_at,
         "brief": brief,
+        "swarm": swarm_view(row),
     }

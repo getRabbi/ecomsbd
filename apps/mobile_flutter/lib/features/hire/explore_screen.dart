@@ -11,6 +11,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import 'growth_widgets.dart';
 
 const _platforms = <String, String>{
   'youtube': 'YouTube',
@@ -79,6 +80,22 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             eyebrow: context.tr('mkt.creators.eyebrow'),
             title: context.tr('hire.ex.title'),
             description: context.tr('hire.ex.subtitle'),
+          ),
+          const SpotlightRail(),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey<String>('explore-boards'),
+              icon: const Icon(Icons.leaderboard_outlined),
+              label: Text(context.tr('hire.g.boards')),
+              onPressed: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LeaderboardScreen(),
+                  ),
+                ),
+              ),
+            ),
           ),
           _filters(context),
           if (_message != null) ...<Widget>[
@@ -281,6 +298,7 @@ class CreatorCard extends StatelessWidget {
                   }),
             style: text.titleSmall,
           ),
+          BadgeChips(codes: creator.badges),
           if (creator.reasons.isNotEmpty)
             Text(
               creator.reasons
