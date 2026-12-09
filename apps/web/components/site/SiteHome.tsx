@@ -73,11 +73,11 @@ function Hero({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
             {t.lead}
           </p>
           <div className={s.heroCtas}>
-            <a className={s.btn} href={SELLER_SIGNUP} data-hero-cta="seller">
+            <a className={s.btn} href={SELLER_SIGNUP} data-hero-cta="seller" data-cta="seller">
               <Glyph name="store" size={20} />
               {t.seller.cta}
             </a>
-            <a className={s.btnDark} href={CREATOR_SIGNUP} data-hero-cta="creator">
+            <a className={s.btnDark} href={CREATOR_SIGNUP} data-hero-cta="creator" data-cta="creator">
               <Glyph name="play" size={20} />
               {creatorOpen ? t.creator.cta : t.creator.ctaEarly}
             </a>
@@ -102,15 +102,31 @@ function Hero({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
 
 // -------------------------------------------------------- how it works ---
 
-function How({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+/** "01", "02"… in the page's digits. */
+export function stepNumber(index: number, locale: SiteLocale): string {
+  return number(index + 1, locale).padStart(2, locale === 'bn' ? '০' : '0');
+}
+
+/** One role's three starting steps; `{couriers}` names only couriers that are on. */
+export function RoleSteps({
+  locale,
+  config,
+  role,
+}: {
+  locale: SiteLocale;
+  config: SiteConfig;
+  role: 'seller' | 'creator';
+}) {
   const t = siteCopy[locale].how;
   const couriers = courierList(config, locale);
-  const steps = (list: SiteCopy['how']['seller'], note?: string) => (
+  const list: SiteCopy['how']['seller'] = t[role];
+  const note = role === 'creator' ? (config.money.escrow_live ? t.payEscrow : t.payDirect) : undefined;
+  return (
     <>
       <ol className={s.steps}>
         {list.map((step, index) => (
           <li className={s.step} key={step.title}>
-            <span className={s.stepNum}>{number(index + 1, locale).padStart(2, locale === 'bn' ? '০' : '0')}</span>
+            <span className={s.stepNum}>{stepNumber(index, locale)}</span>
             <h3 className={s.h3}>{step.title}</h3>
             <p className={s.body}>{fillCopy(step.body, { couriers })}</p>
           </li>
@@ -119,30 +135,48 @@ function How({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
       {note ? <p className={s.stepNote}>{note}</p> : null}
     </>
   );
+}
+
+export function How({
+  locale,
+  config,
+  eyebrow,
+  title,
+  more = true,
+}: {
+  locale: SiteLocale;
+  config: SiteConfig;
+  eyebrow?: string;
+  title?: string;
+  more?: boolean;
+}) {
+  const t = siteCopy[locale].how;
   return (
     <section className={`${s.section} ${s.rule}`} aria-labelledby="how-title" id="how">
       <div className={s.wrap}>
         <Tabs
-          label={t.title}
+          label={title ?? t.title}
           headClassName={s.headRow}
-          head={<SectionHead eyebrow={t.eyebrow} title={t.title} id="how-title" />}
+          head={<SectionHead eyebrow={eyebrow ?? t.eyebrow} title={title ?? t.title} id="how-title" />}
           listClassName={s.tabList}
           tabClassName={s.tab}
           tabs={[
-            { key: 'seller', label: t.tabs.seller, panel: steps(t.seller) },
+            { key: 'seller', label: t.tabs.seller, panel: <RoleSteps locale={locale} config={config} role="seller" /> },
             {
               key: 'creator',
               label: t.tabs.creator,
-              panel: steps(t.creator, config.money.escrow_live ? t.payEscrow : t.payDirect),
+              panel: <RoleSteps locale={locale} config={config} role="creator" />,
             },
           ]}
         />
-        <div className={s.howMore}>
-          <Link prefetch={false} className={s.textLink} href={sitePath('/how-it-works', locale)}>
-            {t.more}
-            <Glyph name="arrow" size={18} className={s.arrow} />
-          </Link>
-        </div>
+        {more ? (
+          <div className={s.howMore}>
+            <Link prefetch={false} className={s.textLink} href={sitePath('/how-it-works', locale)}>
+              {t.more}
+              <Glyph name="arrow" size={18} className={s.arrow} />
+            </Link>
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -150,7 +184,7 @@ function How({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
 
 // ---------------------------------------------------------------- modes ---
 
-function Modes({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+export function Modes({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   const t = siteCopy[locale].modes;
   const status = workModes(config);
   const specimens = {
@@ -195,7 +229,7 @@ function Modes({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
 
 // ----------------------------------------------------------- placements ---
 
-function PlacementSection({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+export function PlacementSection({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   const t = siteCopy[locale].placements;
   const models = pricingModels(config);
   const digits = (text: string) => (locale === 'bn' ? toBangla(text) : text);
@@ -257,7 +291,7 @@ const TRUST_ICONS: Record<TrustKey, GlyphName> = {
   escrow: 'shield',
 };
 
-function Trust({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+export function Trust({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   const t = siteCopy[locale].trust;
   const keys = liveProtections(config);
   if (!keys.length) return null;
@@ -302,7 +336,7 @@ function Trust({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
 
 // ---------------------------------------------------------- live strips ---
 
-async function LiveStrips({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+export async function LiveStrips({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   if (!config.market.public) return null;
   const t = siteCopy[locale].live;
   const { deals, creators } = await getLiveStrips();
@@ -349,7 +383,7 @@ async function LiveStrips({ locale, config }: { locale: SiteLocale; config: Site
 
 // ------------------------------------------------------------- business ---
 
-function Business({ locale }: { locale: SiteLocale }) {
+export function Business({ locale }: { locale: SiteLocale }) {
   const t = siteCopy[locale].business;
   return (
     <section className={s.section} aria-labelledby="business-title" id="business">
@@ -398,7 +432,7 @@ function Business({ locale }: { locale: SiteLocale }) {
           </div>
         </div>
         <div className={s.bizCta}>
-          <a className={s.btn} href={SELLER_SIGNUP}>
+          <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller">
             {t.cta}
             <Glyph name="arrow" size={18} className={s.arrow} />
           </a>

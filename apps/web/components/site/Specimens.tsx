@@ -345,7 +345,16 @@ function initialsOf(name: string): string {
     .join('');
 }
 
-export function CreatorCard({ creator, locale }: { creator: PublicCreator; locale: SiteLocale }) {
+export function CreatorCard({
+  creator,
+  locale,
+  niches,
+}: {
+  creator: PublicCreator;
+  locale: SiteLocale;
+  /** Niche slug to its name in this language, when the page has the list. */
+  niches?: Record<string, string>;
+}) {
   const t = siteCopy[locale].live;
   const top = [...creator.stats].sort((a, b) => (b.median_views ?? 0) - (a.median_views ?? 0))[0];
   return (
@@ -365,12 +374,13 @@ export function CreatorCard({ creator, locale }: { creator: PublicCreator; local
         </span>
       </span>
       <span className={s.miniMuted}>
-        {creator.niches.slice(0, 2).join(' · ')} · {fillCopy(t.level, { n: number(creator.level, locale) })}
+        {[...creator.niches.slice(0, 2).map((slug) => niches?.[slug] ?? slug), fillCopy(t.level, { n: number(creator.level, locale) })].join(' · ')}
       </span>
       {top?.median_views ? (
         <span>
           {PLATFORM_NAMES[top.platform] ?? top.platform} · {t.views}{' '}
           <strong className={s.num}>{n(top.median_views, locale)}</strong>
+          {top.verified ? <span className={s.verifiedMark}> · {t.verified}</span> : null}
         </span>
       ) : null}
       {creator.rate_from_paisa ? (

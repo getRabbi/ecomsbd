@@ -1,6 +1,6 @@
 import { config } from './config';
-import type { DealCard } from './network';
-import { parseSiteConfig, SITE_CONFIG_OFF, type SiteConfig } from './site-config';
+import type { Category, DealCard } from './network';
+import { DIRECTORY_PAGE, parseSiteConfig, SITE_CONFIG_OFF, type DirectoryQuery, type SiteConfig } from './site-config';
 
 /**
  * Server-side reads for the public site (WP-S1). `no-store`: there is no ISR on
@@ -37,6 +37,33 @@ export interface PublicCreator {
   stats: { platform: string; followers?: number | null; median_views?: number | null; verified?: boolean }[];
   rate_from_paisa: number | null;
   badges: string[];
+}
+
+/** One page of the public creator directory, or null when it does not answer. */
+export async function getDirectory(
+  query: DirectoryQuery,
+): Promise<{ items: PublicCreator[]; next_offset: number | null } | null> {
+  const params = new URLSearchParams({ sort: query.sort, limit: String(DIRECTORY_PAGE), offset: String(query.offset) });
+  if (query.niche) params.set('niche', query.niche);
+  if (query.platform) params.set('platform', query.platform);
+  try {
+    const body = (await getJson(`/public/market/creators?${params.toString()}`)) as {
+      items?: PublicCreator[];
+      next_offset?: number | null;
+    };
+    return { items: body.items ?? [], next_offset: body.next_offset ?? null };
+  } catch {
+    return null;
+  }
+}
+
+/** The niche names for the directory filter (the deal categories). */
+export async function getCategories(): Promise<Category[]> {
+  try {
+    return ((await getJson('/public/market/categories')) as { items?: Category[] }).items ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** The home's live strips. Asked for only when the public market is on. */

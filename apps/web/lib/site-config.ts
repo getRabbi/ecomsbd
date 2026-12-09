@@ -1,3 +1,5 @@
+import { studioHref } from './market-growth.ts';
+
 /**
  * WP-S1: what the public site may say is live, from `GET /v1/public/site-config`.
  *
@@ -333,7 +335,26 @@ export function liveProtections(c: SiteConfig): TrustKey[] {
  * `next.config.ts` redirects every `(app)` folder from the apex to the app
  * origin (checked by `tests/market.test.mjs` with the network's routes).
  */
-export const SITE_PUBLIC_ROUTES = ['fees'] as const;
+export const SITE_PUBLIC_ROUTES = ['fees', 'sell', 'how-it-works', 'explore'] as const;
+
+/**
+ * The page code a site beacon carries (`POST /v1/public/site-events`); the
+ * API stores only these codes. `/earn` lives with the network pages.
+ */
+export const SITE_PAGE_CODES = {
+  '/': 'home',
+  '/sell': 'sell',
+  '/earn': 'earn',
+  '/fees': 'fees',
+  '/how-it-works': 'how',
+  '/explore': 'explore',
+} as const;
+
+export type SitePageCode = (typeof SITE_PAGE_CODES)[keyof typeof SITE_PAGE_CODES];
+
+export function sitePageCode(path: string): SitePageCode | null {
+  return (SITE_PAGE_CODES as Record<string, SitePageCode>)[path] ?? null;
+}
 
 /** The sign-up links on the workspace origin; the role is preselected there and switchable. */
 export const APP_ORIGIN = 'https://app.ecomsbd.com';
@@ -345,6 +366,44 @@ export function signupHref(role: 'seller' | 'creator', next?: string): string {
 }
 
 export const loginHref = `${APP_ORIGIN}/sign-in`;
+
+// ------------------------------------------------- creator directory ---
+
+export const DIRECTORY_SORTS = ['level', 'rising'] as const;
+export const DIRECTORY_PLATFORMS = ['youtube', 'facebook', 'instagram', 'tiktok'] as const;
+export type DirectorySort = (typeof DIRECTORY_SORTS)[number];
+export type DirectoryPlatform = (typeof DIRECTORY_PLATFORMS)[number];
+export const DIRECTORY_PAGE = 24;
+
+export interface DirectoryQuery {
+  sort: DirectorySort;
+  niche: string | null;
+  platform: DirectoryPlatform | null;
+  offset: number;
+}
+
+/** Read `/explore`'s query string, dropping anything the API would refuse. */
+export function directoryQuery(search: Record<string, string | string[] | undefined>): DirectoryQuery {
+  const one = (key: string) => {
+    const value = search[key];
+    return (Array.isArray(value) ? value[0] : value) ?? '';
+  };
+  const sort = one('sort');
+  const platform = one('platform');
+  const niche = one('niche').trim().slice(0, 40);
+  const offset = Number.parseInt(one('offset'), 10);
+  return {
+    sort: (DIRECTORY_SORTS as readonly string[]).includes(sort) ? (sort as DirectorySort) : 'level',
+    niche: /^[a-z0-9-]+$/.test(niche) ? niche : null,
+    platform: (DIRECTORY_PLATFORMS as readonly string[]).includes(platform) ? (platform as DirectoryPlatform) : null,
+    offset: Number.isFinite(offset) && offset > 0 ? Math.min(offset, 960) : 0,
+  };
+}
+
+/** A creator's sign-up link; an invite (`?ref=`) travels to the Studio (WP-M6.3). */
+export function creatorSignupHref(ref?: string | null): string {
+  return signupHref('creator', studioHref('', ref));
+}
 
 /**
  * "Request access" for an EARLY_ACCESS seller feature: sign up (or sign in) as

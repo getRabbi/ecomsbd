@@ -2657,3 +2657,164 @@ a:hover .arrow {
     font-size: 17.5px;
   }
 }
+
+/* ------------------------------------------------ role pages (WP-S3) --- */
+
+.sectionTight {
+  padding-top: clamp(20px, 2.4vw, 32px);
+}
+
+.wayFee {
+  margin: 4px 0 0;
+  color: var(--good);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.checkList {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16.5px;
+}
+
+.checkList li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.checkList svg {
+  margin-top: 4px;
+  color: var(--good);
+}
+
+.flowSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 32px clamp(32px, 5vw, 72px);
+  align-items: start;
+}
+
+.flowSide {
+  position: sticky;
+  top: 96px;
+}
+
+.statusHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.statusHead .head {
+  margin-bottom: clamp(24px, 3vw, 36px);
+}
+
+.flowSteps {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flowSteps li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 6px 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.flowSteps li:first-child {
+  border-top: 2px solid var(--ink);
+}
+
+.flowSteps .stepNum {
+  grid-row: span 2;
+  padding-top: 3px;
+}
+
+.closedPanel {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 720px;
+  padding: clamp(22px, 3vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--band);
+}
+
+.closedPanel .pageCtas {
+  margin-top: 10px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+  margin-bottom: 28px;
+}
+
+.filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.filters select {
+  min-width: 180px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.filters select:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.trustGrid > .soonLine {
+  grid-column: 1 / -1;
+}
+
+.verifiedMark {
+  color: var(--good);
+  font-weight: 700;
+}
+
+@media (max-width: 1080px) {
+  .flowSplit {
+    grid-template-columns: 1fr;
+  }
+
+  .flowSide {
+    position: static;
+    max-width: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .filters label,
+  .filters select,
+  .filters button {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}

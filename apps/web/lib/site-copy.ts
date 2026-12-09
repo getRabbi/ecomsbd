@@ -229,6 +229,7 @@ const bn = {
     from: '{amount} থেকে',
     level: 'লেভেল {n}',
     views: 'মিডিয়ান ভিউ',
+    verified: 'যাচাই করা',
   },
   business: {
     eyebrow: 'সেলারদের জন্য',
@@ -402,6 +403,145 @@ const bn = {
         a: 'না। কুরিয়ারের ডেলিভারি চার্জ আপনার আর কুরিয়ারের মধ্যে, যেমন এখন আছে।',
       },
     },
+  },
+  sellPage: {
+    meta: {
+      title: 'সেলারদের জন্য — ecomsbd',
+      description:
+        'ক্রিয়েটরদের দিয়ে পণ্য বিক্রি করান: কমিশন দিন শুধু ডেলিভারড অর্ডারে, অথবা নির্দিষ্ট দামে ভিডিও সেগমেন্ট, ওভারলে, রিল বা লাইভ। অর্ডার আর কুরিয়ার একই অ্যাপে।',
+    },
+    eyebrow: 'সেলারদের জন্য',
+    title: 'ক্রিয়েটররা বিক্রি করবেন আপনার হয়ে',
+    lead: 'কমিশন ডিল দিন, টাকা দেবেন শুধু ডেলিভারড অর্ডারে। অথবা নির্দিষ্ট দামে ক্রিয়েটর হায়ার করুন: ভিডিও সেগমেন্ট, ওভারলে, রিল বা লাইভ। অর্ডার আর কুরিয়ার বুকিং একই অ্যাপে।',
+    feesLink: 'ফি দেখুন',
+    stepsEyebrow: 'শুরু করা',
+    stepsTitle: 'প্রথম ক্রিয়েটর সেল পর্যন্ত তিন ধাপ',
+    faqTitle: 'সেলাররা যা জানতে চান',
+  },
+  earnPage: {
+    meta: {
+      title: 'ক্রিয়েটরদের জন্য — ecomsbd-এ আয় করুন',
+      description:
+        'আপনার লিংক বা কোড থেকে আসা প্রতিটি ডেলিভারড অর্ডারে কমিশন, কমিশন ডিলে ক্রিয়েটরদের কোনো ফি নেই। অথবা ভিডিও সেগমেন্ট, ওভারলে, রিল বা লাইভের জন্য নির্দিষ্ট দাম।',
+    },
+    eyebrow: 'ক্রিয়েটরদের জন্য',
+    title: 'যে পণ্যের কথা বলেন, তা থেকেই আয় করুন',
+    lead: 'কমিশন ডিল নিন, আপনার লিংক বা কোড থেকে আসা প্রতিটি ডেলিভারড অর্ডারে আয়। অথবা ভিডিও সেগমেন্ট, ওভারলে, রিল বা লাইভের জন্য নির্দিষ্ট দাম নিন।',
+    dealsLink: 'চলতি ডিল দেখুন',
+    waysEyebrow: 'আয়ের দুই পথ',
+    waysTitle: 'কমিশন, নাকি নির্দিষ্ট দাম',
+    ways: {
+      commission: {
+        name: 'কমিশন ডিল',
+        body: 'পণ্য বেছে নিন, নিজের লিংক বা কোড শেয়ার করুন। প্রতিটি ডেলিভারড অর্ডারে ডিলে লেখা কমিশন আপনার।',
+        fee: 'ক্রিয়েটরদের কোনো ফি নেই',
+      },
+      hire: {
+        name: 'পেইড কাজ',
+        body: 'সেলার আপনাকে হায়ার করেন রেট কার্ড বা ক্যাম্পেইন থেকে: ভিডিও সেগমেন্ট, ওভারলে, রিল, শর্ট বা লাইভ।',
+        fee: 'হায়ারে ক্রিয়েটর ফি: {fee}',
+      },
+    },
+    stepsEyebrow: 'শুরু করা',
+    stepsTitle: 'প্রথম আয় পর্যন্ত তিন ধাপ',
+    paidEyebrow: 'পেমেন্ট',
+    paidTitle: 'টাকা কখন আসে',
+    paid: {
+      hold: 'ডেলিভারড অর্ডারের কমিশন পেমেন্টযোগ্য হয় রিটার্নের সময় পার হলে।',
+      direct: 'সেলার সাপ্তাহিক স্টেটমেন্ট ধরে bKash, Nagad বা ব্যাংকে আপনাকে পেমেন্ট করেন।',
+      escrow: 'পেমেন্ট আসে আমাদের পেমেন্ট পার্টনারের মাধ্যমে।',
+      returns: 'পেমেন্টের আগে রিটার্ন বা বাতিল হলে সেই অর্ডারের কমিশন বাতিল হয়।',
+      hire: 'পেইড কাজে হায়ারের দাম আগেই ঠিক হয়। সেলার সর্বোচ্চ অর্ধেক অগ্রিম দিতে পারেন; বাকিটা পোস্ট যাচাইয়ের পর সেটেল হয়।',
+    },
+    faqTitle: 'ক্রিয়েটররা যা জানতে চান',
+    faq: {
+      fee: {
+        q: 'ক্রিয়েটরদের কি কোনো খরচ আছে?',
+        a: 'কমিশন ডিলে কোনো ফি নেই। পেইড কাজে ক্রিয়েটর ফি হায়ারের অঙ্কের {fee}।',
+      },
+      paid: {
+        q: 'টাকা কখন পাব?',
+        direct:
+          'ডেলিভারড অর্ডারের কমিশন রিটার্নের সময় পার হলে পেমেন্টযোগ্য হয়। সেলার সাপ্তাহিক স্টেটমেন্ট ধরে bKash, Nagad বা ব্যাংকে পাঠান।',
+        escrow: 'ডেলিভারড অর্ডারের কমিশন রিটার্নের সময় পার হলে পেমেন্টযোগ্য হয়, আর আসে আমাদের পেমেন্ট পার্টনারের মাধ্যমে।',
+      },
+      returns: {
+        q: 'কাস্টমার অর্ডার ফেরত দিলে?',
+        a: 'পেমেন্টের আগে রিটার্ন বা বাতিল হলে সেই অর্ডারের কমিশন বাতিল হয়।',
+      },
+      customers: {
+        q: 'কাস্টমারের তথ্য কি আমি দেখব?',
+        a: 'না। আপনি দেখবেন অর্ডারের নম্বর, জেলা আর স্ট্যাটাস। কাস্টমারের নাম, ফোন আর ঠিকানা থাকে সেলারের কাছেই।',
+      },
+    },
+  },
+  howPage: {
+    meta: {
+      title: 'ecomsbd কীভাবে কাজ করে — সেলার আর ক্রিয়েটর',
+      description:
+        'ডিল থেকে কমিশন পেমেন্ট, আর ব্রিফ থেকে যাচাই করা পোস্ট পর্যন্ত: সেলার আর ক্রিয়েটরের জন্য প্রতিটি ধাপে কী হয়।',
+    },
+    eyebrow: 'কীভাবে কাজ করে',
+    title: 'ডিল থেকে কমিশন পর্যন্ত',
+    lead: 'প্রতিটি ধাপে কী হয়, সেলার আর ক্রিয়েটর দুই দিক থেকেই।',
+    dealEyebrow: 'কমিশন ডিল',
+    dealTitle: 'একটা অর্ডার, শুরু থেকে শেষ',
+    deal: [
+      { title: 'সেলার ডিল দেন', body: 'পণ্য, দাম আর প্রতিটি ডেলিভারড অর্ডারে কত কমিশন।' },
+      {
+        title: 'ক্রিয়েটর শেয়ার করেন',
+        body: 'ক্রিয়েটর ডিলটা নেন, নিজের লিংক বা কোড দেন পোস্টে, ভিডিওতে বা লাইভে।',
+      },
+      {
+        title: 'কাস্টমার অর্ডার করেন',
+        body: 'অর্ডার সেলারের কাছে আসে ক্রিয়েটরের কোডসহ। ক্রিয়েটর দেখেন শুধু অর্ডারের নম্বর, জেলা আর স্ট্যাটাস।',
+      },
+      {
+        title: 'কুরিয়ার ডেলিভারি দেয়',
+        body: 'সেলার কুরিয়ারে বুকিং দেন। পার্সেল ডেলিভারড হলেই কেবল কমিশন গোনা হয়।',
+      },
+    ],
+    dealPaid: {
+      title: 'কমিশন পেমেন্ট',
+      direct: 'রিটার্নের সময় পার হলে কমিশন সাপ্তাহিক স্টেটমেন্টে ওঠে; সেলার bKash, Nagad বা ব্যাংকে ক্রিয়েটরকে পাঠান।',
+      escrow: 'রিটার্নের সময় পার হলে কমিশন আমাদের পেমেন্ট পার্টনারের মাধ্যমে ক্রিয়েটরের কাছে যায়।',
+    },
+    hireEyebrow: 'পেইড কাজ',
+    hireTitle: 'ব্রিফ থেকে যাচাই করা পোস্ট',
+    hire: [
+      {
+        title: 'হায়ার',
+        body: 'ক্যাম্পেইনের সিল করা বিড, ক্রিয়েটরের রেট কার্ড বা সোয়ার্মের স্লট থেকে। প্লেসমেন্ট, সময় আর দাম আগেই ঠিক হয়।',
+      },
+      { title: 'স্ক্রিপ্ট অনুমোদন', body: 'ক্রিয়েটর স্ক্রিপ্ট বা আউটলাইন পাঠান; সেলার অনুমোদন দেন বা বদলাতে বলেন।' },
+      { title: 'পোস্ট', body: 'ক্রিয়েটর পোস্ট করেন আর পোস্টের লিংক যোগ করেন।' },
+      { title: 'পোস্ট যাচাই', body: 'চুক্তি অনুযায়ী পোস্ট মিলিয়ে দেখা হয়: প্লেসমেন্ট, সময় আর কোড বা লিংক।' },
+      { title: 'সেটেল', body: 'ঠিক করা দাম সেটেল হয়, ফি পাতায় লেখা ফি কেটে।' },
+    ],
+    rolesEyebrow: 'শুরু করা',
+    rolesTitle: 'দুই দিকেরই তিন ধাপ',
+  },
+  explorePage: {
+    meta: {
+      title: 'ক্রিয়েটর খুঁজুন — ecomsbd',
+      description:
+        'ecomsbd-এর ক্রিয়েটর: নিশ, লেভেল আর চ্যানেলের সংখ্যা, প্রতিটির উৎসসহ। যাচাই করা সংখ্যা সরাসরি প্ল্যাটফর্মের API থেকে।',
+    },
+    eyebrow: 'ক্রিয়েটর খুঁজুন',
+    title: 'ecomsbd-এর ক্রিয়েটর',
+    lead: 'প্রকাশিত ক্রিয়েটর প্রোফাইল। “যাচাই করা” লেখা সংখ্যা প্ল্যাটফর্মের API থেকে পড়া; বাকিগুলো ক্রিয়েটরের নিজের দেওয়া।',
+    filters: 'ফিল্টার',
+    sort: 'সাজান',
+    sorts: { level: 'সবচেয়ে উঁচু লেভেল', rising: 'নতুন' },
+    niche: 'নিশ',
+    anyNiche: 'সব নিশ',
+    platform: 'প্ল্যাটফর্ম',
+    anyPlatform: 'সব প্ল্যাটফর্ম',
+    apply: 'দেখান',
+    more: 'আরও ক্রিয়েটর',
+    empty: 'এই ফিল্টারে এখনো কোনো ক্রিয়েটর নেই।',
+    closedTitle: 'ক্রিয়েটর তালিকা ধাপে ধাপে খুলছে',
+    closedBody: 'পাবলিক নেটওয়ার্কের সাথে এটা খুলবে। সেলাররা এখনই সাইন আপ করে শপ সাজাতে পারেন; ক্রিয়েটররা আর্লি অ্যাক্সেস চাইতে পারেন।',
   },
   footer: {
     tagline: 'বাংলাদেশের ফেসবুক সেলার আর ক্রিয়েটরদের জন্য।',
@@ -639,6 +779,7 @@ const en: SiteCopy = {
     from: 'from {amount}',
     level: 'Level {n}',
     views: 'Median views',
+    verified: 'Verified',
   },
   business: {
     eyebrow: 'For sellers',
@@ -812,6 +953,146 @@ const en: SiteCopy = {
         a: 'No. The delivery charge stays between you and your courier, as it is today.',
       },
     },
+  },
+  sellPage: {
+    meta: {
+      title: 'For sellers — ecomsbd',
+      description:
+        'Let creators sell your products: pay commission only on delivered orders, or a fixed price for a video segment, an overlay, a Reel or a live. Orders and courier in the same app.',
+    },
+    eyebrow: 'For sellers',
+    title: 'Let creators sell for you',
+    lead: 'Post a commission deal and pay only for delivered orders. Or hire a creator at a fixed price for a video segment, an overlay, a Reel or a live. Orders and courier booking work in the same app.',
+    feesLink: 'See fees',
+    stepsEyebrow: 'Getting started',
+    stepsTitle: 'Three steps to your first creator sale',
+    faqTitle: 'Questions sellers ask',
+  },
+  earnPage: {
+    meta: {
+      title: 'For creators — earn with ecomsbd',
+      description:
+        'Earn a commission on every delivered order from your link or code, with no fee for creators on commission deals. Or get a fixed price for a video segment, an overlay, a Reel or a live.',
+    },
+    eyebrow: 'For creators',
+    title: 'Earn from the products you talk about',
+    lead: 'Take a commission deal and earn on every delivered order from your link or code. Or get a fixed price for a video segment, an overlay, a Reel or a live.',
+    dealsLink: 'See live deals',
+    waysEyebrow: 'Two ways to earn',
+    waysTitle: 'Commission or a fixed price',
+    ways: {
+      commission: {
+        name: 'Commission deals',
+        body: 'Pick a product and share your link or code. Every delivered order earns the commission shown on the deal.',
+        fee: 'No fee for creators',
+      },
+      hire: {
+        name: 'Paid work',
+        body: 'Sellers hire you from your rate card or a campaign: a video segment, an overlay, a Reel, a short or a live.',
+        fee: 'Creator fee on hires: {fee}',
+      },
+    },
+    stepsEyebrow: 'Getting started',
+    stepsTitle: 'Three steps to your first earning',
+    paidEyebrow: 'Getting paid',
+    paidTitle: 'When the money comes',
+    paid: {
+      hold: 'Commission on a delivered order becomes payable once the return window has passed.',
+      direct: 'The seller pays you on a weekly statement by bKash, Nagad or bank.',
+      escrow: 'Payouts come through our payment partner.',
+      returns: "A return or cancellation before payout voids that order's commission.",
+      hire: 'On paid work the price is agreed before you start. The seller can pay up to half in advance; the rest is settled after your post is checked.',
+    },
+    faqTitle: 'Questions creators ask',
+    faq: {
+      fee: {
+        q: 'Do creators pay anything?',
+        a: 'No fee on commission deals. On paid work the creator fee is {fee} of the hire amount.',
+      },
+      paid: {
+        q: 'When do I get paid?',
+        direct:
+          'Commission on a delivered order becomes payable once the return window has passed. The seller pays you on a weekly statement by bKash, Nagad or bank.',
+        escrow:
+          'Commission on a delivered order becomes payable once the return window has passed, and is paid out through our payment partner.',
+      },
+      returns: {
+        q: 'What if the customer returns the order?',
+        a: 'A return or cancellation before payout voids the commission on that order.',
+      },
+      customers: {
+        q: "Will I see the customer's details?",
+        a: "No. You see the order number, district and status. The customer's name, phone and address stay with the seller.",
+      },
+    },
+  },
+  howPage: {
+    meta: {
+      title: 'How ecomsbd works — for sellers and creators',
+      description:
+        'From a deal to a paid commission, and from a brief to a checked post: what happens at each step for sellers and creators.',
+    },
+    eyebrow: 'How it works',
+    title: 'From a deal to a paid commission',
+    lead: 'What happens at each step, for the seller and for the creator.',
+    dealEyebrow: 'Commission deal',
+    dealTitle: 'One order, start to finish',
+    deal: [
+      { title: 'The seller posts a deal', body: 'A product, its price and the commission on each delivered order.' },
+      {
+        title: 'A creator shares it',
+        body: 'The creator takes the deal and shares a personal link or code in a post, a video or a live.',
+      },
+      {
+        title: 'A customer orders',
+        body: "The order reaches the seller with the creator's code. The creator sees only the order number, district and status.",
+      },
+      {
+        title: 'The courier delivers',
+        body: 'The seller books the parcel with a courier. Commission counts only once the parcel is marked delivered.',
+      },
+    ],
+    dealPaid: {
+      title: 'The commission is paid',
+      direct: 'Once the return window passes, the commission goes on the weekly statement and the seller pays the creator by bKash, Nagad or bank.',
+      escrow: 'Once the return window passes, the commission is paid to the creator through our payment partner.',
+    },
+    hireEyebrow: 'Paid work',
+    hireTitle: 'From a brief to a checked post',
+    hire: [
+      {
+        title: 'Hired',
+        body: "From a campaign's sealed bids, a creator's rate card or a swarm's slots. Placement, timing and price are agreed up front.",
+      },
+      { title: 'Script approved', body: 'The creator sends a script or outline; the seller approves it or asks for changes.' },
+      { title: 'Published', body: 'The creator publishes and adds the link to the post.' },
+      { title: 'Post checked', body: 'The post is checked against the agreement: placement, timing and the code or link.' },
+      { title: 'Settled', body: 'The agreed price is settled, less the fees on the Fees page.' },
+    ],
+    rolesEyebrow: 'Getting started',
+    rolesTitle: 'Three steps for each side',
+  },
+  explorePage: {
+    meta: {
+      title: 'Explore creators — ecomsbd',
+      description:
+        "Creators on ecomsbd: niches, levels and channel numbers, each with its source. Verified numbers are read from the platform's API.",
+    },
+    eyebrow: 'Explore',
+    title: 'Creators on ecomsbd',
+    lead: "Published creator profiles. A number marked verified is read from the platform's API; the rest are the creator's own.",
+    filters: 'Filters',
+    sort: 'Sort',
+    sorts: { level: 'Highest level', rising: 'Newest' },
+    niche: 'Niche',
+    anyNiche: 'All niches',
+    platform: 'Platform',
+    anyPlatform: 'All platforms',
+    apply: 'Show',
+    more: 'More creators',
+    empty: 'No creators match these filters yet.',
+    closedTitle: 'The creator directory is opening in stages',
+    closedBody: 'It opens with the public network. Sellers can sign up and set up their shop now; creators can request early access.',
   },
   footer: {
     tagline: "For Bangladesh's Facebook sellers and creators.",

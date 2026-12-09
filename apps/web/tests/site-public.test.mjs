@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { courierName } from '../lib/couriers.ts';
 import {
   comingSoonProtections,
+  creatorSignupHref,
+  directoryQuery,
   FEATURE_KEYS,
   KNOWN_COURIERS,
   NOT_BUILT,
@@ -13,6 +15,8 @@ import {
   signupHref,
   SITE_CONFIG_OFF,
   siteCouriers,
+  SITE_PAGE_CODES,
+  SITE_PUBLIC_ROUTES,
   workModes,
 } from '../lib/site-config.ts';
 import { listOr, siteCopy } from '../lib/site-copy.ts';
@@ -150,4 +154,77 @@ test('the fee table carries one early-access note, not a badge per row', async (
   const fees = parts.slice(parts.indexOf('export function Fees('), parts.indexOf('// ------------------------------------------------------------------ faq ---'));
   assert.equal((fees.match(/<Status /g) ?? []).length, 1);
   assert.match(fees, /earlyNote \?/);
+});
+
+// ------------------------------------------------------------ WP-S3 ---
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+test("a creator's invite survives sign-up and lands in the Studio", () => {
+  assert.equal(creatorSignupHref(), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
+  assert.equal(
+    creatorSignupHref('rima_styles'),
+    'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio%3Fref%3Drima_styles',
+  );
+  // A ref that is not a handle is dropped, not passed on.
+  assert.equal(creatorSignupHref('<script>'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
+});
+
+test('/earn reads ?ref and both languages render the new creator page', async () => {
+  for (const path of ['../app/(network)/earn/page.tsx', '../app/(network)/bn/earn/page.tsx']) {
+    const source = await read(path);
+    assert.match(source, /<EarnPage locale="(en|bn)" refCode=\{typeof ref === 'string' \? ref : null\} \/>/);
+    assert.match(source, /siteMetadata\('\/earn'/);
+  }
+});
+
+test('the directory query keeps only what the API accepts', () => {
+  assert.deepEqual(directoryQuery({}), { sort: 'level', niche: null, platform: null, offset: 0 });
+  assert.deepEqual(directoryQuery({ sort: 'rising', niche: 'mens-fashion', platform: 'tiktok', offset: '24' }), {
+    sort: 'rising',
+    niche: 'mens-fashion',
+    platform: 'tiktok',
+    offset: 24,
+  });
+  assert.deepEqual(directoryQuery({ sort: 'price', niche: 'DROP TABLE', platform: 'x', offset: '-5' }), {
+    sort: 'level',
+    niche: null,
+    platform: null,
+    offset: 0,
+  });
+  assert.equal(directoryQuery({ offset: '99999' }).offset, 960);
+  assert.equal(directoryQuery({ sort: ['rising', 'level'] }).sort, 'rising');
+});
+
+test('every page code the site sends is one the API stores', async () => {
+  const api = await read('../../../backend/app/api/v1/site_public.py');
+  const pages = new Set([...api.match(/PAGES = frozenset\(\{([^}]*)\}\)/)[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]));
+  for (const code of Object.values(SITE_PAGE_CODES)) assert.ok(pages.has(code), code);
+  // The beacon is mounted on every public page through the shared shell.
+  assert.match(await read('../components/site/SiteChrome.tsx'), /<SiteBeacon page=\{sitePageCode\(path\)\}/);
+});
+
+test('every inner page is in the sitemap with hreflang and has its own metadata', async () => {
+  const sitemap = await read('../app/sitemap.ts');
+  for (const route of SITE_PUBLIC_ROUTES) {
+    assert.match(sitemap, new RegExp(`'/${route}'`), route);
+    for (const prefix of ['', 'bn/']) {
+      const page = await read(`../app/(site)/${prefix}${route}/page.tsx`);
+      assert.ok(page.includes(`siteMetadata('/${route}'`), `${prefix}${route}`);
+    }
+  }
+});
+
+test('role buttons are marked for the funnel beacon', async () => {
+  const sources = await Promise.all(
+    ['SiteHome.tsx', 'SiteChrome.tsx', 'RolePages.tsx', 'ExplorePage.tsx'].map((f) => read(`../components/site/${f}`)),
+  );
+  const all = sources.join(' ');
+  for (const role of ['seller', 'creator']) assert.match(all, new RegExp(`data-cta="${role}"`));
+  // Every sign-up link on these pages carries a role marker.
+  for (const source of sources) {
+    for (const tag of source.match(/<a [^>]*href=\{(SELLER_SIGNUP|CREATOR_SIGNUP|creatorSignupHref\([^)]*\))\}[^>]*>/g) ?? []) {
+      assert.match(tag, /data-cta="(seller|creator)"/, tag);
+    }
+  }
 });

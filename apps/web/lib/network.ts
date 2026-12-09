@@ -238,14 +238,6 @@ interface NetCopy {
   orderFailed: string;
   sellerDeals: string;
   language: string;
-  earnTitle: string;
-  earnSub: string;
-  earnCta: string;
-  earnBenefits: { title: string; body: string }[];
-  earnHowTitle: string;
-  earnHow: string[];
-  earnFaqTitle: string;
-  earnFaq: { q: string; a: string }[];
   notFound: string;
 }
 
@@ -299,27 +291,6 @@ export const copy: Record<NetLocale, NetCopy> = {
     orderFailed: 'Could not send the order. Check the fields and try again.',
     sellerDeals: 'Deals from this seller',
     language: 'বাংলা',
-    earnTitle: 'Earn by recommending products you trust',
-    earnSub: 'Take deals from verified Bangladeshi sellers, share your link and get paid for every delivered order.',
-    earnCta: 'Start in 60 seconds',
-    earnBenefits: [
-      { title: 'Paid on delivery', body: 'Commission counts when the parcel is delivered, so you never chase a refund.' },
-      { title: 'Ready-made content', body: 'Every deal comes with captions, hooks and a short video script.' },
-      { title: 'Clear numbers', body: 'See each order, its status and when your money is released.' },
-    ],
-    earnHowTitle: 'How payment works',
-    earnHow: [
-      'Take a deal and share your link or code.',
-      'A follower orders; the seller confirms and ships.',
-      'When the parcel is delivered your commission is earned.',
-      'After a short hold for returns it is released and paid.',
-    ],
-    earnFaqTitle: 'Questions',
-    earnFaq: [
-      { q: 'Does it cost anything?', a: 'No. Creators join free.' },
-      { q: 'Do I need many followers?', a: 'No. New creators can take open deals from day one.' },
-      { q: 'Who sees my payment details?', a: 'Only you, and the seller who pays you, on their statement.' },
-    ],
     notFound: 'This page does not exist.',
   },
   bn: {
@@ -371,27 +342,6 @@ export const copy: Record<NetLocale, NetCopy> = {
     orderFailed: 'অর্ডার পাঠানো যায়নি। তথ্যগুলো দেখে আবার চেষ্টা করুন।',
     sellerDeals: 'এই সেলারের ডিল',
     language: 'English',
-    earnTitle: 'বিশ্বাসের পণ্য সুপারিশ করে আয় করুন',
-    earnSub: 'যাচাই করা বাংলাদেশি সেলারদের ডিল নিন, লিংক শেয়ার করুন, প্রতিটি ডেলিভারি হওয়া অর্ডারে টাকা পান।',
-    earnCta: '৬০ সেকেন্ডে শুরু করুন',
-    earnBenefits: [
-      { title: 'ডেলিভারিতে আয়', body: 'পার্সেল ডেলিভারি হলেই কমিশন গণ্য হয়, তাই টাকা ফেরতের ঝামেলা নেই।' },
-      { title: 'তৈরি কনটেন্ট', body: 'প্রতিটি ডিলে ক্যাপশন, হুক আর ছোট ভিডিও স্ক্রিপ্ট থাকে।' },
-      { title: 'পরিষ্কার হিসাব', body: 'প্রতিটি অর্ডার, তার অবস্থা আর কবে টাকা ছাড়বে, সব দেখতে পাবেন।' },
-    ],
-    earnHowTitle: 'টাকা কীভাবে পাবেন',
-    earnHow: [
-      'ডিল নিন, লিংক বা কোড শেয়ার করুন।',
-      'ফলোয়ার অর্ডার করলে সেলার কনফার্ম করে পাঠাবেন।',
-      'পার্সেল ডেলিভারি হলে আপনার কমিশন গণ্য হবে।',
-      'রিটার্নের জন্য অল্প কিছুদিন রাখার পর টাকা ছাড়া ও পরিশোধ হবে।',
-    ],
-    earnFaqTitle: 'প্রশ্ন',
-    earnFaq: [
-      { q: 'কোনো খরচ আছে?', a: 'না। ক্রিয়েটরদের জন্য বিনামূল্যে।' },
-      { q: 'অনেক ফলোয়ার লাগবে?', a: 'না। নতুন ক্রিয়েটররাও প্রথম দিন থেকে ওপেন ডিল নিতে পারবেন।' },
-      { q: 'আমার পেমেন্টের তথ্য কে দেখবে?', a: 'শুধু আপনি, আর যে সেলার আপনাকে টাকা দেবেন তাঁর স্টেটমেন্টে।' },
-    ],
     notFound: 'এই পেজটি নেই।',
   },
 };

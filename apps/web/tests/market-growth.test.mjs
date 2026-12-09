@@ -83,8 +83,9 @@ test('share & earn: public deal links and copy in both languages', () => {
 
 test('the screens wire it up', () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const earn = read('../app/(network)/views.tsx');
-  assert.match(earn, /studioHref\(APP, refCode\)/);
+  // WP-S3: /earn is the site's creator page; the invite rides sign-up to the Studio.
+  assert.match(read('../components/site/RolePages.tsx'), /creatorSignupHref\(refCode\)/);
+  assert.match(read('../lib/site-config.ts'), /signupHref\('creator', studioHref\('', ref\)\)/);
   for (const page of ['../app/(network)/earn/page.tsx', '../app/(network)/bn/earn/page.tsx']) {
     assert.match(read(page), /refCode=/, page);
   }

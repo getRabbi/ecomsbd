@@ -2,9 +2,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
 
-import { loginHref, signupHref, type SiteConfig } from '@/lib/site-config';
+import { loginHref, signupHref, sitePageCode, type SiteConfig } from '@/lib/site-config';
 import { LEGAL, PLAY_URL, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 
+import { SiteBeacon } from './beacon';
 import { Glyph } from './glyphs';
 import { Disclosure } from './interactive';
 import s from './site.module.css';
@@ -106,14 +107,14 @@ export function SiteHeader({ locale, config, path }: { locale: SiteLocale; confi
             }
           >
             <div className={s.menuPanel}>
-              <a className={s.menuItem} href={SELLER_SIGNUP}>
+              <a className={s.menuItem} href={SELLER_SIGNUP} data-cta="seller">
                 <span className={s.menuIcon}>
                   <Glyph name="store" />
                 </span>
                 <strong>{t.imSeller}</strong>
                 <span>{t.imSellerHint}</span>
               </a>
-              <a className={s.menuItem} href={CREATOR_SIGNUP}>
+              <a className={s.menuItem} href={CREATOR_SIGNUP} data-cta="creator">
                 <span className={s.menuIcon}>
                   <Glyph name="play" />
                 </span>
@@ -239,6 +240,7 @@ export function SiteShell({
       <SiteHeader locale={locale} config={config} path={path} />
       <main id="main">{children}</main>
       <SiteFooter locale={locale} config={config} path={path} />
+      <SiteBeacon page={sitePageCode(path)} locale={locale} />
     </div>
   );
 }
