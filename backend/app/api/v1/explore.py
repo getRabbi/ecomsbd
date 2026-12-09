@@ -15,7 +15,14 @@ from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
 from app.api.v1.hire_access import hire_access
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
-from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.common.cache import RateLimiter
+from app.core.errors import (
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    ValidationError,
+)
 from app.creator_profiles import explore as engine
 from app.creator_profiles import growth
 from app.creator_profiles.models import SellerShortlist, SellerShortlistItem
@@ -33,6 +40,7 @@ router = APIRouter(tags=["creator-explore"])
 #: H4 niche leaderboards: sellers (Explore) and creators (their own standing) read them.
 boards_router = APIRouter(tags=["creator-explore"])
 MAX_LISTS = 30
+EXPLORE_PER_MINUTE = 60
 MAX_ITEMS = 200
 
 
@@ -97,6 +105,13 @@ async def explore(
     entitlements: EntitlementsDep,
 ) -> dict[str, Any]:
     tenant_id = principal.require_tenant()
+    # WP-H6.6 review: the list is public projections only, but a shop paging through
+    # every creator with every filter is scraping, not choosing.
+    limited = await RateLimiter().hit(
+        "creator_explore", str(tenant_id), limit=EXPLORE_PER_MINUTE, window_seconds=60
+    )
+    if not limited.allowed:
+        raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
     filters = engine.Filters(**query.model_dump(exclude={"sort", "offset", "limit"}))
     advanced = await entitlements.is_allowed(
         tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS
