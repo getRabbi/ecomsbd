@@ -412,7 +412,8 @@ function Business({ locale }: { locale: SiteLocale }) {
 
 export function faqItems(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
   const t = siteCopy[locale].faq;
-  const couriers = listWords(siteCouriers(config).map((c) => courierName(c)), locale);
+  const known = siteCouriers(config);
+  const couriers = listWords(known.map((c) => courierName(c)), locale);
   const platforms = listWords(
     config.verified_platforms.map((p) => PLATFORM_NAMES[p] ?? p),
     locale,
@@ -421,7 +422,7 @@ export function faqItems(locale: SiteLocale, config: SiteConfig): { q: string; a
     t.what,
     { q: t.pay.q, a: config.money.escrow_live ? t.pay.escrow : t.pay.direct },
     t.returns,
-    { q: t.couriers.q, a: fillCopy(t.couriers.a, { couriers }) },
+    ...(known.length ? [{ q: t.couriers.q, a: fillCopy(t.couriers.a, { couriers }) }] : []),
     t.customers,
     t.plan,
     { q: t.join.q, a: config.market.creator_signup === 'OPEN' ? t.join.open : t.join.closed },

@@ -29,7 +29,7 @@ export const SAMPLE = {
   orders: [
     { id: 1052, paisa: 185_000, courier: 'Steadfast' },
     { id: 1051, paisa: 240_000, courier: 'Pathao' },
-    { id: 1050, paisa: 125_000, courier: 'RedX' },
+    { id: 1050, paisa: 125_000, courier: 'Pathao' },
     { id: 1049, paisa: 310_000, courier: 'Steadfast' },
   ],
 } as const;

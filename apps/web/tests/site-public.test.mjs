@@ -98,8 +98,8 @@ test('couriers named on the site have an adapter, and come from the API when it 
   for (const code of KNOWN_COURIERS) assert.notEqual(courierName(code), code, `${code} has a display name`);
   assert.deepEqual(parseSiteConfig({ couriers: ['redx', 'ecourier', 'steadfast'] }).couriers, ['steadfast', 'redx']);
   assert.deepEqual(siteCouriers(parseSiteConfig({ couriers: ['pathao'] })), ['pathao']);
-  // No answer: the three adapters every release has shipped.
-  assert.deepEqual(siteCouriers(SITE_CONFIG_OFF), ['steadfast', 'pathao', 'redx']);
+  // No answer: no courier is named (the copy says "your courier").
+  assert.deepEqual(siteCouriers(SITE_CONFIG_OFF), []);
   assert.equal(listOr(['Steadfast', 'Pathao', 'RedX'], 'en'), 'Steadfast, Pathao or RedX');
   assert.equal(listOr(['Steadfast', 'Pathao'], 'bn'), 'Steadfast বা Pathao');
 });
@@ -135,6 +135,14 @@ test('every sign-up link goes to the workspace origin with the role preselected'
 test('no claims the business cannot back', () => {
   const text = strings(siteCopy).join('\n');
   assert.doesNotMatch(text, /official partner|partnered with|trusted by|ISO ?27001|SOC ?2|PCI|testimonial|\d+\+ (sellers|shops|creators)/i);
+});
+
+test('free launch is read from the API and is off without an answer', () => {
+  assert.deepEqual(SITE_CONFIG_OFF.billing, { free_launch: false, purchases: false });
+  assert.deepEqual(parseSiteConfig({ billing: { free_launch: true, purchases: false } }).billing, {
+    free_launch: true,
+    purchases: false,
+  });
 });
 
 test('the fee table carries one early-access note, not a badge per row', async () => {

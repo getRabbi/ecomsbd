@@ -42,6 +42,7 @@ const bn = {
     imCreator: 'আমি ক্রিয়েটর',
     imCreatorHint: 'কনটেন্ট বানাই, ডিল থেকে আয় করতে চাই',
     switchTo: 'English',
+    yourCourier: 'আপনার কুরিয়ার',
     switchToLabel: 'Read this page in English',
   },
   hero: {
@@ -81,7 +82,7 @@ const bn = {
     seller: [
       {
         title: 'শপ আর কুরিয়ার যুক্ত করুন',
-        body: 'পেজের ইনবক্সের মেসেজ থেকে অর্ডার তুলুন, {couriers}-এ বুকিং দিন।',
+        body: 'পেজের ইনবক্সের মেসেজ থেকে অর্ডার তুলুন, {couriers} দিয়ে বুকিং দিন।',
       },
       {
         title: 'ডিল বা ক্যাম্পেইন দিন',
@@ -294,6 +295,7 @@ const bn = {
     creatorsHire: 'হায়ারে ক্রিয়েটরের ফি {fee}।',
     save: 'প্ল্যানে ফি কম: Starter-এ কমিশন ডিলের ফি {from} থেকে নেমে {to}।',
     promo: 'লঞ্চ অফার: {until} পর্যন্ত কমিশন ডিলের ফি {fee}।',
+    freeLaunch: 'ফ্রি লঞ্চ: এখন প্রতিটি শপ সব ফিচার ফ্রিতে পায়। পেইড প্ল্যান খুললে নিচের মাসিক দাম প্রযোজ্য হবে।',
     earlyBoth: 'কমিশন ডিল আর ক্রিয়েটর হায়ার ধাপে ধাপে খুলছে। এই ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
     earlyDeals: 'কমিশন ডিল ধাপে ধাপে খুলছে। এর ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
     earlyHires: 'ক্রিয়েটর হায়ার ধাপে ধাপে খুলছে। এর ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
@@ -450,6 +452,7 @@ const en: SiteCopy = {
     imCreator: "I'm a creator",
     imCreatorHint: 'I make content and want to earn from deals',
     switchTo: 'বাংলা',
+    yourCourier: 'your courier',
     switchToLabel: 'এই পাতা বাংলায় পড়ুন',
   },
   hero: {
@@ -702,6 +705,7 @@ const en: SiteCopy = {
     creatorsHire: 'Creator fee on hires: {fee}.',
     save: 'Save on fees with a plan: on Starter the deal fee drops from {from} to {to}.',
     promo: 'Launch offer: {fee} deal fee until {until}.',
+    freeLaunch: 'Free launch: every shop has full access today at no cost. The monthly prices below apply once paid plans open.',
     earlyBoth: 'Commission deals and creator hires are opening in stages. Their fees apply once they are open for your shop.',
     earlyDeals: 'Commission deals are opening in stages. Their fee applies once they are open for your shop.',
     earlyHires: 'Creator hires are opening in stages. Their fee applies once they are open for your shop.',

@@ -58,6 +58,11 @@ export interface SiteConfig {
     escrow_live: boolean;
   };
   disputes: boolean;
+  /**
+   * Free launch: every shop has full access and no plan can be bought
+   * (`FREE_LAUNCH_MODE`); `purchases` is the API's `purchases_enabled`.
+   */
+  billing: { free_launch: boolean; purchases: boolean };
   /** Platforms whose views ecomsbd reads from the platform's own API. */
   verified_platforms: VerifiedPlatform[];
   fees: SiteFees | null;
@@ -161,6 +166,7 @@ const OFF_BASE: Omit<SiteConfig, 'status'> = {
   market: { public: false, creator_signup: 'CLOSED' },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
   money: { escrow_live: false },
+  billing: { free_launch: false, purchases: false },
   disputes: false,
   verified_platforms: [],
   fees: null,
@@ -195,6 +201,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
   const hire = (body.hire ?? {}) as Record<string, unknown>;
   const money = (body.money ?? {}) as Record<string, unknown>;
   const counts = (body.counts ?? {}) as Record<string, unknown>;
+  const billing = (body.billing ?? {}) as Record<string, unknown>;
   const signup = SIGNUP.includes(market.creator_signup as SignupState)
     ? (market.creator_signup as SignupState)
     : 'CLOSED';
@@ -210,6 +217,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
       explore: bool(hire.explore),
     },
     money: { escrow_live: bool(money.escrow_live) },
+    billing: { free_launch: bool(billing.free_launch), purchases: bool(billing.purchases) },
     disputes: bool(body.disputes),
     verified_platforms: Array.isArray(body.verified_platforms)
       ? PLATFORMS.filter((p) => (body.verified_platforms as unknown[]).includes(p))
@@ -290,11 +298,11 @@ export function comingSoonProtections(c: SiteConfig): { escrow: boolean; views: 
 }
 
 /**
- * Couriers to name in copy: the API's list (adapters built and switched on);
- * without an answer, the three whose adapters every release has shipped.
+ * Couriers to name in copy: the API's list (adapter built and its switch on).
+ * Without an answer none is named; the copy says "your courier" instead.
  */
 export function siteCouriers(c: SiteConfig): string[] {
-  return c.couriers ?? ['steadfast', 'pathao', 'redx'];
+  return c.couriers ?? [];
 }
 
 export type TrustKey =

@@ -4,7 +4,7 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-WP: WP-S1b done (home revisions + /fees); next WP-S2 (backend site-config). Operator approved the home 2026-12-10 with five changes and said to continue through step 3 without waiting; stop before release (step 4).
+WP: WP-S2 done (backend site-config, directory, beacon); next WP-S3 (/sell, /earn, /how-it-works, /explore). Operator approved the home 2026-12-10 with five changes and said to continue through step 3 without waiting; stop before release (step 4).
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -26,7 +26,7 @@ WP: WP-S1b done (home revisions + /fees); next WP-S2 (backend site-config). Oper
 | WP-S0 | DONE | (this commit) | docs only | plan above |
 | WP-S1 | AWAITING_APPROVAL | (this commit) | tsc + eslint (changed files); Playwright 390/1440 × BN/EN × flags off/on: no x-overflow, no console errors | home `/` + `/bn`; budgets below |
 | WP-S1b | DONE | (this commit) | tsc + eslint (changed files); site-public + site + market tests; Playwright hero-fold check 1366×650 / 390×740 × BN/EN pass; screenshots no x-overflow, no console errors | operator's five changes: first glance (what/headline/subline/two role buttons), LIVE / EARLY_ACCESS / COMING_SOON, `/fees` + `/bn/fees`, ~30% less section padding (home 1440 EN: 7,884 → 6,754 px flags off, 9,875 → 8,731 on), couriers from config |
-| WP-S2 | TODO | | | backend: site-config, public creator directory, counts, site events |
+| WP-S2 | DONE | (this commit) | ruff + mypy (new modules); pytest test_site_public, test_site_directory (14), test_market_growth, test_product_events, test_market_deals | `GET /v1/public/site-config` (status map, couriers from their flags, fees from settings, plans from `plan_catalog()`, free-launch/billing, k ≥ 5 counts, 60 s cache); `GET /v1/public/market/creators`; `POST /v1/public/site-events` (text/plain beacon, no cookie, deduped per address hash/page/day, platform workspace); new event names + `SITE_FUNNEL_STEPS` |
 | WP-S3 | TODO | | | `/sell`, `/earn`, `/fees`, `/how-it-works`, `/explore`; `/deals` + `/@handle` restyle; SEO |
 | WP-S4 | TODO | | | `/signup?as=`, signup intent, creator open/allowlist/waitlist, login routing, persona switch |
 | WP-S5 | TODO | | | `workspace_mode` + Seller Home + Business switch + plan upsell (web) |
@@ -48,6 +48,10 @@ WP: WP-S1b done (home revisions + /fees); next WP-S2 (backend site-config). Oper
 - [ ] PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
 
 ## Decisions made during build (brief was silent)
+- 2026-12-10 S2: production runs `FREE_LAUNCH_MODE=true`, so site-config reports `billing.free_launch` and the fee table says every shop has full access today and the monthly prices apply once paid plans open. Commission fees still follow the stored plan (`fee_bps_for` uses the real plan code), so the fee rows stay true.
+- 2026-12-10 S2: couriers named on the site are those whose global switch is on (`steadfast/pathao/redx/carrybee_enabled`); without an answer none is named ("your courier"). The sample dashboard preview no longer shows RedX.
+- 2026-12-10 S2: anonymous site events are stored in the platform workspace (`PLATFORM_TENANT_ID`); `product_events` is tenant-owned and the platform row is the one tenant that is no shop. `first_deal` = `first_listing`, `first_take` = a creator's `first_contract`.
+- 2026-12-10 S2: `creator_signup` is OPEN or CLOSED on this branch; ALLOWLIST lights up when PR #94's `MARKET_CREATOR_SIGNUP_ALLOWLIST` is merged (read with `getattr`).
 - 2026-12-10 S1b: status model. `GET /v1/public/site-config` adds `status` (feature → LIVE | EARLY_ACCESS | COMING_SOON) and `couriers`. The web takes the API's EARLY_ACCESS/COMING_SOON as given but shows LIVE only when the switches it also sent agree; without an answer a built feature is EARLY_ACCESS and only escrow and Facebook/Instagram/TikTok verified views are COMING_SOON.
 - 2026-12-10 S1b: headline "Sell through creators, on terms you set." rather than "pay after delivery": DIRECT-Unprotected hires take an advance of up to 50% (V6 §2.7), so "after delivery" would be untrue for paid work.
 - 2026-12-10 S1b: "Request access" on an EARLY_ACCESS seller feature links to `app.ecomsbd.com/signup?as=seller&next=/home?access=<feature>`; Seller Home records the request (WP-S4/S5).

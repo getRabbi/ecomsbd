@@ -50,9 +50,10 @@ export function RequestAccess({
   );
 }
 
-/** Courier names for copy, joined with "or". */
+/** Courier names for copy, joined with "or"; "your courier" when none is known. */
 export function courierList(config: SiteConfig, locale: SiteLocale): string {
-  return listOr(siteCouriers(config).map((c) => courierName(c)), locale);
+  const names = siteCouriers(config).map((c) => courierName(c));
+  return names.length ? listOr(names, locale) : siteCopy[locale].nav.yourCourier;
 }
 
 export function SectionHead({
@@ -128,6 +129,7 @@ export function Fees({
         {headingLevel === 2 ? (
           <SectionHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} id="fees-title" />
         ) : null}
+        {config.billing.free_launch ? <p className={s.feeEarly}>{t.freeLaunch}</p> : null}
         {earlyNote ? (
           <p className={s.feeEarly}>
             <Status value="EARLY_ACCESS" locale={locale} />
