@@ -96,16 +96,21 @@ def reliability(record: Record) -> tuple[float, bool]:
 
 @dataclass(frozen=True, slots=True)
 class Rates:
-    ctr: float
-    conversion: float
+    #: ``None`` until 30 data points exist (no seed prior, spec §4.2).
+    ctr: float | None
+    conversion: float | None
     delivered: float
 
 
 def value_of(objective: str, views: float, rates: Rates, margin_paisa: int | None) -> float:
+    """An unknown rate is left out: it is the same for every bid of one shop's brief, so
+    the order of the bids and the suggested team do not change."""
+    ctr = 1.0 if rates.ctr is None else rates.ctr
     if objective == "TRAFFIC":
-        return views * rates.ctr
+        return views * ctr
     if objective == "SALES":
-        orders = views * rates.ctr * rates.conversion * rates.delivered
+        conversion = 1.0 if rates.conversion is None else rates.conversion
+        orders = views * ctr * conversion * rates.delivered
         return orders * (margin_paisa / 100 if margin_paisa else 1.0)
     return views
 
@@ -125,6 +130,11 @@ def expected_cost(terms: AnyTerms, content_views: float, clicks: float) -> float
     if isinstance(terms, HybridTerms):
         return expected_cost(terms.base, content_views, clicks)
     return 0.0
+
+
+def _paid_per_click(terms: AnyTerms) -> bool:
+    base = terms.base if isinstance(terms, HybridTerms) else terms
+    return isinstance(base, CpcTerms)
 
 
 @dataclass(slots=True)
@@ -173,7 +183,10 @@ def score_offers(objective: str, offers: Sequence[Offer], rates: Rates) -> dict[
         if p is None:
             continue
         views = float(p["p25"])
-        cost = expected_cost(offer.terms, float(p["content"]["p25"]), views * rates.ctr)
+        if rates.ctr is None and _paid_per_click(offer.terms):
+            continue  # a price per click needs clicks per view: not enough data yet
+        clicks = views * (rates.ctr or 0.0)
+        cost = expected_cost(offer.terms, float(p["content"]["p25"]), clicks)
         if cost <= 0:
             continue  # commission only: nothing to divide by
         r, new = reliability(offer.record)

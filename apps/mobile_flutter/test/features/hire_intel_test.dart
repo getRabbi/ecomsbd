@@ -250,6 +250,12 @@ void main() {
       expect(advice, contains('basis="$basis"'));
       expect(hireIntelEn['hire.i.basis.$basis'], isNotNull);
     }
+    // No seed table (2026-12-09): below 30 market prices, "not enough data yet".
+    expect(advice, contains('"$notEnoughData"'));
+    expect(
+      hireIntelEn.keys.where((k) => k.startsWith('hire.i.source.')),
+      isEmpty,
+    );
   });
 
   for (final locale in AppLocale.values) {
@@ -499,13 +505,14 @@ void main() {
               'item_id': 'i1',
               'platform': 'youtube',
               'format': 'MIDROLL_SEGMENT',
+              'status': 'OK',
+              'min_data_points': 30,
               'prediction': _prediction(),
               'cpm': <String, dynamic>{
                 'p25_paisa': 6000,
                 'median_paisa': 9000,
                 'p75_paisa': 13000,
-                'source': 'SEED',
-                'settled_hires': 0,
+                'data_points': 34,
               },
               'fair': <String, dynamic>{
                 'low_paisa': 77000,
@@ -513,7 +520,6 @@ void main() {
                 'high_paisa': 167000,
               },
               'acceptance': null,
-              'seeds_status': 'PLACEHOLDER',
             });
         },
         creator: true,
@@ -534,7 +540,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining(strings['hire.i.source.SEED']!),
+        find.textContaining(
+          strings['hire.i.dataPoints']!.replaceAll('{n}', '34'),
+        ),
         findsOneWidget,
       );
       expect(
@@ -563,40 +571,39 @@ void main() {
           ),
         ),
         (auth) {
-          auth.adapter.onJson(
-            'POST',
-            '/hire/campaigns/advice',
-            <String, dynamic>{
-              'budget_paisa': 1000000,
-              'format': 'MIDROLL_SEGMENT',
-              'platforms': <String>['youtube'],
-              'basis': 'CREATORS',
-              'creators': 8,
-              'typical_price_paisa': 116000,
-              'views': <String, dynamic>{
-                'p10': 41000,
-                'median': 62000,
-                'p90': 98000,
-              },
-              'clicks': <String, dynamic>{
-                'p10': 164,
-                'median': 248,
-                'p90': 392,
-              },
-              'orders': <String, dynamic>{'p10': 3, 'median': 5, 'p90': 8},
-              'delivered_orders': <String, dynamic>{
-                'p10': 2,
-                'median': 3,
-                'p90': 5,
-              },
-              'cpm': <String, dynamic>{'source': 'SEED'},
-              'rates': <String, dynamic>{
-                'ctr_bps': 40,
-                'conversion_bps': 200,
-                'delivered_bps': 7000,
-              },
+          auth.adapter.onJson('POST', '/hire/campaigns/advice', <
+            String,
+            dynamic
+          >{
+            'budget_paisa': 1000000,
+            'format': 'MIDROLL_SEGMENT',
+            'platforms': <String>['youtube'],
+            'basis': 'CREATORS',
+            'creators': 8,
+            'typical_price_paisa': 116000,
+            'views': <String, dynamic>{
+              'p10': 41000,
+              'median': 62000,
+              'p90': 98000,
             },
-          );
+            'clicks': <String, dynamic>{'p10': 164, 'median': 248, 'p90': 392},
+            // Orders per click without 30 data points: no orders line numbers.
+            'orders': null,
+            'delivered_orders': null,
+            'status': 'OK',
+            'min_data_points': 30,
+            'cpm': <String, dynamic>{
+              'p25_paisa': 6000,
+              'median_paisa': 9000,
+              'p75_paisa': 13000,
+              'data_points': 41,
+            },
+            'rates': <String, dynamic>{
+              'ctr_bps': 40,
+              'conversion_bps': null,
+              'delivered_bps': 7000,
+            },
+          });
         },
       );
       await tester.tap(find.byKey(const ValueKey<String>('budget-advice')));
@@ -620,11 +627,107 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(strings['hire.i.basis.CREATORS']!), findsOneWidget);
+      // Orders and delivered orders say "not enough data yet", never a guess.
+      expect(find.text(strings['hire.i.notEnoughData']!), findsNWidgets(2));
+      expect(
+        find.textContaining(
+          strings['hire.i.dataPoints']!.replaceAll('{n}', '41'),
+        ),
+        findsOneWidget,
+      );
       final sent = auth.adapter.requests.firstWhere(
         (r) => r.path == '/hire/campaigns/advice',
       );
       expect(sent.jsonBody['category'], 'mens-fashion');
       expectNoOverflow(tester);
     });
+
+    testWidgets(
+      'below 30 market prices: not enough data yet (${locale.name})',
+      (tester) async {
+        await _pump(
+          tester,
+          locale,
+          const Scaffold(
+            body: SingleChildScrollView(
+              child: BudgetAdviceCard(
+                body: <String, dynamic>{
+                  'budget_paisa': 1000000,
+                  'format': 'MIDROLL_SEGMENT',
+                  'platforms': <String>['youtube'],
+                  'category': null,
+                },
+              ),
+            ),
+          ),
+          (auth) {
+            auth.adapter.onJson(
+              'POST',
+              '/hire/campaigns/advice',
+              <String, dynamic>{
+                'budget_paisa': 1000000,
+                'format': 'MIDROLL_SEGMENT',
+                'platforms': <String>['youtube'],
+                'status': 'NOT_ENOUGH_DATA',
+                'min_data_points': 30,
+                'basis': null,
+                'creators': null,
+                'typical_price_paisa': null,
+                'views': null,
+                'clicks': null,
+                'orders': null,
+                'delivered_orders': null,
+                'cpm': null,
+                'rates': null,
+              },
+            );
+          },
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('budget-advice')));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+        expect(
+          find.byKey(const ValueKey<String>('budget-not-enough-data')),
+          findsOneWidget,
+        );
+        expect(find.text(strings['hire.i.notEnoughData']!), findsOneWidget);
+        expect(find.text(strings['hire.i.noViews']!), findsNothing);
+        expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets(
+      'a creator sees no fair range without the data (${locale.name})',
+      (tester) async {
+        await _pump(
+          tester,
+          locale,
+          const Scaffold(
+            body: SingleChildScrollView(
+              child: FairRangeCard(campaignId: 'c1', platform: 'youtube'),
+            ),
+          ),
+          (auth) {
+            auth.adapter
+                .onJson('GET', '/opportunities/c1/advice', <String, dynamic>{
+                  'item_id': 'i1',
+                  'platform': 'youtube',
+                  'format': 'MIDROLL_SEGMENT',
+                  'status': 'NOT_ENOUGH_DATA',
+                  'min_data_points': 30,
+                  'prediction': _prediction(),
+                  'cpm': null,
+                  'fair': null,
+                  'acceptance': null,
+                });
+          },
+          creator: true,
+        );
+        final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
+        expect(find.text(strings['hire.i.notEnoughData']!), findsOneWidget);
+        expect(find.text(strings['hire.i.fairNone']!), findsNothing);
+        expectNoOverflow(tester);
+      },
+    );
   }
 }

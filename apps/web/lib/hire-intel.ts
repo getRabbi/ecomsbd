@@ -42,15 +42,17 @@ export function exposurePercent(p: Pick<PredictionView, 'exposure'>): number | n
   return p.exposure < 1 ? Math.round(p.exposure * 100) : null;
 }
 
-/** A CPM band (paisa per 1,000 views) and where it came from (`Band.as_dict()`). */
+/** A CPM band (paisa per 1,000 views) from a cell with ≥ 30 market prices (`Band.as_dict()`). */
 export interface CpmBand {
   p25_paisa: number;
   median_paisa: number;
   p75_paisa: number;
-  /** `SETTLED` (≥ 30 settled hires) or `SEED` (the operator's starting estimate). */
-  source: 'SETTLED' | 'SEED';
-  settled_hires: number;
+  /** Published rate cards, accepted bids and settled hires in the cell that answered. */
+  data_points: number;
 }
+
+/** Both advisors answer `NOT_ENOUGH_DATA` below 30 market prices: "not enough data yet". */
+export const NOT_ENOUGH_DATA = 'NOT_ENOUGH_DATA';
 
 export interface AcceptancePart {
   hired: number;
@@ -63,11 +65,12 @@ export interface BidAdvice {
   item_id: string;
   platform: string;
   format: string;
+  status: 'OK' | 'NOT_ENOUGH_DATA' | 'NO_PREDICTION' | 'NO_API';
+  min_data_points: number;
   prediction: PredictionView | null;
   cpm: CpmBand | null;
   fair: { low_paisa: number; mid_paisa: number; high_paisa: number } | null;
   acceptance: { inside: AcceptancePart | null; above: AcceptancePart | null } | null;
-  seeds_status: string;
 }
 
 export interface Span {
@@ -81,7 +84,9 @@ export interface BudgetAdvice {
   budget_paisa: number;
   format: string;
   platforms: string[];
-  /** `CREATORS` (simulated over creators with view models), `BENCHMARK`, or `null` (no views). */
+  status: 'OK' | 'NOT_ENOUGH_DATA' | 'NO_VIEWS';
+  min_data_points: number;
+  /** `CREATORS` (simulated over creators with view models), `BENCHMARK`, or `null`. */
   basis: 'CREATORS' | 'BENCHMARK' | null;
   creators: number | null;
   typical_price_paisa: number | null;
@@ -89,8 +94,9 @@ export interface BudgetAdvice {
   clicks: Span | null;
   orders: Span | null;
   delivered_orders: Span | null;
-  cpm: Partial<CpmBand> | null;
-  rates: { ctr_bps: number; conversion_bps: number; delivered_bps: number } | null;
+  /** `null` lines (clicks, orders) have fewer than 30 data points behind their rate. */
+  cpm: CpmBand | null;
+  rates: { ctr_bps: number | null; conversion_bps: number | null; delivered_bps: number } | null;
 }
 
 /** `rate_bps` → whole per cent. */
@@ -210,8 +216,8 @@ export const hireIntelEn = {
   'hire.i.fair': 'Fair range for you: {low}–{high}',
   'hire.i.fairNone': 'Prove a channel with verified videos here to see a fair range for you.',
   'hire.i.cpm': 'About {mid} per 1,000 views ({low}–{high})',
-  'hire.i.source.SEED': 'Starting estimate',
-  'hire.i.source.SETTLED': 'From {n} settled hires',
+  'hire.i.dataPoints': 'From {n} market prices',
+  'hire.i.notEnoughData': 'Not enough data yet',
   'hire.i.acceptInside': 'Bids inside this range were hired {pct}% of the time ({n} bids).',
   'hire.i.acceptAbove': 'Bids above it: {pct}% ({n} bids).',
   'hire.i.budgetTitle': 'What this budget buys',
@@ -281,8 +287,8 @@ export const hireIntelBn: Record<keyof typeof hireIntelEn, string> = {
   'hire.i.fair': 'আপনার জন্য ন্যায্য দাম: {low}–{high}',
   'hire.i.fairNone': 'আপনার জন্য ন্যায্য দাম দেখতে এখানে যাচাই করা ভিডিওসহ চ্যানেল প্রমাণ করুন।',
   'hire.i.cpm': 'প্রতি ১,০০০ ভিউতে প্রায় {mid} ({low}–{high})',
-  'hire.i.source.SEED': 'শুরুর অনুমান',
-  'hire.i.source.SETTLED': '{n}টা শেষ হওয়া হায়ার থেকে',
+  'hire.i.dataPoints': 'বাজারের {n}টা দাম থেকে',
+  'hire.i.notEnoughData': 'এখনো যথেষ্ট তথ্য নেই',
   'hire.i.acceptInside': 'এই সীমার মধ্যের বিডে {pct}% বার হায়ার হয়েছে ({n}টা বিড)।',
   'hire.i.acceptAbove': 'এর বেশি দামের বিডে: {pct}% ({n}টা বিড)।',
   'hire.i.budgetTitle': 'এই বাজেটে কী পাবেন',

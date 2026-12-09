@@ -32,6 +32,7 @@ from tests.test_channel_profile import FLAT, _project, _ready
 from tests.test_creator_explore import _row, _stat
 from tests.test_hire_bids import open_campaign, ready_creator, submit
 from tests.test_hire_campaigns import _post
+from tests.test_hire_prices import drop_cells, set_cell
 from tests.test_hire_swarm import PRICE, swarm
 from tests.test_hire_value import _hires, _model, _uid
 from tests.test_market_supply import _seller, market_flags  # noqa: F401
@@ -123,6 +124,9 @@ async def test_the_feed_ranks_for_the_creator(client: AsyncClient, settings: Set
     creator = await ready_creator(client, "Feed")
     await _set(creator, niches=["kids"])
     await _model(creator, 10_000)
+    # Thirty market prices at ৳150 per 1,000 views (spec §4.2: no seed table).
+    await drop_cells(("youtube", "DEDICATED_VIDEO"))
+    await set_cell("youtube", "DEDICATED_VIDEO", 30, 10_000, 15_000, 22_000)
     shops = {}
     for name, changes in {
         "other": {"category": "gadgets-accessories"},
@@ -160,11 +164,16 @@ async def test_the_feed_ranks_for_the_creator(client: AsyncClient, settings: Set
     assert place["invited"] < place["fit"] < place["answered"] < place["closed"]
     assert place["other"] < place["answered"]
     fits = {str(o.campaign.id): fit for o, fit in rows}
-    # 10,000 typical views at the seed CPM is about ৳1,500; the brief pays up to ৳10,000.
+    # 10,000 typical views at the market's CPM is about ৳1,500; the brief pays up to ৳10,000.
     assert fits[ids["fit"]] == ["NICHE", "GOOD_PAY", "NEW"]
     assert fits[ids["other"]] == ["GOOD_PAY", "NEW"]
     closed = next(o for o, _f in rows if str(o.campaign.id) == ids["closed"])
     assert closed.reasons == ["LEVEL"]
+    # Without 30 market prices there is no fair price, so no "good pay" either.
+    await drop_cells(("youtube", "DEDICATED_VIDEO"))
+    async with system_session("test: the feed without a cell") as db:
+        thin = await opportunities(db, settings, _uid(creator), limit=500)
+    assert {str(o.campaign.id): fit for o, fit in thin}[ids["fit"]] == ["NICHE", "NEW"]
 
 
 # ---------------------------------------------------- recommended creators ---
@@ -219,6 +228,14 @@ async def test_recommended_creators_and_invite_top(
     campaign = await open_campaign(client, shop, requirements={"districts": [here]})
     assert (await submit(client, bidder, campaign)).status_code == 201
     path, headers = f"/v1/hire/campaigns/{campaign['id']}", auth_header(shop)
+    # No benchmark cell with 30 data points: no fair price is invented (spec §4.2).
+    await drop_cells(("youtube", "DEDICATED_VIDEO"))
+    thin = await client.get(f"{path}/recommended-creators", headers=headers)
+    assert thin.status_code == 200, thin.text
+    unknown = {p["handle"]: p for p in thin.json()["items"]}[unpriced["handle"]]
+    assert unknown["price_paisa"] is None and unknown["value"] is None
+    # Thirty market prices at ৳150 per 1,000 views: the fair price answers.
+    await set_cell("youtube", "DEDICATED_VIDEO", 30, 10_000, 15_000, 22_000)
     got = await client.get(f"{path}/recommended-creators", headers=headers)
     assert got.status_code == 200, got.text
     people = {p["handle"]: p for p in got.json()["items"]}
@@ -231,7 +248,7 @@ async def test_recommended_creators_and_invite_top(
     assert {"DISTRICT", "VERIFIED", "RELIABLE"} <= set(best["why"]) <= set(WHY)
     assert best["value"]["badges"] == [] and best["prediction"]["median"] == 60_000
     fair = people[unpriced["handle"]]
-    # 20,000 typical views × the seed ৳150 per 1,000.
+    # 20,000 typical views × the market's ৳150 per 1,000.
     assert (fair["price_paisa"], fair["price_source"]) == (300_000, "FAIR")
     bare = people[unproven["handle"]]
     assert bare["value"] is None and bare["price_paisa"] is None and "NEW_CREATOR" in bare["why"]
@@ -274,6 +291,7 @@ async def test_recommended_creators_and_invite_top(
     await client.post(f"{path}/close", headers=headers)
     over = await client.post(f"{path}/invite-top", json={}, headers=headers)
     assert over.status_code == 409
+    await drop_cells(("youtube", "DEDICATED_VIDEO"))  # the nightly job's rows, not ours
 
 
 @pytest.mark.usefixtures("market_flags", "hire_fakes")

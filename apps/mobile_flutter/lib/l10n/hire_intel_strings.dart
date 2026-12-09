@@ -11,8 +11,8 @@ const Map<String, String> hireIntelEn = <String, String>{
   'hire.i.fairNone':
       'Prove a channel with verified videos here to see a fair range for you.',
   'hire.i.cpm': 'About {mid} per 1,000 views ({low}–{high})',
-  'hire.i.source.SEED': 'Starting estimate',
-  'hire.i.source.SETTLED': 'From {n} settled hires',
+  'hire.i.dataPoints': 'From {n} market prices',
+  'hire.i.notEnoughData': 'Not enough data yet',
   'hire.i.acceptInside':
       'Bids inside this range were hired {pct}% of the time ({n} bids).',
   'hire.i.acceptAbove': 'Bids above it: {pct}% ({n} bids).',
@@ -92,8 +92,8 @@ const Map<String, String> hireIntelBn = <String, String>{
   'hire.i.fairNone':
       'আপনার জন্য ন্যায্য দাম দেখতে এখানে যাচাই করা ভিডিওসহ চ্যানেল প্রমাণ করুন।',
   'hire.i.cpm': 'প্রতি ১,০০০ ভিউতে প্রায় {mid} ({low}–{high})',
-  'hire.i.source.SEED': 'শুরুর অনুমান',
-  'hire.i.source.SETTLED': '{n}টা শেষ হওয়া হায়ার থেকে',
+  'hire.i.dataPoints': 'বাজারের {n}টা দাম থেকে',
+  'hire.i.notEnoughData': 'এখনো যথেষ্ট তথ্য নেই',
   'hire.i.acceptInside':
       'এই সীমার মধ্যের বিডে {pct}% বার হায়ার হয়েছে ({n}টা বিড)।',
   'hire.i.acceptAbove': 'এর বেশি দামের বিডে: {pct}% ({n}টা বিড)।',

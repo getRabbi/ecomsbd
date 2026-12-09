@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import {
   BID_SORTS, budgetAdviceBody, budgetPaisa, exposurePercent, FIT_CHIPS, hireIntelBn, hireIntelEn, INVITE_TOP, memberKey,
-  percentOf, predictionBar, teamTotals, VALUE_BADGES, WHY_CHIPS,
+  NOT_ENOUGH_DATA, percentOf, predictionBar, teamTotals, VALUE_BADGES, WHY_CHIPS,
 } from '../lib/hire-intel.ts';
 
 /** V6 Phase H5 on the web: predictions, advice, Value Score, team, recommendations. */
@@ -50,13 +50,17 @@ test('advice bodies, bands and acceptance mirror the API (H5.2)', () => {
   const band = /def as_dict[\s\S]*?return \{([\s\S]*?)\}/.exec(prices.slice(prices.indexOf('class Band')))[1];
   assert.deepEqual(
     [...band.matchAll(/"(\w+)":/g)].map((m) => m[1]),
-    ['p25_paisa', 'median_paisa', 'p75_paisa', 'source', 'settled_hires'],
+    ['p25_paisa', 'median_paisa', 'p75_paisa', 'data_points'],
   );
-  for (const source of ['SEED', 'SETTLED']) {
-    assert.ok(prices.includes(`"${source}"`), source);
-    assert.ok(hireIntelEn[`hire.i.source.${source}`], source);
-  }
+  // No seed table (2026-12-09): below 30 market prices both advisors say "not enough data yet".
+  assert.ok(!prices.includes('price_seeds') && !prices.includes('"SEED"'));
+  assert.ok(hireIntelEn['hire.i.notEnoughData'] && hireIntelEn['hire.i.dataPoints']);
+  for (const key of Object.keys(hireIntelEn)) assert.ok(!key.startsWith('hire.i.source.'), key);
   const advice = backend('discovery/hire/advice.py');
+  assert.equal(NOT_ENOUGH_DATA, 'NOT_ENOUGH_DATA');
+  for (const status of ['OK', 'NOT_ENOUGH_DATA', 'NO_PREDICTION', 'NO_API', 'NO_VIEWS']) {
+    assert.ok(advice.includes(`"${status}"`), status);
+  }
   for (const basis of ['CREATORS', 'BENCHMARK']) {
     assert.ok(advice.includes(`basis="${basis}"`), basis);
     assert.ok(hireIntelEn[`hire.i.basis.${basis}`], basis);

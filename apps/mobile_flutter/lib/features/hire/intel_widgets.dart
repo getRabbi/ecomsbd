@@ -97,7 +97,10 @@ class PredictionLine extends StatelessWidget {
 
 String _cpmLine(BuildContext context, Json cpm) =>
     '${context.tr('hire.i.cpm', <String, Object?>{'mid': taka((cpm['median_paisa'] as num).toInt()), 'low': taka((cpm['p25_paisa'] as num).toInt()), 'high': taka((cpm['p75_paisa'] as num).toInt())})}'
-    ' · ${context.tr('hire.i.source.${cpm['source']}', <String, Object?>{'n': cpm['settled_hires']})}';
+    ' · ${context.tr('hire.i.dataPoints', <String, Object?>{'n': cpm['data_points']})}';
+
+/// Both advisors answer this below 30 market prices: "not enough data yet".
+const String notEnoughData = 'NOT_ENOUGH_DATA';
 
 /// H5.2: "Fair range for you" on the creator's bid sheet (advice only).
 class FairRangeCard extends ConsumerStatefulWidget {
@@ -159,7 +162,11 @@ class _FairRangeCardState extends ConsumerState<FairRangeCard> {
       children: <Widget>[
         Text(
           fair == null
-              ? context.tr('hire.i.fairNone')
+              ? context.tr(
+                  a['status'] == notEnoughData
+                      ? 'hire.i.notEnoughData'
+                      : 'hire.i.fairNone',
+                )
               : context.tr('hire.i.fair', <String, Object?>{
                   'low': taka((fair['low_paisa'] as num).toInt()),
                   'high': taka((fair['high_paisa'] as num).toInt()),
@@ -222,7 +229,9 @@ class _BudgetAdviceCardState extends ConsumerState<BudgetAdviceCard> {
   }
 
   Widget _span(BuildContext context, String label, Json? span) {
-    if (span == null) return const SizedBox.shrink();
+    if (span == null) {
+      return HireLine(context.tr(label), context.tr('hire.i.notEnoughData'));
+    }
     return HireLine(
       context.tr(label),
       context.tr('hire.i.span', <String, Object?>{
@@ -256,7 +265,13 @@ class _BudgetAdviceCardState extends ConsumerState<BudgetAdviceCard> {
             child: Text(context.tr('hire.i.advise')),
           ),
           if (_error != null) Text(errorText(_error!), style: small),
-          if (a != null && views == null)
+          if (a?['status'] == notEnoughData)
+            Text(
+              context.tr('hire.i.notEnoughData'),
+              key: const ValueKey<String>('budget-not-enough-data'),
+              style: Theme.of(context).textTheme.titleSmall,
+            )
+          else if (a != null && views == null)
             Text(context.tr('hire.i.noViews'), style: small),
           if (views != null) ...<Widget>[
             if (creators != null && price != null)
@@ -281,8 +296,8 @@ class _BudgetAdviceCardState extends ConsumerState<BudgetAdviceCard> {
             ),
             if (a['basis'] != null)
               Text(context.tr('hire.i.basis.${a['basis']}'), style: small),
-            if ((a['cpm'] as Json?)?['source'] == 'SEED')
-              Text(context.tr('hire.i.source.SEED'), style: small),
+            if (a['cpm'] is Json)
+              Text(_cpmLine(context, a['cpm'] as Json), style: small),
             Text(context.tr('hire.i.adviceOnly'), style: small),
           ],
         ],

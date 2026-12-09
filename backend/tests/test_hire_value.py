@@ -100,6 +100,27 @@ def test_the_objective_decides_the_value_and_unknowns_have_no_score() -> None:
     assert scores["only"].as_dict()["new"] is True
 
 
+def test_unknown_rates_keep_the_order_and_leave_per_click_prices_unscored() -> None:
+    """No seed prior (spec §4.2, 2026-12-09): a rate without 30 data points is ``None``.
+    It is the same for every bid of one brief, so leaving it out keeps the order."""
+    blind = Rates(ctr=None, conversion=None, delivered=0.8)
+    assert value_of("TRAFFIC", 1_000, blind, None) == 1_000
+    assert value_of("SALES", 10_000, blind, 25_000) == pytest.approx(10_000 * 0.8 * 250)
+    offers = [
+        Offer("a", _flat(5_000), _prediction(40_000), Record(handed_in=60)),
+        Offer("b", _flat(3_000), _prediction(18_000), Record(handed_in=50)),
+        Offer("c", _flat(8_000), _prediction(90_000), Record(handed_in=40)),
+    ]
+    for objective in ("TRAFFIC", "SALES"):
+        known = score_offers(objective, offers, RATES)
+        unknown = score_offers(objective, offers, blind)
+        assert {k: s.rank for k, s in unknown.items()} == {k: s.rank for k, s in known.items()}
+    cpc = parse_terms({"model": "CPC", "rate_per_click_paisa": 500, "cap_paisa": 100_000})
+    per_click = Offer("click", cpc, _prediction(9_000), Record())
+    assert "click" in score_offers("TRAFFIC", [*offers, per_click], RATES)
+    assert "click" not in score_offers("TRAFFIC", [*offers, per_click], blind)
+
+
 def test_a_cap_is_not_a_price() -> None:
     """The unused cap comes back (§2.10.7), so CPM and CPC cost rate × the count."""
     cpm = parse_terms({"model": "CPM", "rate_per_1000_paisa": 15_000, "cap_paisa": 800_000})
