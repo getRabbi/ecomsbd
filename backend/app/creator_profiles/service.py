@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -334,3 +334,24 @@ def apply_reading(row: PortfolioItem, reading: Any, level: str) -> None:
     row.source_level = level if reading.views is not None else "L0"
     row.title = (reading.title or row.title or "")[:200] or None
     row.published_at = reading.published_at or row.published_at
+    _day7(row, reading.read_at)
+
+
+#: A reading this long after publishing stands for "views at day 7" (spec §4.1).
+DAY7_FROM = timedelta(days=7)
+DAY7_UNTIL = timedelta(days=14)
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def _day7(row: PortfolioItem, read_at: datetime | None) -> None:
+    """Keep the first verified reading taken 7–14 days after publishing (H5)."""
+    if row.views_d7 is not None or row.views is None or read_at is None:
+        return
+    if row.source_level not in ("L1", "L2") or row.published_at is None:
+        return
+    age = _aware(read_at) - _aware(row.published_at)
+    if DAY7_FROM <= age <= DAY7_UNTIL:
+        row.views_d7, row.views_d7_at = row.views, read_at

@@ -11,6 +11,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import 'growth_widgets.dart';
 import 'hire_page.dart';
+import 'intel_widgets.dart';
 
 /// V6 WP-H2.5: open briefs for this creator, newest first with eligibility reasons.
 class OpportunitiesScreen extends ConsumerWidget {
@@ -112,6 +113,18 @@ class _OpportunityCard extends StatelessWidget {
           HireLine(context.tr('hire.w.applyUntil'), dhakaDay(until)),
         if (opportunity['invited'] == true)
           Text(context.tr('hire.w.invitedChip')),
+        if (opportunity['answered'] == true)
+          Text(context.tr('hire.i.answered')),
+        if (reasons.isEmpty)
+          Wrap(
+            spacing: EcomsbdSpacing.sm,
+            children: <Widget>[
+              for (final fit
+                  in (opportunity['fit'] as List<dynamic>? ?? const <dynamic>[])
+                      .cast<String>())
+                Chip(label: Text(context.tr('hire.i.fit.$fit'))),
+            ],
+          ),
         Wrap(
           spacing: EcomsbdSpacing.sm,
           children: <Widget>[
@@ -371,6 +384,12 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
                         DropdownMenuItem<String>(value: p, child: Text(p)),
                     ],
                     onChanged: (v) => setState(() => _platform = v),
+                  ),
+                if (!_fixed && _platform != null)
+                  FairRangeCard(
+                    campaignId: widget.campaignId,
+                    platform: _platform!,
+                    itemId: _item?['id'] as String?,
                   ),
                 if (!_fixed)
                   TextField(

@@ -48,6 +48,8 @@ from app.creator_profiles.jobs import portfolio_sync
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
 from app.discovery.budget import market_db_size_guard
+from app.discovery.hire.prices import price_benchmarks
+from app.discovery.hire.viewmodels import creator_metric_models
 from app.discovery.index import discovery_neighbors_nightly
 from app.discovery.jobs import discovery_embed
 from app.discovery.notify import discovery_new_matches, market_digest
@@ -328,6 +330,10 @@ class WorkerSettings:
         cron(metrics_integrity, minute={26}, timeout=300),
         # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
+        # V6 H5: view models per creator and platform, tiers, format factors: 02:15 Dhaka.
+        cron(creator_metric_models, hour={20}, minute=15, timeout=900),
+        # V6 H5: CPM benchmarks per platform, format, tier and niche: 02:45 Dhaka.
+        cron(price_benchmarks, hour={20}, minute=45, timeout=600),
         # V6 H4: badges and this month's niche leaderboards: 03:45 Dhaka.
         cron(creator_growth_nightly, hour={21}, minute=45, timeout=900),
     ]

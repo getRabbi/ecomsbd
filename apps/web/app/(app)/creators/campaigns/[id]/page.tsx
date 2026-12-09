@@ -5,14 +5,16 @@ import { use, useState } from 'react';
 
 import { CampaignResults } from '@/components/hire/CampaignResults';
 import { SwarmSlots } from '@/components/hire/Growth';
+import { PredictionLine, RecommendedCreators, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import { buildTerms, splitList } from '@/lib/hire';
+import { BID_SORTS, type BidSort } from '@/lib/hire-intel';
 import {
-  bidActions, type BidAction, type BidView, type CampaignView, type HireView, type QuoteView,
+  bidActions, OPEN_BIDS, type BidAction, type BidView, type CampaignView, type HireView, type QuoteView,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
@@ -25,7 +27,8 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
   const { t, locale } = useSession();
   const router = useRouter();
   const campaign = useApi<CampaignView>(`/hire/campaigns/${id}`);
-  const bids = useApi<{ items: BidView[] }>(`/hire/campaigns/${id}/bids`);
+  const [sort, setSort] = useState<BidSort>('value');
+  const bids = useApi<{ items: BidView[] }>(`/hire/campaigns/${id}/bids`, { sort });
   const listings = useApi<{ items: { id: string; title_en: string }[] }>('/market/listings');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -158,11 +161,26 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
             ) : null}
           </Card>
         ) : null}
+        {c?.pricing_mode === 'SWARM' && ['DRAFT', 'OPEN'].includes(c.state) ? (
+          <TeamSuggestion campaignId={id} canInvite={c.accepting} />
+        ) : null}
+        {c && ['DRAFT', 'OPEN'].includes(c.state) ? <RecommendedCreators campaignId={id} /> : null}
         {!bids.data && !bids.error ? <LoadingRows rows={3} columns={4} /> : null}
         {bids.data && bids.data.items.length === 0 ? (
           <Card>
             <EmptyState title={t('hire.w.noBids')} />
           </Card>
+        ) : null}
+        {bids.data && bids.data.items.length > 1 ? (
+          <>
+            {c && c.pricing_mode !== 'SWARM' ? <TeamSuggestion campaignId={id} canInvite={false} /> : null}
+            <label className="field">
+              <span className="field__label">{t('hire.i.sort')}</span>
+              <select value={sort} onChange={(e) => setSort(e.target.value as BidSort)}>
+                {BID_SORTS.map((s) => <option key={s} value={s}>{t(`hire.i.sort.${s}` as StringKey)}</option>)}
+              </select>
+            </label>
+          </>
         ) : null}
         {bids.data?.items.map((bid) => (
           <Card
@@ -174,14 +192,19 @@ export default function HireCampaignPage({ params }: { params: Promise<{ id: str
             <Row label={t('hire.rc.format')} value={`${formatName(bid.format, locale)}${bid.platform ? ` · ${platformName(bid.platform)}` : ''}`} />
             <Row label={t('hire.rc.model')} value={termsLine(bid.terms, locale)} />
             <Row label={t('hire.w.quote')} value={money(bid.funding_paisa, locale)} />
-            <Row
-              label={t('hire.ex.views')}
-              value={
-                bid.creator?.median_views != null
-                  ? `${bid.creator.median_views} · ${t(bid.creator.verified ? 'hire.w.verified' : 'hire.w.unverified')}`
-                  : t('hire.w.prediction')
-              }
-            />
+            {bid.prediction ? (
+              <PredictionLine prediction={bid.prediction} />
+            ) : (
+              <Row
+                label={t('hire.ex.views')}
+                value={
+                  bid.creator?.median_views != null
+                    ? `${bid.creator.median_views} · ${t(bid.creator.verified ? 'hire.w.verified' : 'hire.w.unverified')}`
+                    : t('hire.w.prediction')
+                }
+              />
+            )}
+            {OPEN_BIDS.includes(bid.state) ? <ValueLine value={bid.value} /> : null}
             <Row label={t('hire.w.delivery', { date: dateLine(bid.delivery_date, locale) })} value={t('hire.w.revisions', { n: bid.revisions })} />
             {bid.agreed_at ? <Chip label={t('hire.w.agreed')} tone="good" /> : null}
             <p>{bid.pitch}</p>

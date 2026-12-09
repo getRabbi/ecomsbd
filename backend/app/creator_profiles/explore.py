@@ -6,9 +6,11 @@ pure Python over one bounded read of the light columns: JSON filters behave the
 same on PostgreSQL and SQLite, and the read stays small at launch size
 (``MAX_SCAN`` newest projections, no videos).
 
-"Recommended" is a deterministic, explainable score until the V5 discovery
-surface takes over (WP-H5.4): niche overlap with the shop's own deals, proven
-channel, typical views, rating, open for work. Scores rank; they move no money.
+"Recommended" is an explainable score (niche overlap with the shop's own deals,
+proven channel, typical views, rating, open for work) plus how close the creator's
+V5 sketch is to the shop's categories, then V5's MMR so the top is not one niche
+(WP-H5.4). "Best value" uses the conservative P25 of the view models, "Similar" the
+sketches (``discovery.hire.match``). Scores rank; they move no money.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
 from app.creators.handles import normalize_handle
+from app.discovery.vectors import fallback_sketch, mean, unit_cosine
 from app.hires.terms import parse_terms, pricing_models
 from app.market.models import ListingStatus, MarketListing, MarketPublicCreator
 
@@ -41,6 +44,11 @@ __all__ = [
 ]
 
 MAX_SCAN = 2000
+#: How much the V5 sketch adds next to the explained parts of "Recommended".
+SKETCH_WEIGHT = 1.5
+DIVERSE_HEAD = 24
+#: A creator in no shared niche is similar only from this sketch cosine.
+SIMILAR_FROM = 0.6
 SORTS = ("recommended", "best_value", "most_views", "top_rated", "new")
 #: Filters of the ``creator_explore_advanced_filters`` entitlement (STARTER and up);
 #: niche, platform, district and text stay free.
@@ -102,6 +110,9 @@ class Row:
     badges: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
     score: float = 0.0
+    #: H5 signals, for the order only: never in an answer.
+    sketch: Any = None
+    p25: dict[str, int] = field(default_factory=dict)
 
     def on(self, platform: str | None) -> list[dict[str, Any]]:
         return [s for s in self.stats if platform is None or s.get("platform") == platform]
@@ -224,8 +235,10 @@ def matches(row: Row, f: Filters) -> bool:
 
 
 def _value(row: Row, platform: str | None) -> float:
-    """Typical verified views per taka of the cheapest fixed price; unknown = last."""
-    views = row.median_views(platform)
+    """Conservative views (P25 of the model, else the typical ones) per taka of the
+    cheapest fixed price; unknown = last."""
+    modelled = [v for p, v in row.p25.items() if platform is None or p == platform]
+    views = max(modelled) if modelled else row.median_views(platform)
     if not views or not row.rate_from_paisa:
         return -1.0
     return views * 100 / row.rate_from_paisa
@@ -273,8 +286,11 @@ async def explore(
 ) -> list[Row]:
     rows = [r for r in await load(db) if matches(r, filters)]
     niches = await shop_niches(db, seller_tenant_id)
+    await _signals(db, rows)
+    shop = mean([fallback_sketch(n) for n in sorted(niches)])
     for row in rows:
         row.score, row.reasons = recommend(row, niches, filters.platform)
+        row.score += SKETCH_WEIGHT * _closeness(shop, row.sketch)
     platform = filters.platform
     if sort == "best_value":
         rows.sort(key=lambda r: (-_value(r, platform), r.handle))
@@ -286,7 +302,44 @@ async def explore(
         rows.sort(key=lambda r: (r.created_at, r.handle), reverse=True)
     else:
         rows.sort(key=lambda r: (-r.score, r.handle))
+        rows = _diverse(rows)
     return rows
+
+
+def _closeness(a: Any, b: Any) -> float:
+    return max(0.0, unit_cosine(a, b)) if a is not None and b is not None else 0.0
+
+
+async def _signals(db: AsyncSession, rows: Sequence[Row]) -> None:
+    """The V5 sketch and the H5 view model of each creator (two bounded reads)."""
+    from app.discovery.hire.match import explore_signals
+
+    signals = await explore_signals(db, rows)
+    for row in rows:
+        row.sketch = signals.sketches.get(row.handle)
+        row.p25 = signals.p25.get(row.handle, {})
+
+
+def _diverse(rows: list[Row]) -> list[Row]:
+    """V5's MMR over the first page; the rest keeps its order."""
+    from app.discovery.recommend import CreatorPick, mmr_creators
+
+    head = rows[:DIVERSE_HEAD]
+    by_handle = {r.handle: r for r in head}
+    picks = [
+        CreatorPick(
+            tenant_id=r.handle,
+            handle=r.handle,
+            name=r.display_name,
+            level=r.level,
+            niches=r.niches,
+            districts=[],
+            score=r.score,
+            sketch=r.sketch,
+        )
+        for r in head
+    ]
+    return [by_handle[p.handle] for p in mmr_creators(picks, len(picks))] + rows[DIVERSE_HEAD:]
 
 
 async def compare(db: AsyncSession, handles: Sequence[str]) -> list[Row]:
@@ -296,22 +349,32 @@ async def compare(db: AsyncSession, handles: Sequence[str]) -> list[Row]:
 
 
 async def similar(db: AsyncSession, handle: str, *, limit: int = 8) -> list[Row]:
-    """Shared niches first, then shared platforms, then the closest typical views."""
+    """Sketch neighbours (what they say and film) and shared niches, half each; then
+    shared platforms, then the closest typical views."""
     rows = await load(db)
     wanted = normalize_handle(handle)
     me = next((r for r in rows if r.handle == wanted), None)
     if me is None:
         return []
+    await _signals(db, rows)
     platforms = {s.get("platform") for s in me.stats}
     views = math.log10(1 + (me.median_views(None) or 0))
+    mine = set(me.niches)
 
-    def key(row: Row) -> tuple[int, int, float, str]:
+    def key(row: Row) -> tuple[float, int, float, str]:
+        theirs = set(row.niches)
+        shared = len(mine & theirs) / len(mine | theirs) if mine | theirs else 0.0
         return (
-            -len(set(me.niches) & set(row.niches)),
+            -round(0.5 * shared + 0.5 * _closeness(me.sketch, row.sketch), 3),
             -len(platforms & {s.get("platform") for s in row.stats}),
             abs(views - math.log10(1 + (row.median_views(None) or 0))),
             row.handle,
         )
 
-    close = [r for r in rows if r.handle != wanted and set(me.niches) & set(r.niches)]
+    close = [
+        r
+        for r in rows
+        if r.handle != wanted
+        and (mine & set(r.niches) or _closeness(me.sketch, r.sketch) >= SIMILAR_FROM)
+    ]
     return sorted(close, key=key)[:limit]

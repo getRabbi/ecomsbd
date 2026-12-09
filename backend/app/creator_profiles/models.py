@@ -47,6 +47,10 @@ class PortfolioItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     comments: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
     source_level: Mapped[str] = mapped_column(sa.String(2), nullable=False, default="L0")
     stats_read_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: The first API reading taken 7–14 days after publishing (H5 view models,
+    #: spec §4.1 "views at day 7"); kept once set.
+    views_d7: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    views_d7_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     #: ``SYNC`` (from a verified channel) | ``MANUAL`` (a pasted link).
     source: Mapped[str] = mapped_column(sa.String(8), nullable=False, default="SYNC")
     available: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)

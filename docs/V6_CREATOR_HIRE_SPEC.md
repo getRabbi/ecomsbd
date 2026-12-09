@@ -375,14 +375,35 @@ P10 7,709, P90 21,531.
 
 ### 4.2 Fair price and price advice
 
-Benchmarks per (platform, format, tier, niche) from settled hires: median effective CPM
-(`gross / V_settle × 1000`) with Bayesian shrinkage to the platform-format median (weight 10
-hires). Until 30 settled hires exist in a cell, show the operator-set seed table
-`hires/price_seeds.yaml` labelled "starting estimate".
+*Changed 2026-12-09 (operator): no manual seed table; benchmarks come from real market data only.*
+
+Benchmarks per (platform, format, tier, niche), rebuilt nightly from three kinds of data point,
+each turned into an effective CPM (paisa per 1,000 views):
+
+| Data point | Weight | CPM |
+|---|---|---|
+| Published rate-card package (active, on a published card) | 1 | its terms over the creator's predicted content views (§4.1) |
+| Accepted bid (the agreed terms, after any counter) | 2 | the same conversion |
+| Settled hire | 3 | `gross / V_settle × 1000` |
+
+A CPM rate is its own CPM; a flat price, or a flat base plus its CPM part up to the cap (as
+settlement pays it), is divided by the predicted content views; a hybrid counts its base part;
+CPC, CPA and UGC licences have no views and count nothing. A bid whose hire settled counts once,
+as the settled hire. Only platforms with an API count (views to price against). Median and
+P25–P75 are weighted; the median is shrunk to the platform-format median (weight 10 data points).
+Cells are kept at (platform, format, tier, niche), (…, tier, `*`) and (platform, format, `*`,
+`*`); the finest level with **≥ 30 data points** answers. **Below 30 there is no band**: the
+creator's fair range and the seller's budget advisor are hidden and show "not enough data yet".
 - **Creator bid advisor:** "Fair range for you: ৳X–৳Y" = predicted median views × benchmark
-  CPM band (P25–P75), with acceptance-probability hint from past bids.
-- **Seller budget advisor:** budget → expected views (P10–P90), clicks, orders (V5 conversion
-  posteriors), number of creators it buys.
+  CPM band (P25–P75), with acceptance-probability hint from past bids. Without a band: "not
+  enough data yet" (the predicted views still show; they are not a price).
+- **Seller budget advisor:** budget → expected views (P10–P90), number of creators it buys,
+  clicks, orders — only when the brief's platform-format cell has ≥ 30 data points. Each rate
+  needs 30 data points too: clicks per view from ≥ 30 settled hires with verified clicks, orders
+  per click from ≥ 30 clicks (the shop's own deals, else the network's; V5 counters); a line
+  without them shows "not enough data yet". Value Score (§4.3) leaves an unknown rate out (it is
+  the same for every bid of one brief, so the order does not change); a CPC bid needs clicks per
+  view and stays unscored without it.
 
 ### 4.3 Bid ranking for the seller (Value Score)
 
@@ -523,7 +544,7 @@ Migrations: `a60001` (H0) … `a66001` (H6), chained from the real head.
 | POST | `/ai/brief`, `/ai/script`, `/ai/pitch`, `/ai/review-notes` [metered] |
 | POST | `/overlays` (generate assets for a hire/listing) |
 | GET | `/campaigns/{id}/dashboard` [seller] |
-| Admin | metric flags review, benchmark seeds, platform manifest status, quota usage |
+| Admin | metric flags review, price benchmarks (read only), platform manifest status, quota usage |
 
 Outbox topics (each with handler): `campaign.changed`, `bid.changed`, `hire.changed`,
 `deliverable.changed`, `metrics.snapshot_due`, `hire.settled`. Public API webhooks:
@@ -641,7 +662,7 @@ result cards; campaign templates for the BD calendar.
 
 ### Phase H5 — Intelligence (`a65001`)
 #### WP-H5.1 — View prediction (§4.1) + tiers; bid table fills P10–P90.
-#### WP-H5.2 — Price benchmarks + seed table + creator bid advisor + seller budget advisor (§4.2).
+#### WP-H5.2 — Price benchmarks from market data + creator bid advisor + seller budget advisor (§4.2).
 #### WP-H5.3 — Value Score ranking (§4.3) and CELF team suggestion (§4.5) with tests against brute force on ≤ 12 creators (greedy ≥ ½(1−1/e) of optimum on every random case).
 #### WP-H5.4 — Opportunities and campaign-creator surfaces in V5 discovery; simulator extension (synthetic creators with latent view distributions) with gates: VS ranking beats price-only and followers-only ordering on delivered value by ≥ 10%.
 
@@ -678,7 +699,6 @@ tables "Platform approvals" (YouTube key, Meta review, TikTok approval: status/d
 - [ ] Confirm fees (H10), kill fee 30%, holdback 20%, recheck 30 days, DIRECT cap.
 - [ ] Legal: sponsorship terms, UGC licence texts, disclosure guidance per platform, tax/VAT
       treatment of sponsorship payments (TDS on creator service fees).
-- [ ] Seed price table (`price_seeds.yaml`) — 1 hour with 5–10 creators' real rates.
 - [ ] Pilot: 5 sellers, 30 creators (YouTube-heavy first, then FB Pages after Meta review).
 
 ---

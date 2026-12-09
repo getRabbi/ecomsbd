@@ -11,7 +11,7 @@ import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** V6 WP-H2.5: open briefs for this creator (spec §3.3; newest first until H5.4). */
+/** Open briefs for this creator (spec §3.3), ranked by the API (WP-H5.4). */
 export default function OpportunitiesPage() {
   const { t, locale } = useSession();
   const feed = useApi<{ items: OpportunityView[] }>('/opportunities');
@@ -39,7 +39,11 @@ export default function OpportunitiesPage() {
                 <Row label={t('hire.w.perCreatorMax', { amount: money(max, locale) })} value={t('hire.w.bidsBand', { band: o.bids })} />
               ) : null}
               {until ? <Row label={t('hire.w.applyUntil')} value={dateLine(until, locale)} /> : null}
+              {o.answered ? <p className="muted">{t('hire.i.answered')}</p> : null}
               <div className="toolbar">
+                {o.reasons.length === 0
+                  ? (o.fit ?? []).map((f) => <Chip key={f} label={t(`hire.i.fit.${f}` as StringKey)} tone="good" />)
+                  : null}
                 {o.reasons.map((r) => (
                   <Chip key={r} label={t(`hire.w.reason.${r}` as StringKey)} tone="warn" />
                 ))}

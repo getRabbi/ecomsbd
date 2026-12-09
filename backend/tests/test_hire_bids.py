@@ -150,7 +150,7 @@ async def test_bids_are_sealed(client: AsyncClient) -> None:
     table = await client.get(f"/v1/hire/campaigns/{campaign['id']}/bids", headers=auth_header(shop))
     prices = {b["creator"]["handle"]: b["funding_paisa"] for b in table.json()["items"]}
     assert prices == {first["handle"]: 271_800, second["handle"]: 314_100}
-    assert all(b["prediction"] is None for b in table.json()["items"])  # filled in H5
+    assert all(b["prediction"] is None for b in table.json()["items"])  # no proven channel
     other = await _seller(client)
     hidden = await client.get(
         f"/v1/hire/campaigns/{campaign['id']}/bids", headers=auth_header(other)
