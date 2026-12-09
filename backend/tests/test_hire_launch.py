@@ -302,3 +302,38 @@ async def test_the_shop_hears_its_hires_once_and_without_money(client: AsyncClie
     started = next(r.payload for r in rows if r.payload["type"] == "hire.started")
     assert started["data"] == {"hire_id": funded["id"], "status": "FUNDED", "reason": "FUNDED"}
     assert "paisa" not in str([r.payload for r in rows])
+
+
+# ---------------------------------------------------------------- runbooks ---
+
+
+def test_every_v6_job_adapter_topic_and_flag_has_its_page() -> None:
+    import re
+    from pathlib import Path
+
+    from app.common.feature_flags import HIRE_FLAGS
+    from app.common.outbox import OutboxTopic
+    from app.hires.webhooks import TOPICS
+
+    root = Path(__file__).resolve().parents[2]
+    runbooks = root / "docs" / "runbooks"
+    main = (root / "backend" / "app" / "worker" / "main.py").read_text(encoding="utf-8")
+    v6 = set(re.findall(r"# V6[^\n]*\n\s*cron\(\s*([a-z_]+)", main))
+    assert len(v6) == 11
+    for job in v6:
+        page = runbooks / f"v6_{job}.md"
+        assert page.exists(), job
+        text = page.read_text(encoding="utf-8")
+        for part in ("## Detection", "## Containment", "## Flag", "## Recovery", "## Verification"):
+            assert part in text, (job, part)
+    for adapter in ("youtube", "meta", "tiktok"):
+        assert (runbooks / f"v6_adapter_{adapter}.md").exists(), adapter
+    switches = (runbooks / "V6_KILL_SWITCHES.md").read_text(encoding="utf-8")
+    for flag in HIRE_FLAGS:
+        assert f"`{flag}`" in switches, flag
+    topics = (runbooks / "v6_outbox_topics.md").read_text(encoding="utf-8")
+    for topic in OutboxTopic:
+        if str(topic).startswith("hire"):
+            assert f"`{topic}`" in topics, topic
+    for topic in TOPICS:
+        assert f"`{topic}`" in topics, topic

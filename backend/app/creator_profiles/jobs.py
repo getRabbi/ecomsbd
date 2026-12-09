@@ -2,8 +2,10 @@
 every proven channel, oldest reading first.
 
 Three API calls a channel (counts, recent items, their stats), all from the
-``portfolio`` quota bucket; an empty bucket stops the run and the next night goes
-on from the channels left (they have the oldest readings). No database session is
+``portfolio`` quota bucket. The run stops ``PORTFOLIO_RESERVE_UNITS`` short of the share,
+so creators adding or proving a channel during the day still have units (WP-H6.5 bench:
+a night of 1,000 channels otherwise used the whole share); the next night goes on from
+the channels left (they have the oldest readings). No database session is
 open during an API call. One failing channel is skipped, an expired token marks
 its connection EXPIRED. Idempotent: rows are upserted by content id.
 """
@@ -35,12 +37,15 @@ from app.social.port import (
     StatsReading,
     get_manifest,
 )
+from app.social.quota import PORTFOLIO_RESERVE_UNITS, QuotaBucket
 from app.social.registry import platform_for
 
 __all__ = ["portfolio_sync", "sync_channel"]
 
 log = get_logger(__name__)
 ITEMS_PER_CHANNEL = 30
+#: Counts, recent items, their stats (one ``videos.list`` for up to 50 items).
+UNITS_PER_CHANNEL = 3
 MAX_CHANNELS = 1000
 
 
@@ -149,9 +154,15 @@ async def portfolio_sync(ctx: dict[str, Any] | None = None) -> dict[str, Any]:
                 .limit(MAX_CHANNELS)
             )
         ).all()
+    settings = get_settings()
+    bucket = QuotaBucket("youtube", settings)
     for channel_row_id in ids:
         if budget.exhausted():
             counts["stopped"] = "BUDGET"
+            break
+        left = bucket.budget("portfolio") - await bucket.used("portfolio")
+        if left < PORTFOLIO_RESERVE_UNITS + UNITS_PER_CHANNEL:
+            counts["stopped"] = "QUOTA_RESERVE"
             break
         try:
             counts["items"] += await sync_channel(channel_row_id)
