@@ -815,6 +815,7 @@ async def disputes_on(settings: Any) -> AsyncIterator[None]:
 async def test_a_dispute_freezes_goes_to_mediation_and_credits_the_creator(
     client: AsyncClient, db, settings
 ) -> None:
+    from app.disputes.models import DisputeState, MarketDispute
     from app.disputes.service import DisputeService
 
     deal = await _deal(client)
@@ -865,6 +866,18 @@ async def test_a_dispute_freezes_goes_to_mediation_and_credits_the_creator(
     assert [e["kind"] for e in answer.json()["events"]] == ["OPENED", "RESPONSE"]
     async with system_session("test: sla") as sdb:
         assert await DisputeService(sdb, settings).escalate_due(utc_now() + timedelta(days=4)) >= 1
+        # The test database is shared by the whole session: the sweep above also moved
+        # every earlier test's overdue dispute to mediation (V6 hires open disputes on
+        # their own), and the queue lists the 100 that waited longest. With enough of
+        # them this dispute fell off the page (CI, PR #101). Queue the others behind it.
+        await sdb.execute(
+            sa.update(MarketDispute)
+            .where(
+                MarketDispute.state == DisputeState.IN_MEDIATION,
+                MarketDispute.id != uuid.UUID(dispute["id"]),
+            )
+            .values(escalated_at=utc_now() + timedelta(days=1))
+        )
     queue = (await client.get("/v1/admin/market/disputes", headers=admin_header())).json()
     assert dispute["id"] in [d["id"] for d in queue["items"]]
     resolved = await client.post(
