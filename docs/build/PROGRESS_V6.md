@@ -11,7 +11,7 @@ Operator rules (2026-12-08): V4 §1.6 gained two hard rules (production credenti
 **Operator actions:** the list below (keys and approvals, fee confirmation, legal review of the four V6 drafts, the G-H2 walk, the pilot; no price seeds since 2026-12-09). Release, on the operator's go: "Release plan (V6)" below (pause auto-build, merge #95 → #101 bottom up, back up, migrate `a57001` → `a66001`, deploy API, worker, web, all V6 flags off, checks, resume; about 85–100 min).
 
 ## Now
-WP: none — V6 code complete   Step: operator session 2026-12-09 (six steps): 1 YouTube key DONE, 2 status check DONE (retention dry runs match; `MARKET_RETENTION_DRY_RUN=false` waits for the operator's go), 3 price advice from market data DONE (h5 b1bad60, merged into h6); 4 draft PRs h0 → h6 and CI, 5 the G-H2 walk on a local stack, 6 the release plan: in progress. Never merged to `main` by Claude.
+WP: none — V6 code complete   Step: operator session 2026-12-09 (six steps): 1 YouTube key DONE, 2 status check DONE (retention dry runs match; `MARKET_RETENTION_DRY_RUN=false` waits for the operator's go), 3 price advice from market data DONE (h5 b1bad60, merged into h6); 4 draft PRs #95–#101 (h0 → h6) open, never merged: CI rounds 1–3 fixed (format, test isolation and timing; no product failures); #95–#100 green in round 3, #101 rerun after 484fe77 (see "CI on the draft PRs"), 5 G-H2 walk DONE for API + worker on a local stack (web and phone not walked), 6 release plan WRITTEN, not executed ("Release plan (V6)"; waits for the operator's go). Never merged to `main` by Claude.
 
 ## Status
 | WP | Status | Commit | Verified | Notes |
