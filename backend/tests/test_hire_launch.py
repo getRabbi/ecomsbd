@@ -337,3 +337,56 @@ def test_every_v6_job_adapter_topic_and_flag_has_its_page() -> None:
             assert f"`{topic}`" in topics, topic
     for topic in TOPICS:
         assert f"`{topic}`" in topics, topic
+
+
+# ------------------------------------------------------------ legal drafts ---
+
+
+def test_the_legal_drafts_match_the_rules_in_the_code() -> None:
+    import re
+    from pathlib import Path
+
+    from app.core.config import Settings
+    from app.hires.terms import LICENCES
+
+    root = Path(__file__).resolve().parents[2]
+    legal = root / "docs" / "legal"
+    drafts = {
+        name: (legal / f"V6_{name}_DRAFT.md").read_text(encoding="utf-8")
+        for name in ("SPONSORSHIP_TERMS", "UGC_LICENCES", "DISCLOSURE_GUIDE", "PRIVACY_ADDENDUM")
+    }
+    for name, text in drafts.items():
+        assert "PENDING LEGAL REVIEW" in text, name
+        assert "## English" in text and "## বাংলা" in text, name
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    terms = drafts["SPONSORSHIP_TERMS"]
+
+    def pct(bps: int) -> str:
+        return f"{bps // 100} %"
+
+    for bps in (
+        settings.hire_fee_seller_bps_free,
+        settings.hire_fee_seller_bps_starter,
+        settings.hire_fee_seller_bps_pro,
+        settings.hire_fee_creator_bps,
+        settings.hire_kill_fee_bps,
+        settings.hire_cpm_holdback_bps,
+        settings.hire_recheck_drop_bps,
+    ):
+        assert pct(bps) in terms, bps
+    assert f"৳{settings.hire_direct_max_paisa // 100:,}" in terms
+    assert f"{settings.hire_recheck_days} days" in terms
+    assert f"within {settings.hire_review_hours} hours" in terms
+    assert f"{settings.hire_live_fix_hours} hours" in terms
+    assert f"more than {settings.hire_publish_late_days} days late" in terms
+    # The licence table is the code's: code and multiplier.
+    table = dict(re.findall(r"\| `([A-Z0-9_]+)` \| base × (\d\.\d) \|", drafts["UGC_LICENCES"]))
+    assert table == {code: f"{tenths / 10:.1f}" for code, tenths in LICENCES.items()}
+    # The disclosure guide says what the apps say, word for word, in both languages.
+    app = (root / "apps" / "web" / "lib" / "hire-deliver.ts").read_text(encoding="utf-8")
+    for platform in ("youtube", "facebook", "instagram", "tiktok", "text"):
+        lines = re.findall(rf"^  'hire\.d\.disclosureSteps\.{platform}': '(.*)',$", app, re.M)
+        assert len(lines) == 2, platform
+        for line in lines:
+            unescaped = line.replace(chr(92) + "'", "'")
+            assert unescaped in drafts["DISCLOSURE_GUIDE"], platform
