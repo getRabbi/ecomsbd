@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { ReactNode } from 'react';
 
-import { courierName, LIVE_COURIERS } from '@/lib/couriers';
-import { money, number, percent, toBangla } from '@/lib/network';
+import { courierName } from '@/lib/couriers';
+import { money, number, toBangla } from '@/lib/network';
 import { getLiveStrips, getSiteConfig } from '@/lib/site-api';
 import {
+  comingSoonProtections,
   liveProtections,
+  paidWorkLive,
   pricingModels,
+  siteCouriers,
   workModes,
-  type Availability,
-  type PlanCode,
   type SiteConfig,
   type TrustKey,
 } from '@/lib/site-config';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/site-copy';
 
 import { Glyph, type GlyphName } from './glyphs';
+import { courierList, Fees, FaqSection, RequestAccess, SectionHead, Status } from './parts';
 import { Tabs } from './interactive';
 import { Placements } from './Placements';
 import { CREATOR_SIGNUP, SELLER_SIGNUP, SiteShell } from './SiteChrome';
@@ -44,43 +45,10 @@ import s from './site.module.css';
 
 /**
  * WP-S1: ecomsbd.com (`/`, rewritten to `/ecomsbd`) and `/bn`. Every section
- * reads the site config: a feature that is off shows "Coming soon" or is left
- * out, and the protections list shows only what is live.
+ * reads the site config: each feature is LIVE, EARLY_ACCESS (built, opening in
+ * stages) or COMING_SOON (not built or blocked), and the protections list
+ * shows only what is live.
  */
-
-function Status({ value, locale }: { value: Availability; locale: SiteLocale }) {
-  const t = siteCopy[locale].common;
-  return value === 'live' ? (
-    <span className={`${s.chip} ${s.chipLive}`}>{t.live}</span>
-  ) : (
-    <span className={`${s.chip} ${s.chipSoon}`}>{t.soon}</span>
-  );
-}
-
-function SectionHead({
-  eyebrow,
-  title,
-  lead,
-  id,
-  extra,
-}: {
-  eyebrow: string;
-  title: string;
-  lead?: string;
-  id: string;
-  extra?: ReactNode;
-}) {
-  return (
-    <div className={s.head}>
-      <p className={s.eyebrow}>{eyebrow}</p>
-      <h2 className={s.h2} id={id}>
-        {title}
-      </h2>
-      {lead ? <p className={s.lead}>{lead}</p> : null}
-      {extra}
-    </div>
-  );
-}
 
 // ---------------------------------------------------------------- hero ---
 
@@ -95,50 +63,34 @@ function Hero({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
     <section className={s.hero} aria-labelledby="hero-title">
       <div className={`${s.wrap} ${s.heroGrid}`}>
         <div className={s.heroCopy}>
-          <p className={s.eyebrow}>{t.eyebrow}</p>
+          <p className={s.heroWhat} data-hero="what">
+            {t.what}
+          </p>
           <h1 className={s.display} id="hero-title">
-            {t.title.map((line) => (
-              <span key={line}>{line}</span>
-            ))}
+            {t.title}
           </h1>
-          <p className={s.heroLead}>{t.lead}</p>
-          <div className={s.paths}>
-            <div className={s.path}>
-              <span className={s.pathRole}>
-                {t.seller.label}
-                <span className={s.pathIcon}>
-                  <Glyph name="store" />
-                </span>
-              </span>
-              <p className={s.pathValue}>{t.seller.value}</p>
-              <a className={`${s.btn} ${s.pathCta}`} href={SELLER_SIGNUP}>
-                {t.seller.cta}
-                <Glyph name="arrow" size={18} className={s.arrow} />
-              </a>
-              <p className={s.pathNote}>{t.seller.note}</p>
-            </div>
-            <div className={s.path}>
-              <span className={s.pathRole}>
-                {t.creator.label}
-                <span className={s.pathIcon}>
-                  <Glyph name="play" />
-                </span>
-              </span>
-              <p className={s.pathValue}>{t.creator.value}</p>
-              <a className={`${s.btnDark} ${s.pathCta}`} href={CREATOR_SIGNUP}>
-                {creatorOpen ? t.creator.cta : t.creator.ctaEarly}
-                <Glyph name="arrow" size={18} className={s.arrow} />
-              </a>
-              <p className={s.pathNote}>{creatorOpen ? t.creator.note : t.creator.noteEarly}</p>
-            </div>
+          <p className={s.heroLead} data-hero="lead">
+            {t.lead}
+          </p>
+          <div className={s.heroCtas}>
+            <a className={s.btn} href={SELLER_SIGNUP} data-hero-cta="seller">
+              <Glyph name="store" size={20} />
+              {t.seller.cta}
+            </a>
+            <a className={s.btnDark} href={CREATOR_SIGNUP} data-hero-cta="creator">
+              <Glyph name="play" size={20} />
+              {creatorOpen ? t.creator.cta : t.creator.ctaEarly}
+            </a>
           </div>
-          {counts.length ? (
-            <ul className={s.counts}>
-              {counts.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          ) : null}
+          <ul className={s.heroNotes}>
+            <li>{t.seller.note}</li>
+            <li>{creatorOpen ? t.creator.note : t.creator.noteEarly}</li>
+            {counts.map((line) => (
+              <li className={s.countItem} key={line}>
+                {line}
+              </li>
+            ))}
+          </ul>
         </div>
         <div className={s.heroPreview}>
           <FlowPreview locale={locale} />
@@ -152,6 +104,7 @@ function Hero({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
 
 function How({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   const t = siteCopy[locale].how;
+  const couriers = courierList(config, locale);
   const steps = (list: SiteCopy['how']['seller'], note?: string) => (
     <>
       <ol className={s.steps}>
@@ -159,7 +112,7 @@ function How({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
           <li className={s.step} key={step.title}>
             <span className={s.stepNum}>{number(index + 1, locale).padStart(2, locale === 'bn' ? '০' : '0')}</span>
             <h3 className={s.h3}>{step.title}</h3>
-            <p className={s.body}>{step.body}</p>
+            <p className={s.body}>{fillCopy(step.body, { couriers })}</p>
           </li>
         ))}
       </ol>
@@ -225,6 +178,7 @@ function Modes({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
                 <dt>{t.payLabel}</dt>
                 <dd>{t.items[key].pay}</dd>
               </dl>
+              <RequestAccess value={status[key]} feature={key} locale={locale} />
               <div className={s.well}>
                 <div className={s.wellHead}>
                   <PreviewChip locale={locale} />
@@ -255,7 +209,14 @@ function PlacementSection({ locale, config }: { locale: SiteLocale; config: Site
               title={t.title}
               lead={t.lead}
               id="placements-title"
-              extra={config.hire.enabled ? null : <Status value="soon" locale={locale} />}
+              extra={
+                paidWorkLive(config) ? null : (
+                  <span className={s.statusRow}>
+                    <Status value="EARLY_ACCESS" locale={locale} />
+                    <RequestAccess value="EARLY_ACCESS" feature="campaign" locale={locale} />
+                  </span>
+                )
+              }
             />
           }
           label={t.tabsLabel}
@@ -304,6 +265,13 @@ function Trust({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
     config.verified_platforms.map((p) => PLATFORM_NAMES[p] ?? p),
     locale,
   );
+  const soon = comingSoonProtections(config);
+  const soonItems = [
+    soon.escrow ? t.soonEscrow : null,
+    soon.views.length
+      ? fillCopy(t.soonViews, { platforms: listWords(soon.views.map((p) => PLATFORM_NAMES[p] ?? p), locale) })
+      : null,
+  ].filter((line): line is string => line !== null);
   return (
     <section className={s.section} aria-labelledby="trust-title" id="trust">
       <div className={`${s.wrap} ${s.trustGrid}`}>
@@ -321,6 +289,12 @@ function Trust({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
             </li>
           ))}
         </ul>
+        {soonItems.length ? (
+          <p className={s.soonLine}>
+            <Status value="COMING_SOON" locale={locale} />
+            {soonItems.join(' · ')}
+          </p>
+        ) : null}
       </div>
     </section>
   );
@@ -434,116 +408,11 @@ function Business({ locale }: { locale: SiteLocale }) {
   );
 }
 
-// ----------------------------------------------------------------- fees ---
-
-function limit(value: number, locale: SiteLocale): string {
-  if (value < 0) return siteCopy[locale].fees.unlimited;
-  return number(value, locale);
-}
-
-function Fees({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
-  const fees = config.fees;
-  const plans = [...config.plans].sort(
-    (a, b) => ['free', 'starter', 'pro'].indexOf(a.code) - ['free', 'starter', 'pro'].indexOf(b.code),
-  );
-  if (!fees || !plans.length) return null;
-  const t = siteCopy[locale].fees;
-  const modes = workModes(config);
-  const promoDate = fees.market_promo
-    ? new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(new Date(`${fees.market_promo.until}T00:00:00+06:00`))
-    : null;
-  const bps = (table: Record<PlanCode, number>, code: PlanCode) => percent(table[code], locale);
-  return (
-    <section className={`${s.section} ${s.band}`} aria-labelledby="fees-title" id="fees">
-      <div className={s.wrap}>
-        <SectionHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} id="fees-title" />
-        <div className={s.plans}>
-          {plans.map((plan) => (
-            <article className={s.plan} key={plan.code} data-plan={plan.code} aria-labelledby={`plan-${plan.code}`}>
-              <h3 className={s.planName} id={`plan-${plan.code}`}>
-                {plan.name}
-              </h3>
-              <p className={s.price}>
-                <strong>{plan.monthly_price_paisa === 0 ? t.free : money(plan.monthly_price_paisa, locale)}</strong>
-                {plan.monthly_price_paisa === 0 ? null : <span>{t.perMonth}</span>}
-              </p>
-              <dl className={s.planRows}>
-                <div className={s.planRow}>
-                  <dt>{t.dealFee}</dt>
-                  <dd>{bps(fees.market_seller_bps, plan.code)}</dd>
-                  <small>
-                    {t.dealFeeNote}
-                    {modes.commission === 'soon' ? ` · ${siteCopy[locale].common.soon}` : ''}
-                  </small>
-                </div>
-                <div className={s.planRow}>
-                  <dt>{t.hireFee}</dt>
-                  <dd>{bps(fees.hire_seller_bps, plan.code)}</dd>
-                  <small>
-                    {t.hireFeeNote}
-                    {config.hire.enabled ? '' : ` · ${siteCopy[locale].common.soon}`}
-                  </small>
-                </div>
-                <div className={s.planRow}>
-                  <dt>{t.orders}</dt>
-                  <dd>{limit(plan.limits.orders_monthly, locale)}</dd>
-                </div>
-                <div className={s.planRow}>
-                  <dt>{t.couriers}</dt>
-                  <dd>{limit(plan.limits.courier_accounts, locale)}</dd>
-                </div>
-                <div className={s.planRow}>
-                  <dt>{t.sms}</dt>
-                  <dd>{limit(plan.limits.sms_segments_monthly, locale)}</dd>
-                </div>
-                <div className={s.planRow}>
-                  <dt>{t.team}</dt>
-                  <dd>{limit(plan.limits.team_members, locale)}</dd>
-                </div>
-              </dl>
-            </article>
-          ))}
-        </div>
-        <ul className={s.feeNotes}>
-          {fees.market_seller_bps.starter < fees.market_seller_bps.free ? (
-            <li>
-              <span className={s.save}>
-                {fillCopy(t.save, {
-                  from: bps(fees.market_seller_bps, 'free'),
-                  to: bps(fees.market_seller_bps, 'starter'),
-                })}
-              </span>
-            </li>
-          ) : null}
-          {fees.market_promo && promoDate ? (
-            <li>{fillCopy(t.promo, { fee: percent(fees.market_promo.bps, locale), until: promoDate })}</li>
-          ) : null}
-          <li>
-            {t.creators}{' '}
-            {fillCopy(t.creatorsHire, { fee: percent(fees.hire_creator_bps, locale) })}
-            {config.hire.enabled ? null : <Status value="soon" locale={locale} />}
-          </li>
-          <li>
-            <Link prefetch={false} className={s.textLink} href={sitePath('/fees', locale)}>
-              {t.all}
-              <Glyph name="arrow" size={18} className={s.arrow} />
-            </Link>
-          </li>
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 // ------------------------------------------------------------------ faq ---
 
 export function faqItems(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
   const t = siteCopy[locale].faq;
-  const couriers = listWords(LIVE_COURIERS.map((c) => courierName(c)), locale);
+  const couriers = listWords(siteCouriers(config).map((c) => courierName(c)), locale);
   const platforms = listWords(
     config.verified_platforms.map((p) => PLATFORM_NAMES[p] ?? p),
     locale,
@@ -564,43 +433,7 @@ export function faqItems(locale: SiteLocale, config: SiteConfig): { q: string; a
 
 function Faq({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   const t = siteCopy[locale].faq;
-  const items = faqItems(locale, config);
-  return (
-    <section className={s.section} aria-labelledby="faq-title" id="faq">
-      <div className={`${s.wrap} ${s.faqGrid}`}>
-        <div className={s.faqHead}>
-          <SectionHead eyebrow={t.eyebrow} title={t.title} id="faq-title" />
-        </div>
-        <div className={s.faqList}>
-          {items.map((item) => (
-            <details className={s.faqItem} key={item.q}>
-              <summary>
-                {item.q}
-                <Glyph name="plus" size={22} className={s.plus} />
-              </summary>
-              <p>{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </div>
-      <script
-        type="application/ld+json"
-        // Structured data for search: the same questions and answers as above.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'FAQPage',
-            inLanguage: locale === 'bn' ? 'bn-BD' : 'en',
-            mainEntity: items.map((item) => ({
-              '@type': 'Question',
-              name: item.q,
-              acceptedAnswer: { '@type': 'Answer', text: item.a },
-            })),
-          }).replace(/</g, '\\u003c'),
-        }}
-      />
-    </section>
-  );
+  return <FaqSection locale={locale} items={faqItems(locale, config)} eyebrow={t.eyebrow} title={t.title} />;
 }
 
 // ----------------------------------------------------------------- page ---

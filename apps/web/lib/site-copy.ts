@@ -21,6 +21,8 @@ const bn = {
     preview: 'প্রিভিউ · নমুনা তথ্য',
     previewShop: 'প্রিভিউ · নমুনা দোকান',
     live: 'চালু',
+    early: 'আর্লি অ্যাক্সেস',
+    requestAccess: 'অ্যাক্সেস চান',
     soon: 'শীঘ্রই আসছে',
     skip: 'মূল অংশে যান',
   },
@@ -43,21 +45,17 @@ const bn = {
     switchToLabel: 'Read this page in English',
   },
   hero: {
-    eyebrow: 'ফেসবুক সেলার আর ক্রিয়েটরদের নেটওয়ার্ক',
-    title: ['পেজের পণ্য।', 'ক্রিয়েটরের ভিডিও।', 'ডেলিভারি হলে কমিশন।'],
-    lead: 'ecomsbd-তে সেলাররা ক্রিয়েটরদের দিয়ে পণ্য বিক্রি করান, আর অর্ডার, কুরিয়ার ও COD-এর হিসাব থাকে এক জায়গায়। ক্রিয়েটররা ডিল বেছে নেন, নিজের লিংক শেয়ার করেন, আর ডেলিভারি হওয়া প্রতিটি অর্ডারে আয় করেন।',
+    what: 'ecomsbd — বাংলাদেশের ফেসবুক সেলার আর ক্রিয়েটরদের একসাথে কাজের জায়গা।',
+    title: 'ক্রিয়েটরদের দিয়ে বিক্রি করান, নিজের ঠিক করা শর্তে।',
+    lead: 'কমিশন দিন শুধু ডেলিভারড অর্ডারে, অথবা নির্দিষ্ট দামে ক্রিয়েটরের কাজ নিন: ভিডিও সেগমেন্ট, ওভারলে, রিল বা লাইভ।',
     seller: {
-      label: 'সেলার',
-      value: 'ক্রিয়েটর খুঁজুন, ডিল দিন, অর্ডার আর কুরিয়ার এক জায়গা থেকে চালান।',
       cta: 'সেলার হিসেবে শুরু করুন',
       note: 'ফ্রি প্ল্যানে শুরু',
     },
     creator: {
-      label: 'ক্রিয়েটর',
-      value: 'ডিল বেছে নিন, নিজের লিংক শেয়ার করুন, ডেলিভারি হওয়া অর্ডারে কমিশন পান।',
-      cta: 'ক্রিয়েটর হিসেবে শুরু করুন',
+      cta: 'ক্রিয়েটর হিসেবে যোগ দিন',
       ctaEarly: 'আর্লি অ্যাক্সেস চান',
-      note: 'ক্রিয়েটরদের জন্য কমিশন ডিলে কোনো ফি নেই',
+      note: 'কমিশন ডিলে ক্রিয়েটরদের কোনো ফি নেই',
       noteEarly: 'ক্রিয়েটর সাইন-আপ ধাপে ধাপে খুলছে',
     },
     counts: { deals: '{n}টি লাইভ ডিল', creators: '{n} জন ক্রিয়েটর' },
@@ -83,7 +81,7 @@ const bn = {
     seller: [
       {
         title: 'শপ আর কুরিয়ার যুক্ত করুন',
-        body: 'পেজের ইনবক্সের মেসেজ থেকে অর্ডার তুলুন, Steadfast, Pathao বা RedX-এ বুকিং দিন।',
+        body: 'পেজের ইনবক্সের মেসেজ থেকে অর্ডার তুলুন, {couriers}-এ বুকিং দিন।',
       },
       {
         title: 'ডিল বা ক্যাম্পেইন দিন',
@@ -182,6 +180,9 @@ const bn = {
   trust: {
     eyebrow: 'দুই পক্ষের সুরক্ষা',
     title: 'যে নিয়মগুলো আজ চালু',
+    soonLabel: 'শীঘ্রই আসছে',
+    soonEscrow: 'পেমেন্ট সুরক্ষা (পেমেন্ট পার্টনারের কাছে টাকা জমা)',
+    soonViews: '{platforms}-এ যাচাইকৃত ভিউ',
     items: {
       delivered: {
         title: 'শুধু ডেলিভারিতে কমিশন',
@@ -293,6 +294,9 @@ const bn = {
     creatorsHire: 'হায়ারে ক্রিয়েটরের ফি {fee}।',
     save: 'প্ল্যানে ফি কম: Starter-এ কমিশন ডিলের ফি {from} থেকে নেমে {to}।',
     promo: 'লঞ্চ অফার: {until} পর্যন্ত কমিশন ডিলের ফি {fee}।',
+    earlyBoth: 'কমিশন ডিল আর ক্রিয়েটর হায়ার ধাপে ধাপে খুলছে। এই ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
+    earlyDeals: 'কমিশন ডিল ধাপে ধাপে খুলছে। এর ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
+    earlyHires: 'ক্রিয়েটর হায়ার ধাপে ধাপে খুলছে। এর ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
     all: 'সব ফি দেখুন',
   },
   faq: {
@@ -335,6 +339,68 @@ const bn = {
       a: '{platforms}-এ ভিউ সরাসরি প্ল্যাটফর্মের API থেকে, নির্দিষ্ট দিনে পড়া হয়। স্ক্রিনশট লাগে না।',
     },
   },
+  feesPage: {
+    meta: {
+      title: 'ফি ও প্ল্যান — ecomsbd',
+      description: 'কমিশন ডিল, ক্রিয়েটর হায়ার আর প্ল্যানের ফি: কে দেন, কখন দেন, কত। ফ্রি প্ল্যানে শুরু।',
+    },
+    eyebrow: 'ফি ও প্ল্যান',
+    title: 'কে কত দেন, কখন দেন',
+    lead: 'ফ্রি প্ল্যানে শুরু করুন। ফি লাগে শুধু কাজ হলে: ডেলিভারড অর্ডারের কমিশনে, বা ক্রিয়েটর হায়ারের অঙ্কে।',
+    modelsEyebrow: 'প্রতিটি মডেলে',
+    modelsTitle: 'ফি কীভাবে গোনা হয়',
+    whoLabel: 'কে দেন',
+    exampleLabel: 'উদাহরণ',
+    models: {
+      commission: {
+        name: 'কমিশন ডিল',
+        who: 'সেলার। ক্রিয়েটরের কোনো ফি নেই।',
+        body: 'ক্রিয়েটরের কমিশনের উপর প্ল্যাটফর্ম ফি, আপনার প্ল্যান অনুযায়ী। অর্ডার রিটার্ন বা বাতিল হলে কমিশন নেই, ফিও নেই।',
+        example: '{commission} কমিশনের একটা ডেলিভারড অর্ডারে {plan} প্ল্যানে ফি {fee}।',
+      },
+      hire: {
+        name: 'ক্রিয়েটর হায়ার',
+        who: 'সেলার আর ক্রিয়েটর, দুজনেই।',
+        body: 'ক্যাম্পেইন, সরাসরি হায়ার বা সোয়ার্ম: হায়ারের অঙ্কের উপর সেলারের ফি (প্ল্যান অনুযায়ী), আর ক্রিয়েটরের পেআউট থেকে ক্রিয়েটরের ফি।',
+        example: '{price}-এর একটা ভিডিও সেগমেন্টে {plan} প্ল্যানে সেলারের ফি {sellerFee}; ক্রিয়েটর পান {creatorGets}।',
+      },
+      plans: {
+        name: 'প্ল্যান',
+        who: 'সেলার, মাসে একবার।',
+        body: 'Free-তে মাসিক খরচ নেই। প্ল্যান নিলে মাসে বেশি অর্ডার, বেশি কুরিয়ার অ্যাকাউন্ট আর SMS, আর কমিশন ডিল ও হায়ারে কম ফি।',
+      },
+      billing: {
+        name: 'ফি কখন দেবেন',
+        who: 'সেলার।',
+        direct: 'কমিশন আপনি ক্রিয়েটরকে সরাসরি পাঠান (bKash, Nagad বা ব্যাংক) সাপ্তাহিক স্টেটমেন্ট ধরে; প্ল্যাটফর্ম ফি মাসে একবার বিল হয়।',
+        escrow: 'আপনি ওয়ালেটে টাকা রাখেন; ডেলিভারি বা কাজ যাচাইয়ের পর ফি কেটে টাকা ক্রিয়েটরের কাছে যায়।',
+      },
+    },
+    faqEyebrow: 'প্রশ্নোত্তর',
+    faqTitle: 'ফি নিয়ে যা জানতে চান',
+    faq: {
+      start: {
+        q: 'শুরু করতে কি টাকা লাগে?',
+        a: 'না। Free প্ল্যানে মাসিক খরচ নেই; ফি লাগে শুধু ডেলিভারড অর্ডারের কমিশনে বা হায়ারে।',
+      },
+      creators: {
+        q: 'ক্রিয়েটরদের কি ফি দিতে হয়?',
+        a: 'কমিশন ডিলে না। হায়ারে ক্রিয়েটরের পেআউট থেকে {fee} ফি কাটা হয়।',
+      },
+      returns: {
+        q: 'অর্ডার রিটার্ন হলে ফির কী হয়?',
+        a: 'পেমেন্টের আগে রিটার্ন বা বাতিল হলে কমিশন বাতিল, তাই ফিও নেই। পেমেন্টের পরে হলে পরের হিসাবে সমন্বয় হয়।',
+      },
+      plan: {
+        q: 'প্ল্যান কীভাবে নেব?',
+        a: 'অ্যাপ বা ওয়েবের Plans পাতা থেকে; bKash বা Nagad-এ পেমেন্ট করা যায়। প্ল্যান ছাড়াও সব মূল কাজ Free-তে চলে।',
+      },
+      courier: {
+        q: 'কুরিয়ারের চার্জ কি ecomsbd নেয়?',
+        a: 'না। কুরিয়ারের ডেলিভারি চার্জ আপনার আর কুরিয়ারের মধ্যে, যেমন এখন আছে।',
+      },
+    },
+  },
   footer: {
     tagline: 'বাংলাদেশের ফেসবুক সেলার আর ক্রিয়েটরদের জন্য।',
     product: 'প্রোডাক্ট',
@@ -363,6 +429,8 @@ const en: SiteCopy = {
     preview: 'Preview · sample data',
     previewShop: 'Preview · sample shop',
     live: 'Live',
+    early: 'Early access',
+    requestAccess: 'Request access',
     soon: 'Coming soon',
     skip: 'Skip to content',
   },
@@ -385,19 +453,15 @@ const en: SiteCopy = {
     switchToLabel: 'এই পাতা বাংলায় পড়ুন',
   },
   hero: {
-    eyebrow: 'The network for Facebook sellers and creators',
-    title: ["Your Page's products.", "A creator's video.", 'Commission on delivery.'],
-    lead: 'On ecomsbd, sellers get creators to sell their products, with orders, courier and COD kept in one place. Creators pick deals, share their own link, and earn on every delivered order.',
+    what: "ecomsbd is where Bangladesh's Facebook sellers and creators work together.",
+    title: 'Sell through creators, on terms you set.',
+    lead: 'Pay a commission only on delivered orders, or a fixed price for paid creator work: a video segment, an overlay, a Reel or a live.',
     seller: {
-      label: 'Seller',
-      value: 'Find creators, post deals, and run orders and courier from one place.',
       cta: 'Start as a seller',
       note: 'Start on the Free plan',
     },
     creator: {
-      label: 'Creator',
-      value: 'Pick deals, share your own link, and earn commission on delivered orders.',
-      cta: 'Start as a creator',
+      cta: 'Join as a creator',
       ctaEarly: 'Request early access',
       note: 'No fee for creators on commission deals',
       noteEarly: 'Creator sign-up is opening in stages',
@@ -425,7 +489,7 @@ const en: SiteCopy = {
     seller: [
       {
         title: 'Set up your shop and courier',
-        body: 'Take orders from your Page inbox messages and book them with Steadfast, Pathao or RedX.',
+        body: 'Take orders from your Page inbox messages and book them with {couriers}.',
       },
       {
         title: 'Post a deal or a campaign',
@@ -524,6 +588,9 @@ const en: SiteCopy = {
   trust: {
     eyebrow: 'Protection for both sides',
     title: 'The rules that are live today',
+    soonLabel: 'Coming soon',
+    soonEscrow: 'Payment protection (money held by a payment partner)',
+    soonViews: 'Verified views on {platforms}',
     items: {
       delivered: {
         title: 'Commission on delivery only',
@@ -635,6 +702,9 @@ const en: SiteCopy = {
     creatorsHire: 'Creator fee on hires: {fee}.',
     save: 'Save on fees with a plan: on Starter the deal fee drops from {from} to {to}.',
     promo: 'Launch offer: {fee} deal fee until {until}.',
+    earlyBoth: 'Commission deals and creator hires are opening in stages. Their fees apply once they are open for your shop.',
+    earlyDeals: 'Commission deals are opening in stages. Their fee applies once they are open for your shop.',
+    earlyHires: 'Creator hires are opening in stages. Their fee applies once they are open for your shop.',
     all: 'See all fees',
   },
   faq: {
@@ -675,6 +745,68 @@ const en: SiteCopy = {
     views: {
       q: 'How are views verified?',
       a: "On {platforms}, views are read from the platform's API on set days. No screenshots.",
+    },
+  },
+  feesPage: {
+    meta: {
+      title: 'Fees and plans — ecomsbd',
+      description: 'Fees on commission deals, creator hires and plans: who pays, when, and how much. Start on the Free plan.',
+    },
+    eyebrow: 'Fees and plans',
+    title: 'Who pays what, and when',
+    lead: 'Start on the Free plan. Fees apply only when work happens: on the commission of a delivered order, or on a creator hire.',
+    modelsEyebrow: 'For each model',
+    modelsTitle: 'How each fee is counted',
+    whoLabel: 'Who pays',
+    exampleLabel: 'Example',
+    models: {
+      commission: {
+        name: 'Commission deals',
+        who: 'The seller. Creators pay nothing.',
+        body: "A platform fee on the creator's commission, by your plan. If the order is returned or cancelled there is no commission and no fee.",
+        example: 'On a delivered order with {commission} commission, the {plan} plan fee is {fee}.',
+      },
+      hire: {
+        name: 'Creator hires',
+        who: 'Both the seller and the creator.',
+        body: "Campaigns, direct hires and swarms: a seller fee on the hire amount (by plan), and a creator fee taken from the creator's payout.",
+        example: 'On a {price} video segment, the {plan} plan seller fee is {sellerFee}; the creator receives {creatorGets}.',
+      },
+      plans: {
+        name: 'Plans',
+        who: 'The seller, once a month.',
+        body: 'Free has no monthly cost. A plan gives you more orders, courier accounts and SMS each month, and lower fees on deals and hires.',
+      },
+      billing: {
+        name: 'When fees are paid',
+        who: 'The seller.',
+        direct: 'You pay creators directly (bKash, Nagad or bank) from a weekly statement; the platform fee is billed once a month.',
+        escrow: 'You keep a balance in your wallet; after delivery or the work is checked, the money goes to the creator less the fee.',
+      },
+    },
+    faqEyebrow: 'Questions',
+    faqTitle: 'Questions about fees',
+    faq: {
+      start: {
+        q: 'Does it cost anything to start?',
+        a: 'No. The Free plan has no monthly cost; fees apply only to commissions on delivered orders and to hires.',
+      },
+      creators: {
+        q: 'Do creators pay a fee?',
+        a: "Not on commission deals. On hires, a {fee} fee is taken from the creator's payout.",
+      },
+      returns: {
+        q: 'What happens to the fee if an order is returned?',
+        a: "If it's returned or cancelled before payout, the commission is void, so there is no fee. If it happens after, it's adjusted on the next statement.",
+      },
+      plan: {
+        q: 'How do I take a plan?',
+        a: 'From the Plans page in the app or on the web; you can pay by bKash or Nagad. Everything essential works on Free too.',
+      },
+      courier: {
+        q: 'Does ecomsbd take the courier charge?',
+        a: 'No. The delivery charge stays between you and your courier, as it is today.',
+      },
     },
   },
   footer: {
@@ -718,6 +850,13 @@ export const PLATFORM_NAMES: Record<string, string> = {
 
 export function fillCopy(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_m, key: string) => values[key] ?? '');
+}
+
+/** "Steadfast, Pathao or RedX" / "Steadfast, Pathao বা RedX". */
+export function listOr(words: string[], locale: SiteLocale): string {
+  if (words.length <= 1) return words.join('');
+  const joiner = locale === 'bn' ? ' বা ' : ' or ';
+  return `${words.slice(0, -1).join(', ')}${joiner}${words[words.length - 1]}`;
 }
 
 /** "YouTube and Facebook" / "YouTube ও Facebook". */

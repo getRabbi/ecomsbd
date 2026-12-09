@@ -64,10 +64,100 @@ export interface SiteConfig {
   plans: SitePlan[];
   /** Real counts, already withheld by the API below k = 5. */
   counts: { live_deals: number | null; creators: number | null };
+  /** Couriers a shop can book today (adapter built and its switch on); null = not known. */
+  couriers: string[] | null;
+  /** LIVE, EARLY_ACCESS or COMING_SOON for every feature the site names. */
+  status: Record<FeatureKey, FeatureState>;
 }
 
-/** The answer when the API cannot be reached: nothing is claimed. */
-export const SITE_CONFIG_OFF: SiteConfig = {
+/**
+ * Three states, never more (operator, 2026-12-10):
+ * - LIVE: built and open;
+ * - EARLY_ACCESS: built, opening in stages (a neutral badge and "Request access");
+ * - COMING_SOON: not built, or blocked outside ecomsbd. Today that is only
+ *   payment protection (escrow) and verified views on Facebook, Instagram and
+ *   TikTok.
+ */
+export type FeatureState = 'LIVE' | 'EARLY_ACCESS' | 'COMING_SOON';
+
+export const FEATURE_KEYS = [
+  'commission',
+  'campaign',
+  'direct',
+  'swarm',
+  'flat',
+  'cpm',
+  'cpc',
+  'delivered',
+  'escrow',
+  'views_youtube',
+  'views_facebook',
+  'views_instagram',
+  'views_tiktok',
+] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
+/** Features whose code is not in the product yet, or waits on a partner. */
+export const NOT_BUILT: ReadonlySet<FeatureKey> = new Set([
+  'escrow',
+  'views_facebook',
+  'views_instagram',
+  'views_tiktok',
+]);
+
+/** Couriers with an adapter in the API; any other name from the API is ignored. */
+export const KNOWN_COURIERS = ['steadfast', 'pathao', 'redx', 'carrybee'] as const;
+
+function isOn(c: Omit<SiteConfig, 'status'>, key: FeatureKey): boolean {
+  switch (key) {
+    case 'commission':
+    case 'delivered':
+      return c.market.public;
+    case 'campaign':
+      return c.hire.campaigns;
+    case 'direct':
+      return c.hire.direct;
+    case 'swarm':
+      return c.hire.swarm;
+    case 'flat':
+    case 'cpc':
+      return c.hire.enabled;
+    case 'cpm':
+      // Per 1,000 views is only honest where the views are read from the platform.
+      return c.hire.cpm && c.verified_platforms.length > 0;
+    case 'escrow':
+      return c.money.escrow_live;
+    case 'views_youtube':
+      return c.hire.enabled && c.verified_platforms.includes('youtube');
+    case 'views_facebook':
+      return c.hire.enabled && c.verified_platforms.includes('facebook');
+    case 'views_instagram':
+      return c.hire.enabled && c.verified_platforms.includes('instagram');
+    case 'views_tiktok':
+      return c.hire.enabled && c.verified_platforms.includes('tiktok');
+  }
+}
+
+/**
+ * The state of every feature. The API's word is taken for EARLY_ACCESS and
+ * COMING_SOON, but LIVE only when the switches it sent agree: a feature is
+ * never shown live on the strength of one field. Without an answer, a built
+ * feature is EARLY_ACCESS and the rest COMING_SOON.
+ */
+export function featureStates(c: Omit<SiteConfig, 'status'>, raw?: unknown): Record<FeatureKey, FeatureState> {
+  const given = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const out = {} as Record<FeatureKey, FeatureState>;
+  for (const key of FEATURE_KEYS) {
+    const fallback: FeatureState = NOT_BUILT.has(key) ? 'COMING_SOON' : 'EARLY_ACCESS';
+    const on = isOn(c, key);
+    const value = given[key];
+    if (on) out[key] = value === 'EARLY_ACCESS' || value === 'COMING_SOON' ? value : 'LIVE';
+    else out[key] = value === 'EARLY_ACCESS' || value === 'COMING_SOON' ? value : fallback;
+  }
+  return out;
+}
+
+const OFF_BASE: Omit<SiteConfig, 'status'> = {
   market: { public: false, creator_signup: 'CLOSED' },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
   money: { escrow_live: false },
@@ -76,7 +166,11 @@ export const SITE_CONFIG_OFF: SiteConfig = {
   fees: null,
   plans: [],
   counts: { live_deals: null, creators: null },
+  couriers: null,
 };
+
+/** The answer when the API cannot be reached: nothing is claimed. */
+export const SITE_CONFIG_OFF: SiteConfig = { ...OFF_BASE, status: featureStates(OFF_BASE) };
 
 const PLATFORMS: readonly VerifiedPlatform[] = ['youtube', 'facebook', 'instagram', 'tiktok'];
 const SIGNUP: readonly SignupState[] = ['OPEN', 'ALLOWLIST', 'CLOSED'];
@@ -105,7 +199,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     ? (market.creator_signup as SignupState)
     : 'CLOSED';
   const hireOn = bool(hire.enabled);
-  return {
+  const base: Omit<SiteConfig, 'status'> = {
     market: { public: bool(market.public), creator_signup: signup },
     hire: {
       enabled: hireOn,
@@ -123,7 +217,11 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
     fees: parseFees(body.fees),
     plans: Array.isArray(body.plans) ? body.plans.filter(isPlan) : [],
     counts: { live_deals: count(counts.live_deals), creators: count(counts.creators) },
+    couriers: Array.isArray(body.couriers)
+      ? KNOWN_COURIERS.filter((c) => (body.couriers as unknown[]).includes(c))
+      : null,
   };
+  return { ...base, status: featureStates(base, body.status) };
 }
 
 function isBpsTable(value: unknown): value is Record<PlanCode, number> {
@@ -166,26 +264,37 @@ function isPlan(value: unknown): value is SitePlan {
 
 // ------------------------------------------------------------ derived states ---
 
-export type Availability = 'live' | 'soon';
+export type Availability = FeatureState;
 
-/** The four ways a seller and a creator can work together, and whether each is open. */
+/** The four ways a seller and a creator can work together, and the state of each. */
 export function workModes(c: SiteConfig): Record<'commission' | 'campaign' | 'direct' | 'swarm', Availability> {
-  return {
-    commission: c.market.public ? 'live' : 'soon',
-    campaign: c.hire.campaigns ? 'live' : 'soon',
-    direct: c.hire.direct ? 'live' : 'soon',
-    swarm: c.hire.swarm ? 'live' : 'soon',
-  };
+  return { commission: c.status.commission, campaign: c.status.campaign, direct: c.status.direct, swarm: c.status.swarm };
 }
 
 /** Pricing models for paid placements. Per 1,000 views needs a platform whose views are verified. */
 export function pricingModels(c: SiteConfig): Record<'flat' | 'cpm' | 'cpc' | 'delivered', Availability> {
+  return { flat: c.status.flat, cpm: c.status.cpm, cpc: c.status.cpc, delivered: c.status.delivered };
+}
+
+/** Paid creator work (any hire mode) is open. */
+export function paidWorkLive(c: SiteConfig): boolean {
+  return c.status.campaign === 'LIVE' || c.status.direct === 'LIVE' || c.status.swarm === 'LIVE';
+}
+
+/** The protections that are COMING_SOON, for one short line under the live ones. */
+export function comingSoonProtections(c: SiteConfig): { escrow: boolean; views: VerifiedPlatform[] } {
   return {
-    flat: c.hire.enabled ? 'live' : 'soon',
-    cpm: c.hire.cpm && c.verified_platforms.length > 0 ? 'live' : 'soon',
-    cpc: c.hire.enabled ? 'live' : 'soon',
-    delivered: c.market.public ? 'live' : 'soon',
+    escrow: c.status.escrow === 'COMING_SOON',
+    views: (['facebook', 'instagram', 'tiktok'] as const).filter((p) => c.status[`views_${p}`] === 'COMING_SOON'),
   };
+}
+
+/**
+ * Couriers to name in copy: the API's list (adapters built and switched on);
+ * without an answer, the three whose adapters every release has shipped.
+ */
+export function siteCouriers(c: SiteConfig): string[] {
+  return c.couriers ?? ['steadfast', 'pathao', 'redx'];
 }
 
 export type TrustKey =
@@ -211,6 +320,13 @@ export function liveProtections(c: SiteConfig): TrustKey[] {
   return keys;
 }
 
+/**
+ * Top-level public site routes (WP-S0 plan). None may be a workspace route:
+ * `next.config.ts` redirects every `(app)` folder from the apex to the app
+ * origin (checked by `tests/market.test.mjs` with the network's routes).
+ */
+export const SITE_PUBLIC_ROUTES = ['fees'] as const;
+
 /** The sign-up links on the workspace origin; the role is preselected there and switchable. */
 export const APP_ORIGIN = 'https://app.ecomsbd.com';
 
@@ -221,3 +337,11 @@ export function signupHref(role: 'seller' | 'creator', next?: string): string {
 }
 
 export const loginHref = `${APP_ORIGIN}/sign-in`;
+
+/**
+ * "Request access" for an EARLY_ACCESS seller feature: sign up (or sign in) as
+ * a seller, then Seller Home records the request (`POST /v1/early-access`).
+ */
+export function requestAccessHref(feature: FeatureKey): string {
+  return signupHref('seller', `/home?access=${feature}`);
+}

@@ -37,6 +37,11 @@ const NETWORK_PAGES = ['', '/bn'].flatMap((prefix) => [
   `${prefix}/u/:handle`,
   `${prefix}/shop/:slug`,
   `${prefix}/earn`,
+  // WP-S1b/S3: the public site's inner pages render from the site config too.
+  `${prefix}/fees`,
+  `${prefix}/sell`,
+  `${prefix}/how-it-works`,
+  `${prefix}/explore`,
 ]);
 
 /**

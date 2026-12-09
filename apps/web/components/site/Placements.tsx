@@ -138,8 +138,8 @@ export function Placements({
 
   return (
     <div className={s.placeGrid}>
+      <div className={s.placeHead}>{head}</div>
       <div className={s.placeCopy}>
-        {head}
         <div role="tablist" aria-label={label} aria-orientation="vertical" className={s.placeTabs} onKeyDown={onKeyDown}>
           {PLACEMENT_KEYS.map((key, index) => (
             <button

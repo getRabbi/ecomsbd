@@ -4,7 +4,7 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-WP: WP-S1 — home page (local only)   Step: CHECKPOINT 2 — screenshots sent, STOPPED; waiting for the operator's approval or changes. Nothing else is built until then.
+WP: WP-S1b done (home revisions + /fees); next WP-S2 (backend site-config). Operator approved the home 2026-12-10 with five changes and said to continue through step 3 without waiting; stop before release (step 4).
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -25,6 +25,7 @@ WP: WP-S1 — home page (local only)   Step: CHECKPOINT 2 — screenshots sent, 
 |---|---|---|---|---|
 | WP-S0 | DONE | (this commit) | docs only | plan above |
 | WP-S1 | AWAITING_APPROVAL | (this commit) | tsc + eslint (changed files); Playwright 390/1440 × BN/EN × flags off/on: no x-overflow, no console errors | home `/` + `/bn`; budgets below |
+| WP-S1b | DONE | (this commit) | tsc + eslint (changed files); site-public + site + market tests; Playwright hero-fold check 1366×650 / 390×740 × BN/EN pass; screenshots no x-overflow, no console errors | operator's five changes: first glance (what/headline/subline/two role buttons), LIVE / EARLY_ACCESS / COMING_SOON, `/fees` + `/bn/fees`, ~30% less section padding (home 1440 EN: 7,884 → 6,754 px flags off, 9,875 → 8,731 on), couriers from config |
 | WP-S2 | TODO | | | backend: site-config, public creator directory, counts, site events |
 | WP-S3 | TODO | | | `/sell`, `/earn`, `/fees`, `/how-it-works`, `/explore`; `/deals` + `/@handle` restyle; SEO |
 | WP-S4 | TODO | | | `/signup?as=`, signup intent, creator open/allowlist/waitlist, login routing, persona switch |
@@ -47,11 +48,17 @@ WP: WP-S1 — home page (local only)   Step: CHECKPOINT 2 — screenshots sent, 
 - [ ] PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
 
 ## Decisions made during build (brief was silent)
+- 2026-12-10 S1b: status model. `GET /v1/public/site-config` adds `status` (feature → LIVE | EARLY_ACCESS | COMING_SOON) and `couriers`. The web takes the API's EARLY_ACCESS/COMING_SOON as given but shows LIVE only when the switches it also sent agree; without an answer a built feature is EARLY_ACCESS and only escrow and Facebook/Instagram/TikTok verified views are COMING_SOON.
+- 2026-12-10 S1b: headline "Sell through creators, on terms you set." rather than "pay after delivery": DIRECT-Unprotected hires take an advance of up to 50% (V6 §2.7), so "after delivery" would be untrue for paid work.
+- 2026-12-10 S1b: "Request access" on an EARLY_ACCESS seller feature links to `app.ecomsbd.com/signup?as=seller&next=/home?access=<feature>`; Seller Home records the request (WP-S4/S5).
+- 2026-12-10 S1b: the old home files in `app/ecomsbd/` stay: `content.ts` and `store-links.tsx` still serve the legal and support pages, and `tests/site.test.mjs` still guards them. The new site has its own `tests/site-public.test.mjs`.
+- 2026-12-10 S1b: the hero-fold Playwright check is `apps/web/tests/e2e/hero-fold.e2e.mjs` (node:test, run against a running site; `playwright` is not an app dependency, so it is not in `npm test` or CI).
 - 2026-12-10 S0: URLs stay as they are (English at `/`, Bangla at `/bn`, brief: "keep /bn versions"); the copy is written Bangla-first.
 - 2026-12-10 S0: no `frontend-design` skill is available in this session; the design follows the brief's rules.
 - 2026-12-10 S1: fonts are WOFF2 subsets of the Flutter app's own TTFs (both SIL OFL 1.1); WP-S3 adds `public/fonts/OFL.txt` with the two copyright lines before release.
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 S1b operator approved the home with five changes; hero, status model, /fees, spacing and courier facts done; fold check passes
 - 2026-12-10 S1 home built (EN + BN, flags off/on); visual review fixed: invisible creator CTA text (`.site a` outranked `.btnDark`), squeezed flow-card rows, frame/tab alignment, empty deal-image strip, phone hire timeline; checkpoint 2 sent
 - 2026-12-10 S0 plan written; branch `site/s0` from main a396ac7
