@@ -2,11 +2,13 @@
 
 import json
 import uuid
+from collections.abc import AsyncIterator
 from datetime import timedelta
 
+import pytest
 import sqlalchemy as sa
 
-from app.common.outbox import OutboxTopic
+from app.common.outbox import OutboxEvent, OutboxStatus, OutboxTopic
 from app.core.clock import utc_now
 from app.db.session import system_session
 from app.integrations import inventory, jobs
@@ -38,6 +40,23 @@ NOW = utc_now()
 
 
 # --------------------------------------------------------------- helpers ---
+
+
+@pytest.fixture(autouse=True)
+async def _only_this_tests_events() -> AsyncIterator[None]:
+    """``drain_outbox`` runs the whole outbox of the shared test database. Other
+    files leave events pending (V5 market and V6 hire events are handled in their
+    own tests, not dispatched), and under SQLite a handler that notifies through
+    the V5 notifier's own session waits 5 s on the dispatcher's write lock and
+    fails; a long enough backlog starved this file's own events (CI, PR #97).
+    Park what is pending when the test starts: only the test's own events are due."""
+    async with system_session("test: park earlier outbox events") as db:
+        await db.execute(
+            sa.update(OutboxEvent)
+            .where(OutboxEvent.status == OutboxStatus.PENDING)
+            .values(available_at=utc_now() + timedelta(days=1))
+        )
+    yield
 
 
 async def drain_outbox() -> None:
