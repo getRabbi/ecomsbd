@@ -20,6 +20,7 @@ from app.discovery.models import DiscoveryItemDaily
 from app.hire_campaigns.models import HireCampaign, HireCampaignBid
 from app.hires.digest import campaign_digest
 from app.hires.models import Hire
+from app.notifications.models import Notification, NotificationKind
 from app.privacy.models import DeletionRequest
 from app.privacy.service import PrivacyService
 from app.social.fakes import FakePlatform
@@ -38,6 +39,24 @@ pytestmark = pytest.mark.usefixtures("market_flags", "hire_fakes")
 
 
 # ------------------------------------------------------------------ digest ---
+
+
+async def _digested(tenant_id: uuid.UUID) -> list[str]:
+    """The campaign each DIGEST_CAMPAIGNS notice of this workspace leads with (the newest
+    one that suits it). Earlier tests leave fresh campaigns in the shared database, so a
+    creator may be told about theirs: a test checks only whether it is told about its own."""
+    async with system_session("test: digest notices") as db:
+        rows = await db.scalars(
+            sa.select(Notification).where(
+                Notification.tenant_id == tenant_id,
+                Notification.kind == str(NotificationKind.HIRE_UPDATE),
+            )
+        )
+        return [
+            str(row.entity_id)
+            for row in rows.all()
+            if row.payload["params"]["event"] == "DIGEST_CAMPAIGNS"
+        ]
 
 
 @pytest.mark.usefixtures("escrow_on")
@@ -70,9 +89,10 @@ async def test_the_digest_tells_creators_new_work_and_shops_waiting_bids(
     finally:
         await set_flags(flags, enabled=False)
     assert report["creators"] >= 1 and report["sellers"] >= 1, report
-    assert "DIGEST_CAMPAIGNS" in await _notices(_id(fits))
-    assert "DIGEST_CAMPAIGNS" not in await _notices(_id(answered))  # it bid already
-    assert "DIGEST_CAMPAIGNS" not in await _notices(_id(elsewhere))  # not its niche
+    # The campaign is the newest, so a digest that includes it leads with it.
+    assert await _digested(_id(fits)) == [campaign["id"]]
+    assert campaign["id"] not in await _digested(_id(answered))  # it bid already
+    assert campaign["id"] not in await _digested(_id(elsewhere))  # not its niche
     assert (await _notices(_id(shop))).count("DIGEST_BIDS") == 1  # one a day
     assert again["creators"] >= 0
 
