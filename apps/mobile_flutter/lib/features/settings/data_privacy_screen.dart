@@ -39,6 +39,7 @@ class DataPrivacyScreen extends ConsumerWidget {
         (kind: 'PAYOUTS', labelKey: 'money.payouts'),
         (kind: 'RECONCILIATION', labelKey: 'priv.codReconciliation'),
         (kind: 'PROFIT_SUMMARY', labelKey: 'priv.profitSummary'),
+        (kind: 'HIRES', labelKey: 'priv.shopHires'),
       ];
 
   /// V5 WP-M7.2: a creator workspace exports its own earnings and deals.
@@ -46,6 +47,8 @@ class DataPrivacyScreen extends ConsumerWidget {
       <({String kind, String labelKey})>[
         (kind: 'CREATOR_EARNINGS', labelKey: 'priv.creatorEarnings'),
         (kind: 'CREATOR_DEALS', labelKey: 'priv.creatorDeals'),
+        (kind: 'CREATOR_HIRES', labelKey: 'priv.creatorHires'),
+        (kind: 'CREATOR_CHANNELS', labelKey: 'priv.creatorChannels'),
       ];
 
   Future<void> _openLegalPage(BuildContext context, String path) async {

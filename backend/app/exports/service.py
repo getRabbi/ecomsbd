@@ -40,6 +40,7 @@ from app.core.security import SecretHasher, generate_opaque_token
 from app.customers.models import Customer
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
+from app.exports import hires
 from app.exports.models import (
     CREATOR_EXPORT_KINDS,
     ExportFormat,
@@ -78,6 +79,9 @@ _EXPORT_PERMISSIONS: dict[ExportKind, Permission] = {
     ExportKind.PROFIT_SUMMARY: Permission.DATA_EXPORT,
     ExportKind.CREATOR_EARNINGS: Permission.DATA_EXPORT,
     ExportKind.CREATOR_DEALS: Permission.DATA_EXPORT,
+    ExportKind.CREATOR_HIRES: Permission.DATA_EXPORT,
+    ExportKind.CREATOR_CHANNELS: Permission.DATA_EXPORT,
+    ExportKind.HIRES: Permission.DATA_EXPORT,
 }
 
 
@@ -374,6 +378,12 @@ class ExportService:
                 return await self._creator_earnings(tenant_id, since, until)
             case ExportKind.CREATOR_DEALS:
                 return await self._creator_deals(tenant_id)
+            case ExportKind.CREATOR_HIRES:
+                return await hires.creator_hires(self._db, tenant_id)
+            case ExportKind.CREATOR_CHANNELS:
+                return await hires.creator_channels(self._db, tenant_id)
+            case ExportKind.HIRES:
+                return await hires.shop_hires(self._db, tenant_id)
         raise ValidationError(f"'{kind}' is not an exportable dataset")
 
     async def _orders(

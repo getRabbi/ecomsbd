@@ -95,6 +95,9 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     "HIRE_DISPUTE_RESOLVED": _BOTH,
     # H6: a review waits (double-blind: the notice never carries its stars).
     "HIRE_REVIEWED": (),
+    # H6: the 10:00 digest (app.hires.digest), ``{who}`` is how many.
+    "DIGEST_CAMPAIGNS": _CREATOR,
+    "DIGEST_BIDS": _SELLER,
 }
 _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
 

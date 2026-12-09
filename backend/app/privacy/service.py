@@ -202,6 +202,11 @@ class PrivacyService:
 
         for key, value in (await close_marketplace(self._db, settings, tenant_id)).items():
             steps[f"market_{key}"] = value
+        # V6 (spec §2.10.11): hires, campaigns, social tokens, the channel profile.
+        from app.privacy.hires import close_hires
+
+        for key, value in (await close_hires(self._db, settings, tenant_id)).items():
+            steps[f"hire_{key}"] = value
         steps["owners_detached"] = await self._detach_members(tenant_id)
         steps["financial_records_retained"] = "ledger, payouts, receivables, profit snapshots"
 

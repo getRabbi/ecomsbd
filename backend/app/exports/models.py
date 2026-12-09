@@ -38,10 +38,22 @@ class ExportKind(StrEnum):
     #: V5 WP-M7.2: a creator workspace's own records (no customer details).
     CREATOR_EARNINGS = "CREATOR_EARNINGS"
     CREATOR_DEALS = "CREATOR_DEALS"
+    #: V6 WP-H6.3 (spec §2.10.11): hires and bids; channels, videos and packages.
+    CREATOR_HIRES = "CREATOR_HIRES"
+    CREATOR_CHANNELS = "CREATOR_CHANNELS"
+    #: V6 WP-H6.3: a shop's campaigns and hires.
+    HIRES = "HIRES"
 
 
 #: The datasets a creator workspace exports; a shop exports the others.
-CREATOR_EXPORT_KINDS = frozenset({ExportKind.CREATOR_EARNINGS, ExportKind.CREATOR_DEALS})
+CREATOR_EXPORT_KINDS = frozenset(
+    {
+        ExportKind.CREATOR_EARNINGS,
+        ExportKind.CREATOR_DEALS,
+        ExportKind.CREATOR_HIRES,
+        ExportKind.CREATOR_CHANNELS,
+    }
+)
 
 
 class ExportFormat(StrEnum):
