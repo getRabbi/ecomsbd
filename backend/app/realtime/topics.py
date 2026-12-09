@@ -41,6 +41,9 @@ class RealtimeTopic(StrEnum):
     #: V5 marketplace rows (listings, contracts, commissions...). A party-owned
     #: change reaches both the seller's and the creator's channel (ADR 0007).
     MARKET = "market"
+    #: V6 hires, campaigns, bids, deliverables. Party-owned rows reach both
+    #: the seller's and the creator's channel, as MARKET does.
+    HIRE = "hire"
 
 
 T = RealtimeTopic

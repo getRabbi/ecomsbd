@@ -811,6 +811,37 @@ class Settings(BaseSettings):
     #: (the plan allowance otherwise), so free launch cannot run up model spend.
     market_ai_monthly_shop_cap: int = Field(default=100, ge=0)
 
+    # V6 Creator Hire (spec §6.6). Every V6 feature sits behind a flag that
+    # defaults off; these values only matter once the operator flips one.
+    #: Seller service fee on hire value, by plan, in basis points (spec H10).
+    hire_fee_seller_bps_free: int = Field(default=1000, ge=0, le=10_000)
+    hire_fee_seller_bps_starter: int = Field(default=800, ge=0, le=10_000)
+    hire_fee_seller_bps_pro: int = Field(default=500, ge=0, le=10_000)
+    #: Creator fee on hire payouts (V5 commissions keep 0 %).
+    hire_fee_creator_bps: int = Field(default=500, ge=0, le=10_000)
+    #: DIRECT-Unprotected cap per hire (spec H5), ৳10,000.
+    hire_direct_max_paisa: int = Field(default=1_000_000, ge=0)
+    #: Share of a CPM/FLAT amount held to the recheck, and the recheck rule (spec H4).
+    hire_cpm_holdback_bps: int = Field(default=2000, ge=0, le=10_000)
+    hire_recheck_days: int = Field(default=30, ge=1, le=365)
+    hire_recheck_drop_bps: int = Field(default=1000, ge=0, le=10_000)
+    #: Seller review window before auto-approve, and the creator's window to accept (spec §2.5).
+    hire_review_hours: int = Field(default=72, ge=1, le=720)
+    hire_accept_hours: int = Field(default=48, ge=1, le=720)
+    #: Kill fee on the FLAT part after two rejected revisions (spec §2.6).
+    hire_kill_fee_bps: int = Field(default=3000, ge=0, le=10_000)
+    hire_max_revisions: int = Field(default=2, ge=0, le=10)
+    #: REQUIRED WHEN ``social_youtube_enabled``: YouTube Data API v3 key (no creator login).
+    youtube_api_key: SecretStr | None = None
+    #: YouTube units a day for every V6 job together (default quota 10,000; §1.4).
+    youtube_daily_unit_budget: int = Field(default=5000, ge=0, le=10_000)
+    #: ``social_meta_enabled`` reuses META_APP_ID / META_APP_SECRET (the WhatsApp app above).
+    #: REQUIRED WHEN ``social_tiktok_enabled`` (both or neither).
+    tiktok_client_key: str | None = None
+    tiktok_client_secret: SecretStr | None = None
+    #: Encrypts creators' social OAuth tokens at rest (ADR 0010); 32+ characters.
+    social_token_enc_key: SecretStr | None = None
+
     @property
     def market_ai_model(self) -> str | None:
         return self.ai_market_model or self.ai_parse_model
@@ -885,6 +916,10 @@ class Settings(BaseSettings):
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
         "ai_market_model",
+        "youtube_api_key",
+        "tiktok_client_key",
+        "tiktok_client_secret",
+        "social_token_enc_key",
         mode="before",
     )
     @classmethod
@@ -1349,6 +1384,8 @@ class Settings(BaseSettings):
             problems.append("DISCOVERY_DB_SOFT_LIMIT_MB must be below DISCOVERY_DB_HARD_LIMIT_MB")
         if (self.cloudflare_account_id is None) != (self.cloudflare_ai_api_token is None):
             problems.append("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN go together")
+        if (self.tiktok_client_key is None) != (self.tiktok_client_secret is None):
+            problems.append("TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET go together")
         if self.app_env.is_deployed:
             if self.embeddings_provider == "fake":
                 problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")
@@ -1358,6 +1395,7 @@ class Settings(BaseSettings):
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),
                 ("ORIGIN_AUTH_SECRET", self.origin_auth_secret),
+                ("SOCIAL_TOKEN_ENC_KEY", self.social_token_enc_key),
             ):
                 if secret is not None and len(secret.get_secret_value()) < 32:
                     problems.append(f"{name} must be at least 32 characters")

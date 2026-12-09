@@ -79,6 +79,15 @@ class Entitlement(StrEnum):
     MARKET_CREATOR_ANALYTICS_ADVANCED = "market_creator_analytics_advanced"
     #: Copilot, content kit and smart-reply calls a month.
     MARKET_AI_MONTHLY = "market_ai_monthly"
+    # V6 Creator Hire (spec §6.6).
+    #: Campaigns a shop may have open or running at once.
+    HIRE_ACTIVE_CAMPAIGNS = "hire_active_campaigns"
+    #: Brief, script, pitch and review-note helper calls a month.
+    HIRE_AI_MONTHLY = "hire_ai_monthly"
+    #: Explore filters beyond niche, platform and district.
+    CREATOR_EXPLORE_ADVANCED_FILTERS = "creator_explore_advanced_filters"
+    #: Swarm campaigns (many micro-creators, fixed price per slot).
+    HIRE_SWARM = "hire_swarm"
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +144,10 @@ PLANS: dict[PlanCode, PlanDefinition] = {
             Entitlement.MARKET_AUTO_INVITE: False,
             Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: False,
             Entitlement.MARKET_AI_MONTHLY: 20,
+            Entitlement.HIRE_ACTIVE_CAMPAIGNS: 1,
+            Entitlement.HIRE_AI_MONTHLY: 20,
+            Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS: False,
+            Entitlement.HIRE_SWARM: False,
         },
     ),
     PlanCode.STARTER: PlanDefinition(
@@ -162,6 +175,10 @@ PLANS: dict[PlanCode, PlanDefinition] = {
             Entitlement.MARKET_AUTO_INVITE: True,
             Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: False,
             Entitlement.MARKET_AI_MONTHLY: 200,
+            Entitlement.HIRE_ACTIVE_CAMPAIGNS: 5,
+            Entitlement.HIRE_AI_MONTHLY: 200,
+            Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS: True,
+            Entitlement.HIRE_SWARM: False,
         },
     ),
     PlanCode.PRO: PlanDefinition(
@@ -189,6 +206,10 @@ PLANS: dict[PlanCode, PlanDefinition] = {
             Entitlement.MARKET_AUTO_INVITE: True,
             Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: True,
             Entitlement.MARKET_AI_MONTHLY: 1000,
+            Entitlement.HIRE_ACTIVE_CAMPAIGNS: UNLIMITED,
+            Entitlement.HIRE_AI_MONTHLY: 1000,
+            Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS: True,
+            Entitlement.HIRE_SWARM: True,
         },
     ),
 }

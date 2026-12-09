@@ -125,6 +125,24 @@ class FlagKey(StrEnum):
     MARKET_SMART_REPLIES_ENABLED = "market_smart_replies_enabled"
     MARKET_CUSTOMER_SHARE_ENABLED = "market_customer_share_enabled"
 
+    # V6 Creator Hire (spec §6.6). All off until the operator turns them on.
+    #: Per shop / creator workspace: hires, campaigns and their routes.
+    HIRE_ENABLED = "hire_enabled"
+    HIRE_CAMPAIGNS_ENABLED = "hire_campaigns_enabled"
+    HIRE_DIRECT_ENABLED = "hire_direct_enabled"
+    HIRE_SWARM_ENABLED = "hire_swarm_enabled"
+    #: CPM pricing (still only where a manifest declares verified views, spec H3).
+    HIRE_CPM_ENABLED = "hire_cpm_enabled"
+    #: Platform adapters (ADR 0010); each needs its key or app approval.
+    SOCIAL_YOUTUBE_ENABLED = "social_youtube_enabled"
+    SOCIAL_META_ENABLED = "social_meta_enabled"
+    SOCIAL_TIKTOK_ENABLED = "social_tiktok_enabled"
+    #: DIRECT-Unprotected hires until the payment partner is live (spec H5).
+    HIRE_DIRECT_UNPROTECTED_ENABLED = "hire_direct_unprotected_enabled"
+    OVERLAY_STUDIO_ENABLED = "overlay_studio_enabled"
+    CREATOR_EXPLORE_ENABLED = "creator_explore_enabled"
+    HIRE_AI_HELPERS_ENABLED = "hire_ai_helpers_enabled"
+
 
 #: Which flag gates each built-in external risk provider adapter
 #: (:mod:`app.risk_providers.registry`). Off: the provider is not offered,
@@ -193,11 +211,39 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.MARKET_REVIEWS_ENABLED: False,
     FlagKey.MARKET_SMART_REPLIES_ENABLED: False,
     FlagKey.MARKET_CUSTOMER_SHARE_ENABLED: False,
+    FlagKey.HIRE_ENABLED: False,
+    FlagKey.HIRE_CAMPAIGNS_ENABLED: False,
+    FlagKey.HIRE_DIRECT_ENABLED: False,
+    FlagKey.HIRE_SWARM_ENABLED: False,
+    FlagKey.HIRE_CPM_ENABLED: False,
+    FlagKey.SOCIAL_YOUTUBE_ENABLED: False,
+    FlagKey.SOCIAL_META_ENABLED: False,
+    FlagKey.SOCIAL_TIKTOK_ENABLED: False,
+    FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED: False,
+    FlagKey.OVERLAY_STUDIO_ENABLED: False,
+    FlagKey.CREATOR_EXPLORE_ENABLED: False,
+    FlagKey.HIRE_AI_HELPERS_ENABLED: False,
 }
 
 #: V5 flags (spec §9). ``market_enabled`` is per shop; the rest are global
 #: switches read without a tenant.
 MARKET_FLAGS: tuple[FlagKey, ...] = tuple(key for key in FlagKey if str(key).startswith("market_"))
+
+#: V6 flags (spec §6.6). ``hire_enabled`` is per workspace; the rest are global.
+HIRE_FLAGS: tuple[FlagKey, ...] = (
+    FlagKey.HIRE_ENABLED,
+    FlagKey.HIRE_CAMPAIGNS_ENABLED,
+    FlagKey.HIRE_DIRECT_ENABLED,
+    FlagKey.HIRE_SWARM_ENABLED,
+    FlagKey.HIRE_CPM_ENABLED,
+    FlagKey.SOCIAL_YOUTUBE_ENABLED,
+    FlagKey.SOCIAL_META_ENABLED,
+    FlagKey.SOCIAL_TIKTOK_ENABLED,
+    FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED,
+    FlagKey.OVERLAY_STUDIO_ENABLED,
+    FlagKey.CREATOR_EXPLORE_ENABLED,
+    FlagKey.HIRE_AI_HELPERS_ENABLED,
+)
 
 
 class FeatureFlag(Base):

@@ -82,7 +82,8 @@ def test_seller_roles_map_to_market_permissions_as_the_spec_says() -> None:
     }
     assert market[TenantRole.OWNER] == MARKET_PERMISSIONS
     assert market[TenantRole.MANAGER] == MARKET_PERMISSIONS
-    assert market[TenantRole.FINANCE] == {M.MARKET_VIEW, M.MARKET_MONEY}
+    # V6 §2.1 adds hire.money (fund, release, refund hires) to FINANCE's market set.
+    assert market[TenantRole.FINANCE] == {M.MARKET_VIEW, M.MARKET_MONEY, M.HIRE_MONEY}
     assert market[TenantRole.ORDER_OPERATOR] == {M.MARKET_VIEW, M.MARKET_TAG}
     assert market[TenantRole.VIEWER] == {M.MARKET_VIEW}
 

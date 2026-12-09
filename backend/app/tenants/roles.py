@@ -109,6 +109,12 @@ class Permission(StrEnum):
     MARKET_MONEY = "market.money"
     #: Seller: tag a creator on an order (the ORDER_OPERATOR's one market action).
     MARKET_TAG = "market.tag"
+    # V6 Creator Hire (spec §2.1). Seller side; a creator acts on hires with
+    # ``market.manage`` / ``market.money`` (creator roles as V5).
+    #: Campaigns, bids, hires, draft approvals.
+    HIRE_MANAGE = "hire.manage"
+    #: Fund hires, release, refunds.
+    HIRE_MONEY = "hire.money"
 
 
 #: V1 role names -> the members they became. Read by ``TenantRole._missing_``.
@@ -118,14 +124,17 @@ _LEGACY_ROLE_NAMES: dict[str, TenantRole] = {
 }
 
 
-#: Every marketplace permission. Hidden from a shop's permission lists while
-#: the shop's ``market_enabled`` flag is off (:func:`listed_permissions`).
+#: Every marketplace permission (V5 market + V6 hire). Hidden from a shop's
+#: permission lists while the shop's ``market_enabled`` flag is off
+#: (:func:`listed_permissions`).
 MARKET_PERMISSIONS: frozenset[Permission] = frozenset(
     {
         Permission.MARKET_VIEW,
         Permission.MARKET_MANAGE,
         Permission.MARKET_MONEY,
         Permission.MARKET_TAG,
+        Permission.HIRE_MANAGE,
+        Permission.HIRE_MONEY,
     }
 )
 
@@ -171,6 +180,7 @@ _MATRIX: dict[TenantRole, frozenset[Permission]] = {
             Permission.PAYABLE_MANAGE,
             Permission.MARKET_VIEW,
             Permission.MARKET_MONEY,
+            Permission.HIRE_MONEY,
         }
     ),
     TenantRole.VIEWER: frozenset(
