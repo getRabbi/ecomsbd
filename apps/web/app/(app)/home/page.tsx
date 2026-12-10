@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
+import site from '@/components/site/site.module.css';
+import { DashboardPreview, PreviewChip } from '@/components/site/Specimens';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { useWorkspaceMode } from '@/components/WorkspaceMode';
 import type { Access } from '@/lib/access';
@@ -200,9 +202,13 @@ export default function SellerHomePage() {
   );
 }
 
-/** The business dashboard, one free and reversible click away. */
+/**
+ * The business dashboard, one free and reversible click away. The picture is
+ * the home page's own dashboard preview (the workspace's screen built from the
+ * same parts, with sample data), labelled as a preview.
+ */
 function BusinessCard() {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { mode, canChange, busy, error, change } = useWorkspaceMode();
   if (mode === 'FULL') {
     return null;
@@ -224,6 +230,12 @@ function BusinessCard() {
           </button>
           {canChange ? null : <p className="table__sub">{t('mode.ownerOnly')}</p>}
         </div>
+      </div>
+      <div className={site.embed} lang={locale} data-testid="home-business-preview">
+        <div className={site.screenLabel}>
+          <PreviewChip locale={locale} shop />
+        </div>
+        <DashboardPreview locale={locale} />
       </div>
     </Card>
   );

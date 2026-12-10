@@ -131,3 +131,14 @@ test('Seller Home, the switch and the guided setup are wired to the API', async 
   const gate = await read('../components/ShopSetup.tsx');
   assert.match(gate, /trimmed=\{me\.signup_intent === 'SELLER'\}/);
 });
+
+test('the Business card shows the home page dashboard preview, labelled as a sample', async () => {
+  const home = await read('../app/(app)/home/page.tsx');
+  assert.match(home, /import \{ DashboardPreview, PreviewChip \} from '@\/components\/site\/Specimens'/);
+  assert.match(home, /<PreviewChip locale=\{locale\} shop \/>/);
+  assert.match(home, /<DashboardPreview locale=\{locale\} \/>/);
+  // The site's colour tokens reach the preview without the page frame (.site sets min-height: 100vh).
+  const css = await read('../components/site/site.module.css');
+  assert.match(css, /^\.site,\n\.embed \{\n  --ink:/m);
+  assert.match(css, /^\.embed \{\n  display: grid;/m);
+});
