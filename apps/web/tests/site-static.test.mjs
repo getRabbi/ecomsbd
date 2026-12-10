@@ -7,6 +7,7 @@ import { percent } from '../lib/network.ts';
 import { parseSiteConfig } from '../lib/site-config.ts';
 import { liveStatus, percentText } from '../lib/site-live.ts';
 import { buildSiteConfig, conservative } from '../lib/site-static.ts';
+import { keepLastWords } from '../lib/site-text.ts';
 import { APP_ORIGIN, headersFile, redirectsFile } from '../scripts/site-build.mjs';
 import worker from '../site-worker/index.ts';
 import { workspaceRoutes } from '../workspace-routes.mjs';
@@ -254,4 +255,17 @@ test('no static page has a Next Link to an address that leaves for the app (its 
       assert.ok(!appBound.has(first), `${file}: <Link href="${href}"> goes to the app on the static site; use <a>`);
     }
   }
+});
+
+test('Bangla headings and sublines keep their last two words together', () => {
+  const nbsp = String.fromCharCode(0xa0);
+  const sub = 'ecomsbd দুজনকে মেলায়, ঠিক রাখে।';
+  const out = keepLastWords(sub);
+  assert.equal(out.split(nbsp).length, 2, 'one non-breaking space');
+  assert.ok(out.endsWith(`ঠিক${nbsp}রাখে।`));
+  assert.equal(out.replace(nbsp, ' '), sub, 'nothing else changes');
+  // English, and Bangla of one or two words, stay as they are.
+  assert.equal(keepLastWords('Sellers bring products. Creators bring buyers.'), 'Sellers bring products. Creators bring buyers.');
+  assert.equal(keepLastWords('আমি সেলার'), 'আমি সেলার');
+  assert.equal(keepLastWords(''), '');
 });

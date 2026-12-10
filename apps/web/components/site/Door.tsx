@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { paidWorkLive, type CtaPosition, type SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
 import { STATIC_SITE } from '@/lib/site-static';
+import { keepLastWords } from '@/lib/site-text';
 
 import { Glyph } from './glyphs';
 import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
@@ -78,13 +79,13 @@ export function Door({
       </div>
       {title ? (
         <Heading className={s.doorHeadline} id={`${id}-title`}>
-          {title}
+          {keepLastWords(title)}
         </Heading>
       ) : null}
       <div className={s.doorCopy}>
-        <p className={s.doorLine}>{t.line1}</p>
+        <p className={s.doorLine}>{keepLastWords(t.line1)}</p>
         <p className={s.doorLine}>
-          {t.line2}
+          {keepLastWords(t.line2)}
           {early ? (
             <>
               {' '}

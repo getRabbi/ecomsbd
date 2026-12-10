@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { courierName } from '@/lib/couriers';
 import { requestAccessHref, siteCouriers, type Availability, type FeatureKey, type SiteConfig } from '@/lib/site-config';
 import { listOr, siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { keepLastWords } from '@/lib/site-text';
 
 import { Glyph } from './glyphs';
 import s from './site.module.css';
@@ -56,9 +57,9 @@ export function SectionHead({
     <div className={`${s.head} ${center ? s.headCenter : ''}`}>
       {eyebrow ? <p className={s.eyebrow}>{eyebrow}</p> : null}
       <h2 className={s.h2} id={id}>
-        {title}
+        {keepLastWords(title)}
       </h2>
-      {lead ? <p className={s.lead}>{lead}</p> : null}
+      {lead ? <p className={s.lead}>{keepLastWords(lead)}</p> : null}
       {extra}
     </div>
   );
@@ -81,9 +82,9 @@ export function PageHead({
       <div className={s.wrap}>
         <p className={s.eyebrow}>{eyebrow}</p>
         <h1 className={s.pageTitle} id="page-title">
-          {title}
+          {keepLastWords(title)}
         </h1>
-        <p className={s.pageLead}>{lead}</p>
+        <p className={s.pageLead}>{keepLastWords(lead)}</p>
         {children ? <div className={s.pageCtas}>{children}</div> : null}
       </div>
     </section>

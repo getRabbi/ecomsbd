@@ -1,5 +1,6 @@
 import { verifiedViews, type SiteConfig } from '@/lib/site-config';
 import { PLATFORM_NAMES, siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { keepLastWords } from '@/lib/site-text';
 
 import { creatorCta } from './Door';
 import { Glyph, type GlyphName } from './glyphs';
@@ -35,7 +36,7 @@ export function SplitToggle({
       <div className={s.wrap}>
         <div className={s.splitHead}>
           <h2 className={s.h2} id="split-title">
-            {t.title}
+            {keepLastWords(t.title)}
           </h2>
           <fieldset className={s.toggle}>
             <legend className={s.visuallyHidden}>{t.label}</legend>
