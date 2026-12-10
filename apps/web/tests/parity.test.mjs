@@ -91,12 +91,23 @@ test('the only network calls go to the configured FastAPI', async () => {
   // from the same base in lib/network-api.ts, and nothing else. WP-M7.1
   // follow-up D3: the order form posts to this site's own `/o/{slug}/order`
   // route (same origin, relative), which signs it and calls that same API.
+  // WP-S1/S2: the public site reads its config from that base in
+  // lib/site-api.ts, and the site beacon posts its counts there too.
   assert.deepEqual(callers.sort(), [
     'app/(network)/landing-form.tsx',
+    'components/site/beacon.tsx',
     'lib/api.ts',
     'lib/network-api.ts',
+    'lib/site-api.ts',
     'lib/whatsapp-signup.ts',
   ]);
+  const site = await readFile(join(ROOT, 'lib/site-api.ts'), 'utf8');
+  assert.equal((site.match(/fetch\(/g) ?? []).length, 1);
+  assert.match(site, /fetch\(`\$\{config\.apiBaseUrl\}\$\{path\}`/);
+  const beacon = await readFile(join(ROOT, 'components/site/beacon.tsx'), 'utf8');
+  assert.equal((beacon.match(/fetch\(/g) ?? []).length, 1);
+  assert.match(beacon, /const url = `\$\{config\.apiBaseUrl\}\/public\/site-events`;/);
+  assert.match(beacon, /fetch\(url, /);
   const form = await readFile(join(ROOT, 'app/(network)/landing-form.tsx'), 'utf8');
   assert.deepEqual(
     [...form.matchAll(/fetch\(([^,]+),/g)].map((match) => match[1]),
