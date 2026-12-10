@@ -58,7 +58,9 @@ test('the /go route makes one signed call, never caches and keeps the key server
   assert.doesNotMatch(route, /fetch\(/);
   const network = readFileSync(new URL('../lib/network-api.ts', import.meta.url), 'utf8');
   assert.match(network, /process\.env\.MARKET_LINK_HMAC_KEY/);
-  assert.match(network, /'x-market-signature': await signature\(key, `go\.\$\{code\}\.\$\{body\}`\)/);
+  // WP "Static public site": the signing lives in lib/market-link.ts, shared with the site Worker.
+  const link = readFileSync(new URL('../lib/market-link.ts', import.meta.url), 'utf8');
+  assert.match(link, /'x-market-signature': await signature\(key, `go\.\$\{code\}\.\$\{body\}`\)/);
   for (const name of ['NEXT_PUBLIC_MARKET_LINK_HMAC_KEY']) {
     assert.doesNotMatch(network + route, new RegExp(name));
   }

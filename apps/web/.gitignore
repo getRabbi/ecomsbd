@@ -7,5 +7,6 @@ next-env.d.ts
 .env.*.local
 *.tsbuildinfo
 .open-next/
+.next-site/
 .wrangler/
 .dev.vars*

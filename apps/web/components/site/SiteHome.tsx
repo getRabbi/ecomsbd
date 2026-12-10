@@ -1,6 +1,5 @@
-import { connection } from 'next/server';
 
-import { getSiteConfig } from '@/lib/site-api';
+import { getSiteConfig, perRequest } from '@/lib/site-api';
 import type { SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
 
@@ -86,7 +85,7 @@ export function homeFaq(locale: SiteLocale, config: SiteConfig): { q: string; a:
 
 export async function SiteHome({ locale }: { locale: SiteLocale }) {
   // Rendered per request (and cached at the edge), never baked in at build time.
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   return (
     <SiteShell locale={locale} config={config} path="/">

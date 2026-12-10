@@ -1,0 +1,321 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState, type ReactNode } from 'react';
+
+import {
+  copy,
+  dealsQuery,
+  fill,
+  localPath,
+  money,
+  number,
+  perDelivered,
+  plainTerms,
+  simulate,
+  takeHref,
+  title,
+  type Category,
+  type DealDetail,
+  type DealPage,
+  type NetLocale,
+  type Storefront,
+} from '@/lib/network';
+
+import { Grid } from './deal-cards';
+import { LandingForm } from './landing-form';
+import styles from './network.module.css';
+
+/**
+ * WP "Static public site": the public market's pages on the static site. The
+ * public market is off, so these are shells (noindex) that read the public API
+ * in the browser; server-rendered, indexable versions come back with the
+ * market's launch (a paid-plan trigger, `docs/build/PROGRESS_SITE.md`).
+ * `/deals/{slug}`, `/@{handle}` and `/o/{slug}` are one shell each, which the
+ * site's `_redirects` serves for every slug or handle.
+ */
+
+const API = `${process.env.NEXT_PUBLIC_API_BASE_URL ?? ''}/public/market`;
+
+type Load<T> = { state: 'loading' } | { state: 'ok'; data: T } | { state: 'failed'; status: number };
+
+function useMarket<T>(path: string | null): Load<T> {
+  const [result, setResult] = useState<Load<T>>({ state: 'loading' });
+  useEffect(() => {
+    if (path === null) return;
+    let cancelled = false;
+    fetch(`${API}${path}`, { credentials: 'omit', headers: { accept: 'application/json' } })
+      .then(async (response) => {
+        const next: Load<T> = response.ok
+          ? { state: 'ok', data: (await response.json()) as T }
+          : { state: 'failed', status: response.status };
+        if (!cancelled) setResult(next);
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ state: 'failed', status: 503 });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [path]);
+  return result;
+}
+
+/** The page's path in the address bar, read once it is in the browser. */
+function usePath(): { segments: string[]; search: URLSearchParams } | null {
+  const [path, setPath] = useState<{ segments: string[]; search: URLSearchParams } | null>(null);
+  useEffect(() => {
+    const segments = window.location.pathname.split('/').filter(Boolean);
+    const english = segments[0] === 'bn' ? segments.slice(1) : segments;
+    // The header's language switch points at this page in the other language.
+    const tail = `/${english.join('/')}${window.location.search}`;
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[hreflang="bn"], a[hreflang="en"]')) {
+      link.setAttribute('href', link.hreflang === 'bn' ? `/bn${tail}` : tail);
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address bar exists only in the browser
+    setPath({ segments: english, search: new URLSearchParams(window.location.search) });
+  }, []);
+  return path;
+}
+
+/**
+ * A shell's content arrives after load: it gets a full screen of room up front,
+ * so the footer starts below the fold and nothing on screen moves (CLS 0).
+ */
+function Room({ children }: { children: ReactNode }) {
+  return <div style={{ minHeight: '100vh' }}>{children}</div>;
+}
+
+function Status({ load, locale }: { load: Load<unknown>; locale: NetLocale }) {
+  const c = copy[locale];
+  if (load.state === 'loading') return <p className={styles.muted} aria-busy="true">…</p>;
+  return <p className={styles.muted}>{load.state === 'failed' && load.status === 404 ? c.empty : c.unavailable}</p>;
+}
+
+// ------------------------------------------------------------------ /deals ---
+
+export function DealsShell({ locale }: { locale: NetLocale }) {
+  const c = copy[locale];
+  const where = usePath();
+  const one = (key: string) => where?.search.get(key) ?? undefined;
+  const category = one('category');
+  const q = one('q');
+  const sort = one('sort');
+  const cursor = one('cursor');
+  const page = useMarket<DealPage>(where ? `/deals${dealsQuery({ category, q, sort, cursor })}` : null);
+  const categories = useMarket<{ items: Category[] }>(where ? '/categories' : null);
+  const base = localPath('/deals', locale);
+  return (
+    <Room>
+      <section className={styles.hero}>
+        <h1>{c.dealsTitle}</h1>
+        <p className={styles.sub}>{c.dealsSub}</p>
+      </section>
+      <form className={styles.search} action={base} method="get" role="search">
+        <input type="search" name="q" defaultValue={q ?? ''} key={q ?? ''} placeholder={c.searchPlaceholder} aria-label={c.search} />
+        {category ? <input type="hidden" name="category" value={category} /> : null}
+        <select name="sort" defaultValue={sort ?? 'recommended'} key={sort ?? ''} aria-label={c.sortRecommended}>
+          <option value="recommended">{c.sortRecommended}</option>
+          <option value="new">{c.sortNew}</option>
+          <option value="commission">{c.sortCommission}</option>
+        </select>
+        <button className={styles.button} type="submit">
+          {c.search}
+        </button>
+      </form>
+      {categories.state === 'ok' ? (
+        <nav className={styles.filters} aria-label={c.deals}>
+          <Link prefetch={false} className={category ? styles.chip : styles.chipActive} href={`${base}${dealsQuery({ q, sort })}`}>
+            {c.all}
+          </Link>
+          {categories.data.items.map((item) => (
+            <Link
+              prefetch={false}
+              key={item.slug}
+              className={category === item.slug ? styles.chipActive : styles.chip}
+              href={`${base}${dealsQuery({ category: item.slug, q, sort })}`}
+            >
+              {locale === 'bn' ? item.name_bn : item.name_en}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+      {page.state !== 'ok' ? (
+        <Status load={page} locale={locale} />
+      ) : page.data.items.length === 0 ? (
+        <p className={styles.muted}>{c.empty}</p>
+      ) : (
+        <>
+          <Grid deals={page.data.items} locale={locale} />
+          {page.data.next_cursor ? (
+            <p style={{ textAlign: 'center', marginTop: 24 }}>
+              <Link
+                prefetch={false}
+                className={styles.ghost}
+                href={`${base}${dealsQuery({ category, q, sort, cursor: page.data.next_cursor })}`}
+              >
+                {c.loadMore}
+              </Link>
+            </p>
+          ) : null}
+        </>
+      )}
+    </Room>
+  );
+}
+
+// ----------------------------------------------------------- /deals/[slug] ---
+
+export function DealShell({ locale }: { locale: NetLocale }) {
+  const c = copy[locale];
+  const where = usePath();
+  const slug = where?.segments[1] ?? null;
+  const load = useMarket<DealDetail>(slug ? `/deals/${encodeURIComponent(slug)}` : null);
+  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} /></Room>;
+  const deal = load.data;
+  const description = locale === 'bn' ? deal.description_bn ?? deal.description_en : deal.description_en;
+  return (
+    <Room>
+      <div className={styles.detail}>
+        <div className={styles.gallery}>
+          {deal.image_urls.length ? (
+            deal.image_urls.map((url) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={url} className={styles.thumb} src={url} alt="" />
+            ))
+          ) : (
+            <div className={styles.thumb} />
+          )}
+        </div>
+        <div>
+          <h1>{title(deal, locale)}</h1>
+          <p className={styles.muted}>
+            {c.price}: {money(deal.display_price_paisa, locale)} · {fill(c.by, { seller: deal.seller_name })}
+          </p>
+          <p className={styles.earn} style={{ fontSize: 22 }}>
+            {perDelivered(deal, locale)}
+          </p>
+          <a className={styles.button} href={takeHref(deal.slug)}>
+            {c.takeDeal}
+          </a>
+          {description ? <p style={{ whiteSpace: 'pre-line' }}>{description}</p> : null}
+          <section className={styles.panel}>
+            <h2>{c.simulator}</h2>
+            <ul className={styles.list}>
+              {simulate(deal.per_delivered_paisa).map((row) => (
+                <li key={row.delivered}>
+                  {fill(c.simulatorRow, { delivered: number(row.delivered, locale), earn: money(row.earn, locale) })}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className={styles.panel}>
+            <h2>{c.terms}</h2>
+            <ul className={styles.list}>
+              {plainTerms(deal.commission, locale).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </section>
+          <section className={styles.panel}>
+            <p className={styles.muted} style={{ margin: 0 }}>
+              🔒 {c.kitLocked}
+            </p>
+          </section>
+          {deal.seller_slug ? (
+            <p>
+              <a href={localPath(`/shop/${deal.seller_slug}`, locale)}>{deal.seller_name}</a>
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {deal.similar.length ? (
+        <section style={{ marginTop: 32 }}>
+          <h2>{c.similar}</h2>
+          <Grid deals={deal.similar} locale={locale} />
+        </section>
+      ) : null}
+    </Room>
+  );
+}
+
+// -------------------------------------------------------------- /@[handle] ---
+
+export function StorefrontShell({ locale }: { locale: NetLocale }) {
+  const c = copy[locale];
+  const where = usePath();
+  // `/@handle` or `/u/handle`.
+  const first = where?.segments[0] ?? '';
+  const handle = first.startsWith('@') ? first.slice(1) : first === 'u' ? (where?.segments[1] ?? '') : '';
+  const load = useMarket<Storefront | { redirect_to: string }>(
+    where && handle ? `/creators/${encodeURIComponent(decodeURIComponent(handle))}` : null,
+  );
+  const moved = load.state === 'ok' && 'redirect_to' in load.data ? load.data.redirect_to : null;
+  useEffect(() => {
+    if (moved) window.location.replace(localPath(`/@${moved}`, locale));
+  }, [moved, locale]);
+  if (where && !handle) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} /></Room>;
+  if (load.state !== 'ok' || 'redirect_to' in load.data) return <Room><Status load={load.state === 'ok' ? { state: 'loading' } : load} locale={locale} /></Room>;
+  const store = load.data;
+  const code = where?.search.get('code') ?? null;
+  const bio = locale === 'bn' ? store.bio_bn ?? store.bio_en : store.bio_en ?? store.bio_bn;
+  return (
+    <Room>
+      <section className={styles.hero} style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+        {store.avatar_urls[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.avatar} src={store.avatar_urls[0]} alt="" />
+        ) : (
+          <div className={styles.avatar} />
+        )}
+        <div>
+          <h1>{store.display_name}</h1>
+          <p className={styles.muted}>
+            @{store.handle} · <span className={styles.badge}>{fill(c.level, { level: number(store.level, locale) })}</span>
+            {store.delivered_band ? <span className={styles.badge}>{store.delivered_band}</span> : null}
+          </p>
+        </div>
+      </section>
+      {bio ? <p className={styles.sub}>{bio}</p> : null}
+      {code && /^[A-Z0-9]{4,12}$/.test(code) ? <p className={styles.earn}>{fill(c.useCode, { code })}</p> : null}
+      {store.links.length ? (
+        <p className={styles.filters}>
+          {store.links.map((link) => (
+            <a key={link.url} className={styles.chip} href={link.url} rel="nofollow noopener" target="_blank">
+              {link.platform.replace('_', ' ').toLowerCase()}
+            </a>
+          ))}
+        </p>
+      ) : null}
+      {store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>}
+    </Room>
+  );
+}
+
+// --------------------------------------------------------------- /o/[slug] ---
+
+/** The shopper's order form for one live deal (WP-M3.1); the link code `r` travels with the order. */
+export function OrderShell({ locale }: { locale: NetLocale }) {
+  const c = copy[locale];
+  const where = usePath();
+  const slug = where?.segments[1] ?? null;
+  const load = useMarket<DealDetail>(slug ? `/deals/${encodeURIComponent(slug)}` : null);
+  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} /></Room>;
+  const deal = load.data;
+  return (
+    <Room>
+      <section className={styles.hero}>
+        <h1>{title(deal, locale)}</h1>
+        <p className={styles.muted}>
+          {c.price}: {money(deal.display_price_paisa, locale)} · {fill(c.by, { seller: deal.seller_name })}
+        </p>
+        {deal.image_urls[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className={styles.thumb} src={deal.image_urls[0]} alt="" style={{ maxWidth: 320 }} />
+        ) : null}
+      </section>
+      <h2>{c.orderTitle}</h2>
+      <LandingForm slug={deal.slug} code={where?.search.get('r') ?? null} locale={locale} />
+    </Room>
+  );
+}

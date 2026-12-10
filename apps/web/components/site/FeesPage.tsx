@@ -1,7 +1,6 @@
-import { connection } from 'next/server';
 
 import { money, percent } from '@/lib/network';
-import { getSiteConfig } from '@/lib/site-api';
+import { getSiteConfig, perRequest } from '@/lib/site-api';
 import { paidWorkLive, type SiteConfig } from '@/lib/site-config';
 import { fillCopy, siteCopy, type SiteLocale } from '@/lib/site-copy';
 
@@ -132,7 +131,7 @@ export function feesFaq(locale: SiteLocale, config: SiteConfig): { q: string; a:
 }
 
 export async function FeesPage({ locale }: { locale: SiteLocale }) {
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   const t = siteCopy[locale].feesPage;
   return (

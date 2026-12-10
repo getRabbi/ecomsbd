@@ -3678,3 +3678,38 @@ main > .section:not(:first-child) {
     transition: none;
   }
 }
+
+/*
+ * WP "Static public site": a part that follows the live site config keeps every
+ * variant laid out in one grid cell and shows one, so an update moves nothing.
+ * The LIVE dot belongs to the LIVE label there, not to the badge.
+ */
+.swap {
+  display: inline-grid;
+}
+
+.swap > * {
+  grid-area: 1 / 1;
+}
+
+.swap > [data-off] {
+  visibility: hidden;
+}
+
+.badgeStatic.badgeLive::before {
+  content: none;
+}
+
+.swapDot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swapDot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}

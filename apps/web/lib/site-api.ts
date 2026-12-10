@@ -1,6 +1,9 @@
+import { connection } from 'next/server';
+
 import { config } from './config';
 import type { Category, DealCard } from './network';
 import { DIRECTORY_PAGE, parseSiteConfig, SITE_CONFIG_OFF, type DirectoryQuery, type SiteConfig } from './site-config';
+import { buildSiteConfig, STATIC_SITE } from './site-static';
 
 /**
  * Server-side reads for the public site (WP-S1). `no-store`: there is no ISR on
@@ -19,7 +22,16 @@ async function getJson(path: string): Promise<unknown> {
   return response.json();
 }
 
+/**
+ * Marks a page as rendered per request (and edge-cached). The static site
+ * export renders it once, at build time, from the build's config instead.
+ */
+export async function perRequest(): Promise<void> {
+  if (!STATIC_SITE) await connection();
+}
+
 export async function getSiteConfig(): Promise<SiteConfig> {
+  if (STATIC_SITE) return buildSiteConfig();
   try {
     return parseSiteConfig(await getJson('/public/site-config'));
   } catch {

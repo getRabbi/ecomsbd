@@ -1,7 +1,6 @@
 import Link from 'next/link';
-import { connection } from 'next/server';
 
-import { getCategories, getDirectory, getSiteConfig } from '@/lib/site-api';
+import { getCategories, getDirectory, getSiteConfig, perRequest } from '@/lib/site-api';
 import {
   creatorSignupHref,
   DIRECTORY_PLATFORMS,
@@ -11,6 +10,7 @@ import {
 } from '@/lib/site-config';
 import { PLATFORM_NAMES, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 
+import { creatorCta } from './Door';
 import { Glyph } from './glyphs';
 import { PageHead } from './parts';
 import { SELLER_SIGNUP, SiteShell } from './SiteChrome';
@@ -39,7 +39,7 @@ export async function ExplorePage({
   locale: SiteLocale;
   search: Record<string, string | string[] | undefined>;
 }) {
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   const t = siteCopy[locale].explorePage;
   const hero = siteCopy[locale].hero;
@@ -65,7 +65,7 @@ export async function ExplorePage({
                 </a>
                 <a className={s.btnDark} href={creatorSignupHref()} data-cta="creator" data-cta-pos="final">
                   <Glyph name="play" size={20} />
-                  {config.market.creator_signup === 'OPEN' ? hero.creator.cta : hero.creator.ctaEarly}
+                  {creatorCta(locale, config)}
                 </a>
               </div>
             </div>

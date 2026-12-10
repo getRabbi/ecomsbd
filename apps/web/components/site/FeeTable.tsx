@@ -3,8 +3,10 @@ import Link from 'next/link';
 import { money, number, percent } from '@/lib/network';
 import { paidWorkLive, workModes, type PlanCode, type SiteConfig } from '@/lib/site-config';
 import { fillCopy, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
+import { STATIC_SITE } from '@/lib/site-static';
 
 import { Glyph } from './glyphs';
+import { LiveFee } from './live';
 import { SectionHead } from './parts';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
@@ -49,6 +51,13 @@ export function FeeTable({
       }).format(new Date(`${fees.market_promo.until}T00:00:00+06:00`))
     : null;
   const bps = (table: Record<PlanCode, number>, code: PlanCode) => percent(table[code], locale);
+  // The static site: the build's fee until the live config answers.
+  const cell = (table: 'market_seller_bps' | 'hire_seller_bps', code: PlanCode) =>
+    STATIC_SITE ? (
+      <LiveFee table={table} plan={code} initial={bps(fees[table], code)} locale={locale} />
+    ) : (
+      bps(fees[table], code)
+    );
   return (
     <section
       className={`${s.section} ${s.toneBand}`}
@@ -82,12 +91,12 @@ export function FeeTable({
               <dl className={s.planRows}>
                 <div className={s.planRow}>
                   <dt>{t.dealFee}</dt>
-                  <dd>{bps(fees.market_seller_bps, plan.code)}</dd>
+                  <dd>{cell('market_seller_bps', plan.code)}</dd>
                   <small>{t.dealFeeNote}</small>
                 </div>
                 <div className={s.planRow}>
                   <dt>{t.hireFee}</dt>
-                  <dd>{bps(fees.hire_seller_bps, plan.code)}</dd>
+                  <dd>{cell('hire_seller_bps', plan.code)}</dd>
                   <small>{t.hireFeeNote}</small>
                 </div>
                 {full ? (
