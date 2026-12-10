@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from datetime import timedelta
 from typing import Any
 
@@ -24,7 +24,7 @@ from httpx import AsyncClient
 from app.admin.models import AdminPermission, PlatformAdminRole, admin_permissions_for
 from app.auth.identities import AuthIdentity, AuthProvider
 from app.common.audit import AuditAction, AuditLog
-from app.common.feature_flags import FlagKey
+from app.common.feature_flags import FeatureFlag, FlagKey
 from app.core.clock import business_date, utc_now
 from app.creators.models import CreatorProfile
 from app.db.session import session_scope, system_session
@@ -45,8 +45,16 @@ pytestmark = pytest.mark.usefixtures("admin_client")
 
 
 @pytest.fixture(autouse=True)
-async def _events_on() -> None:
+async def _events_on() -> AsyncIterator[None]:
+    # The flag row is committed, so it is removed again: later modules expect it off.
     await set_flags([str(FlagKey.PRODUCT_EVENTS_ENABLED)])
+    try:
+        yield
+    finally:
+        async with system_session("test cleanup: product events flag") as db:
+            await db.execute(
+                sa.delete(FeatureFlag).where(FeatureFlag.key == str(FlagKey.PRODUCT_EVENTS_ENABLED))
+            )
 
 
 @pytest.fixture
