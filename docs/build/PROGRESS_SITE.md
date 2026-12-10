@@ -12,7 +12,7 @@ Plan:
 4. B1 header over dark sections: solid white at 95% (no blur) while a `[data-dark]` section or the footer is under it; B2 FAQ: title column sticky from 1100 px (not under reduced motion: gate g holds nothing on screen), "Still have a question? Talk to support" under it; B3 hero below 700 px tall: top padding 24 → 16 px (`--s5` → `--s4`; the ≤ 720 px rule already took it from 32), H1 56 → 40 px; fold test gains 1366×600.
 5. Tests, gate, CI on one PR; release run 4 (below).
 
-Status: built and verified locally (see "Pilot prep" in Status); PR + CI next, then release run 4.
+Status: merged (#109, main 2a02399); API + worker live on `a68001`; web accf79d0 live since 2026-12-10 18:11 UTC (release run 4 finished with a light smoke, see "Finish"). Next: WP "Static public site" (operator brief 2026-12-11).
 
 ## Plan (home v2, WP-S2 "Two doors")
 Brief: operator message 2026-12-10 (every design and copy decision final). Branch `site/s2` = main 32211ae + #106's ledger commit 4ccad93 (so #106 then `site/s2` merge cleanly).
@@ -61,6 +61,7 @@ Status: done and live (release run 3, 2026-12-10 13:48 UTC); `/deals` and `/@han
 | Release 3 (home v2) | DONE | main 5ffd21a | every post-deploy check (see "Release run 3") | live 2026-12-10 13:48 UTC; web 025b62c4 |
 | Home v2 "Two doors" | LIVE | 7a5141b (main 5ffd21a) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
 | Pilot prep | DONE | (this PR) | pytest test_pilot_prep (8) + test_admin, test_migrations, test_site_account, test_site_public, test_product_events, test_network, test_risk_network_v37, test_creator_growth, test_hire_signals, test_discovery_api, test_market_trust, test_tenant_kind (196 passed, 2 skipped); ruff, ruff format, mypy (touched); web `npm test` 295/295, tsc, eslint; gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 10/10, flags off and on; admin page walked against a local stand-in API | migration `a68001`; A1 approvals, A2 `is_test`, A3 runbook; B1–B3 site polish. See "Now" and "Pilot runbook" |
+| Release 4 (pilot prep) | STOPPED | main 2a02399 | see "Release run 4" | API + worker live on `a68001`; web rolled back to 025b62c4 after Cloudflare 1102 on the site pages during the prod gate; CI paused; checks after the gate not run |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -292,6 +293,72 @@ creator → approve → Studio opens without a restart → mark it `is_test`; th
 `wrangler rollback 025b62c4-523b-4d09-a871-812bd9e23825`; Northflank CI stays paused; `main` reverted by a PR; the dump in
 `.env.backup-pre-a68001/` only if rows were damaged.
 
+**CI:** #109 at 3f23ddb, run 48586131112: Backend (SQLite + PostgreSQL), Flutter, Backend image, Secret scan, Backup
+restore drill, Chrome extension: all success. The first run (48575353106, b6d36fe) failed one test,
+`test_product_events::test_flag_off_records_nothing`: the pilot tests' autouse fixture left a committed global
+`product_events_enabled` row; 0017b45 removes it after each test. Before pushing the fix, the touched suites (112) and the
+migration chain (head → a67001 → head → base) also passed on a local PostgreSQL 16.
+
+**What happened (2026-12-10, UTC):**
+- 17:02:09 preflight: api + worker 5ffd21a (`flat-company-860`), CI/CD on, alembic `a67001`, site-config sha256
+  `aed45732…` (= release run 3's), admin token answers (bootstrap, SUPERADMIN).
+- 17:02:27 Northflank CI paused. 17:02:38 #108 merged; 17:02:44 #109 merged → main 2a02399 (tree `0516550` = 3f23ddb's).
+- 17:02:51 pg_dump → `.env.backup-pre-a68001/ecomsbd-prod-public-pre-a68001-20261210T170251Z.dump` (1,295,179 bytes, 87 s,
+  sha256 d5d81ad68d241408…, `pg_restore --list` 215 tables).
+- 17:04:41 build `poised-tin-6576` (2a02399) → SUCCESS 17:05:21 → CD rolled api; new API pod running 17:06:02;
+  `alembic upgrade a68001` 17:06:03–17:06:11 (8.2 s); api and worker on 2a02399, one restart each (17:06:14).
+  `/health/ready`: 2 × 503 (17:06:13, 17:06:17), then 200.
+- Web: `npm ci` folder (next 16.4.6, react 19.3.0, OpenNext 1.20.18, wrangler 4.166.0 = lock) → version
+  `accf79d0-faad-496f-a590-fe7f1b938629` 17:09:48; new HTML at the edge 17:10:05; `app.ecomsbd.com/admin/early-access` 200
+  with `no-store`, `noindex, nofollow`, `no-referrer`; 18 public URLs 200.
+- **Failed: site gate on ecomsbd.com** (17:10–17:17): 44/63 passed (every (a)–(f) check, four sizes, EN and BN), then the
+  last 19 tests (reduced motion, Save-Data) got HTTP 503 = Cloudflare **error 1102 "Worker exceeded resource limits"** on
+  every ecomsbd.com page, and the fold run after it 0/10 for the same reason. `app.ecomsbd.com` and the API kept answering
+  200 throughout.
+- 17:21:20 `wrangler rollback` → `025b62c4-523b-4d09-a871-812bd9e23825`; every site page 200 from 17:21:31. The public site
+  pages answered 1102 for about five minutes (≈ 17:16–17:21).
+- Stopped there (operator rule: stop, roll back, report). The API and worker were **not** rolled back: they were healthy, the
+  migration is additive and the old web works with them; rolling back means `alembic downgrade a67001` (drops the new
+  columns), which the spec says to ask about first.
+
+**Diagnosis (local, no production change):** the same two OpenNext builds under `wrangler dev` (workerd), with the
+`ecomsbd.com` host: render time equal (~0.31 s, mostly the site-config fetch), workerd CPU per site render equal (old
+39–40 ms, new 37 ms; 100 renders × 2 rounds each), memory growth equal (500 requests each). The Worker is on the Free plan
+(`wrangler.jsonc`: "Free plan on purpose"), which allows 10 ms CPU per request; Cloudflare tolerates bursts above it and
+answers 1102 once a Worker stays above it under load. The gate (63 browser tests over every page, four sizes, two
+languages) is such a load; release run 3's identical gate passed on the same plan, so the margin was already thin.
+Most likely cause: the Free plan's CPU limit under sustained load, not this release's code (which costs the same per
+render). Not proven: the Worker's invocation logs (Cloudflare observability, per-request CPU and outcome) were not read.
+Real traffic is far below the gate's, but a crawler burst or a busy hour could trigger the same answer on the live version.
+
+**State after the run:** api + worker 2a02399 / `a68001` (ready 10/10); web 025b62c4 (no admin page, no channel links, no
+header/FAQ/hero polish yet); site-config byte-identical (`aed45732…`); existing test seller → `/dashboard`, FULL (27
+links); Northflank CI **paused**; no approval, no `is_test` mark, no other admin call. Not run: the admin Early access
+check, approval → Studio, the test marks, CI resume.
+
+**Finish (operator decision 2026-12-11: stay on the Workers Free plan; split the public site from the app, WP "Static
+public site"; today finish release 4 with a light smoke instead of the burst gate).** UTC, 2026-12-10:
+- 18:09:26 preflight: api + worker 2a02399 / `a68001`, CI paused, `/health/ready` 200, site-config sha256 `aed45732…`.
+- 18:11:27 `wrangler versions deploy accf79d0-faad-496f-a590-fe7f1b938629@100%`; new HTML at the edge 18:11:32.
+- 18:11:33–18:12:16 light smoke (each public URL once, 2 s apart): 20/20 200, no 1102 (`/`, `/bn`, /sell, /earn,
+  /how-it-works, /fees, /explore in both languages, terms, privacy, account deletion, support, sitemap, robots, both OG
+  cards); site pages 360–490 ms, static pages 70–110 ms.
+- Existing test seller → `/dashboard`, FULL (27 links), no page errors.
+- `app.ecomsbd.com/admin/early-access` 200 (`no-store`, `noindex, nofollow`) lists the waitlisted test creator (Pending,
+  Approve offered). 18:13:18 Approve → "approved: they can create a Studio now (in the app), no email sent (email transport
+  not configured)". The creator signs in: `market_creator_signup` true, Create Studio → `/studio` (7 links), no restart.
+  The walk's instant check for the "approved" line on the start screen ran before `GET /v1/early-access` answered (the API
+  returns `APPROVED` for that request); the line itself was not seen in the screenshot.
+- `is_test` on the 7 release test workspaces: six through `PUT /v1/admin/tenants/{id}/test` (Launch Test 2511, both "Site
+  Release Test 1210" shops, "Site Release Creator 1210" + its shop, "V5 Pilot Test Creator"), the new "Site Release Waitlist
+  Creator 1210" Studio with "Mark as test" on the admin page. Excluded, checked on the admin product funnel
+  (2026-11-01…2026-12-11) before → after: creators `creator_created` 3 → 0 (every creator step 0); shops `shop_created`
+  14 → 12, `first_order` 3 → 2, `weekly_active` 3 → 2, listing / contract / attribution / commission steps 1 → 0. Admin
+  shop search shows `is_test` true on every test shop.
+- Flags unchanged: site-config byte-identical before and after (`aed45732…`; public counts are off while the market is
+  closed, so the marks do not touch it).
+- Then: this ledger merged (#110), Northflank CI resumed, health checked (results in the static-site PR's ledger).
+
 ## Home v2 gate (local `next start` + mock API, 2026-12-10)
 Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
 - Flags off: gate 63/63, fold 8/8. Flags on (market public, creator sign-up OPEN, every hire mode on, YouTube verified): gate 63/63, fold 8/8.
@@ -310,6 +377,7 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - Both audiences in 5 s: the headline names both ("Sellers bring products. Creators bring buyers."), and each has its own door with its own button in the first viewport on a laptop (1366×650 and 1440×900) and its own button ("I'm a seller" / "I'm a creator") on a phone (390×740, 360×640), EN and BN (fold test 8/8).
 
 ## Operator actions waiting (things only Rabbi can do)
+- [x] (2026-12-11: stay on Free; split the public site into a static Worker; accf79d0 redeployed with a light smoke, release 4 finished) Release run 4 (pilot prep) stopped at the production gate: Cloudflare 1102 on the site pages under the gate's load (Workers Free plan, 10 ms CPU; a site render costs ~40 ms). Choose: (a) Workers Paid ($5/month, 30 s CPU per request), then redeploy `accf79d0` and run the remaining checks (gate, fold, admin Early access → approve → Studio → `is_test`, the test marks, CI resume); (b) stay on Free and make the site pages cheaper first (serve them cached or prerendered), then release the web again; (c) redeploy `accf79d0` as it is and skip the full gate. Also: keep the API on 2a02399 / `a68001` (recommended: healthy, additive) or roll it back too (`flat-company-860` + `alembic downgrade a67001`).
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
 - [x] (2026-12-10 release run: `npm ci` in `apps/web` → next 16.4.6; the deploy folder installs with `npm ci` from `package-lock.json` → next 16.4.6, react 19.3.0, OpenNext 1.20.18, wrangler 4.166.0, all equal to the lock) Local `apps/web/node_modules` had Next 16.4.2 while `package-lock.json` pins 16.4.6; `next build` stops once with a "known security vulnerability" notice for 16.4.2 and then builds on retry. Re-run `npm ci` in `apps/web` (local only; CI installs from the lock file).
@@ -365,6 +433,8 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 release run 4 finished: web accf79d0 redeployed (light smoke 20/20, no 1102), waitlisted creator approved → Studio without restart, 7 test workspaces `is_test` (funnel excludes them), existing seller FULL, flags unchanged
+- 2026-12-10 release run 4: #108 + #109 merged (main 2a02399), build poised-tin-6576, `a68001` live; web accf79d0 → Cloudflare 1102 on site pages during the prod gate → web rolled back to 025b62c4; CI paused; operator decision pending
 - 2026-12-10 pilot prep built on `pilot/prep` (approvals, `is_test`, runbook, header/FAQ/hero polish); gate 63/63 + fold 10/10 (flags off and on), npm test 295/295, backend targeted 196 + 8; PR + CI, then release run 4 with #108
 - 2026-12-10 release run 3 live: #106 + #107 merged (main 5ffd21a), build flat-company-860, web 025b62c4; every check passed; CI back on
 - 2026-12-10 home v2 "Two doors" built on `site/s2`; gate 63/63 + fold 8/8 (flags off and on), npm test 291/291, Flutter analyze clean; PR + CI, then release with #106
