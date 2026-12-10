@@ -54,9 +54,8 @@ export function redirectsFile(routes = workspaceRoutes()) {
   // Pages that stay server-rendered on the app origin.
   for (const path of APP_ONLY) rules.push(`${path} ${APP_ORIGIN}${path.replace('*', ':splat')} 302`);
   rules.push(
-    // A placeholder must start a path segment, so the `@` forms take a splat.
-    `/@*/media-kit ${APP_ORIGIN}/u/:splat/media-kit 302`,
-    `/bn/@*/media-kit ${APP_ORIGIN}/bn/u/:splat/media-kit 302`,
+    // `/@{handle}/media-kit` cannot be matched here (a placeholder must start a path
+    // segment and the edge ignores a splat before more path): the storefront shell sends it on.
     `/u/:handle/media-kit ${APP_ORIGIN}/u/:handle/media-kit 302`,
     `/bn/u/:handle/media-kit ${APP_ORIGIN}/bn/u/:handle/media-kit 302`,
   );

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import {
+  APP,
   copy,
   dealsQuery,
   fill,
@@ -244,17 +245,23 @@ export function DealShell({ locale }: { locale: NetLocale }) {
 export function StorefrontShell({ locale }: { locale: NetLocale }) {
   const c = copy[locale];
   const where = usePath();
-  // `/@handle` or `/u/handle`.
+  // `/@handle` or `/u/handle`; anything after the handle is not a storefront.
   const first = where?.segments[0] ?? '';
   const handle = first.startsWith('@') ? first.slice(1) : first === 'u' ? (where?.segments[1] ?? '') : '';
+  const rest = where?.segments.slice(first === 'u' ? 2 : 1).join('/') ?? '';
+  // The media kit stays server-rendered on the app (Cloudflare's `_redirects` cannot
+  // match `/@{handle}/media-kit`: a placeholder must start a path segment).
+  const mediaKit = Boolean(handle) && rest === 'media-kit';
   const load = useMarket<Storefront | { redirect_to: string }>(
-    where && handle ? `/creators/${encodeURIComponent(decodeURIComponent(handle))}` : null,
+    where && handle && !rest ? `/creators/${encodeURIComponent(decodeURIComponent(handle))}` : null,
   );
   const moved = load.state === 'ok' && 'redirect_to' in load.data ? load.data.redirect_to : null;
   useEffect(() => {
-    if (moved) window.location.replace(localPath(`/@${moved}`, locale));
-  }, [moved, locale]);
-  if (where && !handle) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} /></Room>;
+    if (mediaKit) window.location.replace(`${APP}${localPath(`/u/${handle}/media-kit`, locale)}${window.location.search}`);
+    else if (moved) window.location.replace(localPath(`/@${moved}`, locale));
+  }, [mediaKit, handle, moved, locale]);
+  if (mediaKit) return <Room><Status load={{ state: 'loading' }} locale={locale} /></Room>;
+  if (where && (!handle || rest)) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} /></Room>;
   if (load.state !== 'ok' || 'redirect_to' in load.data) return <Room><Status load={load.state === 'ok' ? { state: 'loading' } : load} locale={locale} /></Room>;
   const store = load.data;
   const code = where?.search.get('code') ?? null;

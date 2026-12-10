@@ -108,10 +108,12 @@ test('_redirects keeps every workspace path on the app origin, query and all', (
   assert.ok(rules.length - dynamic.length <= 2000);
   // Exact paths before patterns; the media kit before the storefront shell.
   assert.equal(rules.findIndex((rule) => /[*:]/.test(rule.split(' ')[0])), rules.length - dynamic.length);
-  const mediaKit = rules.indexOf(`/@*/media-kit ${APP_ORIGIN}/u/:splat/media-kit 302`);
-  assert.ok(mediaKit >= 0 && mediaKit < rules.indexOf('/@* /shell/store 200'));
-  // Cloudflare reads a placeholder only at the start of a path segment.
-  assert.ok(!rules.some((rule) => /[^/]:[a-z]/.test(rule.split(' ')[0])), 'no placeholder inside a segment');
+  const mediaKit = rules.indexOf(`/u/:handle/media-kit ${APP_ORIGIN}/u/:handle/media-kit 302`);
+  assert.ok(mediaKit >= 0 && mediaKit < rules.indexOf('/u/:handle /shell/store 200'));
+  // Cloudflare reads a placeholder only at the start of a path segment, and the edge ignores
+  // a splat with more path after it (`/@*/media-kit` is sent on by the storefront shell).
+  assert.ok(!rules.some((rule) => /[^/]:[a-z]|\*./.test(rule.split(' ')[0])), 'placeholders and splats the edge matches');
+  assert.match(read('app/(network)/shells.tsx'), /rest === 'media-kit'/);
   assert.ok(rules.includes('/o/:slug /shell/order 200'));
   assert.ok(rules.includes('/ecomsbd / 200'));
   const headers = headersFile();
