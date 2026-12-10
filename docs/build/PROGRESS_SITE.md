@@ -15,7 +15,7 @@ Plan:
 7. Gate: Playwright `tests/e2e/site-gate.e2e.mjs` (a)–(g) + JS weight at 1366×650, 1440×900, 390×740, 360×640 × EN/BN × flags off/on; hero-fold test extended; screenshots + 10 s scroll video in `design-review/site-v2/`; self-review below.
 8. Then web tests + tsc + lint, Flutter analyze, backend targeted tests, PR + CI, release (pilot-prep PR: none exists → skipped).
 
-Status: 1–8 built and the local gate passes (see "Home v2 gate"); next: PR, CI, release.
+Status: done and live (release run 3, 2026-12-10 13:48 UTC). Next: nothing open in this WP; `/deals` and `/@handle` restyle beyond Header/Footer/tokens stays deferred.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -47,7 +47,8 @@ Status: 1–8 built and the local gate passes (see "Home v2 gate"); next: PR, CI
 | Release | ROLLED_BACK | main b7dc0e1 | see "Release run" | operator's go 2026-12-10; one post-deploy check failed |
 | Fix: Turn on | DONE | 7c7f8d8 | tsc, eslint (touched), `npm test` 287/287 (+2: `shownShop`, order in `change()`) | `ShopProvider` shows a mode the API confirmed at once until `/me` answers again (`shownShop` in `lib/me.ts`); `change()` notes it before navigating. Phone unaffected (it awaits a fresh `/me` before changing state) |
 | Release 2 | DONE | main 32211ae | every post-deploy check (see "Release run 2") | live 2026-12-10 10:44 UTC |
-| Home v2 "Two doors" | DONE (CI on the PR) | (this commit) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
+| Release 3 (home v2) | DONE | main 5ffd21a | every post-deploy check (see "Release run 3") | live 2026-12-10 13:48 UTC; web 025b62c4 |
+| Home v2 "Two doors" | LIVE | 7a5141b (main 5ffd21a) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -164,6 +165,29 @@ removed + API restart, CI stays paused).
   (NETWORK_SIMPLE), run-1 seller's shop of the same name (FULL), creator with Studio + "Site Release Creator Shop 1210",
   waitlisted creator, three unconfirmed `+site1210…` sign-ups. Screenshots: `design-review/site-release/` (run 1 in `run1/`).
 
+## Release run 3 (home v2, 2026-12-10, UTC)
+Operator's WP: release when the gate passes; pilot-prep PR if one exists; auto-build paused for the merges; one API/worker
+build; web with `npm ci`; checks (a)–(g) on ecomsbd.com, public pages, existing seller FULL, site-config honest, flags
+unchanged; auto-build back on; on failure roll back web to 1cfb6df6 and the API to `beneficial-hope-8386`.
+- **CI:** PR #107 at 7a5141b, run 48549696573: Backend, Flutter, Backend image, Secret scan, Backup restore drill, Chrome
+  extension: all success.
+- Pilot-prep PR (early-access approval + `is_test`): none exists → skipped.
+- 13:41:53 preflight: api + worker on 32211ae (build `beneficial-hope-8386`), CI/CD on; site-config snapshot taken.
+- 13:42:04 Northflank CI paused. 13:42:17 #106 merged (933bf21), 13:42:22 #107 merged (main 5ffd21a; tree = 7a5141b's,
+  `8886f4ab`). No migration → no pg_dump.
+- 13:42:54 build `flat-company-860` (5ffd21a) → SUCCESS 13:43:50 → CD rolled api (13:44:31) and worker (13:44:32), one
+  restart each; `/health/ready` 23 × 200 during and after, no 503.
+- Web: `npm ci` folder (next 16.4.6, react 19.3.0, OpenNext 1.20.18, wrangler 4.166.0 = lock) → version
+  `025b62c4-523b-4d09-a871-812bd9e23825` (rollback `1cfb6df6-3ba4-4eed-82d6-27dfe47825b9`); new HTML at the edge 13:48:05.
+- Checks on production, all PASS: 20 public URLs 200 (`/`, `/bn`, /sell, /earn, /how-it-works, /fees, /explore in both
+  languages, terms, privacy, account deletion, support, sitemap, robots, both OG cards); `site-gate.e2e.mjs` 63/63 and
+  `hero-fold.e2e.mjs` 8/8 against ecomsbd.com (badges = live site-config: built features EARLY_ACCESS, escrow and
+  Facebook/Instagram/TikTok views COMING_SOON, market closed); site-config byte-identical before and after (flags unchanged;
+  checked through the public endpoint, no database read); existing test seller → `/dashboard`, full navigation (27 links),
+  no page errors.
+- 13:57:12 Northflank CI resumed: ecomsbd-api CI and CD on, api and worker on `main` latest (5ffd21a).
+- Screenshots of the live checks: `design-review/site-v2/release/`.
+
 ## Home v2 gate (local `next start` + mock API, 2026-12-10)
 Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
 - Flags off: gate 63/63, fold 8/8. Flags on (market public, creator sign-up OPEN, every hire mode on, YouTube verified): gate 63/63, fold 8/8.
@@ -231,6 +255,7 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 release run 3 live: #106 + #107 merged (main 5ffd21a), build flat-company-860, web 025b62c4; every check passed; CI back on
 - 2026-12-10 home v2 "Two doors" built on `site/s2`; gate 63/63 + fold 8/8 (flags off and on), npm test 291/291, Flutter analyze clean; PR + CI, then release with #106
 - 2026-12-10 release run 2 live (32211ae, a67001, web 1cfb6df6); every check passed; allowlist set/checked/removed; Northflank CI back on
 - 2026-12-10 #105 CI green; release run 2 starts from this commit
