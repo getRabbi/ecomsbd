@@ -21,6 +21,26 @@ export function workspaceMode(shop: ShopSummary | undefined): WorkspaceMode {
   return shop?.kind !== 'CREATOR' && shop?.workspace_mode === 'NETWORK_SIMPLE' ? 'NETWORK_SIMPLE' : 'FULL';
 }
 
+/** A mode the API confirmed (`PATCH /v1/workspace/mode`) for one answer of `/me`. */
+export interface NotedMode {
+  base: Me;
+  tenantId: string;
+  mode: WorkspaceMode;
+}
+
+/**
+ * The active shop as screens should see it. A mode the API has just confirmed
+ * shows at once, until `/me` answers again (any new answer replaces it), so a
+ * page that reads the mode never acts on the old one.
+ */
+export function shownShop(me: Me | null, noted: NotedMode | null): ShopSummary | null {
+  const found = me?.tenants.find((shop) => shop.id === me.tenant_id) ?? null;
+  if (found && noted && noted.base === me && noted.tenantId === found.id) {
+    return { ...found, workspace_mode: noted.mode };
+  }
+  return found;
+}
+
 /** The kind of a workspace from `/v1/me`; an older API means a shop. */
 export function workspaceKind(shop: ShopSummary | undefined): WorkspaceKind {
   return shop?.kind === 'CREATOR' ? 'CREATOR' : 'SELLER';

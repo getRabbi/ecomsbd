@@ -142,3 +142,23 @@ test('the Business card shows the home page dashboard preview, labelled as a sam
   assert.match(css, /^\.site,\n\.embed \{\n  --ink:/m);
   assert.match(css, /^\.embed \{\n  display: grid;/m);
 });
+
+test('a mode the API confirmed shows at once, until /me answers again', async () => {
+  const { shownShop, workspaceMode } = await import('../lib/me.ts');
+  const answer = me({ tenant_id: 'a', tenants: [shop({ workspace_mode: 'NETWORK_SIMPLE' }), shop({ id: 'b' })] });
+  assert.equal(workspaceMode(shownShop(answer, null)), 'NETWORK_SIMPLE');
+  const noted = { base: answer, tenantId: 'a', mode: 'FULL' };
+  assert.equal(workspaceMode(shownShop(answer, noted)), 'FULL');
+  // The next answer of /me replaces it (whatever it says), and it never moves to another shop.
+  const next = me({ tenant_id: 'a', tenants: [shop({ workspace_mode: 'NETWORK_SIMPLE' })] });
+  assert.equal(workspaceMode(shownShop(next, noted)), 'NETWORK_SIMPLE');
+  assert.equal(workspaceMode(shownShop(answer, { ...noted, tenantId: 'b' })), 'NETWORK_SIMPLE');
+  assert.equal(shownShop(null, noted), null);
+});
+
+test('Turn on: the new mode is shown before the page changes (site release rollback 2026-12-10)', async () => {
+  const mode = await read('../components/WorkspaceMode.tsx');
+  assert.match(mode, /await api\.patch\('\/workspace\/mode', \{ mode: next \}\);[\s\S]*?noteMode\(next\);\s*reload\(\);\s*router\.push\(landOn\);/);
+  const shopFile = await read('../lib/shop.tsx');
+  assert.match(shopFile, /const current = shownShop\(data, noted\);/);
+});
