@@ -99,9 +99,19 @@ async def test_nothing_on_means_early_access_or_coming_soon(client: AsyncClient,
 async def test_fees_and_plans_come_from_settings_and_the_catalogue(
     client: AsyncClient, settings, monkeypatch
 ) -> None:
-    monkeypatch.setattr(settings, "market_fee_bps_starter", 1400)
-    monkeypatch.setattr(settings, "market_promo_fee_bps", 500)
-    monkeypatch.setattr(settings, "market_promo_fee_until", date.today() + timedelta(days=30))
+    from app.core.config import get_settings
+
+    # The API reads get_settings(), a new object once an earlier test reset the
+    # settings cache: patch both (as the market_flags fixture does).
+    both = list({id(settings): settings, id(get_settings()): get_settings()}.values())
+
+    def _set(name: str, value: object) -> None:
+        for target in both:
+            monkeypatch.setattr(target, name, value)
+
+    _set("market_fee_bps_starter", 1400)
+    _set("market_promo_fee_bps", 500)
+    _set("market_promo_fee_until", date.today() + timedelta(days=30))
     body = await _config(client)
     fees = body["fees"]
     assert fees["market_seller_bps"] == {
@@ -120,7 +130,7 @@ async def test_fees_and_plans_come_from_settings_and_the_catalogue(
         assert plan["name"] == catalog[PlanCode(plan["code"])].name
     assert body["plans"][2]["limits"]["orders_monthly"] == -1
 
-    monkeypatch.setattr(settings, "market_promo_fee_until", date.today() - timedelta(days=1))
+    _set("market_promo_fee_until", date.today() - timedelta(days=1))
     assert (await _config(client))["fees"]["market_promo"] is None
 
 

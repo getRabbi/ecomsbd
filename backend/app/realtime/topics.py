@@ -273,6 +273,8 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "export_jobs",
         # V4 funnel events: admin-only, no seller screen shows them
         "product_events",
+        # Site WP-S4: a user's early-access requests; read on request, never pushed
+        "early_access_requests",
         # V4 model-call accounting: admin/ops only, no seller screen
         "ai_usage",
         # V4 linked-device credentials: never shown in a seller list
