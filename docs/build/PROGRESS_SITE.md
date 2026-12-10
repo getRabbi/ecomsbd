@@ -275,9 +275,11 @@ marked (list below).
 - "Site Release Test 1210", run-1 seller's shop (FULL) and run-2 seller's shop (NETWORK_SIMPLE).
 - The site creator's Studio and their "Site Release Creator Shop 1210" (release run 2).
 - The waitlisted site creator's Studio, made in release run 4's approval check.
+- "V5 Pilot Test Creator" (`01a24cdd-…`), the V5 release run 2 test creator of 2026-12-07 (a plus-alias of the test shop's
+  inbox; login in git-ignored `.env.v5-creator.local`). The V5 ledger never recorded it; it is the one Studio that existed
+  before the site release.
 - Not marked: the three unconfirmed `+site1210…` sign-ups (no workspace); the platform workspace (it holds the site's
-  anonymous events, not a test account); any workspace these ledgers do not name (V5 and V6 made no production test
-  account: release step 7 had no staging).
+  anonymous events, not a test account); any workspace not named here. Ids come from each test user's own `/v1/me`.
 
 ## Release run 4 (pilot prep, with #108)
 Operator's WP 2026-12-10: CI green on one PR; release in the documented order with #108 so the API restarts once: pause
