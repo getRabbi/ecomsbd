@@ -20,10 +20,15 @@ import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 /** V6 WP-H2.5: one campaign and its sealed bids (spec §7 "Bids screen"); its results (WP-H3.5). */
 export default function HireCampaignPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+  const id = useShellParam(use(params).id, '/creators/campaigns');
+  return id ? <HireCampaign key={id} id={id} /> : null;
+}
+
+function HireCampaign({ id }: { id: string }) {
   const { t, locale } = useSession();
   const router = useRouter();
   const campaign = useApi<CampaignView>(`/hire/campaigns/${id}`);

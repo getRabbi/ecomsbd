@@ -16,10 +16,15 @@ import { myBidActions, type BidView, type MyBidAction, type OpportunityView } fr
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 /** V6 WP-H2.5: a brief, the bid sheet (or the application) and my bids on it. */
 export default function OpportunityPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
+  const id = useShellParam(use(params).id, '/studio/opportunities');
+  return id ? <Opportunity key={id} id={id} /> : null;
+}
+
+function Opportunity({ id }: { id: string }) {
   const { t, locale } = useSession();
   const page = useApi<OpportunityView>(`/opportunities/${id}`);
   const [itemId, setItemId] = useState('');

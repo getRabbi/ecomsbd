@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 
+import { shellRewrites } from './shell-routes.mjs';
 import { workspaceRoutes } from './workspace-routes.mjs';
 
 /**
@@ -69,6 +70,15 @@ const nextConfig: NextConfig = {
         destination: `${APP_ORIGIN}/:route/:rest*`,
         permanent: false,
       },
+      // WP-S4 sign-up link → the sign-in form in sign-up mode. A config redirect
+      // runs in OpenNext's routing layer (no server render, STEP 3). The query
+      // (`as`, `next`) passes through; /sign-in keeps only a valid role and a
+      // safe path (signupRole, safeNextPath).
+      {
+        source: '/signup',
+        destination: '/sign-in?mode=signup',
+        permanent: false,
+      },
     ];
   },
 
@@ -110,7 +120,8 @@ const nextConfig: NextConfig = {
           destination: '/bn/u/:handle',
         },
       ],
-      afterFiles: [],
+      // STEP 3: workspace detail pages are one prerendered shell each (shell-routes.mjs).
+      afterFiles: shellRewrites(),
       fallback: [],
     };
   },

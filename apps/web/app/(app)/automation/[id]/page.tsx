@@ -9,10 +9,11 @@ import { useAutomationLabels } from '@/components/WorkflowBuilder';
 import { WorkflowEditor } from '@/components/WorkflowEditor';
 import type { WorkflowDetail } from '@/lib/automation';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 export default function WorkflowPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  return <Workflow key={id} id={id} />;
+  const id = useShellParam(use(params).id, '/automation');
+  return id ? <Workflow key={id} id={id} /> : null;
 }
 
 function Workflow({ id }: { id: string }) {

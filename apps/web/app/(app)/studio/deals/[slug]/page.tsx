@@ -16,6 +16,7 @@ import type { Terms } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 interface DealView {
   id: string;
@@ -45,12 +46,12 @@ interface Kit {
  * site's "Take deal") opens the confirm step at once.
  */
 export default function StudioDealPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = use(params);
-  return (
+  const slug = useShellParam(use(params).slug, '/studio/deals');
+  return slug ? (
     <Suspense fallback={null}>
-      <Deal slug={slug} />
+      <Deal key={slug} slug={slug} />
     </Suspense>
-  );
+  ) : null;
 }
 
 function Deal({ slug }: { slug: string }) {

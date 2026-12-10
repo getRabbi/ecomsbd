@@ -12,10 +12,11 @@ import { formatDate, formatPaisa } from '@/lib/money';
 import { METHODS, REJECT_REASONS, newKey, problem, statusTone, toPaisa, type PoDetail } from '@/lib/procurement';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 export default function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  return <PurchaseOrderDetail key={id} id={id} />;
+  const id = useShellParam(use(params).id, '/procurement');
+  return id ? <PurchaseOrderDetail key={id} id={id} /> : null;
 }
 
 type Counts = Record<string, { accepted: string; rejected: string; reason: string }>;
