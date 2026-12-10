@@ -191,12 +191,13 @@ class ProductEventService:
 
         Cross-tenant by nature: call it only from a system (admin) session.
         Shops and creator workspaces are separate funnels (ADR 0006, WP-M6.2).
+        Test workspaces (``tenants.is_test``, pilot prep) are left out.
         """
         steps = funnel_steps(kind)
         window_start, _ = business_day_bounds(start)
         _, window_end = business_day_bounds(end)
         wanted = TenantKind.CREATOR if kind == "CREATOR" else TenantKind.SELLER
-        shops = sa.select(Tenant.id).where(Tenant.kind == str(wanted))
+        shops = sa.select(Tenant.id).where(Tenant.kind == str(wanted), Tenant.is_test.is_(False))
         statement = (
             sa.select(ProductEvent.name, sa.func.count(sa.distinct(ProductEvent.tenant_id)))
             .where(

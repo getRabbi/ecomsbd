@@ -93,9 +93,12 @@ test('the only network calls go to the configured FastAPI', async () => {
   // route (same origin, relative), which signs it and calls that same API.
   // WP-S1/S2: the public site reads its config from that base in
   // lib/site-api.ts, and the site beacon posts its counts there too.
+  // Pilot prep: the admin pages call `/admin/*` on that base with an admin
+  // token, in lib/admin-api.ts only.
   assert.deepEqual(callers.sort(), [
     'app/(network)/landing-form.tsx',
     'components/site/beacon.tsx',
+    'lib/admin-api.ts',
     'lib/api.ts',
     'lib/network-api.ts',
     'lib/site-api.ts',
@@ -113,6 +116,10 @@ test('the only network calls go to the configured FastAPI', async () => {
     [...form.matchAll(/fetch\(([^,]+),/g)].map((match) => match[1]),
     ['`/o/${encodeURIComponent(slug)}/order`'],
   );
+  const admin = await readFile(join(ROOT, 'lib/admin-api.ts'), 'utf8');
+  assert.equal((admin.match(/fetch\(/g) ?? []).length, 1);
+  assert.match(admin, /fetch\(`\$\{config\.apiBaseUrl\}\/admin\$\{path\}`/);
+  assert.match(admin, /credentials: 'omit'/);
   const network = await readFile(join(ROOT, 'lib/network-api.ts'), 'utf8');
   assert.equal((network.match(/fetch\(/g) ?? []).length, 1);
   assert.match(network, /fetch\(`\$\{config\.apiBaseUrl\}\/public\/market\$\{path\}/);

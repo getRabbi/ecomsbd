@@ -45,6 +45,7 @@ from app.reviews.trust import (
     rating_text,
     seller_badges,
 )
+from app.tenants.models import test_tenant_ids
 
 __all__ = [
     "DEFAULT_MEAN",
@@ -488,7 +489,8 @@ def month_start(now: datetime) -> datetime:
 async def leaderboard(db: AsyncSession, now: datetime) -> tuple[dict[str, Any], dict[str, Any]]:
     """``(board, ranks)``: the top 50 opted-in creators this month by delivered
     value (base of commissions that reached EARNED this month, minus returns
-    after delivery), and ``{creator: {"rank", "of"}}`` for every one of them."""
+    after delivery), and ``{creator: {"rank", "of"}}`` for every one of them.
+    Test workspaces (``tenants.is_test``) are left out."""
     from app.market.projections import band
 
     start = month_start(now)
@@ -532,6 +534,8 @@ async def leaderboard(db: AsyncSession, now: datetime) -> tuple[dict[str, Any], 
                     CreatorProfile.tenant_id.in_(chunk),
                     CreatorProfile.leaderboard_opt_in.is_(True),
                     CreatorProfile.handle.is_not(None),
+                    # Pilot prep: test creators never rank.
+                    CreatorProfile.tenant_id.not_in(test_tenant_ids()),
                 )
             )
         ).all():

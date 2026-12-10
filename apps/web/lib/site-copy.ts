@@ -252,6 +252,8 @@ const bn = {
   },
   faq: {
     eyebrow: 'প্রশ্নোত্তর',
+    stillQuestion: 'আরও প্রশ্ন আছে?',
+    talkToSupport: 'সাপোর্টে কথা বলুন',
     title: 'যা সবাই প্রথমে জানতে চান',
     what: {
       q: 'ecomsbd আসলে কী?',
@@ -707,6 +709,8 @@ const en: SiteCopy = {
   },
   faq: {
     eyebrow: 'Questions',
+    stillQuestion: 'Still have a question?',
+    talkToSupport: 'Talk to support',
     title: 'What people ask first',
     what: {
       q: 'What is ecomsbd, exactly?',

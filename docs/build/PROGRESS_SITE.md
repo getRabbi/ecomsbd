@@ -4,7 +4,18 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-**WP-S2 "Two doors" (homepage v2 + site-wide design system), then release with PR #106.** Brief: operator message 2026-12-10 (every design and copy decision final). Branch `site/s2` = main 32211ae + #106's ledger commit 4ccad93 (so #106 then `site/s2` merge cleanly).
+**Pilot prep + three site polishes, then release run 4 with the ledger PR #108.** Brief: operator message 2026-12-10 ("Next WP: pilot prep + 3 small site polishes"). Branch `pilot/prep` = main 5ffd21a + #108's ledger commit eb39a84 (so #108 and then this PR merge cleanly and the API restarts once).
+Plan:
+1. A1 early-access approval without restarts: `early_access_requests` gains `status` (PENDING / APPROVED / DECLINED), `channel_links`, `decided_at`, `decided_by` (migration `a68001`; the table is already protected by `a67001`'s RLS). Admin API `GET /v1/admin/early-access`, `POST /v1/admin/early-access/{id}/approve|decline` (permission `admin.pilot_manage`: SUPPORT, OPS, SUPERADMIN; audited `admin.early_access_decided`; approval email when the transport is configured). `creator_signup_open` reads the approval on every call, so an approved creator can start a Studio at once; `MARKET_CREATOR_SIGNUP_ALLOWLIST` stays as the fallback. Web page `app.ecomsbd.com/admin/early-access`; the waitlist form takes up to five channel links.
+2. A2 test accounts: `tenants.is_test` (same migration, false for every row) + `PUT /v1/admin/tenants/{id}/test` (audited `admin.tenant_test_marked`). Left out: the admin product funnel, the hire funnel, network benchmarks, the reviews leaderboard and niche boards, the site's public counts, discovery training (Stage B rows and readiness). Nothing is deleted.
+3. A3 pilot runbook (below).
+4. B1 header over dark sections: solid white at 95% (no blur) while a `[data-dark]` section or the footer is under it; B2 FAQ: title column sticky from 1100 px (not under reduced motion: gate g holds nothing on screen), "Still have a question? Talk to support" under it; B3 hero below 700 px tall: top padding 24 → 16 px (`--s5` → `--s4`; the ≤ 720 px rule already took it from 32), H1 56 → 40 px; fold test gains 1366×600.
+5. Tests, gate, CI on one PR; release run 4 (below).
+
+Status: built and verified locally (see "Pilot prep" in Status); PR + CI next, then release run 4.
+
+## Plan (home v2, WP-S2 "Two doors")
+Brief: operator message 2026-12-10 (every design and copy decision final). Branch `site/s2` = main 32211ae + #106's ledger commit 4ccad93 (so #106 then `site/s2` merge cleanly).
 Plan:
 1. Design system in `components/site/site.module.css`: light only, ink #0B1220, orange accent, 1200/12-col grid (gutter 24/16), spacing 4…128, section 96/64, radii 16/24, two shadows, type 56/34 · 40/28 · 22/18 · 18/16, eyebrow 13 caps (EN); hero-weight preloads (fallback-metric faces tried and dropped, see Decisions).
 2. Shared components (`components/site/`): Header (sticky 64→56, blur + ADR 0005 fallback), MobileMenu (full-height sheet), Door, HeroObject (CSS 3D, 7 s loop, offscreen pause), FlowScrub, PlacementStage, BentoCard, SplitToggle (CSS radios, no JS), LaptopFrame, FeeTable, FAQ, FinalDoors, Footer, StatusBadge (`data-feature`/`data-status`).
@@ -15,7 +26,7 @@ Plan:
 7. Gate: Playwright `tests/e2e/site-gate.e2e.mjs` (a)–(g) + JS weight at 1366×650, 1440×900, 390×740, 360×640 × EN/BN × flags off/on; hero-fold test extended; screenshots + 10 s scroll video in `design-review/site-v2/`; self-review below.
 8. Then web tests + tsc + lint, Flutter analyze, backend targeted tests, PR + CI, release (pilot-prep PR: none exists → skipped).
 
-Status: done and live (release run 3, 2026-12-10 13:48 UTC). Next: nothing open in this WP; `/deals` and `/@handle` restyle beyond Header/Footer/tokens stays deferred.
+Status: done and live (release run 3, 2026-12-10 13:48 UTC); `/deals` and `/@handle` restyle beyond Header/Footer/tokens stays deferred.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -49,6 +60,7 @@ Status: done and live (release run 3, 2026-12-10 13:48 UTC). Next: nothing open 
 | Release 2 | DONE | main 32211ae | every post-deploy check (see "Release run 2") | live 2026-12-10 10:44 UTC |
 | Release 3 (home v2) | DONE | main 5ffd21a | every post-deploy check (see "Release run 3") | live 2026-12-10 13:48 UTC; web 025b62c4 |
 | Home v2 "Two doors" | LIVE | 7a5141b (main 5ffd21a) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
+| Pilot prep | DONE | (this PR) | pytest test_pilot_prep (8) + test_admin, test_migrations, test_site_account, test_site_public, test_product_events, test_network, test_risk_network_v37, test_creator_growth, test_hire_signals, test_discovery_api, test_market_trust, test_tenant_kind (196 passed, 2 skipped); ruff, ruff format, mypy (touched); web `npm test` 295/295, tsc, eslint; gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 10/10, flags off and on; admin page walked against a local stand-in API | migration `a68001`; A1 approvals, A2 `is_test`, A3 runbook; B1–B3 site polish. See "Now" and "Pilot runbook" |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -188,6 +200,98 @@ unchanged; auto-build back on; on failure roll back web to 1cfb6df6 and the API 
 - 13:57:12 Northflank CI resumed: ecomsbd-api CI and CD on, api and worker on `main` latest (5ffd21a).
 - Screenshots of the live checks: `design-review/site-v2/release/`.
 
+## Pilot runbook (10 sellers, 50 creators)
+Follows the V5 pilot plan, stage 2 (`docs/build/PROGRESS_V5.md`, "Pilot plan (WP-M7.3)"); every flag is the operator's
+(`docs/runbooks/MARKET_KILL_SWITCHES.md`). Creator sign-up stays CLOSED: creators come in through the waitlist and support's
+approval, one by one. `market_public_enabled` stays off until stage 3 (attribution runs on promo codes and seller tags).
+
+**Before the first invite (operator):** this release live; the stage-1 walk on the test shop and test creator (one deal end to
+end with a promo code); `market_disputes_enabled` on (DIRECT statements need "Not received"); a SUPPORT admin token for whoever
+approves (`python -m app.admin.issue_token --label <name> --role SUPPORT` in the API container's shell; the shared
+`ADMIN_API_TOKENS` bootstrap works too but is not for daily use); release test accounts
+marked (list below).
+
+**Links to send** (Bangla first; the English page is one tap away in the header):
+- 10 sellers: `https://ecomsbd.com/bn/sell` (English `https://ecomsbd.com/sell`). Straight to sign-up:
+  `https://app.ecomsbd.com/signup?as=seller&next=%2Fhome`.
+- 50 creators: `https://ecomsbd.com/bn/earn` (English `https://ecomsbd.com/earn`). Straight to sign-up:
+  `https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio`.
+- Send each link personally (WhatsApp / phone), with one line: "sign up with your email; you get a 6-digit code".
+
+**What each sees first:**
+- Seller: the site's seller page → "Start free as a seller" → email + 6-digit code → a two-field shop form (name, type) →
+  Seller Home (`/home`, Network view): a checklist (connect a courier, first deal, first creator) and the Business card.
+  Until the operator turns `market_enabled` on for that shop, the deal steps say Early access with "Request access"
+  (the request shows on the admin Early access page with Requests = Every feature; it is opened by the flag, not by Approve).
+  With `market_enabled` on: Creators → New deal.
+- Creator: the site's creator page → "Request early access" → email + 6-digit code → the creator start screen: name, up to
+  five channel links, "Join the waitlist" → "You're on the list". After support approves: on their next visit (or reload) the
+  same screen says "Your request was approved. Create your Studio below." → Create Studio → `/studio`. No restart, no flag.
+  An approval email ("You're in: create your ecomsbd creator Studio", EN + BN) goes out only where the email transport is
+  configured; the page's answer line says whether it went.
+
+**Approval steps (support, once a day, after the daily check):**
+1. Open `https://app.ecomsbd.com/admin/early-access`, paste the admin token (kept in the tab's memory only; a reload signs out).
+2. Status = Pending, Requests = Creator waitlist (the defaults). Each row: name, email, channel links, date asked.
+3. Open the links. Approve when the channel is real and active and its audience fits at least one pilot seller's products;
+   otherwise Decline. Decline can be undone with Approve later (and the other way round), each one audited.
+4. Read the answer line: "email sent", or "no email sent (…)" → tell the creator by WhatsApp / phone that their Studio is open.
+5. Keep the count: Status = Approved shows everyone let in; stop at 50 for the pilot.
+6. A test account: type the reason in "Reason for test marks", then "Mark as test" on its workspace (or
+   `PUT /v1/admin/tenants/{id}/test` `{"is_test": true, "reason": "..."}`).
+
+**Daily check (10:00 BDT, admin token, read only):**
+- Orders: `GET /v1/admin/tenants?q=<shop>` per pilot shop (`order_count`, plan, status); the product funnel
+  `GET /v1/admin/ops/funnel?from=<d>&to=<d>` (shops) and `&kind=CREATOR` (Studios); test workspaces are left out.
+- Attributions: `GET /v1/admin/market/integrity` (held commissions, highest score first); clear or void each
+  (`POST /v1/admin/market/commissions/{id}/integrity`); revoke a wrong attribution with
+  `POST /v1/admin/market/attributions/{id}/revoke`.
+- Commissions: `GET /v1/admin/market/statements` (overdue first), `GET /v1/admin/market/disputes`,
+  `POST /v1/admin/market/ledger/invariants` (must report no failure).
+- Errors: `GET /v1/admin/ops/counts` (failure queues), outbox `market.*` dead letters, Northflank api / worker logs (5xx,
+  tracebacks), `https://api.ecomsbd.com/health/ready` 200, Sentry on market routes, DB size (`market_db_size_guard`).
+- Waitlist: pending creator requests (the approval steps above).
+- Note the numbers in a dated line in this ledger's pilot log (sellers live, deals, contracts, attributed / delivered /
+  voided commissions, statements paid / overdue, errors).
+
+**Stop rules** (switch off the narrowest thing, then investigate; the V5 plan's nine rules apply as written):
+1. Ledger invariant failure or a commission that is not `compute()`'s → `market_enabled` off for the sellers involved.
+2. A customer's name, phone or address visible to a creator or on a public page → `market_public_enabled` off at once
+   (privacy incident).
+3. A seller > 14 days overdue, or > 20% of statements overdue for two weeks → that seller's `market_enabled` off.
+4. > 10% of a week's attributed orders on an integrity hold → stop approving creators; review the holds.
+5. > 5% of a week's commissions disputed → pause new contracts for the sellers involved.
+6. One seller's attributed orders delivered < 50% after ≥ 20 orders → pause that seller (fake orders suspected).
+7. `market.order_outcome` dead letters for over an hour → fix and replay (no flag: money must settle).
+8. A creator who was never approved (and is not on the allowlist) opens a Studio, or a waitlisted person's email shows
+   anywhere outside the admin page → stop approving, check `creator_signup_open` and the sign-up flag; privacy incident for the
+   second.
+9. Approvals that do not open the Studio for two creators in a day → stop inviting creators; fall back to the allowlist
+   (`MARKET_CREATOR_SIGNUP_ALLOWLIST`, needs a restart) while it is fixed.
+
+**Release test accounts to mark `is_test`** (from these ledgers; logins in git-ignored `backend/.env` and
+`.env.site-release.local`; marked in release run 4):
+- "Launch Test 2511" (`01a20eed-48b1-…`, V4 launch runs 12–18, `PROGRESS.md`).
+- "Site Release Test 1210", run-1 seller's shop (FULL) and run-2 seller's shop (NETWORK_SIMPLE).
+- The site creator's Studio and their "Site Release Creator Shop 1210" (release run 2).
+- The waitlisted site creator's Studio, made in release run 4's approval check.
+- "V5 Pilot Test Creator" (`01a24cdd-…`), the V5 release run 2 test creator of 2026-12-07 (a plus-alias of the test shop's
+  inbox; login in git-ignored `.env.v5-creator.local`). The V5 ledger never recorded it; it is the one Studio that existed
+  before the site release.
+- Not marked: the three unconfirmed `+site1210…` sign-ups (no workspace); the platform workspace (it holds the site's
+  anonymous events, not a test account); any workspace not named here. Ids come from each test user's own `/v1/me`.
+
+## Release run 4 (pilot prep, with #108)
+Operator's WP 2026-12-10: CI green on one PR; release in the documented order with #108 so the API restarts once: pause
+auto-build → merge #108, then this PR → pg_dump → build → migrate `a68001` → API/worker → web. Checks on production: site gate
+(+ fold with 1366×600); the existing seller lands on `/dashboard` FULL; the admin Early access page shows the waitlisted test
+creator → approve → Studio opens without a restart → mark it `is_test`; the other ledger test accounts marked; flags unchanged
+(site-config byte-identical); auto-build back on. Admin API use (token from the git-ignored env) is limited to those steps.
+**Rollback (then stop and report):** api + worker to build `flat-company-860` (5ffd21a) and at once
+`alembic -x database-only=true downgrade a67001` (drops `tenants.is_test` and the four early-access columns); web
+`wrangler rollback 025b62c4-523b-4d09-a871-812bd9e23825`; Northflank CI stays paused; `main` reverted by a PR; the dump in
+`.env.backup-pre-a68001/` only if rows were damaged.
+
 ## Home v2 gate (local `next start` + mock API, 2026-12-10)
 Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
 - Flags off: gate 63/63, fold 8/8. Flags on (market public, creator sign-up OPEN, every hire mode on, YouTube verified): gate 63/63, fold 8/8.
@@ -212,6 +316,12 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - [x] (2026-12-10: rebased on main as 9006e44, merged first; `site/s0` rebased on it) PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
 
 ## Decisions made during build (brief was silent)
+- 2026-12-10 pilot: only creator waitlist rows are decided on the Early access page; a seller's request ("Request access" on Seller Home) is listed for context and opened per shop by `market_enabled` (a flag stays the operator's). Approve and Decline may be reversed; each change is audited, a repeat is a no-op.
+- 2026-12-10 pilot: the page shows the requester's email in full (the brief lists it; support has to reach the person). Everything else in the console stays masked. The token lives in the tab's memory only; the page is `no-store`, `noindex` and sends no referrer.
+- 2026-12-10 pilot: "in-app notice" = the creator start screen itself: on the next visit it says the request was approved and offers Create Studio (it reads `/me` and `/early-access`). No push or notification row, which needs a workspace the creator does not have yet.
+- 2026-12-10 pilot: an approval does not change `GET /v1/public/site-config` (`creator_signup` stays CLOSED for the public), so "flags unchanged" stays a byte-for-byte check.
+- 2026-12-10 pilot: `is_test` leaves out what feeds metrics and models (product and hire funnels, network benchmarks, leaderboards and niche boards, public counts, discovery training); it does not touch operations (admin failure queues, support cases, money jobs, ledgers), so a test account's problems still surface. Events recorded on the platform workspace (anonymous site events, a creator's sign-up before a Studio exists) cannot be told apart by workspace and stay counted.
+- 2026-12-10 pilot: the sticky FAQ title is off under reduced motion: gate (g) requires that nothing is held on screen there.
 - 2026-12-10 v2: branch `site/s2` = main 32211ae + #106's ledger commit 4ccad93, so merging #106 and then `site/s2` is conflict-free.
 - 2026-12-10 v2: no `frontend-design` skill is available in this session either; the brief's rules are the design.
 - 2026-12-10 v2: the home follows the brief's order exactly, so the Trust block, the live-counts strip and the old "Three steps" leave it; /sell and /earn keep their own FAQs and get the same parts.
@@ -255,6 +365,7 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 pilot prep built on `pilot/prep` (approvals, `is_test`, runbook, header/FAQ/hero polish); gate 63/63 + fold 10/10 (flags off and on), npm test 295/295, backend targeted 196 + 8; PR + CI, then release run 4 with #108
 - 2026-12-10 release run 3 live: #106 + #107 merged (main 5ffd21a), build flat-company-860, web 025b62c4; every check passed; CI back on
 - 2026-12-10 home v2 "Two doors" built on `site/s2`; gate 63/63 + fold 8/8 (flags off and on), npm test 291/291, Flutter analyze clean; PR + CI, then release with #106
 - 2026-12-10 release run 2 live (32211ae, a67001, web 1cfb6df6); every check passed; allowlist set/checked/removed; Northflank CI back on

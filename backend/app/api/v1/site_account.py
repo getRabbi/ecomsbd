@@ -7,8 +7,10 @@
 
 ``GET /early-access`` and ``POST /early-access``
     "Request access" to a feature that is opening in stages, and the creator
-    waitlist (``feature=creator``). One row per user and feature; asking twice is
-    harmless. Rate-limited per user.
+    waitlist (``feature=creator``, with up to five channel links). One row per
+    user and feature; asking twice is harmless (new links replace the old ones
+    while the request waits). Rate-limited per user. Each item carries support's
+    decision (pilot prep): PENDING, APPROVED or DECLINED.
 
 ``PATCH /workspace/mode``
     A seller turns the business dashboard on (``FULL``) or back off
@@ -21,6 +23,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends
@@ -37,7 +40,13 @@ from app.core.errors import (
 )
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
-from app.site.models import CREATOR_WAITLIST, EARLY_ACCESS_FEATURES, EarlyAccessRequest
+from app.site.models import (
+    CREATOR_WAITLIST,
+    EARLY_ACCESS_FEATURES,
+    MAX_CHANNEL_LINKS,
+    EarlyAccessRequest,
+    EarlyAccessStatus,
+)
 from app.tenants.models import Tenant, TenantKind, WorkspaceMode
 from app.tenants.roles import Permission
 
@@ -84,11 +93,46 @@ async def put_signup_intent(
 
 class EarlyAccessPayload(BaseModel):
     feature: str = Field(min_length=1, max_length=32)
+    #: Creator waitlist only: where the creator posts (any http(s) link).
+    channel_links: list[str] = Field(default_factory=list, max_length=MAX_CHANNEL_LINKS)
 
 
 class EarlyAccessItem(BaseModel):
     feature: str
     requested_at: datetime
+    status: str = EarlyAccessStatus.PENDING
+    channel_links: list[str] = Field(default_factory=list)
+    decided_at: datetime | None = None
+
+
+def clean_channel_links(raw: list[str]) -> list[str]:
+    """http(s) links with a host, at most 300 characters each, duplicates dropped.
+
+    Anything else is refused rather than dropped, so the creator sees the problem.
+    """
+    out: list[str] = []
+    for value in raw:
+        link = value.strip()
+        if not link:
+            continue
+        if "://" not in link:
+            link = f"https://{link}"
+        parts = urlsplit(link)
+        if parts.scheme not in ("http", "https") or not parts.hostname or "." not in parts.hostname:
+            raise ValidationError(
+                "That does not look like a link",
+                details={"field": "channel_links", "reason": "url"},
+                message_bn="এটি লিংক বলে মনে হচ্ছে না",
+            )
+        if len(link) > 300:
+            raise ValidationError(
+                "The link is too long",
+                details={"field": "channel_links", "reason": "length"},
+                message_bn="লিংকটি অনেক লম্বা",
+            )
+        if link not in out:
+            out.append(link)
+    return out
 
 
 class EarlyAccessList(BaseModel):
@@ -103,7 +147,16 @@ async def _requests(db: DbSession, user_id: uuid.UUID) -> list[EarlyAccessItem]:
             .order_by(EarlyAccessRequest.created_at)
         )
     ).all()
-    return [EarlyAccessItem(feature=row.feature, requested_at=row.created_at) for row in rows]
+    return [
+        EarlyAccessItem(
+            feature=row.feature,
+            requested_at=row.created_at,
+            status=row.status,
+            channel_links=[str(link) for link in row.channel_links or []],
+            decided_at=row.decided_at,
+        )
+        for row in rows
+    ]
 
 
 @router.get("/early-access", response_model=EarlyAccessList, summary="Features I asked for")
@@ -125,17 +178,21 @@ async def request_early_access(
     feature = payload.feature.strip().lower()
     if feature not in EARLY_ACCESS_FEATURES:
         raise ValidationError("Unknown feature")
+    links = clean_channel_links(payload.channel_links) if feature == CREATOR_WAITLIST else []
     limit = await RateLimiter().hit(
         "early_access", str(principal.user_id), limit=EARLY_ACCESS_PER_HOUR, window_seconds=3600
     )
     if not limit.allowed:
         raise RateLimitedError(retry_after_seconds=limit.retry_after_seconds)
     existing = await db.scalar(
-        sa.select(EarlyAccessRequest.id).where(
+        sa.select(EarlyAccessRequest).where(
             EarlyAccessRequest.user_id == principal.user_id,
             EarlyAccessRequest.feature == feature,
         )
     )
+    if existing is not None and links and existing.status == EarlyAccessStatus.PENDING:
+        existing.channel_links = links
+        await db.flush()
     if existing is None:
         # A seller feature is asked for from a shop; the creator waitlist from no workspace.
         seller = principal.tenant_id if principal.tenant_kind == TenantKind.SELLER else None
@@ -145,6 +202,7 @@ async def request_early_access(
                     user_id=principal.user_id,
                     tenant_id=None if feature == CREATOR_WAITLIST else seller,
                     feature=feature,
+                    channel_links=links,
                 )
             )
         events = ProductEventService(db)

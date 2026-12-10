@@ -435,6 +435,14 @@ a:hover .arrow {
   background: rgba(255, 255, 255, 0.874);
 }
 
+/* Pilot prep: over a dark section (Motion sets `data-over-dark`) a blur of the
+   dark below reads grey; the bar goes solid white at 95% instead. */
+.site .header[data-over-dark]::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(255, 255, 255, 0.95);
+}
+
 .headerRow {
   position: relative;
   display: flex;
@@ -3220,6 +3228,34 @@ main > .section:not(:first-child) {
   grid-column: 1 / span 4;
 }
 
+/* Pilot prep: the title column stays put while the answers scroll past it
+   (side by side only from 1100 px; below that the columns stack). Reduced
+   motion holds nothing on screen (gate g), so it scrolls normally there. */
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+  .faqHead {
+    position: sticky;
+    top: calc(var(--header-h) + var(--s6));
+    align-self: start;
+  }
+}
+
+.faqHead .head {
+  margin-bottom: var(--s5);
+}
+
+.faqSupport {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 16.5px;
+}
+
+.faqSupport a {
+  color: var(--brand-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .faqList {
   grid-column: 6 / span 7;
   border-top: 1px solid var(--line-strong);
@@ -3344,6 +3380,18 @@ main > .section:not(:first-child) {
 
   .door.doorHero {
     padding: 20px;
+  }
+}
+
+/* Pilot prep: under 700 px tall (1366×600 and the like) the doors' buttons fell
+   below the fold; the top padding and the headline go one step down the scale. */
+@media (min-width: 900px) and (max-height: 699.98px) {
+  .hero {
+    padding-top: var(--s4);
+  }
+
+  .hero .h1 {
+    font-size: 40px;
   }
 }
 

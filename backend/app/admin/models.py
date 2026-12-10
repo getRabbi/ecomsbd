@@ -90,6 +90,8 @@ class AdminPermission(StrEnum):
     VOICE_AUDIO_WRITE = "admin.voice_audio_write"
     #: V5 WP-M1.2: decide held marketplace listings, verify creator channels.
     MARKET_MODERATE = "admin.market_moderate"
+    #: Pilot prep: decide early-access requests, mark test workspaces.
+    PILOT_MANAGE = "admin.pilot_manage"
 
 
 _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
@@ -100,6 +102,7 @@ _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
             AdminPermission.OPS_READ,
             AdminPermission.SUPPORT_CASE_WRITE,
             AdminPermission.MARKET_MODERATE,
+            AdminPermission.PILOT_MANAGE,
         }
     ),
     PlatformAdminRole.OPS: frozenset(
@@ -114,6 +117,7 @@ _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
             AdminPermission.FEATURE_FLAG_WRITE,
             AdminPermission.VOICE_AUDIO_WRITE,
             AdminPermission.MARKET_MODERATE,
+            AdminPermission.PILOT_MANAGE,
         }
     ),
     PlatformAdminRole.SUPERADMIN: frozenset(AdminPermission),

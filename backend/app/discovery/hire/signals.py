@@ -298,15 +298,22 @@ async def brief_counts(
 
 
 async def funnel(db: AsyncSession, *, days: int = WINDOW_DAYS) -> list[dict[str, Any]]:
-    """Seen → opened → asked → hired / declined per list, for the pilot (admin)."""
+    """Seen → opened → asked → hired / declined per list, for the pilot (admin).
+
+    Briefs of test shops and test creators (``tenants.is_test``) are left out."""
     from app.discovery.models import DiscoveryItemDaily as Daily
+    from app.hire_campaigns.models import HireCampaign
+    from app.tenants.models import test_tenant_ids
 
     columns = (Daily.impressions, Daily.opens, Daily.applies, Daily.takes, Daily.hides)
+    test_briefs = sa.select(HireCampaign.id).where(HireCampaign.tenant_id.in_(test_tenant_ids()))
     rows = await db.execute(
         sa.select(Daily.entity_type, Daily.surface, *[sa.func.sum(c) for c in columns])
         .where(
             Daily.entity_type.in_((BRIEF, CREATOR)),
             Daily.day > business_date() - timedelta(days=days),
+            Daily.entity_id.not_in(test_tenant_ids()),
+            Daily.entity_id.not_in(test_briefs),
         )
         .group_by(Daily.entity_type, Daily.surface)
         .order_by(Daily.entity_type, Daily.surface)

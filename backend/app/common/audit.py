@@ -230,6 +230,10 @@ class AuditAction(StrEnum):
     ADMIN_MARKET_CHANNEL_VERIFIED = "admin.market_channel_verified"
     #: V5 WP-M5.6: support promoted, rolled back or retired a ranker head.
     ADMIN_DISCOVERY_MODEL_MOVED = "admin.discovery_model_moved"
+    #: Pilot prep: support approved or declined an early-access request.
+    ADMIN_EARLY_ACCESS_DECIDED = "admin.early_access_decided"
+    #: Pilot prep: support marked a workspace as a test account (or unmarked it).
+    ADMIN_TENANT_TEST_MARKED = "admin.tenant_test_marked"
     #: V5 WP-M5.6: support created, started or stopped a discovery experiment.
     ADMIN_DISCOVERY_EXPERIMENT_CHANGED = "admin.discovery_experiment_changed"
     #: V4 WP3.3: a shop intro made by TTS, turned on (confirmation calls start

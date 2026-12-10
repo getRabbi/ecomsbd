@@ -36,6 +36,7 @@ from app.api.v1 import (
     devices,
     discovery,
     documents,
+    early_access_admin,
     explore,
     external_risk,
     feedback,
@@ -210,6 +211,8 @@ api_router.include_router(site_account.router)
 # seller session, and excluded from the public schema.
 api_router.include_router(admin.router)
 api_router.include_router(market_admin.router)
+# Pilot prep: the early-access queue and test workspaces (X-Admin-Token).
+api_router.include_router(early_access_admin.router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)

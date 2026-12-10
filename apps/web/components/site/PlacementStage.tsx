@@ -21,7 +21,7 @@ export function PlacementStage({ locale, config }: { locale: SiteLocale; config:
   const models = pricingModels(config);
   const digits = (text: string) => (locale === 'bn' ? toBangla(text) : text);
   return (
-    <section className={`${s.section} ${s.toneDark} ${s.placeSection}`} aria-labelledby="placements-title" id="placements">
+    <section className={`${s.section} ${s.toneDark} ${s.placeSection}`} aria-labelledby="placements-title" id="placements" data-dark="">
       <Placements
         head={
           <SectionHead

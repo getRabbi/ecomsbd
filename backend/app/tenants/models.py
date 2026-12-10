@@ -18,7 +18,7 @@ from datetime import datetime
 from enum import StrEnum
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, QueryableAttribute, mapped_column, relationship
 
 from app.core.clock import utc_now
 from app.db.base import Base, PrimaryKeyMixin, SoftDeleteMixin, TenantOwned, TimestampMixin
@@ -37,6 +37,8 @@ __all__ = [
     "TenantStatus",
     "TenantUser",
     "WorkspaceMode",
+    "real_tenant",
+    "test_tenant_ids",
 ]
 
 
@@ -139,6 +141,13 @@ class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
         default=WorkspaceMode.FULL,
         server_default=WorkspaceMode.FULL.value,
     )
+    #: Pilot prep: a release or pilot test account. Set by support (audited);
+    #: the workspace works as usual, but admin metrics, funnels, network
+    #: benchmarks, leaderboards, public counts and discovery training leave it
+    #: out. Nothing is deleted.
+    is_test: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
 
     #: Stored even though V1 defaults every tenant to Asia/Dhaka (section 69).
     timezone: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="Asia/Dhaka")
@@ -173,6 +182,20 @@ class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     @property
     def onboarding_complete(self) -> bool:
         return self.onboarding_step == OnboardingStep.COMPLETE
+
+
+def test_tenant_ids() -> sa.Select[tuple[uuid.UUID]]:
+    """Workspaces marked as test accounts (:attr:`Tenant.is_test`), as a subquery."""
+    return sa.select(Tenant.id).where(Tenant.is_test.is_(True))
+
+
+def real_tenant(
+    column: sa.ColumnElement[uuid.UUID]
+    | QueryableAttribute[uuid.UUID]
+    | QueryableAttribute[uuid.UUID | None],
+) -> sa.ColumnElement[bool]:
+    """``column`` is not a test workspace (a NULL stays in: it names no workspace)."""
+    return sa.or_(column.is_(None), column.not_in(test_tenant_ids()))
 
 
 class TenantUser(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
