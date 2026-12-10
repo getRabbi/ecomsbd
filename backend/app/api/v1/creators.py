@@ -1,8 +1,7 @@
 """``POST /v1/creators`` (WP-M1.1): create a creator workspace and switch to it.
 
 Any signed-in user may call it (from a shop, or with no workspace yet), so the
-router serves every workspace kind. Behind ``market_creator_signup_enabled``; a user
-in ``MARKET_CREATOR_SIGNUP_ALLOWLIST`` may call it while the flag is off.
+router serves every workspace kind. Behind ``market_creator_signup_enabled``.
 One creator workspace per user: a second call is 409 ``MARKET_CREATOR_EXISTS``
 with the existing workspace's id, which the client switches to.
 """
@@ -12,11 +11,12 @@ from __future__ import annotations
 from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import AuthServiceDep, CurrentPrincipal, DbSession, SettingsDep
+from app.api.deps import AuthServiceDep, CurrentPrincipal, DbSession
 from app.api.v1.auth import _to_session_response
 from app.api.v1.schemas import SessionResponse, ShopSessionResponse
+from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ErrorCode, ForbiddenError
-from app.creators.service import CreatorService, creator_signup_open
+from app.creators.service import CreatorService
 
 router = APIRouter(tags=["creators"])
 
@@ -38,9 +38,8 @@ async def create_creator_workspace(
     principal: CurrentPrincipal,
     db: DbSession,
     auth: AuthServiceDep,
-    settings: SettingsDep,
 ) -> SessionResponse:
-    if not await creator_signup_open(db, settings, principal.user_id):
+    if not await FeatureFlagService(db).is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED):
         raise ForbiddenError(
             "Creator sign-up is not open yet",
             code=ErrorCode.MARKET_DISABLED,

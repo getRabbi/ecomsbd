@@ -24,9 +24,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.audit import AuditAction, record_audit
-from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import utc_now
-from app.core.config import Settings
 from app.core.context import use_context
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from app.creators.handles import (
@@ -58,7 +56,6 @@ __all__ = [
     "MIN_NICHES",
     "CreatorService",
     "OnboardingStepName",
-    "creator_signup_open",
     "owned_creator_workspace",
 ]
 
@@ -92,13 +89,6 @@ class OnboardingStepName(StrEnum):
 def _invalid(field: str, reason: str, message: str, message_bn: str) -> ValidationError:
     return ValidationError(
         message, details={"field": field, "reason": reason}, message_bn=message_bn
-    )
-
-
-async def creator_signup_open(db: AsyncSession, settings: Settings, user_id: uuid.UUID) -> bool:
-    """May this user create a creator workspace: sign-up is open, or they are listed."""
-    return user_id in settings.market_creator_signup_allowlist or (
-        await FeatureFlagService(db).is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED)
     )
 
 

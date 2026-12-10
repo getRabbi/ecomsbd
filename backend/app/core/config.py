@@ -724,12 +724,6 @@ class Settings(BaseSettings):
     #: ``DIRECT`` (the seller pays the creator; launch) or ``ESCROW`` (through a
     #: payment rail partner, flag ``market_escrow_enabled``). Locked decision M7.
     market_settlement_mode: str = "DIRECT"
-    #: User ids that may create a creator workspace (and see "Become a creator")
-    #: while ``market_creator_signup_enabled`` is off. Empty: nobody. The pilot's
-    #: way in without opening sign-up; it gives no other access.
-    market_creator_signup_allowlist: Annotated[list[uuid.UUID], NoDecode] = Field(
-        default_factory=list
-    )
     #: The marketplace fee on a commission, by the seller's plan, in basis points.
     market_fee_bps_free: int = Field(default=2000, ge=0, le=10_000)
     market_fee_bps_starter: int = Field(default=1500, ge=0, le=10_000)
@@ -974,7 +968,6 @@ class Settings(BaseSettings):
         "trusted_hosts",
         "admin_api_tokens",
         "public_base_url_aliases",
-        "market_creator_signup_allowlist",
         mode="before",
     )
     @classmethod

@@ -278,8 +278,7 @@ class MeResponse(BaseModel):
     #: ``MARKET_SELLER_TAB``: ``TAB`` puts Creators in the phone's tab bar and
     #: moves Money to the top of More; ``MORE`` keeps Money and lists Creators in More.
     market_seller_tab: str = "TAB"
-    #: WP-M1.1: ``POST /v1/creators`` is open to this user: the flag
-    #: ``market_creator_signup_enabled``, or ``MARKET_CREATOR_SIGNUP_ALLOWLIST``.
+    #: WP-M1.1: ``market_creator_signup_enabled`` (``POST /v1/creators`` is open).
     market_creator_signup: bool = False
     #: V6: ``hire_enabled`` is on for the active workspace (a shop also needs its
     #: market on). Clients show campaigns, hires and Explore only then.
