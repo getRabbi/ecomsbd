@@ -4,7 +4,7 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-WP: WP-S5 done (Seller Home, NETWORK_SIMPLE nav, Network | Business switch, guided business setup, plan upsell); WP-S7 done (first_hire); next WP-S8 (web tests, Flutter analyze, PR + CI), then stop before release. Operator approved the home 2026-12-10 with five changes and said to continue through step 3 without waiting; stop before release (step 4).
+Release (step 4) on the operator's go 2026-12-10: CI green on #94 and #103 (below); merge #94 then #103, then the release order in "Release run". Release results and post-deploy checks go in a follow-up docs PR.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -29,11 +29,11 @@ WP: WP-S5 done (Seller Home, NETWORK_SIMPLE nav, Network | Business switch, guid
 | WP-S2 | DONE | (this commit) | ruff + mypy (new modules); pytest test_site_public, test_site_directory (14), test_market_growth, test_product_events, test_market_deals | `GET /v1/public/site-config` (status map, couriers from their flags, fees from settings, plans from `plan_catalog()`, free-launch/billing, k ≥ 5 counts, 60 s cache); `GET /v1/public/market/creators`; `POST /v1/public/site-events` (text/plain beacon, no cookie, deduped per address hash/page/day, platform workspace); new event names + `SITE_FUNNEL_STEPS` |
 | WP-S3 | DONE | (this commit) | tsc --noUnusedLocals, eslint (touched files); node tests site-public, market, terms, network, market-growth; build + screenshots 390/1440 BN/EN flags off/on (no x-overflow) | `/sell`, `/earn` (site page, `?ref` rides sign-up to the Studio), `/how-it-works`, `/explore` (GET filters, niche names from categories, verified marks); first-party beacon in `SiteShell` + `data-cta` on every role button; sitemap + hreflang + per-page metadata; `public/fonts/OFL.txt`. **Deferred:** `/deals` and `/@handle` restyle (data contracts untouched; still the V5 network look) |
 | WP-S4 | DONE | (this commit) | ruff + mypy (touched); pytest test_site_account (8), test_auth_flow, test_tenant_kind, test_migrations, test_shop_switches, test_market_growth; tsc, eslint (touched); node tests signup, market, workspace-kind, shell | migration `a67001` (`users.signup_intent`, `users.last_tenant_id`, `tenants.workspace_mode` FULL for every existing row, `early_access_requests`); `PUT /v1/me/signup-intent` (+ `signup_completed`); `GET/POST /v1/early-access` (+ `early_access_requested`, `creator_waitlist_joined`); `PATCH /v1/workspace/mode` (+ `business_dashboard_enabled`, S5); `/me` gains `signup_intent`, `last_tenant_id`, per-tenant `workspace_mode`; a session opens the last workspace when the user's workspaces differ in kind (two shops still choose); web `/signup` → `/sign-in?mode=signup&as=`, role picker, role in Supabase `user_metadata`, creator start or waitlist in the first-run gate, Seller/Creator switch in the header |
-| WP-S5 | DONE | (this commit) | tsc, eslint (touched); node tests seller-home, signup, shell, workspace-kind, market, courier-reconnect, network, notification-labels, ops, referral; pytest test_site_account | `/home` Seller Home (checklist courier / first deal / first creator; deal steps early access while the market is off, with Request access; creator results from contracts, statements and hires; Business card with one Turn on → `PATCH /v1/workspace/mode` FULL → `/dashboard?setup=business` three-step guided setup); `?access=<feature>` from the site recorded on arrival; NETWORK_SIMPLE nav (Home, Orders, Couriers, Money; Creators: overview, deals, and campaigns / explore / hires with hire on; Notifications, Team, Settings); `/dashboard` → `/home` in Network mode; header Network \| Business; trimmed shop form (name + type) for a site seller; plan upsell on Free only while plans are sold, from the API's own deal fees, never during a launch offer. **Open: the Business card has no screenshots yet** (none exist in the repo; capturing them needs the local mock API, which is stopped) |
+| WP-S5 | DONE | (this commit) | tsc, eslint (touched); node tests seller-home, signup, shell, workspace-kind, market, courier-reconnect, network, notification-labels, ops, referral; pytest test_site_account | `/home` Seller Home (checklist courier / first deal / first creator; deal steps early access while the market is off, with Request access; creator results from contracts, statements and hires; Business card with one Turn on → `PATCH /v1/workspace/mode` FULL → `/dashboard?setup=business` three-step guided setup); `?access=<feature>` from the site recorded on arrival; NETWORK_SIMPLE nav (Home, Orders, Couriers, Money; Creators: overview, deals, and campaigns / explore / hires with hire on; Notifications, Team, Settings); `/dashboard` → `/home` in Network mode; header Network \| Business; trimmed shop form (name + type) for a site seller; plan upsell on Free only while plans are sold, from the API's own deal fees, never during a launch offer. Business card picture (release run, operator 2026-12-10: no screenshots, no mock API): the home page's own `DashboardPreview` under the "Preview · sample shop" label; the site's colour tokens are shared by `.site` and a new `.embed` wrapper |
 | WP-S6 | DONE | (this commit) | flutter analyze --no-pub (touched); flutter test market_shell (30), main_shell, free_launch, connections_hub, menu_sign_out, analytics_screens, auth, auth_flows (149 in all) | `TenantSummary.mode` / `AccountProfile.workspaceMode` + `offersModeSwitch` + `signupIntent`; Network mode tabs Home · Orders · Creators (market on) · Money · More; More lists couriers, payouts, team, plan, settings and help only; the Turn on card (same copy as the web) on Home and at the top of More → `PATCH /v1/workspace/mode` FULL and a fresh `/me`; "Network view" in More for a FULL shop where the switch applies; `workspaceModeProvider` so screens without a signed-in controller never touch it |
 | WP-S7 | DONE | (this commit) | ruff, mypy (touched); pytest test_hires (8) | `first_hire` for both workspaces when a hire is agreed (ACCEPTED, HIRED or JOINED on `hire.changed`), once per workspace; an offer never accepted is not counted. The brief's funnel maps to: landing_view, cta_click{role}, signup_started{role} (site beacon, S2/S4); signup_completed{role} (S4); creator_waitlist_joined (S4); business_dashboard_enabled (S5); first_deal = `first_listing`, first_take = the creator's `first_contract` (V5 M6.2, unchanged); first_hire (this WP) |
-| WP-S8 | TODO | | | web tests, Flutter analyze, PR + CI |
-| Release | TODO | | | operator's go only |
+| WP-S8 | DONE | 84047ac, d2a93c8 | web `npm test` 285/285, tsc, eslint (touched); pytest test_site_public, test_site_account, test_market_supply (53); CI below | PR #103; rebased on #94; Business card preview; site-config reads the allowlist directly (+ ALLOWLIST test) |
+| Release | IN_PROGRESS | (this commit) | see "Release run" | operator's go 2026-12-10 |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -41,11 +41,42 @@ WP: WP-S5 done (Seller Home, NETWORK_SIMPLE nav, Network | Business switch, guid
 - Fonts: EN 49 KB (Reddit Sans subsets), BN 129 KB (Noto Sans Bengali 400/700 subsets + Reddit Sans for Latin). Self-hosted, immutable cache.
 - First paint was layout-bound, not network- or JS-bound: with JS off, layout took 5.6 s at 4x CPU on BN. Fixes: (1) dropped the size-adjusted `local()` fallback faces (~3 s of layout on their own; CLS stays 0 without them); (2) `content-visibility: auto` on below-the-fold sections. BN LCP went from 6.2–8.0 s to ~2.1 s.
 
+## Release run (step 4)
+Operator's go 2026-12-10, with six decisions: (1) Business card: no screenshots; reuse the home page's dashboard preview; don't
+restart the mock API. (2) Merge #94 first, then #103; rebase #103 if needed; CI green on what is merged; CI results in this
+ledger in the release commit. (3) `npm ci` in `apps/web` and next 16.4.6 locally; the deploy installs from `package-lock.json`.
+(4) Order: pause auto-build → merge → pg_dump → build → migrate to `a67001` right after the build → API/worker → web.
+(5) Post-deploy checks on production, read-only except the test accounts; email codes from the operator in chat; no admin API,
+no service-role key. (6) Auto-build back on only after every check passes; on any failure stop, roll back (below), report.
+Flags stay as they are.
+Allowlist (asked in chat, operator chose "set, check, remove"): production had no `MARKET_CREATOR_SIGNUP_ALLOWLIST`. For the
+allowlisted-creator check, only the new `+site1210creator` test user's id is added (secret group 106 → 107), the API restarted,
+the Studio checked, then the key removed and the API restarted (back to 106; site-config CLOSED again).
+
+**CI (GitHub Actions, all six checks):**
+- #94 9006e44 (rebased on main a396ac7), run 48496606250: Backend (SQLite + PostgreSQL, 1 h 7 min), Flutter, Backend image, Secret scan, Backup restore drill, Chrome extension: all success.
+- #103 d2a93c8 (`site/s0` rebased on 9006e44 + 84047ac Business card + d2a93c8 allowlist read), run 48499615892: Backend (1 h 6 min), Flutter, Backend image, Secret scan, Backup restore drill, Chrome extension: all success.
+- Before the rebase #103 was green on 5a8a9b5 (run 48486150108).
+- This ledger commit is docs-only and `[skip ci]`: the code merged is the tree CI ran on (checked at merge).
+
+**Local checks before pushing:** #94 after the rebase (one conflict, `GET /v1/me`: kept V6 `hire_available` and the allowlist
+line): ruff; pytest test_market_supply, test_market_foundations, test_hires (71 passed). #103: pytest test_site_public,
+test_site_account, test_market_supply (53 passed); web tsc, eslint (touched), `npm test` 285/285; OpenNext build at d2a93c8 OK.
+
+**Rollback (in this order; then stop and report):**
+1. API + worker: deploy the existing build `open-jeans-7883` (a396ac7, V6) to ecomsbd-api and ecomsbd-worker, and at once run
+   `alembic -x database-only=true downgrade a66001` (drops `users.signup_intent`, `users.last_tenant_id`,
+   `tenants.workspace_mode`, `early_access_requests`). `/health/ready` needs the exact head, so the two go together.
+2. Web: `wrangler rollback 5f0d1c43-90fe-4699-8390-2340709b818d` (V6 version live before this release).
+3. Allowlist: remove `MARKET_CREATOR_SIGNUP_ALLOWLIST` if present; restart ecomsbd-api.
+4. Northflank CI stays paused; `main` is reverted by a PR (the #103 merge, then the #94 merge) before CI is resumed.
+5. Data: the pre-migration dump in `.env.backup-pre-a67001/` (git-ignored) only if rows were damaged.
+
 ## Operator actions waiting (things only Rabbi can do)
-- [ ] Checkpoint 2: approve the home page or send changes.
+- [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
-- [ ] Local `apps/web/node_modules` has Next 16.4.2 while `package-lock.json` pins 16.4.6; `next build` stops once with a "known security vulnerability" notice for 16.4.2 and then builds on retry. Re-run `npm ci` in `apps/web` (local only; CI installs from the lock file).
-- [ ] PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
+- [x] (2026-12-10 release run: `npm ci` in `apps/web` → next 16.4.6; the deploy folder installs with `npm ci` from `package-lock.json` → next 16.4.6, react 19.3.0, OpenNext 1.20.18, wrangler 4.166.0, all equal to the lock) Local `apps/web/node_modules` had Next 16.4.2 while `package-lock.json` pins 16.4.6; `next build` stops once with a "known security vulnerability" notice for 16.4.2 and then builds on retry. Re-run `npm ci` in `apps/web` (local only; CI installs from the lock file).
+- [x] (2026-12-10: rebased on main as 9006e44, merged first; `site/s0` rebased on it) PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
 
 ## Decisions made during build (brief was silent)
 - 2026-12-10 S5: the header's Network \| Business switch shows for a shop in Network mode, a shop whose creator deals are on, or a user who signed up from the site as a seller. Every shop from before the site sees no change.
@@ -72,6 +103,7 @@ WP: WP-S5 done (Seller Home, NETWORK_SIMPLE nav, Network | Business switch, guid
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 release run: #94 rebased (9006e44), `site/s0` rebased on it + Business card preview + allowlist read; CI green on both; npm ci → next 16.4.6; this commit records CI and the rollback before merging
 - 2026-12-10 S1b operator approved the home with five changes; hero, status model, /fees, spacing and courier facts done; fold check passes
 - 2026-12-10 S1 home built (EN + BN, flags off/on); visual review fixed: invisible creator CTA text (`.site a` outranked `.btnDark`), squeezed flow-card rows, frame/tab alignment, empty deal-image strip, phone hire timeline; checkpoint 2 sent
 - 2026-12-10 S0 plan written; branch `site/s0` from main a396ac7
