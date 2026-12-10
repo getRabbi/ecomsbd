@@ -774,6 +774,10 @@ class Settings(BaseSettings):
     #: REQUIRED WHEN ``market_embeddings_enabled`` (both or neither).
     cloudflare_account_id: str | None = None
     cloudflare_ai_api_token: SecretStr | None = None
+    #: STEP 4 (2026-12-11): the daily read-only Workers Free plan check
+    #: (app.site.workers_budget). A token with "Account Analytics: Read" only;
+    #: unset = the check does nothing. Secret group only.
+    cloudflare_analytics_token: SecretStr | None = None
     #: V5 WP-M4.3: the ESCROW payment rail. ``none`` until a partner is signed
     #: (``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``); ``fake`` is the local/test
     #: double and is refused outside local/test.
@@ -927,6 +931,7 @@ class Settings(BaseSettings):
         "origin_auth_secret",
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
+        "cloudflare_analytics_token",
         "ai_market_model",
         "youtube_api_key",
         "tiktok_client_key",
