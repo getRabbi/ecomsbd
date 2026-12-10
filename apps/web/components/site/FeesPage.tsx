@@ -5,9 +5,12 @@ import { getSiteConfig } from '@/lib/site-api';
 import { paidWorkLive, type SiteConfig } from '@/lib/site-config';
 import { fillCopy, siteCopy, type SiteLocale } from '@/lib/site-copy';
 
-import { FaqSection, Fees, PageHead, SectionHead, Status } from './parts';
+import { FAQ } from './FAQ';
+import { FeeTable } from './FeeTable';
+import { PageHead, SectionHead } from './parts';
 import { SiteShell } from './SiteChrome';
 import { SAMPLE } from './Specimens';
+import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
 /**
@@ -54,6 +57,7 @@ function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig 
       body: t.models.commission.body,
       example: commissionExample,
       status: config.status.commission,
+      feature: 'commission',
     },
     {
       key: 'hire',
@@ -62,6 +66,7 @@ function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig 
       body: t.models.hire.body,
       example: hireExample,
       status: paidWorkLive(config) ? ('LIVE' as const) : ('EARLY_ACCESS' as const),
+      feature: 'paid_work',
     },
     {
       key: 'plans',
@@ -70,6 +75,7 @@ function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig 
       body: t.models.plans.body,
       example: null,
       status: null,
+      feature: null,
     },
     {
       key: 'billing',
@@ -78,6 +84,7 @@ function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig 
       body: config.money.escrow_live ? t.models.billing.escrow : t.models.billing.direct,
       example: null,
       status: null,
+      feature: null,
     },
   ];
   return (
@@ -91,7 +98,7 @@ function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig 
                 <h3 className={s.h3} id={`model-${card.key}`}>
                   {card.name}
                 </h3>
-                {card.status ? <Status value={card.status} locale={locale} /> : null}
+                {card.status && card.feature ? <StatusBadge value={card.status} locale={locale} feature={card.feature} /> : null}
               </div>
               <p className={s.explainWho}>
                 <strong>{t.whoLabel}:</strong> {card.who}
@@ -131,15 +138,15 @@ export async function FeesPage({ locale }: { locale: SiteLocale }) {
   return (
     <SiteShell locale={locale} config={config} path="/fees">
       <PageHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} />
-      <Fees locale={locale} config={config} allLink={false} headingLevel={3} />
+      <FeeTable locale={locale} config={config} variant="full" />
       <Explainer locale={locale} config={config} />
-      <FaqSection
+      <FAQ
         locale={locale}
         items={feesFaq(locale, config)}
         eyebrow={t.faqEyebrow}
         title={t.faqTitle}
         id="fees-faq"
-        band
+        tone="band"
       />
     </SiteShell>
   );

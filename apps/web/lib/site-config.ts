@@ -286,6 +286,22 @@ export function pricingModels(c: SiteConfig): Record<'flat' | 'cpm' | 'cpc' | 'd
   return { flat: c.status.flat, cpm: c.status.cpm, cpc: c.status.cpc, delivered: c.status.delivered };
 }
 
+/**
+ * WP-S2: the public market (deals, storefronts, /explore) is live. The header
+ * names Deals and Explore only then.
+ */
+export function marketLive(c: SiteConfig): boolean {
+  return c.market.public && c.status.commission === 'LIVE';
+}
+
+/** Verified views, platform by platform, for the creator outcomes (WP-S2). */
+export function verifiedViews(c: SiteConfig): { platform: VerifiedPlatform; state: Availability }[] {
+  return (['youtube', 'facebook', 'instagram', 'tiktok'] as const).map((platform) => ({
+    platform,
+    state: c.status[`views_${platform}`],
+  }));
+}
+
 /** Paid creator work (any hire mode) is open. */
 export function paidWorkLive(c: SiteConfig): boolean {
   return c.status.campaign === 'LIVE' || c.status.direct === 'LIVE' || c.status.swarm === 'LIVE';
@@ -354,6 +370,17 @@ export type SitePageCode = (typeof SITE_PAGE_CODES)[keyof typeof SITE_PAGE_CODES
 
 export function sitePageCode(path: string): SitePageCode | null {
   return (SITE_PAGE_CODES as Record<string, SitePageCode>)[path] ?? null;
+}
+
+/**
+ * WP-S2: where a role button sits on the page, sent with `cta_click`
+ * (`data-cta-pos`); the API stores only these.
+ */
+export const CTA_POSITIONS = ['hero', 'mobile_row', 'split', 'final', 'header'] as const;
+export type CtaPosition = (typeof CTA_POSITIONS)[number];
+
+export function ctaPosition(value: string | null | undefined): CtaPosition | null {
+  return (CTA_POSITIONS as readonly string[]).includes(value ?? '') ? (value as CtaPosition) : null;
 }
 
 /** The sign-up links on the workspace origin; the role is preselected there and switchable. */

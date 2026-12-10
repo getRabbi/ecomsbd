@@ -6,7 +6,8 @@
 
 ``POST /public/site-events``
     The site's first-party funnel beacon: ``landing_view``, ``cta_click`` and
-    ``signup_started``, each with a role and a page code. No cookie, no visitor
+    ``signup_started``, each with a role and a page code (and, on a
+    ``cta_click``, where the button sits: WP-S2). No cookie, no visitor
     id: a visit is counted once per address per page per Dhaka day, keyed by
     an HMAC of the address (``MARKET_IP_HASH_KEY``) that is never stored. The
     body is read as text so the browser's ``sendBeacon`` needs no CORS
@@ -45,6 +46,8 @@ SITE_EVENTS: dict[str, ProductEventName] = {
 ROLES = frozenset({"seller", "creator"})
 PAGES = frozenset({"home", "sell", "earn", "fees", "how", "explore", "signup"})
 LOCALES = frozenset({"en", "bn"})
+#: WP-S2: where a role button sits on the page (``data-cta-pos`` on the site).
+POSITIONS = frozenset({"hero", "mobile_row", "split", "final", "header"})
 
 
 @router.get("/site-config", summary="What the public site may say is live")
@@ -63,7 +66,12 @@ def _parse(raw: bytes) -> dict[str, str] | None:
     if not isinstance(body, dict) or body.get("name") not in SITE_EVENTS:
         return None
     out = {"name": str(body["name"])}
-    for key, allowed in (("role", ROLES), ("page", PAGES), ("locale", LOCALES)):
+    for key, allowed in (
+        ("role", ROLES),
+        ("page", PAGES),
+        ("locale", LOCALES),
+        ("position", POSITIONS),
+    ):
         value = body.get(key)
         if isinstance(value, str) and value in allowed:
             out[key] = value
@@ -85,7 +93,14 @@ async def site_event(request: Request, db: DbSession, settings: SettingsDep) -> 
     day = business_date().isoformat()
     key = hashlib.sha256(
         "|".join(
-            (visitor, day, event["name"], event.get("role", ""), event.get("page", ""))
+            (
+                visitor,
+                day,
+                event["name"],
+                event.get("role", ""),
+                event.get("page", ""),
+                event.get("position", ""),
+            )
         ).encode()
     ).hexdigest()[:40]
     await ProductEventService(db).record(

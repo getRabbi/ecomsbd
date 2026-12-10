@@ -283,6 +283,32 @@ async def test_a_beacon_counts_once_per_address_page_and_day(client: AsyncClient
 
 
 @pytest.mark.usefixtures("site_flags", "beacon")
+async def test_a_role_button_click_keeps_where_it_sits(client: AsyncClient) -> None:
+    """WP-S2: ``cta_click`` carries hero | mobile_row | split | final | header."""
+    before = {row.id for row in await _site_rows("cta_click")}
+    headers = {
+        "content-type": "text/plain",
+        "x-forwarded-for": f"198.51.100.{uuid.uuid4().int % 250}",
+    }
+
+    def body(position: str) -> str:
+        return (
+            '{"name": "cta_click", "role": "seller", "page": "home", "locale": "en", '
+            f'"position": "{position}"}}'
+        )
+
+    for position in ("hero", "hero", "final", "sidebar"):
+        response = await client.post(
+            "/v1/public/site-events", content=body(position), headers=headers
+        )
+        assert response.status_code == 204
+    props = [row.props for row in await _site_rows("cta_click") if row.id not in before]
+    # One row per position and day; an unknown position is stored without one.
+    assert sorted(p.get("position") or "" for p in props) == ["", "final", "hero"]
+    assert all(p["role"] == "seller" and p["page"] == "home" for p in props)
+
+
+@pytest.mark.usefixtures("site_flags", "beacon")
 async def test_a_bad_beacon_is_dropped_quietly(client: AsyncClient) -> None:
     before = len(await _site_rows("signup_completed"))
     for body in (

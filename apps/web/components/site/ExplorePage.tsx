@@ -12,9 +12,10 @@ import {
 import { PLATFORM_NAMES, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 
 import { Glyph } from './glyphs';
-import { PageHead, Status } from './parts';
+import { PageHead } from './parts';
 import { SELLER_SIGNUP, SiteShell } from './SiteChrome';
 import { CreatorCard } from './Specimens';
+import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
 /**
@@ -54,15 +55,15 @@ export async function ExplorePage({
         <div className={s.wrap}>
           {page === null ? (
             <div className={s.closedPanel}>
-              <Status value="EARLY_ACCESS" locale={locale} />
+              <StatusBadge value="EARLY_ACCESS" locale={locale} feature="commission" />
               <h2 className={s.h3}>{t.closedTitle}</h2>
               <p className={s.body}>{t.closedBody}</p>
               <div className={s.pageCtas}>
-                <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller">
+                <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="final">
                   <Glyph name="store" size={20} />
                   {hero.seller.cta}
                 </a>
-                <a className={s.btnDark} href={creatorSignupHref()} data-cta="creator">
+                <a className={s.btnDark} href={creatorSignupHref()} data-cta="creator" data-cta-pos="final">
                   <Glyph name="play" size={20} />
                   {config.market.creator_signup === 'OPEN' ? hero.creator.cta : hero.creator.ctaEarly}
                 </a>

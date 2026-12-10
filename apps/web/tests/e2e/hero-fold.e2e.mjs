@@ -5,10 +5,12 @@ import { after, before, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
 /**
- * WP-S1b: the first glance on ecomsbd.com. Without scrolling, at a laptop
- * (1366×650) and a phone (390×740), in Bangla and English, a visitor sees what
- * ecomsbd is, the headline (two lines at most on the laptop, three on the
- * phone), the subline, and both role buttons.
+ * WP-S1b, extended in WP-S2 ("Two doors"): the first glance on ecomsbd.com.
+ * Without scrolling, at two laptops (1366×650, 1440×900) and two phones
+ * (390×740, 360×640), in Bangla and English, a visitor sees what ecomsbd is,
+ * the headline (two lines at most on a laptop, three on a phone), the subline,
+ * and a button for each role: the doors' own buttons on a laptop, the compact
+ * "I'm a seller / I'm a creator" row on a phone when the doors sit lower.
  *
  * A browser check, so it is not in `npm test`. Run it against a running site:
  *
@@ -28,7 +30,9 @@ const PAGES = {
 };
 const VIEWPORTS = [
   { name: 'laptop', width: 1366, height: 650, maxTitleLines: 2 },
+  { name: 'desktop', width: 1440, height: 900, maxTitleLines: 2 },
   { name: 'phone', width: 390, height: 740, maxTitleLines: 3 },
+  { name: 'small phone', width: 360, height: 640, maxTitleLines: 3 },
 ];
 
 async function loadChromium() {
@@ -52,9 +56,10 @@ after(async () => {
 for (const viewport of VIEWPORTS) {
   for (const [locale, path] of Object.entries(PAGES)) {
     test(`${locale} at ${viewport.width}×${viewport.height}: the first viewport says what, why and who`, async () => {
+      const phone = viewport.width < 900;
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
-        deviceScaleFactor: viewport.name === 'phone' ? 2 : 1,
+        deviceScaleFactor: phone ? 2 : 1,
         reducedMotion: 'reduce',
       });
       const page = await context.newPage();
@@ -68,7 +73,14 @@ for (const viewport of VIEWPORTS) {
       };
 
       for (const role of ['seller', 'creator']) {
-        assert.ok(await inView(`[data-hero-cta="${role}"]`), `the ${role} button is inside the first viewport`);
+        // Only the buttons a visitor can see count (the phone row is hidden on a laptop).
+        assert.ok(await inView(`[data-hero-cta="${role}"]:visible`), `the ${role} button is inside the first viewport`);
+      }
+      if (!phone) {
+        // On a laptop it is the door's own button, not a jump link.
+        for (const role of ['seller', 'creator']) {
+          assert.ok(await inView(`#door-${role} [data-hero-cta="${role}"]`), `the ${role} door's button is in view`);
+        }
       }
       assert.ok(await inView('#hero-title'), 'the headline is inside the first viewport');
       assert.ok(await inView('[data-hero="what"]'), 'what ecomsbd is: inside the first viewport');

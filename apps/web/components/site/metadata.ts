@@ -3,7 +3,10 @@ import type { Metadata } from 'next';
 import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 
 export const SITE_ORIGIN = 'https://ecomsbd.com';
-const OG_IMAGE = '/brand/og-image.jpg';
+/** WP-S2: the share card is the "Two doors" hero, in the page's language (1200×630, static). */
+export function ogImage(locale: SiteLocale): string {
+  return `/brand/og-${locale}.v2.jpg`;
+}
 
 /**
  * Search and share metadata for one public page in one language: canonical on
@@ -33,13 +36,13 @@ export function siteMetadata(
       description: text.description,
       locale: locale === 'bn' ? 'bn_BD' : 'en_US',
       alternateLocale: locale === 'bn' ? ['en_US'] : ['bn_BD'],
-      images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: siteCopy[locale].meta.ogAlt }],
+      images: [{ url: ogImage(locale), width: 1200, height: 630, alt: siteCopy[locale].meta.ogAlt }],
     },
     twitter: {
       card: 'summary_large_image',
       title: text.title,
       description: text.description,
-      images: [{ url: OG_IMAGE, alt: siteCopy[locale].meta.ogAlt }],
+      images: [{ url: ogImage(locale), alt: siteCopy[locale].meta.ogAlt }],
     },
   };
 }
