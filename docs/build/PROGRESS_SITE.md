@@ -4,7 +4,7 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-Release (step 4) on the operator's go 2026-12-10: CI green on #94 and #103 (below); merge #94 then #103, then the release order in "Release run". Release results and post-deploy checks go in a follow-up docs PR.
+Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`); production is on a396ac7 / `a66001`, web 5f0d1c43, Northflank CI paused. Operator chose **fix forward, then release again** (revert PR #104 closed): the fix is on `site/fix-turn-on` (7c7f8d8); after its CI, release run 2 repeats the same order and every check.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -33,7 +33,9 @@ Release (step 4) on the operator's go 2026-12-10: CI green on #94 and #103 (belo
 | WP-S6 | DONE | (this commit) | flutter analyze --no-pub (touched); flutter test market_shell (30), main_shell, free_launch, connections_hub, menu_sign_out, analytics_screens, auth, auth_flows (149 in all) | `TenantSummary.mode` / `AccountProfile.workspaceMode` + `offersModeSwitch` + `signupIntent`; Network mode tabs Home · Orders · Creators (market on) · Money · More; More lists couriers, payouts, team, plan, settings and help only; the Turn on card (same copy as the web) on Home and at the top of More → `PATCH /v1/workspace/mode` FULL and a fresh `/me`; "Network view" in More for a FULL shop where the switch applies; `workspaceModeProvider` so screens without a signed-in controller never touch it |
 | WP-S7 | DONE | (this commit) | ruff, mypy (touched); pytest test_hires (8) | `first_hire` for both workspaces when a hire is agreed (ACCEPTED, HIRED or JOINED on `hire.changed`), once per workspace; an offer never accepted is not counted. The brief's funnel maps to: landing_view, cta_click{role}, signup_started{role} (site beacon, S2/S4); signup_completed{role} (S4); creator_waitlist_joined (S4); business_dashboard_enabled (S5); first_deal = `first_listing`, first_take = the creator's `first_contract` (V5 M6.2, unchanged); first_hire (this WP) |
 | WP-S8 | DONE | 84047ac, d2a93c8 | web `npm test` 285/285, tsc, eslint (touched); pytest test_site_public, test_site_account, test_market_supply (53); CI below | PR #103; rebased on #94; Business card preview; site-config reads the allowlist directly (+ ALLOWLIST test) |
-| Release | IN_PROGRESS | (this commit) | see "Release run" | operator's go 2026-12-10 |
+| Release | ROLLED_BACK | main b7dc0e1 | see "Release run" | operator's go 2026-12-10; one post-deploy check failed |
+| Fix: Turn on | DONE | 7c7f8d8 | tsc, eslint (touched), `npm test` 287/287 (+2: `shownShop`, order in `change()`) | `ShopProvider` shows a mode the API confirmed at once until `/me` answers again (`shownShop` in `lib/me.ts`); `change()` notes it before navigating. Phone unaffected (it awaits a fresh `/me` before changing state) |
+| Release 2 | TODO | | | operator: "fix forward, then release again" (2026-12-10) |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -72,6 +74,44 @@ test_site_account, test_market_supply (53 passed); web tsc, eslint (touched), `n
 4. Northflank CI stays paused; `main` is reverted by a PR (the #103 merge, then the #94 merge) before CI is resumed.
 5. Data: the pre-migration dump in `.env.backup-pre-a67001/` (git-ignored) only if rows were damaged.
 
+**What happened (2026-12-10, UTC):**
+- 09:01:37 preflight (read only): a396ac7 / `a66001`, 63 workspaces (61 shops, 1 Studio, 1 platform), 26 flag rows, 34 MB.
+- 09:01:47 Northflank CI paused. #94 merged (b673fd2, tree = 9006e44); #103 merged (main b7dc0e1, tree = 7151e9e; differs
+  from the CI'd d2a93c8 only in this ledger).
+- 09:03:38 pg_dump → `.env.backup-pre-a67001/ecomsbd-prod-public-pre-a67001-20261210T090338Z.dump` (1,282,810 bytes, 60 s,
+  sha256 b6473b0ef11db1b9…, `pg_restore --list` 214 tables).
+- 09:05:02 build `different-flame-3980` (b7dc0e1) → SUCCESS 09:05:42 → `alembic upgrade a67001` 09:05:59 (16.9 s). CD rolled
+  api + worker. `/health/ready` 503 09:05:59–09:06:44 (~49 s: the migration finished before the new pod was ready), 200 from
+  09:06:48.
+- Web: `npm ci` build at b7dc0e1 (next 16.4.6) → version 0f9b0757-9e68-4f69-b75c-5854c3c626f6.
+- Checks that passed: `/`, `/bn`, `/fees`, `/sell`, `/earn`, `/how-it-works` 200; hero fold 1366×650 and 390×740, EN and BN
+  (4/4); site-config: every built feature EARLY_ACCESS, escrow and Facebook/Instagram/TikTok COMING_SOON, market public false,
+  creator sign-up CLOSED; 26 flag rows byte-identical to preflight; existing test shop → `/dashboard`, FULL, full navigation
+  (27 links); all 63 workspaces from before the release FULL; seller sign-up (`/signup?as=seller`, emailed code) → short shop
+  form (2 fields) → `/home`, NETWORK_SIMPLE navigation, Business card with the dashboard preview, Network | Business shown.
+- **Failed: "Turn on".** The PATCH sets FULL, but the browser ends on `/home` and the guided setup never shows. Trace:
+  PATCH `/v1/workspace/mode` 200 at +15.6 s, navigation `/dashboard?setup=business` +15.6 s, `/home` +15.7 s, `GET /v1/me` 200
+  at +18.8 s; the server then reads FULL. Cause: `useWorkspaceMode().change()` (`components/WorkspaceMode.tsx`) calls
+  `reload()` without waiting and pushes at once; `/dashboard` still sees the cached NETWORK_SIMPLE mode and replaces to
+  `/home`. The same lag shows the business navigation on `/home` for ~3 s after "Network" (GET `/v1/me` takes ~3 s from here).
+- Not run (stopped at the failure): allowlisted creator → Studio, non-allowlisted creator → waitlist, Seller | Creator
+  switch. `MARKET_CREATOR_SIGNUP_ALLOWLIST` was never set (secret group still 106 vars).
+
+**Rollback (operator rule: any failed check → stop, roll back, report):**
+- 09:19:02 build `open-jeans-7883` (a396ac7) deployed to api and worker; 09:19:12 `alembic downgrade a66001` (7.5 s).
+  `/health/ready` 503 09:19:14–09:20:04, 200 from 09:20:08 on `a66001`.
+- Web: `wrangler rollback` → 5f0d1c43-90fe-4699-8390-2340709b818d (100%).
+- After: api + worker deployedSHA a396ac7, alembic `a66001`, flag rows identical to preflight, `GET /v1/public/site-config`
+  404 (V6 has none), test shop `/v1/me` 200, site pages 200.
+- Northflank: CI paused on ecomsbd-api; deploying a build by id also set CD off on api and worker and pinned their source to
+  a396ac7 (it was `main` latest). Turning auto-build back on = source back to `main` latest, CD and CI on, after the fix.
+- Left in production: shop "Site Release Test 1210" (a plain shop again) owned by a throwaway-inbox test user (mail.tm, the
+  operator's instruction for the codes), and three unconfirmed `+site1210…` sign-ups. Logins: git-ignored
+  `.env.site-release.local`. Screenshots: `design-review/site-release/`.
+- Fix to make before the next release: wait for the `/me` reload before navigating in `change()` (or let `/dashboard` hold its
+  redirect while a mode change is in flight), plus a web test for the order. Done in 7c7f8d8 (operator: fix forward, then
+  release again; #104 closed unmerged).
+
 ## Operator actions waiting (things only Rabbi can do)
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
@@ -103,6 +143,8 @@ test_site_account, test_market_supply (53 passed); web tsc, eslint (touched), `n
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 operator: fix forward, then release again; Turn on fix 7c7f8d8 on `site/fix-turn-on`, #104 closed
+- 2026-12-10 release run: merged + deployed (b7dc0e1, a67001, web 0f9b0757); "Turn on" check failed (lands on /home); rolled back to a396ac7 / a66001 / web 5f0d1c43; revert PR opened, CI paused
 - 2026-12-10 release run: #94 rebased (9006e44), `site/s0` rebased on it + Business card preview + allowlist read; CI green on both; npm ci → next 16.4.6; this commit records CI and the rollback before merging
 - 2026-12-10 S1b operator approved the home with five changes; hero, status model, /fees, spacing and courier facts done; fold check passes
 - 2026-12-10 S1 home built (EN + BN, flags off/on); visual review fixed: invisible creator CTA text (`.site a` outranked `.btnDark`), squeezed flow-card rows, frame/tab alignment, empty deal-image strip, phone hire timeline; checkpoint 2 sent
