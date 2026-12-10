@@ -4,7 +4,7 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`); production is on a396ac7 / `a66001`, web 5f0d1c43, Northflank CI paused. Operator chose **fix forward, then release again** (revert PR #104 closed): the fix is PR #105 (`site/fix-turn-on`, 7c7f8d8), CI green (below); release run 2 is next: same order, every check.
+Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`); production is on a396ac7 / `a66001`, web 5f0d1c43, Northflank CI paused. Operator chose **fix forward, then release again** (revert PR #104 closed): the fix is PR #105 (7c7f8d8). **Release run 2 LIVE 2026-12-10 10:44 UTC**: main 32211ae, `a67001`, web 1cfb6df6; every check passed; Northflank auto-build back on. Left: `/deals` and `/@handle` restyle (deferred), operator actions below.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -35,7 +35,7 @@ Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`);
 | WP-S8 | DONE | 84047ac, d2a93c8 | web `npm test` 285/285, tsc, eslint (touched); pytest test_site_public, test_site_account, test_market_supply (53); CI below | PR #103; rebased on #94; Business card preview; site-config reads the allowlist directly (+ ALLOWLIST test) |
 | Release | ROLLED_BACK | main b7dc0e1 | see "Release run" | operator's go 2026-12-10; one post-deploy check failed |
 | Fix: Turn on | DONE | 7c7f8d8 | tsc, eslint (touched), `npm test` 287/287 (+2: `shownShop`, order in `change()`) | `ShopProvider` shows a mode the API confirmed at once until `/me` answers again (`shownShop` in `lib/me.ts`); `change()` notes it before navigating. Phone unaffected (it awaits a fresh `/me` before changing state) |
-| Release 2 | IN_PROGRESS | (this commit) | see "Release run 2" | operator: "fix forward, then release again" (2026-12-10) |
+| Release 2 | DONE | main 32211ae | every post-deploy check (see "Release run 2") | live 2026-12-10 10:44 UTC |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -126,6 +126,32 @@ then the creator, allowlist and Seller | Creator checks that run 1 never reached
 **Rollback:** as in run 1 (build `open-jeans-7883` + `alembic downgrade a66001`, `wrangler rollback 5f0d1c43…`, allowlist
 removed + API restart, CI stays paused).
 
+**Run 2 (2026-12-10, UTC):**
+- 10:40:25 preflight (read only): a396ac7 / `a66001`, 26 flag rows (= run 1 preflight), allowlist absent, CI paused.
+- #105 merged (main 32211ae, tree = 0a56801; differs from the CI'd 8174a72 only in this ledger).
+- 10:40:53 pg_dump → `.env.backup-pre-a67001/ecomsbd-prod-public-pre-a67001-20261210T104053Z.dump` (1,284,441 bytes, 79 s,
+  sha256 ddf3b536c7ac6387…, 214 tables).
+- 10:42:33 build `beneficial-hope-8386` (32211ae) → SUCCESS 10:43:38. 10:43:49 ecomsbd-api back on `main` latest (the deploy
+  body needs `id: ecomsbd-api` with `branch`; the first call without it was refused, nothing changed); new API pod running
+  10:44:36; `alembic upgrade a67001` 10:44:50 (14.2 s); 10:44:51 ecomsbd-worker back on `main` latest. `/health/ready` 503
+  10:44:51–10:45:03 (~12 s; run 1 had ~49 s), then 200 on `a67001`.
+- Web: `npm ci` folder (next 16.4.6 = lock) → version 1cfb6df6-3ba4-4eed-82d6-27dfe47825b9 (rollback 5f0d1c43).
+- Checks, all PASS: `/`, `/bn`, `/fees`, `/sell`, `/earn`, `/how-it-works` 200; hero fold 4/4 (1366×650, 390×740, EN, BN);
+  site-config: built features EARLY_ACCESS, escrow + Facebook/Instagram/TikTok COMING_SOON, market public false, creator
+  sign-up CLOSED; 26 flag rows byte-identical; all 64 workspaces from before the release FULL; existing test shop →
+  `/dashboard`, FULL, full navigation (27 links); new seller (`/signup?as=seller`, emailed code) → short form (2 fields) →
+  `/home` NETWORK_SIMPLE, Business card with the dashboard preview → **Turn on → `/dashboard?setup=business`, full
+  navigation, guided setup** → Network → `/home` → header Business → `/dashboard` → header Network → `/home`; creator and
+  non-allowlisted creator → waitlist screen (the second joined the waitlist); allowlist set (`+creator` test user only, 106 →
+  107, API restart) → `/me` `market_creator_signup` true for that user only, site-config ALLOWLIST → Studio start → Studio
+  created; that user opened a shop (`POST /v1/tenants` + onboarding COMPLETE, its own token) → Seller | Creator: Seller →
+  `/dashboard`, Creator → `/studio`; allowlist removed (107 → 106, API restart) → site-config CLOSED, the Studio stays.
+- Readiness after 10:45:05: 175 × 200, one 10 s client timeout from this machine (10:49:56), no 503 during either restart.
+- 10:58:24 Northflank CI resumed: ecomsbd-api CI and CD on, api and worker on `main` latest (32211ae).
+- Test accounts left (logins in git-ignored `.env.site-release.local`, mail.tm inboxes): run-2 seller "Site Release Test 1210"
+  (NETWORK_SIMPLE), run-1 seller's shop of the same name (FULL), creator with Studio + "Site Release Creator Shop 1210",
+  waitlisted creator, three unconfirmed `+site1210…` sign-ups. Screenshots: `design-review/site-release/` (run 1 in `run1/`).
+
 ## Operator actions waiting (things only Rabbi can do)
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
@@ -157,6 +183,7 @@ removed + API restart, CI stays paused).
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 release run 2 live (32211ae, a67001, web 1cfb6df6); every check passed; allowlist set/checked/removed; Northflank CI back on
 - 2026-12-10 #105 CI green; release run 2 starts from this commit
 - 2026-12-10 operator: fix forward, then release again; Turn on fix 7c7f8d8 on `site/fix-turn-on`, #104 closed
 - 2026-12-10 release run: merged + deployed (b7dc0e1, a67001, web 0f9b0757); "Turn on" check failed (lands on /home); rolled back to a396ac7 / a66001 / web 5f0d1c43; revert PR opened, CI paused
