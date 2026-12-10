@@ -74,10 +74,8 @@ def _state(on: bool, key: str) -> str:
 def _creator_signup(open_flag: bool, settings: Settings) -> str:
     if open_flag:
         return "OPEN"
-    # PR #94 adds MARKET_CREATOR_SIGNUP_ALLOWLIST; until it is merged the
-    # attribute is absent and sign-up is simply closed.
-    allowlist = getattr(settings, "market_creator_signup_allowlist", None)
-    return "ALLOWLIST" if allowlist else "CLOSED"
+    # MARKET_CREATOR_SIGNUP_ALLOWLIST (PR #94): listed users only.
+    return "ALLOWLIST" if settings.market_creator_signup_allowlist else "CLOSED"
 
 
 def _limit(value: object) -> int | bool:

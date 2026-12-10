@@ -96,6 +96,19 @@ async def test_nothing_on_means_early_access_or_coming_soon(client: AsyncClient,
 
 
 @pytest.mark.usefixtures("site_flags")
+async def test_an_allowlist_reads_as_allowlist_while_sign_up_is_closed(
+    client: AsyncClient, settings, monkeypatch
+) -> None:
+    import uuid
+
+    from app.core.config import get_settings
+
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "market_creator_signup_allowlist", [uuid.uuid4()])
+    assert (await _config(client))["market"]["creator_signup"] == "ALLOWLIST"
+
+
+@pytest.mark.usefixtures("site_flags")
 async def test_fees_and_plans_come_from_settings_and_the_catalogue(
     client: AsyncClient, settings, monkeypatch
 ) -> None:
