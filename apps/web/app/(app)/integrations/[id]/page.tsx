@@ -34,6 +34,7 @@ import {
 import { SYNC_PARTS, syncSnippet } from '@/lib/integrations-sync';
 import { formatPaisa } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 interface TestOrder {
   valid: boolean;
@@ -43,12 +44,12 @@ interface TestOrder {
 }
 
 export default function IntegrationDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  return (
+  const id = useShellParam(use(params).id, '/integrations');
+  return id ? (
     <Suspense>
       <IntegrationDetail key={id} id={id} />
     </Suspense>
-  );
+  ) : null;
 }
 
 type Act = (work: () => Promise<unknown>) => Promise<void>;

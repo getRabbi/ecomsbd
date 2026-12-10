@@ -11,10 +11,11 @@ import { statusTone, type Catalog, type Detail, type Estimate, type Recipient } 
 import type { StringKey } from '@/lib/i18n';
 import { formatDate, formatPaisa } from '@/lib/money';
 import { useApi } from '@/lib/useApi';
+import { useShellParam } from '@/lib/use-shell-param';
 
 export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  return <CampaignDetail key={id} id={id} />;
+  const id = useShellParam(use(params).id, '/campaigns');
+  return id ? <CampaignDetail key={id} id={id} /> : null;
 }
 
 function CampaignDetail({ id }: { id: string }) {

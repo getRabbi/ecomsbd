@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { personaOptions, workspaceMode } from '../lib/me.ts';
-import { landingFor, signupRedirect, signupRole } from '../lib/signup.ts';
+import { safeNextPath } from '../lib/nav.ts';
+import { landingFor, signupRole } from '../lib/signup.ts';
 
 /**
  * WP-S4: role-based sign-up, the first-run gate by role, and the persona
@@ -18,15 +19,28 @@ test('the role is seller or creator, nothing else', () => {
   for (const value of ['admin', '', null, undefined, 3]) assert.equal(signupRole(value), null);
 });
 
-test('/signup opens the sign-in form in sign-up mode with the role and a safe next', () => {
-  assert.equal(signupRedirect({ as: 'seller', next: '/home' }), '/sign-in?mode=signup&as=seller&next=%2Fhome');
-  assert.equal(
-    signupRedirect({ as: 'creator', next: '/studio?ref=rima' }),
-    '/sign-in?mode=signup&as=creator&next=%2Fstudio%3Fref%3Drima',
-  );
-  // Another host, or a role nobody offers, is dropped rather than passed on.
-  assert.equal(signupRedirect({ as: 'owner', next: '//evil.example' }), '/sign-in?mode=signup');
-  assert.equal(signupRedirect({ as: ['creator', 'seller'] }), '/sign-in?mode=signup&as=creator');
+/** What /sign-in reads after the `/signup` config redirect, which passes the query through. */
+function signInReads(query) {
+  const q = new URLSearchParams(`mode=signup&${query}`);
+  return { mode: q.get('mode'), as: signupRole(q.get('as')), next: safeNextPath(q.get('next')) };
+}
+
+test('/signup opens the sign-in form in sign-up mode with the role and a safe next', async () => {
+  // STEP 3: a config redirect (OpenNext routing layer), not a server-rendered page.
+  const config = await read('../next.config.ts');
+  assert.match(config, /source: '\/signup',\s+destination: '\/sign-in\?mode=signup',\s+permanent: false,/);
+  const signIn = await read('../app/sign-in/page.tsx');
+  assert.match(signIn, /signupRole\(new URLSearchParams\(window\.location\.search\)\.get\('as'\)\)/);
+  assert.match(signIn, /safeNextPath\(new URLSearchParams\(window\.location\.search\)\.get\('next'\)\)/);
+  assert.deepEqual(signInReads('as=seller&next=%2Fhome'), { mode: 'signup', as: 'seller', next: '/home' });
+  assert.deepEqual(signInReads('as=creator&next=%2Fstudio%3Fref%3Drima'), {
+    mode: 'signup',
+    as: 'creator',
+    next: '/studio?ref=rima',
+  });
+  // Another host, or a role nobody offers, is dropped rather than followed.
+  assert.deepEqual(signInReads('as=owner&next=%2F%2Fevil.example'), { mode: 'signup', as: null, next: null });
+  assert.deepEqual(signInReads('as=creator&as=seller'), { mode: 'signup', as: 'creator', next: null });
 });
 
 test('a new account lands on Seller Home or the Studio', () => {
