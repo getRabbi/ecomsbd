@@ -573,7 +573,11 @@ release, with no change in behaviour.
 
 **Release (operator's go 2026-12-11: documented order, light smoke, no burst; UTC 2026-12-10).**
 - #112 CI fully green at 5a035c8 (six jobs, run 48647905484). Northflank CI paused 22:13:08 → #112 merged 22:13:12
-  (main 466102f, tree identical to 5a035c8) → CI resumed 22:13:18. API and worker stay on 2a02399 / `a68001` (web only).
+  (main 466102f, tree identical to 5a035c8) → CI resumed 22:13:18. **Northflank still built and redeployed api and
+  worker at 466102f** (new pods 22:14:27, rolling): with only 6 s between merge and resume, GitHub's push webhook
+  most likely arrived after the resume. Runtime code is identical to 2a02399 (the only backend difference is
+  `tests/test_pilot_prep.py`), the migration stays `a68001`, `/health/ready` and `/health/live` 200. **Trap:** after
+  the merge, wait about two minutes (or until Northflank shows the new commit as skipped) before resuming CI.
 - Web built from 5a035c8 (`git archive` + the lock's node_modules: next 16.4.6, react 19.3.0, OpenNext 1.20.18,
   wrangler 4.166.0); the build lists the ten `/{prefix}/_shell` pages as prerendered, and only `/u/[handle]` and
   `/u/[handle]/media-kit` stay dynamic. `opennextjs-cloudflare upload` → version
@@ -725,7 +729,7 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
-- 2026-12-10 (UTC) STEP 3 released: #112 merged (main 466102f), web 52b99680; ten detail pages static (HIT), `/signup` config redirect; light smoke + signed-out browser pass clean; CPU p50 4.75 → 1.9 ms, warm top-10 routes 1–4 ms, p99 over 24 h due; STEP 4 PR opened (daily read-only Workers check), not merged
+- 2026-12-10 (UTC) STEP 3 released: #112 merged (main 466102f), web 52b99680; ten detail pages static (HIT), `/signup` config redirect; light smoke + signed-out browser pass clean; CPU p50 4.75 → 1.9 ms, warm top-10 routes 1–4 ms, p99 over 24 h due; api + worker rebuilt at 466102f anyway (resume 6 s after the merge), healthy; STEP 4 PR opened (daily read-only Workers check), not merged
 - 2026-12-10 (UTC) cutover: #111 merged (main 0484425), `ecomsbd-site` 3a139418 (Bangla wrap fix), ecomsbd.com → `ecomsbd-site` 21:32; gate 63/63 + fold 10/10 on ecomsbd.com, HTTP checks pass, 0 Worker invocations for page views; www still 308 from the app Worker (zone rule not in effect)
 - 2026-12-10 (UTC) static site preview on next.ecomsbd.com (`ecomsbd-site` 709e44d3): HTTP checks pass, gate 62/63 + JS check 10/10 (CORS check off: next. is not on the API list), fold 10/10, /go + order parity with Next, Worker CPU p50 1.0 ms, pages 0 invocations; three fixes found on the preview; waiting for the cutover go
 - 2026-12-11 WP Static public site built on `site/static` (static export + `ecomsbd-site` Worker); local gate 63/63 + fold 10/10 (flags off and on), shells, /go and order post checked, npm test 303/303; PR, then the preview
