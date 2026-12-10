@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * WP-S1b, extended in WP-S2 ("Two doors"): the first glance on ecomsbd.com.
- * Without scrolling, at two laptops (1366×650, 1440×900) and two phones
+ * Without scrolling, at three laptops (1366×650, 1366×600, 1440×900) and two phones
  * (390×740, 360×640), in Bangla and English, a visitor sees what ecomsbd is,
  * the headline (two lines at most on a laptop, three on a phone), the subline,
  * and a button for each role: the doors' own buttons on a laptop, the compact
@@ -30,6 +30,8 @@ const PAGES = {
 };
 const VIEWPORTS = [
   { name: 'laptop', width: 1366, height: 650, maxTitleLines: 2 },
+  // Pilot prep: a short laptop window (browser chrome, a docked taskbar).
+  { name: 'short laptop', width: 1366, height: 600, maxTitleLines: 2 },
   { name: 'desktop', width: 1440, height: 900, maxTitleLines: 2 },
   { name: 'phone', width: 390, height: 740, maxTitleLines: 3 },
   { name: 'small phone', width: 360, height: 640, maxTitleLines: 3 },

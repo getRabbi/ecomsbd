@@ -426,8 +426,13 @@ function CreatorStart() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [ref] = useState(() => (typeof window === 'undefined' ? null : rememberRef(window.location.search, window.localStorage)));
-  const waitlist = useApi<{ items: { feature: string }[] }>(me?.market_creator_signup ? null : '/early-access');
-  const joined = waitlist.data?.items.some((item) => item.feature === 'creator') ?? false;
+  const [links, setLinks] = useState('');
+  // Pilot prep: support decides waitlist requests; the decision shows here.
+  const waitlist = useApi<{ items: { feature: string; status?: string }[] }>('/early-access');
+  const request = waitlist.data?.items.find((item) => item.feature === 'creator');
+  const joined = request !== undefined;
+  const approved = request?.status === 'APPROVED';
+  const declined = request?.status === 'DECLINED';
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -447,7 +452,12 @@ function CreatorStart() {
     setBusy(true);
     setError(null);
     try {
-      await api.post('/early-access', { feature: 'creator' });
+      const channelLinks = links
+        .split(/\s+/)
+        .map((link) => link.trim())
+        .filter(Boolean)
+        .slice(0, 5);
+      await api.post('/early-access', { feature: 'creator', channel_links: channelLinks });
       waitlist.reload();
     } catch (caught) {
       setError(caught);
@@ -475,6 +485,11 @@ function CreatorStart() {
     >
       <Card>
         {error ? <ErrorState error={error} /> : null}
+        {open && approved ? (
+          <p className="card__hint" role="status" data-testid="creator-approved">
+            {t('onb.approved')}
+          </p>
+        ) : null}
         {open ? (
           <form onSubmit={(event) => void create(event)} className="form" data-testid="creator-start">
             <label className="field">
@@ -493,13 +508,28 @@ function CreatorStart() {
             </button>
           </form>
         ) : joined ? (
-          <p className="card__hint" data-testid="creator-waitlisted">
-            {t('onb.waitJoinedHint')}
+          <p className="card__hint" data-testid={declined ? 'creator-declined' : 'creator-waitlisted'}>
+            {declined ? t('onb.waitDeclined') : t('onb.waitJoinedHint')}
           </p>
         ) : (
-          <button className="btn btn--primary" type="button" disabled={busy || waitlist.loading} onClick={() => void join()} data-testid="creator-waitlist">
-            {t('onb.waitJoin')}
-          </button>
+          <div className="form">
+            <label className="field">
+              <span className="field__label">{t('onb.waitLinks')}</span>
+              <textarea
+                className="input"
+                rows={3}
+                maxLength={1600}
+                value={links}
+                placeholder="https://youtube.com/@…"
+                onChange={(event) => setLinks(event.target.value)}
+                data-testid="creator-waitlist-links"
+              />
+              <span className="field__hint">{t('onb.waitLinksHint')}</span>
+            </label>
+            <button className="btn btn--primary" type="button" disabled={busy || waitlist.loading} onClick={() => void join()} data-testid="creator-waitlist">
+              {t('onb.waitJoin')}
+            </button>
+          </div>
         )}
       </Card>
       <p className="card__hint">

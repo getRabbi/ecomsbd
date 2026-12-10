@@ -81,6 +81,21 @@ PSI_FEATURES = 10
 _LIVE = (ModelStatus.SHADOW, ModelStatus.INTERLEAVE, ModelStatus.ACTIVE)
 
 
+def _not_test() -> tuple[sa.ColumnElement[bool], ...]:
+    """Pilot prep: samples of test creators, or on test shops' listings
+    (``tenants.is_test``), never train or validate a head."""
+    from app.market.models import MarketListing
+    from app.tenants.models import test_tenant_ids
+
+    test_listings = sa.select(MarketListing.id).where(
+        MarketListing.tenant_id.in_(test_tenant_ids())
+    )
+    return (
+        DiscoverySample.viewer_tenant_id.not_in(test_tenant_ids()),
+        DiscoverySample.listing_id.not_in(test_listings),
+    )
+
+
 def _tz_day(day: date) -> tuple[datetime, datetime]:
     return business_day_bounds(day, "Asia/Dhaka")
 
@@ -119,6 +134,7 @@ async def _chunks(
                 DiscoverySample.head == head,
                 DiscoverySample.served_at >= start,
                 DiscoverySample.served_at < end,
+                *_not_test(),
             )
             if after is not None:
                 stmt = stmt.where(sa.tuple_(DiscoverySample.served_at, DiscoverySample.id) > after)
@@ -149,6 +165,7 @@ async def _readiness(head: str, start: datetime, end: datetime) -> tuple[int, in
                     DiscoverySample.label > 0,
                     DiscoverySample.served_at >= start,
                     DiscoverySample.served_at < end,
+                    *_not_test(),
                 )
             )
             or 0
@@ -161,6 +178,7 @@ async def _readiness(head: str, start: datetime, end: datetime) -> tuple[int, in
                     DiscoverySample.head == head,
                     DiscoverySample.served_at >= start,
                     DiscoverySample.served_at < end,
+                    *_not_test(),
                 )
             )
         ).one()

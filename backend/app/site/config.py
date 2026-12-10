@@ -132,12 +132,34 @@ def _fees(settings: Settings) -> dict[str, Any]:
 
 
 async def _counts(db: AsyncSession, market_public: bool) -> dict[str, int | None]:
+    """Public counts; test workspaces' deals and creators (``tenants.is_test``) are
+    left out, though their pages stay public."""
     if not market_public:
         return {"live_deals": None, "creators": None}
-    from app.market.models import MarketPublicCreator, MarketPublicListing
+    from app.creators.models import CreatorProfile
+    from app.db.tenancy import allow_cross_tenant
+    from app.market.models import MarketListing, MarketPublicCreator, MarketPublicListing
+    from app.tenants.models import test_tenant_ids
 
-    deals = await db.scalar(sa.select(sa.func.count()).select_from(MarketPublicListing))
-    creators = await db.scalar(sa.select(sa.func.count()).select_from(MarketPublicCreator))
+    # The subqueries read tenant-owned rows: without the exemption this tenant-less
+    # session would see none of them and leave every test row in.
+    with allow_cross_tenant("site counts: leave test workspaces out"):
+        test_listings = sa.select(MarketListing.id).where(
+            MarketListing.tenant_id.in_(test_tenant_ids())
+        )
+        test_profiles = sa.select(CreatorProfile.id).where(
+            CreatorProfile.tenant_id.in_(test_tenant_ids())
+        )
+        deals = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(MarketPublicListing)
+            .where(MarketPublicListing.id.not_in(test_listings))
+        )
+        creators = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(MarketPublicCreator)
+            .where(MarketPublicCreator.id.not_in(test_profiles))
+        )
 
     def k(value: int | None) -> int | None:
         return int(value) if value is not None and value >= K_ANON else None

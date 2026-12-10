@@ -29,6 +29,8 @@ const WORKSPACE_ROUTES = [
   'reset-password',
   // WP-S4: the public site's role-based sign-up link.
   'signup',
+  // Pilot prep: the admin console's pages (an X-Admin-Token, never a seller session).
+  'admin',
 ];
 
 /** V5 WP-M1.4: the ecomsbd Network pages and their edge cache policy. */
@@ -149,6 +151,15 @@ const nextConfig: NextConfig = {
         has: [{ type: 'host' as const, value: PUBLIC_HOST }],
         headers: [{ key: 'Cache-Control', value: NETWORK_CACHE_CONTROL }],
       })),
+      // Pilot prep: admin pages are never cached, indexed or referred from.
+      {
+        source: '/admin/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
       {
         source: '/ecomsbd/whatsapp-connect',
         headers: [

@@ -75,6 +75,8 @@ class TenantSummary:
     subscription_status: str
     owner_masked_phone: str | None
     order_count: int
+    #: Pilot prep: a release or pilot test account (left out of metrics).
+    is_test: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -88,6 +90,7 @@ class TenantSummary:
             "subscription_status": self.subscription_status,
             "owner_masked_phone": self.owner_masked_phone,
             "order_count": self.order_count,
+            "is_test": self.is_test,
         }
 
 
@@ -199,6 +202,7 @@ class AdminService:
             subscription_status=resolved.status,
             owner_masked_phone=owner.masked_phone if owner else None,
             order_count=int(order_count),
+            is_test=bool(tenant.is_test),
         )
 
     async def tenant_detail(self, tenant_id: uuid.UUID) -> dict[str, Any]:

@@ -58,6 +58,8 @@ class TenantSummaryResponse(BaseModel):
     #: ``*******78``. The console never lists a dialable number.
     owner_masked_phone: str | None
     order_count: int
+    #: Pilot prep: a release or pilot test account.
+    is_test: bool = False
 
 
 class FunnelStepResponse(BaseModel):

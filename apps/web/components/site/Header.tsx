@@ -22,7 +22,7 @@ export function Header({ locale, config, path }: { locale: SiteLocale; config: S
   const t = siteCopy[locale].nav;
   const items = navItems(locale, config);
   return (
-    <header className={s.header}>
+    <header className={s.header} data-site-header="">
       <div className={`${s.wrap} ${s.headerRow}`}>
         <Brand locale={locale} />
         <nav className={s.nav} aria-label={t.label}>

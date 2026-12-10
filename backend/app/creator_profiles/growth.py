@@ -42,6 +42,7 @@ from app.market.models import MarketPublicCreator
 from app.reviews.models import MarketReview
 from app.reviews.nightly import hire_ratings
 from app.reviews.trust import PUBLIC_MIN_REVIEWS
+from app.tenants.models import test_tenant_ids
 
 __all__ = [
     "BADGES",
@@ -282,6 +283,8 @@ async def niche_boards(db: AsyncSession, now: datetime | None = None) -> dict[st
                             CreatorProfile.tenant_id.in_(wanted),
                             CreatorProfile.leaderboard_opt_in.is_(True),
                             CreatorProfile.handle.is_not(None),
+                            # Pilot prep: test creators never rank.
+                            CreatorProfile.tenant_id.not_in(test_tenant_ids()),
                         )
                     )
                 ).tuples()

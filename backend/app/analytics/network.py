@@ -142,6 +142,8 @@ async def build_network_benchmarks(ctx: dict[str, Any] | None = None) -> dict[st
                     Tenant.status == "ACTIVE",
                     Tenant.kind == str(TenantKind.SELLER),
                     Tenant.deleted_at.is_(None),
+                    # Pilot prep: test workspaces never shape a benchmark.
+                    Tenant.is_test.is_(False),
                     TenantUser.role == "OWNER",
                     TenantUser.is_active.is_(True),
                     Consignment.tenant_id.in_(_single_owner_shops()),
@@ -205,6 +207,7 @@ async def _eligible(db: AsyncSession, start: datetime) -> dict[uuid.UUID, _Shop]
                 Tenant.status == "ACTIVE",
                 Tenant.kind == str(TenantKind.SELLER),
                 Tenant.deleted_at.is_(None),
+                Tenant.is_test.is_(False),
                 TenantUser.role == "OWNER",
                 TenantUser.is_active.is_(True),
                 Tenant.id.in_(_single_owner_shops()),

@@ -13,7 +13,7 @@ import s from './site.module.css';
 export function Footer({ locale, config, path }: { locale: SiteLocale; config: SiteConfig; path: string }) {
   const t = siteCopy[locale];
   return (
-    <footer className={s.footer}>
+    <footer className={s.footer} data-dark="">
       <div className={`${s.wrap} ${s.footGrid}`}>
         <div className={s.footBrand}>
           <Brand locale={locale} />

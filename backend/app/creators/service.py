@@ -48,6 +48,7 @@ from app.market.taxonomy import get_taxonomy
 from app.orders.parser.districts import DISTRICTS
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
+from app.site.models import CREATOR_WAITLIST, EarlyAccessRequest, EarlyAccessStatus
 from app.tenants.models import BusinessCategory, OnboardingStep, Tenant, TenantKind, TenantUser
 from app.tenants.roles import TenantRole
 
@@ -96,10 +97,21 @@ def _invalid(field: str, reason: str, message: str, message_bn: str) -> Validati
 
 
 async def creator_signup_open(db: AsyncSession, settings: Settings, user_id: uuid.UUID) -> bool:
-    """May this user create a creator workspace: sign-up is open, or they are listed."""
-    return user_id in settings.market_creator_signup_allowlist or (
-        await FeatureFlagService(db).is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED)
+    """May this user create a creator workspace: sign-up is open, they are listed in
+    ``MARKET_CREATOR_SIGNUP_ALLOWLIST``, or support approved their waitlist request
+    (pilot prep: read on every call, so an approval needs no restart)."""
+    if user_id in settings.market_creator_signup_allowlist:
+        return True
+    if await FeatureFlagService(db).is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED):
+        return True
+    approved = await db.scalar(
+        sa.select(EarlyAccessRequest.id).where(
+            EarlyAccessRequest.user_id == user_id,
+            EarlyAccessRequest.feature == CREATOR_WAITLIST,
+            EarlyAccessRequest.status == str(EarlyAccessStatus.APPROVED),
+        )
     )
+    return approved is not None
 
 
 async def owned_creator_workspace(db: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
