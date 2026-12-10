@@ -4,7 +4,7 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`); production is on a396ac7 / `a66001`, web 5f0d1c43, Northflank CI paused. Operator chose **fix forward, then release again** (revert PR #104 closed): the fix is on `site/fix-turn-on` (7c7f8d8); after its CI, release run 2 repeats the same order and every check.
+Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`); production is on a396ac7 / `a66001`, web 5f0d1c43, Northflank CI paused. Operator chose **fix forward, then release again** (revert PR #104 closed): the fix is PR #105 (`site/fix-turn-on`, 7c7f8d8), CI green (below); release run 2 is next: same order, every check.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -35,7 +35,7 @@ Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`);
 | WP-S8 | DONE | 84047ac, d2a93c8 | web `npm test` 285/285, tsc, eslint (touched); pytest test_site_public, test_site_account, test_market_supply (53); CI below | PR #103; rebased on #94; Business card preview; site-config reads the allowlist directly (+ ALLOWLIST test) |
 | Release | ROLLED_BACK | main b7dc0e1 | see "Release run" | operator's go 2026-12-10; one post-deploy check failed |
 | Fix: Turn on | DONE | 7c7f8d8 | tsc, eslint (touched), `npm test` 287/287 (+2: `shownShop`, order in `change()`) | `ShopProvider` shows a mode the API confirmed at once until `/me` answers again (`shownShop` in `lib/me.ts`); `change()` notes it before navigating. Phone unaffected (it awaits a fresh `/me` before changing state) |
-| Release 2 | TODO | | | operator: "fix forward, then release again" (2026-12-10) |
+| Release 2 | IN_PROGRESS | (this commit) | see "Release run 2" | operator: "fix forward, then release again" (2026-12-10) |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -112,6 +112,20 @@ test_site_account, test_market_supply (53 passed); web tsc, eslint (touched), `n
   redirect while a mode change is in flight), plus a web test for the order. Done in 7c7f8d8 (operator: fix forward, then
   release again; #104 closed unmerged).
 
+## Release run 2
+Operator 2026-12-10: "fix forward, then release again". The six decisions of run 1 stand (order, checks on production with
+test accounts only, auto-build back on only after every check passes, roll back on any failure; flags unchanged; allowlist
+"set, check, remove"). Email codes: the operator said to create the test inboxes myself (mail.tm throwaway inboxes).
+
+**CI:** #105 8174a72 (on main b7dc0e1), run 48517324767: Backend (SQLite + PostgreSQL), Flutter, Backend image, Secret scan, Backup restore drill, Chrome extension: all success. The ledger-only release commit (this one) is `[skip ci]`.
+
+**Order (Northflank CD is off and pinned to a396ac7 since the rollback):** CI stays paused → merge #105 → pg_dump (`a66001`) →
+build main → on SUCCESS point ecomsbd-api back at `main` latest (deploys the build; CD back on) → once the new API pod runs
+(unready), `alembic upgrade a67001` → ecomsbd-worker back at `main` latest → web (`npm ci` folder) → every check of run 1,
+then the creator, allowlist and Seller | Creator checks that run 1 never reached → Northflank CI resumed.
+**Rollback:** as in run 1 (build `open-jeans-7883` + `alembic downgrade a66001`, `wrangler rollback 5f0d1c43…`, allowlist
+removed + API restart, CI stays paused).
+
 ## Operator actions waiting (things only Rabbi can do)
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
@@ -143,6 +157,7 @@ test_site_account, test_market_supply (53 passed); web tsc, eslint (touched), `n
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 #105 CI green; release run 2 starts from this commit
 - 2026-12-10 operator: fix forward, then release again; Turn on fix 7c7f8d8 on `site/fix-turn-on`, #104 closed
 - 2026-12-10 release run: merged + deployed (b7dc0e1, a67001, web 0f9b0757); "Turn on" check failed (lands on /home); rolled back to a396ac7 / a66001 / web 5f0d1c43; revert PR opened, CI paused
 - 2026-12-10 release run: #94 rebased (9006e44), `site/s0` rebased on it + Business card preview + allowlist read; CI green on both; npm ci → next 16.4.6; this commit records CI and the rollback before merging
