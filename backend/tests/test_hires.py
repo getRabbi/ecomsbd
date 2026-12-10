@@ -31,6 +31,7 @@ from app.market.links import resolve_go
 from app.notifications import hire_templates
 from app.notifications.models import Notification, NotificationKind
 from app.notifications.templates import render
+from app.product_events.models import ProductEvent
 from app.realtime.topics import TABLE_TOPICS
 from app.tenants.models import Tenant
 from app.worker.jobs import HANDLERS
@@ -495,3 +496,37 @@ async def test_a_commission_only_hire_starts_its_own_v5_contract(client: AsyncCl
     contracts = (await client.get("/v1/market/contracts", headers=studio)).json()["items"]
     (ended,) = [c for c in contracts if c["id"] == started["v5_contract_id"]]
     assert ended["status"] == "ENDED"
+
+
+@pytest.mark.usefixtures("escrow_on", "product_events_on")
+async def test_an_agreed_hire_is_both_sides_first_hire(client: AsyncClient) -> None:
+    """WP-S7: ``first_hire`` counts once a hire is agreed, for the shop and the
+    creator, and replaying the events adds nothing."""
+    from tests.test_market_growth import _steps
+
+    shop = await _seller(client)
+    creator = await ready_creator(client)
+    made = await client.post(
+        "/v1/hires", json=await _offer_body(creator), headers=auth_header(shop)
+    )
+    assert made.status_code == 201, made.text
+    await _deliver(shop)
+    # An offer alone is not a hire.
+    assert "first_hire" not in await _steps(shop["tenant_id"])
+
+    accepted = await client.post(
+        f"/v1/hires/{made.json()['id']}/accept", json={}, headers=auth_header(creator)
+    )
+    assert accepted.status_code == 200, accepted.text
+    await _deliver(shop)
+    await _deliver(shop)
+    for tenant in (shop["tenant_id"], creator["tenant_id"]):
+        assert "first_hire" in await _steps(tenant), tenant
+    async with system_session("test: first_hire once") as db:
+        rows = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(ProductEvent)
+            .where(ProductEvent.name == "first_hire")
+            .where(ProductEvent.tenant_id.in_([_id(shop), _id(creator)]))
+        )
+    assert rows == 2
