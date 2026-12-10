@@ -23,7 +23,6 @@ __all__ = [
     "CREATOR_FUNNEL_STEPS",
     "FUNNEL_STEPS",
     "ONCE_PER_SHOP",
-    "SITE_FUNNEL_STEPS",
     "ProductEvent",
     "ProductEventName",
     "funnel_steps",
@@ -51,19 +50,6 @@ class ProductEventName(StrEnum):
     FIRST_SETTLEMENT = "first_settlement"
     CREATOR_CREATED = "creator_created"
     CREATOR_ONBOARDED = "creator_onboarded"
-    # WP-S7: the public site and role-based sign-up. The first three are
-    # anonymous (``POST /v1/public/site-events``) and sit in the platform
-    # workspace; ``signup_*`` and ``creator_waitlist_joined`` carry the user.
-    # The brief's ``first_deal`` and ``first_take`` are ``first_listing`` and a
-    # creator's ``first_contract``.
-    LANDING_VIEW = "landing_view"
-    CTA_CLICK = "cta_click"
-    SIGNUP_STARTED = "signup_started"
-    SIGNUP_COMPLETED = "signup_completed"
-    CREATOR_WAITLIST_JOINED = "creator_waitlist_joined"
-    EARLY_ACCESS_REQUESTED = "early_access_requested"
-    BUSINESS_DASHBOARD_ENABLED = "business_dashboard_enabled"
-    FIRST_HIRE = "first_hire"
 
 
 #: The marketplace steps both kinds reach (seller and creator alike).
@@ -72,18 +58,6 @@ _MARKET_STEPS: tuple[ProductEventName, ...] = (
     ProductEventName.FIRST_ATTRIBUTED_ORDER,
     ProductEventName.FIRST_DELIVERED_COMMISSION,
     ProductEventName.FIRST_SETTLEMENT,
-)
-
-#: WP-S7: the site and sign-up funnel, outside the per-workspace funnels.
-SITE_FUNNEL_STEPS: tuple[ProductEventName, ...] = (
-    ProductEventName.LANDING_VIEW,
-    ProductEventName.CTA_CLICK,
-    ProductEventName.SIGNUP_STARTED,
-    ProductEventName.SIGNUP_COMPLETED,
-    ProductEventName.CREATOR_WAITLIST_JOINED,
-    ProductEventName.EARLY_ACCESS_REQUESTED,
-    ProductEventName.BUSINESS_DASHBOARD_ENABLED,
-    ProductEventName.FIRST_HIRE,
 )
 
 #: Funnel order for ``GET /v1/admin/ops/funnel`` (shops): the V4 steps, then
@@ -98,7 +72,6 @@ FUNNEL_STEPS: tuple[ProductEventName, ...] = (
             ProductEventName.CREATOR_CREATED,
             ProductEventName.CREATOR_ONBOARDED,
             *_MARKET_STEPS,
-            *SITE_FUNNEL_STEPS,
         }
     ),
     ProductEventName.FIRST_LISTING,

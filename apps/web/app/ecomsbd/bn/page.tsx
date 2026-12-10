@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 
-import { siteMetadata } from '@/components/site/metadata';
-import { SiteHome } from '@/components/site/SiteHome';
+import { HomePage } from '../home';
+import { homeMetadata } from '../metadata';
 
-export const metadata: Metadata = siteMetadata('/', 'bn');
+export const metadata: Metadata = homeMetadata('bn');
 
 /** The Bangla homepage: ecomsbd.com/bn (rewritten here). */
 export default function BanglaMarketingPage() {
-  return <SiteHome locale="bn" />;
+  return <HomePage locale="bn" />;
 }

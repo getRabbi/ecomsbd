@@ -26,7 +26,7 @@ from app.auth.models import AuthSession
 from app.auth.oidc import IdTokenVerifier, build_apple_verifier, build_google_verifier
 from app.auth.otp_providers import OtpSender, build_otp_provider
 from app.auth.passwords import PasswordHasher
-from app.auth.service import AuthService, auto_tenant
+from app.auth.service import AuthService
 from app.auth.supabase import SupabaseVerifier, resolve_session, resolve_user
 from app.billing.models import DistributionChannel
 from app.billing.providers.registry import BillingProviderRegistry, build_registry, resolve_channel
@@ -235,11 +235,8 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
         session_row = await resolve_session(db, claims, user)
         auth = await get_auth_service(db, settings, await get_rate_limiter())
         memberships = await auth.list_memberships(user.id)
-        if session_row.tenant_id is None:
-            # One workspace, or a shop and a Studio: open the one used last (WP-S4).
-            opened = auto_tenant(memberships, user.last_tenant_id)
-            if opened is not None:
-                session_row.tenant_id = opened.id
+        if session_row.tenant_id is None and len(memberships) == 1:
+            session_row.tenant_id = memberships[0].id
         tenant_id = session_row.tenant_id
         membership = next((m for m in memberships if m.id == tenant_id), None)
         if tenant_id is not None and membership is None:

@@ -5,7 +5,6 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type React
 import { BrandMark, Card, ErrorState, LocaleToggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
-import { forgetRef, rememberRef } from '@/lib/market-growth';
 import { useSession } from '@/lib/session';
 import { rememberedShop, useShop, workspaceReady } from '@/lib/shop';
 import {
@@ -32,14 +31,11 @@ export function ShopForm({
   mode,
   shop,
   readOnly = false,
-  trimmed = false,
   onDone,
 }: {
   mode: Mode;
   shop: ShopDetails | null;
   readOnly?: boolean;
-  /** WP-S4: a seller from the public site gives the name and type only; pickup comes later. */
-  trimmed?: boolean;
   onDone: () => void;
 }) {
   const { t } = useSession();
@@ -145,91 +141,87 @@ export function ShopForm({
         </Field>
       </div>
 
-      {trimmed ? null : (
-        <>
-          <div className="formsection">
-            <h3 className="formsection__title">{t('onb.pickupSection')}</h3>
-            <p className="card__hint">{t('onb.pickupHint')}</p>
-          </div>
-          <div className="formgrid">
-            <Field label={t('onb.pickupContact')}>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  value={values.pickup_contact_name}
-                  maxLength={160}
-                  readOnly={readOnly}
-                  autoComplete="name"
-                  onChange={(event) => set('pickup_contact_name', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              label={t('onb.pickupPhone')}
-              hint={mode === 'create' ? undefined : t('onb.pickupPhoneKept')}
-              error={problems.includes('phone') ? t('onb.pickupPhoneInvalid') : null}
-            >
-              {(id, describedBy) => (
-                <input
-                  id={id}
-                  className="input"
-                  type="tel"
-                  inputMode="tel"
-                  value={values.pickup_phone}
-                  maxLength={24}
-                  readOnly={readOnly}
-                  placeholder="01XXXXXXXXX"
-                  aria-invalid={problems.includes('phone')}
-                  aria-describedby={describedBy}
-                  autoComplete="tel"
-                  onChange={(event) => set('pickup_phone', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={t('onb.pickupAddress')} full>
-              {(id) => (
-                <textarea
-                  id={id}
-                  className="input textarea"
-                  value={values.pickup_address}
-                  maxLength={1000}
-                  rows={2}
-                  readOnly={readOnly}
-                  autoComplete="street-address"
-                  onChange={(event) => set('pickup_address', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={t('onb.district')}>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  value={values.pickup_district}
-                  maxLength={80}
-                  readOnly={readOnly}
-                  onChange={(event) => set('pickup_district', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={t('onb.area')}>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  value={values.pickup_area}
-                  maxLength={120}
-                  readOnly={readOnly}
-                  onChange={(event) => set('pickup_area', event.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-        </>
-      )}
+      <div className="formsection">
+        <h3 className="formsection__title">{t('onb.pickupSection')}</h3>
+        <p className="card__hint">{t('onb.pickupHint')}</p>
+      </div>
+      <div className="formgrid">
+        <Field label={t('onb.pickupContact')}>
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              value={values.pickup_contact_name}
+              maxLength={160}
+              readOnly={readOnly}
+              autoComplete="name"
+              onChange={(event) => set('pickup_contact_name', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label={t('onb.pickupPhone')}
+          hint={mode === 'create' ? undefined : t('onb.pickupPhoneKept')}
+          error={problems.includes('phone') ? t('onb.pickupPhoneInvalid') : null}
+        >
+          {(id, describedBy) => (
+            <input
+              id={id}
+              className="input"
+              type="tel"
+              inputMode="tel"
+              value={values.pickup_phone}
+              maxLength={24}
+              readOnly={readOnly}
+              placeholder="01XXXXXXXXX"
+              aria-invalid={problems.includes('phone')}
+              aria-describedby={describedBy}
+              autoComplete="tel"
+              onChange={(event) => set('pickup_phone', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('onb.pickupAddress')} full>
+          {(id) => (
+            <textarea
+              id={id}
+              className="input textarea"
+              value={values.pickup_address}
+              maxLength={1000}
+              rows={2}
+              readOnly={readOnly}
+              autoComplete="street-address"
+              onChange={(event) => set('pickup_address', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('onb.district')}>
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              value={values.pickup_district}
+              maxLength={80}
+              readOnly={readOnly}
+              onChange={(event) => set('pickup_district', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('onb.area')}>
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              value={values.pickup_area}
+              maxLength={120}
+              readOnly={readOnly}
+              onChange={(event) => set('pickup_area', event.target.value)}
+            />
+          )}
+        </Field>
+      </div>
 
-      {mode === 'create' && !trimmed ? (
+      {mode === 'create' ? (
         <div className="notice">
           <div>
             <strong>{t('onb.manualTitle')}</strong>
@@ -412,105 +404,6 @@ function ShopPicker() {
   );
 }
 
-/**
- * WP-S4: someone who signed up as a creator and has no workspace yet. While
- * creator sign-up is open (or they are on the allowlist) they create their
- * Studio here; otherwise they join the waitlist. Either way they can set up a
- * shop instead.
- */
-function CreatorStart() {
-  const { t } = useSession();
-  const shop = useShop();
-  const me = shop.me;
-  const [name, setName] = useState(me?.display_name ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [ref] = useState(() => (typeof window === 'undefined' ? null : rememberRef(window.location.search, window.localStorage)));
-  const waitlist = useApi<{ items: { feature: string }[] }>(me?.market_creator_signup ? null : '/early-access');
-  const joined = waitlist.data?.items.some((item) => item.feature === 'creator') ?? false;
-
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const created = await api.post<{ tenant_id: string }>('/creators', { display_name: name, referrer_handle: ref });
-      forgetRef(window.localStorage);
-      await shop.switchShop(created.tenant_id, '/studio');
-    } catch (caught) {
-      setError(caught);
-      setBusy(false);
-    }
-  }
-
-  async function join() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post('/early-access', { feature: 'creator' });
-      waitlist.reload();
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sellerInstead() {
-    setBusy(true);
-    try {
-      await api.put('/me/signup-intent', { role: 'seller' });
-      shop.reload();
-    } catch (caught) {
-      setError(caught);
-      setBusy(false);
-    }
-  }
-
-  const open = me?.market_creator_signup ?? false;
-  return (
-    <SetupFrame
-      title={open ? t('onb.creatorTitle') : t('onb.waitTitle')}
-      subtitle={open ? t('onb.creatorSubtitle') : joined ? t('onb.waitJoined') : t('onb.waitSubtitle')}
-    >
-      <Card>
-        {error ? <ErrorState error={error} /> : null}
-        {open ? (
-          <form onSubmit={(event) => void create(event)} className="form" data-testid="creator-start">
-            <label className="field">
-              <span className="field__label">{t('onb.creatorName')}</span>
-              <input
-                className="input"
-                value={name}
-                minLength={2}
-                maxLength={80}
-                required
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <button className="btn btn--primary" type="submit" disabled={busy}>
-              {t('onb.creatorCreate')}
-            </button>
-          </form>
-        ) : joined ? (
-          <p className="card__hint" data-testid="creator-waitlisted">
-            {t('onb.waitJoinedHint')}
-          </p>
-        ) : (
-          <button className="btn btn--primary" type="button" disabled={busy || waitlist.loading} onClick={() => void join()} data-testid="creator-waitlist">
-            {t('onb.waitJoin')}
-          </button>
-        )}
-      </Card>
-      <p className="card__hint">
-        <button type="button" className="linkbtn" disabled={busy} onClick={() => void sellerInstead()}>
-          {t('onb.sellerInstead')}
-        </button>
-      </p>
-    </SetupFrame>
-  );
-}
-
 export function FullPageMessage({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <div className="authpage">
@@ -568,18 +461,10 @@ export function ShopGate({ children }: { children: ReactNode }) {
 
   if (me.tenant_id === null) {
     if (me.tenants.length === 0) {
-      if (me.signup_intent === 'CREATOR') {
-        return <CreatorStart />;
-      }
       return (
         <SetupFrame title={t('onb.title')} subtitle={t('onb.subtitle')}>
           <Card>
-            <ShopForm
-              mode="create"
-              shop={null}
-              trimmed={me.signup_intent === 'SELLER'}
-              onDone={shop.reload}
-            />
+            <ShopForm mode="create" shop={null} onDone={shop.reload} />
           </Card>
         </SetupFrame>
       );

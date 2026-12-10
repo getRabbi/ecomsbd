@@ -108,8 +108,6 @@ class TenantSummaryResponse(BaseModel):
     #: V5 ``TenantKind``: SELLER (every shop), CREATOR. Clients read it to pick
     #: the workspace shell; an older client ignores it.
     kind: str = "SELLER"
-    #: WP-S5 ``WorkspaceMode``: NETWORK_SIMPLE or FULL. Navigation only.
-    workspace_mode: str = "FULL"
 
 
 class ShopSessionResponse(BaseModel):
@@ -286,10 +284,6 @@ class MeResponse(BaseModel):
     #: V6: ``hire_enabled`` is on for the active workspace (a shop also needs its
     #: market on). Clients show campaigns, hires and Explore only then.
     hire_available: bool = False
-    #: WP-S4: the role chosen at sign-up (SELLER, CREATOR or null) and the
-    #: workspace this user last chose. Clients route a new user by the first.
-    signup_intent: str | None = None
-    last_tenant_id: uuid.UUID | None = None
 
 
 # --------------------------------------------------------------------------- #

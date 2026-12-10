@@ -18,7 +18,6 @@ billion numbers, which is trivially enumerable offline.
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -27,7 +26,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, PrimaryKeyMixin, SoftDeleteMixin, TimestampMixin
-from app.db.types import GUID, TZDateTime
+from app.db.types import TZDateTime
 
 if TYPE_CHECKING:
     from app.tenants.models import TenantUser
@@ -68,13 +67,6 @@ class User(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     locale: Mapped[str] = mapped_column(sa.String(8), nullable=False, default="bn")
 
     last_login_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
-
-    #: WP-S4: the role chosen on ``/signup?as=`` (``SELLER`` or ``CREATOR``),
-    #: kept server-side so it survives the email or OTP round trip.
-    signup_intent: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
-    #: WP-S4: the workspace this user last chose. A new session opens it when
-    #: the user's workspaces are of different kinds (a shop and a Studio).
-    last_tenant_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
 
     memberships: Mapped[list[TenantUser]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="selectin"

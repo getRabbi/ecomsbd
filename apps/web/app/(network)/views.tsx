@@ -4,8 +4,10 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { channelTab, dateLine, profileJsonLd, word, type ChannelProfile, type ChannelVideo } from '@/lib/channel';
+import { studioHref } from '@/lib/market-growth';
 import { publicGet } from '@/lib/network-api';
 import {
+  APP,
   copy,
   dealsQuery,
   fill,
@@ -562,6 +564,62 @@ export async function SellerView({ slug, locale }: { slug: string; locale: NetLo
       </section>
       <h2>{c.sellerDeals}</h2>
       {seller.deals.length ? <Grid deals={seller.deals} locale={locale} /> : <p className={styles.muted}>{c.empty}</p>}
+    </Shell>
+  );
+}
+
+// ------------------------------------------------------------------ /earn ---
+
+export function earnMetadata(locale: NetLocale): Metadata {
+  const c = copy[locale];
+  return {
+    title: `${c.earnTitle} | ${c.network}`,
+    description: c.earnSub,
+    alternates: alternates('/earn', locale),
+    robots: { index: true, follow: true },
+  };
+}
+
+export function EarnView({ locale, refCode }: { locale: NetLocale; refCode?: string | null }) {
+  const c = copy[locale];
+  return (
+    <Shell locale={locale} path="/earn">
+      <section className={styles.hero}>
+        <h1>{c.earnTitle}</h1>
+        <p className={styles.sub}>{c.earnSub}</p>
+        {/* WP-M6.3: a creator's invite link (`?ref=<handle>`) travels to the Studio. */}
+        <a className={styles.button} href={studioHref(APP, refCode)}>
+          {c.earnCta}
+        </a>{' '}
+        <Link prefetch={false} className={styles.ghost} href={localPath('/deals', locale)}>
+          {c.deals}
+        </Link>
+      </section>
+      <section className={styles.grid} style={{ marginTop: 32 }}>
+        {c.earnBenefits.map((benefit) => (
+          <div key={benefit.title} className={styles.panel}>
+            <h2>{benefit.title}</h2>
+            <p style={{ margin: 0 }}>{benefit.body}</p>
+          </div>
+        ))}
+      </section>
+      <section className={styles.panel}>
+        <h2>{c.earnHowTitle}</h2>
+        <ol className={styles.list}>
+          {c.earnHow.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ol>
+      </section>
+      <section className={styles.panel}>
+        <h2>{c.earnFaqTitle}</h2>
+        {c.earnFaq.map((item) => (
+          <details key={item.q}>
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))}
+      </section>
     </Shell>
   );
 }

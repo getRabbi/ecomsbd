@@ -3,7 +3,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { MARKET_PUBLIC_ROUTES, marketBn, marketEn, STUDIO_SECTIONS, studioSection } from '../lib/market.ts';
-import { SITE_PUBLIC_ROUTES } from '../lib/site-config.ts';
 import { CREATORS_ITEM, homeHref, NAV, navFor, STUDIO_NAV, visibleNav } from '../lib/nav.ts';
 
 /**
@@ -28,23 +27,14 @@ const workspaceRoutes = [
 
 const hrefs = (groups) => groups.flatMap((group) => group.items.map((item) => item.href));
 
-test('no public network or site route is a workspace route', () => {
-  for (const name of [...MARKET_PUBLIC_ROUTES, ...SITE_PUBLIC_ROUTES]) {
+test('no public network route is a workspace route', () => {
+  for (const name of MARKET_PUBLIC_ROUTES) {
     assert.ok(!workspaceRoutes.includes(name), `${name} would redirect to app.ecomsbd.com`);
   }
   // And the redirect list is still built from the (app) folders this test reads.
   const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
   assert.match(config, /readdirSync\(join\(process\.cwd\(\), 'app', '\(app\)'\)/);
   assert.match(config, /'sign-in',\s*'reset-password'/);
-});
-
-test('every public site route has a page in English and Bangla', () => {
-  for (const name of SITE_PUBLIC_ROUTES) {
-    for (const prefix of ['', 'bn/']) {
-      const page = new URL(`../app/(site)/${prefix}${name}/page.tsx`, import.meta.url);
-      assert.doesNotThrow(() => readFileSync(page), `${prefix}${name} has a page`);
-    }
-  }
 });
 
 test('the seller section and the Studio are workspace routes', () => {

@@ -406,10 +406,6 @@ class AuthRepository implements SessionProvider {
   Future<Map<String, dynamic>> updateShop(Map<String, dynamic> payload) =>
       api.patch('/tenant', body: payload);
   Future<Map<String, dynamic>> fetchShop() => api.get('/tenant');
-
-  /// WP-S5: Network or Business navigation for the active shop.
-  Future<Map<String, dynamic>> setWorkspaceMode(String mode) =>
-      api.patch('/workspace/mode', body: <String, dynamic>{'mode': mode});
   Future<List<CourierProvider>> fetchProviders() async => [
     for (final row in await api.getList('/couriers/providers'))
       CourierProvider.fromJson(row as Map<String, dynamic>),

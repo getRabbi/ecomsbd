@@ -34,7 +34,6 @@ from app.product_events.models import (
     CREATOR_FUNNEL_STEPS,
     FUNNEL_STEPS,
     ONCE_PER_SHOP,
-    SITE_FUNNEL_STEPS,
     ProductEvent,
     ProductEventName,
 )
@@ -133,11 +132,7 @@ def test_the_funnels_by_kind() -> None:
         ProductEventName.CREATOR_ONBOARDED,
         *market,
     ]
-    # WP-S7: the site and sign-up steps are their own funnel.
-    assert set(CREATOR_FUNNEL_STEPS) | set(FUNNEL_STEPS) | set(SITE_FUNNEL_STEPS) == set(
-        ProductEventName
-    )
-    assert not set(SITE_FUNNEL_STEPS) & (set(CREATOR_FUNNEL_STEPS) | set(FUNNEL_STEPS))
+    assert set(CREATOR_FUNNEL_STEPS) | set(FUNNEL_STEPS) == set(ProductEventName)
     assert set(CREATOR_FUNNEL_STEPS) <= ONCE_PER_SHOP
     assert ProductEventName.FIRST_LISTING in ONCE_PER_SHOP
     for name in ProductEventName:

@@ -45,7 +45,6 @@ import app.public_api.models
 import app.referrals.models
 import app.reviews.models
 import app.risk_providers.models
-import app.site.models
 import app.sms_providers.models
 import app.social.models
 import app.voice.models  # noqa: F401

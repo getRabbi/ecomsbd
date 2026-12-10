@@ -85,7 +85,6 @@ async def get_me(
                 role=m.role,
                 onboarding_complete=m.onboarding_complete,
                 kind=m.kind,
-                workspace_mode=m.workspace_mode,
             )
             for m in memberships
         ],
@@ -98,8 +97,6 @@ async def get_me(
         hire_available=(market or principal.tenant_kind == "CREATOR")
         and principal.tenant_id is not None
         and await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id),
-        signup_intent=principal.user.signup_intent,
-        last_tenant_id=principal.user.last_tenant_id,
     )
 
 

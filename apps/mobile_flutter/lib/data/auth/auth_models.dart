@@ -9,21 +9,6 @@ enum WorkspaceKind {
       value == 'CREATOR' ? WorkspaceKind.creator : WorkspaceKind.seller;
 }
 
-/// WP-S5: which navigation a shop shows. `networkSimple` is the creator
-/// network alone (a seller who started from the public site); `full` is the
-/// whole business dashboard. An older API sends none: that is `full`.
-enum WorkspaceMode {
-  networkSimple,
-  full;
-
-  static WorkspaceMode fromJson(Object? value) => value == 'NETWORK_SIMPLE'
-      ? WorkspaceMode.networkSimple
-      : WorkspaceMode.full;
-
-  String get wire =>
-      this == WorkspaceMode.networkSimple ? 'NETWORK_SIMPLE' : 'FULL';
-}
-
 /// A shop the signed-in user belongs to.
 @immutable
 class TenantSummary {
@@ -33,7 +18,6 @@ class TenantSummary {
     required this.role,
     required this.onboardingComplete,
     this.kind = WorkspaceKind.seller,
-    this.mode = WorkspaceMode.full,
   });
 
   factory TenantSummary.fromJson(Map<String, dynamic> json) => TenantSummary(
@@ -42,11 +26,7 @@ class TenantSummary {
     role: json['role'] as String,
     onboardingComplete: json['onboarding_complete'] as bool? ?? false,
     kind: WorkspaceKind.fromJson(json['kind']),
-    mode: WorkspaceMode.fromJson(json['workspace_mode']),
   );
-
-  /// WP-S5: the shop's navigation; a creator workspace has its own.
-  final WorkspaceMode mode;
 
   final String id;
   final String name;
@@ -159,7 +139,6 @@ class AccountProfile {
     this.marketSellerTab = 'TAB',
     this.marketCreatorSignup = false,
     this.hireAvailable = false,
-    this.signupIntent,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
@@ -183,32 +162,7 @@ class AccountProfile {
     marketSellerTab: json['market_seller_tab'] as String? ?? 'TAB',
     marketCreatorSignup: json['market_creator_signup'] as bool? ?? false,
     hireAvailable: json['hire_available'] as bool? ?? false,
-    signupIntent: json['signup_intent'] as String?,
   );
-
-  /// WP-S4: the role picked at sign-up (`SELLER` or `CREATOR`), if any.
-  final String? signupIntent;
-
-  /// WP-S5: the active workspace's navigation. A creator workspace, or none
-  /// selected, is `full` (the mode applies to shops only).
-  WorkspaceMode get workspaceMode {
-    final tenant = activeTenant;
-    if (tenant == null || tenant.kind != WorkspaceKind.seller) {
-      return WorkspaceMode.full;
-    }
-    return tenant.mode;
-  }
-
-  /// WP-S5: whether Network / Business is offered: a shop in Network mode, a
-  /// shop whose creator deals are on, or a seller who came from the public
-  /// site. Shops from before the site see no change.
-  bool get offersModeSwitch {
-    final tenant = activeTenant;
-    if (tenant == null || tenant.kind != WorkspaceKind.seller) return false;
-    return tenant.mode == WorkspaceMode.networkSimple ||
-        marketAvailable ||
-        signupIntent == 'SELLER';
-  }
 
   final String userId;
   final String? displayName;

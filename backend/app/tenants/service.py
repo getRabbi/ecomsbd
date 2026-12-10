@@ -25,13 +25,7 @@ from app.entitlements.catalog import PlanCode
 from app.entitlements.models import Subscription, SubscriptionSource, SubscriptionStatus
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
-from app.tenants.models import (
-    BusinessCategory,
-    OnboardingStep,
-    Tenant,
-    TenantUser,
-    WorkspaceMode,
-)
+from app.tenants.models import BusinessCategory, OnboardingStep, Tenant, TenantUser
 from app.tenants.roles import TenantRole
 
 __all__ = ["TenantService"]
@@ -78,17 +72,9 @@ class TenantService:
                 f"A user cannot own more than {MAX_SHOPS_PER_USER} shops",
             )
 
-        # WP-S5: a seller who signed up from the public site starts on the
-        # creator network alone; the business dashboard is one "Turn on" away.
-        from app.users.models import User
-
-        owner = await self._db.get(User, owner_user_id)
-        simple = existing_count == 0 and owner is not None and owner.signup_intent == "SELLER"
-
         phone = try_normalize_bd_phone(pickup_phone)
         tenant = Tenant(
             name=name.strip(),
-            workspace_mode=WorkspaceMode.NETWORK_SIMPLE if simple else WorkspaceMode.FULL,
             business_category=business_category,
             pickup_contact_name=pickup_contact_name,
             pickup_phone_enc=(

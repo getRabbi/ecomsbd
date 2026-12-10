@@ -41,14 +41,6 @@ final shopNameProvider = Provider<String?>((ref) {
   return null;
 });
 
-/// WP-S5: the active shop's navigation mode (Network or Business). A
-/// provider of its own, so a screen can show the Turn on card without
-/// watching the whole auth state.
-final workspaceModeProvider = Provider<WorkspaceMode>((ref) {
-  return ref.watch(authControllerProvider).profile?.workspaceMode ??
-      WorkspaceMode.full;
-});
-
 final outboxWriterProvider = Provider<OutboxWriter>((ref) {
   return OutboxWriter(
     db: ref.watch(databaseProvider),

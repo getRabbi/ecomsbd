@@ -11,14 +11,10 @@ import '../../design/components/navigation.dart';
 /// * `MARKET_SELLER_TAB=MORE`: the shop keeps its five; Creators is at the top
 ///   of More instead.
 /// * A creator workspace: Feed · Deals · Earnings · Inbox · Profile.
-/// * WP-S5, a shop in Network mode: Home · Orders · Creators · Money · More
-///   (Creators only while the shop's market is on); More lists the network's
-///   tools alone.
 List<ShellTab> shellTabs({
   required WorkspaceKind kind,
   required bool marketAvailable,
   required String sellerTab,
-  WorkspaceMode mode = WorkspaceMode.full,
 }) {
   if (kind == WorkspaceKind.creator) {
     return const <ShellTab>[
@@ -27,15 +23,6 @@ List<ShellTab> shellTabs({
       MarketDestination.earnings,
       MarketDestination.inbox,
       MarketDestination.profile,
-    ];
-  }
-  if (mode == WorkspaceMode.networkSimple) {
-    return <ShellTab>[
-      MainDestination.home,
-      MainDestination.orders,
-      if (marketAvailable) MarketDestination.creators,
-      MainDestination.money,
-      MainDestination.more,
     ];
   }
   if (!marketAvailable || !_creatorsTakeATab(sellerTab)) {
@@ -58,11 +45,8 @@ List<MorePin> morePins({
   required WorkspaceKind kind,
   required bool marketAvailable,
   required String sellerTab,
-  WorkspaceMode mode = WorkspaceMode.full,
 }) {
-  if (kind == WorkspaceKind.creator ||
-      !marketAvailable ||
-      mode == WorkspaceMode.networkSimple) {
+  if (kind == WorkspaceKind.creator || !marketAvailable) {
     return const <MorePin>[];
   }
   return _creatorsTakeATab(sellerTab)
@@ -75,31 +59,12 @@ List<ShellTab> shellTabsFor(AccountProfile? profile) => shellTabs(
   kind: profile?.activeTenant?.kind ?? WorkspaceKind.seller,
   marketAvailable: profile?.marketAvailable ?? false,
   sellerTab: profile?.marketSellerTab ?? 'TAB',
-  mode: profile?.workspaceMode ?? WorkspaceMode.full,
 );
 
 List<MorePin> morePinsFor(AccountProfile? profile) => morePins(
   kind: profile?.activeTenant?.kind ?? WorkspaceKind.seller,
   marketAvailable: profile?.marketAvailable ?? false,
   sellerTab: profile?.marketSellerTab ?? 'TAB',
-  mode: profile?.workspaceMode ?? WorkspaceMode.full,
 );
-
-/// WP-S5: the More tools a shop in Network mode lists, by title key: the
-/// network's own (couriers, team, plan, settings, help). Every other tool
-/// stays one "Turn on" away; the mode changes navigation only.
-const Set<String> networkMoreTools = <String>{
-  'more.compare',
-  'menu.courierAccounts',
-  'menu.payouts',
-  'menu.team',
-  'menu.subscription',
-  'menu.settings',
-  'menu.support',
-};
-
-/// Whether More lists the tool titled [titleKey] in [mode].
-bool moreToolShown(String titleKey, WorkspaceMode mode) =>
-    mode == WorkspaceMode.full || networkMoreTools.contains(titleKey);
 
 bool _creatorsTakeATab(String sellerTab) => sellerTab.toUpperCase() != 'MORE';

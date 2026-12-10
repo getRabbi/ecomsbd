@@ -32,35 +32,6 @@ async def on_bid_changed(session: AsyncSession, event: OutboxEvent) -> None:
 async def on_hire_changed(session: AsyncSession, event: OutboxEvent) -> None:
     await notify.on_hire_changed(session, event)
     await signals.on_hire(session, event)
-    await _first_hire(session, event)
-
-
-#: The moves where both sides have agreed a hire: an offer accepted, a bid hired,
-#: a swarm slot joined.
-HIRE_AGREED = frozenset({"ACCEPTED", "HIRED", "JOINED"})
-
-
-async def _first_hire(session: AsyncSession, event: OutboxEvent) -> None:
-    """WP-S7: both sides' ``first_hire`` funnel step, once a hire is agreed (an offer
-    that is never accepted is not a hire). Once per workspace."""
-    import uuid
-
-    from app.hires.models import Hire
-    from app.market.funnel import record_steps
-    from app.product_events.models import ProductEventName
-
-    payload = event.payload or {}
-    if payload.get("event") not in HIRE_AGREED:
-        return
-    try:
-        hire_id = uuid.UUID(str(payload.get("hire_id")))
-    except ValueError:
-        return
-    hire = await session.get(Hire, hire_id)
-    if hire is not None:
-        await record_steps(
-            session, ProductEventName.FIRST_HIRE, hire.seller_tenant_id, hire.creator_tenant_id
-        )
 
 
 async def hires_sla(ctx: dict[str, Any] | None = None) -> dict[str, int]:

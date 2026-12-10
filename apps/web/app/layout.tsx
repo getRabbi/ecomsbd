@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
+import { SessionProvider } from '@/lib/session';
+
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -17,15 +19,11 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-/**
- * WP-S1: the Supabase session lives only where it is used (the workspace, sign-in,
- * reset-password and the index redirect), so the public site ships no auth code.
- */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        {children}
+        <SessionProvider>{children}</SessionProvider>
       </body>
     </html>
   );
