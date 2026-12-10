@@ -15,7 +15,7 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
-import { workspaceKind } from '@/lib/me';
+import { personaOptions, workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, sectionOf, visibleNav } from '@/lib/nav';
 import { useUnreadCount } from '@/lib/notifications';
 import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
@@ -250,6 +250,38 @@ function ShopSwitcher() {
   );
 }
 
+/** WP-S4: Seller | Creator, for someone with a shop and a Studio. */
+function PersonaSwitch() {
+  const { t } = useSession();
+  const { me, current, switchShop } = useShop();
+  const [busy, setBusy] = useState(false);
+  const options = personaOptions(me);
+  if (!options) {
+    return null;
+  }
+  const active = workspaceKind(current ?? undefined);
+  return (
+    <div className="persona" role="group" aria-label={t('persona.label')} data-testid="persona-switch">
+      {options.map((option) => (
+        <button
+          key={option.kind}
+          type="button"
+          className="persona__btn"
+          aria-pressed={active === option.kind}
+          disabled={busy}
+          onClick={() => {
+            if (active === option.kind) return;
+            setBusy(true);
+            switchShop(option.tenantId, homeHref(option.kind)).finally(() => setBusy(false));
+          }}
+        >
+          {t(option.kind === 'CREATOR' ? 'persona.creator' : 'persona.seller')}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function AccountMenu() {
   const { t, locale, session, signOut } = useSession();
   const { me, current } = useShop();
@@ -376,6 +408,7 @@ function Topbar({
         </button>
       ) : null}
       <ShopSwitcher />
+      <PersonaSwitch />
       <button
         type="button"
         className="searchtrigger"

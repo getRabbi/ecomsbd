@@ -13,8 +13,11 @@ import {
   normalizeCode,
   RESEND_COOLDOWN_SECONDS,
 } from '@/lib/email-code';
+import { api } from '@/lib/api';
+import { config } from '@/lib/config';
 import { safeNextPath } from '@/lib/nav';
 import { useSession } from '@/lib/session';
+import { landingFor, SIGNUP_ROLE_KEY, signupRole, type SignupRole } from '@/lib/signup';
 import { getSupabase } from '@/lib/supabase';
 
 // The address only changes here by leaving the page, so there is nothing to
@@ -34,6 +37,50 @@ function returnedWithOAuthError(): boolean {
 
 function arrivedExpired(): boolean {
   return new URLSearchParams(window.location.search).get('expired') === '1';
+}
+
+// WP-S4: `/signup?as=…` opens this form in sign-up mode with the role picked.
+function arrivedForSignup(): boolean {
+  return new URLSearchParams(window.location.search).get('mode') === 'signup';
+}
+
+function queryRole(): SignupRole | null {
+  return signupRole(new URLSearchParams(window.location.search).get('as'));
+}
+
+/** The role picked in this tab: the query string, else what was stashed before OAuth. */
+function readRole(): SignupRole | null {
+  try {
+    return queryRole() ?? signupRole(window.sessionStorage.getItem(SIGNUP_ROLE_KEY));
+  } catch {
+    return queryRole();
+  }
+}
+
+function stashRole(role: SignupRole | null): void {
+  try {
+    if (role) {
+      window.sessionStorage.setItem(SIGNUP_ROLE_KEY, role);
+    } else {
+      window.sessionStorage.removeItem(SIGNUP_ROLE_KEY);
+    }
+  } catch {
+    // Supabase `user_metadata` still carries the role.
+  }
+}
+
+function clearRole(): void {
+  stashRole(null);
+}
+
+/** The site funnel's `signup_started` (first-party, no cookie; failures are silent). */
+function beaconSignupStarted(role: SignupRole, locale: string): void {
+  try {
+    const body = JSON.stringify({ name: 'signup_started', role, page: 'signup', locale });
+    navigator.sendBeacon?.(`${config.apiBaseUrl}/public/site-events`, new Blob([body], { type: 'text/plain' }));
+  } catch {
+    // Counting is never worth an error.
+  }
 }
 
 //: Where to go after an OAuth round trip. The redirect URL handed to Supabase
@@ -105,7 +152,12 @@ export default function SignInPage() {
   const router = useRouter();
   const { session, loading, t, locale } = useSession();
 
-  const [mode, setMode] = useState<Mode>('signIn');
+  const wantsSignup = useSyncExternalStore(subscribeToNothing, arrivedForSignup, () => false);
+  const [chosenMode, setMode] = useState<Mode | null>(null);
+  const mode: Mode = chosenMode ?? (wantsSignup ? 'signUp' : 'signIn');
+  const linkedRole = useSyncExternalStore(subscribeToNothing, queryRole, () => null);
+  const [pickedRole, setRole] = useState<SignupRole | null>(null);
+  const role = pickedRole ?? linkedRole;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
@@ -122,11 +174,32 @@ export default function SignInPage() {
   const bn = locale === 'bn';
 
   useEffect(() => {
-    if (!loading && session) {
-      const next = readNext();
-      clearNext();
-      router.replace(next ?? '/dashboard');
+    if (loading || !session) {
+      return;
     }
+    const next = readNext();
+    // The role picked in this tab decides the landing; a confirmation opened in
+    // another browser still has it in Supabase `user_metadata`.
+    const picked = readRole();
+    const intent = picked ?? signupRole(session.user?.user_metadata?.signup_intent);
+    clearNext();
+    clearRole();
+    let cancelled = false;
+    void (async () => {
+      if (intent) {
+        try {
+          await api.put('/me/signup-intent', { role: intent });
+        } catch {
+          // Without it the workspace offers the shop form, as before.
+        }
+      }
+      if (!cancelled) {
+        router.replace(next ?? (picked ? landingFor(picked) : '/dashboard'));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [loading, session, router]);
 
   useEffect(() => {
@@ -180,10 +253,18 @@ export default function SignInPage() {
     setError(null);
     setInfo(null);
 
+    stashRole(role);
+    if (role) {
+      beaconSignupStarted(role, locale);
+    }
     const { data, error: signUpError } = await getSupabase().auth.signUp({
       email: email.trim(),
       password,
-      options: { emailRedirectTo: `${window.location.origin}/sign-in` },
+      options: {
+        emailRedirectTo: `${window.location.origin}/sign-in`,
+        // WP-S4: kept with the account, so the role survives the email round trip.
+        ...(role ? { data: { signup_intent: role } } : {}),
+      },
     });
 
     if (signUpError) {
@@ -280,6 +361,12 @@ export default function SignInPage() {
     setBusy(provider);
     setError(null);
     stashNext();
+    if (mode === 'signUp') {
+      stashRole(role);
+      if (role) {
+        beaconSignupStarted(role, locale);
+      }
+    }
 
     // PKCE: the browser client keeps the code verifier, the provider and
     // Supabase send the browser back here with `?code=`, and the client
@@ -440,6 +527,29 @@ export default function SignInPage() {
 
               <h1 className="auth__title">{mode === 'signIn' ? t('auth.title') : t('auth.signUpTab')}</h1>
               <p className="auth__subtitle">{mode === 'signIn' ? t('auth.subtitle') : t('auth.signUpHint')}</p>
+
+              {mode === 'signUp' ? (
+                <fieldset className="roles" data-testid="signup-role">
+                  <legend className="field__label">{t('auth.roleLabel')}</legend>
+                  {(['seller', 'creator'] as const).map((value) => (
+                    <label key={value} className="roles__option">
+                      <input
+                        type="radio"
+                        name="signup-role"
+                        value={value}
+                        checked={role === value}
+                        onChange={() => setRole(value)}
+                      />
+                      <span>
+                        <strong>{t(value === 'seller' ? 'auth.roleSeller' : 'auth.roleCreator')}</strong>
+                        <span className="field__hint">
+                          {t(value === 'seller' ? 'auth.roleSellerHint' : 'auth.roleCreatorHint')}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              ) : null}
 
               {expired && mode === 'signIn' ? (
                 <div className="notice notice--warn" role="status">

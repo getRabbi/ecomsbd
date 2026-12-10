@@ -149,6 +149,25 @@ class TenantSummary:
     #: ``TenantKind`` (ADR 0006). Read with the membership, so the request
     #: principal knows its workspace kind without another query.
     kind: str = "SELLER"
+    #: ``WorkspaceMode`` (WP-S5): which navigation a seller's workspace shows.
+    workspace_mode: str = "FULL"
+
+
+def auto_tenant(
+    memberships: list[TenantSummary], last_tenant_id: uuid.UUID | None
+) -> TenantSummary | None:
+    """The workspace a new session opens without asking (WP-S4).
+
+    One membership: that one. Several of different kinds (a shop and a creator
+    Studio): the one the user last chose. Two of the same kind (two shops):
+    none, so a seller never books against the wrong shop by accident.
+    """
+    if len(memberships) == 1:
+        return memberships[0]
+    kinds = [m.kind for m in memberships]
+    if last_tenant_id is None or len(set(kinds)) != len(kinds):
+        return None
+    return next((m for m in memberships if m.id == last_tenant_id), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -441,9 +460,10 @@ class AuthService:
             )
 
         memberships = await self._load_memberships(user.id)
-        # A single shop is selected automatically; several require an explicit
-        # choice so the seller never books against the wrong shop by accident.
-        active_tenant = memberships[0] if len(memberships) == 1 else None
+        # A single shop is selected automatically; several shops require an
+        # explicit choice so the seller never books against the wrong shop by
+        # accident. A shop and a Studio open the one used last (WP-S4).
+        active_tenant = auto_tenant(memberships, user.last_tenant_id)
 
         device_row = await self._upsert_device(user_id=user.id, device=device)
         session_row = await self._create_session(
@@ -548,6 +568,7 @@ class AuthService:
                 role=membership.role,
                 onboarding_complete=tenant.onboarding_complete,
                 kind=tenant.kind,
+                workspace_mode=tenant.workspace_mode,
             )
             for membership, tenant in rows
         ]
@@ -839,6 +860,10 @@ class AuthService:
 
         session_row.tenant_id = tenant_id
         session_row.last_seen_at = utc_now()
+        # WP-S4: the next session opens here when the choice is unambiguous.
+        user = await self._db.get(User, session_row.user_id)
+        if user is not None:
+            user.last_tenant_id = tenant_id
 
         if self._settings.supabase_auth_active:
             await self._db.flush()
@@ -1727,7 +1752,7 @@ class AuthService:
         provider ends up in this method.
         """
         memberships = await self._load_memberships(user.id)
-        active_tenant = memberships[0] if len(memberships) == 1 else None
+        active_tenant = auto_tenant(memberships, user.last_tenant_id)
 
         device_row = await self._upsert_device(user_id=user.id, device=device)
         session_row = await self._create_session(

@@ -36,6 +36,7 @@ __all__ = [
     "TenantKind",
     "TenantStatus",
     "TenantUser",
+    "WorkspaceMode",
 ]
 
 
@@ -44,6 +45,18 @@ class TenantStatus(StrEnum):
     SUSPENDED = "SUSPENDED"
     #: Deletion requested; retained per the policy in master spec section 100.
     PENDING_DELETION = "PENDING_DELETION"
+
+
+class WorkspaceMode(StrEnum):
+    """How much of the product a seller's workspace shows (WP-S5).
+
+    Navigation only: a mode never changes data or permissions.
+    """
+
+    #: The creator network alone: Home, Creators, Orders, Couriers, Money, Settings.
+    NETWORK_SIMPLE = "NETWORK_SIMPLE"
+    #: The whole business dashboard. Every shop created before WP-S5 is FULL.
+    FULL = "FULL"
 
 
 class TenantKind(StrEnum):
@@ -117,6 +130,14 @@ class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
         default=TenantKind.SELLER,
         server_default=TenantKind.SELLER.value,
         index=True,
+    )
+    #: WP-S5 (:class:`WorkspaceMode`). Sellers who start from the public site
+    #: get NETWORK_SIMPLE; "Turn on" the business dashboard sets FULL.
+    workspace_mode: Mapped[str] = mapped_column(
+        sa.String(16),
+        nullable=False,
+        default=WorkspaceMode.FULL,
+        server_default=WorkspaceMode.FULL.value,
     )
 
     #: Stored even though V1 defaults every tenant to Asia/Dhaka (section 69).

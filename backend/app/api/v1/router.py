@@ -75,6 +75,7 @@ from app.api.v1 import (
     referrals,
     rto,
     shop_switches,
+    site_account,
     site_public,
     sms_settings,
     social,
@@ -203,6 +204,8 @@ api_router.include_router(payment_rail_webhooks.router)
 api_router.include_router(market_public.router)
 # WP-S2: the public site's config and first-party funnel beacon (no session).
 api_router.include_router(site_public.router)
+# WP-S4/S5: sign-up intent, early access and the workspace mode (signed in).
+api_router.include_router(site_account.router)
 # Platform administration. Authenticated by X-Admin-Token, never by a
 # seller session, and excluded from the public schema.
 api_router.include_router(admin.router)

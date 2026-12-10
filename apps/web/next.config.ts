@@ -27,6 +27,8 @@ const WORKSPACE_ROUTES = [
     .map((entry) => entry.name),
   'sign-in',
   'reset-password',
+  // WP-S4: the public site's role-based sign-up link.
+  'signup',
 ];
 
 /** V5 WP-M1.4: the ecomsbd Network pages and their edge cache policy. */
