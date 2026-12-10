@@ -95,11 +95,18 @@ test('the only network calls go to the configured FastAPI', async () => {
   // lib/site-api.ts, and the site beacon posts its counts there too.
   // Pilot prep: the admin pages call `/admin/*` on that base with an admin
   // token, in lib/admin-api.ts only.
+  // WP "Static public site": the two signed calls live in lib/market-link.ts
+  // (shared with the site Worker, given the base by their callers); the static
+  // site's live parts read site-config, and its market shells the public
+  // market API, from NEXT_PUBLIC_API_BASE_URL in the browser.
   assert.deepEqual(callers.sort(), [
     'app/(network)/landing-form.tsx',
+    'app/(network)/shells.tsx',
     'components/site/beacon.tsx',
+    'components/site/live.tsx',
     'lib/admin-api.ts',
     'lib/api.ts',
+    'lib/market-link.ts',
     'lib/network-api.ts',
     'lib/site-api.ts',
     'lib/whatsapp-signup.ts',
@@ -123,6 +130,20 @@ test('the only network calls go to the configured FastAPI', async () => {
   const network = await readFile(join(ROOT, 'lib/network-api.ts'), 'utf8');
   assert.equal((network.match(/fetch\(/g) ?? []).length, 1);
   assert.match(network, /fetch\(`\$\{config\.apiBaseUrl\}\/public\/market\$\{path\}/);
+  assert.match(network, /resolveGoWith\(config\.apiBaseUrl, /);
+  assert.match(network, /postLandingOrderWith\(config\.apiBaseUrl, /);
+  const link = await readFile(join(ROOT, 'lib/market-link.ts'), 'utf8');
+  assert.deepEqual(
+    [...link.matchAll(/fetch\(([^,]+),/g)].map((match) => match[1]),
+    ['`${apiBase}/public/market/go/${code}`', '`${apiBase}/public/market/landing-orders`'],
+  );
+  const live = await readFile(join(ROOT, 'components/site/live.tsx'), 'utf8');
+  assert.match(live, /const SITE_CONFIG_URL = `\$\{process\.env\.NEXT_PUBLIC_API_BASE_URL \?\? ''\}\/public\/site-config`;/);
+  assert.deepEqual([...live.matchAll(/fetch\(([^,]+),/g)].map((match) => match[1]), ['SITE_CONFIG_URL']);
+  const shells = await readFile(join(ROOT, 'app/(network)/shells.tsx'), 'utf8');
+  assert.match(shells, /const API = `\$\{process\.env\.NEXT_PUBLIC_API_BASE_URL \?\? ''\}\/public\/market`;/);
+  assert.deepEqual([...shells.matchAll(/fetch\(([^,]+),/g)].map((match) => match[1]), ['`${API}${path}`']);
+  for (const source of [live, shells]) assert.match(source, /credentials: 'omit'/);
 
   const api = await readFile(join(ROOT, 'lib/api.ts'), 'utf8');
   assert.match(api, /const base = config\.apiBaseUrl/);
@@ -151,6 +172,11 @@ test('no server-side data path exists beside the API', async () => {
       continue;
     }
     assert.ok(!/(^|\/)route\.tsx?$/.test(file), `${file} is a route handler`);
+    // The static site export's only route handlers write sitemap.xml and robots.txt.
+    if (/(^|\/)route\.site\.tsx?$/.test(file)) {
+      assert.ok(['app/sitemap.xml/route.site.ts', 'app/robots.txt/route.site.ts'].includes(file), `${file} is a static route`);
+      assert.doesNotMatch(source, /fetch\(/, `${file} calls fetch`);
+    }
     assert.doesNotMatch(source, /^\s*['"]use server['"]/m, `${file} declares a server action`);
   }
 });

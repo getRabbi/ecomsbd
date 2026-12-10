@@ -41,7 +41,9 @@ test('the admin page uses the admin token and keeps it in memory only', async ()
 
 test('admin pages live on the app origin and are never cached or indexed', async () => {
   const config = await read('../next.config.ts');
-  assert.match(config, /'signup',\s*\/\/ Pilot prep[^\n]*\n\s*'admin',/);
+  // The workspace route list lives in workspace-routes.mjs (shared with the static site's _redirects).
+  const routes = await read('../workspace-routes.mjs');
+  assert.match(routes, /'signup',\s*\/\/ Pilot prep[^\n]*\n\s*'admin',/);
   assert.match(config, /source: '\/admin\/:path\*',\s*headers: \[\s*\{ key: 'Cache-Control', value: 'no-store' \}/);
   assert.match(config, /\{ key: 'X-Robots-Tag', value: 'noindex, nofollow' \}/);
   const layout = await read('../app/admin/layout.tsx');

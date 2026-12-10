@@ -32,10 +32,13 @@ test('no public network or site route is a workspace route', () => {
   for (const name of [...MARKET_PUBLIC_ROUTES, ...SITE_PUBLIC_ROUTES]) {
     assert.ok(!workspaceRoutes.includes(name), `${name} would redirect to app.ecomsbd.com`);
   }
-  // And the redirect list is still built from the (app) folders this test reads.
+  // And the redirect list is still built from the (app) folders this test reads,
+  // in one module the Next config and the static site's _redirects share.
   const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
-  assert.match(config, /readdirSync\(join\(process\.cwd\(\), 'app', '\(app\)'\)/);
-  assert.match(config, /'sign-in',\s*'reset-password'/);
+  assert.match(config, /const WORKSPACE_ROUTES = workspaceRoutes\(\);/);
+  const routes = readFileSync(new URL('../workspace-routes.mjs', import.meta.url), 'utf8');
+  assert.match(routes, /readdirSync\(join\(root, 'app', '\(app\)'\)/);
+  assert.match(routes, /'sign-in',\s*'reset-password'/);
 });
 
 test('every public site route has a page in English and Bangla', () => {
@@ -43,6 +46,9 @@ test('every public site route has a page in English and Bangla', () => {
     for (const prefix of ['', 'bn/']) {
       const page = new URL(`../app/(site)/${prefix}${name}/page.tsx`, import.meta.url);
       assert.doesNotThrow(() => readFileSync(page), `${prefix}${name} has a page`);
+      // WP "Static public site": and the same page in the static export.
+      const staticPage = new URL(`../app/(site)/${prefix}${name}/page.site.tsx`, import.meta.url);
+      assert.doesNotThrow(() => readFileSync(staticPage), `${prefix}${name} has a static page`);
     }
   }
 });

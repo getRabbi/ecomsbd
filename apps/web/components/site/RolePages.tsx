@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 
 import { courierName } from '@/lib/couriers';
 import { percent } from '@/lib/network';
-import { getSiteConfig } from '@/lib/site-api';
+import { getSiteConfig, perRequest } from '@/lib/site-api';
 import { creatorSignupHref, siteCouriers, type SiteConfig } from '@/lib/site-config';
 import { fillCopy, listWords, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
+import { STATIC_SITE } from '@/lib/site-static';
 
 import { Bento } from './BentoCard';
 import { Door, type Role } from './Door';
@@ -17,6 +17,7 @@ import { FlowScrub } from './FlowScrub';
 import { Glyph } from './glyphs';
 import { HeroObject } from './HeroObject';
 import { LaptopFrame } from './LaptopFrame';
+import { EarnRef } from './live';
 import { PageHead } from './parts';
 import { PlacementStage } from './PlacementStage';
 import { SiteShell } from './SiteChrome';
@@ -83,7 +84,7 @@ function sellFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string
 }
 
 export async function SellPage({ locale }: { locale: SiteLocale }) {
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   const t = siteCopy[locale].sellPage;
   return (
@@ -125,7 +126,7 @@ function earnFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string
 }
 
 export async function EarnPage({ locale, refCode }: { locale: SiteLocale; refCode?: string | null }) {
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   const t = siteCopy[locale].earnPage;
   const href = creatorSignupHref(refCode);
@@ -151,6 +152,7 @@ export async function EarnPage({ locale, refCode }: { locale: SiteLocale; refCod
       <SplitToggle locale={locale} config={config} initial="creator" />
       <FAQ locale={locale} items={earnFaq(locale, config)} title={t.faqTitle} />
       <FinalDoors locale={locale} config={config} roles={['creator']} creatorHref={href} />
+      {STATIC_SITE ? <EarnRef /> : null}
     </SiteShell>
   );
 }
@@ -158,7 +160,7 @@ export async function EarnPage({ locale, refCode }: { locale: SiteLocale; refCod
 // --------------------------------------------------------- /how-it-works ---
 
 export async function HowPage({ locale }: { locale: SiteLocale }) {
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   const t = siteCopy[locale].howPage;
   return (

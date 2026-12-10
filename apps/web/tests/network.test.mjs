@@ -148,7 +148,8 @@ test('the order form posts through a signed Worker route (WP-M7.1 follow-up D3)'
   assert.match(route, /postLandingOrder\(slug, form, visitorAddress\(request\.headers\)/);
   assert.match(route, /'Cache-Control': 'no-store'/);
   assert.doesNotMatch(route, /fetch\(/);
-  const network = read('../lib/network-api.ts');
+  // WP "Static public site": the signing lives in lib/market-link.ts, shared with the site Worker.
+  const network = read('../lib/market-link.ts') + read('../lib/network-api.ts');
   assert.match(network, /JSON\.stringify\(\{ \.\.\.form, listing_slug: slug, ip \}\)/);
   assert.match(network, /'x-market-signature': await signature\(key, `landing\.\$\{body\}`\)/);
   assert.doesNotMatch(network + route, /NEXT_PUBLIC_MARKET_LINK_HMAC_KEY/);

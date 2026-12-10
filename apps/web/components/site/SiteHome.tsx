@@ -1,8 +1,8 @@
-import { connection } from 'next/server';
 
-import { getSiteConfig } from '@/lib/site-api';
+import { getSiteConfig, perRequest } from '@/lib/site-api';
 import type { SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { keepLastWords } from '@/lib/site-text';
 
 import { Bento } from './BentoCard';
 import { Door } from './Door';
@@ -36,10 +36,10 @@ function HeroDoors({ locale, config }: { locale: SiteLocale; config: SiteConfig 
             {t.eyebrow}
           </p>
           <h1 className={s.h1} id="hero-title">
-            {t.title}
+            {keepLastWords(t.title)}
           </h1>
           <p className={s.heroSub} data-hero="lead">
-            {t.sub}
+            {keepLastWords(t.sub)}
           </p>
           {/* Phones: both doors are a scroll away, so the first screen gets a button for each. */}
           <div className={s.jumpRow} role="group" aria-label={t.jumpLabel}>
@@ -86,7 +86,7 @@ export function homeFaq(locale: SiteLocale, config: SiteConfig): { q: string; a:
 
 export async function SiteHome({ locale }: { locale: SiteLocale }) {
   // Rendered per request (and cached at the edge), never baked in at build time.
-  await connection();
+  await perRequest();
   const config = await getSiteConfig();
   return (
     <SiteShell locale={locale} config={config} path="/">

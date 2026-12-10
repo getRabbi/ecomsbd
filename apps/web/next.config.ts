@@ -1,7 +1,6 @@
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { NextConfig } from 'next';
+
+import { workspaceRoutes } from './workspace-routes.mjs';
 
 /**
  * Hostnames of the Cloudflare deployment (see `wrangler.jsonc`). The rules
@@ -16,22 +15,17 @@ const PUBLIC_HOST = 'ecomsbd.com';
 const WWW_HOST = 'www.ecomsbd.com';
 const APP_ORIGIN = 'https://app.ecomsbd.com';
 
+/** Every top-level workspace route (`workspace-routes.mjs`). */
+const WORKSPACE_ROUTES = workspaceRoutes();
+
 /**
- * Every top-level workspace route, read from the `(app)` route group so a new
- * screen is covered without editing this file, plus the auth pages whose
- * callbacks have to land on the workspace origin.
+ * WP "Static public site": `SITE_BUILD=static` builds only the public pages
+ * (`*.site.tsx` / `*.site.ts` route files, which re-use the same components) as
+ * a static export for the `ecomsbd-site` Worker (`wrangler.site.jsonc`,
+ * `scripts/site-build.mjs`). Redirects, rewrites and headers do not exist in an
+ * export: that build writes `_redirects` and `_headers` instead.
  */
-const WORKSPACE_ROUTES = [
-  ...readdirSync(join(process.cwd(), 'app', '(app)'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name),
-  'sign-in',
-  'reset-password',
-  // WP-S4: the public site's role-based sign-up link.
-  'signup',
-  // Pilot prep: the admin console's pages (an X-Admin-Token, never a seller session).
-  'admin',
-];
+const STATIC_SITE = process.env.SITE_BUILD === 'static';
 
 /** V5 WP-M1.4: the ecomsbd Network pages and their edge cache policy. */
 const NETWORK_CACHE_CONTROL = 'public, s-maxage=60, stale-while-revalidate=300';
@@ -172,4 +166,14 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const staticSiteConfig: NextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  output: 'export',
+  distDir: process.env.SITE_DIST_DIR ?? '.next-site',
+  pageExtensions: ['site.tsx', 'site.ts'],
+  trailingSlash: false,
+  images: { unoptimized: true },
+};
+
+export default STATIC_SITE ? staticSiteConfig : nextConfig;

@@ -313,10 +313,13 @@ async def test_a_test_shop_leaves_the_funnel_and_keeps_its_data(client: AsyncCli
     async with system_session("test: audit") as db:
         audits = (
             await db.scalars(
-                sa.select(AuditLog).where(
+                sa.select(AuditLog)
+                .where(
                     AuditLog.action == str(AuditAction.ADMIN_TENANT_TEST_MARKED),
                     AuditLog.entity_id == tenant_id,
                 )
+                # No ORDER BY = any order on PostgreSQL (CI saw [False, True]).
+                .order_by(AuditLog.created_at, AuditLog.id)
             )
         ).all()
     assert [a.context["is_test"] for a in audits] == [True, False]

@@ -43,8 +43,9 @@ test('the role survives the email round trip and is stored on the user', async (
   assert.match(page, /data-testid="signup-role"/);
   // The confirmation address stays the one Supabase allows.
   assert.doesNotMatch(page, /emailRedirectTo: `\$\{window\.location\.origin\}\/signup/);
-  const config = await read('../next.config.ts');
-  assert.match(config, /'reset-password',\s*\/\/ WP-S4[^\n]*\n\s*'signup',/);
+  // The workspace route list lives in workspace-routes.mjs (shared with the static site's _redirects).
+  const routes = await read('../workspace-routes.mjs');
+  assert.match(routes, /'reset-password',\s*\/\/ WP-S4[^\n]*\n\s*'signup',/);
 });
 
 test('a creator without a workspace gets the Studio start or the waitlist, not the shop form', async () => {

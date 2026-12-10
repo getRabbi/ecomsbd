@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { percent } from '../lib/network.ts';
+import { parseSiteConfig } from '../lib/site-config.ts';
+import { liveStatus, percentText } from '../lib/site-live.ts';
+import { buildSiteConfig, conservative } from '../lib/site-static.ts';
+import { keepLastWords } from '../lib/site-text.ts';
+import { APP_ORIGIN, headersFile, redirectsFile } from '../scripts/site-build.mjs';
+import worker from '../site-worker/index.ts';
+import { workspaceRoutes } from '../workspace-routes.mjs';
+
+/**
+ * WP "Static public site": ecomsbd.com as static files on the `ecomsbd-site`
+ * Worker. The HTML is conservative, the live parts follow site-config in the
+ * browser, `_redirects` keeps every workspace path on the app origin, and the
+ * Worker makes the same two signed calls the Next routes make.
+ */
+
+const WEB = new URL('..', import.meta.url);
+const read = (path) => readFileSync(new URL(path, WEB), 'utf8');
+
+const LIVE_CONFIG = {
+  market: { public: true, creator_signup: 'OPEN' },
+  hire: { enabled: true, campaigns: true, direct: true, swarm: true, cpm: true, explore: true },
+  money: { escrow_live: true },
+  billing: { free_launch: true, purchases: false },
+  disputes: true,
+  verified_platforms: ['youtube'],
+  fees: {
+    market_seller_bps: { free: 2000, starter: 1500, pro: 1000 },
+    market_promo: null,
+    hire_seller_bps: { free: 1000, starter: 800, pro: 500 },
+    hire_creator_bps: 500,
+    market_creator_bps: 0,
+  },
+  plans: [{ code: 'free', name: 'Free', monthly_price_paisa: 0, limits: { orders_monthly: 20 } }],
+  counts: { live_deals: 48, creators: 126 },
+  couriers: ['steadfast'],
+};
+
+test('the HTML claims nothing the API has not confirmed in the browser', () => {
+  const live = parseSiteConfig(LIVE_CONFIG);
+  assert.equal(live.status.commission, 'LIVE');
+  const safe = conservative(live);
+  assert.deepEqual(safe.market, { public: false, creator_signup: 'CLOSED' });
+  assert.equal(safe.money.escrow_live, false);
+  assert.deepEqual(safe.counts, { live_deals: null, creators: null });
+  assert.ok(Object.values(safe.status).every((state) => state !== 'LIVE'));
+  assert.equal(safe.status.commission, 'EARLY_ACCESS');
+  assert.equal(safe.status.escrow, 'EARLY_ACCESS', 'a LIVE escrow shows as early access');
+  assert.equal(safe.status.views_facebook, 'COMING_SOON', 'a COMING_SOON stays COMING_SOON');
+  // Fees, plans and couriers are the build's.
+  assert.deepEqual(safe.fees, live.fees);
+  assert.deepEqual(safe.plans, live.plans);
+  assert.deepEqual(safe.couriers, ['steadfast']);
+  // The build reads the API's answer from SITE_BUILD_CONFIG; without one nothing is claimed.
+  assert.deepEqual(buildSiteConfig(JSON.stringify(LIVE_CONFIG)), safe);
+  assert.equal(buildSiteConfig('not json').fees, null);
+  assert.equal(buildSiteConfig(undefined).market.creator_signup, 'CLOSED');
+});
+
+test('the live parts read the same config the server would', () => {
+  const live = parseSiteConfig(LIVE_CONFIG);
+  assert.equal(liveStatus(live, 'paid_work', 'EARLY_ACCESS'), 'LIVE');
+  assert.equal(liveStatus(live, 'views_facebook', 'EARLY_ACCESS'), live.status.views_facebook);
+  assert.equal(liveStatus(live, 'unknown', 'COMING_SOON'), 'COMING_SOON');
+  const off = parseSiteConfig({ ...LIVE_CONFIG, hire: { enabled: false } });
+  assert.equal(liveStatus(off, 'paid_work', 'LIVE'), 'EARLY_ACCESS');
+  for (let bps = 0; bps <= 10_000; bps += 5) {
+    for (const locale of ['en', 'bn']) assert.equal(percentText(bps, locale), percent(bps, locale), `${bps} ${locale}`);
+  }
+});
+
+test('the live update stays out of the network copy tables and keeps space for every variant', () => {
+  const live = read('components/site/live.tsx');
+  assert.match(live, /^'use client';/);
+  assert.doesNotMatch(live, /@\/lib\/network'/);
+  assert.match(live, /useSyncExternalStore\(/);
+  const css = read('components/site/site.module.css');
+  assert.match(css, /\.swap > \[data-off\] \{\s*visibility: hidden;/);
+  for (const [file, pattern] of [
+    ['components/site/StatusBadge.tsx', /if \(STATIC_SITE\)/],
+    ['components/site/Door.tsx', /if \(STATIC_SITE\) return <LiveCreatorCta/],
+    ['components/site/FeeTable.tsx', /STATIC_SITE \? \(\s*<LiveFee/],
+    ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef \/> : null\}/],
+  ]) {
+    assert.match(read(file), pattern, file);
+  }
+});
+
+test('_redirects keeps every workspace path on the app origin, query and all', () => {
+  const file = redirectsFile();
+  const rules = file.split('\n').filter((line) => line && !line.startsWith('#'));
+  const routes = workspaceRoutes(new URL('.', WEB).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  assert.ok(routes.includes('dashboard') && routes.includes('signup') && routes.includes('admin'));
+  for (const route of routes) {
+    assert.ok(rules.includes(`/${route} ${APP_ORIGIN}/${route} 302`), route);
+    assert.ok(rules.includes(`/${route}/* ${APP_ORIGIN}/${route}/:splat 302`), route);
+  }
+  // The public pages are files, never redirected.
+  for (const path of ['/', '/bn', '/sell', '/earn', '/fees', '/how-it-works', '/explore', '/deals', '/terms', '/go']) {
+    assert.ok(!rules.some((rule) => rule.split(' ')[0] === path), path);
+  }
+  const dynamic = rules.filter((rule) => /[*:]/.test(rule.split(' ')[0]));
+  assert.ok(dynamic.length <= 100, `${dynamic.length} dynamic rules (limit 100)`);
+  assert.ok(rules.length - dynamic.length <= 2000);
+  // Exact paths before patterns; the media kit before the storefront shell.
+  assert.equal(rules.findIndex((rule) => /[*:]/.test(rule.split(' ')[0])), rules.length - dynamic.length);
+  const mediaKit = rules.indexOf(`/u/:handle/media-kit ${APP_ORIGIN}/u/:handle/media-kit 302`);
+  assert.ok(mediaKit >= 0 && mediaKit < rules.indexOf('/u/:handle /shell/store 200'));
+  // Cloudflare reads a placeholder only at the start of a path segment, and the edge ignores
+  // a splat with more path after it (`/@*/media-kit` is sent on by the storefront shell).
+  assert.ok(!rules.some((rule) => /[^/]:[a-z]|\*./.test(rule.split(' ')[0])), 'placeholders and splats the edge matches');
+  assert.match(read('app/(network)/shells.tsx'), /rest === 'media-kit'/);
+  assert.ok(rules.includes('/o/:slug /shell/order 200'));
+  assert.ok(rules.includes('/ecomsbd / 200'));
+  const headers = headersFile();
+  for (const header of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: strict-origin-when-cross-origin']) {
+    assert.ok(headers.includes(`/*\n`) && headers.includes(header), header);
+  }
+  // `_headers` matches the address asked for, so every address a shell answers says noindex.
+  for (const path of ['/deals', '/deals/*', '/bn/deals/*', '/@*', '/bn/@*', '/o/*', '/u/*', '/shell/*']) {
+    assert.ok(headers.includes(`${path}\n  X-Robots-Tag: noindex, nofollow`), path);
+  }
+});
+
+test('the site Worker runs only for /go and the order post, so pages cost no CPU', () => {
+  const config = read('wrangler.site.jsonc');
+  assert.match(config, /"run_worker_first": \["\/go\/\*", "\/o\/\*\/order"\]/);
+  assert.match(config, /"main": "site-worker\/index\.ts"/);
+  assert.match(config, /"workers_dev": false/);
+  assert.doesNotMatch(read('site-worker/index.ts'), /from 'next/);
+});
+
+const KEY = 'k'.repeat(40);
+const ENV = { API_BASE_URL: 'https://api.test/v1', MARKET_LINK_HMAC_KEY: KEY, ASSETS: { fetch: async () => new Response('asset') } };
+
+function signed(header, message) {
+  const [, t, v1] = /^t=(\d+),v1=([0-9a-f]{64})$/.exec(header) ?? [];
+  return v1 === createHmac('sha256', KEY).update(`${t}.${message}`).digest('hex');
+}
+
+async function withFetch(answer, run) {
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return answer(String(url), init);
+  };
+  try {
+    return { result: await run(), calls };
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+const VISITOR = { 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '6.6.6.6, 203.0.113.7', 'user-agent': 'ua', referer: 'https://ref.test/' };
+
+test('/go: one signed call with the Cloudflare address, a 302 and the visitor cookie', async () => {
+  const { result, calls } = await withFetch(
+    () => Response.json({ kind: 'REDIRECT', url: 'https://wa.me/8801700000000', handle: 'a', promo_code: 'X' }),
+    () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123', { headers: { ...VISITOR, cookie: 'mkt_vid=v-1' } }), ENV),
+  );
+  assert.equal(result.status, 302);
+  assert.equal(result.headers.get('location'), 'https://wa.me/8801700000000');
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.match(result.headers.get('set-cookie'), /^mkt_vid=v-1; Path=\/go; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax$/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.test/v1/public/market/go/ABC123');
+  const body = calls[0].init.body;
+  assert.deepEqual(JSON.parse(body), { ip: '203.0.113.7', ua: 'ua', referrer: 'https://ref.test/', vid: 'v-1' });
+  assert.ok(signed(calls[0].init.headers['x-market-signature'], `go.ABC123.${body}`));
+
+  // A relative fallback keeps the promo code; an unknown host is refused; no key = no call.
+  const fallback = await withFetch(
+    () => Response.json({ kind: 'FALLBACK', url: '/@a', handle: 'a', promo_code: 'SAVE10' }),
+    () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), ENV),
+  );
+  assert.equal(fallback.result.headers.get('location'), 'https://ecomsbd.com/@a?code=SAVE10');
+  const evil = await withFetch(
+    () => Response.json({ kind: 'REDIRECT', url: 'https://evil.test/', handle: null, promo_code: null }),
+    () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), ENV),
+  );
+  assert.equal(evil.result.headers.get('location'), 'https://ecomsbd.com/deals');
+  const nokey = await withFetch(
+    () => Response.json({}),
+    () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), { ...ENV, MARKET_LINK_HMAC_KEY: 'short' }),
+  );
+  assert.equal(nokey.calls.length, 0);
+  assert.equal(nokey.result.headers.get('location'), 'https://ecomsbd.com/deals');
+  assert.match(nokey.result.headers.get('set-cookie'), /^mkt_vid=[0-9a-f-]{36};/);
+  const bad = await withFetch(() => Response.json({}), () => worker.fetch(new Request('https://ecomsbd.com/go/bad%20code!'), ENV));
+  assert.equal(bad.calls.length, 0);
+  assert.equal((await worker.fetch(new Request('https://ecomsbd.com/go/ABC', { method: 'POST' }), ENV)).status, 405);
+});
+
+test('the order post: known fields only, signed with the Cloudflare address, answered no-store', async () => {
+  const form = { link_code: 'ABC', name: 'A', phone: '01700000000', address: 'Road 1', district: 'Dhaka', items: [{ quantity: 1 }], note: null, hp: null };
+  const { result, calls } = await withFetch(
+    () => Response.json({ ok: true }, { status: 201 }),
+    () =>
+      worker.fetch(
+        new Request('https://ecomsbd.com/o/cotton-1/order', {
+          method: 'POST',
+          headers: VISITOR,
+          body: JSON.stringify({ ...form, ip: '1.1.1.1', listing_slug: 'other', extra: 1 }),
+        }),
+        ENV,
+      ),
+  );
+  assert.equal(result.status, 201);
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await result.json(), { ok: true });
+  assert.equal(calls[0].url, 'https://api.test/v1/public/market/landing-orders');
+  const body = calls[0].init.body;
+  assert.deepEqual(JSON.parse(body), { ...form, listing_slug: 'cotton-1', ip: '203.0.113.7' });
+  assert.ok(signed(calls[0].init.headers['x-market-signature'], `landing.${body}`));
+
+  const post = (path, body) => worker.fetch(new Request(`https://ecomsbd.com${path}`, { method: 'POST', body }), ENV);
+  assert.equal((await post('/o/cotton-1/order', 'not json')).status, 400);
+  assert.equal((await post('/o/cotton-1/order', '[1]')).status, 400);
+  assert.equal((await post('/o/cotton-1/order', 'x'.repeat(5000))).status, 400);
+  assert.equal((await post('/o/ab/order', '{}')).status, 400);
+  assert.equal((await worker.fetch(new Request('https://ecomsbd.com/o/cotton-1/order'), ENV)).status, 405);
+  const nokey = await withFetch(() => Response.json({}), () => worker.fetch(new Request('https://ecomsbd.com/o/cotton-1/order', { method: 'POST', body: '{}' }), { ...ENV, MARKET_LINK_HMAC_KEY: undefined }));
+  assert.equal(nokey.result.status, 503);
+  assert.equal(nokey.calls.length, 0);
+});
+
+test('every other request is the static assets', async () => {
+  for (const path of ['/', '/sell', '/o/cotton-1', '/go', '/gox/1']) {
+    const response = await worker.fetch(new Request(`https://ecomsbd.com${path}`), ENV);
+    assert.equal(await response.text(), 'asset', path);
+  }
+});
+
+test('no static page has a Next Link to an address that leaves for the app (its prefetch would too)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const appBound = new Set([...workspaceRoutes(new URL('.', WEB).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'ecomsbd', 'c', 'shop']);
+  const files = [
+    ...readdirSync(new URL('components/site/', WEB)).filter((name) => name.endsWith('.tsx')).map((name) => `components/site/${name}`),
+    'app/ecomsbd-support/page.tsx',
+    'app/terms/page.tsx',
+    'app/privacy-policy/page.tsx',
+    'app/account-deletion/page.tsx',
+    'app/(network)/shells.tsx',
+    'app/(network)/deal-cards.tsx',
+  ];
+  for (const file of files) {
+    for (const [, href] of read(file).matchAll(/<Link\b[^>]*\bhref="(\/[^"]*)"/g)) {
+      const first = href.split(/[/?#]/)[1] ?? '';
+      assert.ok(!appBound.has(first), `${file}: <Link href="${href}"> goes to the app on the static site; use <a>`);
+    }
+  }
+});
+
+test('Bangla headings and sublines keep their last two words together', () => {
+  const nbsp = String.fromCharCode(0xa0);
+  const sub = 'ecomsbd দুজনকে মেলায়, ঠিক রাখে।';
+  const out = keepLastWords(sub);
+  assert.equal(out.split(nbsp).length, 2, 'one non-breaking space');
+  assert.ok(out.endsWith(`ঠিক${nbsp}রাখে।`));
+  assert.equal(out.replace(nbsp, ' '), sub, 'nothing else changes');
+  // English, and Bangla of one or two words, stay as they are.
+  assert.equal(keepLastWords('Sellers bring products. Creators bring buyers.'), 'Sellers bring products. Creators bring buyers.');
+  assert.equal(keepLastWords('আমি সেলার'), 'আমি সেলার');
+  assert.equal(keepLastWords(''), '');
+});

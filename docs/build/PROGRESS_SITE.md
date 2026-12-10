@@ -4,6 +4,14 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
+**WP "Static public site" (operator decision 2026-12-11: stay on the Cloudflare Workers Free plan; split the public site
+from the app).** Branch `site/static` (from main 153c495). ecomsbd.com becomes static files on a new Worker
+`ecomsbd-site`; app.ecomsbd.com stays on the Next Worker `ecomsbd-web`. Steps: 2.1 static pages, 2.2 the Worker, 2.3
+preview on next.ecomsbd.com (full gate, fold, /go and order flows, Workers analytics), 2.4 cutover only on the
+operator's go, 2.5 after 24 h stable a small PR removes the apex rewrites and public pages from the Next app; then
+STEP 3 (app Worker CPU audit) and STEP 4 (daily read-only Cloudflare check). Details: "WP Static public site" below.
+
+## Plan (pilot prep)
 **Pilot prep + three site polishes, then release run 4 with the ledger PR #108.** Brief: operator message 2026-12-10 ("Next WP: pilot prep + 3 small site polishes"). Branch `pilot/prep` = main 5ffd21a + #108's ledger commit eb39a84 (so #108 and then this PR merge cleanly and the API restarts once).
 Plan:
 1. A1 early-access approval without restarts: `early_access_requests` gains `status` (PENDING / APPROVED / DECLINED), `channel_links`, `decided_at`, `decided_by` (migration `a68001`; the table is already protected by `a67001`'s RLS). Admin API `GET /v1/admin/early-access`, `POST /v1/admin/early-access/{id}/approve|decline` (permission `admin.pilot_manage`: SUPPORT, OPS, SUPERADMIN; audited `admin.early_access_decided`; approval email when the transport is configured). `creator_signup_open` reads the approval on every call, so an approved creator can start a Studio at once; `MARKET_CREATOR_SIGNUP_ALLOWLIST` stays as the fallback. Web page `app.ecomsbd.com/admin/early-access`; the waitlist form takes up to five channel links.
@@ -61,7 +69,8 @@ Status: done and live (release run 3, 2026-12-10 13:48 UTC); `/deals` and `/@han
 | Release 3 (home v2) | DONE | main 5ffd21a | every post-deploy check (see "Release run 3") | live 2026-12-10 13:48 UTC; web 025b62c4 |
 | Home v2 "Two doors" | LIVE | 7a5141b (main 5ffd21a) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
 | Pilot prep | DONE | (this PR) | pytest test_pilot_prep (8) + test_admin, test_migrations, test_site_account, test_site_public, test_product_events, test_network, test_risk_network_v37, test_creator_growth, test_hire_signals, test_discovery_api, test_market_trust, test_tenant_kind (196 passed, 2 skipped); ruff, ruff format, mypy (touched); web `npm test` 295/295, tsc, eslint; gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 10/10, flags off and on; admin page walked against a local stand-in API | migration `a68001`; A1 approvals, A2 `is_test`, A3 runbook; B1–B3 site polish. See "Now" and "Pilot runbook" |
-| Release 4 (pilot prep) | STOPPED | main 2a02399 | see "Release run 4" | API + worker live on `a68001`; web rolled back to 025b62c4 after Cloudflare 1102 on the site pages during the prod gate; CI paused; checks after the gate not run |
+| Release 4 (pilot prep) | DONE | main 2a02399, web accf79d0 | see "Release run 4" ("Finish") | stopped at the prod gate (1102, web rolled back), finished 2026-12-10 18:11 UTC with a light smoke on the operator's decision; CI back on 18:19 UTC |
+| Static public site | PREVIEW_PASSED | (this PR #111) | see "WP Static public site" | next.ecomsbd.com live on `ecomsbd-site`; waiting for the operator's cutover go |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -358,6 +367,132 @@ public site"; today finish release 4 with a light smoke instead of the burst gat
 - Flags unchanged: site-config byte-identical before and after (`aed45732…`; public counts are off while the market is
   closed, so the marks do not touch it).
 - Then: this ledger merged (#110), Northflank CI resumed, health checked (results in the static-site PR's ledger).
+- 18:19:03 Northflank CI resumed on api + worker; no build started (main 153c495 = #110, docs only, `[skip ci]`); api
+  and worker stay on 2a02399, deploy COMPLETED. 18:19:34–18:20:04 five rounds 7 s apart: `/health/ready`,
+  `/health/live`, ecomsbd.com and app.ecomsbd.com all 200.
+
+## WP Static public site (2026-12-11)
+**Why.** Release run 4's gate tripped Cloudflare 1102 on ecomsbd.com: the Workers Free plan allows 10 ms CPU per
+request and one server-rendered site page costs about 40 ms. The operator chose to stay on Free and serve the public
+pages as static files, so a page view runs no Worker at all.
+
+**Design (2.1, 2.2).**
+- One code base. `npm run site:build` (`scripts/site-build.mjs`) runs `next build` with `SITE_BUILD=static`:
+  `output: 'export'`, `pageExtensions: ['site.tsx', 'site.ts']`, so only the `*.site.tsx` entries build, and each
+  re-exports the live page (no copy of any page). Output `apps/web/.next-site/` (git-ignored): 33 routes, 178 files,
+  5.8 MiB. `sitemap.xml` and `robots.txt` are `route.site.ts` handlers over the same `sitemap()` / `robots()`
+  (byte-identical to live); the OG images are the existing static files.
+- Conservative HTML. The build reads `GET /v1/public/site-config` once (it stops if the API does not answer) and clamps
+  it (`lib/site-static.ts`): LIVE → EARLY_ACCESS, creator sign-up CLOSED, market not public, escrow off, no counts. Fees,
+  plans and couriers are the build's.
+- Live update. `components/site/live.tsx` (client) fetches site-config once per page and swaps the status badges, the
+  creator button ("Request early access" ↔ "Join as a creator") and the fee cells. Every variant is already in the HTML,
+  in one grid cell with the inactive ones `visibility: hidden` (`.swap`), so nothing moves (CLS 0). `/earn?ref=…` still
+  carries the invite to the creator sign-up buttons. Pure helpers in `lib/site-live.ts` (no `lib/network` copy tables in
+  the browser).
+- Worker `ecomsbd-site` (`wrangler.site.jsonc`, `site-worker/index.ts`, plain TypeScript, no Next). Static assets first;
+  the script runs only for `/go/*` and the order form's `POST /o/*/order` (`run_worker_first`). `/go/{code}` = one
+  HMAC-signed `POST /v1/public/market/go/{code}` + 302 (+ the `mkt_vid` cookie); the order post = known fields only,
+  signed with `CF-Connecting-IP`, forwarded to `POST /v1/public/market/landing-orders`, answered `no-store`. Both use
+  `lib/market-link.ts`, which the Next routes now share. Secret `MARKET_LINK_HMAC_KEY`: a wrangler secret on this Worker,
+  the API's value.
+- `_redirects` (generated from `workspaceRoutes()`, the list `next.config.ts` uses, now in `workspace-routes.mjs`): every
+  workspace path → app.ecomsbd.com 302 with the query kept; `/c/*`, `/ecomsbd/*`, `/shop/*` and the media kit → app
+  (they stay server-rendered); `/ecomsbd` and `/ecomsbd/bn` serve the home. 92 rules (53 dynamic; limits 2,000 / 100),
+  exact paths first.
+- `/deals`, `/deals/{slug}`, `/@handle`, `/u/{handle}`, `/o/{slug}` (+ `/bn`): static shells (`app/(network)/shells.tsx`)
+  that read the public market API in the browser, with `noindex` (meta tag + `X-Robots-Tag` on `/shell/*`).
+- `_headers`: `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Permissions-Policy`; one-year immutable cache for `/_next/static/*` and `/fonts/*`.
+
+**Local checks (wrangler dev on the build + mock API, 2026-12-11).** Gate `site-gate.e2e.mjs` 63/63 and
+`hero-fold.e2e.mjs` 10/10, flags off and on (with flags on the badges turn LIVE after load, CLS 0). Shells: deals list,
+a deal in Bangla (language links follow the URL), a storefront and a moved handle (→ new handle), the order form
+submitted through the Worker: all 200, CLS 0, no console errors. `/go`: one signed call, IP = `CF-Connecting-IP`
+(`X-Forwarded-For` ignored), `mkt_vid` kept, 302 to the API's target; unknown hosts → `/deals`. Order post: signed, the
+body's `ip` / `listing_slug` / extra fields dropped. Workspace paths 302 to app.ecomsbd.com with the query; unknown paths
+404. Unit tests `tests/site-static.test.mjs` (9 after the preview fixes); web `npm test` 303/303 before them, tsc, eslint.
+
+**Preview (2.3, next.ecomsbd.com, 2026-12-10 UTC).** Built from the PR (`git archive` + `npm ci`, API
+`https://api.ecomsbd.com/v1`, site-config from production: every badge EARLY_ACCESS / COMING_SOON). `npx wrangler deploy
+--config wrangler.site.jsonc` 19:17:57 (Worker script 6.75 KiB, 2.47 KiB gzip); `MARKET_LINK_HMAC_KEY` put as a wrangler
+secret from the API's secret group (piped, never printed; 64 chars, sha256 prefix `963f34d7` on both sides). Live
+version after the fixes below: `709e44d3-592e-4e89-bb20-2dcb3bd8fb76` (19:39:43, PR head 26dca6f).
+- HTTP (`curl`, one request each): 34 public addresses 200 (pages, `/bn` pages, legal, sitemap, robots, OG images,
+  `/ecomsbd`, the shells); 12 workspace addresses 302 to app.ecomsbd.com with the query kept, each landing on the app
+  after one redirect (no loop); unknown path 404; `/sell/` → 307 `/sell`. Headers: `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy` on pages; `X-Robots-Tag: noindex, nofollow` on every shell address;
+  `/_next/static/*` immutable. `sitemap.xml` and `robots.txt` byte-identical to ecomsbd.com's.
+- Found and fixed on the preview (two commits on the PR):
+  - `/@handle/media-kit` served the storefront shell. The edge ignores a `_redirects` placeholder inside a segment
+    (`/@:handle`) and a splat with more path after it (`/@*/media-kit`), although local `wrangler dev` accepts the
+    second. Now the storefront shell sends `/@handle/media-kit` on to the app; a unit test bans both rule forms.
+  - `X-Robots-Tag` was missing on shell addresses: `_headers` matches the address asked for, not the rewritten file.
+    The headers now list every address a shell answers.
+  - The support page's "About ecomsbd" was a Next `<Link>` to `/ecomsbd`. Its prefetch
+    (`/ecomsbd/__next._tree.txt`) followed `/ecomsbd/*` to the app Worker on every visit and kept the page's network
+    busy (gate timeout). Now a plain link, and a unit test keeps static pages free of Links to app-bound addresses.
+- **CORS:** the API's CORS list has ecomsbd.com and app.ecomsbd.com, not next.ecomsbd.com. On the preview the
+  browser therefore blocks the live update (site-config), the beacon and the shells' market reads. The pages stay
+  correct (conservative), but they log console errors. The gate ran with the test browser's CORS check off (Chromium
+  `--disable-web-security`; nothing changed in production). After the cutover the origin is ecomsbd.com, already
+  allowed, so this check is repeated for real by the post-cutover gate.
+- Gate `site-gate.e2e.mjs` on next.ecomsbd.com (19:39–19:47): 62/63. The one failure is the JS baseline: with the
+  CORS check off, Chromium reports every resource size as 0. The same JS check run separately in a normal browser:
+  every page 5.4–6.9 KB over the baseline (`/ecomsbd-support`, 137.4 KB; limit 15 KB). `hero-fold.e2e.mjs`: 10/10.
+  The live-update module is 1.0 KB gzip; the home's JS is +1.3 KB gzip over the live SSR home.
+- `/go` and the order post. `market_public_enabled` is off in production, so the API answers 404 before it checks the
+  signature, and the signed end-to-end flow (test listing, allowlisted test creator) cannot run without a flag change.
+  Instead: parity with today's Next routes on ecomsbd.com, one request each.
+  - `GET /go/PREVIEW1`: both 302 → `/deals`, `Cache-Control: no-store`, the same `mkt_vid` cookie (Path=/go, one year,
+    Secure, HttpOnly, SameSite=Lax).
+  - `POST /o/{slug}/order`: both pass the API's `NOT_FOUND` 404 through unchanged.
+  - Malformed body: both 400 `{"ok":false}`.
+
+  The signature itself is unit-tested (`tests/site-static.test.mjs`) and uses the same module as the Next routes.
+- Workers analytics (GraphQL `workersInvocationsAdaptive`, read-only, wrangler login; Workers Logs per-path query is
+  not allowed for that token, so per-path CPU comes from `wrangler tail`):
+  - `ecomsbd-site`, 19:15–19:54 (listed as `__unknown__` while new): 15 invocations = exactly the scripted `/go` and
+    order requests, 13 subrequests (malformed bodies make none). CPU p50 1.01 ms, p99 1.46 ms, max 1.46 ms.
+  - Per path (`wrangler tail`): `GET /go/{code}` 1, 1 ms; `POST /o/{slug}/order` 0, 1, 1, 1 ms. Wall ≈ 1.3 s, the API
+    round trip, which the CPU limit does not count.
+  - Static pages: **0 invocations** for two full gate runs, the fold run and the probes (hundreds of page loads).
+  - For STEP 3, `ecomsbd-web` over the last 24 h (2026-12-09 20:00 → 12-10 20:00 UTC): 3,428 requests, 46
+    `exceededResources` (the release-4 1102s), CPU p50 4.3 ms, p99 333 ms, max 538 ms.
+
+**Cutover (2.4), only on the operator's go.** Commands, checked with `--dry-run --show-diff` on 2026-12-10 (the
+diff adds exactly `ecomsbd.com` and `www.ecomsbd.com` to `ecomsbd-site`).
+- Run from `apps/web` with the PR's build in `.next-site/` and no `CLOUDFLARE_API_TOKEN` (wrangler login). The cutover
+  commit sets `routes` in `wrangler.site.jsonc` to next.ecomsbd.com, ecomsbd.com and (per the www decision)
+  www.ecomsbd.com. Then:
+
+  `npx wrangler triggers deploy --config wrangler.site.jsonc` (triggers only: no new version, no upload).
+- Without a terminal (the agent's shell), wrangler sends `override_existing_origin` and moves the hostnames from
+  `ecomsbd-web`; in a terminal it asks "Update them to point to this script instead?", answer `y`.
+- Then: the domain list (`ecomsbd.com → ecomsbd-site`), the full gate and fold on ecomsbd.com (a normal browser now),
+  the HTTP checks, and a Workers analytics read.
+- **Rollback = move the apex back** (about a minute; the app version stays accf79d0). From any checkout of `main`:
+
+  `cd apps/web && mkdir -p .open-next/assets && CLOUDFLARE_API_TOKEN= npx wrangler triggers deploy --config wrangler.jsonc`
+
+  This republishes `ecomsbd-web`'s custom domains: ecomsbd.com, www.ecomsbd.com and app.ecomsbd.com, as listed in
+  `wrangler.jsonc`. It moves the apex (and www) back. The empty assets folder only satisfies the config check; nothing
+  is uploaded. Dry run checked 2026-12-10: no change while the apex is still on `ecomsbd-web`.
+- Trap until 2.5: `wrangler.jsonc` keeps ecomsbd.com and www, so a `wrangler deploy` or `wrangler triggers deploy` of
+  the app moves the apex back. Web releases use `wrangler versions upload` + `wrangler versions deploy` (as every
+  release run has), which leave domains alone. 2.5 removes the apex hostnames from `wrangler.jsonc` with the apex
+  rewrites and public pages.
+- www: `_redirects` cannot match on the host, so on `ecomsbd-site` www.ecomsbd.com would serve the pages itself (not
+  redirect), and its browser calls would fail CORS. Choices:
+  - Recommended: one zone Redirect Rule `www.ecomsbd.com/*` → `https://ecomsbd.com/${1}` 301 with the query kept
+    (dashboard, Free plan allows 10). It runs before any Worker, so www costs no Worker CPU. Then move www too.
+  - Or keep www on `ecomsbd-web`, which redirects it today (one cheap Worker request per www visit). Drop it from the
+    cutover routes.
+
+**Paid-plan triggers (Workers Paid).** Any of these means the Free plan no longer fits:
+- SEO for `/deals`, `/deals/{slug}` and `/@handle`: titles, descriptions and JSON-LD per deal and storefront need
+  server rendering (about 40 ms CPU per request); on Free they stay client-rendered shells with `noindex`.
+- (STEP 4 adds the monitoring thresholds.)
 
 ## Home v2 gate (local `next start` + mock API, 2026-12-10)
 Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
@@ -377,6 +512,16 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - Both audiences in 5 s: the headline names both ("Sellers bring products. Creators bring buyers."), and each has its own door with its own button in the first viewport on a laptop (1366×650 and 1440×900) and its own button ("I'm a seller" / "I'm a creator") on a phone (390×740, 360×640), EN and BN (fold test 8/8).
 
 ## Operator actions waiting (things only Rabbi can do)
+- [ ] WP Static public site: cutover go (2.4). The preview passed (see "Preview (2.3)"); the commands and the
+  rollback are written under "Cutover (2.4)".
+- [ ] www.ecomsbd.com at the cutover: a zone Redirect Rule www → apex (recommended, then move www too), or keep www
+  on `ecomsbd-web`.
+- [ ] Optional before the cutover: add `https://next.ecomsbd.com` to the API's `CORS_ALLOW_ORIGINS` (secret group +
+  API restart) to rerun the preview gate in a normal browser. Not needed for the cutover itself: ecomsbd.com is
+  already allowed, and the post-cutover gate checks it.
+- [ ] The signed `/go` + order-form flow end to end (test listing, allowlisted test creator) needs
+  `market_public_enabled` + `market_landing_orders_enabled` on. Run it when the market opens (pilot stage 3), or allow
+  a short flag window for the test.
 - [x] (2026-12-11: stay on Free; split the public site into a static Worker; accf79d0 redeployed with a light smoke, release 4 finished) Release run 4 (pilot prep) stopped at the production gate: Cloudflare 1102 on the site pages under the gate's load (Workers Free plan, 10 ms CPU; a site render costs ~40 ms). Choose: (a) Workers Paid ($5/month, 30 s CPU per request), then redeploy `accf79d0` and run the remaining checks (gate, fold, admin Early access → approve → Studio → `is_test`, the test marks, CI resume); (b) stay on Free and make the site pages cheaper first (serve them cached or prerendered), then release the web again; (c) redeploy `accf79d0` as it is and skip the full gate. Also: keep the API on 2a02399 / `a68001` (recommended: healthy, additive) or roll it back too (`flat-company-860` + `alembic downgrade a67001`).
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
@@ -384,6 +529,19 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - [x] (2026-12-10: rebased on main as 9006e44, merged first; `site/s0` rebased on it) PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
 
 ## Decisions made during build (brief was silent)
+- 2026-12-11 static site: what follows site-config without a rebuild = status badges, the creator button and fees. What
+  changes only on a rebuild = the parts that depend on `market.public` (Deals / Explore in the nav, live-deal strips,
+  counts, the Explore directory), escrow copy and the FAQ's sign-up answers. Turning the market public or opening creator
+  sign-up therefore needs `npm run site:build` + deploy (minutes, no API change).
+- 2026-12-11 static site: the shells answer HTTP 200 with a "not found" message for an unknown deal or handle (a static
+  file cannot know); they are `noindex`, so search engines do not list them.
+- 2026-12-11 static site: the storefront shell shows the creator's deals; the V6 channel tabs stay on the app's
+  server-rendered storefront until the paid plan (above).
+- 2026-12-11 static site: `/shop/*`, `/c/*` and the media kit stay server-rendered on app.ecomsbd.com (302 from the apex).
+- 2026-12-11 static site: `/@handle/media-kit` goes on to the app from the storefront shell (a client redirect, not
+  a 302), because the edge's `_redirects` cannot match a handle after `@`. `/u/{handle}/media-kit` stays a 302.
+- 2026-12-11 static site: the preview gate ran with the test browser's CORS check off rather than changing the API's
+  CORS list (a production change the brief did not list); the JS check was rerun in a normal browser.
 - 2026-12-10 pilot: only creator waitlist rows are decided on the Early access page; a seller's request ("Request access" on Seller Home) is listed for context and opened per shop by `market_enabled` (a flag stays the operator's). Approve and Decline may be reversed; each change is audited, a repeat is a no-op.
 - 2026-12-10 pilot: the page shows the requester's email in full (the brief lists it; support has to reach the person). Everything else in the console stays masked. The token lives in the tab's memory only; the page is `no-store`, `noindex` and sends no referrer.
 - 2026-12-10 pilot: "in-app notice" = the creator start screen itself: on the next visit it says the request was approved and offers Create Studio (it reads `/me` and `/early-access`). No push or notification row, which needs a workspace the creator does not have yet.
@@ -433,6 +591,8 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 (UTC) static site preview on next.ecomsbd.com (`ecomsbd-site` 709e44d3): HTTP checks pass, gate 62/63 + JS check 10/10 (CORS check off: next. is not on the API list), fold 10/10, /go + order parity with Next, Worker CPU p50 1.0 ms, pages 0 invocations; three fixes found on the preview; waiting for the cutover go
+- 2026-12-11 WP Static public site built on `site/static` (static export + `ecomsbd-site` Worker); local gate 63/63 + fold 10/10 (flags off and on), shells, /go and order post checked, npm test 303/303; PR, then the preview
 - 2026-12-10 release run 4 finished: web accf79d0 redeployed (light smoke 20/20, no 1102), waitlisted creator approved → Studio without restart, 7 test workspaces `is_test` (funnel excludes them), existing seller FULL, flags unchanged
 - 2026-12-10 release run 4: #108 + #109 merged (main 2a02399), build poised-tin-6576, `a68001` live; web accf79d0 → Cloudflare 1102 on site pages during the prod gate → web rolled back to 025b62c4; CI paused; operator decision pending
 - 2026-12-10 pilot prep built on `pilot/prep` (approvals, `is_test`, runbook, header/FAQ/hero polish); gate 63/63 + fold 10/10 (flags off and on), npm test 295/295, backend targeted 196 + 8; PR + CI, then release run 4 with #108

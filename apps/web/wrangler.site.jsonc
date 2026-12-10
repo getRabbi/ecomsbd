@@ -1,0 +1,41 @@
+/**
+ * WP "Static public site": the `ecomsbd-site` Worker. ecomsbd.com is static
+ * files (`npm run site:build` → `.next-site/`), served by Cloudflare's static
+ * assets without running this Worker, so a page view costs no Worker CPU on the
+ * Free plan. The script (`site-worker/index.ts`, plain TypeScript) runs only
+ * for `/go/{code}` and the order form's `POST /o/{slug}/order`.
+ *
+ * `_redirects` (generated) sends workspace paths to app.ecomsbd.com and serves
+ * the public market's shells; `_headers` (generated) sets the security
+ * headers. The app (`wrangler.jsonc`, `ecomsbd-web`) keeps app.ecomsbd.com.
+ *
+ * Secret: `npx wrangler secret put MARKET_LINK_HMAC_KEY --config wrangler.site.jsonc`.
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ecomsbd-site",
+  "main": "site-worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": ".next-site",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/go/*", "/o/*/order"]
+  },
+  "vars": {
+    "API_BASE_URL": "https://api.ecomsbd.com/v1"
+  },
+  // Cutover (docs/build/PROGRESS_SITE.md): `npx wrangler triggers deploy
+  // --config wrangler.site.jsonc` moves ecomsbd.com here from `ecomsbd-web`.
+  // www.ecomsbd.com stays on `ecomsbd-web`, which redirects it to the apex.
+  "routes": [
+    { "pattern": "next.ecomsbd.com", "custom_domain": true },
+    { "pattern": "ecomsbd.com", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  }
+}
