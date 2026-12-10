@@ -37,6 +37,7 @@ from app.api.v1.schemas import (
 )
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ConflictError
+from app.creators.service import creator_signup_open
 from app.tenants.models import Tenant
 from app.tenants.roles import Permission, listed_permissions
 from app.tenants.service import TenantService
@@ -91,8 +92,8 @@ async def get_me(
         autopilot_available=autopilot,
         market_available=market,
         market_seller_tab=settings.market_seller_tab,
-        # WP-M1.1: clients offer "Become a creator" only while sign-up is open.
-        market_creator_signup=await flags.is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED),
+        # WP-M1.1: clients offer "Become a creator" only while sign-up is open to this user.
+        market_creator_signup=await creator_signup_open(db, settings, principal.user_id),
         hire_available=(market or principal.tenant_kind == "CREATOR")
         and principal.tenant_id is not None
         and await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id),
