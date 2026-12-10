@@ -31,6 +31,7 @@ import '../settings/courier_accounts_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/team_screen.dart';
 import '../shared/inputs.dart';
+import '../shell/business_mode_card.dart';
 import '../shell/shell_tabs.dart';
 
 /// One tool in the More list.
@@ -253,11 +254,37 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
     );
   }
 
+  /// WP-S5: back to Network for a shop that turned Business on, where the
+  /// switch applies (see [AccountProfile.offersModeSwitch]).
+  _Tool? _networkTool(BuildContext context) {
+    final profile = ref.watch(authControllerProvider).profile;
+    if (profile == null ||
+        !profile.offersModeSwitch ||
+        profile.workspaceMode != WorkspaceMode.full ||
+        !profile.permissions.contains('settings.manage')) {
+      return null;
+    }
+    return _Tool(
+      Icons.hub_rounded,
+      'mode.backToNetwork',
+      'mode.backToNetworkSub',
+      open: (_) => unawaited(
+        ref
+            .read(authControllerProvider.notifier)
+            .setWorkspaceMode(WorkspaceMode.networkSimple),
+      ),
+    );
+  }
+
   bool _matches(BuildContext context, _Tool tool) {
     if (tool.titleKey == 'menu.subscription' &&
         !ref.watch(showPlanUiProvider)) {
       return false;
     }
+    final mode =
+        ref.watch(authControllerProvider).profile?.workspaceMode ??
+        WorkspaceMode.full;
+    if (!moreToolShown(tool.titleKey, mode)) return false;
     if (_query.isEmpty) return true;
     final text = '${context.tr(tool.titleKey)} ${context.tr(tool.subtitleKey)}'
         .toLowerCase();
@@ -285,6 +312,7 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           onChanged: (value) =>
               setState(() => _query = value.trim().toLowerCase()),
         ),
+        if (_query.isEmpty) const BusinessModeCard(),
         if (_creatorTool(context) case final tool?)
           if (_matches(context, tool))
             ListCard(children: <Widget>[_ToolRow(tool: tool)]),
@@ -300,6 +328,9 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
                 _ToolRow(tool: tool),
             ],
           ),
+        if (_networkTool(context) case final tool?)
+          if (_matches(context, tool))
+            ListCard(children: <Widget>[_ToolRow(tool: tool)]),
         for (final (titleKey, tools) in _groups)
           if (tools.any((tool) => _matches(context, tool))) ...<Widget>[
             GroupTitle(context.tr(titleKey)),
