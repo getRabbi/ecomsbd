@@ -10,6 +10,7 @@ import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/studio_tab.dart';
+import 'package:ecomsbd/features/shell/business_mode_card.dart';
 import 'package:ecomsbd/features/market_seller/creators_tab.dart';
 import 'package:ecomsbd/features/shell/main_shell.dart';
 import 'package:ecomsbd/features/shell/shell_tabs.dart';
@@ -17,6 +18,7 @@ import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/app_strings_data.dart';
 import 'package:ecomsbd/l10n/market_strings.dart';
+import 'package:ecomsbd/l10n/workspace_mode_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,28 +38,54 @@ import 'commerce_harness.dart';
 ///   shop actions in the top bar.
 /// * Every new screen fits 360×800 in English and Bangla.
 
-AccountProfile _profile({String kind = 'SELLER', bool? market, String? tab}) =>
-    AccountProfile.fromJson(<String, dynamic>{
-      'user_id': 'user-1',
-      'session_id': 'session-1',
-      'masked_phone': null,
-      'locale': 'en',
-      'tenant_id': 'shop-1',
+Map<String, dynamic> _profileJson({
+  String kind = 'SELLER',
+  bool? market,
+  String? tab,
+  String? mode,
+  String? intent,
+  List<String> permissions = const <String>[],
+}) => <String, dynamic>{
+  'user_id': 'user-1',
+  'session_id': 'session-1',
+  'masked_phone': null,
+  'locale': 'en',
+  'tenant_id': 'shop-1',
+  'role': 'OWNER',
+  'permissions': permissions,
+  'needs_onboarding': false,
+  'tenants': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'shop-1',
+      'name': 'Noor Fashion',
       'role': 'OWNER',
-      'permissions': const <String>[],
-      'needs_onboarding': false,
-      'tenants': <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 'shop-1',
-          'name': 'Noor Fashion',
-          'role': 'OWNER',
-          'onboarding_complete': true,
-          'kind': kind,
-        },
-      ],
-      if (market != null) 'market_available': market,
-      if (tab != null) 'market_seller_tab': tab,
-    });
+      'onboarding_complete': true,
+      'kind': kind,
+      if (mode != null) 'workspace_mode': mode,
+    },
+  ],
+  if (market != null) 'market_available': market,
+  if (tab != null) 'market_seller_tab': tab,
+  if (intent != null) 'signup_intent': intent,
+};
+
+AccountProfile _profile({
+  String kind = 'SELLER',
+  bool? market,
+  String? tab,
+  String? mode,
+  String? intent,
+  List<String> permissions = const <String>[],
+}) => AccountProfile.fromJson(
+  _profileJson(
+    kind: kind,
+    market: market,
+    tab: tab,
+    mode: mode,
+    intent: intent,
+    permissions: permissions,
+  ),
+);
 
 /// A signed-in controller holding [profile]; nothing is fetched.
 class _Profiled extends AuthController {
@@ -128,9 +156,11 @@ Future<void> _pumpShell(
   WidgetTester tester,
   AccountProfile profile, {
   AppLocale locale = AppLocale.en,
+  AuthHarness? harness,
 }) async {
-  final commerce = CommerceHarness();
-  final auth = AuthHarness();
+  // The shell reads the shop's mode from the signed-in controller below.
+  final commerce = CommerceHarness(fixedWorkspaceMode: false);
+  final auth = harness ?? AuthHarness();
   final controller = _Profiled(auth.repository, profile);
   addTearDown(() async {
     await settle(tester, frames: 3);
@@ -446,5 +476,193 @@ void main() {
         },
       );
     }
+  });
+
+  // WP-S5: a shop that started from the public site sees the creator network
+  // alone until it turns the business dashboard on (free, reversible, and
+  // navigation only).
+  group('Network mode', () {
+    test('tabs: Home · Orders · Creators · Money · More', () {
+      expect(
+        shellTabs(
+          kind: WorkspaceKind.seller,
+          marketAvailable: true,
+          sellerTab: 'MORE',
+          mode: WorkspaceMode.networkSimple,
+        ),
+        <ShellTab>[
+          MainDestination.home,
+          MainDestination.orders,
+          MarketDestination.creators,
+          MainDestination.money,
+          MainDestination.more,
+        ],
+      );
+      // Creator deals off: no Creators tab, nothing pinned.
+      expect(
+        shellTabs(
+          kind: WorkspaceKind.seller,
+          marketAvailable: false,
+          sellerTab: 'TAB',
+          mode: WorkspaceMode.networkSimple,
+        ),
+        <ShellTab>[
+          MainDestination.home,
+          MainDestination.orders,
+          MainDestination.money,
+          MainDestination.more,
+        ],
+      );
+      expect(
+        morePins(
+          kind: WorkspaceKind.seller,
+          marketAvailable: true,
+          sellerTab: 'TAB',
+          mode: WorkspaceMode.networkSimple,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('the mode is read per shop; a Studio and an older API are full', () {
+      expect(
+        _profile(mode: 'NETWORK_SIMPLE').workspaceMode,
+        WorkspaceMode.networkSimple,
+      );
+      expect(_profile().workspaceMode, WorkspaceMode.full);
+      expect(
+        _profile(kind: 'CREATOR', mode: 'NETWORK_SIMPLE').workspaceMode,
+        WorkspaceMode.full,
+      );
+      expect(
+        shellTabsFor(_profile(kind: 'CREATOR', mode: 'NETWORK_SIMPLE')).first,
+        MarketDestination.feed,
+      );
+      // Network / Business is offered only where it means something.
+      expect(_profile().offersModeSwitch, isFalse);
+      expect(_profile(mode: 'NETWORK_SIMPLE').offersModeSwitch, isTrue);
+      expect(_profile(market: true).offersModeSwitch, isTrue);
+      expect(_profile(intent: 'SELLER').offersModeSwitch, isTrue);
+      expect(_profile(kind: 'CREATOR', market: true).offersModeSwitch, isFalse);
+    });
+
+    test('More keeps the network tools alone', () {
+      for (final key in <String>[
+        'menu.courierAccounts',
+        'menu.settings',
+        'menu.team',
+      ]) {
+        expect(moreToolShown(key, WorkspaceMode.networkSimple), isTrue);
+      }
+      for (final key in <String>['menu.products', 'menu.expenses']) {
+        expect(moreToolShown(key, WorkspaceMode.networkSimple), isFalse);
+        expect(moreToolShown(key, WorkspaceMode.full), isTrue);
+      }
+      expect(workspaceModeBn.keys.toSet(), workspaceModeEn.keys.toSet());
+    });
+
+    for (final locale in AppLocale.values) {
+      testWidgets('the shell and the Turn on card fit (${locale.name})', (
+        tester,
+      ) async {
+        await _pumpShell(
+          tester,
+          _profile(
+            market: true,
+            mode: 'NETWORK_SIMPLE',
+            permissions: const <String>['settings.manage'],
+          ),
+          locale: locale,
+        );
+        for (final destination in <ShellTab>[
+          MainDestination.home,
+          MainDestination.orders,
+          MarketDestination.creators,
+          MainDestination.money,
+          MainDestination.more,
+        ]) {
+          expect(
+            find.descendant(of: _bar, matching: find.byIcon(destination.icon)),
+            findsOneWidget,
+          );
+        }
+        expect(
+          find.descendant(
+            of: _bar,
+            matching: find.byIcon(MainDestination.inbox.icon),
+          ),
+          findsNothing,
+        );
+        expect(find.byType(BusinessModeCard), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('business-mode-card')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('More lists the network tools and the Turn on card', (
+      tester,
+    ) async {
+      await _pumpShell(tester, _profile(mode: 'NETWORK_SIMPLE'));
+      await tester.tap(_inBar('More'));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      expect(find.text('Courier accounts'), findsOneWidget);
+      expect(find.text('Products & stock'), findsNothing);
+      // Without settings.manage the card says who can turn it on.
+      expect(
+        find.text(workspaceModeEn['mode.ownerOnly']!, skipOffstage: false),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Turn on switches to Business: the whole dashboard', (
+      tester,
+    ) async {
+      final auth = AuthHarness();
+      auth.adapter.onJson('PATCH', '/workspace/mode', <String, dynamic>{
+        'mode': 'FULL',
+      });
+      auth.adapter.onJson(
+        'GET',
+        '/me',
+        _profileJson(
+          market: true,
+          tab: 'TAB',
+          mode: 'FULL',
+          permissions: const <String>['settings.manage'],
+        ),
+      );
+      await _pumpShell(
+        tester,
+        _profile(
+          market: true,
+          tab: 'TAB',
+          mode: 'NETWORK_SIMPLE',
+          permissions: const <String>['settings.manage'],
+        ),
+        harness: auth,
+      );
+      expect(_inBar('Money'), findsOneWidget);
+
+      await tester.tap(find.text('Turn on'));
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+
+      final sent = auth.adapter.to('PATCH', '/workspace/mode');
+      expect(sent, hasLength(1));
+      expect(sent.single.body, <String, dynamic>{'mode': 'FULL'});
+      // TAB layout of a FULL shop with the market on: Creators takes Money's
+      // slot and Inbox is back.
+      expect(_inBar('Inbox'), findsOneWidget);
+      expect(_inBar('Money'), findsNothing);
+      // The card is gone: the shop is no longer in Network mode.
+      expect(
+        find.byKey(const ValueKey<String>('business-mode-card')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 }

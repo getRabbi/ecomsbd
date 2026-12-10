@@ -1,0 +1,206 @@
+"""The signed-in side of the public site's funnel (WP-S4, WP-S5).
+
+``PUT /me/signup-intent``
+    The role picked on ``/signup?as=seller|creator``. Stored on the user, so it
+    survives the email or OTP round trip; the first time it is set the funnel
+    records ``signup_completed`` with the role.
+
+``GET /early-access`` and ``POST /early-access``
+    "Request access" to a feature that is opening in stages, and the creator
+    waitlist (``feature=creator``). One row per user and feature; asking twice is
+    harmless. Rate-limited per user.
+
+``PATCH /workspace/mode``
+    A seller turns the business dashboard on (``FULL``) or back off
+    (``NETWORK_SIMPLE``). Navigation only: no data or permission changes.
+    Needs ``settings.manage``.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Literal
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from app.api.deps import CurrentPrincipal, DbSession, Principal, SettingsDep, require_permission
+from app.common.cache import RateLimiter
+from app.core.errors import (
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    ValidationError,
+)
+from app.product_events.models import ProductEventName
+from app.product_events.service import ProductEventService
+from app.site.models import CREATOR_WAITLIST, EARLY_ACCESS_FEATURES, EarlyAccessRequest
+from app.tenants.models import Tenant, TenantKind, WorkspaceMode
+from app.tenants.roles import Permission
+
+router = APIRouter(tags=["site-account"])
+
+#: Early-access requests per user per hour.
+EARLY_ACCESS_PER_HOUR = 20
+
+
+class SignupIntentPayload(BaseModel):
+    role: Literal["seller", "creator"]
+
+
+class SignupIntentResponse(BaseModel):
+    signup_intent: str
+
+
+@router.put(
+    "/me/signup-intent",
+    response_model=SignupIntentResponse,
+    summary="The role picked at sign-up",
+)
+async def put_signup_intent(
+    payload: SignupIntentPayload,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
+) -> SignupIntentResponse:
+    user = principal.user
+    first = user.signup_intent is None
+    user.signup_intent = payload.role.upper()
+    await db.flush()
+    if first:
+        await ProductEventService(db).record(
+            ProductEventName.SIGNUP_COMPLETED,
+            # Before a workspace exists the funnel lives in the platform's own.
+            tenant_id=settings.market_platform_tenant_id,
+            user_id=user.id,
+            props={"role": payload.role},
+            dedupe_key=f"user:{user.id}",
+        )
+    return SignupIntentResponse(signup_intent=user.signup_intent)
+
+
+class EarlyAccessPayload(BaseModel):
+    feature: str = Field(min_length=1, max_length=32)
+
+
+class EarlyAccessItem(BaseModel):
+    feature: str
+    requested_at: datetime
+
+
+class EarlyAccessList(BaseModel):
+    items: list[EarlyAccessItem]
+
+
+async def _requests(db: DbSession, user_id: uuid.UUID) -> list[EarlyAccessItem]:
+    rows = (
+        await db.scalars(
+            sa.select(EarlyAccessRequest)
+            .where(EarlyAccessRequest.user_id == user_id)
+            .order_by(EarlyAccessRequest.created_at)
+        )
+    ).all()
+    return [EarlyAccessItem(feature=row.feature, requested_at=row.created_at) for row in rows]
+
+
+@router.get("/early-access", response_model=EarlyAccessList, summary="Features I asked for")
+async def list_early_access(principal: CurrentPrincipal, db: DbSession) -> EarlyAccessList:
+    return EarlyAccessList(items=await _requests(db, principal.user_id))
+
+
+@router.post(
+    "/early-access",
+    response_model=EarlyAccessList,
+    summary="Ask for a feature that is opening in stages, or join the creator waitlist",
+)
+async def request_early_access(
+    payload: EarlyAccessPayload,
+    principal: CurrentPrincipal,
+    db: DbSession,
+    settings: SettingsDep,
+) -> EarlyAccessList:
+    feature = payload.feature.strip().lower()
+    if feature not in EARLY_ACCESS_FEATURES:
+        raise ValidationError("Unknown feature")
+    limit = await RateLimiter().hit(
+        "early_access", str(principal.user_id), limit=EARLY_ACCESS_PER_HOUR, window_seconds=3600
+    )
+    if not limit.allowed:
+        raise RateLimitedError(retry_after_seconds=limit.retry_after_seconds)
+    existing = await db.scalar(
+        sa.select(EarlyAccessRequest.id).where(
+            EarlyAccessRequest.user_id == principal.user_id,
+            EarlyAccessRequest.feature == feature,
+        )
+    )
+    if existing is None:
+        # A seller feature is asked for from a shop; the creator waitlist from no workspace.
+        seller = principal.tenant_id if principal.tenant_kind == TenantKind.SELLER else None
+        async with db.begin_nested():
+            db.add(
+                EarlyAccessRequest(
+                    user_id=principal.user_id,
+                    tenant_id=None if feature == CREATOR_WAITLIST else seller,
+                    feature=feature,
+                )
+            )
+        events = ProductEventService(db)
+        if feature == CREATOR_WAITLIST:
+            await events.record(
+                ProductEventName.CREATOR_WAITLIST_JOINED,
+                tenant_id=settings.market_platform_tenant_id,
+                user_id=principal.user_id,
+                dedupe_key=f"user:{principal.user_id}",
+            )
+        else:
+            await events.record(
+                ProductEventName.EARLY_ACCESS_REQUESTED,
+                tenant_id=seller or settings.market_platform_tenant_id,
+                user_id=principal.user_id,
+                props={"feature": feature},
+                dedupe_key=f"{feature}:{principal.user_id}"[:64],
+            )
+    return EarlyAccessList(items=await _requests(db, principal.user_id))
+
+
+class WorkspaceModePayload(BaseModel):
+    mode: Literal["NETWORK_SIMPLE", "FULL"]
+
+
+class WorkspaceModeResponse(BaseModel):
+    workspace_mode: str
+
+
+@router.patch(
+    "/workspace/mode",
+    response_model=WorkspaceModeResponse,
+    summary="Turn the business dashboard on or off (navigation only)",
+)
+async def patch_workspace_mode(
+    payload: WorkspaceModePayload,
+    db: DbSession,
+    principal: Annotated[Principal, Depends(require_permission(Permission.SETTINGS_MANAGE))],
+) -> WorkspaceModeResponse:
+    if principal.tenant_kind != TenantKind.SELLER:
+        raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
+    tenant = await db.get(Tenant, principal.tenant_id)
+    if tenant is None:
+        raise NotFoundError("Shop not found")
+    turned_on = tenant.workspace_mode != WorkspaceMode.FULL and payload.mode == "FULL"
+    tenant.workspace_mode = payload.mode
+    await db.flush()
+    if turned_on:
+        await ProductEventService(db).record(
+            ProductEventName.BUSINESS_DASHBOARD_ENABLED,
+            tenant_id=tenant.id,
+            user_id=principal.user_id,
+            # Counted once per shop: switching it off and on again is not a new step.
+            dedupe_key="once",
+        )
+    return WorkspaceModeResponse(workspace_mode=tenant.workspace_mode)
+
+
+__all__ = ["router"]

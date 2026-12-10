@@ -27,6 +27,8 @@ const WORKSPACE_ROUTES = [
     .map((entry) => entry.name),
   'sign-in',
   'reset-password',
+  // WP-S4: the public site's role-based sign-up link.
+  'signup',
 ];
 
 /** V5 WP-M1.4: the ecomsbd Network pages and their edge cache policy. */
@@ -37,6 +39,11 @@ const NETWORK_PAGES = ['', '/bn'].flatMap((prefix) => [
   `${prefix}/u/:handle`,
   `${prefix}/shop/:slug`,
   `${prefix}/earn`,
+  // WP-S1b/S3: the public site's inner pages render from the site config too.
+  `${prefix}/fees`,
+  `${prefix}/sell`,
+  `${prefix}/how-it-works`,
+  `${prefix}/explore`,
 ]);
 
 /**
@@ -133,6 +140,13 @@ const nextConfig: NextConfig = {
       // visitor, so the edge caches them briefly (no ISR on this plan).
       ...NETWORK_PAGES.map((source) => ({
         source,
+        headers: [{ key: 'Cache-Control', value: NETWORK_CACHE_CONTROL }],
+      })),
+      // WP-S1: the public home renders from the API's site config, the same for
+      // every visitor, so the apex caches it like the network pages.
+      ...['/', '/bn'].map((source) => ({
+        source,
+        has: [{ type: 'host' as const, value: PUBLIC_HOST }],
         headers: [{ key: 'Cache-Control', value: NETWORK_CACHE_CONTROL }],
       })),
       {

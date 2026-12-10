@@ -11,6 +11,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // V5 WP-M1.4: the ecomsbd Network's index pages (deal pages are linked from them).
   const deals = { en: `${SITE_URL}/deals`, bn: `${SITE_URL}/bn/deals` };
   const earn = { en: `${SITE_URL}/earn`, bn: `${SITE_URL}/bn/earn` };
+  // WP-S1b/S3: the public site's inner pages, each in both languages.
+  const inner = ['/sell', '/fees', '/how-it-works', '/explore'].map((path) => ({
+    en: `${SITE_URL}${path}`,
+    bn: `${SITE_URL}/bn${path}`,
+  }));
   return [
     { url: home.en, alternates: { languages: home } },
     { url: home.bn, alternates: { languages: home } },
@@ -25,5 +30,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: deals.bn, alternates: { languages: deals } },
     { url: earn.en, alternates: { languages: earn } },
     { url: earn.bn, alternates: { languages: earn } },
+    ...inner.flatMap((page) => [
+      { url: page.en, alternates: { languages: page } },
+      { url: page.bn, alternates: { languages: page } },
+    ]),
   ];
 }

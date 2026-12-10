@@ -405,7 +405,19 @@ async def test_preferences_mute_known_categories_only(client: AsyncClient) -> No
     assert (await client.get("/v1/discovery/preferences", headers=headers)).json() == ok.json()
 
 
-async def test_event_batches_are_rate_limited(client: AsyncClient) -> None:
+async def test_event_batches_are_rate_limited(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # RateLimiter windows are fixed clock windows: 31 requests on a slow runner
+    # (the PostgreSQL CI step) can straddle a boundary and start a fresh count.
+    # Pin the window; the cache backend is new for every test (as in
+    # test_market_launch).
+    from app.common.cache import RateLimiter
+
+    def _key(scope: str, identity: str, window_seconds: int) -> str:
+        return f"rl:{scope}:{identity}:test-window"
+
+    monkeypatch.setattr(RateLimiter, "_key", staticmethod(_key))
     creator = await _ready(client)
     headers = auth_header(creator)
     statuses = [

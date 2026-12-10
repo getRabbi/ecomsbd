@@ -1,4 +1,5 @@
 import 'package:ecomsbd/app/providers.dart';
+import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/commerce/commerce_providers.dart';
 import 'package:ecomsbd/data/local/database.dart';
 import 'package:flutter/material.dart';
@@ -18,14 +19,20 @@ export '../data/fake_api.dart';
 /// proves the widget renders a list, not that the app talks to the API it
 /// actually ships against.
 class CommerceHarness {
-  CommerceHarness({this.extraOverrides = const <Override>[]})
-    : db = EcomsbdDatabase.memory(),
-      _fake = buildFakeApi() {
+  CommerceHarness({
+    this.extraOverrides = const <Override>[],
+    this.fixedWorkspaceMode = true,
+  }) : db = EcomsbdDatabase.memory(),
+       _fake = buildFakeApi() {
     adapter = _fake.adapter;
   }
 
   /// Screen-specific fakes, such as a platform sign-in sheet.
   final List<Override> extraOverrides;
+
+  /// WP-S5: pin the shop to the Business navigation. A test that supplies its
+  /// own signed-in auth controller turns this off and reads the real mode.
+  final bool fixedWorkspaceMode;
 
   final EcomsbdDatabase db;
   final ({dynamic client, FakeApiAdapter adapter}) _fake;
@@ -41,6 +48,9 @@ class CommerceHarness {
     // Home shows the shop name, which the real provider reads from the auth
     // controller, and that needs a live Supabase client.
     shopNameProvider.overrideWithValue('Test shop'),
+    // WP-S5: likewise the shop's navigation mode, for the Turn on card.
+    if (fixedWorkspaceMode)
+      workspaceModeProvider.overrideWithValue(WorkspaceMode.full),
     ...extraOverrides,
   ];
 

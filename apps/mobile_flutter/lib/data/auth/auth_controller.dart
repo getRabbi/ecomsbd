@@ -470,6 +470,19 @@ class AuthController extends StateNotifier<AuthState> {
         state = const AuthState(stage: AuthStage.signedOut);
       });
 
+  /// WP-S5: switch the active shop between Network and Business. Free,
+  /// reversible and navigation only; the server checks `settings.manage`.
+  Future<ApiError?> setWorkspaceMode(WorkspaceMode mode) async {
+    try {
+      await _repository.setWorkspaceMode(mode.wire);
+      final profile = await _repository.fetchProfile();
+      state = AuthState(stage: AuthStage.ready, profile: profile);
+      return null;
+    } on ApiError catch (error) {
+      return error;
+    }
+  }
+
   Future<bool> selectShop(String tenantId) => _authAction(() async {
     await _adoptSession(await _repository.selectTenant(tenantId));
   });

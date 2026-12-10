@@ -44,6 +44,7 @@ import 'hire_growth_strings.dart';
 import 'hire_intel_strings.dart';
 import 'hire_review_strings.dart';
 import 'market_strings.dart';
+import 'workspace_mode_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
   'launch.currentAccess': 'বর্তমান অ্যাক্সেস',
@@ -79,6 +80,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...deliveryRulesBn,
   ...smsSettingsBn,
   ...shopSwitchBn,
+  ...workspaceModeBn,
   ...autopilotBn,
   ...callQueueBn,
   ...manualPaymentBn,
@@ -143,6 +145,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...deliveryRulesEn,
   ...smsSettingsEn,
   ...shopSwitchEn,
+  ...workspaceModeEn,
   ...autopilotEn,
   ...callQueueEn,
   ...manualPaymentEn,

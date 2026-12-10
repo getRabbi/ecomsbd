@@ -9,6 +9,16 @@ export interface ShopSummary {
   role: string;
   onboarding_complete: boolean;
   kind?: WorkspaceKind;
+  /** WP-S5: which navigation a shop shows (absent on an older API: the whole dashboard). */
+  workspace_mode?: WorkspaceMode;
+}
+
+/** WP-S5: NETWORK_SIMPLE shows the creator network alone; FULL the business dashboard. */
+export type WorkspaceMode = 'NETWORK_SIMPLE' | 'FULL';
+
+/** A shop's mode; an older API, or a Studio, means the whole dashboard. */
+export function workspaceMode(shop: ShopSummary | undefined): WorkspaceMode {
+  return shop?.kind !== 'CREATOR' && shop?.workspace_mode === 'NETWORK_SIMPLE' ? 'NETWORK_SIMPLE' : 'FULL';
 }
 
 /** The kind of a workspace from `/v1/me`; an older API means a shop. */
@@ -36,6 +46,9 @@ export interface Me {
   market_creator_signup?: boolean;
   /** V6: `hire_enabled` is on for the active workspace (absent on an older API). */
   hire_available?: boolean;
+  /** WP-S4: the role picked at sign-up, and the workspace this user last chose. */
+  signup_intent?: 'SELLER' | 'CREATOR' | null;
+  last_tenant_id?: string | null;
 }
 
 /**
@@ -52,4 +65,24 @@ export function workspaceReady(me: Me): boolean {
   }
   const current = me.tenants.find((shop) => shop.id === me.tenant_id);
   return !current || current.onboarding_complete || !me.permissions.includes('settings.manage');
+}
+
+/**
+ * WP-S4: the header's persona switch, for someone with a shop and a creator
+ * Studio. Seller opens the current shop if one is open, else the shop used
+ * last, else the first; null when the user has only one kind of workspace.
+ */
+export function personaOptions(me: Me | null): { kind: WorkspaceKind; tenantId: string }[] | null {
+  if (!me) return null;
+  const shops = me.tenants.filter((shop) => workspaceKind(shop) === 'SELLER');
+  const studio = me.tenants.find((shop) => workspaceKind(shop) === 'CREATOR');
+  if (!shops.length || !studio) return null;
+  const pick =
+    shops.find((shop) => shop.id === me.tenant_id) ??
+    shops.find((shop) => shop.id === me.last_tenant_id) ??
+    shops[0]!;
+  return [
+    { kind: 'SELLER', tenantId: pick.id },
+    { kind: 'CREATOR', tenantId: studio.id },
+  ];
 }

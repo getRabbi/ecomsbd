@@ -147,6 +147,9 @@ _SHARED_MODULES = {
     "market_public",
     "messaging_public",
     "realtime",
+    # WP-S4/S5: sign-up role and early access need no workspace; the mode
+    # route checks for a seller workspace itself.
+    "site_account",
     "team",
     "tenants",
     "voice_awaj",

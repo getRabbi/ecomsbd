@@ -1,6 +1,6 @@
 import type { IconName } from '../components/icons';
 import type { StringKey } from './i18n';
-import type { WorkspaceKind } from './me';
+import type { WorkspaceKind, WorkspaceMode } from './me';
 
 /**
  * The workstation's navigation, grouped by how a shop works rather than by
@@ -120,13 +120,64 @@ export const STUDIO_HIRE_NAV: NavGroup = {
 };
 
 /**
- * The navigation for a workspace: the Studio for a creator, the shop's own
- * otherwise, with "Creators" only when the shop's market is on. A shop with
- * the market off gets exactly `NAV` (gate G-M0: no visible change).
+ * WP-S5: a NETWORK_SIMPLE shop (a seller who started from the public site)
+ * sees the creator network alone: Home, Creators, Orders, Couriers, Money and
+ * Settings. Every business screen stays reachable by URL; the mode changes
+ * navigation only, never data or permissions.
  */
-export function navFor(kind: WorkspaceKind, marketAvailable: boolean, hireAvailable = false): NavGroup[] {
+export function networkNav(marketAvailable: boolean, hireAvailable: boolean): NavGroup[] {
+  const creators: NavItem[] = marketAvailable
+    ? [
+        { href: '/creators', labelKey: 'nav.creatorsOverview', icon: 'campaigns', permission: 'market.view' },
+        { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document', permission: 'market.view' },
+        ...(hireAvailable
+          ? ([
+              { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns', permission: 'market.view' },
+              { href: '/creators/explore', labelKey: 'nav.creatorExplore', icon: 'search', permission: 'market.view' },
+              { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document', permission: 'market.view' },
+            ] satisfies NavItem[])
+          : []),
+      ]
+    : [];
+  return [
+    {
+      labelKey: 'nav.networkGroup',
+      items: [
+        { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
+        { href: '/orders', labelKey: 'nav.orders', icon: 'orders', permission: 'order.view' },
+        { href: '/couriers', labelKey: 'nav.couriers', icon: 'couriers' },
+        { href: '/money', labelKey: 'nav.money', icon: 'money', permission: 'money.view' },
+      ],
+    },
+    ...(creators.length ? [{ labelKey: 'nav.creators' as const, items: creators }] : []),
+    {
+      labelKey: 'nav.manage',
+      items: [
+        { href: '/notifications', labelKey: 'nav.notifications', icon: 'bell' },
+        { href: '/team', labelKey: 'nav.team', icon: 'team' },
+        { href: '/settings', labelKey: 'nav.settings', icon: 'settings' },
+      ],
+    },
+  ];
+}
+
+/**
+ * The navigation for a workspace: the Studio for a creator, the creator
+ * network alone for a NETWORK_SIMPLE shop, the shop's own otherwise, with
+ * "Creators" only when the shop's market is on. A FULL shop with the market
+ * off gets exactly `NAV` (gate G-M0: no visible change).
+ */
+export function navFor(
+  kind: WorkspaceKind,
+  marketAvailable: boolean,
+  hireAvailable = false,
+  mode: WorkspaceMode = 'FULL',
+): NavGroup[] {
   if (kind === 'CREATOR') {
     return hireAvailable ? [STUDIO_NAV[0]!, STUDIO_HIRE_NAV, ...STUDIO_NAV.slice(1)] : STUDIO_NAV;
+  }
+  if (mode === 'NETWORK_SIMPLE') {
+    return networkNav(marketAvailable, hireAvailable);
   }
   if (!marketAvailable) {
     return NAV;
@@ -137,8 +188,9 @@ export function navFor(kind: WorkspaceKind, marketAvailable: boolean, hireAvaila
 }
 
 /** Where a workspace's brand link and first screen are. */
-export function homeHref(kind: WorkspaceKind): string {
-  return kind === 'CREATOR' ? '/studio' : '/dashboard';
+export function homeHref(kind: WorkspaceKind, mode: WorkspaceMode = 'FULL'): string {
+  if (kind === 'CREATOR') return '/studio';
+  return mode === 'NETWORK_SIMPLE' ? '/home' : '/dashboard';
 }
 
 /**
