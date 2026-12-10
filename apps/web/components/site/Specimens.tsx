@@ -9,16 +9,13 @@ import s from './site.module.css';
 /**
  * WP-S1: the product, shown as the product. These are the workspace's own
  * screens and cards (same fields, same app type sizes) rendered on the server
- * with sample data, and every one is labelled as a preview. Live strips use the
- * same cards with the public API's data.
+ * with sample data, and every one sits under a "Sample" or "Preview" label.
+ * The creator directory uses the same cards with the public API's data.
  */
 
 export const SAMPLE = {
   pricePaisa: 185_000,
   perDeliveredPaisa: 18_000,
-  handle: '@mitu.styles',
-  code: 'MITU180',
-  orderId: 1052,
   slotPaisa: 200_000,
   bids: [
     { handle: '@mitu.styles', platform: 'youtube', views: 12_400, paisa: 600_000 },
@@ -47,86 +44,6 @@ export function PreviewChip({ locale, shop }: { locale: SiteLocale; shop?: boole
   return <span className={`${s.chip} ${s.chipPreview}`}>{shop ? t.previewShop : t.preview}</span>;
 }
 
-/** Hero: one order's path, deal → share → order → delivered → commission. */
-export function FlowPreview({ locale }: { locale: SiteLocale }) {
-  const t = siteCopy[locale].hero.flow;
-  const steps = [
-    <div className={s.mini} key="deal">
-      <span className={s.swatch} aria-hidden="true" />
-      <span className={s.miniCol}>
-        <strong>{t.product}</strong>
-        <span className={s.miniMuted}>
-          {t.shop} · <span className={s.num}>{money(SAMPLE.pricePaisa, locale)}</span>
-        </span>
-      </span>
-      <span className={`${s.miniEnd} ${s.tag}`}>
-        {money(SAMPLE.perDeliveredPaisa, locale)} {t.perDelivered}
-      </span>
-    </div>,
-    <div className={s.mini} key="share">
-      <span className={s.avatar} aria-hidden="true">
-        MS
-      </span>
-      <span className={s.miniCol}>
-        <strong>
-          {SAMPLE.handle} <span className={s.miniMuted}>{t.shared}</span>
-        </strong>
-        <span className={s.linkPill}>ecomsbd.com/go/{SAMPLE.code}</span>
-      </span>
-    </div>,
-    <div className={s.mini} key="order">
-      <span className={s.miniCol}>
-        <strong>
-          {t.order} {id(SAMPLE.orderId, locale)}
-        </strong>
-        <span className={s.miniMuted}>
-          {t.district} · COD <span className={s.num}>{money(SAMPLE.pricePaisa, locale)}</span>
-        </span>
-      </span>
-      <span className={`${s.miniEnd} ${s.tag}`}>
-        {t.code} {SAMPLE.code}
-      </span>
-    </div>,
-    <div className={s.mini} key="delivered">
-      <Glyph name="truck" size={22} />
-      <span className={s.miniCol}>
-        <strong>Steadfast</strong>
-        <span className={s.miniMuted}>{id(SAMPLE.orderId, locale)}</span>
-      </span>
-      <span className={`${s.miniEnd} ${s.tag} ${s.tagGood}`}>{t.delivered}</span>
-    </div>,
-    <div className={s.mini} key="commission">
-      <span className={s.miniCol}>
-        <span className={s.metric}>+{money(SAMPLE.perDeliveredPaisa, locale)}</span>
-        <span className={s.miniMuted}>
-          {t.commission} · {t.payable}
-        </span>
-      </span>
-    </div>,
-  ];
-  return (
-    <figure className={s.flow} aria-label={t.label} style={{ margin: 0 }}>
-      <figcaption className={s.flowHead}>
-        <span>{t.label}</span>
-        <PreviewChip locale={locale} />
-      </figcaption>
-      <ol className={s.flowList}>
-        {steps.map((content, index) => (
-          <li className={s.flowStep} key={index}>
-            <span className={s.flowNode} aria-hidden="true">
-              {number(index + 1, locale)}
-            </span>
-            <div>
-              <span className={s.flowStepLabel}>{t.steps[index]}</span>
-              {content}
-            </div>
-          </li>
-        ))}
-      </ol>
-    </figure>
-  );
-}
-
 /** The commission deal card a creator sees in the feed. */
 export function DealSpecimen({ locale }: { locale: SiteLocale }) {
   const t = siteCopy[locale];
@@ -134,16 +51,16 @@ export function DealSpecimen({ locale }: { locale: SiteLocale }) {
     <div className={s.deal}>
       <span className={s.swatch} aria-hidden="true" />
       <div>
-        <p className={s.dealTitle}>{t.hero.flow.product}</p>
+        <p className={s.dealTitle}>{t.flow.product}</p>
         <span className={s.miniMuted}>
-          {t.hero.flow.shop} · <span className={s.num}>{money(SAMPLE.pricePaisa, locale)}</span>
+          {t.flow.shop} · <span className={s.num}>{money(SAMPLE.pricePaisa, locale)}</span>
         </span>
         <div className={s.dealEarn}>
-          {money(SAMPLE.perDeliveredPaisa, locale)} {t.hero.flow.perDelivered}
+          {money(SAMPLE.perDeliveredPaisa, locale)} {t.flow.perDelivered}
         </div>
       </div>
       <div className={s.dealBar}>
-        <span className={s.miniMuted}>{t.trust.items.delivered.title}</span>
+        <span className={s.miniMuted}>{t.modes.dealNote}</span>
         <span className={s.miniButton}>{t.modes.items.commission.name}</span>
       </div>
     </div>

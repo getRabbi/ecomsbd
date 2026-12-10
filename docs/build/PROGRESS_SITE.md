@@ -4,7 +4,18 @@ Brief: operator message 2026-12-10 ("New project: ecomsbd public site + role-bas
 Operator rules for this project: no production credentials or production changes without asking in chat; never overwrite a file not created in this project without checking `git log`; per WP only its tests + lint/typecheck; once at the end web tests, Flutter analyze and CI on the PR; release only on the operator's go (public market and creator sign-up flags stay as they are). Checkpoint 2 (home page screenshots) waits for the operator's approval before anything else is built.
 
 ## Now
-Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`); production is on a396ac7 / `a66001`, web 5f0d1c43, Northflank CI paused. Operator chose **fix forward, then release again** (revert PR #104 closed): the fix is PR #105 (7c7f8d8). **Release run 2 LIVE 2026-12-10 10:44 UTC**: main 32211ae, `a67001`, web 1cfb6df6; every check passed; Northflank auto-build back on. Left: `/deals` and `/@handle` restyle (deferred), operator actions below.
+**WP-S2 "Two doors" (homepage v2 + site-wide design system), then release with PR #106.** Brief: operator message 2026-12-10 (every design and copy decision final). Branch `site/s2` = main 32211ae + #106's ledger commit 4ccad93 (so #106 then `site/s2` merge cleanly).
+Plan:
+1. Design system in `components/site/site.module.css`: light only, ink #0B1220, orange accent, 1200/12-col grid (gutter 24/16), spacing 4…128, section 96/64, radii 16/24, two shadows, type 56/34 · 40/28 · 22/18 · 18/16, eyebrow 13 caps (EN); hero-weight preloads (fallback-metric faces tried and dropped, see Decisions).
+2. Shared components (`components/site/`): Header (sticky 64→56, blur + ADR 0005 fallback), MobileMenu (full-height sheet), Door, HeroObject (CSS 3D, 7 s loop, offscreen pause), FlowScrub, PlacementStage, BentoCard, SplitToggle (CSS radios, no JS), LaptopFrame, FeeTable, FAQ, FinalDoors, Footer, StatusBadge (`data-feature`/`data-status`).
+3. Home `/` + `/bn` in the brief's order (2.1–2.9); old "Three steps", hero card, Trust and live strips leave the home.
+4. `/sell`, `/earn`, `/how-it-works`, `/fees` rebuilt from the same parts; `/deals`, `/@handle` (network Shell) get the site Header + Footer + tokens only.
+5. `cta_click` gains `position` (hero | mobile_row | split | final | header): beacon + `POST /v1/public/site-events` allowlist (backend, no migration).
+6. OG images EN + BN from the new hero (static JPEGs, as before).
+7. Gate: Playwright `tests/e2e/site-gate.e2e.mjs` (a)–(g) + JS weight at 1366×650, 1440×900, 390×740, 360×640 × EN/BN × flags off/on; hero-fold test extended; screenshots + 10 s scroll video in `design-review/site-v2/`; self-review below.
+8. Then web tests + tsc + lint, Flutter analyze, backend targeted tests, PR + CI, release (pilot-prep PR: none exists → skipped).
+
+Status: 1–8 built and the local gate passes (see "Home v2 gate"); next: PR, CI, release.
 
 ## Plan (WP-S0)
 **Sitemap (apex ecomsbd.com; every page also under `/bn`).** `/` home (existing rewrite → `/ecomsbd`, content replaced) · `/sell` new · `/earn` exists, upgraded · `/deals`, `/deals/:slug` exist, visual upgrade only · `/@handle` (+ `/media-kit`) exist, visual upgrade only · `/explore` new public creator directory · `/fees` new · `/how-it-works` new · legal pages unchanged (`/terms`, `/privacy-policy`, `/account-deletion`, `/ecomsbd-support`). The four V5/V6 legal drafts in `app/terms/*.md` stay unpublished. `sitemap.ts`, hreflang, OG images and JSON-LD cover all of them.
@@ -36,6 +47,7 @@ Release (step 4) ROLLED BACK 2026-12-10 09:19 UTC ("Turn on" landed on `/home`);
 | Release | ROLLED_BACK | main b7dc0e1 | see "Release run" | operator's go 2026-12-10; one post-deploy check failed |
 | Fix: Turn on | DONE | 7c7f8d8 | tsc, eslint (touched), `npm test` 287/287 (+2: `shownShop`, order in `change()`) | `ShopProvider` shows a mode the API confirmed at once until `/me` answers again (`shownShop` in `lib/me.ts`); `change()` notes it before navigating. Phone unaffected (it awaits a fresh `/me` before changing state) |
 | Release 2 | DONE | main 32211ae | every post-deploy check (see "Release run 2") | live 2026-12-10 10:44 UTC |
+| Home v2 "Two doors" | DONE (CI on the PR) | (this commit) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -152,6 +164,23 @@ removed + API restart, CI stays paused).
   (NETWORK_SIMPLE), run-1 seller's shop of the same name (FULL), creator with Studio + "Site Release Creator Shop 1210",
   waitlisted creator, three unconfirmed `+site1210…` sign-ups. Screenshots: `design-review/site-release/` (run 1 in `run1/`).
 
+## Home v2 gate (local `next start` + mock API, 2026-12-10)
+Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
+- Flags off: gate 63/63, fold 8/8. Flags on (market public, creator sign-up OPEN, every hire mode on, YouTube verified): gate 63/63, fold 8/8.
+  The gate covers 10 pages (home, /sell, /earn, /how-it-works, /fees × EN/BN) at 1366×650, 1440×900, 390×740, 360×640: (a) no empty band > 120 px inside a section or a door while scrolling, (b) hero doors/object within 15% (now equal: the object scales to the doors' row), (d) no x-overflow, (e) no console errors or failed requests, (f) every badge = site-config, (g) reduced motion: no running animation, no pinned section, final states shown; Save-Data: no loop; off screen: the loop pauses; plus JS ≤ 15 KB over `/ecomsbd-support`.
+- First run found and fixed: a 145 px hole above the seller door's button at 1440 (doors shorter than the object), role heroes centred in a full screen (220–265 px bands), the pinned flow and placements leaving 126–130 px above and below their content, the object on /sell and /earn shrinking to its smallest step (zero-height column), the Bangla seller button wrapping at 1440.
+- Speed (390 px, slow 4G 150 ms / 1.6 Mbps, 4× CPU, three runs): LCP home EN 2.0 s, home BN 2.0 s, /sell 1.5 s, /bn/earn 1.9–2.0 s; CLS 0 on all; no long task while the hero loops (8 s window). With size-adjusted `local()` fallback faces: LCP 2.3–3.6 s and one 3.2 s long task → dropped (Decisions).
+- JS (compressed, 1440): baseline `/ecomsbd-support` 133.1 KB; home EN/BN, /sell, /earn, /how-it-works 138.3 KB (+5.2), /fees 135.2 KB (+2.1).
+- Screenshots (every section, 1440 and 390, EN and BN, all five pages), 10 s scroll videos (home EN 1440, home BN 390) and the two OG cards: `E:\ecomsbd\design-review\site-v2\` (not committed, like `site-release/`).
+
+### Self-review (home v2)
+- Hierarchy: one H1 per page; the hero reads eyebrow → headline → subline → two doors, and each door leads with its audience ("For sellers" / "For creators") before its two lines and one button. Sections alternate white / band / dark so each block starts visibly.
+- Alignment: everything sits on the 1200 / 12-column grid; centred section heads only where the content below is symmetric (flow, ways, business, fees, final doors); the hero's three columns end level by construction (container-query scale).
+- Spacing: only scale values (4…128); sections 96 / 64; the gate's band check holds every section and door to ≤ 120 px of nothing.
+- Contrast: body #3A4554 and ink on white; small orange text uses `--brand-ink` #B53100 (≥ 4.5:1); the orange button carries ink text; badges are tinted pairs ≥ 4.5:1; focus ring 3 px orange on every interactive element.
+- Honesty: every LIVE / EARLY_ACCESS / COMING_SOON comes from site-config (gate f, flags off and on); every preview carries one "Sample" label; names are generic (@creator, CREATOR10, "Your shop"); no counts, logos or partners.
+- Both audiences in 5 s: the headline names both ("Sellers bring products. Creators bring buyers."), and each has its own door with its own button in the first viewport on a laptop (1366×650 and 1440×900) and its own button ("I'm a seller" / "I'm a creator") on a phone (390×740, 360×640), EN and BN (fold test 8/8).
+
 ## Operator actions waiting (things only Rabbi can do)
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
@@ -159,6 +188,25 @@ removed + API restart, CI stays paused).
 - [x] (2026-12-10: rebased on main as 9006e44, merged first; `site/s0` rebased on it) PR #94 (`v5/allowlist`, creator sign-up allowlist) is not on `main`; site-config's ALLOWLIST state and "sign up as creator (allowlisted test user)" need it. Merge #94 first, or let WP-S4 rebase `site/s0` on it.
 
 ## Decisions made during build (brief was silent)
+- 2026-12-10 v2: branch `site/s2` = main 32211ae + #106's ledger commit 4ccad93, so merging #106 and then `site/s2` is conflict-free.
+- 2026-12-10 v2: no `frontend-design` skill is available in this session either; the brief's rules are the design.
+- 2026-12-10 v2: the home follows the brief's order exactly, so the Trust block, the live-counts strip and the old "Three steps" leave it; /sell and /earn keep their own FAQs and get the same parts.
+- 2026-12-10 v2: hero object, flow and placements use generic names only (@creator, CREATOR10, "Your shop" / "আপনার শপ", one sample product); the bento's bid table keeps its WP-S1 sample rows under the "Sample" label.
+- 2026-12-10 v2: the split section's heading is "What you get" / "আপনি কী পাবেন" (the brief gave the outcomes, not a title); /earn opens it on Creator.
+- 2026-12-10 v2: FinalDoors repeats the hero headline under a "Get started" eyebrow; /how-it-works ends with FinalDoors so the page has a way on.
+- 2026-12-10 v2: footer = the brief's list (product links, terms / privacy / account deletion, support, language, "© ecomsbd · Made in Bangladesh"); the old tagline and "no third-party trackers" line are gone (the beacon is still first-party only).
+- 2026-12-10 v2: Deals / Explore show in the nav only when `market.public` and commission deals are LIVE (`marketLive`). A creator sign-up in ALLOWLIST is treated as closed on the site ("Request early access").
+- 2026-12-10 v2: `cta_click.position` is part of the event's dedupe key, so a hero click and a final-doors click on the same day both count; unknown positions are dropped by the API's allowlist (no migration).
+- 2026-12-10 v2: the "build check" for page JS does not exist in the repo or CI; the gate now measures it (compressed script bytes vs `/ecomsbd-support` of the same build, ≤ 15 KB).
+- 2026-12-10 v2: the hero object is drawn at 480×460 (phone 220×440) and scaled in steps by container queries on its column, which has size containment: the doors set the row height and the object fits it, so the columns end level (gate b). Tall desktops give the doors a 440 px minimum (object at 0.95); phones cap at 0.727 (phone 160×320) and go smaller only where the column is narrower (0.65 at 360 px).
+- 2026-12-10 v2: the order card moves on its `offset-path` by animating `offset-distance` (the motion path is part of the element's transform) with opacity; nothing animates layout. Reduced motion, Save-Data and off screen: the final state (Delivered, +৳180 commission), no loop.
+- 2026-12-10 v2: on a phone the doors sit below the object, so the compact "I'm a seller / I'm a creator" row under the subline is the first-viewport pair (the brief's fallback); it scrolls to the doors and reports `position: mobile_row`.
+- 2026-12-10 v2: scroll-driven holds only where the whole held screen fits: the flow at ≥ 1100 px wide and 600–1000 px tall, the placements at ≥ 1100 × 760–1000 (frame sized by width so it stays 16:9); elsewhere the static row / list. The placement tabs follow the scroll only under the same media query.
+- 2026-12-10 v2: the header's 64 → 56 px is a scaled bar layer plus a 4 px lift of the row (no layout change, CLS 0); under reduced motion it stays 64.
+- 2026-12-10 v2: metric-matched `local()` fallback faces (Arial / Nirmala UI, size-adjust and overrides computed from the WOFF2 files) were tried again and dropped: +0.8–1.5 s LCP and a 3.2 s long task at 4× CPU, against CLS 0 without them (WP-S1 found the same).
+- 2026-12-10 v2: OG cards are new static files `public/brand/og-en.v2.jpg` / `og-bn.v2.jpg` (the hero at 1440×756 captured at 1200×630); `siteMetadata` picks the page's language. `og-image.jpg` stays for the unused legacy home in `app/ecomsbd/`.
+- 2026-12-10 v2: tests moved to the new copy and parts, not loosened: the hero test checks both doors' lines and buttons, the fee note counts `<StatusBadge` in FeeTable, the funnel-marker test covers the new components and `data-cta={role}`, and new tests pin `CTA_POSITIONS` to the API's list, `marketLive`, `verifiedViews` and the OG files.
+- 2026-12-10 v2: between 900 and 1199 px the Bangla seller button may wrap to two lines (outside the gate sizes; 1366 and 1440 hold it on one).
 - 2026-12-10 S5: the header's Network \| Business switch shows for a shop in Network mode, a shop whose creator deals are on, or a user who signed up from the site as a seller. Every shop from before the site sees no change.
 - 2026-12-10 S5: the command palette keeps the whole page list in Network mode, so every business screen stays findable; the mode changes the sidebar, the home and the first screen only.
 - 2026-12-10 S5: `views_youtube` joined the accepted early-access features: it is built and waits on the hire switch, so the site can show it as early access.
@@ -183,6 +231,7 @@ removed + API restart, CI stays paused).
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 home v2 "Two doors" built on `site/s2`; gate 63/63 + fold 8/8 (flags off and on), npm test 291/291, Flutter analyze clean; PR + CI, then release with #106
 - 2026-12-10 release run 2 live (32211ae, a67001, web 1cfb6df6); every check passed; allowlist set/checked/removed; Northflank CI back on
 - 2026-12-10 #105 CI green; release run 2 starts from this commit
 - 2026-12-10 operator: fix forward, then release again; Turn on fix 7c7f8d8 on `site/fix-turn-on`, #104 closed

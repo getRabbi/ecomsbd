@@ -7,9 +7,12 @@
  * `unicode-range` keeps an English page from downloading Bangla glyphs: the
  * taka sign has its own tiny file for that reason.
  *
- * No `local()` fallback faces: measured on 2026-12-10, a size-adjusted
- * `local()` fallback cost ~3 s of layout on a 4x-throttled phone profile (font
- * matching runs on every text run), against CLS that is already 0 without it.
+ * No `local()` fallback faces. WP-S2 tried metric-matched ones again (Arial
+ * and Nirmala UI with size-adjust and ascent/descent overrides from these
+ * files): on a 390 px phone profile (slow 4G, 4x CPU) they added 0.8-1.5 s to
+ * LCP and a 3.2 s long task, while CLS is 0 without them: the hero weights are
+ * preloaded, line heights are fixed numbers, and the swap moves nothing
+ * (measured by tests/e2e/site-gate.e2e.mjs and the WP-S2 perf run).
  */
 
 @font-face {

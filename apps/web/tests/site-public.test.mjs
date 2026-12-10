@@ -7,8 +7,11 @@ import {
   comingSoonProtections,
   creatorSignupHref,
   directoryQuery,
+  CTA_POSITIONS,
+  ctaPosition,
   FEATURE_KEYS,
   KNOWN_COURIERS,
+  marketLive,
   NOT_BUILT,
   parseSiteConfig,
   requestAccessHref,
@@ -17,6 +20,7 @@ import {
   siteCouriers,
   SITE_PAGE_CODES,
   SITE_PUBLIC_ROUTES,
+  verifiedViews,
   workModes,
 } from '../lib/site-config.ts';
 import { listOr, siteCopy } from '../lib/site-copy.ts';
@@ -111,23 +115,49 @@ test('couriers named on the site have an adapter, and come from the API when it 
 test('no courier is named in copy except through the config', () => {
   for (const locale of ['en', 'bn']) {
     const t = siteCopy[locale];
-    assert.match(t.how.seller[0].body, /\{couriers\}/);
+    assert.match(t.faq.couriers.a, /\{couriers\}/);
     // The business preview's sample shop is labelled "Preview · sample shop"; it is the only other place.
     const named = strings({ ...t, business: { ...t.business, screen: {} } }).filter((line) => /Steadfast|Pathao|RedX|Carrybee/.test(line));
     assert.deepEqual(named, [], locale);
   }
 });
 
-test('the first glance covers both ways to work with a creator', () => {
-  const lead = siteCopy.en.hero.lead;
-  for (const word of ['commission', 'delivered orders', 'video segment', 'overlay', 'Reel', 'live']) {
-    assert.ok(lead.includes(word), word);
+test('the first glance speaks to both audiences, each through its own door (WP-S2)', () => {
+  const en = siteCopy.en.hero;
+  assert.equal(en.title, 'Sellers bring products. Creators bring buyers.');
+  assert.equal(siteCopy.bn.hero.title, 'সেলার আনে পণ্য। ক্রিয়েটর আনে ক্রেতা।');
+  // Seller door: commission on delivered orders, or a fixed price for a video.
+  assert.match(en.seller.line2, /delivered orders/);
+  assert.match(en.seller.line2, /fixed price for a video/);
+  // Creator door: both ways to earn.
+  for (const word of ['delivered order', 'video segments', 'overlays', 'Reels']) assert.ok(en.creator.line2.includes(word), word);
+  assert.equal(en.seller.cta, 'Start free as a seller');
+  assert.equal(en.creator.cta, 'Join as a creator');
+  assert.equal(en.creator.ctaEarly, 'Request early access');
+  assert.equal(en.seller.jump, "I'm a seller");
+  assert.equal(en.creator.jump, "I'm a creator");
+  // The hero's 3D object uses generic names only.
+  for (const locale of ['en', 'bn']) {
+    assert.equal(siteCopy[locale].hero.object.handle, '@creator');
+    assert.equal(siteCopy[locale].hero.object.code, 'CREATOR10');
   }
-  assert.match(siteCopy.en.hero.what, /^ecomsbd /);
-  assert.match(siteCopy.bn.hero.what, /^ecomsbd /);
-  assert.equal(siteCopy.en.hero.seller.cta, 'Start as a seller');
-  assert.equal(siteCopy.en.hero.creator.cta, 'Join as a creator');
-  assert.equal(siteCopy.en.hero.creator.ctaEarly, 'Request early access');
+});
+
+test('Deals and Explore appear only when the public market is live', () => {
+  assert.equal(marketLive(SITE_CONFIG_OFF), false);
+  assert.equal(marketLive(parseSiteConfig(ALL_ON)), true);
+  assert.equal(marketLive(parseSiteConfig({ ...ALL_ON, market: { public: false, creator_signup: 'OPEN' } })), false);
+});
+
+test('verified views carry a status per platform, never live without verification', () => {
+  assert.deepEqual(
+    verifiedViews(SITE_CONFIG_OFF).map((row) => row.platform),
+    ['youtube', 'facebook', 'instagram', 'tiktok'],
+  );
+  for (const row of verifiedViews(SITE_CONFIG_OFF)) assert.notEqual(row.state, 'LIVE', row.platform);
+  const on = Object.fromEntries(verifiedViews(parseSiteConfig(ALL_ON)).map((row) => [row.platform, row.state]));
+  assert.notEqual(on.facebook, 'LIVE');
+  assert.notEqual(on.tiktok, 'LIVE');
 });
 
 test('every sign-up link goes to the workspace origin with the role preselected', () => {
@@ -150,9 +180,8 @@ test('free launch is read from the API and is off without an answer', () => {
 });
 
 test('the fee table carries one early-access note, not a badge per row', async () => {
-  const parts = await readFile(new URL('../components/site/parts.tsx', import.meta.url), 'utf8');
-  const fees = parts.slice(parts.indexOf('export function Fees('), parts.indexOf('// ------------------------------------------------------------------ faq ---'));
-  assert.equal((fees.match(/<Status /g) ?? []).length, 1);
+  const fees = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
+  assert.equal((fees.match(/<StatusBadge /g) ?? []).length, 1);
   assert.match(fees, /earlyNote \?/);
 });
 
@@ -215,16 +244,64 @@ test('every inner page is in the sitemap with hreflang and has its own metadata'
   }
 });
 
+const CTA_FILES = [
+  'SiteHome.tsx',
+  'SiteChrome.tsx',
+  'RolePages.tsx',
+  'ExplorePage.tsx',
+  'Door.tsx',
+  'Header.tsx',
+  'MobileMenu.tsx',
+  'SplitToggle.tsx',
+  'FinalDoors.tsx',
+];
+
 test('role buttons are marked for the funnel beacon', async () => {
-  const sources = await Promise.all(
-    ['SiteHome.tsx', 'SiteChrome.tsx', 'RolePages.tsx', 'ExplorePage.tsx'].map((f) => read(`../components/site/${f}`)),
-  );
+  const sources = await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)));
   const all = sources.join(' ');
   for (const role of ['seller', 'creator']) assert.match(all, new RegExp(`data-cta="${role}"`));
+  // The doors mark their button with the role they open.
+  assert.match(sources[CTA_FILES.indexOf('Door.tsx')], /data-cta=\{role\}/);
   // Every sign-up link on these pages carries a role marker.
   for (const source of sources) {
-    for (const tag of source.match(/<a [^>]*href=\{(SELLER_SIGNUP|CREATOR_SIGNUP|creatorSignupHref\([^)]*\))\}[^>]*>/g) ?? []) {
-      assert.match(tag, /data-cta="(seller|creator)"/, tag);
+    for (const tag of source.match(/<a [^>]*href=\{(SELLER_SIGNUP|CREATOR_SIGNUP|creatorSignupHref\([^)]*\))\}[^>]*>/gs) ?? []) {
+      assert.match(tag, /data-cta=("(seller|creator)"|\{role\})/, tag);
     }
+  }
+});
+
+test('a role button says where it sits, from the list the API stores (WP-S2)', async () => {
+  const api = await read('../../../backend/app/api/v1/site_public.py');
+  const stored = [...api.match(/POSITIONS = frozenset\(\{([^}]*)\}\)/)[1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...CTA_POSITIONS].sort(), stored.sort());
+  assert.equal(ctaPosition('hero'), 'hero');
+  assert.equal(ctaPosition('mobile_row'), 'mobile_row');
+  assert.equal(ctaPosition('sidebar'), null);
+  assert.equal(ctaPosition(null), null);
+  const sources = (await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)))).join(' ');
+  const used = new Set([...sources.matchAll(/data-cta-pos="([a-z_]+)"/g)].map((m) => m[1]));
+  for (const position of used) assert.ok(CTA_POSITIONS.includes(position), position);
+  for (const position of ['mobile_row', 'split', 'final', 'header']) assert.ok(used.has(position), position);
+  // The doors pass theirs through (hero or final).
+  assert.match(sources, /data-cta-pos=\{position\}/);
+  assert.match(sources, /position="hero"/);
+  assert.match(sources, /position="final"/);
+  // The beacon reads it from the clicked button.
+  const beacon = await read('../components/site/beacon.tsx');
+  assert.match(beacon, /ctaPosition\(/);
+  assert.match(beacon, /data-cta-pos/);
+});
+
+test('the share card is the new hero, in the page language (WP-S2)', async () => {
+  const { stat } = await import('node:fs/promises');
+  const metadata = await read('../components/site/metadata.ts');
+  assert.match(metadata, /images: \[\{ url: ogImage\(locale\), width: 1200, height: 630/);
+  assert.doesNotMatch(metadata, /og-image\.jpg/);
+  for (const locale of ['en', 'bn']) {
+    const file = new URL(`../public/brand/og-${locale}.v2.jpg`, import.meta.url);
+    const bytes = await readFile(file);
+    assert.equal(bytes[0], 0xff, `${locale}: a JPEG`);
+    assert.equal(bytes[1], 0xd8, `${locale}: a JPEG`);
+    assert.ok((await stat(file)).size < 300 * 1024, `${locale}: small enough to share`);
   }
 });

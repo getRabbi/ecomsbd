@@ -3,13 +3,13 @@
 import { useEffect } from 'react';
 
 import { config } from '@/lib/config';
-import type { SitePageCode } from '@/lib/site-config';
+import { ctaPosition, type CtaPosition, type SitePageCode } from '@/lib/site-config';
 import type { SiteLocale } from '@/lib/site-copy';
 
 /**
  * WP-S7: the public site's first-party funnel beacon. One `landing_view` per
  * page view and a `cta_click` for every role button (`data-cta="seller"` or
- * `"creator"`). No cookie, no storage, no visitor id: the API counts a visit
+ * `"creator"`), with where it sits (`data-cta-pos`, WP-S2). No cookie, no storage, no visitor id: the API counts a visit
  * once per address, page and day from a keyed hash it never stores. Sent as
  * `text/plain` so `sendBeacon` needs no CORS preflight; a failure is silent.
  */
@@ -19,6 +19,7 @@ type SiteEvent = {
   page: SitePageCode;
   locale: SiteLocale;
   role?: 'seller' | 'creator';
+  position?: CtaPosition;
 };
 
 function send(event: SiteEvent) {
@@ -39,7 +40,9 @@ export function SiteBeacon({ page, locale }: { page: SitePageCode | null; locale
     const onClick = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target.closest('[data-cta]') : null;
       const role = target?.getAttribute('data-cta');
-      if (role === 'seller' || role === 'creator') send({ name: 'cta_click', page, locale, role });
+      if (role !== 'seller' && role !== 'creator') return;
+      const position = ctaPosition(target?.getAttribute('data-cta-pos'));
+      send({ name: 'cta_click', page, locale, role, ...(position ? { position } : {}) });
     };
     document.addEventListener('click', onClick, { capture: true });
     return () => document.removeEventListener('click', onClick, { capture: true });

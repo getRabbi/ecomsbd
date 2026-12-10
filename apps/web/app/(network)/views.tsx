@@ -32,6 +32,9 @@ import {
 import {
   AboutBlock, BadgeStrip, HireBar, HireRecordLine, PackageList, ReviewsBlock, StatsStrip, TabBar, VideoGrid,
 } from './channel-views';
+import { SiteShell } from '@/components/site/SiteChrome';
+import { getSiteConfig } from '@/lib/site-api';
+
 import { LandingForm } from './landing-form';
 import { PrintButton } from './print-button';
 import styles from './network.module.css';
@@ -54,7 +57,12 @@ export function alternates(path: string, locale: NetLocale): Metadata['alternate
   };
 }
 
-export function Shell({
+/**
+ * WP-S2: the network pages wear the public site's frame — its tokens, header
+ * and footer — around their own V5 layout (the restyle of `/deals` and
+ * `/@handle` themselves is still to come).
+ */
+export async function Shell({
   locale,
   path,
   children,
@@ -63,26 +71,13 @@ export function Shell({
   path: string;
   children: ReactNode;
 }) {
-  const c = copy[locale];
-  const other: NetLocale = locale === 'bn' ? 'en' : 'bn';
+  const config = await getSiteConfig();
   return (
-    <div className={styles.site} lang={locale}>
-      <header className={styles.header}>
-        <Link prefetch={false} href={localPath('/deals', locale)} className={styles.brand}>
-          {c.network}
-        </Link>
-        <nav className={styles.nav} aria-label={c.network}>
-          <Link prefetch={false} href={localPath('/deals', locale)}>{c.deals}</Link>
-          <Link prefetch={false} href={localPath('/earn', locale)}>{c.earn}</Link>
-          <a href={locale === 'bn' ? `${SITE}/bn` : SITE}>{c.forSellers}</a>
-          <Link prefetch={false} href={localPath(path, other)} hrefLang={other}>
-            {c.language}
-          </Link>
-        </nav>
-      </header>
-      <main className={styles.main}>{children}</main>
-      <footer className={styles.footer}>© ecomsbd · {c.network}</footer>
-    </div>
+    <SiteShell locale={locale} config={config} path={path}>
+      <div className={styles.site} lang={locale}>
+        <div className={styles.main}>{children}</div>
+      </div>
+    </SiteShell>
   );
 }
 

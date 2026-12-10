@@ -1,13 +1,17 @@
 'use client';
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import s from './site.module.css';
 
 /**
- * The signature visual (WP-S1): a 16:9 video frame showing where each paid
- * placement sits. Flat shapes only; the overlays slide in on a tab change and
- * stay still under `prefers-reduced-motion` (CSS).
+ * The signature visual (WP-S1, WP-S2 PlacementStage): a 16:9 video frame
+ * showing where each paid placement sits. Flat shapes only; the overlays
+ * slide in on a tab change and stay still under `prefers-reduced-motion`
+ * (CSS). Where scroll-driven animations exist (and motion is welcome) the
+ * frame holds still while the page scrolls and the six placements appear in
+ * turn: six markers in the tall track pick the tab as they cross the middle
+ * of the screen. The tabs keep working for click and keyboard either way.
  */
 
 export type PlacementKey = 'midroll' | 'lowerThird' | 'corner' | 'topBanner' | 'endCard' | 'short';
@@ -17,6 +21,7 @@ export const PLACEMENT_KEYS: PlacementKey[] = ['midroll', 'lowerThird', 'corner'
 interface FrameCopy {
   title: string;
   channel: string;
+  code: string;
   sponsored: string;
   offer: string;
   segment: string;
@@ -95,7 +100,7 @@ function Overlay({ kind, frame, shop, price }: { kind: PlacementKey; frame: Fram
           <span className={s.shortCaption}>
             <strong>{frame.channel}</strong>
             <span>{frame.caption}</span>
-            <span className={s.shortLink}>ecomsbd.com/go/MITU10</span>
+            <span className={s.shortLink}>ecomsbd.com/go/{frame.code}</span>
           </span>
         </span>
       );
@@ -123,7 +128,31 @@ export function Placements({
 }) {
   const [active, setActive] = useState<PlacementKey>('midroll');
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const track = useRef<HTMLDivElement>(null);
   const short = active === 'short';
+
+  useEffect(() => {
+    const root = track.current;
+    // The same condition as the CSS that holds the stage on screen (site.module.css).
+    const scrolled =
+      typeof CSS !== 'undefined' &&
+      CSS.supports('animation-timeline: view()') &&
+      matchMedia(
+        '(prefers-reduced-motion: no-preference) and (min-width: 1100px) and (min-height: 760px) and (max-height: 1000px)',
+      ).matches;
+    if (!root || !scrolled) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const key = entry.target.getAttribute('data-step') as PlacementKey | null;
+          if (entry.isIntersecting && key) setActive(key);
+        }
+      },
+      { rootMargin: '-50% 0px -50% 0px' },
+    );
+    root.querySelectorAll('[data-step]').forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const index = PLACEMENT_KEYS.indexOf(active);
@@ -137,79 +166,87 @@ export function Placements({
   }
 
   return (
-    <div className={s.placeGrid}>
-      <div className={s.placeHead}>{head}</div>
-      <div className={s.placeCopy}>
-        <div role="tablist" aria-label={label} aria-orientation="vertical" className={s.placeTabs} onKeyDown={onKeyDown}>
-          {PLACEMENT_KEYS.map((key, index) => (
-            <button
-              key={key}
-              ref={(node) => {
-                buttons.current[index] = node;
-              }}
-              type="button"
-              role="tab"
-              id={`placement-tab-${key}`}
-              aria-controls="placement-frame"
-              aria-selected={active === key}
-              tabIndex={active === key ? 0 : -1}
-              className={s.placeTab}
-              onClick={() => setActive(key)}
+    <div className={s.placeTrack} ref={track}>
+      {PLACEMENT_KEYS.map((key) => (
+        <span className={s.placeMarker} data-step={key} key={key} aria-hidden="true" />
+      ))}
+      <div className={s.placeSticky}>
+        <div className={`${s.wrap} ${s.placeGrid}`}>
+          <div className={s.placeHead}>{head}</div>
+          <div className={s.placeCopy}>
+            <div
+              role="tablist"
+              aria-label={label}
+              aria-orientation="vertical"
+              className={s.placeTabs}
+              onKeyDown={onKeyDown}
             >
-              <strong>{items[key].name}</strong>
-              <span>{items[key].body}</span>
-            </button>
-          ))}
-        </div>
-        <p className={s.placeCurrent} aria-live="polite">
-          {items[active].body}
-        </p>
-      </div>
-      <div className={s.placeStage}>
-        <div
-          className={s.frameStage}
-          role="tabpanel"
-          id="placement-frame"
-          aria-labelledby={`placement-tab-${active}`}
-        >
-          <div className={s.frame} data-short={short}>
-            <span className={s.sceneTable} />
-            <span className={s.sceneBody} />
-            <span className={s.sceneHead} />
-            <span className={s.sceneStack} aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            {!short ? (
-              <>
-                <span className={s.chromeTop} style={active === 'topBanner' ? { top: 34 } : undefined}>
-                  <span className={s.chromeAvatar} />
-                  <span>
-                    {frame.title} · {frame.channel}
-                  </span>
+              {PLACEMENT_KEYS.map((key, index) => (
+                <button
+                  key={key}
+                  ref={(node) => {
+                    buttons.current[index] = node;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`placement-tab-${key}`}
+                  aria-controls="placement-frame"
+                  aria-selected={active === key}
+                  tabIndex={active === key ? 0 : -1}
+                  className={s.placeTab}
+                  onClick={() => setActive(key)}
+                >
+                  <strong>{items[key].name}</strong>
+                  <span>{items[key].body}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className={s.placeStage}>
+            <div className={s.frameStage} role="tabpanel" id="placement-frame" aria-labelledby={`placement-tab-${active}`}>
+              <div className={s.frame} data-short={short}>
+                <span className={s.sceneTable} />
+                <span className={s.sceneBody} />
+                <span className={s.sceneHead} />
+                <span className={s.sceneStack} aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
                 </span>
-                <span className={s.chromeBottom}>
-                  <span className={s.track}>
-                    <span className={s.played} />
-                    {active === 'midroll' ? (
-                      <>
-                        <span className={`${s.segment} ${s.overlay}`} />
-                        <span className={`${s.segmentLabel} ${s.overlay}`}>
-                          {frame.segment} {segment}
-                        </span>
-                      </>
-                    ) : null}
-                    <span className={s.playhead} />
-                  </span>
-                  <span className={s.time}>
-                    <span>{time.at}</span>
-                    <span>{time.total}</span>
-                  </span>
-                </span>
-              </>
-            ) : null}
-            <Overlay kind={active} frame={frame} shop={shop} price={price} />
+                {!short ? (
+                  <>
+                    <span className={s.chromeTop} data-banner={active === 'topBanner'}>
+                      <span className={s.chromeAvatar} />
+                      <span>
+                        {frame.title} · {frame.channel}
+                      </span>
+                    </span>
+                    <span className={s.chromeBottom}>
+                      <span className={s.track}>
+                        <span className={s.played} />
+                        {active === 'midroll' ? (
+                          <>
+                            <span className={`${s.segment} ${s.overlay}`} />
+                            <span className={`${s.segmentLabel} ${s.overlay}`}>
+                              {frame.segment} {segment}
+                            </span>
+                          </>
+                        ) : null}
+                        <span className={s.playhead} />
+                      </span>
+                      <span className={s.time}>
+                        <span>{time.at}</span>
+                        <span>{time.total}</span>
+                      </span>
+                    </span>
+                  </>
+                ) : null}
+                <Overlay kind={active} frame={frame} shop={shop} price={price} />
+              </div>
+            </div>
+            <p className={s.placeCurrent} aria-live="polite">
+              <strong>{items[active].name}</strong> · {items[active].body}
+            </p>
           </div>
         </div>
       </div>

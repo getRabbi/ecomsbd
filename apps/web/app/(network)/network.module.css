@@ -1,53 +1,14 @@
 /*
- * The public ecomsbd Network pages (V5 WP-M1.4). Same tokens as the homepage
- * (globals.css); server-rendered, no client script on the grids.
+ * The public ecomsbd Network pages (V5 WP-M1.4). Since WP-S2 they sit inside
+ * the public site's frame (`SiteShell`: its tokens, header and footer);
+ * server-rendered, no client script on the grids.
  */
 
 .site {
   --cta: #d93a00;
   --gutter: 20px;
-  min-height: 100vh;
-  background: var(--surface);
-  color: var(--ink);
   font-size: 16px;
   line-height: 1.55;
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: #fff;
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-
-.brand {
-  font-weight: 800;
-  color: var(--ink);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.nav {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  align-items: center;
-  font-size: 14px;
-}
-
-.nav a {
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.nav a:hover {
-  text-decoration: underline;
 }
 
 .main {
@@ -238,14 +199,6 @@
   border-radius: 50%;
   object-fit: cover;
   background: var(--surface-2, #eef1f4);
-}
-
-.footer {
-  border-top: 1px solid var(--line);
-  padding: 24px var(--gutter);
-  font-size: 14px;
-  color: var(--text-3, #4c5866);
-  text-align: center;
 }
 
 /* V5 WP-M3.1: the order form's fields. */
