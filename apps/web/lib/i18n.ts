@@ -11,6 +11,7 @@ import { automationEn, automationBn } from './automation-strings';
 import { riskEn, riskBn } from './risk-strings';
 import { developerEn, developerBn } from './developer-strings';
 import { shellEn, shellBn } from './shell-strings';
+import { homeEn, homeBn } from './home-strings';
 import { opsEn, opsBn } from './ops-strings';
 import { deliveryEn, deliveryBn } from './delivery-strings';
 import { documentsEn, documentsBn } from './documents-strings';
@@ -63,6 +64,7 @@ export const strings = {
     ...riskEn,
     ...developerEn,
     ...shellEn,
+    ...homeEn,
     ...opsEn,
     ...deliveryEn,
     ...documentsEn,
@@ -726,6 +728,7 @@ export const strings = {
     ...riskBn,
     ...developerBn,
     ...shellBn,
+    ...homeBn,
     ...opsBn,
     ...deliveryBn,
     ...documentsBn,

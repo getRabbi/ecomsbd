@@ -32,11 +32,14 @@ export function ShopForm({
   mode,
   shop,
   readOnly = false,
+  trimmed = false,
   onDone,
 }: {
   mode: Mode;
   shop: ShopDetails | null;
   readOnly?: boolean;
+  /** WP-S4: a seller from the public site gives the name and type only; pickup comes later. */
+  trimmed?: boolean;
   onDone: () => void;
 }) {
   const { t } = useSession();
@@ -142,87 +145,91 @@ export function ShopForm({
         </Field>
       </div>
 
-      <div className="formsection">
-        <h3 className="formsection__title">{t('onb.pickupSection')}</h3>
-        <p className="card__hint">{t('onb.pickupHint')}</p>
-      </div>
-      <div className="formgrid">
-        <Field label={t('onb.pickupContact')}>
-          {(id) => (
-            <input
-              id={id}
-              className="input"
-              value={values.pickup_contact_name}
-              maxLength={160}
-              readOnly={readOnly}
-              autoComplete="name"
-              onChange={(event) => set('pickup_contact_name', event.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          label={t('onb.pickupPhone')}
-          hint={mode === 'create' ? undefined : t('onb.pickupPhoneKept')}
-          error={problems.includes('phone') ? t('onb.pickupPhoneInvalid') : null}
-        >
-          {(id, describedBy) => (
-            <input
-              id={id}
-              className="input"
-              type="tel"
-              inputMode="tel"
-              value={values.pickup_phone}
-              maxLength={24}
-              readOnly={readOnly}
-              placeholder="01XXXXXXXXX"
-              aria-invalid={problems.includes('phone')}
-              aria-describedby={describedBy}
-              autoComplete="tel"
-              onChange={(event) => set('pickup_phone', event.target.value)}
-            />
-          )}
-        </Field>
-        <Field label={t('onb.pickupAddress')} full>
-          {(id) => (
-            <textarea
-              id={id}
-              className="input textarea"
-              value={values.pickup_address}
-              maxLength={1000}
-              rows={2}
-              readOnly={readOnly}
-              autoComplete="street-address"
-              onChange={(event) => set('pickup_address', event.target.value)}
-            />
-          )}
-        </Field>
-        <Field label={t('onb.district')}>
-          {(id) => (
-            <input
-              id={id}
-              className="input"
-              value={values.pickup_district}
-              maxLength={80}
-              readOnly={readOnly}
-              onChange={(event) => set('pickup_district', event.target.value)}
-            />
-          )}
-        </Field>
-        <Field label={t('onb.area')}>
-          {(id) => (
-            <input
-              id={id}
-              className="input"
-              value={values.pickup_area}
-              maxLength={120}
-              readOnly={readOnly}
-              onChange={(event) => set('pickup_area', event.target.value)}
-            />
-          )}
-        </Field>
-      </div>
+      {trimmed ? null : (
+        <>
+          <div className="formsection">
+            <h3 className="formsection__title">{t('onb.pickupSection')}</h3>
+            <p className="card__hint">{t('onb.pickupHint')}</p>
+          </div>
+          <div className="formgrid">
+            <Field label={t('onb.pickupContact')}>
+              {(id) => (
+                <input
+                  id={id}
+                  className="input"
+                  value={values.pickup_contact_name}
+                  maxLength={160}
+                  readOnly={readOnly}
+                  autoComplete="name"
+                  onChange={(event) => set('pickup_contact_name', event.target.value)}
+                />
+              )}
+            </Field>
+            <Field
+              label={t('onb.pickupPhone')}
+              hint={mode === 'create' ? undefined : t('onb.pickupPhoneKept')}
+              error={problems.includes('phone') ? t('onb.pickupPhoneInvalid') : null}
+            >
+              {(id, describedBy) => (
+                <input
+                  id={id}
+                  className="input"
+                  type="tel"
+                  inputMode="tel"
+                  value={values.pickup_phone}
+                  maxLength={24}
+                  readOnly={readOnly}
+                  placeholder="01XXXXXXXXX"
+                  aria-invalid={problems.includes('phone')}
+                  aria-describedby={describedBy}
+                  autoComplete="tel"
+                  onChange={(event) => set('pickup_phone', event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t('onb.pickupAddress')} full>
+              {(id) => (
+                <textarea
+                  id={id}
+                  className="input textarea"
+                  value={values.pickup_address}
+                  maxLength={1000}
+                  rows={2}
+                  readOnly={readOnly}
+                  autoComplete="street-address"
+                  onChange={(event) => set('pickup_address', event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t('onb.district')}>
+              {(id) => (
+                <input
+                  id={id}
+                  className="input"
+                  value={values.pickup_district}
+                  maxLength={80}
+                  readOnly={readOnly}
+                  onChange={(event) => set('pickup_district', event.target.value)}
+                />
+              )}
+            </Field>
+            <Field label={t('onb.area')}>
+              {(id) => (
+                <input
+                  id={id}
+                  className="input"
+                  value={values.pickup_area}
+                  maxLength={120}
+                  readOnly={readOnly}
+                  onChange={(event) => set('pickup_area', event.target.value)}
+                />
+              )}
+            </Field>
+          </div>
+        </>
+      )}
 
-      {mode === 'create' ? (
+      {mode === 'create' && !trimmed ? (
         <div className="notice">
           <div>
             <strong>{t('onb.manualTitle')}</strong>
@@ -567,7 +574,12 @@ export function ShopGate({ children }: { children: ReactNode }) {
       return (
         <SetupFrame title={t('onb.title')} subtitle={t('onb.subtitle')}>
           <Card>
-            <ShopForm mode="create" shop={null} onDone={shop.reload} />
+            <ShopForm
+              mode="create"
+              shop={null}
+              trimmed={me.signup_intent === 'SELLER'}
+              onDone={shop.reload}
+            />
           </Card>
         </SetupFrame>
       );

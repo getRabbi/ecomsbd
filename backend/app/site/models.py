@@ -33,6 +33,8 @@ EARLY_ACCESS_FEATURES: frozenset[str] = frozenset(
         "cpm",
         "cpc",
         "delivered",
+        # Built, and waiting on the hire switch: the site shows it as early access.
+        "views_youtube",
         CREATOR_WAITLIST,
     }
 )

@@ -14,8 +14,9 @@ import {
 import { CommandPalette } from '@/components/CommandPalette';
 import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
+import { ModeSwitch } from '@/components/WorkspaceMode';
 import { BrandMark, LocaleToggle } from '@/components/ui';
-import { personaOptions, workspaceKind } from '@/lib/me';
+import { personaOptions, workspaceKind, workspaceMode } from '@/lib/me';
 import { activeHref, homeHref, navFor, sectionOf, visibleNav } from '@/lib/nav';
 import { useUnreadCount } from '@/lib/notifications';
 import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
@@ -91,11 +92,15 @@ function Sidebar({
   const { t } = useSession();
   const { permissions, current, me } = useShop();
   const kind = workspaceKind(current ?? undefined);
-  const groups = visibleNav(navFor(kind, me?.market_available === true, me?.hire_available === true), permissions);
+  const mode = workspaceMode(current ?? undefined);
+  const groups = visibleNav(
+    navFor(kind, me?.market_available === true, me?.hire_available === true, mode),
+    permissions,
+  );
 
   return (
     <aside className="sidebar">
-      <Link href={homeHref(kind)} className="sidebar__brand" onClick={onNavigate}>
+      <Link href={homeHref(kind, mode)} className="sidebar__brand" onClick={onNavigate}>
         <BrandMark size={30} />
         <span className="sidebar__wordmark">
           <span className="sidebar__name">{t('app.name')}</span>
@@ -272,7 +277,8 @@ function PersonaSwitch() {
           onClick={() => {
             if (active === option.kind) return;
             setBusy(true);
-            switchShop(option.tenantId, homeHref(option.kind)).finally(() => setBusy(false));
+            const target = me?.tenants.find((shop) => shop.id === option.tenantId);
+            switchShop(option.tenantId, homeHref(option.kind, workspaceMode(target))).finally(() => setBusy(false));
           }}
         >
           {t(option.kind === 'CREATOR' ? 'persona.creator' : 'persona.seller')}
@@ -409,6 +415,7 @@ function Topbar({
       ) : null}
       <ShopSwitcher />
       <PersonaSwitch />
+      <ModeSwitch />
       <button
         type="button"
         className="searchtrigger"

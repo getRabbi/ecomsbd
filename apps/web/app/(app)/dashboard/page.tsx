@@ -7,13 +7,14 @@ import { useEffect } from 'react';
 import { AutopilotCard } from '@/components/AutopilotCard';
 import { Icon, type IconName } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
+import { BusinessSetup } from '@/components/WorkspaceMode';
 import { Card, Chip, EmptyState, ErrorState, type Tone } from '@/components/ui';
 import type { Page } from '@/lib/api';
 import { courierName, createNotPermitted, type CourierAccount } from '@/lib/couriers';
 import type { StringKey } from '@/lib/i18n';
 import type { Overview, Trend } from '@/lib/insights';
 import { formatDate, formatPaisa } from '@/lib/money';
-import { workspaceKind } from '@/lib/me';
+import { workspaceKind, workspaceMode } from '@/lib/me';
 import { hrefFor, type AppNotification } from '@/lib/notifications';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -105,11 +106,14 @@ export default function DashboardPage() {
   const router = useRouter();
   // V5: a creator workspace has no shop dashboard; its home is the Studio.
   const creator = workspaceKind(current ?? undefined) === 'CREATOR';
+  // WP-S5: a shop in Network mode starts on Seller Home.
+  const network = !creator && workspaceMode(current ?? undefined) === 'NETWORK_SIMPLE';
   useEffect(() => {
     if (creator) router.replace('/studio');
-  }, [creator, router]);
+    else if (network) router.replace('/home');
+  }, [creator, network, router]);
   const money = can('money.view');
-  const known = permissions !== null && !creator;
+  const known = permissions !== null && !creator && !network;
 
   const home = useApi<Home>(known && money ? '/analytics/home' : null);
   const today = useApi<Overview>(known && !money && can('order.view') ? '/analytics/insights/overview' : null, { days: 1 });
@@ -174,6 +178,7 @@ export default function DashboardPage() {
       <PageHeader title={current?.name ?? t('dash.title')} subtitle={t('dash.subtitle')} />
 
       <div className="content">
+        <BusinessSetup />
         <section className="hero" aria-label={t('dash.today')}>
           <div className="hero__head">
             <span className="hero__eyebrow">{t('dash.today')}{h ? ` · ${formatDate(h.as_of, { locale })}` : ''}</span>
