@@ -30,7 +30,8 @@ export default function SupportPage() {
     <div className={styles.page} lang="en">
       <a className={styles.skip} href="#contact-support">Skip to contact details</a>
       <header className={styles.header}>
-        <Link className={styles.brand} href="/ecomsbd">ecomsbd<span>Seller operations, simply</span></Link>
+        {/* A plain link: on the static site `/ecomsbd/*` goes to the app, so a Link prefetch would leave the site. */}
+        <a className={styles.brand} href="/ecomsbd">ecomsbd<span>Seller operations, simply</span></a>
       </header>
       <main className={`${styles.main} ${styles.deletionMain}`}>
         <div className={styles.intro}>
@@ -67,7 +68,7 @@ export default function SupportPage() {
       </main>
       <footer className={styles.footer}>
         <span>ecomsbd · ecomsbd.com</span>
-        <Link href="/ecomsbd">About ecomsbd</Link>
+        <a href="/ecomsbd">About ecomsbd</a>
         <Link href="/privacy-policy">Privacy Policy</Link>
         <Link href="/account-deletion">Account deletion</Link>
       </footer>

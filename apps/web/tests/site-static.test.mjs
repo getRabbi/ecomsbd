@@ -235,3 +235,23 @@ test('every other request is the static assets', async () => {
     assert.equal(await response.text(), 'asset', path);
   }
 });
+
+test('no static page has a Next Link to an address that leaves for the app (its prefetch would too)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const appBound = new Set([...workspaceRoutes(new URL('.', WEB).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'ecomsbd', 'c', 'shop']);
+  const files = [
+    ...readdirSync(new URL('components/site/', WEB)).filter((name) => name.endsWith('.tsx')).map((name) => `components/site/${name}`),
+    'app/ecomsbd-support/page.tsx',
+    'app/terms/page.tsx',
+    'app/privacy-policy/page.tsx',
+    'app/account-deletion/page.tsx',
+    'app/(network)/shells.tsx',
+    'app/(network)/deal-cards.tsx',
+  ];
+  for (const file of files) {
+    for (const [, href] of read(file).matchAll(/<Link\b[^>]*\bhref="(\/[^"]*)"/g)) {
+      const first = href.split(/[/?#]/)[1] ?? '';
+      assert.ok(!appBound.has(first), `${file}: <Link href="${href}"> goes to the app on the static site; use <a>`);
+    }
+  }
+});
