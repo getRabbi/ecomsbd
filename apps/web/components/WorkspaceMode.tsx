@@ -19,7 +19,7 @@ import { useShop } from '@/lib/shop';
  */
 export function useWorkspaceMode() {
   const router = useRouter();
-  const { current, can, reload } = useShop();
+  const { current, can, reload, noteMode } = useShop();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const mode = workspaceMode(current ?? undefined);
@@ -30,6 +30,10 @@ export function useWorkspaceMode() {
     setError(null);
     try {
       await api.patch('/workspace/mode', { mode: next });
+      // The new mode shows before `/me` answers again (a few seconds from
+      // Bangladesh): without it the dashboard still saw Network mode and sent
+      // "Turn on" back to /home (site release rollback, 2026-12-10).
+      noteMode(next);
       reload();
       router.push(landOn);
     } catch (caught) {
