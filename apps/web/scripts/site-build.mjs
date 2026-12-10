@@ -54,8 +54,9 @@ export function redirectsFile(routes = workspaceRoutes()) {
   // Pages that stay server-rendered on the app origin.
   for (const path of APP_ONLY) rules.push(`${path} ${APP_ORIGIN}${path.replace('*', ':splat')} 302`);
   rules.push(
-    `/@:handle/media-kit ${APP_ORIGIN}/u/:handle/media-kit 302`,
-    `/bn/@:handle/media-kit ${APP_ORIGIN}/bn/u/:handle/media-kit 302`,
+    // A placeholder must start a path segment, so the `@` forms take a splat.
+    `/@*/media-kit ${APP_ORIGIN}/u/:splat/media-kit 302`,
+    `/bn/@*/media-kit ${APP_ORIGIN}/bn/u/:splat/media-kit 302`,
     `/u/:handle/media-kit ${APP_ORIGIN}/u/:handle/media-kit 302`,
     `/bn/u/:handle/media-kit ${APP_ORIGIN}/bn/u/:handle/media-kit 302`,
   );
@@ -88,6 +89,9 @@ const SECURITY = [
 ];
 
 /** `_headers`: the Next worker's security headers on every path, long caching for versioned files. */
+/** Every address the market shells answer (see the rewrites in `redirectsFile`). */
+const SHELL_PATHS = ['/deals', '/deals/*', '/o/*', '/u/*', '/@*', '/shell/*'].flatMap((path) => [path, `/bn${path}`]);
+
 export function headersFile() {
   const block = (path, headers) => [path, ...headers.map((header) => `  ${header}`)].join('\n');
   return `${[
@@ -96,8 +100,8 @@ export function headersFile() {
     block('/_next/static/*', ['Cache-Control: public,max-age=31536000,immutable']),
     block('/fonts/*', ['Cache-Control: public,max-age=31536000,immutable']),
     // The market shells say noindex in their HTML too; until the public market launches.
-    block('/shell/*', ['X-Robots-Tag: noindex, nofollow']),
-    block('/bn/shell/*', ['X-Robots-Tag: noindex, nofollow']),
+    // `_headers` matches the address asked for, so every address a shell answers is listed.
+    ...SHELL_PATHS.map((path) => block(path, ['X-Robots-Tag: noindex, nofollow'])),
   ].join('\n\n')}\n`;
 }
 

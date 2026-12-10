@@ -108,14 +108,20 @@ test('_redirects keeps every workspace path on the app origin, query and all', (
   assert.ok(rules.length - dynamic.length <= 2000);
   // Exact paths before patterns; the media kit before the storefront shell.
   assert.equal(rules.findIndex((rule) => /[*:]/.test(rule.split(' ')[0])), rules.length - dynamic.length);
-  assert.ok(rules.indexOf(`/@:handle/media-kit ${APP_ORIGIN}/u/:handle/media-kit 302`) < rules.indexOf('/@* /shell/store 200'));
+  const mediaKit = rules.indexOf(`/@*/media-kit ${APP_ORIGIN}/u/:splat/media-kit 302`);
+  assert.ok(mediaKit >= 0 && mediaKit < rules.indexOf('/@* /shell/store 200'));
+  // Cloudflare reads a placeholder only at the start of a path segment.
+  assert.ok(!rules.some((rule) => /[^/]:[a-z]/.test(rule.split(' ')[0])), 'no placeholder inside a segment');
   assert.ok(rules.includes('/o/:slug /shell/order 200'));
   assert.ok(rules.includes('/ecomsbd / 200'));
   const headers = headersFile();
   for (const header of ['X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: strict-origin-when-cross-origin']) {
     assert.ok(headers.includes(`/*\n`) && headers.includes(header), header);
   }
-  assert.match(headers, /\/shell\/\*\n {2}X-Robots-Tag: noindex, nofollow/);
+  // `_headers` matches the address asked for, so every address a shell answers says noindex.
+  for (const path of ['/deals', '/deals/*', '/bn/deals/*', '/@*', '/bn/@*', '/o/*', '/u/*', '/shell/*']) {
+    assert.ok(headers.includes(`${path}\n  X-Robots-Tag: noindex, nofollow`), path);
+  }
 });
 
 test('the site Worker runs only for /go and the order post, so pages cost no CPU', () => {
