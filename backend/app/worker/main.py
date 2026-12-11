@@ -80,6 +80,7 @@ from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snaps
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
+from app.site.workers_budget import workers_budget_check
 from app.social.connections import social_token_refresh
 from app.worker.jobs import dispatch_outbox
 from app.worker.maintenance import (
@@ -315,6 +316,8 @@ class WorkerSettings:
         cron(discovery_eval, hour={22}, minute=0, timeout=1200),
         # pg_database_size against the soft / cut / hard limits: hourly.
         cron(market_db_size_guard, minute={17}, timeout=120),
+        # STEP 4: the Workers Free plan budget, read-only, 09:25 BDT (after the UTC day).
+        cron(workers_budget_check, hour={3}, minute={25}, timeout=120),
         # Creator digest and seller to-dos: 10:00 Dhaka.
         cron(market_digest, hour={4}, minute=0, timeout=1200),
         # V6: hire offers, payments, counters and drafts that run out: every 15 minutes.

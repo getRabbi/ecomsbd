@@ -10,6 +10,10 @@ from the app).** Branch `site/static` (from main 153c495). ecomsbd.com becomes s
 preview on next.ecomsbd.com (full gate, fold, /go and order flows, Workers analytics), 2.4 cutover only on the
 operator's go, 2.5 after 24 h stable a small PR removes the apex rewrites and public pages from the Next app; then
 STEP 3 (app Worker CPU audit) and STEP 4 (daily read-only Cloudflare check). Details: "WP Static public site" below.
+**State 2026-12-11 (UTC):** cutover done (ecomsbd.com on `ecomsbd-site` since 2026-12-10 21:32 UTC); STEP 3 live (web
+52b99680), its 24 h CPU p99 due 2026-12-11 22:14 UTC. Operator decisions 2026-12-11 (see "Operator decisions
+2026-12-11"): www on its own redirect Worker and every storefront on the static site (PR #114), STEP 4 with revised
+alerts merged with the token (this PR), then the 24 h report and, with zero 1102s, step 2.5.
 
 ## Plan (pilot prep)
 **Pilot prep + three site polishes, then release run 4 with the ledger PR #108.** Brief: operator message 2026-12-10 ("Next WP: pilot prep + 3 small site polishes"). Branch `pilot/prep` = main 5ffd21a + #108's ledger commit eb39a84 (so #108 and then this PR merge cleanly and the API restarts once).
@@ -70,7 +74,11 @@ Status: done and live (release run 3, 2026-12-10 13:48 UTC); `/deals` and `/@han
 | Home v2 "Two doors" | LIVE | 7a5141b (main 5ffd21a) | gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 8/8, flags off and on; web `npm test` 291/291, tsc, eslint (touched); pytest test_site_public (14), ruff, mypy; `flutter analyze --no-pub` clean | design system + 14 shared components; home, /sell, /earn, /how-it-works, /fees rebuilt; /deals and /@handle in the site Header/Footer; `cta_click.position`; OG EN/BN v2. See "Home v2 gate" |
 | Pilot prep | DONE | (this PR) | pytest test_pilot_prep (8) + test_admin, test_migrations, test_site_account, test_site_public, test_product_events, test_network, test_risk_network_v37, test_creator_growth, test_hire_signals, test_discovery_api, test_market_trust, test_tenant_kind (196 passed, 2 skipped); ruff, ruff format, mypy (touched); web `npm test` 295/295, tsc, eslint; gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 10/10, flags off and on; admin page walked against a local stand-in API | migration `a68001`; A1 approvals, A2 `is_test`, A3 runbook; B1–B3 site polish. See "Now" and "Pilot runbook" |
 | Release 4 (pilot prep) | DONE | main 2a02399, web accf79d0 | see "Release run 4" ("Finish") | stopped at the prod gate (1102, web rolled back), finished 2026-12-10 18:11 UTC with a light smoke on the operator's decision; CI back on 18:19 UTC |
-| Static public site | PREVIEW_PASSED | (this PR #111) | see "WP Static public site" | next.ecomsbd.com live on `ecomsbd-site`; waiting for the operator's cutover go |
+| STEP 3 app shells | LIVE | main 466102f (#112), web 52b99680 | see "STEP 3" (release + before → after) | ten detail pages static (cache HIT), `/signup` a config redirect; 24 h p99 measurement due 2026-12-11 22:14 UTC |
+| STEP 4 Workers check | PR | (this PR) | pytest test_workers_budget (10), test_config, test_production_config_check (100 in all); ruff, ruff format, mypy; one read-only run with the operator's token | daily read-only analytics job; alerts revised 2026-12-11 (1102 per Worker = primary, requests > 70k, CPU p99 information only); needs `CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ANALYTICS_ACCOUNT_ID` |
+| www Worker | PR | #114 | web `npm test` 313/313 (+4 `www-storefront.test.mjs`), tsc, eslint (touched) | `ecomsbd-www`: 301 to the apex for every www request; `wrangler.jsonc` drops www; rollback `scripts/cf-domain.mjs` |
+| Storefronts → static site | PR | #114 | same as above + local parity check (see "Operator decisions 2026-12-11") | app `/u/{handle}` 301 → `ecomsbd.com/@{handle}` (config redirect); static shell shows the V6 channel page (`ChannelBody`) |
+| Static public site | LIVE | main 0484425 (#111), `ecomsbd-site` 3a139418 | see "Cutover done" | ecomsbd.com on `ecomsbd-site` since 2026-12-10 21:32 UTC; gate 63/63, fold 10/10, 0 Worker invocations for page views; www finding open |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
 - LCP, Playwright slow-4G + 4x CPU, 390 px: EN 1.35 s, BN 2.15 s (flags off) / 2.11 s (on). CLS 0 in all three. LCP element: the hero paragraph.
@@ -489,10 +497,206 @@ diff adds exactly `ecomsbd.com` and `www.ecomsbd.com` to `ecomsbd-site`).
   - Or keep www on `ecomsbd-web`, which redirects it today (one cheap Worker request per www visit). Drop it from the
     cutover routes.
 
-**Paid-plan triggers (Workers Paid).** Any of these means the Free plan no longer fits:
-- SEO for `/deals`, `/deals/{slug}` and `/@handle`: titles, descriptions and JSON-LD per deal and storefront need
-  server rendering (about 40 ms CPU per request); on Free they stay client-rendered shells with `noindex`.
-- (STEP 4 adds the monitoring thresholds.)
+**Cutover done (2.4, operator's go 2026-12-11; times UTC 2026-12-10).**
+- #111 CI fully green at 8bf21d2 (all six jobs, run 48641491320; the Backend job had failed once on an unordered
+  audit query in `test_pilot_prep`, fixed by ordering it). Documented order: Northflank CI paused 21:30:44 → #111
+  merged 21:30:49 (main 0484425, tree identical to 8bf21d2) → CI resumed 21:32:51. API and worker stayed on 2a02399 /
+  `a68001` (no rebuild: the merge changes only the web app, a test and docs).
+- `ecomsbd-site` version `3a139418-aa3a-47d6-837d-476e088e5314` (8bf21d2, with the Bangla line-wrap fix)
+  uploaded and deployed 21:31:40 (`wrangler versions upload` + `versions deploy`; previous 709e44d3), checked on
+  next.ecomsbd.com first.
+- 21:32:29–21:32:37 `npx wrangler triggers deploy --config wrangler.site.jsonc` from the build folder (no
+  `CLOUDFLARE_API_TOKEN`). Domains after: ecomsbd.com and next.ecomsbd.com → `ecomsbd-site`; www.ecomsbd.com and
+  app.ecomsbd.com → `ecomsbd-web` (www left where it was, operator 2026-12-11).
+- Gate `site-gate.e2e.mjs` on https://ecomsbd.com in a normal browser (CORS check on, the real origin): **63/63**
+  (21:33–21:40, JS baseline included). `hero-fold.e2e.mjs`: **10/10**.
+- HTTP (`curl`, one request each): 50 checks pass: pages, `/bn` pages, legal, sitemap, robots, OG images, shells,
+  headers, unknown path 404, and every workspace path 302 to app.ecomsbd.com with the query kept. `/@handle/media-kit`
+  answers the storefront shell, which sends it on to the app in the browser (known: see Decisions).
+- Bangla line wrap: 516 Bangla heading and subline renders (every `/bn` site page, 6 widths) and none ends on a single
+  word.
+- Workers analytics, 21:33–21:59: `ecomsbd-site` **0 invocations** while the apex served about 180 page views and
+  their assets (`httpRequestsAdaptiveGroups`, host ecomsbd.com). `ecomsbd-web`: 6 = the five www checks + one
+  app.ecomsbd.com request.
+- site-config unchanged before and after (sha256 prefix `aed45732`).
+- **www finding:** www.ecomsbd.com/sell answers **308** (not 301) → https://ecomsbd.com/sell from `ecomsbd-web`
+  (Next's own host redirect, path and query kept); `http://www…` first gets Cloudflare's 301 to https. So the zone
+  Redirect Rule is not taking effect: each www visit is still one cheap `ecomsbd-web` request (1–11 ms CPU in the
+  tail). The cutover did not change www, so this is no rollback reason. Operator action below.
+- The signed `/go` and order-form tests run on the public-market launch day (operator 2026-12-11): they need
+  `market_public_enabled` + `market_landing_orders_enabled`, which stay off until then.
+- 2.5 (remove the apex rewrites, public pages and the apex/www hostnames from the Next app) waits for 24 h stable.
+
+**Paid-plan triggers (Workers Paid, $5/month).** Any of these means the Free plan no longer fits:
+- The STEP 4 alerts persist (see "STEP 4"): error 1102 from one Worker on two days in a week (the primary signal), or
+  more than 70,000 Workers requests a day on the account (the Free limit is 100,000). CPU p99 is information only
+  (operator 2026-12-11: cold starts at low traffic inflate it). One alert is a signal to look; the same alert again
+  the next week is the trigger.
+- The public market launch needs server-rendered SEO pages: titles, descriptions and JSON-LD per deal and storefront
+  (`/deals`, `/deals/{slug}`, `/@handle`) need server rendering (about 40 ms CPU per request); on Free they stay
+  client-rendered shells with `noindex`.
+
+## STEP 3: app Worker CPU (2026-12-11, PR #112)
+**Goal (operator).** App Worker (`ecomsbd-web`) CPU p99 ≤ 10 ms on the 10 most-used routes, measured over 24 h after
+release, with no change in behaviour.
+
+**Before.** Workers analytics, 2026-12-09 20:00 → 12-10 20:00 UTC: 3,428 requests, CPU p50 4.3 ms, **p99 333 ms**, max
+538 ms, 46 `exceededResources` (1102); hourly p99 130–520 ms. `wrangler tail` (50 min, 267 events) per route:
+- ecomsbd.com site pages, server-rendered by the Next app: `/` p50 207 ms (max 728), `/bn`, `/sell`, `/earn`, `/fees`,
+  `/how-it-works`, legal pages 25–365 ms; scanners' junk addresses on the apex (`/%5C…`, `/terms%5C`) 4–272 ms.
+  **Most of the p99.** Gone since the cutover (static files, 0 Worker invocations).
+- `app.ecomsbd.com/signup`: p50 79 ms, max 329 ms (n = 23). A server page whose only job was a redirect to
+  `/sign-in?mode=signup` (plus `as` and `next`), so every visit rendered the React tree on the server.
+- The ten detail pages (`/customers/{id}`, `/automation/{id}`, `/campaigns/{id}`, `/creators/campaigns/{id}`,
+  `/creators/hires/{id}`, `/integrations/{id}`, `/procurement/{id}`, `/studio/deals/{slug}`, `/studio/hires/{id}`,
+  `/studio/opportunities/{id}`): dynamic routes, so each view was a server render (`/customers/{id}` 53 ms in the
+  tail) although the page is a client component that fetches its data in the browser.
+- Workspace list pages (`/dashboard`, `/orders`, `/customers`, `/money`, `/notifications`, `/expenses`, …),
+  `/sign-in`, `/`, legal pages: already prerendered and served from the OpenNext cache (`x-opennext-cache: HIT`),
+  1–4 ms.
+- Not a cause: there is no middleware (no `middleware.ts` / `proxy.ts`), no server-side Supabase session refresh (the
+  session lives in the browser), and no server-side API call during any workspace render (every `(app)` page is a client
+  component reading `NEXT_PUBLIC_API_BASE_URL` in the browser).
+- Rare outliers on cheap addresses (`/.well-known/security.txt` 115 ms, `/sign-in%5C` 126 ms) are first requests in a
+  new isolate (module start-up counted as CPU). They remain.
+
+**Fix (#112, behaviour unchanged).**
+- `/signup` → a `next.config.ts` redirect to `/sign-in?mode=signup` (307, the query is passed through, so `as` and
+  `next` arrive as before; the sign-in page already validates both). `app/signup/page.tsx` and `signupRedirect` are
+  removed; `tests/signup.test.mjs` checks the redirect and that the sign-in page reads `as` and `next` the same way.
+- The ten detail routes are static shells: each gets a `layout.tsx` with `generateStaticParams()` → one prerendered
+  page per route with the placeholder `_shell`, and an `afterFiles` rewrite `/{prefix}/:id` → `/{prefix}/_shell`
+  (`shell-routes.mjs`). The OpenNext cache serves it (HIT) for every id; the page reads the real id from the address in
+  the browser (`useShellParam`, after hydration) and renders exactly the component it rendered before, keyed by id.
+  Unit tests `tests/app-shells.test.mjs` (every route listed, rewrites, the id parsing).
+- Left dynamic on purpose: `/u/{handle}` and `/u/{handle}/media-kit` (server-rendered storefront and media kit for
+  sharing; low traffic).
+- Verified before the PR: web `npm test` 309/309, tsc, eslint; `opennextjs-cloudflare preview` (local workerd + the
+  build's cache): every shell route 200 with `x-opennext-cache: HIT` for any id, and a Playwright walk with a mocked
+  session and API renders each detail page with its own id's data.
+
+**Release (operator's go 2026-12-11: documented order, light smoke, no burst; UTC 2026-12-10).**
+- #112 CI fully green at 5a035c8 (six jobs, run 48647905484). Northflank CI paused 22:13:08 → #112 merged 22:13:12
+  (main 466102f, tree identical to 5a035c8) → CI resumed 22:13:18. **Northflank still built and redeployed api and
+  worker at 466102f** (new pods 22:14:27, rolling): with only 6 s between merge and resume, GitHub's push webhook
+  most likely arrived after the resume. Runtime code is identical to 2a02399 (the only backend difference is
+  `tests/test_pilot_prep.py`), the migration stays `a68001`, `/health/ready` and `/health/live` 200. **Trap:** after
+  the merge, wait about two minutes (or until Northflank shows the new commit as skipped) before resuming CI.
+- Web built from 5a035c8 (`git archive` + the lock's node_modules: next 16.4.6, react 19.3.0, OpenNext 1.20.18,
+  wrangler 4.166.0); the build lists the ten `/{prefix}/_shell` pages as prerendered, and only `/u/[handle]` and
+  `/u/[handle]/media-kit` stay dynamic. `opennextjs-cloudflare upload` → version
+  `52b99680-db98-4a31-aa65-3c2f75d06339` (startup 17 ms); 22:14:12 `wrangler versions deploy …@100%` (no
+  `wrangler deploy`, domains unchanged: ecomsbd.com and next. → `ecomsbd-site`, www and app. → `ecomsbd-web`); the new
+  version answered at 22:14:32.
+- Light smoke (each address once, 2 s apart), before (accf79d0) and after: `/`, `/sign-in`, eleven workspace pages and
+  the legal pages 200 + `x-opennext-cache: HIT` both times; the ten detail pages (`/customers/smoke1`, …) 200 **without**
+  a cache header before (a server render each) and **HIT** after. `/signup` 307 → `/sign-in?mode=signup` both times;
+  `/signup?as=creator&next=%2Fstudio` 307 → before `/sign-in?mode=signup&as=creator&next=%2Fstudio`, after
+  `/sign-in?as=creator&next=%2Fstudio&mode=signup` (the same three parameters; the sign-in page reads each by name).
+- Signed-out browser pass (Chromium, one visit each): `/signup` and `/signup?as=creator&next=/studio` open "Create
+  account" with `as` and `next` kept; `/customers/smoke1` and `/studio/deals/smoke1` go to
+  `/sign-in?next=%2Fcustomers%2Fsmoke1` (the real id, not `_shell`); `/dashboard` → `/sign-in`; 0 page errors.
+  No signed-in walk in production (the detail pages' data walk ran locally against a mocked API before the PR).
+- Rollback: `npx wrangler versions deploy accf79d0-faad-496f-a590-fe7f1b938629@100% --config wrangler.jsonc -y` from
+  the web build folder (about a minute; the merge on main stays, or revert #112).
+
+**Before → after (`ecomsbd-web`, CPU per request).**
+| Window (UTC) | Requests | p50 | p99 | Max | 1102 |
+|---|---|---|---|---|---|
+| 24 h before (12-09 20:00 → 12-10 20:00) | 3,428 | 4.3 ms | 333 ms | 538 ms | 46 |
+| 24 h to the release (12-09 22:14 → 12-10 22:14) | 3,906 | 4.75 ms | 381 ms | 729 ms | 47 |
+| After the cutover, old app version (21:33 → 22:14) | 34 | 3.5 ms | 163 ms | 163 ms | 0 |
+| After the release, first minutes (22:14 → 22:17) | 73 | 1.9 ms | 153 ms | 153 ms | 0 |
+
+Per route after the release (`wrangler tail`, 63 events): the ten most-used routes (`/privacy-policy`, `/terms`,
+`/account-deletion`, `/sign-in`, `/signup`, `/`, `/dashboard`, `/expenses`, `/orders`, `/notifications`) and every
+detail page 1–4 ms; their RSC prefetches 1–13 ms. The two above 13 ms: the first request to the new version
+(`/customers/probe1`, 153 ms, a new isolate starting up) and `/u/{handle}` (120 ms, server-rendered on purpose).
+- **The 24 h measurement is still due** (window 2026-12-10 22:14 → 12-11 22:14 UTC). Warm requests are well under
+  10 ms; the risk is isolate start-ups (about 100–150 ms CPU each, the whole OpenNext server loading on the first
+  request). At a few hundred app requests a day they can be more than 1% of requests and hold p99 above 10 ms on their
+  own. If the 24 h number shows that, the next lever is the start-up itself (OpenNext loads the Next server even for
+  a cache hit), not the routes. STEP 4's daily job reports the same number from then on.
+
+## STEP 4: daily Workers Free plan check (2026-12-11, this PR)
+- `app/site/workers_budget.py`, worker cron `workers_budget_check` daily 03:25 UTC (09:25 BDT, after the UTC day
+  closes). Read-only: GraphQL `workersInvocationsAdaptive` for each of the last seven full UTC days (requests, CPU
+  p50/p99 per Worker, and the `exceededResources` count = error 1102).
+- Ops alerts, the database size guard's way (an ERROR log line that reaches Sentry, at most once a BDT day per code).
+  Revised by the operator 2026-12-11:
+  - `ERRORS_1102` (primary signal): one Worker answered any error 1102 on two or more of the seven days. Counted per
+    Worker per day; a day without data is a gap, never a zero; two Workers with one day each is no alert;
+  - `REQUESTS`: the account's Workers served more than 70,000 requests yesterday (Free plan: 100,000 a day, for every
+    Worker on the account, including two that are not ecomsbd's);
+  - CPU p50/p99 per Worker: logged, information only (cold starts at low traffic hold p99 above 10 ms without any
+    1102). The earlier `APP_CPU_P99` alert is gone.
+- Every run logs one INFO line `workers budget`: `exceeded_by_worker` (the 1102 count per Worker per day for the
+  week), `days_with_1102` per Worker, then yesterday per Worker (requests, 1102, p50, p99) and `days_missing`.
+- Off until `CLOUDFLARE_ANALYTICS_TOKEN` is set (a token with Account Analytics: Read only). Such a token sees no
+  accounts at `/accounts` (checked 2026-12-11 with the operator's token: 0), so the account comes from
+  `CLOUDFLARE_ANALYTICS_ACCOUNT_ID`. It has its own key because `CLOUDFLARE_ACCOUNT_ID` alone, without
+  `CLOUDFLARE_AI_API_TOKEN`, fails the settings check at startup (the Workers AI pair "go together"): **never put
+  `CLOUDFLARE_ACCOUNT_ID` alone in the secret group.** `python -m app.site.workers_budget` prints the week by hand.
+- Read-only run with the operator's token, 2026-12-11 05:40 UTC (days 12-04 → 12-10): the token reads all seven days;
+  the account has four Workers on those days (`ecomsbd-web`, `ecomsbd-site`, and two that are not ecomsbd's, about
+  1,700 requests a day together); daily totals 2,280–5,724 requests; the only 1102s are 12-10's 47 on `ecomsbd-web`
+  (release run 4), so `days_with_1102` = {ecomsbd-web: 1}, no alert.
+- Tests `tests/test_workers_budget.py` (10: the 1102 rule per Worker and its edges, the per-day counts, p99 never
+  alerts, the requests threshold, a failed day is a gap, one query per UTC day, the configured account needs no
+  account listing, once a day per alert, the token never logged). The paid-plan triggers are under "WP Static public
+  site".
+
+## Operator decisions 2026-12-11 (www Worker, storefronts, STEP 4 merge, 24 h report, 2.5)
+Operator message 2026-12-11; production changes in it are authorized. Chat: one line per step + a final summary.
+
+**1. www without the zone rule (PR #114).**
+- `ecomsbd-www` (`apps/web/wrangler.www.jsonc`, `apps/web/www-worker/index.ts`): plain TypeScript, no assets, no
+  bindings; every request (any method) → **301** `https://ecomsbd.com` + the same path + query (the host is fixed,
+  so `//evil.example` stays on the apex). `wrangler.jsonc` (`ecomsbd-web`) no longer lists www.
+- Move, from `apps/web` of a `main` checkout after #114 (wrangler login, no `CLOUDFLARE_API_TOKEN`):
+  `CLOUDFLARE_API_TOKEN= npx wrangler deploy --config wrangler.www.jsonc`. Without a terminal wrangler sends
+  `override_existing_origin`, so www moves from `ecomsbd-web` to `ecomsbd-www` and nothing else changes
+  (`ecomsbd-www`'s domain list is only www).
+- **Rollback (written before the move):** from `apps/web` of a `main` checkout,
+  `node scripts/cf-domain.mjs www.ecomsbd.com ecomsbd-web` (dry run: prints the owners and the change), then the same
+  with `--apply`. It points www back at `ecomsbd-web` with `override_scope: false`, so `ecomsbd-web` keeps
+  app.ecomsbd.com and the apex stays on `ecomsbd-site`; `ecomsbd-web` answers www with Next's 308 to the apex until 2.5
+  removes that rule. Not `wrangler triggers deploy --config wrangler.jsonc`: it replaces `ecomsbd-web`'s whole list
+  and would also move the apex. Last resort: dashboard → Workers → `ecomsbd-web` → Domains & Routes → add
+  www.ecomsbd.com (it offers to take it from `ecomsbd-www`). After 2.5 the rollback target no longer redirects www:
+  roll back `ecomsbd-www`'s own version instead (`npx wrangler rollback --config wrangler.www.jsonc`).
+- Checks after the move: `http://` and `https://www.ecomsbd.com/sell` (and with a query) → only 301s → final
+  `https://ecomsbd.com/sell`; apex `/` and `/sell` 200 from `ecomsbd-site`; `app.ecomsbd.com/sign-in` 200 from
+  `ecomsbd-web`; the custom domain list (www → `ecomsbd-www`, apex + next. → `ecomsbd-site`, app. → `ecomsbd-web`).
+- The operator's zone Redirect Rule (www → apex) is then not needed and can be disabled (it never took effect).
+
+**2. Every public storefront on the static site (PR #114).**
+- `next.config.ts`: on host app.ecomsbd.com, `/u/:handle` → `https://ecomsbd.com/@:handle` and `/bn/u/:handle` →
+  `https://ecomsbd.com/bn/@:handle`, **301** (`statusCode`, not `permanent`, which is 308), query kept, from OpenNext's
+  routing layer (no server render). `/u/{handle}/media-kit` stays on the app (the static shell sends
+  `/@{handle}/media-kit` there; a placeholder inside a segment cannot be matched by `_redirects`).
+- App links already point at `https://ecomsbd.com/@{handle}` (creators/explore, JSON-LD); the API's `/go` fallback is
+  the relative `/u/{handle}`, which resolves on ecomsbd.com where `_redirects` serves the storefront shell.
+- Parity: the server render showed the V6 channel page (hire bar, badges, hire record, stats, tabs, videos, rates,
+  reviews, about, JSON-LD) when `channel` is set (hires on for the creator); the static shell did not. The markup
+  moved into `ChannelBody` (`channel-views.tsx`, plain markup), used by both; the Videos tab reads
+  `/creators/{handle}/videos` in both.
+- Release (after the merge): `ecomsbd-site` new version (`npm run site:build` with the production env,
+  `wrangler versions upload` + `versions deploy`); `ecomsbd-web` new version (`opennextjs-cloudflare build` +
+  `upload` + `wrangler versions deploy`, never `wrangler deploy`). Rollbacks, from the web build folder:
+  `npx wrangler versions deploy 3a139418-aa3a-47d6-837d-476e088e5314@100% --config wrangler.site.jsonc -y` and
+  `npx wrangler versions deploy 52b99680-db98-4a31-aa65-3c2f75d06339@100% --config wrangler.jsonc -y`.
+- Checks: `app.ecomsbd.com/u/{handle}?code=X` → 301 `https://ecomsbd.com/@{handle}?code=X` (and `/bn/`), media kit not
+  redirected, the static `/@{handle}` 200, light smokes of both hosts (each address once, 2 s apart).
+
+**3. STEP 4 merge (this PR).** Both PRs green → `CLOUDFLARE_ANALYTICS_TOKEN` (from `backend/.env`, never printed) and
+`CLOUDFLARE_ANALYTICS_ACCOUNT_ID` added to the secret group (the running pods ignore unknown keys) → Northflank CI
+paused → merge #113 and #114 → build the new `main` by hand (CD rolls api and worker once; the worker gets the cron
+and the keys) → wait at least two minutes after the last merge → CI resumed. The job's first run is the next 03:25
+UTC.
+
+**4. 24 h report (due 2026-12-11 22:14 UTC):** `ecomsbd-web`'s 1102 count, CPU p50 and p99 for 2026-12-10 22:14 →
+12-11 22:14 UTC. Zero 1102s → step 2.5 as a small PR + a light-smoke release.
 
 ## Home v2 gate (local `next start` + mock API, 2026-12-10)
 Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
@@ -512,16 +716,18 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - Both audiences in 5 s: the headline names both ("Sellers bring products. Creators bring buyers."), and each has its own door with its own button in the first viewport on a laptop (1366×650 and 1440×900) and its own button ("I'm a seller" / "I'm a creator") on a phone (390×740, 360×640), EN and BN (fold test 8/8).
 
 ## Operator actions waiting (things only Rabbi can do)
-- [ ] WP Static public site: cutover go (2.4). The preview passed (see "Preview (2.3)"); the commands and the
-  rollback are written under "Cutover (2.4)".
-- [ ] www.ecomsbd.com at the cutover: a zone Redirect Rule www → apex (recommended, then move www too), or keep www
-  on `ecomsbd-web`.
-- [ ] Optional before the cutover: add `https://next.ecomsbd.com` to the API's `CORS_ALLOW_ORIGINS` (secret group +
-  API restart) to rerun the preview gate in a normal browser. Not needed for the cutover itself: ecomsbd.com is
-  already allowed, and the post-cutover gate checks it.
-- [ ] The signed `/go` + order-form flow end to end (test listing, allowlisted test creator) needs
-  `market_public_enabled` + `market_landing_orders_enabled` on. Run it when the market opens (pilot stage 3), or allow
-  a short flag window for the test.
+- [ ] Optional: the zone Redirect Rule (www → apex) can be disabled once www is on `ecomsbd-www` (see "Operator
+  decisions 2026-12-11", step 1). It never took effect, and www no longer depends on it.
+- [x] (2026-12-11: the operator's token is in `backend/.env`; the agent adds it and `CLOUDFLARE_ANALYTICS_ACCOUNT_ID`
+  to the secret group at the merge) STEP 4 token.
+- [x] (2026-12-11: superseded by the `ecomsbd-www` Worker) www.ecomsbd.com: the zone Redirect Rule was not taking
+  effect (www answered 308 from `ecomsbd-web`).
+- [ ] Signed `/go` + order-form flow end to end (test listing, allowlisted test creator): on the public-market launch
+  day, when `market_public_enabled` + `market_landing_orders_enabled` go on (operator 2026-12-11).
+- [x] (2026-12-11: go given; cut over 2026-12-10 21:32 UTC, see "Cutover done") WP Static public site: cutover go (2.4).
+- [x] (2026-12-11: www stays on `ecomsbd-web`; zone Redirect Rule added by the operator) www.ecomsbd.com at the cutover.
+- [x] (2026-12-11: not needed; the post-cutover gate ran on ecomsbd.com in a normal browser, 63/63) Optional: add
+  `https://next.ecomsbd.com` to the API's CORS list.
 - [x] (2026-12-11: stay on Free; split the public site into a static Worker; accf79d0 redeployed with a light smoke, release 4 finished) Release run 4 (pilot prep) stopped at the production gate: Cloudflare 1102 on the site pages under the gate's load (Workers Free plan, 10 ms CPU; a site render costs ~40 ms). Choose: (a) Workers Paid ($5/month, 30 s CPU per request), then redeploy `accf79d0` and run the remaining checks (gate, fold, admin Early access → approve → Studio → `is_test`, the test marks, CI resume); (b) stay on Free and make the site pages cheaper first (serve them cached or prerendered), then release the web again; (c) redeploy `accf79d0` as it is and skip the full gate. Also: keep the API on 2a02399 / `a68001` (recommended: healthy, additive) or roll it back too (`flat-company-860` + `alembic downgrade a67001`).
 - [x] Checkpoint 2: approve the home page or send changes.
 - [ ] Decide the JS budget: accept ~138 KB (framework floor ~128 KB), or have the public pages served as static HTML outside the React runtime (large deviation).
@@ -591,6 +797,8 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-10 (UTC) STEP 3 released: #112 merged (main 466102f), web 52b99680; ten detail pages static (HIT), `/signup` config redirect; light smoke + signed-out browser pass clean; CPU p50 4.75 → 1.9 ms, warm top-10 routes 1–4 ms, p99 over 24 h due; api + worker rebuilt at 466102f anyway (resume 6 s after the merge), healthy; STEP 4 PR opened (daily read-only Workers check), not merged
+- 2026-12-10 (UTC) cutover: #111 merged (main 0484425), `ecomsbd-site` 3a139418 (Bangla wrap fix), ecomsbd.com → `ecomsbd-site` 21:32; gate 63/63 + fold 10/10 on ecomsbd.com, HTTP checks pass, 0 Worker invocations for page views; www still 308 from the app Worker (zone rule not in effect)
 - 2026-12-10 (UTC) static site preview on next.ecomsbd.com (`ecomsbd-site` 709e44d3): HTTP checks pass, gate 62/63 + JS check 10/10 (CORS check off: next. is not on the API list), fold 10/10, /go + order parity with Next, Worker CPU p50 1.0 ms, pages 0 invocations; three fixes found on the preview; waiting for the cutover go
 - 2026-12-11 WP Static public site built on `site/static` (static export + `ecomsbd-site` Worker); local gate 63/63 + fold 10/10 (flags off and on), shells, /go and order post checked, npm test 303/303; PR, then the preview
 - 2026-12-10 release run 4 finished: web accf79d0 redeployed (light smoke 20/20, no 1102), waitlisted creator approved → Studio without restart, 7 test workspaces `is_test` (funnel excludes them), existing seller FULL, flags unchanged
