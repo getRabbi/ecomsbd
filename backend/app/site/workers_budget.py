@@ -8,18 +8,21 @@ stays above it answers error 1102). Once a day this reads Cloudflare's
 analytics for the last seven full UTC days (GraphQL
 ``workersInvocationsAdaptive``, read-only) and raises an ops alert, the same
 way as the database size guard (an ERROR log, which reaches Sentry, once a BDT
-day per code), when:
+day per code), when (operator 2026-12-11):
 
+* ``ERRORS_1102``, the primary signal: one Worker answered error 1102
+  (``exceededResources``) on two or more of the seven days. The 1102 count per
+  Worker per day is in every run's log line;
 * ``REQUESTS``: the account's Workers served more than 70,000 requests
-  yesterday;
-* ``ERRORS_1102``: error 1102 (``exceededResources``) on two or more of the
-  seven days;
-* ``APP_CPU_P99``: the app Worker's CPU p99 was above 10 ms on each of the last
-  three days.
+  yesterday.
 
+CPU p50/p99 per Worker are logged as information only: at low traffic a few
+isolate start-ups (100–150 ms each) hold p99 above 10 ms without any 1102.
 Those alerts persisting are the paid-plan triggers. Off until
 ``CLOUDFLARE_ANALYTICS_TOKEN`` is set (a token with "Account Analytics: Read"
-only); the account is ``CLOUDFLARE_ACCOUNT_ID`` or the token's only account.
+only). Such a token cannot list accounts, so the account is
+``CLOUDFLARE_ANALYTICS_ACCOUNT_ID`` (else ``CLOUDFLARE_ACCOUNT_ID``, else the
+token's only account).
 
 ``python -m app.site.workers_budget`` prints the seven days (any token).
 """
@@ -40,17 +43,14 @@ from app.core.logging import get_logger
 log = get_logger("app.site.workers_budget")
 
 API = "https://api.cloudflare.com/client/v4"
-APP_WORKER = "ecomsbd-web"
 DAYS = 7
 REQUESTS_ALERT = 70_000
+#: Days of the week on which one Worker answered any 1102.
 ERROR_DAYS_ALERT = 2
-APP_P99_MS_ALERT = 10.0
-APP_P99_DAYS = 3
 ALERT_KEY = "ops:workers-budget:{code}:{day}"
 
 ALERT_REQUESTS = "REQUESTS"
 ALERT_1102 = "ERRORS_1102"
-ALERT_APP_P99 = "APP_CPU_P99"
 
 _QUERY = """query($a: String!, $s: Time!, $u: Time!) { viewer { accounts(filter: {accountTag: $a}) {
   all: workersInvocationsAdaptive(limit: 100, filter: {datetime_geq: $s, datetime_lt: $u}) {
@@ -92,22 +92,38 @@ class Day:
         return sum(w.exceeded for w in self.workers.values())
 
 
+def exceeded_by_worker(days: list[Day]) -> dict[str, dict[str, int]]:
+    """The 1102 count per Worker per day (``{worker: {day: count}}``), every
+    Worker seen in the week and every day with data; a day without data is left
+    out, never counted as zero."""
+    names = sorted({name for d in days if not d.missing for name in d.workers})
+    return {
+        name: {
+            d.day.isoformat(): (d.workers[name].exceeded if name in d.workers else 0)
+            for d in days
+            if not d.missing
+        }
+        for name in names
+    }
+
+
+def days_with_1102(days: list[Day]) -> dict[str, int]:
+    """Per Worker: on how many of the days it answered any 1102 (only Workers
+    with at least one such day)."""
+    counts = {
+        name: sum(1 for n in per_day.values() if n > 0)
+        for name, per_day in exceeded_by_worker(days).items()
+    }
+    return {name: n for name, n in counts.items() if n}
+
+
 def evaluate(days: list[Day]) -> list[str]:
     """The alerts the days (oldest first, yesterday last) call for."""
-    known = [d for d in days if not d.missing]
     alerts: list[str] = []
+    if any(n >= ERROR_DAYS_ALERT for n in days_with_1102(days).values()):
+        alerts.append(ALERT_1102)
     if days and not days[-1].missing and days[-1].requests > REQUESTS_ALERT:
         alerts.append(ALERT_REQUESTS)
-    if sum(1 for d in known if d.exceeded > 0) >= ERROR_DAYS_ALERT:
-        alerts.append(ALERT_1102)
-    last = days[-APP_P99_DAYS:]
-    if len(last) == APP_P99_DAYS and all(
-        not d.missing
-        and APP_WORKER in d.workers
-        and d.workers[APP_WORKER].cpu_p99_ms > APP_P99_MS_ALERT
-        for d in last
-    ):
-        alerts.append(ALERT_APP_P99)
     return alerts
 
 
@@ -131,14 +147,17 @@ def parse_day(day: date, data: dict[str, Any]) -> Day:
 
 
 async def _account(client: httpx.AsyncClient, token: str) -> str:
-    configured = get_settings().cloudflare_account_id
+    settings = get_settings()
+    configured = settings.cloudflare_analytics_account_id or settings.cloudflare_account_id
     if configured:
         return configured
     response = await client.get(f"{API}/accounts", headers={"Authorization": f"Bearer {token}"})
     response.raise_for_status()
     accounts = response.json().get("result") or []
     if len(accounts) != 1:
-        raise ValueError(f"the token sees {len(accounts)} accounts: set CLOUDFLARE_ACCOUNT_ID")
+        raise ValueError(
+            f"the token sees {len(accounts)} accounts: set CLOUDFLARE_ANALYTICS_ACCOUNT_ID"
+        )
     return str(accounts[0]["id"])
 
 
@@ -184,21 +203,23 @@ async def fetch_days(
 
 
 def summary(days: list[Day]) -> dict[str, Any]:
-    """Yesterday per Worker, and the week's 1102 days, for the log line."""
+    """For the log line: the week's 1102 count per Worker per day (the primary
+    signal), then yesterday per Worker (requests, and CPU as information)."""
     last = days[-1] if days else None
     return {
         "day": last.day.isoformat() if last else None,
+        "exceeded_by_worker": exceeded_by_worker(days),
+        "days_with_1102": days_with_1102(days),
         "requests": last.requests if last and not last.missing else None,
         "workers": {
             name: {
                 "requests": w.requests,
+                "exceeded": w.exceeded,
                 "cpu_p50_ms": round(w.cpu_p50_ms, 2),
                 "cpu_p99_ms": round(w.cpu_p99_ms, 2),
-                "exceeded": w.exceeded,
             }
             for name, w in (last.workers.items() if last and not last.missing else [])
         },
-        "days_with_1102": sum(1 for d in days if not d.missing and d.exceeded > 0),
         "days_missing": sum(1 for d in days if d.missing),
     }
 
@@ -245,6 +266,7 @@ def _print(days: list[Day]) -> None:
             for name, w in sorted(d.workers.items())
         ]
         print(f"{d.day}  total {d.requests}  " + " | ".join(parts))
+    print("days with 1102 per Worker:", days_with_1102(days) or "none")
     print("alerts:", evaluate(days) or "none")
 
 

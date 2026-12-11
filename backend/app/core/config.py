@@ -778,6 +778,10 @@ class Settings(BaseSettings):
     #: (app.site.workers_budget). A token with "Account Analytics: Read" only;
     #: unset = the check does nothing. Secret group only.
     cloudflare_analytics_token: SecretStr | None = None
+    #: The account that token reads: such a token cannot list accounts. Its own
+    #: key, because ``CLOUDFLARE_ACCOUNT_ID`` alone (without the Workers AI
+    #: token) is refused at startup.
+    cloudflare_analytics_account_id: str | None = None
     #: V5 WP-M4.3: the ESCROW payment rail. ``none`` until a partner is signed
     #: (``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``); ``fake`` is the local/test
     #: double and is refused outside local/test.
@@ -932,6 +936,7 @@ class Settings(BaseSettings):
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
         "cloudflare_analytics_token",
+        "cloudflare_analytics_account_id",
         "ai_market_model",
         "youtube_api_key",
         "tiktok_client_key",

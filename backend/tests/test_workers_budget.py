@@ -17,7 +17,9 @@ from app.site import workers_budget as wb
 from app.site.workers_budget import (
     Day,
     WorkerDay,
+    days_with_1102,
     evaluate,
+    exceeded_by_worker,
     fetch_days,
     parse_day,
     workers_budget_check,
@@ -25,13 +27,21 @@ from app.site.workers_budget import (
 
 
 def _day(
-    n: int, *, requests: int = 2_000, p99: float = 4.0, exceeded: int = 0, missing: bool = False
+    n: int,
+    *,
+    requests: int = 2_000,
+    p99: float = 4.0,
+    exceeded: int = 0,
+    site_exceeded: int = 0,
+    missing: bool = False,
 ) -> Day:
     workers = {
         "ecomsbd-web": WorkerDay(
             requests=requests, cpu_p50_ms=2.0, cpu_p99_ms=p99, exceeded=exceeded
         ),
-        "ecomsbd-site": WorkerDay(requests=10, cpu_p50_ms=1.0, cpu_p99_ms=1.5),
+        "ecomsbd-site": WorkerDay(
+            requests=10, cpu_p50_ms=1.0, cpu_p99_ms=1.5, exceeded=site_exceeded
+        ),
     }
     return Day(day=date(2026, 12, n), workers={} if missing else workers, missing=missing)
 
@@ -49,20 +59,34 @@ def test_requests_count_yesterday_across_the_account() -> None:
     assert evaluate([_day(1, requests=90_000)] + [_day(n) for n in range(2, 8)]) == []
 
 
-def test_1102_on_two_days_of_the_week() -> None:
+def test_1102_on_two_days_of_the_week_for_one_worker() -> None:
     one = [_day(1, exceeded=46)] + [_day(n) for n in range(2, 8)]
     assert evaluate(one) == []
     two = [_day(1, exceeded=46), _day(2), _day(3, exceeded=1)] + [_day(n) for n in range(4, 8)]
     assert evaluate(two) == [wb.ALERT_1102]
+    assert days_with_1102(two) == {"ecomsbd-web": 2}
+    # Any 1102 counts, however few: one on each of two days is the alert.
+    site = [_day(n) for n in range(1, 6)] + [_day(6, site_exceeded=1), _day(7, site_exceeded=1)]
+    assert evaluate(site) == [wb.ALERT_1102] and days_with_1102(site) == {"ecomsbd-site": 2}
+    # Two Workers on one day each: neither Worker has two days.
+    split = [_day(1, exceeded=3), _day(2, site_exceeded=1)] + [_day(n) for n in range(3, 8)]
+    assert evaluate(split) == [] and days_with_1102(split) == {"ecomsbd-web": 1, "ecomsbd-site": 1}
+    # A day without data is not a day with 1102.
+    gap = [_day(1, exceeded=2), _day(2, missing=True)] + [_day(n) for n in range(3, 8)]
+    assert evaluate(gap) == []
 
 
-def test_app_p99_above_10_ms_three_days_in_a_row() -> None:
-    week = [_day(n) for n in range(1, 5)] + [_day(5, p99=333), _day(6, p99=12), _day(7, p99=10.5)]
-    assert evaluate(week) == [wb.ALERT_APP_P99]
-    week[-1] = _day(7, p99=10.0)  # not above
-    assert evaluate(week) == []
-    week[-1] = _day(7, missing=True)  # a gap is not a third day
-    assert evaluate(week) == []
+def test_the_1102_count_per_worker_per_day() -> None:
+    week = [_day(1, exceeded=46), _day(2, missing=True), _day(3, site_exceeded=2)]
+    assert exceeded_by_worker(week) == {
+        "ecomsbd-site": {"2026-12-01": 0, "2026-12-03": 2},
+        "ecomsbd-web": {"2026-12-01": 46, "2026-12-03": 0},
+    }
+
+
+def test_cpu_p99_is_information_only() -> None:
+    # Cold starts at low traffic: p99 far above 10 ms all week, no 1102, no alert.
+    assert evaluate([_day(n, p99=333) for n in range(1, 8)]) == []
 
 
 def _answer(rows: list[tuple[str, int, int, int]], limited: dict[str, int]) -> dict[str, Any]:
@@ -110,7 +134,8 @@ def _cloudflare(calls: list[dict[str, Any]], *, fail_day: str | None = None) -> 
             200,
             json={
                 "data": _answer(
-                    [("ecomsbd-web", 1000, 3000, 80000), ("ecomsbd-site", 5, 900, 1400)], {}
+                    [("ecomsbd-web", 1000, 3000, 80000), ("ecomsbd-site", 5, 900, 1400)],
+                    {"ecomsbd-web": 2},
                 )
             },
         )
@@ -138,6 +163,32 @@ def token(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     reset_settings_cache()
 
 
+async def test_the_configured_account_needs_no_account_listing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An "Account Analytics: Read" token sees no accounts at /accounts.
+    monkeypatch.setenv("CLOUDFLARE_ANALYTICS_ACCOUNT_ID", "acc9")
+    reset_settings_cache()
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path.endswith("/graphql"):
+            seen.append(json.loads(request.content)["variables"]["a"])
+        if request.url.path.endswith("/accounts"):
+            return httpx.Response(200, json={"result": []})
+        return httpx.Response(200, json={"data": _answer([("ecomsbd-web", 1, 1000, 2000)], {})})
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            days = await fetch_days("t0ken", today=date(2026, 12, 11), client=client)
+    finally:
+        monkeypatch.delenv("CLOUDFLARE_ANALYTICS_ACCOUNT_ID")
+        reset_settings_cache()
+    assert not any(d.missing for d in days)
+    assert seen == ["/client/v4/graphql", "acc9"] * 7
+
+
 async def test_off_without_a_token() -> None:
     assert await workers_budget_check() == {"state": "NOT_CONFIGURED"}
 
@@ -150,15 +201,18 @@ async def test_the_daily_job_raises_each_ops_alert_once_a_day(
     async with _cloudflare(calls) as client:
         first = await workers_budget_check(client=client)
         again = await workers_budget_check(client=client)
-    # p99 80 ms on the app Worker every day: the CPU alert, nothing else.
-    assert first["alerts"] == [wb.ALERT_APP_P99] and first["raised"] == [wb.ALERT_APP_P99]
-    assert again["alerts"] == [wb.ALERT_APP_P99] and again["raised"] == []
+    # The app Worker answered 1102 every day (p99 80 ms is only information).
+    assert first["alerts"] == [wb.ALERT_1102] and first["raised"] == [wb.ALERT_1102]
+    assert again["alerts"] == [wb.ALERT_1102] and again["raised"] == []
     assert first["workers"]["ecomsbd-web"] == {
         "requests": 1000,
+        "exceeded": 2,
         "cpu_p50_ms": 3.0,
         "cpu_p99_ms": 80.0,
-        "exceeded": 0,
     }
+    assert first["days_with_1102"] == {"ecomsbd-web": 7}
+    assert list(first["exceeded_by_worker"]["ecomsbd-web"].values()) == [2] * 7
+    assert set(first["exceeded_by_worker"]["ecomsbd-site"].values()) == {0}
     assert first["requests"] == 1005 and first["days_missing"] == 0
     alerts = [r for r in caplog.records if r.getMessage() == "ops alert: cloudflare workers budget"]
     assert len(alerts) == 1 and alerts[0].levelno == logging.ERROR
