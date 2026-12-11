@@ -3,9 +3,12 @@
  * adapter (`npm run cf:deploy`). Vercel keeps building the same app from
  * `main` as the fallback; nothing here changes that.
  *
- * One Worker serves every hostname. `next.config.ts` decides what each host
- * shows: ecomsbd.com is the public site, app.ecomsbd.com the seller
- * workspace, and www.ecomsbd.com redirects to the apex.
+ * `next.config.ts` decides what each host shows: app.ecomsbd.com is the
+ * seller workspace. ecomsbd.com is the static site on `ecomsbd-site`
+ * (`wrangler.site.jsonc`) since the cutover, and www.ecomsbd.com the
+ * `ecomsbd-www` redirect Worker (`wrangler.www.jsonc`); the apex stays listed
+ * here until step 2.5 because it is the cutover's rollback
+ * (docs/build/PROGRESS_SITE.md).
  *
  * Free plan on purpose: no R2, KV, D1, Queues or Durable Objects. Prerendered
  * pages are read from static assets, and files under `.open-next/assets`
@@ -30,12 +33,10 @@
   ],
   "routes": [
     { "pattern": "ecomsbd.com", "custom_domain": true },
-    { "pattern": "www.ecomsbd.com", "custom_domain": true },
     { "pattern": "app.ecomsbd.com", "custom_domain": true }
   ],
-  // Only the three hostnames above are origins that Supabase and the API's CORS
-  // list know about; a workers.dev URL would be a fourth that silently fails
-  // sign-in.
+  // Only the hostnames above are origins that Supabase and the API's CORS list
+  // know about; a workers.dev URL would be another that silently fails sign-in.
   "workers_dev": false,
   "preview_urls": false,
   "observability": {

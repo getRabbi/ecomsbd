@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { channelTab, dateLine, profileJsonLd, word, type ChannelProfile, type ChannelVideo } from '@/lib/channel';
+import { channelTab, dateLine, word, type ChannelProfile, type ChannelVideo } from '@/lib/channel';
 import { publicGet } from '@/lib/network-api';
 import {
   copy,
@@ -30,7 +30,7 @@ import {
 } from '@/lib/network';
 
 import {
-  AboutBlock, BadgeStrip, HireBar, HireRecordLine, PackageList, ReviewsBlock, StatsStrip, TabBar, VideoGrid,
+  AboutBlock, ChannelBody, PackageList, StatsStrip,
 } from './channel-views';
 import { SiteShell } from '@/components/site/SiteChrome';
 import { getSiteConfig } from '@/lib/site-api';
@@ -357,50 +357,12 @@ async function ChannelTabs({
   locale: NetLocale;
   tab: ReturnType<typeof channelTab>;
 }) {
-  const c = copy[locale];
   let videos: ChannelVideo[] = channel.videos;
   if (tab === 'videos') {
     const all = await publicGet<{ items: ChannelVideo[] }>(`/creators/${encodeURIComponent(store.handle)}/videos`);
     videos = all.ok ? all.data.items : channel.videos;
   }
-  const packages = channel.rate_card?.packages ?? [];
-  const note = locale === 'bn'
-    ? channel.rate_card?.note_bn ?? channel.rate_card?.note_en
-    : channel.rate_card?.note_en ?? channel.rate_card?.note_bn;
-  const jsonLd = JSON.stringify(profileJsonLd(store, channel, SITE)).replace(/</g, '\\u003c');
-  return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
-      <HireBar handle={store.handle} channel={channel} locale={locale} />
-      <BadgeStrip badges={channel.badges} locale={locale} />
-      <HireRecordLine record={channel.hire_record} locale={locale} />
-      <StatsStrip stats={channel.stats} locale={locale} />
-      <TabBar handle={store.handle} active={tab} locale={locale} />
-      {tab === 'home' ? (
-        <>
-          {videos.length ? <VideoGrid videos={videos} locale={locale} /> : null}
-          {packages.length ? <PackageList handle={store.handle} packages={packages.slice(0, 3)} locale={locale} /> : null}
-          {store.items.length ? <Grid deals={store.items} locale={locale} /> : null}
-        </>
-      ) : null}
-      {tab === 'videos' ? <VideoGrid videos={videos} locale={locale} /> : null}
-      {tab === 'rates' ? (
-        <>
-          {note ? <p>{note}</p> : null}
-          {packages.length ? (
-            <PackageList handle={store.handle} packages={packages} locale={locale} />
-          ) : (
-            <p className={styles.muted}>{word('noRates', locale)}</p>
-          )}
-        </>
-      ) : null}
-      {tab === 'reviews' ? <ReviewsBlock record={channel.hire_record} locale={locale} /> : null}
-      {tab === 'shop' ? (
-        store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>
-      ) : null}
-      {tab === 'about' ? <AboutBlock about={channel.about} locale={locale} /> : null}
-    </>
-  );
+  return <ChannelBody store={store} channel={channel} locale={locale} tab={tab} videos={videos} />;
 }
 
 // ------------------------------------------------------ /@handle/media-kit ---

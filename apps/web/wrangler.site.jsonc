@@ -28,7 +28,8 @@
   },
   // Cutover (docs/build/PROGRESS_SITE.md): `npx wrangler triggers deploy
   // --config wrangler.site.jsonc` moves ecomsbd.com here from `ecomsbd-web`.
-  // www.ecomsbd.com stays on `ecomsbd-web`, which redirects it to the apex.
+  // www.ecomsbd.com is the `ecomsbd-www` Worker (`wrangler.www.jsonc`): a 301
+  // to the apex.
   "routes": [
     { "pattern": "next.ecomsbd.com", "custom_domain": true },
     { "pattern": "ecomsbd.com", "custom_domain": true }
