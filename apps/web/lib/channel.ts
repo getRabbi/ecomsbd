@@ -64,8 +64,8 @@ export interface ChannelProfile {
     languages: string[];
   } | null;
   media_kit: boolean;
-  /** WP "Two personas": packages and availability are for signed-in shops only. */
-  signed_in_only?: boolean;
+  /** WP "Two personas": what only signed-in shops see (`rate_card`, `availability`). */
+  signed_in_only?: readonly string[];
   /** H6: finished hires, on time, reviews of hires; each part only from 5 (`backend/app/hires/reviews.py`). */
   hire_record?: HireRecord | null;
 }
