@@ -1,17 +1,22 @@
 import Link from 'next/link';
 
 import {
-  availabilityLine, CHANNEL_TABS, count, dateLine, embedUrl, formatName, money, percent, platformName, termsLine,
-  word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type ChannelWord, type HireRecord,
-  type RatePackage,
+  availabilityLine, CHANNEL_TABS, count, dateLine, embedUrl, formatName, money, percent, platformName, profileJsonLd,
+  termsLine, word, type ChannelProfile, type ChannelStat, type ChannelTab, type ChannelVideo, type ChannelWord,
+  type HireRecord, type RatePackage,
 } from '@/lib/channel';
 import { hireReviewBn, hireReviewEn } from '@/lib/hire-review';
 import { starLine, trustBn, trustEn } from '@/lib/market-trust';
-import { APP, localPath, type NetLocale } from '@/lib/network';
+import { APP, copy, localPath, SITE, type NetLocale, type Storefront } from '@/lib/network';
 
+import { Grid } from './deal-cards';
 import styles from './network.module.css';
 
-/** Pieces of the V6 channel profile (spec §3.1): server-rendered, no client code. */
+/**
+ * Pieces of the V6 channel profile (spec §3.1): plain markup, no hooks or
+ * state, so the app's server render and the static site's storefront shell
+ * (`shells.tsx`) show the same page.
+ */
 
 export function hireHref(handle: string, packageId?: string): string {
   const query = new URLSearchParams({ handle, ...(packageId ? { package: packageId } : {}) });
@@ -213,5 +218,64 @@ export function HireBar({ handle, channel, locale }: { handle: string; channel: 
         <Link prefetch={false} className={styles.ghost} href={localPath(`/@${handle}/media-kit`, locale)}>{word('mediaKit', locale)}</Link>
       ) : null}
     </p>
+  );
+}
+
+/**
+ * The storefront's channel page below the header, for the active `?tab=`.
+ * `videos` is the Videos tab's full list once it is loaded (else the profile's
+ * latest few).
+ */
+export function ChannelBody({
+  store,
+  channel,
+  locale,
+  tab,
+  videos,
+}: {
+  store: Storefront;
+  channel: ChannelProfile;
+  locale: NetLocale;
+  tab: ChannelTab;
+  videos: ChannelVideo[];
+}) {
+  const c = copy[locale];
+  const packages = channel.rate_card?.packages ?? [];
+  const note = locale === 'bn'
+    ? channel.rate_card?.note_bn ?? channel.rate_card?.note_en
+    : channel.rate_card?.note_en ?? channel.rate_card?.note_bn;
+  const jsonLd = JSON.stringify(profileJsonLd(store, channel, SITE)).replace(/</g, '\\u003c');
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <HireBar handle={store.handle} channel={channel} locale={locale} />
+      <BadgeStrip badges={channel.badges} locale={locale} />
+      <HireRecordLine record={channel.hire_record} locale={locale} />
+      <StatsStrip stats={channel.stats} locale={locale} />
+      <TabBar handle={store.handle} active={tab} locale={locale} />
+      {tab === 'home' ? (
+        <>
+          {videos.length ? <VideoGrid videos={videos} locale={locale} /> : null}
+          {packages.length ? <PackageList handle={store.handle} packages={packages.slice(0, 3)} locale={locale} /> : null}
+          {store.items.length ? <Grid deals={store.items} locale={locale} /> : null}
+        </>
+      ) : null}
+      {tab === 'videos' ? <VideoGrid videos={videos} locale={locale} /> : null}
+      {tab === 'rates' ? (
+        <>
+          {note ? <p>{note}</p> : null}
+          {packages.length ? (
+            <PackageList handle={store.handle} packages={packages} locale={locale} />
+          ) : (
+            <p className={styles.muted}>{word('noRates', locale)}</p>
+          )}
+        </>
+      ) : null}
+      {tab === 'reviews' ? <ReviewsBlock record={channel.hire_record} locale={locale} /> : null}
+      {tab === 'shop' ? (
+        store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>
+      ) : null}
+      {tab === 'about' ? <AboutBlock about={channel.about} locale={locale} /> : null}
+    </>
   );
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { channelTab, type ChannelVideo } from '@/lib/channel';
 import {
   APP,
   copy,
@@ -23,6 +24,7 @@ import {
   type Storefront,
 } from '@/lib/network';
 
+import { ChannelBody } from './channel-views';
 import { Grid } from './deal-cards';
 import { LandingForm } from './landing-form';
 import styles from './network.module.css';
@@ -256,6 +258,12 @@ export function StorefrontShell({ locale }: { locale: NetLocale }) {
     where && handle && !rest ? `/creators/${encodeURIComponent(decodeURIComponent(handle))}` : null,
   );
   const moved = load.state === 'ok' && 'redirect_to' in load.data ? load.data.redirect_to : null;
+  // V6 channel page: the same tabs as the app's server render (`ChannelBody`).
+  const tab = channelTab(where?.search.get('tab') ?? undefined);
+  const found = load.state === 'ok' && !('redirect_to' in load.data) ? load.data : null;
+  const allVideos = useMarket<{ items: ChannelVideo[] }>(
+    found?.channel && tab === 'videos' ? `/creators/${encodeURIComponent(found.handle)}/videos` : null,
+  );
   useEffect(() => {
     if (mediaKit) window.location.replace(`${APP}${localPath(`/u/${handle}/media-kit`, locale)}${window.location.search}`);
     else if (moved) window.location.replace(localPath(`/@${moved}`, locale));
@@ -294,7 +302,19 @@ export function StorefrontShell({ locale }: { locale: NetLocale }) {
           ))}
         </p>
       ) : null}
-      {store.items.length ? <Grid deals={store.items} locale={locale} /> : <p className={styles.muted}>{c.storefrontEmpty}</p>}
+      {store.channel ? (
+        <ChannelBody
+          store={store}
+          channel={store.channel}
+          locale={locale}
+          tab={tab}
+          videos={allVideos.state === 'ok' ? allVideos.data.items : store.channel.videos}
+        />
+      ) : store.items.length ? (
+        <Grid deals={store.items} locale={locale} />
+      ) : (
+        <p className={styles.muted}>{c.storefrontEmpty}</p>
+      )}
     </Room>
   );
 }

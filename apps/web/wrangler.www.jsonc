@@ -1,0 +1,22 @@
+/**
+ * The `ecomsbd-www` Worker (`www-worker/index.ts`): www.ecomsbd.com → a 301 to
+ * https://ecomsbd.com, same path and query, for every request. No assets, no
+ * bindings, nothing else on this hostname.
+ *
+ * `npx wrangler deploy --config wrangler.www.jsonc` uploads it and claims
+ * www.ecomsbd.com (without a terminal wrangler moves the hostname from the
+ * Worker that holds it). Rollback and checks: docs/build/PROGRESS_SITE.md
+ * ("www Worker").
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ecomsbd-www",
+  "main": "www-worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "www.ecomsbd.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  }
+}

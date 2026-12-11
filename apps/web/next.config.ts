@@ -14,7 +14,8 @@ import { workspaceRoutes } from './workspace-routes.mjs';
  */
 const PUBLIC_HOST = 'ecomsbd.com';
 const WWW_HOST = 'www.ecomsbd.com';
-const APP_ORIGIN = 'https://app.ecomsbd.com';
+const APP_HOST = 'app.ecomsbd.com';
+const APP_ORIGIN = `https://${APP_HOST}`;
 
 /** Every top-level workspace route (`workspace-routes.mjs`). */
 const WORKSPACE_ROUTES = workspaceRoutes();
@@ -70,6 +71,17 @@ const nextConfig: NextConfig = {
         destination: `${APP_ORIGIN}/:route/:rest*`,
         permanent: false,
       },
+      // Creator storefronts are served by the static site only (`ecomsbd-site`):
+      // the app answers its `/u/{handle}` addresses with a 301 to
+      // `ecomsbd.com/@{handle}` from the routing layer, no server render, query
+      // kept. The media kit (`/u/{handle}/media-kit`) stays on the app: the
+      // static storefront shell sends `/@{handle}/media-kit` here.
+      ...['', '/bn'].map((prefix) => ({
+        source: `${prefix}/u/:handle`,
+        has: [{ type: 'host' as const, value: APP_HOST }],
+        destination: `https://${PUBLIC_HOST}${prefix}/@:handle`,
+        statusCode: 301 as const,
+      })),
       // WP-S4 sign-up link → the sign-in form in sign-up mode. A config redirect
       // runs in OpenNext's routing layer (no server render, STEP 3). The query
       // (`as`, `next`) passes through; /sign-in keeps only a valid role and a
