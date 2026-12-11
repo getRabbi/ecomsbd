@@ -165,6 +165,12 @@ const PATHS = {
       <path d="M5 11v9h14v-9M10 20v-5h4v5" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </>
+  ),
   close: <path d="M18 6 6 18M6 6l12 12" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   user: (

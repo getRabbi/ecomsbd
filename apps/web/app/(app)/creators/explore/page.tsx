@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from 'react';
 
-import { Badges, Leaderboard } from '@/components/hire/Growth';
+import { Leaderboard } from '@/components/hire/Growth';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
+import { ChannelCard, FoundingRail, profileHref } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
-  availabilityLine, count, FORMAT_CODES, formatName, money, platformName, termsLine, word,
+  count, FORMAT_CODES, formatName, money, platformName, termsLine, word,
 } from '@/lib/channel';
 import {
   EXPLORE_SORTS, exploreQuery, leadStat, MAX_COMPARE, NO_FILTERS, toggleCompare,
@@ -16,13 +17,17 @@ import {
 } from '@/lib/hire-explore';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { StringKey } from '@/lib/i18n';
-import { SITE } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
 const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
 
-/** V6 WP-H1.4: the seller's Explore page (spec §3.2): filter, save, compare. */
+/**
+ * V6 WP-H1.4: the seller's Explore page (spec §3.2): filter, save, compare.
+ * WP "Two personas" (B3): channel-style cards that open the creator's profile
+ * in the app, the Founding creators rail, and while few creators are approved
+ * the shop's invite link. Browsing needs no approval.
+ */
 export default function ExplorePageView() {
   const { t, locale } = useSession();
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
@@ -73,6 +78,7 @@ export default function ExplorePageView() {
       <PageHeader title={t('hire.ex.title')} subtitle={t('hire.ex.subtitle')} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
+        <FoundingRail />
         <Spotlight />
         <Card title={t('hire.ex.search')}>
           <form onSubmit={search} className="grid2">
@@ -143,7 +149,7 @@ export default function ExplorePageView() {
         {page.data?.items.length ? (
           <>
             <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>
-            <div className="grid2">
+            <div className="netcards">
               {page.data.items.map((c, index) => (
                 <div
                   key={c.handle}
@@ -151,14 +157,22 @@ export default function ExplorePageView() {
                     surface: 'explore', request_id: page.data?.request_id ?? '', position: offset + index + 1,
                   })}
                 >
-                  <CreatorCard
+                  <ChannelCard
                     card={c}
                     onOpen={() => events.track({ type: 'open', creator_handle: c.handle, surface: 'explore' })}
                     saved={saved.has(c.handle)}
-                    comparing={chosen.includes(c.handle)}
-                    full={chosen.length >= MAX_COMPARE}
                     onSave={() => void save(c.handle)}
-                    onCompare={() => setChosen((rows) => toggleCompare(rows, c.handle))}
+                    extra={
+                      <label className="choice">
+                        <input
+                          type="checkbox"
+                          checked={chosen.includes(c.handle)}
+                          disabled={!chosen.includes(c.handle) && chosen.length >= MAX_COMPARE}
+                          onChange={() => setChosen((rows) => toggleCompare(rows, c.handle))}
+                        />{' '}
+                        {t('hire.ex.compare')}
+                      </label>
+                    }
                   />
                 </div>
               ))}
@@ -180,46 +194,6 @@ export default function ExplorePageView() {
         />
       </div>
     </>
-  );
-}
-
-function CreatorCard({
-  card, saved, comparing, full, onOpen, onSave, onCompare,
-}: {
-  card: ExploreCard;
-  onOpen: () => void;
-  saved: boolean;
-  comparing: boolean;
-  full: boolean;
-  onSave: () => void;
-  onCompare: () => void;
-}) {
-  const { t, locale } = useSession();
-  const stat = leadStat(card.stats);
-  return (
-    <Card title={card.display_name} hint={`@${card.handle}`}>
-      {stat ? (
-        <p>
-          {platformName(stat.platform)}
-          {stat.followers !== null ? ` · ${count(stat.followers, locale)} ${t('hire.ch.followers')}` : ''}{' '}
-          <Chip label={word(stat.source, locale)} tone={stat.source === 'L0' ? 'neutral' : 'good'} />
-          {stat.median_views !== null ? <><br />{count(stat.median_views, locale)} {word('median', locale)}</> : null}
-        </p>
-      ) : null}
-      <p>
-        {card.rate_from_paisa !== null ? word('from', locale, { price: money(card.rate_from_paisa, locale) }) : '—'}
-        {' · '}{availabilityLine(card.availability, locale)}
-      </p>
-      <p>
-        <Badges codes={card.badges} />{' '}
-        {card.reasons.map((r) => <Chip key={r} label={t(`hire.ex.reason.${r}` as StringKey)} tone="good" />)}
-      </p>
-      <a className="btn btn--sm" href={`${SITE}/@${card.handle}`} target="_blank" rel="noopener noreferrer" onClick={onOpen}>{t('hire.ex.profile')}</a>{' '}
-      <button className="btn btn--sm" type="button" disabled={saved} onClick={onSave}>{t(saved ? 'hire.ex.saved' : 'hire.ex.save')}</button>{' '}
-      <label className="choice">
-        <input type="checkbox" checked={comparing} disabled={!comparing && full} onChange={onCompare} /> {t('hire.ex.compare')}
-      </label>
-    </Card>
   );
 }
 
@@ -334,7 +308,7 @@ function Spotlight() {
           <div className="toolbar">
             {rail.data.items.map((c, index) => (
               <a
-                key={c.handle} className="chip chip--good" href={`${SITE}/@${c.handle}`} target="_blank" rel="noopener noreferrer"
+                key={c.handle} className="chip chip--good" href={profileHref(c.handle)}
                 ref={events.watch(c.handle, {
                   surface: 'spotlight', request_id: rail.data?.request_id ?? '', position: index + 1,
                 })}

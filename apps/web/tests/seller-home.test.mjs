@@ -17,24 +17,26 @@ import {
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const hrefs = (groups) => groups.flatMap((group) => group.items.map((item) => item.href));
 
-test('Network mode shows Home, Creators, Orders, Couriers, Money and Settings', () => {
-  assert.deepEqual(hrefs(networkNav(false, false)), ['/home', '/orders', '/couriers', '/money', '/notifications', '/team', '/settings']);
-  assert.deepEqual(hrefs(navFor('SELLER', true, true, 'NETWORK_SIMPLE')), [
+test('Network mode shows the creator network whether or not the shop is approved (WP "Two personas")', () => {
+  const expected = [
     '/home',
-    '/orders',
-    '/couriers',
-    '/money',
-    '/creators',
+    '/creators/explore',
     '/creators/deals',
     '/creators/campaigns',
-    '/creators/explore',
     '/creators/hires',
-    '/notifications',
+    '/creators/inbox',
+    '/money',
+    '/orders',
+    '/couriers',
     '/team',
     '/settings',
-  ]);
-  // Without hire, the paid-work entries stay out of the menu.
-  assert.ok(!hrefs(navFor('SELLER', true, false, 'NETWORK_SIMPLE')).includes('/creators/hires'));
+  ];
+  assert.deepEqual(hrefs(networkNav()), expected);
+  for (const [market, hire] of [[false, false], [true, false], [true, true]]) {
+    assert.deepEqual(hrefs(navFor('SELLER', market, hire, 'NETWORK_SIMPLE')), expected);
+  }
+  // Browsing needs no market permission (listed only once the market is on).
+  assert.ok(networkNav()[0].items.slice(0, 6).every((item) => item.permission === undefined));
 });
 
 test('a FULL shop keeps exactly the navigation it had', () => {

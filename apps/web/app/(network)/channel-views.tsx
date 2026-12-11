@@ -267,7 +267,7 @@ export function ChannelBody({
           {packages.length ? (
             <PackageList handle={store.handle} packages={packages} locale={locale} />
           ) : (
-            <p className={styles.muted}>{word('noRates', locale)}</p>
+            <p className={styles.muted}>{word(channel.signed_in_only ? 'signInRates' : 'noRates', locale)}</p>
           )}
         </>
       ) : null}

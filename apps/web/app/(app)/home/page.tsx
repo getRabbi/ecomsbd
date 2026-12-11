@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/icons';
+import { AccessStatus, GatedAction } from '@/components/network/Access';
+import { FoundingRail } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
 import site from '@/components/site/site.module.css';
 import { DashboardPreview, PreviewChip } from '@/components/site/Specimens';
@@ -21,6 +23,7 @@ import type { MoneySummary } from '@/lib/market-money';
 import { workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
 import { percent } from '@/lib/network';
+import { meGate, type NetworkAccess } from '@/lib/personas';
 import {
   accessFeature,
   creatorResults,
@@ -45,6 +48,9 @@ const STEP_LABELS: Record<StepKey, { title: 'home.step.courier' | 'home.step.dea
  * site with the creator network alone: a setup checklist, what creators have
  * done for the shop, and the business dashboard one free, reversible click
  * away. A Studio is sent to its own home; a FULL shop may open it too.
+ *
+ * WP "Two personas" (B3): a "Request network access" card while the shop is
+ * not approved, and the creators to look at (browsing needs no approval).
  */
 export default function SellerHomePage() {
   const { t, locale } = useSession();
@@ -68,6 +74,8 @@ export default function SellerHomePage() {
   const requests = useApi<{ items: { feature: string }[] }>(known ? '/early-access' : null);
   const access = useApi<Access>(known ? '/billing/entitlements' : null);
   const site = useApi<unknown>(known && market ? '/public/site-config' : null);
+  const gate = meGate(me, market);
+  const network = useApi<NetworkAccess>(known && gate !== 'open' ? '/network/access' : null);
 
   // The site's "Request access" link lands here with `?access=<feature>`.
   const [noted, setNoted] = useState(false);
@@ -88,18 +96,6 @@ export default function SellerHomePage() {
       .catch(setRequestError)
       .finally(() => router.replace('/home'));
   }, [known, reloadRequests, router]);
-
-  const requested = new Set((requests.data?.items ?? []).map((item) => item.feature));
-  async function requestAccess() {
-    setRequestError(null);
-    try {
-      await api.post('/early-access', { feature: 'commission' });
-      setNoted(true);
-      requests.reload();
-    } catch (caught) {
-      setRequestError(caught);
-    }
-  }
 
   const steps = setupSteps({
     couriers: accounts.data?.length ?? 0,
@@ -127,6 +123,7 @@ export default function SellerHomePage() {
           </div>
         ) : null}
         {requestError ? <ErrorState error={requestError} /> : null}
+        {known && gate !== 'open' ? <AccessStatus gate={gate} reason={network.data?.reason} /> : null}
 
         <div className="grid2">
           <Card title={t('home.setupTitle')} hint={t('home.setupDone', { done, total: steps.length })}>
@@ -146,15 +143,11 @@ export default function SellerHomePage() {
                       <Chip label={t('home.step.done')} tone="good" />
                     ) : step.state === 'early' ? (
                       step.key === 'deal' ? (
-                        requested.has('commission') ? (
-                          <Chip label={t('home.requested')} />
-                        ) : (
-                          <button type="button" className="btn btn--sm" onClick={() => void requestAccess()}>
-                            {t('home.requestAccess')}
-                          </button>
-                        )
+                        <GatedAction available={market} label={t('home.step.open')} href={step.href} />
                       ) : (
-                        <Chip label={t('home.early')} />
+                        <Link href="/creators/explore" className="btn btn--sm">
+                          {t('net.exploreCta')}
+                        </Link>
                       )
                     ) : (
                       <Link href={step.href} className="btn btn--sm">
@@ -180,6 +173,8 @@ export default function SellerHomePage() {
             )}
           </Card>
         </div>
+
+        <FoundingRail />
 
         {saving ? (
           <Card

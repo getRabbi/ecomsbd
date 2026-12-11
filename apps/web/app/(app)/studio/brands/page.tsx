@@ -1,0 +1,190 @@
+'use client';
+
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+
+import { GatedAction } from '@/components/network/Access';
+import { PageHeader } from '@/components/shell';
+import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { api } from '@/lib/api';
+import type { StringKey } from '@/lib/i18n';
+import { creatorActs } from '@/lib/personas';
+import { useSession } from '@/lib/session';
+import { useShop } from '@/lib/shop';
+import { useApi } from '@/lib/useApi';
+
+/**
+ * WP "Two personas" (B3): Brands, the shops a creator can work with. Cards
+ * (logo, category, active deals and campaigns, the delivered-rate band from
+ * k = 5, pays-on-time, rating) and a shop's profile with its open deals and
+ * campaigns. Follow is open to every creator; Apply and Message wait for
+ * support's approval of the Studio and say so in place.
+ */
+
+interface Brand {
+  id: string;
+  name: string;
+  category: string | null;
+  initial: string;
+  active_deals: number;
+  active_campaigns: number;
+  delivered_band: string | null;
+  pays_on_time: boolean;
+  rating: string | null;
+  following: boolean;
+  deals?: { id: string; slug: string; title_en: string; title_bn: string | null }[];
+  campaigns?: { id: string; title: string; category: string | null }[];
+}
+
+export default function BrandsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Brands />
+    </Suspense>
+  );
+}
+
+function Brands() {
+  const { t } = useSession();
+  const shop = useSearchParams().get('shop');
+  return (
+    <>
+      <PageHeader title={t('nav.brands')} subtitle={t('net.brands.subtitle')} />
+      <div className="content">{shop ? <BrandProfile id={shop} /> : <BrandList />}</div>
+    </>
+  );
+}
+
+function BrandFacts({ brand }: { brand: Brand }) {
+  const { t } = useSession();
+  return (
+    <div className="netcard__meta">
+      {brand.category ? <Chip label={t(`onb.category.${brand.category}` as StringKey)} /> : null}
+      <span>{t('net.brands.deals', { n: brand.active_deals })}</span>
+      <span>{t('net.brands.campaigns', { n: brand.active_campaigns })}</span>
+      {brand.delivered_band ? <span>{t('net.brands.delivered', { band: brand.delivered_band })}</span> : null}
+      {brand.pays_on_time ? <Chip label={t('net.brands.paysOnTime')} tone="good" /> : null}
+      {brand.rating ? <span>{t('net.brands.rating', { rating: brand.rating })}</span> : null}
+    </div>
+  );
+}
+
+function FollowButton({ brand, onChanged }: { brand: Brand; onChanged: () => void }) {
+  const { t } = useSession();
+  const [busy, setBusy] = useState(false);
+  async function toggle() {
+    setBusy(true);
+    try {
+      if (brand.following) await api.delete(`/network/brands/${brand.id}/follow`);
+      else await api.post(`/network/brands/${brand.id}/follow`, {});
+      onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button type="button" className="btn btn--sm" disabled={busy} aria-pressed={brand.following} onClick={() => void toggle()} data-testid="brand-follow">
+      {t(brand.following ? 'net.brands.following' : 'net.brands.follow')}
+    </button>
+  );
+}
+
+function BrandList() {
+  const { t } = useSession();
+  const brands = useApi<{ items: Brand[] }>('/network/brands');
+  if (brands.error) return <ErrorState error={brands.error} onRetry={brands.reload} />;
+  if (!brands.data) return <LoadingRows rows={3} columns={2} />;
+  if (!brands.data.items.length) {
+    return (
+      <Card>
+        <EmptyState title={t('net.brands.empty')} hint={t('net.brands.emptyHint')} />
+      </Card>
+    );
+  }
+  return (
+    <div className="netcards" data-testid="brand-list">
+      {brands.data.items.map((brand) => (
+        <article key={brand.id} className="netcard" data-testid="brand-card">
+          <div className="netcard__head">
+            <span className="netavatar" aria-hidden="true">
+              {brand.initial}
+            </span>
+            <span className="netcard__title">
+              <strong>{brand.name}</strong>
+            </span>
+          </div>
+          <BrandFacts brand={brand} />
+          <div className="netcard__actions">
+            <Link href={`/studio/brands?shop=${brand.id}`} className="btn btn--sm btn--primary">
+              {t('net.card.open')}
+            </Link>
+            <FollowButton brand={brand} onChanged={brands.reload} />
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function BrandProfile({ id }: { id: string }) {
+  const { t, locale } = useSession();
+  const { me } = useShop();
+  const brand = useApi<Brand>(`/network/brands/${encodeURIComponent(id)}`);
+  const acts = creatorActs(me);
+  if (brand.error) return <ErrorState error={brand.error} onRetry={brand.reload} />;
+  if (!brand.data) return <LoadingRows rows={3} columns={2} />;
+  const data = brand.data;
+  const open = (data.deals?.length ?? 0) + (data.campaigns?.length ?? 0) > 0;
+  return (
+    <>
+      <Link href="/studio/brands" className="btn btn--ghost btn--sm">
+        ← {t('net.brands.back')}
+      </Link>
+      <section className="profilehead" data-testid="brand-profile">
+        <div className="profilehead__cover" />
+        <div className="profilehead__body">
+          <span className="netavatar netavatar--lg" aria-hidden="true">
+            {data.initial}
+          </span>
+          <div className="profilehead__text">
+            <h2>{data.name}</h2>
+            <BrandFacts brand={data} />
+          </div>
+        </div>
+      </section>
+      <div className="stickybar">
+        <FollowButton brand={data} onChanged={brand.reload} />
+        <GatedAction available={acts} label={t('net.brands.message')} href="/studio/inbox" testId="brand-message" />
+      </div>
+      <Card title={t('nav.opportunities')}>
+        {open ? (
+          <ul className="linklist">
+            {(data.deals ?? []).map((deal) => (
+              <li key={deal.id} className="homestep">
+                <span className="homestep__text">
+                  <strong>{(locale === 'bn' ? deal.title_bn : null) ?? deal.title_en}</strong>
+                </span>
+                <GatedAction available={acts} label={t('net.brands.apply')} href={`/studio/deals/${deal.slug}`} />
+              </li>
+            ))}
+            {(data.campaigns ?? []).map((campaign) => (
+              <li key={campaign.id} className="homestep">
+                <span className="homestep__text">
+                  <strong>{campaign.title}</strong>
+                </span>
+                <GatedAction
+                  available={acts && me?.hire_available === true}
+                  label={t('net.brands.apply')}
+                  href={`/studio/opportunities/${campaign.id}`}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="card__hint">{t('net.brands.noActive')}</p>
+        )}
+      </Card>
+    </>
+  );
+}

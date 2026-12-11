@@ -6,6 +6,7 @@ import { BrandMark, Card, ErrorState, LocaleToggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { forgetRef, rememberRef } from '@/lib/market-growth';
+import { forgetInvite, rememberInvite } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { rememberedShop, useShop, workspaceReady } from '@/lib/shop';
 import {
@@ -413,10 +414,11 @@ function ShopPicker() {
 }
 
 /**
- * WP-S4: someone who signed up as a creator and has no workspace yet. While
- * creator sign-up is open (or they are on the allowlist) they create their
- * Studio here; otherwise they join the waitlist. Either way they can set up a
- * shop instead.
+ * WP-S4: someone who signed up as a creator and has no workspace yet.
+ * WP "Two personas": sign-up always makes the Creator Studio (no waitlist
+ * screen); support reviews it there while the creator builds the profile. A
+ * shop's invite link (`?invite=`) and a creator's referral (`?ref=`) are kept
+ * across sign-in and sent with it. They can set up a shop instead.
  */
 function CreatorStart() {
   const { t } = useSession();
@@ -426,42 +428,19 @@ function CreatorStart() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [ref] = useState(() => (typeof window === 'undefined' ? null : rememberRef(window.location.search, window.localStorage)));
-  const [links, setLinks] = useState('');
-  // Pilot prep: support decides waitlist requests; the decision shows here.
-  const waitlist = useApi<{ items: { feature: string; status?: string }[] }>('/early-access');
-  const request = waitlist.data?.items.find((item) => item.feature === 'creator');
-  const joined = request !== undefined;
-  const approved = request?.status === 'APPROVED';
-  const declined = request?.status === 'DECLINED';
+  const [invite] = useState(() => (typeof window === 'undefined' ? null : rememberInvite(window.location.search, window.localStorage)));
 
   async function create(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const created = await api.post<{ tenant_id: string }>('/creators', { display_name: name, referrer_handle: ref });
+      const created = await api.post<{ tenant_id: string }>('/creators', { display_name: name, referrer_handle: ref, invite });
       forgetRef(window.localStorage);
+      forgetInvite(window.localStorage);
       await shop.switchShop(created.tenant_id, '/studio');
     } catch (caught) {
       setError(caught);
-      setBusy(false);
-    }
-  }
-
-  async function join() {
-    setBusy(true);
-    setError(null);
-    try {
-      const channelLinks = links
-        .split(/\s+/)
-        .map((link) => link.trim())
-        .filter(Boolean)
-        .slice(0, 5);
-      await api.post('/early-access', { feature: 'creator', channel_links: channelLinks });
-      waitlist.reload();
-    } catch (caught) {
-      setError(caught);
-    } finally {
       setBusy(false);
     }
   }
@@ -477,60 +456,26 @@ function CreatorStart() {
     }
   }
 
-  const open = me?.market_creator_signup ?? false;
   return (
-    <SetupFrame
-      title={open ? t('onb.creatorTitle') : t('onb.waitTitle')}
-      subtitle={open ? t('onb.creatorSubtitle') : joined ? t('onb.waitJoined') : t('onb.waitSubtitle')}
-    >
+    <SetupFrame title={t('onb.creatorTitle')} subtitle={t('onb.creatorSubtitle')}>
       <Card>
         {error ? <ErrorState error={error} /> : null}
-        {open && approved ? (
-          <p className="card__hint" role="status" data-testid="creator-approved">
-            {t('onb.approved')}
-          </p>
-        ) : null}
-        {open ? (
-          <form onSubmit={(event) => void create(event)} className="form" data-testid="creator-start">
-            <label className="field">
-              <span className="field__label">{t('onb.creatorName')}</span>
-              <input
-                className="input"
-                value={name}
-                minLength={2}
-                maxLength={80}
-                required
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-            <button className="btn btn--primary" type="submit" disabled={busy}>
-              {t('onb.creatorCreate')}
-            </button>
-          </form>
-        ) : joined ? (
-          <p className="card__hint" data-testid={declined ? 'creator-declined' : 'creator-waitlisted'}>
-            {declined ? t('onb.waitDeclined') : t('onb.waitJoinedHint')}
-          </p>
-        ) : (
-          <div className="form">
-            <label className="field">
-              <span className="field__label">{t('onb.waitLinks')}</span>
-              <textarea
-                className="input"
-                rows={3}
-                maxLength={1600}
-                value={links}
-                placeholder="https://youtube.com/@…"
-                onChange={(event) => setLinks(event.target.value)}
-                data-testid="creator-waitlist-links"
-              />
-              <span className="field__hint">{t('onb.waitLinksHint')}</span>
-            </label>
-            <button className="btn btn--primary" type="button" disabled={busy || waitlist.loading} onClick={() => void join()} data-testid="creator-waitlist">
-              {t('onb.waitJoin')}
-            </button>
-          </div>
-        )}
+        <form onSubmit={(event) => void create(event)} className="form" data-testid="creator-start">
+          <label className="field">
+            <span className="field__label">{t('onb.creatorName')}</span>
+            <input
+              className="input"
+              value={name}
+              minLength={2}
+              maxLength={80}
+              required
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <button className="btn btn--primary" type="submit" disabled={busy}>
+            {t('onb.creatorCreate')}
+          </button>
+        </form>
       </Card>
       <p className="card__hint">
         <button type="button" className="linkbtn" disabled={busy} onClick={() => void sellerInstead()}>

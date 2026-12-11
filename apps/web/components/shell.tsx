@@ -16,9 +16,10 @@ import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { ModeSwitch } from '@/components/WorkspaceMode';
 import { BrandMark, LocaleToggle } from '@/components/ui';
-import { personaOptions, workspaceKind, workspaceMode } from '@/lib/me';
+import { workspaceKind, workspaceMode } from '@/lib/me';
 import { activeHref, homeHref, navFor, sectionOf, visibleNav } from '@/lib/nav';
 import { useUnreadCount } from '@/lib/notifications';
+import { navPath, personaLinks } from '@/lib/personas';
 import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -34,6 +35,10 @@ import { useShop } from '@/lib/shop';
  *
  * The top bar carries what applies on every screen: which shop this is, search
  * and quick actions, notifications, language and the account.
+ *
+ * WP "Two personas": a creator workspace is the Creator Studio, with its own
+ * name and accent (`data-persona="creator"`, tokens in globals.css). Switching
+ * between the shop and the Studio lives in the avatar menu.
  */
 
 const COLLAPSED_KEY = 'ecomsbd.sidebar.collapsed';
@@ -97,14 +102,16 @@ function Sidebar({
     navFor(kind, me?.market_available === true, me?.hire_available === true, mode),
     permissions,
   );
+  const studio = kind === 'CREATOR';
+  const path = navPath(pathname);
 
   return (
     <aside className="sidebar">
-      <Link href={homeHref(kind, mode)} className="sidebar__brand" onClick={onNavigate}>
+      <Link href={homeHref(kind, mode)} className="sidebar__brand" onClick={onNavigate} data-testid="sidebar-brand">
         <BrandMark size={30} />
         <span className="sidebar__wordmark">
-          <span className="sidebar__name">{t('app.name')}</span>
-          <span className="sidebar__tagline">{t('app.tagline')}</span>
+          <span className="sidebar__name">{studio ? t('studio.brandName') : t('app.name')}</span>
+          <span className="sidebar__tagline">{studio ? t('studio.tagline') : t('app.tagline')}</span>
         </span>
       </Link>
 
@@ -113,7 +120,7 @@ function Sidebar({
           <div className="sidebar__group" key={group.labelKey}>
             <div className="sidebar__grouplabel">{t(group.labelKey)}</div>
             {group.items.map((item) => {
-              const active = activeHref(pathname, all.flatMap((entry) => entry.items.map((link) => link.href))) === item.href;
+              const active = activeHref(path, all.flatMap((entry) => entry.items.map((link) => link.href))) === item.href;
               const label = t(item.labelKey);
               const badge = item.href === '/notifications' && unread > 0;
               return (
@@ -255,44 +262,13 @@ function ShopSwitcher() {
   );
 }
 
-/** WP-S4: Seller | Creator, for someone with a shop and a Studio. */
-function PersonaSwitch() {
-  const { t } = useSession();
-  const { me, current, switchShop } = useShop();
-  const [busy, setBusy] = useState(false);
-  const options = personaOptions(me);
-  if (!options) {
-    return null;
-  }
-  const active = workspaceKind(current ?? undefined);
-  return (
-    <div className="persona" role="group" aria-label={t('persona.label')} data-testid="persona-switch">
-      {options.map((option) => (
-        <button
-          key={option.kind}
-          type="button"
-          className="persona__btn"
-          aria-pressed={active === option.kind}
-          disabled={busy}
-          onClick={() => {
-            if (active === option.kind) return;
-            setBusy(true);
-            const target = me?.tenants.find((shop) => shop.id === option.tenantId);
-            switchShop(option.tenantId, homeHref(option.kind, workspaceMode(target))).finally(() => setBusy(false));
-          }}
-        >
-          {t(option.kind === 'CREATOR' ? 'persona.creator' : 'persona.seller')}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function AccountMenu() {
   const { t, locale, session, signOut } = useSession();
-  const { me, current } = useShop();
+  const { me, current, switchShop } = useShop();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const persona = personaLinks(me, current);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, ref, close);
@@ -333,10 +309,46 @@ function AccountMenu() {
             </span>
           </div>
           <div className="menu__sep" />
-          <Link href="/settings" className="menuitem" role="menuitem" onClick={close}>
-            <Icon name="settings" size={16} />
-            <span className="menuitem__main">{t('nav.settings')}</span>
-          </Link>
+          {/* WP "Two personas": one sign-in, a shop and a Creator Studio. */}
+          {persona.switchTo ? (
+            <button
+              type="button"
+              className="menuitem"
+              role="menuitem"
+              disabled={switching}
+              data-testid="menu-persona-switch"
+              onClick={() => {
+                const target = persona.switchTo!;
+                const shop = me?.tenants.find((tenant) => tenant.id === target.tenantId);
+                setSwitching(true);
+                close();
+                void switchShop(target.tenantId, homeHref(target.kind, workspaceMode(shop))).finally(() => setSwitching(false));
+              }}
+            >
+              <Icon name={persona.switchTo.kind === 'CREATOR' ? 'user' : 'store'} size={16} />
+              <span className="menuitem__main">
+                {t(persona.switchTo.kind === 'CREATOR' ? 'persona.toCreator' : 'persona.toSeller')}
+              </span>
+            </button>
+          ) : null}
+          {persona.createCreator ? (
+            <Link href="/studio" className="menuitem" role="menuitem" onClick={close} data-testid="menu-create-creator">
+              <Icon name="plus" size={16} />
+              <span className="menuitem__main">{t('persona.createCreator')}</span>
+            </Link>
+          ) : null}
+          {persona.openShop ? (
+            <Link href="/studio/open-shop" className="menuitem" role="menuitem" onClick={close} data-testid="menu-open-shop">
+              <Icon name="store" size={16} />
+              <span className="menuitem__main">{t('persona.openShop')}</span>
+            </Link>
+          ) : null}
+          {workspaceKind(current ?? undefined) === 'CREATOR' ? null : (
+            <Link href="/settings" className="menuitem" role="menuitem" onClick={close}>
+              <Icon name="settings" size={16} />
+              <span className="menuitem__main">{t('nav.settings')}</span>
+            </Link>
+          )}
           {/* Launch run 19: "Feedback pathan", sent with the page it came from. */}
           <Link
             href={`/feedback?from=${encodeURIComponent(pathname ?? '/')}`}
@@ -414,7 +426,6 @@ function Topbar({
         </button>
       ) : null}
       <ShopSwitcher />
-      <PersonaSwitch />
       <ModeSwitch />
       <button
         type="button"
@@ -471,6 +482,8 @@ export function PageHeader({
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { t } = useSession();
+  const { current } = useShop();
+  const persona = workspaceKind(current ?? undefined) === 'CREATOR' ? 'creator' : 'seller';
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
@@ -506,7 +519,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   return (
-    <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen}>
+    <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona}>
       <a className="skiplink" href="#main">
         {t('nav.skip')}
       </a>

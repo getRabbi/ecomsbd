@@ -1,15 +1,23 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
+import { useNetworkAccess } from '@/components/network/Access';
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState } from '@/components/ui';
+import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { CHANNEL_PLATFORMS, type ChannelView, type CreatorProfileView } from '@/lib/market';
+import { SITE } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** The creator's profile and channels (§5.3.9). Counts are declared until support verifies them. */
+/**
+ * The creator's profile and channels (§5.3.9). Counts are declared until support verifies them.
+ * WP "Two personas" (B1, B4): the Profile hub (connected accounts, rate card and
+ * media kit, level, the public preview / "View as seller") and which numbers the
+ * public page shows.
+ */
 export default function StudioProfilePage() {
   const { t, locale } = useSession();
   const profile = useApi<CreatorProfileView>('/market/creator/profile');
@@ -51,6 +59,7 @@ export default function StudioProfilePage() {
         {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
         {saved ? <div className="notice notice--good">{t('mkt.saved')}</div> : null}
+        <ProfileHub handle={profile.data?.handle ?? null} />
         <div className="grid2">
           {profile.data ? (
             <ProfileForm
@@ -147,5 +156,73 @@ function ProfileForm({
         </div>
       </form>
     </Card>
+  );
+}
+
+function ProfileHub({ handle }: { handle: string | null }) {
+  const { t } = useSession();
+  const access = useNetworkAccess();
+  const [stats, setStats] = useState<{ followers: boolean; median_views: boolean } | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [noted, setNoted] = useState(false);
+  const shown = stats ?? access.data?.public_stats ?? { followers: true, median_views: true };
+  const approved = access.data?.approved === true;
+
+  async function change(next: { followers: boolean; median_views: boolean }) {
+    setStats(next);
+    setNoted(false);
+    setError(null);
+    try {
+      await api.put('/network/public-stats', next);
+      setNoted(true);
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  return (
+    <div className="grid2" data-testid="profile-hub">
+      <Card title={t('nav.profile')} hint={t('net.profile.subtitle')}>
+        <div className="toolbar">
+          <Link href="/studio/channels" className="btn btn--sm">
+            {t('net.profile.channels')}
+          </Link>
+          <Link href="/studio/rate-card" className="btn btn--sm">
+            {t('net.profile.rateCard')}
+          </Link>
+          <Link href="/studio/level" className="btn btn--sm">
+            {t('net.profile.level')}
+          </Link>
+          {approved && handle ? (
+            <a className="btn btn--sm btn--primary" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="view-as-seller">
+              {t('net.home.viewAsSeller')}
+            </a>
+          ) : (
+            <Chip label={`${t('net.profile.preview')} · ${t('net.cr.locked')}`} />
+          )}
+        </div>
+      </Card>
+      <Card title={t('net.home.publicStats')}>
+        {error ? <ErrorState error={error} /> : null}
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={shown.followers}
+            onChange={(event) => void change({ ...shown, followers: event.target.checked })}
+            data-testid="public-followers"
+          />{' '}
+          {t('net.home.showFollowers')}
+        </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={shown.median_views}
+            onChange={(event) => void change({ ...shown, median_views: event.target.checked })}
+          />{' '}
+          {t('net.home.showViews')}
+        </label>
+        {noted ? <p className="card__hint">{t('net.home.savedStats')}</p> : null}
+      </Card>
+    </div>
   );
 }

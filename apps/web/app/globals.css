@@ -2212,3 +2212,259 @@ kbd {
   border-radius: 2px;
   background: var(--info);
 }
+
+/*
+ * WP "Two personas": the Creator Studio has its own accent, from tokens. Every
+ * component that uses --brand turns violet inside a creator workspace; the
+ * shop keeps its orange.
+ */
+:root {
+  --studio: #6d4aff;
+  --studio-soft: #f1edff;
+  --studio-ink: #4a2fc4;
+  --studio-on-dark: #b3a2ff;
+  --studio-navy: #120b2a;
+  --studio-navy-2: #2a1a5e;
+}
+
+.shell[data-persona='creator'] {
+  --brand: var(--studio);
+  --brand-soft: var(--studio-soft);
+  --brand-ink: var(--studio-ink);
+  --brand-on-dark: var(--studio-on-dark);
+}
+
+.shell[data-persona='creator'] .sidebar {
+  background: linear-gradient(180deg, var(--studio-navy-2) 0%, var(--studio-navy) 58%);
+}
+
+.shell[data-persona='creator'] .navlink--active {
+  background: rgba(109, 74, 255, 0.24);
+}
+
+/* Channel-style creator cards (Explore, rails, Network Home). */
+.netcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.netcard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.netcard__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.netavatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.netavatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.netavatar--lg {
+  width: 84px;
+  height: 84px;
+  font-size: 30px;
+  border: 4px solid var(--surface);
+}
+
+.netcard__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.netcard__title strong,
+.netcard__title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.netcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.netcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(240px, 1fr);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+/* A creator's profile in the app (the seller's view). */
+.profilehead {
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.profilehead__cover {
+  height: 110px;
+  background: linear-gradient(120deg, var(--brand-soft) 0%, var(--surface-2) 60%, var(--info-soft) 100%);
+}
+
+.profilehead__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+  padding: 0 18px 16px;
+  margin-top: -42px;
+}
+
+.profilehead__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 46px;
+}
+
+.profilehead__text h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.statstrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.statbox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.statbox__value {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.statbox__label,
+.statbox__source {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tabbar {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.tabbar__tab {
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabbar__tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--brand);
+}
+
+.stickybar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.meter {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--stroke);
+  overflow: hidden;
+}
+
+.meter__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.gatebox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px dashed var(--stroke-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}

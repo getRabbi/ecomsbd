@@ -87,73 +87,63 @@ export const CREATORS_ITEM: NavItem = {
 };
 
 /**
- * A creator workspace's navigation: the Studio (spec §5.3) and the team. The
- * shop's own screens call seller-only APIs, which refuse a creator workspace.
+ * WP "Two personas": a creator workspace is the Creator Studio, its own shell.
+ * Home, Opportunities, Brands, My work (deals and hires), Messages, Earnings,
+ * Profile (channel, rate card, media kit, connected accounts, public preview)
+ * and Settings. The shop's screens call seller-only APIs, which refuse a Studio.
  */
 export const STUDIO_NAV: NavGroup[] = [
   {
-    labelKey: 'nav.studio',
+    labelKey: 'nav.creatorStudio',
     items: [
-      { href: '/studio', labelKey: 'nav.studioFeed', icon: 'dashboard', permission: 'market.view' },
-      { href: '/studio/deals', labelKey: 'nav.studioDeals', icon: 'document', permission: 'market.view' },
-      { href: '/studio/earnings', labelKey: 'nav.studioEarnings', icon: 'money', permission: 'market.view' },
-      { href: '/studio/inbox', labelKey: 'nav.studioInbox', icon: 'inbox', permission: 'market.view' },
-      { href: '/studio/level', labelKey: 'nav.studioLevel', icon: 'insights', permission: 'market.view' },
-      { href: '/studio/profile', labelKey: 'nav.studioProfile', icon: 'user', permission: 'market.view' },
+      { href: '/studio', labelKey: 'nav.home', icon: 'dashboard', permission: 'market.view' },
+      { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'campaigns', permission: 'market.view' },
+      { href: '/studio/brands', labelKey: 'nav.brands', icon: 'store', permission: 'market.view' },
+      { href: '/studio/work', labelKey: 'nav.myWork', icon: 'document', permission: 'market.view' },
+      { href: '/studio/inbox', labelKey: 'nav.messages', icon: 'inbox', permission: 'market.view' },
+      { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'money', permission: 'market.view' },
+      { href: '/studio/profile', labelKey: 'nav.profile', icon: 'user', permission: 'market.view' },
     ],
   },
   {
-    labelKey: 'nav.manage',
+    labelKey: 'nav.settingsGroup',
     items: [{ href: '/team', labelKey: 'nav.team', icon: 'team' }],
   },
 ];
 
-/** V6 (`hire_enabled`): paid work in the Studio. */
-export const STUDIO_HIRE_NAV: NavGroup = {
-  labelKey: 'nav.studioHire',
-  items: [
-    { href: '/studio/opportunities', labelKey: 'nav.studioOpportunities', icon: 'campaigns', permission: 'market.view' },
-    { href: '/studio/hires', labelKey: 'nav.studioHires', icon: 'document', permission: 'market.view' },
-    { href: '/studio/channels', labelKey: 'nav.studioChannels', icon: 'insights', permission: 'market.view' },
-    { href: '/studio/rate-card', labelKey: 'nav.studioRateCard', icon: 'money', permission: 'market.view' },
-  ],
-};
-
 /**
- * WP-S5: a NETWORK_SIMPLE shop (a seller who started from the public site)
- * sees the creator network alone: Home, Creators, Orders, Couriers, Money and
- * Settings. Every business screen stays reachable by URL; the mode changes
- * navigation only, never data or permissions.
+ * WP "Two personas": a NETWORK_SIMPLE shop's navigation. The network entries
+ * show whether or not support has approved the shop: browsing is open, and a
+ * screen whose actions need approval says so in place (an honest empty state
+ * and "Request network access"), never a missing menu. They name no
+ * permission: `market.view` is listed only once the shop's market is on, and
+ * the API authorizes every request anyway. Business screens stay reachable by
+ * URL; the mode changes navigation only, never data or permissions.
  */
-export function networkNav(marketAvailable: boolean, hireAvailable: boolean): NavGroup[] {
-  const creators: NavItem[] = marketAvailable
-    ? [
-        { href: '/creators', labelKey: 'nav.creatorsOverview', icon: 'campaigns', permission: 'market.view' },
-        { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document', permission: 'market.view' },
-        ...(hireAvailable
-          ? ([
-              { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns', permission: 'market.view' },
-              { href: '/creators/explore', labelKey: 'nav.creatorExplore', icon: 'search', permission: 'market.view' },
-              { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document', permission: 'market.view' },
-            ] satisfies NavItem[])
-          : []),
-      ]
-    : [];
+export function networkNav(): NavGroup[] {
   return [
     {
       labelKey: 'nav.networkGroup',
       items: [
         { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
-        { href: '/orders', labelKey: 'nav.orders', icon: 'orders', permission: 'order.view' },
-        { href: '/couriers', labelKey: 'nav.couriers', icon: 'couriers' },
+        { href: '/creators/explore', labelKey: 'nav.exploreCreators', icon: 'search' },
+        { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
+        { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns' },
+        { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document' },
+        { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
         { href: '/money', labelKey: 'nav.money', icon: 'money', permission: 'money.view' },
       ],
     },
-    ...(creators.length ? [{ labelKey: 'nav.creators' as const, items: creators }] : []),
     {
-      labelKey: 'nav.manage',
+      labelKey: 'nav.operations',
       items: [
-        { href: '/notifications', labelKey: 'nav.notifications', icon: 'bell' },
+        { href: '/orders', labelKey: 'nav.orders', icon: 'orders', permission: 'order.view' },
+        { href: '/couriers', labelKey: 'nav.couriers', icon: 'couriers' },
+      ],
+    },
+    {
+      labelKey: 'nav.settingsGroup',
+      items: [
         { href: '/team', labelKey: 'nav.team', icon: 'team' },
         { href: '/settings', labelKey: 'nav.settings', icon: 'settings' },
       ],
@@ -162,22 +152,22 @@ export function networkNav(marketAvailable: boolean, hireAvailable: boolean): Na
 }
 
 /**
- * The navigation for a workspace: the Studio for a creator, the creator
- * network alone for a NETWORK_SIMPLE shop, the shop's own otherwise, with
+ * The navigation for a workspace: the Creator Studio for a creator, the
+ * network for a NETWORK_SIMPLE shop, the shop's own otherwise, with
  * "Creators" only when the shop's market is on. A FULL shop with the market
  * off gets exactly `NAV` (gate G-M0: no visible change).
  */
 export function navFor(
   kind: WorkspaceKind,
   marketAvailable: boolean,
-  hireAvailable = false,
+  _hireAvailable = false,
   mode: WorkspaceMode = 'FULL',
 ): NavGroup[] {
   if (kind === 'CREATOR') {
-    return hireAvailable ? [STUDIO_NAV[0]!, STUDIO_HIRE_NAV, ...STUDIO_NAV.slice(1)] : STUDIO_NAV;
+    return STUDIO_NAV;
   }
   if (mode === 'NETWORK_SIMPLE') {
-    return networkNav(marketAvailable, hireAvailable);
+    return networkNav();
   }
   if (!marketAvailable) {
     return NAV;

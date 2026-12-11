@@ -64,6 +64,8 @@ export interface ChannelProfile {
     languages: string[];
   } | null;
   media_kit: boolean;
+  /** WP "Two personas": packages and availability are for signed-in shops only. */
+  signed_in_only?: boolean;
   /** H6: finished hires, on time, reviews of hires; each part only from 5 (`backend/app/hires/reviews.py`). */
   hire_record?: HireRecord | null;
 }
@@ -135,6 +137,7 @@ const words = {
     hire: 'Hire', hirePackage: 'Hire now', mediaKit: 'Media kit', print: 'Print or save as PDF',
     from: 'from {price}', days: '{n} days', revisions: '{n} revisions', rush: 'Rush ({n} days): +{price}',
     noVideos: 'No videos yet.', noRates: 'No public packages. Send a custom offer.', views: 'views',
+    signInRates: 'Packages and availability show to signed-in shops.',
     sponsored: 'Sponsored work', brands: 'Brands worked with', styles: 'Style', districts: 'Audience districts',
     languages: 'Languages', featured: 'Featured work', generated: 'Numbers read from the platforms by ecomsbd on {date}.',
     flat: '{price}', cpm: '{rate} per 1,000 verified views, up to {cap}',
@@ -153,6 +156,7 @@ const words = {
     hire: 'হায়ার করুন', hirePackage: 'এখনই হায়ার করুন', mediaKit: 'মিডিয়া কিট', print: 'প্রিন্ট বা PDF সেভ করুন',
     from: '{price} থেকে', days: '{n} দিন', revisions: '{n} বার সংশোধন', rush: 'জরুরি ({n} দিন): +{price}',
     noVideos: 'এখনো কোনো ভিডিও নেই।', noRates: 'পাবলিক প্যাকেজ নেই। নিজের অফার পাঠান।', views: 'ভিউ',
+    signInRates: 'প্যাকেজ আর কবে ফ্রি আছেন, তা সাইন-ইন করা শপ দেখতে পায়।',
     sponsored: 'স্পনসর করা কাজ', brands: 'যেসব ব্র্যান্ডের সাথে কাজ করেছেন', styles: 'স্টাইল', districts: 'দর্শকের জেলা',
     languages: 'ভাষা', featured: 'বাছাই করা কাজ', generated: '{date} তারিখে ecomsbd প্ল্যাটফর্ম থেকে সংখ্যাগুলো নিয়েছে।',
     flat: '{price}', cpm: 'প্রতি ১,০০০ যাচাই করা ভিউ {rate}, সর্বোচ্চ {cap}',
