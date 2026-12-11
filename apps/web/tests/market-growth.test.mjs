@@ -86,7 +86,7 @@ test('the screens wire it up', () => {
   // WP-S3: /earn is the site's creator page; the invite rides sign-up to the Studio.
   assert.match(read('../components/site/RolePages.tsx'), /creatorSignupHref\(refCode\)/);
   assert.match(read('../lib/site-config.ts'), /signupHref\('creator', studioHref\('', ref\)\)/);
-  for (const page of ['../app/(network)/earn/page.tsx', '../app/(network)/bn/earn/page.tsx']) {
+  for (const page of ['../app/(network)/earn/page.site.tsx', '../app/(network)/bn/earn/page.site.tsx']) {
     assert.match(read(page), /refCode=/, page);
   }
   const studio = read('../app/(app)/studio/page.tsx');

@@ -1,7 +1,12 @@
 // WP "Static public site": this path in the static export (`SITE_BUILD=static`, `*.site.tsx`).
-import { EarnPage } from '@/components/site/RolePages';
+// Step 2.5: the only copy of this page; the app answers its address with a 301 to ecomsbd.com.
+import type { Metadata } from 'next';
 
-export { metadata } from './page';
+import { siteMetadata } from '@/components/site/metadata';
+import { EarnPage } from '@/components/site/RolePages';
+import { siteCopy } from '@/lib/site-copy';
+
+export const metadata: Metadata = siteMetadata('/earn', 'bn', siteCopy.bn.earnPage.meta);
 
 /** A creator's invite (`?ref=`) is read in the browser (`EarnRef` in `components/site/live.tsx`). */
 export default function Page() {
