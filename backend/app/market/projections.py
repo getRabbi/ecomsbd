@@ -228,11 +228,14 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
         sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
     )
     public = await db.get(MarketPublicCreator, profile.id) if profile is not None else None
+    # WP "Two personas": a creator support has not approved is never public.
+    status = await db.scalar(sa.select(Tenant.network_status).where(Tenant.id == tenant_id))
     visible = (
         profile is not None
         and profile.handle is not None
         and profile.onboarding_completed_at is not None
         and profile.storefront_enabled
+        and status == "APPROVED"
     )
     if not visible:
         if public is not None:

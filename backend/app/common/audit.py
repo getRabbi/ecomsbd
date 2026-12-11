@@ -234,6 +234,8 @@ class AuditAction(StrEnum):
     ADMIN_EARLY_ACCESS_DECIDED = "admin.early_access_decided"
     #: Pilot prep: support marked a workspace as a test account (or unmarked it).
     ADMIN_TENANT_TEST_MARKED = "admin.tenant_test_marked"
+    #: WP "Two personas": support approved or declined a workspace's network access.
+    ADMIN_NETWORK_ACCESS_DECIDED = "admin.network_access_decided"
     #: V5 WP-M5.6: support created, started or stopped a discovery experiment.
     ADMIN_DISCOVERY_EXPERIMENT_CHANGED = "admin.discovery_experiment_changed"
     #: V4 WP3.3: a shop intro made by TTS, turned on (confirmation calls start

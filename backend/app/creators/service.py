@@ -49,7 +49,14 @@ from app.orders.parser.districts import DISTRICTS
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
 from app.site.models import CREATOR_WAITLIST, EarlyAccessRequest, EarlyAccessStatus
-from app.tenants.models import BusinessCategory, OnboardingStep, Tenant, TenantKind, TenantUser
+from app.tenants.models import (
+    BusinessCategory,
+    NetworkStatus,
+    OnboardingStep,
+    Tenant,
+    TenantKind,
+    TenantUser,
+)
 from app.tenants.roles import TenantRole
 
 __all__ = [
@@ -97,9 +104,11 @@ def _invalid(field: str, reason: str, message: str, message_bn: str) -> Validati
 
 
 async def creator_signup_open(db: AsyncSession, settings: Settings, user_id: uuid.UUID) -> bool:
-    """May this user create a creator workspace: sign-up is open, they are listed in
-    ``MARKET_CREATOR_SIGNUP_ALLOWLIST``, or support approved their waitlist request
-    (pilot prep: read on every call, so an approval needs no restart)."""
+    """Does this user's new creator workspace start APPROVED (WP "Two personas"):
+    open sign-up (``market_creator_signup_enabled``) needs no review, the user is
+    listed in ``MARKET_CREATOR_SIGNUP_ALLOWLIST`` (read once, at creation: the
+    fallback for this release only), or support approved their waitlist request.
+    Anyone else may still create a workspace; it starts REQUESTED."""
     if user_id in settings.market_creator_signup_allowlist:
         return True
     if await FeatureFlagService(db).is_enabled(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED):
@@ -157,7 +166,12 @@ class CreatorService:
     # ------------------------------------------------------------ workspace ---
 
     async def create_workspace(
-        self, *, user_id: uuid.UUID, display_name: str, referrer_handle: str | None = None
+        self,
+        *,
+        user_id: uuid.UUID,
+        display_name: str,
+        referrer_handle: str | None = None,
+        invited_by: uuid.UUID | None = None,
     ) -> Tenant:
         name = " ".join(display_name.split())
         if not 2 <= len(name) <= 80:
@@ -171,10 +185,37 @@ class CreatorService:
             )
 
         now = utc_now()
+        from app.core.config import get_settings
+
+        approved = await creator_signup_open(self._db, get_settings(), user_id)
+        # A waitlist request support declined stays declined (the creator may ask again).
+        declined = not approved and (
+            await self._db.scalar(
+                sa.select(EarlyAccessRequest.id).where(
+                    EarlyAccessRequest.user_id == user_id,
+                    EarlyAccessRequest.feature == CREATOR_WAITLIST,
+                    EarlyAccessRequest.status == str(EarlyAccessStatus.DECLINED),
+                )
+            )
+            is not None
+        )
+        status = (
+            NetworkStatus.APPROVED
+            if approved
+            else NetworkStatus.DECLINED
+            if declined
+            else NetworkStatus.REQUESTED
+        )
         tenant = Tenant(
             name=name,
             business_category=BusinessCategory.OTHER,
             kind=str(TenantKind.CREATOR),
+            # WP "Two personas": every creator gets a workspace; support approves it.
+            network_status=str(status),
+            network_requested_at=now,
+            network_decided_at=now if approved or declined else None,
+            network_decided_by="system:signup" if approved or declined else None,
+            network_invited_by=invited_by,
             # A creator workspace has no shop setup; its own onboarding lives
             # on the profile (``next_step``).
             onboarding_step=OnboardingStep.COMPLETE,
@@ -215,6 +256,21 @@ class CreatorService:
             # WP-M6.2: the creator funnel's first step.
             await ProductEventService(self._db).record(
                 ProductEventName.CREATOR_CREATED, tenant_id=tenant.id, user_id=user_id
+            )
+            if invited_by is not None:
+                await ProductEventService(self._db).record(
+                    ProductEventName.INVITED_CREATOR_SIGNED_UP,
+                    tenant_id=tenant.id,
+                    user_id=user_id,
+                    props={"shop": str(invited_by)},
+                    dedupe_key="once",
+                )
+            await ProductEventService(self._db).record(
+                ProductEventName.NETWORK_ACCESS_REQUESTED,
+                tenant_id=tenant.id,
+                user_id=user_id,
+                props={"kind": "creator"},
+                dedupe_key="signup",
             )
         if referrer_handle:
             # WP-M6.3: a link that does not resolve records nothing; sign-up goes on.

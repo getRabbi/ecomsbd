@@ -151,6 +151,8 @@ class TenantSummary:
     kind: str = "SELLER"
     #: ``WorkspaceMode`` (WP-S5): which navigation a seller's workspace shows.
     workspace_mode: str = "FULL"
+    #: ``NetworkStatus`` (WP "Two personas"): may this workspace act in the network.
+    network_status: str = "NONE"
 
 
 def auto_tenant(
@@ -569,6 +571,7 @@ class AuthService:
                 onboarding_complete=tenant.onboarding_complete,
                 kind=tenant.kind,
                 workspace_mode=tenant.workspace_mode,
+                network_status=tenant.network_status,
             )
             for membership, tenant in rows
         ]

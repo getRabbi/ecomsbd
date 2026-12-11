@@ -51,7 +51,7 @@ from app.core.errors import (
     ServiceUnavailableError,
     ValidationError,
 )
-from app.creator_profiles.public import channel_view
+from app.creator_profiles.public import channel_view, hidden_stats, public_channel_view, strip_stats
 from app.creators.handles import normalize_handle
 from app.creators.models import MarketHandleRedirect
 from app.hires.models import STARTED, Hire
@@ -291,6 +291,7 @@ async def creators(
                 continue
         matches.append(row)
     page = matches[offset : offset + limit]
+    hidden = await hidden_stats(db, [row.id for row in page])
     items = []
     for row in page:
         on = row.id in hiring
@@ -303,17 +304,20 @@ async def creators(
                 ),
                 "niches": list(row.niches or []),
                 "level": row.level,
-                "stats": [
-                    {
-                        "platform": s.get("platform"),
-                        "followers": s.get("followers"),
-                        "median_views": s.get("median_views"),
-                        "source": s.get("source"),
-                        "verified": s.get("source") not in _UNVERIFIED_SOURCES,
-                    }
-                    for s in (row.channel_stats or [] if on else [])
-                    if s.get("platform") in DIRECTORY_PLATFORMS
-                ],
+                "stats": strip_stats(
+                    [
+                        {
+                            "platform": s.get("platform"),
+                            "followers": s.get("followers"),
+                            "median_views": s.get("median_views"),
+                            "source": s.get("source"),
+                            "verified": s.get("source") not in _UNVERIFIED_SOURCES,
+                        }
+                        for s in (row.channel_stats or [] if on else [])
+                        if s.get("platform") in DIRECTORY_PLATFORMS
+                    ],
+                    hidden.get(row.id, set()),
+                ),
                 "rate_from_paisa": row.rate_from_paisa if on else None,
                 "badges": list(row.badges or []) if on else [],
             }
@@ -350,6 +354,15 @@ async def creator(
             if current:
                 return {"redirect_to": current}
         raise NotFoundError("Creator not found")
+    return await creator_answer(row, db, settings, public=True)
+
+
+async def creator_answer(
+    row: MarketPublicCreator, db: DbSession, settings: SettingsDep, *, public: bool = False
+) -> dict[str, Any]:
+    """The storefront answer. ``public``: for anyone without a session (WP "Two
+    personas", B4: rate card packages and availability for signed-in shops only,
+    and only the channel numbers the creator shows)."""
     items = []
     if row.storefront_items:
         # ``{slug, code}``: the Order button goes through the creator's link.
@@ -380,7 +393,7 @@ async def creator(
         "rating": row.rating,
         "items": items,
         # V6 (§3.1): the channel profile, or null while hires are off for the creator.
-        "channel": await channel_view(db, row),
+        "channel": await (public_channel_view if public else channel_view)(db, row),
     }
 
 

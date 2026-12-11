@@ -29,8 +29,15 @@ __all__ = ["hire_access", "social_errors"]
 def hire_access(
     seller: Permission | tuple[Permission, ...],
     creator: Permission = Permission.MARKET_MANAGE,
+    *,
+    building: bool = False,
 ) -> Callable[..., Coroutine[Any, Any, Principal]]:
-    """``seller`` may name several permissions: any one of them lets a shop in."""
+    """``seller`` may name several permissions: any one of them lets a shop in.
+
+    ``building`` (WP "Two personas"): a creator's own profile work (channels, rate
+    card, media kit, portfolio, hire settings) needs no approval, so a creator
+    waiting for support can get ready; everything that reaches a shop or the
+    public keeps the ``hire_enabled`` check an approval turns on."""
     wanted = seller if isinstance(seller, tuple) else (seller,)
 
     async def _dependency(
@@ -45,6 +52,8 @@ def hire_access(
             FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id
         ):
             raise ForbiddenError(code=ErrorCode.MARKET_DISABLED)
+        if building and is_creator:
+            return principal
         if not await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id):
             raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
         return principal

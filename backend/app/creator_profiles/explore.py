@@ -135,8 +135,13 @@ class Row:
         return status == "OPEN"
 
 
-async def load(db: AsyncSession, *, handles: Sequence[str] | None = None) -> list[Row]:
-    """Creators whose channel profile is on (``availability`` is only then written)."""
+async def load(
+    db: AsyncSession, *, handles: Sequence[str] | None = None, exclude_test: bool = False
+) -> list[Row]:
+    """Creators whose channel profile is on (``availability`` is only then written).
+
+    ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
+    which only a test shop sees: no sample creator reaches a real seller."""
     m = MarketPublicCreator
     stmt = (
         sa.select(
@@ -160,6 +165,23 @@ async def load(db: AsyncSession, *, handles: Sequence[str] | None = None) -> lis
     )
     if handles is not None:
         stmt = stmt.where(m.handle.in_([normalize_handle(h) for h in handles]))
+    if exclude_test:
+        from app.creators.models import CreatorProfile
+        from app.db.tenancy import allow_cross_tenant
+        from app.tenants.models import test_tenant_ids
+
+        with allow_cross_tenant("explore: test creators are left out for a real shop"):
+            test_ids = set(
+                (
+                    await db.scalars(
+                        sa.select(CreatorProfile.id).where(
+                            CreatorProfile.tenant_id.in_(test_tenant_ids())
+                        )
+                    )
+                ).all()
+            )
+        if test_ids:
+            stmt = stmt.where(m.id.not_in(test_ids))
     return [
         Row(
             handle=r.handle,
@@ -282,9 +304,14 @@ async def shop_niches(db: AsyncSession, seller_tenant_id: uuid.UUID) -> set[str]
 
 
 async def explore(
-    db: AsyncSession, seller_tenant_id: uuid.UUID, filters: Filters, sort: str
+    db: AsyncSession,
+    seller_tenant_id: uuid.UUID,
+    filters: Filters,
+    sort: str,
+    *,
+    exclude_test: bool = False,
 ) -> list[Row]:
-    rows = [r for r in await load(db) if matches(r, filters)]
+    rows = [r for r in await load(db, exclude_test=exclude_test) if matches(r, filters)]
     niches = await shop_niches(db, seller_tenant_id)
     await _signals(db, rows)
     shop = mean([fallback_sketch(n) for n in sorted(niches)])
@@ -342,16 +369,20 @@ def _diverse(rows: list[Row]) -> list[Row]:
     return [by_handle[p.handle] for p in mmr_creators(picks, len(picks))] + rows[DIVERSE_HEAD:]
 
 
-async def compare(db: AsyncSession, handles: Sequence[str]) -> list[Row]:
+async def compare(
+    db: AsyncSession, handles: Sequence[str], *, exclude_test: bool = False
+) -> list[Row]:
     """Up to four, in the order asked; a hidden or unknown creator is left out."""
-    by_handle = {r.handle: r for r in await load(db, handles=handles)}
+    by_handle = {r.handle: r for r in await load(db, handles=handles, exclude_test=exclude_test)}
     return [by_handle[h] for h in map(normalize_handle, handles) if h in by_handle]
 
 
-async def similar(db: AsyncSession, handle: str, *, limit: int = 8) -> list[Row]:
+async def similar(
+    db: AsyncSession, handle: str, *, limit: int = 8, exclude_test: bool = False
+) -> list[Row]:
     """Sketch neighbours (what they say and film) and shared niches, half each; then
     shared platforms, then the closest typical views."""
-    rows = await load(db)
+    rows = await load(db, exclude_test=exclude_test)
     wanted = normalize_handle(handle)
     me = next((r for r in rows if r.handle == wanted), None)
     if me is None:

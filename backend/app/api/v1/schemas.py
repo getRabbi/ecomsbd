@@ -110,6 +110,8 @@ class TenantSummaryResponse(BaseModel):
     kind: str = "SELLER"
     #: WP-S5 ``WorkspaceMode``: NETWORK_SIMPLE or FULL. Navigation only.
     workspace_mode: str = "FULL"
+    #: WP "Two personas" ``NetworkStatus``: NONE, REQUESTED, APPROVED, DECLINED.
+    network_status: str = "NONE"
 
 
 class ShopSessionResponse(BaseModel):
@@ -280,9 +282,13 @@ class MeResponse(BaseModel):
     #: ``MARKET_SELLER_TAB``: ``TAB`` puts Creators in the phone's tab bar and
     #: moves Money to the top of More; ``MORE`` keeps Money and lists Creators in More.
     market_seller_tab: str = "TAB"
-    #: WP-M1.1: ``POST /v1/creators`` is open to this user: the flag
-    #: ``market_creator_signup_enabled``, or ``MARKET_CREATOR_SIGNUP_ALLOWLIST``.
+    #: WP-M1.1: ``POST /v1/creators`` is open to this user. WP "Two personas":
+    #: always true (a new creator workspace waits for support's approval).
     market_creator_signup: bool = False
+    #: WP "Two personas": the active workspace's network status, and whether
+    #: browsing (Explore, profiles, Brands) is open (the global kill switch).
+    network_status: str = "NONE"
+    network_browse: bool = False
     #: V6: ``hire_enabled`` is on for the active workspace (a shop also needs its
     #: market on). Clients show campaigns, hires and Explore only then.
     hire_available: bool = False

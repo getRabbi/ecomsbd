@@ -95,6 +95,9 @@ EN: dict[str, tuple[str, str]] = {
     ),
     "DIGEST_CAMPAIGNS": ("New paid work for you: {who}", "{job}. Open to see what it pays."),
     "DIGEST_BIDS": ("Bids waiting for your answer: {who}", "{job}. Compare them and hire."),
+    # WP "Two personas": support's decision on network access ({who} = the workspace).
+    "NETWORK_APPROVED": ("Network access approved", "{who} can now use the whole creator network."),
+    "NETWORK_DECLINED": ("Network access not approved yet", "{who}: read support's reason."),
 }
 
 BN: dict[str, tuple[str, str]] = {
@@ -181,4 +184,9 @@ BN: dict[str, tuple[str, str]] = {
     ),
     "DIGEST_CAMPAIGNS": ("আপনার জন্য নতুন পেইড কাজ: {who}টি", "{job}। কত দেবে খুলে দেখুন।"),
     "DIGEST_BIDS": ("আপনার উত্তরের অপেক্ষায় বিড: {who}টি", "{job}। তুলনা করে হায়ার করুন।"),
+    "NETWORK_APPROVED": (
+        "নেটওয়ার্ক অ্যাক্সেস অনুমোদিত",
+        "{who} এখন পুরো ক্রিয়েটর নেটওয়ার্ক ব্যবহার করতে পারবে।",
+    ),
+    "NETWORK_DECLINED": ("নেটওয়ার্ক অ্যাক্সেস এখনো অনুমোদিত হয়নি", "{who}: সাপোর্টের কারণটি পড়ুন।"),
 }

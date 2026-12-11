@@ -22,7 +22,11 @@ from app.api.v1 import market_public
 from app.api.v1.hire_access import hire_access, social_errors
 from app.core.errors import NotFoundError
 from app.creator_profiles.models import MediaKit, PortfolioItem, RateCard, RateCardPackage
-from app.creator_profiles.public import channel_card, hires_on, package_view
+from app.creator_profiles.public import (
+    hires_on,
+    package_view,
+    public_channel_view,
+)
 from app.creator_profiles.service import MAX_PACKAGES, ProfileService
 from app.creators.models import CreatorProfile
 from app.hires.formats import get_formats
@@ -35,8 +39,12 @@ public_router = APIRouter(prefix="/public/creators", tags=["market-public"])
 #: the one base the web's server-side reads use.
 public_parts = APIRouter(tags=["market-public"])
 
-Viewer = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW))]
-Manager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
+#: WP "Two personas": a creator builds this before approval (``building``).
+Viewer = Annotated[
+    Principal,
+    Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW, building=True)),
+]
+Manager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE, building=True))]
 
 
 def _service(principal: Principal, db: DbSession, settings: SettingsDep) -> ProfileService:
@@ -301,7 +309,8 @@ async def public_media_kit(
         "level": row.level,
         "delivered_band": row.delivered_band,
         "rating": row.rating,
-        **channel_card(row),
+        # B4: no packages or availability without a session; hidden numbers stay hidden.
+        **(await public_channel_view(db, row) or {}),
         "videos": top,
     }
 
