@@ -13,7 +13,9 @@ STEP 3 (app Worker CPU audit) and STEP 4 (daily read-only Cloudflare check). Det
 **State 2026-12-11 (UTC):** cutover done (ecomsbd.com on `ecomsbd-site` since 2026-12-10 21:32 UTC); STEP 3 live (web
 52b99680), its 24 h CPU p99 due 2026-12-11 22:14 UTC. Operator decisions 2026-12-11 (see "Operator decisions
 2026-12-11"): www on its own redirect Worker and every storefront on the static site (PR #114), STEP 4 with revised
-alerts merged with the token (this PR), then the 24 h report and, with zero 1102s, step 2.5.
+alerts merged with the token (PR #113), then the 24 h report and, with zero 1102s, step 2.5. **Done 2026-12-11
+06:33–06:40 UTC** (see "Results 2026-12-11"): #113 + #114 merged (main 65e49f3, api and worker on it), www on
+`ecomsbd-www`, site a6274054, web ff354162, smokes pass. Next: the 24 h report after 22:14 UTC.
 
 ## Plan (pilot prep)
 **Pilot prep + three site polishes, then release run 4 with the ledger PR #108.** Brief: operator message 2026-12-10 ("Next WP: pilot prep + 3 small site polishes"). Branch `pilot/prep` = main 5ffd21a + #108's ledger commit eb39a84 (so #108 and then this PR merge cleanly and the API restarts once).
@@ -75,9 +77,9 @@ Status: done and live (release run 3, 2026-12-10 13:48 UTC); `/deals` and `/@han
 | Pilot prep | DONE | (this PR) | pytest test_pilot_prep (8) + test_admin, test_migrations, test_site_account, test_site_public, test_product_events, test_network, test_risk_network_v37, test_creator_growth, test_hire_signals, test_discovery_api, test_market_trust, test_tenant_kind (196 passed, 2 skipped); ruff, ruff format, mypy (touched); web `npm test` 295/295, tsc, eslint; gate `site-gate.e2e.mjs` 63/63 and `hero-fold.e2e.mjs` 10/10, flags off and on; admin page walked against a local stand-in API | migration `a68001`; A1 approvals, A2 `is_test`, A3 runbook; B1–B3 site polish. See "Now" and "Pilot runbook" |
 | Release 4 (pilot prep) | DONE | main 2a02399, web accf79d0 | see "Release run 4" ("Finish") | stopped at the prod gate (1102, web rolled back), finished 2026-12-10 18:11 UTC with a light smoke on the operator's decision; CI back on 18:19 UTC |
 | STEP 3 app shells | LIVE | main 466102f (#112), web 52b99680 | see "STEP 3" (release + before → after) | ten detail pages static (cache HIT), `/signup` a config redirect; 24 h p99 measurement due 2026-12-11 22:14 UTC |
-| STEP 4 Workers check | PR | (this PR) | pytest test_workers_budget (10), test_config, test_production_config_check (100 in all); ruff, ruff format, mypy; one read-only run with the operator's token | daily read-only analytics job; alerts revised 2026-12-11 (1102 per Worker = primary, requests > 70k, CPU p99 information only); needs `CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ANALYTICS_ACCOUNT_ID` |
-| www Worker | PR | #114 | web `npm test` 313/313 (+4 `www-storefront.test.mjs`), tsc, eslint (touched) | `ecomsbd-www`: 301 to the apex for every www request; `wrangler.jsonc` drops www; rollback `scripts/cf-domain.mjs` |
-| Storefronts → static site | PR | #114 | same as above + local parity check (see "Operator decisions 2026-12-11") | app `/u/{handle}` 301 → `ecomsbd.com/@{handle}` (config redirect); static shell shows the V6 channel page (`ChannelBody`) |
+| STEP 4 Workers check | LIVE | main 65e49f3 (#113) | pytest test_workers_budget (10), test_config, test_production_config_check (100 in all); ruff, ruff format, mypy; one read-only run with the operator's token | daily read-only analytics job; alerts revised 2026-12-11 (1102 per Worker = primary, requests > 70k, CPU p99 information only); both keys in the secret group 2026-12-11; first run 2026-12-12 03:25 UTC |
+| www Worker | LIVE | main 65e49f3 (#114), `ecomsbd-www` 4975d546 | web `npm test` 313/313 (+4 `www-storefront.test.mjs`), tsc, eslint (touched) | `ecomsbd-www`: 301 to the apex for every www request; `wrangler.jsonc` drops www; rollback `scripts/cf-domain.mjs` |
+| Storefronts → static site | LIVE | main 65e49f3 (#114), site a6274054, web ff354162 | same as above + local parity check (see "Operator decisions 2026-12-11") | app `/u/{handle}` 301 → `ecomsbd.com/@{handle}` (config redirect); static shell shows the V6 channel page (`ChannelBody`) |
 | Static public site | LIVE | main 0484425 (#111), `ecomsbd-site` 3a139418 | see "Cutover done" | ecomsbd.com on `ecomsbd-site` since 2026-12-10 21:32 UTC; gate 63/63, fold 10/10, 0 Worker invocations for page views; www finding open |
 
 ### WP-S1 measurements (local `next start`, mock API; 2026-12-10)
@@ -618,7 +620,7 @@ detail page 1–4 ms; their RSC prefetches 1–13 ms. The two above 13 ms: the f
   own. If the 24 h number shows that, the next lever is the start-up itself (OpenNext loads the Next server even for
   a cache hit), not the routes. STEP 4's daily job reports the same number from then on.
 
-## STEP 4: daily Workers Free plan check (2026-12-11, this PR)
+## STEP 4: daily Workers Free plan check (2026-12-11, PR #113)
 - `app/site/workers_budget.py`, worker cron `workers_budget_check` daily 03:25 UTC (09:25 BDT, after the UTC day
   closes). Read-only: GraphQL `workersInvocationsAdaptive` for each of the last seven full UTC days (requests, CPU
   p50/p99 per Worker, and the `exceededResources` count = error 1102).
@@ -637,7 +639,7 @@ detail page 1–4 ms; their RSC prefetches 1–13 ms. The two above 13 ms: the f
   `CLOUDFLARE_ANALYTICS_ACCOUNT_ID`. It has its own key because `CLOUDFLARE_ACCOUNT_ID` alone, without
   `CLOUDFLARE_AI_API_TOKEN`, fails the settings check at startup (the Workers AI pair "go together"): **never put
   `CLOUDFLARE_ACCOUNT_ID` alone in the secret group.** `python -m app.site.workers_budget` prints the week by hand.
-- Read-only run with the operator's token, 2026-12-11 05:40 UTC (days 12-04 → 12-10): the token reads all seven days;
+- Read-only run with the operator's token, 2026-12-11 about 05:20 UTC (days 12-04 → 12-10): the token reads all seven days;
   the account has four Workers on those days (`ecomsbd-web`, `ecomsbd-site`, and two that are not ecomsbd's, about
   1,700 requests a day together); daily totals 2,280–5,724 requests; the only 1102s are 12-10's 47 on `ecomsbd-web`
   (release run 4), so `days_with_1102` = {ecomsbd-web: 1}, no alert.
@@ -698,6 +700,35 @@ UTC.
 **4. 24 h report (due 2026-12-11 22:14 UTC):** `ecomsbd-web`'s 1102 count, CPU p50 and p99 for 2026-12-10 22:14 →
 12-11 22:14 UTC. Zero 1102s → step 2.5 as a small PR + a light-smoke release.
 
+### Results 2026-12-11 (UTC)
+- **STEP 4 merge.** 06:32 both PRs green (Backend, image, Flutter, restore drill, extension, secret scan). 06:33
+  `CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ANALYTICS_ACCOUNT_ID` added to `ecomsbd-production` (106 → 108 keys, every
+  other key unchanged by hash; values never printed; the running pods did not restart). CI paused; #113 merged 06:33:56
+  (490f04f), #114 06:34:06 (65e49f3; `apps/web` tree = #114's checked tree, `backend` = #113's). Build
+  `open-event-3999` (65e49f3) by hand 06:34:19 → SUCCESS 06:35:01; api and worker on 65e49f3 06:35:35 (new pods),
+  `/health/ready` 200 × 17 through the roll, `/health/live` 200. CI resumed 06:36:44 (2 min 38 s after the last merge).
+  The merged module read the real week again (read-only, by hand): `days_with_1102` = {ecomsbd-web: 1} (12-10), no
+  alert. The job's first scheduled run is 2026-12-12 03:25 UTC. API rollback, if ever needed: the 466102f build
+  `free-north-7583` (the change is additive: one cron, two optional keys).
+- **Step 1, www.** `ecomsbd-www` deployed 06:34:54 (version 4975d546-613c-4349-873f-52753cca4762); www moved from
+  `ecomsbd-web` to it, nothing else changed (domains: www → `ecomsbd-www`, apex + next. → `ecomsbd-site`, app. →
+  `ecomsbd-web`). Checks, each once: `http://` and `https://www.ecomsbd.com/sell` (and with `?ref=abc&x=1`), `/` and
+  `/bn/fees` → only 301s → the same path and query on `https://ecomsbd.com` → 200 (http: Cloudflare's 301 to https,
+  then `ecomsbd-www`'s 301); apex `/`, `/sell`, `/bn` 200; `app.ecomsbd.com/sign-in` and `/dashboard` 200. The
+  rollback's dry run (`node scripts/cf-domain.mjs www.ecomsbd.com ecomsbd-web`) shows one change only: www updated, no
+  removals. **The operator's zone Redirect Rule (www → apex) can be disabled.**
+- **Step 2, storefronts.** Built from main's `apps/web` tree (all 475 files equal; lock = installed). `ecomsbd-site`
+  a6274054-fadc-4f32-a6bf-b1e054669c0f at 100% 06:37:51; `ecomsbd-web` ff354162-f770-4e95-8273-710f9d38e7a5 at 100%
+  06:38:50 (versions upload + deploy; the domain list unchanged). Checks: `app.ecomsbd.com/u/rimi?code=AB12CD` → 301
+  `https://ecomsbd.com/@rimi?code=AB12CD`; `/bn/u/rimi` → 301 `https://ecomsbd.com/bn/@rimi`; `/u/rimi/media-kit` not
+  redirected (404 while the market is off, as before); `ecomsbd.com/@rimi`, `/bn/@rimi` and the relative
+  `/u/rimi` 200 from the static shell. Light smokes: site (every public page, sitemap, robots, OG images) PASS; app
+  0 failures (the `/signup` check now compares query parameters in any order: Next writes
+  `/sign-in?as=creator&next=%2Fstudio&mode=signup`). Data parity: with the market off, the API answers 404 for every
+  handle, so production shows only the not-found state; the shared `ChannelBody` render was compared locally against
+  a stand-in API with a V6 channel profile (PARITY PASS, see step 2 above). Known, unchanged difference: an unknown
+  handle is 200 + "No deals match yet" on the static shell (the server render was 404).
+
 ## Home v2 gate (local `next start` + mock API, 2026-12-10)
 Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/public/site-config node --test tests/e2e/site-gate.e2e.mjs` and `tests/e2e/hero-fold.e2e.mjs` (on ecomsbd.com add `HOME_EN_PATH=/ HOME_BN_PATH=/bn`).
 - Flags off: gate 63/63, fold 8/8. Flags on (market public, creator sign-up OPEN, every hire mode on, YouTube verified): gate 63/63, fold 8/8.
@@ -716,8 +747,8 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - Both audiences in 5 s: the headline names both ("Sellers bring products. Creators bring buyers."), and each has its own door with its own button in the first viewport on a laptop (1366×650 and 1440×900) and its own button ("I'm a seller" / "I'm a creator") on a phone (390×740, 360×640), EN and BN (fold test 8/8).
 
 ## Operator actions waiting (things only Rabbi can do)
-- [ ] Optional: the zone Redirect Rule (www → apex) can be disabled once www is on `ecomsbd-www` (see "Operator
-  decisions 2026-12-11", step 1). It never took effect, and www no longer depends on it.
+- [ ] Optional: disable the zone Redirect Rule (www → apex): www is on `ecomsbd-www` since 2026-12-11 06:34 UTC and
+  passes every check without it (see "Results 2026-12-11"). It never took effect.
 - [x] (2026-12-11: the operator's token is in `backend/.env`; the agent adds it and `CLOUDFLARE_ANALYTICS_ACCOUNT_ID`
   to the secret group at the merge) STEP 4 token.
 - [x] (2026-12-11: superseded by the `ecomsbd-www` Worker) www.ecomsbd.com: the zone Redirect Rule was not taking
@@ -797,6 +828,7 @@ Run: `SITE_URL=http://127.0.0.1:3100 SITE_CONFIG_URL=http://127.0.0.1:8787/v1/pu
 - 2026-12-10 S0: English display face = Reddit Sans (the app's product typeface) rather than a new font, so site and app read as one brand.
 
 ## Session log (newest first, one line each)
+- 2026-12-11 (UTC) 06:33–06:40: analytics keys in the secret group; #113 + #114 merged (main 65e49f3), api/worker on it (build `open-event-3999`), CI resumed 06:36:44; www → `ecomsbd-www` 4975d546 (all 301 checks pass); site a6274054, web ff354162 (storefront 301s live); smokes pass. Next: 24 h report after 22:14 UTC
 - 2026-12-10 (UTC) STEP 3 released: #112 merged (main 466102f), web 52b99680; ten detail pages static (HIT), `/signup` config redirect; light smoke + signed-out browser pass clean; CPU p50 4.75 → 1.9 ms, warm top-10 routes 1–4 ms, p99 over 24 h due; api + worker rebuilt at 466102f anyway (resume 6 s after the merge), healthy; STEP 4 PR opened (daily read-only Workers check), not merged
 - 2026-12-10 (UTC) cutover: #111 merged (main 0484425), `ecomsbd-site` 3a139418 (Bangla wrap fix), ecomsbd.com → `ecomsbd-site` 21:32; gate 63/63 + fold 10/10 on ecomsbd.com, HTTP checks pass, 0 Worker invocations for page views; www still 308 from the app Worker (zone rule not in effect)
 - 2026-12-10 (UTC) static site preview on next.ecomsbd.com (`ecomsbd-site` 709e44d3): HTTP checks pass, gate 62/63 + JS check 10/10 (CORS check off: next. is not on the API list), fold 10/10, /go + order parity with Next, Worker CPU p50 1.0 ms, pages 0 invocations; three fixes found on the preview; waiting for the cutover go
