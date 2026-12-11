@@ -56,7 +56,12 @@ enum MarketDestination implements ShellTab {
   deals,
   earnings,
   inbox,
-  profile;
+  profile,
+
+  /// WP "Two personas": the Creator Studio's Home, Opportunities and My work.
+  home,
+  opportunities,
+  work;
 
   @override
   String labelIn(BuildContext context) => context.tr('mkt.tab.$name');
@@ -69,6 +74,9 @@ enum MarketDestination implements ShellTab {
     MarketDestination.earnings => Icons.account_balance_wallet_rounded,
     MarketDestination.inbox => Icons.forum_rounded,
     MarketDestination.profile => Icons.person_rounded,
+    MarketDestination.home => Icons.home_rounded,
+    MarketDestination.opportunities => Icons.campaign_rounded,
+    MarketDestination.work => Icons.handshake_rounded,
   };
 }
 

@@ -44,6 +44,7 @@ import 'hire_growth_strings.dart';
 import 'hire_intel_strings.dart';
 import 'hire_review_strings.dart';
 import 'market_strings.dart';
+import 'network_strings.dart';
 import 'workspace_mode_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
@@ -63,6 +64,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...riskProviderBn,
   ...developerBn,
   ...marketBn,
+  ...networkBn,
   ...dealBn,
   ...discoveryBn,
   ...moneyBn,
@@ -128,6 +130,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...riskProviderEn,
   ...developerEn,
   ...marketEn,
+  ...networkEn,
   ...dealEn,
   ...discoveryEn,
   ...moneyEn,

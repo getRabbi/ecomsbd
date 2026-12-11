@@ -160,6 +160,7 @@ class AccountProfile {
     this.marketCreatorSignup = false,
     this.hireAvailable = false,
     this.signupIntent,
+    this.networkStatus = 'NONE',
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
@@ -184,7 +185,13 @@ class AccountProfile {
     marketCreatorSignup: json['market_creator_signup'] as bool? ?? false,
     hireAvailable: json['hire_available'] as bool? ?? false,
     signupIntent: json['signup_intent'] as String?,
+    networkStatus: json['network_status'] as String? ?? 'NONE',
   );
+
+  /// WP "Two personas": the active workspace's network status (`NONE`,
+  /// `REQUESTED`, `APPROVED`, `DECLINED`). Browsing is open; acting waits for
+  /// `APPROVED` (the API decides).
+  final String networkStatus;
 
   /// WP-S4: the role picked at sign-up (`SELLER` or `CREATOR`), if any.
   final String? signupIntent;
