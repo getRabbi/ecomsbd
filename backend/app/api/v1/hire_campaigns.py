@@ -68,8 +68,10 @@ async def _campaigns_on(db: DbSession) -> None:
 
 CampaignsOn = Depends(_campaigns_on)
 Seller = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
+#: WP "Two personas": a creator waiting for approval browses briefs; applying needs it.
 CreatorViewer = Annotated[
-    Principal, Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW))
+    Principal,
+    Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW, building=True)),
 ]
 
 

@@ -88,6 +88,16 @@ async def approved(db: AsyncSession, tenant_id: uuid.UUID | None) -> bool:
     return status == NetworkStatus.APPROVED
 
 
+async def creator_waiting(db: AsyncSession, principal_kind: str | None, tenant_id: Any) -> bool:
+    """A Studio support has not approved (REQUESTED or DECLINED): it builds its
+    profile but may not apply, bid, take deals or message (brief B2). A row from
+    before the WP (``NONE``) is left as it was."""
+    if principal_kind != str(TenantKind.CREATOR) or tenant_id is None:
+        return False
+    status = await db.scalar(sa.select(Tenant.network_status).where(Tenant.id == tenant_id))
+    return status in (NetworkStatus.REQUESTED, NetworkStatus.DECLINED)
+
+
 async def _set_flags(db: AsyncSession, tenant: Tenant, on: bool, label: str) -> None:
     for key in APPROVAL_FLAGS.get(tenant.kind, ()):
         row = await db.scalar(

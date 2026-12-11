@@ -143,7 +143,13 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     public = await client.get(f"/v1/public/market/creators/{handle}")
     assert public.status_code == 404
     opportunities = await client.get("/v1/opportunities", headers=headers)
-    assert opportunities.status_code in (200, 403)  # the global switch rules; never a leak
+    assert opportunities.status_code == 200, opportunities.text  # browsing briefs is open
+    # Acting towards a shop waits for support: take a deal, message, bid.
+    for path in (f"/v1/market/listings/{uuid.uuid4()}/take", "/v1/market/threads"):
+        refused = await client.post(path, json={}, headers=headers)
+        assert refused.status_code == 403 and refused.json()["code"] == "MARKET_DISABLED", path
+    bid = await client.post(f"/v1/opportunities/{uuid.uuid4()}/bids", json={}, headers=headers)
+    assert bid.status_code == 403 and bid.json()["code"] == "HIRE_DISABLED"
 
     approved = await _decide(client, creator["tenant_id"], "approve", reason="good channel")
     assert approved.status_code == 200, approved.text

@@ -67,6 +67,23 @@ Viewer = Annotated[Principal, Depends(market_access(Permission.MARKET_VIEW))]
 Manager = Annotated[Principal, Depends(market_access(Permission.MARKET_MANAGE))]
 
 
+async def _creator_approved(
+    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+) -> None:
+    """WP "Two personas": a Studio support has not approved builds its profile
+    but does not take deals, apply or message (brief B2)."""
+    from app.network.service import creator_waiting
+
+    if await creator_waiting(db, principal.tenant_kind, principal.tenant_id):
+        raise ForbiddenError(
+            "Support has not approved this Studio yet", code=ErrorCode.MARKET_DISABLED
+        )
+
+
+#: On the routes where a creator acts towards a shop.
+CreatorApproved = Depends(_creator_approved)
+
+
 def _service(db: DbSession, settings: SettingsDep) -> ListingService:
     return ListingService(db, settings, ai=MarketAi(db, settings))
 

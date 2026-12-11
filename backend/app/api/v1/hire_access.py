@@ -54,6 +54,12 @@ def hire_access(
             raise ForbiddenError(code=ErrorCode.MARKET_DISABLED)
         if building and is_creator:
             return principal
+        from app.network.service import creator_waiting
+
+        if await creator_waiting(db, principal.tenant_kind, principal.tenant_id):
+            raise ForbiddenError(
+                "Support has not approved this Studio yet", code=ErrorCode.HIRE_DISABLED
+            )
         if not await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id):
             raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
         return principal

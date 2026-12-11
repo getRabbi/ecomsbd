@@ -385,7 +385,9 @@ async def brand(
                 .limit(12)
             )
         ).all()
-    card["deals"] = [{"id": d.id, "title_en": d.title_en, "title_bn": d.title_bn} for d in deals]
+    card["deals"] = [
+        {"id": d.id, "slug": d.slug, "title_en": d.title_en, "title_bn": d.title_bn} for d in deals
+    ]
     card["campaigns"] = [{"id": c.id, "title": c.title, "category": c.category} for c in campaigns]
     return card
 
