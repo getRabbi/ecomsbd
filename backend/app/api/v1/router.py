@@ -166,6 +166,8 @@ api_router.include_router(voice_webhooks.router)
 # V4 WP3.3: the shop's confirmation-call intro (settings.manage).
 api_router.include_router(voice.router, dependencies=SELLER_ONLY)
 api_router.include_router(billing.router, dependencies=SELLER_ONLY)
+# WP "Two personas" follow-up: a Creator Studio reads its entitlements too.
+api_router.include_router(billing.entitlements_router, dependencies=MARKET_KINDS)
 # V4 WP7.4: shop referral code + 30-day credit after the first TrxID payment.
 api_router.include_router(referrals.router, dependencies=SELLER_ONLY)
 api_router.include_router(analytics.router, dependencies=SELLER_ONLY)

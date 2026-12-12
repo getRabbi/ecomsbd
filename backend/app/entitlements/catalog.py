@@ -28,6 +28,7 @@ from enum import StrEnum
 from typing import Any
 
 __all__ = [
+    "CREATOR_ENTITLEMENTS",
     "PLANS",
     "UNLIMITED",
     "Entitlement",
@@ -88,6 +89,14 @@ class Entitlement(StrEnum):
     CREATOR_EXPLORE_ADVANCED_FILTERS = "creator_explore_advanced_filters"
     #: Swarm campaigns (many micro-creators, fixed price per slot).
     HIRE_SWARM = "hire_swarm"
+
+
+#: What a Creator Studio spends (``GET /billing/entitlements`` for a creator
+#: workspace): its team seats and the AI helpers it calls (pitches and scripts,
+#: smart replies in deal chats). Every other key is a shop's.
+CREATOR_ENTITLEMENTS: frozenset[Entitlement] = frozenset(
+    {Entitlement.TEAM_MEMBER_LIMIT, Entitlement.MARKET_AI_MONTHLY, Entitlement.HIRE_AI_MONTHLY}
+)
 
 
 @dataclass(frozen=True, slots=True)
