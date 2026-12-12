@@ -4,8 +4,9 @@ Brief: operator message 2026-12-11 (Part A housekeeping, Part B WP "Two personas
 Operator rules for this WP: decisions in the brief are final; deviations are logged under "Decisions" below. No production credentials, admin APIs or DB writes without asking in chat (the brief itself authorizes A1, the A2 report and the B7 release steps). Per WP only its own tests + lint/typecheck; full web tests and Flutter analyze once; CI green. Every new test account is marked `is_test`; flags otherwise unchanged. "sita fashion" is approved ONLY after asking the operator in chat.
 
 ## Now
-- **A2 done (2026-12-12 17:35 UTC, after a PC restart paused the WP):** see "A2 report" below. Zero 1102s, so step 2.5 (branch `web/site-2.5`, cb6d4e3) ships as its own small PR in the same release as Part B.
-- **Approve "sita fashion"**: waits for the operator's word in chat (B7).
+- **Released 2026-12-12 20:27–20:33 UTC** (see "B7 release"): Part B (#116) + step 2.5 (#117), main `1ae9e62`, alembic `a69001`.
+- **Approve "sita fashion"**: waits for the operator's word in chat (B7). Nothing approved yet.
+- Follow-ups (not this WP): the Studio's `/billing/entitlements` call is seller-only (403); `POST /hire/events` 403 for a shop not yet approved; commit before every response (one WP for all routes, see Decision 19).
 
 ## Plan
 1. **B2 gating (backend)**: migration `a69001` adds `tenants.network_status` NONE → REQUESTED → APPROVED / DECLINED (+ requested/decided times, who, reason, note, `network_invited_by`) and moves today's state into it (sellers with a tenant `market_enabled` row → APPROVED; sellers with early-access rows → REQUESTED; creators approved on the waitlist or with a tenant `hire_enabled` row → APPROVED; declined → DECLINED; other creators → REQUESTED; projections of non-approved creators removed). Approval writes the workspace's own flag rows (sellers: `market_enabled`, `hire_enabled`, `creator_explore_enabled`; creators: `hire_enabled`, `creator_explore_enabled`), so every V5/V6 route keeps its check; global flags stay kill switches.
@@ -80,6 +81,18 @@ Known page errors left (not this WP's defects): `GET /opportunities` 403 `HIRE_D
 
 Harness notes (local only, not product code): the API's `MARKET_IP_HASH_KEY` must be set or `/public/market/*` answers 503; a sign-in form filled before React hydrates is wiped (the walk refills until the button enables); the API-driven setup steps are paced 400 ms apart like a person.
 
+## B7 release (2026-12-12, UTC)
+Order per the brief; flags unchanged; no new production accounts (the smoke made none, so nothing to mark `is_test`).
+- 20:23:46 Northflank CI paused (`disabledCI` true; CD stays on).
+- #116 (`ac74ea3`, CI green after `test_hires` asked for the two network notices in `RECIPIENTS`) and #117 (`cb6d4e3`) merged → main `1ae9e62`.
+- 20:26:02 pg_dump of the public schema: `E:\ecomsbd\.env.backup-pre-a69001\ecomsbd-prod-public-pre-a69001-20261212T202428Z.dump` (1.33 MB, 215 tables, `alembic_version` data present, sha256 `d28204ed762382b3…` in the `.sha256` file next to it; git-ignored).
+- 20:26:28 build `short-hall-607` at `1ae9e62` → SUCCESS 20:27:02 → new API pod 20:27:37 → 20:27:48 `alembic upgrade a69001` (10.7 s, rc 0) → api 20:27:52 + worker 20:27:53 on `1ae9e62`. `/health/ready` samples: 200 × 19, 503 × 1 (the pod before the migration).
+- Web, built and tested before the merge from the identical tree (`apps/web` tree `f2f22dd9`; full web suite 318/318, tsc clean): app `ecomsbd-web` `19af9126` live 20:32:56, site `ecomsbd-site` `b3036d7f` live 20:33:05 (`wrangler versions upload` + `versions deploy`; never `wrangler deploy`).
+- 20:33:28 CI resumed (9 min after the merge; no extra build).
+- Light smoke (one request each, 2 s apart): site 20/20 PASS (`light_smoke.py`); API ready 200, `/v1/network/access` and `/v1/market/categories` 401 without a session (routes live); app `/sign-in` 200; step 2.5: `app.ecomsbd.com/sell` → 301 `ecomsbd.com/sell`, `/u/test?x=1` → 301 `ecomsbd.com/@test?x=1`; www → 301 apex; `ecomsbd.com/bn` 200.
+- Rollbacks (ask first): API/worker `personas_ops.py rollback <buildId of open-event-3999>` (65e49f3) after `alembic downgrade a68001`; app `npx wrangler versions deploy ff354162-f770-4e95-8273-710f9d38e7a5@100% --config wrangler.jsonc -y`; site `npx wrangler versions deploy a6274054-fadc-4f32-a6bf-b1e054669c0f@100% --config wrangler.site.jsonc -y` (from the web build folder). The old app version still lists apex and www in its own config, but `versions deploy` does not move custom domains.
+
 ## Session log (newest first, one line each)
+- 2026-12-12: B7 release: main `1ae9e62`, `a69001`, app `19af9126`, site `b3036d7f`; smoke PASS; "sita fashion" waits for the operator.
 - 2026-12-12: resumed after the PC restart; A2 report (zero 1102s → 2.5 ships); B6 walks 32/32 after five fixes (Decisions 17–21); targeted tests green.
 - 2026-12-11: backend, web and Flutter slices committed; A1 confirmed; A2 not yet due.
