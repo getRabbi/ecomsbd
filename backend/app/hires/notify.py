@@ -99,6 +99,10 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     # H6: the 10:00 digest (app.hires.digest), ``{who}`` is how many.
     "DIGEST_CAMPAIGNS": _CREATOR,
     "DIGEST_BIDS": _SELLER,
+    # WP "Two personas": support's network decision, sent by the decision route to the
+    # workspace it decides on (a shop or a Studio), not through ``recipients``.
+    "NETWORK_APPROVED": _BOTH,
+    "NETWORK_DECLINED": _BOTH,
 }
 _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tiktok": "TikTok"}
 
