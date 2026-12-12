@@ -199,12 +199,14 @@ test("a creator's invite survives sign-up and lands in the Studio", () => {
   assert.equal(creatorSignupHref('<script>'), 'https://app.ecomsbd.com/signup?as=creator&next=%2Fstudio');
 });
 
-test('/earn reads ?ref and both languages render the new creator page', async () => {
-  for (const path of ['../app/(network)/earn/page.tsx', '../app/(network)/bn/earn/page.tsx']) {
+test('/earn: both languages render the creator page; ?ref is read in the browser', async () => {
+  // Step 2.5: the static page is the only one (the app 301s /earn to ecomsbd.com, query kept).
+  for (const path of ['../app/(network)/earn/page.site.tsx', '../app/(network)/bn/earn/page.site.tsx']) {
     const source = await read(path);
-    assert.match(source, /<EarnPage locale="(en|bn)" refCode=\{typeof ref === 'string' \? ref : null\} \/>/);
+    assert.match(source, /<EarnPage locale="(en|bn)" refCode=\{null\} \/>/);
     assert.match(source, /siteMetadata\('\/earn'/);
   }
+  assert.match(await read('../components/site/RolePages.tsx'), /EarnRef/);
 });
 
 test('the directory query keeps only what the API accepts', () => {
@@ -238,7 +240,7 @@ test('every inner page is in the sitemap with hreflang and has its own metadata'
   for (const route of SITE_PUBLIC_ROUTES) {
     assert.match(sitemap, new RegExp(`'/${route}'`), route);
     for (const prefix of ['', 'bn/']) {
-      const page = await read(`../app/(site)/${prefix}${route}/page.tsx`);
+      const page = await read(`../app/(site)/${prefix}${route}/page.site.tsx`);
       assert.ok(page.includes(`siteMetadata('/${route}'`), `${prefix}${route}`);
     }
   }

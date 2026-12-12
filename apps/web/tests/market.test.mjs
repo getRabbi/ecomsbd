@@ -10,9 +10,10 @@ import { CREATORS_ITEM, homeHref, NAV, navFor, STUDIO_NAV, visibleNav } from '..
  * V5 WP-M0.5: the workstation's marketplace doors.
  *
  * * The public network's route names never collide with a workspace route:
- *   `next.config.ts` redirects every `(app)` folder (plus sign-in and
- *   reset-password) from ecomsbd.com to app.ecomsbd.com, so a public page with
- *   one of those names could never be reached on the apex.
+ *   the static site's `_redirects` (`scripts/site-build.mjs`) send every
+ *   `(app)` folder (plus sign-in and reset-password) from ecomsbd.com to
+ *   app.ecomsbd.com, so a public page with one of those names could never be
+ *   reached on the apex.
  * * Navigation follows the workspace kind; a shop with the market off gets
  *   exactly the navigation it had (gate G-M0).
  */
@@ -33,22 +34,24 @@ test('no public network or site route is a workspace route', () => {
     assert.ok(!workspaceRoutes.includes(name), `${name} would redirect to app.ecomsbd.com`);
   }
   // And the redirect list is still built from the (app) folders this test reads,
-  // in one module the Next config and the static site's _redirects share.
-  const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
-  assert.match(config, /const WORKSPACE_ROUTES = workspaceRoutes\(\);/);
+  // in the module the static site's _redirects use (step 2.5: the Next app no
+  // longer serves the apex).
+  const build = readFileSync(new URL('../scripts/site-build.mjs', import.meta.url), 'utf8');
+  assert.match(build, /export function redirectsFile\(routes = workspaceRoutes\(\)\)/);
   const routes = readFileSync(new URL('../workspace-routes.mjs', import.meta.url), 'utf8');
   assert.match(routes, /readdirSync\(join\(root, 'app', '\(app\)'\)/);
   assert.match(routes, /'sign-in',\s*'reset-password'/);
 });
 
-test('every public site route has a page in English and Bangla', () => {
+test('every public site route is a static page in English and Bangla, and only that', () => {
   for (const name of SITE_PUBLIC_ROUTES) {
     for (const prefix of ['', 'bn/']) {
-      const page = new URL(`../app/(site)/${prefix}${name}/page.tsx`, import.meta.url);
-      assert.doesNotThrow(() => readFileSync(page), `${prefix}${name} has a page`);
-      // WP "Static public site": and the same page in the static export.
+      // WP "Static public site": the page in the static export.
       const staticPage = new URL(`../app/(site)/${prefix}${name}/page.site.tsx`, import.meta.url);
       assert.doesNotThrow(() => readFileSync(staticPage), `${prefix}${name} has a static page`);
+      // Step 2.5: no server-rendered copy in the app (its address there is a 301 to ecomsbd.com).
+      const page = new URL(`../app/(site)/${prefix}${name}/page.tsx`, import.meta.url);
+      assert.throws(() => readFileSync(page), `${prefix}${name} has no app page`);
     }
   }
 });

@@ -37,7 +37,7 @@ test('www answers every request with a 301 to the apex, same path and query', as
   }
 });
 
-test('ecomsbd-www holds only www.ecomsbd.com; the app Worker no longer lists www', () => {
+test('ecomsbd-www holds only www.ecomsbd.com; the app Worker only app.ecomsbd.com', () => {
   const www = jsonc('wrangler.www.jsonc');
   assert.equal(www.name, 'ecomsbd-www');
   assert.equal(www.main, 'www-worker/index.ts');
@@ -45,7 +45,8 @@ test('ecomsbd-www holds only www.ecomsbd.com; the app Worker no longer lists www
   assert.equal(www.assets, undefined);
   assert.equal(www.workers_dev, false);
   const app = jsonc('wrangler.jsonc');
-  assert.deepEqual(app.routes.map((r) => r.pattern), ['ecomsbd.com', 'app.ecomsbd.com']);
+  // Step 2.5: the apex is the static site's alone, so `wrangler deploy` of the app cannot take it back.
+  assert.deepEqual(app.routes.map((r) => r.pattern), ['app.ecomsbd.com']);
   const site = jsonc('wrangler.site.jsonc');
   assert.ok(!site.routes.some((r) => r.pattern === 'www.ecomsbd.com'));
 });
@@ -79,7 +80,7 @@ test('the app sends /u/{handle} to the static storefront with a 301, media kit e
   for (const rule of storefront) assert.equal(rule.permanent, undefined, 'statusCode, not permanent (308)');
   // The media kit stays on the app: the static shell sends `/@{handle}/media-kit` there.
   const onApp = redirects.filter((r) => !r.has || r.has.some((h) => h.type === 'host' && h.value === 'app.ecomsbd.com'));
-  assert.deepEqual(onApp.map((r) => r.source), ['/u/:handle', '/bn/u/:handle', '/signup']);
+  assert.equal(onApp.length, redirects.length, 'every rule is for the app host (or any host)');
   for (const path of ['/u/rimi/media-kit', '/bn/u/rimi/media-kit']) {
     assert.ok(!onApp.some((r) => matches(r.source, path)), path);
   }
@@ -97,4 +98,29 @@ test('the static storefront shell and the server render share one channel page',
   // The Videos tab reads the full list the way the server render does.
   assert.match(shells, /\/creators\/\$\{encodeURIComponent\(found\.handle\)\}\/videos/);
   assert.match(views, /\/creators\/\$\{encodeURIComponent\(store\.handle\)\}\/videos/);
+});
+
+test('step 2.5: the app answers the removed public pages with a 301 to the same path on ecomsbd.com', async () => {
+  const redirects = await nextConfig.redirects();
+  const site = redirects.filter((r) => r.destination.startsWith('https://ecomsbd.com') && !r.source.includes('/u/'));
+  const sources = site.map((r) => r.source);
+  for (const prefix of ['', '/bn']) {
+    for (const path of ['/sell', '/fees', '/how-it-works', '/explore', '/earn', '/deals', '/deals/:slug', '/shop/:slug', '/o/:slug']) {
+      const rule = site.find((r) => r.source === `${prefix}${path}`);
+      assert.ok(rule, `${prefix}${path}`);
+      assert.equal(rule.destination, `https://ecomsbd.com${prefix}${path}`);
+      assert.equal(rule.statusCode, 301);
+      assert.deepEqual(rule.has, [{ type: 'host', value: 'app.ecomsbd.com' }]);
+    }
+  }
+  assert.deepEqual(sources.filter((s) => s.startsWith('/ecomsbd')), ['/ecomsbd', '/ecomsbd/bn']);
+  // The order form's API route and the media kit stay on the app.
+  for (const path of ['/o/abc/order', '/bn/o/abc/order', '/u/rimi/media-kit', '/go/AB12CD', '/studio', '/']) {
+    assert.ok(!redirects.some((r) => matches(r.source, path)), path);
+  }
+  // No apex or www host rule is left, and the apex home is not rewritten any more.
+  const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(config, /'www\.ecomsbd\.com'|PUBLIC_HOST|WWW_HOST/);
+  const rewrites = await nextConfig.rewrites();
+  assert.deepEqual(rewrites.beforeFiles, []);
 });

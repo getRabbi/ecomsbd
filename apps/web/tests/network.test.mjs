@@ -101,18 +101,27 @@ test('the wizard math matches spec Appendix A', () => {
   assert.equal(creatorEarns(100_000, 1200), 12_000);
 });
 
-test('every public network route has an English and a Bangla page', () => {
+test('the public network pages live on the static site; the app keeps only the media kit', () => {
   const base = new URL('../app/(network)/', import.meta.url);
-  for (const route of ['deals', 'deals/[slug]', 'u/[handle]', 'shop/[slug]', 'earn']) {
+  // Step 2.5: no server-rendered public page in the app (each address is a 301 to ecomsbd.com).
+  for (const route of ['deals', 'deals/[slug]', 'u/[handle]', 'shop/[slug]', 'earn', 'o/[slug]']) {
     for (const prefix of ['', 'bn/']) {
-      const page = new URL(`${prefix}${route}/page.tsx`, base);
-      assert.ok(readFileSync(page, 'utf8').includes("from '"), `${prefix}${route}`);
+      assert.throws(() => readFileSync(new URL(`${prefix}${route}/page.tsx`, base)), `${prefix}${route}`);
     }
+  }
+  // The static shells and pages that replaced them.
+  for (const page of ['deals/page.site.tsx', 'earn/page.site.tsx', 'shell/deal/page.site.tsx', 'shell/store/page.site.tsx', 'shell/order/page.site.tsx']) {
+    for (const prefix of ['', 'bn/']) {
+      assert.ok(readFileSync(new URL(`${prefix}${page}`, base), 'utf8').includes("from '"), `${prefix}${page}`);
+    }
+  }
+  // The media kit stays server-rendered on the app (the storefront shell sends it there).
+  for (const prefix of ['', 'bn/']) {
+    assert.ok(readFileSync(new URL(`${prefix}u/[handle]/media-kit/page.tsx`, base), 'utf8').includes('MediaKitView'));
   }
   assert.ok(readdirSync(new URL('../app/(network)', import.meta.url)).includes('views.tsx'));
   const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
-  assert.match(config, /source: '\/@:handle'/);
-  assert.match(config, /public, s-maxage=60, stale-while-revalidate=300/);
+  assert.doesNotMatch(config, /source: '\/@:handle'/);
 });
 
 test('public network links never prefetch (WP-M7.1: each prefetch is a Worker request)', () => {
