@@ -35,8 +35,12 @@ creator_router = APIRouter(prefix="/social", tags=["social"])
 admin_router = APIRouter(prefix="/admin/social", tags=["admin"], include_in_schema=False)
 oauth_router = APIRouter(prefix="/social/oauth", tags=["social"], include_in_schema=False)
 
-Viewer = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW))]
-Manager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
+#: WP "Two personas": a creator builds this before approval (``building``).
+Viewer = Annotated[
+    Principal,
+    Depends(hire_access(Permission.HIRE_MANAGE, Permission.MARKET_VIEW, building=True)),
+]
+Manager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE, building=True))]
 
 _HOW_TO = {
     "en": "Paste the code into your channel description (or a video description) and save. "

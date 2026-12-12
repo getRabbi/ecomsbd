@@ -67,6 +67,23 @@ Viewer = Annotated[Principal, Depends(market_access(Permission.MARKET_VIEW))]
 Manager = Annotated[Principal, Depends(market_access(Permission.MARKET_MANAGE))]
 
 
+async def _creator_approved(
+    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+) -> None:
+    """WP "Two personas": a Studio support has not approved builds its profile
+    but does not take deals, apply or message (brief B2)."""
+    from app.network.service import creator_waiting
+
+    if await creator_waiting(db, principal.tenant_kind, principal.tenant_id):
+        raise ForbiddenError(
+            "Support has not approved this Studio yet", code=ErrorCode.MARKET_DISABLED
+        )
+
+
+#: On the routes where a creator acts towards a shop.
+CreatorApproved = Depends(_creator_approved)
+
+
 def _service(db: DbSession, settings: SettingsDep) -> ListingService:
     return ListingService(db, settings, ai=MarketAi(db, settings))
 
@@ -445,6 +462,14 @@ async def _profile_changed(db: DbSession, tenant_id: uuid.UUID) -> None:
     )
 
 
+async def _committed(db: DbSession, answer: dict[str, Any]) -> dict[str, Any]:
+    """Commit before answering. The Studio's onboarding reads the next step (and the
+    approval checklist) right after each write; the request session otherwise commits
+    after the response, so that read could still see the step before."""
+    await db.commit()
+    return answer
+
+
 @creator_router.get("/profile", summary="Your creator profile")
 async def get_profile(principal: Viewer, db: DbSession) -> dict[str, Any]:
     return await _profile_view(CreatorService(db), principal.require_tenant())
@@ -456,7 +481,7 @@ async def patch_profile(payload: ProfilePatch, principal: Manager, db: DbSession
     service = CreatorService(db)
     await service.update_profile(tenant_id, payload.model_dump(exclude_unset=True))
     await _profile_changed(db, tenant_id)
-    return await _profile_view(service, tenant_id)
+    return await _committed(db, await _profile_view(service, tenant_id))
 
 
 @creator_router.get("/onboarding", summary="The next onboarding step")
@@ -476,7 +501,7 @@ async def accept_terms(payload: JoinPayload, principal: Manager, db: DbSession) 
     service = CreatorService(db)
     await service.accept_terms(tenant_id, payload.version)
     await _profile_changed(db, tenant_id)
-    return await _profile_view(service, tenant_id)
+    return await _committed(db, await _profile_view(service, tenant_id))
 
 
 def _channel_view(row: CreatorChannel) -> dict[str, Any]:
@@ -516,7 +541,7 @@ async def add_channel(payload: ChannelPayload, principal: Manager, db: DbSession
         followers_declared=payload.followers_declared,
     )
     await _profile_changed(db, tenant_id)
-    return _channel_view(row)
+    return await _committed(db, _channel_view(row))
 
 
 @creator_router.patch("/channels/{channel_id}", summary="Change a channel's follower count")
@@ -534,13 +559,18 @@ async def delete_channel(channel_id: uuid.UUID, principal: Manager, db: DbSessio
     tenant_id = principal.require_tenant()
     await CreatorService(db).remove_channel(tenant_id, channel_id)
     await _profile_changed(db, tenant_id)
+    await db.commit()
 
 
 # --------------------------------------------------------- shared routes ---
 
 
 @shared_router.get("/categories", summary="Listing categories and creator niches")
-async def categories(principal: Viewer) -> dict[str, Any]:
+async def categories(
+    principal: Annotated[Principal, Depends(get_tenant_principal)],
+) -> dict[str, Any]:
+    # WP "Two personas": the taxonomy is no secret; Explore's niche filter and the
+    # Studio read it before the workspace is approved (no market flag needed).
     taxonomy = get_taxonomy()
     return {"version": taxonomy.version, "items": [c.as_dict() for c in taxonomy.listable()]}
 

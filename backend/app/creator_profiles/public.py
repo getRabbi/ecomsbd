@@ -240,3 +240,50 @@ def channel_card(row: MarketPublicCreator) -> dict[str, Any]:
 
 async def channel_view(db: AsyncSession, row: MarketPublicCreator) -> dict[str, Any] | None:
     return channel_card(row) if await hires_on(db, row.id) else None
+
+
+#: Channel numbers a creator may keep off public pages (WP "Two personas", B4).
+PUBLIC_STATS: tuple[str, ...] = ("followers", "median_views")
+
+
+async def hidden_stats(db: AsyncSession, profile_ids: list[uuid.UUID]) -> dict[uuid.UUID, set[str]]:
+    """Per creator profile, the numbers its creator chose to keep off public pages
+    (``Tenant.settings["public_stats"]``; everything is shown until they choose)."""
+    from app.tenants.models import Tenant
+
+    if not profile_ids:
+        return {}
+    with allow_cross_tenant("public stats: each creator's own choice"):
+        rows = (
+            await db.execute(
+                sa.select(CreatorProfile.id, Tenant.settings)
+                .join(Tenant, Tenant.id == CreatorProfile.tenant_id)
+                .where(CreatorProfile.id.in_(profile_ids))
+            )
+        ).all()
+    out: dict[uuid.UUID, set[str]] = {}
+    for profile_id, prefs in rows:
+        chosen = dict((prefs or {}).get("public_stats") or {})
+        out[profile_id] = {key for key in PUBLIC_STATS if chosen.get(key) is False}
+    return out
+
+
+def strip_stats(stats: list[dict[str, Any]], hidden: set[str]) -> list[dict[str, Any]]:
+    if not hidden:
+        return list(stats)
+    return [{k: v for k, v in s.items() if k not in hidden} for s in stats]
+
+
+async def public_channel_view(db: AsyncSession, row: MarketPublicCreator) -> dict[str, Any] | None:
+    """The channel card for anyone (no session): the rate card's packages and the
+    availability are for signed-in shops only, the "from" price stays; numbers the
+    creator hid are left out."""
+    card = await channel_view(db, row)
+    if card is None:
+        return None
+    hidden = (await hidden_stats(db, [row.id])).get(row.id, set())
+    card["stats"] = strip_stats(card["stats"], hidden)
+    card["rate_card"] = None
+    card["availability"] = None
+    card["signed_in_only"] = ["rate_card", "availability"]
+    return card

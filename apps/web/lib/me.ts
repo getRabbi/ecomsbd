@@ -11,7 +11,12 @@ export interface ShopSummary {
   kind?: WorkspaceKind;
   /** WP-S5: which navigation a shop shows (absent on an older API: the whole dashboard). */
   workspace_mode?: WorkspaceMode;
+  /** WP "Two personas": where the workspace is in support's network review. */
+  network_status?: NetworkStatus;
 }
+
+/** WP "Two personas": per-workspace network access (browse first, act once APPROVED). */
+export type NetworkStatus = 'NONE' | 'REQUESTED' | 'APPROVED' | 'DECLINED';
 
 /** WP-S5: NETWORK_SIMPLE shows the creator network alone; FULL the business dashboard. */
 export type WorkspaceMode = 'NETWORK_SIMPLE' | 'FULL';
@@ -69,6 +74,10 @@ export interface Me {
   /** WP-S4: the role picked at sign-up, and the workspace this user last chose. */
   signup_intent?: 'SELLER' | 'CREATOR' | null;
   last_tenant_id?: string | null;
+  /** WP "Two personas": the active workspace's network status. */
+  network_status?: NetworkStatus;
+  /** Browsing creators and brands is open (the global kill switch is not set). */
+  network_browse?: boolean;
 }
 
 /**

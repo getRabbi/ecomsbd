@@ -10,7 +10,9 @@ import '../../design/components/navigation.dart';
 ///   Home's money card).
 /// * `MARKET_SELLER_TAB=MORE`: the shop keeps its five; Creators is at the top
 ///   of More instead.
-/// * A creator workspace: Feed · Deals · Earnings · Inbox · Profile.
+/// * A creator workspace (WP "Two personas": the Creator Studio): Home ·
+///   Opportunities · My work · Earnings · Profile; Messages and Brands open from
+///   Home.
 /// * WP-S5, a shop in Network mode: Home · Orders · Creators · Money · More
 ///   (Creators only while the shop's market is on); More lists the network's
 ///   tools alone.
@@ -22,10 +24,10 @@ List<ShellTab> shellTabs({
 }) {
   if (kind == WorkspaceKind.creator) {
     return const <ShellTab>[
-      MarketDestination.feed,
-      MarketDestination.deals,
+      MarketDestination.home,
+      MarketDestination.opportunities,
+      MarketDestination.work,
       MarketDestination.earnings,
-      MarketDestination.inbox,
       MarketDestination.profile,
     ];
   }

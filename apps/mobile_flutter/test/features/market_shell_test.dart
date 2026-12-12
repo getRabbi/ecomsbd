@@ -34,7 +34,7 @@ import 'commerce_harness.dart';
 /// * `market_enabled` + `MARKET_SELLER_TAB=TAB`: Creators takes Money's slot
 ///   and Money is pinned at the top of More; `MORE` keeps Money and pins
 ///   Creators instead.
-/// * A creator workspace: Feed · Deals · Earnings · Inbox · Profile, and no
+/// * A creator workspace: Home · Opportunities · My work · Earnings · Profile, and no
 ///   shop actions in the top bar.
 /// * Every new screen fits 360×800 in English and Bangla.
 
@@ -264,11 +264,12 @@ void main() {
             marketAvailable: market,
             sellerTab: 'TAB',
           ),
+          // WP "Two personas": the Creator Studio's own five.
           <ShellTab>[
-            MarketDestination.feed,
-            MarketDestination.deals,
+            MarketDestination.home,
+            MarketDestination.opportunities,
+            MarketDestination.work,
             MarketDestination.earnings,
-            MarketDestination.inbox,
             MarketDestination.profile,
           ],
         );
@@ -295,7 +296,7 @@ void main() {
       expect(shellTabsFor(old), MainDestination.values);
       expect(
         shellTabsFor(_profile(kind: 'CREATOR')).first,
-        MarketDestination.feed,
+        MarketDestination.home,
       );
     });
   });
@@ -342,6 +343,9 @@ void main() {
         MarketDestination.earnings,
         MarketDestination.inbox,
         MarketDestination.profile,
+        MarketDestination.home,
+        MarketDestination.opportunities,
+        MarketDestination.work,
       ]) {
         testWidgets(
           'the Studio ${destination.name} tab fits (${locale.name})',
@@ -429,10 +433,10 @@ void main() {
         (tester) async {
           await _pumpShell(tester, _profile(kind: 'CREATOR'), locale: locale);
           for (final destination in <MarketDestination>[
-            MarketDestination.feed,
-            MarketDestination.deals,
+            MarketDestination.home,
+            MarketDestination.opportunities,
+            MarketDestination.work,
             MarketDestination.earnings,
-            MarketDestination.inbox,
             MarketDestination.profile,
           ]) {
             expect(
@@ -536,7 +540,7 @@ void main() {
       );
       expect(
         shellTabsFor(_profile(kind: 'CREATOR', mode: 'NETWORK_SIMPLE')).first,
-        MarketDestination.feed,
+        MarketDestination.home,
       );
       // Network / Business is offered only where it means something.
       expect(_profile().offersModeSwitch, isFalse);

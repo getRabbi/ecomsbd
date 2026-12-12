@@ -84,10 +84,16 @@ test('a creator workspace gets the Studio, whatever the flag', () => {
     const groups = navFor('CREATOR', market);
     assert.equal(groups, STUDIO_NAV);
     const all = hrefs(groups);
-    assert.deepEqual(
-      all.filter((href) => href.startsWith('/studio')),
-      STUDIO_SECTIONS.map((section) => (section ? `/studio/${section}` : '/studio')),
-    );
+    // WP "Two personas": the Creator Studio's own navigation.
+    assert.deepEqual(all.filter((href) => href.startsWith('/studio')), [
+      '/studio',
+      '/studio/opportunities',
+      '/studio/brands',
+      '/studio/work',
+      '/studio/inbox',
+      '/studio/earnings',
+      '/studio/profile',
+    ]);
     assert.ok(!all.includes('/orders') && !all.includes('/money') && !all.includes('/dashboard'));
   }
   assert.equal(homeHref('CREATOR'), '/studio');

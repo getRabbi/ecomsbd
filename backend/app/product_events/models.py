@@ -22,6 +22,7 @@ from app.db.types import GUID, JSONColumn, TZDateTime
 __all__ = [
     "CREATOR_FUNNEL_STEPS",
     "FUNNEL_STEPS",
+    "NETWORK_EVENTS",
     "ONCE_PER_SHOP",
     "SITE_FUNNEL_STEPS",
     "ProductEvent",
@@ -64,6 +65,15 @@ class ProductEventName(StrEnum):
     EARLY_ACCESS_REQUESTED = "early_access_requested"
     BUSINESS_DASHBOARD_ENABLED = "business_dashboard_enabled"
     FIRST_HIRE = "first_hire"
+    # WP "Two personas, one key" (brief B5), first-party only. ``props.kind`` is
+    # ``seller`` or ``creator``; ``profile_strength`` carries ``props.bucket``.
+    NETWORK_ACCESS_REQUESTED = "network_access_requested"
+    NETWORK_ACCESS_APPROVED = "network_access_approved"
+    EXPLORE_PROFILE_VIEWED = "explore_profile_viewed"
+    SHORTLIST_SAVED = "shortlist_saved"
+    INVITE_LINK_CREATED = "invite_link_created"
+    INVITED_CREATOR_SIGNED_UP = "invited_creator_signed_up"
+    PROFILE_STRENGTH = "profile_strength"
 
 
 #: The marketplace steps both kinds reach (seller and creator alike).
@@ -86,6 +96,17 @@ SITE_FUNNEL_STEPS: tuple[ProductEventName, ...] = (
     ProductEventName.FIRST_HIRE,
 )
 
+#: WP "Two personas": network events, counted on their own (not funnel steps).
+NETWORK_EVENTS: tuple[ProductEventName, ...] = (
+    ProductEventName.NETWORK_ACCESS_REQUESTED,
+    ProductEventName.NETWORK_ACCESS_APPROVED,
+    ProductEventName.EXPLORE_PROFILE_VIEWED,
+    ProductEventName.SHORTLIST_SAVED,
+    ProductEventName.INVITE_LINK_CREATED,
+    ProductEventName.INVITED_CREATOR_SIGNED_UP,
+    ProductEventName.PROFILE_STRENGTH,
+)
+
 #: Funnel order for ``GET /v1/admin/ops/funnel`` (shops): the V4 steps, then
 #: the marketplace (a first live listing, then the shared steps).
 FUNNEL_STEPS: tuple[ProductEventName, ...] = (
@@ -99,6 +120,7 @@ FUNNEL_STEPS: tuple[ProductEventName, ...] = (
             ProductEventName.CREATOR_ONBOARDED,
             *_MARKET_STEPS,
             *SITE_FUNNEL_STEPS,
+            *NETWORK_EVENTS,
         }
     ),
     ProductEventName.FIRST_LISTING,

@@ -151,11 +151,8 @@ async def test_approval_opens_the_studio_at_once(
     await _give_email(session["user_id"], address)
     request_id = await _request_id(session["user_id"])
 
-    assert await _signup_open(client, session) is False
-    closed = await client.post(
-        "/v1/creators", json={"display_name": "Pilot"}, headers=auth_header(session)
-    )
-    assert closed.status_code == 403
+    # WP "Two personas": sign-up is always open; the waitlist decides the starting status.
+    assert await _signup_open(client, session) is True
 
     row = next(r for r in await _queue(client, status="PENDING") if r["id"] == request_id)
     assert row["email"] == address
@@ -175,14 +172,15 @@ async def test_approval_opens_the_studio_at_once(
     assert [m.to_address for m in email.sent] == [address]
     assert "/sign-in" in email.sent[0].text_body
 
-    # No restart: the next request reads the approval.
-    assert await _signup_open(client, session) is True
+    # No restart: the next request reads the approval, and the Studio starts APPROVED.
     listed = (await client.get("/v1/early-access", headers=auth_header(session))).json()["items"]
     assert listed[0]["status"] == "APPROVED"
     created = await client.post(
         "/v1/creators", json={"display_name": "Pilot"}, headers=auth_header(session)
     )
     assert created.status_code == 201, created.text
+    me = (await client.get("/v1/me", headers=auth_header(session))).json()
+    assert me["network_status"] == "APPROVED"
 
     again = await client.post(
         f"/v1/admin/early-access/{request_id}/approve", json={}, headers=admin_header()
@@ -228,7 +226,13 @@ async def test_decline_keeps_signup_closed_and_seller_rows_are_not_decided(
     )
     assert declined.status_code == 200, declined.text
     assert declined.json()["status"] == "DECLINED"
-    assert await _signup_open(client, session) is False
+    # WP "Two personas": the Studio can still be made; it starts DECLINED (ask again).
+    made = await client.post(
+        "/v1/creators", json={"display_name": "Declined"}, headers=auth_header(session)
+    )
+    assert made.status_code == 201, made.text
+    me = (await client.get("/v1/me", headers=auth_header(session))).json()
+    assert me["network_status"] == "DECLINED"
 
     shop = await signed_in_shop(client, _phone())
     await client.post("/v1/early-access", json={"feature": "campaign"}, headers=auth_header(shop))

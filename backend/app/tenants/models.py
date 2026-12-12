@@ -30,6 +30,7 @@ __all__ = [
     "PLATFORM_TENANT_ID",
     "BusinessCategory",
     "InvitationStatus",
+    "NetworkStatus",
     "OnboardingStep",
     "Tenant",
     "TenantInvitation",
@@ -59,6 +60,22 @@ class WorkspaceMode(StrEnum):
     NETWORK_SIMPLE = "NETWORK_SIMPLE"
     #: The whole business dashboard. Every shop created before WP-S5 is FULL.
     FULL = "FULL"
+
+
+class NetworkStatus(StrEnum):
+    """WP "Two personas": may this workspace act in the creator network.
+
+    NONE (a shop that never asked) -> REQUESTED -> APPROVED or DECLINED, set by
+    support in the admin "Access requests" queue. Everyone may browse; only an
+    APPROVED workspace invites, hires, messages, bids or appears publicly.
+    APPROVED also writes the workspace's own ``market_enabled`` / ``hire_enabled``
+    / ``creator_explore_enabled`` flag rows (:mod:`app.network.service`).
+    """
+
+    NONE = "NONE"
+    REQUESTED = "REQUESTED"
+    APPROVED = "APPROVED"
+    DECLINED = "DECLINED"
 
 
 class TenantKind(StrEnum):
@@ -148,6 +165,25 @@ class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     is_test: Mapped[bool] = mapped_column(
         sa.Boolean, nullable=False, default=False, server_default=sa.false()
     )
+    #: WP "Two personas" (:class:`NetworkStatus`), with the request and support's decision.
+    network_status: Mapped[str] = mapped_column(
+        sa.String(16),
+        nullable=False,
+        default=NetworkStatus.NONE,
+        server_default=NetworkStatus.NONE.value,
+        index=True,
+    )
+    network_requested_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: The requester's optional note to support.
+    network_note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+    network_decided_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: The admin's label (``platform_admins.label`` or ``bootstrap:<n>``), or ``system:...``.
+    network_decided_by: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
+    #: Support's reason (required to decline; optional to approve).
+    network_reason: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+    #: A creator who signed up from a shop's invite link: that shop (fast track).
+    #: No foreign key: a deleted shop leaves a dangling id, which only sorts the queue.
+    network_invited_by: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
 
     #: Stored even though V1 defaults every tenant to Asia/Dhaka (section 69).
     timezone: Mapped[str] = mapped_column(sa.String(64), nullable=False, default="Asia/Dhaka")

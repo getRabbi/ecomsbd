@@ -1,0 +1,36 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+
+import { NetworkGate } from '@/components/network/Access';
+import { useShop } from '@/lib/shop';
+
+type Screen = 'deals' | 'campaigns' | 'hires' | 'messages';
+
+/**
+ * WP "Two personas": which capability a seller's creator screen needs. Explore
+ * and a creator's profile are browsing (open before approval); every other
+ * screen answers only with network access, so until then it shows an honest
+ * empty state with "Request network access" instead of an API error.
+ */
+function needs(pathname: string): { screen: Screen; hire: boolean } | null {
+  const path = pathname.replace(/\/+$/, '');
+  if (path.startsWith('/creators/explore') || path.startsWith('/creators/profile')) return null;
+  if (path.startsWith('/creators/campaigns')) return { screen: 'campaigns', hire: true };
+  if (path.startsWith('/creators/hires') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };
+  if (path.startsWith('/creators/inbox')) return { screen: 'messages', hire: false };
+  return { screen: 'deals', hire: false };
+}
+
+export default function CreatorsLayout({ children }: { children: ReactNode }) {
+  const pathname = usePathname() ?? '/creators';
+  const { me } = useShop();
+  const need = needs(pathname);
+  if (!need) return <>{children}</>;
+  return (
+    <NetworkGate available={need.hire ? me?.hire_available : me?.market_available} screen={need.screen}>
+      {children}
+    </NetworkGate>
+  );
+}

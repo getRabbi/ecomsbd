@@ -28,7 +28,8 @@ function DirectHire() {
   const query = useSearchParams();
   const handle = query.get('handle') ?? '';
   const profile = useApi<{ display_name?: string; channel: ChannelProfile | null }>(
-    handle ? `/public/creators/${encodeURIComponent(handle)}` : null,
+    // WP "Two personas": packages are for signed-in shops (the public page shows "from" only).
+    handle ? `/network/creators/${encodeURIComponent(handle)}` : null,
   );
   const packages = profile.data?.channel?.rate_card?.packages ?? [];
   const [picked, setPackageId] = useState(query.get('package') ?? '');

@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep
-from app.api.v1.market import _public_view, market_access
+from app.api.v1.market import CreatorApproved, _public_view, market_access
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError
 from app.creators.models import CreatorProfile
@@ -685,7 +685,12 @@ async def _discovery_action(
     )
 
 
-@creator_router.post("/listings/{listing_id}/take", status_code=201, summary="Take an OPEN deal")
+@creator_router.post(
+    "/listings/{listing_id}/take",
+    status_code=201,
+    summary="Take an OPEN deal",
+    dependencies=[CreatorApproved],
+)
 async def take(
     listing_id: uuid.UUID,
     principal: Manager,
@@ -704,7 +709,10 @@ class ApplyPayload(FeedPosition):
 
 
 @creator_router.post(
-    "/listings/{listing_id}/apply", status_code=201, summary="Apply to an APPROVAL deal"
+    "/listings/{listing_id}/apply",
+    status_code=201,
+    summary="Apply to an APPROVAL deal",
+    dependencies=[CreatorApproved],
 )
 async def apply(
     listing_id: uuid.UUID,
@@ -739,7 +747,9 @@ async def withdraw_application(
 
 
 @creator_router.post(
-    "/invites/{invite_id}/accept", summary="Accept an invite (starts the contract)"
+    "/invites/{invite_id}/accept",
+    summary="Accept an invite (starts the contract)",
+    dependencies=[CreatorApproved],
 )
 async def accept_invite(
     invite_id: uuid.UUID,
@@ -1101,7 +1111,9 @@ class OpenThreadPayload(BaseModel):
     creator_tenant_id: uuid.UUID | None = None
 
 
-@shared_router.post("/threads", summary="Open (or find) the chat about a deal")
+@shared_router.post(
+    "/threads", summary="Open (or find) the chat about a deal", dependencies=[CreatorApproved]
+)
 async def open_thread(
     payload: OpenThreadPayload,
     principal: Manager,
@@ -1166,7 +1178,12 @@ class MessagePayload(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 
 
-@shared_router.post("/threads/{thread_id}/messages", status_code=201, summary="Send a message")
+@shared_router.post(
+    "/threads/{thread_id}/messages",
+    status_code=201,
+    summary="Send a message",
+    dependencies=[CreatorApproved],
+)
 async def send_message(
     thread_id: uuid.UUID,
     payload: MessagePayload,
@@ -1225,7 +1242,12 @@ class OfferPayload(BaseModel):
     terms: dict[str, Any]
 
 
-@shared_router.post("/threads/{thread_id}/offers", status_code=201, summary="Make an offer")
+@shared_router.post(
+    "/threads/{thread_id}/offers",
+    status_code=201,
+    summary="Make an offer",
+    dependencies=[CreatorApproved],
+)
 async def make_offer(
     thread_id: uuid.UUID, payload: OfferPayload, principal: Manager, threads: Threads
 ) -> dict[str, Any]:

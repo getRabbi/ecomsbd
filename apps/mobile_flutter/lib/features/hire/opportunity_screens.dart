@@ -20,7 +20,6 @@ class OpportunitiesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final feed = ref.watch(opportunitiesProvider);
     return HirePage(
       title: context.tr('hire.w.opportunities'),
       description: context.tr('hire.w.opportunitiesHint'),
@@ -40,50 +39,52 @@ class OpportunitiesScreen extends ConsumerWidget {
             ),
           ),
         ),
-        ...feed.when(
-          data: (rows) => rows.isEmpty
-              ? <Widget>[
-                  GlassCard(
-                    child: EmptyState(
-                      icon: Icons.campaign_outlined,
-                      title: context.tr('hire.w.noOpportunities'),
-                      message: '',
-                    ),
-                  ),
-                ]
-              : <Widget>[
-                  for (final o in rows)
-                    HireSeen(
-                      key: ValueKey<String>('seen-${o['id']}'),
-                      surface: 'opportunities',
-                      id: o['id'] as String,
-                      child: GlassCard(
-                        child: InkWell(
-                          key: ValueKey<String>('opportunity-${o['id']}'),
-                          onTap: () => unawaited(
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => OpportunityScreen(
-                                  campaignId: o['id'] as String,
-                                ),
-                              ),
-                            ),
-                          ),
-                          child: _OpportunityCard(opportunity: o),
-                        ),
-                      ),
-                    ),
-                ],
-          loading: () => const <Widget>[
-            Center(child: CircularProgressIndicator()),
-          ],
-          error: (error, _) => <Widget>[
-            GlassCard(child: Text(errorText(error))),
-          ],
-        ),
+        ...opportunityFeed(context, ref),
       ],
     );
   }
+}
+
+/// The ranked briefs as list rows; the Opportunities screen and the Creator
+/// Studio's Opportunities tab (WP "Two personas") show the same list.
+List<Widget> opportunityFeed(BuildContext context, WidgetRef ref) {
+  final feed = ref.watch(opportunitiesProvider);
+  return feed.when(
+    data: (rows) => rows.isEmpty
+        ? <Widget>[
+            GlassCard(
+              child: EmptyState(
+                icon: Icons.campaign_outlined,
+                title: context.tr('hire.w.noOpportunities'),
+                message: '',
+              ),
+            ),
+          ]
+        : <Widget>[
+            for (final o in rows)
+              HireSeen(
+                key: ValueKey<String>('seen-${o['id']}'),
+                surface: 'opportunities',
+                id: o['id'] as String,
+                child: GlassCard(
+                  child: InkWell(
+                    key: ValueKey<String>('opportunity-${o['id']}'),
+                    onTap: () => unawaited(
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              OpportunityScreen(campaignId: o['id'] as String),
+                        ),
+                      ),
+                    ),
+                    child: _OpportunityCard(opportunity: o),
+                  ),
+                ),
+              ),
+          ],
+    loading: () => const <Widget>[Center(child: CircularProgressIndicator())],
+    error: (error, _) => <Widget>[GlassCard(child: Text(errorText(error)))],
+  );
 }
 
 class _OpportunityCard extends StatelessWidget {

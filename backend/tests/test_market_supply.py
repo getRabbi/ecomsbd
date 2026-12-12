@@ -314,13 +314,15 @@ def test_ai_settings_cap_free_launch(settings) -> None:
 # ------------------------------------------------------- creator workspace ---
 
 
-async def test_creator_signup_is_closed_until_the_flag(client: AsyncClient) -> None:
+async def test_creator_signup_without_the_flag_waits_for_support(client: AsyncClient) -> None:
+    # WP "Two personas": sign-up always makes a Studio; without open sign-up it waits.
     session = await sign_in(client, _phone())
     response = await client.post(
         "/v1/creators", json={"display_name": "Rima"}, headers=auth_header(session)
     )
-    assert response.status_code == 403
-    assert response.json()["code"] == "MARKET_DISABLED"
+    assert response.status_code == 201, response.text
+    me = (await client.get("/v1/me", headers=auth_header(session))).json()
+    assert me["network_status"] == "REQUESTED"
 
 
 async def test_listed_users_may_sign_up_while_the_flag_is_off(
@@ -333,22 +335,21 @@ async def test_listed_users_may_sign_up_while_the_flag_is_off(
     async def me(session: dict[str, Any]) -> dict[str, Any]:
         return (await client.get("/v1/me", headers=auth_header(session))).json()
 
-    assert (await me(listed))["market_creator_signup"] is False
     allowed = [uuid.UUID((await me(listed))["user_id"])]
     for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
         monkeypatch.setattr(target, "market_creator_signup_allowlist", allowed)
 
-    # "Become a creator" shows for the listed user only (both clients read this field).
-    assert (await me(listed))["market_creator_signup"] is True
-    assert (await me(other))["market_creator_signup"] is False
+    # WP "Two personas": both may sign up; the listed user starts APPROVED (read once).
+    assert (await me(other))["market_creator_signup"] is True
 
     body = {"display_name": "Pilot Creator"}
-    refused = await client.post("/v1/creators", json=body, headers=auth_header(other))
-    assert refused.status_code == 403
-    assert refused.json()["code"] == "MARKET_DISABLED"
+    waiting = await client.post("/v1/creators", json=body, headers=auth_header(other))
+    assert waiting.status_code == 201, waiting.text
+    assert (await me(other))["network_status"] == "REQUESTED"
     created = await client.post("/v1/creators", json=body, headers=auth_header(listed))
     assert created.status_code == 201, created.text
     assert [t["kind"] for t in (await me(listed))["tenants"]] == ["CREATOR"]
+    assert (await me(listed))["network_status"] == "APPROVED"
     # Being listed opens sign-up only: still one workspace, and no shop access.
     again = await client.post("/v1/creators", json=body, headers=auth_header(listed))
     assert again.json()["code"] == "MARKET_CREATOR_EXISTS"

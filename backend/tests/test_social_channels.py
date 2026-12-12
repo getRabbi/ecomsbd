@@ -188,6 +188,7 @@ async def test_flags_off_refuse(client: AsyncClient, hire_fakes: dict[str, FakeP
     off = await _add(client, creator, f"https://youtu.be/{VID}")
     assert off.status_code == 503 and off.json()["details"]["reason"] == "FLAG_OFF"
     await set_flags(["hire_enabled"], enabled=False)
+    # WP "Two personas": a creator connects channels before approval (``hire_enabled``).
     hire_off = await client.get("/v1/social/channels", headers=auth_header(creator))
-    assert hire_off.status_code == 403 and hire_off.json()["code"] == "HIRE_DISABLED"
+    assert hire_off.status_code == 200, hire_off.text
     await set_flags(HIRE_GLOBAL)

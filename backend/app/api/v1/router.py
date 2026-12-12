@@ -13,6 +13,7 @@ from fastapi import APIRouter
 
 from app.api.deps import CREATOR_ONLY, MARKET_KINDS, SELLER_ONLY
 from app.api.v1 import (
+    access_requests_admin,
     account,
     admin,
     analytics,
@@ -63,6 +64,7 @@ from app.api.v1 import (
     metrics_admin,
     money,
     network,
+    network_access,
     order_sources,
     orders,
     overlays,
@@ -167,6 +169,7 @@ api_router.include_router(billing.router, dependencies=SELLER_ONLY)
 # V4 WP7.4: shop referral code + 30-day credit after the first TrxID payment.
 api_router.include_router(referrals.router, dependencies=SELLER_ONLY)
 api_router.include_router(analytics.router, dependencies=SELLER_ONLY)
+api_router.include_router(analytics.notifications_router, dependencies=MARKET_KINDS)
 api_router.include_router(rto.router, dependencies=SELLER_ONLY)
 api_router.include_router(insights.router, dependencies=SELLER_ONLY)
 api_router.include_router(team.router)
@@ -213,6 +216,9 @@ api_router.include_router(admin.router)
 api_router.include_router(market_admin.router)
 # Pilot prep: the early-access queue and test workspaces (X-Admin-Token).
 api_router.include_router(early_access_admin.router)
+# WP "Two personas": network access for shops and creators, and support's queue.
+api_router.include_router(network_access.router, dependencies=MARKET_KINDS)
+api_router.include_router(access_requests_admin.router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)

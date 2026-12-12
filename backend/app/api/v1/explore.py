@@ -1,6 +1,11 @@
 """V6 seller Explore, shortlists and compare (spec §3.2, §6.4, WP-H1.4).
-Needs ``hire_enabled`` + ``market_enabled`` for the shop and the global
-``creator_explore_enabled``; the advanced filters are a plan entitlement."""
+
+WP "Two personas": browsing needs no approval. Any shop member whose role may
+view the network searches, compares and saves shortlists; the global
+``creator_explore_enabled`` row, when off, is the kill switch
+(:func:`app.network.service.browse_open`). Inviting and hiring stay behind the
+shop's approval (its ``market_enabled`` / ``hire_enabled`` rows). Test creators
+are shown to test shops only. The advanced filters are a plan entitlement."""
 
 from __future__ import annotations
 
@@ -13,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
 from app.api.v1.hire_access import hire_access
+from app.api.v1.network_access import seller_browse, viewer_is_test
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
@@ -34,6 +40,8 @@ from app.discovery.models import DiscoveryEntityStats
 from app.entitlements.catalog import Entitlement
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
+from app.product_events.models import ProductEventName
+from app.product_events.service import ProductEventService
 from app.tenants.roles import Permission
 
 router = APIRouter(tags=["creator-explore"])
@@ -44,15 +52,12 @@ EXPLORE_PER_MINUTE = 60
 MAX_ITEMS = 200
 
 
-async def _explore_on(
-    principal: Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))], db: DbSession
-) -> Principal:
-    if not await FeatureFlagService(db).is_enabled(FlagKey.CREATOR_EXPLORE_ENABLED):
-        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
-    return principal
+Seller = Annotated[Principal, Depends(seller_browse)]
 
 
-Seller = Annotated[Principal, Depends(_explore_on)]
+async def _hide_test(db: DbSession, principal: Principal) -> bool:
+    """A real shop never sees a test workspace's creators."""
+    return not await viewer_is_test(db, principal.tenant_id)
 
 
 class ExploreQuery(BaseModel):
@@ -118,7 +123,9 @@ async def explore(
     )
     if filters.advanced() and not advanced:
         await entitlements.require(tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS)
-    rows = await engine.explore(db, tenant_id, filters, query.sort)
+    rows = await engine.explore(
+        db, tenant_id, filters, query.sort, exclude_test=await _hide_test(db, principal)
+    )
     page = rows[query.offset : query.offset + query.limit]
     end = query.offset + len(page)
     return served() | {
@@ -194,7 +201,7 @@ async def compare(
     return {
         "items": [
             {**await _card(r, settings), "packages": r.packages, "about": r.about}
-            for r in await engine.compare(db, handles)
+            for r in await engine.compare(db, handles, exclude_test=await _hide_test(db, principal))
         ]
     }
 
@@ -203,7 +210,8 @@ async def compare(
 async def similar(
     handle: str, principal: Seller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
-    return {"items": [await _card(r, settings) for r in await engine.similar(db, handle)]}
+    rows = await engine.similar(db, handle, exclude_test=await _hide_test(db, principal))
+    return {"items": [await _card(r, settings) for r in rows]}
 
 
 # ----------------------------------------------------------- shortlists ---
@@ -211,6 +219,9 @@ async def similar(
 
 class ListBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    #: Save a first creator with the new list in one request: a second request for
+    #: the item could reach the API before the list's commit lands.
+    handle: str | None = Field(default=None, min_length=3, max_length=40)
 
 
 class ItemBody(BaseModel):
@@ -278,6 +289,8 @@ async def create_shortlist(
     row = SellerShortlist(name=body.name.strip())
     db.add(row)
     await db.flush()
+    if body.handle:
+        await _save(db, principal, row, body.handle, None)
     return await _view(db, settings, row)
 
 
@@ -297,9 +310,16 @@ async def add_item(
     list_id: uuid.UUID, body: ItemBody, principal: Seller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     row = await _list(db, list_id)
+    await _save(db, principal, row, body.handle, body.note)
+    return await _view(db, settings, row)
+
+
+async def _save(
+    db: DbSession, principal: Principal, row: SellerShortlist, handle: str, note: str | None
+) -> None:
     public = await db.scalar(
         sa.select(MarketPublicCreator.id).where(
-            MarketPublicCreator.handle == normalize_handle(body.handle)
+            MarketPublicCreator.handle == normalize_handle(handle)
         )
     )
     if public is None:
@@ -328,9 +348,14 @@ async def add_item(
             )
         item = SellerShortlistItem(shortlist_id=row.id, creator_tenant_id=creator)
         db.add(item)
-    item.note = body.note
+        await ProductEventService(db).record(
+            ProductEventName.SHORTLIST_SAVED,
+            tenant_id=principal.require_tenant(),
+            user_id=principal.user_id,
+            dedupe_key=f"{row.id.hex[:16]}:{creator.hex}",
+        )
+    item.note = note
     await db.flush()
-    return await _view(db, settings, row)
 
 
 @router.delete("/shortlists/{list_id}/items/{item_id}", status_code=204, summary="Remove a creator")

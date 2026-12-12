@@ -62,23 +62,12 @@ test('the role survives the email round trip and is stored on the user', async (
   assert.match(routes, /'reset-password',\s*\/\/ WP-S4[^\n]*\n\s*'signup',/);
 });
 
-test('a creator without a workspace gets the Studio start or the waitlist, not the shop form', async () => {
+test('a creator without a workspace gets the Studio start, not the shop form (WP "Two personas": no waitlist screen)', async () => {
   const gate = await read('../components/ShopSetup.tsx');
   assert.match(gate, /if \(me\.signup_intent === 'CREATOR'\) \{\s*return <CreatorStart \/>;/);
-  assert.match(gate, /api\.post\('\/early-access', \{ feature: 'creator', channel_links: channelLinks \}\)/);
-  assert.match(gate, /api\.post<\{ tenant_id: string \}>\('\/creators'/);
-});
-
-test('the waitlist takes channel links and shows support decision', async () => {
-  const gate = await read('../components/ShopSetup.tsx');
-  // At most five links, one per line or space; empty lines dropped.
-  assert.match(gate, /\.filter\(Boolean\)\s*\.slice\(0, 5\)/);
-  assert.match(gate, /data-testid="creator-waitlist-links"/);
-  // The request list is read even when sign-up is open, so an approval shows.
-  assert.match(gate, /useApi<[^>]*>\('\/early-access'\)/);
-  assert.match(gate, /request\?\.status === 'APPROVED'/);
-  assert.match(gate, /open && approved \? \(/);
-  assert.match(gate, /data-testid=\{declined \? 'creator-declined' : 'creator-waitlisted'\}/);
+  assert.match(gate, /api\.post<\{ tenant_id: string \}>\('\/creators', \{ display_name: name, referrer_handle: ref, invite \}\)/);
+  assert.doesNotMatch(gate, /feature: 'creator', channel_links/);
+  assert.doesNotMatch(gate, /creator-waitlist/);
 });
 
 const shop = (id, kind = 'SELLER', extra = {}) => ({ id, name: id, role: 'OWNER', onboarding_complete: true, kind, ...extra });

@@ -31,7 +31,13 @@ export default function CreatorRequestsPage() {
   const claims = useApi<{ items: ClaimView[] }>('/market/attribution-claims', { state: 'PENDING' });
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [invite, setInvite] = useState({ listing_id: '', handle: '', rate: '', note: '' });
+  // WP "Two personas": "Invite to deal" on a creator's profile lands here with `?invite=<handle>`.
+  const [invite, setInvite] = useState(() => ({
+    listing_id: '',
+    handle: typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('invite') ?? '').slice(0, 30),
+    rate: '',
+    note: '',
+  }));
 
   async function act(path: string, body?: unknown, message?: string) {
     setError(null);

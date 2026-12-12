@@ -221,6 +221,7 @@ async def select_tenant(
     payload: SelectTenantPayload,
     principal: CurrentPrincipal,
     auth: AuthServiceDep,
+    db: DbSession,
 ) -> SessionResponse:
     """Bind the session to a shop using server-verified membership.
 
@@ -230,7 +231,10 @@ async def select_tenant(
     result = await auth.bind_session_tenant(
         session_id=principal.session_id, tenant_id=payload.tenant_id
     )
-    return _to_session_response(result)
+    response = _to_session_response(result)
+    # Commit before answering: the app's next calls run on the new workspace.
+    await db.commit()
+    return response
 
 
 # --------------------------------------------------------------------------- #

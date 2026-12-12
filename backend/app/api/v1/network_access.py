@@ -1,0 +1,440 @@
+"""WP "Two personas, one key": network access, browsing and the invite link.
+
+``GET /network/access`` and ``POST /network/access/request``
+    The workspace's status (NONE, REQUESTED, APPROVED, DECLINED), the creator's
+    approval checklist and profile strength; asking support for access (one
+    optional note). Needs ``settings.manage`` (a shop) or ``market.manage``.
+``POST /network/invite-link``
+    A shop's personal link for creators it already works with: a creator who signs
+    up through it is tagged as invited by this shop (fast track in the queue).
+``GET /network/creators/{handle}`` and ``GET /network/founding``
+    The in-app creator profile for a signed-in shop (rate card details and
+    availability are for signed-in shops only), and the "Founding creators" rail
+    with the approved count that decides the invite panel.
+``GET /network/brands``, ``GET /network/brands/{shop_id}``, ``POST``/``DELETE``
+``/network/brands/{shop_id}/follow``
+    A creator browses approved shops: cards and a shop profile (active deals and
+    campaigns, delivered-rate band from k = 5, pays-on-time badge, rating).
+``PUT /network/public-stats``
+    A creator chooses which channel numbers the public pages show.
+
+Browsing needs no approval; the global ``creator_explore_enabled`` row, when off,
+closes it (:func:`app.network.service.browse_open`). Nothing here invites, hires
+or messages: those routes keep their own checks (the approval's flag rows).
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated, Any
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
+from app.common.cache import RateLimiter
+from app.core.clock import business_date
+from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, RateLimitedError
+from app.creators.handles import normalize_handle
+from app.db.tenancy import allow_cross_tenant
+from app.market.images import image_urls
+from app.market.models import MarketPublicCreator
+from app.network.service import (
+    INVITE_PANEL_BELOW,
+    browse_open,
+    invite_token,
+    network_view,
+    request_access,
+)
+from app.product_events.models import ProductEventName
+from app.product_events.service import ProductEventService
+from app.tenants.models import NetworkStatus, Tenant, TenantKind
+from app.tenants.roles import Permission
+
+__all__ = ["creator_browse", "router", "seller_browse", "viewer_is_test"]
+
+router = APIRouter(prefix="/network", tags=["network-access"])
+
+#: Requests for access per workspace per hour.
+REQUESTS_PER_HOUR = 10
+#: In-app creator profiles a shop opens per minute (Explore's own limit is 60).
+PROFILES_PER_MINUTE = 60
+#: Shop cards one Brands page returns.
+BRANDS_LIMIT = 60
+
+
+async def viewer_is_test(db: DbSession, tenant_id: uuid.UUID | None) -> bool:
+    if tenant_id is None:
+        return False
+    return bool(await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == tenant_id)))
+
+
+def _can_view(principal: Principal) -> bool:
+    return principal.can(Permission.MARKET_VIEW) or principal.can(Permission.HIRE_MANAGE)
+
+
+async def seller_browse(
+    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+) -> Principal:
+    """A shop member who may view the network; no approval needed."""
+    if principal.tenant_kind not in (None, str(TenantKind.SELLER)):
+        raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
+    if not _can_view(principal):
+        raise ForbiddenError("Your role does not allow market.view")
+    if not await browse_open(db):
+        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
+    return principal
+
+
+async def creator_browse(
+    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+) -> Principal:
+    if principal.tenant_kind != str(TenantKind.CREATOR):
+        raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
+    if not principal.can(Permission.MARKET_VIEW):
+        raise ForbiddenError("Your role does not allow market.view")
+    if not await browse_open(db):
+        raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
+    return principal
+
+
+SellerBrowse = Annotated[Principal, Depends(seller_browse)]
+CreatorBrowse = Annotated[Principal, Depends(creator_browse)]
+Member = Annotated[Principal, Depends(get_tenant_principal)]
+
+
+async def _tenant(db: DbSession, principal: Principal) -> Tenant:
+    tenant = await db.get(Tenant, principal.require_tenant())
+    if tenant is None:
+        raise NotFoundError("Workspace not found")
+    return tenant
+
+
+# --------------------------------------------------------------- status ---
+
+
+@router.get("/access", summary="This workspace's network access")
+async def access(principal: Member, db: DbSession) -> dict[str, Any]:
+    tenant = await _tenant(db, principal)
+    view = await network_view(db, tenant)
+    strength = view.get("strength")
+    if strength:
+        # One event per bucket a creator reaches (B5 ``profile_strength{bucket}``).
+        await ProductEventService(db).record(
+            ProductEventName.PROFILE_STRENGTH,
+            tenant_id=tenant.id,
+            user_id=principal.user_id,
+            props={"bucket": strength["bucket"]},
+            dedupe_key=f"bucket:{strength['bucket']}",
+        )
+    return view
+
+
+class RequestBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/access/request", summary="Ask support for network access")
+async def ask(
+    body: RequestBody, principal: Member, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    if not (principal.can(Permission.SETTINGS_MANAGE) or principal.can(Permission.MARKET_MANAGE)):
+        raise ForbiddenError("Only the owner or a manager can ask for access")
+    limit = await RateLimiter().hit(
+        "network_access", str(principal.tenant_id), limit=REQUESTS_PER_HOUR, window_seconds=3600
+    )
+    if not limit.allowed:
+        raise RateLimitedError(retry_after_seconds=limit.retry_after_seconds)
+    tenant = await _tenant(db, principal)
+    await request_access(
+        db,
+        tenant,
+        user_id=principal.user_id,
+        note=body.note,
+        platform_tenant_id=settings.market_platform_tenant_id,
+    )
+    return await network_view(db, tenant)
+
+
+@router.post("/invite-link", summary="My shop's link for creators I work with")
+async def invite_link(
+    principal: SellerBrowse, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    shop = principal.require_tenant()
+    token = invite_token(settings, shop)
+    base = (settings.public_web_url or "https://app.ecomsbd.com").rstrip("/")
+    await ProductEventService(db).record(
+        ProductEventName.INVITE_LINK_CREATED,
+        tenant_id=shop,
+        user_id=principal.user_id,
+        dedupe_key=f"day:{business_date().isoformat()}",
+    )
+    return {"token": token, "url": f"{base}/studio?invite={token}"}
+
+
+# ------------------------------------------------------------- creators ---
+
+
+async def _card(row: MarketPublicCreator, settings: SettingsDep) -> dict[str, Any]:
+    return {
+        "handle": row.handle,
+        "display_name": row.display_name,
+        "avatar_urls": await image_urls(settings, [row.avatar_key] if row.avatar_key else []),
+        "niches": list(row.niches or []),
+        "level": row.level,
+        "rating": row.rating,
+        "delivered_band": row.delivered_band,
+        "stats": list(row.channel_stats or []),
+        "rate_from_paisa": row.rate_from_paisa,
+        "availability": row.availability,
+        "badges": list(row.badges or []),
+    }
+
+
+async def _public_rows(
+    db: DbSession, principal: Principal
+) -> sa.Select[tuple[MarketPublicCreator]]:
+    stmt = sa.select(MarketPublicCreator)
+    if not await viewer_is_test(db, principal.tenant_id):
+        from app.creators.models import CreatorProfile
+        from app.tenants.models import test_tenant_ids
+
+        with allow_cross_tenant("network: test creators are left out for a real shop"):
+            test_ids = list(
+                (
+                    await db.scalars(
+                        sa.select(CreatorProfile.id).where(
+                            CreatorProfile.tenant_id.in_(test_tenant_ids())
+                        )
+                    )
+                ).all()
+            )
+        if test_ids:
+            stmt = stmt.where(MarketPublicCreator.id.not_in(test_ids))
+    return stmt
+
+
+@router.get("/creators/{handle}", summary="A creator's full profile (signed-in shops)")
+async def creator_profile(
+    handle: str, principal: SellerBrowse, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    from app.api.v1 import market_public
+    from app.creator_profiles.public import channel_card, hires_on
+
+    limited = await RateLimiter().hit(
+        "network_profile", str(principal.tenant_id), limit=PROFILES_PER_MINUTE, window_seconds=60
+    )
+    if not limited.allowed:
+        raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
+    stmt = await _public_rows(db, principal)
+    row = await db.scalar(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
+    if row is None:
+        raise NotFoundError("Creator not found")
+    answer = await market_public.creator_answer(row, db, settings)
+    # Signed-in shops see the rate card's packages and the availability.
+    answer["channel"] = channel_card(row) if await hires_on(db, row.id) else None
+    answer["videos"] = list(row.videos or [])
+    await ProductEventService(db).record(
+        ProductEventName.EXPLORE_PROFILE_VIEWED,
+        tenant_id=principal.require_tenant(),
+        user_id=principal.user_id,
+        props={"handle": row.handle},
+        dedupe_key=f"{row.handle}:{business_date().isoformat()}"[:64],
+    )
+    return answer
+
+
+@router.get("/founding", summary="Founding creators and the approved count")
+async def founding(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    stmt = await _public_rows(db, principal)
+    rows = (await db.scalars(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
+    shown = [r for r in rows if r.availability]
+    return {
+        "approved_creators": len(shown),
+        "invite_panel": len(shown) < INVITE_PANEL_BELOW,
+        "items": [await _card(r, settings) for r in shown[:8]],
+    }
+
+
+# --------------------------------------------------------------- brands ---
+
+
+async def _brand_rows(db: DbSession, principal: Principal, shop_id: uuid.UUID | None) -> list[Any]:
+    stmt = sa.select(Tenant).where(
+        Tenant.kind == str(TenantKind.SELLER),
+        Tenant.network_status == str(NetworkStatus.APPROVED),
+        Tenant.deleted_at.is_(None),
+    )
+    if not await viewer_is_test(db, principal.tenant_id):
+        stmt = stmt.where(Tenant.is_test.is_(False))
+    if shop_id is not None:
+        stmt = stmt.where(Tenant.id == shop_id)
+    return list((await db.scalars(stmt.order_by(Tenant.created_at).limit(BRANDS_LIMIT))).all())
+
+
+async def _brand_card(db: DbSession, tenant: Tenant, mine: set[uuid.UUID]) -> dict[str, Any]:
+    from app.discovery.models import DiscoveryEntityStats
+    from app.hire_campaigns.models import ACTIVE_STATES, HireCampaign, Visibility
+    from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
+    from app.reviews.trust import PUBLIC_MIN_REVIEWS
+
+    with allow_cross_tenant("brands: a shop's public face for creators"):
+        public_name = await db.scalar(
+            sa.select(SellerMarketSettings.public_name).where(
+                SellerMarketSettings.tenant_id == tenant.id
+            )
+        )
+        deals = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(MarketListing)
+            .where(
+                MarketListing.tenant_id == tenant.id, MarketListing.status == ListingStatus.ACTIVE
+            )
+        )
+        campaigns = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(HireCampaign)
+            .where(
+                HireCampaign.tenant_id == tenant.id,
+                HireCampaign.state.in_([str(s) for s in ACTIVE_STATES]),
+                HireCampaign.visibility == str(Visibility.PUBLIC),
+            )
+        )
+    trust = dict(
+        await db.scalar(
+            sa.select(DiscoveryEntityStats.params).where(
+                DiscoveryEntityStats.entity_type == "SELLER",
+                DiscoveryEntityStats.entity_id == str(tenant.id),
+            )
+        )
+        or {}
+    )
+    reviews = int(trust.get("reviews") or 0)
+    return {
+        "id": tenant.id,
+        "name": public_name or tenant.name,
+        "category": tenant.business_category,
+        "initial": (public_name or tenant.name or "?")[:1].upper(),
+        "active_deals": int(deals or 0),
+        "active_campaigns": int(campaigns or 0),
+        # The band is written only from k = 5 parcels (WP-M6.1); null below that.
+        "delivered_band": trust.get("delivered_rate_band"),
+        "pays_on_time": "PAYS_ON_TIME" in (trust.get("badges") or []),
+        "rating": str(trust.get("rating"))
+        if reviews >= PUBLIC_MIN_REVIEWS and trust.get("rating")
+        else None,
+        "following": tenant.id in mine,
+    }
+
+
+async def _following(db: DbSession, principal: Principal) -> set[uuid.UUID]:
+    from app.creators.models import MarketFollow
+
+    return set(
+        (
+            await db.scalars(
+                sa.select(MarketFollow.followee_tenant_id).where(
+                    MarketFollow.tenant_id == principal.require_tenant()
+                )
+            )
+        ).all()
+    )
+
+
+@router.get("/brands", summary="Shops in the network (creators)")
+async def brands(principal: CreatorBrowse, db: DbSession) -> dict[str, Any]:
+    mine = await _following(db, principal)
+    rows = await _brand_rows(db, principal, None)
+    return {"items": [await _brand_card(db, t, mine) for t in rows]}
+
+
+@router.get("/brands/{shop_id}", summary="A shop's profile (creators)")
+async def brand(
+    shop_id: uuid.UUID, principal: CreatorBrowse, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    from app.hire_campaigns.models import HireCampaign, HireCampaignState, Visibility
+    from app.market.models import ListingStatus, MarketListing
+
+    rows = await _brand_rows(db, principal, shop_id)
+    if not rows:
+        raise NotFoundError("Shop not found")
+    card = await _brand_card(db, rows[0], await _following(db, principal))
+    with allow_cross_tenant("brands: a shop's open deals and campaigns"):
+        deals = (
+            await db.scalars(
+                sa.select(MarketListing)
+                .where(
+                    MarketListing.tenant_id == shop_id, MarketListing.status == ListingStatus.ACTIVE
+                )
+                .order_by(MarketListing.created_at.desc())
+                .limit(12)
+            )
+        ).all()
+        campaigns = (
+            await db.scalars(
+                sa.select(HireCampaign)
+                .where(
+                    HireCampaign.tenant_id == shop_id,
+                    HireCampaign.state == str(HireCampaignState.OPEN),
+                    HireCampaign.visibility == str(Visibility.PUBLIC),
+                )
+                .order_by(HireCampaign.created_at.desc())
+                .limit(12)
+            )
+        ).all()
+    card["deals"] = [
+        {"id": d.id, "slug": d.slug, "title_en": d.title_en, "title_bn": d.title_bn} for d in deals
+    ]
+    card["campaigns"] = [{"id": c.id, "title": c.title, "category": c.category} for c in campaigns]
+    return card
+
+
+@router.post("/brands/{shop_id}/follow", status_code=204, summary="Follow a shop")
+async def follow(shop_id: uuid.UUID, principal: CreatorBrowse, db: DbSession) -> Response:
+    from app.creators.models import MarketFollow
+
+    if not await _brand_rows(db, principal, shop_id):
+        raise NotFoundError("Shop not found")
+    if shop_id not in await _following(db, principal):
+        db.add(MarketFollow(tenant_id=principal.require_tenant(), followee_tenant_id=shop_id))
+        await db.flush()
+    return Response(status_code=204)
+
+
+@router.delete("/brands/{shop_id}/follow", status_code=204, summary="Stop following a shop")
+async def unfollow(shop_id: uuid.UUID, principal: CreatorBrowse, db: DbSession) -> Response:
+    from app.creators.models import MarketFollow
+
+    await db.execute(
+        sa.delete(MarketFollow).where(
+            MarketFollow.tenant_id == principal.require_tenant(),
+            MarketFollow.followee_tenant_id == shop_id,
+        )
+    )
+    await db.flush()
+    return Response(status_code=204)
+
+
+# --------------------------------------------------------- public stats ---
+
+
+class PublicStats(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    followers: bool = True
+    median_views: bool = True
+
+
+@router.put("/public-stats", summary="Which channel numbers public pages show")
+async def public_stats(body: PublicStats, principal: Member, db: DbSession) -> dict[str, Any]:
+    if principal.tenant_kind != str(TenantKind.CREATOR) or not principal.can(
+        Permission.MARKET_MANAGE
+    ):
+        raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
+    tenant = await _tenant(db, principal)
+    tenant.settings = {**(tenant.settings or {}), "public_stats": body.model_dump()}
+    await db.flush()
+    return {"public_stats": body.model_dump()}

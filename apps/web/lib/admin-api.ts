@@ -28,6 +28,37 @@ export type Decision = EarlyAccessRow & {
   notice: { email: string; in_app: boolean };
 };
 
+/** WP "Two personas": one queue for shops and creators (`GET /v1/admin/access-requests`). */
+export type AccessRow = {
+  source: 'workspace' | 'waitlist';
+  tenant_id: string | null;
+  request_id?: string;
+  kind: 'SELLER' | 'CREATOR';
+  name: string | null;
+  status: 'REQUESTED' | 'APPROVED' | 'DECLINED' | 'NONE';
+  requested_at: string | null;
+  note: string | null;
+  decided_at?: string | null;
+  decided_by?: string | null;
+  reason?: string | null;
+  channel_links?: string[];
+  invited_by: { tenant_id: string; name: string } | null;
+  owner: { name: string | null; email: string | null };
+  checklist: { profile_complete: boolean; channel_connected: boolean; rate_card: boolean } | null;
+  complete: boolean;
+  channels: number;
+  is_test: boolean;
+};
+
+export type AccessDecision = {
+  tenant_id: string;
+  name: string;
+  status: AccessRow['status'];
+  reason: string | null;
+  changed: boolean;
+  notice: { email: string; in_app: boolean };
+};
+
 export class AdminApiError extends Error {
   readonly status: number;
 
