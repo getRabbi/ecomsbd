@@ -99,8 +99,19 @@ async def creator_browse(
     return principal
 
 
+async def network_viewer(
+    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+) -> Principal:
+    """Either persona, while browsing is open: reading a list needs no approval, so
+    reporting what it showed (``POST /hire/events``) needs none either."""
+    if principal.tenant_kind == str(TenantKind.CREATOR):
+        return await creator_browse(principal, db)
+    return await seller_browse(principal, db)
+
+
 SellerBrowse = Annotated[Principal, Depends(seller_browse)]
 CreatorBrowse = Annotated[Principal, Depends(creator_browse)]
+NetworkViewer = Annotated[Principal, Depends(network_viewer)]
 Member = Annotated[Principal, Depends(get_tenant_principal)]
 
 

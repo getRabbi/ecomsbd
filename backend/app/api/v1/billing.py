@@ -91,11 +91,15 @@ from app.billing.providers.registry import PROVIDER_FLAGS
 from app.billing.service import PurchaseOutcome
 from app.core.clock import utc_now
 from app.core.errors import ValidationError
-from app.entitlements.catalog import PlanCode, plan_catalog
+from app.entitlements.catalog import CREATOR_ENTITLEMENTS, PlanCode, plan_catalog
 from app.entitlements.models import Subscription
+from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
 router = APIRouter(prefix="/billing", tags=["billing"])
+#: Routes both personas read (mounted for sellers and creators): a Creator Studio's
+#: shell reads its entitlements like a shop's does.
+entitlements_router = APIRouter(prefix="/billing", tags=["billing"])
 
 BillingManager = Annotated[object, Depends(require_permission(Permission.BILLING_MANAGE))]
 
@@ -105,10 +109,10 @@ BillingManager = Annotated[object, Depends(require_permission(Permission.BILLING
 # --------------------------------------------------------------------------- #
 
 
-@router.get(
+@entitlements_router.get(
     "/entitlements",
     response_model=EntitlementsResponse,
-    summary="The active shop's plan and entitlements",
+    summary="The active workspace's plan and entitlements",
 )
 async def get_entitlements(
     principal: TenantPrincipal,
@@ -119,8 +123,16 @@ async def get_entitlements(
     The client uses this to shape its UI. It is never the basis of an
     authorisation decision: every paid operation re-checks server-side
     (master spec section 27.3).
+
+    A Creator Studio gets the same answer with only the entitlements a creator
+    spends (team seats, AI helpers): the shop's order, courier and listing limits
+    mean nothing in a Studio.
     """
     snapshot = await entitlements.snapshot(principal.require_tenant())
+    values = snapshot.entitlements
+    if principal.tenant_kind == str(TenantKind.CREATOR):
+        allowed = {str(key) for key in CREATOR_ENTITLEMENTS}
+        values = {key: value for key, value in values.items() if key in allowed}
     return EntitlementsResponse(
         free_launch_mode=snapshot.free_launch_mode,
         billing_enabled=snapshot.billing_enabled,
@@ -129,7 +141,7 @@ async def get_entitlements(
         status=snapshot.status,
         source=snapshot.source,
         valid_until=snapshot.valid_until,
-        entitlements=snapshot.entitlements,
+        entitlements=values,
     )
 
 
@@ -732,4 +744,4 @@ def _purchase_response(outcome: PurchaseOutcome, *, in_grace: bool) -> PurchaseR
     )
 
 
-__all__ = ["router"]
+__all__ = ["entitlements_router", "router"]

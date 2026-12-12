@@ -231,7 +231,11 @@ async def test_the_kill_switch_and_the_limit(
     assert (await _send(client, creator, [])).status_code == 200
     assert (await _send(client, creator, [])).status_code == 200
     assert (await _send(client, creator, [])).status_code == 429
+    # Events follow their lists (WP "Two personas" follow-up): the browsing kill switch
+    # closes them, hire access does not.
     await set_flags([str(FlagKey.HIRE_ENABLED)], enabled=False)
+    assert (await _send(client, creator, [])).status_code == 429  # let in, then limited
+    await set_flags([str(FlagKey.CREATOR_EXPLORE_ENABLED)], enabled=False)
     off = await _send(client, creator, [])
     assert off.status_code == 403 and off.json()["code"] == "HIRE_DISABLED"
 
