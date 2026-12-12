@@ -117,6 +117,7 @@ async def create_shop(
     principal: CurrentPrincipal,
     tenants: TenantServiceDep,
     auth: AuthServiceDep,
+    db: DbSession,
 ) -> SessionResponse:
     """Create the seller's shop.
 
@@ -133,7 +134,11 @@ async def create_shop(
         pickup_area=payload.pickup_area,
     )
     result = await auth.bind_session_tenant(session_id=principal.session_id, tenant_id=tenant.id)
-    return _to_session_response(result)
+    response = _to_session_response(result)
+    # Commit before answering: the app's next call (PATCH /tenant, /me) must see the
+    # new shop and the session's binding, not race the after-response commit.
+    await db.commit()
+    return response
 
 
 @router.get("/tenant", response_model=TenantResponse, summary="The active shop")
@@ -151,11 +156,12 @@ async def update_tenant(
     payload: ShopUpdatePayload,
     principal: TenantPrincipal,
     tenants: TenantServiceDep,
+    db: DbSession,
 ) -> Tenant:
     tenant_id = principal.require_tenant()
     if not payload.model_dump(exclude_unset=True):
         raise ConflictError("No fields to update")
-    return await tenants.update(
+    tenant = await tenants.update(
         tenant_id,
         name=payload.name,
         business_category=payload.business_category,
@@ -166,6 +172,9 @@ async def update_tenant(
         pickup_area=payload.pickup_area,
         onboarding_step=payload.onboarding_step,
     )
+    # Commit before answering: the app reads /me next to leave shop setup.
+    await db.commit()
+    return tenant
 
 
 __all__ = ["router"]

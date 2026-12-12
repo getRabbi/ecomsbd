@@ -15,7 +15,7 @@ import { useShop } from '@/lib/shop';
  */
 export default function OpenShopPage() {
   const { t } = useSession();
-  const { reload } = useShop();
+  const { reload, switchShop } = useShop();
   const router = useRouter();
   return (
     <>
@@ -26,7 +26,13 @@ export default function OpenShopPage() {
             mode="create"
             shop={null}
             trimmed
-            onDone={() => {
+            onDone={(tenantId) => {
+              // Wait for `/me` to report the new shop before Home renders: on the
+              // Studio's answer Home would send the user back to the Studio.
+              if (tenantId) {
+                void switchShop(tenantId, '/home');
+                return;
+              }
               reload();
               router.replace('/home');
             }}

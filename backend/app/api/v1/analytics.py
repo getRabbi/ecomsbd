@@ -58,6 +58,9 @@ from app.notifications.service import NotificationService, Viewer, localized
 from app.tenants.roles import Permission, permissions_for
 
 router = APIRouter(tags=["analytics"])
+#: The notification centre, for a shop and a Creator Studio alike (WP "Two personas":
+#: a Studio's approval notice and its bell).
+notifications_router = APIRouter(tags=["notifications"])
 
 
 async def _analytics(db: DbSession) -> AnalyticsService:
@@ -468,7 +471,7 @@ def _notification(row: Notification, locale: str | None) -> NotificationResponse
     return response.model_copy(update={"title": title, "body": body})
 
 
-@router.get(
+@notifications_router.get(
     "/notifications",
     response_model=Page[NotificationResponse],
     summary="The notification centre",
@@ -503,7 +506,7 @@ async def list_notifications(
     )
 
 
-@router.get(
+@notifications_router.get(
     "/notifications/unread-count",
     response_model=UnreadCountResponse,
     summary="Badge count",
@@ -516,7 +519,7 @@ async def unread_count(
     return UnreadCountResponse(unread=await notifications.unread_count(viewer=viewer))
 
 
-@router.post(
+@notifications_router.post(
     "/notifications/{notification_id}/read",
     response_model=NotificationResponse,
     summary="Mark one read",
@@ -534,7 +537,7 @@ async def mark_read(
     return _notification(notification, lang or principal.user.locale)
 
 
-@router.post(
+@notifications_router.post(
     "/notifications/read-all",
     response_model=UnreadCountResponse,
     summary="Clear the badge",

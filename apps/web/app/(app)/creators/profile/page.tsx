@@ -66,8 +66,9 @@ function Profile() {
   async function save() {
     setError(null);
     try {
-      const target = list ?? (await api.post<Shortlist>('/shortlists', { name: t('hire.ex.lists') }));
-      await api.post(`/shortlists/${target.id}/items`, { handle });
+      // A first save makes the list and the item in one request (no race with its commit).
+      if (list) await api.post(`/shortlists/${list.id}/items`, { handle });
+      else await api.post<Shortlist>('/shortlists', { name: t('hire.ex.lists'), handle });
       lists.reload();
     } catch (caught) {
       setError(caught);

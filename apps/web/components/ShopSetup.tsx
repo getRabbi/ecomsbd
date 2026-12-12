@@ -41,7 +41,8 @@ export function ShopForm({
   readOnly?: boolean;
   /** WP-S4: a seller from the public site gives the name and type only; pickup comes later. */
   trimmed?: boolean;
-  onDone: () => void;
+  /** `tenantId`: the shop a "create" just made (null for the other modes). */
+  onDone: (tenantId: string | null) => void;
 }) {
   const { t } = useSession();
   const initial = useMemo(() => initialShopValues(shop), [shop]);
@@ -51,7 +52,7 @@ export function ShopForm({
   const [failure, setFailure] = useState<unknown>(null);
   const [notice, setNotice] = useState<'saved' | 'unchanged' | null>(null);
   // A retry after the completion step failed must not create a second shop.
-  const [created, setCreated] = useState(false);
+  const [created, setCreated] = useState<string | null>(null);
 
   const problems = attempted ? validateShop(values) : [];
 
@@ -71,11 +72,14 @@ export function ShopForm({
     setNotice(null);
     try {
       if (mode === 'create') {
-        if (!created) {
-          await api.post('/tenants', createPayload(values));
-          setCreated(true);
+        let made = created;
+        if (!made) {
+          made = (await api.post<{ tenant_id: string }>('/tenants', createPayload(values))).tenant_id;
+          setCreated(made);
         }
         await api.patch('/tenant', { onboarding_step: 'COMPLETE' });
+        onDone(made);
+        return;
       } else if (mode === 'finish') {
         await api.patch('/tenant', { ...updatePayload(initial, values), onboarding_step: 'COMPLETE' });
       } else {
@@ -88,7 +92,7 @@ export function ShopForm({
         setValues((current) => ({ ...current, pickup_phone: '' }));
         setNotice('saved');
       }
-      onDone();
+      onDone(null);
     } catch (caught) {
       setFailure(caught);
     } finally {

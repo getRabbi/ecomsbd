@@ -169,6 +169,7 @@ api_router.include_router(billing.router, dependencies=SELLER_ONLY)
 # V4 WP7.4: shop referral code + 30-day credit after the first TrxID payment.
 api_router.include_router(referrals.router, dependencies=SELLER_ONLY)
 api_router.include_router(analytics.router, dependencies=SELLER_ONLY)
+api_router.include_router(analytics.notifications_router, dependencies=MARKET_KINDS)
 api_router.include_router(rto.router, dependencies=SELLER_ONLY)
 api_router.include_router(insights.router, dependencies=SELLER_ONLY)
 api_router.include_router(team.router)

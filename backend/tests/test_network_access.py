@@ -157,6 +157,11 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     assert approved.json()["notice"]["in_app"] is True
     again = await _decide(client, creator["tenant_id"], "approve")
     assert again.json()["changed"] is False
+    # The Studio reads its own notice (the bell and the centre are not seller-only).
+    badge = await client.get("/v1/notifications/unread-count", headers=headers)
+    assert badge.status_code == 200 and badge.json()["unread"] >= 1, badge.text
+    centre = await client.get("/v1/notifications", headers=headers)
+    assert centre.status_code == 200 and centre.json()["items"], centre.text
 
     shown = await client.get(f"/v1/creators/explore?q={handle}", headers=auth_header(shop))
     assert [c["handle"] for c in shown.json()["items"]] == [handle]
@@ -224,7 +229,9 @@ async def test_a_shop_browses_first_and_acts_after_approval(
     assert me["network_status"] == "NONE" and me["network_browse"] is True
     assert me["market_creator_signup"] is True
 
-    # Browse: Explore, the full profile, a shortlist, the founding rail.
+    # Browse: Explore (with its niche filter), the full profile, a shortlist, the founding rail.
+    niches = await client.get("/v1/market/categories", headers=headers)
+    assert niches.status_code == 200 and niches.json()["items"], niches.text
     found = await client.get(f"/v1/creators/explore?q={handle}", headers=headers)
     assert [c["handle"] for c in found.json()["items"]] == [handle]
     profile = await client.get(f"/v1/network/creators/{handle}", headers=headers)
@@ -236,6 +243,12 @@ async def test_a_shop_browses_first_and_acts_after_approval(
     )
     assert saved.status_code == 201, saved.text
     assert await _events(shop["tenant_id"], "shortlist_saved")
+    # A first save makes the list and its item in one request.
+    one = await client.post(
+        "/v1/shortlists", json={"name": "Puja", "handle": handle}, headers=headers
+    )
+    assert one.status_code == 201, one.text
+    assert [i["creator"]["handle"] for i in one.json()["items"]] == [handle]
     founding = (await client.get("/v1/network/founding", headers=headers)).json()
     assert founding["approved_creators"] >= 1 and isinstance(founding["invite_panel"], bool)
 

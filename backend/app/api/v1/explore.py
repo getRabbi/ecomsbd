@@ -219,6 +219,9 @@ async def similar(
 
 class ListBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    #: Save a first creator with the new list in one request: a second request for
+    #: the item could reach the API before the list's commit lands.
+    handle: str | None = Field(default=None, min_length=3, max_length=40)
 
 
 class ItemBody(BaseModel):
@@ -286,6 +289,8 @@ async def create_shortlist(
     row = SellerShortlist(name=body.name.strip())
     db.add(row)
     await db.flush()
+    if body.handle:
+        await _save(db, principal, row, body.handle, None)
     return await _view(db, settings, row)
 
 
@@ -305,9 +310,16 @@ async def add_item(
     list_id: uuid.UUID, body: ItemBody, principal: Seller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     row = await _list(db, list_id)
+    await _save(db, principal, row, body.handle, body.note)
+    return await _view(db, settings, row)
+
+
+async def _save(
+    db: DbSession, principal: Principal, row: SellerShortlist, handle: str, note: str | None
+) -> None:
     public = await db.scalar(
         sa.select(MarketPublicCreator.id).where(
-            MarketPublicCreator.handle == normalize_handle(body.handle)
+            MarketPublicCreator.handle == normalize_handle(handle)
         )
     )
     if public is None:
@@ -342,9 +354,8 @@ async def add_item(
             user_id=principal.user_id,
             dedupe_key=f"{row.id.hex[:16]}:{creator.hex}",
         )
-    item.note = body.note
+    item.note = note
     await db.flush()
-    return await _view(db, settings, row)
 
 
 @router.delete("/shortlists/{list_id}/items/{item_id}", status_code=204, summary="Remove a creator")

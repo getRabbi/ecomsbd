@@ -52,7 +52,11 @@ async def create_creator_workspace(
         invited_by=invite_shop(settings, payload.invite),
     )
     result = await auth.bind_session_tenant(session_id=principal.session_id, tenant_id=tenant.id)
-    return _to_session_response(result)
+    response = _to_session_response(result)
+    # Commit before answering: the app's next call (select-tenant, /me) must see the
+    # new Studio and the session's binding, not race the after-response commit.
+    await db.commit()
+    return response
 
 
 __all__ = ["router"]

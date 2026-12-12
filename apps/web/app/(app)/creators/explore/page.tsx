@@ -66,8 +66,10 @@ export default function ExplorePageView() {
 
   async function save(handle: string) {
     await run(async () => {
-      const target = active ?? (await api.post<Shortlist>('/shortlists', { name: t('hire.ex.lists') }));
-      await api.post(`/shortlists/${target.id}/items`, { handle });
+      // A first save makes the list and the item in one request (no race with its commit).
+      const target = active
+        ? await api.post<Shortlist>(`/shortlists/${active.id}/items`, { handle })
+        : await api.post<Shortlist>('/shortlists', { name: t('hire.ex.lists'), handle });
       setListId(target.id);
     });
   }
