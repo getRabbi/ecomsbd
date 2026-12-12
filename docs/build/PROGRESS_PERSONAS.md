@@ -5,8 +5,9 @@ Operator rules for this WP: decisions in the brief are final; deviations are log
 
 ## Now
 - **Released 2026-12-12 20:27–20:33 UTC** (see "B7 release"): Part B (#116) + step 2.5 (#117), main `1ae9e62`, alembic `a69001`.
-- **Approve "sita fashion"**: waits for the operator's word in chat (B7). Nothing approved yet.
-- Follow-ups (not this WP): the Studio's `/billing/entitlements` call is seller-only (403); `POST /hire/events` 403 for a shop not yet approved; commit before every response (one WP for all routes, see Decision 19).
+- **"sita fashion" APPROVED 2026-12-12 20:46 UTC** on the operator's word, through the audited admin flow (see "Network approval: sita fashion").
+- **Follow-up PR #119** (`app/network-followups`): the Studio's `/billing/entitlements` and `POST /hire/events` before approval no longer answer 403 (Decisions 22–23). Released at night with this ledger PR (see "Follow-up release").
+- Still open: commit before every response (one WP for all routes, see Decision 19). Creators that migration `a69001` approved from a waitlist row have no flag rows of their own (Decision 24).
 
 ## Plan
 1. **B2 gating (backend)**: migration `a69001` adds `tenants.network_status` NONE → REQUESTED → APPROVED / DECLINED (+ requested/decided times, who, reason, note, `network_invited_by`) and moves today's state into it (sellers with a tenant `market_enabled` row → APPROVED; sellers with early-access rows → REQUESTED; creators approved on the waitlist or with a tenant `hire_enabled` row → APPROVED; declined → DECLINED; other creators → REQUESTED; projections of non-approved creators removed). Approval writes the workspace's own flag rows (sellers: `market_enabled`, `hire_enabled`, `creator_explore_enabled`; creators: `hire_enabled`, `creator_explore_enabled`), so every V5/V6 route keeps its check; global flags stay kill switches.
@@ -58,6 +59,9 @@ The p99 is the cold-isolate start (~130 ms), as predicted at the STEP 3 release;
 19. **Commit before answering on the two-step flows** (found by walks (a)–(c)): the request session commits after the response is sent (FastAPI `yield` dependency), so the app's very next call could read the state from before the write. `POST /tenants`, `PATCH /tenant`, `POST /creators` and `POST /auth/select-tenant` now commit before they answer (the new shop's first `PATCH /tenant` used to get 403 "session not attached" and needed a second click; after the setup form `/me` could still say "Finish setting up your shop"; a new Studio's `select-tenant` got 403; a switch could wait on a `/me` that still named the old workspace), and so do the creator onboarding writes (`PATCH /market/creator/profile`, `POST /market/creator/terms`, `POST`/`DELETE /market/creator/channels`), whose next-step read and approval checklist otherwise lagged one write behind; a Studio whose last step raced was never marked onboarded, so approval did not make it public. The general fix (commit before every response) touches every route and is left for its own WP.
 20. **"Open a shop" from the Studio waits for `/me`** (found by walk (c)): it now goes through the shop switch (`switchShop`, "Switching…" until `/me` reports the new shop). Before, Home rendered on the Studio's `/me` answer and sent the user back to the Studio while the session already pointed at the shop (403s on the Studio's calls).
 21. **A Creator Studio reads the notification centre** (`/notifications`, unread count, mark read): the four routes moved to their own router mounted for sellers and creators. They were seller-only, so the Studio's bell answered 403 and a creator never saw the B2 in-app approval notice. `/billing/entitlements` stays seller-only (the Studio's call to it is a known 403, outside this WP).
+22. **`/billing/entitlements` serves a Creator Studio** (PR #119). The route has its own router, mounted for sellers and creators; the rest of `/billing` stays seller-only. A creator workspace gets only the entitlements a creator spends, `CREATOR_ENTITLEMENTS`: `team_member_limit`, `market_ai_monthly` (smart replies) and `hire_ai_monthly` (pitches, scripts). A shop's answer is unchanged.
+23. **`POST /hire/events` uses the browsing gate** (PR #119): `network_viewer` = `seller_browse` / `creator_browse`. The lists it reports on (Explore, profiles, Opportunities) are open before approval, so their events are too. The global `creator_explore_enabled` kill switch still closes them; `hire_enabled` no longer does (`test_hire_signals` was updated). A creator viewer needs `market.view` (it was `market.manage`).
+24. **Migration-approved creators lack their flag rows.** `a69001` set a creator APPROVED from an approved waitlist row without writing its own `hire_enabled` / `creator_explore_enabled` rows (by design, "flags unchanged"). So the creator's channel profile (`availability`) is not projected, and Explore and the Founding rail leave it out, although its profile opens by link. Approving again does nothing (the status is already APPROVED). In production this held only for the test creator "Site Release Waitlist Creator 1210"; on the operator's word it was declined and approved again (both audited), which wrote the rows. Any later case needs the same, or a small "re-apply approval" admin action.
 
 ## Tests run (targeted only)
 - Backend (repo root, `-p no:cacheprovider`): `test_network_access.py` (new, 6), then `test_creator_explore`, `test_channel_profile`, `test_pilot_prep`, `test_site_account`, `test_tenant_kind`, `test_product_events`, `test_migrations`, `test_social_channels`, `test_v6_naming`, `test_site_public` (108 passed, 2 skipped after the spec updates), `test_market_supply`, `test_market_growth`, `test_hire_foundations`, `test_site_directory`, `test_tenant_isolation`, `test_admin`, `test_market_foundations` (184 passed after the spec updates). `ruff check` / `ruff format --check` / mypy on changed modules clean.
@@ -92,7 +96,26 @@ Order per the brief; flags unchanged; no new production accounts (the smoke made
 - Light smoke (one request each, 2 s apart): site 20/20 PASS (`light_smoke.py`); API ready 200, `/v1/network/access` and `/v1/market/categories` 401 without a session (routes live); app `/sign-in` 200; step 2.5: `app.ecomsbd.com/sell` → 301 `ecomsbd.com/sell`, `/u/test?x=1` → 301 `ecomsbd.com/@test?x=1`; www → 301 apex; `ecomsbd.com/bn` 200.
 - Rollbacks (ask first): API/worker `personas_ops.py rollback <buildId of open-event-3999>` (65e49f3) after `alembic downgrade a68001`; app `npx wrangler versions deploy ff354162-f770-4e95-8273-710f9d38e7a5@100% --config wrangler.jsonc -y`; site `npx wrangler versions deploy a6274054-fadc-4f32-a6bf-b1e054669c0f@100% --config wrangler.site.jsonc -y` (from the web build folder). The old app version still lists apex and www in its own config, but `versions deploy` does not move custom domains.
 
+## Network approval: sita fashion (2026-12-12, UTC; operator's word in chat 2026-12-13 BDT)
+Script: scratchpad `686526750691/scratchpad/ops/sita_ops.py` (admin token, never printed). Snapshots: `E:\ecomsbd\design-review\personas\sita\flags-{before,after,final}.json`.
+- sita fashion (`01a159ae…`, SELLER, owner = the operator, `is_test` false) had status NONE: it had never asked, so it was not in the queue. `POST /v1/admin/access-requests/{id}/approve` (reason "Operator approved in chat 2026-12-13") → APPROVED 20:46:19, `changed` true, in-app notice sent, email `NOT_CONFIGURED`; audit `admin.network_access_decided` (previous NONE).
+- Flags (resolved, `GET /v1/admin/flags`), before → after: only sita's own `market_enabled`, `hire_enabled` and `creator_explore_enabled` went off → on. Global flags unchanged, `market_public_enabled` off before and after, and a control shop (Launch Test 2511) unchanged.
+- As the shop (the operator's signed-in Chrome, app.ecomsbd.com), with nothing created:
+  - Network Home shows "Open" where it asked for access.
+  - Deals → "Create a deal" opens step 1 (product; sita has no products yet, the category list loads).
+  - Hires and Messages open.
+- Explore was empty. Two causes:
+  - Test creators show to test shops only (Decision 6).
+  - The only approved creator (a test one) had never finished onboarding.
+- What the operator chose:
+  1. Mark sita `is_test` for the check, then unmark (both audited, `admin.tenant_test_marked`).
+  2. Finish the test creator's onboarding as that test user: handle `srtestcreator1210`, 3 niches, one declared YouTube link, Dhaka, terms, a bio saying it is a test, a published one-package rate card (৳1,000).
+  3. Decline and approve it again (Decision 24).
+- Result as sita fashion (marked test): Explore and the Founding rail list "Site Release Test Creator 1210". On its profile, Save, Invite to deal, Hire (package) and Message are enabled, and the Hire form opens (nothing sent). No hire, deal or shortlist was made.
+- sita marked real again; the final flags equal "after". Screenshot: `design-review\personas\sita\explore-as-test-shop.jpg`.
+
 ## Session log (newest first, one line each)
+- 2026-12-13 (BDT): "sita fashion" approved (audited; only its 3 flags changed); checked as the shop; follow-up PR #119 (Decisions 22–24).
 - 2026-12-12: B7 release: main `1ae9e62`, `a69001`, app `19af9126`, site `b3036d7f`; smoke PASS; "sita fashion" waits for the operator.
 - 2026-12-12: resumed after the PC restart; A2 report (zero 1102s → 2.5 ships); B6 walks 32/32 after five fixes (Decisions 17–21); targeted tests green.
 - 2026-12-11: backend, web and Flutter slices committed; A1 confirmed; A2 not yet due.
