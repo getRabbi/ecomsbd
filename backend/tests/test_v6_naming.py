@@ -66,6 +66,8 @@ def test_every_route_is_served_by_one_module(settings: Settings) -> None:
 def test_packages_and_web_folders_keep_the_two_apart() -> None:
     assert find_spec("app.campaigns") is None
     assert find_spec("app.hire_campaigns") is not None
-    # ``(app)/campaigns`` is the SMS screen; V6's are under ``(app)/creators/campaigns``.
-    page = (WEB_APP / "campaigns" / "page.tsx").read_text(encoding="utf-8")
+    # The Workstation's ``campaigns`` is the SMS screen; V6's are the seller's
+    # ``creators/campaigns`` (network-first P1 put each app in a route group).
+    page = (WEB_APP / "(workstation)" / "campaigns" / "page.tsx").read_text(encoding="utf-8")
     assert "/hire/" not in page
+    assert (WEB_APP / "(seller)" / "creators" / "campaigns" / "page.tsx").is_file()
