@@ -57,6 +57,7 @@ from app.api.v1 import (
     market_deals,
     market_earnings,
     market_money,
+    market_overview,
     market_public,
     market_trust,
     messaging,
@@ -194,6 +195,7 @@ api_router.include_router(market_earnings.creator_router, dependencies=CREATOR_O
 api_router.include_router(market_earnings.shared_router, dependencies=MARKET_KINDS)
 # Phase M4: statements, fee invoices, wallet, payouts, disputes; the rail webhook.
 api_router.include_router(market_money.seller_router, dependencies=SELLER_ONLY)
+api_router.include_router(market_overview.seller_router, dependencies=SELLER_ONLY)
 api_router.include_router(market_money.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(market_money.shared_router, dependencies=MARKET_KINDS)
 # Phase M6: reviews, levels, badges, the leaderboard.

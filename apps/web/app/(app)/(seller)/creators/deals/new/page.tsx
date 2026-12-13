@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 
+import { JoinTerms } from '@/components/market/JoinTerms';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
@@ -13,6 +14,7 @@ import {
   profitAt,
   type Advice,
   type ListingView,
+  type MarketSettings,
 } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -55,6 +57,8 @@ function Wizard() {
   const [listing, setListing] = useState<ListingView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const market = useApi<MarketSettings>('/market/settings');
+  const [joining, setJoining] = useState(false);
 
   useEffect(() => {
     if (!resume) return;
@@ -63,6 +67,12 @@ function Wizard() {
       .then(setListing)
       .catch(setError);
   }, [resume]);
+
+  function publish(id: string) {
+    void run(() => api.post<ListingView>(`/market/listings/${id}/publish`)).then((next) => {
+      if (next) setListing(next);
+    });
+  }
 
   async function run<T>(work: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
@@ -133,6 +143,17 @@ function Wizard() {
             }}
           />
         ) : null}
+        {joining && market.data && listing ? (
+          <JoinTerms
+            settings={market.data}
+            onClose={() => setJoining(false)}
+            onJoined={() => {
+              setJoining(false);
+              market.reload();
+              publish(listing.id);
+            }}
+          />
+        ) : null}
         {step === 4 && listing ? (
           <Card title={t('mkt.wizard.step4')}>
             {listing.status === 'ACTIVE' ? <div className="notice notice--good">{t('mkt.wizard.published')}</div> : null}
@@ -143,11 +164,11 @@ function Wizard() {
                 className="btn btn--primary"
                 disabled={busy}
                 data-testid="deal-publish"
-                onClick={() =>
-                  void run(() => api.post<ListingView>(`/market/listings/${listing.id}/publish`)).then((next) => {
-                    if (next) setListing(next);
-                  })
-                }
+                onClick={() => {
+                  // P4: the marketplace terms once, before the first deal goes live.
+                  if (market.data && !market.data.joined) setJoining(true);
+                  else publish(listing.id);
+                }}
               >
                 {t('mkt.wizard.publish')}
               </button>

@@ -53,7 +53,7 @@ export function setupSteps(facts: SetupFacts): SetupStep[] {
   return [
     { key: 'courier', state: facts.couriers > 0 ? 'done' : 'todo', href: '/couriers' },
     { key: 'deal', state: marketState(facts.listings > 0), href: '/creators/deals' },
-    { key: 'creator', state: marketState(facts.contracts + facts.hires > 0), href: '/creators' },
+    { key: 'creator', state: marketState(facts.contracts + facts.hires > 0), href: '/creators/explore' },
   ];
 }
 

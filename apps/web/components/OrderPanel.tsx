@@ -60,7 +60,7 @@ interface OrderItem {
   line_total_paisa: number;
 }
 
-interface OrderDetail {
+export interface OrderDetail {
   id: string;
   order_number: string;
   customer_id: string | null;
@@ -577,7 +577,7 @@ function EditDetails({ order, onSaved }: { order: OrderDetail; onSaved: () => vo
  * actually quotes (only where the provider's quote endpoint is verified), and
  * a booking. Nothing is estimated here; an unavailable quote says so.
  */
-function CourierBooking({ order, onBooked, preselect = null }: { order: OrderDetail; onBooked: () => void; preselect?: string | null }) {
+export function CourierBooking({ order, onBooked, preselect = null }: { order: OrderDetail; onBooked: () => void; preselect?: string | null }) {
   const { t, locale } = useSession();
   const couriers = useApi<BookableCourier[]>('/couriers/bookable');
   const [quotes, setQuotes] = useState<Record<string, Quote | string>>({});

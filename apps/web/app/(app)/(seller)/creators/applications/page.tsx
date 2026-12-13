@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -73,7 +74,8 @@ export default function CreatorRequestsPage() {
 
   return (
     <>
-      <PageHeader title={t('deal.seller.requests')} subtitle={t('mkt.creatorsSubtitle')} />
+      <PageHeader title={t('mkt.deals.title')} subtitle={t('mkt.creatorsSubtitle')} />
+      <DealTabs active="requests" />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
         {notice ? <p className="card__hint">{notice}</p> : null}

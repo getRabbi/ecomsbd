@@ -1,6 +1,7 @@
 'use client';
 
 import { ContractCard } from '@/components/market/ContractCard';
+import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
 import type { ContractView } from '@/lib/market-deals';
@@ -14,7 +15,8 @@ export default function CreatorContractsPage() {
   const items = contracts.data?.items ?? [];
   return (
     <>
-      <PageHeader title={t('deal.seller.contracts')} subtitle={t('mkt.creatorsSubtitle')} />
+      <PageHeader title={t('mkt.deals.title')} subtitle={t('mkt.creatorsSubtitle')} />
+      <DealTabs active="creators" />
       <div className="content">
         {contracts.error ? <ErrorState error={contracts.error} onRetry={contracts.reload} /> : null}
         {contracts.data && items.length === 0 ? (
