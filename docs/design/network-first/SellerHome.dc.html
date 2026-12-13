@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seller Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#b53100;text-decoration:none}a:hover{color:#0b1220}
+.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;color:#3a4554;font-size:15px;font-weight:500}
+.nav:hover{background:#f5f7fa;color:#0b1220}
+.card{background:#ffffff;border:1px solid #e3e8ee;border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(11,18,32,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:600;border:1px solid #cbd5e1;background:#ffffff;color:#0b1220;font-family:inherit;cursor:pointer;white-space:nowrap}
+.btn-primary{background:#ff4500;border-color:#ff4500;color:#0b1220}
+.seg{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.why{padding:4px 10px;border-radius:999px;background:#f5f7fa;font-size:12px;font-weight:600;color:#3a4554}
+.heart{width:44px;min-height:44px;padding:0}
+</style>
+</helmet>
+<div style="min-height: 2440px; display: flex; flex-wrap: wrap; background: #f5f7fa; color: #0b1220; font-family: 'Reddit Sans', 'Noto Sans Bengali', system-ui, sans-serif">
+
+<aside style="flex: 1 1 232px; box-sizing: border-box; padding: 24px 16px; background: #ffffff; border-right: 1px solid #e3e8ee; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px"><div style="width: 32px; height: 32px; border-radius: 10px; background: #ff4500; color: #0b1220; display: flex; align-items: center; justify-content: center; font-weight: 700">e</div><div style="font-size: 20px; font-weight: 700">ecomsbd</div></div>
+<button type="button" style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 1px solid #e3e8ee; border-radius: 12px; background: #f5f7fa; font-family: inherit; text-align: left; cursor: pointer"><span style="width: 32px; height: 32px; border-radius: 999px; background: #ffd9cc; color: #b53100; display: flex; align-items: center; justify-content: center; font-weight: 700">S</span><span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; color: #0b1220">sita fashion</span><span style="font-size: 13px; color: #5b6673">Owner · Free plan</span></span></button>
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+<a class="nav" href="#" style="background: #fff1ec; color: #b53100; font-weight: 700">Home</a>
+<div style="margin: 16px 12px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5b6673">Work with creators</div>
+<a class="nav" href="#">Creators</a>
+<a class="nav" href="#">Deals <span style="margin-left: auto; min-width: 22px; padding: 0 6px; border-radius: 999px; background: #ff4500; color: #0b1220; font-size: 12px; font-weight: 700; text-align: center">5</span></a>
+<a class="nav" href="#">Campaigns <span style="margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #ebf1fd; color: #1d4fb8; font-size: 12px; font-weight: 600">Soon</span></a>
+<a class="nav" href="#">Hires <span style="margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #ebf1fd; color: #1d4fb8; font-size: 12px; font-weight: 600">Soon</span></a>
+<a class="nav" href="#">Messages <span style="margin-left: auto; min-width: 22px; padding: 0 6px; border-radius: 999px; background: #0b1220; color: #ffffff; font-size: 12px; font-weight: 700; text-align: center">2</span></a>
+<div style="margin: 16px 12px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5b6673">Money and shop</div>
+<a class="nav" href="#">Payments</a>
+<a class="nav" href="#">Shop profile</a>
+<a class="nav" href="#">Settings</a>
+</nav>
+<div style="margin-top: auto; padding: 16px; border-radius: 12px; background: #f5f7fa; font-size: 14px; line-height: 20px; color: #3a4554">A paid plan lowers your deal fee. <a href="#" style="font-weight: 600">See plans</a></div>
+</aside>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 32px; background: #ffffff; border-bottom: 1px solid #e3e8ee">
+<label style="flex: 1 1 280px; max-width: 520px; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border: 1px solid #e3e8ee; border-radius: 999px; background: #f5f7fa; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5b6673" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input aria-label="Search" placeholder="Search creators, deals, orders" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: #0b1220; outline: none"></label>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px">
+<a class="btn" href="#" style="border-color: #0c2744; color: #0c2744"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0c2744" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>Workstation</a>
+<button type="button" class="btn heart" aria-label="Notifications"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b1220" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 21h4"></path></svg></button>
+<button type="button" class="btn" style="padding: 0 14px">বাংলা</button>
+<span style="width: 40px; height: 40px; border-radius: 999px; background: #0b1220; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 700">R</span>
+</div>
+</header>
+
+<main style="padding: 32px; display: flex; flex-direction: column; gap: 24px; max-width: 1200px; box-sizing: border-box; width: 100%">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 420px">
+<div style="font-size: 14px; font-weight: 600; color: #5b6673">Sunday, 13 December</div>
+<h1 style="margin: 4px 0 0; font-size: 32px; line-height: 40px">Good afternoon, sita fashion</h1>
+<p style="margin: 6px 0 0; font-size: 17px; line-height: 26px; color: #3a4554">Your creators brought <b>6 orders</b> since yesterday. <b>3</b> are waiting for you to ship.</p>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap"><a class="btn" href="#">Post a deal</a><a class="btn btn-primary" href="#">Invite creators</a></div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 18px; border-radius: 12px; background: #0c2744; color: #ffffff; font-size: 15px"><b>Today in your Workstation</b><span style="color: #d5deea">12 orders</span><span style="color: #d5deea">5 to ship</span><span style="color: #d5deea">COD due ৳18,200</span><a href="#" style="margin-left: auto; color: #ffb59a; font-weight: 600">Open Workstation →</a></div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+<section class="card" style="flex: 3 1 480px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 20px">How creators are doing for you</h2>
+<div role="group" aria-label="Period" style="margin-left: auto; display: flex; gap: 6px"><sc-for list="{{periods}}" as="p" hint-placeholder-count="2"><button type="button" class="seg" aria-pressed="{{p.pressed}}" style="border-width: 1px; {{p.style}}" onClick="{{p.pick}}">{{p.label}}</button></sc-for></div></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px">
+<sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div style="padding: 14px; border-radius: 12px; background: #f5f7fa"><div style="font-size: 13px; color: #5b6673">{{s.label}}</div><div style="margin-top: 4px; font-size: 26px; font-weight: 700">{{s.value}}</div><div style="font-size: 13px; font-weight: 600; {{s.tone}}">{{s.delta}}</div></div></sc-for>
+</div>
+<div aria-label="Orders from creators" role="img" style="display: flex; align-items: flex-end; gap: 10px; height: 132px; padding-top: 8px">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="7"><div style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px"><span style="font-size: 12px; font-weight: 600; color: #3a4554">{{b.v}}</span><span style="width: 100%; max-width: 44px; height: {{b.h}}; border-radius: 8px 8px 4px 4px; background: #ff4500"></span><span style="font-size: 12px; color: #5b6673">{{b.label}}</span></div></sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: #fff1ec"><span style="width: 40px; height: 40px; border-radius: 999px; background: #ffd9cc; color: #b53100; display: flex; align-items: center; justify-content: center; font-weight: 700">M</span><span style="flex: 1 1 240px; font-size: 15px; line-height: 22px"><b>{{best}}</b><br><span style="color: #3a4554">A short thank-you keeps a good creator posting for you.</span></span><a class="btn" href="#">Say thanks</a></div>
+</section>
+
+<section class="card" style="flex: 2 1 320px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; margin-bottom: 6px"><h2 style="margin: 0; font-size: 20px">Needs you today</h2><span style="margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #fff1ec; color: #b53100; font-size: 13px; font-weight: 700">{{left}}</span></div>
+<sc-for list="{{tasks}}" as="t" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e3e8ee"><span style="width: 10px; height: 10px; flex: none; border-radius: 999px; background: {{t.dot}}"></span><span style="flex: 1; font-size: 15px; line-height: 21px"><b>{{t.title}}</b><br><span style="color: #5b6673; font-size: 14px">{{t.hint}}</span></span><button type="button" class="btn" style="min-height: 40px; padding: 0 14px" onClick="{{t.finish}}">{{t.action}}</button></div></sc-for>
+<sc-if value="{{allDone}}" hint-placeholder-val="{{ false }}"><div role="status" style="padding: 24px 8px; text-align: center; font-size: 16px; line-height: 24px"><b style="font-size: 18px">All caught up.</b><br><span style="color: #3a4554">Your creators can keep selling. New tasks show here first.</span><br><button type="button" class="btn" style="margin-top: 12px" onClick="{{reset}}">Show tasks again</button></div></sc-if>
+</section>
+</div>
+
+<section class="card" style="padding: 0; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 24px; border-bottom: 1px solid #e3e8ee"><span style="padding: 4px 10px; border-radius: 999px; background: #ff4500; color: #0b1220; font-size: 12px; font-weight: 700">Featured</span><h2 style="margin: 0; font-size: 20px">Creators picked for sita fashion</h2>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 8px"><sc-for list="{{dots}}" as="d" hint-placeholder-count="3"><button type="button" aria-label="{{d.label}}" onClick="{{d.go}}" style="height: 8px; border: 0; border-radius: 999px; padding: 0; cursor: pointer; {{d.style}}"></button></sc-for><button type="button" class="btn heart" aria-label="Previous creator" onClick="{{prev}}">‹</button><button type="button" class="btn heart" aria-label="Next creator" onClick="{{next}}">›</button></div></div>
+<div style="display: flex; flex-wrap: wrap">
+<div style="flex: 1 1 300px; display: flex; flex-direction: column; background: {{f.cover}}; padding: 24px; gap: 14px">
+<div style="display: flex; align-items: center; gap: 14px"><span style="width: 72px; height: 72px; border-radius: 999px; border: 4px solid #ffffff; background: {{f.avatar}}; color: {{f.ink}}; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700">{{f.initial}}</span><span><b style="font-size: 22px">{{f.name}}</b> <span style="padding: 2px 8px; border-radius: 999px; background: #ffffff; font-size: 12px; font-weight: 700; color: #0f7a45">✓ Verified</span><br><span style="font-size: 14px; color: #3a4554">{{f.handle}} · {{f.where}}</span></span></div>
+<p style="margin: 0; font-size: 15px; line-height: 22px; color: #3a4554">{{f.bio}}</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{f.thumbs}}" as="v" hint-placeholder-count="3"><div style="aspect-ratio: 9 / 12; border-radius: 10px; background: {{v.bg}}; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px; box-sizing: border-box; color: #ffffff; font-size: 12px; line-height: 16px"><b>{{v.title}}</b><span>{{v.views}}</span></div></sc-for></div>
+</div>
+<div style="flex: 2 1 420px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px"><sc-for list="{{f.stats}}" as="s" hint-placeholder-count="6"><div><div style="font-size: 22px; font-weight: 700">{{s.v}}</div><div style="font-size: 13px; color: #5b6673">{{s.k}}</div></div></sc-for></div>
+<div><div style="font-size: 14px; font-weight: 700; margin-bottom: 8px">Why we picked {{f.short}}</div><sc-for list="{{f.reasons}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 10px; align-items: flex-start; padding: 4px 0; font-size: 15px; line-height: 22px"><span style="color: #0f7a45; font-weight: 700">✓</span><span>{{r.t}}</span></div></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><button type="button" class="btn" style="cursor: pointer; {{f.inviteStyle}}" onClick="{{f.invite}}">{{f.inviteLabel}}</button><a class="btn" href="#">View full profile</a><button type="button" class="btn heart" aria-label="Save to shortlist" aria-pressed="{{f.saved}}" onClick="{{f.save}}" style="cursor: pointer; {{f.saveStyle}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></button><span style="margin-left: auto; font-size: 13px; color: #5b6673">Paid packages from {{f.from}} · opening soon</span></div>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section class="card" style="flex: 3 1 480px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 20px">Creators matched to your deals</h2><a href="#" style="margin-left: auto; font-weight: 600">Explore all</a></div>
+<div role="tablist" aria-label="Your deals" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{dealTabs}}" as="d" hint-placeholder-count="3"><button type="button" role="tab" class="seg" aria-selected="{{d.on}}" style="border-width: 1px; {{d.style}}" onClick="{{d.pick}}">{{d.label}}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px">
+<sc-for list="{{matched}}" as="c" hint-placeholder-count="4"><article style="border: 1px solid #e3e8ee; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 999px; background: {{c.avatar}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 700">{{c.initial}}</span><span style="flex: 1; min-width: 0"><b>{{c.name}}</b><br><span style="font-size: 13px; color: #5b6673">{{c.line}}</span></span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{c.reasons}}" as="r" hint-placeholder-count="2"><span class="why">{{r.t}}</span></sc-for></div>
+<div style="display: flex; gap: 8px"><button type="button" class="btn" style="flex: 1; {{c.inviteStyle}}" onClick="{{c.invite}}">{{c.inviteLabel}}</button><button type="button" class="btn heart" aria-label="Save to shortlist" aria-pressed="{{c.saved}}" onClick="{{c.save}}" style="cursor: pointer; {{c.saveStyle}}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></button></div>
+</article></sc-for>
+</div>
+</section>
+
+<div style="flex: 2 1 320px; display: flex; flex-direction: column; gap: 24px">
+<section class="card" style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; margin-bottom: 6px"><h2 style="margin: 0; font-size: 20px">Your creator team</h2><a href="#" style="margin-left: auto; font-weight: 600">All 6</a></div>
+<sc-for list="{{team}}" as="m" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e3e8ee"><span style="width: 22px; font-size: 14px; font-weight: 700; color: #5b6673">{{m.rank}}</span><span style="width: 36px; height: 36px; border-radius: 999px; background: {{m.avatar}}; color: {{m.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 700">{{m.initial}}</span><span style="flex: 1; font-size: 14px; line-height: 20px"><b>{{m.name}}</b><br><span style="color: #5b6673">{{m.line}}</span></span><b style="font-size: 14px">{{m.earned}}</b></div></sc-for>
+<p style="margin: 8px 0 0; font-size: 13px; color: #5b6673">Last 30 days · commission earned from your shop</p>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 12px; background: #fff1ec; border-color: #ffd0bd">
+<h2 style="margin: 0; font-size: 20px">Bring the creators you know</h2>
+<div style="display: flex; align-items: center; font-size: 15px"><b>2 of 5 joined</b><span style="margin-left: auto; color: #3a4554">3 invites still open</span></div>
+<div style="height: 10px; border-radius: 999px; background: #ffffff"><div style="width: 40%; height: 10px; border-radius: 999px; background: #ff4500"></div></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #3a4554">Creators who join through your link start on your deals first.</p>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="btn" onClick="{{copy}}">{{copyLabel}}</button><a class="btn" href="#">WhatsApp</a><a class="btn" href="#">Messenger</a></div>
+</section>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section class="card" style="flex: 3 1 480px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><span style="width: 8px; height: 8px; border-radius: 999px; background: #0f7a45"></span><h2 style="margin: 0; font-size: 20px">On your deals right now</h2></div>
+<sc-for list="{{feed}}" as="e" hint-placeholder-count="5"><div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e3e8ee; font-size: 15px; line-height: 22px"><span style="width: 32px; height: 32px; flex: none; border-radius: 10px; background: {{e.bg}}; color: {{e.ink}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">{{e.icon}}</span><span style="flex: 1">{{e.text}}</span><span style="font-size: 13px; color: #5b6673; white-space: nowrap">{{e.when}}</span></div></sc-for>
+</section>
+<div style="flex: 2 1 320px; display: flex; flex-direction: column; gap: 24px">
+<section class="card" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center"><h2 style="margin: 0; font-size: 20px">Shop profile</h2><b style="margin-left: auto; font-size: 18px">60%</b></div>
+<div style="height: 10px; border-radius: 999px; background: #e3e8ee"><div style="width: 60%; height: 10px; border-radius: 999px; background: #0f7a45"></div></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #3a4554">Creators open your shop page before they take a deal.</p>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px"><span style="color: #0f7a45">✓ Name and category</span><span style="color: #0f7a45">✓ About your shop</span><span style="color: #0f7a45">✓ Facebook page</span><a href="#" style="font-weight: 600">+ Add your logo</a><a href="#" style="font-weight: 600">+ Add a cover photo</a></div>
+</section>
+<section class="card" style="display: flex; flex-direction: column; gap: 10px; border-style: dashed; border-color: #cbd5e1">
+<span style="align-self: flex-start; padding: 4px 10px; border-radius: 999px; background: #ebf1fd; color: #1d4fb8; font-size: 13px; font-weight: 600">Early access</span>
+<span style="font-size: 15px; line-height: 22px"><b>Paid hires and campaigns</b> open in stages: videos, Reels and live sessions, with bids.</span>
+<a class="btn" href="#">Tell me when it opens</a>
+</section>
+</div>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2440}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { period: '7d', done: {}, feat: 0, deal: 'kurti', invited: {}, saved: {}, copied: false };
+  }
+  toggle(key, id) {
+    const cur = this.state[key];
+    this.setState({ [key]: { ...cur, [id]: !cur[id] } });
+  }
+  renderVals() {
+    const s = this.state;
+    const on = 'background: #0b1220; color: #ffffff; border-color: #0b1220';
+    const off = 'background: #ffffff; color: #3a4554; border-color: #cbd5e1';
+    const up = 'color: #0f7a45';
+    const flat = 'color: #5b6673';
+    const week = s.period === '7d';
+    const periods = [['7d', '7 days'], ['30d', '30 days']].map(([id, label]) => ({ label, pressed: s.period === id, style: s.period === id ? on : off, pick: () => this.setState({ period: id }) }));
+    const stats = week
+      ? [{ label: 'Orders from creators', value: '20', delta: '+6 on last week', tone: up }, { label: 'Delivered', value: '15', delta: '+4 on last week', tone: up }, { label: 'Delivery rate', value: '88%', delta: 'same as last week', tone: flat }, { label: 'Commission to pay', value: '৳2,310', delta: 'due Thursday', tone: flat }]
+      : [{ label: 'Orders from creators', value: '48', delta: '+19 on last month', tone: up }, { label: 'Delivered', value: '37', delta: '+12 on last month', tone: up }, { label: 'Delivery rate', value: '90%', delta: '+3 points', tone: up }, { label: 'Commission to pay', value: '৳4,350', delta: 'this month', tone: flat }];
+    const raw = week ? [['Mon', 2], ['Tue', 3], ['Wed', 1], ['Thu', 4], ['Fri', 2], ['Sat', 5], ['Sun', 3]] : [['Week 1', 9], ['Week 2', 11], ['Week 3', 8], ['Week 4', 20]];
+    const max = Math.max(...raw.map((r) => r[1]));
+    const bars = raw.map(([label, v]) => ({ label, v, h: Math.round((v / max) * 100) + '%' }));
+    const best = week ? 'Mim Drapes sold the most this week: 9 orders, 8 delivered.' : 'Mim Drapes sold the most this month: 21 orders, 18 delivered.';
+
+    const allTasks = [
+      { id: 'ship', dot: '#ff4500', title: '3 creator orders to ship', hint: 'Commission counts once they are delivered.', action: 'Ship' },
+      { id: 'review', dot: '#6d4aff', title: '2 creators asked to join', hint: 'Your deal “Eid kurti collection”.', action: 'Review' },
+      { id: 'pay', dot: '#0f7a45', title: 'Statement: ৳4,350 to 3 creators', hint: 'Due Thursday. Paying on time raises your badge.', action: 'Open' },
+      { id: 'reply', dot: '#1d4fb8', title: 'Saj Ghor sent a message', hint: '“Can I get one sample for the video?”', action: 'Reply' }
+    ];
+    const tasks = allTasks.filter((t) => !s.done[t.id]).map((t) => ({ ...t, finish: () => this.toggle('done', t.id) }));
+
+    const inviteOn = 'background: #e7f4ec; border-color: #0f7a45; color: #0f7a45';
+    const inviteOff = 'background: #ff4500; border-color: #ff4500; color: #0b1220';
+    const savedOn = 'background: #fff1ec; border-color: #ff4500; color: #b53100';
+    const savedOff = 'color: #5b6673';
+
+    const feats = [
+      { id: 'anika', short: 'Anika', name: 'Anika Wears', handle: '@anikawears', where: 'Fashion · Chattogram', bio: 'Kurti and three-piece try-ons with honest fit notes. Lives every Friday night.', initial: 'A', avatar: '#ffd9cc', ink: '#b53100', cover: '#fff1ec', deal: 'Eid kurti', from: '৳1,500',
+        thumbs: [{ bg: '#c2410c', title: 'Eid kurti try-on', views: '52K views' }, { bg: '#9a3412', title: '3 ways with a dupatta', views: '30K views' }, { bg: '#7c2d12', title: 'Friday live haul', views: '18K views' }],
+        stats: [{ k: 'followers, Facebook + Instagram', v: '96K' }, { k: 'median views', v: '24K' }, { k: 'delivered orders', v: '140' }, { k: 'of her orders delivered', v: '91%' }, { k: 'from 12 shops', v: '★ 4.8' }, { k: 'open deal slots this month', v: '2' }],
+        reasons: [{ t: 'She sells kurti to buyers like yours.' }, { t: '91% of her orders reach the customer, so you pay for sales that stick.' }, { t: 'She has room for 2 more deals this month.' }] },
+      { id: 'dhaka', short: 'Dhaka Style Diary', name: 'Dhaka Style Diary', handle: '@dhakastyle', where: 'Fashion · Dhaka', bio: 'Long try-on videos of saree and three-piece, one shop at a time.', initial: 'D', avatar: '#dbe6ff', ink: '#1d4fb8', cover: '#eef3ff', deal: 'Cotton saree', from: '৳2,000',
+        thumbs: [{ bg: '#1e40af', title: 'Cotton saree, 5 drapes', views: '41K views' }, { bg: '#1e3a8a', title: 'Three-piece under ৳2,000', views: '27K views' }, { bg: '#172554', title: 'Fabric guide', views: '15K views' }],
+        stats: [{ k: 'subscribers, YouTube', v: '58K' }, { k: 'median views', v: '15K' }, { k: 'delivered orders', v: '88' }, { k: 'of orders delivered', v: '94%' }, { k: 'from 9 shops', v: '★ 4.9' }, { k: 'founding creator', v: 'Since Dec' }],
+        reasons: [{ t: 'Saree is her most watched topic.' }, { t: '94% of her orders are delivered.' }, { t: 'A founding creator: among the first approved on ecomsbd.' }] },
+      { id: 'pori', short: 'Choto Pori', name: 'Choto Pori', handle: '@chotopori', where: 'Kids · Dhaka', bio: 'Kids clothing and winter sets, filmed with real kids at home.', initial: 'C', avatar: '#e5ddff', ink: '#4a2fc4', cover: '#f5f2ff', deal: 'Kids winter set', from: '৳1,200',
+        thumbs: [{ bg: '#5b21b6', title: 'Winter set try-on', views: '14K views' }, { bg: '#4c1d95', title: 'Eid kids look', views: '9K views' }, { bg: '#3b0764', title: 'What fits age 5', views: '7K views' }],
+        stats: [{ k: 'followers, Facebook', v: '28K' }, { k: 'median views', v: '6K' }, { k: 'delivered orders', v: '19' }, { k: 'of orders delivered', v: '89%' }, { k: 'rating', v: 'New' }, { k: 'views this month', v: 'Rising' }],
+        reasons: [{ t: 'Matches your Kids winter set deal.' }, { t: 'New and growing: a good price for a first deal.' }, { t: 'Her viewers are parents who buy for kids.' }] }
+    ];
+    const fRaw = feats[s.feat];
+    const f = { ...fRaw, inviteLabel: s.invited[fRaw.id] ? 'Invited ✓' : 'Invite to ' + fRaw.deal, inviteStyle: s.invited[fRaw.id] ? inviteOn : inviteOff, invite: () => this.toggle('invited', fRaw.id), saved: !!s.saved[fRaw.id], saveStyle: s.saved[fRaw.id] ? savedOn : savedOff, save: () => this.toggle('saved', fRaw.id) };
+    const dots = feats.map((x, i) => ({ label: 'Show ' + x.name, style: i === s.feat ? 'width: 24px; background: #ff4500' : 'width: 8px; background: #cbd5e1', go: () => this.setState({ feat: i }) }));
+
+    const pool = {
+      anika: { name: 'Anika Wears', line: 'Fashion · 96K · 140 delivered', initial: 'A', avatar: '#ffd9cc', ink: '#b53100' },
+      megh: { name: 'Megh Mala', line: 'Fashion · TikTok 73K · 44 delivered', initial: 'M', avatar: '#d3eedf', ink: '#0f7a45' },
+      bristi: { name: 'Bristi Reviews', line: 'Fashion · Facebook 51K · 63 delivered', initial: 'B', avatar: '#fde7c2', ink: '#8a5200' },
+      dhaka: { name: 'Dhaka Style Diary', line: 'Fashion · YouTube 58K · 88 delivered', initial: 'D', avatar: '#dbe6ff', ink: '#1d4fb8' },
+      shari: { name: 'Shari Golpo', line: 'Saree · Facebook 39K · 51 delivered', initial: 'S', avatar: '#ffd9cc', ink: '#b53100' },
+      pori: { name: 'Choto Pori', line: 'Kids · Facebook 28K · 19 delivered', initial: 'C', avatar: '#e5ddff', ink: '#4a2fc4' },
+      mayer: { name: 'Mayer Golpo', line: 'Parenting · Facebook 44K · 27 delivered', initial: 'M', avatar: '#d3eedf', ink: '#0f7a45' },
+      baby: { name: 'Baby Bazar Reviews', line: 'Kids · TikTok 31K · 12 delivered', initial: 'B', avatar: '#fde7c2', ink: '#8a5200' }
+    };
+    const deals = {
+      kurti: { label: 'Eid kurti · 12%', list: [['anika', 'Sold kurti before', '91% delivered'], ['megh', 'Young Dhaka buyers', 'Rising views'], ['bristi', 'Honest reviews', '★ 4.7'], ['dhaka', 'Founding creator', '94% delivered']] },
+      saree: { label: 'Cotton saree · ৳150', list: [['dhaka', 'Saree is her top topic', '94% delivered'], ['shari', 'Saree only', 'Lives weekly'], ['bristi', 'Sold saree before', '★ 4.7'], ['anika', 'Fit notes viewers trust', '91% delivered']] },
+      kids: { label: 'Kids winter set · 10%', list: [['pori', 'Kids clothing', '89% delivered'], ['mayer', 'Parents follow her', 'Open for work'], ['baby', 'Kids products', 'New creator'], ['megh', 'Family vlogs', 'Rising views']] }
+    };
+    const dealTabs = Object.keys(deals).map((id) => ({ label: deals[id].label, on: s.deal === id, style: s.deal === id ? on : off, pick: () => this.setState({ deal: id }) }));
+    const matched = deals[s.deal].list.map(([id, a, b]) => ({ ...pool[id], reasons: [{ t: a }, { t: b }], inviteLabel: s.invited[id] ? 'Invited ✓' : 'Invite', inviteStyle: s.invited[id] ? inviteOn : inviteOff, invite: () => this.toggle('invited', id), saved: !!s.saved[id], saveStyle: s.saved[id] ? savedOn : savedOff, save: () => this.toggle('saved', id) }));
+
+    const team = [
+      { rank: '1', name: 'Mim Drapes', line: '21 orders · 18 delivered · top this month', earned: '৳3,240', initial: 'M', avatar: '#ffd9cc', ink: '#b53100' },
+      { rank: '2', name: 'Rupkotha Reels', line: '12 orders · 10 delivered', earned: '৳1,890', initial: 'R', avatar: '#e5ddff', ink: '#4a2fc4' },
+      { rank: '3', name: 'Saj Ghor', line: '8 orders · 6 delivered', earned: '৳900', initial: 'S', avatar: '#d3eedf', ink: '#0f7a45' },
+      { rank: '4', name: 'Nila’s Closet', line: '4 orders · 3 delivered', earned: '৳510', initial: 'N', avatar: '#dbe6ff', ink: '#1d4fb8' }
+    ];
+    const feed = [
+      { icon: '#', bg: '#fff1ec', ink: '#b53100', text: 'Order #1042 came in with Mim Drapes’ code MIM12.', when: '11:20' },
+      { icon: '64', bg: '#f1edff', ink: '#4a2fc4', text: 'Rupkotha Reels’ link for Eid kurti got 64 clicks today.', when: 'Today' },
+      { icon: '+', bg: '#ebf1fd', ink: '#1d4fb8', text: 'Saj Ghor applied to Cotton saree.', when: 'Yesterday' },
+      { icon: '৳', bg: '#e7f4ec', ink: '#0f7a45', text: 'Parcel #1037 delivered: ৳150 commission counted for Saj Ghor.', when: 'Yesterday' },
+      { icon: '★', bg: '#fff1ec', ink: '#b53100', text: 'Anika Wears started following your shop.', when: '2 days ago' }
+    ];
+    return {
+      periods, stats, bars, best,
+      tasks, left: tasks.length ? tasks.length + ' left' : 'Done', allDone: tasks.length === 0, reset: () => this.setState({ done: {} }),
+      f, dots, next: () => this.setState({ feat: (s.feat + 1) % feats.length }), prev: () => this.setState({ feat: (s.feat + feats.length - 1) % feats.length }),
+      dealTabs, matched, team, feed,
+      copyLabel: s.copied ? 'Link copied ✓' : 'Copy invite link', copy: () => this.setState({ copied: !s.copied })
+    };
+  }
+}
+</script>
+</body>
+</html>

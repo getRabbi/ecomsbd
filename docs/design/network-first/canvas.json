@@ -1,0 +1,152 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-13T07:25:00Z"
+  },
+  "title": "ecomsbd network-first UX design",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1016,
+      "title": "Product map: who lands where"
+    },
+    "SellerHome.dc.html": {
+      "x": 0,
+      "y": 1400,
+      "w": 1440,
+      "h": 2440,
+      "title": "Seller · Home",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SellerCreators.dc.html": {
+      "x": 1520,
+      "y": 1400,
+      "w": 1440,
+      "h": 1300,
+      "title": "Seller · Creators",
+      "expand": "fill"
+    },
+    "SellerDeals.dc.html": {
+      "x": 3040,
+      "y": 1400,
+      "w": 1440,
+      "h": 900,
+      "title": "Seller · Deals › Orders from creators",
+      "expand": "fill"
+    },
+    "SellerCampaigns.dc.html": {
+      "x": 4560,
+      "y": 1400,
+      "w": 1440,
+      "h": 920,
+      "title": "Seller · Campaigns (early access)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AppSwitch.dc.html": {
+      "x": 0,
+      "y": 4220,
+      "w": 1440,
+      "h": 860,
+      "title": "Top bar: Network ↔ Workstation"
+    },
+    "SellerPhone.dc.html": {
+      "x": 1520,
+      "y": 4220,
+      "w": 390,
+      "h": 844,
+      "title": "Seller · phone (Bangla)"
+    },
+    "StudioPhone.dc.html": {
+      "x": 1990,
+      "y": 4220,
+      "w": 390,
+      "h": 844,
+      "title": "Creator · phone"
+    },
+    "StudioHome.dc.html": {
+      "x": 0,
+      "y": 5460,
+      "w": 1440,
+      "h": 2160,
+      "title": "Creator · Studio Home",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "SellerHome.dc.html",
+    "SellerCreators.dc.html",
+    "SellerDeals.dc.html",
+    "SellerCampaigns.dc.html",
+    "AppSwitch.dc.html",
+    "SellerPhone.dc.html",
+    "StudioPhone.dc.html",
+    "StudioHome.dc.html"
+  ],
+  "notes": {
+    "principles": {
+      "x": 1520,
+      "y": 0,
+      "w": 460,
+      "fill": "orange",
+      "size": "s",
+      "text": "CEO principles\n\n1. One promise per side. Sellers: creators who sell for you, paid only on delivered orders. Creators: get paid to sell products you like.\n\n2. The network is the product. The Workstation is an optional app, one button away, and shows nowhere else unless the seller uses it.\n\n3. Close the money loop inside the dashboard. Creator orders, shipping and delivery work without the Workstation, so creators always get paid.\n\n4. Honest states only: Live, Early access, Needs approval. Never an error for something that is switched off.\n\n5. Cold start through invites. Every seller brings the creators they already know; every empty screen offers an invite.\n\n6. Phone first, Bangla and English everywhere."
+    },
+    "decisions": {
+      "x": 2040,
+      "y": 0,
+      "w": 460,
+      "fill": "blue",
+      "size": "s",
+      "text": "Decisions in this design (change any)\n\n• Payments = creator money only. COD money stays in the Workstation.\n• Settings here = network settings. Workstation settings live inside the Workstation.\n• Creators = one screen: Search · Recommended · Shortlists.\n• Deals = one screen: Your deals · Requests · Creators · Orders.\n• Campaigns and Hires stay in the nav with an early-access explainer while they are off.\n• Home step 1 = invite the creators you know.\n• Network look: light and card-led. Workstation keeps its navy look.\n• Creator Opportunities = commission deals (live now) + paid briefs (early access).\n• Sample names and numbers in these screens are made up."
+    },
+    "row-seller": {
+      "x": 0,
+      "y": 1140,
+      "text": "Seller side · desktop",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "row-switch": {
+      "x": 0,
+      "y": 3960,
+      "text": "Switching apps · phone screens",
+      "kind": "title1",
+      "maxW": 2380
+    },
+    "row-studio": {
+      "x": 0,
+      "y": 5200,
+      "text": "Creator side · desktop",
+      "kind": "title1",
+      "maxW": 1440
+    },
+    "why-seller-home": {
+      "x": -560,
+      "y": 1400,
+      "w": 480,
+      "fill": "orange",
+      "size": "s",
+      "text": "Why Seller Home is built this way\n\n• Open tasks first (\"Needs you today\"): unfinished jobs stay on the mind, and ticking them off feels good. When all are done it says so, so the visit ends on a win.\n• Progress you can see: the 7 / 30 day switch, the bars and the \"+6 on last week\" line show the network working for the shop.\n• Every suggestion says why (\"Why we picked Anika\"): a reason lowers the risk of choosing a stranger.\n• One tap, instant answer: Invite turns into \"Invited ✓\" at once.\n• Proof from people: your creator team ranking, the live feed of clicks, orders and follows.\n• Give back: \"Say thanks\" to the best creator keeps good creators posting.\n• Goal you can finish: invites 2 of 5, shop profile 60%.\n• Honest only: no fake timers, no made-up scarcity. Every number comes from the shop's own data."
+    },
+    "why-studio-home": {
+      "x": -560,
+      "y": 5460,
+      "w": 480,
+      "fill": "purple",
+      "size": "s",
+      "text": "Why Studio Home is built this way\n\n• Money first, with every step: on the way → on hold → due Thursday → paid. Knowing when the money comes removes the worry that keeps creators away.\n• One clear next level: 18 more delivered orders to Level 3. A goal that is close pulls people forward.\n• Share kit: link, code and a ready Bangla caption in one copy. Less work means more posts.\n• \"You earn ~৳270\" on every deal, in taka, not just a percent.\n• Every deal says why it fits, who else is on it and whether the shop pays on time.\n• Leaderboard only if the creator chose to show; it says exactly how far the next step is.\n• Bad news told straight (a return) with the bigger picture, so trust grows instead of fear."
+    }
+  },
+  "designSystems": []
+}
