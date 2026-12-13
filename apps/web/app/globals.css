@@ -2864,3 +2864,12 @@ html[data-glass='lite'] .drawer {
 .howcount { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding-left: 18px; font-weight: 600; }
 .dealtabs { margin: 0 20px; overflow-x: auto; }
 .dealtabs__count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: var(--on-brand, #fff); font-size: 12px; }
+
+/* ---------------------------------------------- P5 shop profile --- */
+.meter { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.meter__fill { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.profileimages { display: grid; gap: 12px; }
+.profileimages__cover { position: relative; height: 140px; border-radius: 14px; background: linear-gradient(135deg, var(--brand-soft), var(--info-soft)) center / cover no-repeat; }
+.profileimages__logo { position: absolute; left: 16px; bottom: -24px; width: 72px; height: 72px; border-radius: 18px; border: 3px solid #fff; object-fit: cover; background: #fff; }
+.profileimages__logo--empty { display: grid; place-items: center; font-weight: 700; font-size: 28px; color: var(--brand-ink); }
+.profileimages .chiprow { margin-top: 28px; align-items: center; }

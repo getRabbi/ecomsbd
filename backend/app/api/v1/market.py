@@ -109,7 +109,28 @@ def _settings_view(row: SellerMarketSettings) -> dict[str, Any]:
         # The number itself is never sent back, only that one is set.
         "whatsapp_set": row.whatsapp_number_enc is not None,
         "messenger_page_ref": row.messenger_page_ref,
+        "about_en": row.about_en,
+        "about_bn": row.about_bn,
+        "shop_category": row.shop_category,
+        "facebook_page": row.facebook_page,
+        "website": row.website,
+        "city": row.city,
+        "logo_set": row.logo_key is not None,
+        "cover_set": row.cover_key is not None,
     }
+
+
+async def _with_images(
+    view: dict[str, Any], row: SellerMarketSettings, settings: Any
+) -> dict[str, Any]:
+    """The settings view plus short-lived logo and cover links (P5)."""
+    view["logo_url"] = next(
+        iter(await image_urls(settings, [row.logo_key] if row.logo_key else [])), None
+    )
+    view["cover_url"] = next(
+        iter(await image_urls(settings, [row.cover_key] if row.cover_key else [])), None
+    )
+    return view
 
 
 async def _listing_view(
@@ -191,11 +212,21 @@ class SettingsPayload(BaseModel):
     default_terms: dict[str, Any] | None = None
     whatsapp_number: str | None = Field(default=None, max_length=20)
     messenger_page_ref: str | None = Field(default=None, max_length=80)
+    # Network-first P5: the shop profile creators see.
+    about_en: str | None = Field(default=None, max_length=1000)
+    about_bn: str | None = Field(default=None, max_length=1000)
+    shop_category: str | None = Field(default=None, max_length=60)
+    facebook_page: str | None = Field(default=None, max_length=200)
+    website: str | None = Field(default=None, max_length=200)
+    city: str | None = Field(default=None, max_length=80)
 
 
 @seller_router.get("/settings", summary="The shop's marketplace settings")
-async def get_settings(principal: Viewer, listings: Listings) -> dict[str, Any]:
-    return _settings_view(await listings.settings_row(principal.require_tenant()))
+async def get_settings(
+    principal: Viewer, listings: Listings, settings: SettingsDep
+) -> dict[str, Any]:
+    row = await listings.settings_row(principal.require_tenant())
+    return await _with_images(_settings_view(row), row, settings)
 
 
 @seller_router.post("/settings/join", summary="Join ecomsbd Network (accept the seller terms)")
@@ -217,6 +248,21 @@ async def patch_settings(
         principal.require_tenant(), payload.model_dump(exclude_unset=True)
     )
     return _settings_view(row)
+
+
+@seller_router.post(
+    "/settings/images/{kind}", summary="Set the shop's logo or cover (JPEG/PNG/WebP, ≤ 1 MB)"
+)
+async def set_profile_image(
+    kind: str,
+    principal: Manager,
+    listings: Listings,
+    settings: SettingsDep,
+    image: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    content = await image.read(MAX_IMAGE_BYTES + 1)
+    row = await listings.set_profile_image(principal.require_tenant(), kind, content)
+    return await _with_images(_settings_view(row), row, settings)
 
 
 class FromProductPayload(BaseModel):

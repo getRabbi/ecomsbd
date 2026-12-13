@@ -260,6 +260,17 @@ export interface MarketSettings {
   /** WP-M2.3: a WhatsApp number is saved (never sent back). */
   whatsapp_set?: boolean;
   messenger_page_ref?: string | null;
+  /** Network-first P5 (a70001): the shop profile creators see. */
+  about_en?: string | null;
+  about_bn?: string | null;
+  shop_category?: string | null;
+  facebook_page?: string | null;
+  website?: string | null;
+  city?: string | null;
+  logo_set?: boolean;
+  cover_set?: boolean;
+  logo_url?: string | null;
+  cover_url?: string | null;
 }
 
 export interface AdviceInputs {

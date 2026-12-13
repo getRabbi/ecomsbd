@@ -6,6 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { StudioFeed } from '@/components/market/StudioFeed';
 import { ApprovalBanner, StrengthMeter, useNetworkAccess } from '@/components/network/Access';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
+import { BrandsRail, LevelCard, MoneyPipeline, PaidBriefsCard, ShareKit, StudioActivity } from '@/components/network/StudioHomeBlocks';
 import { PageHeader } from '@/components/shell';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -14,7 +15,6 @@ import type { CreatorProfileView } from '@/lib/market';
 import type { EarningsSummary } from '@/lib/market-deals';
 import { forgetRef, rememberRef } from '@/lib/market-growth';
 import { workspaceKind } from '@/lib/me';
-import { formatPaisa } from '@/lib/money';
 import { forgetInvite, rememberInvite } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -61,32 +61,29 @@ export default function StudioPage() {
 }
 
 function CreatorHome() {
-  const { t, locale } = useSession();
+  const { t } = useSession();
   const access = useNetworkAccess();
   const earnings = useApi<EarningsSummary>('/market/earnings/summary');
   const { me } = useShop();
   const matches = useApi<{ items: OpportunityView[] }>(featureOpen(me, 'campaigns') ? '/opportunities' : null);
-  const buckets = earnings.data?.buckets;
   const top = (matches.data?.items ?? []).filter((item) => item.accepting && !item.answered).slice(0, 3);
   return (
     <>
       <ApprovalBanner access={access.data ?? null} />
       <div className="grid2">
-        <StrengthMeter strength={access.data?.strength} />
-        <Card title={t('net.home.earnings')}>
-          <div className="minitiles" data-testid="studio-earnings">
-            {(['pending', 'due', 'paid'] as const).map((key) => (
-              <div key={key} className="mini">
-                <span className="tile__label">{t(`earn.bucket.${key}`)}</span>
-                <span className="mini__value">{formatPaisa(buckets?.[key]?.amount_paisa ?? 0, { locale })}</span>
-              </div>
-            ))}
-          </div>
-          <Link href="/studio/earnings" className="btn btn--sm">
-            {t('net.work.open')}
-          </Link>
-        </Card>
+        <MoneyPipeline earnings={earnings.data} />
+        <div className="stack">
+          <LevelCard />
+          <StrengthMeter strength={access.data?.strength} />
+        </div>
       </div>
+      <ShareKit />
+      <div className="grid2">
+        <BrandsRail />
+        <StudioActivity />
+      </div>
+      <PaidBriefsCard />
+      {featureOpen(me, 'campaigns') ? (
       <Card
         title={t('net.home.matched')}
         actions={
@@ -107,6 +104,7 @@ function CreatorHome() {
           <p className="card__hint">{t('net.home.noMatches')}</p>
         )}
       </Card>
+      ) : null}
     </>
   );
 }

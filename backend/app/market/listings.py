@@ -57,6 +57,7 @@ MAX_IMAGES = 6
 #: Clients compress to at most 1600 px before upload.
 MAX_IMAGE_BYTES = 1_000_000
 _PUBLIC_SLUG = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$")
+_WEB_LINK = re.compile(r"^https?://[a-z0-9.-]+\.[a-z]{2,}(?:[/?#][^\s]*)?$", re.IGNORECASE)
 #: A Facebook page username or numeric id (``m.me/{page}``).
 _PAGE_REF = re.compile(r"^[A-Za-z0-9.]{3,80}$")
 
@@ -222,6 +223,7 @@ class ListingService:
                     "পেজের ইউজারনেম দিন, যেমন noorfashion",
                 )
             row.messenger_page_ref = page
+        self._profile_fields(row, changes)
         await self._db.flush()
         await enqueue(
             self._db,
@@ -622,6 +624,70 @@ class ListingService:
         return listing
 
     # --------------------------------------------------------------- images ---
+
+    @staticmethod
+    def _profile_fields(row: SellerMarketSettings, changes: dict[str, Any]) -> None:
+        """Network-first P5: the shop profile's text fields (trimmed; empty clears)."""
+        limits = {
+            "about_en": 1000,
+            "about_bn": 1000,
+            "shop_category": 60,
+            "facebook_page": 200,
+            "website": 200,
+            "city": 80,
+        }
+        for field, limit in limits.items():
+            if field not in changes:
+                continue
+            raw = changes[field]
+            text = (str(raw).strip() if raw is not None else "") or None
+            if field not in ("about_en", "about_bn") and text is not None:
+                text = " ".join(text.split())
+            if text is not None and len(text) > limit:
+                raise _invalid(field, "length", "Too long", "অনেক লম্বা")
+            if text is not None and field in ("facebook_page", "website"):
+                if not text.lower().startswith(("https://", "http://")):
+                    text = f"https://{text}"
+                if not _WEB_LINK.match(text) or (
+                    field == "facebook_page"
+                    and "facebook.com/" not in text.lower()
+                    and "fb.com/" not in text.lower()
+                ):
+                    raise _invalid(
+                        field,
+                        "format",
+                        "Use a full link, e.g. https://facebook.com/yourshop",
+                        "পুরো লিংক দিন, যেমন https://facebook.com/yourshop",
+                    )
+            setattr(row, field, text)
+
+    async def set_profile_image(
+        self, tenant_id: uuid.UUID, kind: str, content: bytes
+    ) -> SellerMarketSettings:
+        """The shop's logo or cover, through the market image pipeline."""
+        if kind not in ("logo", "cover"):
+            raise _invalid("kind", "choice", "Choose logo or cover", "লোগো বা কভার বেছে নিন")
+        if len(content) > MAX_IMAGE_BYTES:
+            raise _invalid("image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি")
+        found = image_type(content)
+        if found is None:
+            raise _invalid(
+                "image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন"
+            )
+        if not self._settings.r2_configured:
+            raise AppError(
+                "Images cannot be stored right now",
+                code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED,
+            )
+        from app.common.object_storage import ObjectStorage
+
+        content_type, extension = found
+        key = f"market/{tenant_id}/profile/{kind}-{uuid.uuid4().hex}.{extension}"
+        await ObjectStorage(self._settings).put(key, content, content_type)
+        row = await self.settings_row(tenant_id)
+        setattr(row, f"{kind}_key", key)
+        await self._db.flush()
+        return row
 
     async def add_image(
         self, tenant_id: uuid.UUID, listing_id: uuid.UUID, content: bytes

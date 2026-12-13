@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
 import { FoundingRail } from '@/components/network/CreatorCards';
-import { CreatorTeam, DealActivity, FeaturedCreators, MatchedCreators, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
+import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, MatchedCreators, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
@@ -166,7 +166,12 @@ export default function SellerHomePage() {
             <CreatorTeam overview={overview.data ?? undefined} />
           </div>
         ) : null}
-        {marketView ? <DealActivity /> : null}
+        {marketView ? (
+          <div className="grid2">
+            <DealActivity />
+            <ProfileAndEarly />
+          </div>
+        ) : null}
 
         <div className="grid2">
           <Card title={t('home.setupTitle')} hint={t('home.setupDone', { done, total: steps.length })}>

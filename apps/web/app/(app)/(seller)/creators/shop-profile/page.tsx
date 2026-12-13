@@ -1,0 +1,203 @@
+'use client';
+
+import { useState, type FormEvent } from 'react';
+
+import { PageHeader } from '@/components/shell';
+import { Card, ErrorState, LoadingRows } from '@/components/ui';
+import { api, upload } from '@/lib/api';
+import type { StringKey } from '@/lib/i18n';
+import type { MarketSettings } from '@/lib/market';
+import { useSession } from '@/lib/session';
+import { useShop } from '@/lib/shop';
+import { profileCompleteness, type ProfileItem } from '@/lib/shop-profile';
+import { useApi } from '@/lib/useApi';
+
+const ITEM_LABEL: Record<ProfileItem, StringKey> = {
+  logo: 'sp.logo',
+  cover: 'sp.cover',
+  name: 'sp.name',
+  about: 'sp.about',
+  category: 'sp.category',
+  city: 'sp.city',
+  facebook: 'sp.facebook',
+  website: 'sp.website',
+};
+
+type Draft = Record<'public_name' | 'about_en' | 'about_bn' | 'shop_category' | 'city' | 'facebook_page' | 'website', string>;
+
+function draftOf(settings: MarketSettings): Draft {
+  return {
+    public_name: settings.public_name ?? '',
+    about_en: settings.about_en ?? '',
+    about_bn: settings.about_bn ?? '',
+    shop_category: settings.shop_category ?? '',
+    city: settings.city ?? '',
+    facebook_page: settings.facebook_page ?? '',
+    website: settings.website ?? '',
+  };
+}
+
+/**
+ * Network-first P5: Shop profile, what creators see of the shop (Brands list and
+ * brand page): logo, cover, name, about in English and Bangla, category, city,
+ * Facebook page and website, with a completeness meter. Deal defaults live in
+ * Settings.
+ */
+export default function ShopProfilePage() {
+  const { t } = useSession();
+  const { can } = useShop();
+  const settings = useApi<MarketSettings>('/market/settings');
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const editable = can('market.manage');
+
+  // The form starts from the saved profile; edits live in `draft` until saved.
+  const form = draft ?? (settings.data ? draftOf(settings.data) : null);
+
+  const meter = profileCompleteness(settings.data);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!form) return;
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const next = await api.patch<MarketSettings>('/market/settings', form);
+      setDraft(draftOf(next));
+      setSaved(true);
+      settings.reload();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function image(kind: 'logo' | 'cover', file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    const form = new FormData();
+    form.append('image', file);
+    try {
+      await upload(`/market/settings/images/${kind}`, form);
+      settings.reload();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  const set = (key: keyof Draft) => (event: { target: { value: string } }) => {
+    const value = event.target.value;
+    setDraft((current) => {
+      const base = current ?? (settings.data ? draftOf(settings.data) : null);
+      return base ? { ...base, [key]: value } : base;
+    });
+  };
+
+  return (
+    <>
+      <PageHeader title={t('nav.shopProfile')} subtitle={t('sp.subtitle')} />
+      <div className="content stack">
+        {settings.error ? <ErrorState error={settings.error} onRetry={settings.reload} /> : null}
+        {!settings.data && !settings.error ? <LoadingRows rows={4} columns={2} /> : null}
+        {settings.data ? (
+          <Card title={t('sp.meter', { n: String(meter.percent) })}>
+            <div className="card__body stack" data-testid="shop-profile-meter">
+              <div className="meter" role="progressbar" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+                <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
+              </div>
+              {meter.missing.length ? (
+                <p className="card__hint">
+                  {t('sp.missing')} {meter.missing.map((item) => t(ITEM_LABEL[item])).join(' · ')}
+                </p>
+              ) : (
+                <p className="card__hint">{t('sp.complete')}</p>
+              )}
+            </div>
+          </Card>
+        ) : null}
+        {error ? <ErrorState error={error} /> : null}
+        {settings.data ? (
+          <Card title={t('sp.images')}>
+            <div className="card__body profileimages">
+              <div className="profileimages__cover" style={settings.data.cover_url ? { backgroundImage: `url(${settings.data.cover_url})` } : undefined}>
+                {settings.data.logo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="profileimages__logo" src={settings.data.logo_url} alt="" width={72} height={72} />
+                ) : (
+                  <span className="profileimages__logo profileimages__logo--empty" aria-hidden="true">
+                    {(settings.data.public_name ?? '?').slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              {editable ? (
+                <div className="chiprow">
+                  <label className="btn btn--sm">
+                    {t('sp.uploadLogo')}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void image('logo', event.target.files?.[0])} />
+                  </label>
+                  <label className="btn btn--sm">
+                    {t('sp.uploadCover')}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void image('cover', event.target.files?.[0])} />
+                  </label>
+                  <span className="card__hint">{t('sp.imageHint')}</span>
+                </div>
+              ) : null}
+            </div>
+          </Card>
+        ) : null}
+        {form ? (
+          <Card title={t('sp.details')}>
+            <form className="form card__body" onSubmit={(event) => void save(event)} data-testid="shop-profile-form">
+              <fieldset disabled={!editable} className="formgrid">
+                <label className="field">
+                  <span className="field__label">{t('sp.name')}</span>
+                  <input className="input" value={form.public_name} onChange={set('public_name')} maxLength={120} />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.category')}</span>
+                  <input className="input" value={form.shop_category} onChange={set('shop_category')} maxLength={60} />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.aboutEn')}</span>
+                  <textarea className="input" rows={3} value={form.about_en} onChange={set('about_en')} maxLength={1000} />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.aboutBn')}</span>
+                  <textarea className="input" rows={3} value={form.about_bn} onChange={set('about_bn')} maxLength={1000} lang="bn" />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.city')}</span>
+                  <input className="input" value={form.city} onChange={set('city')} maxLength={80} />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.facebook')}</span>
+                  <input className="input" value={form.facebook_page} onChange={set('facebook_page')} maxLength={200} placeholder="https://facebook.com/yourshop" />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.website')}</span>
+                  <input className="input" value={form.website} onChange={set('website')} maxLength={200} placeholder="https://" />
+                </label>
+              </fieldset>
+              {editable ? (
+                <div className="chiprow">
+                  <button type="submit" className="btn btn--primary" disabled={busy} data-testid="shop-profile-save">
+                    {t('sp.save')}
+                  </button>
+                  {saved ? (
+                    <span className="notice notice--good" role="status">
+                      {t('sp.saved')}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </form>
+          </Card>
+        ) : null}
+      </div>
+    </>
+  );
+}

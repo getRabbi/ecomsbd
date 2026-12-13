@@ -103,7 +103,7 @@ export const NETWORK_NAV: NavGroup[] = [
     labelKey: 'nav.moneyAndShop',
     items: [
       { href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
-      { href: '/creators/settings', labelKey: 'nav.shopProfile', icon: 'store' },
+      { href: '/creators/shop-profile', labelKey: 'nav.shopProfile', icon: 'store' },
       { href: '/creators/account', labelKey: 'nav.settings', icon: 'settings' },
     ],
   },

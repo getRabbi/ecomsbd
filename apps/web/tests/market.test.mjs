@@ -67,7 +67,7 @@ test('D4: the Network nav is exactly Home, five creator screens, Payments, Shop 
     '/creators/hires',
     '/creators/inbox',
     '/creators/money',
-    '/creators/settings',
+    '/creators/shop-profile',
     '/creators/account',
   ]);
   // Hard rule 2: nothing from the Workstation in the Network.
