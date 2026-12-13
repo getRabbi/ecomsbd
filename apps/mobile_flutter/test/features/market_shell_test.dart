@@ -9,8 +9,14 @@ import 'package:ecomsbd/design/components/pills.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
+import 'package:ecomsbd/core/device/kom_effect.dart';
+import 'package:ecomsbd/data/network/seller_home.dart';
+import 'package:ecomsbd/features/creator_studio/studio_phone_home.dart';
 import 'package:ecomsbd/features/creator_studio/studio_tab.dart';
-import 'package:ecomsbd/features/shell/business_mode_card.dart';
+import 'package:ecomsbd/features/menu/network_more_screen.dart';
+import 'package:ecomsbd/features/network/seller_phone_home.dart';
+import 'package:ecomsbd/features/network/shop_profile_screen.dart';
+import 'package:ecomsbd/features/splash/splash_screen.dart';
 import 'package:ecomsbd/features/market_seller/creators_tab.dart';
 import 'package:ecomsbd/features/shell/main_shell.dart';
 import 'package:ecomsbd/features/shell/shell_tabs.dart';
@@ -18,7 +24,7 @@ import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/app_strings_data.dart';
 import 'package:ecomsbd/l10n/market_strings.dart';
-import 'package:ecomsbd/l10n/workspace_mode_strings.dart';
+import 'package:ecomsbd/l10n/network_phone_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,14 +34,13 @@ import '../data/auth_harness.dart';
 import '../helpers.dart';
 import 'commerce_harness.dart';
 
-/// V5 WP-M0.5: the shell follows the workspace kind and the market flag.
+/// Network-first P7: the shell follows the workspace kind only (no modes).
 ///
-/// * A shop with the market off keeps Home · Orders · Inbox · Money · More.
-/// * `market_enabled` + `MARKET_SELLER_TAB=TAB`: Creators takes Money's slot
-///   and Money is pinned at the top of More; `MORE` keeps Money and pins
-///   Creators instead.
-/// * A creator workspace: Home · Opportunities · My work · Earnings · Profile, and no
-///   shop actions in the top bar.
+/// * A shop lands in the network: Home · Creators · Deals · Messages · More;
+///   its Workstation is its own area with the business tabs and "← Network".
+/// * A creator workspace: Home · Opportunities · My work · Earnings · Profile,
+///   and no shop actions in the top bar.
+/// * The splash stays until the profile is known.
 /// * Every new screen fits 360×800 in English and Bangla.
 
 Map<String, dynamic> _profileJson({
@@ -44,8 +49,10 @@ Map<String, dynamic> _profileJson({
   String? tab,
   String? mode,
   String? intent,
+  bool workstation = false,
   List<String> permissions = const <String>[],
 }) => <String, dynamic>{
+  'workstation_used': workstation,
   'user_id': 'user-1',
   'session_id': 'session-1',
   'masked_phone': null,
@@ -75,6 +82,7 @@ AccountProfile _profile({
   String? tab,
   String? mode,
   String? intent,
+  bool workstation = false,
   List<String> permissions = const <String>[],
 }) => AccountProfile.fromJson(
   _profileJson(
@@ -83,6 +91,7 @@ AccountProfile _profile({
     tab: tab,
     mode: mode,
     intent: intent,
+    workstation: workstation,
     permissions: permissions,
   ),
 );
@@ -95,12 +104,17 @@ class _Profiled extends AuthController {
   }
 }
 
-Widget _app(Widget home, AppLocale locale, List<Override> overrides) {
+Widget _app(
+  Widget home,
+  AppLocale locale,
+  List<Override> overrides, {
+  EffectsMode effects = EffectsMode.reduced,
+}) {
   activeAppLocale = locale;
   return ProviderScope(
     key: UniqueKey(),
     overrides: <Override>[
-      effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
+      effectsModeProvider.overrideWith((ref) => effects),
       // V6: the Creators tab asks whether hires are on for the signed-in role.
       hireAvailableProvider.overrideWithValue(true),
       // M1 tabs read the market API; these tests are about the shell.
@@ -142,12 +156,13 @@ Future<void> _pump(
   Widget home, {
   AppLocale locale = AppLocale.en,
   List<Override> overrides = const <Override>[],
+  EffectsMode effects = EffectsMode.reduced,
 }) async {
   tester.view.physicalSize = referencePhone * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   addTearDown(() => activeAppLocale = AppLocale.en);
-  await tester.pumpWidget(_app(home, locale, overrides));
+  await tester.pumpWidget(_app(home, locale, overrides, effects: effects));
   await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
 }
 
@@ -157,9 +172,10 @@ Future<void> _pumpShell(
   AccountProfile profile, {
   AppLocale locale = AppLocale.en,
   AuthHarness? harness,
+  Widget home = const MainShell(),
+  EffectsMode effects = EffectsMode.reduced,
 }) async {
-  // The shell reads the shop's mode from the signed-in controller below.
-  final commerce = CommerceHarness(fixedWorkspaceMode: false);
+  final commerce = CommerceHarness();
   final auth = harness ?? AuthHarness();
   final controller = _Profiled(auth.repository, profile);
   addTearDown(() async {
@@ -173,8 +189,9 @@ Future<void> _pumpShell(
   });
   await _pump(
     tester,
-    const MainShell(),
+    home,
     locale: locale,
+    effects: effects,
     overrides: <Override>[
       ...commerce.overrides,
       authControllerProvider.overrideWith((ref) => controller),
@@ -190,97 +207,33 @@ Finder _inBar(String label) =>
 
 void main() {
   group('shellTabs', () {
-    test('a shop with the market off keeps its five tabs', () {
-      for (final tab in <String>['TAB', 'MORE']) {
-        expect(
-          shellTabs(
-            kind: WorkspaceKind.seller,
-            marketAvailable: false,
-            sellerTab: tab,
-          ),
-          MainDestination.values,
-        );
-        expect(
-          morePins(
-            kind: WorkspaceKind.seller,
-            marketAvailable: false,
-            sellerTab: tab,
-          ),
-          isEmpty,
-        );
-      }
-      expect(shellTabsFor(null), MainDestination.values);
+    test('a shop lands in the network: Home · Creators · Deals · Messages · '
+        'More', () {
+      expect(shellTabs(kind: WorkspaceKind.seller), <ShellTab>[
+        MainDestination.home,
+        MarketDestination.creators,
+        MarketDestination.deals,
+        MarketDestination.messages,
+        MainDestination.more,
+      ]);
     });
 
-    test('TAB: Creators takes the Money slot; Money is pinned in More', () {
+    test('the Workstation is its own area with the business tabs', () {
       expect(
-        shellTabs(
-          kind: WorkspaceKind.seller,
-          marketAvailable: true,
-          sellerTab: 'TAB',
-        ),
-        <ShellTab>[
-          MainDestination.home,
-          MainDestination.orders,
-          MarketDestination.creators,
-          MainDestination.inbox,
-          MainDestination.more,
-        ],
-      );
-      expect(
-        morePins(
-          kind: WorkspaceKind.seller,
-          marketAvailable: true,
-          sellerTab: 'TAB',
-        ),
-        <MorePin>[MorePin.money],
-      );
-    });
-
-    test('MORE: the five stay and Creators is pinned in More', () {
-      expect(
-        shellTabs(
-          kind: WorkspaceKind.seller,
-          marketAvailable: true,
-          sellerTab: 'more',
-        ),
+        shellTabs(kind: WorkspaceKind.seller, area: ShellArea.workstation),
         MainDestination.values,
       );
-      expect(
-        morePins(
-          kind: WorkspaceKind.seller,
-          marketAvailable: true,
-          sellerTab: 'MORE',
-        ),
-        <MorePin>[MorePin.creators],
-      );
     });
 
-    test('a creator workspace gets the Studio tabs, whatever the flag', () {
-      for (final market in <bool>[true, false]) {
-        expect(
-          shellTabs(
-            kind: WorkspaceKind.creator,
-            marketAvailable: market,
-            sellerTab: 'TAB',
-          ),
-          // WP "Two personas": the Creator Studio's own five.
-          <ShellTab>[
-            MarketDestination.home,
-            MarketDestination.opportunities,
-            MarketDestination.work,
-            MarketDestination.earnings,
-            MarketDestination.profile,
-          ],
-        );
-        expect(
-          morePins(
-            kind: WorkspaceKind.creator,
-            marketAvailable: market,
-            sellerTab: 'TAB',
-          ),
-          isEmpty,
-        );
+    test('a creator workspace gets the Studio tabs in either area', () {
+      for (final area in ShellArea.values) {
+        expect(shellTabs(kind: WorkspaceKind.creator, area: area), <ShellTab>[
+          MarketDestination.home,
+          MarketDestination.opportunities,
+          MarketDestination.work,
+          MarketDestination.earnings,
+          MarketDestination.profile,
+        ]);
       }
     });
   });
@@ -293,7 +246,10 @@ void main() {
       final old = _profile();
       expect(old.marketAvailable, isFalse);
       expect(old.marketSellerTab, 'TAB');
-      expect(shellTabsFor(old), MainDestination.values);
+      expect(shellTabsFor(old).last, MainDestination.more);
+      expect(shellTabsFor(old)[1], MarketDestination.creators);
+      expect(old.workstationUsed, isFalse);
+      expect(_profile(workstation: true).workstationUsed, isTrue);
       expect(
         shellTabsFor(_profile(kind: 'CREATOR')).first,
         MarketDestination.home,
@@ -323,7 +279,7 @@ void main() {
       testWidgets('the Creators tab fits (${locale.name})', (tester) async {
         await _pump(
           tester,
-          const Scaffold(body: CreatorsTab()),
+          const Scaffold(body: CreatorsTab(section: CreatorsSection.deals)),
           locale: locale,
         );
         expect(tester.takeException(), isNull);
@@ -374,58 +330,128 @@ void main() {
   });
 
   group('MainShell', () {
-    testWidgets('a shop with the market off shows exactly its five tabs', (
+    testWidgets('the splash stays until the profile is known', (tester) async {
+      final auth = AuthHarness();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        auth.dispose();
+      });
+      await _pump(
+        tester,
+        const MainShell(),
+        overrides: <Override>[
+          authControllerProvider.overrideWith((ref) => auth.controller),
+        ],
+      );
+      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(_bar, findsNothing);
+    });
+
+    testWidgets('a shop sees the network tabs and the Workstation button', (
       tester,
     ) async {
-      await _pumpShell(tester, _profile(market: false));
+      await _pumpShell(tester, _profile());
       for (final label in <String>[
         'Home',
-        'Orders',
-        'Inbox',
-        'Money',
+        'Creators',
+        'Deals',
+        'Messages',
         'More',
       ]) {
         expect(_inBar(label), findsOneWidget, reason: label);
       }
-      expect(_inBar('Creators'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('TAB: Creators in the bar, Money pinned at the top of More', (
-      tester,
-    ) async {
-      await _pumpShell(tester, _profile(market: true, tab: 'TAB'));
-      expect(_inBar('Creators'), findsOneWidget);
-      expect(_inBar('Money'), findsNothing);
-
-      await tester.tap(_inBar('Creators'));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(find.byType(CreatorsTab), findsOneWidget);
-
-      await tester.tap(_inBar('More'));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      expect(_inBar('Orders'), findsNothing);
+      expect(find.byType(SellerPhoneHome), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byType(ListView).last,
-          matching: find.text('Money'),
-        ),
+        find.byKey(const ValueKey<String>('open-workstation')),
         findsOneWidget,
       );
+      // Never used: the button offers to set the Workstation up.
+      expect(find.byTooltip('Set up Workstation · free'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('MORE: Money stays in the bar, Creators pinned in More', (
+    testWidgets('Workstation opens its own area; ← Network comes back', (
       tester,
     ) async {
-      await _pumpShell(tester, _profile(market: true, tab: 'MORE'));
-      expect(_inBar('Money'), findsOneWidget);
-      expect(_inBar('Creators'), findsNothing);
-
-      await tester.tap(_inBar('More'));
+      await _pumpShell(tester, _profile(workstation: true));
+      expect(find.byTooltip('Workstation'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('open-workstation')));
       await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(find.text('Creators'), findsOneWidget);
+      for (final label in <String>['Home', 'Orders', 'Inbox', 'Money']) {
+        expect(_inBar(label), findsOneWidget, reason: label);
+      }
+      expect(
+        find.byKey(const ValueKey<String>('back-to-network')),
+        findsOneWidget,
+      );
+      expect(find.byType(SellerPhoneHome), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey<String>('back-to-network')));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      expect(_inBar('Creators'), findsOneWidget);
+      expect(find.byType(SellerPhoneHome), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('More: Payments, Shop profile, Campaigns, Hires, Settings, '
+        'Workstation', (tester) async {
+      await _pumpShell(tester, _profile());
+      await tester.tap(_inBar('More'));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      expect(find.byType(NetworkMoreScreen), findsOneWidget);
+      for (final key in <String>[
+        'more-payments',
+        'more-shop-profile',
+        'more-campaigns',
+        'more-hires',
+        'more-settings',
+        'more-workstation',
+      ]) {
+        expect(
+          find.byKey(ValueKey<String>(key), skipOffstage: false),
+          findsOneWidget,
+          reason: key,
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey<String>('more-workstation')));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      expect(_inBar('Orders'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final locale in AppLocale.values) {
+      testWidgets('every network tab fits 360×800 (${locale.name})', (
+        tester,
+      ) async {
+        await _pumpShell(tester, _profile(), locale: locale);
+        if (locale == AppLocale.bn) {
+          expect(
+            find.text(
+              'ক্রিয়েটররা আপনার হয়ে বিক্রি করেন। কমিশন দেবেন শুধু ডেলিভারি হলে।',
+            ),
+            findsOneWidget,
+          );
+        }
+        for (final tab in <ShellTab>[
+          MarketDestination.creators,
+          MarketDestination.deals,
+          MarketDestination.messages,
+          MainDestination.more,
+          MainDestination.home,
+        ]) {
+          await tester.tap(
+            find.descendant(of: _bar, matching: find.byIcon(tab.icon)),
+          );
+          await settle(
+            tester,
+            frames: 6,
+            step: const Duration(milliseconds: 50),
+          );
+          expect(tester.takeException(), isNull, reason: '$tab');
+        }
+      });
+    }
 
     for (final locale in AppLocale.values) {
       testWidgets(
@@ -448,6 +474,7 @@ void main() {
             );
           }
           expect(find.byType(StudioTab), findsOneWidget);
+          expect(find.byType(StudioPhoneHome), findsOneWidget);
           // No new order, search or bell in the top bar: those are the
           // shop's (the Studio feed has its own deal search, Phase M5).
           final top = find.byType(GlassTopBar);
@@ -465,208 +492,105 @@ void main() {
           );
           expect(tester.takeException(), isNull);
 
-          await tester.tap(
-            find.descendant(
-              of: _bar,
-              matching: find.byIcon(MarketDestination.earnings.icon),
-            ),
-          );
-          await settle(
-            tester,
-            frames: 6,
-            step: const Duration(milliseconds: 50),
-          );
-          expect(tester.takeException(), isNull);
+          for (final destination in <MarketDestination>[
+            MarketDestination.earnings,
+            MarketDestination.profile,
+          ]) {
+            await tester.tap(
+              find.descendant(
+                of: _bar,
+                matching: find.byIcon(destination.icon),
+              ),
+            );
+            await settle(
+              tester,
+              frames: 6,
+              step: const Duration(milliseconds: 50),
+            );
+            expect(tester.takeException(), isNull);
+          }
+          expect(find.byType(KomEffectSwitch), findsOneWidget);
         },
       );
     }
   });
 
-  // WP-S5: a shop that started from the public site sees the creator network
-  // alone until it turns the business dashboard on (free, reversible, and
-  // navigation only).
-  group('Network mode', () {
-    test('tabs: Home · Orders · Creators · Money · More', () {
-      expect(
-        shellTabs(
-          kind: WorkspaceKind.seller,
-          marketAvailable: true,
-          sellerTab: 'MORE',
-          mode: WorkspaceMode.networkSimple,
-        ),
-        <ShellTab>[
-          MainDestination.home,
-          MainDestination.orders,
-          MarketDestination.creators,
-          MainDestination.money,
-          MainDestination.more,
-        ],
-      );
-      // Creator deals off: no Creators tab, nothing pinned.
-      expect(
-        shellTabs(
-          kind: WorkspaceKind.seller,
-          marketAvailable: false,
-          sellerTab: 'TAB',
-          mode: WorkspaceMode.networkSimple,
-        ),
-        <ShellTab>[
-          MainDestination.home,
-          MainDestination.orders,
-          MainDestination.money,
-          MainDestination.more,
-        ],
-      );
-      expect(
-        morePins(
-          kind: WorkspaceKind.seller,
-          marketAvailable: true,
-          sellerTab: 'TAB',
-          mode: WorkspaceMode.networkSimple,
-        ),
-        isEmpty,
-      );
+  // G3: in full mode BackdropFilter stays on the chrome only (top pills and
+  // bar, bottom navigation, sheets): at most 4 on Home, Orders, Studio and
+  // Deals.
+  group('BackdropFilter budget', () {
+    int blurs(WidgetTester tester) =>
+        find.byType(BackdropFilter, skipOffstage: false).evaluate().length;
+
+    testWidgets('network Home and Deals', (tester) async {
+      await _pumpShell(tester, _profile(), effects: EffectsMode.full);
+      expect(blurs(tester), lessThanOrEqualTo(4), reason: 'Home');
+      await tester.tap(_inBar('Deals'));
+      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      expect(blurs(tester), lessThanOrEqualTo(4), reason: 'Deals');
     });
 
-    test('the mode is read per shop; a Studio and an older API are full', () {
-      expect(
-        _profile(mode: 'NETWORK_SIMPLE').workspaceMode,
-        WorkspaceMode.networkSimple,
+    testWidgets('Workstation Orders', (tester) async {
+      await _pumpShell(
+        tester,
+        _profile(),
+        effects: EffectsMode.full,
+        home: const MainShell(initialTab: MainDestination.orders),
       );
-      expect(_profile().workspaceMode, WorkspaceMode.full);
-      expect(
-        _profile(kind: 'CREATOR', mode: 'NETWORK_SIMPLE').workspaceMode,
-        WorkspaceMode.full,
-      );
-      expect(
-        shellTabsFor(_profile(kind: 'CREATOR', mode: 'NETWORK_SIMPLE')).first,
-        MarketDestination.home,
-      );
-      // Network / Business is offered only where it means something.
-      expect(_profile().offersModeSwitch, isFalse);
-      expect(_profile(mode: 'NETWORK_SIMPLE').offersModeSwitch, isTrue);
-      expect(_profile(market: true).offersModeSwitch, isTrue);
-      expect(_profile(intent: 'SELLER').offersModeSwitch, isTrue);
-      expect(_profile(kind: 'CREATOR', market: true).offersModeSwitch, isFalse);
+      expect(blurs(tester), lessThanOrEqualTo(4));
     });
 
-    test('More keeps the network tools alone', () {
-      for (final key in <String>[
-        'menu.courierAccounts',
-        'menu.settings',
-        'menu.team',
-      ]) {
-        expect(moreToolShown(key, WorkspaceMode.networkSimple), isTrue);
-      }
-      for (final key in <String>['menu.products', 'menu.expenses']) {
-        expect(moreToolShown(key, WorkspaceMode.networkSimple), isFalse);
-        expect(moreToolShown(key, WorkspaceMode.full), isTrue);
-      }
-      expect(workspaceModeBn.keys.toSet(), workspaceModeEn.keys.toSet());
+    testWidgets('Studio Home', (tester) async {
+      await _pumpShell(
+        tester,
+        _profile(kind: 'CREATOR'),
+        effects: EffectsMode.full,
+      );
+      expect(blurs(tester), lessThanOrEqualTo(4));
     });
 
+    testWidgets('reduced mode has none', (tester) async {
+      await _pumpShell(tester, _profile());
+      expect(blurs(tester), 0);
+    });
+  });
+
+  group('shop profile', () {
     for (final locale in AppLocale.values) {
-      testWidgets('the shell and the Turn on card fit (${locale.name})', (
+      testWidgets('fits 360×800 and shows the saved fields (${locale.name})', (
         tester,
       ) async {
-        await _pumpShell(
+        await _pump(
           tester,
-          _profile(
-            market: true,
-            mode: 'NETWORK_SIMPLE',
-            permissions: const <String>['settings.manage'],
-          ),
+          const ShopProfileScreen(),
           locale: locale,
+          overrides: <Override>[
+            shopProfileProvider.overrideWith(
+              (ref) async => <String, dynamic>{
+                'about_en': 'Handmade kurtis from Dhaka.',
+                'city': 'Dhaka',
+              },
+            ),
+          ],
         );
-        for (final destination in <ShellTab>[
-          MainDestination.home,
-          MainDestination.orders,
-          MarketDestination.creators,
-          MainDestination.money,
-          MainDestination.more,
-        ]) {
-          expect(
-            find.descendant(of: _bar, matching: find.byIcon(destination.icon)),
-            findsOneWidget,
-          );
-        }
-        expect(
-          find.descendant(
-            of: _bar,
-            matching: find.byIcon(MainDestination.inbox.icon),
-          ),
-          findsNothing,
-        );
-        expect(find.byType(BusinessModeCard), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey<String>('business-mode-card')),
-          findsOneWidget,
-        );
+        expect(find.text('Handmade kurtis from Dhaka.'), findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('sp-save')), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
+  });
 
-    testWidgets('More lists the network tools and the Turn on card', (
-      tester,
-    ) async {
-      await _pumpShell(tester, _profile(mode: 'NETWORK_SIMPLE'));
-      await tester.tap(_inBar('More'));
-      await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
-      expect(find.text('Courier accounts'), findsOneWidget);
-      expect(find.text('Products & stock'), findsNothing);
-      // Without settings.manage the card says who can turn it on.
-      expect(
-        find.text(workspaceModeEn['mode.ownerOnly']!, skipOffstage: false),
-        findsWidgets,
-      );
-      expect(tester.takeException(), isNull);
+  group('seller today', () {
+    test('only real, non-zero jobs, in the order to do them', () {
+      expect(const SellerToday().jobs, isEmpty);
+      expect(const SellerToday(unread: 2, toShip: 3).jobs, <(TodayJob, int)>[
+        (TodayJob.ship, 3),
+        (TodayJob.messages, 2),
+      ]);
     });
 
-    testWidgets('Turn on switches to Business: the whole dashboard', (
-      tester,
-    ) async {
-      final auth = AuthHarness();
-      auth.adapter.onJson('PATCH', '/workspace/mode', <String, dynamic>{
-        'mode': 'FULL',
-      });
-      auth.adapter.onJson(
-        'GET',
-        '/me',
-        _profileJson(
-          market: true,
-          tab: 'TAB',
-          mode: 'FULL',
-          permissions: const <String>['settings.manage'],
-        ),
-      );
-      await _pumpShell(
-        tester,
-        _profile(
-          market: true,
-          tab: 'TAB',
-          mode: 'NETWORK_SIMPLE',
-          permissions: const <String>['settings.manage'],
-        ),
-        harness: auth,
-      );
-      expect(_inBar('Money'), findsOneWidget);
-
-      await tester.tap(find.text('Turn on'));
-      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
-
-      final sent = auth.adapter.to('PATCH', '/workspace/mode');
-      expect(sent, hasLength(1));
-      expect(sent.single.body, <String, dynamic>{'mode': 'FULL'});
-      // TAB layout of a FULL shop with the market on: Creators takes Money's
-      // slot and Inbox is back.
-      expect(_inBar('Inbox'), findsOneWidget);
-      expect(_inBar('Money'), findsNothing);
-      // The card is gone: the shop is no longer in Network mode.
-      expect(
-        find.byKey(const ValueKey<String>('business-mode-card')),
-        findsNothing,
-      );
-      expect(tester.takeException(), isNull);
+    test('strings exist in English and Bangla', () {
+      expect(networkPhoneBn.keys.toSet(), networkPhoneEn.keys.toSet());
     });
   });
 }

@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
-import '../../data/hire/explore.dart';
 import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
 import '../../design/components/pills.dart';
@@ -15,21 +14,30 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
-import '../hire/campaign_screens.dart';
 import '../hire/explore_screen.dart';
-import '../hire/hire_screens.dart';
-import '../market_money/seller_money_screen.dart';
-import '../market_trust/trust_views.dart';
 import 'discover_creators.dart';
 import 'new_deal_screen.dart';
 import 'seller_deals_screens.dart';
 
-/// The seller's "Creators" section (V5 spec §5.4).
+/// Which of the seller's two network tabs this is (network-first P7).
+enum CreatorsSection {
+  /// D9: finding creators (search, recommended for your deals).
+  creators,
+
+  /// D10: your deals, requests from creators, the creators on contract.
+  deals,
+}
+
+/// The seller's Creators and Deals tabs (V5 spec §5.4, network-first D9/D10).
 ///
-/// Until the shop joins ecomsbd Network (accepts the marketplace terms) this
-/// is the Join card; then the shop's deals and the way to make the next one.
+/// Until the shop joins ecomsbd Network (accepts the marketplace terms) both
+/// are the Join card; then Creators finds creators and Deals holds the shop's
+/// deals and the way to make the next one. Messages and Payments have their
+/// own places (the Messages tab, More).
 class CreatorsTab extends ConsumerWidget {
-  const CreatorsTab({super.key});
+  const CreatorsTab({super.key, this.section = CreatorsSection.creators});
+
+  final CreatorsSection section;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,13 +57,23 @@ class CreatorsTab extends ConsumerWidget {
         ),
         children: <Widget>[
           PageHeader(
-            eyebrow: context.tr('mkt.creators.eyebrow'),
-            title: context.tr('mkt.creators.title'),
-            description: context.tr('mkt.creators.description'),
+            title: context.tr(
+              section == CreatorsSection.deals
+                  ? 'np.dealsTitle'
+                  : 'np.creatorsTitle',
+            ),
+            description: context.tr(
+              section == CreatorsSection.deals
+                  ? 'np.dealsHint'
+                  : 'np.creatorsHint',
+            ),
           ),
           settings.when(
-            data: (value) =>
-                value.joined ? const _Deals() : _JoinCard(settings: value),
+            data: (value) => !value.joined
+                ? _JoinCard(settings: value)
+                : section == CreatorsSection.deals
+                ? const _Deals()
+                : const _FindCreators(),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => GlassCard(
               child: EmptyState(
@@ -142,6 +160,37 @@ class _JoinCardState extends ConsumerState<_JoinCard> {
   }
 }
 
+/// D9: search every creator, or start from the ones most likely to sell
+/// the shop's live deals.
+class _FindCreators extends StatelessWidget {
+  const _FindCreators();
+
+  @override
+  Widget build(BuildContext context) {
+    void push(Widget screen) => unawaited(
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+    );
+    return ListCard(
+      children: <Widget>[
+        ListCardRow(
+          key: const ValueKey<String>('creators-explore'),
+          icon: Icons.travel_explore_outlined,
+          title: context.tr('hire.ex.link'),
+          onTap: () => push(const ExploreScreen()),
+        ),
+        ListCardRow(
+          key: const ValueKey<String>('creators-discover'),
+          icon: Icons.person_search_outlined,
+          title: context.tr('disc.seller.discover'),
+          onTap: () => push(const DiscoverCreatorsScreen()),
+        ),
+      ],
+    );
+  }
+}
+
 class _Deals extends ConsumerWidget {
   const _Deals();
 
@@ -159,28 +208,6 @@ class _Deals extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final listings = ref.watch(marketListingsProvider);
-    final hire = ref.watch(hireAvailableProvider);
-    final explore = ListCardRow(
-      icon: Icons.travel_explore_outlined,
-      title: context.tr('hire.ex.link'),
-      onTap: () => unawaited(_push(context, const ExploreScreen())),
-    );
-    // V6 WP-H2.5: campaigns with bids, and every hire.
-    final hireRows = <Widget>[
-      explore,
-      ListCardRow(
-        key: const ValueKey<String>('creators-campaigns'),
-        icon: Icons.campaign_outlined,
-        title: context.tr('hire.w.campaigns'),
-        onTap: () => unawaited(_push(context, const HireCampaignsScreen())),
-      ),
-      ListCardRow(
-        key: const ValueKey<String>('creators-hires'),
-        icon: Icons.work_outline_rounded,
-        title: context.tr('hire.w.hires'),
-        onTap: () => unawaited(_push(context, const HiresScreen())),
-      ),
-    ];
     final create = SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
@@ -203,11 +230,6 @@ class _Deals extends ConsumerWidget {
                     onAction: () => unawaited(_new(context, ref)),
                   ),
                 ),
-                // Paid work needs no commission deal first.
-                if (hire) ...<Widget>[
-                  const SizedBox(height: EcomsbdSpacing.md),
-                  ListCard(children: hireRows),
-                ],
               ],
             )
           : Column(
@@ -225,42 +247,12 @@ class _Deals extends ConsumerWidget {
                         _push(context, const SellerContractsScreen()),
                       ),
                     ),
-                    // Phase M5: creators most likely to sell a live deal.
-                    ListCardRow(
-                      icon: Icons.person_search_outlined,
-                      title: context.tr('disc.seller.discover'),
-                      onTap: () => unawaited(
-                        _push(context, const DiscoverCreatorsScreen()),
-                      ),
-                    ),
-                    // V6 WP-H1.4: compare creators and prices for paid work.
-                    if (hire) ...hireRows,
                     ListCardRow(
                       icon: Icons.inbox_outlined,
                       title: context.tr('deal.seller.requests'),
                       onTap: () => unawaited(
                         _push(context, const SellerRequestsScreen()),
                       ),
-                    ),
-                    ListCardRow(
-                      icon: Icons.forum_outlined,
-                      title: context.tr('deal.seller.inbox'),
-                      onTap: () =>
-                          unawaited(_push(context, const SellerInboxScreen())),
-                    ),
-                    // Phase M4: weekly statements and fee invoices.
-                    ListCardRow(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: context.tr('money.title'),
-                      onTap: () =>
-                          unawaited(_push(context, const SellerMoneyScreen())),
-                    ),
-                    // WP-M6.1: badges and reviews from creators.
-                    ListCardRow(
-                      icon: Icons.verified_outlined,
-                      title: context.tr('trust.seller.link'),
-                      onTap: () =>
-                          unawaited(_push(context, const SellerTrustScreen())),
                     ),
                   ],
                 ),

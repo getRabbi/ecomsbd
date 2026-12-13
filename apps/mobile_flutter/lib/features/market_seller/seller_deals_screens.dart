@@ -281,3 +281,29 @@ class SellerInboxScreen extends StatelessWidget {
     );
   }
 }
+
+/// Network-first P7: the seller's Messages tab, the creator chats as a tab
+/// body (no back button; the bottom bar is the way out).
+class SellerMessagesTab extends StatelessWidget {
+  const SellerMessagesTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      key: const ValueKey<String>('seller-messages'),
+      padding: EdgeInsets.fromLTRB(
+        EcomsbdSpacing.page,
+        EcomsbdLayout.shellTopPadding(context),
+        EcomsbdSpacing.page,
+        EcomsbdSpacing.bottomNavClearance,
+      ),
+      children: <Widget>[
+        PageHeader(
+          title: context.tr('np.messagesTitle'),
+          description: context.tr('np.messagesHint'),
+        ),
+        const DealInboxList(),
+      ],
+    );
+  }
+}

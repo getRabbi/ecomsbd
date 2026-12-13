@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/device/kom_effect.dart';
 import '../../core/api/api_error.dart';
 import '../../data/billing/billing_providers.dart';
 import '../../data/couriers/courier_providers.dart';
@@ -117,6 +118,7 @@ class SettingsScreen extends ConsumerWidget {
 
                 SectionHeader(title: context.tr('settings.sectionLanguage')),
                 const LanguageSettingRow(),
+                const KomEffectSwitch(),
                 ListTile(
                   leading: const Icon(Icons.auto_awesome),
                   title: Text(context.tr('automation.title')),

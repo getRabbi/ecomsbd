@@ -300,9 +300,10 @@ void main() {
     });
 
     testWidgets('a joined shop lists its deals', (tester) async {
+      // Network-first P7: the deals live on the Deals tab.
       await _pump(
         tester,
-        const Scaffold(body: CreatorsTab()),
+        const Scaffold(body: CreatorsTab(section: CreatorsSection.deals)),
         routes: (auth) {
           auth.adapter.onJson('GET', '/market/settings', <String, dynamic>{
             'joined': true,

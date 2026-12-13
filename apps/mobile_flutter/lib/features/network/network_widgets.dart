@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/auth/auth_models.dart';
-import '../../data/commerce/commerce_providers.dart';
 import '../../data/network/network_access.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
@@ -91,10 +89,6 @@ class RequestAccessCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Network mode only: a FULL shop's Home does not change.
-    if (ref.watch(workspaceModeProvider) != WorkspaceMode.networkSimple) {
-      return const SizedBox.shrink();
-    }
     final access = ref.watch(networkAccessProvider).asData?.value;
     if (access == null ||
         access['kind'] != 'SELLER' ||

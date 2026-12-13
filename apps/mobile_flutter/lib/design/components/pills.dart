@@ -12,12 +12,17 @@ class GlassTopPill extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.symmetric(horizontal: 4),
     this.minHeight = EcomsbdTouch.minTarget,
+    this.blur = true,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final double minHeight;
+
+  /// G3 budget: a second pill beside another (the Workstation's "← Network")
+  /// skips the live blur; rim, sheen and fill still match.
+  final bool blur;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +38,7 @@ class GlassTopPill extends StatelessWidget {
       borderRadius: EcomsbdRadii.round,
       fill: const Color(0xB8FAFCFD),
       shadows: EcomsbdShadows.pill,
-      blurSigma: 22,
+      blurSigma: blur ? 22 : 0,
       child: onTap == null
           ? content
           : Material(
