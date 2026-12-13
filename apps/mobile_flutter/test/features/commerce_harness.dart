@@ -18,8 +18,9 @@ export '../data/fake_api.dart';
 /// proves the widget renders a list, not that the app talks to the API it
 /// actually ships against.
 class CommerceHarness {
-  CommerceHarness({this.extraOverrides = const <Override>[]}) : db = EcomsbdDatabase.memory(),
-       _fake = buildFakeApi() {
+  CommerceHarness({this.extraOverrides = const <Override>[]})
+    : db = EcomsbdDatabase.memory(),
+      _fake = buildFakeApi() {
     adapter = _fake.adapter;
   }
 
