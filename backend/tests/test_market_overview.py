@@ -29,7 +29,9 @@ async def test_overview_counts_creator_orders_delivery_and_commission(
     first = await _order(client, deal, code=code)
     second = await _order(client, deal, code=code, phone="01700000032")
     assert first.status_code == 201 and second.status_code == 201
-    await _ship_and_finish(db, settings, deal, first.json()["order"]["id"], ConsignmentStatus.DELIVERED)
+    await _ship_and_finish(
+        db, settings, deal, first.json()["order"]["id"], ConsignmentStatus.DELIVERED
+    )
 
     got = await client.get("/v1/market/seller/overview?days=7", headers=auth_header(shop))
     assert got.status_code == 200, got.text
@@ -42,9 +44,13 @@ async def test_overview_counts_creator_orders_delivery_and_commission(
     assert week["best"]["handle"] == deal["creator"].get("handle", week["best"]["handle"])
     assert sum(p["orders"] for p in week["series"]) == 2
 
-    month = (await client.get("/v1/market/seller/overview?days=30", headers=auth_header(shop))).json()
+    month = (
+        await client.get("/v1/market/seller/overview?days=30", headers=auth_header(shop))
+    ).json()
     assert month["days"] == 30 and len(month["series"]) == 5
-    assert (await client.get("/v1/market/seller/overview?days=9", headers=auth_header(shop))).status_code == 422
+    assert (
+        await client.get("/v1/market/seller/overview?days=9", headers=auth_header(shop))
+    ).status_code == 422
 
 
 @pytest.mark.usefixtures("market_flags")
