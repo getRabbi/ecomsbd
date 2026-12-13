@@ -18,6 +18,7 @@ const FEATURE: Record<Screen, NetworkFeature> = { deals: 'deals', campaigns: 'ca
  */
 function needs(pathname: string): { screen: Screen; hire: boolean } | null {
   const path = pathname.replace(/\/+$/, '');
+  if (path === '/creators') return null; // redirects to Explore
   if (path.startsWith('/creators/explore') || path.startsWith('/creators/profile') || path.startsWith('/creators/account')) return null;
   if (path.startsWith('/creators/campaigns')) return { screen: 'campaigns', hire: true };
   if (path.startsWith('/creators/hires') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };

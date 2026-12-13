@@ -1,8 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 
+import { CreatorOrders } from '@/components/network/CreatorOrders';
+import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -13,10 +16,19 @@ import { useApi } from '@/lib/useApi';
 
 const TONE = { ACTIVE: 'good', PENDING_REVIEW: 'warn', REJECTED: 'bad' } as const;
 
-/** The shop's deals (§5.4.2): status, commission and the lifecycle actions. */
+/** D10: Deals, one screen. `?tab=orders` is "Orders from creators" (D6). */
 export default function CreatorDealsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Deals />
+    </Suspense>
+  );
+}
+
+function Deals() {
   const { t, locale } = useSession();
-  const listings = useApi<{ items: ListingView[] }>('/market/listings');
+  const orders = useSearchParams().get('tab') === 'orders';
+  const listings = useApi<{ items: ListingView[] }>(orders ? null : '/market/listings');
   const [error, setError] = useState<unknown>(null);
 
   async function act(id: string, action: 'pause' | 'resume' | 'end') {
@@ -40,6 +52,12 @@ export default function CreatorDealsPage() {
           </Link>
         }
       />
+      <DealTabs active={orders ? 'orders' : 'deals'} />
+      {orders ? (
+        <div className="content">
+          <CreatorOrders />
+        </div>
+      ) : (
       <div className="content">
         {listings.error ? <ErrorState error={listings.error} onRetry={listings.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
@@ -92,6 +110,7 @@ export default function CreatorDealsPage() {
           );
         })}
       </div>
+      )}
     </>
   );
 }

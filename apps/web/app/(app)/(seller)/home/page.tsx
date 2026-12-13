@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
 import { FoundingRail } from '@/components/network/CreatorCards';
+import { CreatorTeam, DealActivity, FeaturedCreators, MatchedCreators, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
@@ -18,7 +19,7 @@ import type { HireView } from '@/lib/hire-work';
 import type { ListingView } from '@/lib/market';
 import type { ContractView } from '@/lib/market-deals';
 import type { MoneySummary } from '@/lib/market-money';
-import { workspaceKind } from '@/lib/me';
+import { shownShop, workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
 import { percent } from '@/lib/network';
 import { featureOpen, featureState, gateOfState } from '@/lib/features';
@@ -31,6 +32,7 @@ import {
   setupSteps,
   type StepKey,
 } from '@/lib/seller-home';
+import { greetingKey } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { parseSiteConfig } from '@/lib/site-config';
 import { useShop } from '@/lib/shop';
@@ -76,6 +78,10 @@ export default function SellerHomePage() {
   const site = useApi<unknown>(known && market ? '/public/site-config' : null);
   const gate = gateOfState(featureState(me, 'deals'));
   const network = useApi<NetworkAccess>(known && gate !== 'open' ? '/network/access' : null);
+  const [days, setDays] = useState<7 | 30>(7);
+  const overview = useOverview(marketView, days);
+  const week = useOverview(marketView && days !== 7, 7);
+  const shopName = shownShop(me)?.name ?? '';
 
   // The site's "Request access" link lands here with `?access=<feature>`.
   const [noted, setNoted] = useState(false);
@@ -112,10 +118,31 @@ export default function SellerHomePage() {
   if (creator) {
     return null;
   }
+  const weekly = days === 7 ? overview.data : week.data;
+  const summary = !marketView
+    ? t('home.subtitle')
+    : weekly && weekly.current.orders
+      ? t('sh.summary', { n: String(weekly.current.orders), m: String(weekly.current.delivered) })
+      : t('sh.summaryNone');
 
   return (
     <>
-      <PageHeader title={t('home.title')} subtitle={t('home.subtitle')} />
+      <PageHeader
+        title={shopName ? t(greetingKey(new Date()), { shop: shopName }) : t('home.title')}
+        subtitle={summary}
+        actions={
+          marketView ? (
+            <>
+              <Link href="/creators/deals/new" className="btn">
+                {t('sh.postDeal')}
+              </Link>
+              <Link href="/creators/explore" className="btn btn--primary">
+                {t('sh.inviteCreators')}
+              </Link>
+            </>
+          ) : undefined
+        }
+      />
       <div className="stack">
         {noted ? (
           <div className="notice notice--good" role="status">
@@ -125,6 +152,21 @@ export default function SellerHomePage() {
         {requestError ? <ErrorState error={requestError} /> : null}
         {known && gate !== 'open' ? <AccessStatus gate={gate} reason={network.data?.reason} /> : null}
         <WorkstationStrip />
+
+        {marketView ? (
+          <div className="grid2">
+            <OverviewCard days={days} onDays={setDays} overview={overview} />
+            <NeedsToday money={money.data ?? undefined} />
+          </div>
+        ) : null}
+        {marketView ? <FeaturedCreators listings={listings.data?.items ?? []} shop={shopName} /> : null}
+        {marketView ? (
+          <div className="grid2">
+            <MatchedCreators listings={listings.data?.items ?? []} />
+            <CreatorTeam overview={overview.data ?? undefined} />
+          </div>
+        ) : null}
+        {marketView ? <DealActivity /> : null}
 
         <div className="grid2">
           <Card title={t('home.setupTitle')} hint={t('home.setupDone', { done, total: steps.length })}>

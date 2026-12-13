@@ -21,8 +21,13 @@ export default function CreatorsMoneyPage() {
   const data = summary.data;
   return (
     <>
-      <PageHeader title={t('money.title')} subtitle={t('money.subtitle')} />
+      <PageHeader title={t('nav.payments')} subtitle={t('money.subtitle')} />
       <div className="content">
+        {/* D8: network money only; COD stays in the Workstation. */}
+        <p className="card__hint" data-testid="payments-cod-line">
+          {t('pay.codLine')}{' '}
+          <Link href="/money">{t('pay.codLink')}</Link>
+        </p>
         {summary.error ? <ErrorState error={summary.error} onRetry={summary.reload} /> : null}
         {data ? (
           <Card>
