@@ -3,15 +3,15 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** P0 built and gated except the signed-in screenshots, which need the operator's session (below). PR #121 (`nf/p0-glass-foundation`) is open, CI is green and it is NOT merged. Next session: finish P0 (signed-in shots main vs P0, then merge) before P1.
+**Now:** operator decision (S1): build P0–P8 in one go on stacked branches, targeted tests only while building, one full test pass (P8 list), then one release (Northflank token + wrangler approved for that deploy only). P0 PR #121, P1 `nf/p1-shells`, P2 `nf/p2-honest-states` committed; next P3.
 
 ## Phases
 
 | Phase | What | Branch / PR | Status |
 | --- | --- | --- | --- |
 | P0 | Glass foundation (no visible change) | `nf/p0-glass-foundation` / PR #121 | gated except signed-in shots; not merged |
-| P1 | Shells and landing (web; D1–D5) | `nf/p1-shells` | — |
-| P2 | Honest states (API + web; D2, D7) → Release 1 | | — |
+| P1 | Shells and landing (web; D1–D5) | `nf/p1-shells` | built, targeted tests pass; final test pending |
+| P2 | Honest states (API + web; D2, D7) → Release 1 | `nf/p2-honest-states` | built, targeted tests pass; final test pending |
 | P3 | L1 CSS glass on every page (D12) | | — |
 | P4 | Seller screens (D6, D8–D10, D13) | | — |
 | P5 | Creator screens and Shop profile (D5, D11, D13) → Release 2 | | — |
@@ -42,6 +42,9 @@ Design: `docs/design/network-first/`.
 
 - P0: D12 (glass foundation only, no visible change), D14 (kit is lazy polish, never on first paint), D16 (no prod credentials; files placed by the operator moved, not overwritten). Hard rules 6–8 (kit sync only, no preflight, kit only via kit-entry). Nothing seems to need a different decision.
 
+- P1: D1–D5 (route groups, own app shells, no modes, navs), hard rule 3 (skeleton before /me). Nothing needs a different decision.
+- P2: D2 (workstation_used label + Home strip), D7 (network_features, no call for non-OPEN, errors in UI language), D9 (Explore empty states). Nothing needs a different decision.
+
 ## Baselines (measured in P0)
 
 Measured 2026-12-13 on a scratch worktree (clean `npm ci`, placeholder `NEXT_PUBLIC_*`, no `.env.local`), main `6c4062b` vs P0.
@@ -68,3 +71,4 @@ Files: `docs/build/glass-baseline/` (`size-p0.json` is the baseline for later ph
 ## Session log
 
 - 2026-12-13 S1: program files moved into `docs/build/` + `docs/design/network-first/` (first commit of the P0 branch, not a separate commit on main); ledger created. P0: patch v2 applied (clean) + lock; kit synced 03e26e0 (39 files, verify OK); glass-size/check/login scripts + boundary test; baselines above. Fix on top of the patch: `button:disabled` unlayered again (the patch's `@layer app-base` let `.choice`/`.tabbar__tab`… cursor:pointer win on disabled buttons). Secret scan: KIT_LOCK.json sha256 of `tokens.ts` was flagged as generic-api-key, so it got a narrow allowlist entry (path AND value). Gate: typecheck 0, targeted tests 25/25, next build + site:build OK, Worker +0.07 KiB, JS +0 (`/feedback` +0.08 = package.json), CSS +0.15, 32/32 public screenshots pixel-identical, `_redirects`/`_headers` identical. Open: signed-in shots (operator), merge.
+- 2026-12-13 S1 (cont.): operator: "finish everything, test once, then deploy" → all phases now, one test pass, one release. P1 (`nf/p1-shells`): route groups (seller/studio/shared/workstation), AppLayout/SharedLayout, nav per app, ← Network / Your apps, landing D1, modes removed (D3), App settings pages; apex path set unchanged (37, b823fa2c08f4); targeted tests pass. P2 (`nf/p2-honest-states`): API `app/network/features.py` + `/me.network_features`, `workstation_used` (6 pytest pass); web `lib/features.ts`, NetworkGate/GatedAction/FeatureGate, EarlyAccess (SellerCampaigns.dc.html), message_bn, Explore empty states, Workstation label/strip; 51 targeted web tests pass.
