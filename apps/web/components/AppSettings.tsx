@@ -50,6 +50,17 @@ export function AppSettings({ app }: { app: 'network' | 'studio' }) {
             }
           />
         ) : null}
+        {app === 'network' && can('market.manage') ? (
+          <Card
+            title={t('sp.dealDefaults')}
+            hint={t('sp.dealDefaultsHint')}
+            actions={
+              <Link href="/creators/settings" className="btn btn--sm" data-testid="settings-deal-defaults">
+                {t('acct.open')}
+              </Link>
+            }
+          />
+        ) : null}
         {app === 'network' && can('settings.manage') ? (
           <p className="card__hint" data-testid="settings-workstation-line">
             {t('acct.workstationLine')}{' '}

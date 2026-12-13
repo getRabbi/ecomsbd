@@ -161,6 +161,15 @@ class SellerMarketSettings(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     max_auto_invites_daily: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=20)
     terms_accepted_version: Mapped[str | None] = mapped_column(sa.String(32), nullable=True)
     terms_accepted_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: Network-first P5 (a70001): the shop profile creators see.
+    logo_key: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+    cover_key: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+    about_en: Mapped[str | None] = mapped_column(sa.String(1000), nullable=True)
+    about_bn: Mapped[str | None] = mapped_column(sa.String(1000), nullable=True)
+    shop_category: Mapped[str | None] = mapped_column(sa.String(60), nullable=True)
+    facebook_page: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
+    website: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
+    city: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
 
 
 # ------------------------------------------------------------ projections ---

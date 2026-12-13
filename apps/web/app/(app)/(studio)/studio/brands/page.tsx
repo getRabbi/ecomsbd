@@ -34,6 +34,15 @@ interface Brand {
   pays_on_time: boolean;
   rating: string | null;
   following: boolean;
+  /** Network-first P5: the shop profile (a70001). */
+  about_en?: string | null;
+  about_bn?: string | null;
+  shop_category?: string | null;
+  city?: string | null;
+  facebook_page?: string | null;
+  website?: string | null;
+  logo_url?: string | null;
+  cover_url?: string | null;
   deals?: { id: string; slug: string; title_en: string; title_bn: string | null }[];
   campaigns?: { id: string; title: string; category: string | null }[];
 }
@@ -61,13 +70,25 @@ function BrandFacts({ brand }: { brand: Brand }) {
   const { t } = useSession();
   return (
     <div className="netcard__meta">
-      {brand.category ? <Chip label={t(`onb.category.${brand.category}` as StringKey)} /> : null}
+      {brand.shop_category ? <Chip label={brand.shop_category} /> : brand.category ? <Chip label={t(`onb.category.${brand.category}` as StringKey)} /> : null}
+      {brand.city ? <span>{brand.city}</span> : null}
       <span>{t('net.brands.deals', { n: brand.active_deals })}</span>
       <span>{t('net.brands.campaigns', { n: brand.active_campaigns })}</span>
       {brand.delivered_band ? <span>{t('net.brands.delivered', { band: brand.delivered_band })}</span> : null}
       {brand.pays_on_time ? <Chip label={t('net.brands.paysOnTime')} tone="good" /> : null}
       {brand.rating ? <span>{t('net.brands.rating', { rating: brand.rating })}</span> : null}
     </div>
+  );
+}
+
+function BrandLogo({ brand, large = false }: { brand: Brand; large?: boolean }) {
+  return brand.logo_url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={`netavatar${large ? ' netavatar--lg' : ''}`} src={brand.logo_url} alt="" width={large ? 72 : 40} height={large ? 72 : 40} />
+  ) : (
+    <span className={`netavatar${large ? ' netavatar--lg' : ''}`} aria-hidden="true">
+      {brand.initial}
+    </span>
   );
 }
 
@@ -108,9 +129,7 @@ function BrandList() {
       {brands.data.items.map((brand) => (
         <article key={brand.id} className="netcard" data-testid="brand-card">
           <div className="netcard__head">
-            <span className="netavatar" aria-hidden="true">
-              {brand.initial}
-            </span>
+            <BrandLogo brand={brand} />
             <span className="netcard__title">
               <strong>{brand.name}</strong>
             </span>
@@ -143,17 +162,36 @@ function BrandProfile({ id }: { id: string }) {
         ← {t('net.brands.back')}
       </Link>
       <section className="profilehead" data-testid="brand-profile">
-        <div className="profilehead__cover" />
+        <div className="profilehead__cover" style={data.cover_url ? { backgroundImage: `url(${data.cover_url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined} />
         <div className="profilehead__body">
-          <span className="netavatar netavatar--lg" aria-hidden="true">
-            {data.initial}
-          </span>
+          <BrandLogo brand={data} large />
           <div className="profilehead__text">
             <h2>{data.name}</h2>
             <BrandFacts brand={data} />
           </div>
         </div>
       </section>
+      {(locale === 'bn' ? data.about_bn ?? data.about_en : data.about_en ?? data.about_bn) || data.facebook_page || data.website ? (
+        <Card title={t('sp.about')}>
+          <div className="card__body stack" data-testid="brand-about">
+            {(locale === 'bn' ? data.about_bn ?? data.about_en : data.about_en ?? data.about_bn) ? (
+              <p>{locale === 'bn' ? data.about_bn ?? data.about_en : data.about_en ?? data.about_bn}</p>
+            ) : null}
+            <div className="chiprow">
+              {data.facebook_page ? (
+                <a className="btn btn--sm" href={data.facebook_page} target="_blank" rel="noopener noreferrer">
+                  {t('sp.facebook')}
+                </a>
+              ) : null}
+              {data.website ? (
+                <a className="btn btn--sm" href={data.website} target="_blank" rel="noopener noreferrer">
+                  {t('sp.website')}
+                </a>
+              ) : null}
+            </div>
+          </div>
+        </Card>
+      ) : null}
       <div className="stickybar">
         <FollowButton brand={data} onChanged={brand.reload} />
         <GatedAction available={acts} label={t('net.brands.message')} href="/studio/inbox" testId="brand-message" />

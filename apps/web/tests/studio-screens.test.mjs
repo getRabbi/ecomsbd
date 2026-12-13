@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { profileCompleteness, PROFILE_ITEMS } from '../lib/shop-profile.ts';
+import { pipeline } from '../lib/studio-home.ts';
+
+const src = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('P5: Studio money pipeline from the earnings buckets', () => {
+  const now = new Date('2026-12-13T00:00:00Z');
+  const steps = pipeline(
+    {
+      buckets: {
+        tracked: { count: 1, amount_paisa: 1000 },
+        pending: { count: 1, amount_paisa: 500 },
+        on_hold: { count: 2, amount_paisa: 4000 },
+        due: { count: 1, amount_paisa: 3000 },
+        available: { count: 1, amount_paisa: 200 },
+        paid: { count: 3, amount_paisa: 9000 },
+      },
+      open_clawbacks_paisa: 0,
+      months: [],
+      next_releases: [{ commission_id: 'c', hold_until: '2026-12-16T00:00:00Z', amount_paisa: 4000 }],
+      settlement_mode: 'DIRECT',
+    },
+    now,
+  );
+  assert.deepEqual(steps.map((s) => [s.key, s.amount_paisa]), [['way', 1500], ['hold', 4000], ['due', 3200], ['paid', 9000]]);
+  assert.equal(steps[1].safeInDays, 3);
+  assert.deepEqual(pipeline(null, now).map((s) => s.amount_paisa), [0, 0, 0, 0]);
+});
+
+test('P5: shop profile completeness names what is missing', () => {
+  assert.equal(profileCompleteness(null).percent, 0);
+  const half = profileCompleteness({ joined: true, terms_version: '1', public_page_enabled: false, public_slug: null, public_name: 'Sita', about_bn: 'শাড়ি', shop_category: 'Fashion', city: 'Dhaka' });
+  assert.equal(half.percent, 50);
+  assert.deepEqual(half.missing, ['logo', 'cover', 'facebook', 'website']);
+  assert.equal(PROFILE_ITEMS.length, 8);
+});
+
+test('P5: Shop profile has its own page; deal defaults moved to Settings', () => {
+  assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopProfile'/);
+  const page = src('app/(app)/(seller)/creators/shop-profile/page.tsx');
+  assert.match(page, /\/market\/settings\/images\/\$\{kind\}/);
+  assert.match(page, /profileCompleteness/);
+  assert.match(src('components/AppSettings.tsx'), /href="\/creators\/settings"/);
+});
+
+test('D11: Opportunities shows commission deals always and briefs only while open', () => {
+  const page = src('app/(app)/(studio)/studio/opportunities/page.tsx');
+  assert.match(page, /briefs \? <Briefs \/> : <PaidBriefsCard \/>/);
+  assert.match(page, /<StudioFeed \/>/);
+});
+
+test('P5: Studio brands show the shop profile', () => {
+  const brands = src('app/(app)/(studio)/studio/brands/page.tsx');
+  assert.match(brands, /data\.cover_url/);
+  assert.match(brands, /brand-about/);
+});

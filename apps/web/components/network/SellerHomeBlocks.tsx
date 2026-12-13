@@ -9,7 +9,7 @@ import { api, type Page } from '@/lib/api';
 import { count } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
-import type { ListingView } from '@/lib/market';
+import type { ListingView, MarketSettings } from '@/lib/market';
 import type { ApplicationView, ThreadView } from '@/lib/market-deals';
 import type { MoneySummary } from '@/lib/market-money';
 import { formatPaisa } from '@/lib/money';
@@ -18,6 +18,7 @@ import type { AppNotification } from '@/lib/notifications';
 import { hrefFor } from '@/lib/notifications';
 import { barHeights, change, needsToday, type NeedKey, type SellerOverview } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
+import { profileCompleteness } from '@/lib/shop-profile';
 import { useShop } from '@/lib/shop';
 import type { OrderSummary } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
@@ -397,6 +398,44 @@ export function DealActivity() {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+/** "Shop profile N%" with the missing items, and paid hires while they are early access. */
+export function ProfileAndEarly() {
+  const { t } = useSession();
+  const { me } = useShop();
+  const settings = useApi<MarketSettings>('/market/settings');
+  const meter = profileCompleteness(settings.data);
+  const early = !featureOpen(me, 'campaigns') || !featureOpen(me, 'direct_hire');
+  return (
+    <section className="card card__body homeblock" data-testid="home-profile">
+      <div className="homeblock__head">
+        <h2 className="card__title">{t('sp.meter', { n: String(meter.percent) })}</h2>
+        <Link href="/creators/shop-profile" className="btn btn--sm">
+          {t('acct.open')}
+        </Link>
+      </div>
+      <div className="meter" role="progressbar" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+        <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
+      </div>
+      {meter.missing.length ? (
+        <p className="card__hint">
+          {t('sp.missing')} {meter.missing.map((item) => t(`sp.${item}` as StringKey)).join(' · ')}
+        </p>
+      ) : null}
+      {early ? (
+        <div className="gatebox">
+          <strong>{t('sh.paidTitle')}</strong>
+          <span className="card__hint">{t('ea.promise')}</span>
+          <div>
+            <Link href="/creators/campaigns" className="btn btn--sm">
+              {t('ea.ask')}
+            </Link>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

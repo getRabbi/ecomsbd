@@ -286,18 +286,19 @@ async def _brand_rows(db: DbSession, principal: Principal, shop_id: uuid.UUID | 
     return list((await db.scalars(stmt.order_by(Tenant.created_at).limit(BRANDS_LIMIT))).all())
 
 
-async def _brand_card(db: DbSession, tenant: Tenant, mine: set[uuid.UUID]) -> dict[str, Any]:
+async def _brand_card(
+    db: DbSession, tenant: Tenant, mine: set[uuid.UUID], settings: Any
+) -> dict[str, Any]:
     from app.discovery.models import DiscoveryEntityStats
     from app.hire_campaigns.models import ACTIVE_STATES, HireCampaign, Visibility
     from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
     from app.reviews.trust import PUBLIC_MIN_REVIEWS
 
     with allow_cross_tenant("brands: a shop's public face for creators"):
-        public_name = await db.scalar(
-            sa.select(SellerMarketSettings.public_name).where(
-                SellerMarketSettings.tenant_id == tenant.id
-            )
+        profile = await db.scalar(
+            sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant.id)
         )
+        public_name = profile.public_name if profile else None
         deals = await db.scalar(
             sa.select(sa.func.count())
             .select_from(MarketListing)
@@ -338,7 +339,22 @@ async def _brand_card(db: DbSession, tenant: Tenant, mine: set[uuid.UUID]) -> di
         if reviews >= PUBLIC_MIN_REVIEWS and trust.get("rating")
         else None,
         "following": tenant.id in mine,
+        # Network-first P5: the shop profile (a70001).
+        "about_en": profile.about_en if profile else None,
+        "about_bn": profile.about_bn if profile else None,
+        "shop_category": profile.shop_category if profile else None,
+        "city": profile.city if profile else None,
+        "facebook_page": profile.facebook_page if profile else None,
+        "website": profile.website if profile else None,
+        "logo_url": await _image(settings, profile.logo_key if profile else None),
+        "cover_url": await _image(settings, profile.cover_key if profile else None),
     }
+
+
+async def _image(settings: Any, key: str | None) -> str | None:
+    from app.market.images import image_urls
+
+    return next(iter(await image_urls(settings, [key] if key else [])), None)
 
 
 async def _following(db: DbSession, principal: Principal) -> set[uuid.UUID]:
@@ -356,10 +372,10 @@ async def _following(db: DbSession, principal: Principal) -> set[uuid.UUID]:
 
 
 @router.get("/brands", summary="Shops in the network (creators)")
-async def brands(principal: CreatorBrowse, db: DbSession) -> dict[str, Any]:
+async def brands(principal: CreatorBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     mine = await _following(db, principal)
     rows = await _brand_rows(db, principal, None)
-    return {"items": [await _brand_card(db, t, mine) for t in rows]}
+    return {"items": [await _brand_card(db, t, mine, settings) for t in rows]}
 
 
 @router.get("/brands/{shop_id}", summary="A shop's profile (creators)")
@@ -372,7 +388,7 @@ async def brand(
     rows = await _brand_rows(db, principal, shop_id)
     if not rows:
         raise NotFoundError("Shop not found")
-    card = await _brand_card(db, rows[0], await _following(db, principal))
+    card = await _brand_card(db, rows[0], await _following(db, principal), settings)
     with allow_cross_tenant("brands: a shop's open deals and campaigns"):
         deals = (
             await db.scalars(

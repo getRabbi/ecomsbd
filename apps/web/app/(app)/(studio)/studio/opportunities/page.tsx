@@ -3,7 +3,8 @@
 import Link from 'next/link';
 
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
-import { FeatureGate } from '@/components/network/Access';
+import { StudioFeed } from '@/components/market/StudioFeed';
+import { PaidBriefsCard } from '@/components/network/StudioHomeBlocks';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { dateLine } from '@/lib/channel';
@@ -11,26 +12,42 @@ import { BRIEF_EVENTS, type Served } from '@/lib/hire-signals';
 import type { OpportunityView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
+import { featureOpen } from '@/lib/features';
 import { useSession } from '@/lib/session';
+import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
-/** Open briefs for this creator (spec §3.3), ranked by the API (WP-H5.4). D11: early access while campaigns are off. */
+/**
+ * D11: Opportunities is commission deals (live) and paid briefs together. Briefs
+ * (spec §3.3, ranked by the API, WP-H5.4) are called only while campaigns are
+ * open; otherwise the early-access card says so.
+ */
 export default function OpportunitiesPage() {
+  const { t } = useSession();
+  const { me } = useShop();
+  const briefs = featureOpen(me, 'campaigns');
   return (
-    <FeatureGate feature="campaigns" title="nav.opportunities" creator>
-      <Opportunities />
-    </FeatureGate>
+    <>
+      <PageHeader title={t('nav.opportunities')} subtitle={t('st.dealsHint')} />
+      <div className="content stack">
+        {briefs ? <Briefs /> : <PaidBriefsCard />}
+        <section data-testid="opportunities-deals">
+          <h2 className="card__title">{t('st.dealsTitle')}</h2>
+          <StudioFeed />
+        </section>
+      </div>
+    </>
   );
 }
 
-function Opportunities() {
+function Briefs() {
   const { t, locale } = useSession();
   const feed = useApi<Served & { items: OpportunityView[] }>('/opportunities');
   const events = useDiscoveryEvents(BRIEF_EVENTS);
   return (
     <>
-      <PageHeader title={t('hire.w.opportunities')} subtitle={t('hire.w.opportunitiesHint')} />
-      <div className="content">
+      <h2 className="card__title">{t('hire.w.opportunities')}</h2>
+      <div className="stack" data-testid="opportunities-briefs">
         {feed.error ? <ErrorState error={feed.error} onRetry={feed.reload} /> : null}
         {!feed.data && !feed.error ? <LoadingRows rows={3} columns={3} /> : null}
         {feed.data && feed.data.items.length === 0 ? (
