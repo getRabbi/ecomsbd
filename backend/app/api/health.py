@@ -6,7 +6,11 @@ Master spec section 116::
     /health/ready   - required dependencies are reachable and migrations current
 
 Readiness checks the database, the migration revision and Redis when it is
-configured. It deliberately does **not** call any courier: provider health is a
+configured. The revision may be this build's head or *ahead* of it (a revision
+this build does not know, i.e. a later additive migration already ran): every
+migration is additive, so the previous build still works on the newer schema
+and a release can migrate first without taking the running pods out. A revision
+that is *behind* (an older one in this build's history) or missing is not ready. It deliberately does **not** call any courier: provider health is a
 separate concern (section 49), and letting a courier outage mark the app
 unhealthy would take the seller's own data offline for a problem that only
 affects booking.
@@ -38,10 +42,33 @@ async def live() -> dict[str, str]:
 
 
 @lru_cache(maxsize=1)
+def _scripts() -> ScriptDirectory:
+    return ScriptDirectory(str(Path(__file__).resolve().parents[2] / "migrations"))
+
+
+@lru_cache(maxsize=1)
 def migration_head() -> str | None:
-    return ScriptDirectory(
-        str(Path(__file__).resolve().parents[2] / "migrations")
-    ).get_current_head()
+    return _scripts().get_current_head()
+
+
+@lru_cache(maxsize=1)
+def migration_history() -> frozenset[str]:
+    """Every revision this build ships, head included."""
+    return frozenset(rev.revision for rev in _scripts().walk_revisions())
+
+
+def migration_state(revision: str | None) -> str:
+    """``at_head``, ``ahead`` (unknown to this build), ``behind`` (older, known) or ``missing``."""
+    if not revision:
+        return "missing"
+    if revision == migration_head():
+        return "at_head"
+    if revision in migration_history():
+        return "behind"
+    return "ahead"
+
+
+READY_STATES = frozenset({"at_head", "ahead"})
 
 
 @router.get("", summary="Production health")
@@ -58,9 +85,11 @@ async def ready(response: Response) -> dict[str, Any]:
             revision = (
                 await session.execute(sa.text("SELECT version_num FROM alembic_version"))
             ).scalar_one_or_none()
-        checks["database"] = {"status": "ok", "migration": revision}
-        if revision is None or revision != migration_head():
-            checks["database"] = {"status": "degraded", "reason": "migration is not at head"}
+        state = migration_state(revision)
+        if state in READY_STATES:
+            checks["database"] = {"status": "ok", "state": state, "migration": revision}
+        else:
+            checks["database"] = {"status": "degraded", "state": state, "migration": revision}
             healthy = False
     except Exception as exc:
         log.warning("readiness: database check failed", extra={"error_type": type(exc).__name__})
