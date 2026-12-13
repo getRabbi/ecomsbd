@@ -3,13 +3,13 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** P0 in progress on branch `nf/p0-glass-foundation`.
+**Now:** P0 built and gated except the signed-in screenshots, which need the operator's session (below). PR #121 (`nf/p0-glass-foundation`) is open, CI is green and it is NOT merged. Next session: finish P0 (signed-in shots main vs P0, then merge) before P1.
 
 ## Phases
 
 | Phase | What | Branch / PR | Status |
 | --- | --- | --- | --- |
-| P0 | Glass foundation (no visible change) | `nf/p0-glass-foundation` | in progress |
+| P0 | Glass foundation (no visible change) | `nf/p0-glass-foundation` / PR #121 | gated except signed-in shots; not merged |
 | P1 | Shells and landing (web; D1–D5) | `nf/p1-shells` | — |
 | P2 | Honest states (API + web; D2, D7) → Release 1 | | — |
 | P3 | L1 CSS glass on every page (D12) | | — |
@@ -62,8 +62,9 @@ Files: `docs/build/glass-baseline/` (`size-p0.json` is the baseline for later ph
 
 ## Operator actions
 
-- [ ] Run `node scripts/glass-login.mjs` once (from `apps/web`, local app running) to save `qa-output/.auth.json` for signed-in screenshots.
+- [ ] Signed-in screenshots (P0 gate): start the local app with the production PUBLIC values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_BASE_URL`: none of the local env files has them), then from `apps/web` run `node scripts/glass-login.mjs --base http://localhost:3000` and sign in to the TEST shop. It saves `qa-output/.auth.json`. Playwright is not an app dependency: `npm i --prefix <dir> playwright@1.57.0`, then set `PLAYWRIGHT_MODULE=<dir>/node_modules/playwright` and, if needed, `CHROME_PATH=%LOCALAPPDATA%/ms-playwright/chromium-1243/chrome-win64/chrome.exe`.
+- [ ] Merging P0 to main: say go once the signed-in shots match. A merge to main also starts a Northflank build of ecomsbd-api (same backend code).
 
 ## Session log
 
-- 2026-12-13 S1: program files moved into `docs/build/` + `docs/design/network-first/` (first commit of the P0 branch, not a separate commit on main); ledger created; P0 started.
+- 2026-12-13 S1: program files moved into `docs/build/` + `docs/design/network-first/` (first commit of the P0 branch, not a separate commit on main); ledger created. P0: patch v2 applied (clean) + lock; kit synced 03e26e0 (39 files, verify OK); glass-size/check/login scripts + boundary test; baselines above. Fix on top of the patch: `button:disabled` unlayered again (the patch's `@layer app-base` let `.choice`/`.tabbar__tab`… cursor:pointer win on disabled buttons). Secret scan: KIT_LOCK.json sha256 of `tokens.ts` was flagged as generic-api-key, so it got a narrow allowlist entry (path AND value). Gate: typecheck 0, targeted tests 25/25, next build + site:build OK, Worker +0.07 KiB, JS +0 (`/feedback` +0.08 = package.json), CSS +0.15, 32/32 public screenshots pixel-identical, `_redirects`/`_headers` identical. Open: signed-in shots (operator), merge.
