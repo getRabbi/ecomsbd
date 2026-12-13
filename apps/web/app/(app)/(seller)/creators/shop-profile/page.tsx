@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { toast } from '@/components/glass/toast';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingRows } from '@/components/ui';
 import { api, upload } from '@/lib/api';
@@ -68,6 +69,7 @@ export default function ShopProfilePage() {
       const next = await api.patch<MarketSettings>('/market/settings', form);
       setDraft(draftOf(next));
       setSaved(true);
+      toast(t('sp.saved'));
       settings.reload();
     } catch (caught) {
       setError(caught);

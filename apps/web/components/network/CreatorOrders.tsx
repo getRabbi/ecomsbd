@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { Tabs } from '@/components/glass/Tabs';
 import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
 import { CourierBooking, type OrderDetail as PanelOrder } from '@/components/OrderPanel';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
@@ -208,14 +209,15 @@ function ShipDrawer({ order, onClose, onDone }: { order: OrderSummary; onClose: 
   return (
     <Drawer title={t('oc.shipTitle', { n: order.order_number })} onClose={onClose} wide={how === 'courier'}>
       <div className="stack">
-        <div className="segmented" role="group">
-          <button type="button" aria-pressed={how === 'courier'} onClick={() => setHow('courier')}>
-            {t('oc.byCourier')}
-          </button>
-          <button type="button" aria-pressed={how === 'hand'} onClick={() => setHow('hand')}>
-            {t('oc.byHand')}
-          </button>
-        </div>
+        <Tabs
+          label={t('oc.shipTitle', { n: order.order_number })}
+          value={how}
+          onChange={setHow}
+          options={[
+            { value: 'courier', label: t('oc.byCourier') },
+            { value: 'hand', label: t('oc.byHand') },
+          ]}
+        />
         <p className="card__hint">{t(how === 'courier' ? 'oc.byCourierHint' : 'oc.byHandHint')}</p>
         {error ? <ErrorState error={error} /> : null}
         {how === 'courier' ? (

@@ -12,6 +12,7 @@ import {
   ShowOnce,
   useIntegrationLabels,
 } from '@/components/Integrations';
+import { confirmAction } from '@/components/glass/Confirm';
 import { ConflictsPanel, MappingPanel, SyncSettingsPanel } from '@/components/IntegrationSync';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, Row } from '@/components/ui';
@@ -170,9 +171,9 @@ function IntegrationDetail({ id }: { id: string }) {
                   className="btn btn--ghost"
                   disabled={busy}
                   onClick={() => {
-                    if (window.confirm(t('int.disconnectConfirm'))) {
-                      void act(() => api.post(`/integrations/${id}/disconnect`));
-                    }
+                    void confirmAction({ title: t('int.disconnectConfirm'), action: t('int.disconnect'), danger: true }).then((ok) => {
+                      if (ok) void act(() => api.post(`/integrations/${id}/disconnect`));
+                    });
                   }}
                 >
                   {t('int.disconnect')}
@@ -815,8 +816,8 @@ function DeveloperSetup({
                 type="button"
                 className="btn btn--sm"
                 disabled={busy}
-                onClick={() => {
-                  if (!window.confirm(t('int.dev.rotateConfirm'))) return;
+                onClick={async () => {
+                  if (!(await confirmAction({ title: t('int.dev.rotateConfirm'), action: t('int.dev.rotate') }))) return;
                   void act(async () => {
                     const result = await api.post<{ api_key: string }>(`/integrations/${c.id}/api-key`, {
                       stock_write: stockWrite,

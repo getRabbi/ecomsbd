@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { confirmAction } from '@/components/glass/Confirm';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, Row, type Tone } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -138,8 +139,8 @@ function Keys({ onSecret, locked }: { onSecret: (s: string) => void; locked: boo
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {k.state === 'ACTIVE' ? (
                       <>
-                        <button className="btn btn--sm" disabled={busy || locked} onClick={() => window.confirm(t('dev.key.rotateConfirm')) && void run(async () => onSecret((await api.post<{ key: string }>(`/developers/keys/${k.id}/rotate`)).key))}>{t('dev.key.rotate')}</button>{' '}
-                        <button className="btn btn--sm" disabled={busy} onClick={() => window.confirm(t('dev.key.revokeConfirm')) && void run(() => api.delete(`/developers/keys/${k.id}`))}>{t('dev.key.revoke')}</button>
+                        <button className="btn btn--sm" disabled={busy || locked} onClick={() => void confirmAction({ title: t('dev.key.rotateConfirm'), action: t('dev.key.rotate') }).then((ok) => ok && void run(async () => onSecret((await api.post<{ key: string }>(`/developers/keys/${k.id}/rotate`)).key)))}>{t('dev.key.rotate')}</button>{' '}
+                        <button className="btn btn--sm" disabled={busy} onClick={() => void confirmAction({ title: t('dev.key.revokeConfirm'), action: t('dev.key.revoke'), danger: true }).then((ok) => ok && void run(() => api.delete(`/developers/keys/${k.id}`)))}>{t('dev.key.revoke')}</button>
                       </>
                     ) : null}
                   </td>
@@ -188,7 +189,7 @@ function Webhooks({ onSecret, locked }: { onSecret: (s: string) => void; locked:
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
               <button className="btn btn--sm btn--primary" disabled={busy}>{t('dev.hook.saveEvents')}</button>
               <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void run(() => api.patch(`/developers/webhooks/${h.id}`, { enabled: !h.enabled }))}>{h.enabled ? t('dev.hook.disable') : t('dev.hook.enable')}</button>
-              <button type="button" className="btn btn--sm" disabled={busy || locked} onClick={() => window.confirm(t('dev.hook.rotateConfirm')) && void run(async () => onSecret((await api.post<{ signing_secret: string }>(`/developers/webhooks/${h.id}/rotate-secret`)).signing_secret))}>{t('dev.hook.rotate')}</button>
+              <button type="button" className="btn btn--sm" disabled={busy || locked} onClick={() => void confirmAction({ title: t('dev.hook.rotateConfirm'), action: t('dev.hook.rotate') }).then((ok) => ok && void run(async () => onSecret((await api.post<{ signing_secret: string }>(`/developers/webhooks/${h.id}/rotate-secret`)).signing_secret)))}>{t('dev.hook.rotate')}</button>
               <button type="button" className="btn btn--sm" disabled={busy || !h.enabled} onClick={() => void run(async () => { await api.post(`/developers/webhooks/${h.id}/test`); setTested(h.id); })}>{t('dev.hook.test')}</button>
             </div>
             {tested === h.id ? <p className="card__hint">{t('dev.hook.testDone')}</p> : null}

@@ -235,6 +235,12 @@ export const networkEn = {
   'st.dealsTitle': 'Commission deals',
   'st.dealsHint': 'Live now: take a deal, share your link or code, earn on every delivered order.',
   'sh.paidTitle': 'Paid hires and campaigns',
+  'glass.kom': 'Kom effect (less effect)',
+  'glass.komHint': 'Turns off the glass motion and blur on this device. Faster on older phones and laptops.',
+  'sh.inviting': 'Inviting…',
+  'money.markPaidConfirm': 'Yes, I paid this statement',
+  'money.markPaidPending': 'Marking paid…',
+  'money.markPaidDone': 'Marked paid ✓',
 };
 
 export type NetworkKey = keyof typeof networkEn;
@@ -472,4 +478,10 @@ export const networkBn: Record<NetworkKey, string> = {
   'st.dealsTitle': 'কমিশন ডিল',
   'st.dealsHint': 'এখন চালু: ডিল নিন, লিংক বা কোড শেয়ার করুন, প্রতিটি ডেলিভারিতে আয় করুন।',
   'sh.paidTitle': 'পেইড হায়ার ও ক্যাম্পেইন',
+  'glass.kom': 'কম ইফেক্ট',
+  'glass.komHint': 'এই ডিভাইসে গ্লাসের মোশন আর ব্লার বন্ধ করে। পুরোনো ফোন ও ল্যাপটপে দ্রুত চলে।',
+  'sh.inviting': 'আমন্ত্রণ যাচ্ছে…',
+  'money.markPaidConfirm': 'হ্যাঁ, এই স্টেটমেন্ট পরিশোধ করেছি',
+  'money.markPaidPending': 'পরিশোধ লেখা হচ্ছে…',
+  'money.markPaidDone': 'পরিশোধ লেখা হয়েছে ✓',
 };
