@@ -1,3 +1,4 @@
+@layer app-base, theme, base, components, utilities;
 /*
  * Desktop-first. This is a workstation, not a stretched phone screen: the
  * layout assumes a wide viewport with a persistent sidebar, dense tables and
@@ -54,6 +55,8 @@
   --shadow-lg: 0 18px 48px rgba(7, 17, 30, 0.18);
 }
 
+/* Element defaults sit in a low layer so the glass kit's utilities (scoped to kit elements) can win; every class rule below stays unlayered and wins as before. */
+@layer app-base {
 *,
 *::before,
 *::after {
@@ -95,6 +98,7 @@ button:disabled {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
 }
 
 .icon {
@@ -436,6 +440,7 @@ button:disabled {
   white-space: nowrap;
 }
 
+@layer app-base {
 kbd {
   display: inline-block;
   min-width: 20px;
@@ -447,6 +452,7 @@ kbd {
   color: var(--muted);
   font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   text-align: center;
+}
 }
 
 .iconbtn {
@@ -2468,3 +2474,23 @@ kbd {
   border-radius: var(--radius-lg);
   background: var(--surface-2);
 }
+
+/* Glass, lite look: what every glass control shows before the kit loads and on devices that do not load it. Same box as the kit (40 px pill). */
+.glass-lite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 6px 18px rgba(15, 23, 42, 0.1);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+}
+/* Ink text on the brand orange: white on #ff4500 is 3.4:1, ink is 5.3:1 (the public site does the same). */
+.glass-lite--brand { background: var(--brand); color: var(--ink); border-color: rgba(255, 255, 255, 0.35); }
+.glass-lite--ink { background: var(--ink); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
