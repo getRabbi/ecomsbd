@@ -6,6 +6,7 @@ import { Chip } from '@/components/ui';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { featureOpen } from '@/lib/features';
 import { useApi } from '@/lib/useApi';
 
 interface OrderAttribution {
@@ -44,7 +45,7 @@ const TONE: Record<string, 'good' | 'warn' | 'bad' | 'neutral'> = {
 export function OrderCreatorLine({ orderId }: { orderId: string }) {
   const { t, locale } = useSession();
   const { me } = useShop();
-  const line = useApi<OrderAttribution>(me?.market_available ? `/market/orders/${orderId}/attribution` : null);
+  const line = useApi<OrderAttribution>(featureOpen(me, 'deals') ? `/market/orders/${orderId}/attribution` : null);
   const attribution = line.data?.attribution;
   if (!attribution) return null;
   const who = attribution.creator.handle ? `@${attribution.creator.handle}` : attribution.creator.name;

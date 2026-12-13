@@ -4,9 +4,11 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { NetworkGate } from '@/components/network/Access';
-import { useShop } from '@/lib/shop';
+import type { NetworkFeature } from '@/lib/features';
 
 type Screen = 'deals' | 'campaigns' | 'hires' | 'messages';
+
+const FEATURE: Record<Screen, NetworkFeature> = { deals: 'deals', campaigns: 'campaigns', hires: 'direct_hire', messages: 'deals' };
 
 /**
  * WP "Two personas": which capability a seller's creator screen needs. Explore
@@ -25,11 +27,10 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
 
 export default function CreatorsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/creators';
-  const { me } = useShop();
   const need = needs(pathname);
   if (!need) return <>{children}</>;
   return (
-    <NetworkGate available={need.hire ? me?.hire_available : me?.market_available} screen={need.screen}>
+    <NetworkGate feature={FEATURE[need.screen]} screen={need.screen}>
       {children}
     </NetworkGate>
   );

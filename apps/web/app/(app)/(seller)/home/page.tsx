@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
 import { FoundingRail } from '@/components/network/CreatorCards';
+import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import type { Access } from '@/lib/access';
@@ -20,7 +21,8 @@ import type { MoneySummary } from '@/lib/market-money';
 import { workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
 import { percent } from '@/lib/network';
-import { meGate, type NetworkAccess } from '@/lib/personas';
+import { featureOpen, featureState, gateOfState } from '@/lib/features';
+import type { NetworkAccess } from '@/lib/personas';
 import {
   accessFeature,
   creatorResults,
@@ -59,8 +61,9 @@ export default function SellerHomePage() {
   }, [creator, router]);
 
   const known = permissions !== null && !creator;
-  const market = me?.market_available === true;
-  const hire = me?.hire_available === true;
+  // D7: each capability from its one honest state.
+  const market = featureOpen(me, 'deals');
+  const hire = featureOpen(me, 'direct_hire') || featureOpen(me, 'campaigns');
   const marketView = known && market && can('market.view');
 
   const accounts = useApi<CourierAccount[]>(known ? '/couriers/accounts' : null);
@@ -71,7 +74,7 @@ export default function SellerHomePage() {
   const requests = useApi<{ items: { feature: string }[] }>(known ? '/early-access' : null);
   const access = useApi<Access>(known ? '/billing/entitlements' : null);
   const site = useApi<unknown>(known && market ? '/public/site-config' : null);
-  const gate = meGate(me, market);
+  const gate = gateOfState(featureState(me, 'deals'));
   const network = useApi<NetworkAccess>(known && gate !== 'open' ? '/network/access' : null);
 
   // The site's "Request access" link lands here with `?access=<feature>`.
@@ -121,6 +124,7 @@ export default function SellerHomePage() {
         ) : null}
         {requestError ? <ErrorState error={requestError} /> : null}
         {known && gate !== 'open' ? <AccessStatus gate={gate} reason={network.data?.reason} /> : null}
+        <WorkstationStrip />
 
         <div className="grid2">
           <Card title={t('home.setupTitle')} hint={t('home.setupDone', { done, total: steps.length })}>
@@ -140,7 +144,7 @@ export default function SellerHomePage() {
                       <Chip label={t('home.step.done')} tone="good" />
                     ) : step.state === 'early' ? (
                       step.key === 'deal' ? (
-                        <GatedAction available={market} label={t('home.step.open')} href={step.href} />
+                        <GatedAction feature="deals" label={t('home.step.open')} href={step.href} />
                       ) : (
                         <Link href="/creators/explore" className="btn btn--sm">
                           {t('net.exploreCta')}

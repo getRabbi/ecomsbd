@@ -19,6 +19,7 @@ import {
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { describeRisk } from '@/lib/states';
+import { featureOpen } from '@/lib/features';
 import { useApi, useDebounced } from '@/lib/useApi';
 
 interface ProductHit {
@@ -129,7 +130,7 @@ export function OrderComposer({
   const { t, locale } = useSession();
   const { can, me } = useShop();
   // V5 WP-M3.1: the "Creator code" field, only where the market is on.
-  const market = Boolean(me?.market_available) && can('market.tag');
+  const market = featureOpen(me, 'deals') && can('market.tag');
   const [creatorCode, setCreatorCode] = useState(prefill?.creator_code ?? '');
   const [creator, setCreator] = useState<CodeCheck | null>(null);
 

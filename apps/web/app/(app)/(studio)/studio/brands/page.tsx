@@ -12,6 +12,7 @@ import type { StringKey } from '@/lib/i18n';
 import { creatorActs } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { featureOpen } from '@/lib/features';
 import { useApi } from '@/lib/useApi';
 
 /**
@@ -174,7 +175,7 @@ function BrandProfile({ id }: { id: string }) {
                   <strong>{campaign.title}</strong>
                 </span>
                 <GatedAction
-                  available={acts && me?.hire_available === true}
+                  available={acts && featureOpen(me, 'campaigns')}
                   label={t('net.brands.apply')}
                   href={`/studio/opportunities/${campaign.id}`}
                 />

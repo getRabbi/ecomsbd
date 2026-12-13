@@ -60,6 +60,13 @@ export const NO_FILTERS: ExploreFilters = {
   max_price: '', format: '', sort: 'recommended',
 };
 
+/** D9: whether the seller set any filter (the sort is not a filter): only then "Clear filters". */
+export function hasFilters(filters: ExploreFilters): boolean {
+  return (Object.keys(NO_FILTERS) as (keyof ExploreFilters)[]).some(
+    (key) => key !== 'sort' && filters[key] !== NO_FILTERS[key],
+  );
+}
+
 /** The query for `/creators/explore`; blank and invalid values are left out. */
 export function exploreQuery(filters: ExploreFilters, offset = 0): string {
   const query = new URLSearchParams();
@@ -115,7 +122,7 @@ export const exploreEn = {
   'hire.ex.minViews': 'Typical views at least',
   'hire.ex.maxPrice': 'Price at most (৳)',
   'hire.ex.upgrade': 'More filters come with the Starter plan.',
-  'hire.ex.empty': 'No creator matches. Remove a filter.',
+  'hire.ex.empty': 'No creator matches these filters.',
   'hire.ex.found': '{n} creators',
   'hire.ex.more': 'Next page',
   'hire.ex.first': 'First page',
@@ -162,7 +169,7 @@ export const exploreBn: typeof exploreEn = {
   'hire.ex.minViews': 'কমপক্ষে সাধারণ ভিউ',
   'hire.ex.maxPrice': 'সর্বোচ্চ দাম (৳)',
   'hire.ex.upgrade': 'আরও ফিল্টার পাবেন স্টার্টার প্ল্যানে।',
-  'hire.ex.empty': 'কেউ মেলেনি। একটি ফিল্টার সরান।',
+  'hire.ex.empty': 'এই ফিল্টারে কোনো ক্রিয়েটর মেলেনি।',
   'hire.ex.found': '{n} জন ক্রিয়েটর',
   'hire.ex.more': 'পরের পাতা',
   'hire.ex.first': 'প্রথম পাতা',

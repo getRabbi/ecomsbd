@@ -37,6 +37,7 @@ from app.api.v1.schemas import (
 )
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ConflictError
+from app.network.features import network_features, workstation_used
 from app.network.service import browse_open
 from app.tenants.models import Tenant
 from app.tenants.roles import Permission, listed_permissions
@@ -67,6 +68,7 @@ async def get_me(
     market = principal.tenant_id is not None and await flags.is_enabled(
         FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id
     )
+    status = active.network_status if active is not None else "NONE"
     return MeResponse(
         user_id=principal.user_id,
         display_name=principal.user.display_name,
@@ -96,13 +98,17 @@ async def get_me(
         market_seller_tab=settings.market_seller_tab,
         # WP "Two personas": creator sign-up is always open; support approves the workspace.
         market_creator_signup=True,
-        network_status=active.network_status if active is not None else "NONE",
+        network_status=status,
         network_browse=await browse_open(db),
         hire_available=(market or principal.tenant_kind == "CREATOR")
         and principal.tenant_id is not None
         and await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id),
         signup_intent=principal.user.signup_intent,
         last_tenant_id=principal.user.last_tenant_id,
+        network_features=await network_features(
+            db, tenant_id=principal.tenant_id, kind=principal.tenant_kind, network_status=status
+        ),
+        workstation_used=await workstation_used(db, principal.tenant_id, principal.tenant_kind),
     )
 
 

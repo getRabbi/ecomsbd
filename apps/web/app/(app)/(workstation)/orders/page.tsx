@@ -25,6 +25,7 @@ import {
 } from '@/lib/states';
 import type { OrderSummary } from '@/lib/types';
 import { useSearchParamState } from '@/lib/url-state';
+import { featureOpen } from '@/lib/features';
 import { useApi, useDebounced } from '@/lib/useApi';
 
 const PAGE_SIZE = 50;
@@ -57,7 +58,7 @@ export default function OrdersPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(params.get('status') ?? '');
   // V5 WP-M3.5: orders that count for a creator (only where the market is on).
-  const market = Boolean(me?.market_available);
+  const market = featureOpen(me, 'deals');
   const [viaCreator, setViaCreator] = useState(params.get('via') === 'creator');
   const customerId = params.get('customer');
   const debouncedSearch = useDebounced(search);

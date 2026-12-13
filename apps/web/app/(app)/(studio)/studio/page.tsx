@@ -18,6 +18,7 @@ import { formatPaisa } from '@/lib/money';
 import { forgetInvite, rememberInvite } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { featureOpen } from '@/lib/features';
 import { useApi } from '@/lib/useApi';
 
 /**
@@ -63,7 +64,8 @@ function CreatorHome() {
   const { t, locale } = useSession();
   const access = useNetworkAccess();
   const earnings = useApi<EarningsSummary>('/market/earnings/summary');
-  const matches = useApi<{ items: OpportunityView[] }>('/opportunities');
+  const { me } = useShop();
+  const matches = useApi<{ items: OpportunityView[] }>(featureOpen(me, 'campaigns') ? '/opportunities' : null);
   const buckets = earnings.data?.buckets;
   const top = (matches.data?.items ?? []).filter((item) => item.accepting && !item.answered).slice(0, 3);
   return (

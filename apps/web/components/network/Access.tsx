@@ -8,7 +8,10 @@ import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
+import { featureState, gateOfState, isEarly, type NetworkFeature } from '@/lib/features';
 import { CHECKLIST, meGate, STRENGTH_HREF, type Gate, type NetworkAccess } from '@/lib/personas';
+
+import { EarlyAccess } from './EarlyAccess';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
@@ -81,13 +84,16 @@ export function RequestAccessDrawer({ onClose, onSent }: { onClose: () => void; 
  */
 export function GatedAction({
   available,
+  feature,
   label,
   href,
   onClick,
   primary = false,
   testId,
 }: {
-  available: boolean | undefined;
+  /** Old capability field; `feature` (D7, `/me.network_features`) wins when given. */
+  available?: boolean | undefined;
+  feature?: NetworkFeature;
   label: string;
   href?: string;
   onClick?: () => void;
@@ -97,7 +103,7 @@ export function GatedAction({
   const { t } = useSession();
   const { me } = useShop();
   const [asking, setAsking] = useState(false);
-  const gate = meGate(me, available);
+  const gate = feature ? gateOfState(featureState(me, feature)) : meGate(me, available);
   const className = `btn btn--sm${primary ? ' btn--primary' : ''}`;
 
   if (gate === 'open') {
@@ -191,20 +197,24 @@ const EMPTY: Record<'deals' | 'campaigns' | 'hires' | 'messages', { page: String
  * empty state that says what the screen is for and how to get there.
  */
 export function NetworkGate({
-  available,
+  feature,
   screen,
   children,
 }: {
-  available: boolean | undefined;
+  /** D7: the screen's feature; its API is called only while the feature is OPEN. */
+  feature: NetworkFeature;
   screen: keyof typeof EMPTY;
   children: ReactNode;
 }) {
   const { t } = useSession();
   const { me } = useShop();
-  const access = useApi<NetworkAccess>(me && available !== true ? '/network/access' : null);
+  const state = featureState(me, feature);
+  const gate = gateOfState(state);
+  // The decline reason is the only thing the screen needs from support's review.
+  const access = useApi<NetworkAccess>(gate === 'declined' ? '/network/access' : null);
   if (!me) return null;
-  const gate = meGate(me, available);
   if (gate === 'open') return <>{children}</>;
+  if (isEarly(state)) return <EarlyAccess feature={feature} title={EMPTY[screen].page} />;
   const copy = EMPTY[screen];
   return (
     <>
@@ -298,5 +308,44 @@ export function StrengthMeter({ strength }: { strength: NetworkAccess['strength'
         </ul>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * D7 for screens outside the seller's `/creators` layout (the Studio's briefs,
+ * Explore): the screen renders, and so calls its API, only once `/me` answers and
+ * its feature is not switched off. A switched-off paid-work feature shows the
+ * early-access explainer; anything else switched off says so plainly. Approval
+ * states still render the screen: browsing needs no approval, acting is gated by
+ * `GatedAction` and the API.
+ */
+export function FeatureGate({
+  feature,
+  title,
+  creator = false,
+  children,
+}: {
+  feature: NetworkFeature;
+  title: StringKey;
+  creator?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useSession();
+  const { me } = useShop();
+  const state = featureState(me, feature);
+  if (state === null) return null;
+  if (!isEarly(state)) return <>{children}</>;
+  if (feature === 'campaigns' || feature === 'direct_hire') {
+    return <EarlyAccess feature={feature} title={title} creator={creator} />;
+  }
+  return (
+    <>
+      <PageHeader title={t(title)} />
+      <div className="content" data-testid={`feature-early-${feature}`}>
+        <Card>
+          <EmptyState title={t('ea.state.early')} hint={t('ea.body')} />
+        </Card>
+      </div>
+    </>
   );
 }

@@ -82,6 +82,15 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString();
 }
 
+/** The UI's language (`ecomsbd.locale`, written by the session), for error messages. */
+function uiLocale(): 'en' | 'bn' {
+  try {
+    return window.localStorage.getItem('ecomsbd.locale') === 'bn' ? 'bn' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 async function parseError(response: Response): Promise<ApiError> {
   let code = 'UNKNOWN';
   let message = `Request failed (${response.status})`;
@@ -93,8 +102,8 @@ async function parseError(response: Response): Promise<ApiError> {
     code = typeof body.code === 'string' ? body.code : code;
     retryable = body.retryable === true;
     details = (body.details as Record<string, unknown> | null) ?? null;
-    // The API carries both languages; the caller picked one with its header.
-    const localized = body.message_en ?? body.message;
+    // D7: the API carries both languages; show the one the UI is in.
+    const localized = (uiLocale() === 'bn' ? body.message_bn : null) ?? body.message_en ?? body.message;
     if (typeof localized === 'string' && localized) {
       message = localized;
     }

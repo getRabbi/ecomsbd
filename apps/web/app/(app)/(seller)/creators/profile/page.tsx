@@ -219,7 +219,7 @@ function Profile() {
                           </span>
                         </span>
                         <GatedAction
-                          available={me?.hire_available}
+                          feature="direct_hire"
                           label={t('net.p.hire')}
                           href={`/creators/hire?handle=${encodeURIComponent(creator.handle)}&package=${encodeURIComponent(pkg.id)}`}
                         />
@@ -277,19 +277,19 @@ function Profile() {
                 {t(saved ? 'net.p.saved' : 'net.p.save')}
               </button>
               <GatedAction
-                available={me?.market_available}
+                feature="deals"
                 label={t('net.p.invite')}
                 href={`/creators/applications?invite=${encodeURIComponent(creator.handle)}`}
                 testId="profile-invite"
               />
               <GatedAction
-                available={me?.hire_available}
+                feature="direct_hire"
                 label={t('net.p.hire')}
                 href={`/creators/hire?handle=${encodeURIComponent(creator.handle)}`}
                 primary
                 testId="profile-hire"
               />
-              <GatedAction available={me?.market_available} label={t('net.p.message')} href="/creators/inbox" testId="profile-message" />
+              <GatedAction feature="deals" label={t('net.p.message')} href="/creators/inbox" testId="profile-message" />
             </div>
           </>
         ) : null}

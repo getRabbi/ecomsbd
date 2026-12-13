@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
+import { FeatureGate } from '@/components/network/Access';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { dateLine } from '@/lib/channel';
@@ -13,8 +14,16 @@ import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** Open briefs for this creator (spec §3.3), ranked by the API (WP-H5.4). */
+/** Open briefs for this creator (spec §3.3), ranked by the API (WP-H5.4). D11: early access while campaigns are off. */
 export default function OpportunitiesPage() {
+  return (
+    <FeatureGate feature="campaigns" title="nav.opportunities" creator>
+      <Opportunities />
+    </FeatureGate>
+  );
+}
+
+function Opportunities() {
   const { t, locale } = useSession();
   const feed = useApi<Served & { items: OpportunityView[] }>('/opportunities');
   const events = useDiscoveryEvents(BRIEF_EVENTS);

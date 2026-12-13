@@ -2640,3 +2640,24 @@ a.appmenu__item:hover {
   gap: 12px;
   max-width: 720px;
 }
+
+/* Network-first D7: honest states (early access, status chips). */
+.chiprow { display: flex; flex-wrap: wrap; gap: 8px; }
+.statuschip {
+  display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px;
+  border-radius: 999px; border: 1px solid var(--border, #e3e8ee); background: #fff;
+  font-size: 13px; font-weight: 600; color: #3a4554;
+}
+.statuschip--soon { background: #fff4e5; border-color: #ffd8a8; color: #8a4b00; }
+.statuschip--live { background: #e8f7ee; border-color: #b7e4c7; color: #1b6b3a; }
+.earlyaccess { display: grid; gap: 16px; }
+.earlyaccess__status { display: grid; gap: 12px; }
+.earlyaccess__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.earlyaccess__actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.earlyaccess__h2 { margin: 8px 0 0; font-size: 18px; }
+.earlyaccess__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.earlyaccess__steps li { display: grid; gap: 6px; }
+.earlyaccess__num {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 999px;
+  background: #0b1220; color: #fff; font-weight: 700; font-size: 14px;
+}
