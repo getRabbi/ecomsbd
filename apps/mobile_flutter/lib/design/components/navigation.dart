@@ -61,7 +61,10 @@ enum MarketDestination implements ShellTab {
   /// WP "Two personas": the Creator Studio's Home, Opportunities and My work.
   home,
   opportunities,
-  work;
+  work,
+
+  /// Network-first (D4): the seller's Messages tab, chats with creators.
+  messages;
 
   @override
   String labelIn(BuildContext context) => context.tr('mkt.tab.$name');
@@ -77,6 +80,7 @@ enum MarketDestination implements ShellTab {
     MarketDestination.home => Icons.home_rounded,
     MarketDestination.opportunities => Icons.campaign_rounded,
     MarketDestination.work => Icons.handshake_rounded,
+    MarketDestination.messages => Icons.forum_rounded,
   };
 }
 

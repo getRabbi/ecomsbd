@@ -1,4 +1,6 @@
 import 'package:ecomsbd/app/providers.dart';
+import 'package:ecomsbd/data/auth/auth_controller.dart';
+import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/analytics/analytics_providers.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/components/pills.dart';
@@ -20,9 +22,10 @@ import '../data/auth_harness.dart';
 import '../helpers.dart';
 import 'commerce_harness.dart';
 
-/// The signed-in shell's chrome: the top bar, the bottom bar, and the bell.
+/// The Workstation's chrome: the top bar, the bottom bar, and the bell.
 ///
-/// The claims under test are the navigation contract:
+/// Network-first P7: a shop lands in the network; these tests open the
+/// Workstation (its own area) and check its navigation contract:
 ///
 /// * the bottom bar carries the five destinations — Home, Orders, Inbox,
 ///   Money, More — and More replaces the old hamburger menu;
@@ -43,6 +46,32 @@ Future<void> _loadFont(String family, List<String> files) async {
   await loader.load();
 }
 
+/// A signed-in shop owner; nothing is fetched for the profile.
+class _Profiled extends AuthController {
+  _Profiled(super.repository) : super(providerSignIn: FakeProviderSignIn()) {
+    state = AuthState(
+      stage: AuthStage.ready,
+      profile: AccountProfile.fromJson(const <String, dynamic>{
+        'user_id': 'user-1',
+        'session_id': 'session-1',
+        'locale': 'en',
+        'tenant_id': 'shop-1',
+        'role': 'OWNER',
+        'permissions': <String>['money.view'],
+        'needs_onboarding': false,
+        'tenants': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'shop-1',
+            'name': 'Test shop',
+            'role': 'OWNER',
+            'onboarding_complete': true,
+          },
+        ],
+      }),
+    );
+  }
+}
+
 Future<void> _pumpShell(
   WidgetTester tester, {
   int unread = 0,
@@ -51,6 +80,7 @@ Future<void> _pumpShell(
 }) async {
   final commerce = CommerceHarness();
   final auth = AuthHarness();
+  final controller = _Profiled(auth.repository);
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -59,6 +89,7 @@ Future<void> _pumpShell(
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     await commerce.dispose();
+    if (controller.mounted) controller.dispose();
     auth.dispose();
     activeAppLocale = AppLocale.en;
   });
@@ -73,7 +104,7 @@ Future<void> _pumpShell(
         effectsModeProvider.overrideWith((ref) => EffectsMode.reduced),
         ...commerce.overrides,
         // The menu reads the signed-in profile.
-        authControllerProvider.overrideWith((ref) => auth.controller),
+        authControllerProvider.overrideWith((ref) => controller),
         unreadNotificationCountProvider.overrideWith((ref) async => unread),
       ],
       child: MaterialApp(
@@ -86,7 +117,8 @@ Future<void> _pumpShell(
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: const MainShell(),
+        // The Workstation area, opened on Orders.
+        home: const MainShell(initialTab: MainDestination.orders),
       ),
     ),
   );

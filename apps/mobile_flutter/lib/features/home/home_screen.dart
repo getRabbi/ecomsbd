@@ -17,9 +17,7 @@ import '../../l10n/app_strings.dart';
 import '../expenses/expenses_screen.dart';
 import '../autopilot/autopilot_home_card.dart';
 import '../orders/order_compose_screen.dart';
-import '../network/network_widgets.dart';
 import '../shared/data_state.dart';
-import '../shell/business_mode_card.dart';
 import 'widgets/seller_today.dart';
 
 /// The Home dashboard — the seller's daily money control screen.
@@ -66,9 +64,7 @@ class HomeScreen extends ConsumerWidget {
         ),
         children: <Widget>[
           // WP "Two personas": a Network-mode shop not approved yet asks here.
-          const RequestAccessCard(),
           // WP-S5: in Network mode the business dashboard is one tap away.
-          const BusinessModeCard(),
           _HomeBody(
             home: home,
             shopName: shopName ?? context.tr('common.yourShop'),

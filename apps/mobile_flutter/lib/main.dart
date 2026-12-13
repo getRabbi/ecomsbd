@@ -18,6 +18,7 @@ import 'l10n/app_locale.dart';
 import 'data/auth/supabase_bootstrap.dart';
 import 'data/notifications/push_registration.dart';
 import 'app/providers.dart';
+import 'core/device/kom_effect.dart';
 import 'design/glass.dart';
 import 'design/theme.dart';
 
@@ -111,6 +112,7 @@ Future<void> _bootstrap(ProviderContainer container) async {
   // Resolve metadata before constructing repositories which watch appVersion.
   // Otherwise that update disposes the new auth/deep-link subscription.
   await _detectDeviceTier(container);
+  await restoreKomEffect(container);
   await _readAppVersion(container);
   container.read(authControllerProvider);
   await container.read(authRepositoryProvider).startAuthLinks();
@@ -133,11 +135,15 @@ Future<void> _detectDeviceTier(ProviderContainer container) async {
   }
   try {
     final info = await DeviceInfoPlugin().androidInfo;
-    // Android 9 and below covers the older, slower devices still common in
-    // this market; below 3GB of RAM is where dropped frames become obvious.
-    final isLowEnd =
-        info.version.sdkInt <= 28 ||
-        (info.systemFeatures.contains('android.hardware.ram.low'));
+    // G3: Android 9 and below, a low-RAM device, or under 4 GB of RAM: the
+    // 2–3 GB phones common in this market drop frames under live blur.
+    final isLowEnd = isLowEndDevice(
+      sdkInt: info.version.sdkInt,
+      physicalRamMb: info.physicalRamSize,
+      lowRamDevice:
+          info.isLowRamDevice ||
+          info.systemFeatures.contains('android.hardware.ram.low'),
+    );
     if (isLowEnd) {
       container.read(isLowEndDeviceProvider.notifier).state = true;
       container.read(effectsModeProvider.notifier).state = EffectsMode.reduced;

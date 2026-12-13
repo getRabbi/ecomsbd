@@ -1,26 +1,23 @@
 import '../../data/auth/auth_models.dart';
 import '../../design/components/navigation.dart';
 
-/// Which five tabs the signed-in shell shows (V5 spec §2.5, WP-M0.5).
+/// Where a signed-in seller is: the creator network (the app's front door,
+/// network-first D1) or the Workstation (orders, COD, stock), which is its own
+/// area with "← Network" (D2). A creator workspace has the Studio only.
+enum ShellArea { network, workstation }
+
+/// The five tabs (network-first D4/D5, P7):
 ///
-/// * A shop with the creator marketplace off: Home · Orders · Inbox · Money ·
-///   More, exactly as before (gate G-M0).
-/// * A shop with `market_enabled` and `MARKET_SELLER_TAB=TAB`: Home · Orders ·
-///   Creators · Inbox · More; Money moves to the top of More (and stays on
-///   Home's money card).
-/// * `MARKET_SELLER_TAB=MORE`: the shop keeps its five; Creators is at the top
-///   of More instead.
-/// * A creator workspace (WP "Two personas": the Creator Studio): Home ·
-///   Opportunities · My work · Earnings · Profile; Messages and Brands open from
-///   Home.
-/// * WP-S5, a shop in Network mode: Home · Orders · Creators · Money · More
-///   (Creators only while the shop's market is on); More lists the network's
-///   tools alone.
+/// * a shop in the network: Home · Creators · Deals · Messages · More (More
+///   holds Payments, Shop profile, Campaigns, Hires, Settings, Workstation);
+/// * a shop in its Workstation: Home · Orders · Inbox · Money · More, the
+///   business tabs as they were;
+/// * a creator workspace: Home · Opportunities · My work · Earnings · Profile.
+///
+/// There are no modes any more (D3): every shop sees the same network tabs.
 List<ShellTab> shellTabs({
   required WorkspaceKind kind,
-  required bool marketAvailable,
-  required String sellerTab,
-  WorkspaceMode mode = WorkspaceMode.full,
+  ShellArea area = ShellArea.network,
 }) {
   if (kind == WorkspaceKind.creator) {
     return const <ShellTab>[
@@ -31,77 +28,22 @@ List<ShellTab> shellTabs({
       MarketDestination.profile,
     ];
   }
-  if (mode == WorkspaceMode.networkSimple) {
-    return <ShellTab>[
-      MainDestination.home,
-      MainDestination.orders,
-      if (marketAvailable) MarketDestination.creators,
-      MainDestination.money,
-      MainDestination.more,
-    ];
-  }
-  if (!marketAvailable || !_creatorsTakeATab(sellerTab)) {
-    return MainDestination.values;
-  }
+  if (area == ShellArea.workstation) return MainDestination.values;
   return const <ShellTab>[
     MainDestination.home,
-    MainDestination.orders,
     MarketDestination.creators,
-    MainDestination.inbox,
+    MarketDestination.deals,
+    MarketDestination.messages,
     MainDestination.more,
   ];
 }
 
-/// What More lists above its groups, for a shop: the destination that lost
-/// (or never got) a tab slot. Nothing for a shop with the market off.
-enum MorePin { money, creators }
-
-List<MorePin> morePins({
-  required WorkspaceKind kind,
-  required bool marketAvailable,
-  required String sellerTab,
-  WorkspaceMode mode = WorkspaceMode.full,
-}) {
-  if (kind == WorkspaceKind.creator ||
-      !marketAvailable ||
-      mode == WorkspaceMode.networkSimple) {
-    return const <MorePin>[];
-  }
-  return _creatorsTakeATab(sellerTab)
-      ? const <MorePin>[MorePin.money]
-      : const <MorePin>[MorePin.creators];
-}
-
-/// The tabs for a signed-in profile; no profile yet means a shop.
-List<ShellTab> shellTabsFor(AccountProfile? profile) => shellTabs(
-  kind: profile?.activeTenant?.kind ?? WorkspaceKind.seller,
-  marketAvailable: profile?.marketAvailable ?? false,
-  sellerTab: profile?.marketSellerTab ?? 'TAB',
-  mode: profile?.workspaceMode ?? WorkspaceMode.full,
+/// The tabs for a signed-in profile in [area]. Never called without a
+/// profile: the shell shows the splash until it is known.
+List<ShellTab> shellTabsFor(
+  AccountProfile profile, {
+  ShellArea area = ShellArea.network,
+}) => shellTabs(
+  kind: profile.activeTenant?.kind ?? WorkspaceKind.seller,
+  area: area,
 );
-
-List<MorePin> morePinsFor(AccountProfile? profile) => morePins(
-  kind: profile?.activeTenant?.kind ?? WorkspaceKind.seller,
-  marketAvailable: profile?.marketAvailable ?? false,
-  sellerTab: profile?.marketSellerTab ?? 'TAB',
-  mode: profile?.workspaceMode ?? WorkspaceMode.full,
-);
-
-/// WP-S5: the More tools a shop in Network mode lists, by title key: the
-/// network's own (couriers, team, plan, settings, help). Every other tool
-/// stays one "Turn on" away; the mode changes navigation only.
-const Set<String> networkMoreTools = <String>{
-  'more.compare',
-  'menu.courierAccounts',
-  'menu.payouts',
-  'menu.team',
-  'menu.subscription',
-  'menu.settings',
-  'menu.support',
-};
-
-/// Whether More lists the tool titled [titleKey] in [mode].
-bool moreToolShown(String titleKey, WorkspaceMode mode) =>
-    mode == WorkspaceMode.full || networkMoreTools.contains(titleKey);
-
-bool _creatorsTakeATab(String sellerTab) => sellerTab.toUpperCase() != 'MORE';

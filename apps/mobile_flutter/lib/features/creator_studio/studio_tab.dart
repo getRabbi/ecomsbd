@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/device/kom_effect.dart';
 import '../../data/hire/work.dart';
 import '../../data/market/market.dart';
 import '../../design/components/navigation.dart';
@@ -20,6 +21,7 @@ import 'creator_onboarding.dart';
 import 'discovery_feed.dart';
 import 'earnings_view.dart';
 import 'studio_deals.dart';
+import 'studio_phone_home.dart';
 
 /// One tab of the creator workspace (V5 spec §5.3): Feed, Deals, Earnings,
 /// Inbox or Profile.
@@ -34,9 +36,12 @@ import 'studio_deals.dart';
 /// Earnings is M3/M4's; Profile carries the level, reviews and the
 /// leaderboard (WP-M6.1).
 class StudioTab extends ConsumerWidget {
-  const StudioTab({required this.destination, super.key});
+  const StudioTab({required this.destination, super.key, this.onNavigate});
 
   final MarketDestination destination;
+
+  /// Opens another Studio tab by name (`opportunities`, `earnings`).
+  final ValueChanged<String>? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,13 +80,21 @@ class StudioTab extends ConsumerWidget {
               ),
             ),
           );
+      // P7: once the profile is done, Home is the phone Home (earnings,
+      // deals for you); until then it carries the onboarding.
+      final done =
+          ref.watch(creatorProfileProvider).asData?.value.nextStep ==
+          CreatorStep.done;
       content = destination == MarketDestination.home
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const ApprovalBanner(),
+                if (done)
+                  StudioPhoneHome(onNavigate: onNavigate ?? (_) {})
+                else
+                  feed,
                 const StudioShortcuts(),
-                feed,
               ],
             )
           : feed;
@@ -130,7 +143,10 @@ class StudioTab extends ConsumerWidget {
     } else if (destination == MarketDestination.earnings) {
       content = const EarningsView();
     } else if (destination == MarketDestination.profile) {
-      content = const CreatorTrustView();
+      content = const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[CreatorTrustView(), KomEffectSwitch()],
+      );
     } else {
       content = GlassCard(
         child: EmptyState(

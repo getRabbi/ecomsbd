@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../data/analytics/analytics_providers.dart';
+import '../../data/auth/auth_models.dart';
 import '../../data/chat_orders/chat_orders.dart';
 import '../../data/commerce/list_controllers.dart';
 import '../../data/notifications/push_registration.dart';
@@ -17,23 +18,26 @@ import '../creator_studio/studio_tab.dart';
 import '../home/home_screen.dart';
 import '../inbox/inbox_screen.dart';
 import '../market_seller/creators_tab.dart';
+import '../market_seller/seller_deals_screens.dart';
 import '../menu/more_screen.dart';
+import '../menu/network_more_screen.dart';
 import '../money/money_screen.dart';
+import '../network/seller_phone_home.dart';
 import '../notifications/notification_centre_screen.dart';
 import '../orders/orders_screen.dart';
 import '../search/search_screen.dart';
 import '../shared/responsive.dart';
+import '../splash/splash_screen.dart';
 import 'shell_tabs.dart';
 
-/// The signed-in shell: five tabs — Home, Orders, Inbox, Money, More.
+/// The signed-in shell (network-first P7).
 ///
-/// More is the one door to every other tool; the top bar carries only new
-/// order, search and notifications, and the title pill is a label.
-///
-/// V5 (WP-M0.5): the five tabs follow the active workspace ([shellTabs]): a
-/// shop with the creator marketplace on gets Creators (Money then opens from
-/// More and Home), and a creator workspace gets its Studio tabs and no shop
-/// actions. A shop with the market off sees exactly the bar above.
+/// A shop lands in the creator network: Home · Creators · Deals · Messages ·
+/// More. Its Workstation (orders, COD, stock) is its own area, opened from
+/// the top bar or More, with the business tabs Home · Orders · Inbox · Money ·
+/// More and "← Network" to come back (D2). A creator workspace has its Studio
+/// tabs. Until the profile is known the splash stays up, so a creator never
+/// sees a shop's tabs for a frame.
 ///
 /// Tab state is kept in an [IndexedStack] so scroll position and any in-progress
 /// form survive switching tabs — a seller mid-way through entering an order must
@@ -41,6 +45,8 @@ import 'shell_tabs.dart';
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key, this.initialTab = MainDestination.home});
 
+  /// [MainDestination.home] opens the network; any other business tab opens
+  /// the Workstation on that tab.
   final MainDestination initialTab;
 
   @override
@@ -48,9 +54,12 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class MainShellState extends ConsumerState<MainShell> {
+  late ShellArea _area = widget.initialTab == MainDestination.home
+      ? ShellArea.network
+      : ShellArea.workstation;
   late ShellTab _current = widget.initialTab;
 
-  /// Tabs the seller has actually opened.
+  /// Tabs the seller has actually opened in the current area.
   ///
   /// An [IndexedStack] builds every child eagerly, so every tab used to
   /// load their data during launch. Unopened tabs are a placeholder until
@@ -58,10 +67,10 @@ class MainShellState extends ConsumerState<MainShell> {
   /// and half-entered forms alive across a tab switch.
   late final Set<ShellTab> _opened = <ShellTab>{widget.initialTab};
 
-  /// The tabs of the last build; a shop's five until the profile says otherwise.
-  List<ShellTab> _tabs = MainDestination.values;
-
   StreamSubscription<Map<String, dynamic>>? _pushTaps;
+
+  /// Which area is showing; read by tests.
+  ShellArea get area => _area;
 
   @override
   void initState() {
@@ -81,12 +90,16 @@ class MainShellState extends ConsumerState<MainShell> {
     super.dispose();
   }
 
+  bool get _isShop =>
+      ref.read(authControllerProvider).profile?.activeTenant?.kind !=
+      WorkspaceKind.creator;
+
   void _openFromPush(Map<String, dynamic> data) {
-    if (!_tabs.contains(MainDestination.inbox)) return;
+    if (!_isShop) return;
     if (data['route'] == 'inbox' || data['kind'] == 'CHAT_ORDER_READY') {
       ref.invalidate(chatDraftsProvider);
       ref.invalidate(chatOrderSummaryProvider);
-      _select(MainDestination.inbox);
+      _openWorkstation(MainDestination.inbox);
     }
   }
 
@@ -97,35 +110,34 @@ class MainShellState extends ConsumerState<MainShell> {
     });
   }
 
+  /// Switch areas; each area starts fresh on [tab] (its Home by default).
+  void _enter(ShellArea area, ShellTab tab) {
+    setState(() {
+      if (_area != area) {
+        _area = area;
+        _opened.clear();
+      }
+      _current = tab;
+      _opened.add(tab);
+    });
+  }
+
+  void _openWorkstation([ShellTab tab = MainDestination.home]) =>
+      _enter(ShellArea.workstation, tab);
+
+  void _openNetwork([ShellTab tab = MainDestination.home]) =>
+      _enter(ShellArea.network, tab);
+
   void _openSearch() {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const GlobalSearchScreen()));
   }
 
-  /// Money when it is not a tab (Creators took its slot): pushed, with a way
-  /// back, and its own links still reach the tabs.
-  void _openMoneyPage() {
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (pageContext) => _PushedTabPage(
-            child: MoneyScreen(
-              onNavigate: (name) {
-                Navigator.of(pageContext).pop();
-                _navigateByName(name);
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Route names used by Home, Money and More.
+  /// Route names used by Home, Money, More and the Studio.
   ///
-  /// `orders:<group>` opens Orders on one filter group, e.g.
-  /// `orders:confirmed` for orders waiting for a courier booking.
+  /// `orders:<group>` opens the Workstation's Orders on one filter group,
+  /// e.g. `orders:confirmed` for orders waiting for a courier booking.
   void _navigateByName(String name) {
     final parts = name.split(':');
     switch (parts.first) {
@@ -138,21 +150,33 @@ class MainShellState extends ConsumerState<MainShell> {
             ref.read(orderListProvider.notifier).setGroup(group.first);
           }
         }
-        _select(MainDestination.orders);
+        _openWorkstation(MainDestination.orders);
       case 'inbox':
-        _select(MainDestination.inbox);
+        _openWorkstation(MainDestination.inbox);
       case 'money':
-        if (_tabs.contains(MainDestination.money)) {
-          _select(MainDestination.money);
-        } else {
-          _openMoneyPage();
-        }
+        _openWorkstation(MainDestination.money);
       case 'insights':
         unawaited(
           Navigator.of(
             context,
           ).push(MaterialPageRoute<void>(builder: (_) => const InsightsPage())),
         );
+      case 'workstation':
+        _openWorkstation();
+      case 'network':
+        _openNetwork();
+      case 'creators':
+        _openNetwork(MarketDestination.creators);
+      case 'deals':
+        _openNetwork(MarketDestination.deals);
+      case 'messages':
+        _openNetwork(MarketDestination.messages);
+      case 'opportunities':
+        _select(MarketDestination.opportunities);
+      case 'work':
+        _select(MarketDestination.work);
+      case 'earnings':
+        _select(MarketDestination.earnings);
       case 'home':
         _select(MainDestination.home);
       default:
@@ -161,21 +185,33 @@ class MainShellState extends ConsumerState<MainShell> {
   }
 
   /// The body for one tab, or a placeholder if it has never been opened.
-  Widget _tabBody(ShellTab tab, List<MorePin> pins) {
+  Widget _tabBody(ShellTab tab, {required bool shop}) {
     if (!_opened.contains(tab)) {
       return const SizedBox.shrink();
     }
+    if (!shop) {
+      return tab is MarketDestination
+          ? StudioTab(destination: tab, onNavigate: _navigateByName)
+          : const SizedBox.shrink();
+    }
+    if (_area == ShellArea.workstation) {
+      return switch (tab) {
+        MainDestination.home => HomeScreen(onNavigate: _navigateByName),
+        MainDestination.orders => OrdersScreen(onNavigate: _navigateByName),
+        MainDestination.inbox => InboxScreen(onNavigate: _navigateByName),
+        MainDestination.money => MoneyScreen(onNavigate: _navigateByName),
+        MainDestination.more => MoreScreen(onNavigate: _navigateByName),
+        _ => const SizedBox.shrink(),
+      };
+    }
     return switch (tab) {
-      MainDestination.home => HomeScreen(onNavigate: _navigateByName),
-      MainDestination.orders => OrdersScreen(onNavigate: _navigateByName),
-      MainDestination.inbox => InboxScreen(onNavigate: _navigateByName),
-      MainDestination.money => MoneyScreen(onNavigate: _navigateByName),
-      MainDestination.more => MoreScreen(
-        onNavigate: _navigateByName,
-        pinned: pins,
-      ),
+      MainDestination.home => SellerPhoneHome(onNavigate: _navigateByName),
       MarketDestination.creators => const CreatorsTab(),
-      final MarketDestination studio => StudioTab(destination: studio),
+      MarketDestination.deals => const CreatorsTab(
+        section: CreatorsSection.deals,
+      ),
+      MarketDestination.messages => const SellerMessagesTab(),
+      MainDestination.more => NetworkMoreScreen(onNavigate: _navigateByName),
       _ => const SizedBox.shrink(),
     };
   }
@@ -183,47 +219,67 @@ class MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(authControllerProvider).profile;
-    final tabs = shellTabsFor(profile);
-    final pins = morePinsFor(profile);
-    final isShop = tabs.contains(MainDestination.home);
-    _tabs = tabs;
+    // No default-to-shop tabs: the splash stays until the profile says which
+    // workspace this is.
+    if (profile == null) return const SplashScreen();
+    final shop = profile.activeTenant?.kind != WorkspaceKind.creator;
+    final tabs = shellTabsFor(profile, area: shop ? _area : ShellArea.network);
     // A workspace switch can take the current tab away: land on the first.
     if (!tabs.contains(_current)) {
       _current = tabs.first;
     }
     _opened.add(_current);
     final current = _current;
+    final workstation = shop && _area == ShellArea.workstation;
+
+    final List<Widget> actions;
+    if (!shop) {
+      actions = const <Widget>[];
+    } else if (workstation) {
+      actions = <Widget>[
+        GlassIconButton(
+          icon: Icons.add_rounded,
+          tooltip: context.tr('nav.newOrderTooltip'),
+          onPressed: () => _select(MainDestination.orders),
+        ),
+        GlassIconButton(
+          icon: Icons.search_rounded,
+          tooltip: context.tr('nav.searchTooltip'),
+          onPressed: _openSearch,
+        ),
+        _notifications(context),
+      ];
+    } else {
+      actions = <Widget>[
+        GlassIconButton(
+          key: const ValueKey<String>('open-workstation'),
+          icon: Icons.storefront_rounded,
+          tooltip: context.tr(
+            profile.workstationUsed ? 'np.workstation' : 'np.setUpWorkstation',
+          ),
+          onPressed: _openWorkstation,
+        ),
+        _notifications(context),
+      ];
+    }
 
     // Every tab, Home included, starts below the bar on the light page: the
     // Home summary is a card in the page, not a full-bleed band under it.
     return EcomsbdScaffold(
       topBar: GlassTopBar(
-        // The current section's name, as a label. Every tab reads the same
-        // way; every other tool lives under More.
-        leading: BrandPill(label: current.labelIn(context)),
-        // New order, search and notifications are the shop's; a creator
-        // workspace has none of them yet.
-        actions: isShop
-            ? <Widget>[
-                GlassIconButton(
-                  icon: Icons.add_rounded,
-                  tooltip: context.tr('nav.newOrderTooltip'),
-                  onPressed: () => _select(MainDestination.orders),
-                ),
-                GlassIconButton(
-                  icon: Icons.search_rounded,
-                  tooltip: context.tr('nav.searchTooltip'),
-                  onPressed: _openSearch,
-                ),
-                _NotificationButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const NotificationCentreScreen(),
-                    ),
-                  ),
-                ),
-              ]
-            : const <Widget>[],
+        // In the Workstation the title stays and "← Network" sits before it,
+        // icon only, so three actions still fit a 320dp phone.
+        leading: workstation
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _BackToNetwork(onPressed: _openNetwork),
+                  const SizedBox(width: EcomsbdSpacing.xs),
+                  Flexible(child: BrandPill(label: current.labelIn(context))),
+                ],
+              )
+            : BrandPill(label: current.labelIn(context)),
+        actions: actions,
       ),
       bottomBar: BottomGlassNavigation<ShellTab>(
         current: current,
@@ -236,30 +292,47 @@ class MainShellState extends ConsumerState<MainShell> {
           children: <Widget>[
             for (final tab in tabs)
               KeyedSubtree(
-                key: ValueKey<ShellTab>(tab),
-                child: _tabBody(tab, pins),
+                key: ValueKey<String>('${_area.name}-$tab'),
+                child: _tabBody(tab, shop: shop),
               ),
           ],
         ),
       ),
     );
   }
+
+  Widget _notifications(BuildContext context) => _NotificationButton(
+    onPressed: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NotificationCentreScreen()),
+    ),
+  );
 }
 
-/// A tab body pushed as a page (Money from More), with a way back.
-class _PushedTabPage extends StatelessWidget {
-  const _PushedTabPage({required this.child});
+/// "← Network": the Workstation's way back to the creator network (D2).
+class _BackToNetwork extends StatelessWidget {
+  const _BackToNetwork({required this.onPressed});
 
-  final Widget child;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return EcomsbdScaffold(
-      topBar: GlassTopBar(
-        leading: GlassBackPill(onPressed: () => Navigator.of(context).pop()),
-        actions: const <Widget>[],
+    final label = context.tr('np.backToNetwork');
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        label: label,
+        child: GlassTopPill(
+          key: const ValueKey<String>('back-to-network'),
+          onTap: onPressed,
+          padding: EdgeInsets.zero,
+          blur: false,
+          child: const SizedBox(
+            width: EcomsbdTouch.minTarget,
+            child: Icon(Icons.arrow_back_rounded, size: 21),
+          ),
+        ),
       ),
-      child: child,
     );
   }
 }

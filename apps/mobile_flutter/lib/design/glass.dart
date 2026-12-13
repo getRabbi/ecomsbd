@@ -34,6 +34,25 @@ final effectsModeProvider = StateProvider<EffectsMode>(
   (ref) => EffectsMode.full,
 );
 
+/// G3: the effects mode for a device: reduced on a low-end phone or when the
+/// seller turned "Kom effect" on, full otherwise.
+EffectsMode effectsModeFor({required bool lowEnd, required bool kom}) =>
+    lowEnd || kom ? EffectsMode.reduced : EffectsMode.full;
+
+/// G3 device tier: under 4096 MB of RAM, a low-RAM device, or Android 9 and
+/// older gets the reduced look. (It used to switch only on Android ≤ 9 or the
+/// `ram.low` feature, so most 2–3 GB phones on Android 11–13 got full blur.)
+bool isLowEndDevice({
+  required int sdkInt,
+  required int physicalRamMb,
+  required bool lowRamDevice,
+}) =>
+    sdkInt <= 28 || lowRamDevice || (physicalRamMb > 0 && physicalRamMb < 4096);
+
+/// G3: an optional tint for primary buttons and pills, as the web's
+/// `--brand` and ink (`tones.ts`).
+enum GlassTone { brand, ink }
+
 /// A frosted surface: the base of every card, pill and sheet in the app.
 ///
 /// Never construct a blurred container directly — routing all of them through
@@ -53,7 +72,18 @@ class GlassSurface extends ConsumerWidget {
     this.padding,
     this.margin,
     this.clipBehavior = Clip.antiAlias,
+    this.tone,
+    this.rim = true,
+    this.sheen = true,
   });
+
+  /// G3: brand or ink tint; replaces [fill] when set.
+  final GlassTone? tone;
+
+  /// G3: the 1 px rim light and the top sheen. They cost no blur, so they
+  /// show in both modes.
+  final bool rim;
+  final bool sheen;
 
   final Widget child;
   final Color fill;
@@ -84,7 +114,42 @@ class GlassSurface extends ConsumerWidget {
 
     // Without a live blur the surface has nothing behind it to pick up, so it
     // is made a little more opaque to keep the same perceived density.
-    final effectiveFill = blurred ? fill : _thicken(fill);
+    final base = switch (tone) {
+      GlassTone.brand => EcomsbdColors.orange.withValues(alpha: 0.86),
+      GlassTone.ink => EcomsbdColors.ink.withValues(alpha: 0.82),
+      null => fill,
+    };
+    final effectiveFill = blurred ? base : _thicken(base);
+
+    Widget content = padding == null
+        ? child
+        : Padding(padding: padding!, child: child);
+    if (rim) {
+      content = CustomPaint(
+        key: const ValueKey<String>('glass-rim'),
+        foregroundPainter: GlassRimPainter(borderRadius: borderRadius),
+        child: content,
+      );
+    }
+    if (sheen) {
+      // White 35% to nothing over the top 40%: light catching the top edge.
+      content = DecoratedBox(
+        key: const ValueKey<String>('glass-sheen'),
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[
+              Colors.white.withValues(alpha: 0.35),
+              Colors.white.withValues(alpha: 0),
+            ],
+            stops: const <double>[0, 0.4],
+          ),
+        ),
+        child: content,
+      );
+    }
 
     Widget surface = DecoratedBox(
       decoration: BoxDecoration(
@@ -94,7 +159,7 @@ class GlassSurface extends ConsumerWidget {
             ? null
             : Border.all(color: borderColor!, width: borderWidth),
       ),
-      child: padding == null ? child : Padding(padding: padding!, child: child),
+      child: content,
     );
 
     if (blurred) {
@@ -128,6 +193,35 @@ class GlassSurface extends ConsumerWidget {
     }
     return base.withValues(alpha: (alpha + (1 - alpha) * 0.55).clamp(0.0, 1.0));
   }
+}
+
+/// G3 rim light: a 1 px stroke, white 60% at the top left fading to 10% at
+/// the bottom right, inside the surface's rounded outline.
+class GlassRimPainter extends CustomPainter {
+  const GlassRimPainter({required this.borderRadius});
+
+  final BorderRadius borderRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[
+          Colors.white.withValues(alpha: 0.6),
+          Colors.white.withValues(alpha: 0.1),
+        ],
+      ).createShader(rect);
+    canvas.drawRRect(borderRadius.toRRect(rect.deflate(0.5)), paint);
+  }
+
+  @override
+  bool shouldRepaint(GlassRimPainter oldDelegate) =>
+      oldDelegate.borderRadius != borderRadius;
 }
 
 /// The page background: the prototype's two radial washes over a vertical
