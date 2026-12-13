@@ -16,7 +16,7 @@ type Screen = 'deals' | 'campaigns' | 'hires' | 'messages';
  */
 function needs(pathname: string): { screen: Screen; hire: boolean } | null {
   const path = pathname.replace(/\/+$/, '');
-  if (path.startsWith('/creators/explore') || path.startsWith('/creators/profile')) return null;
+  if (path.startsWith('/creators/explore') || path.startsWith('/creators/profile') || path.startsWith('/creators/account')) return null;
   if (path.startsWith('/creators/campaigns')) return { screen: 'campaigns', hire: true };
   if (path.startsWith('/creators/hires') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };
   if (path.startsWith('/creators/inbox')) return { screen: 'messages', hire: false };

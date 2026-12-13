@@ -167,10 +167,10 @@ export const shellEn = {
     'This reset link has expired or was opened in a different browser. Request a new one.',
   'auth.updateFailed': 'Could not update the password. Try a longer password, or request a new link.',
 
-  'brand.headline': 'Run your whole shop from your laptop',
-  'brand.point1': 'Orders, couriers and COD in one workspace',
-  'brand.point2': 'Steadfast, Pathao and RedX booking and tracking',
-  'brand.point3': 'The same account and data as the ecomsbd mobile app',
+  'brand.headline': 'Where sellers and creators grow together',
+  'brand.point1': 'Post a deal; creators sell it for a commission',
+  'brand.point2': 'Commission is paid only on delivered orders',
+  'brand.point3': 'Creators get their own Studio, verified stats and a rate card',
 
   'int.comingSoon': 'Coming soon',
   'int.comingSoonTitle': 'Store and chat connections are coming soon',
@@ -342,10 +342,10 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
     'এই রিসেট লিংকের মেয়াদ শেষ, অথবা এটি অন্য ব্রাউজারে খোলা হয়েছে। নতুন লিংক চান।',
   'auth.updateFailed': 'পাসওয়ার্ড বদলানো যায়নি। আরও লম্বা পাসওয়ার্ড দিন, অথবা নতুন লিংক চান।',
 
-  'brand.headline': 'ল্যাপটপ থেকেই পুরো ব্যবসা চালান',
-  'brand.point1': 'অর্ডার, কুরিয়ার ও COD এক ওয়ার্কস্পেসে',
-  'brand.point2': 'Steadfast, Pathao ও RedX-এ বুকিং ও ট্র্যাকিং',
-  'brand.point3': 'ecomsbd মোবাইল অ্যাপের একই অ্যাকাউন্ট ও তথ্য',
+  'brand.headline': 'যেখানে সেলার আর ক্রিয়েটর একসাথে বড় হন',
+  'brand.point1': 'ডিল দিন, ক্রিয়েটররা কমিশনে বিক্রি করবেন',
+  'brand.point2': 'কমিশন শুধু ডেলিভারি হওয়া অর্ডারে',
+  'brand.point3': 'ক্রিয়েটররা পান নিজের স্টুডিও, যাচাই করা পরিসংখ্যান ও রেট কার্ড',
 
   'int.comingSoon': 'শীঘ্রই আসছে',
   'int.comingSoonTitle': 'স্টোর ও চ্যাট সংযোগ শীঘ্রই আসছে',

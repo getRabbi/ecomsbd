@@ -8,10 +8,7 @@ import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
 import { FoundingRail } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
-import site from '@/components/site/site.module.css';
-import { DashboardPreview, PreviewChip } from '@/components/site/Specimens';
 import { Card, Chip, ErrorState } from '@/components/ui';
-import { useWorkspaceMode } from '@/components/WorkspaceMode';
 import type { Access } from '@/lib/access';
 import { showPlanUi } from '@/lib/access';
 import { api } from '@/lib/api';
@@ -191,48 +188,8 @@ export default function SellerHomePage() {
           </Card>
         ) : null}
 
-        <BusinessCard />
       </div>
     </>
-  );
-}
-
-/**
- * The business dashboard, one free and reversible click away. The picture is
- * the home page's own dashboard preview (the workspace's screen built from the
- * same parts, with sample data), labelled as a preview.
- */
-function BusinessCard() {
-  const { t, locale } = useSession();
-  const { mode, canChange, busy, error, change } = useWorkspaceMode();
-  if (mode === 'FULL') {
-    return null;
-  }
-  return (
-    <Card title={t('home.bizTitle')}>
-      <div className="homebiz" data-testid="home-business">
-        <p>{t('home.bizBody')}</p>
-        <p className="table__sub">{t('home.bizNote')}</p>
-        {error ? <ErrorState error={error} /> : null}
-        <div>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={busy || !canChange}
-            onClick={() => void change('FULL', '/dashboard?setup=business')}
-          >
-            {busy ? t('home.turningOn') : t('home.turnOn')}
-          </button>
-          {canChange ? null : <p className="table__sub">{t('mode.ownerOnly')}</p>}
-        </div>
-      </div>
-      <div className={site.embed} lang={locale} data-testid="home-business-preview">
-        <div className={site.screenLabel}>
-          <PreviewChip locale={locale} shop />
-        </div>
-        <DashboardPreview locale={locale} />
-      </div>
-    </Card>
   );
 }
 

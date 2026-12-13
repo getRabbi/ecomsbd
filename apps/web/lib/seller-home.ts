@@ -1,5 +1,3 @@
-import type { Me, ShopSummary } from './me.ts';
-import { workspaceKind, workspaceMode } from './me.ts';
 import type { PlanCode, SiteFees } from './site-config.ts';
 
 /**
@@ -108,15 +106,4 @@ export function dealFeeSaving(
   const fromBps = fees.market_seller_bps.free;
   const toBps = fees.market_seller_bps.starter;
   return toBps < fromBps ? { fromBps, toBps } : null;
-}
-
-/**
- * Whether the header shows Network | Business: a shop in NETWORK_SIMPLE, a
- * shop whose creator deals are on, or a seller who came from the public site
- * and has switched Business on. A shop with none of these (every shop from
- * before the site) sees no change.
- */
-export function showModeSwitch(me: Me | null, shop: ShopSummary | undefined): boolean {
-  if (!me || !shop || workspaceKind(shop) !== 'SELLER') return false;
-  return workspaceMode(shop) === 'NETWORK_SIMPLE' || me.market_available === true || me.signup_intent === 'SELLER';
 }

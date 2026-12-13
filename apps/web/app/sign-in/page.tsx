@@ -15,7 +15,8 @@ import {
 } from '@/lib/email-code';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
-import { safeNextPath } from '@/lib/nav';
+import { homeHref, safeNextPath } from '@/lib/nav';
+import { rememberedKind } from '@/lib/me';
 import { useSession } from '@/lib/session';
 import { landingFor, SIGNUP_ROLE_KEY, signupRole, type SignupRole } from '@/lib/signup';
 import { getSupabase } from '@/lib/supabase';
@@ -194,7 +195,8 @@ export default function SignInPage() {
         }
       }
       if (!cancelled) {
-        router.replace(next ?? (picked ? landingFor(picked) : '/dashboard'));
+        // D1: a safe `next` wins; else the Studio for a creator, the Network for a seller.
+        router.replace(next ?? (picked ? landingFor(picked) : homeHref(rememberedKind() ?? 'SELLER')));
       }
     })();
     return () => {

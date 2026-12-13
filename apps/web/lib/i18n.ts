@@ -39,6 +39,7 @@ import { hireGrowthEn, hireGrowthBn } from './hire-growth';
 import { hireIntelEn, hireIntelBn } from './hire-intel';
 import { hireReviewEn, hireReviewBn } from './hire-review';
 import { growthEn, growthBn } from './market-growth';
+import { networkEn, networkBn } from './network-strings';
 
 /**
  * English and Bangla for the dashboard.
@@ -93,6 +94,7 @@ export const strings = {
     ...hireIntelEn,
     ...hireReviewEn,
     ...growthEn,
+    ...networkEn,
     'nav.insights': 'Insights',
     'ins.desktopSub': 'Period activity compared with the previous period. COD balances and stock show the current position.',
     'ins.custom': 'Custom range',
@@ -112,7 +114,7 @@ export const strings = {
     'ins.booked': 'Units booked in period',
     'ins.date': 'Date',
     'app.name': 'ecomsbd',
-    'app.tagline': 'Seller workstation',
+    'app.tagline': 'Sellers and creators, together',
 
     'nav.dashboard': 'Dashboard',
     'nav.orders': 'Orders',
@@ -758,6 +760,7 @@ export const strings = {
     ...hireIntelBn,
     ...hireReviewBn,
     ...growthBn,
+    ...networkBn,
     'nav.insights': 'ব্যবসার বিশ্লেষণ',
     'ins.desktopSub': 'আগের সময়ের সঙ্গে এই সময়ের তুলনা। বাকি COD ও স্টক বর্তমান অবস্থার হিসাব।',
     'ins.custom': 'নিজের সময়সীমা',
@@ -777,7 +780,7 @@ export const strings = {
     'ins.booked': 'এই সময়ে বুক হওয়া ইউনিট',
     'ins.date': 'তারিখ',
     'app.name': 'ecomsbd',
-    'app.tagline': 'সেলার ওয়ার্কস্টেশন',
+    'app.tagline': 'সেলার ও ক্রিয়েটর, একসাথে',
 
     'nav.dashboard': 'ড্যাশবোর্ড',
     'nav.orders': 'অর্ডার',

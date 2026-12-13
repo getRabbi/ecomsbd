@@ -2,52 +2,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { homeHref, NAV, navFor, networkNav } from '../lib/nav.ts';
 import {
   accessFeature,
   creatorResults,
   dealFeeSaving,
   hasResults,
   setupSteps,
-  showModeSwitch,
 } from '../lib/seller-home.ts';
 
-/** WP-S5: Seller Home, NETWORK_SIMPLE navigation and the Network | Business switch. */
+/** WP-S5 Seller Home; D3 (network-first): no Network | Business modes. */
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const hrefs = (groups) => groups.flatMap((group) => group.items.map((item) => item.href));
-
-test('Network mode shows the creator network whether or not the shop is approved (WP "Two personas")', () => {
-  const expected = [
-    '/home',
-    '/creators/explore',
-    '/creators/deals',
-    '/creators/campaigns',
-    '/creators/hires',
-    '/creators/inbox',
-    '/money',
-    '/orders',
-    '/couriers',
-    '/team',
-    '/settings',
-  ];
-  assert.deepEqual(hrefs(networkNav()), expected);
-  for (const [market, hire] of [[false, false], [true, false], [true, true]]) {
-    assert.deepEqual(hrefs(navFor('SELLER', market, hire, 'NETWORK_SIMPLE')), expected);
-  }
-  // Browsing needs no market permission (listed only once the market is on).
-  assert.ok(networkNav()[0].items.slice(0, 6).every((item) => item.permission === undefined));
-});
-
-test('a FULL shop keeps exactly the navigation it had', () => {
-  assert.equal(navFor('SELLER', false), NAV);
-  assert.equal(navFor('SELLER', false, false, 'FULL'), NAV);
-  assert.equal(homeHref('SELLER'), '/dashboard');
-  assert.equal(homeHref('SELLER', 'NETWORK_SIMPLE'), '/home');
-  // A Studio never takes the shop modes.
-  assert.equal(homeHref('CREATOR', 'NETWORK_SIMPLE'), '/studio');
-  assert.ok(hrefs(navFor('CREATOR', true, false, 'NETWORK_SIMPLE')).every((href) => href.startsWith('/studio') || href === '/team'));
-});
 
 test('the checklist: courier, first deal, first creator; deals are early access while off', () => {
   const none = { couriers: 0, market: true, listings: 0, contracts: 0, hires: 0 };
@@ -111,56 +77,32 @@ test('?access= takes only a seller feature the API accepts', () => {
 const shop = (extra = {}) => ({ id: 'a', name: 'A', role: 'OWNER', onboarding_complete: true, kind: 'SELLER', ...extra });
 const me = (extra = {}) => ({ user_id: 'u', tenants: [], permissions: [], ...extra });
 
-test('Network | Business shows only where it means something', () => {
-  // Every shop from before the site: no change.
-  assert.equal(showModeSwitch(me(), shop()), false);
-  assert.equal(showModeSwitch(me(), shop({ workspace_mode: 'NETWORK_SIMPLE' })), true);
-  assert.equal(showModeSwitch(me({ market_available: true }), shop()), true);
-  assert.equal(showModeSwitch(me({ signup_intent: 'SELLER' }), shop()), true);
-  assert.equal(showModeSwitch(me({ market_available: true }), shop({ kind: 'CREATOR' })), false);
-  assert.equal(showModeSwitch(null, shop()), false);
+test('D3: no modes left in the web app (column and PATCH stay for old phone builds)', async () => {
+  const { readdirSync, statSync, readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  const files = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.tsx?$/.test(name)) files.push(path);
+    }
+  };
+  for (const dir of ['app', 'components', 'lib']) walk(join(root, dir));
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const banned of ['/workspace/mode', "'NETWORK_SIMPLE'", 'ModeSwitch', 'BusinessSetup', 'setup=business', 'workspaceMode(']) {
+      assert.ok(!text.includes(banned), `${file} still has ${banned}`);
+    }
+  }
 });
 
-test('Seller Home, the switch and the guided setup are wired to the API', async () => {
+test('Seller Home and the Workstation home are wired to the API, with no mode redirect', async () => {
   const home = await read('../app/(app)/(seller)/home/page.tsx');
-  assert.match(home, /change\('FULL', '\/dashboard\?setup=business'\)/);
   assert.match(home, /api\s*\.post\('\/early-access', \{ feature \}\)/);
-  const mode = await read('../components/WorkspaceMode.tsx');
-  assert.match(mode, /api\.patch\('\/workspace\/mode', \{ mode: next \}\)/);
   const dashboard = await read('../app/(app)/(workstation)/dashboard/page.tsx');
-  assert.match(dashboard, /else if \(network\) router\.replace\('\/home'\)/);
-  assert.match(dashboard, /<BusinessSetup \/>/);
+  assert.doesNotMatch(dashboard, /router\.replace\('\/home'\)/);
   const gate = await read('../components/ShopSetup.tsx');
   assert.match(gate, /trimmed=\{me\.signup_intent === 'SELLER'\}/);
-});
-
-test('the Business card shows the home page dashboard preview, labelled as a sample', async () => {
-  const home = await read('../app/(app)/(seller)/home/page.tsx');
-  assert.match(home, /import \{ DashboardPreview, PreviewChip \} from '@\/components\/site\/Specimens'/);
-  assert.match(home, /<PreviewChip locale=\{locale\} shop \/>/);
-  assert.match(home, /<DashboardPreview locale=\{locale\} \/>/);
-  // The site's colour tokens reach the preview without the page frame (.site sets min-height: 100vh).
-  const css = await read('../components/site/site.module.css');
-  assert.match(css, /^\.site,\n\.embed \{\n  --ink:/m);
-  assert.match(css, /^\.embed \{\n  display: grid;/m);
-});
-
-test('a mode the API confirmed shows at once, until /me answers again', async () => {
-  const { shownShop, workspaceMode } = await import('../lib/me.ts');
-  const answer = me({ tenant_id: 'a', tenants: [shop({ workspace_mode: 'NETWORK_SIMPLE' }), shop({ id: 'b' })] });
-  assert.equal(workspaceMode(shownShop(answer, null)), 'NETWORK_SIMPLE');
-  const noted = { base: answer, tenantId: 'a', mode: 'FULL' };
-  assert.equal(workspaceMode(shownShop(answer, noted)), 'FULL');
-  // The next answer of /me replaces it (whatever it says), and it never moves to another shop.
-  const next = me({ tenant_id: 'a', tenants: [shop({ workspace_mode: 'NETWORK_SIMPLE' })] });
-  assert.equal(workspaceMode(shownShop(next, noted)), 'NETWORK_SIMPLE');
-  assert.equal(workspaceMode(shownShop(answer, { ...noted, tenantId: 'b' })), 'NETWORK_SIMPLE');
-  assert.equal(shownShop(null, noted), null);
-});
-
-test('Turn on: the new mode is shown before the page changes (site release rollback 2026-12-10)', async () => {
-  const mode = await read('../components/WorkspaceMode.tsx');
-  assert.match(mode, /await api\.patch\('\/workspace\/mode', \{ mode: next \}\);[\s\S]*?noteMode\(next\);\s*reload\(\);\s*router\.push\(landOn\);/);
-  const shopFile = await read('../lib/shop.tsx');
-  assert.match(shopFile, /const current = shownShop\(data, noted\);/);
 });

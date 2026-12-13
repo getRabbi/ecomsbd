@@ -1,3 +1,5 @@
+import { readPref } from './prefs.ts';
+
 /** `GET /v1/me`: the signed-in member, their shops, and the active one. */
 
 /** V5 workspace kind (ADR 0006). Absent on an older API, which only has shops. */
@@ -9,8 +11,8 @@ export interface ShopSummary {
   role: string;
   onboarding_complete: boolean;
   kind?: WorkspaceKind;
-  /** WP-S5: which navigation a shop shows (absent on an older API: the whole dashboard). */
-  workspace_mode?: WorkspaceMode;
+  /** WP-S5, retired by D3 (no modes): still sent for old app builds; the web never reads it. */
+  workspace_mode?: string;
   /** WP "Two personas": where the workspace is in support's network review. */
   network_status?: NetworkStatus;
 }
@@ -18,32 +20,20 @@ export interface ShopSummary {
 /** WP "Two personas": per-workspace network access (browse first, act once APPROVED). */
 export type NetworkStatus = 'NONE' | 'REQUESTED' | 'APPROVED' | 'DECLINED';
 
-/** WP-S5: NETWORK_SIMPLE shows the creator network alone; FULL the business dashboard. */
-export type WorkspaceMode = 'NETWORK_SIMPLE' | 'FULL';
-
-/** A shop's mode; an older API, or a Studio, means the whole dashboard. */
-export function workspaceMode(shop: ShopSummary | undefined): WorkspaceMode {
-  return shop?.kind !== 'CREATOR' && shop?.workspace_mode === 'NETWORK_SIMPLE' ? 'NETWORK_SIMPLE' : 'FULL';
-}
-
-/** A mode the API confirmed (`PATCH /v1/workspace/mode`) for one answer of `/me`. */
-export interface NotedMode {
-  base: Me;
-  tenantId: string;
-  mode: WorkspaceMode;
+/** The active shop of a `/me` answer. */
+export function shownShop(me: Me | null): ShopSummary | null {
+  return me?.tenants.find((shop) => shop.id === me.tenant_id) ?? null;
 }
 
 /**
- * The active shop as screens should see it. A mode the API has just confirmed
- * shows at once, until `/me` answers again (any new answer replaces it), so a
- * page that reads the mode never acts on the old one.
+ * The kind of the workspace `/me` last confirmed in this browser, so a shell can
+ * draw the right frame before `/me` answers again. Only the kind, nothing else.
  */
-export function shownShop(me: Me | null, noted: NotedMode | null): ShopSummary | null {
-  const found = me?.tenants.find((shop) => shop.id === me.tenant_id) ?? null;
-  if (found && noted && noted.base === me && noted.tenantId === found.id) {
-    return { ...found, workspace_mode: noted.mode };
-  }
-  return found;
+export const KIND_KEY = 'ecomsbd.kind';
+
+export function rememberedKind(): WorkspaceKind | null {
+  const kind = readPref(KIND_KEY);
+  return kind === 'SELLER' || kind === 'CREATOR' ? kind : null;
 }
 
 /** The kind of a workspace from `/v1/me`; an older API means a shop. */

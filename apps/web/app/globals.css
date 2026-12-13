@@ -2495,3 +2495,148 @@ kbd {
 /* Ink text on the brand orange: white on #ff4500 is 3.4:1, ink is 5.3:1 (the public site does the same). */
 .glass-lite--brand { background: var(--brand); color: var(--ink); border-color: rgba(255, 255, 255, 0.35); }
 .glass-lite--ink { background: var(--ink); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+
+/* ---------------------------------------------- network-first shells --- */
+/* D12: the Network and the Studio are light and card-led; the Workstation keeps its navy frame. */
+.shell[data-app='network'],
+.shell[data-app='studio'] {
+  --side-text: #3a4554;
+  --side-muted: #5b6673;
+}
+.shell[data-app='network'] .main {
+  background: #f5f7fa;
+}
+.shell[data-app='studio'] .main {
+  background: #f7f5ff;
+}
+.shell[data-app='network'] .sidebar,
+.shell[data-app='studio'] .sidebar {
+  background: #fff;
+  border-right: 1px solid var(--stroke);
+  scrollbar-color: rgba(11, 18, 32, 0.18) transparent;
+}
+.shell[data-app='network'] .sidebar__name,
+.shell[data-app='studio'] .sidebar__name {
+  color: var(--ink);
+}
+.shell[data-app='network'] .sidebar__brand,
+.shell[data-app='studio'] .sidebar__brand,
+.shell[data-app='network'] .sidebar__footer,
+.shell[data-app='studio'] .sidebar__footer {
+  border-color: var(--stroke);
+}
+.shell[data-app='network'] .navlink:hover,
+.shell[data-app='studio'] .navlink:hover {
+  background: rgba(11, 18, 32, 0.05);
+  color: var(--ink);
+}
+.shell[data-app='network'] .navlink--active,
+.shell[data-app='studio'] .navlink--active {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+.shell[data-app='network'] .navlink--active .icon,
+.shell[data-app='studio'] .navlink--active .icon {
+  color: var(--brand-ink);
+}
+.shell[data-app='studio'] .navlink--active::before {
+  background: var(--studio);
+}
+
+/* The Network's "Workstation" button and its "Your apps" menu (AppSwitch.dc.html). */
+.appbtn,
+.backbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.appbtn {
+  border: 2px solid var(--navy-2);
+  background: #eef3f9;
+  color: var(--navy-2);
+}
+.backbtn {
+  border: 2px solid var(--brand);
+  background: #fff;
+  color: var(--brand-ink);
+}
+.appmenu {
+  width: min(380px, calc(100vw - 24px));
+  padding: 12px;
+}
+.appmenu__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  color: var(--ink);
+}
+.appmenu__item--here {
+  background: var(--brand-soft);
+}
+a.appmenu__item:hover {
+  background: var(--surface-2);
+}
+.appmenu__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+.appmenu__icon--network {
+  background: var(--brand);
+  color: var(--ink);
+}
+.appmenu__icon--workstation {
+  background: var(--navy-2);
+  color: #fff;
+}
+.appmenu__note {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-ink);
+  white-space: nowrap;
+}
+.appmenu__note--open {
+  color: var(--navy-2);
+}
+@media (max-width: 639px) {
+  .appbtn__label {
+    display: none;
+  }
+  .appbtn {
+    padding: 0 10px;
+  }
+}
+
+/* Hard rule 3: no nav, shop name or brand before /me answers. */
+.skeleton--line {
+  display: block;
+  width: 120px;
+  height: 14px;
+}
+.shell--pending .sidebar {
+  background: #fff;
+  border-right: 1px solid var(--stroke);
+}
+
+/* D4/D5 Settings pages. */
+.settingslist {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+}

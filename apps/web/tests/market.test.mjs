@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { MARKET_PUBLIC_ROUTES, marketBn, marketEn, STUDIO_SECTIONS, studioSection } from '../lib/market.ts';
 import { SITE_PUBLIC_ROUTES } from '../lib/site-config.ts';
 import { workspaceRoutes as workspaceRoutesOf } from '../workspace-routes.mjs';
-import { CREATORS_ITEM, homeHref, NAV, navFor, STUDIO_NAV, visibleNav } from '../lib/nav.ts';
+import { homeHref, NAV, NETWORK_NAV, navFor, STUDIO_NAV } from '../lib/nav.ts';
 
 /**
  * V5 WP-M0.5: the workstation's marketplace doors.
@@ -56,46 +56,51 @@ test('the seller section and the Studio are workspace routes', () => {
   assert.ok(workspaceRoutes.includes('studio'));
 });
 
-test('a shop with the market off keeps exactly its navigation', () => {
-  assert.equal(navFor('SELLER', false), NAV);
-  assert.ok(!hrefs(NAV).includes('/creators'));
-  assert.ok(!hrefs(NAV).some((href) => href.startsWith('/studio')));
-});
-
-test('a shop with the market on gets Creators in Grow, for market.view only', () => {
-  const groups = navFor('SELLER', true);
-  const grow = groups.find((group) => group.labelKey === 'nav.grow');
-  assert.equal(grow.items[0], CREATORS_ITEM);
-  assert.equal(CREATORS_ITEM.permission, 'market.view');
-  assert.deepEqual(
-    hrefs(groups).filter((href) => href !== '/creators'),
-    hrefs(NAV),
-    'nothing else moves',
-  );
-  const withoutMarket = new Set(['order.view', 'customer.view', 'product.view']);
-  assert.ok(!hrefs(visibleNav(groups, withoutMarket)).includes('/creators'));
-  assert.ok(hrefs(visibleNav(groups, new Set([...withoutMarket, 'market.view']))).includes('/creators'));
-});
-
-test('a creator workspace gets the Studio, whatever the flag', () => {
-  for (const market of [true, false]) {
-    const groups = navFor('CREATOR', market);
-    assert.equal(groups, STUDIO_NAV);
-    const all = hrefs(groups);
-    // WP "Two personas": the Creator Studio's own navigation.
-    assert.deepEqual(all.filter((href) => href.startsWith('/studio')), [
-      '/studio',
-      '/studio/opportunities',
-      '/studio/brands',
-      '/studio/work',
-      '/studio/inbox',
-      '/studio/earnings',
-      '/studio/profile',
-    ]);
-    assert.ok(!all.includes('/orders') && !all.includes('/money') && !all.includes('/dashboard'));
+test('D4: the Network nav is exactly Home, five creator screens, Payments, Shop profile, Settings', () => {
+  const network = navFor('network');
+  assert.equal(network, NETWORK_NAV);
+  assert.deepEqual(hrefs(network), [
+    '/home',
+    '/creators/explore',
+    '/creators/deals',
+    '/creators/campaigns',
+    '/creators/hires',
+    '/creators/inbox',
+    '/creators/money',
+    '/creators/settings',
+    '/creators/account',
+  ]);
+  // Hard rule 2: nothing from the Workstation in the Network.
+  for (const href of hrefs(network)) {
+    assert.ok(!hrefs(NAV).includes(href), `${href} is a Workstation screen`);
   }
+});
+
+test('D2: the Workstation keeps its navigation, without Creators, with "Risk check"', () => {
+  assert.equal(navFor('workstation'), NAV);
+  assert.ok(!hrefs(NAV).some((href) => href.startsWith('/creators') || href.startsWith('/studio') || href === '/home'));
+  const risk = NAV.flatMap((group) => group.items).find((item) => item.href === '/network');
+  assert.equal(risk.labelKey, 'nav.riskCheck');
+});
+
+test('D5: the Studio nav is exactly its eight screens', () => {
+  const groups = navFor('studio');
+  assert.equal(groups, STUDIO_NAV);
+  assert.deepEqual(hrefs(groups), [
+    '/studio',
+    '/studio/opportunities',
+    '/studio/brands',
+    '/studio/work',
+    '/studio/inbox',
+    '/studio/earnings',
+    '/studio/profile',
+    '/studio/settings',
+  ]);
+});
+
+test('D1: a seller lands on the Network, a creator on the Studio', () => {
   assert.equal(homeHref('CREATOR'), '/studio');
-  assert.equal(homeHref('SELLER'), '/dashboard');
+  assert.equal(homeHref('SELLER'), '/home');
 });
 
 test('a studio path names its section; an unknown one is the feed', () => {
