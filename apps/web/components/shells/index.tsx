@@ -1,0 +1,66 @@
+'use client';
+
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+
+import { AppShell, ShellSkeleton, sharedApp } from '@/components/shell';
+import { workspaceKind, type WorkspaceKind } from '@/lib/me';
+import { homeHref, type AppName } from '@/lib/nav';
+import { rememberedKind, useShop } from '@/lib/shop';
+
+/**
+ * Network-first shells (D1–D5, hard rules 2 and 3). Each route group draws its own
+ * app's frame: `(seller)` the Network, `(workstation)` the Workstation, `(studio)`
+ * the Creator Studio, `(shared)` the app the member came from.
+ *
+ * The workspace's kind is the one `/me` confirmed; before it answers, the kind this
+ * browser last confirmed (`localStorage['ecomsbd.kind']`) may draw the frame at once.
+ * With neither, or when the remembered kind does not fit this group, the frame is a
+ * skeleton until `/me` answers: never a nav, shop name or brand from defaults. A
+ * creator in a seller group goes to the Studio, a seller in the Studio to the Network.
+ */
+function useKind(): { kind: WorkspaceKind | null; confirmed: boolean } {
+  const { me, current } = useShop();
+  const [remembered] = useState(rememberedKind);
+  if (me) return { kind: workspaceKind(current ?? undefined), confirmed: true };
+  return { kind: remembered, confirmed: false };
+}
+
+/** A seller may open `/studio` itself: it offers to make their Creator Studio. */
+function sellerMayStay(pathname: string): boolean {
+  return pathname.replace(/\/+$/, '') === '/studio';
+}
+
+export function AppLayout({ app, children }: { app: AppName; children: ReactNode }) {
+  const router = useRouter();
+  const pathname = usePathname() ?? '';
+  const { kind, confirmed } = useKind();
+  const want: WorkspaceKind = app === 'studio' ? 'CREATOR' : 'SELLER';
+  const sellerInStudio = app === 'studio' && kind === 'SELLER' && sellerMayStay(pathname);
+  const wrong = confirmed && kind !== null && kind !== want && !sellerInStudio;
+
+  useEffect(() => {
+    if (wrong && kind) router.replace(homeHref(kind));
+  }, [wrong, kind, router]);
+
+  if (sellerInStudio) {
+    return (
+      <AppShell app="network" remember={false}>
+        {children}
+      </AppShell>
+    );
+  }
+  if (kind !== want) return <ShellSkeleton />;
+  return <AppShell app={app}>{children}</AppShell>;
+}
+
+/** Team, notifications, feedback and plans: inside the app the member came from. */
+export function SharedLayout({ children }: { children: ReactNode }) {
+  const { kind } = useKind();
+  if (!kind) return <ShellSkeleton />;
+  return (
+    <AppShell app={sharedApp(kind)} remember={false}>
+      {children}
+    </AppShell>
+  );
+}

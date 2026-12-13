@@ -19,9 +19,7 @@ export function signupRole(value: unknown): SignupRole | null {
   return role === 'seller' || role === 'creator' ? role : null;
 }
 
-/** Where a new account lands when the link named no page: Seller Home or the Studio. */
+/** Where an account lands when the link named no page (D1): the Studio for a creator, else the Network. */
 export function landingFor(role: SignupRole | null): string {
-  if (role === 'creator') return '/studio';
-  if (role === 'seller') return '/home';
-  return '/dashboard';
+  return role === 'creator' ? '/studio' : '/home';
 }

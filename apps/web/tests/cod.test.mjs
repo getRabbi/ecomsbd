@@ -47,7 +47,7 @@ test('with no total to follow, a stated COD is kept', () => {
 test('the composer, the order editor and the chat review use the rule', async () => {
   const composer = await readFile(new URL('../components/OrderComposer.tsx', import.meta.url), 'utf8');
   const panel = await readFile(new URL('../components/OrderPanel.tsx', import.meta.url), 'utf8');
-  const inbox = await readFile(new URL('../app/(app)/inbox/page.tsx', import.meta.url), 'utf8');
+  const inbox = await readFile(new URL('../app/(app)/(workstation)/inbox/page.tsx', import.meta.url), 'utf8');
   for (const source of [composer, panel]) {
     assert.match(source, /orderTotalPaisa\(/);
     assert.match(source, /codSetByHand\(/);

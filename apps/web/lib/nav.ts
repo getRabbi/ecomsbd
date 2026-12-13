@@ -1,9 +1,9 @@
 import type { IconName } from '../components/icons';
 import type { StringKey } from './i18n';
-import type { WorkspaceKind, WorkspaceMode } from './me';
+import type { WorkspaceKind } from './me';
 
 /**
- * The workstation's navigation, grouped by how a shop works rather than by
+ * The Workstation's navigation (its own app since D2), grouped by how a shop works rather than by
  * backend domain: the daily desk, the money desk, growing the shop, and running
  * it. A role that cannot see Money loses a labelled section, not a hole in a
  * list.
@@ -58,7 +58,7 @@ export const NAV: NavGroup[] = [
       { href: '/campaigns', labelKey: 'nav.campaigns', icon: 'campaigns', permission: 'customer.view' },
       { href: '/messaging', labelKey: 'nav.messaging', icon: 'messaging', permission: 'customer.view' },
       { href: '/automation', labelKey: 'nav.automation', icon: 'automation', permission: 'order.view' },
-      { href: '/network', labelKey: 'nav.network', icon: 'network', permission: 'order.view' },
+      { href: '/network', labelKey: 'nav.riskCheck', icon: 'network', permission: 'order.view' },
     ],
   },
   {
@@ -75,112 +75,71 @@ export const NAV: NavGroup[] = [
   },
 ];
 
-/**
- * V5 (WP-M0.5): a shop with `market_enabled` gets "Creators" in Grow. It
- * needs `market.view`, which the API lists only while the shop's market is on.
- */
-export const CREATORS_ITEM: NavItem = {
-  href: '/creators',
-  labelKey: 'nav.creators',
-  icon: 'campaigns',
-  permission: 'market.view',
-};
+/** The three apps of the network-first program; each has its own shell. */
+export type AppName = 'network' | 'workstation' | 'studio';
 
 /**
- * WP "Two personas": a creator workspace is the Creator Studio, its own shell.
- * Home, Opportunities, Brands, My work (deals and hires), Messages, Earnings,
- * Profile (channel, rate card, media kit, connected accounts, public preview)
- * and Settings. The shop's screens call seller-only APIs, which refuse a Studio.
+ * D4: the seller's network, exactly Home · (Work with creators) Creators · Deals ·
+ * Campaigns · Hires · Messages · (Money and shop) Payments · Shop profile · Settings.
+ * The entries name no permission: a screen whose actions need approval says so in
+ * place, never a missing menu, and the API authorizes every request anyway.
+ */
+export const NETWORK_NAV: NavGroup[] = [
+  {
+    labelKey: 'nav.networkGroup',
+    items: [{ href: '/home', labelKey: 'nav.home', icon: 'dashboard' }],
+  },
+  {
+    labelKey: 'nav.workWithCreators',
+    items: [
+      { href: '/creators/explore', labelKey: 'nav.creators', icon: 'search' },
+      { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
+      { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns' },
+      { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document' },
+      { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
+    ],
+  },
+  {
+    labelKey: 'nav.moneyAndShop',
+    items: [
+      { href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
+      { href: '/creators/settings', labelKey: 'nav.shopProfile', icon: 'store' },
+      { href: '/creators/account', labelKey: 'nav.settings', icon: 'settings' },
+    ],
+  },
+];
+
+/**
+ * D5: the Creator Studio, exactly Home · Opportunities · Brands · My work · Messages ·
+ * Earnings · Profile · Settings. The shop's screens call seller-only APIs, which
+ * refuse a Studio.
  */
 export const STUDIO_NAV: NavGroup[] = [
   {
     labelKey: 'nav.creatorStudio',
     items: [
-      { href: '/studio', labelKey: 'nav.home', icon: 'dashboard', permission: 'market.view' },
-      { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'campaigns', permission: 'market.view' },
-      { href: '/studio/brands', labelKey: 'nav.brands', icon: 'store', permission: 'market.view' },
-      { href: '/studio/work', labelKey: 'nav.myWork', icon: 'document', permission: 'market.view' },
-      { href: '/studio/inbox', labelKey: 'nav.messages', icon: 'inbox', permission: 'market.view' },
-      { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'money', permission: 'market.view' },
-      { href: '/studio/profile', labelKey: 'nav.profile', icon: 'user', permission: 'market.view' },
+      { href: '/studio', labelKey: 'nav.home', icon: 'dashboard' },
+      { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'campaigns' },
+      { href: '/studio/brands', labelKey: 'nav.brands', icon: 'store' },
+      { href: '/studio/work', labelKey: 'nav.myWork', icon: 'document' },
+      { href: '/studio/inbox', labelKey: 'nav.messages', icon: 'inbox' },
+      { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'money' },
+      { href: '/studio/profile', labelKey: 'nav.profile', icon: 'user' },
+      { href: '/studio/settings', labelKey: 'nav.settings', icon: 'settings' },
     ],
-  },
-  {
-    labelKey: 'nav.settingsGroup',
-    items: [{ href: '/team', labelKey: 'nav.team', icon: 'team' }],
   },
 ];
 
-/**
- * WP "Two personas": a NETWORK_SIMPLE shop's navigation. The network entries
- * show whether or not support has approved the shop: browsing is open, and a
- * screen whose actions need approval says so in place (an honest empty state
- * and "Request network access"), never a missing menu. They name no
- * permission: `market.view` is listed only once the shop's market is on, and
- * the API authorizes every request anyway. Business screens stay reachable by
- * URL; the mode changes navigation only, never data or permissions.
- */
-export function networkNav(): NavGroup[] {
-  return [
-    {
-      labelKey: 'nav.networkGroup',
-      items: [
-        { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
-        { href: '/creators/explore', labelKey: 'nav.exploreCreators', icon: 'search' },
-        { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
-        { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns' },
-        { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document' },
-        { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
-        { href: '/money', labelKey: 'nav.money', icon: 'money', permission: 'money.view' },
-      ],
-    },
-    {
-      labelKey: 'nav.operations',
-      items: [
-        { href: '/orders', labelKey: 'nav.orders', icon: 'orders', permission: 'order.view' },
-        { href: '/couriers', labelKey: 'nav.couriers', icon: 'couriers' },
-      ],
-    },
-    {
-      labelKey: 'nav.settingsGroup',
-      items: [
-        { href: '/team', labelKey: 'nav.team', icon: 'team' },
-        { href: '/settings', labelKey: 'nav.settings', icon: 'settings' },
-      ],
-    },
-  ];
+/** The navigation of one app: the Workstation is `NAV`, unchanged but for "Risk check". */
+export function navFor(app: AppName): NavGroup[] {
+  if (app === 'studio') return STUDIO_NAV;
+  if (app === 'network') return NETWORK_NAV;
+  return NAV;
 }
 
-/**
- * The navigation for a workspace: the Creator Studio for a creator, the
- * network for a NETWORK_SIMPLE shop, the shop's own otherwise, with
- * "Creators" only when the shop's market is on. A FULL shop with the market
- * off gets exactly `NAV` (gate G-M0: no visible change).
- */
-export function navFor(
-  kind: WorkspaceKind,
-  marketAvailable: boolean,
-  _hireAvailable = false,
-  mode: WorkspaceMode = 'FULL',
-): NavGroup[] {
-  if (kind === 'CREATOR') {
-    return STUDIO_NAV;
-  }
-  if (mode === 'NETWORK_SIMPLE') {
-    return networkNav();
-  }
-  if (!marketAvailable) {
-    return NAV;
-  }
-  return NAV.map((group) =>
-    group.labelKey === 'nav.grow' ? { ...group, items: [CREATORS_ITEM, ...group.items] } : group,
-  );
-}
-
-/** Where a workspace's brand link and first screen are. */
-export function homeHref(kind: WorkspaceKind, mode: WorkspaceMode = 'FULL'): string {
-  if (kind === 'CREATOR') return '/studio';
-  return mode === 'NETWORK_SIMPLE' ? '/home' : '/dashboard';
+/** Where a workspace lands (D1): the network for a seller, the Studio for a creator. */
+export function homeHref(kind: WorkspaceKind): string {
+  return kind === 'CREATOR' ? '/studio' : '/home';
 }
 
 /**

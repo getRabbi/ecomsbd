@@ -3,7 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { homeHref } from '@/lib/nav';
 import { SessionProvider, useSession } from '@/lib/session';
+import { rememberedKind } from '@/lib/me';
 
 /**
  * The entry point decides where a visitor belongs, and nothing else.
@@ -28,7 +30,9 @@ function IndexRedirect() {
     if (loading) {
       return;
     }
-    router.replace(session ? '/dashboard' : '/sign-in');
+    // D1: a seller lands on the Network, a creator on the Studio (the kind this
+    // browser last confirmed; the route group corrects it once `/me` answers).
+    router.replace(session ? homeHref(rememberedKind() ?? 'SELLER') : '/sign-in');
   }, [loading, session, router]);
 
   return (

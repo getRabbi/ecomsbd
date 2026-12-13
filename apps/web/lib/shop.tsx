@@ -7,13 +7,14 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
 import { api } from './api';
-import { shownShop, workspaceReady, type Me, type NotedMode, type ShopSummary, type WorkspaceMode } from './me';
+import { KIND_KEY, shownShop, workspaceKind, workspaceReady, type Me, type ShopSummary } from './me';
+
+export { rememberedKind } from './me';
 import { readPref, writePref } from './prefs';
 import { rebindRealtime } from './realtime';
 import { useApi } from './useApi';
@@ -53,12 +54,6 @@ interface ShopState {
   switchingTo: string | null;
   /** Rebind this session to another of the member's shops, then go to `landOn`. */
   switchShop: (tenantId: string, landOn?: string) => Promise<void>;
-  /**
-   * The API has just changed the current shop's workspace mode: show it now,
-   * before `/me` answers again, so a page that reads the mode (the dashboard
-   * sends a Network shop home) acts on the new one.
-   */
-  noteMode: (mode: WorkspaceMode) => void;
 }
 
 const ShopContext = createContext<ShopState | null>(null);
@@ -75,12 +70,12 @@ export function ShopProvider({ userId, children }: { userId: string; children: R
   const { data, loading, error, reload } = useApi<Me>('/me');
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   const [remembered] = useState(() => readPref(readyKey(userId)));
-  // A mode the API confirmed for this answer of `/me`; the next answer replaces it.
-  const [noted, setNoted] = useState<NotedMode | null>(null);
 
   useEffect(() => {
     if (data) {
       writePref(readyKey(userId), workspaceReady(data) ? data.tenant_id : null);
+      const shop = shownShop(data);
+      writePref(KIND_KEY, shop ? workspaceKind(shop) : null);
     }
   }, [data, userId]);
 
@@ -113,21 +108,9 @@ export function ShopProvider({ userId, children }: { userId: string; children: R
     [reload, router],
   );
 
-  // The latest answer of `/me`, for `noteMode`: the PATCH it follows takes seconds.
-  const latest = useRef(data);
-  useEffect(() => {
-    latest.current = data;
-  }, [data]);
-  const noteMode = useCallback((mode: WorkspaceMode) => {
-    const base = latest.current;
-    if (base?.tenant_id) {
-      setNoted({ base, tenantId: base.tenant_id, mode });
-    }
-  }, []);
-
   const value = useMemo<ShopState>(() => {
     const permissions = data ? new Set(data.permissions) : null;
-    const current = shownShop(data, noted);
+    const current = shownShop(data);
     return {
       me: data,
       loading,
@@ -139,9 +122,8 @@ export function ShopProvider({ userId, children }: { userId: string; children: R
       workspaceKey: data ? data.tenant_id : remembered,
       switchingTo: switchingTo !== null && data?.tenant_id !== switchingTo ? switchingTo : null,
       switchShop,
-      noteMode,
     };
-  }, [data, loading, error, reload, remembered, switchingTo, switchShop, noted, noteMode]);
+  }, [data, loading, error, reload, remembered, switchingTo, switchShop]);
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

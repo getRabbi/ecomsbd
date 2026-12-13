@@ -73,7 +73,7 @@ test('the level page is a Studio section and the level-up notice opens it', () =
   assert.ok(STUDIO_SECTIONS.includes('level'));
   const routes = readFileSync(new URL('../lib/notifications.ts', import.meta.url), 'utf8');
   assert.match(routes, /market_studio_level: '\/studio\/level'/);
-  for (const page of ['../app/(app)/studio/level/page.tsx', '../app/(app)/creators/reviews/page.tsx']) {
+  for (const page of ['../app/(app)/(studio)/studio/level/page.tsx', '../app/(app)/(seller)/creators/reviews/page.tsx']) {
     const source = readFileSync(new URL(page, import.meta.url), 'utf8');
     assert.match(source, /PendingReviews/, page);
   }

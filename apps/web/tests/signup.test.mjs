@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { personaOptions, workspaceMode } from '../lib/me.ts';
+import { personaOptions, rememberedKind } from '../lib/me.ts';
 import { safeNextPath } from '../lib/nav.ts';
 import { landingFor, signupRole } from '../lib/signup.ts';
 
@@ -43,10 +43,10 @@ test('/signup opens the sign-in form in sign-up mode with the role and a safe ne
   assert.deepEqual(signInReads('as=creator&as=seller'), { mode: 'signup', as: 'creator', next: null });
 });
 
-test('a new account lands on Seller Home or the Studio', () => {
+test('D1: an account lands on the Network or the Studio, never the Workstation', () => {
   assert.equal(landingFor('seller'), '/home');
   assert.equal(landingFor('creator'), '/studio');
-  assert.equal(landingFor(null), '/dashboard');
+  assert.equal(landingFor(null), '/home');
 });
 
 test('the role survives the email round trip and is stored on the user', async () => {
@@ -98,10 +98,7 @@ test('the persona switch appears only with a shop and a Studio', () => {
   assert.equal(personaOptions(me(both, { tenant_id: 's', last_tenant_id: 'b' }))[0].tenantId, 'b');
 });
 
-test('the workspace mode is FULL unless a shop says NETWORK_SIMPLE', () => {
-  assert.equal(workspaceMode(undefined), 'FULL');
-  assert.equal(workspaceMode(shop('a')), 'FULL');
-  assert.equal(workspaceMode(shop('a', 'SELLER', { workspace_mode: 'NETWORK_SIMPLE' })), 'NETWORK_SIMPLE');
-  // A Studio has its own navigation; the mode never applies to it.
-  assert.equal(workspaceMode(shop('s', 'CREATOR', { workspace_mode: 'NETWORK_SIMPLE' })), 'FULL');
+test('only a kind /me confirmed is remembered for the first frame', () => {
+  // No browser storage here: nothing was confirmed, so no shell may be drawn from a guess.
+  assert.equal(rememberedKind(), null);
 });

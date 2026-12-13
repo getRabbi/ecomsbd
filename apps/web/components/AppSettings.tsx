@@ -1,0 +1,74 @@
+'use client';
+
+import Link from 'next/link';
+
+import { PageHeader } from '@/components/shell';
+import { Card, LocaleToggle } from '@/components/ui';
+import { useSession } from '@/lib/session';
+import { useShop } from '@/lib/shop';
+
+/**
+ * D4/D5 Settings for the Network (`/creators/account`) and the Studio
+ * (`/studio/settings`): language, notifications, team, plan and sign out. The
+ * Workstation keeps its own Settings (`/settings`: shop, couriers, SMS …), which the
+ * Network names in one line instead of mixing them in (D2).
+ */
+export function AppSettings({ app }: { app: 'network' | 'studio' }) {
+  const { t, signOut } = useSession();
+  const { can } = useShop();
+  return (
+    <>
+      <PageHeader title={t('acct.title')} subtitle={t('acct.subtitle')} />
+      <div className="content settingslist" data-testid={`settings-${app}`}>
+        <Card title={t('acct.language')} hint={t('acct.languageHint')} actions={<LocaleToggle />} />
+        <Card
+          title={t('acct.notifications')}
+          hint={t('acct.notificationsHint')}
+          actions={
+            <Link href="/notifications" className="btn btn--sm">
+              {t('acct.open')}
+            </Link>
+          }
+        />
+        <Card
+          title={t('acct.team')}
+          hint={t('acct.teamHint')}
+          actions={
+            <Link href="/team" className="btn btn--sm">
+              {t('acct.open')}
+            </Link>
+          }
+        />
+        {app === 'network' ? (
+          <Card
+            title={t('acct.plan')}
+            hint={t('acct.planHint')}
+            actions={
+              <Link href="/plans" className="btn btn--sm">
+                {t('acct.open')}
+              </Link>
+            }
+          />
+        ) : null}
+        {app === 'network' && can('settings.manage') ? (
+          <p className="card__hint" data-testid="settings-workstation-line">
+            {t('acct.workstationLine')}{' '}
+            <Link href="/settings">{t('acct.workstationSettings')}</Link>
+          </p>
+        ) : app === 'network' ? (
+          <p className="card__hint" data-testid="settings-workstation-line">
+            {t('acct.workstationLine')}
+          </p>
+        ) : null}
+        <Card
+          title={t('acct.account')}
+          actions={
+            <button type="button" className="btn btn--sm" onClick={() => void signOut()}>
+              {t('auth.signOut')}
+            </button>
+          }
+        />
+      </div>
+    </>
+  );
+}

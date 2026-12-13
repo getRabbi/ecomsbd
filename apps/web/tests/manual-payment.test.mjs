@@ -90,6 +90,6 @@ test('the card asks the server first and only the owner asks', async () => {
   assert.match(card, /canPay \? '\/billing\/manual-payments\/options' : null/);
   assert.match(card, /shop\.can\('billing\.manage'\)/);
   assert.equal((card.match(/api\.post/g) ?? []).length, 1);
-  const page = await readFile(new URL('../app/(app)/plans/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/(app)/(shared)/plans/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /<ManualPayment /);
 });

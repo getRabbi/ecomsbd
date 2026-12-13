@@ -14,10 +14,9 @@ import {
 import { CommandPalette } from '@/components/CommandPalette';
 import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
-import { ModeSwitch } from '@/components/WorkspaceMode';
 import { BrandMark, LocaleToggle } from '@/components/ui';
-import { workspaceKind, workspaceMode } from '@/lib/me';
-import { activeHref, homeHref, navFor, sectionOf, visibleNav } from '@/lib/nav';
+import { workspaceKind } from '@/lib/me';
+import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
 import { useUnreadCount } from '@/lib/notifications';
 import { navPath, personaLinks } from '@/lib/personas';
 import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
@@ -36,10 +35,19 @@ import { useShop } from '@/lib/shop';
  * The top bar carries what applies on every screen: which shop this is, search
  * and quick actions, notifications, language and the account.
  *
- * WP "Two personas": a creator workspace is the Creator Studio, with its own
- * name and accent (`data-persona="creator"`, tokens in globals.css). Switching
- * between the shop and the Studio lives in the avatar menu.
+ * Network-first (D2, D4, D5): one frame, three apps. The Network (`/home`,
+ * `/creators/*`) is the seller's first screen; the Workstation (`/dashboard`,
+ * `/orders` …) is its own app behind a top-bar button, with "← Network" to come
+ * back; the Creator Studio has its own name and accent (`data-persona="creator"`).
+ * Nothing in the frame is drawn from defaults: until `/me` answers the shop
+ * switcher is an empty placeholder, and a route group's layout shows
+ * `ShellSkeleton` when it does not know the workspace's kind yet.
  */
+
+/** Session storage: which app the member came from, for the shared pages (team, plans …). */
+export const APP_KEY = 'ecomsbd.app';
+
+const HOME: Record<AppName, string> = { network: '/home', workstation: '/dashboard', studio: '/studio' };
 
 const COLLAPSED_KEY = 'ecomsbd.sidebar.collapsed';
 
@@ -81,12 +89,14 @@ function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, onClose: 
 }
 
 function Sidebar({
+  app,
   collapsed,
   canCollapse,
   onToggleCollapsed,
   onNavigate,
   unread,
 }: {
+  app: AppName;
   collapsed: boolean;
   canCollapse: boolean;
   onToggleCollapsed: () => void;
@@ -95,23 +105,19 @@ function Sidebar({
 }) {
   const pathname = usePathname();
   const { t } = useSession();
-  const { permissions, current, me } = useShop();
-  const kind = workspaceKind(current ?? undefined);
-  const mode = workspaceMode(current ?? undefined);
-  const groups = visibleNav(
-    navFor(kind, me?.market_available === true, me?.hire_available === true, mode),
-    permissions,
-  );
-  const studio = kind === 'CREATOR';
+  const { permissions } = useShop();
+  const groups = visibleNav(navFor(app), permissions);
+  const studio = app === 'studio';
+  const tagline = studio ? t('studio.tagline') : t(app === 'network' ? 'shell.networkTagline' : 'shell.workstationTagline');
   const path = navPath(pathname);
 
   return (
     <aside className="sidebar">
-      <Link href={homeHref(kind, mode)} className="sidebar__brand" onClick={onNavigate} data-testid="sidebar-brand">
+      <Link href={HOME[app]} className="sidebar__brand" onClick={onNavigate} data-testid="sidebar-brand">
         <BrandMark size={30} />
         <span className="sidebar__wordmark">
           <span className="sidebar__name">{studio ? t('studio.brandName') : t('app.name')}</span>
-          <span className="sidebar__tagline">{studio ? t('studio.tagline') : t('app.tagline')}</span>
+          <span className="sidebar__tagline">{tagline}</span>
         </span>
       </Link>
 
@@ -185,9 +191,10 @@ function ShopSwitcher() {
     setBusy(true);
     setFailed(false);
     try {
-      // Land on the same section, not the same record: an order id from one
-      // shop means nothing in another.
-      await switchShop(id, sectionOf(pathname));
+      // D1: land on the new workspace's home (the Network or the Studio), never a
+      // record of the old one.
+      const target = shops.find((shop) => shop.id === id);
+      await switchShop(id, homeHref(workspaceKind(target)));
     } catch {
       setFailed(true);
       setBusy(false);
@@ -205,11 +212,17 @@ function ShopSwitcher() {
         onClick={() => setOpen((value) => !value)}
       >
         <span className="shopavatar" aria-hidden="true">
-          {initialOf(current?.name)}
+          {current ? initialOf(current.name) : ''}
         </span>
         <span className="shopswitch__text">
-          <span className="shopswitch__name">{current?.name ?? '—'}</span>
-          <span className="shopswitch__role">{roleLabel(current?.role, t)}</span>
+          {current ? (
+            <>
+              <span className="shopswitch__name">{current.name}</span>
+              <span className="shopswitch__role">{roleLabel(current.role, t)}</span>
+            </>
+          ) : (
+            <span className="skeleton skeleton--line" aria-hidden="true" data-testid="shop-pending" />
+          )}
         </span>
         <Icon name="chevronDown" size={16} />
       </button>
@@ -262,7 +275,7 @@ function ShopSwitcher() {
   );
 }
 
-function AccountMenu() {
+function AccountMenu({ app }: { app: AppName }) {
   const { t, locale, session, signOut } = useSession();
   const { me, current, switchShop } = useShop();
   const pathname = usePathname();
@@ -319,10 +332,9 @@ function AccountMenu() {
               data-testid="menu-persona-switch"
               onClick={() => {
                 const target = persona.switchTo!;
-                const shop = me?.tenants.find((tenant) => tenant.id === target.tenantId);
                 setSwitching(true);
                 close();
-                void switchShop(target.tenantId, homeHref(target.kind, workspaceMode(shop))).finally(() => setSwitching(false));
+                void switchShop(target.tenantId, homeHref(target.kind)).finally(() => setSwitching(false));
               }}
             >
               <Icon name={persona.switchTo.kind === 'CREATOR' ? 'user' : 'store'} size={16} />
@@ -343,12 +355,15 @@ function AccountMenu() {
               <span className="menuitem__main">{t('persona.openShop')}</span>
             </Link>
           ) : null}
-          {workspaceKind(current ?? undefined) === 'CREATOR' ? null : (
-            <Link href="/settings" className="menuitem" role="menuitem" onClick={close}>
-              <Icon name="settings" size={16} />
-              <span className="menuitem__main">{t('nav.settings')}</span>
-            </Link>
-          )}
+          <Link
+            href={app === 'studio' ? '/studio/settings' : app === 'network' ? '/creators/account' : '/settings'}
+            className="menuitem"
+            role="menuitem"
+            onClick={close}
+          >
+            <Icon name="settings" size={16} />
+            <span className="menuitem__main">{t('nav.settings')}</span>
+          </Link>
           {/* Launch run 19: "Feedback pathan", sent with the page it came from. */}
           <Link
             href={`/feedback?from=${encodeURIComponent(pathname ?? '/')}`}
@@ -406,12 +421,59 @@ function AccountMenu() {
   );
 }
 
+/** D2: the Network's "Workstation" button opens "Your apps" (AppSwitch.dc.html). */
+function AppMenu() {
+  const { t } = useSession();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, ref, close);
+  return (
+    <div className="popoverwrap" ref={ref}>
+      <button
+        type="button"
+        className="appbtn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-testid="app-menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="apps" size={18} />
+        <span className="appbtn__label">{t('shell.workstation')}</span>
+      </button>
+      {open ? (
+        <div className="popover popover--right appmenu" role="menu" aria-label={t('shell.yourApps')}>
+          <div className="menu__label">{t('shell.yourApps')}</div>
+          <div className="appmenu__item appmenu__item--here" role="menuitem" aria-current="true">
+            <span className="appmenu__icon appmenu__icon--network" aria-hidden="true">e</span>
+            <span className="menuitem__main">
+              <span className="menuitem__title">{t('shell.appNetwork')}</span>
+              <span className="menuitem__sub">{t('shell.appNetworkSub')}</span>
+            </span>
+            <span className="appmenu__note">{t('shell.youAreHere')}</span>
+          </div>
+          <Link href="/dashboard" className="appmenu__item" role="menuitem" onClick={close} data-testid="open-workstation">
+            <span className="appmenu__icon appmenu__icon--workstation" aria-hidden="true">W</span>
+            <span className="menuitem__main">
+              <span className="menuitem__title">{t('shell.workstation')}</span>
+              <span className="menuitem__sub">{t('shell.appWorkstationSub')}</span>
+            </span>
+            <span className="appmenu__note appmenu__note--open">{t('shell.open')}</span>
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Topbar({
+  app,
   narrow,
   unread,
   onOpenNav,
   onOpenPalette,
 }: {
+  app: AppName;
   narrow: boolean;
   unread: number;
   onOpenNav: () => void;
@@ -425,8 +487,12 @@ function Topbar({
           <Icon name="menu" />
         </button>
       ) : null}
+      {app === 'workstation' ? (
+        <Link href="/home" className="backbtn" data-testid="back-to-network">
+          {t('shell.backToNetwork')}
+        </Link>
+      ) : null}
       <ShopSwitcher />
-      <ModeSwitch />
       <button
         type="button"
         className="searchtrigger"
@@ -452,8 +518,9 @@ function Topbar({
             </span>
           ) : null}
         </Link>
+        {app === 'network' ? <AppMenu /> : null}
         <LocaleToggle />
-        <AccountMenu />
+        <AccountMenu app={app} />
       </div>
     </header>
   );
@@ -479,11 +546,17 @@ export function PageHeader({
   );
 }
 
-export function Shell({ children }: { children: ReactNode }) {
+/** The frame of one app. `remember` records the app for the shared pages (team, plans …). */
+export function AppShell({ app, remember = true, children }: { app: AppName; remember?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const { t } = useSession();
-  const { current } = useShop();
-  const persona = workspaceKind(current ?? undefined) === 'CREATOR' ? 'creator' : 'seller';
+  const persona = app === 'studio' ? 'creator' : 'seller';
+  useEffect(() => {
+    if (!remember) return;
+    try {
+      window.sessionStorage.setItem(APP_KEY, app);
+    } catch {}
+  }, [app, remember]);
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
@@ -519,11 +592,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   return (
-    <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona}>
+    <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona} data-app={app}>
       <a className="skiplink" href="#main">
         {t('nav.skip')}
       </a>
       <Sidebar
+        app={app}
         collapsed={collapsed}
         canCollapse={!medium}
         onToggleCollapsed={() => setCollapsedPref(!collapsedPref)}
@@ -535,6 +609,7 @@ export function Shell({ children }: { children: ReactNode }) {
       ) : null}
       <div className="main">
         <Topbar
+          app={app}
           narrow={narrow}
           unread={unread}
           onOpenNav={() => setNavOpen(true)}
@@ -547,4 +622,33 @@ export function Shell({ children }: { children: ReactNode }) {
       {paletteOpen ? <CommandPalette onClose={closePalette} /> : null}
     </div>
   );
+}
+
+/**
+ * Hard rule 3: before `/me` answers and when this browser has not confirmed the
+ * workspace's kind, the frame has no nav items, no shop name and no brand words.
+ */
+export function ShellSkeleton() {
+  const { t } = useSession();
+  return (
+    <div className="shell shell--pending" data-testid="shell-skeleton">
+      <aside className="sidebar" aria-hidden="true" />
+      <div className="main">
+        <header className="topbar" aria-hidden="true" />
+        <main id="main" className="workspace" tabIndex={-1}>
+          <p className="card__hint content">{t('common.loading')}</p>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+/** The app a member was in, for the shared pages: never the seller's apps for a Studio. */
+export function sharedApp(kind: 'SELLER' | 'CREATOR'): AppName {
+  if (kind === 'CREATOR') return 'studio';
+  let stored: string | null = null;
+  try {
+    stored = window.sessionStorage.getItem(APP_KEY);
+  } catch {}
+  return stored === 'workstation' ? 'workstation' : 'network';
 }

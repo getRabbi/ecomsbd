@@ -56,9 +56,8 @@ const PER_SECTION = 5;
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { t, locale } = useSession();
-  const { permissions, can, current: workspace, me } = useShop();
+  const { permissions, can, current: workspace } = useShop();
   const kind = workspaceKind(workspace ?? undefined);
-  const marketAvailable = me?.market_available === true;
   const listId = useId();
 
   const [query, setQuery] = useState('');
@@ -150,15 +149,18 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       out.push({ key: 'actions', label: t('pal.actions'), entries: actions });
     }
 
-    const pages = visibleNav(navFor(kind, marketAvailable), permissions)
+    // A seller searches both apps (Network first, then the Workstation); a Studio its own.
+    const groups = kind === 'CREATOR' ? navFor('studio') : [...navFor('network'), ...navFor('workstation')];
+    const pages = visibleNav(groups, permissions)
       .flatMap((group) => group.items)
+      .filter((item, index, all) => all.findIndex((other) => other.href === item.href) === index)
       .map((item) => ({ key: `page-${item.href}`, href: item.href, icon: item.icon, title: t(item.labelKey) }))
       .filter((entry) => matches(entry.title));
     if (pages.length > 0) {
       out.push({ key: 'pages', label: t('pal.pages'), entries: pages });
     }
     return out;
-  }, [query, searching, permissions, can, kind, marketAvailable, orders, customers, products, t, locale]);
+  }, [query, searching, permissions, can, kind, orders, customers, products, t, locale]);
 
   const flat: Entry[] = [];
   const positions = new Map<string, number>();

@@ -22,7 +22,7 @@ test('the reconnect banner has words in English and Bangla', () => {
 });
 
 test('the Couriers page shows the banner for any account that needs reconnecting', () => {
-  const page = readFileSync(new URL('../app/(app)/couriers/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/(app)/(workstation)/couriers/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /needs_reconnect\)/);
   assert.match(page, /data-testid="courier-reconnect-banner"/);
   assert.match(page, /role="alert"/);
@@ -78,12 +78,12 @@ test('helpers: courier settings for a refused booking, reason copy by language',
 });
 
 test('Couriers, Home and the order screen all show the courier-permission state', () => {
-  const page = readFileSync(new URL('../app/(app)/couriers/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/(app)/(workstation)/couriers/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /data-testid="courier-create-refused-banner"/);
   assert.match(page, /data-testid="courier-create-refused-card"/);
   assert.match(page, /cour\.createRefusedBadge/);
   assert.match(page, /cour\.checkAgain'/);
-  const home = readFileSync(new URL('../app/(app)/dashboard/page.tsx', import.meta.url), 'utf8');
+  const home = readFileSync(new URL('../app/(app)/(workstation)/dashboard/page.tsx', import.meta.url), 'utf8');
   assert.match(home, /createNotPermitted\(account\)/);
   assert.match(home, /dash\.createRefused/);
   const panel = readFileSync(new URL('../components/OrderPanel.tsx', import.meta.url), 'utf8');

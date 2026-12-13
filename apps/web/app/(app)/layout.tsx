@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 import { RealtimeBridge } from '@/components/RealtimeBridge';
-import { Shell } from '@/components/shell';
 import { ShopGate } from '@/components/ShopSetup';
 import { AccessProvider } from '@/lib/access-context';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -86,13 +85,10 @@ function AppFrame({ children }: { children: ReactNode }) {
 
 /**
  * Keyed by shop, so switching shops remounts every screen: no table, drawer or
- * cached response from one shop can survive into another.
+ * cached response from one shop can survive into another. The frame itself
+ * (Network, Workstation or Studio) is drawn by each route group's layout.
  */
 function Workspace({ children }: { children: ReactNode }) {
   const { workspaceKey } = useShop();
-  return (
-    <AccessProvider key={workspaceKey ?? 'none'}>
-      <Shell>{children}</Shell>
-    </AccessProvider>
-  );
+  return <AccessProvider key={workspaceKey ?? 'none'}>{children}</AccessProvider>;
 }
