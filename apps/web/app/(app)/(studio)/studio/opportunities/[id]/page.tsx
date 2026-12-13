@@ -8,6 +8,7 @@ import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { FeatureGate } from '@/components/network/Access';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine, type HireTerms } from '@/lib/channel';
 import { buildTerms, paisaToTaka, splitList, TERM_FIELDS } from '@/lib/hire';
@@ -21,7 +22,11 @@ import { useShellParam } from '@/lib/use-shell-param';
 /** V6 WP-H2.5: a brief, the bid sheet (or the application) and my bids on it. */
 export default function OpportunityPage({ params }: { params: Promise<{ id: string }> }) {
   const id = useShellParam(use(params).id, '/studio/opportunities');
-  return id ? <Opportunity key={id} id={id} /> : null;
+  return id ? (
+    <FeatureGate feature="campaigns" title="nav.opportunities" creator>
+      <Opportunity key={id} id={id} />
+    </FeatureGate>
+  ) : null;
 }
 
 function Opportunity({ id }: { id: string }) {

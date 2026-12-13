@@ -296,6 +296,14 @@ class MeResponse(BaseModel):
     #: workspace this user last chose. Clients route a new user by the first.
     signup_intent: str | None = None
     last_tenant_id: uuid.UUID | None = None
+    #: Network-first D7: every network feature's one honest state (OPEN,
+    #: EARLY_ACCESS, NEEDS_APPROVAL, PENDING, DECLINED or COMING_SOON) for the
+    #: active workspace, from ``app.network.features``. Clients call a feature's
+    #: API only when it is OPEN. The fields above stay for older app builds.
+    network_features: dict[str, str] = {}
+    #: D2: the shop has used the Workstation (an order no creator brought, a
+    #: courier account or a product): its top-bar button and Home strip follow it.
+    workstation_used: bool = False
 
 
 # --------------------------------------------------------------------------- #

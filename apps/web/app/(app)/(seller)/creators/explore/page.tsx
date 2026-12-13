@@ -4,15 +4,16 @@ import { useState, type FormEvent } from 'react';
 
 import { Leaderboard } from '@/components/hire/Growth';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
-import { ChannelCard, FoundingRail, profileHref } from '@/components/network/CreatorCards';
+import { ChannelCard, FoundingRail, InvitePanel, profileHref } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { FeatureGate } from '@/components/network/Access';
 import { api } from '@/lib/api';
 import {
   count, FORMAT_CODES, formatName, money, platformName, termsLine, word,
 } from '@/lib/channel';
 import {
-  EXPLORE_SORTS, exploreQuery, leadStat, MAX_COMPARE, NO_FILTERS, toggleCompare,
+  EXPLORE_SORTS, exploreQuery, hasFilters, leadStat, MAX_COMPARE, NO_FILTERS, toggleCompare,
   type CompareCard, type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist,
 } from '@/lib/hire-explore';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
@@ -29,6 +30,15 @@ const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
  * the shop's invite link. Browsing needs no approval.
  */
 export default function ExplorePageView() {
+  // D7: Explore's API is called only once /me says browsing is open.
+  return (
+    <FeatureGate feature="explore" title="nav.creators">
+      <Explore />
+    </FeatureGate>
+  );
+}
+
+function Explore() {
   const { t, locale } = useSession();
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
   const [draft, setDraft] = useState<ExploreFilters>(NO_FILTERS);
@@ -147,7 +157,33 @@ export default function ExplorePageView() {
 
         {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
         {!page.data && !page.error ? <LoadingRows rows={4} columns={3} /> : null}
-        {page.data && !page.data.items.length ? <EmptyState title={t('hire.ex.empty')} /> : null}
+        {page.data && !page.data.items.length ? (
+          hasFilters(filters) ? (
+            <EmptyState
+              title={t('empty.noMatch')}
+              action={
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  data-testid="explore-clear"
+                  onClick={() => {
+                    setFilters(NO_FILTERS);
+                    setDraft(NO_FILTERS);
+                    setOffset(0);
+                  }}
+                >
+                  {t('empty.clear')}
+                </button>
+              }
+            />
+          ) : (
+            // D9: launch day. Zero results are real (real shops never see test creators).
+            <div className="form" data-testid="explore-joining">
+              <EmptyState title={t('empty.joining')} hint={t('empty.joiningBody')} />
+              <InvitePanel />
+            </div>
+          )
+        ) : null}
         {page.data?.items.length ? (
           <>
             <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>

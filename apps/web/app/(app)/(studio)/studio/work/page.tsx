@@ -7,6 +7,8 @@ import { Card } from '@/components/ui';
 import type { HireView } from '@/lib/hire-work';
 import type { ContractView } from '@/lib/market-deals';
 import { useSession } from '@/lib/session';
+import { useShop } from '@/lib/shop';
+import { featureOpen } from '@/lib/features';
 import { useApi } from '@/lib/useApi';
 
 /**
@@ -16,8 +18,10 @@ import { useApi } from '@/lib/useApi';
  */
 export default function MyWorkPage() {
   const { t } = useSession();
+  const { me } = useShop();
   const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
-  const hires = useApi<{ items: HireView[] }>('/hires');
+  // D7: hires exist only while paid work is open for this Studio.
+  const hires = useApi<{ items: HireView[] }>(featureOpen(me, 'direct_hire') || featureOpen(me, 'campaigns') ? '/hires' : null);
   return (
     <>
       <PageHeader title={t('nav.myWork')} subtitle={t('net.work.subtitle')} />

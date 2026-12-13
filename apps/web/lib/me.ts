@@ -68,6 +68,10 @@ export interface Me {
   network_status?: NetworkStatus;
   /** Browsing creators and brands is open (the global kill switch is not set). */
   network_browse?: boolean;
+  /** Network-first D7: one state per network feature (see `lib/features.ts`). */
+  network_features?: Record<string, string>;
+  /** D2: the shop has used the Workstation (an own order, a courier account or a product). */
+  workstation_used?: boolean;
 }
 
 /**

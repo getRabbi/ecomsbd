@@ -12,6 +12,7 @@ import {
   type ContractView,
 } from '@/lib/market-deals';
 import { useSession } from '@/lib/session';
+import { featureOpen } from '@/lib/features';
 import { useShop } from '@/lib/shop';
 
 /**
@@ -64,7 +65,7 @@ export function DealShare({ contract }: { contract: ContractView }) {
           <a className="btn" href={whatsappShare(caption)} target="_blank" rel="noopener noreferrer">
             {t('deal.share.whatsapp')}
           </a>
-          {me?.hire_available ? (
+          {featureOpen(me, 'overlays') ? (
             <Link className="btn" href={`/studio/overlays?contract=${contract.id}`}>
               {t('ov.open')}
             </Link>

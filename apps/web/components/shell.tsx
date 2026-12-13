@@ -424,6 +424,9 @@ function AccountMenu({ app }: { app: AppName }) {
 /** D2: the Network's "Workstation" button opens "Your apps" (AppSwitch.dc.html). */
 function AppMenu() {
   const { t } = useSession();
+  const { me } = useShop();
+  // D2: a shop that never used the Workstation is invited to set it up (free).
+  const label = me?.workstation_used === false ? t('ws.setUp') : t('shell.workstation');
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -439,7 +442,7 @@ function AppMenu() {
         onClick={() => setOpen((value) => !value)}
       >
         <Icon name="apps" size={18} />
-        <span className="appbtn__label">{t('shell.workstation')}</span>
+        <span className="appbtn__label">{label}</span>
       </button>
       {open ? (
         <div className="popover popover--right appmenu" role="menu" aria-label={t('shell.yourApps')}>

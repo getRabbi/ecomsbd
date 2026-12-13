@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import type { ListingView, MarketSettings } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { featureOpen } from '@/lib/features';
 import { useApi } from '@/lib/useApi';
 
 /**
@@ -91,7 +92,7 @@ export default function CreatorsOverviewPage() {
                 <Link className="btn" href="/creators/discover">
                   {t('disc.seller.discover')}
                 </Link>
-                {me?.hire_available && can('hire.manage') ? (
+                {featureOpen(me, 'campaigns') && can('hire.manage') ? (
                   <>
                     <Link className="btn btn--primary" href="/creators/explore">
                       {t('hire.ex.link')}
