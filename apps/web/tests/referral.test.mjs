@@ -61,7 +61,7 @@ test('the card asks the server first, only the owner asks, and it sits on Plans'
   assert.match(card, /shop\.can\('billing\.manage'\)/);
   assert.match(card, /!data\.available/);
   assert.equal((card.match(/api\.post/g) ?? []).length, 2);
-  const page = await readFile(new URL('../app/(app)/plans/page.tsx', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../app/(app)/(shared)/plans/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /<Referral \/>/);
   const i18n = await readFile(new URL('../lib/i18n.ts', import.meta.url), 'utf8');
   assert.match(i18n, /\.\.\.referralEn,/);

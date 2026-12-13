@@ -37,6 +37,6 @@ test('the centre filters by every category, and the priority filter says "all pr
     assert.ok(listed.includes(`'${category}'`), category);
   }
   assert.deepEqual(definitions('notif.sev.all'), ['All priorities', 'সব গুরুত্ব']);
-  const page = readFileSync(new URL('../app/(app)/notifications/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/(app)/(shared)/notifications/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /notif\.severity[\s\S]{0,300}notif\.sev\.all/);
 });

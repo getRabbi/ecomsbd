@@ -93,7 +93,7 @@ test('the feed position travels to the deal page and back, malformed values drop
   assert.equal(feedPositionFrom(new URLSearchParams('s=for_you&rid=a&pos=0')), null);
   assert.equal(feedPositionFrom(new URLSearchParams('s=DROP TABLE&rid=a&pos=1')), null);
   assert.equal(feedPositionFrom(new URLSearchParams('rid=a&pos=1')), null);
-  const page = readFileSync(new URL('../app/(app)/studio/deals/[slug]/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/(app)/(studio)/studio/deals/[slug]/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /\/take`, where \?\? undefined\)/);
   assert.match(page, /\.\.\.\(where \?\? \{\}\)/);
 });

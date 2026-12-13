@@ -69,7 +69,7 @@ test('each money action carries its own request key', () => {
 });
 
 test('money pages live in the workspace, never on the public network', () => {
-  for (const path of ['app/(app)/creators/money/page.tsx', 'app/(app)/creators/disputes/page.tsx', 'app/(app)/studio/disputes/page.tsx']) {
+  for (const path of ['app/(app)/(seller)/creators/money/page.tsx', 'app/(app)/(seller)/creators/disputes/page.tsx', 'app/(app)/(studio)/studio/disputes/page.tsx']) {
     const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
     assert.ok(source.startsWith("'use client';"), path);
     assert.ok(!source.includes('network-api'), path);

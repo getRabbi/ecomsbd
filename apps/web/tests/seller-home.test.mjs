@@ -122,12 +122,12 @@ test('Network | Business shows only where it means something', () => {
 });
 
 test('Seller Home, the switch and the guided setup are wired to the API', async () => {
-  const home = await read('../app/(app)/home/page.tsx');
+  const home = await read('../app/(app)/(seller)/home/page.tsx');
   assert.match(home, /change\('FULL', '\/dashboard\?setup=business'\)/);
   assert.match(home, /api\s*\.post\('\/early-access', \{ feature \}\)/);
   const mode = await read('../components/WorkspaceMode.tsx');
   assert.match(mode, /api\.patch\('\/workspace\/mode', \{ mode: next \}\)/);
-  const dashboard = await read('../app/(app)/dashboard/page.tsx');
+  const dashboard = await read('../app/(app)/(workstation)/dashboard/page.tsx');
   assert.match(dashboard, /else if \(network\) router\.replace\('\/home'\)/);
   assert.match(dashboard, /<BusinessSetup \/>/);
   const gate = await read('../components/ShopSetup.tsx');
@@ -135,7 +135,7 @@ test('Seller Home, the switch and the guided setup are wired to the API', async 
 });
 
 test('the Business card shows the home page dashboard preview, labelled as a sample', async () => {
-  const home = await read('../app/(app)/home/page.tsx');
+  const home = await read('../app/(app)/(seller)/home/page.tsx');
   assert.match(home, /import \{ DashboardPreview, PreviewChip \} from '@\/components\/site\/Specimens'/);
   assert.match(home, /<PreviewChip locale=\{locale\} shop \/>/);
   assert.match(home, /<DashboardPreview locale=\{locale\} \/>/);

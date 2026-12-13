@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { MARKET_PUBLIC_ROUTES, marketBn, marketEn, STUDIO_SECTIONS, studioSection } from '../lib/market.ts';
 import { SITE_PUBLIC_ROUTES } from '../lib/site-config.ts';
+import { workspaceRoutes as workspaceRoutesOf } from '../workspace-routes.mjs';
 import { CREATORS_ITEM, homeHref, NAV, navFor, STUDIO_NAV, visibleNav } from '../lib/nav.ts';
 
 /**
@@ -18,14 +20,7 @@ import { CREATORS_ITEM, homeHref, NAV, navFor, STUDIO_NAV, visibleNav } from '..
  *   exactly the navigation it had (gate G-M0).
  */
 
-const APP_GROUP = new URL('../app/(app)', import.meta.url);
-const workspaceRoutes = [
-  ...readdirSync(APP_GROUP, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name),
-  'sign-in',
-  'reset-password',
-];
+const workspaceRoutes = workspaceRoutesOf(fileURLToPath(new URL('..', import.meta.url)));
 
 const hrefs = (groups) => groups.flatMap((group) => group.items.map((item) => item.href));
 
@@ -39,7 +34,7 @@ test('no public network or site route is a workspace route', () => {
   const build = readFileSync(new URL('../scripts/site-build.mjs', import.meta.url), 'utf8');
   assert.match(build, /export function redirectsFile\(routes = workspaceRoutes\(\)\)/);
   const routes = readFileSync(new URL('../workspace-routes.mjs', import.meta.url), 'utf8');
-  assert.match(routes, /readdirSync\(join\(root, 'app', '\(app\)'\)/);
+  assert.match(routes, /topFolders\(join\(root, 'app', '\(app\)'\)\)/);
   assert.match(routes, /'sign-in',\s*'reset-password'/);
 });
 

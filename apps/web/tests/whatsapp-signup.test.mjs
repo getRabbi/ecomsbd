@@ -55,7 +55,7 @@ test('bootstrap and completion POST bodies never become query strings or stored 
 
 test('page has public signup and app fallback, with no manual credentials or browser persistence', async () => {
   const page = await readFile(new URL('../app/ecomsbd/whatsapp-connect/page.tsx', import.meta.url), 'utf8');
-  const detail = await readFile(new URL('../app/(app)/integrations/[id]/page.tsx', import.meta.url), 'utf8');
+  const detail = await readFile(new URL('../app/(app)/(workstation)/integrations/[id]/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /WhatsApp দিয়ে যুক্ত করুন/);
   assert.match(page, /ecomsbd খুলুন/);
   assert.match(page, /history.replaceState/);

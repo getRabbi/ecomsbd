@@ -96,13 +96,13 @@ test('countdowns', () => {
 test('hire pages never live where the SMS campaigns do', () => {
   const app = new URL('../app/(app)/', import.meta.url);
   for (const page of [
-    'creators/campaigns/page.tsx', 'creators/campaigns/new/page.tsx', 'creators/campaigns/[id]/page.tsx',
-    'creators/hires/page.tsx', 'creators/hires/[id]/page.tsx', 'creators/hire/page.tsx',
-    'studio/opportunities/page.tsx', 'studio/opportunities/[id]/page.tsx', 'studio/hires/page.tsx', 'studio/hires/[id]/page.tsx',
+    '(seller)/creators/campaigns/page.tsx', '(seller)/creators/campaigns/new/page.tsx', '(seller)/creators/campaigns/[id]/page.tsx',
+    '(seller)/creators/hires/page.tsx', '(seller)/creators/hires/[id]/page.tsx', '(seller)/creators/hire/page.tsx',
+    '(studio)/studio/opportunities/page.tsx', '(studio)/studio/opportunities/[id]/page.tsx', '(studio)/studio/hires/page.tsx', '(studio)/studio/hires/[id]/page.tsx',
   ]) {
     assert.ok(existsSync(new URL(page, app)), page);
   }
-  for (const page of ['campaigns/page.tsx', 'campaigns/new/page.tsx', 'campaigns/[id]/page.tsx']) {
+  for (const page of ['(workstation)/campaigns/page.tsx', '(workstation)/campaigns/new/page.tsx', '(workstation)/campaigns/[id]/page.tsx']) {
     assert.doesNotMatch(readFileSync(new URL(page, app), 'utf8'), /\/hire\/|hire-work/, page);
   }
   // The public "Hire now" button opens the direct offer page.

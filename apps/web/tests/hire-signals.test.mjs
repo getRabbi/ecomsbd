@@ -25,14 +25,14 @@ test('the surfaces and their subject are the API’s', () => {
 
 test('every list reports what it showed under its own surface', () => {
   const used = {
-    'app/(app)/studio/opportunities/page.tsx': ['opportunities'],
-    'app/(app)/creators/explore/page.tsx': ['explore', 'spotlight'],
+    'app/(app)/(studio)/studio/opportunities/page.tsx': ['opportunities'],
+    'app/(app)/(seller)/creators/explore/page.tsx': ['explore', 'spotlight'],
     'components/hire/Intel.tsx': ['brief_creators'],
   };
   for (const [path, surfaces] of Object.entries(used)) {
     const source = read(path);
     for (const surface of surfaces) assert.ok(source.includes(`surface: '${surface}', request_id:`), `${path} ${surface}`);
   }
-  const brief = read('app/(app)/studio/opportunities/[id]/page.tsx');
+  const brief = read('app/(app)/(studio)/studio/opportunities/[id]/page.tsx');
   assert.match(brief, /type: 'open', campaign_id: id, surface: 'opportunities'/);
 });

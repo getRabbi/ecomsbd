@@ -89,10 +89,10 @@ test('the screens wire it up', () => {
   for (const page of ['../app/(network)/earn/page.site.tsx', '../app/(network)/bn/earn/page.site.tsx']) {
     assert.match(read(page), /refCode=/, page);
   }
-  const studio = read('../app/(app)/studio/page.tsx');
+  const studio = read('../app/(app)/(studio)/studio/page.tsx');
   assert.match(studio, /referrer_handle: ref/);
   assert.match(studio, /forgetRef\(/);
-  assert.match(read('../app/(app)/studio/level/page.tsx'), /<ReferralCard \/>/);
+  assert.match(read('../app/(app)/(studio)/studio/level/page.tsx'), /<ReferralCard \/>/);
   assert.match(read('../components/market/ReferralCard.tsx'), /'\/market\/creator\/referrals'/);
   const inbox = read('../components/market/DealInbox.tsx');
   assert.match(inbox, /smart-replies/);

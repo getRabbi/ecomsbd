@@ -13,16 +13,24 @@ import { SHELL, SHELL_ROUTES, shellParams, shellRewrites, shellSegment } from '.
 const APP = new URL('../app/(app)/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, APP), 'utf8');
 
+/** URL path (`/prefix/[param]`) → folder under `(app)`; nested `(group)` folders add no URL segment. */
+const FOLDERS = new Map();
+
 /** Every dynamic folder under `(app)`, as `/prefix/[param]`. */
-function dynamicRoutes(dir = '', out = []) {
+function dynamicRoutes(dir = '', url = '', out = []) {
   for (const entry of readdirSync(new URL(`.${dir}/`, APP), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const path = `${dir}/${entry.name}`;
-    if (entry.name.startsWith('[')) out.push(path);
-    dynamicRoutes(path, out);
+    const at = /^\(.+\)$/.test(entry.name) ? url : `${url}/${entry.name}`;
+    if (entry.name.startsWith('[')) {
+      out.push(at);
+      FOLDERS.set(at, path);
+    }
+    dynamicRoutes(path, at, out);
   }
   return out;
 }
+dynamicRoutes();
 
 const sourceRegex = (source) => new RegExp(`^${source.replace(/:[a-z]+$/i, '[^/]+')}$`);
 
@@ -37,7 +45,7 @@ test('every dynamic workspace route is a shell, except the two placeholder catch
 
 test('each shell layout prerenders the placeholder; each page reads the address bar and is keyed by the id', () => {
   for (const { prefix, param } of SHELL_ROUTES) {
-    const dir = `.${prefix}/[${param}]/`;
+    const dir = `.${FOLDERS.get(`${prefix}/[${param}]`)}/`;
     const layout = read(`${dir}layout.tsx`);
     assert.match(layout, /export function generateStaticParams\(\)/, prefix);
     assert.ok(layout.includes(`shellParams('${param}')`), prefix);
