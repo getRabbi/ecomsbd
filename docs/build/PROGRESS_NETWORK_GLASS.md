@@ -3,7 +3,7 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** operator decision (S1): build P0–P8 in one go on stacked branches, targeted tests only while building, one full test pass (P8 list), then one release (Northflank token + wrangler approved for that deploy only). P0 PR #121, P1 `nf/p1-shells`, P2 `nf/p2-honest-states` committed; next P3.
+**Now:** P0–P7 built on stacked branches, P8 full test pass done (all green, see "P8 gate"). Next: PRs → merge in order → release (pause CI → merge → pg_dump → build → migrate a70001 → API/worker → web app → 2 min → resume CI → light smoke → 10 min watch). The public site Worker is not redeployed (its rules are the same set; its CSS change is not needed live).
 
 ## Phases
 
@@ -12,12 +12,12 @@ Design: `docs/design/network-first/`.
 | P0 | Glass foundation (no visible change) | `nf/p0-glass-foundation` / PR #121 | gated except signed-in shots; not merged |
 | P1 | Shells and landing (web; D1–D5) | `nf/p1-shells` | built, targeted tests pass; final test pending |
 | P2 | Honest states (API + web; D2, D7) → Release 1 | `nf/p2-honest-states` | built, targeted tests pass; final test pending |
-| P3 | L1 CSS glass on every page (D12) | | — |
-| P4 | Seller screens (D6, D8–D10, D13) | | — |
-| P5 | Creator screens and Shop profile (D5, D11, D13) → Release 2 | | — |
-| P6 | L2 kit glass on chosen controls → Release 3 | | — |
-| P7 | Phone app (Flutter) | | — |
-| P8 | Finish (full suites once) | | — |
+| P3 | L1 CSS glass on every page (D12) | `nf/p3-glass-l1` | built; P8 pass |
+| P4 | Seller screens (D6, D8–D10, D13) | `nf/p4-seller-screens` | built; P8 pass |
+| P5 | Creator screens and Shop profile (D5, D11, D13) → Release 2 | `nf/p5-creator-screens` (migration a70001) | built; P8 pass |
+| P6 | L2 kit glass on chosen controls → Release 3 | `nf/p6-glass-l2` | built; P8 pass |
+| P7 | Phone app (Flutter) | `nf/p7-phone` | built; P8 pass; APK is the operator's |
+| P8 | Finish (full suites once) | `nf/p8-finish` (ledger only) | done 2026-12-13 |
 
 ## Decisions (final; one-liners of section 2)
 
@@ -44,6 +44,11 @@ Design: `docs/design/network-first/`.
 
 - P1: D1–D5 (route groups, own app shells, no modes, navs), hard rule 3 (skeleton before /me). Nothing needs a different decision.
 - P2: D2 (workstation_used label + Home strip), D7 (network_features, no call for non-OPEN, errors in UI language), D9 (Explore empty states). Nothing needs a different decision.
+- P3: D12 (L1 CSS glass: tokens, pills, blur only on topbar/popover/palette/drawer, off under reduced transparency and `data-glass=lite`; orange buttons carry ink text).
+- P4: D6 (Orders from creators: list, add with code, ship by courier/by hand, delivered/returned), D8 (Payments = network money), D9 (one Creators screen; `/creators` → Explore), D10 (Deals tabs), D13 (Home: greeting, honest summary, Needs you today, featured/matched creators with reasons). New API `GET /market/seller/overview`.
+- P5: D5, D11 (Opportunities = live deals + paid briefs early access), D13 (Studio Home: money pipeline, level, share kit). Shop profile fields + logo/cover (migration a70001, additive).
+- P6: D12/D14 (kit only through kit-entry, lazy; lite look first). Toaster + Confirm (the 9 `window.confirm()`), Tabs, Switch, ActionButton (Invite on Home), SlideToConfirm (statement paid), "Kom effect" in both Settings pages. The kit's own dialog is not used: Confirm is a native `<dialog>` with the L1 glass look (focus trap and Escape for free, no kit code on first load).
+- P7: D1–D5 on the phone (network tabs, Workstation area, no modes, splash until the profile is known), D13 (phone Homes), G3 (GlassSurface v2, 4 GB tier, Kom effect). One adjustment: in the Workstation the top bar keeps the section title and puts an icon-only "← Network" before it (a labelled pill plus three actions overflows 320 dp); that pill has no live blur so Orders stays at 4 BackdropFilters.
 
 ## Baselines (measured in P0)
 
@@ -63,12 +68,36 @@ Files: `docs/build/glass-baseline/` (`size-p0.json` is the baseline for later ph
 (*) `app/(app)/feedback` imports `package.json` for the version, so the whole file is in its client chunk; it grows with every script/dependency line. Not glass code. A later phase can import only the version.
 (**) The 5 % phone gate is under this laptop's noise: the same P0 build gave `/sign-in` lite FCP 1292 then 1420 ms. main itself fails "full FCP ≤ lite +10 %" on `/` (732 vs 592) with no kit at all. For P3/P6: run base and head back to back, `--runs 7`, and judge medians; the gate script applies a 50 ms floor.
 
+## P8 gate (2026-12-13, run once each)
+
+| Check | Result |
+| --- | --- |
+| Web typecheck (`tsc --noEmit`, clean `.next`) | 0 errors |
+| Web `npm test` | 343/343 |
+| `next build` + OpenNext build | OK (Next 16.4.6, OpenNext 1.20.18, wrangler 4.166.0 = lock) |
+| OpenNext dry-run (`wrangler deploy --dry-run`) | 11440.82 KiB raw / **2113.55 KiB gzip** (main 2126.57: −13 KiB; Free plan limit 3072) |
+| First-load JS (`glass-size.mjs` vs main 6c4062b, 110 pages) | **+10.6 KiB on most app pages**, max +24.9 `/creators/deals`, `/studio` +16.5, `/terms` +0.26; 3 new pages. Over the "+8 network" budget: see open items |
+| First-load CSS | +2.15 KiB every page (gate +4) |
+| Backend pytest (SQLite, local) | 1933 + 2329 passed, 6 skipped (run in two parts: `-x` stopped at `test_inventory_v2`, whose backfill test needs `backend/` as CWD for alembic's `migrations` path, as in CI: 23/23 from a clean folder). One real failure: `test_v6_naming` read `(app)/campaigns/page.tsx`, moved by P1 into `(workstation)` → fixed on P1 and merged forward; 5/5. PostgreSQL run: CI |
+| `flutter analyze` | no issues |
+| `flutter test --exclude-tags perf` | 858/858 |
+| `flutter test --tags perf --concurrency=1` | 9/9 |
+| Site gate (`tests/e2e`, 63 + hero-fold 10) against local `wrangler dev` + mock site-config | 73/73 |
+| Apex routes | 37 paths, `b823fa2c08f4` (same); site `_redirects` same 90 rules (order only), `_headers` byte-identical |
+
+Open items (not blocking, D14): first-load JS is ~2.6 KiB over the +8 network budget on app pages (shared strings and shells) and +24.9 on `/creators/deals` (orders tab, courier booking reuse); a later pass can split `network-strings` per app and lazy-load the Orders tab. Phone profile (FCP/TBT lite/full) and signed-in screenshots were not run (operator login).
+
 ## Operator actions
 
 - [ ] Signed-in screenshots (P0 gate): start the local app with the production PUBLIC values (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_BASE_URL`: none of the local env files has them), then from `apps/web` run `node scripts/glass-login.mjs --base http://localhost:3000` and sign in to the TEST shop. It saves `qa-output/.auth.json`. Playwright is not an app dependency: `npm i --prefix <dir> playwright@1.57.0`, then set `PLAYWRIGHT_MODULE=<dir>/node_modules/playwright` and, if needed, `CHROME_PATH=%LOCALAPPDATA%/ms-playwright/chromium-1243/chrome-win64/chrome.exe`.
-- [ ] Merging P0 to main: say go once the signed-in shots match. A merge to main also starts a Northflank build of ecomsbd-api (same backend code).
+- [x] Merge and deploy: operator chose "all phases now, test once, then deploy" (S1); Northflank token + wrangler approved for this release only.
+- [ ] Android release build and 5 screens on a 2–3 GB phone (seller Home, Creators, Deals, Workstation Orders, Studio Home); no APK was built here.
+- [ ] R2 CORS for creator photos if they come from R2 (rule for https://app.ecomsbd.com) so clear glass can show them; without it the photo is just left out of the glass.
+- [ ] Decide whether "Kom effect" starts ON for the pilot (today it starts off; phones under 4 GB are reduced anyway).
+- [ ] Signed-in screenshots (see the first item) are still owed.
 
 ## Session log
 
 - 2026-12-13 S1: program files moved into `docs/build/` + `docs/design/network-first/` (first commit of the P0 branch, not a separate commit on main); ledger created. P0: patch v2 applied (clean) + lock; kit synced 03e26e0 (39 files, verify OK); glass-size/check/login scripts + boundary test; baselines above. Fix on top of the patch: `button:disabled` unlayered again (the patch's `@layer app-base` let `.choice`/`.tabbar__tab`… cursor:pointer win on disabled buttons). Secret scan: KIT_LOCK.json sha256 of `tokens.ts` was flagged as generic-api-key, so it got a narrow allowlist entry (path AND value). Gate: typecheck 0, targeted tests 25/25, next build + site:build OK, Worker +0.07 KiB, JS +0 (`/feedback` +0.08 = package.json), CSS +0.15, 32/32 public screenshots pixel-identical, `_redirects`/`_headers` identical. Open: signed-in shots (operator), merge.
 - 2026-12-13 S1 (cont.): operator: "finish everything, test once, then deploy" → all phases now, one test pass, one release. P1 (`nf/p1-shells`): route groups (seller/studio/shared/workstation), AppLayout/SharedLayout, nav per app, ← Network / Your apps, landing D1, modes removed (D3), App settings pages; apex path set unchanged (37, b823fa2c08f4); targeted tests pass. P2 (`nf/p2-honest-states`): API `app/network/features.py` + `/me.network_features`, `workstation_used` (6 pytest pass); web `lib/features.ts`, NetworkGate/GatedAction/FeatureGate, EarlyAccess (SellerCampaigns.dc.html), message_bn, Explore empty states, Workstation label/strip; 51 targeted web tests pass.
+- 2026-12-13 S1 (cont.): P3 L1 CSS glass; P4 seller screens + `GET /market/seller/overview` (2 pytest); P5 shop profile (a70001 round trip on postgres:16) + Studio Home; P6 kit wrappers, Confirm/Toaster (9 confirms), Kom effect; P7 phone (network tabs, Workstation area, Homes, Glass v2, 4 GB tier, Kom effect; 37 shell tests, glass v2 tests, budget ≤ 4). P8 once: see "P8 gate". CI on the stacked PRs (#122–#128) found two format checks (ruff on the P4 test, dart format on the P7 harness) and the naming test: fixed on the branch that introduced each and merged forward (merge commits, no rebase). Trap: Windows `write_text` turned six LF files CRLF in P3–P5 (normalised in P6); Git Bash rewrites `HOME_EN_PATH=/` into a Windows path for node (`MSYS_NO_PATHCONV=1 MSYS2_ENV_CONV_EXCL='*'`).
