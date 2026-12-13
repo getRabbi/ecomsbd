@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingRows } from '@/components/ui';
@@ -53,20 +53,19 @@ export default function ShopProfilePage() {
   const [error, setError] = useState<unknown>(null);
   const editable = can('market.manage');
 
-  useEffect(() => {
-    if (settings.data && draft === null) setDraft(draftOf(settings.data));
-  }, [settings.data, draft]);
+  // The form starts from the saved profile; edits live in `draft` until saved.
+  const form = draft ?? (settings.data ? draftOf(settings.data) : null);
 
   const meter = profileCompleteness(settings.data);
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (!draft) return;
+    if (!form) return;
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      const next = await api.patch<MarketSettings>('/market/settings', draft);
+      const next = await api.patch<MarketSettings>('/market/settings', form);
       setDraft(draftOf(next));
       setSaved(true);
       settings.reload();
@@ -90,8 +89,13 @@ export default function ShopProfilePage() {
     }
   }
 
-  const set = (key: keyof Draft) => (event: { target: { value: string } }) =>
-    setDraft((value) => (value ? { ...value, [key]: event.target.value } : value));
+  const set = (key: keyof Draft) => (event: { target: { value: string } }) => {
+    const value = event.target.value;
+    setDraft((current) => {
+      const base = current ?? (settings.data ? draftOf(settings.data) : null);
+      return base ? { ...base, [key]: value } : base;
+    });
+  };
 
   return (
     <>
@@ -145,37 +149,37 @@ export default function ShopProfilePage() {
             </div>
           </Card>
         ) : null}
-        {draft ? (
+        {form ? (
           <Card title={t('sp.details')}>
             <form className="form card__body" onSubmit={(event) => void save(event)} data-testid="shop-profile-form">
               <fieldset disabled={!editable} className="formgrid">
                 <label className="field">
                   <span className="field__label">{t('sp.name')}</span>
-                  <input className="input" value={draft.public_name} onChange={set('public_name')} maxLength={120} />
+                  <input className="input" value={form.public_name} onChange={set('public_name')} maxLength={120} />
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.category')}</span>
-                  <input className="input" value={draft.shop_category} onChange={set('shop_category')} maxLength={60} />
+                  <input className="input" value={form.shop_category} onChange={set('shop_category')} maxLength={60} />
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.aboutEn')}</span>
-                  <textarea className="input" rows={3} value={draft.about_en} onChange={set('about_en')} maxLength={1000} />
+                  <textarea className="input" rows={3} value={form.about_en} onChange={set('about_en')} maxLength={1000} />
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.aboutBn')}</span>
-                  <textarea className="input" rows={3} value={draft.about_bn} onChange={set('about_bn')} maxLength={1000} lang="bn" />
+                  <textarea className="input" rows={3} value={form.about_bn} onChange={set('about_bn')} maxLength={1000} lang="bn" />
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.city')}</span>
-                  <input className="input" value={draft.city} onChange={set('city')} maxLength={80} />
+                  <input className="input" value={form.city} onChange={set('city')} maxLength={80} />
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.facebook')}</span>
-                  <input className="input" value={draft.facebook_page} onChange={set('facebook_page')} maxLength={200} placeholder="https://facebook.com/yourshop" />
+                  <input className="input" value={form.facebook_page} onChange={set('facebook_page')} maxLength={200} placeholder="https://facebook.com/yourshop" />
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.website')}</span>
-                  <input className="input" value={draft.website} onChange={set('website')} maxLength={200} placeholder="https://" />
+                  <input className="input" value={form.website} onChange={set('website')} maxLength={200} placeholder="https://" />
                 </label>
               </fieldset>
               {editable ? (
