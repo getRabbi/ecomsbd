@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { confirmAction } from '@/components/glass/Confirm';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { useAutomationLabels, WorkflowBuilder } from '@/components/WorkflowBuilder';
 import { api, ApiError } from '@/lib/api';
@@ -158,8 +159,8 @@ export function WorkflowEditor({
                 type="button"
                 className="btn"
                 disabled={busy || !(sample.order_id || sample.customer_id)}
-                onClick={() => {
-                  if (!window.confirm(t('auto.builder.testConfirm'))) return;
+                onClick={async () => {
+                  if (!(await confirmAction({ title: t('auto.builder.testConfirm'), action: t('auto.builder.testRun') }))) return;
                   void act(async () => {
                     await api.post(`/automation/workflows/${initial.id}/run`, { ...sample, confirm: true });
                     setNotice(t('auto.builder.testStarted'));

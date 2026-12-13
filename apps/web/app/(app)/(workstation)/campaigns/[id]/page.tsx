@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 
+import { confirmAction } from '@/components/glass/Confirm';
 import { CampaignBuilder, useCampaignLabels } from '@/components/CampaignBuilder';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, Row, Tile } from '@/components/ui';
@@ -82,7 +83,7 @@ function CampaignDetail({ id }: { id: string }) {
         const { money_allowed: _unused, ...audience } = campaign.audience as Record<string, unknown>;
         void _unused;
         const estimate = await api.post<Estimate>('/campaigns/estimate', { channel: campaign.channel, audience });
-        if (!window.confirm(t('cmp.launchConfirm', { count: estimate.reachable }))) return;
+        if (!(await confirmAction({ title: t('cmp.launchConfirm', { count: estimate.reachable }), action: t('cmp.launch') }))) return;
       }
       await api.post(`/campaigns/${id}/launch`, {
         version: campaign.version,
@@ -118,7 +119,9 @@ function CampaignDetail({ id }: { id: string }) {
                 className="btn btn--ghost"
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm(t('cmp.cancelConfirm'))) void act(() => api.post(`/campaigns/${id}/cancel`));
+                  void confirmAction({ title: t('cmp.cancelConfirm'), action: t('cmp.cancel'), danger: true }).then((ok) => {
+                    if (ok) void act(() => api.post(`/campaigns/${id}/cancel`));
+                  });
                 }}
               >
                 {t('cmp.cancel')}

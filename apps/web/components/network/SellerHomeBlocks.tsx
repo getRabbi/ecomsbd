@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { Tabs } from '@/components/glass/Tabs';
+import { ActionButton } from '@/components/glass/ActionButton';
 import { InvitePanel } from '@/components/network/CreatorCards';
 import { EmptyState, ErrorState } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
@@ -62,13 +64,16 @@ export function OverviewCard({ days, onDays, overview }: { days: 7 | 30; onDays:
     <section className="card card__body homeblock" data-testid="home-overview">
       <div className="homeblock__head">
         <h2 className="card__title">{t('sh.overviewTitle')}</h2>
-        <div className="segmented" role="group" aria-label={t('sh.period')}>
-          {([7, 30] as const).map((d) => (
-            <button key={d} type="button" aria-pressed={days === d} onClick={() => onDays(d)} data-testid={`overview-${d}`}>
-              {t(d === 7 ? 'sh.days7' : 'sh.days30')}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label={t('sh.period')}
+          value={String(days) as '7' | '30'}
+          onChange={(value) => onDays(value === '30' ? 30 : 7)}
+          options={[
+            { value: '7', label: t('sh.days7') },
+            { value: '30', label: t('sh.days30') },
+          ]}
+          testId="overview-period"
+        />
       </div>
       {overview.error ? <ErrorState error={overview.error} onRetry={overview.reload} /> : null}
       {data ? (
@@ -168,13 +173,14 @@ function reasonText(chip: Pick['reason_chips'][number], locale: string) {
 function useInvite() {
   const [invited, setInvited] = useState<Record<string, true>>({});
   const [error, setError] = useState<unknown>(null);
-  async function invite(listingId: string, handle: string) {
+  async function invite(listingId: string, handle: string, rethrow = false) {
     setError(null);
     try {
       await api.post('/market/invites', { listing_id: listingId, handle });
       setInvited((value) => ({ ...value, [`${listingId}:${handle}`]: true }));
     } catch (caught) {
       setError(caught);
+      if (rethrow) throw caught;
     }
   }
   return { invited, error, invite };
@@ -258,15 +264,17 @@ export function FeaturedCreators({ listings, shop }: { listings: ListingView[]; 
           </div>
         ) : null}
         <div className="featured__actions">
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={done || pick.invite_capped}
-            onClick={() => void invite(deal.id, pick.handle)}
-            data-testid="featured-invite"
+          <ActionButton
+            key={`${deal.id}:${pick.handle}`}
+            done={Boolean(done)}
+            disabled={pick.invite_capped}
+            pendingLabel={t('sh.inviting')}
+            successLabel={t('sh.invited')}
+            onAction={() => invite(deal.id, pick.handle, true)}
+            testId="featured-invite"
           >
-            {done ? t('sh.invited') : t('sh.inviteTo', { deal: title })}
-          </button>
+            {t('sh.inviteTo', { deal: title })}
+          </ActionButton>
           <Link href={`/creators/profile?handle=${encodeURIComponent(pick.handle)}`} className="btn">
             {t('sh.viewProfile')}
           </Link>

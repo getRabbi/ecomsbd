@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { SlideToConfirm } from '@/components/glass/SlideToConfirm';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
@@ -137,9 +138,26 @@ function StatementDetailView({
           </span>
           <div style={line}>
             <input className="input" maxLength={40} placeholder={t('money.trxRef')} aria-label={t('money.trxRef')} value={trx} onChange={(event) => setTrx(event.target.value)} />
-            <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void act(`/market/statements/${id}/mark-paid`, { trx_ref: trx.trim() || null })}>
-              {t('money.markPaid')}
-            </button>
+            {/* P6: money leaving the seller: slide (or press twice) to confirm. */}
+            <SlideToConfirm
+              label={t('money.markPaid')}
+              confirmLabel={t('money.markPaidConfirm')}
+              pendingLabel={t('money.markPaidPending')}
+              successLabel={t('money.markPaidDone')}
+              disabled={busy}
+              testId="statement-mark-paid"
+              onConfirm={async () => {
+                setError(null);
+                try {
+                  await api.post(`/market/statements/${id}/mark-paid`, { trx_ref: trx.trim() || null });
+                  detail.reload();
+                  onChanged();
+                } catch (caught) {
+                  setError(caught);
+                  throw caught;
+                }
+              }}
+            />
           </div>
         </>
       ) : null}

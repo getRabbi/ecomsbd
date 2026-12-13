@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import { ConfirmHost } from '@/components/glass/Confirm';
+import { Toaster } from '@/components/glass/toast';
 import { RealtimeBridge } from '@/components/RealtimeBridge';
 import { ShopGate } from '@/components/ShopSetup';
 import { AccessProvider } from '@/lib/access-context';
@@ -76,6 +78,8 @@ function AppFrame({ children }: { children: ReactNode }) {
   return (
     <ShopProvider key={session.user.id} userId={session.user.id}>
       <RealtimeBridge />
+      <Toaster />
+      <ConfirmHost />
       <ShopGate>
         <Workspace>{children}</Workspace>
       </ShopGate>

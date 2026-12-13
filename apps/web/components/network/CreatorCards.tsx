@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
+import { toast } from '@/components/glass/toast';
 import { Badges } from '@/components/hire/Growth';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -165,6 +166,7 @@ export function InvitePanel() {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
+      toast(t('net.invite.copied'));
     } catch {
       setCopied(false);
     }

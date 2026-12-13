@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
+import { confirmAction } from '@/components/glass/Confirm';
 import { DataTable, useCursorStack, type Column } from '@/components/DataTable';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, ErrorState, Row, Tile, type Tone } from '@/components/ui';
@@ -589,7 +590,7 @@ function ItemDrawer({
 
   async function acceptCharges(item: ItemDetail) {
     const amount = formatPaisa(item.charges_pending_paisa, { locale });
-    if (!window.confirm(t('rv.acceptConfirm', { amount }))) {
+    if (!(await confirmAction({ title: t('rv.acceptConfirm', { amount }), action: t('rv.acceptCharges') }))) {
       return;
     }
     setBusy(true);
