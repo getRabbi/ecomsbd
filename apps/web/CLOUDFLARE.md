@@ -59,7 +59,8 @@ rules can only be checked against a preview without `routes`.
 No R2, KV, D1, Queues or Durable Objects. `/_next/static/*`, `/brand/*` and other
 files in `.open-next/assets` are served without running the Worker. Prerendered
 pages come from the read-only static-assets cache with cache interception, so
-they skip loading the Next.js server. The bundle is about 1.5 MiB gzipped, under
-the 3 MiB free-plan limit.
+they skip loading the Next.js server. The bundle is about 2.08 MiB gzipped
+(2126.6 KiB measured with `wrangler deploy --dry-run`, 2026-12-13), under the 3 MiB
+free-plan limit. The glass program stops and reports if it passes 2600 KiB.
 
 Rollback: `npx wrangler rollback` (the Vercel URL no longer serves anything).

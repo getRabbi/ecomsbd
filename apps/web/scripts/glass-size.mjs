@@ -67,7 +67,7 @@ for (const file of walk(APP).sort()) {
     if (rel === 'stylesheet') css.add(href);
     else if ((rel === 'preload' || rel === 'modulepreload') && ATTR(tag, 'as') !== 'style' && href.endsWith('.js')) js.add(href);
   }
-  const route = '/' + relative(APP, file).split(sep).join('/').replace(/\.html$/, '').replace(/^index$/, '');
+  const route = '/' + relative(APP, file).split(sep).join('/').replace(/\.html$/, '').replace(/\([^/)]+\)\//g, '').replace(/(^|\/)index$/, '');
   const sum = (set) => Math.round([...set].reduce((n, u) => n + gzipKiB(u), 0) * 100) / 100;
   pages[route] = { js: sum(js), css: sum(css) };
 }
