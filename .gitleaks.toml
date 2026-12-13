@@ -141,3 +141,13 @@ regexes = [
   '''ck_abcdef123456''',
   '''cs_abcdef123456''',
 ]
+
+[[allowlists]]
+description = """
+Liquid Glass kit lock file (apps/web/scripts/glass-kit.mjs). The value is the
+sha256 of the vendored upstream file controls/glass/tokens.ts (design tokens,
+not a credential); the rule fires only because the key contains "tokens".
+"""
+condition = "AND"
+paths = ['''apps/web/components/liquid-glass/KIT_LOCK\.json''']
+regexes = ['''4c8c69c1b0b1ddc8b1addcb9521607a0f537c5e89b0a51b2d97847216d98ae2e''']

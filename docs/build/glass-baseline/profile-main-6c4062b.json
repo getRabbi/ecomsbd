@@ -1,0 +1,50 @@
+{
+  "/": {
+    "lite": {
+      "fcp": 592,
+      "lcp": 4756,
+      "cls": 0,
+      "longTasks": 7,
+      "tbt": 1678
+    },
+    "full": {
+      "fcp": 732,
+      "lcp": 4596,
+      "cls": 0,
+      "longTasks": 7,
+      "tbt": 1675
+    }
+  },
+  "/sign-in": {
+    "lite": {
+      "fcp": 1352,
+      "lcp": 1352,
+      "cls": 0,
+      "longTasks": 6,
+      "tbt": 1191
+    },
+    "full": {
+      "fcp": 1296,
+      "lcp": 1296,
+      "cls": 0,
+      "longTasks": 7,
+      "tbt": 1193
+    }
+  },
+  "/terms": {
+    "lite": {
+      "fcp": 1724,
+      "lcp": 1724,
+      "cls": 0,
+      "longTasks": 5,
+      "tbt": 1037
+    },
+    "full": {
+      "fcp": 1636,
+      "lcp": 1636,
+      "cls": 0,
+      "longTasks": 5,
+      "tbt": 1175
+    }
+  }
+}

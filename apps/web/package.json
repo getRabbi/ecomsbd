@@ -14,23 +14,28 @@
     "site:dev": "wrangler dev --config wrangler.site.jsonc",
     "site:deploy": "wrangler deploy --config wrangler.site.jsonc",
     "lint": "eslint .",
+    "glass:verify": "node scripts/glass-kit.mjs verify",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --no-warnings --test tests/automation.test.mjs tests/access.test.mjs tests/whatsapp-signup.test.mjs tests/shell.test.mjs tests/ops.test.mjs tests/site.test.mjs tests/site-public.test.mjs tests/site-static.test.mjs tests/www-storefront.test.mjs tests/app-shells.test.mjs tests/signup.test.mjs tests/admin.test.mjs tests/seller-home.test.mjs tests/parity.test.mjs tests/revalidate.test.mjs tests/realtime.test.mjs tests/email-code.test.mjs tests/delivery.test.mjs tests/courier-history.test.mjs tests/confirm-link.test.mjs tests/manual-payment.test.mjs tests/referral.test.mjs tests/voice-intro.test.mjs tests/autopilot.test.mjs tests/extension.test.mjs tests/messaging-sms.test.mjs tests/bdcourier.test.mjs tests/bookable-reason.test.mjs tests/cod.test.mjs tests/courier-reconnect.test.mjs tests/terms.test.mjs tests/sms-settings.test.mjs tests/notification-labels.test.mjs tests/shop-switches.test.mjs tests/feedback.test.mjs tests/auto-call.test.mjs tests/workspace-kind.test.mjs tests/market.test.mjs tests/network.test.mjs tests/market-deals.test.mjs tests/market-money.test.mjs tests/discovery.test.mjs tests/market-trust.test.mjs tests/market-growth.test.mjs tests/market-sponsored.test.mjs tests/hire-profile.test.mjs tests/hire-explore.test.mjs tests/hire-work.test.mjs tests/hire-deliver.test.mjs tests/overlay.test.mjs tests/hire-growth.test.mjs tests/hire-intel.test.mjs tests/hire-review.test.mjs tests/hire-signals.test.mjs tests/personas.test.mjs"
+    "test": "node --experimental-strip-types --no-warnings --test tests/automation.test.mjs tests/access.test.mjs tests/whatsapp-signup.test.mjs tests/shell.test.mjs tests/ops.test.mjs tests/site.test.mjs tests/site-public.test.mjs tests/site-static.test.mjs tests/www-storefront.test.mjs tests/app-shells.test.mjs tests/signup.test.mjs tests/admin.test.mjs tests/seller-home.test.mjs tests/parity.test.mjs tests/revalidate.test.mjs tests/realtime.test.mjs tests/email-code.test.mjs tests/delivery.test.mjs tests/courier-history.test.mjs tests/confirm-link.test.mjs tests/manual-payment.test.mjs tests/referral.test.mjs tests/voice-intro.test.mjs tests/autopilot.test.mjs tests/extension.test.mjs tests/messaging-sms.test.mjs tests/bdcourier.test.mjs tests/bookable-reason.test.mjs tests/cod.test.mjs tests/courier-reconnect.test.mjs tests/terms.test.mjs tests/sms-settings.test.mjs tests/notification-labels.test.mjs tests/shop-switches.test.mjs tests/feedback.test.mjs tests/auto-call.test.mjs tests/workspace-kind.test.mjs tests/market.test.mjs tests/network.test.mjs tests/market-deals.test.mjs tests/market-money.test.mjs tests/discovery.test.mjs tests/market-trust.test.mjs tests/market-growth.test.mjs tests/market-sponsored.test.mjs tests/hire-profile.test.mjs tests/hire-explore.test.mjs tests/hire-work.test.mjs tests/hire-deliver.test.mjs tests/overlay.test.mjs tests/hire-growth.test.mjs tests/hire-intel.test.mjs tests/hire-review.test.mjs tests/hire-signals.test.mjs tests/personas.test.mjs tests/glass-kit.test.mjs tests/glass-boundary.test.mjs"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.18",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.116.0",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "next": "^16.4.6",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "eslint": "^9.17.0",
     "eslint-config-next": "^16.4.6",
+    "tailwindcss": "4.3.5",
     "typescript": "^5.7.0",
     "wrangler": "^4.166.0"
   }

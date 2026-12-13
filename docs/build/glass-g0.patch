@@ -1,0 +1,379 @@
+diff --git a/apps/web/app/globals.css b/apps/web/app/globals.css
+index 02a2863..a0eb764 100644
+--- a/apps/web/app/globals.css
++++ b/apps/web/app/globals.css
+@@ -1,3 +1,4 @@
++@layer app-base, theme, base, components, utilities;
+ /*
+  * Desktop-first. This is a workstation, not a stretched phone screen: the
+  * layout assumes a wide viewport with a persistent sidebar, dense tables and
+@@ -54,6 +55,8 @@
+   --shadow-lg: 0 18px 48px rgba(7, 17, 30, 0.18);
+ }
+ 
++/* Element defaults sit in a low layer so the glass kit's utilities (scoped to kit elements) can win; every class rule below stays unlayered and wins as before. */
++@layer app-base {
+ *,
+ *::before,
+ *::after {
+@@ -96,6 +99,7 @@ button:disabled {
+   outline: 2px solid var(--brand);
+   outline-offset: 2px;
+ }
++}
+ 
+ .icon {
+   flex-shrink: 0;
+@@ -436,6 +440,7 @@ button:disabled {
+   white-space: nowrap;
+ }
+ 
++@layer app-base {
+ kbd {
+   display: inline-block;
+   min-width: 20px;
+@@ -448,6 +453,7 @@ kbd {
+   font: 600 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+   text-align: center;
+ }
++}
+ 
+ .iconbtn {
+   position: relative;
+@@ -2468,3 +2474,23 @@ kbd {
+   border-radius: var(--radius-lg);
+   background: var(--surface-2);
+ }
++
++/* Glass, lite look: what every glass control shows before the kit loads and on devices that do not load it. Same box as the kit (40 px pill). */
++.glass-lite {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  height: 40px;
++  padding: 0 20px;
++  border-radius: 999px;
++  border: 1px solid rgba(255, 255, 255, 0.85);
++  background: rgba(255, 255, 255, 0.62);
++  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 6px 18px rgba(15, 23, 42, 0.1);
++  color: var(--ink);
++  font-weight: 600;
++  font-size: 14px;
++  white-space: nowrap;
++}
++/* Ink text on the brand orange: white on #ff4500 is 3.4:1, ink is 5.3:1 (the public site does the same). */
++.glass-lite--brand { background: var(--brand); color: var(--ink); border-color: rgba(255, 255, 255, 0.35); }
++.glass-lite--ink { background: var(--ink); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+diff --git a/apps/web/components/glass/Button.tsx b/apps/web/components/glass/Button.tsx
+new file mode 100644
+index 0000000..b8f55a9
+--- /dev/null
++++ b/apps/web/components/glass/Button.tsx
+@@ -0,0 +1,24 @@
++'use client';
++import type { ReactNode } from 'react';
++import { useKit } from './runtime';
++import { TONE, type Tone } from './tones';
++
++type Props = { children: ReactNode; tone?: Tone; onClick?: () => void; disabled?: boolean; type?: 'button' | 'submit' };
++
++/** One glass button. Lite: plain CSS with the same box (40 px, pill). Full: the kit's GlassButton. */
++export function Button({ children, tone, onClick, disabled, type = 'button' }: Props) {
++  const kit = useKit();
++  const label = typeof children === 'string' ? <span>{children}</span> : children;
++  if (!kit) {
++    return (
++      <button type={type} className={`glass-lite${tone ? ` glass-lite--${tone}` : ''}`} onClick={onClick} disabled={disabled}>
++        {label}
++      </button>
++    );
++  }
++  return (
++    <kit.GlassButton type={type} material={tone ? 'tinted' : 'clear'} className={tone ? TONE[tone] : undefined} onClick={onClick} disabled={disabled}>
++      {label}
++    </kit.GlassButton>
++  );
++}
+diff --git a/apps/web/components/glass/kit-entry.ts b/apps/web/components/glass/kit-entry.ts
+new file mode 100644
+index 0000000..cd6dc21
+--- /dev/null
++++ b/apps/web/components/glass/kit-entry.ts
+@@ -0,0 +1,3 @@
++// Everything from the kit that the app uses, behind one lazy import (with the kit's CSS).
++import './kit.css';
++export { GlassButton, GlassCard, GlassTabs, GlassActionButton } from '@/components/liquid-glass';
+diff --git a/apps/web/components/glass/kit.css b/apps/web/components/glass/kit.css
+new file mode 100644
+index 0000000..07acc0a
+--- /dev/null
++++ b/apps/web/components/glass/kit.css
+@@ -0,0 +1,39 @@
++/*
++ * Tailwind v4 for the Liquid Glass kit only.
++ * - No global preflight: the app's own CSS (globals.css, unlayered) keeps winning everywhere.
++ * - Tailwind scans only the kit and these wrappers, so no utility is generated from app class names.
++ * - A scoped reset (below) gives kit elements the preflight they were designed with.
++ * Loaded with the lazy glass chunk, never on first paint.
++ */
++@layer theme, base, components, utilities;
++@import 'tailwindcss/theme.css' layer(theme);
++@import 'tailwindcss/utilities.css' layer(utilities) source(none);
++@source '../liquid-glass';
++@source '.';
++
++@layer base {
++  :where([data-glass-root], [data-glass-host], [data-slot]),
++  :where([data-glass-root], [data-glass-host], [data-slot]) :where(*, ::before, ::after) {
++    box-sizing: border-box;
++    margin: 0;
++    padding: 0;
++    border: 0 solid;
++  }
++  :where([data-glass-root], [data-glass-host], [data-slot]):where(button, input, select, textarea),
++  :where([data-glass-root], [data-glass-host], [data-slot]) :where(button, input, select, textarea) {
++    font: inherit;
++    letter-spacing: inherit;
++    color: inherit;
++    background-color: transparent;
++    border-radius: 0;
++    appearance: none;
++    -webkit-tap-highlight-color: transparent;
++  }
++  :where([data-glass-root], [data-glass-host], [data-slot]) :where(img, svg, video, canvas) {
++    display: block;
++    vertical-align: middle;
++  }
++  :where([data-glass-root], [data-glass-host], [data-slot]) :where(ol, ul, menu) {
++    list-style: none;
++  }
++}
+diff --git a/apps/web/components/glass/runtime.ts b/apps/web/components/glass/runtime.ts
+new file mode 100644
+index 0000000..0e0fd3c
+--- /dev/null
++++ b/apps/web/components/glass/runtime.ts
+@@ -0,0 +1,54 @@
++'use client';
++import { useEffect, useSyncExternalStore } from 'react';
++
++export type GlassTier = 'full' | 'lite';
++type Kit = typeof import('./kit-entry');
++
++let kit: Kit | null = null;
++let pending: Promise<Kit> | null = null;
++let started = false;
++const listeners = new Set<() => void>();
++
++function capable(): boolean {
++  if (typeof window === 'undefined') return false;
++  try {
++    if (localStorage.getItem('glass:lite') === '1') return false;
++  } catch {}
++  if (matchMedia('(prefers-reduced-transparency: reduce)').matches) return false;
++  const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
++  if (nav.connection?.saveData) return false;
++  if ((nav.deviceMemory ?? 8) < 6 || (nav.hardwareConcurrency ?? 8) < 6) return false;
++  return !!document.createElement('canvas').getContext('webgl2');
++}
++
++function load() {
++  if (!pending) {
++    pending = import('./kit-entry').then((m) => {
++      kit = m;
++      listeners.forEach((l) => l());
++      return m;
++    });
++  }
++  return pending;
++}
++
++/** Decide once per page load, after first paint: capable devices fetch the kit when the browser is idle. */
++function start() {
++  if (started || kit) return;
++  started = true;
++  if (!capable()) return;
++  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
++  if (idle) idle(() => void load(), { timeout: 3000 });
++  else setTimeout(() => void load(), 1500);
++}
++
++/** The kit once it has loaded (after first paint, when the browser is idle), or null: render the lite look. */
++export function useKit(): Kit | null {
++  const current = useSyncExternalStore(
++    (l) => (listeners.add(l), () => listeners.delete(l)),
++    () => kit,
++    () => null,
++  );
++  useEffect(start, []);
++  return current;
++}
+diff --git a/apps/web/components/glass/tones.ts b/apps/web/components/glass/tones.ts
+new file mode 100644
+index 0000000..2f1c897
+--- /dev/null
++++ b/apps/web/components/glass/tones.ts
+@@ -0,0 +1,8 @@
++// Tint classes live here so Tailwind (which scans only components/glass and the kit) generates them.
++export const TONE = {
++  brand: 'bg-[var(--brand)] text-[var(--ink)]',
++  ink: 'bg-[var(--ink)] text-white',
++  good: 'bg-[var(--good)] text-white',
++  bad: 'bg-[var(--bad)] text-white',
++} as const;
++export type Tone = keyof typeof TONE;
+diff --git a/apps/web/eslint.config.mjs b/apps/web/eslint.config.mjs
+index 8f39827..32a9c74 100644
+--- a/apps/web/eslint.config.mjs
++++ b/apps/web/eslint.config.mjs
+@@ -13,7 +13,7 @@ import nextConfig from 'eslint-config-next';
+ const config = [
+   ...nextConfig,
+   // Generated Cloudflare build output (`npm run cf:build`, `npm run site:build`).
+-  { ignores: ['.open-next/**', '.wrangler/**', '.next-site/**'] },
++  { ignores: ['.open-next/**', '.wrangler/**', '.next-site/**', 'components/liquid-glass/**'] },
+   {
+     files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}'],
+     rules: {
+diff --git a/apps/web/package.json b/apps/web/package.json
+index 8457bc1..259d158 100644
+--- a/apps/web/package.json
++++ b/apps/web/package.json
+@@ -14,23 +14,28 @@
+     "site:dev": "wrangler dev --config wrangler.site.jsonc",
+     "site:deploy": "wrangler deploy --config wrangler.site.jsonc",
+     "lint": "eslint .",
++    "glass:verify": "node scripts/glass-kit.mjs verify",
+     "typecheck": "tsc --noEmit",
+-    "test": "node --experimental-strip-types --no-warnings --test tests/automation.test.mjs tests/access.test.mjs tests/whatsapp-signup.test.mjs tests/shell.test.mjs tests/ops.test.mjs tests/site.test.mjs tests/site-public.test.mjs tests/site-static.test.mjs tests/www-storefront.test.mjs tests/app-shells.test.mjs tests/signup.test.mjs tests/admin.test.mjs tests/seller-home.test.mjs tests/parity.test.mjs tests/revalidate.test.mjs tests/realtime.test.mjs tests/email-code.test.mjs tests/delivery.test.mjs tests/courier-history.test.mjs tests/confirm-link.test.mjs tests/manual-payment.test.mjs tests/referral.test.mjs tests/voice-intro.test.mjs tests/autopilot.test.mjs tests/extension.test.mjs tests/messaging-sms.test.mjs tests/bdcourier.test.mjs tests/bookable-reason.test.mjs tests/cod.test.mjs tests/courier-reconnect.test.mjs tests/terms.test.mjs tests/sms-settings.test.mjs tests/notification-labels.test.mjs tests/shop-switches.test.mjs tests/feedback.test.mjs tests/auto-call.test.mjs tests/workspace-kind.test.mjs tests/market.test.mjs tests/network.test.mjs tests/market-deals.test.mjs tests/market-money.test.mjs tests/discovery.test.mjs tests/market-trust.test.mjs tests/market-growth.test.mjs tests/market-sponsored.test.mjs tests/hire-profile.test.mjs tests/hire-explore.test.mjs tests/hire-work.test.mjs tests/hire-deliver.test.mjs tests/overlay.test.mjs tests/hire-growth.test.mjs tests/hire-intel.test.mjs tests/hire-review.test.mjs tests/hire-signals.test.mjs tests/personas.test.mjs"
++    "test": "node --experimental-strip-types --no-warnings --test tests/automation.test.mjs tests/access.test.mjs tests/whatsapp-signup.test.mjs tests/shell.test.mjs tests/ops.test.mjs tests/site.test.mjs tests/site-public.test.mjs tests/site-static.test.mjs tests/www-storefront.test.mjs tests/app-shells.test.mjs tests/signup.test.mjs tests/admin.test.mjs tests/seller-home.test.mjs tests/parity.test.mjs tests/revalidate.test.mjs tests/realtime.test.mjs tests/email-code.test.mjs tests/delivery.test.mjs tests/courier-history.test.mjs tests/confirm-link.test.mjs tests/manual-payment.test.mjs tests/referral.test.mjs tests/voice-intro.test.mjs tests/autopilot.test.mjs tests/extension.test.mjs tests/messaging-sms.test.mjs tests/bdcourier.test.mjs tests/bookable-reason.test.mjs tests/cod.test.mjs tests/courier-reconnect.test.mjs tests/terms.test.mjs tests/sms-settings.test.mjs tests/notification-labels.test.mjs tests/shop-switches.test.mjs tests/feedback.test.mjs tests/auto-call.test.mjs tests/workspace-kind.test.mjs tests/market.test.mjs tests/network.test.mjs tests/market-deals.test.mjs tests/market-money.test.mjs tests/discovery.test.mjs tests/market-trust.test.mjs tests/market-growth.test.mjs tests/market-sponsored.test.mjs tests/hire-profile.test.mjs tests/hire-explore.test.mjs tests/hire-work.test.mjs tests/hire-deliver.test.mjs tests/overlay.test.mjs tests/hire-growth.test.mjs tests/hire-intel.test.mjs tests/hire-review.test.mjs tests/hire-signals.test.mjs tests/personas.test.mjs tests/glass-kit.test.mjs"
+   },
+   "dependencies": {
+     "@opennextjs/cloudflare": "^1.20.18",
+     "@supabase/ssr": "^0.8.0",
+     "@supabase/supabase-js": "^2.116.0",
++    "@ui-sdk/core": "0.1.0-beta.13",
++    "@ui-sdk/react": "0.1.0-beta.13",
+     "next": "^16.4.6",
+     "react": "^19.2.0",
+     "react-dom": "^19.2.0"
+   },
+   "devDependencies": {
++    "@tailwindcss/postcss": "4.3.5",
+     "@types/node": "^22.10.0",
+     "@types/react": "^19.2.0",
+     "@types/react-dom": "^19.2.0",
+     "eslint": "^9.17.0",
+     "eslint-config-next": "^16.4.6",
++    "tailwindcss": "4.3.5",
+     "typescript": "^5.7.0",
+     "wrangler": "^4.166.0"
+   }
+diff --git a/apps/web/postcss.config.mjs b/apps/web/postcss.config.mjs
+new file mode 100644
+index 0000000..a47b44f
+--- /dev/null
++++ b/apps/web/postcss.config.mjs
+@@ -0,0 +1,2 @@
++const config = { plugins: { '@tailwindcss/postcss': {} } };
++export default config;
+diff --git a/apps/web/scripts/glass-kit.mjs b/apps/web/scripts/glass-kit.mjs
+new file mode 100644
+index 0000000..6bdf910
+--- /dev/null
++++ b/apps/web/scripts/glass-kit.mjs
+@@ -0,0 +1,80 @@
++#!/usr/bin/env node
++/**
++ * Liquid Glass UI (github.com/bilalgursen/liquid-glass, MIT) is vendored, not edited.
++ *
++ *   node scripts/glass-kit.mjs sync <upstream-repo-dir> <commit>
++ *     Copies src/components/liquid-glass/ from a checkout of the kit at <commit> into
++ *     components/liquid-glass/, prepends one line, `// @ts-nocheck`, to every .ts/.tsx file
++ *     (our tsconfig has noUncheckedIndexedAccess; the kit does not, and its files must stay
++ *     byte-for-byte), copies LICENSE, and writes KIT_LOCK.json (commit + sha256 of each
++ *     upstream file).
++ *   node scripts/glass-kit.mjs verify
++ *     Fails if any vendored file differs from its upstream bytes (after that one line),
++ *     or if a file was added or removed. Run by tests/glass-kit.test.mjs.
++ */
++import { createHash } from 'node:crypto';
++import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
++import { join, relative } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const ROOT = fileURLToPath(new URL('..', import.meta.url));
++const KIT = join(ROOT, 'components', 'liquid-glass');
++const LOCK = join(KIT, 'KIT_LOCK.json');
++const HEADER = '// @ts-nocheck\n';
++const sha = (buf) => createHash('sha256').update(buf).digest('hex');
++const isCode = (p) => p.endsWith('.ts') || p.endsWith('.tsx');
++
++function walk(dir) {
++  return readdirSync(dir).flatMap((name) => {
++    const p = join(dir, name);
++    return statSync(p).isDirectory() ? walk(p) : [p];
++  });
++}
++
++function sync(upstream, commit) {
++  if (!upstream || !commit) throw new Error('usage: sync <upstream-repo-dir> <commit>');
++  const src = join(upstream, 'src', 'components', 'liquid-glass');
++  if (!existsSync(src)) throw new Error(`not a liquid-glass checkout: ${src} missing`);
++  rmSync(KIT, { recursive: true, force: true });
++  mkdirSync(KIT, { recursive: true });
++  const files = {};
++  for (const file of walk(src).sort()) {
++    const rel = relative(src, file).split('\\').join('/');
++    const bytes = readFileSync(file);
++    files[rel] = sha(bytes);
++    const out = join(KIT, rel);
++    mkdirSync(join(out, '..'), { recursive: true });
++    writeFileSync(out, isCode(rel) ? Buffer.concat([Buffer.from(HEADER), bytes]) : bytes);
++  }
++  cpSync(join(upstream, 'LICENSE'), join(KIT, 'LICENSE'));
++  writeFileSync(LOCK, JSON.stringify({ source: 'https://github.com/bilalgursen/liquid-glass', commit, files }, null, 2) + '\n');
++  console.log(`synced ${Object.keys(files).length} files at ${commit}`);
++}
++
++function verify() {
++  const lock = JSON.parse(readFileSync(LOCK, 'utf8'));
++  const problems = [];
++  const present = walk(KIT)
++    .map((f) => relative(KIT, f).split('\\').join('/'))
++    .filter((rel) => rel !== 'KIT_LOCK.json' && rel !== 'LICENSE');
++  for (const rel of present) {
++    if (!(rel in lock.files)) { problems.push(`added: ${rel}`); continue; }
++    let bytes = readFileSync(join(KIT, rel));
++    if (isCode(rel)) {
++      if (!bytes.subarray(0, HEADER.length).equals(Buffer.from(HEADER))) { problems.push(`header missing: ${rel}`); continue; }
++      bytes = bytes.subarray(HEADER.length);
++    }
++    if (sha(bytes) !== lock.files[rel]) problems.push(`edited: ${rel}`);
++  }
++  for (const rel of Object.keys(lock.files)) if (!present.includes(rel)) problems.push(`removed: ${rel}`);
++  if (problems.length) {
++    console.error(problems.join('\n'));
++    process.exit(1);
++  }
++  console.log(`liquid-glass ${lock.commit}: ${present.length} files match upstream`);
++}
++
++const [cmd, ...args] = process.argv.slice(2);
++if (cmd === 'sync') sync(...args);
++else if (cmd === 'verify') verify();
++else { console.error('usage: glass-kit.mjs sync <dir> <commit> | verify'); process.exit(2); }
+diff --git a/apps/web/tests/glass-kit.test.mjs b/apps/web/tests/glass-kit.test.mjs
+new file mode 100644
+index 0000000..bf5c987
+--- /dev/null
++++ b/apps/web/tests/glass-kit.test.mjs
+@@ -0,0 +1,8 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { spawnSync } from 'node:child_process';
++
++test('the vendored Liquid Glass kit is byte-for-byte upstream', () => {
++  const run = spawnSync(process.execPath, ['scripts/glass-kit.mjs', 'verify'], { encoding: 'utf8' });
++  assert.equal(run.status, 0, run.stderr);
++});

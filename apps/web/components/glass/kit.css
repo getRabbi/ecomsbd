@@ -1,0 +1,39 @@
+/*
+ * Tailwind v4 for the Liquid Glass kit only.
+ * - No global preflight: the app's own CSS (globals.css, unlayered) keeps winning everywhere.
+ * - Tailwind scans only the kit and these wrappers, so no utility is generated from app class names.
+ * - A scoped reset (below) gives kit elements the preflight they were designed with.
+ * Loaded with the lazy glass chunk, never on first paint.
+ */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source '../liquid-glass';
+@source '.';
+
+@layer base {
+  :where([data-glass-root], [data-glass-host], [data-slot]),
+  :where([data-glass-root], [data-glass-host], [data-slot]) :where(*, ::before, ::after) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  :where([data-glass-root], [data-glass-host], [data-slot]):where(button, input, select, textarea),
+  :where([data-glass-root], [data-glass-host], [data-slot]) :where(button, input, select, textarea) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+    appearance: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where([data-glass-root], [data-glass-host], [data-slot]) :where(img, svg, video, canvas) {
+    display: block;
+    vertical-align: middle;
+  }
+  :where([data-glass-root], [data-glass-host], [data-slot]) :where(ol, ul, menu) {
+    list-style: none;
+  }
+}

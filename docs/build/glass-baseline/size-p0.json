@@ -1,0 +1,430 @@
+{
+  "/_global-error": {
+    "js": 170.15,
+    "css": 0
+  },
+  "/_not-found": {
+    "js": 170.15,
+    "css": 6.7
+  },
+  "/account-deletion": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/account-deletion/bn": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/admin/access-requests": {
+    "js": 173.63,
+    "css": 6.7
+  },
+  "/admin/early-access": {
+    "js": 173.27,
+    "css": 6.7
+  },
+  "/automation": {
+    "js": 424.24,
+    "css": 6.7
+  },
+  "/automation/_shell": {
+    "js": 422.86,
+    "css": 6.7
+  },
+  "/automation/new": {
+    "js": 422.61,
+    "css": 6.7
+  },
+  "/campaigns": {
+    "js": 419.17,
+    "css": 6.7
+  },
+  "/campaigns/_shell": {
+    "js": 420.17,
+    "css": 6.7
+  },
+  "/campaigns/new": {
+    "js": 418.46,
+    "css": 6.7
+  },
+  "/couriers": {
+    "js": 420.8,
+    "css": 6.7
+  },
+  "/creators": {
+    "js": 419.12,
+    "css": 6.7
+  },
+  "/creators/applications": {
+    "js": 419.75,
+    "css": 6.7
+  },
+  "/creators/campaigns": {
+    "js": 421.75,
+    "css": 6.7
+  },
+  "/creators/campaigns/_shell": {
+    "js": 428.64,
+    "css": 6.7
+  },
+  "/creators/campaigns/new": {
+    "js": 426.44,
+    "css": 6.7
+  },
+  "/creators/contracts": {
+    "js": 420.19,
+    "css": 6.7
+  },
+  "/creators/deals": {
+    "js": 419,
+    "css": 6.7
+  },
+  "/creators/deals/new": {
+    "js": 420.42,
+    "css": 6.7
+  },
+  "/creators/discover": {
+    "js": 419.49,
+    "css": 6.7
+  },
+  "/creators/disputes": {
+    "js": 422.41,
+    "css": 6.7
+  },
+  "/creators/explore": {
+    "js": 426.89,
+    "css": 6.7
+  },
+  "/creators/hire": {
+    "js": 422.5,
+    "css": 6.7
+  },
+  "/creators/hires": {
+    "js": 421.83,
+    "css": 6.7
+  },
+  "/creators/hires/_shell": {
+    "js": 430.36,
+    "css": 6.7
+  },
+  "/creators/inbox": {
+    "js": 421.17,
+    "css": 6.7
+  },
+  "/creators/money": {
+    "js": 422.42,
+    "css": 6.7
+  },
+  "/creators/overlays": {
+    "js": 420.06,
+    "css": 6.7
+  },
+  "/creators/profile": {
+    "js": 425.96,
+    "css": 6.7
+  },
+  "/creators/reviews": {
+    "js": 421.1,
+    "css": 6.7
+  },
+  "/creators/settings": {
+    "js": 418.99,
+    "css": 6.7
+  },
+  "/customers": {
+    "js": 421.12,
+    "css": 6.7
+  },
+  "/customers/_shell": {
+    "js": 423.94,
+    "css": 6.7
+  },
+  "/dashboard": {
+    "js": 421.21,
+    "css": 6.7
+  },
+  "/developers": {
+    "js": 419.91,
+    "css": 6.7
+  },
+  "/ecomsbd-support": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/ecomsbd/whatsapp-connect": {
+    "js": 172.62,
+    "css": 6.7
+  },
+  "/expenses": {
+    "js": 419.84,
+    "css": 6.7
+  },
+  "/feedback": {
+    "js": 417.63,
+    "css": 6.7
+  },
+  "/forecasting": {
+    "js": 417.79,
+    "css": 6.7
+  },
+  "/forecasting/accuracy": {
+    "js": 416.76,
+    "css": 6.7
+  },
+  "/forecasting/cash": {
+    "js": 416.77,
+    "css": 6.7
+  },
+  "/forecasting/item": {
+    "js": 417.91,
+    "css": 6.7
+  },
+  "/home": {
+    "js": 440.13,
+    "css": 6.7
+  },
+  "/imports": {
+    "js": 422.3,
+    "css": 6.7
+  },
+  "/inbox": {
+    "js": 423.51,
+    "css": 6.7
+  },
+  "/": {
+    "js": 389.21,
+    "css": 6.7
+  },
+  "/insights": {
+    "js": 419.9,
+    "css": 6.7
+  },
+  "/integrations": {
+    "js": 427.39,
+    "css": 6.7
+  },
+  "/integrations/_shell": {
+    "js": 430.79,
+    "css": 6.7
+  },
+  "/messaging": {
+    "js": 424.16,
+    "css": 6.7
+  },
+  "/money": {
+    "js": 424.79,
+    "css": 6.7
+  },
+  "/money/payouts": {
+    "js": 423.3,
+    "css": 6.7
+  },
+  "/money/receivables": {
+    "js": 423.39,
+    "css": 6.7
+  },
+  "/network": {
+    "js": 420.4,
+    "css": 6.7
+  },
+  "/notifications": {
+    "js": 417.57,
+    "css": 6.7
+  },
+  "/order-sources": {
+    "js": 416.67,
+    "css": 6.7
+  },
+  "/orders": {
+    "js": 432.93,
+    "css": 6.7
+  },
+  "/plans": {
+    "js": 418.46,
+    "css": 6.7
+  },
+  "/pricing": {
+    "js": 418.46,
+    "css": 6.7
+  },
+  "/privacy-policy": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/privacy-policy/bn": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/procurement": {
+    "js": 417.34,
+    "css": 6.7
+  },
+  "/procurement/_shell": {
+    "js": 420.14,
+    "css": 6.7
+  },
+  "/procurement/new": {
+    "js": 418.32,
+    "css": 6.7
+  },
+  "/procurement/payables": {
+    "js": 416.91,
+    "css": 6.7
+  },
+  "/procurement/stock": {
+    "js": 418.36,
+    "css": 6.7
+  },
+  "/procurement/suppliers": {
+    "js": 418.17,
+    "css": 6.7
+  },
+  "/products": {
+    "js": 422.54,
+    "css": 6.7
+  },
+  "/quick-order": {
+    "js": 422.32,
+    "css": 6.7
+  },
+  "/reconciliation": {
+    "js": 420.37,
+    "css": 6.7
+  },
+  "/reset-password": {
+    "js": 401.62,
+    "css": 6.7
+  },
+  "/returns": {
+    "js": 419.83,
+    "css": 6.7
+  },
+  "/settings": {
+    "js": 419.58,
+    "css": 6.7
+  },
+  "/settings/autopilot": {
+    "js": 417.37,
+    "css": 6.7
+  },
+  "/settings/delivery": {
+    "js": 418.3,
+    "css": 6.7
+  },
+  "/settings/extension": {
+    "js": 417,
+    "css": 6.7
+  },
+  "/settings/features": {
+    "js": 416.8,
+    "css": 6.7
+  },
+  "/settings/risk-provider": {
+    "js": 417.62,
+    "css": 6.7
+  },
+  "/settings/sms": {
+    "js": 417.17,
+    "css": 6.7
+  },
+  "/settings/voice": {
+    "js": 417.09,
+    "css": 6.7
+  },
+  "/sign-in": {
+    "js": 407.28,
+    "css": 6.7
+  },
+  "/studio": {
+    "js": 422.1,
+    "css": 6.7
+  },
+  "/studio/brands": {
+    "js": 418.85,
+    "css": 6.7
+  },
+  "/studio/channels": {
+    "js": 420.56,
+    "css": 6.7
+  },
+  "/studio/deals": {
+    "js": 418.24,
+    "css": 6.7
+  },
+  "/studio/deals/_shell": {
+    "js": 421.5,
+    "css": 6.7
+  },
+  "/studio/disputes": {
+    "js": 420.16,
+    "css": 6.7
+  },
+  "/studio/earnings": {
+    "js": 421.81,
+    "css": 6.7
+  },
+  "/studio/hires": {
+    "js": 419.59,
+    "css": 6.7
+  },
+  "/studio/hires/_shell": {
+    "js": 428.1,
+    "css": 6.7
+  },
+  "/studio/inbox": {
+    "js": 418.92,
+    "css": 6.7
+  },
+  "/studio/level": {
+    "js": 423.94,
+    "css": 6.7
+  },
+  "/studio/open-shop": {
+    "js": 416.15,
+    "css": 6.7
+  },
+  "/studio/opportunities": {
+    "js": 420.38,
+    "css": 6.7
+  },
+  "/studio/opportunities/_shell": {
+    "js": 425.74,
+    "css": 6.7
+  },
+  "/studio/overlays": {
+    "js": 417.81,
+    "css": 6.7
+  },
+  "/studio/profile": {
+    "js": 419.37,
+    "css": 6.7
+  },
+  "/studio/rate-card": {
+    "js": 421.45,
+    "css": 6.7
+  },
+  "/studio/work": {
+    "js": 416.25,
+    "css": 6.7
+  },
+  "/subscription": {
+    "js": 418.46,
+    "css": 6.7
+  },
+  "/team": {
+    "js": 419.55,
+    "css": 6.7
+  },
+  "/terms": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/terms/bn": {
+    "js": 173.37,
+    "css": 8.29
+  },
+  "/upgrade": {
+    "js": 418.46,
+    "css": 6.7
+  }
+}
