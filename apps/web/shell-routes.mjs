@@ -7,9 +7,8 @@
  * instead of rendering on the server. The page reads its id from the address
  * bar (`lib/use-shell-param.ts`); its data was already fetched in the browser.
  *
- * The two placeholder catch-alls (`/creators/[...section]`,
- * `/studio/[...section]`) stay server-rendered: a catch-all rewrite would
- * overlap the detail rewrites under the same prefix.
+ * There are no catch-all pages (R2 F1): an unknown path is a 404, an old one
+ * a redirect in `next.config.ts`.
  */
 
 /** The value every shell segment is prerendered with. */

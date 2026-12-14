@@ -346,7 +346,7 @@ function RunDrawer({
           <Row label={t('auto.col.trigger')} value={data.trigger ? labels.trigger(data.trigger) : '—'} />
           <Row label={t('auto.col.status')} value={<Chip label={labels.status(data.status)} tone={statusTone(data.status)} />} />
           <Row label={t('auto.run.version')} value={String(data.version)} />
-          {data.order_id ? <Row label={t('auto.run.order')} value={<Link href={`/orders/${data.order_id}`}>{data.order_id.slice(0, 8)}</Link>} /> : null}
+          {data.order_id ? <Row label={t('auto.run.order')} value={<Link href={`/orders?order=${encodeURIComponent(data.order_id)}`}>{data.order_id.slice(0, 8)}</Link>} /> : null}
           {data.depth ? <Row label={t('auto.run.depth')} value={String(data.depth)} /> : null}
           {data.last_error ? <Row label={t('auto.col.reason')} value={labels.reason(data.last_error)} /> : null}
           {data.status === 'FAILED' ? <Row label={t('auto.col.status')} value={data.retryable ? t('auto.run.retryable') : t('auto.run.notRetryable')} /> : null}

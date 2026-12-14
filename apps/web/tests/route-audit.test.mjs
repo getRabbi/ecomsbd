@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+
+import { audit } from '../scripts/route-audit.mjs';
+import { workspaceRoutes } from '../workspace-routes.mjs';
+
+// R2 F1 (docs/build/FIXES_R2_PROMPT.md, R5): the static route audit stays clean.
+const result = await audit();
+
+test('every internal link resolves to a page or a redirect', () => {
+  assert.deepEqual(result.unknown, []);
+});
+
+test('there are no catch-all pages, so no link lands in one', () => {
+  const catchAlls = result.routes.filter((r) => r.segments.some((s) => s.startsWith('[...') || s.startsWith('[[...')));
+  assert.deepEqual(catchAlls.map((r) => r.file), []);
+  assert.deepEqual(result.catchAll, []);
+});
+
+test('links stay inside their app (R5 exceptions are listed in the script)', () => {
+  assert.deepEqual(result.leaves, []);
+});
+
+test('old Creators paths redirect to the Creators tabs (D9)', () => {
+  const to = (source) => result.redirects.find((r) => r.source === source)?.destination;
+  assert.equal(to('/creators'), '/creators/explore');
+  assert.equal(to('/creators/discover'), '/creators/explore?tab=recommended');
+  assert.ok(result.routes.some((r) => r.url === '/creators/explore'));
+  // Requests and Creators tabs of Deals stay pages (DealTabs).
+  assert.ok(result.routes.some((r) => r.url === '/creators/applications'));
+  assert.ok(result.routes.some((r) => r.url === '/creators/contracts'));
+});
+
+test('the apex path set is unchanged (37 paths)', () => {
+  const routes = workspaceRoutes().sort();
+  assert.equal(routes.length, 37);
+  assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex').slice(0, 12), 'b823fa2c08f4');
+});

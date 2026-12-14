@@ -3,7 +3,7 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** P0–P8 released 2026-12-13 19:07 UTC (main cfe188f, a70001, API build observant-month-8249, web 7d969e74). Round 2 (`docs/build/FIXES_R2_PROMPT.md`, after the operator's production walk 2026-12-14): F1 next, waiting for the operator to confirm pausing Northflank auto deploy on the API and the worker.
+**Now:** P0–P8 released 2026-12-13 19:07 UTC (main cfe188f, a70001, API build observant-month-8249, web 7d969e74). Round 2 (`docs/build/FIXES_R2_PROMPT.md`, after the operator's production walk 2026-12-14): Northflank auto deploy PAUSED on the API and the worker (2026-12-14 07:35 UTC). F1 built (PR open, not merged): static audit clean, crawl script ready; the crawl for both roles waits on the operator's two sign-ins (Operator actions). Next: crawl → merge F1 → F2.
 
 ## Round 2 (fixes after the production walk)
 
@@ -11,12 +11,19 @@ Program: `docs/build/FIXES_R2_PROMPT.md`. Decisions R1–R5 there; D1–D16 and 
 
 | Phase | What | Branch / PR | Status |
 | --- | --- | --- | --- |
-| F1 | Route map and link audit (R5): `scripts/route-audit.mjs`, `ROUTES.md`, crawl both roles, delete catch-alls, redirects, `notFound()` | `r2/f1-routes` | not started |
+| F1 | Route map and link audit (R5): `scripts/route-audit.mjs`, `ROUTES.md`, crawl both roles, delete catch-alls, redirects, `notFound()` | `r2/f1-routes` | built; audit clean, apex same; crawl waits on operator sign-ins; not merged |
 | F2 | Roles, switching, verification (R1–R3) | `r2/f2-roles` | not started |
 | F3 | Search and notifications per app (R4) | `r2/f3-palette-bell` | not started |
 | F4 | Network pages that do not work yet (D6–D10, SPEC.md) | `r2/f4-network-pages` | not started |
 | F5 | Rich Settings (both apps) | `r2/f5-settings` | not started |
 | F6 | Finish (full suites once) and release; resume auto deploy | `r2/f6-finish` | not started |
+
+Northflank (paused for Round 2, operator OK 2026-12-14): `ecomsbd-api` disabledCI on and deployment pinned to cfe188f (buildSHA `cfe188f5bec5…`; pinning = CD off; one pod roll, ready 200 throughout); `ecomsbd-worker` is a deployment service (no CI) pinned to cfe188f. Resume in F6: `C:\Users\userw\ecomsbd-retry-ops\rel.py resume` + deploy `{"internal":{"id":"ecomsbd-api","branch":"main","buildSHA":"latest"}}`.
+
+Round 2 gaps (not in this round's scope; operator decides):
+- Courier accounts live only in the Workstation: Home's setup step "Connect a courier" and the booking panel in Orders from creators link to `/couriers` (listed R5 exits in `scripts/route-audit.mjs`).
+- `/creators/reviews` (seller Reviews & badges) is linked from nowhere; F4's Shop profile is its natural home.
+- `/pricing`, `/subscription`, `/upgrade` are kept as aliases of `/plans` (outside links may use them); `/quick-order` is the browser extension's target.
 
 ## Phases
 
@@ -63,6 +70,8 @@ Program: `docs/build/FIXES_R2_PROMPT.md`. Decisions R1–R5 there; D1–D16 and 
 - P6: D12/D14 (kit only through kit-entry, lazy; lite look first). Toaster + Confirm (the 9 `window.confirm()`), Tabs, Switch, ActionButton (Invite on Home), SlideToConfirm (statement paid), "Kom effect" in both Settings pages. The kit's own dialog is not used: Confirm is a native `<dialog>` with the L1 glass look (focus trap and Escape for free, no kit code on first load).
 - P7: D1–D5 on the phone (network tabs, Workstation area, no modes, splash until the profile is known), D13 (phone Homes), G3 (GlassSurface v2, 4 GB tier, Kom effect). One adjustment: in the Workstation the top bar keeps the section title and puts an icon-only "← Network" before it (a labelled pill plus three actions overflows 320 dp); that pill has no live blur so Orders stays at 4 BackdropFilters.
 
+- F1: R5 (links stay in their app; no catch-alls; old paths redirect; real 404), D9 (Creators = Search · Recommended for your deals · Shortlists; `/creators/discover` merged as a tab), D10 (Requests/Creators tabs kept as pages), D2 (Workstation Settings no longer links the Network's deal settings), D7 (the Recommended tab calls deals APIs only while deals are OPEN). Nothing needs a different decision.
+
 ## Baselines (measured in P0)
 
 Measured 2026-12-13 on a scratch worktree (clean `npm ci`, placeholder `NEXT_PUBLIC_*`, no `.env.local`), main `6c4062b` vs P0.
@@ -108,9 +117,11 @@ Open items (not blocking, D14): first-load JS is ~2.6 KiB over the +8 network bu
 - [ ] R2 CORS for creator photos if they come from R2 (rule for https://app.ecomsbd.com) so clear glass can show them; without it the photo is just left out of the glass.
 - [ ] Decide whether "Kom effect" starts ON for the pilot (today it starts off; phones under 4 GB are reduced anyway).
 - [ ] Signed-in screenshots (see the first item) are still owed.
+- [ ] R2 F1 crawl: put the production PUBLIC values in `apps/web/.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_BASE_URL`), start the app, then from `apps/web` run `node scripts/glass-login.mjs --out qa-output/.auth-seller.json` (TEST seller) and `--out qa-output/.auth-creator.json` (TEST creator). Then `node --experimental-strip-types scripts/route-crawl.mjs --role seller --auth qa-output/.auth-seller.json` and the same with `--role creator`.
 
 ## Session log
 
 - 2026-12-13 S1: program files moved into `docs/build/` + `docs/design/network-first/` (first commit of the P0 branch, not a separate commit on main); ledger created. P0: patch v2 applied (clean) + lock; kit synced 03e26e0 (39 files, verify OK); glass-size/check/login scripts + boundary test; baselines above. Fix on top of the patch: `button:disabled` unlayered again (the patch's `@layer app-base` let `.choice`/`.tabbar__tab`… cursor:pointer win on disabled buttons). Secret scan: KIT_LOCK.json sha256 of `tokens.ts` was flagged as generic-api-key, so it got a narrow allowlist entry (path AND value). Gate: typecheck 0, targeted tests 25/25, next build + site:build OK, Worker +0.07 KiB, JS +0 (`/feedback` +0.08 = package.json), CSS +0.15, 32/32 public screenshots pixel-identical, `_redirects`/`_headers` identical. Open: signed-in shots (operator), merge.
 - 2026-12-13 S1 (cont.): operator: "finish everything, test once, then deploy" → all phases now, one test pass, one release. P1 (`nf/p1-shells`): route groups (seller/studio/shared/workstation), AppLayout/SharedLayout, nav per app, ← Network / Your apps, landing D1, modes removed (D3), App settings pages; apex path set unchanged (37, b823fa2c08f4); targeted tests pass. P2 (`nf/p2-honest-states`): API `app/network/features.py` + `/me.network_features`, `workstation_used` (6 pytest pass); web `lib/features.ts`, NetworkGate/GatedAction/FeatureGate, EarlyAccess (SellerCampaigns.dc.html), message_bn, Explore empty states, Workstation label/strip; 51 targeted web tests pass.
 - 2026-12-13 S1 (cont.): P3 L1 CSS glass; P4 seller screens + `GET /market/seller/overview` (2 pytest); P5 shop profile (a70001 round trip on postgres:16) + Studio Home; P6 kit wrappers, Confirm/Toaster (9 confirms), Kom effect; P7 phone (network tabs, Workstation area, Homes, Glass v2, 4 GB tier, Kom effect; 37 shell tests, glass v2 tests, budget ≤ 4). P8 once: see "P8 gate". CI on the stacked PRs (#122–#128) found two format checks (ruff on the P4 test, dart format on the P7 harness) and the naming test: fixed on the branch that introduced each and merged forward (merge commits, no rebase). Trap: Windows `write_text` turned six LF files CRLF in P3–P5 (normalised in P6); Git Bash rewrites `HOME_EN_PATH=/` into a Windows path for node (`MSYS_NO_PATHCONV=1 MSYS2_ENV_CONV_EXCL='*'`).
+- 2026-12-14 R2 S1: FIXES_R2_PROMPT.md placed in `docs/build/`; Round 2 table. Operator OK → Northflank paused (API CI off + pinned cfe188f; worker pinned). F1 (`r2/f1-routes`): `scripts/route-audit.mjs` (links from nav.ts, QUICK_ACTIONS, href, router.push/replace, notification route maps; resolved against `app/` + next.config redirects; app of a file from the import graph) found 3 unknown paths, 7 app exits, 10 orphan pages. Fixed: automation run → `/orders/{id}` (no such page) now `/orders?order=`; Workstation Settings' link into the Network removed; both `[...section]` catch-alls, the `/creators` client redirect page and StudioPlaceholder deleted; config redirects `/creators` → Explore, `/creators/discover` → `?tab=recommended`; Explore has the D9 tabs (Recommended = the old Discover, D7-gated). `docs/build/ROUTES.md` written (111 pages, 25 redirects). `tests/route-audit.test.mjs` (in `npm test`); targeted tests 42/42 (7 files incl. route-audit), typecheck 0, eslint clean; apex 37 / b823fa2c08f4. Local `next dev`: `/creators` 307 → Explore, `/creators/discover` 307 → `?tab=recommended`, `/creators/nope`, `/creators/foo/bar`, `/studio/nope` 404. Crawl (`scripts/route-crawl.mjs`) not run: no signed-in sessions and no PUBLIC env locally (operator action).

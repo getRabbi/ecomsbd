@@ -1,10 +1,13 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 
 import { Leaderboard } from '@/components/hire/Growth';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { ChannelCard, FoundingRail, InvitePanel, profileHref } from '@/components/network/CreatorCards';
+import { CreatorTabs, creatorTab } from '@/components/network/CreatorTabs';
+import { RecommendedCreators } from '@/components/network/RecommendedCreators';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { FeatureGate } from '@/components/network/Access';
@@ -28,29 +31,36 @@ const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
  * WP "Two personas" (B3): channel-style cards that open the creator's profile
  * in the app, the Founding creators rail, and while few creators are approved
  * the shop's invite link. Browsing needs no approval.
+ * D9 (R2 F1): tabs Search · Recommended for your deals (`?tab=recommended`,
+ * was `/creators/discover`) · Shortlists (`?tab=shortlists`).
  */
 export default function ExplorePageView() {
   // D7: Explore's API is called only once /me says browsing is open.
   return (
     <FeatureGate feature="explore" title="nav.creators">
-      <Explore />
+      <Suspense fallback={null}>
+        <Explore />
+      </Suspense>
     </FeatureGate>
   );
 }
 
 function Explore() {
   const { t, locale } = useSession();
+  const tab = creatorTab(useSearchParams().get('tab'));
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
   const [draft, setDraft] = useState<ExploreFilters>(NO_FILTERS);
   const [offset, setOffset] = useState(0);
   const [chosen, setChosen] = useState<string[]>([]);
   const [listId, setListId] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const page = useApi<Served & ExplorePage>(`/creators/explore?${exploreQuery(filters, offset)}`);
+  const page = useApi<Served & ExplorePage>(
+    tab === 'search' ? `/creators/explore?${exploreQuery(filters, offset)}` : null,
+  );
   const events = useDiscoveryEvents(CREATOR_EVENTS);
   const lists = useApi<{ items: Shortlist[] }>('/shortlists');
   const compared = useApi<{ items: CompareCard[] }>(
-    chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
+    tab === 'search' && chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
   );
   const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
 
@@ -88,148 +98,155 @@ function Explore() {
   return (
     <>
       <PageHeader title={t('hire.ex.title')} subtitle={t('hire.ex.subtitle')} />
+      <CreatorTabs active={tab} saved={active?.items.length} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
-        <FoundingRail />
-        <Spotlight />
-        <Card title={t('hire.ex.search')}>
-          <form onSubmit={search} className="grid2">
-            <label className="field">
-              <span className="field__label">{t('hire.ex.search')}</span>
-              <input value={draft.q} maxLength={80} onChange={(e) => set({ q: e.target.value })} />
-            </label>
-            <label className="field">
-              <span className="field__label">{t('hire.rc.platform')}</span>
-              <select value={draft.platform} onChange={(e) => set({ platform: e.target.value })}>
-                <option value="">{t('hire.ex.any')}</option>
-                {PLATFORMS.map((p) => <option key={p} value={p}>{platformName(p)}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">{t('hire.ex.niche')}</span>
-              <select value={draft.niche} onChange={(e) => set({ niche: e.target.value })}>
-                <option value="">{t('hire.ex.any')}</option>
-                {(categories.data?.items ?? []).map((c) => (
-                  <option key={c.slug} value={c.slug}>{locale === 'bn' ? c.name_bn : c.name_en}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span className="field__label">{t('hire.ex.sort')}</span>
-              <select value={draft.sort} onChange={(e) => set({ sort: e.target.value })}>
-                {EXPLORE_SORTS.map((s) => <option key={s} value={s}>{t(`hire.ex.sort.${s}`)}</option>)}
-              </select>
-            </label>
-            <label className="choice">
-              <input type="checkbox" checked={draft.verified} onChange={(e) => set({ verified: e.target.checked })} />{' '}
-              {t('hire.ex.verified')}
-            </label>
-            <label className="choice">
-              <input type="checkbox" checked={draft.available} onChange={(e) => set({ available: e.target.checked })} />{' '}
-              {t('hire.ex.available')}
-            </label>
-            {advanced ? (
-              <>
-                {([['min_followers', 'hire.ex.minFollowers'], ['min_median_views', 'hire.ex.minViews'], ['max_price', 'hire.ex.maxPrice']] as const).map(([key, label]) => (
-                  <label key={key} className="field">
-                    <span className="field__label">{t(label)}</span>
-                    <input inputMode="numeric" value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />
-                  </label>
-                ))}
+        {tab === 'recommended' ? <RecommendedCreators /> : null}
+        {tab === 'shortlists' ? (
+          <Shortlists
+            lists={lists.data?.items ?? []}
+            activeId={active?.id ?? ''}
+            onPick={setListId}
+            onRun={run}
+          />
+        ) : null}
+        {tab === 'search' ? (
+          <>
+            <FoundingRail />
+            <Spotlight />
+            <Card title={t('hire.ex.search')}>
+              <form onSubmit={search} className="grid2">
                 <label className="field">
-                  <span className="field__label">{t('hire.rc.format')}</span>
-                  <select value={draft.format} onChange={(e) => set({ format: e.target.value })}>
+                  <span className="field__label">{t('hire.ex.search')}</span>
+                  <input value={draft.q} maxLength={80} onChange={(e) => set({ q: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('hire.rc.platform')}</span>
+                  <select value={draft.platform} onChange={(e) => set({ platform: e.target.value })}>
                     <option value="">{t('hire.ex.any')}</option>
-                    {FORMAT_CODES.map((f) => <option key={f} value={f}>{formatName(f, locale)}</option>)}
+                    {PLATFORMS.map((p) => <option key={p} value={p}>{platformName(p)}</option>)}
                   </select>
                 </label>
-              </>
-            ) : page.data ? (
-              <p className="muted">{t('hire.ex.upgrade')}</p>
-            ) : null}
-            <button className="btn btn--primary" type="submit">{t('common.search')}</button>
-          </form>
-        </Card>
-
-        {chosen.length >= 2 && compared.data ? (
-          <Compare items={compared.data.items} onClose={() => setChosen([])} />
-        ) : null}
-
-        {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
-        {!page.data && !page.error ? <LoadingRows rows={4} columns={3} /> : null}
-        {page.data && !page.data.items.length ? (
-          hasFilters(filters) ? (
-            <EmptyState
-              title={t('empty.noMatch')}
-              action={
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  data-testid="explore-clear"
-                  onClick={() => {
-                    setFilters(NO_FILTERS);
-                    setDraft(NO_FILTERS);
-                    setOffset(0);
-                  }}
-                >
-                  {t('empty.clear')}
-                </button>
-              }
-            />
-          ) : (
-            // D9: launch day. Zero results are real (real shops never see test creators).
-            <div className="form" data-testid="explore-joining">
-              <EmptyState title={t('empty.joining')} hint={t('empty.joiningBody')} />
-              <InvitePanel />
-            </div>
-          )
-        ) : null}
-        {page.data?.items.length ? (
-          <>
-            <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>
-            <div className="netcards">
-              {page.data.items.map((c, index) => (
-                <div
-                  key={c.handle}
-                  ref={events.watch(c.handle, {
-                    surface: 'explore', request_id: page.data?.request_id ?? '', position: offset + index + 1,
-                  })}
-                >
-                  <ChannelCard
-                    card={c}
-                    onOpen={() => events.track({ type: 'open', creator_handle: c.handle, surface: 'explore' })}
-                    saved={saved.has(c.handle)}
-                    onSave={() => void save(c.handle)}
-                    extra={
-                      <label className="choice">
-                        <input
-                          type="checkbox"
-                          checked={chosen.includes(c.handle)}
-                          disabled={!chosen.includes(c.handle) && chosen.length >= MAX_COMPARE}
-                          onChange={() => setChosen((rows) => toggleCompare(rows, c.handle))}
-                        />{' '}
-                        {t('hire.ex.compare')}
+                <label className="field">
+                  <span className="field__label">{t('hire.ex.niche')}</span>
+                  <select value={draft.niche} onChange={(e) => set({ niche: e.target.value })}>
+                    <option value="">{t('hire.ex.any')}</option>
+                    {(categories.data?.items ?? []).map((c) => (
+                      <option key={c.slug} value={c.slug}>{locale === 'bn' ? c.name_bn : c.name_en}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('hire.ex.sort')}</span>
+                  <select value={draft.sort} onChange={(e) => set({ sort: e.target.value })}>
+                    {EXPLORE_SORTS.map((s) => <option key={s} value={s}>{t(`hire.ex.sort.${s}`)}</option>)}
+                  </select>
+                </label>
+                <label className="choice">
+                  <input type="checkbox" checked={draft.verified} onChange={(e) => set({ verified: e.target.checked })} />{' '}
+                  {t('hire.ex.verified')}
+                </label>
+                <label className="choice">
+                  <input type="checkbox" checked={draft.available} onChange={(e) => set({ available: e.target.checked })} />{' '}
+                  {t('hire.ex.available')}
+                </label>
+                {advanced ? (
+                  <>
+                    {([['min_followers', 'hire.ex.minFollowers'], ['min_median_views', 'hire.ex.minViews'], ['max_price', 'hire.ex.maxPrice']] as const).map(([key, label]) => (
+                      <label key={key} className="field">
+                        <span className="field__label">{t(label)}</span>
+                        <input inputMode="numeric" value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />
                       </label>
-                    }
-                  />
+                    ))}
+                    <label className="field">
+                      <span className="field__label">{t('hire.rc.format')}</span>
+                      <select value={draft.format} onChange={(e) => set({ format: e.target.value })}>
+                        <option value="">{t('hire.ex.any')}</option>
+                        {FORMAT_CODES.map((f) => <option key={f} value={f}>{formatName(f, locale)}</option>)}
+                      </select>
+                    </label>
+                  </>
+                ) : page.data ? (
+                  <p className="muted">{t('hire.ex.upgrade')}</p>
+                ) : null}
+                <button className="btn btn--primary" type="submit">{t('common.search')}</button>
+              </form>
+            </Card>
+
+            {chosen.length >= 2 && compared.data ? (
+              <Compare items={compared.data.items} onClose={() => setChosen([])} />
+            ) : null}
+
+            {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
+            {!page.data && !page.error ? <LoadingRows rows={4} columns={3} /> : null}
+            {page.data && !page.data.items.length ? (
+              hasFilters(filters) ? (
+                <EmptyState
+                  title={t('empty.noMatch')}
+                  action={
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      data-testid="explore-clear"
+                      onClick={() => {
+                        setFilters(NO_FILTERS);
+                        setDraft(NO_FILTERS);
+                        setOffset(0);
+                      }}
+                    >
+                      {t('empty.clear')}
+                    </button>
+                  }
+                />
+              ) : (
+                // D9: launch day. Zero results are real (real shops never see test creators).
+                <div className="form" data-testid="explore-joining">
+                  <EmptyState title={t('empty.joining')} hint={t('empty.joiningBody')} />
+                  <InvitePanel />
                 </div>
-              ))}
-            </div>
-            {offset > 0 ? (
-              <button className="btn btn--ghost" type="button" onClick={() => setOffset(0)}>{t('hire.ex.first')}</button>
-            ) : null}{' '}
-            {page.data.next_offset !== null ? (
-              <button className="btn" type="button" onClick={() => setOffset(page.data!.next_offset!)}>{t('hire.ex.more')}</button>
+              )
+            ) : null}
+            {page.data?.items.length ? (
+              <>
+                <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>
+                <div className="netcards">
+                  {page.data.items.map((c, index) => (
+                    <div
+                      key={c.handle}
+                      ref={events.watch(c.handle, {
+                        surface: 'explore', request_id: page.data?.request_id ?? '', position: offset + index + 1,
+                      })}
+                    >
+                      <ChannelCard
+                        card={c}
+                        onOpen={() => events.track({ type: 'open', creator_handle: c.handle, surface: 'explore' })}
+                        saved={saved.has(c.handle)}
+                        onSave={() => void save(c.handle)}
+                        extra={
+                          <label className="choice">
+                            <input
+                              type="checkbox"
+                              checked={chosen.includes(c.handle)}
+                              disabled={!chosen.includes(c.handle) && chosen.length >= MAX_COMPARE}
+                              onChange={() => setChosen((rows) => toggleCompare(rows, c.handle))}
+                            />{' '}
+                            {t('hire.ex.compare')}
+                          </label>
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+                {offset > 0 ? (
+                  <button className="btn btn--ghost" type="button" onClick={() => setOffset(0)}>{t('hire.ex.first')}</button>
+                ) : null}{' '}
+                {page.data.next_offset !== null ? (
+                  <button className="btn" type="button" onClick={() => setOffset(page.data!.next_offset!)}>{t('hire.ex.more')}</button>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}
-
-        <Shortlists
-          lists={lists.data?.items ?? []}
-          activeId={active?.id ?? ''}
-          onPick={setListId}
-          onRun={run}
-        />
       </div>
     </>
   );

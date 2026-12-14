@@ -39,6 +39,13 @@ const SITE_PAGES = ['', '/bn'].flatMap((prefix) => [
  */
 const STATIC_SITE = process.env.SITE_BUILD === 'static';
 
+/** R2 F1: old path → where its job lives now (docs/build/ROUTES.md). */
+const LEGACY_ROUTES: [string, string][] = [
+  // D9: Creators is one screen (Search · Recommended for your deals · Shortlists).
+  ['/creators', '/creators/explore'],
+  ['/creators/discover', '/creators/explore?tab=recommended'],
+];
+
 /**
  * The web dashboard is a browser client for the existing FastAPI. It has no
  * backend of its own, no database driver and no server-side business logic, so
@@ -83,6 +90,9 @@ const nextConfig: NextConfig = {
         destination: '/sign-in?mode=signup',
         permanent: false,
       },
+      // R2 F1 (R5): old or orphan network paths go where their job lives now, from
+      // the routing layer. There are no catch-all pages: any other unknown path is a 404.
+      ...LEGACY_ROUTES.map(([source, destination]) => ({ source, destination, permanent: false })),
     ];
   },
 
