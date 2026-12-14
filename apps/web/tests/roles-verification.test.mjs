@@ -44,8 +44,8 @@ test('R3: the checklist per kind, each item fixed inside its own app', () => {
   assert.deepEqual(VERIFY_ITEMS.CREATOR, ['name', 'handle', 'niche', 'city', 'channel', 'receive_method']);
   for (const item of VERIFY_ITEMS.SELLER) assert.match(VERIFY_HREF[item], /^\/creators\//);
   for (const item of VERIFY_ITEMS.CREATOR) assert.match(VERIFY_HREF[item], /^\/studio\//);
-  assert.equal(verifyHref('SELLER'), '/creators/account#verification');
-  assert.equal(verifyHref('CREATOR'), '/studio/settings#verification');
+  assert.equal(verifyHref('SELLER'), '/creators/account?s=verification');
+  assert.equal(verifyHref('CREATOR'), '/studio/settings?s=verification');
 });
 
 test('R3: the state maps the same columns, also for an API without `verification`', () => {

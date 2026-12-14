@@ -302,7 +302,7 @@ function SavedDeals() {
 }
 
 /** Muted categories, the morning digest and the sellers this creator follows. */
-function FeedSettings() {
+export function FeedSettings({ open = false }: { open?: boolean } = {}) {
   const { t, locale } = useSession();
   const prefs = useApi<Preferences>('/discovery/preferences');
   const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
@@ -336,7 +336,7 @@ function FeedSettings() {
   }
 
   return (
-    <details className="card">
+    <details className="card" open={open}>
       <summary className="card__body" style={{ cursor: 'pointer' }}>
         <strong>{t('disc.prefs')}</strong>
       </summary>
