@@ -20,7 +20,7 @@ import {
   type Preferences,
 } from '@/lib/discovery';
 import type { StringKey } from '@/lib/i18n';
-import { EARN_STEPS, NO_DEAL_FILTERS, cardDiscountPct, cardEarnPaisa, filterDeals, type DealFilters } from '@/lib/listings';
+import { EARN_STEPS, NO_DEAL_FILTERS, cardDiscountPct, cardEarnPaisa, filterDeals, toBnDigits, type DealFilters, type ShopRating } from '@/lib/listings';
 import type { Terms } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -141,11 +141,11 @@ function RankedFeed({
 
   const pages = first.data ? [first.data, ...more] : [];
   const all = pages.flatMap((page) => page.items.map((item) => ({ item, page }))).filter(({ item }) => !hidden.has(item.id));
-  // L10: niche, earning and discount filters over the deals loaded so far.
+  // L10: niche, earning, discount and new-shop filters over the deals loaded so far.
   const kept = new Set(filterDeals(all.map(({ item }) => item as DiscoveryItem & { commission?: Terms }), filters));
   const items = all.filter(({ item }) => kept.has(item));
   const niches = [...new Set(all.map(({ item }) => item.category))].sort();
-  const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly;
+  const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly || filters.newShopsOnly;
   const next = pages.at(-1)?.next_cursor ?? null;
 
   async function loadMore() {
@@ -190,6 +190,10 @@ function RankedFeed({
             <input type="checkbox" checked={filters.discountOnly} onChange={(e) => setFilters({ ...filters, discountOnly: e.target.checked })} />
             <span>{t('ld.filterDiscount')}</span>
           </label>
+          <label className="dealfilters__check">
+            <input type="checkbox" checked={filters.newShopsOnly} onChange={(e) => setFilters({ ...filters, newShopsOnly: e.target.checked })} />
+            <span>{t('ld.filterNewShops')}</span>
+          </label>
         </div>
       ) : null}
       {first.data && all.length === 0 ? (
@@ -221,6 +225,8 @@ function RankedFeed({
     </>
   );
 }
+
+const bnIf = (locale: string, text: string) => (locale === 'bn' ? toBnDigits(text) : text);
 
 export function DealCard({
   item,
@@ -289,6 +295,16 @@ export function DealCard({
             <Chip label={t('ld.cardDiscount', { pct: cardDiscountPct(item as DiscoveryItem & { commission?: Terms }) })} tone="warn" />
           ) : null}
           <Chip label={t('ld.verifiedShop')} tone="good" />
+          {(item as DiscoveryItem & { shop_rating?: ShopRating | null }).shop_rating ? (
+            <Chip
+              label={t('ld.shopRating', {
+                rating: bnIf(locale, (item as DiscoveryItem & { shop_rating: ShopRating }).shop_rating.rating),
+                count: bnIf(locale, String((item as DiscoveryItem & { shop_rating: ShopRating }).shop_rating.reviews)),
+              })}
+              tone="good"
+            />
+          ) : null}
+          {(item as DiscoveryItem & { shop_new?: boolean }).shop_new ? <Chip label={t('ld.newShop')} /> : null}
           {item.badges.map((badge) => (
             <Chip key={badge} label={t(`trust.badge.${badge}` as StringKey)} tone="good" />
           ))}

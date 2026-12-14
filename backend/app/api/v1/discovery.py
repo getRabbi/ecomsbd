@@ -35,6 +35,7 @@ from app.discovery.events import HIDE_REASONS, push_client_events
 from app.discovery.feed import FeedPage, FeedService, chip_text, invalidate_viewer
 from app.discovery.models import DiscoveryExperiment, DiscoveryModel, ModelStatus
 from app.market.models import MarketPublicListing
+from app.market.shop_facts import shop_facts
 from app.market.visibility import hidden_listing_ids
 
 creator_router = APIRouter(prefix="/discovery", tags=["discovery"])
@@ -70,6 +71,7 @@ async def _page_view(
         else {}
     )
     items: list[dict[str, Any]] = []
+    facts = await shop_facts(db, [row.id for row in rows.values()])
     for entry in page.entries:
         row = rows.get(entry.listing_id)
         if row is None:  # went offline after the feed was cached
@@ -77,6 +79,7 @@ async def _page_view(
         items.append(
             {
                 **(await _public_view(row, settings)),
+                **facts.get(row.id, {}),
                 "position": entry.position,
                 "source": entry.source,
                 "reason_chips": [chip_text(code, row.category) for code in entry.chips],

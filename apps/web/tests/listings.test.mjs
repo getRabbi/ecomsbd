@@ -196,6 +196,25 @@ test('L10: cards earn from the terms; niche, earning and discount filters', () =
   assert.match(feed, /className="dealfilters"/);
 });
 
+test('L9/L10: new shops filter; the shop rating on cards and the deal page; the dark button keeps its fill', () => {
+  const fresh = { category: 'kids', display_price_paisa: 50_000, per_delivered_paisa: 5000, shop_new: true };
+  const old = { category: 'kids', display_price_paisa: 50_000, per_delivered_paisa: 5000, shop_new: false };
+  const unknown = { category: 'kids', display_price_paisa: 50_000, per_delivered_paisa: 5000 };
+  assert.deepEqual(filterDeals([fresh, old, unknown], { ...NO_DEAL_FILTERS, newShopsOnly: true }), [fresh]);
+  assert.deepEqual(filterDeals([fresh, old, unknown], NO_DEAL_FILTERS), [fresh, old, unknown]);
+  const feed = read('../components/market/StudioFeed.tsx');
+  assert.match(feed, /newShopsOnly/);
+  assert.match(feed, /t\('ld\.shopRating'/);
+  assert.match(feed, /t\('ld\.newShop'\)/);
+  const page = read('../app/(app)/(studio)/studio/deals/[slug]/page.tsx');
+  assert.match(page, /data-testid="deal-rating"/);
+  assert.match(page, /shop_rating/);
+  // Glass restyles .btn after .btn--dark: the last .btn--dark rule must set the fill again.
+  const css = read('../app/globals.css');
+  const last = css.slice(css.lastIndexOf('.btn--dark {'));
+  assert.match(last.slice(0, last.indexOf('}')), /background: #000/);
+});
+
 test('L9: the deal page earns from the terms, labels the estimate, checks qualify, takes or applies', () => {
   const page = read('../app/(app)/(studio)/studio/deals/[slug]/page.tsx');
   assert.match(page, /earnFromTerms\(terms, d\.display_price_paisa\)/);
