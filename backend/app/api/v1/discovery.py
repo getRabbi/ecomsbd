@@ -35,6 +35,7 @@ from app.discovery.events import HIDE_REASONS, push_client_events
 from app.discovery.feed import FeedPage, FeedService, chip_text, invalidate_viewer
 from app.discovery.models import DiscoveryExperiment, DiscoveryModel, ModelStatus
 from app.market.models import MarketPublicListing
+from app.market.visibility import hidden_listing_ids
 
 creator_router = APIRouter(prefix="/discovery", tags=["discovery"])
 creator_market_router = APIRouter(prefix="/market", tags=["discovery"])
@@ -50,8 +51,12 @@ _VID_NAMESPACE = uuid.UUID("6d1f5a3e-6f0b-4a8e-9a77-5b7b0c2de5a1")
 # ------------------------------------------------------------------ views ---
 
 
-async def _page_view(db: DbSession, settings: Settings, page: FeedPage) -> dict[str, Any]:
+async def _page_view(
+    db: DbSession, settings: Settings, page: FeedPage, viewer: uuid.UUID | None
+) -> dict[str, Any]:
+    hidden = await hidden_listing_ids(db, viewer)
     ids = [uuid.UUID(entry.listing_id) for entry in page.entries]
+    ids = [i for i in ids if i not in hidden]
     rows = (
         {
             str(row.id): row
@@ -125,7 +130,7 @@ async def feed(
     page = await FeedService(db, settings).feed(
         principal.require_tenant(), surface, cursor=cursor, platform=platform
     )
-    return await _page_view(db, settings, page)
+    return await _page_view(db, settings, page, principal.tenant_id)
 
 
 @creator_router.get("/search", summary="Search deals (keyword, Banglish synonyms, meaning)")
@@ -137,7 +142,7 @@ async def search(
     cursor: str | None = Query(default=None, max_length=24),
 ) -> dict[str, Any]:
     page = await FeedService(db, settings).search(principal.require_tenant(), q, cursor=cursor)
-    return await _page_view(db, settings, page)
+    return await _page_view(db, settings, page, principal.tenant_id)
 
 
 @creator_router.get("/similar/{listing_id}", summary="Deals like this one")
@@ -145,7 +150,7 @@ async def similar(
     listing_id: uuid.UUID, principal: Viewer, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     page = await FeedService(db, settings).similar(principal.require_tenant(), listing_id)
-    return await _page_view(db, settings, page)
+    return await _page_view(db, settings, page, principal.tenant_id)
 
 
 class EventsPayload(BaseModel):

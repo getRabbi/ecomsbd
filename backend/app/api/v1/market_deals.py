@@ -62,6 +62,7 @@ from app.market.sponsor_models import MarketSponsorship
 from app.market.sponsorships import SponsorshipService
 from app.market.terms import TermsV1, commission_at_price
 from app.market.threads import MAX_ATTACHMENT_BYTES, ThreadService
+from app.market.visibility import hidden_listing_ids
 from app.orders.models import Order
 from app.tenants.models import Tenant, TenantKind
 from app.tenants.roles import Permission
@@ -769,6 +770,8 @@ async def feed(
     offset: int = Query(default=0, ge=0, le=960),
 ) -> dict[str, Any]:
     stmt = sa.select(MarketPublicListing)
+    if hidden := await hidden_listing_ids(db, principal.tenant_id):
+        stmt = stmt.where(MarketPublicListing.id.not_in(hidden))
     if category:
         stmt = stmt.where(MarketPublicListing.category == category)
     rows = (
@@ -807,7 +810,7 @@ async def deal_by_slug(
     from app.core.errors import NotFoundError
 
     row = await db.scalar(sa.select(MarketPublicListing).where(MarketPublicListing.slug == slug))
-    if row is None:
+    if row is None or row.id in await hidden_listing_ids(db, principal.tenant_id):
         raise NotFoundError("Deal not found")
     return await _public_view(row, settings)
 

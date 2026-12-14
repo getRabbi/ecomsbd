@@ -59,6 +59,7 @@ from app.market.images import image_urls
 from app.market.links import ip_hash, resolve_go, verify_signature
 from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
 from app.market.taxonomy import fold, get_taxonomy
+from app.market.visibility import hidden_listing_ids
 
 router = APIRouter(prefix="/public/market", tags=["market-public"])
 
@@ -174,6 +175,8 @@ async def deals(
 ) -> dict[str, Any]:
     offset = _offset(cursor)
     stmt = sa.select(MarketPublicListing)
+    if hidden := await hidden_listing_ids(db, None):
+        stmt = stmt.where(MarketPublicListing.id.not_in(hidden))
     if category:
         stmt = stmt.where(MarketPublicListing.category == category)
     if q and (needle := fold(q)):
@@ -201,12 +204,17 @@ async def deals(
 @router.get("/deals/{slug}", summary="One live deal")
 async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     row = await db.scalar(sa.select(MarketPublicListing).where(MarketPublicListing.slug == slug))
-    if row is None:
+    hidden = await hidden_listing_ids(db, None)
+    if row is None or row.id in hidden:
         raise NotFoundError("Deal not found")
     similar = (
         await db.scalars(
             sa.select(MarketPublicListing)
-            .where(MarketPublicListing.category == row.category, MarketPublicListing.id != row.id)
+            .where(
+                MarketPublicListing.category == row.category,
+                MarketPublicListing.id != row.id,
+                MarketPublicListing.id.not_in(hidden),
+            )
             .order_by(MarketPublicListing.published_at.desc().nulls_last())
             .limit(4)
         )
@@ -390,7 +398,8 @@ async def creator_answer(
                 sa.select(MarketPublicListing).where(MarketPublicListing.slug.in_(list(codes)))
             )
         ).all()
-        by_slug = {item.slug: item for item in listings}
+        hidden = await hidden_listing_ids(db, None)
+        by_slug = {item.slug: item for item in listings if item.id not in hidden}
         for slug, code in codes.items():
             if slug in by_slug:
                 items.append({**(await _card(by_slug[slug], settings)), "order_code": code})
@@ -421,7 +430,10 @@ async def seller(
     deals_rows = (
         await db.scalars(
             sa.select(MarketPublicListing)
-            .where(MarketPublicListing.seller_slug == row.slug)
+            .where(
+                MarketPublicListing.seller_slug == row.slug,
+                MarketPublicListing.id.not_in(await hidden_listing_ids(db, None)),
+            )
             .order_by(MarketPublicListing.published_at.desc().nulls_last())
             .limit(PAGE_SIZE)
         )
