@@ -58,6 +58,7 @@ from app.market.listing_extras import is_requirement_rule, unmet
 from app.market.masking import NOTICE_BN, NOTICE_EN
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.samples import SampleService
+from app.market.shop_facts import shop_facts
 from app.market.sponsor_models import MarketSponsorship
 from app.market.sponsorships import SponsorshipService
 from app.market.terms import TermsV1, commission_at_price
@@ -796,9 +797,14 @@ async def feed(
         .all()
     )
     items = []
+    facts = await shop_facts(db, [row.id for row in rows[:FEED_PAGE]])
     for row in rows[:FEED_PAGE]:
         items.append(
-            {**(await _public_view(row, settings)), "my_contract_status": mine.get(row.id)}
+            {
+                **(await _public_view(row, settings)),
+                **facts.get(row.id, {}),
+                "my_contract_status": mine.get(row.id),
+            }
         )
     return {"items": items, "next_offset": offset + FEED_PAGE if len(rows) > FEED_PAGE else None}
 
@@ -812,7 +818,8 @@ async def deal_by_slug(
     row = await db.scalar(sa.select(MarketPublicListing).where(MarketPublicListing.slug == slug))
     if row is None or row.id in await hidden_listing_ids(db, principal.tenant_id):
         raise NotFoundError("Deal not found")
-    return await _public_view(row, settings)
+    facts = await shop_facts(db, [row.id])
+    return {**(await _public_view(row, settings)), **facts.get(row.id, {})}
 
 
 @creator_router.get("/listings/{listing_id}/me", summary="Where you stand on a deal")

@@ -15,7 +15,7 @@ import { DISTRICTS } from '@/lib/market';
 import { rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
 import type { Terms } from '@/lib/market';
 import type { StringKey } from '@/lib/i18n';
-import { earnFromTerms, followersLabel, toBnDigits } from '@/lib/listings';
+import { earnFromTerms, followersLabel, toBnDigits, type ShopRating } from '@/lib/listings';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -36,6 +36,8 @@ interface DealView {
   deal_mode: 'OPEN' | 'APPROVAL';
   badges?: string[];
   creators_earning_band?: string | null;
+  shop_rating?: ShopRating | null;
+  shop_new?: boolean;
 }
 
 interface Kit {
@@ -167,6 +169,10 @@ function Deal({ slug }: { slug: string }) {
               <Card>
                 <p className="dc__trust" data-testid="deal-trust">
                   <span>{t('ld.verifiedShop')}</span>
+                  {d.shop_rating ? (
+                    <span data-testid="deal-rating">· {t('ld.shopRating', { rating: n(d.shop_rating.rating), count: n(d.shop_rating.reviews) })}</span>
+                  ) : null}
+                  {d.shop_new ? <span>· {t('ld.newShop')}</span> : null}
                   {(d.badges ?? []).map((badge) => (
                     <span key={badge}>· {t(`trust.badge.${badge}` as StringKey)}</span>
                   ))}

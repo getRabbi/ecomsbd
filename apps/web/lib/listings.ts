@@ -360,9 +360,11 @@ export interface DealFilters {
   niche: string;
   minEarnPaisa: number;
   discountOnly: boolean;
+  /** Shops that joined the network in the last 30 days (`shop_new` from the API). */
+  newShopsOnly: boolean;
 }
 
-export const NO_DEAL_FILTERS: DealFilters = { niche: '', minEarnPaisa: 0, discountOnly: false };
+export const NO_DEAL_FILTERS: DealFilters = { niche: '', minEarnPaisa: 0, discountOnly: false, newShopsOnly: false };
 export const EARN_STEPS = [0, 10_000, 20_000, 50_000];
 
 interface FeedDeal {
@@ -370,6 +372,13 @@ interface FeedDeal {
   display_price_paisa: number;
   commission?: Terms | null;
   per_delivered_paisa: number;
+  shop_new?: boolean;
+}
+
+/** The shop's rating from creators' reviews; the API sends it only from 5 reviews. */
+export interface ShopRating {
+  rating: string;
+  reviews: number;
 }
 
 /** "You earn ~৳X" on a card: from the terms when the feed has them. */
@@ -387,7 +396,8 @@ export function filterDeals<T extends FeedDeal>(items: T[], f: DealFilters): T[]
     (item) =>
       (!f.niche || item.category === f.niche) &&
       cardEarnPaisa(item) >= f.minEarnPaisa &&
-      (!f.discountOnly || cardDiscountPct(item) > 0),
+      (!f.discountOnly || cardDiscountPct(item) > 0) &&
+      (!f.newShopsOnly || item.shop_new === true),
   );
 }
 
@@ -645,6 +655,9 @@ export const listingsEn = {
   'ld.filterNiche': 'Niche',
   'ld.filterEarn': 'You earn at least',
   'ld.filterDiscount': 'With a buyer discount',
+  'ld.filterNewShops': 'New shops',
+  'ld.newShop': 'New shop',
+  'ld.shopRating': '★ {rating} ({count})',
   'ld.filterAll': 'All',
   'ld.filterNone': 'No deals match these filters.',
   'ld.cardEarn': 'You earn ~{amount}',
@@ -905,6 +918,9 @@ export const listingsBn: Record<ListingsKey, string> = {
   'ld.filterNiche': 'বিষয়',
   'ld.filterEarn': 'কমপক্ষে আয়',
   'ld.filterDiscount': 'ক্রেতার ছাড়সহ',
+  'ld.filterNewShops': 'নতুন শপ',
+  'ld.newShop': 'নতুন শপ',
+  'ld.shopRating': '★ {rating} ({count})',
   'ld.filterAll': 'সব',
   'ld.filterNone': 'এই ফিল্টারে কোনো ডিল নেই।',
   'ld.cardEarn': 'আপনি পাবেন ~{amount}',
