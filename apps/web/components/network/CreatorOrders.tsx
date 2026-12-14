@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { Tabs } from '@/components/glass/Tabs';
@@ -39,7 +40,9 @@ export function CreatorOrders() {
   const [filter, setFilter] = useState<OrderStep | ''>('');
   const [shipping, setShipping] = useState<OrderSummary | null>(null);
   const [why, setWhy] = useState<OrderSummary | null>(null);
-  const [adding, setAdding] = useState(false);
+  // R2 F3: the palette's "Add an order with a creator code" opens the form (`&add=1`).
+  const params = useSearchParams();
+  const [adding, setAdding] = useState(() => params?.get('add') === '1');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState<string | null>(null);
 

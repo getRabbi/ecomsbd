@@ -13,6 +13,7 @@ import { developerEn, developerBn } from './developer-strings';
 import { shellEn, shellBn } from './shell-strings';
 import { homeEn, homeBn } from './home-strings';
 import { personasEn, personasBn } from './personas';
+import { paletteEn, paletteBn } from './palette';
 import { opsEn, opsBn } from './ops-strings';
 import { deliveryEn, deliveryBn } from './delivery-strings';
 import { documentsEn, documentsBn } from './documents-strings';
@@ -68,6 +69,7 @@ export const strings = {
     ...shellEn,
     ...homeEn,
     ...personasEn,
+    ...paletteEn,
     ...opsEn,
     ...deliveryEn,
     ...documentsEn,
@@ -734,6 +736,7 @@ export const strings = {
     ...shellBn,
     ...homeBn,
     ...personasBn,
+    ...paletteBn,
     ...opsBn,
     ...deliveryBn,
     ...documentsBn,

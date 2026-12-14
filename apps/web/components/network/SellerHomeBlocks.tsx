@@ -390,7 +390,7 @@ export function DealActivity() {
       {list.data && !items.length ? <p className="card__hint">{t('sh.activityEmpty')}</p> : null}
       <ul className="linklist">
         {items.map((item) => {
-          const href = hrefFor(item);
+          const href = hrefFor(item, 'network');
           return (
             <li key={item.id} className="homestep">
               <span className="homestep__text">

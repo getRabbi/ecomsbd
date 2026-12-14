@@ -44,6 +44,22 @@ __all__ = ["BUNDLE_THRESHOLD", "NotificationService", "Viewer", "localized"]
 #: separate notifications.
 BUNDLE_THRESHOLD = 3
 
+#: R2 R4: notices belong to the app they are about. The Network and the Studio
+#: show the network's (deals, chats, hires, verification: all MARKET); the
+#: Workstation shows everything else.
+NETWORK_CATEGORIES: tuple[str, ...] = (str(NotificationCategory.MARKET),)
+APPS = ("network", "studio", "workstation")
+
+
+def app_clauses(app: str | None, column: Any = None) -> list[Any]:
+    """Filter for one app's notices; ``None`` (or an unknown app) means all."""
+    column = Notification.category if column is None else column
+    if app in ("network", "studio"):
+        return [column.in_(NETWORK_CATEGORIES)]
+    if app == "workstation":
+        return [column.not_in(NETWORK_CATEGORIES)]
+    return []
+
 
 @dataclass(frozen=True, slots=True)
 class Viewer:
@@ -223,8 +239,9 @@ class NotificationService:
         severity: Severity | None = None,
         category: NotificationCategory | None = None,
         viewer: Viewer | None = None,
+        app: str | None = None,
     ) -> list[Notification]:
-        stmt = sa.select(Notification)
+        stmt = sa.select(Notification).where(*app_clauses(app))
         if viewer is not None:
             stmt = stmt.where(*viewer.clauses())
         if category is not None:
@@ -239,12 +256,13 @@ class NotificationService:
         )
         return list((await self._db.execute(stmt)).scalars().all())
 
-    async def unread_count(self, *, viewer: Viewer | None = None) -> int:
+    async def unread_count(self, *, viewer: Viewer | None = None, app: str | None = None) -> int:
         result = await self._db.execute(
             sa.select(sa.func.count())
             .select_from(Notification)
             .where(
                 Notification.read_at.is_(None),
+                *app_clauses(app),
                 *(viewer.clauses() if viewer is not None else ()),
             )
         )
@@ -266,7 +284,7 @@ class NotificationService:
             await self._db.flush()
         return notification
 
-    async def mark_all_read(self, *, viewer: Viewer | None = None) -> int:
+    async def mark_all_read(self, *, viewer: Viewer | None = None, app: str | None = None) -> int:
         """Clear the badge.
 
         Returns how many were marked, so the UI can say what it did rather
@@ -283,6 +301,7 @@ class NotificationService:
             .where(
                 table.c.tenant_id == require_tenant_id(),
                 table.c.read_at.is_(None),
+                *app_clauses(app, table.c.category),
                 # Only what this reader can see: a finance member clearing
                 # their badge must not mark a courier alert read for operators.
                 *(
