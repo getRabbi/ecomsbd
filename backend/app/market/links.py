@@ -273,6 +273,7 @@ async def _destination(
     title: str,
     code: str,
     promo: str | None,
+    website_url: str | None = None,
 ) -> str | None:
     from app.market.models import Destination, SellerMarketSettings
 
@@ -282,7 +283,12 @@ async def _destination(
     )
     order = [preferred, *[d for d in Destination if d != preferred]]
     for destination in order:
-        if destination == Destination.FORM:
+        if destination == Destination.WEBSITE:
+            # Listings B6: the seller's own website or Facebook post (https, checked
+            # on save). The click is already logged; buyers order there with the code.
+            if website_url and website_url.startswith("https://"):
+                return website_url
+        elif destination == Destination.FORM:
             if slug and await flags.is_enabled(FlagKey.MARKET_LANDING_ORDERS_ENABLED):
                 return f"/o/{slug}?r={code}"
         elif destination == Destination.WHATSAPP:
@@ -470,6 +476,7 @@ async def resolve_go(
         title=listing.title_bn or listing.title_en,
         code=normalized,
         promo=promo,
+        website_url=listing.destination_url,
     )
     if url is None:
         result = _fallback(handle, promo)
@@ -522,6 +529,7 @@ async def _resolve_hire(
         title=(listing.title_bn or listing.title_en) if listing else hire.title,
         code=link.code,
         promo=promo,
+        website_url=listing.destination_url if listing else None,
     )
     if url is None:
         result = _fallback(handle, promo)

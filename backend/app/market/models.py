@@ -53,6 +53,8 @@ class Destination(StrEnum):
     FORM = "FORM"
     MESSENGER = "MESSENGER"
     WHATSAPP = "WHATSAPP"
+    #: Listings L5: the seller's own website or Facebook post (``destination_url``).
+    WEBSITE = "WEBSITE"
 
 
 class ModerationState(StrEnum):
@@ -101,6 +103,10 @@ class MarketListing(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     destination: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default=Destination.FORM
     )
+    #: Listings (a71001): the https page buyers order on when ``destination`` is WEBSITE.
+    destination_url: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
+    #: Listings (a71001): ``{points[], do, dont, hashtags}`` for creators.
+    brief: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
     moderation_state: Mapped[str] = mapped_column(
         sa.String(20), nullable=False, default=ModerationState.NONE
     )

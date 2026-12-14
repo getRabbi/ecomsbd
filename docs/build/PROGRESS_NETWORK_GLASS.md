@@ -3,7 +3,25 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** Round 2 RELEASED 2026-12-14 (UTC): main a223ec8 (PRs #131–#135), API+worker build noted-bag-834 (boot 53 s, ready 200 at_head a70001), web ecomsbd-web fd31d1b1 at 100%; smoke 33/33, 10-min watch 84/84 at 200; Northflank auto deploy RESUMED (API CI+CD on, worker follows latest main). Rollbacks: api/worker observant-month-8249 (cfe188f), web 7d969e74. Open: the signed-in pass on production (operator signs in once as the is_test seller and creator: F1 crawl, F2 walks, shots). Next: pilot prep.
+**Now:** Listings L-1 (backend B1–B6) in progress on `ls/l1-backend` (2026-12-14). Round 2 is released (main a223ec8; see the Round 2 table). Program: `docs/build/LISTINGS_PROMPT.md`.
+
+## Listings (Upwork/Fiverr-style listings)
+
+Program: `docs/build/LISTINGS_PROMPT.md` (2026-12-14). Decisions L1–L12 and backend B1–B6 there; D1–D16, sections 0 and 2–4 of `NETWORK_GLASS_PROMPT.md` and R1–R5 still apply. One branch/PR per phase, merged when CI is green; one release in L-5.
+
+| Phase | What | Branch / PR | Status |
+| --- | --- | --- | --- |
+| L-1 | Backend B1–B6 + migration a71001 (up/down local) | `ls/l1-backend` | built: pytest listings 6 + market deals/supply 60 + discovery/shop 27 + migrations/site 25; a71001 up/down/up on postgres:16; web `/go` 20 targeted; PR open |
+| L-2 | Seller web: 7-step wizard on `deals/new` (autosave), `/creators/deals/[id]`, Home + ⌘K entries | `ls/l2-seller-web` | — |
+| L-3 | Creator web: deal page rework, Opportunities cards + filters | `ls/l3-creator-web` | — |
+| L-4 | Phone (Flutter): seller Post a listing + listing page; creator deal page | `ls/l4-phone` | — |
+| L-5 | Finish: full suites once, release (migration → API/worker → web), smoke, watch, resume | `ls/l5-finish` | — |
+
+Decisions touched (hard rule 1):
+- L-1: L5 (WEBSITE destination + `/go`), L6 (brief), L4/B3 (requirements in `auto_approve`; OPEN take only on a match; APPROVAL shows match/no match), L8/B4–B5 (seller page data), L9 (`/listings/{id}/me` adds brief, qualify list, hold and notice days), L2/B1 (product + photos + listing in one transaction, stock tracking off), D7 (all routes keep the market flag), D16. Choices inside the file: a rule with only the old keys (`min_level`, `districts`) keeps its old auto-approve meaning; one with any new key never auto-approves (L4 "I approve each creator"). "N creators on it" (L10) uses the existing k-anonymous band (`5+`, hidden below 5): no new API. Before verification the market routes stay closed (flag), so the L7 draft of an unverified seller is the web's autosaved draft.
+
+Listings gaps (not built; operator decides):
+- (none yet)
 
 ## Round 2 (fixes after the production walk)
 
@@ -144,3 +162,4 @@ Open items (not blocking, D14): first-load JS is ~2.6 KiB over the +8 network bu
 - 2026-12-14 R2 S3 (cont.): F5 (`r2/f5-settings`, on F4). `lib/app-settings.ts` (sections, `percentToBps`, EN+BN), `components/AppSettings.tsx` rewritten (reuses AccountSecurity, PrivacyData, ReceiveMethodCard, LeaderboardCard, FeedSettings now exported), settings CSS. `tests/settings-r2.test.mjs` 5; web targeted 63/63; tsc 0; eslint clean; route audit 0/0/0.
 - 2026-12-14 R2 S3 (cont.): production count (operator-approved read-only: read-only transaction, 30 s timeout, counts only, is_test excluded): creator sign-ups (signup_intent CREATOR) 1; of them owning a SELLER shop 1 (shop used = has a product, order or deal: 0; unused: 1). CREATOR workspaces by state: REQUESTED (in review) 1; NONE 0, APPROVED 0, DECLINED 0. Nothing changed or deleted. F6 gate run once: web `npm test` 374/374, tsc 0; backend pytest 1942 + 2332 + 22 passed, 6 skipped (three parts, SQLite); the only failure is the known CWD-bound `test_inventory_v2` backfill test (needs `backend/` as CWD, where the operator's `backend/.env` breaks Settings; CI PostgreSQL ran it green on all five PRs). Flutter unchanged (not run).
 - 2026-12-14 R2 S3 (cont.): F6 release (manual procedure, no migration): API build noted-bag-834 of a223ec8 → api then worker 10:24 UTC (new pod boot 53 s, ready 200 at_head a70001 throughout, 17/17); web OpenNext build of a223ec8 (lock 6854afc4) uploaded as ecomsbd-web fd31d1b1 and deployed 100% 12:43 UTC; smoke `smoke_r2.py` 33/33 (changed pages, /creators → explore 307, /creators/discover → ?tab=recommended 307, new API paths 401 without a session); 10-min watch 84/84 at 200. Resumed: API disabledCI off + CD deploy {branch main, buildSHA latest}; worker CD deploy latest (both rolled a pod, ready 200, a223ec8). Tools: `C:\Users\userw\ecomsbd-retry-ops\` (rel.py MAIN_SHA a223ec8; backup rel.py.bak-cfe188f).
+- 2026-12-14 L S1: LISTINGS_PROMPT.md moved into `docs/build/`, the three screens into `docs/design/network-first/` (first commit of `ls/l1-backend`). Sign-ins still missing (`qa-output/.auth-*.json`): per the operator's Round 2 rule, all phases are built first and the signed-in pass runs once at the end. L-1: `app/market/listing_extras.py` (requirements, brief, https URL), `ListingService.create_with_product` + `POST /market/listings/with-product` (multipart `data` JSON + `images`), PATCH takes `destination_url`/`brief`, publish checks the URL, WEBSITE refused as a shop default; take refuses unmet requirements (`MARKET_NOT_ELIGIBLE`, reason `requirements`, `unmet`); applications carry `requirements` {ok, unmet, checks} for the seller; `/listings/{id}/me` adds brief, destination, requirements, qualify, hold_days, notice_days; `GET /market/listings/{id}/creators` (B4) and `/performance?weeks=` (B5: totals incl. human clicks 30 d, Dhaka weeks, order hours); `/go` WEBSITE redirect (B6) + public deal `order_on`; web `goTarget` accepts the https page on REDIRECT and now refuses `//host` paths (an older gap found by the new test).

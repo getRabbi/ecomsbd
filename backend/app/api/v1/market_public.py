@@ -211,10 +211,24 @@ async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep)
             .limit(4)
         )
     ).all()
+    from app.db.tenancy import allow_cross_tenant
+    from app.market.models import Destination, MarketListing
+
+    # Listings B6: a WEBSITE deal is ordered on the shop's own page, with the code.
+    with allow_cross_tenant("public deal: where a WEBSITE deal's buyers order"):
+        where = (
+            await db.execute(
+                sa.select(MarketListing.destination, MarketListing.destination_url).where(
+                    MarketListing.id == row.id
+                )
+            )
+        ).first()
+    website = where is not None and where[0] == Destination.WEBSITE and bool(where[1])
     return {
         **(await _card(row, settings, images=6)),
         "description_en": row.description_en,
         "description_bn": row.description_bn,
+        "order_on": {"kind": "WEBSITE", "url": where[1]} if website and where else None,
         "similar": [await _card(item, settings) for item in similar],
     }
 

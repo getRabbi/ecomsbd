@@ -47,7 +47,7 @@ from app.core.errors import (
     NotFoundError,
     ValidationError,
 )
-from app.creators.models import CreatorProfile
+from app.creators.models import CreatorChannel, CreatorProfile
 from app.creators.service import CREATOR_TERMS_VERSION
 from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import Entitlement
@@ -77,6 +77,7 @@ from app.market.links import (
     promo_code_problem,
     promo_taken,
 )
+from app.market.listing_extras import is_requirement_rule, requirement_checks, unmet
 from app.market.models import ListingStatus, MarketListing, MarketListingTerms
 from app.market.terms import TermsChange, TermsV1, check_bounds, classify
 
@@ -320,6 +321,30 @@ class ContractService:
         if shared:
             raise AppError(code=ErrorCode.MARKET_SELF_DEAL, details={"reason": "SELF_DEAL"})
 
+    async def requirement_checks(
+        self, listing: MarketListing, profile: CreatorProfile | None
+    ) -> list[dict[str, Any]]:
+        """Listings B3: the listing's creator requirements against this creator."""
+        if profile is None or not is_requirement_rule(listing.auto_approve):
+            return []
+        with allow_cross_tenant("market deals: a creator's channels against a deal's needs"):
+            rows = (
+                await self._db.execute(
+                    sa.select(
+                        CreatorChannel.platform,
+                        CreatorChannel.followers_declared,
+                        CreatorChannel.followers_verified,
+                    ).where(CreatorChannel.tenant_id == profile.tenant_id)
+                )
+            ).all()
+        channels = [(str(p), int(v if v is not None else d or 0)) for p, d, v in rows]
+        return requirement_checks(
+            listing.auto_approve,
+            niches=list(profile.niches or []),
+            level=profile.level,
+            channels=channels,
+        )
+
     async def require_ready(self, creator_tenant_id: uuid.UUID) -> CreatorProfile:
         profile = await self.profile(creator_tenant_id)
         if (
@@ -508,6 +533,10 @@ class ContractService:
         problem = eligibility_problem(terms, profile)
         if problem:
             raise _conflict(ErrorCode.MARKET_NOT_ELIGIBLE, problem)
+        missing = unmet(await self.requirement_checks(listing, profile))
+        if missing:
+            # B3: an OPEN deal is taken only by a creator who matches.
+            raise _conflict(ErrorCode.MARKET_NOT_ELIGIBLE, "requirements", unmet=missing)
         return await self.start(
             listing,
             creator_tenant_id,
@@ -590,7 +619,8 @@ class ContractService:
     @staticmethod
     def _auto_approves(listing: MarketListing, profile: CreatorProfile) -> bool:
         rule = listing.auto_approve or {}
-        if not rule:
+        if not rule or is_requirement_rule(rule):
+            # Listings B3: requirements never approve by themselves; the seller does.
             return False
         min_level = max(AUTO_APPROVE_MIN_LEVEL, int(rule.get("min_level") or 1))
         if profile.level < min_level:

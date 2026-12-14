@@ -20,6 +20,7 @@ handle, level, niches and audience districts.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
@@ -28,6 +29,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.market import CreatorApproved, _public_view, market_access
+from app.core.clock import DHAKA, utc_now
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError
 from app.creators.models import CreatorProfile
@@ -42,6 +44,7 @@ from app.market.deal_models import (
     MarketContract,
     MarketContractPost,
     MarketInvite,
+    MarketLinkClick,
     MarketMessage,
     MarketSampleRequest,
     MarketThread,
@@ -51,6 +54,7 @@ from app.market.deal_models import (
     SampleState,
 )
 from app.market.images import image_urls
+from app.market.listing_extras import is_requirement_rule, unmet
 from app.market.masking import NOTICE_BN, NOTICE_EN
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.samples import SampleService
@@ -284,6 +288,176 @@ async def list_contracts(
     return {"items": await _contract_views(db, settings, service, _side(principal), rows)}
 
 
+# --------------------------------------------- Listings: the seller's page ---
+
+
+async def _own_listing(db: DbSession, principal: Principal, listing_id: uuid.UUID) -> MarketListing:
+    from app.core.errors import NotFoundError
+
+    row = await db.scalar(
+        sa.select(MarketListing).where(
+            MarketListing.id == listing_id, MarketListing.tenant_id == principal.require_tenant()
+        )
+    )
+    if row is None:
+        raise NotFoundError("Listing not found")
+    return row
+
+
+async def _contract_stats(
+    db: DbSession, contract_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, int]]:
+    """Per contract: orders (live attributions), delivered and earned (commissions)."""
+    from app.attribution.models import AttributionStatus, MarketOrderAttribution
+    from app.commissions.models import CommissionState, MarketCommission
+
+    stats = {cid: {"orders": 0, "delivered": 0, "earned_paisa": 0} for cid in contract_ids}
+    if not contract_ids:
+        return stats
+    orders = await db.execute(
+        sa.select(MarketOrderAttribution.contract_id, sa.func.count())
+        .where(
+            MarketOrderAttribution.contract_id.in_(contract_ids),
+            MarketOrderAttribution.status == AttributionStatus.ACTIVE,
+        )
+        .group_by(MarketOrderAttribution.contract_id)
+    )
+    for cid, count in orders.all():
+        stats[cid]["orders"] = int(count or 0)
+    delivered = await db.execute(
+        sa.select(
+            MarketCommission.contract_id,
+            sa.func.count(),
+            sa.func.sum(MarketCommission.commission_paisa + MarketCommission.bonus_paisa),
+        )
+        .where(
+            MarketCommission.contract_id.in_(contract_ids),
+            MarketCommission.earned_at.is_not(None),
+            MarketCommission.state != CommissionState.VOID,
+        )
+        .group_by(MarketCommission.contract_id)
+    )
+    for cid, count, earned in delivered.all():
+        stats[cid]["delivered"] = int(count or 0)
+        stats[cid]["earned_paisa"] = int(earned or 0)
+    return stats
+
+
+@seller_router.get("/listings/{listing_id}/creators", summary="Each creator on one of your deals")
+async def listing_creators(
+    listing_id: uuid.UUID,
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    """Listings B4: per contract the creator card, code, links, clicks, orders,
+    delivered, earned and status, in one call."""
+    listing = await _own_listing(db, principal, listing_id)
+    contracts = await service.contracts(listing_id=listing.id)
+    views = await _contract_views(db, settings, service, Party.SELLER, contracts)
+    stats = await _contract_stats(db, [c.id for c in contracts])
+    for view in views:
+        view["stats"] = stats.get(view["id"], {"orders": 0, "delivered": 0, "earned_paisa": 0})
+    return {"items": views}
+
+
+@seller_router.get("/listings/{listing_id}/performance", summary="Weekly orders and order times")
+async def listing_performance(
+    listing_id: uuid.UUID,
+    principal: Viewer,
+    db: DbSession,
+    weeks: int = Query(default=4, ge=1, le=26),
+) -> dict[str, Any]:
+    """Listings B5: totals, orders and delivered by week (Dhaka weeks from Monday)
+    and the hours of the day real orders came in (for "best posting time")."""
+    from app.attribution.models import AttributionStatus, MarketOrderAttribution
+    from app.commissions.models import CommissionState, MarketCommission
+
+    listing = await _own_listing(db, principal, listing_id)
+    now = utc_now()
+    today = now.astimezone(DHAKA).date()
+    first_monday = today - timedelta(days=today.weekday()) - timedelta(weeks=weeks - 1)
+    series = {
+        (first_monday + timedelta(weeks=i)).isoformat(): {"orders": 0, "delivered": 0}
+        for i in range(weeks)
+    }
+
+    def week_of(moment: Any) -> str:
+        day = moment.astimezone(DHAKA).date()
+        return (day - timedelta(days=day.weekday())).isoformat()
+
+    order_times = (
+        await db.scalars(
+            sa.select(MarketOrderAttribution.order_created_at)
+            .where(
+                MarketOrderAttribution.listing_id == listing.id,
+                MarketOrderAttribution.status == AttributionStatus.ACTIVE,
+            )
+            .order_by(MarketOrderAttribution.order_created_at.desc())
+            .limit(5000)
+        )
+    ).all()
+    hours = [0] * 24
+    for moment in order_times:
+        hours[moment.astimezone(DHAKA).hour] += 1
+        key = week_of(moment)
+        if key in series:
+            series[key]["orders"] += 1
+    contract_ids = list(
+        (
+            await db.scalars(
+                sa.select(MarketContract.id).where(MarketContract.listing_id == listing.id)
+            )
+        ).all()
+    )
+    delivered_times: list[Any] = []
+    if contract_ids:
+        delivered_times = list(
+            (
+                await db.scalars(
+                    sa.select(MarketCommission.earned_at).where(
+                        MarketCommission.contract_id.in_(contract_ids),
+                        MarketCommission.earned_at.is_not(None),
+                        MarketCommission.state != CommissionState.VOID,
+                    )
+                )
+            ).all()
+        )
+    for moment in delivered_times:
+        key = week_of(moment)
+        if key in series:
+            series[key]["delivered"] += 1
+    stats = await _contract_stats(db, contract_ids)
+    clicks_30d = 0
+    if contract_ids:
+        clicks_30d = int(
+            await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(MarketLinkClick)
+                .join(MarketTrackingLink, MarketTrackingLink.id == MarketLinkClick.link_id)
+                .where(
+                    MarketTrackingLink.contract_id.in_(contract_ids),
+                    MarketLinkClick.is_bot.is_(False),
+                    MarketLinkClick.clicked_at >= now - timedelta(days=30),
+                )
+            )
+            or 0
+        )
+    return {
+        "listing_id": listing.id,
+        "totals": {
+            "clicks_30d": clicks_30d,
+            "orders": sum(s["orders"] for s in stats.values()),
+            "delivered": sum(s["delivered"] for s in stats.values()),
+            "earned_paisa": sum(s["earned_paisa"] for s in stats.values()),
+        },
+        "weeks": [{"week_start": k, **v} for k, v in series.items()],
+        "order_hours": hours,
+        "orders_counted": len(order_times),
+    }
+
+
 @shared_router.get("/contracts/{contract_id}", summary="One contract")
 async def get_contract(
     contract_id: uuid.UUID,
@@ -351,16 +525,66 @@ async def end_contract(
 # ---------------------------------------------- applications and invites ---
 
 
+async def _requirement_matches(
+    db: DbSession, service: ContractService, rows: list[MarketApplication]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """Listings B3: for the seller, whether each applicant meets the deal's requirements."""
+    listing_ids = {row.listing_id for row in rows}
+    if not listing_ids:
+        return {}
+    listings = {
+        row.id: row
+        for row in (
+            await db.scalars(sa.select(MarketListing).where(MarketListing.id.in_(listing_ids)))
+        ).all()
+    }
+    wanted = {
+        row.creator_tenant_id
+        for row in rows
+        if row.listing_id in listings and is_requirement_rule(listings[row.listing_id].auto_approve)
+    }
+    if not wanted:
+        return {}
+    with allow_cross_tenant("market deals: an applicant's profile against the deal's needs"):
+        profiles = {
+            p.tenant_id: p
+            for p in (
+                await db.scalars(
+                    sa.select(CreatorProfile).where(CreatorProfile.tenant_id.in_(wanted))
+                )
+            ).all()
+        }
+    matches: dict[uuid.UUID, dict[str, Any]] = {}
+    for row in rows:
+        listing = listings.get(row.listing_id)
+        if listing is None or row.creator_tenant_id not in wanted:
+            continue
+        checks = await service.requirement_checks(listing, profiles.get(row.creator_tenant_id))
+        missing = unmet(checks)
+        matches[row.id] = {"ok": not missing, "unmet": missing, "checks": checks}
+    return matches
+
+
 async def _application_views(
-    db: DbSession, settings: Settings, side: Party, rows: list[MarketApplication]
+    db: DbSession,
+    settings: Settings,
+    side: Party,
+    rows: list[MarketApplication],
+    service: ContractService | None = None,
 ) -> list[dict[str, Any]]:
     listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
     others = await _counterparts(db, side, rows)
+    matches = (
+        await _requirement_matches(db, service, rows)
+        if side is Party.SELLER and service is not None
+        else {}
+    )
     return [
         {
             "id": row.id,
             "listing": listings.get(row.listing_id, {}),
             "counterpart": others.get(_other(side, row), {}),
+            "requirements": matches.get(row.id),
             "note": row.note,
             "state": row.state,
             "rule": row.rule,
@@ -403,7 +627,7 @@ async def list_applications(
     state: str | None = None,
 ) -> dict[str, Any]:
     rows = await service.applications(state=state)
-    return {"items": await _application_views(db, settings, _side(principal), rows)}
+    return {"items": await _application_views(db, settings, _side(principal), rows, service)}
 
 
 @shared_router.get("/invites", summary="Invites (sent, or received)")
@@ -631,6 +855,20 @@ async def my_standing(
         "samples_allowed": bool(terms and terms.samples_allowed),
         "terms": terms.dump() if terms else None,
         "eligibility_problem": eligibility_problem(terms, profile) if terms and profile else None,
+        # Listings (L9): the brief, where buyers order, and "You qualify ✓ / ✗" (B3).
+        "brief": listing.brief,
+        "destination": listing.destination,
+        "destination_url": listing.destination_url,
+        "requirements": dict(listing.auto_approve or {})
+        if is_requirement_rule(listing.auto_approve)
+        else {},
+        "qualify": await service.requirement_checks(listing, profile),
+        "hold_days": (
+            terms.hold_days_override
+            if terms is not None and terms.hold_days_override is not None
+            else settings.market_hold_default_days
+        ),
+        "notice_days": settings.market_terms_notice_days,
         "ready": bool(profile and profile.onboarding_completed_at),
         "contract": (
             (await _contract_views(db, settings, service, Party.CREATOR, [contract]))[0]
