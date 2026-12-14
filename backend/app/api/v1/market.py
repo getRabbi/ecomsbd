@@ -36,6 +36,7 @@ from app.market.listings import MAX_IMAGE_BYTES, MAX_IMAGES, SELLER_TERMS_VERSIO
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.taxonomy import get_taxonomy
 from app.market.terms import TermsV1
+from app.market.visibility import hidden_listing_ids
 from app.products.models import Product, ProductVariant
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
@@ -717,7 +718,7 @@ async def get_listing(
 ) -> dict[str, Any]:
     if principal.tenant_kind == str(TenantKind.CREATOR):
         row = await db.get(MarketPublicListing, listing_id)
-        if row is None:
+        if row is None or row.id in await hidden_listing_ids(db, principal.tenant_id):
             raise NotFoundError("Deal not found")
         return await _public_view(row, settings)
     listing = await listings.get(principal.require_tenant(), listing_id)
