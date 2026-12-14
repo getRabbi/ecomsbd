@@ -8,6 +8,7 @@ import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../data/market/deals.dart';
 import '../../data/market/discovery.dart';
+import '../../data/market/listings.dart';
 import '../../design/components/pills.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
@@ -37,6 +38,8 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
   bool _busy = false;
   bool _confirming = false;
   bool _followed = false;
+  int _perWeek = 5;
+  final TextEditingController _pitch = TextEditingController();
   String? _message;
   late final DiscoveryRepository _discovery;
   final DateTime _opened = DateTime.now();
@@ -62,6 +65,7 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
             : 'android',
       }),
     );
+    _pitch.dispose();
     super.dispose();
   }
 
@@ -142,7 +146,16 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
               child: Text(_message!, style: EcomsbdType.caption),
             ),
           standing.when(
-            data: (value) => _next(context, value, amount, bangla),
+            data: (value) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // The header already says what one order pays; the next
+                // step stays in the first screen, the details follow.
+                _next(context, value, amount, bangla),
+                const SizedBox(height: EcomsbdSpacing.md),
+                _about(context, value),
+              ],
+            ),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, _) => GlassCard(
               child: EmptyState(
@@ -179,6 +192,119 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
               ),
         ],
       ),
+    );
+  }
+
+  /// Listings L9: what the creator earns, in plain lines; the estimate; the
+  /// brief; "You qualify" from the listing's requirements (B3).
+  Widget _about(BuildContext context, Standing value) {
+    final deal = widget.deal;
+    final terms = value.terms;
+    final earn = terms == null
+        ? deal.perDeliveredPaisa
+        : earnFromTerms(terms, deal.pricePaisa);
+    final amount = Money(earn).format();
+    final discount = ((terms?['customer_discount_bps'] as num?) ?? 0) / 100;
+    final rate = ((terms?['rate_bps'] as num?) ?? 0) / 100;
+    String pct(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+    final line = terms?['basis'] == 'FIXED'
+        ? context.tr('ld.lineFixed', <String, Object?>{'amount': amount})
+        : discount > 0
+        ? context.tr('ld.linePct', <String, Object?>{
+            'rate': pct(rate),
+            'price': Money(
+              buyerPricePaisa(deal.pricePaisa, discount.round()),
+            ).format(),
+            'pct': pct(discount),
+          })
+        : context.tr('ld.linePctFull', <String, Object?>{
+            'rate': pct(rate),
+            'price': Money(deal.pricePaisa).format(),
+          });
+    final muted = EcomsbdType.caption.copyWith(color: EcomsbdColors.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        GlassCard(
+          key: const ValueKey<String>('deal-earn'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                context.tr('ld.youEarn', <String, Object?>{'amount': amount}),
+                style: EcomsbdType.sectionTitle.copyWith(
+                  color: EcomsbdColors.green,
+                ),
+              ),
+              Text(context.tr('ld.perDelivered'), style: muted),
+              const SizedBox(height: 8),
+              Text('• $line', style: EcomsbdType.body),
+              Text(
+                '• ${context.tr('ld.lineDelivered')}',
+                style: EcomsbdType.body,
+              ),
+              Text(
+                '• ${context.tr('ld.lineHold', <String, Object?>{'days': value.holdDays})}',
+                style: EcomsbdType.body,
+              ),
+              Slider(
+                value: _perWeek.toDouble(),
+                min: 1,
+                max: 30,
+                divisions: 29,
+                label: '$_perWeek',
+                onChanged: (v) => setState(() => _perWeek = v.round()),
+              ),
+              Text(
+                context.tr('ld.calc', <String, Object?>{
+                  'n': _perWeek,
+                  'amount': Money(earn * _perWeek * 4).format(),
+                }),
+                style: muted,
+              ),
+            ],
+          ),
+        ),
+        if (value.briefPoints.isNotEmpty) ...<Widget>[
+          const SizedBox(height: EcomsbdSpacing.md),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(context.tr('ld.brief'), style: EcomsbdType.bodyStrong),
+                const SizedBox(height: 6),
+                for (final (index, point) in value.briefPoints.indexed)
+                  Text('${index + 1}. $point', style: EcomsbdType.body),
+              ],
+            ),
+          ),
+        ],
+        if (value.qualify.isNotEmpty) ...<Widget>[
+          const SizedBox(height: EcomsbdSpacing.md),
+          GlassCard(
+            key: const ValueKey<String>('deal-qualify'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  value.qualifies
+                      ? '${context.tr('ld.qualify')} ✓'
+                      : context.tr('ld.qualifyNot'),
+                  style: EcomsbdType.bodyStrong,
+                ),
+                const SizedBox(height: 6),
+                for (final check in value.qualify)
+                  Text(
+                    '${check.ok ? '✓' : '✗'} ${context.tr('ld.q.${check.key}', <String, Object?>{'need': check.need, 'have': check.have})}',
+                    style: EcomsbdType.body.copyWith(
+                      color: check.ok ? EcomsbdColors.green : EcomsbdColors.red,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -229,18 +355,35 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
       children.add(
         value.applicationState == 'PENDING'
             ? Text(context.tr('deal.applied'), style: EcomsbdType.body)
-            : FilledButton(
-                onPressed: _busy
-                    ? null
-                    : () => unawaited(
-                        _run(
-                          (repo) => repo.apply(
-                            widget.deal.id,
-                            where: widget.where?.toJson(),
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  TextField(
+                    key: const ValueKey<String>('deal-pitch'),
+                    controller: _pitch,
+                    maxLength: 500,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: context.tr('ld.pitch'),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: _busy || !value.qualifies
+                        ? null
+                        : () => unawaited(
+                            _run(
+                              (repo) => repo.apply(
+                                widget.deal.id,
+                                note: _pitch.text.trim().isEmpty
+                                    ? null
+                                    : _pitch.text.trim(),
+                                where: widget.where?.toJson(),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                child: Text(context.tr('deal.apply')),
+                    child: Text(context.tr('ld.apply')),
+                  ),
+                ],
               ),
       );
     } else if (_confirming) {
@@ -281,8 +424,10 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
     } else {
       children.add(
         FilledButton(
-          onPressed: () => setState(() => _confirming = true),
-          child: Text(context.tr('deal.take')),
+          onPressed: value.qualifies
+              ? () => setState(() => _confirming = true)
+              : null,
+          child: Text(context.tr('ld.take')),
         ),
       );
     }

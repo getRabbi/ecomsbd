@@ -13,7 +13,7 @@ const networkPhoneEn = <String, String>{
   'np.promise':
       'Creators sell for you. You pay commission only when an order is delivered.',
   'np.inviteCreators': 'Invite creators',
-  'np.postDeal': 'Post a deal',
+  'np.postDeal': 'Post a listing',
   'np.todayTitle': 'Your jobs today',
   'np.ship': '{n} creator orders waiting to ship',
   'np.shipAction': 'Ship',
@@ -100,7 +100,7 @@ const networkPhoneBn = <String, String>{
   'np.promise':
       'ক্রিয়েটররা আপনার হয়ে বিক্রি করেন। কমিশন দেবেন শুধু ডেলিভারি হলে।',
   'np.inviteCreators': 'ক্রিয়েটর ইনভাইট',
-  'np.postDeal': 'ডিল পোস্ট করুন',
+  'np.postDeal': 'লিস্টিং পোস্ট করুন',
   'np.todayTitle': 'আজ আপনার কাজ',
   'np.ship': '{n}টি ক্রিয়েটর অর্ডার পাঠানো বাকি',
   'np.shipAction': 'পাঠান',

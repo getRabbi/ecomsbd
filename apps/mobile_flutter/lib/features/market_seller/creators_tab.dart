@@ -16,7 +16,8 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../hire/explore_screen.dart';
 import 'discover_creators.dart';
-import 'new_deal_screen.dart';
+import 'listing_screen.dart';
+import 'post_listing_screen.dart';
 import 'seller_deals_screens.dart';
 
 /// Which of the seller's two network tabs this is (network-first P7).
@@ -197,7 +198,7 @@ class _Deals extends ConsumerWidget {
   Future<void> _new(BuildContext context, WidgetRef ref) async {
     await Navigator.of(
       context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const NewDealScreen()));
+    ).push(MaterialPageRoute<void>(builder: (_) => const PostListingScreen()));
     ref.invalidate(marketListingsProvider);
   }
 
@@ -262,8 +263,13 @@ class _Deals extends ConsumerWidget {
                   children: <Widget>[
                     for (final item in items)
                       ListCardRow(
+                        key: ValueKey<String>('listing-${item.id}'),
                         icon: MarketDestination.creators.icon,
                         title: item.titleEn,
+                        // Listings L8: each deal opens its listing page.
+                        onTap: () => unawaited(
+                          _push(context, ListingScreen(listingId: item.id)),
+                        ),
                         subtitle:
                             '${context.tr('mkt.status.${item.status}')} · '
                             '${context.tr('mkt.deals.perDelivered', <String, Object?>{'amount': Money(item.perDeliveredPaisa).format()})}',

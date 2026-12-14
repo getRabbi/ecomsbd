@@ -14,7 +14,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../hire/hire_page.dart';
 import '../market_money/seller_money_screen.dart';
-import '../market_seller/new_deal_screen.dart';
+import '../market_seller/post_listing_screen.dart';
 import '../market_seller/seller_deals_screens.dart';
 import 'network_widgets.dart';
 
@@ -68,7 +68,7 @@ class SellerPhoneHome extends ConsumerWidget {
                 onPressed: () => unawaited(
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const NewDealScreen(),
+                      builder: (_) => const PostListingScreen(),
                     ),
                   ),
                 ),

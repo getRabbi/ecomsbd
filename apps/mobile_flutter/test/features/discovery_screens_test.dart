@@ -393,6 +393,12 @@ void main() {
             },
           );
           expect(tester.takeException(), isNull);
+          // Listings L9: the earn card and brief sit above the similar deals.
+          await tester.scrollUntilVisible(
+            find.text('Silk saree'),
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
           expect(find.text('Silk saree'), findsOneWidget);
           final follow = find.text(_tr(locale, 'disc.follow'));
           await tester.ensureVisible(follow);

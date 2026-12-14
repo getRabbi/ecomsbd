@@ -174,17 +174,28 @@ test('/go: one signed call with the Cloudflare address, a 302 and the visitor co
   assert.deepEqual(JSON.parse(body), { ip: '203.0.113.7', ua: 'ua', referrer: 'https://ref.test/', vid: 'v-1' });
   assert.ok(signed(calls[0].init.headers['x-market-signature'], `go.ABC123.${body}`));
 
-  // A relative fallback keeps the promo code; an unknown host is refused; no key = no call.
+  // A relative fallback keeps the promo code; a non-https address is refused; no key = no call.
+  // Listings B6: a REDIRECT to an https page is the seller's own website (the API checks it).
   const fallback = await withFetch(
     () => Response.json({ kind: 'FALLBACK', url: '/@a', handle: 'a', promo_code: 'SAVE10' }),
     () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), ENV),
   );
   assert.equal(fallback.result.headers.get('location'), 'https://ecomsbd.com/@a?code=SAVE10');
   const evil = await withFetch(
-    () => Response.json({ kind: 'REDIRECT', url: 'https://evil.test/', handle: null, promo_code: null }),
+    () => Response.json({ kind: 'REDIRECT', url: 'http://evil.test/', handle: null, promo_code: null }),
     () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), ENV),
   );
   assert.equal(evil.result.headers.get('location'), 'https://ecomsbd.com/deals');
+  const website = await withFetch(
+    () => Response.json({ kind: 'REDIRECT', url: 'https://sita.example.com/kurti', handle: null, promo_code: null }),
+    () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), ENV),
+  );
+  assert.equal(website.result.headers.get('location'), 'https://sita.example.com/kurti');
+  const escaped = await withFetch(
+    () => Response.json({ kind: 'FALLBACK', url: 'https://sita.example.com/kurti', handle: null, promo_code: null }),
+    () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), ENV),
+  );
+  assert.equal(escaped.result.headers.get('location'), 'https://ecomsbd.com/deals');
   const nokey = await withFetch(
     () => Response.json({}),
     () => worker.fetch(new Request('https://ecomsbd.com/go/ABC123'), { ...ENV, MARKET_LINK_HMAC_KEY: 'short' }),

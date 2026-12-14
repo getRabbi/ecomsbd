@@ -236,6 +236,15 @@ class ApiClient {
     return _send(() => _dio.post<dynamic>(path, data: form));
   }
 
+  /// Post plain `multipart/form-data` fields (Listings B1: the `data` JSON).
+  Future<Map<String, dynamic>> postForm(
+    String path, {
+    required Map<String, dynamic> fields,
+  }) {
+    final form = FormData.fromMap(fields);
+    return _send(() => _dio.post<dynamic>(path, data: form));
+  }
+
   /// Generate an idempotency key for an operation that could duplicate money or
   /// external work (master spec section 77).
   ///
