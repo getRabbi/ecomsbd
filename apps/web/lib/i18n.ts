@@ -14,6 +14,7 @@ import { shellEn, shellBn } from './shell-strings';
 import { homeEn, homeBn } from './home-strings';
 import { personasEn, personasBn } from './personas';
 import { paletteEn, paletteBn } from './palette';
+import { appSettingsEn, appSettingsBn } from './app-settings';
 import { opsEn, opsBn } from './ops-strings';
 import { deliveryEn, deliveryBn } from './delivery-strings';
 import { documentsEn, documentsBn } from './documents-strings';
@@ -70,6 +71,7 @@ export const strings = {
     ...homeEn,
     ...personasEn,
     ...paletteEn,
+    ...appSettingsEn,
     ...opsEn,
     ...deliveryEn,
     ...documentsEn,
@@ -737,6 +739,7 @@ export const strings = {
     ...homeBn,
     ...personasBn,
     ...paletteBn,
+    ...appSettingsBn,
     ...opsBn,
     ...deliveryBn,
     ...documentsBn,

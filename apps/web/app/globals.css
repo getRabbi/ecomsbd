@@ -567,6 +567,69 @@ kbd {
   right: 0;
 }
 
+/* R2 F5: Settings, a section list beside the section; a phone shows one at a time. */
+.settingspage {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.settingspage__list {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+
+.settingspage__item {
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.settingspage__item[aria-current='page'] {
+  background: var(--surface-2, rgba(0, 0, 0, 0.05));
+  font-weight: 600;
+}
+
+.settingspage__detail {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settingspage__title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.settingspage__back {
+  display: none;
+  justify-self: start;
+}
+
+@media (max-width: 899px) {
+  .settingspage {
+    grid-template-columns: 1fr;
+  }
+
+  .settingspage[data-open='true'] .settingspage__list,
+  .settingspage[data-open='false'] .settingspage__detail {
+    display: none;
+  }
+
+  .settingspage__item {
+    padding: 14px 12px;
+    border-bottom: 1px solid var(--stroke);
+    border-radius: 0;
+  }
+
+  .settingspage__back {
+    display: inline-flex;
+  }
+}
+
 /* R2 F4: Messages, two panes (threads, conversation); a phone shows one at a time. */
 .inbox {
   display: grid;

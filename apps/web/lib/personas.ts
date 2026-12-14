@@ -56,12 +56,12 @@ export const VERIFY_HREF: Record<VerificationItem, string> = {
   niche: '/studio/profile',
   city: '/studio/profile',
   channel: '/studio/channels',
-  receive_method: '/studio/earnings',
+  receive_method: '/studio/settings?s=receive',
 };
 
 /** The verification card's home in Settings, per kind ("Verify your account" links here). */
 export function verifyHref(kind: 'SELLER' | 'CREATOR' | null | undefined): string {
-  return kind === 'CREATOR' ? '/studio/settings#verification' : '/creators/account#verification';
+  return kind === 'CREATOR' ? '/studio/settings?s=verification' : '/creators/account?s=verification';
 }
 
 /** The state from `/network/access`, falling back to the status for an old API. */

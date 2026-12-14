@@ -1,25 +1,377 @@
 'use client';
 
-import { useState } from 'react';
-
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent, type ReactNode } from 'react';
 
+import { AccountSecurity, PrivacyData } from '@/components/AccountSettings';
 import { Switch } from '@/components/glass/Switch';
+import { FeedSettings } from '@/components/market/StudioFeed';
+import { ReceiveMethodCard } from '@/components/market/MoneyViews';
+import { LeaderboardCard } from '@/components/market/TrustViews';
 import { VerificationCard } from '@/components/network/Verification';
 import { PageHeader } from '@/components/shell';
-import { Card, LocaleToggle } from '@/components/ui';
+import { Card, ErrorState, LocaleToggle } from '@/components/ui';
+import { api } from '@/lib/api';
+import { percentToBps, SETTINGS_SECTIONS, settingsSection, type SettingsApp, type SettingsSection } from '@/lib/app-settings';
+import type { StringKey } from '@/lib/i18n';
+import type { MarketSettings } from '@/lib/market';
+import type { ReceiveMethod } from '@/lib/market-money';
+import type { NetworkAccess } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { useApi } from '@/lib/useApi';
+
+const SETTINGS_HREF: Record<SettingsApp, string> = { network: '/creators/account', studio: '/studio/settings' };
 
 /**
- * D4/D5 Settings for the Network (`/creators/account`) and the Studio
- * (`/studio/settings`): language, notifications, team, plan and sign out. The
- * Workstation keeps its own Settings (`/settings`: shop, couriers, SMS …), which the
- * Network names in one line instead of mixing them in (D2).
+ * D4/D5 + R2 F5: Settings of the Network (`/creators/account`) and the Studio
+ * (`/studio/settings`) as one page with a section list (`?s=`): a side list on a
+ * desktop, the list then the section on a phone. Every section uses an existing
+ * API; where none exists the section says so and points to support. The
+ * Workstation keeps its own Settings (`/settings`), named in one line (D2).
  */
-export function AppSettings({ app }: { app: 'network' | 'studio' }) {
-  const { t, signOut } = useSession();
+export function AppSettings({ app }: { app: SettingsApp }) {
+  return (
+    <Suspense fallback={null}>
+      <SettingsPage app={app} />
+    </Suspense>
+  );
+}
+
+function SettingsPage({ app }: { app: SettingsApp }) {
+  const { t } = useSession();
+  const chosen = settingsSection(app, useSearchParams().get('s'));
+  const sections = SETTINGS_SECTIONS[app];
+  const shown: SettingsSection = chosen ?? sections[0] ?? 'account';
+  const base = SETTINGS_HREF[app];
+  return (
+    <>
+      <PageHeader title={t('acct.title')} subtitle={t('acct.subtitle')} />
+      <div className="content">
+        <div className="settingspage" data-open={chosen ? 'true' : 'false'} data-testid={`settings-${app}`}>
+          <nav className="settingspage__list card" aria-label={t('acct.title')}>
+            {sections.map((section) => (
+              <Link
+                key={section}
+                href={`${base}?s=${section}`}
+                className="settingspage__item"
+                aria-current={section === shown ? 'page' : undefined}
+                data-testid={`settings-sec-${section}`}
+              >
+                {t(`set.sec.${section}` as StringKey)}
+              </Link>
+            ))}
+          </nav>
+          <section className="settingspage__detail" aria-label={t(`set.sec.${shown}` as StringKey)}>
+            <Link href={base} className="btn btn--ghost btn--sm settingspage__back">
+              {t('set.back')}
+            </Link>
+            <h2 className="settingspage__title">{t(`set.sec.${shown}` as StringKey)}</h2>
+            <Section app={app} section={shown} />
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Section({ app, section }: { app: SettingsApp; section: SettingsSection }) {
+  const { t } = useSession();
   const { can } = useShop();
+  switch (section) {
+    case 'account':
+      return (
+        <Stack>
+          <AccountSecurity />
+          <SupportLine text={t('set.nameSupport')} />
+        </Stack>
+      );
+    case 'language':
+      return <Card title={t('acct.language')} hint={t('acct.languageHint')} actions={<LocaleToggle />} />;
+    case 'notifications':
+      return <NotificationPrefs />;
+    case 'verification':
+      return <VerificationCard />;
+    case 'team':
+      return (
+        <Card
+          title={t('set.sec.team')}
+          hint={t('set.team.body')}
+          actions={
+            <Link href="/team" className="btn btn--sm">
+              {t('set.team.open')}
+            </Link>
+          }
+        />
+      );
+    case 'deals':
+      return <DealDefaults editable={can('market.manage')} />;
+    case 'paying':
+      return <SupportLine text={t('set.paying.body')} />;
+    case 'plan':
+      return (
+        <Card
+          title={t('set.sec.plan')}
+          hint={t('set.plan.body')}
+          actions={
+            <Link href="/plans" className="btn btn--sm">
+              {t('set.plan.open')}
+            </Link>
+          }
+        />
+      );
+    case 'receive':
+      return <ReceiveSection />;
+    case 'visibility':
+      return (
+        <Stack>
+          <PublicStats />
+          <LeaderboardCard />
+        </Stack>
+      );
+    case 'dealprefs':
+      return <FeedSettings open />;
+    case 'privacy':
+      return <PrivacyData />;
+    case 'display':
+      return <Display />;
+    case 'workstation':
+      return (
+        <Card title={t('set.sec.workstation')} hint={t('set.ws.body')}>
+          <div className="toolbar">
+            <Link href="/dashboard" className="btn btn--sm btn--primary" data-testid="settings-open-workstation">
+              {t('set.ws.open')}
+            </Link>
+            {app === 'network' && can('settings.manage') ? (
+              <Link href="/settings" className="btn btn--sm" data-testid="settings-workstation-line">
+                {t('set.ws.settings')}
+              </Link>
+            ) : null}
+          </div>
+        </Card>
+      );
+  }
+}
+
+function Stack({ children }: { children: ReactNode }) {
+  return <div className="stack">{children}</div>;
+}
+
+/** A section whose API does not exist yet: say so, and where to ask. */
+function SupportLine({ text }: { text: string }) {
+  const { t } = useSession();
+  return (
+    <p className="card__hint" data-testid="settings-support">
+      {text} <Link href="/ecomsbd-support">{t('set.supportLink')}</Link>
+    </p>
+  );
+}
+
+interface Preferences {
+  push_enabled: boolean;
+  sms_enabled: boolean;
+  muted_categories: string[];
+  categories: string[];
+  quiet_hours_start: number | null;
+  quiet_hours_end: number | null;
+  push_transport_available: boolean;
+}
+
+/** Channels (push, SMS) and what each member is told about (`/account/notification-preferences`). */
+function NotificationPrefs() {
+  const { t } = useSession();
+  const prefs = useApi<Preferences>('/account/notification-preferences');
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const data = prefs.data;
+
+  async function change(patch: Partial<Preferences>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.patch('/account/notification-preferences', patch);
+      prefs.reload();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (prefs.error) return <ErrorState error={prefs.error} onRetry={prefs.reload} />;
+  if (!data) return null;
+  const muted = new Set(data.muted_categories);
+  const hours = Array.from({ length: 24 }, (_, hour) => hour);
+  const hourSelect = (value: number | null, key: 'quiet_hours_start' | 'quiet_hours_end', label: StringKey) => (
+    <label className="field">
+      <span className="field__label">{t(label)}</span>
+      <select
+        className="input"
+        value={value ?? ''}
+        disabled={busy}
+        onChange={(event) => void change({ [key]: event.target.value === '' ? null : Number(event.target.value) })}
+      >
+        <option value="">{t('set.notif.none')}</option>
+        {hours.map((hour) => (
+          <option key={hour} value={hour}>
+            {String(hour).padStart(2, '0')}:00
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <Stack>
+      {error ? <ErrorState error={error} /> : null}
+      <Card title={t('set.notif.channels')}>
+        <div className="card__body stack">
+          {data.push_transport_available ? (
+            <Switch checked={data.push_enabled} onChange={(on) => void change({ push_enabled: on })} label={t('set.notif.push')} testId="settings-push" />
+          ) : (
+            <p className="card__hint">{t('set.notif.pushOff')}</p>
+          )}
+          <Switch checked={data.sms_enabled} onChange={(on) => void change({ sms_enabled: on })} label={t('set.notif.sms')} testId="settings-sms" />
+          <p className="card__hint">{t('set.notif.perEvent')}</p>
+        </div>
+      </Card>
+      <Card title={t('set.notif.inApp')}>
+        <div className="card__body stack" data-testid="settings-notif-categories">
+          {data.categories.map((category) => (
+            <Switch
+              key={category}
+              checked={!muted.has(category)}
+              onChange={(on) => {
+                const next = new Set(muted);
+                if (on) next.delete(category);
+                else next.add(category);
+                void change({ muted_categories: [...next] });
+              }}
+              label={t(`notif.cat.${category}` as StringKey)}
+            />
+          ))}
+        </div>
+      </Card>
+      <Card title={t('set.notif.quiet')}>
+        <div className="card__body formgrid">
+          {hourSelect(data.quiet_hours_start, 'quiet_hours_start', 'set.notif.from')}
+          {hourSelect(data.quiet_hours_end, 'quiet_hours_end', 'set.notif.to')}
+        </div>
+      </Card>
+    </Stack>
+  );
+}
+
+/** Default commission (`default_terms`, PATCH /market/settings) and who approves. */
+function DealDefaults({ editable }: { editable: boolean }) {
+  const { t } = useSession();
+  const settings = useApi<MarketSettings & { default_terms?: { basis?: string; rate_bps?: number } }>('/market/settings');
+  const current = settings.data?.default_terms?.rate_bps;
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+  const value = draft ?? (current ? String(current / 100) : '10');
+  const bps = percentToBps(value);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (bps === null) return;
+    setError(null);
+    setSaved(false);
+    try {
+      await api.patch('/market/settings', { default_terms: { basis: 'PERCENT', rate_bps: bps } });
+      setDraft(null);
+      setSaved(true);
+      settings.reload();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  if (settings.error) return <ErrorState error={settings.error} onRetry={settings.reload} />;
+  return (
+    <Stack>
+      {error ? <ErrorState error={error} /> : null}
+      <Card title={t('set.deals.commission')} hint={t('set.deals.commissionHint')}>
+        <form className="card__body toolbar" onSubmit={(event) => void save(event)} data-testid="settings-deal-defaults">
+          <input
+            className="input"
+            inputMode="decimal"
+            value={value}
+            disabled={!editable}
+            aria-label={t('set.deals.commission')}
+            onChange={(event) => {
+              setSaved(false);
+              setDraft(event.target.value);
+            }}
+            style={{ maxWidth: 120 }}
+          />
+          {editable ? (
+            <button type="submit" className="btn btn--sm btn--primary" disabled={bps === null}>
+              {t('set.save')}
+            </button>
+          ) : null}
+          {bps === null ? <span className="card__hint">{t('set.deals.invalid')}</span> : null}
+          {saved ? (
+            <span className="notice notice--good" role="status">
+              {t('set.saved')}
+            </span>
+          ) : null}
+        </form>
+      </Card>
+      <Card title={t('set.deals.approves')} hint={t('set.deals.approvesBody')}>
+        <div className="card__body toolbar">
+          <Link href="/team" className="btn btn--sm">
+            {t('set.team.open')}
+          </Link>
+          <Link href="/creators/settings" className="btn btn--sm btn--ghost">
+            {t('set.deals.publicPage')}
+          </Link>
+        </div>
+      </Card>
+    </Stack>
+  );
+}
+
+/** Where the Studio receives money (`/market/creator/receive-method`). */
+function ReceiveSection() {
+  const method = useApi<ReceiveMethod>('/market/creator/receive-method');
+  if (method.error) return <ErrorState error={method.error} onRetry={method.reload} />;
+  if (!method.data) return null;
+  return <ReceiveMethodCard current={method.data} onSaved={method.reload} />;
+}
+
+/** Which channel numbers the public page shows (`PUT /network/public-stats`). */
+function PublicStats() {
+  const { t } = useSession();
+  const access = useApi<NetworkAccess>('/network/access');
+  const [error, setError] = useState<unknown>(null);
+  const stats = access.data?.public_stats ?? { followers: true, median_views: true };
+
+  async function set(patch: Partial<typeof stats>) {
+    setError(null);
+    try {
+      await api.put('/network/public-stats', { ...stats, ...patch });
+      access.reload();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  return (
+    <Card title={t('set.visibility.stats')}>
+      <div className="card__body stack" data-testid="settings-public-stats">
+        {error ? <ErrorState error={error} /> : null}
+        <Switch checked={stats.followers} onChange={(on) => void set({ followers: on })} label={t('set.visibility.followers')} />
+        <Switch checked={stats.median_views} onChange={(on) => void set({ median_views: on })} label={t('set.visibility.views')} />
+      </div>
+    </Card>
+  );
+}
+
+/** "Kom effect" (less effect): no kit, no blur; saved for this browser, applied at once. */
+function Display() {
+  const { t } = useSession();
   const [lite, setLite] = useState(() => {
     try {
       return typeof window !== 'undefined' && localStorage.getItem('glass:lite') === '1';
@@ -27,7 +379,6 @@ export function AppSettings({ app }: { app: 'network' | 'studio' }) {
       return false;
     }
   });
-  // "Kom effect" (less effect): no kit, no blur; saved for this browser, applied at once.
   function setLiteGlass(on: boolean) {
     setLite(on);
     try {
@@ -39,76 +390,10 @@ export function AppSettings({ app }: { app: 'network' | 'studio' }) {
     document.documentElement.dataset.glass = on ? 'lite' : 'full';
   }
   return (
-    <>
-      <PageHeader title={t('acct.title')} subtitle={t('acct.subtitle')} />
-      <div className="content settingslist" data-testid={`settings-${app}`}>
-        {/* R2 R3: verification lives in Settings ("Verify your account" links here). */}
-        <VerificationCard />
-        <Card title={t('acct.language')} hint={t('acct.languageHint')} actions={<LocaleToggle />} />
-        <Card>
-          <div className="card__body">
-            <Switch checked={lite} onChange={setLiteGlass} label={t('glass.kom')} description={t('glass.komHint')} testId="settings-kom" />
-          </div>
-        </Card>
-        <Card
-          title={t('acct.notifications')}
-          hint={t('acct.notificationsHint')}
-          actions={
-            <Link href="/notifications" className="btn btn--sm">
-              {t('acct.open')}
-            </Link>
-          }
-        />
-        <Card
-          title={t('acct.team')}
-          hint={t('acct.teamHint')}
-          actions={
-            <Link href="/team" className="btn btn--sm">
-              {t('acct.open')}
-            </Link>
-          }
-        />
-        {app === 'network' ? (
-          <Card
-            title={t('acct.plan')}
-            hint={t('acct.planHint')}
-            actions={
-              <Link href="/plans" className="btn btn--sm">
-                {t('acct.open')}
-              </Link>
-            }
-          />
-        ) : null}
-        {app === 'network' && can('market.manage') ? (
-          <Card
-            title={t('sp.dealDefaults')}
-            hint={t('sp.dealDefaultsHint')}
-            actions={
-              <Link href="/creators/settings" className="btn btn--sm" data-testid="settings-deal-defaults">
-                {t('acct.open')}
-              </Link>
-            }
-          />
-        ) : null}
-        {app === 'network' && can('settings.manage') ? (
-          <p className="card__hint" data-testid="settings-workstation-line">
-            {t('acct.workstationLine')}{' '}
-            <Link href="/settings">{t('acct.workstationSettings')}</Link>
-          </p>
-        ) : app === 'network' ? (
-          <p className="card__hint" data-testid="settings-workstation-line">
-            {t('acct.workstationLine')}
-          </p>
-        ) : null}
-        <Card
-          title={t('acct.account')}
-          actions={
-            <button type="button" className="btn btn--sm" onClick={() => void signOut()}>
-              {t('auth.signOut')}
-            </button>
-          }
-        />
+    <Card>
+      <div className="card__body">
+        <Switch checked={lite} onChange={setLiteGlass} label={t('glass.kom')} description={t('glass.komHint')} testId="settings-kom" />
       </div>
-    </>
+    </Card>
   );
 }
