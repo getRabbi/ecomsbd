@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 
-import { PageHeader } from '@/components/shell';
+import { PageHeader, useShellApp } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows, type Tone } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
@@ -36,6 +36,8 @@ function toneFor(notification: AppNotification): Tone {
 export default function NotificationsPage() {
   const router = useRouter();
   const { t, locale } = useSession();
+  // R2 F3 (R4): the centre lists the notices of the app whose frame it is in.
+  const app = useShellApp();
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [category, setCategory] = useState<string>('');
   const [severity, setSeverity] = useState<string>('');
@@ -46,7 +48,7 @@ export default function NotificationsPage() {
   }>({ key: '', items: [], cursor: null });
   const [busy, setBusy] = useState(false);
 
-  const query = { limit: 30, unread_only: unreadOnly, category: category || null, severity: severity || null, lang: locale };
+  const query = { app, limit: 30, unread_only: unreadOnly, category: category || null, severity: severity || null, lang: locale };
   const queryKey = JSON.stringify(query);
   const list = useApi<Page<AppNotification>>('/notifications', query);
   const prefs = useApi<NotificationPreferences>('/account/notification-preferences');
@@ -84,14 +86,14 @@ export default function NotificationsPage() {
   async function open(notification: AppNotification) {
     await markRead(notification);
     changed();
-    const href = hrefFor(notification);
+    const href = hrefFor(notification, app);
     if (href) router.push(href);
   }
 
   async function markAll() {
     setBusy(true);
     try {
-      await api.post('/notifications/read-all');
+      await api.post('/notifications/read-all', undefined, { app });
       changed();
     } finally {
       setBusy(false);
@@ -214,7 +216,7 @@ export default function NotificationsPage() {
                         <div className="table__sub">
                           {formatDate(notification.created_at, { locale, withTime: true })}
                         </div>
-                        {hrefFor(notification) ? (
+                        {hrefFor(notification, app) ? (
                           <span className="table__sub">{t('notif.open')} →</span>
                         ) : null}
                       </td>

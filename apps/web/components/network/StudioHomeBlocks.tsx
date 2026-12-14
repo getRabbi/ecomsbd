@@ -82,7 +82,7 @@ export function ShareKit() {
   const contract = active[at];
   if (!contract) return null;
   return (
-    <section className="homeblock" data-testid="studio-sharekit">
+    <section className="homeblock" id="share-kit" data-testid="studio-sharekit">
       <h2 className="card__title">{t('st.shareTitle')}</h2>
       {active.length > 1 ? (
         <div className="tabbar" role="tablist">
@@ -164,7 +164,7 @@ export function StudioActivity() {
       {list.data && !items.length ? <p className="card__hint">{t('st.activityEmpty')}</p> : null}
       <ul className="linklist">
         {items.map((item) => {
-          const href = hrefFor(item);
+          const href = hrefFor(item, 'studio');
           return (
             <li key={item.id} className="homestep">
               <span className="homestep__text">

@@ -35,6 +35,7 @@ from app.profit.service import ProfitService
 from app.reconciliation.models import CaseKind, CaseStatus
 from app.reconciliation.service import ReconciliationService
 from tests.conftest_commerce import (
+    auth_header,
     create_order,
     create_product,
     dispatched_parcel,
@@ -266,6 +267,47 @@ class TestReading:
 
         unread = await service.list_notifications(unread_only=True)
         assert [item.notification_kind for item in unread] == [NotificationKind.RETURN_SPIKE]
+
+    async def test_each_app_reads_and_clears_only_its_own_notices(
+        self, client: AsyncClient, shop: dict, db: AsyncSession
+    ) -> None:
+        # R2 R4: the Network (and Studio) bell shows deal notices, the Workstation the rest.
+        service = NotificationService(db)
+        await service.notify(
+            kind=NotificationKind.UNDERPAID,
+            severity=Severity.WARNING,
+            title="Paid short",
+            body="A payment came up short.",
+        )
+        await service.notify(
+            kind=NotificationKind.HIRE_UPDATE,
+            severity=Severity.ACTION,
+            title="A hire moved",
+            body="Your hire has news.",
+        )
+        await db.commit()
+        headers = auth_header(shop)
+
+        async def count(app: str) -> int:
+            got = await client.get(f"/v1/notifications/unread-count?app={app}", headers=headers)
+            assert got.status_code == 200, got.text
+            return int(got.json()["unread"])
+
+        net = await client.get("/v1/notifications?app=network&limit=10", headers=headers)
+        assert [n["kind"] for n in net.json()["items"]] == ["HIRE_UPDATE"]
+        work = await client.get("/v1/notifications?app=workstation&limit=10", headers=headers)
+        assert [n["kind"] for n in work.json()["items"]] == ["UNDERPAID"]
+        assert (await count("network"), await count("studio"), await count("workstation")) == (
+            1,
+            1,
+            1,
+        )
+        bad = await client.get("/v1/notifications?app=elsewhere", headers=headers)
+        assert bad.status_code == 422
+
+        cleared = await client.post("/v1/notifications/read-all?app=network", headers=headers)
+        assert cleared.json() == {"unread": 0}
+        assert (await count("network"), await count("workstation")) == (0, 1)
 
 
 class TestSeverity:

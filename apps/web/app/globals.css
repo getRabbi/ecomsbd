@@ -567,6 +567,83 @@ kbd {
   right: 0;
 }
 
+/* R2 F3: the bell's popover (latest 10 of this app's notices). */
+.bell {
+  width: 340px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bell__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.bell__list {
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.bell__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: 8px;
+}
+
+.bell__item[data-unread='true'] {
+  background: var(--surface-2, rgba(0, 0, 0, 0.03));
+}
+
+.bell__open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bell__open:disabled {
+  cursor: default;
+}
+
+.bell__item[data-unread='true'] .menuitem__title {
+  font-weight: 600;
+}
+
+.bell__mark {
+  margin: 6px 4px 0 0;
+}
+
+.bell__all {
+  justify-content: space-between;
+  border-top: 1px solid var(--stroke);
+  border-radius: 0 0 12px 12px;
+}
+
+@media (max-width: 599px) {
+  .bell {
+    position: fixed;
+    top: 60px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
+}
+
 .menu__label {
   padding: 6px 10px 4px;
   font-size: 11px;

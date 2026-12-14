@@ -308,7 +308,7 @@ export default function DashboardPage() {
             ) : (
               <ul className="linklist">
                 {(notes.data?.items ?? []).map((note) => {
-                  const href = hrefFor(note) ?? '/notifications';
+                  const href = hrefFor(note, 'workstation') ?? '/notifications';
                   return (
                     <li key={note.id}>
                       <Link href={href} className="linklist__item">

@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -15,14 +17,15 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, type Page } from '@/lib/api';
 import { workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
-import { useUnreadCount } from '@/lib/notifications';
+import { hrefFor, NOTIFICATIONS_CHANGED, useUnreadCount, type AppNotification } from '@/lib/notifications';
 import { navPath, personaLinks } from '@/lib/personas';
 import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { useApi } from '@/lib/useApi';
 
 /**
  * The desktop frame: a persistent navy sidebar, a global top bar, and a content
@@ -47,6 +50,12 @@ import { useShop } from '@/lib/shop';
 
 /** Session storage: which app the member came from, for the shared pages (team, plans …). */
 export const APP_KEY = 'ecomsbd.app';
+
+/** R2 F3: the app whose frame is drawn, for pages shared by all apps (notifications). */
+const ShellAppContext = createContext<AppName>('network');
+export function useShellApp(): AppName {
+  return useContext(ShellAppContext);
+}
 
 const HOME: Record<AppName, string> = { network: '/home', workstation: '/dashboard', studio: '/studio' };
 
@@ -496,6 +505,134 @@ function AppMenu() {
   );
 }
 
+/**
+ * R2 F3: the bell is a popover with the latest 10 notices of this app, each opening
+ * its own page in this app; mark one or all read; "See all" opens the centre in
+ * the same frame. The count is live (realtime, else a poll at most every 60 s).
+ */
+function BellMenu({ app, unread }: { app: AppName; unread: number }) {
+  const { t, locale } = useSession();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, ref, close);
+  const list = useApi<Page<AppNotification>>(open ? '/notifications' : null, { app, limit: 10, lang: locale });
+  const reload = list.reload;
+  const seen = useRef(unread);
+  useEffect(() => {
+    // A new notice (or one read elsewhere) while the list is open: show it.
+    if (seen.current === unread) return;
+    seen.current = unread;
+    if (open) reload();
+  }, [open, unread, reload]);
+
+  const changed = () => window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+  async function markRead(notification: AppNotification) {
+    if (notification.read_at) return;
+    try {
+      await api.post(`/notifications/${notification.id}/read`, undefined, { lang: locale });
+    } finally {
+      changed();
+    }
+  }
+  async function markAll() {
+    try {
+      await api.post('/notifications/read-all', undefined, { app });
+    } finally {
+      changed();
+    }
+  }
+  function openOne(notification: AppNotification) {
+    const href = hrefFor(notification, app);
+    void markRead(notification);
+    if (href) {
+      close();
+      router.push(href);
+    }
+  }
+
+  const items = list.data?.items ?? [];
+  return (
+    <div className="popoverwrap" ref={ref}>
+      <button
+        type="button"
+        className="iconbtn"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={unread > 0 ? t('top.unread', { count: unread }) : t('nav.notifications')}
+        title={t('nav.notifications')}
+        onClick={() => setOpen((value) => !value)}
+        data-testid="bell"
+      >
+        <Icon name="bell" />
+        {unread > 0 ? (
+          <span className="iconbtn__badge" aria-hidden="true" data-testid="bell-count">
+            {unread > 99 ? '99+' : unread}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div className="popover popover--right bell" role="dialog" aria-label={t('bell.title')} data-testid="bell-popover">
+          <div className="bell__head">
+            <span className="menuitem__title">{t('bell.title')}</span>
+            {unread > 0 ? (
+              <button type="button" className="btn btn--sm btn--ghost" onClick={() => void markAll()} data-testid="bell-mark-all">
+                {t('bell.markAll')}
+              </button>
+            ) : null}
+          </div>
+          <div className="bell__list">
+            {list.loading && !list.data ? <p className="palette__note">{t('pal.searching')}</p> : null}
+            {list.error ? <p className="palette__note">{t('bell.failed')}</p> : null}
+            {list.data && items.length === 0 ? <p className="palette__note">{t('bell.empty')}</p> : null}
+            {items.map((notification) => {
+              const href = hrefFor(notification, app);
+              const unseen = !notification.read_at;
+              return (
+                <div key={notification.id} className="bell__item" data-unread={unseen} data-testid="bell-item">
+                  <button
+                    type="button"
+                    className="bell__open"
+                    onClick={() => openOne(notification)}
+                    disabled={!href && !unseen}
+                  >
+                    <span className="menuitem__title">{notification.title}</span>
+                    <span className="menuitem__sub">{notification.body}</span>
+                    <span className="menuitem__sub">
+                      {new Date(notification.created_at).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </button>
+                  {unseen ? (
+                    <button
+                      type="button"
+                      className="iconbtn bell__mark"
+                      onClick={() => void markRead(notification)}
+                      aria-label={t('bell.markRead')}
+                      title={t('bell.markRead')}
+                    >
+                      <Icon name="check" size={14} />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          <Link href="/notifications" className="menuitem bell__all" onClick={close} data-testid="bell-see-all">
+            <span className="menuitem__main">{t('bell.seeAll')}</span>
+            <Icon name="arrowRight" size={14} />
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Topbar({
   app,
   narrow,
@@ -535,19 +672,7 @@ function Topbar({
         <kbd>/</kbd>
       </button>
       <div className="topbar__tools">
-        <Link
-          href="/notifications"
-          className="iconbtn"
-          aria-label={unread > 0 ? t('top.unread', { count: unread }) : t('nav.notifications')}
-          title={t('nav.notifications')}
-        >
-          <Icon name="bell" />
-          {unread > 0 ? (
-            <span className="iconbtn__badge" aria-hidden="true">
-              {unread > 99 ? '99+' : unread}
-            </span>
-          ) : null}
-        </Link>
+        <BellMenu app={app} unread={unread} />
         {app === 'network' ? <AppMenu /> : null}
         <LocaleToggle />
         <AccountMenu app={app} />
@@ -588,7 +713,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
     } catch {}
   }, [app, remember]);
   // Counted once here and shown in both the sidebar and the top bar.
-  const unread = useUnreadCount(pathname);
+  const unread = useUnreadCount(pathname, app);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
   const medium = useMediaQuery('(max-width: 1199px)');
   const narrow = useMediaQuery('(max-width: 899px)');
@@ -622,6 +747,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   return (
+    <ShellAppContext.Provider value={app}>
     <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona} data-app={app}>
       <a className="skiplink" href="#main">
         {t('nav.skip')}
@@ -649,8 +775,9 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
           {children}
         </main>
       </div>
-      {paletteOpen ? <CommandPalette onClose={closePalette} /> : null}
+      {paletteOpen ? <CommandPalette app={app} onClose={closePalette} /> : null}
     </div>
+    </ShellAppContext.Provider>
   );
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from './api';
+import { subscribeToRevalidation } from './revalidate';
 import { useSession } from './session';
 
 /**
@@ -94,6 +95,21 @@ const WEB_ROUTES: Record<string, string> = {
   hire_campaign: '/creators/campaigns',
   hire_opportunity: '/studio/opportunities',
   hire_channels: '/studio/channels',
+  // R2 F3: the rest of the network's targets (app/market/notify.py).
+  market_studio_earnings: '/studio/earnings',
+  market_seller_money: '/creators/money',
+  market_seller_disputes: '/creators/disputes',
+  market_studio_disputes: '/studio/disputes',
+};
+
+/**
+ * R2 F3 (R5): a notice opens inside the app it is shown in. Targets that name no
+ * side, or that would leave the Network for the Workstation, are mapped here.
+ */
+const APP_ROUTES: Record<NotificationApp, Record<string, string>> = {
+  network: { network_access: '/home', hire: '/creators/hires', order: '/creators/deals?tab=orders', orders: '/creators/deals?tab=orders' },
+  studio: { network_access: '/studio', hire: '/studio/hires' },
+  workstation: {},
 };
 
 /** Targets whose id opens one record rather than the list. */
@@ -108,17 +124,32 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
   hire_opportunity: (id) => `/studio/opportunities/${encodeURIComponent(id)}`,
 };
 
-export function hrefFor(notification: Pick<AppNotification, 'payload'>): string | null {
+export function hrefFor(notification: Pick<AppNotification, 'payload'>, app?: NotificationApp): string | null {
   const route = notification.payload?.target?.route;
   const id = notification.payload?.target?.id;
+  const inApp = route && app ? APP_ROUTES[app][route] : undefined;
+  if (inApp) {
+    return inApp;
+  }
   if (route && id && RECORD_ROUTES[route]) {
     return RECORD_ROUTES[route](id);
   }
   return route ? (WEB_ROUTES[route] ?? null) : null;
 }
 
-/** The unread count for the sidebar badge, refreshed on navigation and changes. */
-export function useUnreadCount(pathname: string): number {
+/** R2 F3: the slowest the bell polls when no realtime message arrives. */
+export const BELL_POLL_MS = 60_000;
+
+/** R2 R4: which app's notices the API counts and lists (`?app=`). */
+export type NotificationApp = 'network' | 'studio' | 'workstation';
+
+/**
+ * The unread count of one app's notices for the bell and the sidebar badge:
+ * loaded on navigation, at once on a realtime "notifications" message or a
+ * resync, after anything that changes it here, and otherwise at most every
+ * {@link BELL_POLL_MS} while the tab is visible.
+ */
+export function useUnreadCount(pathname: string, app: NotificationApp): number {
   const [count, setCount] = useState(0);
   const { session } = useSession();
 
@@ -127,7 +158,7 @@ export function useUnreadCount(pathname: string): number {
     let cancelled = false;
     const load = () =>
       api
-        .get<{ unread: number }>('/notifications/unread-count')
+        .get<{ unread: number }>('/notifications/unread-count', { app })
         .then((body) => {
           if (!cancelled) setCount(body.unread);
         })
@@ -136,11 +167,19 @@ export function useUnreadCount(pathname: string): number {
         });
     load();
     window.addEventListener(NOTIFICATIONS_CHANGED, load);
+    const stopLive = subscribeToRevalidation((request) => {
+      if (request.topics ? request.topics.has('notifications') : request.fresh) load();
+    });
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') load();
+    }, BELL_POLL_MS);
     return () => {
       cancelled = true;
       window.removeEventListener(NOTIFICATIONS_CHANGED, load);
+      stopLive();
+      window.clearInterval(timer);
     };
-  }, [session, pathname]);
+  }, [session, pathname, app]);
 
   return count;
 }

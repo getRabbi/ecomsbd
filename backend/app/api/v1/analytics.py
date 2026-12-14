@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
 
@@ -463,6 +463,8 @@ async def _viewer(principal: TenantPrincipal, db: DbSession) -> Viewer:
 
 
 ViewerDep = Annotated[Viewer, Depends(_viewer)]
+#: R2 R4: which app's notices (Network/Studio: the network's; Workstation: the rest).
+NotificationApp = Annotated[Literal["network", "studio", "workstation"] | None, Query()]
 
 
 def _notification(row: Notification, locale: str | None) -> NotificationResponse:
@@ -486,6 +488,7 @@ async def list_notifications(
     severity: Annotated[Severity | None, Query()] = None,
     category: Annotated[NotificationCategory | None, Query()] = None,
     lang: Annotated[str | None, Query(max_length=8)] = None,
+    app: NotificationApp = None,
 ) -> Page[NotificationResponse]:
     """Section 94: push is not enough, so everything is also here.
 
@@ -499,6 +502,7 @@ async def list_notifications(
         severity=severity,
         category=category,
         viewer=viewer,
+        app=app,
     )
     locale = lang or principal.user.locale
     return Page[NotificationResponse].build(
@@ -515,8 +519,9 @@ async def unread_count(
     principal: TenantPrincipal,
     notifications: NotificationsDep,
     viewer: ViewerDep,
+    app: NotificationApp = None,
 ) -> UnreadCountResponse:
-    return UnreadCountResponse(unread=await notifications.unread_count(viewer=viewer))
+    return UnreadCountResponse(unread=await notifications.unread_count(viewer=viewer, app=app))
 
 
 @notifications_router.post(
@@ -547,15 +552,16 @@ async def mark_all_read(
     notifications: NotificationsDep,
     viewer: ViewerDep,
     db: DbSession,
+    app: NotificationApp = None,
 ) -> UnreadCountResponse:
     """Returns the number still unread, which after this is zero.
 
     Phrased as the remaining count rather than "ok" so a client that raced
     another device sees the truth instead of assuming it won.
     """
-    await notifications.mark_all_read(viewer=viewer)
+    await notifications.mark_all_read(viewer=viewer, app=app)
     await db.commit()
-    return UnreadCountResponse(unread=await notifications.unread_count(viewer=viewer))
+    return UnreadCountResponse(unread=await notifications.unread_count(viewer=viewer, app=app))
 
 
 @router.get(
