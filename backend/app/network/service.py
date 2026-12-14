@@ -252,8 +252,8 @@ VERIFICATION_STATE: dict[str, str] = {
 }
 
 #: R2 R3: what "Submit for verification" needs, per kind, in the order shown.
-SELLER_ITEMS = ("shop_name", "category", "phone", "page_or_website", "logo")
-CREATOR_ITEMS = ("name", "handle", "niche", "city", "channel", "receive_method")
+SELLER_ITEMS: tuple[str, ...] = ("shop_name", "category", "phone", "page_or_website", "logo")
+CREATOR_ITEMS: tuple[str, ...] = ("name", "handle", "niche", "city", "channel", "receive_method")
 
 
 async def verification_missing(db: AsyncSession, tenant: Tenant) -> list[str]:
