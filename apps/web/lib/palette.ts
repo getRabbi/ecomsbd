@@ -66,7 +66,7 @@ export function matchesTerm(term: string, ...texts: (string | null | undefined)[
 }
 
 export const paletteEn = {
-  'pal.net.postDeal': 'Post a deal',
+  'pal.net.postDeal': 'Post a listing',
   'pal.net.invite': 'Invite creators',
   'pal.net.find': 'Find creators',
   'pal.net.addOrder': 'Add an order with a creator code',
@@ -104,7 +104,7 @@ export const paletteEn = {
 export type PaletteKey = keyof typeof paletteEn;
 
 export const paletteBn: Record<PaletteKey, string> = {
-  'pal.net.postDeal': 'ডিল পোস্ট করুন',
+  'pal.net.postDeal': 'লিস্টিং পোস্ট করুন',
   'pal.net.invite': 'ক্রিয়েটরদের আমন্ত্রণ জানান',
   'pal.net.find': 'ক্রিয়েটর খুঁজুন',
   'pal.net.addOrder': 'ক্রিয়েটর কোড দিয়ে অর্ডার যোগ করুন',

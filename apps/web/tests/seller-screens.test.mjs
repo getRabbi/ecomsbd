@@ -59,8 +59,9 @@ test('D9/D10: /creators opens Explore (a config redirect, R2 F1); Creators and D
 });
 
 test('P4: the terms come once, right before the first deal goes live', () => {
-  const wizard = src('app/(app)/(seller)/creators/deals/new/page.tsx');
-  assert.match(wizard, /!market\.data\.joined\) setJoining\(true\)/);
+  // Listings L-2: the wizard lives in components/listings/ListingWizard.tsx.
+  const wizard = src('components/listings/ListingWizard.tsx');
+  assert.match(wizard, /market\.data && !market\.data\.joined\) \{\s*setJoining\(true\)/);
   assert.match(wizard, /<JoinTerms/);
 });
 

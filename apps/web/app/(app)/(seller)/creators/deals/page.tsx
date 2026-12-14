@@ -52,8 +52,8 @@ function Deals() {
             <Link className="btn" href="/creators/deals?tab=orders&add=1" data-testid="deals-add-order">
               {t('pal.net.addOrder')}
             </Link>
-            <Link className="btn btn--primary" href="/creators/deals/new">
-              {t('mkt.overview.newDeal')}
+            <Link className="btn btn--primary" href="/creators/deals/new" data-testid="post-listing">
+              {t('pal.net.postDeal')}
             </Link>
           </div>
         }
@@ -73,7 +73,7 @@ function Deals() {
               title={t('mkt.deals.empty')}
               action={
                 <Link className="btn btn--primary" href="/creators/deals/new">
-                  {t('mkt.overview.newDeal')}
+                  {t('pal.net.postDeal')}
                 </Link>
               }
             />
@@ -91,6 +91,10 @@ function Deals() {
             >
               {item.status === 'REJECTED' && item.moderation_reason ? <p className="card__hint">{item.moderation_reason}</p> : null}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {/* L8: "Your deals" cards open the listing page. */}
+                <Link className="btn btn--sm btn--primary" href={`/creators/deals/${item.id}`} data-testid="listing-open">
+                  {t('lp.open.card')}
+                </Link>
                 {item.status === 'DRAFT' || item.status === 'REJECTED' ? (
                   <Link className="btn btn--sm" href={`/creators/deals/new?id=${item.id}`}>
                     {t('mkt.action.edit')}
