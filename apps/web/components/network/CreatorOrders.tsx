@@ -1,6 +1,6 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { Tabs } from '@/components/glass/Tabs';
@@ -41,8 +41,19 @@ export function CreatorOrders() {
   const [shipping, setShipping] = useState<OrderSummary | null>(null);
   const [why, setWhy] = useState<OrderSummary | null>(null);
   // R2 F3: the palette's "Add an order with a creator code" opens the form (`&add=1`).
-  const params = useSearchParams();
-  const [adding, setAdding] = useState(() => params?.get('add') === '1');
+  // R2 F4: "Add an order with a creator code" (Deals header, palette) arrives as `&add=1`.
+  const router = useRouter();
+  const asked = useSearchParams()?.get('add') === '1';
+  const [adding, setAdding] = useState(asked);
+  const [seenAsk, setSeenAsk] = useState(asked);
+  if (asked !== seenAsk) {
+    setSeenAsk(asked);
+    if (asked) setAdding(true);
+  }
+  const closeAdd = () => {
+    setAdding(false);
+    if (asked) router.replace('/creators/deals?tab=orders', { scroll: false });
+  };
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -181,7 +192,7 @@ export function CreatorOrders() {
           <OrderCreatorLine orderId={why.id} />
         </Drawer>
       ) : null}
-      {adding ? <AddCreatorOrder onClose={() => setAdding(false)} onDone={() => { setAdding(false); orders.reload(); }} /> : null}
+      {adding ? <AddCreatorOrder onClose={closeAdd} onDone={() => { closeAdd(); orders.reload(); }} /> : null}
     </div>
   );
 }

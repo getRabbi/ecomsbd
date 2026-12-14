@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+import { DUE_STATES, HISTORY_STATES, PAY_METHODS, paidRef } from '../lib/market-money.ts';
+
+/** Round 2 F4: the Network pages that did not work yet (D6–D10, SPEC.md). */
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('Payments: Due now · History · Fees · Disputes; due is what the shop still pays', async () => {
+  const page = await read('../app/(app)/(seller)/creators/money/page.tsx');
+  for (const key of ['due', 'history', 'fees', 'disputes']) assert.match(page, new RegExp(`key: '${key}', label: 'pay\\.tab\\.${key}'`));
+  assert.match(page, /states=\{DUE_STATES\}[\s\S]*expanded/);
+  assert.match(page, /states=\{HISTORY_STATES\}/);
+  assert.match(page, /<FeeInvoicesCard \/>/);
+  assert.match(page, /<DisputesView/);
+  assert.deepEqual([...DUE_STATES], ['OPEN', 'OVERDUE']);
+  assert.deepEqual([...HISTORY_STATES], ['PAID_MARKED', 'SETTLED', 'DISPUTED']);
+});
+
+test('"Mark as paid" asks how and the reference, and both fit the 40-character TrxID', async () => {
+  assert.deepEqual([...PAY_METHODS], ['BKASH', 'NAGAD', 'ROCKET', 'BANK', 'CASH']);
+  assert.equal(paidRef('BKASH', '  8N7A2X  '), 'bKash 8N7A2X');
+  assert.equal(paidRef('CASH', ''), 'Cash');
+  assert.equal(paidRef('', ''), null);
+  assert.equal(paidRef('BANK', 'x'.repeat(80)).length, 40);
+  const views = await read('../components/market/MoneyViews.tsx');
+  assert.match(views, /data-testid="statement-pay-method"/);
+  assert.match(views, /disabled=\{busy \|\| !method\}/);
+  assert.match(views, /trx_ref: paidRef\(method, trx\)/);
+  const api = await read('../../../backend/app/api/v1/market_money.py');
+  assert.match(api, /trx_ref: str \| None = Field\(default=None, max_length=40\)/);
+});
+
+test('Messages: one two-pane inbox for Network and Studio, with the deal or hire context', async () => {
+  const inbox = await read('../components/market/DealInbox.tsx');
+  assert.match(inbox, /className="inbox" data-open=/);
+  assert.match(inbox, /className="inbox__list card"/);
+  assert.match(inbox, /className="inbox__pane"/);
+  assert.match(inbox, /data-testid="inbox-context"/);
+  assert.match(inbox, /`\$\{seller \? '\/creators\/hires' : '\/studio\/hires'\}\/\$\{thread\.hire_id\}`/);
+  assert.match(inbox, /data-unread=\{thread\.unread > 0\}/);
+  assert.match(inbox, /const deal = !data\?\.thread\.hire_id;/);
+  assert.match(inbox, /t\(seller \? 'inbox\.emptySeller' : 'inbox\.emptyCreator'\)/);
+  for (const page of ['../app/(app)/(seller)/creators/inbox/page.tsx', '../app/(app)/(studio)/studio/inbox/page.tsx']) {
+    assert.match(await read(page), /<DealInbox base=/);
+  }
+  const css = await read('../app/globals.css');
+  assert.match(css, /\.inbox\[data-open='true'\] \.inbox__list,\n  \.inbox\[data-open='false'\] \.inbox__pane \{\n    display: none;/);
+});
+
+test('Campaigns and Hires: useful empty states and a way to start; Payments has its own gate copy', async () => {
+  const hires = await read('../components/hire/HireList.tsx');
+  assert.match(hires, /hires\.emptySeller/);
+  assert.match(hires, /href="\/creators\/campaigns\/new"/);
+  assert.match(await read('../app/(app)/(seller)/creators/hires/page.tsx'), /data-testid="hires-find"/);
+  assert.match(await read('../app/(app)/(seller)/creators/campaigns/page.tsx'), /campaigns\.emptyHint/);
+  const layout = await read('../app/(app)/(seller)/creators/layout.tsx');
+  assert.match(layout, /path\.startsWith\('\/creators\/money'\) \|\| path\.startsWith\('\/creators\/disputes'\)\) return \{ screen: 'payments'/);
+  assert.match(layout, /path\.startsWith\('\/creators\/settings'\)/);
+  assert.match(await read('../components/network/Access.tsx'), /payments: \{ page: 'nav\.payments'/);
+});
+
+test('Deals header: "Add an order with a creator code" + "Post a deal"; the link opens the form', async () => {
+  const deals = await read('../app/(app)/(seller)/creators/deals/page.tsx');
+  assert.match(deals, /href="\/creators\/deals\?tab=orders&add=1" data-testid="deals-add-order"/);
+  const orders = await read('../components/network/CreatorOrders.tsx');
+  assert.match(orders, /useSearchParams\(\)\?\.get\('add'\) === '1'/);
+  assert.match(orders, /router\.replace\('\/creators\/deals\?tab=orders'/);
+});
+
+test('Shop profile suggests the network categories; the Studio Brands page shows the profile', async () => {
+  const profile = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
+  assert.match(profile, /list="shop-categories"/);
+  assert.match(profile, /useApi<[^>]+>\('\/market\/categories'\)/);
+  const brands = await read('../app/(app)/(studio)/studio/brands/page.tsx');
+  assert.match(brands, /brand\.logo_url/);
+  assert.match(brands, /data\.cover_url/);
+});

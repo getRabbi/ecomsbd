@@ -47,9 +47,15 @@ function Deals() {
       <PageHeader
         title={t('mkt.deals.title')}
         actions={
-          <Link className="btn btn--primary" href="/creators/deals/new">
-            {t('mkt.overview.newDeal')}
-          </Link>
+          <div className="toolbar">
+            {/* SellerDeals.dc.html: "Add an order with a creator code" + "Post a deal". */}
+            <Link className="btn" href="/creators/deals?tab=orders&add=1" data-testid="deals-add-order">
+              {t('pal.net.addOrder')}
+            </Link>
+            <Link className="btn btn--primary" href="/creators/deals/new">
+              {t('mkt.overview.newDeal')}
+            </Link>
+          </div>
         }
       />
       <DealTabs active={orders ? 'orders' : 'deals'} />

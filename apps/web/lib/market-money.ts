@@ -141,6 +141,25 @@ export function canMarkPaid(state: StatementState): boolean {
   return state === 'OPEN' || state === 'OVERDUE';
 }
 
+/** R2 F4: how the seller paid a statement (asked by "Mark as paid"). */
+export const PAY_METHODS = ['BKASH', 'NAGAD', 'ROCKET', 'BANK', 'CASH'] as const;
+export type PayMethod = (typeof PAY_METHODS)[number];
+
+/** Payments' tabs: what the seller still pays, and what is done or waiting on the creator. */
+export const DUE_STATES: readonly StatementState[] = ['OPEN', 'OVERDUE'];
+export const HISTORY_STATES: readonly StatementState[] = ['PAID_MARKED', 'SETTLED', 'DISPUTED'];
+
+/**
+ * The statement's TrxID says how it was paid, then the reference: "bKash 8N7A2…".
+ * The column holds 40 characters, so the reference is cut to fit.
+ */
+export function paidRef(method: PayMethod | '', reference: string): string | null {
+  const label = { BKASH: 'bKash', NAGAD: 'Nagad', ROCKET: 'Rocket', BANK: 'Bank', CASH: 'Cash' }[method as PayMethod];
+  const ref = reference.trim().replace(/\s+/g, ' ');
+  const text = [label, ref].filter(Boolean).join(' ').slice(0, 40);
+  return text || null;
+}
+
 /** The creator can say Received / Not received. */
 export function canConfirm(state: StatementState): boolean {
   return state === 'OPEN' || state === 'OVERDUE' || state === 'PAID_MARKED';
@@ -201,7 +220,21 @@ export const moneyEn = {
   'money.fee': 'Platform fee (billed monthly)',
   'money.payTo': 'Pay to',
   'money.payToMissing': 'The creator has not added a receive number yet. Ask them in the deal chat.',
-  'money.trxRef': 'TrxID (optional)',
+  'money.trxRef': 'Reference or TrxID',
+  'money.payMethod': 'How you paid',
+  'money.payMethod.BKASH': 'bKash',
+  'money.payMethod.NAGAD': 'Nagad',
+  'money.payMethod.ROCKET': 'Rocket',
+  'money.payMethod.BANK': 'Bank transfer',
+  'money.payMethod.CASH': 'Cash',
+  'money.dueTitle': 'Due now',
+  'money.dueEmpty': 'Nothing to pay creators right now',
+  'money.historyTitle': 'Paid and settled',
+  'money.historyEmpty': 'No paid statements yet',
+  'pay.tab.due': 'Due now',
+  'pay.tab.history': 'History',
+  'pay.tab.fees': 'Fees',
+  'pay.tab.disputes': 'Disputes',
   'money.markPaid': 'Mark paid',
   'money.received': 'Received',
   'money.notReceived': 'Not received',
@@ -322,7 +355,21 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.fee': 'প্ল্যাটফর্ম ফি (মাসে একবার বিল)',
   'money.payTo': 'যেখানে পাঠাবেন',
   'money.payToMissing': 'ক্রিয়েটর এখনো টাকা নেওয়ার নম্বর দেননি। ডিল চ্যাটে জিজ্ঞেস করুন।',
-  'money.trxRef': 'TrxID (ঐচ্ছিক)',
+  'money.trxRef': 'রেফারেন্স বা TrxID',
+  'money.payMethod': 'কীভাবে দিয়েছেন',
+  'money.payMethod.BKASH': 'বিকাশ',
+  'money.payMethod.NAGAD': 'নগদ',
+  'money.payMethod.ROCKET': 'রকেট',
+  'money.payMethod.BANK': 'ব্যাংক ট্রান্সফার',
+  'money.payMethod.CASH': 'নগদ টাকা (ক্যাশ)',
+  'money.dueTitle': 'এখন দিতে হবে',
+  'money.dueEmpty': 'এখন ক্রিয়েটরদের কিছু দিতে হবে না',
+  'money.historyTitle': 'দেওয়া ও মিটে যাওয়া',
+  'money.historyEmpty': 'এখনো কোনো স্টেটমেন্ট দেওয়া হয়নি',
+  'pay.tab.due': 'এখন দিতে হবে',
+  'pay.tab.history': 'ইতিহাস',
+  'pay.tab.fees': 'ফি',
+  'pay.tab.disputes': 'বিরোধ',
   'money.markPaid': 'পেমেন্ট দিয়েছি',
   'money.received': 'পেয়েছি',
   'money.notReceived': 'পাইনি',

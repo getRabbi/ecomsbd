@@ -6,9 +6,9 @@ import type { ReactNode } from 'react';
 import { NetworkGate } from '@/components/network/Access';
 import type { NetworkFeature } from '@/lib/features';
 
-type Screen = 'deals' | 'campaigns' | 'hires' | 'messages';
+type Screen = 'deals' | 'campaigns' | 'hires' | 'messages' | 'payments';
 
-const FEATURE: Record<Screen, NetworkFeature> = { deals: 'deals', campaigns: 'campaigns', hires: 'direct_hire', messages: 'deals' };
+const FEATURE: Record<Screen, NetworkFeature> = { deals: 'deals', campaigns: 'campaigns', hires: 'direct_hire', messages: 'deals', payments: 'deals' };
 
 /**
  * WP "Two personas": which capability a seller's creator screen needs. Explore
@@ -24,6 +24,7 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
     path.startsWith('/creators/explore') ||
     path.startsWith('/creators/profile') ||
     path.startsWith('/creators/account') ||
+    path.startsWith('/creators/settings') ||
     path.startsWith('/creators/shop-profile')
   ) {
     return null;
@@ -31,6 +32,8 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
   if (path.startsWith('/creators/campaigns')) return { screen: 'campaigns', hire: true };
   if (path.startsWith('/creators/hires') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };
   if (path.startsWith('/creators/inbox')) return { screen: 'messages', hire: false };
+  // R2 F4: Payments (and its disputes) say what they are, not "Deals".
+  if (path.startsWith('/creators/money') || path.startsWith('/creators/disputes')) return { screen: 'payments', hire: false };
   return { screen: 'deals', hire: false };
 }
 

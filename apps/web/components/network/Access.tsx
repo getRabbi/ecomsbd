@@ -122,11 +122,12 @@ export function AccessStatus({ gate, reason }: { gate: Gate; reason?: string | n
   );
 }
 
-const EMPTY: Record<'deals' | 'campaigns' | 'hires' | 'messages', { page: StringKey; title: StringKey; hint: StringKey }> = {
+const EMPTY: Record<'deals' | 'campaigns' | 'hires' | 'messages' | 'payments', { page: StringKey; title: StringKey; hint: StringKey }> = {
   deals: { page: 'nav.creatorDeals', title: 'net.empty.deals', hint: 'net.empty.dealsHint' },
   campaigns: { page: 'nav.creatorCampaigns', title: 'net.empty.campaigns', hint: 'net.empty.campaignsHint' },
   hires: { page: 'nav.creatorHires', title: 'net.empty.hires', hint: 'net.empty.hiresHint' },
   messages: { page: 'nav.messages', title: 'net.empty.messages', hint: 'net.empty.messagesHint' },
+  payments: { page: 'nav.payments', title: 'net.empty.payments', hint: 'net.empty.paymentsHint' },
 };
 
 /**

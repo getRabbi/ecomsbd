@@ -249,6 +249,9 @@ export const personasEn = {
   'net.empty.hiresHint': 'Hire a creator for a piece of work from their rate card. Hiring needs a verified account.',
   'net.empty.messages': 'No messages yet',
   'net.empty.messagesHint': 'Messages with creators open with a verified account, once you have a deal or a hire.',
+  'net.empty.payments': 'No payments yet',
+  'net.empty.paymentsHint':
+    'Weekly creator statements, ecomsbd fees and disputes show here once your account is verified and creators sell for you.',
   'net.exploreCta': 'Explore creators',
   'net.cr.fix': 'Open',
   'net.cr.done': 'Done',
@@ -399,6 +402,9 @@ export const personasBn: Record<PersonasKey, string> = {
     'ক্রিয়েটরের রেট কার্ড থেকে কোনো কাজের জন্য হায়ার করুন। হায়ার করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.empty.messages': 'এখনো কোনো মেসেজ নেই',
   'net.empty.messagesHint': 'অ্যাকাউন্ট ভেরিফায়েড হলে, কোনো ডিল বা হায়ার থাকলে ক্রিয়েটরদের সাথে মেসেজ খোলে।',
+  'net.empty.payments': 'এখনো কোনো পেমেন্ট নেই',
+  'net.empty.paymentsHint':
+    'অ্যাকাউন্ট ভেরিফায়েড হলে আর ক্রিয়েটররা আপনার হয়ে বিক্রি করলে সাপ্তাহিক ক্রিয়েটর স্টেটমেন্ট, ecomsbd ফি আর বিরোধ এখানে দেখা যাবে।',
   'net.exploreCta': 'ক্রিয়েটর খুঁজুন',
   'net.cr.fix': 'খুলুন',
   'net.cr.done': 'হয়েছে',

@@ -567,6 +567,113 @@ kbd {
   right: 0;
 }
 
+/* R2 F4: Messages, two panes (threads, conversation); a phone shows one at a time. */
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.inbox__list {
+  padding: 0;
+  overflow: hidden;
+}
+
+.inbox__threads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.inbox__thread {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 40px 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--stroke);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inbox__thread[aria-current='true'] {
+  background: var(--surface-2, rgba(0, 0, 0, 0.04));
+}
+
+.inbox__who {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox__time,
+.inbox__preview {
+  font-size: 12px;
+  color: var(--muted-2);
+}
+
+.inbox__subject,
+.inbox__preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.inbox__thread[data-unread='true'] .inbox__subject {
+  font-weight: 600;
+}
+
+.inbox__unread {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent, #f97316);
+  color: var(--ink, #111);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.inbox__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+}
+
+.inbox__back {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .inbox {
+    grid-template-columns: 1fr;
+  }
+
+  .inbox[data-open='true'] .inbox__list,
+  .inbox[data-open='false'] .inbox__pane {
+    display: none;
+  }
+
+  .inbox__back {
+    display: inline-flex;
+    margin-bottom: 8px;
+  }
+}
+
 /* R2 F3: the bell's popover (latest 10 of this app's notices). */
 .bell {
   width: 340px;
