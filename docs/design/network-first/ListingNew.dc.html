@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Post a listing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#b53100;text-decoration:none}a:hover{color:#0b1220}
+.card{background:#ffffff;border:1px solid #e3e8ee;border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(11,18,32,.05)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:600;border:1px solid #cbd5e1;background:#ffffff;color:#0b1220;font-family:inherit;cursor:pointer;white-space:nowrap}
+.btn-primary{background:#ff4500;border-color:#ff4500;color:#0b1220}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:16px;border-radius:14px;border-style:solid;background:#ffffff;font:inherit;color:#0b1220;cursor:pointer}
+.lbl{font-size:14px;font-weight:600;margin-bottom:6px}
+.field{width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;font-size:15px;color:#0b1220;background:#ffffff}
+.step{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.chip{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #cbd5e1;font-size:14px;font-weight:500;color:#3a4554;background:#ffffff}
+.chip-on{background:#0b1220;border-color:#0b1220;color:#ffffff}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:44px;height:44px;border-radius:999px;border:1px solid #cbd5e1;background:#ffffff;font:inherit;font-size:20px;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 980px; background: #f5f7fa; color: #0b1220; font-family: 'Reddit Sans', 'Noto Sans Bengali', system-ui, sans-serif">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 32px; background: #ffffff; border-bottom: 1px solid #e3e8ee">
+<div style="width: 32px; height: 32px; border-radius: 10px; background: #ff4500; color: #0b1220; display: flex; align-items: center; justify-content: center; font-weight: 700">e</div>
+<b style="font-size: 18px">Post a listing</b>
+<span style="font-size: 14px; color: #5b6673">Draft saved</span>
+<a class="btn" href="#" style="margin-left: auto">Save and exit</a>
+</header>
+
+<div style="max-width: 1320px; margin: 0 auto; padding: 28px 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<nav aria-label="Steps" style="flex: 1 1 200px; max-width: 240px; display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="7"><button type="button" class="step" style="cursor: pointer; {{s.style}}" onClick="{{s.go}}" aria-current="{{s.current}}"><span style="width: 28px; height: 28px; flex: none; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; {{s.dot}}">{{s.mark}}</span>{{s.label}}</button></sc-for>
+</nav>
+
+<main class="card" style="flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px; padding: 28px">
+
+<sc-if value="{{show1}}" hint-placeholder-val="{{ true }}">
+<div><h1 style="margin: 0; font-size: 26px">What do you need from creators?</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">You can post more listings later. Pick one to start.</p></div>
+<button type="button" class="opt" style="cursor: pointer; {{goalSell}}" onClick="{{pickSell}}"><span style="width: 44px; height: 44px; flex: none; border-radius: 12px; background: #fff1ec; color: #b53100; display: flex; align-items: center; justify-content: center; font-weight: 700">%</span><span style="flex: 1"><b style="font-size: 17px">Sell my product through creators</b> <span style="padding: 2px 8px; border-radius: 999px; background: #e7f4ec; color: #0f7a45; font-size: 12px; font-weight: 600">Live</span><br><span style="color: #3a4554; font-size: 15px; line-height: 22px">Creators share your product with their own link and code. You pay a commission only when an order is delivered.</span></span></button>
+<button type="button" class="opt" style="cursor: pointer; {{goalContent}}" onClick="{{pickContent}}"><span style="width: 44px; height: 44px; flex: none; border-radius: 12px; background: #ebf1fd; color: #1d4fb8; display: flex; align-items: center; justify-content: center; font-weight: 700">▶</span><span style="flex: 1"><b style="font-size: 17px">Get content made</b> <span style="padding: 2px 8px; border-radius: 999px; background: #ebf1fd; color: #1d4fb8; font-size: 12px; font-weight: 600">Early access</span><br><span style="color: #3a4554; font-size: 15px; line-height: 22px">Pay a fixed price for a video, Reels or a live session, or post a brief and compare bids.</span></span></button>
+<sc-if value="{{contentPicked}}" hint-placeholder-val="{{ false }}"><div role="status" style="padding: 14px 16px; border-radius: 12px; background: #ebf1fd; color: #1d4fb8; font-size: 15px; line-height: 22px">Paid content opens in stages. We can tell you the day it opens for your shop. Meanwhile, a commission listing gets creators selling now.</div></sc-if>
+</sc-if>
+
+<sc-if value="{{show2}}" hint-placeholder-val="{{ false }}">
+<div><h1 style="margin: 0; font-size: 26px">Which product?</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">No Workstation needed. A product you add here is saved to your shop.</p></div>
+<div role="group" aria-label="Product source" style="display: flex; gap: 6px"><button type="button" class="chip" style="cursor: pointer; {{pickTab}}" onClick="{{usePick}}">Pick a product</button><button type="button" class="chip" style="cursor: pointer; {{newTab}}" onClick="{{useNew}}">Add a new product</button></div>
+<sc-if value="{{productPick}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{products}}" as="p" hint-placeholder-count="3"><button type="button" class="opt" style="align-items: center; {{p.style}}" onClick="{{p.pick}}"><span style="width: 56px; height: 56px; flex: none; border-radius: 10px; background: {{p.tile}}"></span><span style="flex: 1"><b>{{p.name}}</b><br><span style="font-size: 14px; color: #5b6673">{{p.line}}</span></span><b>{{p.price}}</b></button></sc-for></div></sc-if>
+<sc-if value="{{productNew}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<label style="grid-column: 1 / -1"><div class="lbl">Product name</div><input class="field" value="Eid kurti, cotton, 3 colours"></label>
+<label><div class="lbl">Price (৳)</div><input class="field" value="2,450"></label>
+<label><div class="lbl">Category</div><input class="field" value="Women's fashion › Kurti"></label>
+<div style="grid-column: 1 / -1"><div class="lbl">Photos (up to 6)</div><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px"><div style="aspect-ratio: 1; border-radius: 12px; background: #ffe7dc"></div><div style="aspect-ratio: 1; border-radius: 12px; background: #fdd5c4"></div><div style="aspect-ratio: 1; border-radius: 12px; border: 2px dashed #cbd5e1; display: flex; align-items: center; justify-content: center; color: #5b6673; font-size: 14px">+ Add photo</div><div style="aspect-ratio: 1; border-radius: 12px; border: 2px dashed #cbd5e1"></div></div></div>
+<label style="grid-column: 1 / -1"><div class="lbl">Short description (English and বাংলা)</div><textarea class="field" style="min-height: 76px">Soft cotton kurti for Eid. Sizes M, L, XL. Red, blue and green.</textarea></label>
+</div></sc-if>
+</sc-if>
+
+<sc-if value="{{show3}}" hint-placeholder-val="{{ false }}">
+<div><h1 style="margin: 0; font-size: 26px">What do creators earn?</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">You pay only for delivered orders. Returns never cost you a commission.</p></div>
+<div role="group" aria-label="Commission type" style="display: flex; gap: 6px"><button type="button" class="chip" style="cursor: pointer; {{pctTab}}" onClick="{{usePct}}">Percent of the sale</button><button type="button" class="chip" style="cursor: pointer; {{fixTab}}" onClick="{{useFix}}">Fixed taka per order</button></div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 1 1 220px"><div class="lbl">{{rateLabel}}</div><div class="stepper"><button type="button" aria-label="Less" onClick="{{rateDown}}">−</button><b style="min-width: 80px; text-align: center; font-size: 24px">{{rateText}}</b><button type="button" aria-label="More" onClick="{{rateUp}}">+</button></div></div>
+<div style="flex: 1 1 220px"><div class="lbl">Buyer discount with a creator's code</div><div class="stepper"><button type="button" aria-label="Less discount" onClick="{{discDown}}">−</button><b style="min-width: 80px; text-align: center; font-size: 24px">{{discText}}</b><button type="button" aria-label="More discount" onClick="{{discUp}}">+</button></div><div style="margin-top: 6px; font-size: 13px; color: #5b6673">A discount gives buyers a reason to use the code.</div></div>
+</div>
+<button type="button" class="opt" style="align-items: center; {{sampleStyle}}" onClick="{{toggleSample}}"><span style="width: 44px; height: 26px; flex: none; border-radius: 999px; position: relative; {{sampleTrack}}"><span style="position: absolute; top: 3px; width: 20px; height: 20px; border-radius: 999px; background: #ffffff; {{sampleKnob}}"></span></span><span style="flex: 1"><b>Free samples for approved creators</b><br><span style="font-size: 14px; color: #5b6673">Creators who hold the product make better videos. Samples go out as a normal order.</span></span></button>
+<details style="font-size: 15px"><summary style="cursor: pointer; font-weight: 600">More options: bonus for a new customer, higher rate after many sales, cap per order</summary><p style="margin: 8px 0 0; color: #3a4554">Set them now or later. Creators see every change before it applies to them.</p></details>
+</sc-if>
+
+<sc-if value="{{show4}}" hint-placeholder-val="{{ false }}">
+<div><h1 style="margin: 0; font-size: 26px">Which creators?</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">Only verified creators can join any listing.</p></div>
+<button type="button" class="opt" style="cursor: pointer; {{openStyle}}" onClick="{{useOpen}}"><span style="flex: 1"><b>Anyone who matches, instantly</b><br><span style="font-size: 14px; color: #3a4554">More creators start sooner. You can pause anyone later.</span></span></button>
+<button type="button" class="opt" style="cursor: pointer; {{apprStyle}}" onClick="{{useAppr}}"><span style="flex: 1"><b>I approve each creator</b><br><span style="font-size: 14px; color: #3a4554">Creators apply with a short pitch. You choose.</span></span></button>
+<div><div class="lbl">Their niche</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip chip-on">Fashion</span><span class="chip chip-on">Lifestyle</span><span class="chip">Beauty</span><span class="chip">Home</span></div></div>
+<div><div class="lbl">Where they post</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip chip-on">Facebook</span><span class="chip chip-on">TikTok</span><span class="chip">YouTube</span><span class="chip">Instagram</span></div></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px"><label><div class="lbl">At least</div><input class="field" value="5K followers"></label><label><div class="lbl">Up to</div><input class="field" value="20 creators"></label><label><div class="lbl">Ends (optional)</div><input class="field" value="31 Dec"></label></div>
+</sc-if>
+
+<sc-if value="{{show5}}" hint-placeholder-val="{{ false }}">
+<div><h1 style="margin: 0; font-size: 26px">Where do buyers order?</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">Every creator gets their own link and code either way.</p></div>
+<sc-for list="{{dests}}" as="d" hint-placeholder-count="4"><button type="button" class="opt" style="cursor: pointer; {{d.style}}" onClick="{{d.pick}}"><span style="flex: 1"><b>{{d.title}}</b> <span style="font-size: 12px; font-weight: 700; color: #0f7a45">{{d.tag}}</span><br><span style="font-size: 14px; color: #3a4554; line-height: 21px">{{d.body}}</span></span></button></sc-for>
+<sc-if value="{{destWeb}}" hint-placeholder-val="{{ false }}"><label><div class="lbl">Your product link</div><input class="field" value="https://facebook.com/sitafashion/posts/…"></label></sc-if>
+</sc-if>
+
+<sc-if value="{{show6}}" hint-placeholder-val="{{ false }}">
+<div><h1 style="margin: 0; font-size: 26px">Tell creators what to say</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">A clear brief means fewer questions and better posts.</p></div>
+<label><div class="lbl">Three things to say</div><textarea class="field" style="min-height: 84px">Soft cotton, cool for Eid heat. Three colours, sizes M to XL. Cash on delivery all over Bangladesh.</textarea></label>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px"><label><div class="lbl">Do</div><textarea class="field" style="min-height: 70px">Show the fabric up close. Wear it.</textarea></label><label><div class="lbl">Don't</div><textarea class="field" style="min-height: 70px">Don't promise next-day delivery.</textarea></label></div>
+<label><div class="lbl">Hashtags</div><input class="field" value="#EidKurti #sitafashion"></label>
+</sc-if>
+
+<sc-if value="{{show7}}" hint-placeholder-val="{{ false }}">
+<div><h1 style="margin: 0; font-size: 26px">Check and publish</h1><p style="margin: 6px 0 0; color: #5b6673; font-size: 16px">You can change anything later; creators are told before new terms apply.</p></div>
+<div style="display: flex; flex-direction: column"><sc-for list="{{summary}}" as="r" hint-placeholder-count="6"><div style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e3e8ee; font-size: 15px"><span style="width: 160px; flex: none; color: #5b6673">{{r.k}}</span><b style="flex: 1">{{r.v}}</b><button type="button" onClick="{{r.edit}}" style="border: 0; background: none; color: #b53100; font: inherit; font-weight: 600; cursor: pointer">Edit</button></div></sc-for></div>
+<sc-if value="{{verified}}" hint-placeholder-val="{{ true }}"><div role="status" style="padding: 14px 16px; border-radius: 12px; background: #e7f4ec; color: #0f7a45; font-size: 15px; font-weight: 600">Your shop is verified. The listing goes live as soon as you publish.</div></sc-if>
+<sc-if value="{{notVerified}}" hint-placeholder-val="{{ false }}"><div role="status" style="padding: 14px 16px; border-radius: 12px; background: #fff1ec; font-size: 15px; line-height: 22px"><b>Saved as a draft.</b> It goes live once your shop is verified: 3 of 5 checklist items done. <a href="#" style="font-weight: 600">Finish verification</a></div></sc-if>
+</sc-if>
+
+<div style="display: flex; gap: 10px; padding-top: 8px; border-top: 1px solid #e3e8ee"><sc-if value="{{canBack}}" hint-placeholder-val="{{ false }}"><button type="button" class="btn" onClick="{{back}}">Back</button></sc-if><button type="button" class="btn btn-primary" style="margin-left: auto" onClick="{{next}}">{{nextLabel}}</button></div>
+</main>
+
+<aside style="flex: 2 1 320px; max-width: 380px; display: flex; flex-direction: column; gap: 16px">
+<div style="font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #5b6673">What creators see</div>
+<article class="card" style="padding: 0; overflow: hidden">
+<div style="height: 160px; background: #ffe7dc; display: flex; align-items: flex-end; padding: 10px; box-sizing: border-box"><span style="padding: 4px 10px; border-radius: 999px; background: #ffffff; font-size: 12px; font-weight: 700">{{joinChip}}</span></div>
+<div style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div><b style="font-size: 17px">{{pv.name}}</b><div style="font-size: 14px; color: #5b6673">sita fashion · verified shop</div></div>
+<div style="padding: 12px; border-radius: 12px; background: #f1edff"><b style="font-size: 20px; color: #4a2fc4">You earn {{earnText}}</b><div style="font-size: 13px; color: #3a4554">{{earnHow}}</div></div>
+<div style="font-size: 14px; color: #3a4554">{{buyerLine}}</div>
+<sc-if value="{{samples}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; color: #0f7a45; font-weight: 600">Free sample for approved creators</div></sc-if>
+</div>
+</article>
+<div class="card" style="padding: 18px; font-size: 15px; line-height: 22px"><b>Your cost, clearly</b><br>If creators sell 20 a month, you pay about <b>{{costText}}</b> in commission on <b>{{salesText}}</b> of delivered sales. If nothing is delivered, you pay nothing.</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"verified":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { step: 1, goal: 'sell', productMode: 'pick', product: 0, basis: 'pct', rate: 12, fixed: 150, discount: 10, samples: true, join: 'open', dest: 'form' };
+  }
+  renderVals() {
+    const s = this.state;
+    const set = (o) => () => this.setState(o);
+    const on = 'border-width: 2px; border-color: #ff4500; background: #fff8f5';
+    const off = 'border-width: 1px; border-color: #cbd5e1';
+    const chipOn = 'background: #0b1220; border-color: #0b1220; color: #ffffff';
+    const taka = (n) => '৳' + Math.round(n).toLocaleString('en-IN');
+    const names = ['What you need', 'Product', 'Commission', 'Creators', 'Where buyers order', 'Brief', 'Check and publish'];
+    const steps = names.map((label, i) => {
+      const n = i + 1;
+      const done = n < s.step;
+      const cur = n === s.step;
+      return {
+        label, current: cur ? 'step' : 'false', mark: done ? '✓' : String(n),
+        style: cur ? 'background: #ffffff; font-weight: 700; color: #0b1220; box-shadow: 0 1px 2px rgba(11,18,32,.08)' : 'background: transparent; font-weight: 500; color: #3a4554',
+        dot: done ? 'background: #0f7a45; color: #ffffff' : cur ? 'background: #ff4500; color: #0b1220' : 'background: #e3e8ee; color: #3a4554',
+        go: set({ step: n })
+      };
+    });
+    const products = [
+      { name: 'Eid kurti, cotton, 3 colours', line: 'In your shop · 3 variants', price: 2450, tile: '#ffe7dc' },
+      { name: 'Cotton saree', line: 'In your shop · 5 colours', price: 1650, tile: '#e8f0ff' },
+      { name: 'Kids winter set', line: 'In your shop · ages 3 to 8', price: 1850, tile: '#f1edff' }
+    ];
+    const pv = s.productMode === 'new' ? products[0] : products[s.product];
+    const buyerPrice = pv.price * (1 - s.discount / 100);
+    const earn = s.basis === 'pct' ? (buyerPrice * s.rate) / 100 : s.fixed;
+    const dests = [
+      { id: 'form', title: 'ecomsbd order page', tag: 'Recommended', body: 'A page for this product with an order form. Every order is tracked to the creator by itself.' },
+      { id: 'messenger', title: 'Your Messenger', tag: '', body: 'Buyers message your page. They give the creator\'s code; you add the order with that code.' },
+      { id: 'whatsapp', title: 'Your WhatsApp', tag: '', body: 'Same as Messenger, on WhatsApp.' },
+      { id: 'web', title: 'Your website or Facebook post', tag: '', body: 'The creator\'s link opens your page. Buyers use the code; you add the order with it.' }
+    ].map((d) => ({ ...d, style: s.dest === d.id ? on : off, pick: set({ dest: d.id }) }));
+    const destTitle = dests.find((d) => d.id === s.dest).title;
+    const verified = this.props.verified ?? true;
+    const summary = [
+      { k: 'Listing', v: s.goal === 'sell' ? 'Sell through creators' : 'Get content made', edit: set({ step: 1 }) },
+      { k: 'Product', v: pv.name + ' · ' + taka(pv.price), edit: set({ step: 2 }) },
+      { k: 'Creators earn', v: (s.basis === 'pct' ? s.rate + '% of the sale' : taka(s.fixed) + ' per order') + ', about ' + taka(earn), edit: set({ step: 3 }) },
+      { k: 'Buyer discount', v: s.discount ? s.discount + '% with a creator\'s code' : 'None', edit: set({ step: 3 }) },
+      { k: 'Who can join', v: s.join === 'open' ? 'Anyone who matches, instantly' : 'You approve each creator', edit: set({ step: 4 }) },
+      { k: 'Buyers order on', v: destTitle, edit: set({ step: 5 }) }
+    ];
+    return {
+      steps, products: products.map((p, i) => ({ ...p, price: taka(p.price), style: s.product === i ? on : off, pick: set({ product: i }) })),
+      show1: s.step === 1, show2: s.step === 2, show3: s.step === 3, show4: s.step === 4, show5: s.step === 5, show6: s.step === 6, show7: s.step === 7,
+      goalSell: s.goal === 'sell' ? on : off, goalContent: s.goal === 'content' ? on : off, pickSell: set({ goal: 'sell' }), pickContent: set({ goal: 'content' }), contentPicked: s.goal === 'content',
+      productPick: s.productMode === 'pick', productNew: s.productMode === 'new', pickTab: s.productMode === 'pick' ? chipOn : '', newTab: s.productMode === 'new' ? chipOn : '', usePick: set({ productMode: 'pick' }), useNew: set({ productMode: 'new' }),
+      pctTab: s.basis === 'pct' ? chipOn : '', fixTab: s.basis === 'fix' ? chipOn : '', usePct: set({ basis: 'pct' }), useFix: set({ basis: 'fix' }),
+      rateLabel: s.basis === 'pct' ? 'Commission' : 'Taka per delivered order', rateText: s.basis === 'pct' ? s.rate + '%' : taka(s.fixed),
+      rateDown: s.basis === 'pct' ? set({ rate: Math.max(1, s.rate - 1) }) : set({ fixed: Math.max(10, s.fixed - 10) }),
+      rateUp: s.basis === 'pct' ? set({ rate: Math.min(50, s.rate + 1) }) : set({ fixed: s.fixed + 10 }),
+      discText: s.discount + '%', discDown: set({ discount: Math.max(0, s.discount - 5) }), discUp: set({ discount: Math.min(30, s.discount + 5) }),
+      samples: s.samples, toggleSample: set({ samples: !s.samples }), sampleStyle: s.samples ? on : off,
+      sampleTrack: s.samples ? 'background: #0f7a45' : 'background: #cbd5e1', sampleKnob: s.samples ? 'left: 21px' : 'left: 3px',
+      openStyle: s.join === 'open' ? on : off, apprStyle: s.join === 'approve' ? on : off, useOpen: set({ join: 'open' }), useAppr: set({ join: 'approve' }),
+      dests, destWeb: s.dest === 'web',
+      summary, verified, notVerified: !verified,
+      canBack: s.step > 1, back: set({ step: Math.max(1, s.step - 1) }),
+      next: s.step < 7 ? set({ step: s.step + 1 }) : set({ step: 7 }),
+      nextLabel: s.step < 7 ? 'Next' : verified ? 'Publish listing' : 'Save draft',
+      pv, joinChip: s.join === 'open' ? 'Open to all · join instantly' : 'Apply with a short pitch',
+      earnText: '~' + taka(earn) + ' per order', earnHow: s.basis === 'pct' ? s.rate + '% of ' + taka(buyerPrice) + ', paid when the order is delivered' : 'per delivered order',
+      buyerLine: s.discount ? 'Your buyers pay ' + taka(buyerPrice) + ' with your code (' + s.discount + '% off).' : 'Buyers pay the full price.',
+      costText: taka(earn * 20), salesText: taka(buyerPrice * 20)
+    };
+  }
+}
+</script>
+</body>
+</html>
