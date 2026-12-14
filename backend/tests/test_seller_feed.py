@@ -164,6 +164,8 @@ async def test_hide_with_reason_undo_save_follow_and_counts(client: AsyncClient)
     await _act(client, shop, action="unfollow", creator_tenant_id=cid)
     assert _ids(await _feed(client, shop, "following")) == []
 
+    msg = await _act(client, shop, action="message", creator_tenant_id=cid)
+    assert msg.status_code == 200, msg.text
     unknown = await _act(client, shop, action="poke", creator_tenant_id=cid)
     assert unknown.status_code == 422
 

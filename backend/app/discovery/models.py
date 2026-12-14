@@ -66,6 +66,7 @@ class InteractionKind(StrEnum):
     UNSAVE_CREATOR = "UNSAVE_CREATOR"
     HIDE_CREATOR = "HIDE_CREATOR"
     UNHIDE_CREATOR = "UNHIDE_CREATOR"
+    MESSAGE_CREATOR = "MESSAGE_CREATOR"
 
 
 class EmbeddingEntity(StrEnum):

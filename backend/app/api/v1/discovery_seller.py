@@ -39,9 +39,11 @@ from app.discovery.seller_feed import SellerCard, SellerFeedService, invalidate_
 
 router = APIRouter(prefix="/discovery/seller", tags=["discovery"])
 
-ACTIONS = ("invite", "save", "unsave", "follow", "unfollow", "hide", "unhide")
+#: ``message`` only records that the seller opened a chat from the card (M5).
+ACTIONS = ("invite", "message", "save", "unsave", "follow", "unfollow", "hide", "unhide")
 _INTERACTION = {
     "invite": InteractionKind.INVITE_CREATOR,
+    "message": InteractionKind.MESSAGE_CREATOR,
     "save": InteractionKind.SAVE_CREATOR,
     "unsave": InteractionKind.UNSAVE_CREATOR,
     "hide": InteractionKind.HIDE_CREATOR,
@@ -49,6 +51,7 @@ _INTERACTION = {
 }
 _EVENT = {
     "invite": "invite_creator",
+    "message": "message_creator",
     "save": "save_creator",
     "unsave": "unsave_creator",
     "follow": "follow_creator",

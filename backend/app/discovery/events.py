@@ -89,6 +89,7 @@ ACTION_TYPES = frozenset(
         "unfollow_creator",
         "hide_creator",
         "unhide_creator",
+        "message_creator",
     }
 )
 SERVER_TYPES = frozenset(
