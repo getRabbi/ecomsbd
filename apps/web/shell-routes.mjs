@@ -19,6 +19,7 @@ export const SHELL_ROUTES = [
   { prefix: '/automation', param: 'id' },
   { prefix: '/campaigns', param: 'id' },
   { prefix: '/creators/campaigns', param: 'id' },
+  { prefix: '/creators/deals', param: 'id' },
   { prefix: '/creators/hires', param: 'id' },
   { prefix: '/customers', param: 'id' },
   { prefix: '/integrations', param: 'id' },

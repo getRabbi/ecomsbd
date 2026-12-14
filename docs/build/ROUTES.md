@@ -13,14 +13,15 @@ shared = opens in the shell you came from, auth/admin/public = no app shell.
 | `/creators/campaigns/new` | network | `(app)/(seller)/creators/campaigns/new/page.tsx` | V6 WP-H2.5: the seller's 5-step campaign wizard (spec §7): product → goal → format and platforms → budget and pricing → brief (AI draft),… |
 | `/creators/contracts` | network | `(app)/(seller)/creators/contracts/page.tsx` | The seller's contracts with creators (V5 §5.4.5): terms, clicks, posts, pause / end |
 | `/creators/deals` | network | `(app)/(seller)/creators/deals/page.tsx` | D10: Deals, one screen |
-| `/creators/deals/new` | network | `(app)/(seller)/creators/deals/new/page.tsx` | The new-deal wizard (V5 §5.4.2): (1) pick a product and category → a draft listing; (2) commission with the advisor's range and a live pr… |
+| `/creators/deals/[id]` | network | `(app)/(seller)/creators/deals/[id]/page.tsx` | L8: the seller's page for one listing (`ListingSeller.dc.html`) |
+| `/creators/deals/new` | network | `(app)/(seller)/creators/deals/new/page.tsx` | L1–L7 (`ListingNew.dc.html`): "Post a listing", seven steps |
 | `/creators/disputes` | network | `(app)/(seller)/creators/disputes/page.tsx` | Seller disputes (V5 §3.11, WP-M4.5); `?commission=` opens one about that commission |
 | `/creators/explore` | network | `(app)/(seller)/creators/explore/page.tsx` | V6 WP-H1.4: the seller's Explore page (spec §3.2): filter, save, compare |
 | `/creators/hire` | network | `(app)/(seller)/creators/hire/page.tsx` | V6 WP-H2.5: "Hire now" from a creator's rate card (`ecomsbd.com/@handle` links here) |
 | `/creators/hires` | network | `(app)/(seller)/creators/hires/page.tsx` | V6 WP-H2.5: the shop's hires |
 | `/creators/hires/[id]` | network | `(app)/(seller)/creators/hires/[id]/page.tsx` | V6 WP-H2.5: one hire (the API answers with this side's view) |
 | `/creators/inbox` | network | `(app)/(seller)/creators/inbox/page.tsx` | The seller's chats with creators (V5 §5.4) |
-| `/creators/money` | network | `(app)/(seller)/creators/money/page.tsx` | Seller "Creators → Money" (V5 §5.4.7, WP-M4.5): DIRECT weekly statements with Mark paid (TrxID optional) and where to pay, the monthly fe… |
+| `/creators/money` | network | `(app)/(seller)/creators/money/page.tsx` | Payments (D8, R2 F4): network money only, in four tabs |
 | `/creators/overlays` | network | `(app)/(seller)/creators/overlays/page.tsx` | V6 WP-H3.2: Overlay Studio for a hire (`?hire=`) or a creator's deal (`?contract=`) |
 | `/creators/profile` | network | `(app)/(seller)/creators/profile/page.tsx` | A creator profile as a seller sees it |
 | `/creators/reviews` | network | `(app)/(seller)/creators/reviews/page.tsx` | Seller "Reviews & badges" (V5 §5.4 item 8, WP-M6.1): the shop's badges and what each needs, deals to review, reviews from creators and th… |

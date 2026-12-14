@@ -143,7 +143,7 @@ export function CommandPalette({ app, onClose }: { app: AppName; onClose: () => 
         const mine = (deals.data?.items ?? []).filter((item) => matchesTerm(term, item.title_en, item.title_bn));
         section('deals', t('pal.deals'), deals, mine.map((item) => ({
           key: `deal-${item.id}`,
-          href: item.status === 'DRAFT' || item.status === 'REJECTED' ? `/creators/deals/new?id=${item.id}` : '/creators/deals',
+          href: item.status === 'DRAFT' || item.status === 'REJECTED' ? `/creators/deals/new?id=${item.id}` : `/creators/deals/${item.id}`,
           icon: 'document',
           title: (locale === 'bn' && item.title_bn) || item.title_en,
           sub: t(`mkt.status.${item.status}` as never),
