@@ -3,7 +3,20 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** P0–P7 built on stacked branches, P8 full test pass done (all green, see "P8 gate"). Next: PRs → merge in order → release (pause CI → merge → pg_dump → build → migrate a70001 → API/worker → web app → 2 min → resume CI → light smoke → 10 min watch). The public site Worker is not redeployed (its rules are the same set; its CSS change is not needed live).
+**Now:** P0–P8 released 2026-12-13 19:07 UTC (main cfe188f, a70001, API build observant-month-8249, web 7d969e74). Round 2 (`docs/build/FIXES_R2_PROMPT.md`, after the operator's production walk 2026-12-14): F1 next, waiting for the operator to confirm pausing Northflank auto deploy on the API and the worker.
+
+## Round 2 (fixes after the production walk)
+
+Program: `docs/build/FIXES_R2_PROMPT.md`. Decisions R1–R5 there; D1–D16 and sections 0, 2–4 of `NETWORK_GLASS_PROMPT.md` still apply. One branch/PR per phase; one release in F6.
+
+| Phase | What | Branch / PR | Status |
+| --- | --- | --- | --- |
+| F1 | Route map and link audit (R5): `scripts/route-audit.mjs`, `ROUTES.md`, crawl both roles, delete catch-alls, redirects, `notFound()` | `r2/f1-routes` | not started |
+| F2 | Roles, switching, verification (R1–R3) | `r2/f2-roles` | not started |
+| F3 | Search and notifications per app (R4) | `r2/f3-palette-bell` | not started |
+| F4 | Network pages that do not work yet (D6–D10, SPEC.md) | `r2/f4-network-pages` | not started |
+| F5 | Rich Settings (both apps) | `r2/f5-settings` | not started |
+| F6 | Finish (full suites once) and release; resume auto deploy | `r2/f6-finish` | not started |
 
 ## Phases
 
