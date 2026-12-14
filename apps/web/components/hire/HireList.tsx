@@ -18,7 +18,27 @@ export function HireList({ base }: { base: '/creators/hires' | '/studio/hires' }
   if (hires.data.items.length === 0) {
     return (
       <Card>
-        <EmptyState title={t('hire.w.noHires')} />
+        {/* R2 F4: say how a hire starts, and where. */}
+        <EmptyState
+          title={t('hire.w.noHires')}
+          hint={t(base === '/creators/hires' ? 'hires.emptySeller' : 'hires.emptyCreator')}
+          action={
+            base === '/creators/hires' ? (
+              <div className="toolbar">
+                <Link className="btn btn--sm btn--primary" href="/creators/explore">
+                  {t('hires.findCreator')}
+                </Link>
+                <Link className="btn btn--sm" href="/creators/campaigns/new">
+                  {t('hire.w.newCampaign')}
+                </Link>
+              </div>
+            ) : (
+              <Link className="btn btn--sm btn--primary" href="/studio/rate-card">
+                {t('pal.st.rateCard')}
+              </Link>
+            )
+          }
+        />
       </Card>
     );
   }

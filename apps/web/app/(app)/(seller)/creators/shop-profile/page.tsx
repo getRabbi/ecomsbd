@@ -45,9 +45,10 @@ function draftOf(settings: MarketSettings): Draft {
  * Settings.
  */
 export default function ShopProfilePage() {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { can } = useShop();
   const settings = useApi<MarketSettings>('/market/settings');
+  const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -168,7 +169,13 @@ export default function ShopProfilePage() {
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.category')}</span>
-                  <input className="input" value={form.shop_category} onChange={set('shop_category')} maxLength={60} />
+                  <input className="input" value={form.shop_category} onChange={set('shop_category')} maxLength={60} list="shop-categories" />
+                  {/* R2 F4: the network's categories as suggestions (free text still allowed). */}
+                  <datalist id="shop-categories">
+                    {(categories.data?.items ?? []).map((item) => (
+                      <option key={item.slug} value={locale === 'bn' ? item.name_bn : item.name_en} />
+                    ))}
+                  </datalist>
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.aboutEn')}</span>

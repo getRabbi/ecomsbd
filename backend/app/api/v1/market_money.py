@@ -370,7 +370,8 @@ async def statement_not_received(
 
 
 class MarkPaidPayload(BaseModel):
-    trx_ref: str | None = Field(default=None, max_length=60)
+    #: The column holds 40 (R2 F4: the web sends "bKash 8N7A…"); longer was a 500.
+    trx_ref: str | None = Field(default=None, max_length=40)
 
 
 @seller_router.post("/statements/{statement_id}/mark-paid", summary="I paid this creator")

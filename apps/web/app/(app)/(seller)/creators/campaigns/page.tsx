@@ -36,7 +36,15 @@ export default function HireCampaignsPage() {
         {!campaigns.data && !campaigns.error ? <LoadingRows rows={3} columns={3} /> : null}
         {campaigns.data && campaigns.data.items.length === 0 ? (
           <Card>
-            <EmptyState title={t('hire.w.noCampaigns')} />
+            <EmptyState
+              title={t('hire.w.noCampaigns')}
+              hint={t('campaigns.emptyHint')}
+              action={
+                <Link className="btn btn--sm btn--primary" href="/creators/campaigns/new">
+                  {t('hire.w.newCampaign')}
+                </Link>
+              }
+            />
           </Card>
         ) : null}
         {campaigns.data?.items.map((c) => (
