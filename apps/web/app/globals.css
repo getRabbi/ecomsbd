@@ -1891,6 +1891,28 @@ kbd {
   gap: 2px;
 }
 
+/* R2 R1: "I sell products" / "I create content" when no role is known. */
+.choicecard {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  padding: 14px 16px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.choicecard:hover:not(:disabled),
+.choicecard:focus-visible {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
 .authtab {
   padding: 6px 14px;
   border: 0;

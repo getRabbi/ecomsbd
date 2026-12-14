@@ -46,6 +46,8 @@ export type AccessRow = {
   owner: { name: string | null; email: string | null };
   checklist: { profile_complete: boolean; channel_connected: boolean; rate_card: boolean } | null;
   complete: boolean;
+  /** R2 R3: the verification checklist's open items (workspace rows). */
+  missing?: string[];
   channels: number;
   is_test: boolean;
 };

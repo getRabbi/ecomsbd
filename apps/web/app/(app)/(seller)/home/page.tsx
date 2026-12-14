@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
+import { VerificationCard } from '@/components/network/Verification';
 import { FoundingRail } from '@/components/network/CreatorCards';
 import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, MatchedCreators, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
@@ -23,7 +24,6 @@ import { shownShop, workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
 import { percent } from '@/lib/network';
 import { featureOpen, featureState, gateOfState } from '@/lib/features';
-import type { NetworkAccess } from '@/lib/personas';
 import {
   accessFeature,
   creatorResults,
@@ -50,7 +50,7 @@ const STEP_LABELS: Record<StepKey, { title: 'home.step.courier' | 'home.step.dea
  * done for the shop, and the business dashboard one free, reversible click
  * away. A Studio is sent to its own home; a FULL shop may open it too.
  *
- * WP "Two personas" (B3): a "Request network access" card while the shop is
+ * WP "Two personas" (B3), R2 R3: the verification card while the shop is
  * not approved, and the creators to look at (browsing needs no approval).
  */
 export default function SellerHomePage() {
@@ -77,7 +77,6 @@ export default function SellerHomePage() {
   const access = useApi<Access>(known ? '/billing/entitlements' : null);
   const site = useApi<unknown>(known && market ? '/public/site-config' : null);
   const gate = gateOfState(featureState(me, 'deals'));
-  const network = useApi<NetworkAccess>(known && gate !== 'open' ? '/network/access' : null);
   const [days, setDays] = useState<7 | 30>(7);
   const overview = useOverview(marketView, days);
   const week = useOverview(marketView && days !== 7, 7);
@@ -150,7 +149,9 @@ export default function SellerHomePage() {
           </div>
         ) : null}
         {requestError ? <ErrorState error={requestError} /> : null}
-        {known && gate !== 'open' ? <AccessStatus gate={gate} reason={network.data?.reason} /> : null}
+        {/* R2 R3: the verification card until the account is verified. */}
+        {known ? <VerificationCard hideWhenVerified /> : null}
+        {known && gate === 'closed' ? <AccessStatus gate={gate} /> : null}
         <WorkstationStrip />
 
         {marketView ? (

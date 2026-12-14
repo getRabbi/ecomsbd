@@ -21,7 +21,55 @@ export interface NetworkAccess {
   invited: boolean;
   checklist?: { profile_complete: boolean; channel_connected: boolean; rate_card: boolean };
   strength?: { score: number; bucket: string; missing: StrengthPart[] };
+  /** R2 R3: verification replaces "request access" (same column). Old APIs omit it. */
+  verification?: Verification;
   public_stats?: { followers: boolean; median_views: boolean };
+}
+
+export type VerificationState = 'NOT_SUBMITTED' | 'IN_REVIEW' | 'VERIFIED' | 'NEEDS_CHANGES';
+
+export type VerificationItem =
+  | 'shop_name' | 'category' | 'phone' | 'page_or_website' | 'logo'
+  | 'name' | 'handle' | 'niche' | 'city' | 'channel' | 'receive_method';
+
+export interface Verification {
+  state: VerificationState;
+  missing: VerificationItem[];
+  reason: string | null;
+}
+
+/** R2 R3: the checklist per kind, in the order shown (the API's order). */
+export const VERIFY_ITEMS: Record<'SELLER' | 'CREATOR', VerificationItem[]> = {
+  SELLER: ['shop_name', 'category', 'phone', 'page_or_website', 'logo'],
+  CREATOR: ['name', 'handle', 'niche', 'city', 'channel', 'receive_method'],
+};
+
+/** Where each item is fixed, inside its own app (R5). */
+export const VERIFY_HREF: Record<VerificationItem, string> = {
+  shop_name: '/creators/shop-profile',
+  category: '/creators/shop-profile',
+  phone: '/creators/shop-profile',
+  page_or_website: '/creators/shop-profile',
+  logo: '/creators/shop-profile',
+  name: '/studio/profile',
+  handle: '/studio/profile',
+  niche: '/studio/profile',
+  city: '/studio/profile',
+  channel: '/studio/channels',
+  receive_method: '/studio/earnings',
+};
+
+/** The verification card's home in Settings, per kind ("Verify your account" links here). */
+export function verifyHref(kind: 'SELLER' | 'CREATOR' | null | undefined): string {
+  return kind === 'CREATOR' ? '/studio/settings#verification' : '/creators/account#verification';
+}
+
+/** The state from `/network/access`, falling back to the status for an old API. */
+export function verificationState(access: Pick<NetworkAccess, 'status' | 'verification'>): VerificationState {
+  if (access.verification) return access.verification.state;
+  return ({ NONE: 'NOT_SUBMITTED', REQUESTED: 'IN_REVIEW', APPROVED: 'VERIFIED', DECLINED: 'NEEDS_CHANGES' } as const)[
+    access.status
+  ];
 }
 
 export type StrengthPart = 'profile' | 'photo' | 'bio' | 'links' | 'channel' | 'rate_card' | 'media_kit' | 'videos';
@@ -56,12 +104,11 @@ export function meGate(me: Me | null, available: boolean | undefined): Gate {
 }
 
 /**
- * A creator acts towards shops (take or apply to a deal, message) unless
- * support has the Studio under review or declined it; the API refuses the same.
+ * R2 R3: a creator acts towards shops (take or apply to a deal, message) once
+ * the Studio is verified; the API refuses the same.
  */
 export function creatorActs(me: Me | null): boolean {
-  const status = me?.network_status ?? 'NONE';
-  return status !== 'REQUESTED' && status !== 'DECLINED';
+  return me?.network_status === 'APPROVED';
 }
 
 /** Where a strength part is fixed in the Studio. */
@@ -76,18 +123,11 @@ export const STRENGTH_HREF: Record<StrengthPart, string> = {
   media_kit: '/studio/rate-card',
 };
 
-export type ChecklistKey = 'profile_complete' | 'channel_connected' | 'rate_card';
-export const CHECKLIST: { key: ChecklistKey; href: string }[] = [
-  { key: 'profile_complete', href: '/studio/profile' },
-  { key: 'channel_connected', href: '/studio/channels' },
-  { key: 'rate_card', href: '/studio/rate-card' },
-];
-
 /** The avatar menu's persona entries for this person. */
 export interface PersonaLinks {
-  /** Switch to the other kind (a tenant to switch to). */
-  switchTo: { kind: 'SELLER' | 'CREATOR'; tenantId: string } | null;
-  /** A seller without a Studio: "Create a creator profile". */
+  /** R2: switch to the other kind (a tenant to switch to, and its name for the label). */
+  switchTo: { kind: 'SELLER' | 'CREATOR'; tenantId: string; name: string } | null;
+  /** A seller without a Studio: "Become a creator" (makes the Studio, then switches). */
   createCreator: boolean;
   /** A creator without a shop: "Open a shop". */
   openShop: boolean;
@@ -100,10 +140,14 @@ export function personaLinks(me: Me | null, current: ShopSummary | null | undefi
   const studio = me.tenants.find((t) => workspaceKind(t) === 'CREATOR');
   if (active === 'CREATOR') {
     const shop = shops.find((s) => s.id === me.last_tenant_id) ?? shops[0];
-    return { switchTo: shop ? { kind: 'SELLER', tenantId: shop.id } : null, createCreator: false, openShop: !shop };
+    return {
+      switchTo: shop ? { kind: 'SELLER', tenantId: shop.id, name: shop.name } : null,
+      createCreator: false,
+      openShop: !shop,
+    };
   }
   return {
-    switchTo: studio ? { kind: 'CREATOR', tenantId: studio.id } : null,
+    switchTo: studio ? { kind: 'CREATOR', tenantId: studio.id, name: studio.name } : null,
     createCreator: !studio,
     openShop: false,
   };
@@ -157,46 +201,58 @@ export const personasEn = {
   'studio.brandName': 'Creator Studio',
   'studio.tagline': 'by ecomsbd',
   'persona.toCreator': 'Switch to Creator Studio',
-  'persona.toSeller': 'Switch to your shop',
-  'persona.createCreator': 'Create a creator profile',
+  'persona.toSeller': 'Switch to {shop}',
+  'persona.createCreator': 'Become a creator',
   'persona.openShop': 'Open a shop',
-  'net.request': 'Request network access',
-  'net.requestBody':
-    'Support reviews each shop and creator before they can invite, hire, message or publish deals. Browsing stays open meanwhile.',
-  'net.note': 'Note for support (optional)',
-  'net.notePlaceholder': 'What you sell and who you want to work with',
-  'net.send': 'Send request',
-  'net.sent': 'Request sent. Support will review it; you will get an email and a notice.',
-  'net.pending': 'Approval pending',
-  'net.pendingBody': 'Support is reviewing your request. Keep browsing; you will get an email and a notice when it is decided.',
-  'net.declined': 'Not approved',
-  'net.declinedBody': 'Support did not approve the request ({reason}). You can ask again.',
-  'net.requestAgain': 'Ask again',
+  'net.pending': 'In review',
+  'net.pendingBody':
+    'Staff are checking your account by hand. Keep building your profile; you will get a notice when it is done.',
+  'net.declined': 'Needs changes',
+  'net.declinedBody': 'Staff asked for changes: {reason}. Make them, then submit again.',
   'net.closed': 'Not open yet',
-  'net.closedBody': 'Your access is approved. This part of the network is not switched on yet; it opens for everyone at once.',
-  'net.cardTitle': 'Work with creators',
+  'net.closedBody':
+    'Your account is verified. This part of the network is not switched on yet; it opens for everyone at once.',
+  'net.verify': 'Verify your account to use this',
+  'net.verifyOpen': 'Open the checklist',
+  'net.v.title': 'Verification',
+  'net.v.NOT_SUBMITTED': 'Not verified yet',
+  'net.v.IN_REVIEW': 'In review',
+  'net.v.VERIFIED': 'Verified',
+  'net.v.NEEDS_CHANGES': 'Needs changes',
+  'net.v.body': 'Finish the checklist, then submit. Staff check every account by hand.',
+  'net.v.verifiedBody': 'Your account is verified. Everything in the network is open to you.',
+  'net.v.submit': 'Submit for verification',
+  'net.v.submitted': 'Submitted. Staff will check it and you will get a notice.',
+  'net.v.ownerOnly': 'The shop owner or a manager submits for verification.',
+  'net.v.item.shop_name': 'Shop name',
+  'net.v.item.category': 'Category',
+  'net.v.item.phone': 'Phone or WhatsApp number',
+  'net.v.item.page_or_website': 'Facebook page or website',
+  'net.v.item.logo': 'Logo',
+  'net.v.item.name': 'Your name',
+  'net.v.item.handle': 'Handle',
+  'net.v.item.niche': 'Niche',
+  'net.v.item.city': 'City or district',
+  'net.v.item.channel': 'A channel link or a connected channel',
+  'net.v.item.receive_method': 'A receive method (bKash, Nagad or bank)',
+  'net.cardTitle': 'Verify your account',
   'net.cardBody':
-    'Explore creators, open full profiles and save shortlists now. To invite, hire, message or publish deals, ask support for network access.',
-  'net.approvedTitle': 'Network access approved',
+    'Browse creators, build your profile, draft deals and shortlist now. Publishing, inviting, hiring, messaging and appearing in search need a verified account.',
+  'net.approvedTitle': 'Your account is verified',
   'net.empty.deals': 'No deals yet',
-  'net.empty.dealsHint': 'A deal pays creators a commission on delivered orders. Publishing one needs network access.',
+  'net.empty.dealsHint':
+    'A deal pays creators a commission on delivered orders. Publishing one needs a verified account.',
   'net.empty.campaigns': 'No campaigns yet',
-  'net.empty.campaignsHint': 'A campaign brief invites many creators to apply or bid. Publishing one needs network access.',
+  'net.empty.campaignsHint':
+    'A campaign brief invites many creators to apply or bid. Publishing one needs a verified account.',
   'net.empty.hires': 'No hires yet',
-  'net.empty.hiresHint': "Hire a creator for a piece of work from their rate card. Hiring needs network access.",
+  'net.empty.hiresHint': 'Hire a creator for a piece of work from their rate card. Hiring needs a verified account.',
   'net.empty.messages': 'No messages yet',
-  'net.empty.messagesHint': 'Messages with creators open with network access, once you have a deal or a hire.',
+  'net.empty.messagesHint': 'Messages with creators open with a verified account, once you have a deal or a hire.',
   'net.exploreCta': 'Explore creators',
-  'net.cr.pendingTitle': 'Approval pending',
-  'net.cr.pendingBody':
-    'Finish these while support reviews your Studio. Until it is approved you are not shown to shops, and you cannot apply, bid, take deals or message.',
-  'net.cr.declinedBody': 'Support did not approve your Studio ({reason}). Improve your profile and ask again.',
-  'net.cr.profile_complete': 'Profile complete',
-  'net.cr.channel_connected': 'Channel connected',
-  'net.cr.rate_card': 'Rate card published',
   'net.cr.fix': 'Open',
   'net.cr.done': 'Done',
-  'net.cr.locked': 'After approval',
+  'net.cr.locked': 'After verification',
   'net.strength': 'Profile strength',
   'net.strengthScore': '{score} of 100',
   'net.strength.profile': 'Name, niches and district',
@@ -296,46 +352,57 @@ export const personasBn: Record<PersonasKey, string> = {
   'studio.brandName': 'ক্রিয়েটর স্টুডিও',
   'studio.tagline': 'ecomsbd-এর',
   'persona.toCreator': 'ক্রিয়েটর স্টুডিওতে যান',
-  'persona.toSeller': 'আপনার শপে যান',
-  'persona.createCreator': 'ক্রিয়েটর প্রোফাইল খুলুন',
+  'persona.toSeller': '{shop}-এ যান',
+  'persona.createCreator': 'ক্রিয়েটর হোন',
   'persona.openShop': 'শপ খুলুন',
-  'net.request': 'নেটওয়ার্ক অ্যাক্সেস চান',
-  'net.requestBody':
-    'কোনো শপ বা ক্রিয়েটর ইনভাইট, হায়ার, মেসেজ বা ডিল প্রকাশ করার আগে সাপোর্ট তা দেখে নেয়। এর মধ্যে খুঁজে দেখা খোলা থাকে।',
-  'net.note': 'সাপোর্টের জন্য নোট (ঐচ্ছিক)',
-  'net.notePlaceholder': 'কী বিক্রি করেন, কাদের সাথে কাজ করতে চান',
-  'net.send': 'অনুরোধ পাঠান',
-  'net.sent': 'অনুরোধ পাঠানো হয়েছে। সাপোর্ট দেখে জানাবে; ইমেইল আর নোটিশ পাবেন।',
-  'net.pending': 'অনুমোদনের অপেক্ষায়',
-  'net.pendingBody': 'সাপোর্ট আপনার অনুরোধ দেখছে। খুঁজে দেখতে থাকুন; সিদ্ধান্ত হলে ইমেইল আর নোটিশ পাবেন।',
-  'net.declined': 'অনুমোদন হয়নি',
-  'net.declinedBody': 'সাপোর্ট অনুরোধটি অনুমোদন করেনি ({reason})। আবার চাইতে পারেন।',
-  'net.requestAgain': 'আবার চান',
+  'net.pending': 'যাচাই চলছে',
+  'net.pendingBody': 'স্টাফরা হাতে আপনার অ্যাকাউন্ট যাচাই করছেন। প্রোফাইল তৈরি চালিয়ে যান; শেষ হলে নোটিশ পাবেন।',
+  'net.declined': 'পরিবর্তন দরকার',
+  'net.declinedBody': 'স্টাফরা কিছু পরিবর্তন চেয়েছেন: {reason}। পরিবর্তন করে আবার জমা দিন।',
   'net.closed': 'এখনো চালু হয়নি',
-  'net.closedBody': 'আপনার অ্যাক্সেস অনুমোদিত। নেটওয়ার্কের এই অংশ এখনো চালু হয়নি; সবার জন্য একসাথে চালু হবে।',
-  'net.cardTitle': 'ক্রিয়েটরদের সাথে কাজ করুন',
+  'net.closedBody': 'আপনার অ্যাকাউন্ট ভেরিফায়েড। নেটওয়ার্কের এই অংশ এখনো চালু হয়নি; সবার জন্য একসাথে চালু হবে।',
+  'net.verify': 'এটি ব্যবহার করতে অ্যাকাউন্ট ভেরিফাই করুন',
+  'net.verifyOpen': 'চেকলিস্ট খুলুন',
+  'net.v.title': 'ভেরিফিকেশন',
+  'net.v.NOT_SUBMITTED': 'এখনো ভেরিফায়েড নয়',
+  'net.v.IN_REVIEW': 'যাচাই চলছে',
+  'net.v.VERIFIED': 'ভেরিফায়েড',
+  'net.v.NEEDS_CHANGES': 'পরিবর্তন দরকার',
+  'net.v.body': 'চেকলিস্ট শেষ করে জমা দিন। স্টাফরা প্রতিটি অ্যাকাউন্ট হাতে যাচাই করেন।',
+  'net.v.verifiedBody': 'আপনার অ্যাকাউন্ট ভেরিফায়েড। নেটওয়ার্কের সবকিছু আপনার জন্য খোলা।',
+  'net.v.submit': 'ভেরিফিকেশনের জন্য জমা দিন',
+  'net.v.submitted': 'জমা হয়েছে। স্টাফরা যাচাই করবেন, আপনি নোটিশ পাবেন।',
+  'net.v.ownerOnly': 'শপের মালিক বা ম্যানেজার ভেরিফিকেশনের জন্য জমা দেন।',
+  'net.v.item.shop_name': 'শপের নাম',
+  'net.v.item.category': 'ক্যাটাগরি',
+  'net.v.item.phone': 'ফোন বা হোয়াটসঅ্যাপ নম্বর',
+  'net.v.item.page_or_website': 'ফেসবুক পেজ বা ওয়েবসাইট',
+  'net.v.item.logo': 'লোগো',
+  'net.v.item.name': 'আপনার নাম',
+  'net.v.item.handle': 'হ্যান্ডেল',
+  'net.v.item.niche': 'নিশ',
+  'net.v.item.city': 'শহর বা জেলা',
+  'net.v.item.channel': 'একটি চ্যানেল লিংক বা যুক্ত চ্যানেল',
+  'net.v.item.receive_method': 'টাকা নেওয়ার মাধ্যম (বিকাশ, নগদ বা ব্যাংক)',
+  'net.cardTitle': 'আপনার অ্যাকাউন্ট ভেরিফাই করুন',
   'net.cardBody':
-    'এখনই ক্রিয়েটর খুঁজুন, পুরো প্রোফাইল দেখুন আর শর্টলিস্ট রাখুন। ইনভাইট, হায়ার, মেসেজ বা ডিল প্রকাশ করতে সাপোর্টের কাছে নেটওয়ার্ক অ্যাক্সেস চান।',
-  'net.approvedTitle': 'নেটওয়ার্ক অ্যাক্সেস অনুমোদিত',
+    'এখনই ক্রিয়েটর খুঁজুন, প্রোফাইল তৈরি করুন, ডিলের খসড়া আর শর্টলিস্ট রাখুন। প্রকাশ, ইনভাইট, হায়ার, মেসেজ আর সার্চে দেখা যেতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
+  'net.approvedTitle': 'আপনার অ্যাকাউন্ট ভেরিফায়েড',
   'net.empty.deals': 'এখনো কোনো ডিল নেই',
-  'net.empty.dealsHint': 'ডিলে ডেলিভারি হওয়া অর্ডারে ক্রিয়েটর কমিশন পান। ডিল প্রকাশ করতে নেটওয়ার্ক অ্যাক্সেস লাগে।',
+  'net.empty.dealsHint':
+    'ডিলে ডেলিভারি হওয়া অর্ডারে ক্রিয়েটর কমিশন পান। ডিল প্রকাশ করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.empty.campaigns': 'এখনো কোনো ক্যাম্পেইন নেই',
-  'net.empty.campaignsHint': 'ক্যাম্পেইন ব্রিফে অনেক ক্রিয়েটর আবেদন বা বিড করতে পারেন। প্রকাশ করতে নেটওয়ার্ক অ্যাক্সেস লাগে।',
+  'net.empty.campaignsHint':
+    'ক্যাম্পেইন ব্রিফে অনেক ক্রিয়েটর আবেদন বা বিড করতে পারেন। প্রকাশ করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.empty.hires': 'এখনো কোনো হায়ার নেই',
-  'net.empty.hiresHint': 'ক্রিয়েটরের রেট কার্ড থেকে কোনো কাজের জন্য হায়ার করুন। হায়ার করতে নেটওয়ার্ক অ্যাক্সেস লাগে।',
+  'net.empty.hiresHint':
+    'ক্রিয়েটরের রেট কার্ড থেকে কোনো কাজের জন্য হায়ার করুন। হায়ার করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.empty.messages': 'এখনো কোনো মেসেজ নেই',
-  'net.empty.messagesHint': 'নেটওয়ার্ক অ্যাক্সেস পেলে, কোনো ডিল বা হায়ার থাকলে ক্রিয়েটরদের সাথে মেসেজ খোলে।',
+  'net.empty.messagesHint': 'অ্যাকাউন্ট ভেরিফায়েড হলে, কোনো ডিল বা হায়ার থাকলে ক্রিয়েটরদের সাথে মেসেজ খোলে।',
   'net.exploreCta': 'ক্রিয়েটর খুঁজুন',
-  'net.cr.pendingTitle': 'অনুমোদনের অপেক্ষায়',
-  'net.cr.pendingBody':
-    'সাপোর্ট আপনার স্টুডিও দেখার সময় এগুলো শেষ করুন। অনুমোদনের আগে শপরা আপনাকে দেখবে না, আর আবেদন, বিড, ডিল নেওয়া বা মেসেজ করা যাবে না।',
-  'net.cr.declinedBody': 'সাপোর্ট আপনার স্টুডিও অনুমোদন করেনি ({reason})। প্রোফাইল ঠিক করে আবার চান।',
-  'net.cr.profile_complete': 'প্রোফাইল সম্পূর্ণ',
-  'net.cr.channel_connected': 'চ্যানেল যুক্ত',
-  'net.cr.rate_card': 'রেট কার্ড প্রকাশিত',
   'net.cr.fix': 'খুলুন',
   'net.cr.done': 'হয়েছে',
-  'net.cr.locked': 'অনুমোদনের পরে',
+  'net.cr.locked': 'ভেরিফিকেশনের পরে',
   'net.strength': 'প্রোফাইলের শক্তি',
   'net.strengthScore': '১০০-এর মধ্যে {score}',
   'net.strength.profile': 'নাম, নিশ আর জেলা',

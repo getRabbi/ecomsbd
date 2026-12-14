@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { AppShell, ShellSkeleton, sharedApp } from '@/components/shell';
 import { workspaceKind, type WorkspaceKind } from '@/lib/me';
@@ -34,14 +34,27 @@ function sellerMayStay(pathname: string): boolean {
 export function AppLayout({ app, children }: { app: AppName; children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname() ?? '';
+  const { me, switchShop } = useShop();
   const { kind, confirmed } = useKind();
   const want: WorkspaceKind = app === 'studio' ? 'CREATOR' : 'SELLER';
-  const sellerInStudio = app === 'studio' && kind === 'SELLER' && sellerMayStay(pathname);
-  const wrong = confirmed && kind !== null && kind !== want && !sellerInStudio;
+  // R2: a seller who already has a Studio is switched to it on any Studio page.
+  const ownStudio =
+    app === 'studio' && confirmed && kind === 'SELLER'
+      ? (me?.tenants.find((t) => workspaceKind(t) === 'CREATOR') ?? null)
+      : null;
+  const sellerInStudio = app === 'studio' && kind === 'SELLER' && !ownStudio && sellerMayStay(pathname);
+  const wrong = confirmed && kind !== null && kind !== want && !sellerInStudio && !ownStudio;
+  const switched = useRef<string | null>(null);
 
   useEffect(() => {
     if (wrong && kind) router.replace(homeHref(kind));
   }, [wrong, kind, router]);
+
+  useEffect(() => {
+    if (!ownStudio || switched.current === ownStudio.id) return;
+    switched.current = ownStudio.id;
+    void switchShop(ownStudio.id).catch(() => router.replace(homeHref('SELLER')));
+  }, [ownStudio, switchShop, router]);
 
   if (sellerInStudio) {
     return (

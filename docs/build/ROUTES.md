@@ -100,7 +100,7 @@ shared = opens in the shell you came from, auth/admin/public = no app shell.
 | `/team` | shared | `(app)/(shared)/team/page.tsx` | Roles a member can be given |
 | `/upgrade` | shared | `(app)/(shared)/upgrade/page.tsx` | Upgrade the plan |
 | `/reset-password` | auth | `reset-password/page.tsx` | Where a password-reset email lands |
-| `/sign-in` | auth | `sign-in/page.tsx` | The role picked in this tab: the query string, else what was stashed before OAuth |
+| `/sign-in` | auth | `sign-in/page.tsx` |  |
 | `/admin/access-requests` | admin | `admin/access-requests/page.tsx` | Staff queue: network access requests |
 | `/admin/early-access` | admin | `admin/early-access/page.tsx` | Staff: early access switches |
 | `/` | public | `page.tsx` | The entry point decides where a visitor belongs, and nothing else |

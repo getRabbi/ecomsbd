@@ -19,7 +19,15 @@ const FEATURE: Record<Screen, NetworkFeature> = { deals: 'deals', campaigns: 'ca
 function needs(pathname: string): { screen: Screen; hire: boolean } | null {
   const path = pathname.replace(/\/+$/, '');
   if (path === '/creators') return null; // redirects to Explore
-  if (path.startsWith('/creators/explore') || path.startsWith('/creators/profile') || path.startsWith('/creators/account')) return null;
+  // R2 R3: the shop profile and Settings (with verification) are built before verification.
+  if (
+    path.startsWith('/creators/explore') ||
+    path.startsWith('/creators/profile') ||
+    path.startsWith('/creators/account') ||
+    path.startsWith('/creators/shop-profile')
+  ) {
+    return null;
+  }
   if (path.startsWith('/creators/campaigns')) return { screen: 'campaigns', hire: true };
   if (path.startsWith('/creators/hires') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };
   if (path.startsWith('/creators/inbox')) return { screen: 'messages', hire: false };

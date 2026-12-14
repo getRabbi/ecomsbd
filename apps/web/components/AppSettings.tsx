@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 import { Switch } from '@/components/glass/Switch';
+import { VerificationCard } from '@/components/network/Verification';
 import { PageHeader } from '@/components/shell';
 import { Card, LocaleToggle } from '@/components/ui';
 import { useSession } from '@/lib/session';
@@ -41,6 +42,8 @@ export function AppSettings({ app }: { app: 'network' | 'studio' }) {
     <>
       <PageHeader title={t('acct.title')} subtitle={t('acct.subtitle')} />
       <div className="content settingslist" data-testid={`settings-${app}`}>
+        {/* R2 R3: verification lives in Settings ("Verify your account" links here). */}
+        <VerificationCard />
         <Card title={t('acct.language')} hint={t('acct.languageHint')} actions={<LocaleToggle />} />
         <Card>
           <div className="card__body">

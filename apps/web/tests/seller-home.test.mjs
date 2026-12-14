@@ -104,5 +104,6 @@ test('Seller Home and the Workstation home are wired to the API, with no mode re
   const dashboard = await read('../app/(app)/(workstation)/dashboard/page.tsx');
   assert.doesNotMatch(dashboard, /router\.replace\('\/home'\)/);
   const gate = await read('../components/ShopSetup.tsx');
-  assert.match(gate, /trimmed=\{me\.signup_intent === 'SELLER'\}/);
+  // R1: the chooser handles no role; the shop form only ever shows to a seller, trimmed.
+  assert.match(gate, /<ShopForm mode="create" shop=\{null\} trimmed onDone/);
 });

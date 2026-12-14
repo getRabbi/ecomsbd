@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { Icon } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, Drawer, EmptyState, ErrorState } from '@/components/ui';
-import { api } from '@/lib/api';
+import { Card, EmptyState } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
 import { featureState, gateOfState, isEarly, type NetworkFeature } from '@/lib/features';
-import { CHECKLIST, meGate, STRENGTH_HREF, type Gate, type NetworkAccess } from '@/lib/personas';
+import { workspaceKind } from '@/lib/me';
+import { meGate, STRENGTH_HREF, verifyHref, type Gate, type NetworkAccess } from '@/lib/personas';
 
 import { EarlyAccess } from './EarlyAccess';
 import { useSession } from '@/lib/session';
@@ -17,70 +17,20 @@ import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
 /**
- * WP "Two personas, one key": the network access parts every screen shares.
- * Browsing is open; an action that needs support's approval shows "Request
- * network access" (one optional note) in place of the action, never a dead
- * button and never a hidden menu.
+ * WP "Two personas, one key", R2 R3: the access parts every screen shares.
+ * Browsing is open; an action that needs a verified account shows "Verify your
+ * account to use this" (a link to the checklist) in place of the action, never a
+ * dead button and never a hidden menu. "Request access" is gone.
  */
 
 export function useNetworkAccess() {
   return useApi<NetworkAccess>('/network/access');
 }
 
-/** The request form: one optional note for support. */
-export function RequestAccessDrawer({ onClose, onSent }: { onClose: () => void; onSent?: () => void }) {
-  const { t } = useSession();
-  const { reload } = useShop();
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function send() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post('/network/access/request', { note: note.trim() || null });
-      reload();
-      onSent?.();
-      onClose();
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Drawer title={t('net.request')} onClose={onClose}>
-      <div className="form" data-testid="network-request">
-        <p className="card__hint">{t('net.requestBody')}</p>
-        {error ? <ErrorState error={error} /> : null}
-        <label className="field">
-          <span className="field__label">{t('net.note')}</span>
-          <textarea
-            className="input"
-            rows={3}
-            maxLength={300}
-            value={note}
-            placeholder={t('net.notePlaceholder')}
-            onChange={(event) => setNote(event.target.value)}
-            data-testid="network-request-note"
-          />
-        </label>
-        <div>
-          <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void send()} data-testid="network-request-send">
-            {t('net.send')}
-          </button>
-        </div>
-      </div>
-    </Drawer>
-  );
-}
-
 /**
- * An action that needs network access. Open: the action itself (a link or a
- * button). Otherwise one honest control: request, pending, declined (ask
- * again) or not open yet.
+ * An action that needs a verified account. Open: the action itself (a link or a
+ * button). Otherwise one honest control: verify (the checklist), in review,
+ * needs changes (the checklist) or not open yet.
  */
 export function GatedAction({
   available,
@@ -101,8 +51,7 @@ export function GatedAction({
   testId?: string;
 }) {
   const { t } = useSession();
-  const { me } = useShop();
-  const [asking, setAsking] = useState(false);
+  const { me, current } = useShop();
   const gate = feature ? gateOfState(featureState(me, feature)) : meGate(me, available);
   const className = `btn btn--sm${primary ? ' btn--primary' : ''}`;
 
@@ -132,27 +81,22 @@ export function GatedAction({
     );
   }
   return (
-    <>
-      <button
-        type="button"
-        className="btn btn--sm"
-        onClick={() => setAsking(true)}
-        title={label}
-        data-testid={testId ? `${testId}-gated` : undefined}
-        data-gate={gate}
-      >
-        <Icon name="lock" size={14} /> {t(gate === 'declined' ? 'net.requestAgain' : 'net.request')}
-      </button>
-      {asking ? <RequestAccessDrawer onClose={() => setAsking(false)} /> : null}
-    </>
+    <Link
+      href={verifyHref(workspaceKind(current ?? undefined))}
+      className="btn btn--sm"
+      title={label}
+      data-testid={testId ? `${testId}-gated` : undefined}
+      data-gate={gate}
+    >
+      <Icon name="lock" size={14} /> {t(gate === 'declined' ? 'net.declined' : 'net.verify')}
+    </Link>
   );
 }
 
-/** Where a shop stands, as one card (Network Home, empty states). */
+/** Where the account stands, as one box (empty states): verify, in review, needs changes. */
 export function AccessStatus({ gate, reason }: { gate: Gate; reason?: string | null }) {
   const { t } = useSession();
-  const [asking, setAsking] = useState(false);
-  const [sent, setSent] = useState(false);
+  const { current } = useShop();
   if (gate === 'open') return null;
   const title = gate === 'pending' ? 'net.pending' : gate === 'declined' ? 'net.declined' : gate === 'closed' ? 'net.closed' : 'net.cardTitle';
   const body =
@@ -167,19 +111,13 @@ export function AccessStatus({ gate, reason }: { gate: Gate; reason?: string | n
     <div className="gatebox" data-testid="network-access" data-gate={gate}>
       <strong>{t(title)}</strong>
       <span className="card__hint">{body}</span>
-      {sent ? (
-        <p className="notice notice--good" role="status">
-          {t('net.sent')}
-        </p>
-      ) : null}
       {gate === 'request' || gate === 'declined' ? (
         <div>
-          <button type="button" className="btn btn--primary btn--sm" onClick={() => setAsking(true)} data-testid="network-access-request">
-            {t(gate === 'declined' ? 'net.requestAgain' : 'net.request')}
-          </button>
+          <Link href={verifyHref(workspaceKind(current ?? undefined))} className="btn btn--primary btn--sm" data-testid="network-access-verify">
+            {t('net.verifyOpen')}
+          </Link>
         </div>
       ) : null}
-      {asking ? <RequestAccessDrawer onClose={() => setAsking(false)} onSent={() => setSent(true)} /> : null}
     </div>
   );
 }
@@ -234,54 +172,6 @@ export function NetworkGate({
       </Card>
     </div>
     </>
-  );
-}
-
-/**
- * The Creator Studio's "Approval pending" banner: the checklist support looks
- * at (profile complete, channel connected, rate card), each with its fix.
- */
-export function ApprovalBanner({ access }: { access: NetworkAccess | null }) {
-  const { t } = useSession();
-  const [asking, setAsking] = useState(false);
-  if (!access || access.kind !== 'CREATOR' || access.approved) return null;
-  const declined = access.status === 'DECLINED';
-  return (
-    <Card title={t(declined ? 'net.declined' : 'net.cr.pendingTitle')}>
-      <div data-testid="approval-banner" data-status={access.status}>
-        <p className="card__hint">
-          {declined ? t('net.cr.declinedBody', { reason: access.reason ?? '—' }) : t('net.cr.pendingBody')}
-        </p>
-        <ul className="linklist">
-          {CHECKLIST.map((item) => {
-            const done = access.checklist?.[item.key] === true;
-            return (
-              <li key={item.key} className="homestep">
-                <span className={`homestep__mark homestep__mark--${done ? 'done' : 'todo'}`} aria-hidden="true">
-                  {done ? <Icon name="check" size={14} /> : null}
-                </span>
-                <span className="homestep__text">
-                  <strong>{t(`net.cr.${item.key}` as StringKey)}</strong>
-                </span>
-                {done ? (
-                  <Chip label={t('net.cr.done')} tone="good" />
-                ) : (
-                  <Link href={item.href} className="btn btn--sm">
-                    {t('net.cr.fix')}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        {declined ? (
-          <button type="button" className="btn btn--primary btn--sm" onClick={() => setAsking(true)}>
-            {t('net.requestAgain')}
-          </button>
-        ) : null}
-        {asking ? <RequestAccessDrawer onClose={() => setAsking(false)} /> : null}
-      </div>
-    </Card>
   );
 }
 
