@@ -34,12 +34,8 @@ dynamicRoutes();
 
 const sourceRegex = (source) => new RegExp(`^${source.replace(/:[a-z]+$/i, '[^/]+')}$`);
 
-test('every dynamic workspace route is a shell, except the two placeholder catch-alls', () => {
-  const expected = [
-    ...SHELL_ROUTES.map(({ prefix, param }) => `${prefix}/[${param}]`),
-    '/creators/[...section]',
-    '/studio/[...section]',
-  ];
+test('every dynamic workspace route is a shell; there are no catch-alls (R2 F1)', () => {
+  const expected = SHELL_ROUTES.map(({ prefix, param }) => `${prefix}/[${param}]`);
   assert.deepEqual(dynamicRoutes().sort(), expected.sort());
 });
 

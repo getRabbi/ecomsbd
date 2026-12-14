@@ -40,8 +40,15 @@ test('Seller Home numbers: change, bars, needs, greeting', () => {
   assert.equal(greetingKey(new Date('2026-12-13T14:00:00Z')), 'sh.evening'); // 20:00
 });
 
-test('D9/D10: /creators opens Explore; Deals is one screen with four tabs', () => {
-  assert.match(src('app/(app)/(seller)/creators/page.tsx'), /router\.replace\('\/creators\/explore'\)/);
+test('D9/D10: /creators opens Explore (a config redirect, R2 F1); Creators and Deals are one screen each', () => {
+  assert.match(src('next.config.ts'), /\['\/creators', '\/creators\/explore'\]/);
+  const creatorTabs = src('components/network/CreatorTabs.tsx');
+  for (const href of ["'/creators/explore'", "'/creators/explore?tab=recommended'", "'/creators/explore?tab=shortlists'"]) {
+    assert.ok(creatorTabs.includes(href), href);
+  }
+  const explore = src('app/(app)/(seller)/creators/explore/page.tsx');
+  assert.match(explore, /<CreatorTabs active=\{tab\}/);
+  assert.match(explore, /<RecommendedCreators \/>/);
   const tabs = src('components/network/DealTabs.tsx');
   for (const href of ["'/creators/deals'", "'/creators/applications'", "'/creators/contracts'", "'/creators/deals?tab=orders'"]) {
     assert.ok(tabs.includes(href), href);
