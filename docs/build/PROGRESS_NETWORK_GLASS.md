@@ -3,7 +3,7 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** P0–P8 released 2026-12-13 19:07 UTC (main cfe188f, a70001, API build observant-month-8249, web 7d969e74). Round 2 (`docs/build/FIXES_R2_PROMPT.md`, after the operator's production walk 2026-12-14): Northflank auto deploy PAUSED on the API and the worker (2026-12-14 07:35 UTC). F1 built (PR open, not merged): static audit clean, crawl script ready; the crawl for both roles waits on the operator's two sign-ins (Operator actions). Next: crawl → merge F1 → F2.
+**Now:** P0–P8 released 2026-12-13 19:07 UTC (main cfe188f, a70001, API build observant-month-8249, web 7d969e74). Round 2 (`docs/build/FIXES_R2_PROMPT.md`, after the operator's production walk 2026-12-14): Northflank auto deploy PAUSED on the API and the worker (2026-12-14 07:35 UTC). F1 built (PR #131 open, not merged): static audit clean, crawl script ready; the crawl for both roles waits on the operator's two sign-ins (Operator actions). Next: crawl → merge F1 → F2.
 
 ## Round 2 (fixes after the production walk)
 
@@ -11,7 +11,7 @@ Program: `docs/build/FIXES_R2_PROMPT.md`. Decisions R1–R5 there; D1–D16 and 
 
 | Phase | What | Branch / PR | Status |
 | --- | --- | --- | --- |
-| F1 | Route map and link audit (R5): `scripts/route-audit.mjs`, `ROUTES.md`, crawl both roles, delete catch-alls, redirects, `notFound()` | `r2/f1-routes` | built; audit clean, apex same; crawl waits on operator sign-ins; not merged |
+| F1 | Route map and link audit (R5): `scripts/route-audit.mjs`, `ROUTES.md`, crawl both roles, delete catch-alls, redirects, `notFound()` | `r2/f1-routes` / PR #131 | built; audit clean, apex same; crawl waits on operator sign-ins; not merged |
 | F2 | Roles, switching, verification (R1–R3) | `r2/f2-roles` | not started |
 | F3 | Search and notifications per app (R4) | `r2/f3-palette-bell` | not started |
 | F4 | Network pages that do not work yet (D6–D10, SPEC.md) | `r2/f4-network-pages` | not started |
