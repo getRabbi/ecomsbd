@@ -46,7 +46,7 @@ test('D9: "Clear filters" only when a filter is set (sort is not one)', () => {
 
 test('D7: no screen reads hire_available / market_available directly', () => {
   const files = [
-    'app/(app)/(seller)/creators/layout.tsx', 'app/(app)/(seller)/creators/page.tsx',
+    'app/(app)/(seller)/creators/layout.tsx', 'app/(app)/(seller)/creators/explore/page.tsx',
     'app/(app)/(seller)/creators/profile/page.tsx', 'app/(app)/(seller)/home/page.tsx',
     'app/(app)/(studio)/studio/brands/page.tsx', 'app/(app)/(workstation)/orders/page.tsx',
     'components/market/DealShare.tsx', 'components/market/OrderCreatorLine.tsx', 'components/OrderComposer.tsx',

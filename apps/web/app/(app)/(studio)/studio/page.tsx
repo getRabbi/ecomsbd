@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { StudioFeed } from '@/components/market/StudioFeed';
-import { ApprovalBanner, StrengthMeter, useNetworkAccess } from '@/components/network/Access';
+import { StrengthMeter, useNetworkAccess } from '@/components/network/Access';
+import { VerificationCard } from '@/components/network/Verification';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
 import { BrandsRail, LevelCard, MoneyPipeline, PaidBriefsCard, ShareKit, StudioActivity } from '@/components/network/StudioHomeBlocks';
 import { PageHeader } from '@/components/shell';
@@ -69,7 +70,7 @@ function CreatorHome() {
   const top = (matches.data?.items ?? []).filter((item) => item.accepting && !item.answered).slice(0, 3);
   return (
     <>
-      <ApprovalBanner access={access.data ?? null} />
+      <VerificationCard hideWhenVerified />
       <div className="grid2">
         <MoneyPipeline earnings={earnings.data} />
         <div className="stack">

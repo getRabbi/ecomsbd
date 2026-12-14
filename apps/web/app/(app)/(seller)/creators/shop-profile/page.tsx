@@ -52,6 +52,9 @@ export default function ShopProfilePage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // R2 R3: the phone for the verification checklist. Stored encrypted and never sent
+  // back, so the field starts empty and is sent only when filled.
+  const [phone, setPhone] = useState('');
   const editable = can('market.manage');
 
   // The form starts from the saved profile; edits live in `draft` until saved.
@@ -66,8 +69,12 @@ export default function ShopProfilePage() {
     setError(null);
     setSaved(false);
     try {
-      const next = await api.patch<MarketSettings>('/market/settings', form);
+      const next = await api.patch<MarketSettings>(
+        '/market/settings',
+        phone.trim() ? { ...form, whatsapp_number: phone.trim() } : form,
+      );
       setDraft(draftOf(next));
+      setPhone('');
       setSaved(true);
       toast(t('sp.saved'));
       settings.reload();
@@ -182,6 +189,21 @@ export default function ShopProfilePage() {
                 <label className="field">
                   <span className="field__label">{t('sp.website')}</span>
                   <input className="input" value={form.website} onChange={set('website')} maxLength={200} placeholder="https://" />
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('sp.phone')}</span>
+                  <input
+                    className="input"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    maxLength={20}
+                    placeholder="01XXXXXXXXX"
+                    data-testid="shop-profile-phone"
+                  />
+                  {settings.data?.whatsapp_set ? <span className="field__hint">{t('sp.phoneSet')}</span> : null}
                 </label>
               </fieldset>
               {editable ? (

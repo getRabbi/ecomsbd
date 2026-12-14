@@ -95,9 +95,15 @@ EN: dict[str, tuple[str, str]] = {
     ),
     "DIGEST_CAMPAIGNS": ("New paid work for you: {who}", "{job}. Open to see what it pays."),
     "DIGEST_BIDS": ("Bids waiting for your answer: {who}", "{job}. Compare them and hire."),
-    # WP "Two personas": support's decision on network access ({who} = the workspace).
-    "NETWORK_APPROVED": ("Network access approved", "{who} can now use the whole creator network."),
-    "NETWORK_DECLINED": ("Network access not approved yet", "{who}: read support's reason."),
+    # R2 R3: staff's verification decision ({who} = the account).
+    "NETWORK_APPROVED": (
+        "Your account is verified",
+        "{who} can now use the whole creator network.",
+    ),
+    "NETWORK_DECLINED": (
+        "Your verification needs changes",
+        "{who}: see what to change, then submit again.",
+    ),
 }
 
 BN: dict[str, tuple[str, str]] = {
@@ -185,8 +191,11 @@ BN: dict[str, tuple[str, str]] = {
     "DIGEST_CAMPAIGNS": ("আপনার জন্য নতুন পেইড কাজ: {who}টি", "{job}। কত দেবে খুলে দেখুন।"),
     "DIGEST_BIDS": ("আপনার উত্তরের অপেক্ষায় বিড: {who}টি", "{job}। তুলনা করে হায়ার করুন।"),
     "NETWORK_APPROVED": (
-        "নেটওয়ার্ক অ্যাক্সেস অনুমোদিত",
+        "আপনার অ্যাকাউন্ট ভেরিফায়েড",
         "{who} এখন পুরো ক্রিয়েটর নেটওয়ার্ক ব্যবহার করতে পারবে।",
     ),
-    "NETWORK_DECLINED": ("নেটওয়ার্ক অ্যাক্সেস এখনো অনুমোদিত হয়নি", "{who}: সাপোর্টের কারণটি পড়ুন।"),
+    "NETWORK_DECLINED": (
+        "ভেরিফিকেশনের জন্য কিছু পরিবর্তন দরকার",
+        "{who}: কী বদলাতে হবে দেখে আবার জমা দিন।",
+    ),
 }

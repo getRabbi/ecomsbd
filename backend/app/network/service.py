@@ -49,6 +49,9 @@ __all__ = [
     "profile_strength",
     "request_access",
     "strength_bucket",
+    "submit_verification",
+    "verification_missing",
+    "verification_view",
 ]
 
 #: The workspace's own flag rows an approval turns on (and a reversal off).
@@ -89,13 +92,12 @@ async def approved(db: AsyncSession, tenant_id: uuid.UUID | None) -> bool:
 
 
 async def creator_waiting(db: AsyncSession, principal_kind: str | None, tenant_id: Any) -> bool:
-    """A Studio support has not approved (REQUESTED or DECLINED): it builds its
-    profile but may not apply, bid, take deals or message (brief B2). A row from
-    before the WP (``NONE``) is left as it was."""
+    """A Studio staff have not verified (R2 R3: not submitted, in review or needs
+    changes): it builds its profile but may not apply, bid, take deals or message."""
     if principal_kind != str(TenantKind.CREATOR) or tenant_id is None:
         return False
     status = await db.scalar(sa.select(Tenant.network_status).where(Tenant.id == tenant_id))
-    return status in (NetworkStatus.REQUESTED, NetworkStatus.DECLINED)
+    return status != NetworkStatus.APPROVED
 
 
 async def _set_flags(db: AsyncSession, tenant: Tenant, on: bool, label: str) -> None:
@@ -174,9 +176,9 @@ async def decide(
     cleaned = " ".join((reason or "").split())[:300] or None
     if not approve and cleaned is None:
         raise ValidationError(
-            "Give a reason to decline",
+            "Say what needs to change",
             details={"field": "reason", "reason": "required"},
-            message_bn="প্রত্যাখ্যানের কারণ লিখুন",
+            message_bn="কী বদলাতে হবে লিখুন",
         )
     if tenant.network_status == target:
         return False
@@ -239,6 +241,100 @@ async def creator_checklist(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str,
         "channel_connected": int(channel or 0) > 0,
         "rate_card": int(packages or 0) > 0,
     }
+
+
+#: R2 R3: the account's verification state, from ``network_status`` (same column).
+VERIFICATION_STATE: dict[str, str] = {
+    NetworkStatus.NONE: "NOT_SUBMITTED",
+    NetworkStatus.REQUESTED: "IN_REVIEW",
+    NetworkStatus.APPROVED: "VERIFIED",
+    NetworkStatus.DECLINED: "NEEDS_CHANGES",
+}
+
+#: R2 R3: what "Submit for verification" needs, per kind, in the order shown.
+SELLER_ITEMS: tuple[str, ...] = ("shop_name", "category", "phone", "page_or_website", "logo")
+CREATOR_ITEMS: tuple[str, ...] = ("name", "handle", "niche", "city", "channel", "receive_method")
+
+
+async def verification_missing(db: AsyncSession, tenant: Tenant) -> list[str]:
+    """The checklist items this account has not done yet (empty = may submit).
+
+    Seller: shop name, category, phone (pickup or WhatsApp), Facebook page or
+    website, logo. Creator: name, handle, niche, city (the profile's districts),
+    a channel link or a connected channel, a receive method."""
+    done: dict[str, bool]
+    if tenant.kind == TenantKind.CREATOR:
+        from app.creators.models import CreatorChannel, CreatorProfile
+        from app.social.models import SocialChannel
+
+        with allow_cross_tenant("verification checklist"):
+            profile = await db.scalar(
+                sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant.id)
+            )
+            links = await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(CreatorChannel)
+                .where(CreatorChannel.tenant_id == tenant.id)
+            )
+            connected = await db.scalar(
+                sa.select(sa.func.count())
+                .select_from(SocialChannel)
+                .where(SocialChannel.tenant_id == tenant.id)
+            )
+        done = {
+            "name": bool(profile and (profile.display_name or "").strip()),
+            "handle": bool(profile and profile.handle),
+            "niche": bool(profile and profile.niches),
+            "city": bool(profile and profile.audience_districts),
+            "channel": int(links or 0) + int(connected or 0) > 0,
+            "receive_method": bool(profile and profile.receive_method_kind),
+        }
+        order = CREATOR_ITEMS
+    else:
+        from app.market.models import SellerMarketSettings
+
+        with allow_cross_tenant("verification checklist"):
+            profile = await db.scalar(
+                sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant.id)
+            )
+        done = {
+            "shop_name": bool(
+                ((profile.public_name if profile else None) or tenant.name or "").strip()
+            ),
+            "category": bool(tenant.business_category or (profile and profile.shop_category)),
+            "phone": bool(tenant.pickup_phone_last4 or (profile and profile.whatsapp_number_enc)),
+            "page_or_website": bool(profile and (profile.facebook_page or profile.website)),
+            "logo": bool(profile and profile.logo_key),
+        }
+        order = SELLER_ITEMS
+    return [item for item in order if not done[item]]
+
+
+async def verification_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
+    status = str(tenant.network_status or NetworkStatus.NONE)
+    return {
+        "state": VERIFICATION_STATE.get(status, "NOT_SUBMITTED"),
+        "missing": await verification_missing(db, tenant),
+        # Staff's reason is shown only while the account needs changes.
+        "reason": tenant.network_reason if status == NetworkStatus.DECLINED else None,
+    }
+
+
+async def submit_verification(
+    db: AsyncSession, tenant: Tenant, *, user_id: uuid.UUID, platform_tenant_id: uuid.UUID
+) -> bool:
+    """ "Submit for verification": the checklist must be done; then NOT_SUBMITTED or
+    NEEDS_CHANGES -> IN_REVIEW (``request_access``). Returns whether it changed."""
+    missing = await verification_missing(db, tenant)
+    if missing:
+        raise ValidationError(
+            "Finish the checklist before you submit",
+            details={"field": "verification", "reason": "incomplete", "missing": missing},
+            message_bn="জমা দেওয়ার আগে চেকলিস্টটি শেষ করুন",
+        )
+    return await request_access(
+        db, tenant, user_id=user_id, note=None, platform_tenant_id=platform_tenant_id
+    )
 
 
 def strength_bucket(score: int) -> str:
@@ -347,6 +443,8 @@ async def network_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
         "reason": tenant.network_reason if status == NetworkStatus.DECLINED else None,
         "browse_open": await browse_open(db),
         "invited": tenant.network_invited_by is not None,
+        # R2 R3: verification replaces "request access" (same column).
+        "verification": await verification_view(db, tenant),
     }
     if tenant.kind == TenantKind.CREATOR:
         view["checklist"] = await creator_checklist(db, tenant.id)

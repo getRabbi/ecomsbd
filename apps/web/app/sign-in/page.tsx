@@ -149,6 +149,16 @@ function GoogleMark() {
  * password. Nothing about a shop is fetched here — a session first, then the
  * workspace asks the API which shop it belongs to, and sets one up if none.
  */
+/** R2 R1: tell the API the role picked at sign-up; false when it could not be saved. */
+async function saveIntent(intent: SignupRole): Promise<boolean> {
+  try {
+    await api.put('/me/signup-intent', { role: intent });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default function SignInPage() {
   const router = useRouter();
   const { session, loading, t, locale } = useSession();
@@ -163,6 +173,9 @@ export default function SignInPage() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  //: R2 R1: the role could not be saved. Retry; never fall back to the shop form.
+  const [intentFailed, setIntentFailed] = useState<{ intent: SignupRole; land: string } | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   //: The address a confirmation code was sent to. Held in memory only: the
   //: code step is reached again by signing in, which needs no stored state.
@@ -185,24 +198,28 @@ export default function SignInPage() {
     const intent = picked ?? signupRole(session.user?.user_metadata?.signup_intent);
     clearNext();
     clearRole();
+    // D1: a safe `next` wins; else the Studio for a creator, the Network for a seller.
+    const remembered = rememberedKind();
+    const land = next ?? (picked ? landingFor(picked) : remembered ? homeHref(remembered) : landingFor(intent));
     let cancelled = false;
     void (async () => {
-      if (intent) {
-        try {
-          await api.put('/me/signup-intent', { role: intent });
-        } catch {
-          // Without it the workspace offers the shop form, as before.
-        }
-      }
-      if (!cancelled) {
-        // D1: a safe `next` wins; else the Studio for a creator, the Network for a seller.
-        router.replace(next ?? (picked ? landingFor(picked) : homeHref(rememberedKind() ?? 'SELLER')));
-      }
+      const saved = intent ? await saveIntent(intent) : true;
+      if (cancelled) return;
+      if (saved) router.replace(land);
+      else setIntentFailed({ intent: intent!, land });
     })();
     return () => {
       cancelled = true;
     };
   }, [loading, session, router]);
+
+  async function retryIntent() {
+    if (!intentFailed) return;
+    setRetrying(true);
+    const saved = await saveIntent(intentFailed.intent);
+    setRetrying(false);
+    if (saved) router.replace(intentFailed.land);
+  }
 
   useEffect(() => {
     if (cooldown <= 0) {
@@ -433,6 +450,14 @@ export default function SignInPage() {
         </div>
 
         <div className="auth__form">
+          {intentFailed ? (
+            <div className="notice notice--bad" role="alert" data-testid="signup-intent-failed">
+              <p>{t('onb.intentFailed')}</p>
+              <button type="button" className="btn btn--primary btn--sm" disabled={retrying} onClick={() => void retryIntent()}>
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : null}
           {mode === 'verify' ? (
             <>
               <h1 className="auth__title">{t('auth.codeTitle')}</h1>

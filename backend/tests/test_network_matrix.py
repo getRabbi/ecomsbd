@@ -82,12 +82,17 @@ async def _seller(client: AsyncClient, status: NetworkStatus) -> dict[str, Any]:
 
 async def _studio(client: AsyncClient, status: NetworkStatus) -> dict[str, Any]:
     if status == NetworkStatus.REQUESTED:
-        # Sign-up closed: a new Studio waits for support.
+        # Sign-up closed: a new Studio is not submitted (R2 R3), then asks.
         await set_flags([str(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED)], enabled=False)
         try:
-            return await _creator(client, "Matrix Waiting")
+            waiting = await _creator(client, "Matrix Waiting")
         finally:
             await set_flags([str(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED)], enabled=True)
+        asked = await client.post(
+            "/v1/network/access/request", json={}, headers=auth_header(waiting)
+        )
+        assert asked.status_code == 200, asked.text
+        return waiting
     creator = await _creator(client, f"Matrix {status}")  # sign-up open: APPROVED at once
     if status == NetworkStatus.DECLINED:
         await _decide(client, creator["tenant_id"], "decline")

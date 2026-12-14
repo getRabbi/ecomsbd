@@ -15,9 +15,9 @@ test('an action is open when the API would allow it; otherwise the button says w
   assert.equal(gateFor('APPROVED', false), 'closed'); // approved, the platform switch still off
 });
 
-test('a creator acts unless support has the Studio under review or declined it', () => {
+test('R2 R3: a creator acts only once the Studio is verified', () => {
   assert.equal(creatorActs({ network_status: 'APPROVED' }), true);
-  assert.equal(creatorActs({ network_status: 'NONE' }), true);
+  assert.equal(creatorActs({ network_status: 'NONE' }), false);
   assert.equal(creatorActs({ network_status: 'REQUESTED' }), false);
   assert.equal(creatorActs({ network_status: 'DECLINED' }), false);
 });
@@ -28,12 +28,12 @@ const studio = { id: 'c1', name: 'Studio', role: 'OWNER', onboarding_complete: t
 
 test('the avatar menu: switch when both exist, otherwise create the other', () => {
   assert.deepEqual(personaLinks(me([shop, studio]), shop), {
-    switchTo: { kind: 'CREATOR', tenantId: 'c1' },
+    switchTo: { kind: 'CREATOR', tenantId: 'c1', name: 'Studio' },
     createCreator: false,
     openShop: false,
   });
   assert.deepEqual(personaLinks(me([studio, shop]), studio), {
-    switchTo: { kind: 'SELLER', tenantId: 's1' },
+    switchTo: { kind: 'SELLER', tenantId: 's1', name: 'Shop' },
     createCreator: false,
     openShop: false,
   });

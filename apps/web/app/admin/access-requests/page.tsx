@@ -6,20 +6,37 @@ import { AdminApiError, adminRequest, type AccessDecision, type AccessRow } from
 import { safeHref } from '@/lib/admin-links';
 
 /**
- * WP "Two personas, one key": the one queue of network access requests, shops
- * and creators. Filters: kind, status, profile completeness, connected
- * channels, invited by a shop. Approve or Decline (a reason is required to
- * decline) takes effect on the next request, with no restart; the API audits
- * it and sends the email and the in-app notice. Waitlist rows from before this
- * release (people without a Studio yet) are decided on the Early access page.
+ * R2 R3 "Verification" (was "Access requests"): the one queue of shops and
+ * creators that submitted their account. Filters: kind, state, test or real
+ * accounts, profile completeness, connected channels, invited by a shop. Verify
+ * or Ask for changes (what to change is required) takes effect on the next
+ * request, with no restart; the API audits it and sends the email and the in-app
+ * notice. Waitlist rows from before the personas release (people without a Studio
+ * yet) are decided on the Early access page.
  */
 
 type Kind = 'ALL' | 'SELLER' | 'CREATOR';
-type Status = 'REQUESTED' | 'APPROVED' | 'DECLINED' | 'ALL';
+type Status = 'NONE' | 'REQUESTED' | 'APPROVED' | 'DECLINED' | 'ALL';
 type Identity = { label: string; role: string; permissions: string[] };
-type Filters = { kind: Kind; status: Status; complete: '' | 'true' | 'false'; minChannels: string; invited: '' | 'true' };
+type Filters = {
+  kind: Kind;
+  status: Status;
+  test: '' | 'true' | 'false';
+  complete: '' | 'true' | 'false';
+  minChannels: string;
+  invited: '' | 'true';
+};
 
-const START: Filters = { kind: 'ALL', status: 'REQUESTED', complete: '', minChannels: '0', invited: '' };
+const START: Filters = { kind: 'ALL', status: 'REQUESTED', test: '', complete: '', minChannels: '0', invited: '' };
+
+/** The verification state staff see for each `network_status`. */
+const STATE: Record<Status, string> = {
+  NONE: 'not submitted',
+  REQUESTED: 'in review',
+  APPROVED: 'verified',
+  DECLINED: 'needs changes',
+  ALL: 'all submitted',
+};
 
 function when(value: string | null | undefined): string {
   if (!value) return '';
@@ -27,7 +44,13 @@ function when(value: string | null | undefined): string {
 }
 
 function chip(status: AccessRow['status']): string {
-  return status === 'APPROVED' ? 'chip chip--good' : status === 'DECLINED' ? 'chip chip--bad' : 'chip chip--warn';
+  return status === 'APPROVED'
+    ? 'chip chip--good'
+    : status === 'DECLINED'
+      ? 'chip chip--bad'
+      : status === 'NONE'
+        ? 'chip'
+        : 'chip chip--warn';
 }
 
 function emailNotice(outcome: string): string {
@@ -62,6 +85,7 @@ export default function AccessRequestsPage() {
       const query = new URLSearchParams({ kind: next.kind, status: next.status, min_channels: next.minChannels || '0' });
       if (next.complete) query.set('complete', next.complete);
       if (next.invited) query.set('invited', next.invited);
+      if (next.test) query.set('test', next.test);
       const result = await adminRequest<{ items: AccessRow[] }>(useToken, `/access-requests?${query}`);
       setRows(result.items);
     } catch (caught) {
@@ -97,22 +121,22 @@ export default function AccessRequestsPage() {
     if (!token || !row.tenant_id) return;
     const reason = (reasons[row.tenant_id] ?? '').trim();
     if (!approve && reason.length < 3) {
-      setError('Write a reason to decline (it is sent to them).');
+      setError('Write what needs to change (it is sent to them).');
       return;
     }
     setBusy(row.tenant_id);
     setError(null);
     setNotice(null);
     try {
-      const result = await adminRequest<AccessDecision>(token, `/access-requests/${row.tenant_id}/${approve ? 'approve' : 'decline'}`, {
+      const result = await adminRequest<AccessDecision>(token, `/access-requests/${row.tenant_id}/${approve ? 'verify' : 'request-changes'}`, {
         method: 'POST',
         body: reason ? { reason } : {},
       });
       setRows((current) => current?.map((item) => (item.tenant_id === row.tenant_id ? { ...item, status: result.status, reason: result.reason } : item)) ?? null);
       setNotice(
         !result.changed
-          ? `${result.name} was already ${result.status.toLowerCase()}.`
-          : `${result.name} ${approve ? 'approved' : 'declined'}: in-app notice ${result.notice.in_app ? 'sent' : 'not sent'}, ${emailNotice(result.notice.email)}.`,
+          ? `${result.name} was already ${STATE[result.status]}.`
+          : `${result.name} ${approve ? 'verified' : 'asked for changes'}: in-app notice ${result.notice.in_app ? 'sent' : 'not sent'}, ${emailNotice(result.notice.email)}.`,
       );
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -124,7 +148,7 @@ export default function AccessRequestsPage() {
   if (!token) {
     return (
       <section className="card" style={{ maxWidth: 480, margin: '64px auto' }}>
-        <h1 style={{ marginTop: 0 }}>Access requests</h1>
+        <h1 style={{ marginTop: 0 }}>Verification</h1>
         <p className="card__hint">Admin console. Sign in with your admin token; it stays in this tab only.</p>
         <form className="form" onSubmit={(event) => void signIn(event)}>
           <label className="field">
@@ -155,7 +179,7 @@ export default function AccessRequestsPage() {
   return (
     <section>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0 }}>Access requests</h1>
+        <h1 style={{ margin: 0 }}>Verification</h1>
         <span className="card__hint">
           {identity?.label} · {identity?.role}{' '}
           <a className="linkbtn" href="/admin/early-access">
@@ -184,13 +208,21 @@ export default function AccessRequestsPage() {
           </select>
         </label>
         <label className="field">
-          <span className="field__label">Status</span>
+          <span className="field__label">State</span>
           <select className="input" value={filters.status} onChange={(event) => change({ status: event.target.value as Status })} data-testid="access-status">
-            {(['REQUESTED', 'APPROVED', 'DECLINED', 'ALL'] as const).map((value) => (
+            {(['REQUESTED', 'DECLINED', 'APPROVED', 'NONE', 'ALL'] as const).map((value) => (
               <option key={value} value={value}>
-                {value.toLowerCase()}
+                {STATE[value]}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="field__label">Accounts</span>
+          <select className="input" value={filters.test} onChange={(event) => change({ test: event.target.value as Filters['test'] })} data-testid="access-test">
+            <option value="">test and real</option>
+            <option value="false">real only</option>
+            <option value="true">test only</option>
           </select>
         </label>
         <label className="field">
@@ -247,7 +279,7 @@ export default function AccessRequestsPage() {
                 <th>Note / links</th>
                 <th>Checklist</th>
                 <th>Invited by</th>
-                <th>Requested</th>
+                <th>Submitted</th>
                 <th>Status</th>
                 <th>Decide</th>
               </tr>
@@ -261,7 +293,14 @@ export default function AccessRequestsPage() {
                       <strong>{row.name ?? '—'}</strong>
                       <div className="card__hint">
                         {row.kind === 'CREATOR' ? 'creator' : 'shop'}
-                        {row.is_test ? ' · test account' : ''}
+                        {row.is_test ? (
+                          <>
+                            {' '}
+                            <span className="chip chip--warn" data-testid="access-test-marker">
+                              TEST
+                            </span>
+                          </>
+                        ) : null}
                         {row.source === 'waitlist' ? ' · waitlist (no Studio yet)' : ''}
                       </div>
                     </td>
@@ -288,10 +327,10 @@ export default function AccessRequestsPage() {
                       {!row.note && !(row.channel_links ?? []).length ? '—' : null}
                     </td>
                     <td>
-                      {row.checklist ? (
-                        <div className="card__hint">
-                          profile {row.checklist.profile_complete ? '✓' : '✗'} · channel {row.checklist.channel_connected ? '✓' : '✗'} · rate card{' '}
-                          {row.checklist.rate_card ? '✓' : '✗'} · {row.channels} channel(s)
+                      {row.missing ? (
+                        <div className="card__hint" data-testid="access-missing">
+                          {row.missing.length ? `missing: ${row.missing.join(', ')}` : 'checklist done ✓'}
+                          {row.kind === 'CREATOR' ? ` · ${row.channels} channel(s)` : ''}
                         </div>
                       ) : (
                         '—'
@@ -300,7 +339,7 @@ export default function AccessRequestsPage() {
                     <td>{row.invited_by?.name ?? '—'}</td>
                     <td>{when(row.requested_at)}</td>
                     <td>
-                      <span className={chip(row.status)}>{row.status.toLowerCase()}</span>
+                      <span className={chip(row.status)}>{STATE[row.status]}</span>
                       {row.decided_by ? (
                         <div className="card__hint">
                           {row.decided_by}, {when(row.decided_at)}
@@ -313,7 +352,7 @@ export default function AccessRequestsPage() {
                         <div style={{ display: 'grid', gap: 6, minWidth: 220 }}>
                           <input
                             className="input"
-                            placeholder="Reason (needed to decline)"
+                            placeholder="What to change (needed to ask for changes)"
                             maxLength={300}
                             value={reasons[row.tenant_id] ?? ''}
                             onChange={(event) => setReasons({ ...reasons, [row.tenant_id!]: event.target.value })}
@@ -327,7 +366,7 @@ export default function AccessRequestsPage() {
                               onClick={() => void decide(row, true)}
                               data-testid="access-approve"
                             >
-                              Approve
+                              Verify
                             </button>
                             <button
                               type="button"
@@ -336,7 +375,7 @@ export default function AccessRequestsPage() {
                               onClick={() => void decide(row, false)}
                               data-testid="access-decline"
                             >
-                              Decline
+                              Ask for changes
                             </button>
                           </div>
                         </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   useCallback,
   useEffect,
@@ -15,6 +15,7 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { Icon } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
+import { api } from '@/lib/api';
 import { workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
 import { useUnreadCount } from '@/lib/notifications';
@@ -282,7 +283,20 @@ function AccountMenu({ app }: { app: AppName }) {
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const persona = personaLinks(me, current);
+  const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
+
+  /** R2: "Become a creator" makes the Studio (`POST /creators`) and switches to it. */
+  async function becomeCreator(displayName: string) {
+    try {
+      if (displayName.trim().length < 2) throw new Error('name');
+      const made = await api.post<{ tenant_id: string }>('/creators', { display_name: displayName.trim() });
+      await switchShop(made.tenant_id, '/studio');
+    } catch {
+      // The Studio page asks for a name and shows the error in the UI's language.
+      router.push('/studio');
+    }
+  }
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, ref, close);
 
@@ -339,15 +353,28 @@ function AccountMenu({ app }: { app: AppName }) {
             >
               <Icon name={persona.switchTo.kind === 'CREATOR' ? 'user' : 'store'} size={16} />
               <span className="menuitem__main">
-                {t(persona.switchTo.kind === 'CREATOR' ? 'persona.toCreator' : 'persona.toSeller')}
+                {persona.switchTo.kind === 'CREATOR'
+                  ? t('persona.toCreator')
+                  : t('persona.toSeller', { shop: persona.switchTo.name })}
               </span>
             </button>
           ) : null}
           {persona.createCreator ? (
-            <Link href="/studio" className="menuitem" role="menuitem" onClick={close} data-testid="menu-create-creator">
+            <button
+              type="button"
+              className="menuitem"
+              role="menuitem"
+              disabled={switching}
+              data-testid="menu-create-creator"
+              onClick={() => {
+                setSwitching(true);
+                close();
+                void becomeCreator(me?.display_name || current?.name || '').finally(() => setSwitching(false));
+              }}
+            >
               <Icon name="plus" size={16} />
               <span className="menuitem__main">{t('persona.createCreator')}</span>
-            </Link>
+            </button>
           ) : null}
           {persona.openShop ? (
             <Link href="/studio/open-shop" className="menuitem" role="menuitem" onClick={close} data-testid="menu-open-shop">

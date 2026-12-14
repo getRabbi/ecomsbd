@@ -89,6 +89,21 @@ async def _hireable_requested(client: AsyncClient, fakes: Any) -> tuple[dict[str
     return creator, handle
 
 
+async def _finish_checklist(tenant_id: Any) -> None:
+    """R2 R3: the creator items _ready() leaves open (niche, city, receive method)."""
+    from app.creators.models import CreatorProfile
+
+    async with system_session("test: finish the verification checklist") as db:
+        profile = await db.scalar(
+            sa.select(CreatorProfile).where(CreatorProfile.tenant_id == uuid.UUID(str(tenant_id)))
+        )
+        assert profile is not None
+        profile.niches = profile.niches or ["fashion"]
+        profile.audience_districts = profile.audience_districts or ["Dhaka"]
+        profile.receive_method_kind = profile.receive_method_kind or "BKASH"
+        await db.commit()
+
+
 async def _decide(client: AsyncClient, tenant_id: Any, verb: str, **body: Any) -> Any:
     return await client.post(
         f"/v1/admin/access-requests/{tenant_id}/{verb}", json=body, headers=admin_header()
@@ -123,6 +138,27 @@ async def test_a_creator_waits_for_support_and_then_is_public(
 ) -> None:
     creator, handle = await _hireable_requested(client, hire_fakes)
     headers = auth_header(creator)
+    # R2 R3: a new Studio is not submitted; it submits once the checklist is done.
+    assert await _status(creator["tenant_id"]) == NetworkStatus.NONE
+    access = (await client.get("/v1/network/access", headers=headers)).json()
+    assert access["status"] == "NONE" and access["approved"] is False
+    assert access["verification"]["state"] == "NOT_SUBMITTED"
+    missing = access["verification"]["missing"]
+    assert missing and set(missing) <= {
+        "name",
+        "handle",
+        "niche",
+        "city",
+        "channel",
+        "receive_method",
+    }
+    early = await client.post("/v1/network/verification/submit", headers=headers)
+    assert early.status_code == 422, early.text
+    assert early.json()["details"]["missing"] == missing
+    await _finish_checklist(creator["tenant_id"])
+    sent = await client.post("/v1/network/verification/submit", headers=headers)
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["verification"] == {"state": "IN_REVIEW", "missing": [], "reason": None}
     assert await _status(creator["tenant_id"]) == NetworkStatus.REQUESTED
 
     access = (await client.get("/v1/network/access", headers=headers)).json()
@@ -151,7 +187,7 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     bid = await client.post(f"/v1/opportunities/{uuid.uuid4()}/bids", json={}, headers=headers)
     assert bid.status_code == 403 and bid.json()["code"] == "HIRE_DISABLED"
 
-    approved = await _decide(client, creator["tenant_id"], "approve", reason="good channel")
+    approved = await _decide(client, creator["tenant_id"], "verify", reason="good channel")
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "APPROVED" and approved.json()["changed"] is True
     assert approved.json()["notice"]["in_app"] is True
@@ -320,6 +356,10 @@ async def test_invite_link_fast_tracks_and_test_creators_stay_with_test_shops(
     finally:
         await set_flags([str(FlagKey.MARKET_CREATOR_SIGNUP_ENABLED)], enabled=True)
     invited_id = made.json()["tenant_id"]
+    # R2 R3: not submitted until it asks; the old app builds' request still works.
+    assert await _status(invited_id) == NetworkStatus.NONE
+    asked = await client.post("/v1/network/access/request", json={}, headers=auth_header(invited))
+    assert asked.status_code == 200, asked.text
     assert await _status(invited_id) == NetworkStatus.REQUESTED
     assert await _events(invited_id, "invited_creator_signed_up")
 
@@ -402,3 +442,67 @@ async def test_brands_for_creators_and_the_kill_switch(
         assert me["network_browse"] is False
     finally:
         await set_flags([str(FlagKey.CREATOR_EXPLORE_ENABLED)], enabled=True)
+
+
+async def test_a_shop_verifies_with_its_checklist_and_staff_can_ask_for_changes(
+    client: AsyncClient,
+) -> None:
+    """R2 R3: a new shop builds its profile unverified, submits once the checklist is
+    done, and staff verify or ask for changes (with a reason)."""
+    from app.market.models import SellerMarketSettings
+
+    shop = await signed_in_shop(client, _phone(), shop_name="Verify Me Shop")
+    headers = auth_header(shop)
+    view = (await client.get("/v1/network/access", headers=headers)).json()["verification"]
+    assert view["state"] == "NOT_SUBMITTED" and view["reason"] is None
+    assert "page_or_website" in view["missing"] and "logo" in view["missing"]
+    early = await client.post("/v1/network/verification/submit", headers=headers)
+    assert early.status_code == 422 and early.json()["details"]["missing"] == view["missing"]
+
+    # The shop profile saves before verification; a public page does not.
+    saved = await client.patch(
+        "/v1/market/settings",
+        json={"facebook_page": "https://facebook.com/verifyme", "whatsapp_number": "01712345678"},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    public = await client.patch(
+        "/v1/market/settings", json={"public_page_enabled": True}, headers=headers
+    )
+    assert public.status_code == 403 and public.json()["code"] == "MARKET_DISABLED"
+    async with system_session("test: a logo") as db:
+        row = await db.scalar(
+            sa.select(SellerMarketSettings).where(
+                SellerMarketSettings.tenant_id == uuid.UUID(str(shop["tenant_id"]))
+            )
+        )
+        assert row is not None
+        row.logo_key = "test/logo.png"
+        await db.commit()
+
+    sent = await client.post("/v1/network/verification/submit", headers=headers)
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["verification"] == {"state": "IN_REVIEW", "missing": [], "reason": None}
+    me = (await client.get("/v1/me", headers=headers)).json()
+    assert me["network_features"]["deals"] in ("PENDING", "EARLY_ACCESS")
+
+    no_reason = await _decide(client, shop["tenant_id"], "request-changes")
+    assert no_reason.status_code == 422
+    changes = await _decide(client, shop["tenant_id"], "request-changes", reason="Add a logo")
+    assert changes.status_code == 200 and changes.json()["status"] == "DECLINED", changes.text
+    view = (await client.get("/v1/network/access", headers=headers)).json()["verification"]
+    assert view == {"state": "NEEDS_CHANGES", "missing": [], "reason": "Add a logo"}
+
+    again = await client.post("/v1/network/verification/submit", headers=headers)
+    assert again.json()["verification"]["state"] == "IN_REVIEW"
+    verified = await _decide(client, shop["tenant_id"], "verify")
+    assert verified.status_code == 200 and verified.json()["status"] == "APPROVED"
+    view = (await client.get("/v1/network/access", headers=headers)).json()["verification"]
+    assert view["state"] == "VERIFIED" and view["reason"] is None
+    queue = await client.get(
+        "/v1/admin/access-requests",
+        params={"kind": "SELLER", "status": "APPROVED", "test": "false"},
+        headers=admin_header(),
+    )
+    row = next(i for i in queue.json()["items"] if i["tenant_id"] == shop["tenant_id"])
+    assert row["missing"] == [] and row["is_test"] is False

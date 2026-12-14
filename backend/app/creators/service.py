@@ -204,7 +204,8 @@ class CreatorService:
             if approved
             else NetworkStatus.DECLINED
             if declined
-            else NetworkStatus.REQUESTED
+            # R2 R3: not submitted; the creator submits once the checklist is done.
+            else NetworkStatus.NONE
         )
         tenant = Tenant(
             name=name,
@@ -212,7 +213,7 @@ class CreatorService:
             kind=str(TenantKind.CREATOR),
             # WP "Two personas": every creator gets a workspace; support approves it.
             network_status=str(status),
-            network_requested_at=now,
+            network_requested_at=now if approved or declined else None,
             network_decided_at=now if approved or declined else None,
             network_decided_by="system:signup" if approved or declined else None,
             network_invited_by=invited_by,

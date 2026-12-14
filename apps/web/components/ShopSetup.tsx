@@ -490,6 +490,50 @@ function CreatorStart() {
   );
 }
 
+/**
+ * R2 R1: an account with no workspace and no known role picks one: "I sell
+ * products" (the shop form next) or "I create content" (the Studio next).
+ */
+function RoleChooser() {
+  const { t } = useSession();
+  const shop = useShop();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function choose(role: 'seller' | 'creator') {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.put('/me/signup-intent', { role });
+      shop.reload();
+    } catch (caught) {
+      setError(caught);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SetupFrame title={t('onb.chooseTitle')} subtitle={t('onb.chooseHint')}>
+      {error ? <ErrorState error={error} /> : null}
+      <div className="form" data-testid="role-chooser">
+        {(['seller', 'creator'] as const).map((role) => (
+          <button
+            key={role}
+            type="button"
+            className="choicecard"
+            disabled={busy}
+            onClick={() => void choose(role)}
+            data-testid={`role-${role}`}
+          >
+            <strong>{t(role === 'seller' ? 'onb.chooseSeller' : 'onb.chooseCreator')}</strong>
+            <span className="card__hint">{t(role === 'seller' ? 'auth.roleSellerHint' : 'auth.roleCreatorHint')}</span>
+          </button>
+        ))}
+      </div>
+    </SetupFrame>
+  );
+}
+
 export function FullPageMessage({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <div className="authpage">
@@ -547,18 +591,17 @@ export function ShopGate({ children }: { children: ReactNode }) {
 
   if (me.tenant_id === null) {
     if (me.tenants.length === 0) {
+      // R2 R1: the role decides; with none known, ask. Never the shop form by default.
       if (me.signup_intent === 'CREATOR') {
         return <CreatorStart />;
+      }
+      if (me.signup_intent !== 'SELLER') {
+        return <RoleChooser />;
       }
       return (
         <SetupFrame title={t('onb.title')} subtitle={t('onb.subtitle')}>
           <Card>
-            <ShopForm
-              mode="create"
-              shop={null}
-              trimmed={me.signup_intent === 'SELLER'}
-              onDone={shop.reload}
-            />
+            <ShopForm mode="create" shop={null} trimmed onDone={shop.reload} />
           </Card>
         </SetupFrame>
       );

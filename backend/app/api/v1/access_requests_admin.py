@@ -6,8 +6,9 @@
     yet (``source: waitlist``, decided through ``/admin/early-access``). Filters:
     kind, status, profile completeness, connected channels, invited by a shop.
     Invited creators come first (fast track), then the oldest request.
-``POST /admin/access-requests/{tenant_id}/approve`` and ``.../decline``
-    Support's decision with a reason (required to decline), audited with the
+``POST /admin/access-requests/{tenant_id}/verify`` and ``.../request-changes``
+    (R2 R3 "Verification"; ``/approve`` and ``/decline`` stay as old names)
+    Staff's decision with a reason (required to ask for changes), audited with the
     admin's label. It takes effect at once: the workspace's own flag rows are
     written and read on the next request. Then the owner gets an email (when the
     transactional email transport is configured) and an in-app notice.
@@ -33,7 +34,7 @@ from app.core.config import Settings
 from app.core.errors import NotFoundError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
-from app.network.service import creator_checklist, decide, owner_user
+from app.network.service import creator_checklist, decide, owner_user, verification_missing
 from app.notifications.transport import EmailMessage
 from app.site.models import CREATOR_WAITLIST, EarlyAccessRequest
 from app.tenants.models import NetworkStatus, Tenant, TenantKind, TenantUser
@@ -87,10 +88,11 @@ async def access_queue(
     admin: CurrentAdmin,
     db: AdminDb,
     kind: Literal["SELLER", "CREATOR", "ALL"] = "ALL",
-    status: Literal["REQUESTED", "APPROVED", "DECLINED", "ALL"] = "REQUESTED",
+    status: Literal["NONE", "REQUESTED", "APPROVED", "DECLINED", "ALL"] = "REQUESTED",
     complete: bool | None = None,
     min_channels: Annotated[int, Query(ge=0, le=20)] = 0,
     invited: bool | None = None,
+    test: bool | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_ROWS)] = 100,
 ) -> dict[str, Any]:
     admin.require(AdminPermission.PILOT_MANAGE)
@@ -104,6 +106,8 @@ async def access_queue(
         statement = statement.where(Tenant.network_status != str(NetworkStatus.NONE))
     else:
         statement = statement.where(Tenant.network_status == status)
+    if test is not None:
+        statement = statement.where(Tenant.is_test.is_(test))
     if invited is not None:
         statement = statement.where(
             Tenant.network_invited_by.is_not(None)
@@ -172,13 +176,15 @@ async def access_queue(
                 },
                 "checklist": checks,
                 "complete": is_complete,
+                # R2 R3: the verification checklist's open items.
+                "missing": await verification_missing(db, tenant),
                 "channels": channels.get(tenant.id, 0),
                 "is_test": bool(tenant.is_test),
             }
         )
         if len(items) >= limit:
             break
-    if kind in ("ALL", "CREATOR") and status in ("ALL", "REQUESTED") and not invited:
+    if kind in ("ALL", "CREATOR") and status in ("ALL", "REQUESTED") and not invited and not test:
         items.extend(await _waitlist(db, limit - len(items)))
     return {"items": items[:limit]}
 
@@ -246,19 +252,21 @@ def _decision_email(
     link = f"{base}/sign-in"
     creator = tenant.kind == TenantKind.CREATOR
     if approve:
-        subject = "You're in: ecomsbd creator network access approved"
-        en = f"{tenant.name} can now " + (
-            "apply, bid, take deals, message shops and appear on Explore."
+        subject = "Your ecomsbd account is verified"
+        en = f"{tenant.name} is verified and can now " + (
+            "apply, take deals, message shops and appear in search."
             if creator
-            else "invite creators, hire, message and publish deals."
+            else "publish deals, invite creators, hire and message."
         )
-        bn = "নেটওয়ার্ক অ্যাক্সেস অনুমোদিত হয়েছে। এখন থেকে আপনি পুরো নেটওয়ার্ক ব্যবহার করতে পারবেন।"
+        bn = "আপনার অ্যাকাউন্ট ভেরিফায়েড। এখন থেকে আপনি পুরো নেটওয়ার্ক ব্যবহার করতে পারবেন।"
     else:
-        subject = "Your ecomsbd network access request"
-        en = f"Support could not approve {tenant.name} yet." + (
-            f" Reason: {reason}" if reason else ""
+        subject = "Your ecomsbd verification needs changes"
+        en = (
+            f"{tenant.name} needs a few changes before it can be verified."
+            + (f" What to change: {reason}" if reason else "")
+            + " Make them, then submit again."
         )
-        bn = "আপনার নেটওয়ার্ক অ্যাক্সেসের অনুরোধ এখনো অনুমোদন করা যায়নি।"
+        bn = "ভেরিফিকেশনের আগে কিছু পরিবর্তন দরকার। পরিবর্তনগুলো করে আবার জমা দিন।"
     return EmailMessage(
         to_address=to,
         subject=subject,
@@ -362,7 +370,8 @@ async def _decide(
     }
 
 
-@router.post("/access-requests/{tenant_id}/approve", summary="Approve network access")
+@router.post("/access-requests/{tenant_id}/verify", summary="Verify the account (R2 R3)")
+@router.post("/access-requests/{tenant_id}/approve", summary="Verify (old name)")
 async def approve_access(
     tenant_id: uuid.UUID,
     payload: DecisionPayload,
@@ -373,7 +382,10 @@ async def approve_access(
     return await _decide(tenant_id, True, payload, admin, db, settings)
 
 
-@router.post("/access-requests/{tenant_id}/decline", summary="Decline network access")
+@router.post(
+    "/access-requests/{tenant_id}/request-changes", summary="Ask for changes, with a reason (R2 R3)"
+)
+@router.post("/access-requests/{tenant_id}/decline", summary="Ask for changes (old name)")
 async def decline_access(
     tenant_id: uuid.UUID,
     payload: DecisionPayload,
