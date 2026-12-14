@@ -315,14 +315,16 @@ def test_ai_settings_cap_free_launch(settings) -> None:
 
 
 async def test_creator_signup_without_the_flag_waits_for_support(client: AsyncClient) -> None:
-    # WP "Two personas": sign-up always makes a Studio; without open sign-up it waits.
+    # WP "Two personas": sign-up always makes a Studio; without open sign-up it is
+    # not verified: not submitted until the creator submits its checklist (R2 R3).
     session = await sign_in(client, _phone())
     response = await client.post(
         "/v1/creators", json={"display_name": "Rima"}, headers=auth_header(session)
     )
     assert response.status_code == 201, response.text
     me = (await client.get("/v1/me", headers=auth_header(session))).json()
-    assert me["network_status"] == "REQUESTED"
+    assert me["network_status"] == "NONE"
+    assert me["network_features"]["deals"] in ("NEEDS_APPROVAL", "EARLY_ACCESS")
 
 
 async def test_listed_users_may_sign_up_while_the_flag_is_off(
@@ -345,7 +347,7 @@ async def test_listed_users_may_sign_up_while_the_flag_is_off(
     body = {"display_name": "Pilot Creator"}
     waiting = await client.post("/v1/creators", json=body, headers=auth_header(other))
     assert waiting.status_code == 201, waiting.text
-    assert (await me(other))["network_status"] == "REQUESTED"
+    assert (await me(other))["network_status"] == "NONE"  # R2 R3: not submitted
     created = await client.post("/v1/creators", json=body, headers=auth_header(listed))
     assert created.status_code == 201, created.text
     assert [t["kind"] for t in (await me(listed))["tenants"]] == ["CREATOR"]

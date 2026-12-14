@@ -108,8 +108,10 @@ async def network_features(
     if tenant_id is None:
         market_ws = hire_ws = overlays_ws = False
     else:
-        # A Studio has its deals either way; a shop needs its own market switch.
-        market_ws = creator or await on(FlagKey.MARKET_ENABLED, tenant_id)
+        # A shop needs its own market switch; a Studio acts once verified (R2 R3).
+        market_ws = (
+            network_status == "APPROVED" if creator else await on(FlagKey.MARKET_ENABLED, tenant_id)
+        )
         hire_ws = market_ws and await on(FlagKey.HIRE_ENABLED, tenant_id)
         overlays_ws = await on(FlagKey.OVERLAY_STUDIO_ENABLED, tenant_id)
 

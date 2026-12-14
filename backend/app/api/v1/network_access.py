@@ -1,9 +1,11 @@
 """WP "Two personas, one key": network access, browsing and the invite link.
 
-``GET /network/access`` and ``POST /network/access/request``
-    The workspace's status (NONE, REQUESTED, APPROVED, DECLINED), the creator's
-    approval checklist and profile strength; asking support for access (one
-    optional note). Needs ``settings.manage`` (a shop) or ``market.manage``.
+``GET /network/access``, ``POST /network/verification/submit`` (and the old
+``POST /network/access/request``)
+    The workspace's status (NONE, REQUESTED, APPROVED, DECLINED) and, since R2 R3,
+    ``verification: {state, missing[], reason}``; the creator's profile strength;
+    submitting for verification once the checklist is done. Needs
+    ``settings.manage`` (a shop) or ``market.manage``.
 ``POST /network/invite-link``
     A shop's personal link for creators it already works with: a creator who signs
     up through it is tagged as invited by this shop (fast track in the queue).
@@ -46,6 +48,7 @@ from app.network.service import (
     invite_token,
     network_view,
     request_access,
+    submit_verification,
 )
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
@@ -166,6 +169,25 @@ async def ask(
         user_id=principal.user_id,
         note=body.note,
         platform_tenant_id=settings.market_platform_tenant_id,
+    )
+    return await network_view(db, tenant)
+
+
+@router.post("/verification/submit", summary="Submit this account for verification")
+async def submit(principal: Member, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    """R2 R3: the checklist must be done (422 names the missing items); then the
+    account is in review. Staff verify or ask for changes in the admin queue.
+    ``POST /network/access/request`` stays for old app builds."""
+    if not (principal.can(Permission.SETTINGS_MANAGE) or principal.can(Permission.MARKET_MANAGE)):
+        raise ForbiddenError("Only the owner or a manager can submit for verification")
+    limit = await RateLimiter().hit(
+        "network_access", str(principal.tenant_id), limit=REQUESTS_PER_HOUR, window_seconds=3600
+    )
+    if not limit.allowed:
+        raise RateLimitedError(retry_after_seconds=limit.retry_after_seconds)
+    tenant = await _tenant(db, principal)
+    await submit_verification(
+        db, tenant, user_id=principal.user_id, platform_tenant_id=settings.market_platform_tenant_id
     )
     return await network_view(db, tenant)
 

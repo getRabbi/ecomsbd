@@ -67,6 +67,25 @@ Viewer = Annotated[Principal, Depends(market_access(Permission.MARKET_VIEW))]
 Manager = Annotated[Principal, Depends(market_access(Permission.MARKET_MANAGE))]
 
 
+def profile_access(permission: Permission) -> Callable[..., Coroutine[Any, Any, Principal]]:
+    """R2 R3: a shop builds its profile before it is verified (the profile feeds the
+    verification checklist), so the shop-profile routes need only the permission,
+    not the ``market_enabled`` flag that verification turns on."""
+
+    async def _dependency(
+        principal: Annotated[Principal, Depends(get_tenant_principal)],
+    ) -> Principal:
+        if not principal.can(permission):
+            raise ForbiddenError(f"Your role does not allow {permission}")
+        return principal
+
+    return _dependency
+
+
+ProfileViewer = Annotated[Principal, Depends(profile_access(Permission.MARKET_VIEW))]
+ProfileEditor = Annotated[Principal, Depends(profile_access(Permission.MARKET_MANAGE))]
+
+
 async def _creator_approved(
     principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
 ) -> None:
@@ -223,7 +242,7 @@ class SettingsPayload(BaseModel):
 
 @seller_router.get("/settings", summary="The shop's marketplace settings")
 async def get_settings(
-    principal: Viewer, listings: Listings, settings: SettingsDep
+    principal: ProfileViewer, listings: Listings, settings: SettingsDep
 ) -> dict[str, Any]:
     row = await listings.settings_row(principal.require_tenant())
     return await _with_images(_settings_view(row), row, settings)
@@ -242,11 +261,15 @@ async def join_network(
 
 @seller_router.patch("/settings", summary="Change the shop's marketplace settings")
 async def patch_settings(
-    payload: SettingsPayload, principal: Manager, listings: Listings
+    payload: SettingsPayload, principal: ProfileEditor, listings: Listings, db: DbSession
 ) -> dict[str, Any]:
-    row = await listings.update_settings(
-        principal.require_tenant(), payload.model_dump(exclude_unset=True)
-    )
+    changes = payload.model_dump(exclude_unset=True)
+    # A public shop page is "appearing" in the network: verified shops only (R2 R3).
+    if changes.get("public_page_enabled") and not await FeatureFlagService(db).is_enabled(
+        FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id
+    ):
+        raise ForbiddenError(code=ErrorCode.MARKET_DISABLED)
+    row = await listings.update_settings(principal.require_tenant(), changes)
     return _settings_view(row)
 
 
@@ -255,7 +278,7 @@ async def patch_settings(
 )
 async def set_profile_image(
     kind: str,
-    principal: Manager,
+    principal: ProfileEditor,
     listings: Listings,
     settings: SettingsDep,
     image: Annotated[UploadFile, File()],
