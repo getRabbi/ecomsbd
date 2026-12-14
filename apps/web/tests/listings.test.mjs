@@ -175,3 +175,41 @@ test('L5/L7 + D7: the wizard never calls the market API before verification', ()
   assert.match(wizard, /'\/market\/listings\/with-product'/);
   assert.match(wizard, /<VerificationCard \/>/);
 });
+
+// ------------------------------------------------------------------ L-3 ---
+
+import { cardDiscountPct, cardEarnPaisa, filterDeals, NO_DEAL_FILTERS } from '../lib/listings.ts';
+
+test('L10: cards earn from the terms; niche, earning and discount filters', () => {
+  const a = { category: 'womens-fashion', display_price_paisa: 245_000, per_delivered_paisa: 1, commission: { basis: 'PERCENT', rate_bps: 1200, customer_discount_bps: 1000 } };
+  const b = { category: 'kids', display_price_paisa: 50_000, per_delivered_paisa: 5000, commission: null };
+  assert.equal(cardEarnPaisa(a), 26_460);
+  assert.equal(cardEarnPaisa(b), 5000);
+  assert.equal(cardDiscountPct(a), 10);
+  assert.deepEqual(filterDeals([a, b], NO_DEAL_FILTERS), [a, b]);
+  assert.deepEqual(filterDeals([a, b], { ...NO_DEAL_FILTERS, niche: 'kids' }), [b]);
+  assert.deepEqual(filterDeals([a, b], { ...NO_DEAL_FILTERS, minEarnPaisa: 20_000 }), [a]);
+  assert.deepEqual(filterDeals([a, b], { ...NO_DEAL_FILTERS, discountOnly: true }), [a]);
+  const feed = read('../components/market/StudioFeed.tsx');
+  assert.match(feed, /t\('ld\.cardEarn'/);
+  assert.match(feed, /creators_earning_band/);
+  assert.match(feed, /className="dealfilters"/);
+});
+
+test('L9: the deal page earns from the terms, labels the estimate, checks qualify, takes or applies', () => {
+  const page = read('../app/(app)/(studio)/studio/deals/[slug]/page.tsx');
+  assert.match(page, /earnFromTerms\(terms, d\.display_price_paisa\)/);
+  assert.match(page, /t\('ld\.lineDelivered'\)/);
+  assert.match(page, /t\('ld\.lineHold', \{ days: n\(s\?\.hold_days \?\? 10\) \}\)/);
+  assert.match(page, /earnPaisa \* perWeek \* 4/);
+  assert.match(page, /<Chip label=\{t\('ld\.estimateMark'\)\} \/>/);
+  assert.match(page, /data-testid="deal-qualify"/);
+  assert.match(page, /t\('ld\.take'\)/);
+  assert.match(page, /t\('ld\.pitch'\)/);
+  assert.match(page, /t\('ld\.sample'\)/);
+  assert.match(page, /<DealShare contract=\{current\} \/>/);
+  assert.match(page, /<ContractCard contract=\{current\} side="CREATOR"/);
+  // Every estimate is labelled (L12): the calculator line says so in both languages.
+  assert.match(listingsEn['ld.calcMonth'], /estimate/);
+  assert.match(listingsBn['ld.calcMonth'], /আনুমানিক/);
+});

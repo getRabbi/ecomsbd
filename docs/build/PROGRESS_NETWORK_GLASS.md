@@ -13,16 +13,18 @@ Program: `docs/build/LISTINGS_PROMPT.md` (2026-12-14). Decisions L1–L12 and ba
 | --- | --- | --- | --- |
 | L-1 | Backend B1–B6 + migration a71001 (up/down local) | `ls/l1-backend` | built: pytest listings 6 + market deals/supply 60 + discovery/shop 27 + migrations/site 25; a71001 up/down/up on postgres:16; web `/go` 20 targeted; PR open |
 | L-2 | Seller web: 7-step wizard on `deals/new` (autosave), `/creators/deals/[id]`, Home + ⌘K entries | `ls/l2-seller-web` | built: tsc 0, eslint clean, web targeted 61 + listings 10; route audit 0/0/0; signed-in shots at the end |
-| L-3 | Creator web: deal page rework, Opportunities cards + filters | `ls/l3-creator-web` | — |
+| L-3 | Creator web: deal page rework, Opportunities cards + filters | `ls/l3-creator-web` | built: tsc 0, eslint clean, web targeted 48 (listings 12); signed-in shots at the end |
 | L-4 | Phone (Flutter): seller Post a listing + listing page; creator deal page | `ls/l4-phone` | — |
 | L-5 | Finish: full suites once, release (migration → API/worker → web), smoke, watch, resume | `ls/l5-finish` | — |
 
 Decisions touched (hard rule 1):
+- L-3: L9 (`/studio/deals/[slug]`: gallery, trust line = verified shop + earned badges + the 5+ creators band, brief, "You earn ~৳X" from the terms, plain lines with hold days from `/me`, calculator per week → per month with an "estimate" chip, "You qualify" ✓/✗ from B3, Take (OPEN) / Apply with a pitch (APPROVAL), sample behind its button, after joining DealShare (link, code, caption) + ContractCard (change the code once, add your post)), L10 (cards: "You earn ~৳X", buyer discount, trust, creators band; filters niche / earning / discount over the loaded feed), L12. Gap: "new shops" filter needs a shop age the feed does not send → ledger, not built. Rating ★ on the trust line is not in the creator deal view → not shown (real numbers only).
 - L-2: L1 ("Post a listing" = Deals header, Home `sh.postDeal`, ⌘K `pal.net.postDeal`; "Get content made" shows `EarlyAccess` for campaigns, or the campaign brief when OPEN), L2 (pick or add inline; new → B1 with photos shrunk to ≤ 1 MB in the browser), L3 (percent/fixed, discount 0–30 step 5, samples, folded bonus/tier/cap, live "What creators see" + "Your cost, clearly" labelled as an example), L4, L5, L6, L7 (summary rows with Edit; unverified = no market call, local draft + VerificationCard), L8 (`/creators/deals/[id]` shell; KPIs from B5, conversion = orders ÷ human link clicks; recommended picks from `/discovery/creators/recommended`, only while live), L11 (edit = `?id=`; the commission step says better-now / lower-after-7-days), L12, D7, D15. Nothing needs a different decision.
 - L-1: L5 (WEBSITE destination + `/go`), L6 (brief), L4/B3 (requirements in `auto_approve`; OPEN take only on a match; APPROVAL shows match/no match), L8/B4–B5 (seller page data), L9 (`/listings/{id}/me` adds brief, qualify list, hold and notice days), L2/B1 (product + photos + listing in one transaction, stock tracking off), D7 (all routes keep the market flag), D16. Choices inside the file: a rule with only the old keys (`min_level`, `districts`) keeps its old auto-approve meaning; one with any new key never auto-approves (L4 "I approve each creator"). "N creators on it" (L10) uses the existing k-anonymous band (`5+`, hidden below 5): no new API. Before verification the market routes stay closed (flag), so the L7 draft of an unverified seller is the web's autosaved draft.
 
 Listings gaps (not built; operator decides):
-- (none yet)
+- L10 "new shops" filter: discovery items carry no shop age or first-published date; needs a field on `MarketPublicListing` (not in B1–B6). Not built.
+- L9 trust line rating (★ 4.8 (6)): `/market/deals/{slug}` carries badges, not the review average; not in B1–B6. Not shown.
 
 ## Round 2 (fixes after the production walk)
 

@@ -232,6 +232,13 @@ export interface Standing {
   application: { id: string; state: ApplicationView['state'] } | null;
   invite: { id: string; terms: Terms | null; note: string | null; expires_at: string } | null;
   sample_request: { id: string; state: SampleView['state'] } | null;
+  // Listings (L9, B3): the brief, where buyers order, the creator's requirement checks.
+  brief?: { points?: string[]; do?: string | null; dont?: string | null; hashtags?: string[] } | null;
+  destination?: string;
+  destination_url?: string | null;
+  qualify?: { key: 'niches' | 'platforms' | 'min_followers' | 'min_level'; ok: boolean; need: unknown; have: unknown }[];
+  hold_days?: number;
+  notice_days?: number;
 }
 
 // ---------------------------------------------------------------- helpers ---

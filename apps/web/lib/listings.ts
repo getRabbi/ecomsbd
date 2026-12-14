@@ -354,6 +354,43 @@ export function followersLabel(n: number): string {
   return String(n);
 }
 
+// ------------------------------------------------- creator side (L9, L10) ---
+
+export interface DealFilters {
+  niche: string;
+  minEarnPaisa: number;
+  discountOnly: boolean;
+}
+
+export const NO_DEAL_FILTERS: DealFilters = { niche: '', minEarnPaisa: 0, discountOnly: false };
+export const EARN_STEPS = [0, 10_000, 20_000, 50_000];
+
+interface FeedDeal {
+  category: string;
+  display_price_paisa: number;
+  commission?: Terms | null;
+  per_delivered_paisa: number;
+}
+
+/** "You earn ~৳X" on a card: from the terms when the feed has them. */
+export function cardEarnPaisa(item: FeedDeal): number {
+  return item.commission && item.commission.basis ? earnFromTerms(item.commission, item.display_price_paisa) : item.per_delivered_paisa;
+}
+
+export function cardDiscountPct(item: FeedDeal): number {
+  return Number(item.commission?.customer_discount_bps ?? 0) / 100;
+}
+
+/** L10 filters over the deals the feed has loaded. */
+export function filterDeals<T extends FeedDeal>(items: T[], f: DealFilters): T[] {
+  return items.filter(
+    (item) =>
+      (!f.niche || item.category === f.niche) &&
+      cardEarnPaisa(item) >= f.minEarnPaisa &&
+      (!f.discountOnly || cardDiscountPct(item) > 0),
+  );
+}
+
 // ---------------------------------------------------------------- strings ---
 
 export const listingsEn = {
@@ -570,6 +607,49 @@ export const listingsEn = {
   'lp.req.min_followers': 'followers',
   'lp.req.min_level': 'level',
   'lp.open.card': 'Open listing',
+  'ld.back': '← Opportunities',
+  'ld.verifiedShop': '✓ Verified shop',
+  'ld.creatorsOn': '{band} creators are on this deal.',
+  'ld.briefTitle': 'What the shop wants you to say',
+  'ld.do': 'Do',
+  'ld.dont': 'Don\'t',
+  'ld.tags': 'Hashtags: {tags}',
+  'ld.youEarn': 'You earn',
+  'ld.perDelivered': 'per delivered order',
+  'ld.estimateMark': 'estimate',
+  'ld.linePct': '{rate}% of {price}: the price after your buyers\' {pct}% discount with your code.',
+  'ld.linePctFull': '{rate}% of the price, {price}.',
+  'ld.lineFixed': '{amount} for each delivered order.',
+  'ld.lineDelivered': 'Counts when the order is delivered. A return does not count.',
+  'ld.lineHold': 'Waits about {days} days in case of a return, then goes on the shop\'s weekly statement. ecomsbd keeps the record.',
+  'ld.calcIf': 'If you sell',
+  'ld.calcWeek': '{n} a week',
+  'ld.calcMonth': 'you would earn about {amount} a month (an estimate: 4 weeks at this rate).',
+  'ld.qualify': 'You qualify',
+  'ld.qualifyNot': 'Not yet',
+  'ld.q.niches': 'Niche: {need}',
+  'ld.q.platforms': 'Posts on {need}',
+  'ld.q.min_followers': '{need}+ followers (you have {have})',
+  'ld.q.min_level': 'Level {need}+ (you are level {have})',
+  'ld.q.none': 'This deal is open to every verified creator.',
+  'ld.take': 'Take this deal',
+  'ld.apply': 'Apply with a short pitch',
+  'ld.pitch': 'Your short pitch: why you fit this product',
+  'ld.sample': 'Ask for a free sample',
+  'ld.openNote': 'Open to all: you start at once and can leave any time.',
+  'ld.approvalNote': 'The shop reads your pitch and approves each creator.',
+  'ld.in': 'You\'re in. Your link and code are ready.',
+  'ld.orderWebsite': 'Buyers order on the shop\'s own page and give your code.',
+  'ld.orderChat': 'Buyers order by message and give your code.',
+  'ld.orderForm': 'Buyers order on the ecomsbd order page; your link tracks it.',
+  'ld.filterNiche': 'Niche',
+  'ld.filterEarn': 'You earn at least',
+  'ld.filterDiscount': 'With a buyer discount',
+  'ld.filterAll': 'All',
+  'ld.filterNone': 'No deals match these filters.',
+  'ld.cardEarn': 'You earn ~{amount}',
+  'ld.cardDiscount': 'Buyers get {pct}% off',
+  'ld.cardCreators': '{band} creators on it',
 } as const;
 
 export type ListingsKey = keyof typeof listingsEn;
@@ -787,4 +867,47 @@ export const listingsBn: Record<ListingsKey, string> = {
   'lp.req.min_followers': 'ফলোয়ার',
   'lp.req.min_level': 'লেভেল',
   'lp.open.card': 'লিস্টিং খুলুন',
+  'ld.back': '← সুযোগ',
+  'ld.verifiedShop': '✓ ভেরিফায়েড শপ',
+  'ld.creatorsOn': '{band} ক্রিয়েটর এই ডিলে আছেন।',
+  'ld.briefTitle': 'শপ আপনাকে যা বলতে বলছে',
+  'ld.do': 'করবেন',
+  'ld.dont': 'করবেন না',
+  'ld.tags': 'হ্যাশট্যাগ: {tags}',
+  'ld.youEarn': 'আপনি পাবেন',
+  'ld.perDelivered': 'ডেলিভারি হওয়া অর্ডারপ্রতি',
+  'ld.estimateMark': 'আনুমানিক',
+  'ld.linePct': '{price}-এর {rate}%: আপনার কোডে ক্রেতার {pct}% ছাড়ের পরের দাম।',
+  'ld.linePctFull': 'দামের {rate}%, {price}।',
+  'ld.lineFixed': 'প্রতিটি ডেলিভারি হওয়া অর্ডারে {amount}।',
+  'ld.lineDelivered': 'অর্ডার ডেলিভারি হলে গোনা হয়। রিটার্ন হলে গোনা হয় না।',
+  'ld.lineHold': 'রিটার্নের জন্য প্রায় {days} দিন অপেক্ষা, তারপর শপের সাপ্তাহিক স্টেটমেন্টে যায়। হিসাব রাখে ecomsbd।',
+  'ld.calcIf': 'যদি বিক্রি করেন',
+  'ld.calcWeek': 'সপ্তাহে {n}টি',
+  'ld.calcMonth': 'মাসে প্রায় {amount} পাবেন (আনুমানিক: এই হারে ৪ সপ্তাহ)।',
+  'ld.qualify': 'আপনি যোগ্য',
+  'ld.qualifyNot': 'এখনো নয়',
+  'ld.q.niches': 'বিষয়: {need}',
+  'ld.q.platforms': '{need}-এ পোস্ট করেন',
+  'ld.q.min_followers': '{need}+ ফলোয়ার (আপনার {have})',
+  'ld.q.min_level': 'লেভেল {need}+ (আপনি লেভেল {have})',
+  'ld.q.none': 'এই ডিল সব ভেরিফায়েড ক্রিয়েটরের জন্য খোলা।',
+  'ld.take': 'এই ডিল নিন',
+  'ld.apply': 'ছোট পিচ দিয়ে আবেদন',
+  'ld.pitch': 'আপনার ছোট পিচ: এই পণ্যে আপনি কেন মানানসই',
+  'ld.sample': 'ফ্রি স্যাম্পল চান',
+  'ld.openNote': 'সবার জন্য খোলা: সঙ্গে সঙ্গে শুরু করুন, যেকোনো সময় ছাড়তে পারবেন।',
+  'ld.approvalNote': 'শপ আপনার পিচ পড়ে প্রতিটি ক্রিয়েটর অনুমোদন করে।',
+  'ld.in': 'আপনি যুক্ত হয়েছেন। আপনার লিংক ও কোড তৈরি।',
+  'ld.orderWebsite': 'ক্রেতা শপের নিজের পেজে অর্ডার করে আপনার কোড দেন।',
+  'ld.orderChat': 'ক্রেতা মেসেজে অর্ডার করে আপনার কোড দেন।',
+  'ld.orderForm': 'ক্রেতা ecomsbd অর্ডার পেজে অর্ডার করেন; আপনার লিংক তা ধরে রাখে।',
+  'ld.filterNiche': 'বিষয়',
+  'ld.filterEarn': 'কমপক্ষে আয়',
+  'ld.filterDiscount': 'ক্রেতার ছাড়সহ',
+  'ld.filterAll': 'সব',
+  'ld.filterNone': 'এই ফিল্টারে কোনো ডিল নেই।',
+  'ld.cardEarn': 'আপনি পাবেন ~{amount}',
+  'ld.cardDiscount': 'ক্রেতা পান {pct}% ছাড়',
+  'ld.cardCreators': '{band} ক্রিয়েটর আছেন',
 };
