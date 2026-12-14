@@ -306,41 +306,29 @@ async def _own_listing(db: DbSession, principal: Principal, listing_id: uuid.UUI
 
 
 async def _contract_stats(
-    db: DbSession, contract_ids: list[uuid.UUID]
+    db: DbSession, seller: uuid.UUID, contract_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, dict[str, int]]:
-    """Per contract: orders (live attributions), delivered and earned (commissions)."""
-    from app.attribution.models import AttributionStatus, MarketOrderAttribution
-    from app.commissions.models import CommissionState, MarketCommission
+    """Per contract: orders, delivered and earned (commission on the delivered orders), with
+    the Analytics A2 definitions (:mod:`app.market.analytics`)."""
+    from app.attribution.models import MarketOrderAttribution
+    from app.market import analytics as an
 
     stats = {cid: {"orders": 0, "delivered": 0, "earned_paisa": 0} for cid in contract_ids}
     if not contract_ids:
         return stats
-    orders = await db.execute(
-        sa.select(MarketOrderAttribution.contract_id, sa.func.count())
-        .where(
-            MarketOrderAttribution.contract_id.in_(contract_ids),
-            MarketOrderAttribution.status == AttributionStatus.ACTIVE,
-        )
-        .group_by(MarketOrderAttribution.contract_id)
-    )
-    for cid, count in orders.all():
-        stats[cid]["orders"] = int(count or 0)
-    delivered = await db.execute(
-        sa.select(
-            MarketCommission.contract_id,
-            sa.func.count(),
-            sa.func.sum(MarketCommission.commission_paisa + MarketCommission.bonus_paisa),
-        )
-        .where(
-            MarketCommission.contract_id.in_(contract_ids),
-            MarketCommission.earned_at.is_not(None),
-            MarketCommission.state != CommissionState.VOID,
-        )
-        .group_by(MarketCommission.contract_id)
-    )
-    for cid, count, earned in delivered.all():
-        stats[cid]["delivered"] = int(count or 0)
-        stats[cid]["earned_paisa"] = int(earned or 0)
+    for (cid,), t in await an.aggregate(
+        db,
+        seller,
+        an.ALL_TIME,
+        utc_now() + timedelta(days=1),
+        [MarketOrderAttribution.contract_id],
+        contract_ids=contract_ids,
+    ):
+        stats[cid] = {
+            "orders": t.orders,
+            "delivered": t.delivered,
+            "earned_paisa": t.commission_paisa,
+        }
     return stats
 
 
@@ -357,7 +345,7 @@ async def listing_creators(
     listing = await _own_listing(db, principal, listing_id)
     contracts = await service.contracts(listing_id=listing.id)
     views = await _contract_views(db, settings, service, Party.SELLER, contracts)
-    stats = await _contract_stats(db, [c.id for c in contracts])
+    stats = await _contract_stats(db, listing.tenant_id, [c.id for c in contracts])
     for view in views:
         view["stats"] = stats.get(view["id"], {"orders": 0, "delivered": 0, "earned_paisa": 0})
     return {"items": views}
@@ -370,10 +358,10 @@ async def listing_performance(
     db: DbSession,
     weeks: int = Query(default=4, ge=1, le=26),
 ) -> dict[str, Any]:
-    """Listings B5: totals, orders and delivered by week (Dhaka weeks from Monday)
-    and the hours of the day real orders came in (for "best posting time")."""
-    from app.attribution.models import AttributionStatus, MarketOrderAttribution
-    from app.commissions.models import CommissionState, MarketCommission
+    """Listings B5: totals, orders and delivered by week (Dhaka weeks from Monday, by the
+    order's date, Analytics A2) and the hours of the day real orders came in."""
+    from app.attribution.models import MarketOrderAttribution
+    from app.market import analytics as an
 
     listing = await _own_listing(db, principal, listing_id)
     now = utc_now()
@@ -383,28 +371,25 @@ async def listing_performance(
         (first_monday + timedelta(weeks=i)).isoformat(): {"orders": 0, "delivered": 0}
         for i in range(weeks)
     }
-
-    def week_of(moment: Any) -> str:
-        day = moment.astimezone(DHAKA).date()
-        return (day - timedelta(days=day.weekday())).isoformat()
-
-    order_times = (
-        await db.scalars(
-            sa.select(MarketOrderAttribution.order_created_at)
-            .where(
-                MarketOrderAttribution.listing_id == listing.id,
-                MarketOrderAttribution.status == AttributionStatus.ACTIVE,
-            )
-            .order_by(MarketOrderAttribution.order_created_at.desc())
-            .limit(5000)
-        )
-    ).all()
-    hours = [0] * 24
-    for moment in order_times:
-        hours[moment.astimezone(DHAKA).hour] += 1
-        key = week_of(moment)
+    dialect = an.dialect_of(db)
+    since = an.window(1, now).start - timedelta(days=(today - first_monday).days)
+    day = an.dhaka_day(MarketOrderAttribution.order_created_at, dialect)
+    for (number,), t in await an.aggregate(
+        db, listing.tenant_id, since, now + timedelta(days=1), [day], listing_id=listing.id
+    ):
+        d = an.day_from_number(int(number))
+        key = (d - timedelta(days=d.weekday())).isoformat()
         if key in series:
-            series[key]["orders"] += 1
+            series[key]["orders"] += t.orders
+            series[key]["delivered"] += t.delivered
+    hours = [0] * 24
+    counted = 0
+    hour = an.dhaka_hour(MarketOrderAttribution.order_created_at, dialect)
+    for (h,), t in await an.aggregate(
+        db, listing.tenant_id, an.ALL_TIME, now + timedelta(days=1), [hour], listing_id=listing.id
+    ):
+        hours[int(h)] += t.orders
+        counted += t.orders
     contract_ids = list(
         (
             await db.scalars(
@@ -412,24 +397,7 @@ async def listing_performance(
             )
         ).all()
     )
-    delivered_times: list[Any] = []
-    if contract_ids:
-        delivered_times = list(
-            (
-                await db.scalars(
-                    sa.select(MarketCommission.earned_at).where(
-                        MarketCommission.contract_id.in_(contract_ids),
-                        MarketCommission.earned_at.is_not(None),
-                        MarketCommission.state != CommissionState.VOID,
-                    )
-                )
-            ).all()
-        )
-    for moment in delivered_times:
-        key = week_of(moment)
-        if key in series:
-            series[key]["delivered"] += 1
-    stats = await _contract_stats(db, contract_ids)
+    stats = await _contract_stats(db, listing.tenant_id, contract_ids)
     clicks_30d = 0
     if contract_ids:
         clicks_30d = int(
@@ -455,7 +423,7 @@ async def listing_performance(
         },
         "weeks": [{"week_start": k, **v} for k, v in series.items()],
         "order_hours": hours,
-        "orders_counted": len(order_times),
+        "orders_counted": counted,
     }
 
 

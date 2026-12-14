@@ -38,7 +38,8 @@ async def test_overview_counts_creator_orders_delivery_and_commission(
     week = got.json()
     assert week["current"]["orders"] == 2
     assert week["current"]["delivered"] == 1
-    assert week["current"]["delivery_rate_bps"] == 5000
+    # Analytics A2: delivered / finished, so the order still on its way does not pull it down.
+    assert week["current"]["delivery_rate_bps"] == 10000
     assert week["previous"]["orders"] == 0
     assert week["team_size"] == 1 and week["best"]["orders"] == 2
     assert week["best"]["handle"] == deal["creator"].get("handle", week["best"]["handle"])

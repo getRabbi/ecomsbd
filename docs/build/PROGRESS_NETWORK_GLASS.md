@@ -3,7 +3,27 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** Listings RELEASED 2026-12-14 19:03 UTC (12-15 BDT): main 6e853ed (c63765c + #142 test-shop filter + #141 ledger), migration a71001, API+worker build towering-stem-7182, web ecomsbd-web c4cb2072, site ecomsbd-site 91356859. Northflank auto deploy RESUMED (API CI+CD on, worker CD latest). Rollbacks (ask first): api/worker noted-bag-834 (a223ec8; ready on the ahead DB, no downgrade), web fd31d1b1, site b3036d7f. OPEN: the signed-in pass (operator: test later): shots 360/1440 EN/BN + the seller→creator→seller walk. Blockers for it: no saved sign-ins (`qa-output/.auth-*.json`), and the production API's CORS allows only https://app.ecomsbd.com, so a local web cannot call it (operator decides: allow http://localhost:3000, or walk on app.ecomsbd.com).
+**Now:** Analytics + Matching (2026-12-15): A-1 analytics backend in progress (`an/a1-analytics-backend`). Listings L-5 was already released (see the Listings table).
+
+Before Analytics: Listings RELEASED 2026-12-14 19:03 UTC (12-15 BDT): main 6e853ed (c63765c + #142 test-shop filter + #141 ledger), migration a71001, API+worker build towering-stem-7182, web ecomsbd-web c4cb2072, site ecomsbd-site 91356859. Northflank auto deploy RESUMED (API CI+CD on, worker CD latest). Rollbacks (ask first): api/worker noted-bag-834 (a223ec8; ready on the ahead DB, no downgrade), web fd31d1b1, site b3036d7f. OPEN: the signed-in pass (operator: test later): shots 360/1440 EN/BN + the seller→creator→seller walk. Blockers for it: no saved sign-ins (`qa-output/.auth-*.json`), and the production API's CORS allows only https://app.ecomsbd.com, so a local web cannot call it (operator decides: allow http://localhost:3000, or walk on app.ecomsbd.com).
+
+## Analytics + Matching
+
+Program: `docs/build/ANALYTICS_PROMPT.md` (2026-12-15). Decisions A1–A16 (seller Analytics) and M1–M12 (matching feeds), backend B1–B9 there; D1–D16, sections 0 and 2–4 of `NETWORK_GLASS_PROMPT.md`, R1–R5 and L1–L12 still apply. One branch/PR per phase, merged when CI is green; one release in A-5. Canvas: `docs/design/network-first/SellerAnalytics.dc.html`; `SellerFeed.dc.html` and `CreatorFeed.dc.html` were NOT in the repo at the start (needed in A-3/A-4).
+
+| Phase | What | Branch / PR | Status |
+| --- | --- | --- | --- |
+| A-1 | Analytics backend B1–B4 + tests | `an/a1-analytics-backend` | in progress |
+| A-2 | Matching backend B5–B8 (B9 only if needed) + tests | `an/a2-matching-backend` | — |
+| A-3 | Web: Analytics page, seller + creator feeds, Home top-3, ⌘K | `an/a3-web` | — |
+| A-4 | Phone (Flutter): Analytics screen, both feeds | `an/a4-phone` | — |
+| A-5 | Finish: full suites once, release, smoke, watch, signed-in shots, flag report | `an/a5-finish` | — |
+
+Decisions touched (hard rule 1):
+- A-1: A2 (one module `app/market/analytics.py`; Home's overview, the listing page's creators/performance, `/market/seller/analytics` and its CSV all count with it: Dhaka days, ACTIVE attributions, delivered/returned/finished/cancelled, rate = delivered ÷ finished, commission on delivered orders by the order's date, human clicks, people per Dhaka day, "New" when the previous value is 0, lower commission/cost = green), A3 (7/30/90, listing filter), A4 (`{code, params, action}` rules in order, max 3, "too few" line under 10 orders), A5/A6/A7/A8/A9/A10/A11/A12/A13 data, A15 (CSV without customer fields), A16 (`MARKET_VIEW`, `seller_tenant_id` only, SELLER_ONLY router), D7, D16. Nothing needs a different decision.
+
+Analytics + Matching gaps (not built; operator decides):
+- A2 "on the way": LOST, DAMAGED and FAILED parcels are neither delivered, returned nor cancelled, so by the written rule ("every other order") they count as on the way.
 
 ## Listings (Upwork/Fiverr-style listings)
 

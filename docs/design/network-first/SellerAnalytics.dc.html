@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seller analytics</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#b53100;text-decoration:none}a:hover{color:#0b1220}
+.nav{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;color:#3a4554;font-size:15px;font-weight:500}
+.card{background:#ffffff;border:1px solid #e3e8ee;border-radius:16px;padding:24px;box-shadow:0 1px 2px rgba(11,18,32,.05);box-sizing:border-box}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;font-size:15px;font-weight:600;border:1px solid #cbd5e1;background:#ffffff;color:#0b1220;font-family:inherit;cursor:pointer;white-space:nowrap}
+.seg{min-height:40px;padding:0 14px;border:0;border-radius:999px;font:inherit;font-size:14px;cursor:pointer;background:transparent}
+.t{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.t th{padding:10px 12px;text-align:right;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#5b6673;background:#f5f7fa;border-bottom:1px solid #e3e8ee;white-space:nowrap}
+.t th:first-child,.t td:first-child{text-align:left}
+.t td{padding:12px;text-align:right;vertical-align:middle;border-bottom:1px solid #e3e8ee;white-space:nowrap;font-variant-numeric:tabular-nums}
+.t tbody tr:last-child td{border-bottom:0}
+.k{font-size:13px;color:#5b6673}
+.v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
+h2{margin:0;font-size:18px}
+</style>
+</helmet>
+<div style="min-height: 2840px; display: flex; flex-wrap: wrap; background: #f5f7fa; color: #0b1220; font-family: 'Reddit Sans', 'Noto Sans Bengali', system-ui, sans-serif">
+<aside style="flex: 1 1 232px; box-sizing: border-box; padding: 24px 16px; background: #ffffff; border-right: 1px solid #e3e8ee; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px"><div style="width: 32px; height: 32px; border-radius: 10px; background: #ff4500; color: #0b1220; display: flex; align-items: center; justify-content: center; font-weight: 700">e</div><div style="font-size: 20px; font-weight: 700">ecomsbd</div></div>
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px">
+<a class="nav" href="#">Home</a>
+<a class="nav" href="#" style="background: #fff1ec; color: #b53100; font-weight: 700">Analytics</a>
+<div style="margin: 16px 12px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5b6673">Work with creators</div>
+<a class="nav" href="#">Creators</a>
+<a class="nav" href="#">Deals</a>
+<a class="nav" href="#">Campaigns</a>
+<a class="nav" href="#">Hires</a>
+<a class="nav" href="#">Messages</a>
+<div style="margin: 16px 12px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5b6673">Money and shop</div>
+<a class="nav" href="#">Payments</a>
+<a class="nav" href="#">Shop profile</a>
+<a class="nav" href="#">Settings</a>
+</nav>
+</aside>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<main style="padding: 28px 32px; display: flex; flex-direction: column; gap: 20px; box-sizing: border-box; width: 100%">
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end">
+<div style="flex: 1 1 360px"><h1 style="margin: 0; font-size: 28px">Analytics</h1><p style="margin: 6px 0 0; font-size: 15px; color: #3a4554">What your creators bring you. Only delivered orders count as sales.</p></div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<div role="radiogroup" aria-label="Period" style="display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #ffffff; border: 1px solid #e3e8ee"><sc-for list="{{periods}}" as="p" hint-placeholder-count="3"><button type="button" role="radio" class="seg" aria-checked="{{p.on}}" style="cursor: pointer; {{p.style}}" onClick="{{p.pick}}">{{p.label}}</button></sc-for></div>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #5b6673">Listing<select style="min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #cbd5e1; font: inherit; font-size: 14px; background: #ffffff; color: #0b1220" onChange="{{pickListing}}"><sc-for list="{{listingOptions}}" as="o" hint-placeholder-count="4"><option value="{{o.id}}">{{o.label}}</option></sc-for></select></label>
+<button type="button" class="btn" style="min-height: 40px; cursor: pointer" onClick="{{exportCsv}}">{{exportLabel}}</button>
+</div>
+</div>
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+<section class="card" style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+<div style="flex: 1 1 380px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="font-size: 22px">Your analytics start with your first creator order</h2>
+<p style="margin: 0; font-size: 15px; color: #3a4554; line-height: 22px">As soon as a creator brings an order, this page shows who sells, what each taka of commission brings back, and when your buyers order. We never show made-up numbers.</p>
+<div style="display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+<div style="display: flex; gap: 10px; align-items: center"><span class="chip" style="background: #e7f4ec; color: #0f7a45">Done</span>Post a listing</div>
+<div style="display: flex; gap: 10px; align-items: center"><span class="chip" style="background: #fff1ec; color: #b53100">Next</span>Invite 5 creators who sell your kind of product</div>
+<div style="display: flex; gap: 10px; align-items: center"><span class="chip" style="background: #f5f7fa; color: #3a4554">Then</span>Share your deal page on your shop's page</div>
+</div>
+<div><a class="btn" href="#" style="background: #ff4500; border-color: #ff4500; color: #0b1220">Find creators</a></div>
+</div>
+<div style="flex: 1 1 320px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<div style="padding: 14px; border-radius: 12px; border: 1px dashed #cbd5e1; color: #5b6673; font-size: 14px">Sales from creators</div>
+<div style="padding: 14px; border-radius: 12px; border: 1px dashed #cbd5e1; color: #5b6673; font-size: 14px">Every ৳1 of commission brings…</div>
+<div style="padding: 14px; border-radius: 12px; border: 1px dashed #cbd5e1; color: #5b6673; font-size: 14px">Your best creators</div>
+<div style="padding: 14px; border-radius: 12px; border: 1px dashed #cbd5e1; color: #5b6673; font-size: 14px">Best time to post</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{hasData}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+
+<section class="card" style="display: flex; flex-direction: column; gap: 4px; background: #0b1220; border-color: #0b1220; color: #ffffff">
+<div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline"><h2 style="color: #ffffff">The short answer</h2><span style="font-size: 13px; color: #aab4c3">{{periodLine}}</span></div>
+<sc-for list="{{insights}}" as="i" hint-placeholder-count="3"><div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid #243042"><span style="width: 34px; height: 34px; border-radius: 10px; background: {{i.bg}}; color: #0b1220; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none">{{i.n}}</span><span style="flex: 1 1 420px; font-size: 16px; line-height: 23px">{{i.text}}</span><a href="#" style="color: #ffb59a; font-weight: 600; font-size: 14px">{{i.action}} →</a></div></sc-for>
+<p style="margin: 10px 0 0; font-size: 13px; color: #aab4c3">Worked out from your real orders. A line shows only when there are enough orders behind it.</p>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="6"><div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 6px"><div class="k">{{k.label}}</div><div class="v">{{k.value}}</div><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-size: 13px; font-weight: 600; color: {{k.changeInk}}">{{k.change}}</span><svg width="72" height="24" viewBox="0 0 72 24" aria-hidden="true"><polyline points="{{k.spark}}" fill="none" stroke="#ff4500" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></div><div style="font-size: 12px; color: #5b6673">{{k.note}}</div></div></sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" style="flex: 3 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center"><h2>{{chartTitle}}</h2>
+<div role="radiogroup" aria-label="Chart" style="display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #f5f7fa"><sc-for list="{{metrics}}" as="m" hint-placeholder-count="3"><button type="button" role="radio" class="seg" aria-checked="{{m.on}}" style="cursor: pointer; {{m.style}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for></div></div>
+<div style="display: flex; gap: 8px; align-items: flex-end; height: 220px; padding-top: 8px; border-bottom: 1px solid #e3e8ee">
+<sc-for list="{{bars}}" as="b" hint-placeholder-count="5"><div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end"><span style="font-size: 12px; font-weight: 600; color: #3a4554">{{b.top}}</span><div style="width: 70%; max-width: 56px; display: flex; flex-direction: column; justify-content: flex-end; height: {{b.h}}; border-radius: 6px 6px 0 0; overflow: hidden"><div style="height: {{b.way}}; background: #cbd5e1"></div><div style="height: {{b.ret}}; background: #c81e1e"></div><div style="height: {{b.del}}; background: {{b.main}}"></div></div></div></sc-for>
+</div>
+<div style="display: flex; gap: 8px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="5"><span style="flex: 1; text-align: center; font-size: 12px; color: #5b6673">{{b.label}}</span></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: #3a4554"><sc-for list="{{legend}}" as="l" hint-placeholder-count="3"><span style="display: flex; gap: 6px; align-items: center"><span style="width: 12px; height: 12px; border-radius: 3px; background: {{l.c}}"></span>{{l.label}}</span></sc-for></div>
+</section>
+
+<section class="card" style="flex: 2 1 300px; display: flex; flex-direction: column; gap: 12px">
+<h2>From click to delivery</h2>
+<sc-for list="{{funnel}}" as="f" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 6px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{f.label}}</span><b style="font-variant-numeric: tabular-nums">{{f.value}}</b></div><div style="height: 12px; border-radius: 999px; background: #f5f7fa"><div style="height: 12px; border-radius: 999px; width: {{f.w}}; background: {{f.c}}"></div></div><span style="font-size: 12px; color: #5b6673">{{f.note}}</span></div></sc-for>
+<p style="margin: 4px 0 0; font-size: 13px; color: #5b6673">{{botLine}}</p>
+</section>
+</div>
+
+<section class="card" style="padding: 0; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; padding: 20px 24px 14px"><h2>Your creators</h2><span style="font-size: 13px; color: #5b6673">Click a column to sort · click a creator for details</span></div>
+<div style="overflow-x: auto">
+<table class="t">
+<thead><tr><th>Creator</th><sc-for list="{{cols}}" as="c" hint-placeholder-count="9"><th aria-sort="{{c.aria}}"><button type="button" style="border: 0; background: transparent; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: 0; {{c.style}}" onClick="{{c.sort}}">{{c.label}}</button></th></sc-for></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><tr style="cursor: pointer; {{r.rowStyle}}" onClick="{{r.open}}">
+<td><span style="display: flex; gap: 10px; align-items: center"><span style="width: 34px; height: 34px; border-radius: 999px; background: {{r.bg}}; color: {{r.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none">{{r.initial}}</span><span><b>{{r.name}}</b><br><span style="font-size: 12px; color: #5b6673">{{r.platform}} · code {{r.code}}</span></span><span class="chip" style="background: {{r.qBg}}; color: {{r.qInk}}">{{r.quality}}</span></span></td>
+<td>{{r.posts}}</td><td>{{r.clicks}}</td><td>{{r.orders}}</td><td>{{r.conv}}</td><td>{{r.rate}}</td><td>{{r.returned}}</td><td>{{r.sales}}</td><td>{{r.comm}}</td><td><b>{{r.roi}}</b></td>
+</tr></sc-for>
+</tbody>
+</table>
+</div>
+<sc-if value="{{hasPick}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-wrap: wrap; gap: 24px; padding: 20px 24px; background: #fffaf7; border-top: 1px solid #e3e8ee">
+<div style="flex: 2 1 420px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><b style="font-size: 17px">{{pick.name}}: posts and orders</b><button type="button" class="btn" style="min-height: 36px; cursor: pointer" onClick="{{closePick}}">Close</button></div>
+<div style="display: flex; gap: 3px; align-items: flex-end; height: 90px; border-bottom: 1px solid #e3e8ee"><sc-for list="{{pick.days}}" as="d" hint-placeholder-count="30"><div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px"><span style="font-size: 11px; color: #b53100; font-weight: 700">{{d.post}}</span><div style="width: 100%; height: {{d.h}}; background: #ff4500; border-radius: 3px 3px 0 0"></div></div></sc-for></div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5b6673"><span>30 days ago</span><span>▲ = a post they added</span><span>Today</span></div>
+<p style="margin: 0; font-size: 15px">{{pick.story}}</p>
+</div>
+<div style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+<div><span class="k">Their buyers live in</span><br><b>{{pick.districts}}</b></div>
+<div><span class="k">How her orders came</span><br><b>{{pick.how}}</b></div>
+<div><span class="k">Rating you gave her</span><br><b>{{pick.rating}}</b></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px"><a class="btn" href="#" style="min-height: 40px">Message</a><a class="btn" href="#" style="min-height: 40px">Invite to another deal</a><a class="btn" href="#" style="min-height: 40px">See their orders</a></div>
+</div>
+</div>
+</sc-if>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" style="flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2>Who to give more to</h2>
+<p style="margin: 0; font-size: 14px; color: #3a4554">Across: how many orders. Up: how many of them were delivered. A bigger circle means more commission.</p>
+<svg viewBox="0 0 560 300" style="width: 100%; height: auto" role="img" aria-label="Creators by orders and delivery">
+<rect x="40" y="10" width="250" height="120" fill="#f0faf4"/><rect x="290" y="10" width="260" height="120" fill="#e7f4ec"/><rect x="40" y="130" width="250" height="130" fill="#f8fafc"/><rect x="290" y="130" width="260" height="130" fill="#fdf0ee"/>
+<line x1="290" y1="10" x2="290" y2="260" stroke="#cbd5e1" stroke-dasharray="4 4"/><line x1="40" y1="130" x2="550" y2="130" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+<text x="48" y="28" font-size="12" font-weight="700" fill="#0f7a45">PROMISING · give them more</text><text x="298" y="28" font-size="12" font-weight="700" fill="#0f7a45">STARS · keep them happy</text><text x="48" y="252" font-size="12" font-weight="700" fill="#5b6673">QUIET · nudge or let go</text><text x="298" y="252" font-size="12" font-weight="700" fill="#c81e1e">CHECK RETURNS · ask why</text>
+<text x="295" y="285" font-size="12" fill="#5b6673" text-anchor="middle">more orders →</text><text x="20" y="140" font-size="12" fill="#5b6673" transform="rotate(-90 20 140)" text-anchor="middle">more delivered →</text>
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="5"><g style="cursor: pointer" onClick="{{d.open}}"><circle cx="{{d.x}}" cy="{{d.y}}" r="{{d.r}}" fill="{{d.fill}}" stroke="{{d.stroke}}" stroke-width="2"/><text x="{{d.tx}}" y="{{d.ty}}" font-size="12" font-weight="600" fill="#0b1220">{{d.name}}</text></g></sc-for>
+</svg>
+<p style="margin: 0; font-size: 13px; color: #5b6673">Creators with fewer than 5 orders show as an empty circle: too early to judge.</p>
+</section>
+
+<section class="card" style="flex: 2 1 320px; display: flex; flex-direction: column; gap: 16px">
+<h2>Where sales come from</h2>
+<div role="tablist" aria-label="Split by" style="display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #f5f7fa; align-self: flex-start"><sc-for list="{{splits}}" as="s" hint-placeholder-count="3"><button type="button" role="tab" class="seg" aria-selected="{{s.on}}" style="cursor: pointer; {{s.style}}" onClick="{{s.pick}}">{{s.label}}</button></sc-for></div>
+<sc-for list="{{split}}" as="x" hint-placeholder-count="5"><div style="display: flex; flex-direction: column; gap: 5px"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span>{{x.label}}</span><span style="font-variant-numeric: tabular-nums"><b>{{x.value}}</b> <span style="color: #5b6673">{{x.side}}</span></span></div><div style="height: 10px; border-radius: 999px; background: #f5f7fa"><div style="height: 10px; border-radius: 999px; width: {{x.w}}; background: #ff4500"></div></div></div></sc-for>
+<p style="margin: 0; font-size: 13px; color: #5b6673">{{splitNote}}</p>
+</section>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+<section class="card" style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<h2>When your buyers order</h2>
+<div style="display: grid; grid-template-columns: 88px repeat(7, 1fr); gap: 4px; font-size: 12px">
+<span></span><sc-for list="{{dayNames}}" as="d" hint-placeholder-count="7"><span style="text-align: center; color: #5b6673; font-weight: 600">{{d}}</span></sc-for>
+<sc-for list="{{heat}}" as="h" hint-placeholder-count="5"><span style="color: #5b6673; align-self: center">{{h.slot}}</span><sc-for list="{{h.cells}}" as="c" hint-placeholder-count="7"><span title="{{c.title}}" style="height: 30px; border-radius: 6px; background: {{c.bg}}; color: {{c.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 600">{{c.n}}</span></sc-for></sc-for>
+</div>
+<p style="margin: 0; font-size: 14px">{{heatLine}}</p>
+</section>
+
+<section class="card" style="flex: 3 1 520px; min-width: 0; padding: 0; overflow: hidden">
+<div style="padding: 20px 24px 14px"><h2>Your listings</h2></div>
+<div style="overflow-x: auto"><table class="t">
+<thead><tr><th>Listing</th><th>Creators</th><th>Orders</th><th>Delivered</th><th>Sales</th><th>Commission</th><th>৳ back per ৳1</th></tr></thead>
+<tbody><sc-for list="{{listingRows}}" as="l" hint-placeholder-count="3"><tr><td><a href="#" style="font-weight: 600">{{l.title}}</a><br><span style="font-size: 12px; color: #5b6673">{{l.terms}}</span></td><td>{{l.creators}}</td><td>{{l.orders}}</td><td>{{l.rate}}</td><td>{{l.sales}}</td><td>{{l.comm}}</td><td><b>{{l.roi}}</b></td></tr></sc-for></tbody>
+</table></div>
+</section>
+</div>
+
+<section class="card" style="display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start">
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px"><h2>What creators say about you</h2><div style="font-size: 40px; font-weight: 700">★ 4.8</div><span class="k">from 12 reviews · creators see this on your shop</span></div>
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 12px; font-size: 14px">
+<div><span class="k">Statements paid on time</span><br><b style="font-size: 20px">100%</b> <span style="color: #5b6673">(9 of 9)</span></div>
+<div><span class="k">You answer creators in about</span><br><b style="font-size: 20px">2 hours</b></div>
+<div><span class="k">Order disputes</span><br><b style="font-size: 20px">1</b> <span style="color: #5b6673">solved</span></div>
+</div>
+<div style="flex: 2 1 340px; display: flex; flex-direction: column; gap: 10px">
+<div style="padding: 14px 16px; border-radius: 12px; background: #f5f7fa; font-size: 15px; line-height: 22px">"Paid every Thursday without me asking. Good fabric, my viewers liked it."<br><span style="font-size: 13px; color: #5b6673">Mim Drapes · ★5</span></div>
+<div style="padding: 14px 16px; border-radius: 12px; background: #f5f7fa; font-size: 15px; line-height: 22px">"Samples came late, but the shop sorted it out quickly."<br><span style="font-size: 13px; color: #5b6673">Rupkotha · ★4</span></div>
+</div>
+</section>
+
+</div>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":2840}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { period: 30, listing: 'all', metric: 'orders', sort: 'sales', pick: 'mim', split: 'platform', exported: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const empty = this.props.empty ?? false;
+    const lakh = (n) => { const x = String(Math.round(n)); if (x.length <= 3) return x; const last = x.slice(-3); return x.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last; };
+    const tk = (n) => '৳' + lakh(n);
+    const pct = (a, b) => (b ? Math.round((a * 100) / b) + '%' : '—');
+    const onSeg = 'background: #0b1220; color: #ffffff; font-weight: 600';
+    const offSeg = 'color: #3a4554';
+    const scaleBy = { 7: 0.26, 30: 1, 90: 2.7 }[s.period];
+    const share = { all: 1, kurti: 0.6, saree: 0.28, frock: 0.12 }[s.listing];
+    const f = scaleBy * share;
+    const base = [
+      { id: 'mim', name: 'Mim Drapes', platform: 'Facebook', code: 'MIM12', posts: 6, clicks: 1640, orders: 26, del: 23, ret: 2, sales: 49800, comm: 5980, initial: 'M', bg: '#ffd9cc', ink: '#b53100', districts: 'Dhaka, Gazipur, Narayanganj', how: 'Code 70% · link 30%', rating: '★5', postDays: [3, 9, 12, 18, 24, 27] },
+      { id: 'rup', name: 'Rupkotha', platform: 'TikTok', code: 'RUPKOTHA', posts: 9, clicks: 2110, orders: 22, del: 16, ret: 4, sales: 33900, comm: 4070, initial: 'R', bg: '#dbe6ff', ink: '#1d4fb8', districts: 'Chattogram, Sylhet, Dhaka', how: 'Link 60% · code 40%', rating: '★4', postDays: [1, 4, 8, 11, 15, 19, 22, 25, 28] },
+      { id: 'saj', name: 'Saj Ghor', platform: 'Instagram', code: 'SAJGHOR', posts: 3, clicks: 420, orders: 9, del: 9, ret: 0, sales: 21100, comm: 2530, initial: 'S', bg: '#d3eedf', ink: '#0f7a45', districts: 'Dhaka, Cumilla', how: 'Code 90% · link 10%', rating: '★5', postDays: [6, 16, 26] },
+      { id: 'nila', name: 'Nila', platform: 'Facebook', code: 'NILA10', posts: 2, clicks: 380, orders: 8, del: 5, ret: 1, sales: 11200, comm: 1340, initial: 'N', bg: '#fde7c2', ink: '#8a5200', districts: 'Dhaka, Rajshahi', how: 'Code 60% · Messenger 40%', rating: 'Not rated yet', postDays: [5, 20] },
+      { id: 'megh', name: 'Megh Mala', platform: 'TikTok', code: 'MEGH', posts: 1, clicks: 270, orders: 4, del: 3, ret: 0, sales: 6400, comm: 770, initial: 'G', bg: '#e5ddff', ink: '#4a2fc4', districts: 'Dhaka', how: 'Link 100%', rating: 'Not rated yet', postDays: [23] }
+    ];
+    const cr = base.map((c) => {
+      const r = (n) => Math.round(n * f);
+      const orders = Math.max(r(c.orders), 0), del = Math.min(r(c.del), orders), ret = Math.min(r(c.ret), orders - del);
+      return { ...c, posts: Math.max(Math.round(c.posts * scaleBy), c.posts ? 1 : 0), clicks: r(c.clicks), orders, del, ret, sales: r(c.sales), comm: r(c.comm) };
+    });
+    const sum = (k) => cr.reduce((a, c) => a + c[k], 0);
+    const T = { clicks: sum('clicks'), orders: sum('orders'), del: sum('del'), ret: sum('ret'), sales: sum('sales'), comm: sum('comm') };
+    const finished = T.del + T.ret;
+    const way = T.orders - finished;
+    const periodWord = { 7: 'last 7 days', 30: 'last 30 days', 90: 'last 90 days' }[s.period];
+
+    const periods = [[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([p, label]) => ({ label, on: s.period === p, style: s.period === p ? onSeg : offSeg, pick: () => this.setState({ period: p }) }));
+    const listingOptions = [['all', 'All listings'], ['kurti', 'Eid kurti'], ['saree', 'Cotton saree'], ['frock', 'Kids frock']].map(([id, label]) => ({ id, label }));
+    const pickListing = (e) => this.setState({ listing: (e && e.target && e.target.value) || 'all' });
+
+    const sorted = [...cr].sort((a, b) => b.del - a.del);
+    const top = sorted[0];
+    const median = [...cr].map((c) => c.orders).sort((a, b) => a - b)[2];
+    const few = T.orders < 10;
+    const insights = few ? [{ n: 'i', bg: '#e3e8ee', text: `Only ${T.orders} orders in this period: too few for a clear answer yet.`, action: 'See 30 days' }] : [
+      { n: '1', bg: '#ffb59a', text: `${top.name} brought ${pct(top.sales, T.sales)} of your creator sales, and each ৳1 of commission paid to them brought back ৳${(top.sales / Math.max(top.comm, 1)).toFixed(1)}.`, action: 'Invite creators like them' },
+      { n: '2', bg: '#9fe0bd', text: 'Orders that came with a creator code were delivered 91% of the time; orders from a link alone, 78%. Codes bring buyers who really want it.', action: 'Ask for the code in your brief' },
+      { n: '3', bg: '#b9cdfb', text: 'Friday night (8 pm to midnight) brings the most orders, and posts made on Thursday sell best.', action: 'Tell creators when to post' }
+    ];
+
+    const spark = (arr) => { const mx = Math.max(...arr), mn = Math.min(...arr); return arr.map((v, i) => `${(i * 70) / (arr.length - 1) + 1},${22 - ((v - mn) / Math.max(mx - mn, 1)) * 20}`).join(' '); };
+    const ch = { 7: [12, 9, -4, 6, 3, -8], 30: [18, 14, 3, 11, 9, -6], 90: [31, 26, 5, 22, 7, -10] }[s.period];
+    const chg = (v, unit, goodUp = true) => ({ change: (v > 0 ? '▲ ' : '▼ ') + Math.abs(v) + unit + ' vs before', changeInk: (v > 0) === goodUp ? '#0f7a45' : '#c81e1e' });
+    const kpis = [
+      { label: 'Sales from creators', value: tk(T.sales), ...chg(ch[0], '%'), spark: spark([5, 7, 6, 9, 8, 11, 12]), note: 'Delivered orders only' },
+      { label: 'Delivered orders', value: lakh(T.del), ...chg(ch[1], '%'), spark: spark([4, 5, 5, 7, 6, 8, 9]), note: `${way} more on the way` },
+      { label: 'Delivery rate', value: pct(T.del, finished), ...chg(ch[2], ' pts'), spark: spark([82, 84, 83, 86, 85, 88, 89]), note: 'Your other orders: 79%' },
+      { label: 'Commission', value: tk(T.comm), ...chg(ch[3], '%', false), spark: spark([5, 6, 6, 8, 7, 9, 10]), note: 'Paid and due' },
+      { label: 'Every ৳1 of commission brought', value: '৳' + (T.sales / Math.max(T.comm, 1)).toFixed(1), ...chg(ch[4], '%'), spark: spark([7, 7.5, 8, 7.8, 8.1, 8.3, 8.3]), note: 'In delivered sales' },
+      { label: 'Cost per delivered order', value: tk(T.comm / Math.max(T.del, 1)), ...chg(ch[5], '%', false), spark: spark([290, 280, 275, 270, 268, 262, 260]), note: 'Commission ÷ delivered' }
+    ];
+
+    const metrics = [['orders', 'Orders'], ['sales', 'Sales'], ['comm', 'Commission']].map(([id, label]) => ({ label, on: s.metric === id, style: s.metric === id ? onSeg : offSeg, pick: () => this.setState({ metric: id }) }));
+    const labels = { 7: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 30: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'This week'], 90: ['Sep', 'Oct', 'Nov', 'Dec'].flatMap((m, i) => (i < 3 ? [m + ' 1', m + ' 15'] : [m + ' 1', 'Now'])) }[s.period];
+    const w = { 7: [1, 0.8, 0.9, 1.1, 1, 1.4, 1.8], 30: [0.8, 1, 1.1, 1.3, 0.9], 90: [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3] }[s.period];
+    const wsum = w.reduce((a, b) => a + b, 0);
+    const rows0 = w.map((x, i) => { const o = Math.round((T.orders * x) / wsum); const last = i === w.length - 1; const wy = last ? Math.max(way, 0) : 0; const rt = Math.round((T.ret * x) / wsum); return { o, wy, rt, d: Math.max(o - wy - rt, 0) }; });
+    const val = (r) => (s.metric === 'orders' ? r.o : s.metric === 'sales' ? r.d * (T.sales / Math.max(T.del, 1)) : r.d * (T.comm / Math.max(T.del, 1)));
+    const mx = Math.max(...rows0.map(val), 1);
+    const bars = rows0.map((r, i) => {
+      const h = (val(r) / mx) * 85;
+      const isOrders = s.metric === 'orders';
+      const part = (n) => (isOrders && r.o ? Math.round((n / r.o) * 100) + '%' : '0%');
+      return { label: labels[i], top: isOrders ? String(r.o) : tk(val(r)), h: h.toFixed(1) + '%', way: part(r.wy), ret: part(r.rt), del: isOrders ? part(r.d) : '100%', main: isOrders ? '#0f7a45' : '#ff4500' };
+    });
+    const legend = s.metric === 'orders' ? [{ c: '#0f7a45', label: 'Delivered' }, { c: '#c81e1e', label: 'Returned' }, { c: '#cbd5e1', label: 'On the way' }] : [{ c: '#ff4500', label: s.metric === 'sales' ? 'Delivered sales' : 'Commission on delivered orders' }];
+    const chartTitle = { orders: 'Orders from creators', sales: 'Sales from creators', comm: 'Commission' }[s.metric];
+
+    const funnel = [
+      { label: 'People who clicked a creator link', value: lakh(T.clicks), w: '100%', c: '#ffb59a', note: 'One person counts once a day' },
+      { label: 'Orders', value: lakh(T.orders), w: Math.max((T.orders / T.clicks) * 100 * 25, 4).toFixed(0) + '%', c: '#ff4500', note: `${((T.orders * 100) / Math.max(T.clicks, 1)).toFixed(1)}% of clicks (codes count too, even without a click)` },
+      { label: 'Delivered', value: lakh(T.del), w: Math.max((T.del / T.clicks) * 100 * 25, 4).toFixed(0) + '%', c: '#0f7a45', note: `${pct(T.del, finished)} of finished orders` },
+      { label: 'Returned', value: lakh(T.ret), w: Math.max((T.ret / T.clicks) * 100 * 25, 2).toFixed(0) + '%', c: '#c81e1e', note: 'Commission is not paid on these' }
+    ];
+    const botLine = `Not counted: ${lakh(Math.round(312 * f))} clicks from bots and link previews.`;
+
+    const colDefs = [['posts', 'Posts'], ['clicks', 'Clicks'], ['orders', 'Orders'], ['conv', 'Click → order'], ['rate', 'Delivered'], ['ret', 'Returned'], ['sales', 'Sales'], ['comm', 'Commission'], ['roi', '৳ back per ৳1']];
+    const metricOf = (c, k) => ({ conv: c.orders / Math.max(c.clicks, 1), rate: c.del / Math.max(c.del + c.ret, 1), roi: c.sales / Math.max(c.comm, 1) }[k] ?? c[k]);
+    const cols = colDefs.map(([id, label]) => ({ label: s.sort === id ? label + ' ↓' : label, aria: s.sort === id ? 'descending' : 'none', style: s.sort === id ? 'color: #0b1220' : '', sort: () => this.setState({ sort: id }) }));
+    const quality = (c) => {
+      if (c.orders < 5) return ['Too early', '#f5f7fa', '#5b6673'];
+      const rate = c.del / Math.max(c.del + c.ret, 1);
+      if (rate < 0.75) return ['Check returns', '#fdf0ee', '#c81e1e'];
+      if (rate >= 0.85 && c.orders >= median) return ['Star', '#e7f4ec', '#0f7a45'];
+      if (rate >= 0.85) return ['Promising', '#e7f4ec', '#0f7a45'];
+      return ['Steady', '#f5f7fa', '#3a4554'];
+    };
+    const rows = [...cr].sort((a, b) => metricOf(b, s.sort) - metricOf(a, s.sort)).map((c) => {
+      const [q, qBg, qInk] = quality(c);
+      return { name: c.name, platform: c.platform, code: c.code, initial: c.initial, bg: c.bg, ink: c.ink, quality: q, qBg, qInk, posts: c.posts, clicks: lakh(c.clicks), orders: c.orders, conv: ((c.orders * 100) / Math.max(c.clicks, 1)).toFixed(1) + '%', rate: pct(c.del, c.del + c.ret), returned: c.ret, sales: tk(c.sales), comm: tk(c.comm), roi: '৳' + (c.sales / Math.max(c.comm, 1)).toFixed(1), rowStyle: s.pick === c.id ? 'background: #fff1ec' : '', open: () => this.setState({ pick: c.id }) };
+    });
+    const pc = cr.find((c) => c.id === s.pick);
+    const pick = pc ? {
+      name: pc.name, districts: pc.districts, how: pc.how, rating: pc.rating,
+      days: Array.from({ length: 30 }, (_, i) => { const after = pc.postDays.filter((d) => i >= d && i <= d + 2).length; const o = after ? 2 + ((i * 7 + pc.posts) % 3) : (i * 3 + pc.orders) % 4 === 0 ? 1 : 0; return { h: Math.min(o * 18, 100) + '%', post: pc.postDays.includes(i) ? '▲' : '' }; }),
+      story: pc.id === 'mim' ? 'The Facebook reel on 12 Dec brought 9 orders in 2 days. Most orders come the day after a post.' : `${pc.name}'s orders come within 2 days of a post. ${pc.posts} posts so far in this period.`
+    } : { name: '', districts: '', how: '', rating: '', days: [], story: '' };
+
+    const maxO = Math.max(...cr.map((c) => c.orders), 1);
+    const dots = cr.map((c, i) => {
+      const rate = c.del / Math.max(c.del + c.ret, 1);
+      const x = 50 + (c.orders / maxO) * 480;
+      const y = 250 - ((Math.max(rate, 0.6) - 0.6) / 0.4) * 230;
+      const r = 8 + (c.comm / Math.max(...cr.map((d) => d.comm), 1)) * 16;
+      const early = c.orders < 5;
+      return { x: x.toFixed(0), y: y.toFixed(0), r: r.toFixed(0), fill: early ? '#ffffff' : s.pick === c.id ? '#ff4500' : '#ffb59a', stroke: early ? '#5b6673' : '#b53100', tx: (x + r + 4).toFixed(0), ty: (y + 4 + (i === 4 ? 14 : 0)).toFixed(0), name: c.name, open: () => this.setState({ pick: c.id }) };
+    });
+
+    const splits = [['platform', 'Platform'], ['how', 'How'], ['district', 'District']].map(([id, label]) => ({ label, on: s.split === id, style: s.split === id ? onSeg : offSeg, pick: () => this.setState({ split: id }) }));
+    const plat = {};
+    cr.forEach((c) => { plat[c.platform] = (plat[c.platform] || 0) + c.sales; });
+    const splitRows = {
+      platform: Object.entries(plat).sort((a, b) => b[1] - a[1]).map(([label, v]) => [label, tk(v), pct(v, T.sales), v]),
+      how: [['Creator code', 0.59], ['Creator link', 0.3], ['Messenger', 0.06], ['Added by you', 0.05]].map(([label, x]) => [label, lakh(Math.round(T.orders * x)) + ' orders', Math.round(x * 100) + '%', x]),
+      district: [['Dhaka', 0.45, '90% delivered'], ['Chattogram', 0.17, '82% delivered'], ['Gazipur', 0.12, '88% delivered'], ['Sylhet', 0.09, '67% delivered'], ['Others', 0.17, '84% delivered']].map(([label, x, d]) => [label, lakh(Math.round(T.orders * x)) + ' orders', d, x])
+    }[s.split];
+    const smax = Math.max(...splitRows.map((r) => r[3]), 1);
+    const split = splitRows.map(([label, value, side, v]) => ({ label, value, side, w: ((v / smax) * 100).toFixed(0) + '%' }));
+    const splitNote = { platform: 'From the platform of each creator\'s posts and where clicks came from.', how: 'A code counts even when the buyer never clicked a link.', district: 'Sylhet returns more often. Ask for an advance there or use a different courier.' }[s.split];
+
+    const dayNames = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    const grid = [[1, 1, 0, 1, 1, 1, 2], [2, 1, 1, 2, 1, 2, 3], [3, 2, 2, 3, 3, 4, 5], [5, 4, 4, 5, 5, 7, 9], [1, 1, 1, 1, 2, 2, 3]];
+    const slots = ['6 am – noon', 'noon – 4 pm', '4 – 8 pm', '8 pm – 12 am', '12 – 6 am'];
+    const gmax = 9 * f;
+    const heat = grid.map((row, i) => ({ slot: slots[i], cells: row.map((n0, j) => { const n = Math.round(n0 * f); const a = n / Math.max(gmax, 1); return { n: n || '', title: `${dayNames[j]}, ${slots[i]}: ${n} orders`, bg: a === 0 ? '#f5f7fa' : `rgba(255, 69, 0, ${(0.12 + a * 0.88).toFixed(2)})`, ink: a > 0.55 ? '#ffffff' : '#0b1220' }; }) }));
+    const heatLine = 'Most orders come on Friday between 8 pm and midnight. Posts made on Thursday evening catch it.';
+
+    const ls = [['Eid kurti, cotton, 3 colours', '12% · buyers get 10% off', 4, 0.6, 0.86], ['Cotton saree, handloom', '10% · free samples', 3, 0.28, 0.9], ['Kids frock, summer', '৳80 per order', 2, 0.12, 0.8]];
+    const listingRows = ls.map(([title, terms, creators, x, rate]) => ({ title, terms, creators, orders: lakh(Math.round(T.orders * x / share * (s.listing === 'all' || title.toLowerCase().includes(s.listing) ? 1 : 0))), rate: Math.round(rate * 100) + '%', sales: tk(T.sales * x / share * (s.listing === 'all' || title.toLowerCase().includes(s.listing) ? 1 : 0)), comm: tk(T.comm * x / share * (s.listing === 'all' || title.toLowerCase().includes(s.listing) ? 1 : 0)), roi: '৳' + (8.3 + (x - 0.3) * 2).toFixed(1) }));
+
+    return {
+      isEmpty: empty, hasData: !empty,
+      periods, listingOptions, pickListing,
+      exportCsv: () => this.setState({ exported: true }), exportLabel: s.exported ? 'CSV ready ✓' : 'Download CSV',
+      periodLine: `${periodWord} · ${s.listing === 'all' ? 'all listings' : listingOptions.find((o) => o.id === s.listing).label}`,
+      insights, kpis, metrics, bars, legend, chartTitle, funnel, botLine,
+      cols, rows, hasPick: !!pc, pick, closePick: () => this.setState({ pick: '' }),
+      dots, splits, split, splitNote, dayNames, heat, heatLine, listingRows
+    };
+  }
+}
+</script>
+</body>
+</html>
