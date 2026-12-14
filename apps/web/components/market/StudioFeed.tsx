@@ -19,6 +19,9 @@ import {
   type HideReason,
   type Preferences,
 } from '@/lib/discovery';
+import type { StringKey } from '@/lib/i18n';
+import { EARN_STEPS, NO_DEAL_FILTERS, cardDiscountPct, cardEarnPaisa, filterDeals, type DealFilters } from '@/lib/listings';
+import type { Terms } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -133,9 +136,16 @@ function RankedFeed({
   const [more, setMore] = useState<DiscoveryPage[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [error, setError] = useState<unknown>(null);
+  const [filters, setFilters] = useState<DealFilters>(NO_DEAL_FILTERS);
+  const { locale } = useSession();
 
   const pages = first.data ? [first.data, ...more] : [];
-  const items = pages.flatMap((page) => page.items.map((item) => ({ item, page }))).filter(({ item }) => !hidden.has(item.id));
+  const all = pages.flatMap((page) => page.items.map((item) => ({ item, page }))).filter(({ item }) => !hidden.has(item.id));
+  // L10: niche, earning and discount filters over the deals loaded so far.
+  const kept = new Set(filterDeals(all.map(({ item }) => item as DiscoveryItem & { commission?: Terms }), filters));
+  const items = all.filter(({ item }) => kept.has(item));
+  const niches = [...new Set(all.map(({ item }) => item.category))].sort();
+  const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly;
   const next = pages.at(-1)?.next_cursor ?? null;
 
   async function loadMore() {
@@ -153,11 +163,41 @@ function RankedFeed({
     <>
       {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
-      {first.data && items.length === 0 ? (
+      {all.length ? (
+        <div className="dealfilters" role="group" aria-label={t('ld.filterNiche')}>
+          <label>
+            <span>{t('ld.filterNiche')}</span>
+            <select className="select" value={filters.niche} onChange={(e) => setFilters({ ...filters, niche: e.target.value })}>
+              <option value="">{t('ld.filterAll')}</option>
+              {niches.map((niche) => (
+                <option key={niche} value={niche}>
+                  {niche.replace(/-/g, ' ')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{t('ld.filterEarn')}</span>
+            <select className="select" value={filters.minEarnPaisa} onChange={(e) => setFilters({ ...filters, minEarnPaisa: Number(e.target.value) })}>
+              {EARN_STEPS.map((step) => (
+                <option key={step} value={step}>
+                  {step ? formatPaisa(step, { locale }) : t('ld.filterAll')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="dealfilters__check">
+            <input type="checkbox" checked={filters.discountOnly} onChange={(e) => setFilters({ ...filters, discountOnly: e.target.checked })} />
+            <span>{t('ld.filterDiscount')}</span>
+          </label>
+        </div>
+      ) : null}
+      {first.data && all.length === 0 ? (
         <Card>
           <EmptyState title={t(`disc.empty.${view}`)} />
         </Card>
       ) : null}
+      {filtering && all.length > 0 && items.length === 0 ? <p className="card__hint">{t('ld.filterNone')}</p> : null}
       <div className="grid2">
         {items.map(({ item, page }) => {
           const where: FeedPosition = { surface: page.surface, request_id: page.request_id, position: item.position };
@@ -239,9 +279,27 @@ export function DealCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={item.image_urls[0]} alt="" loading="lazy" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 8 }} />
         ) : null}
-        <p>
-          <strong>{t('deal.perDelivered', { amount: formatPaisa(item.per_delivered_paisa, { locale }) })}</strong>
+        <p className="dealcard__earn">
+          {/* L10: what the creator earns (an estimate, "~"), the buyer discount, shop trust and how many are on it. */}
+          <strong>{t('ld.cardEarn', { amount: formatPaisa(cardEarnPaisa(item as DiscoveryItem & { commission?: Terms }), { locale }) })}</strong>{' '}
+          <span className="card__hint">{t('ld.perDelivered')}</span>
         </p>
+        <div className="dealcard__facts">
+          {cardDiscountPct(item as DiscoveryItem & { commission?: Terms }) > 0 ? (
+            <Chip label={t('ld.cardDiscount', { pct: cardDiscountPct(item as DiscoveryItem & { commission?: Terms }) })} tone="warn" />
+          ) : null}
+          <Chip label={t('ld.verifiedShop')} tone="good" />
+          {item.badges.map((badge) => (
+            <Chip key={badge} label={t(`trust.badge.${badge}` as StringKey)} tone="good" />
+          ))}
+          {(item as DiscoveryItem & { creators_earning_band?: string | null }).creators_earning_band ? (
+            <Chip
+              label={t('ld.cardCreators', {
+                band: String((item as DiscoveryItem & { creators_earning_band?: string | null }).creators_earning_band),
+              })}
+            />
+          ) : null}
+        </div>
         {item.reason_chips.length ? (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
             {item.reason_chips.map((chip) => (
