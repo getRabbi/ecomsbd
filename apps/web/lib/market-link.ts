@@ -135,7 +135,12 @@ export function goTarget(result: PublicResult<GoResult>): string {
   if (kind === 'FALLBACK' && promo && url.startsWith('/')) {
     return `${url}?code=${encodeURIComponent(promo)}`;
   }
-  if (url.startsWith('/') || url.startsWith('https://wa.me/') || url.startsWith('https://m.me/')) {
+  const local = url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\');
+  if (local || url.startsWith('https://wa.me/') || url.startsWith('https://m.me/')) {
+    return url;
+  }
+  // Listings B6: a WEBSITE deal sends buyers to the shop's own https page (checked on save).
+  if (kind === 'REDIRECT' && /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d{2,5})?(?:[/?#]\S*)?$/i.test(url)) {
     return url;
   }
   return '/deals';

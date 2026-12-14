@@ -19,19 +19,20 @@ from datetime import datetime
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel, Field
+from pydantic import ValidationError as PydanticValidationError
 
 from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.common.outbox import OutboxTopic, enqueue
-from app.core.errors import ErrorCode, ForbiddenError, NotFoundError
+from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
 from app.creators.models import CreatorChannel, profile_snapshot
 from app.creators.service import CREATOR_TERMS_VERSION, CreatorService
 from app.market.advisor import commission_advice
 from app.market.ai import MarketAi
 from app.market.images import image_urls
-from app.market.listings import MAX_IMAGE_BYTES, SELLER_TERMS_VERSION, ListingService
+from app.market.listings import MAX_IMAGE_BYTES, MAX_IMAGES, SELLER_TERMS_VERSION, ListingService
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.taxonomy import get_taxonomy
 from app.market.terms import TermsV1
@@ -176,6 +177,8 @@ async def _listing_view(
         "max_creators": listing.max_creators,
         "auto_approve": listing.auto_approve or {},
         "destination": listing.destination,
+        "destination_url": listing.destination_url,
+        "brief": listing.brief,
         "moderation_state": listing.moderation_state,
         "moderation_reason": listing.moderation_reason,
         "published_at": listing.published_at,
@@ -318,6 +321,63 @@ async def create_listing(
     return await _listing_view(row, listings, settings, detail=True)
 
 
+class WithProductPayload(BaseModel):
+    """Listings B1: the new product's fields (the photos come as ``images``)."""
+
+    name: str = Field(min_length=3, max_length=120)
+    name_bn: str | None = Field(default=None, max_length=120)
+    price_paisa: int = Field(gt=0, le=100_000_000)
+    category: str = Field(max_length=60)
+    description_en: str | None = Field(default=None, max_length=4000)
+    description_bn: str | None = Field(default=None, max_length=4000)
+    stock_tracking_enabled: bool = False
+
+
+@seller_router.post(
+    "/listings/with-product",
+    status_code=201,
+    summary="Make a new product (and photos) and its listing in one step",
+)
+async def create_with_product(
+    principal: Manager,
+    listings: Listings,
+    settings: SettingsDep,
+    data: Annotated[str, Form(max_length=20_000)],
+    images: Annotated[list[UploadFile] | None, File()] = None,
+) -> dict[str, Any]:
+    try:
+        payload = WithProductPayload.model_validate_json(data)
+    except PydanticValidationError as exc:
+        errors = exc.errors()
+        field = str(errors[0]["loc"][0]) if errors and errors[0]["loc"] else "data"
+        raise ValidationError(
+            "Check the product details",
+            details={"field": field, "reason": "invalid"},
+            message_bn="পণ্যের তথ্য দেখে নিন",
+        ) from exc
+    files = list(images or [])
+    if len(files) > MAX_IMAGES:
+        raise ValidationError(
+            "Up to 6 photos",
+            details={"field": "images", "reason": "count"},
+            message_bn="সর্বোচ্চ ৬টি ছবি",
+        )
+    contents = [await f.read(MAX_IMAGE_BYTES + 1) for f in files]
+    row = await listings.create_with_product(
+        principal.require_tenant(),
+        user_id=principal.user_id,
+        name=payload.name,
+        name_bn=payload.name_bn,
+        price_paisa=payload.price_paisa,
+        category=payload.category,
+        description_en=payload.description_en,
+        description_bn=payload.description_bn,
+        stock_tracking_enabled=payload.stock_tracking_enabled,
+        images=contents,
+    )
+    return await _listing_view(row, listings, settings, detail=True)
+
+
 class ListingPatch(BaseModel):
     title_en: str | None = Field(default=None, max_length=200)
     title_bn: str | None = Field(default=None, max_length=200)
@@ -327,6 +387,9 @@ class ListingPatch(BaseModel):
     tags: list[str] | None = Field(default=None, max_length=20)
     deal_mode: str | None = None
     destination: str | None = None
+    #: Listings B2: the https page buyers order on (WEBSITE); the brief.
+    destination_url: str | None = Field(default=None, max_length=300)
+    brief: dict[str, Any] | None = None
     max_creators: int | None = None
     auto_approve: dict[str, Any] | None = None
     images: list[str] | None = Field(default=None, max_length=6)

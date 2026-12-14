@@ -27,6 +27,7 @@ from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, V
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
 from app.market.ai import MarketAi
+from app.market.listing_extras import clean_brief, clean_destination_url, clean_requirements
 from app.market.models import (
     DealMode,
     Destination,
@@ -187,7 +188,16 @@ class ListingService:
                 )
             row.public_page_enabled = enabled
         if changes.get("default_destination") is not None:
-            row.default_destination = self._destination(str(changes["default_destination"]))
+            destination = self._destination(str(changes["default_destination"]))
+            if destination == Destination.WEBSITE:
+                # The website link belongs to one listing, not to the shop's default.
+                raise _invalid(
+                    "default_destination",
+                    "per_listing",
+                    "Choose the website link on each deal",
+                    "ওয়েবসাইটের লিংক প্রতিটি ডিলে আলাদা করে দিন",
+                )
+            row.default_destination = destination
         if "default_max_creators" in changes:
             row.default_max_creators = self._max_creators(changes["default_max_creators"])
         if changes.get("default_terms") is not None:
@@ -233,6 +243,17 @@ class ListingService:
         )
         await self._resync_active(tenant_id)
         return row
+
+    @staticmethod
+    def _require_destination_url(listing: MarketListing) -> None:
+        """B2: a WEBSITE deal needs the https page buyers order on."""
+        if listing.destination == Destination.WEBSITE and not listing.destination_url:
+            raise _invalid(
+                "destination_url",
+                "required",
+                "Add the link to your website or Facebook post",
+                "আপনার ওয়েবসাইট বা ফেসবুক পোস্টের লিংক দিন",
+            )
 
     @staticmethod
     def _destination(value: str) -> str:
@@ -383,6 +404,88 @@ class ListingService:
             await self._write_terms(listing, terms, user_id=user_id)
         return listing
 
+    async def create_with_product(
+        self,
+        tenant_id: uuid.UUID,
+        *,
+        user_id: uuid.UUID,
+        name: str,
+        price_paisa: int,
+        category: str,
+        description_en: str | None = None,
+        description_bn: str | None = None,
+        name_bn: str | None = None,
+        stock_tracking_enabled: bool = False,
+        images: list[bytes] | None = None,
+    ) -> MarketListing:
+        """Listings B1: a new shop product, its photos and the listing, in one transaction.
+
+        The product is a normal one (stock tracking off unless asked), so the
+        Workstation sees it later. Nothing is stored when any part is refused:
+        the request's session rolls back on the error.
+        """
+        from app.products.service import ProductService
+
+        title = " ".join((name or "").split())
+        if not 3 <= len(title) <= 120:
+            raise _invalid("name", "length", "Write the product name", "পণ্যের নাম লিখুন")
+        if price_paisa <= 0:
+            raise _invalid("price_paisa", "price", "Set the selling price", "বিক্রয়মূল্য দিন")
+        if not get_taxonomy().is_listable(category):
+            raise _invalid("category", "unknown", "Pick a category", "একটি ক্যাটাগরি বেছে নিন")
+        photos = list(images or [])
+        if len(photos) > MAX_IMAGES:
+            raise _invalid("images", "count", "Up to 6 photos", "সর্বোচ্চ ৬টি ছবি")
+        kinds = []
+        for content in photos:
+            if len(content) > MAX_IMAGE_BYTES:
+                raise _invalid(
+                    "image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি"
+                )
+            kind = image_type(content)
+            if kind is None:
+                raise _invalid(
+                    "image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন"
+                )
+            kinds.append(kind)
+        if photos and not self._settings.r2_configured:
+            raise AppError(
+                "Images cannot be stored right now",
+                code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED,
+            )
+        product = await ProductService(self._db).create(
+            name=title,
+            description=(description_en or "").strip() or None,
+            default_selling_price_paisa=price_paisa,
+            stock_tracking_enabled=stock_tracking_enabled,
+        )
+        listing = await self.create_from_product(
+            tenant_id, user_id=user_id, product_id=product.id, category=category
+        )
+        if name_bn is not None or description_bn is not None:
+            await self.update(
+                tenant_id,
+                listing.id,
+                {
+                    k: v
+                    for k, v in (("title_bn", name_bn), ("description_bn", description_bn))
+                    if v is not None
+                },
+            )
+        if photos:
+            from app.common.object_storage import ObjectStorage
+
+            storage = ObjectStorage(self._settings)
+            keys = []
+            for content, (content_type, extension) in zip(photos, kinds, strict=True):
+                key = f"market/{tenant_id}/{listing.id}/{uuid.uuid4().hex}.{extension}"
+                await storage.put(key, content, content_type)
+                keys.append(key)
+            listing.images = keys
+            product.image_storage_key = keys[0]
+            await self._db.flush()
+        return listing
+
     async def update(
         self, tenant_id: uuid.UUID, listing_id: uuid.UUID, changes: dict[str, Any]
     ) -> MarketListing:
@@ -426,10 +529,15 @@ class ListingService:
         if "max_creators" in changes:
             listing.max_creators = self._max_creators(changes["max_creators"])
         if changes.get("auto_approve") is not None:
-            rule = changes["auto_approve"]
-            if not isinstance(rule, dict) or set(rule) - {"min_level", "districts"}:
-                raise _invalid("auto_approve", "shape", "Unknown rule", "অজানা নিয়ম")
-            listing.auto_approve = dict(rule)
+            # Listings B3: creator requirements (or the older auto-approve rule).
+            listing.auto_approve = clean_requirements(changes["auto_approve"])
+        if "destination_url" in changes:
+            listing.destination_url = clean_destination_url(changes["destination_url"])
+        if "brief" in changes:
+            brief = clean_brief(changes["brief"])
+            content_changed |= brief != listing.brief
+            listing.brief = brief
+        self._require_destination_url(listing)
         if changes.get("images") is not None:
             keep = [str(k) for k in changes["images"]]
             if not set(keep) <= set(listing.images or []):
@@ -505,6 +613,7 @@ class ListingService:
             )
         if not get_taxonomy().get(listing.category):
             raise _invalid("category", "required", "Pick a category", "একটি ক্যাটাগরি বেছে নিন")
+        self._require_destination_url(listing)
         terms = await self.terms(listing)
         if terms is None or check_bounds(
             terms, price_paisa=listing.display_price_paisa, settings=self._settings

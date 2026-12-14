@@ -224,7 +224,8 @@ Predict = Callable[[Viewer, Item], tuple[float, float, float]]
 
 def auto_approve_ok(item: Item, viewer: Viewer) -> bool:
     rule = item.auto_approve or {}
-    if not rule:
+    # Listings B3: a requirements rule (niches/platforms/min_followers) never auto-approves.
+    if not rule or set(rule) & {"niches", "platforms", "min_followers"}:
         return False
     min_level = max(AUTO_APPROVE_MIN_LEVEL, int(rule.get("min_level") or 1))
     if viewer.level < min_level:
