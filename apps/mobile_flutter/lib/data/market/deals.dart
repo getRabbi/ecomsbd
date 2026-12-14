@@ -415,6 +415,10 @@ class Standing {
     this.contract,
     this.applicationState,
     this.inviteId,
+    this.terms,
+    this.qualify = const <QualifyCheck>[],
+    this.holdDays = 10,
+    this.briefPoints = const <String>[],
   });
 
   factory Standing.fromJson(Map<String, dynamic> json) {
@@ -427,8 +431,30 @@ class Standing {
       applicationState:
           (json['application'] as Map<String, dynamic>?)?['state'] as String?,
       inviteId: (json['invite'] as Map<String, dynamic>?)?['id'] as String?,
+      terms: json['terms'] as Map<String, dynamic>?,
+      qualify: <QualifyCheck>[
+        for (final row in (json['qualify'] as List<dynamic>? ?? const []))
+          QualifyCheck.fromJson(row as Map<String, dynamic>),
+      ],
+      holdDays: (json['hold_days'] as num?)?.toInt() ?? 10,
+      briefPoints: <String>[
+        for (final point
+            in ((json['brief'] as Map<String, dynamic>?)?['points']
+                    as List<dynamic>? ??
+                const <dynamic>[]))
+          '$point',
+      ],
     );
   }
+
+  /// Listings (L9): the deal's terms, its requirement checks (B3), the hold
+  /// before a commission is paid, and the brief's key points.
+  final Map<String, dynamic>? terms;
+  final List<QualifyCheck> qualify;
+  final int holdDays;
+  final List<String> briefPoints;
+
+  bool get qualifies => qualify.every((check) => check.ok);
 
   final String dealMode;
   final bool ready;
@@ -440,6 +466,36 @@ class Standing {
   /// A contract that still counts (ACTIVE or PAUSED).
   Contract? get live =>
       contract != null && contract!.status != 'ENDED' ? contract : null;
+}
+
+/// One "You qualify" row: a listing requirement against this creator (B3).
+@immutable
+class QualifyCheck {
+  const QualifyCheck({
+    required this.key,
+    required this.ok,
+    required this.need,
+    required this.have,
+  });
+
+  factory QualifyCheck.fromJson(Map<String, dynamic> json) {
+    String text(Object? value) => value is List
+        ? value
+              .map((item) => '$item'.replaceAll('-', ' ').toLowerCase())
+              .join(', ')
+        : '${value ?? ''}';
+    return QualifyCheck(
+      key: json['key'] as String? ?? '',
+      ok: json['ok'] as bool? ?? false,
+      need: text(json['need']),
+      have: text(json['have']),
+    );
+  }
+
+  final String key;
+  final bool ok;
+  final String need;
+  final String have;
 }
 
 class DealsRepository {

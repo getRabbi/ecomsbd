@@ -7,7 +7,7 @@ import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/become_creator_screen.dart';
 import 'package:ecomsbd/features/creator_studio/creator_onboarding.dart';
 import 'package:ecomsbd/features/market_seller/creators_tab.dart';
-import 'package:ecomsbd/features/market_seller/new_deal_screen.dart';
+import 'package:ecomsbd/features/market_seller/post_listing_screen.dart';
 import 'package:ecomsbd/features/menu/more_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
@@ -357,11 +357,11 @@ void main() {
 
     for (final locale in AppLocale.values) {
       testWidgets(
-        'the deal wizard opens on its product step (${locale.name})',
+        'Post a listing: seven steps, one per screen, at 360 (${locale.name})',
         (tester) async {
           await _pump(
             tester,
-            const NewDealScreen(),
+            const PostListingScreen(),
             locale: locale,
             routes: (auth) {
               auth.adapter.onJson('GET', '/products', <String, dynamic>{
@@ -386,10 +386,24 @@ void main() {
                   ],
                 },
               );
+              auth.adapter.onJson('GET', '/market/settings', <String, dynamic>{
+                'joined': true,
+                'terms_version': '2026-01',
+              });
             },
           );
           expect(tester.takeException(), isNull);
-          expect(find.byType(DropdownButton<String>), findsNWidgets(2));
+          // Step 1: Sell through creators is picked; every next step fits.
+          for (var step = 1; step < 7; step++) {
+            await tester.tap(find.byKey(const ValueKey<String>('ls-next')));
+            await settle(tester);
+            expect(tester.takeException(), isNull, reason: 'step $step');
+          }
+          // Publishing without a product sends the seller back to step 2.
+          await tester.tap(find.byKey(const ValueKey<String>('ls-next')));
+          await settle(tester);
+          expect(tester.takeException(), isNull);
+          expect(find.text('Cotton Panjabi'), findsOneWidget);
         },
       );
 
