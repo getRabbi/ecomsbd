@@ -951,19 +951,32 @@ def _market_digest(p: Params, locale: str) -> tuple[str, str]:
     """Creator: how many new matches and the first deal. Seller: the to-do counts."""
     if str(p.get("side") or "") == "SELLER":
         apps, samples, due = (int(p.get(k) or 0) for k in ("applications", "samples", "statements"))
+        new = int(p.get("new_matches") or 0)
         if locale == "bn":
             parts = [
                 f"{apps}টি আবেদন" if apps else "",
                 f"{samples}টি স্যাম্পল অনুরোধ" if samples else "",
                 f"{due}টি স্টেটমেন্ট" if due else "",
             ]
-            return "আজকের ক্রিয়েটর কাজ", ", ".join(x for x in parts if x) + " অপেক্ষা করছে।"
+            match_bn = f"{new} জন নতুন ক্রিয়েটর আপনার ডিলের সাথে মেলে।" if new else ""
+            if not any((apps, samples, due)):
+                return "নতুন ক্রিয়েটর", match_bn
+            body = ", ".join(x for x in parts if x) + " অপেক্ষা করছে।"
+            return "আজকের ক্রিয়েটর কাজ", (body + " " + match_bn).strip()
         parts = [
             f"{apps} application{'s' if apps != 1 else ''}" if apps else "",
             f"{samples} sample request{'s' if samples != 1 else ''}" if samples else "",
             f"{due} statement{'s' if due != 1 else ''}" if due else "",
         ]
-        return "Your creator to-dos", ", ".join(x for x in parts if x) + " waiting."
+        match = (
+            f"{new} new creator{'s' if new != 1 else ''} match{'es' if new == 1 else ''} your deals."
+            if new
+            else ""
+        )
+        if not any((apps, samples, due)):
+            return "New creators for you", match
+        body = ", ".join(x for x in parts if x) + " waiting."
+        return "Your creator to-dos", (body + " " + match).strip()
     count = int(p.get("count") or 0)
     first = str((p.get("first_bn") if locale == "bn" else None) or p.get("first") or "").strip()
     if locale == "bn":

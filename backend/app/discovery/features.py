@@ -52,6 +52,8 @@ log = get_logger(__name__)
 LISTING_TTL = 26 * 3600
 FATIGUE_TTL = 14 * 86_400
 FATIGUE_MAX = 500
+#: Analytics M6: a hidden deal stays out of the feeds this long (Undo ends it sooner).
+HIDE_DAYS = 90
 _KEY = "mkt:f:l:{}"
 
 
@@ -507,6 +509,7 @@ async def viewer_context(db: AsyncSession, tenant_id: uuid.UUID) -> ViewerContex
                     DiscoveryInteraction.kind.in_(
                         [
                             str(InteractionKind.HIDE),
+                            str(InteractionKind.UNHIDE),
                             str(InteractionKind.SAVE),
                             str(InteractionKind.UNSAVE),
                         ]
@@ -557,7 +560,11 @@ async def viewer_context(db: AsyncSession, tenant_id: uuid.UUID) -> ViewerContex
             continue
         key = str(listing_id)
         if kind == InteractionKind.HIDE:
-            hidden.add(key)
+            # Analytics M6: "Not interested" holds for 90 days (Undo ends it sooner).
+            if _at >= hidden_since - timedelta(days=HIDE_DAYS):
+                hidden.add(key)
+        elif kind == InteractionKind.UNHIDE:
+            hidden.discard(key)
         elif kind == InteractionKind.SAVE:
             saved.add(key)
         elif kind == InteractionKind.UNSAVE:

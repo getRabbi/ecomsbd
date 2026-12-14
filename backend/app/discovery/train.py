@@ -46,6 +46,8 @@ from app.discovery.learned import (
     EPOCHS,
     HEADS,
     NE_GAIN,
+    POISSON_HEADS,
+    SELLER_HEADS,
     LinearHead,
     Row,
     evaluate,
@@ -93,6 +95,8 @@ def _not_test() -> tuple[sa.ColumnElement[bool], ...]:
     return (
         DiscoverySample.viewer_tenant_id.not_in(test_tenant_ids()),
         DiscoverySample.listing_id.not_in(test_listings),
+        # Seller heads (Analytics M5): the item is a creator workspace.
+        DiscoverySample.listing_id.not_in(test_tenant_ids()),
     )
 
 
@@ -212,7 +216,7 @@ async def _validation(head: str, day: date, keep_rate: float) -> tuple[list[Row]
     features: Counter[int] = Counter()
     async for chunk in _chunks(head, start, end):
         for sample in chunk:
-            row = _row(sample, keep_rate, sampled=head != "sales")
+            row = _row(sample, keep_rate, sampled=head not in POISSON_HEADS)
             rows.append(row)
             features.update(set(row.ids))
             if len(rows) >= 50_000:  # one day is far below this at launch scale
@@ -234,7 +238,7 @@ def _sane(head: str, metrics: dict[str, float | None]) -> str | None:
     cal = metrics.get("calibration")
     if cal is None or not (CALIBRATION_ROLLBACK[0] <= cal <= CALIBRATION_ROLLBACK[1]):
         return f"calibration {cal} outside {CALIBRATION_ROLLBACK}"
-    if head != "sales" and metrics.get("ne") is None:
+    if head not in POISSON_HEADS and metrics.get("ne") is None:
         return "normalised entropy undefined (one class only)"
     return None
 
@@ -256,7 +260,7 @@ async def _train_head(head: str, today: date, budget: JobBudget) -> dict[str, An
     train_features: Counter[int] = Counter()
     for epoch in range(EPOCHS):
         async for chunk in _chunks(head, window_start, train_end, budget):
-            rows = [_row(sample, keep_rate, sampled=head != "sales") for sample in chunk]
+            rows = [_row(sample, keep_rate, sampled=head not in POISSON_HEADS) for sample in chunk]
             if epoch == EPOCHS - 1:
                 for row in rows:
                     train_features.update(set(row.ids))
@@ -315,7 +319,7 @@ async def discovery_train(ctx: dict[str, Any] | None = None) -> dict[str, Any]:
         if not acquired:
             return {"skipped": "locked"}
         today = business_date()
-        for head in HEADS:
+        for head in (*HEADS, *SELLER_HEADS):
             if budget.exhausted():
                 break
             report["heads"].append(await _train_head(head, today, budget))
@@ -406,7 +410,7 @@ def _shadow_ready(model: DiscoveryModel) -> str | None:
     days = _recent(model, SHADOW_DAYS)
     if len(days) < SHADOW_DAYS:
         return None
-    key = "deviance" if model.head == "sales" else "ne"
+    key = "deviance" if model.head in POISSON_HEADS else "ne"
     wins = sum(
         1
         for d in days
@@ -431,7 +435,7 @@ def _rollback_reason(model: DiscoveryModel) -> str | None:
         CALIBRATION_ROLLBACK[0] <= calibration <= CALIBRATION_ROLLBACK[1]
     ):
         return f"calibration {calibration} outside {CALIBRATION_ROLLBACK}"
-    key = "deviance" if model.head == "sales" else "ne"
+    key = "deviance" if model.head in POISSON_HEADS else "ne"
     if len(days) == 2 and all(
         d.get(key) is not None
         and d.get(f"stage_a_{key}") is not None
@@ -463,8 +467,8 @@ async def _daily_metrics(
             if loaded is not None:
                 scored[model.version] = _clean(evaluate(loaded, rows, keep_rate=keep_rate))
         active = next((m for m in group if m.status == str(ModelStatus.ACTIVE)), None)
-        key = "poisson_deviance" if head == "sales" else "ne"
-        short = "deviance" if head == "sales" else "ne"
+        key = "poisson_deviance" if head in POISSON_HEADS else "ne"
+        short = "deviance" if head in POISSON_HEADS else "ne"
         reference = scored.get(active.version, {}) if active is not None else stage_a
         for version, metrics in scored.items():
             out[version] = {

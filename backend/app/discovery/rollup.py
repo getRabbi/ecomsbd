@@ -70,6 +70,20 @@ _COUNTER = {
     "returned": "returns",
 }
 _SERVER_CREATOR = {"link_click", "order_attributed", "delivered", "returned"}
+#: Analytics M2/M5: cards that are not listings (shop, paid work, a creator on the
+#: seller feed) count on their own entity row. A seller's invite is the seller side's
+#: "take"; interest in paid work while V6 is off is its "apply".
+_ENTITY_COUNTER = {
+    "impression": "impressions",
+    "open": "opens",
+    "share_click": "shares",
+    "copy_link": "shares",
+    "save_creator": "saves",
+    "hide_creator": "hides",
+    "invite_creator": "takes",
+    "paid_interest": "applies",
+    "hide": "hides",
+}
 _INTERACTION = {
     "share_click": InteractionKind.SHARE,
     "copy_link": InteractionKind.COPY_LINK,
@@ -265,6 +279,15 @@ async def fold(
             taken.add((event.viewer, event.listing))
 
     for event in events:
+        entity_id = _uuid(event.entity_id)
+        column = _ENTITY_COUNTER.get(event.type)
+        if event.entity and entity_id is not None and column and event.kind in ("c", "a"):
+            surfaces = (
+                {event.surface} if event.surface.startswith("seller_") else {event.surface, "all"}
+            )
+            for surface in surfaces:
+                increments[(_day(event.at), event.entity, entity_id, surface)][column] += 1
+            continue
         counter = _COUNTER.get(event.type)
         listing_id = _uuid(event.listing)
         day = _day(event.at)

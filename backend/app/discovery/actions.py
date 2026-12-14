@@ -35,6 +35,8 @@ _KINDS = {
     "save": InteractionKind.SAVE,
     "unsave": InteractionKind.UNSAVE,
     "hide": InteractionKind.HIDE,
+    "unhide": InteractionKind.UNHIDE,
+    "paid_interest": InteractionKind.PAID_INTEREST,
     "take": InteractionKind.TAKE,
     "apply": InteractionKind.APPLY,
     "follow_seller": InteractionKind.FOLLOW,

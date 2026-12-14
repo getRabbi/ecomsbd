@@ -1,0 +1,81 @@
+"""Analytics M8: "Matches get better when…" — profile completeness, real fields only.
+
+* A shop's meter is its shop profile (a70001): logo, cover, about, category, links, city.
+* A creator's meter is the profile (photo, bio, niches, audience districts, a channel
+  link) plus at least 2 posts added to deals.
+
+It counts what is there; it is not a game (no points, no streaks).
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+__all__ = ["CREATOR_FIELDS", "SHOP_FIELDS", "creator_completeness", "shop_completeness"]
+
+SHOP_FIELDS = ("logo", "cover", "about", "category", "links", "city")
+CREATOR_FIELDS = ("photo", "bio", "niches", "districts", "channel", "posts")
+MIN_POSTS = 2
+
+
+def _meter(done: dict[str, bool], order: tuple[str, ...]) -> dict[str, Any]:
+    return {
+        "done": sum(1 for k in order if done[k]),
+        "total": len(order),
+        "missing": [k for k in order if not done[k]],
+    }
+
+
+async def shop_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
+    from app.market.models import SellerMarketSettings
+
+    row = await db.scalar(
+        sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
+    )
+    done = {
+        "logo": bool(row and row.logo_key),
+        "cover": bool(row and row.cover_key),
+        "about": bool(row and (row.about_en or row.about_bn)),
+        "category": bool(row and row.shop_category),
+        "links": bool(row and (row.facebook_page or row.website)),
+        "city": bool(row and row.city),
+    }
+    return _meter(done, SHOP_FIELDS)
+
+
+async def creator_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
+    from app.creators.models import CreatorChannel, CreatorProfile
+    from app.market.deal_models import MarketContractPost
+
+    profile = await db.scalar(
+        sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
+    )
+    channels = int(
+        await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(CreatorChannel)
+            .where(CreatorChannel.tenant_id == tenant_id)
+        )
+        or 0
+    )
+    posts = int(
+        await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(MarketContractPost)
+            .where(MarketContractPost.creator_tenant_id == tenant_id)
+        )
+        or 0
+    )
+    done = {
+        "photo": bool(profile and profile.avatar_key),
+        "bio": bool(profile and (profile.bio_en or profile.bio_bn)),
+        "niches": bool(profile and profile.niches),
+        "districts": bool(profile and profile.audience_districts),
+        "channel": channels > 0,
+        "posts": posts >= MIN_POSTS,
+    }
+    return _meter(done, CREATOR_FIELDS)

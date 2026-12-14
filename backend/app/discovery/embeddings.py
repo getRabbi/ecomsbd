@@ -253,6 +253,27 @@ def creator_text(profile: Any, channels: Sequence[Any], titles: Sequence[str] = 
     return "\n".join(p for p in parts if p)
 
 
+#: Analytics M9: product names and descriptions read for a shop's text.
+SHOP_PRODUCTS = 30
+
+
+def shop_text(settings_row: Any, products: Sequence[tuple[str, str | None]]) -> str:
+    """About (bn + en), category and the names and descriptions of the shop's products.
+    Only ever embedded: never sent to a model that acts on it (invariant 9)."""
+    from app.market.taxonomy import get_taxonomy
+
+    slug = getattr(settings_row, "shop_category", None) if settings_row is not None else None
+    category = get_taxonomy().get(slug) if slug else None
+    parts = [
+        _clip(getattr(settings_row, "about_bn", None), 500),
+        _clip(getattr(settings_row, "about_en", None), 500),
+        f"{category.name_en} {category.name_bn}" if category else (slug or ""),
+        _clip(" · ".join(name for name, _d in products), 900),
+        _clip(" ".join(d or "" for _n, d in products[:10]), 900),
+    ]
+    return "\n".join(p for p in parts if p)
+
+
 def category_text(slug: str) -> str:
     from app.market.taxonomy import get_taxonomy
 
@@ -433,6 +454,39 @@ async def embed_entities(
                         fallback if fallback is not None else fallback_sketch("creator"),
                     )
                 )
+            elif entity_type == EmbeddingEntity.SHOP:
+                from app.market.models import SellerMarketSettings
+                from app.products.models import Product
+
+                shop_id = uuid.UUID(entity_id)
+                shop_row = await db.scalar(
+                    sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == shop_id)
+                )
+                products = list(
+                    (
+                        await db.execute(
+                            sa.select(Product.name, Product.description)
+                            .where(
+                                Product.tenant_id == shop_id,
+                                Product.is_active.is_(True),
+                                Product.archived_at.is_(None),
+                            )
+                            .order_by(Product.updated_at.desc())
+                            .limit(SHOP_PRODUCTS)
+                        )
+                    )
+                    .tuples()
+                    .all()
+                )
+                text = shop_text(shop_row, products)
+                if not text:
+                    counts["skipped"] += 1
+                    continue
+                slug = shop_row.shop_category if shop_row is not None else None
+                fallback = (
+                    await _category_sketch(db, slug) if slug else fallback_sketch(f"shop:{shop_id}")
+                )
+                texts.append((entity_type, entity_id, text, fallback))
             elif entity_type == EmbeddingEntity.CATEGORY:
                 texts.append(
                     (entity_type, entity_id, category_text(entity_id), fallback_sketch(entity_id))

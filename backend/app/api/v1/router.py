@@ -36,6 +36,7 @@ from app.api.v1 import (
     developers,
     devices,
     discovery,
+    discovery_seller,
     documents,
     early_access_admin,
     explore,
@@ -209,6 +210,8 @@ api_router.include_router(market_trust.shared_router, dependencies=MARKET_KINDS)
 api_router.include_router(discovery.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(discovery.creator_market_router, dependencies=CREATOR_ONLY)
 api_router.include_router(discovery.seller_router, dependencies=SELLER_ONLY)
+# Analytics M3-M8: the seller feed (creators matched to what a shop sells).
+api_router.include_router(discovery_seller.router, dependencies=SELLER_ONLY)
 api_router.include_router(discovery.public_router)
 api_router.include_router(payment_rail_webhooks.router)
 api_router.include_router(market_public.router)
