@@ -44,6 +44,7 @@ import 'hire_growth_strings.dart';
 import 'hire_intel_strings.dart';
 import 'hire_review_strings.dart';
 import 'listings_strings.dart';
+import 'analytics_strings.dart';
 import 'market_strings.dart';
 import 'network_strings.dart';
 import 'network_phone_strings.dart';
@@ -66,6 +67,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...developerBn,
   ...marketBn,
   ...listingsBn,
+  ...analyticsBn,
   ...networkBn,
   ...dealBn,
   ...discoveryBn,
@@ -133,6 +135,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...developerEn,
   ...marketEn,
   ...listingsEn,
+  ...analyticsEn,
   ...networkEn,
   ...dealEn,
   ...discoveryEn,
