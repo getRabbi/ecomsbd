@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
-import { StudioFeed } from '@/components/market/StudioFeed';
+import { StudioFeedTop } from '@/components/market/StudioFeed';
 import { StrengthMeter, useNetworkAccess } from '@/components/network/Access';
 import { VerificationCard } from '@/components/network/Verification';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
@@ -55,7 +55,7 @@ export default function StudioPage() {
         {creator && profile.data && profile.data.next_step !== 'DONE' ? (
           <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} />
         ) : null}
-        {creator && profile.data?.next_step === 'DONE' ? <StudioFeed /> : null}
+        {creator && profile.data?.next_step === 'DONE' ? <StudioFeedTop /> : null}
       </div>
     </>
   );

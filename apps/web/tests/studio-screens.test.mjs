@@ -47,10 +47,13 @@ test('P5: Shop profile has its own page; deal defaults moved to Settings', () =>
   assert.match(src('components/AppSettings.tsx'), /href="\/creators\/settings"/);
 });
 
-test('D11: Opportunities shows commission deals always and briefs only while open', () => {
+test('D11/M1: Opportunities is the feed; briefs only while open, else early access in Paid work', () => {
   const page = src('app/(app)/(studio)/studio/opportunities/page.tsx');
-  assert.match(page, /briefs \? <Briefs \/> : <PaidBriefsCard \/>/);
-  assert.match(page, /<StudioFeed \/>/);
+  assert.match(page, /<StudioFeed paidWork=\{briefs \? <Briefs \/> : <PaidWorkCard state="EARLY_ACCESS"/);
+  const feed = src('components/market/StudioFeed.tsx');
+  assert.match(feed, /\['for_you', 'following', 'new', 'paid_work', 'saved'\]/);
+  assert.match(feed, /\/market\/paid-work\/interest/);
+  assert.match(feed, /api\.delete\(`\/market\/listings\/\$\{item\.id\}\/hide`\)/);
 });
 
 test('P5: Studio brands show the shop profile', () => {

@@ -16,6 +16,8 @@ import { personasEn, personasBn } from './personas';
 import { paletteEn, paletteBn } from './palette';
 import { appSettingsEn, appSettingsBn } from './app-settings';
 import { listingsEn, listingsBn } from './listings';
+import { analyticsEn, analyticsBn } from './analytics';
+import { sellerFeedEn, sellerFeedBn } from './seller-feed';
 import { opsEn, opsBn } from './ops-strings';
 import { deliveryEn, deliveryBn } from './delivery-strings';
 import { documentsEn, documentsBn } from './documents-strings';
@@ -74,6 +76,8 @@ export const strings = {
     ...paletteEn,
     ...appSettingsEn,
     ...listingsEn,
+    ...analyticsEn,
+    ...sellerFeedEn,
     ...opsEn,
     ...deliveryEn,
     ...documentsEn,
@@ -743,6 +747,8 @@ export const strings = {
     ...paletteBn,
     ...appSettingsBn,
     ...listingsBn,
+    ...analyticsBn,
+    ...sellerFeedBn,
     ...opsBn,
     ...deliveryBn,
     ...documentsBn,

@@ -11,7 +11,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 test('nested route groups keep every URL: the apex path set is the one measured on main 6c4062b', () => {
   const routes = [...workspaceRoutes(fileURLToPath(new URL('..', import.meta.url)))].sort();
   assert.deepEqual(routes, [
-    'admin', 'automation', 'campaigns', 'couriers', 'creators', 'customers', 'dashboard', 'developers',
+    'admin', 'analytics', 'automation', 'campaigns', 'couriers', 'creators', 'customers', 'dashboard', 'developers',
     'expenses', 'feedback', 'forecasting', 'home', 'imports', 'inbox', 'insights', 'integrations',
     'messaging', 'money', 'network', 'notifications', 'order-sources', 'orders', 'plans', 'pricing',
     'procurement', 'products', 'quick-order', 'reconciliation', 'reset-password', 'returns', 'settings',

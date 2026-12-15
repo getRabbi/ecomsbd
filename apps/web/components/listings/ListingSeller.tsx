@@ -324,6 +324,10 @@ export function ListingSeller({ id }: { id: string }) {
               <p className="card__hint">
                 {best ? t('lp.best', { from: hourLabel(best.from, locale), to: hourLabel(best.to, locale) }) : t('lp.bestNone')}
               </p>
+              {/* A1: the listing's Performance opens Analytics filtered to it. */}
+              <Link className="btn btn--sm" href={`/analytics?listing=${encodeURIComponent(id)}`} data-testid="listing-analytics-link">
+                {t('an.seeAll')}
+              </Link>
             </div>
           ) : null}
           {tab === 'terms' ? (
