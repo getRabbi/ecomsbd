@@ -128,3 +128,10 @@ test('A16/M6: charts have a text summary; hide has Undo on both sides', () => {
   assert.match(feed, /act\('unhide'\)/);
   assert.match(feed, /SELLER_CARD_EVENTS/);
 });
+
+test('M4: a creator deal card has "Why this?" with its reasons in plain words, like a seller card', () => {
+  const studio = read('components/market/StudioFeed.tsx');
+  assert.match(studio, /t\('sf\.whyThis'\)/);
+  assert.match(studio, /data-testid="why-this"/);
+  assert.match(studio, /item\.reason_chips\.map\(\(chip\) => chipText\(chip, locale\)\)/);
+});
