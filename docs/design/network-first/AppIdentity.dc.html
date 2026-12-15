@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App identity: Seller, Creator, Workstation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.col{display:flex;flex-direction:column;gap:14px;flex:1;min-width:0}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px 12px 0 0;background:#fff;border:1px solid #e3e8ee;border-bottom:0;font-size:13px;font-weight:600;align-self:flex-start;max-width:100%;box-sizing:border-box}
+.side{border-radius:0 16px 16px 16px;border:1px solid #e3e8ee;overflow:hidden;display:flex;min-height:330px}
+.rail{width:220px;flex:none;padding:18px 14px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box}
+.brand{display:flex;align-items:center;gap:10px;padding:0 6px 16px}
+.mk{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800}
+.nav{padding:10px 12px;border-radius:10px;font-size:14px;font-weight:500}
+.main{flex:1;padding:18px;background:#f5f7fa;display:flex;flex-direction:column;gap:10px}
+.sk{height:12px;border-radius:6px;background:#e3e8ee}
+</style>
+</helmet>
+<div style="min-height: 720px; background: #eef1f5; font-family: 'Reddit Sans', system-ui, sans-serif; color: #0b1220; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 20px"><b style="font-size: 24px">Every screen says which app you are in</b><span style="font-size: 14px; color: #5b6673">The word under the logo and the browser tab change with the app. Never "Seller workstation".</span></div>
+<div style="display: flex; gap: 28px">
+
+<div class="col">
+<span class="tab"><span style="width: 14px; height: 14px; border-radius: 4px; background: #ff4500"></span>Home · ecomsbd Seller</span>
+<div class="side"><div class="rail" style="background: #fff; border-right: 1px solid #e3e8ee">
+<div class="brand"><span class="mk" style="background: #ff4500">e</span><span><b style="font-size: 18px">ecomsbd</b><br><span style="font-size: 12px; font-weight: 700; color: #b53100; letter-spacing: .04em; text-transform: uppercase">Seller</span></span></div>
+<span class="nav" style="background: #fff1ec; color: #b53100; font-weight: 700">Home</span><span class="nav">Analytics</span><span class="nav">Creators</span><span class="nav">Deals</span><span class="nav">Messages</span><span class="nav">Payments</span>
+</div><div class="main"><div class="sk" style="width: 60%"></div><div class="sk" style="width: 40%"></div><div class="sk" style="height: 90px; border-radius: 12px; background: #fff"></div></div></div>
+<span style="font-size: 13px; color: #5b6673">Seller (was "Network"). Orange. Tab: "<page> · ecomsbd Seller".</span>
+</div>
+
+<div class="col">
+<span class="tab"><span style="width: 14px; height: 14px; border-radius: 4px; background: #6d4aff"></span>Opportunities · ecomsbd Creator</span>
+<div class="side"><div class="rail" style="background: #fff; border-right: 1px solid #e3e8ee">
+<div class="brand"><span class="mk" style="background: #6d4aff; color: #fff">e</span><span><b style="font-size: 18px">ecomsbd</b><br><span style="font-size: 12px; font-weight: 700; color: #4a2fc4; letter-spacing: .04em; text-transform: uppercase">Creator</span></span></div>
+<span class="nav">Home</span><span class="nav" style="background: #efebff; color: #4a2fc4; font-weight: 700">Opportunities</span><span class="nav">Brands</span><span class="nav">My work</span><span class="nav">Earnings</span><span class="nav">Profile</span>
+</div><div class="main" style="background: #f7f5ff"><div class="sk" style="width: 55%"></div><div class="sk" style="width: 35%"></div><div class="sk" style="height: 90px; border-radius: 12px; background: #fff"></div></div></div>
+<span style="font-size: 13px; color: #5b6673">Creator (was "Creator Studio by ecomsbd"). Purple. Tab: "<page> · ecomsbd Creator".</span>
+</div>
+
+<div class="col">
+<span class="tab"><span style="width: 14px; height: 14px; border-radius: 4px; background: #0b1220"></span>Orders · ecomsbd Workstation</span>
+<div class="side"><div class="rail" style="background: linear-gradient(180deg,#15233a,#0b1220); color: #c7cfdb">
+<div class="brand"><span class="mk" style="background: #ff4500">e</span><span><b style="font-size: 18px; color: #fff">ecomsbd</b><br><span style="font-size: 12px; font-weight: 700; color: #ffb59a; letter-spacing: .04em; text-transform: uppercase">Workstation</span></span></div>
+<span class="nav">Dashboard</span><span class="nav" style="background: rgba(255,255,255,.1); color: #fff; font-weight: 700">Orders</span><span class="nav">Customers</span><span class="nav">Products</span><span class="nav">Couriers</span><span class="nav">Money</span>
+</div><div class="main"><div class="sk" style="width: 50%"></div><div class="sk" style="width: 30%"></div><div class="sk" style="height: 90px; border-radius: 12px; background: #fff"></div></div></div>
+<span style="font-size: 13px; color: #5b6673">Workstation stays as it is, with "← Seller" to go back. Tab: "<page> · ecomsbd Workstation".</span>
+</div>
+
+<div style="width: 250px; flex: none; display: flex; flex-direction: column; gap: 14px">
+<span class="tab">Phone, menu open</span>
+<div style="border-radius: 0 28px 28px 28px; border: 8px solid #0b1220; height: 330px; overflow: hidden; position: relative; background: #f5f7fa">
+<div style="position: absolute; inset: 0; background: rgba(7,17,30,.45)"></div>
+<div style="position: absolute; inset: 0 auto 0 0; width: 190px; background: #fff; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; box-shadow: 10px 0 30px rgba(0,0,0,.2)"><div class="brand" style="padding-bottom: 10px"><span class="mk" style="background: #ff4500; width: 26px; height: 26px">e</span><span><b style="font-size: 15px">ecomsbd</b><br><span style="font-size: 11px; font-weight: 700; color: #b53100; text-transform: uppercase">Seller</span></span></div><span class="nav" style="background: #fff1ec; color: #b53100; font-weight: 700; padding: 8px 10px">Home</span><span class="nav" style="padding: 8px 10px">Analytics</span><span class="nav" style="padding: 8px 10px">Creators</span><span class="nav" style="padding: 8px 10px">Deals</span><span class="nav" style="padding: 8px 10px">Messages</span></div>
+</div>
+<span style="font-size: 13px; color: #5b6673">☰ opens the full menu over the page; tap outside or ✕ to close.</span>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -3,9 +3,30 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** Analytics + Matching RELEASED 2026-12-15 (UTC): main 222eddb (A-1 #145, A-2 #146, A-3 #147, A-4 #148, A-5 #149 + #151), no migration (alembic head stays a71001), API+worker by Northflank auto deploy, web ecomsbd-web 557b6cb8. `market_public_enabled` ON since 09:45:10 UTC (operator in chat: "market_public_enabled on kore dao"; one GLOBAL row, enabled + rollout 100; off again: `C:\Users\userw\ecomsbd-retry-ops\flag_public.py off`). Analytics now OPEN for approved shops. Rollbacks (ask first): api/worker zippy-frogs-8427 (70705ce, before Analytics; same DB head), web c4cb2072 (before Analytics) or 73f91d1e (968c1e6). The other three matching flags were not read or changed.
+**Now:** Site polish S-0 (land #153 speed + #154 UI/copy): local pre-merge browser check on a local stack (operator: check in the browser before merging), then #154 → main carries #153, one release. Previous Now: Analytics + Matching RELEASED 2026-12-15 (UTC): main 222eddb (A-1 #145, A-2 #146, A-3 #147, A-4 #148, A-5 #149 + #151), no migration (alembic head stays a71001), API+worker by Northflank auto deploy, web ecomsbd-web 557b6cb8. `market_public_enabled` ON since 09:45:10 UTC (operator in chat: "market_public_enabled on kore dao"; one GLOBAL row, enabled + rollout 100; off again: `C:\Users\userw\ecomsbd-retry-ops\flag_public.py off`). Analytics now OPEN for approved shops. Rollbacks (ask first): api/worker zippy-frogs-8427 (70705ce, before Analytics; same DB head), web c4cb2072 (before Analytics) or 73f91d1e (968c1e6). The other three matching flags were not read or changed.
 
 Before Analytics: Listings RELEASED 2026-12-14 19:03 UTC (12-15 BDT): main 6e853ed (c63765c + #142 test-shop filter + #141 ledger), migration a71001, API+worker build towering-stem-7182, web ecomsbd-web c4cb2072, site ecomsbd-site 91356859. Northflank auto deploy RESUMED (API CI+CD on, worker CD latest). Rollbacks (ask first): api/worker noted-bag-834 (a223ec8; ready on the ahead DB, no downgrade), web fd31d1b1, site b3036d7f. OPEN: the signed-in pass (operator: test later): shots 360/1440 EN/BN + the seller→creator→seller walk. Blockers for it: no saved sign-ins (`qa-output/.auth-*.json`), and the production API's CORS allows only https://app.ecomsbd.com, so a local web cannot call it (operator decides: allow http://localhost:3000, or walk on app.ecomsbd.com).
+
+## Site polish
+
+Program: `docs/build/SITE_POLISH_PROMPT.md` (2026-12-16). Decisions S1–S5 there; sections 0 and 2–4 of `NETWORK_GLASS_PROMPT.md`, R1–R5, L1–L12, A1–A16 and M1–M12 still apply. One branch/PR per phase, merged when CI is green. Canvas: `docs/design/network-first/HomeDesktop.dc.html`, `HomeMobile.dc.html`, `AppIdentity.dc.html`.
+
+| Phase | What | Branch / PR | Status |
+| --- | --- | --- | --- |
+| S-0 | Land the open work: speed P1–P4 (#153) + UI/copy U1–U12 (#154), release, smoke, 10-min watch, P1 before/after | `fx/p-speed` #153, `fx/u-ui` #154 | IN PROGRESS: CI red on #153 (mypy) fixed (d3272b8); local pre-merge browser check |
+| S-1 | App identity S1 (Seller / Creator / Workstation; server title template) | | TODO |
+| S-2 | Phone web S2 (bottom tab bar, drawer, 360/390/430) | | TODO |
+| S-3 | Loading S3 (real-layout skeletons; Home never paints the old layout) | | TODO |
+| S-4 | New homepage + site pages S4 (Lighthouse in the ledger) | | TODO |
+| S-5 | Visual pass S5 (before/after of 10 key pages) | | TODO |
+| S-6 | Senior QA sweep S6 on production + fixes (`qa-output/QA_REPORT.md`) | | TODO |
+| S-7 | Finish: full suites once, one release, smoke, 10-min watch, 12-line report | | TODO |
+
+Speed + UI round (the brief before Site polish, 2026-12-15; it is S-0):
+- P1 cause (production logs): the API runs in us-central, the DB pooler in Seoul (aws-0-ap-northeast-2), ~150–180 ms per SQL statement; `/v1/me` ran ~19 statements plus pre-ping, BEGIN, a last_seen UPDATE and COMMIT; a page's first burst queued on the 4-connection pool. Before (6 h of "http request" lines): `/v1/me` p50 5055 ms, p95 9649, max 15176; `/billing/entitlements` p95 14128; `/notifications/unread-count` p95 17549; `/public/site-config` p95 15031; `seller/overview` p95 16701; `discovery/seller/feed` p95 17905. No 5xx in 24 h.
+- Fix: process read caches with a write generation + 30 s TTL (principal, flag rows, workstation_used), session touch every 5 min, no per-checkout pre-ping, stale site-config during a rebuild, timings on every request log line + `Server-Timing` + a 60 s runtime sample. Locally `/v1/me` 16 queries → 0.
+- P2: 500s now carry CORS; keep-alive 75 s; quiet GET retry. Cause of status 0 not proven (no 5xx logged); check on production after the release.
+- For the operator (not done, a billing/infra decision): move the API to an Asia region next to the DB (or the DB next to the API); a bigger Northflank plan is the second lever.
 
 ## Analytics + Matching
 

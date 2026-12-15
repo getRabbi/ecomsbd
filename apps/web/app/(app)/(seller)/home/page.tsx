@@ -198,7 +198,10 @@ export default function SellerHomePage() {
                     </span>
                     <span className="homestep__text">
                       <strong>{t(label.title)}</strong>
-                      <span className="table__sub">{step.state === 'early' ? t(earlyHintKey(featureState(me, 'deals'))) : t(label.hint)}</span>
+                      <span className="table__sub">
+                        {/* The verification hint once (on the deal step), not under every row. */}
+                        {step.state === 'early' && step.key === 'deal' ? t(earlyHintKey(featureState(me, 'deals'))) : t(label.hint)}
+                      </span>
                     </span>
                     {step.state === 'done' ? (
                       <Chip label={t('home.step.done')} tone="good" />
