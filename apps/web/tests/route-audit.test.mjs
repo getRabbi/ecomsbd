@@ -25,15 +25,15 @@ test('links stay inside their app (R5 exceptions are listed in the script)', () 
 test('old Creators paths redirect to the Creators tabs (D9)', () => {
   const to = (source) => result.redirects.find((r) => r.source === source)?.destination;
   assert.equal(to('/creators'), '/creators/explore');
-  assert.equal(to('/creators/discover'), '/creators/explore?tab=recommended');
+  assert.equal(to('/creators/discover'), '/creators/explore'); // M1: Recommended folds into For you
   assert.ok(result.routes.some((r) => r.url === '/creators/explore'));
   // Requests and Creators tabs of Deals stay pages (DealTabs).
   assert.ok(result.routes.some((r) => r.url === '/creators/applications'));
   assert.ok(result.routes.some((r) => r.url === '/creators/contracts'));
 });
 
-test('the apex path set is unchanged (37 paths)', () => {
+test('the apex path set is unchanged (38 paths: + /analytics, Analytics A1)', () => {
   const routes = workspaceRoutes().sort();
-  assert.equal(routes.length, 37);
-  assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex').slice(0, 12), 'b823fa2c08f4');
+  assert.equal(routes.length, 38);
+  assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex').slice(0, 12), '50c71ca39bad');
 });

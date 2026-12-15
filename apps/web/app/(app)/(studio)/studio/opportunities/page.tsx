@@ -3,8 +3,7 @@
 import Link from 'next/link';
 
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
-import { StudioFeed } from '@/components/market/StudioFeed';
-import { PaidBriefsCard } from '@/components/network/StudioHomeBlocks';
+import { PaidWorkCard, StudioFeed } from '@/components/market/StudioFeed';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
 import { dateLine } from '@/lib/channel';
@@ -18,9 +17,9 @@ import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
 /**
- * D11: Opportunities is commission deals (live) and paid briefs together. Briefs
- * (spec §3.3, ranked by the API, WP-H5.4) are called only while campaigns are
- * open; otherwise the early-access card says so.
+ * D11, Analytics M1: Opportunities opens on the feed (For you · Following · New · Paid
+ * work · Saved). Paid work lists briefs (spec §3.3, ranked by the API, WP-H5.4) only
+ * while campaigns are open; otherwise its early-access card records interest.
  */
 export default function OpportunitiesPage() {
   const { t } = useSession();
@@ -30,10 +29,8 @@ export default function OpportunitiesPage() {
     <>
       <PageHeader title={t('nav.opportunities')} subtitle={t('st.dealsHint')} />
       <div className="content stack">
-        {briefs ? <Briefs /> : <PaidBriefsCard />}
         <section data-testid="opportunities-deals">
-          <h2 className="card__title">{t('st.dealsTitle')}</h2>
-          <StudioFeed />
+          <StudioFeed paidWork={briefs ? <Briefs /> : <PaidWorkCard state="EARLY_ACCESS" briefs={[]} where={null} />} />
         </section>
       </div>
     </>

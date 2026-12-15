@@ -13,10 +13,11 @@ const hrefs = (groups) => groups.flatMap((group) => group.items.map((item) => it
 test('Network palette: its own actions and one "Open Workstation", nothing else from the Workstation', () => {
   assert.deepEqual(
     NETWORK_ACTIONS.map((action) => action.id),
-    ['post-deal', 'invite', 'find', 'add-order', 'payments', 'shop-profile', 'settings', 'workstation'],
+    ['post-deal', 'invite', 'find', 'new-creators', 'analytics', 'add-order', 'payments', 'shop-profile', 'settings', 'workstation'],
   );
   const workstation = new Set([...hrefs(navFor('workstation')), ...QUICK_ACTIONS.map((action) => action.href)]);
-  const leaving = NETWORK_ACTIONS.filter((action) => !action.href.startsWith('/creators/'));
+  // A1: Analytics is a network page (the `(seller)` group), not the Workstation.
+  const leaving = NETWORK_ACTIONS.filter((action) => !action.href.startsWith('/creators/') && action.href !== '/analytics');
   assert.deepEqual(leaving.map((action) => action.id), ['workstation']);
   assert.equal(leaving[0].labelKey, 'pal.openWorkstation');
   for (const href of hrefs(palettePages('network'))) assert.ok(!workstation.has(href) || href === '/home', href);

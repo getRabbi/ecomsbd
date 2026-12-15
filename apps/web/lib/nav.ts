@@ -87,7 +87,11 @@ export type AppName = 'network' | 'workstation' | 'studio';
 export const NETWORK_NAV: NavGroup[] = [
   {
     labelKey: 'nav.networkGroup',
-    items: [{ href: '/home', labelKey: 'nav.home', icon: 'dashboard' }],
+    // A1: Analytics right under Home (never in the Workstation nav).
+    items: [
+      { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
+      { href: '/analytics', labelKey: 'an.title', icon: 'insights' },
+    ],
   },
   {
     labelKey: 'nav.workWithCreators',

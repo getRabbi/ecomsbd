@@ -7,7 +7,7 @@ import { Leaderboard } from '@/components/hire/Growth';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { ChannelCard, FoundingRail, InvitePanel, profileHref } from '@/components/network/CreatorCards';
 import { CreatorTabs, creatorTab } from '@/components/network/CreatorTabs';
-import { RecommendedCreators } from '@/components/network/RecommendedCreators';
+import { SellerFeed } from '@/components/market/SellerFeed';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { FeatureGate } from '@/components/network/Access';
@@ -31,8 +31,9 @@ const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
  * WP "Two personas" (B3): channel-style cards that open the creator's profile
  * in the app, the Founding creators rail, and while few creators are approved
  * the shop's invite link. Browsing needs no approval.
- * D9 (R2 F1): tabs Search · Recommended for your deals (`?tab=recommended`,
- * was `/creators/discover`) · Shortlists (`?tab=shortlists`).
+ * D9 (R2 F1), Analytics M1: Creators opens on the matched feed (For you · Following ·
+ * New creators · Saved); `?tab=search` is Search all (this grid with its filters) and
+ * `?tab=shortlists` the shortlists. The old Recommended tab folds into For you.
  */
 export default function ExplorePageView() {
   // D7: Explore's API is called only once /me says browsing is open.
@@ -101,7 +102,7 @@ function Explore() {
       <CreatorTabs active={tab} saved={active?.items.length} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
-        {tab === 'recommended' ? <RecommendedCreators /> : null}
+        {tab === 'for_you' || tab === 'following' || tab === 'new' || tab === 'saved' ? <SellerFeed key={tab} surface={tab} /> : null}
         {tab === 'shortlists' ? (
           <Shortlists
             lists={lists.data?.items ?? []}

@@ -8,7 +8,8 @@ import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
 import { VerificationCard } from '@/components/network/Verification';
 import { FoundingRail } from '@/components/network/CreatorCards';
-import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, MatchedCreators, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
+import { SellerFeedTop } from '@/components/market/SellerFeed';
+import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
@@ -163,7 +164,7 @@ export default function SellerHomePage() {
         {marketView ? <FeaturedCreators listings={listings.data?.items ?? []} shop={shopName} /> : null}
         {marketView ? (
           <div className="grid2">
-            <MatchedCreators listings={listings.data?.items ?? []} />
+            <SellerFeedTop />
             <CreatorTeam overview={overview.data ?? undefined} />
           </div>
         ) : null}

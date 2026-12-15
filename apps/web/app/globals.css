@@ -3306,3 +3306,22 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   .dc__grid { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
   .dc__side { position: sticky; top: 80px; }
 }
+
+/* Analytics + Matching (A-3): one feed column with a right rail; KPI cards; the creators
+   table becomes cards on phones (A8). */
+.feedlayout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.feedlayout__main { min-width: 0; }
+@media (max-width: 960px) { .feedlayout { grid-template-columns: minmax(0, 1fr); } }
+.kpigrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 960px) { .kpigrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi { display: grid; gap: 4px; }
+.kpi__value { font-size: 1.35rem; line-height: 1.2; }
+.shortanswer { background: var(--navy); color: var(--brand-on-dark, #fff); }
+.shortanswer .card__title, .shortanswer a { color: inherit; }
+.shortanswer .card__hint { color: var(--side-muted, rgba(255, 255, 255, 0.7)); }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.analytics-cards { display: none; }
+@media (max-width: 720px) {
+  .analytics-table { display: none; }
+  .analytics-cards { display: grid; }
+}

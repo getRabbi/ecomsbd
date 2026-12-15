@@ -64,6 +64,9 @@ export function OverviewCard({ days, onDays, overview }: { days: 7 | 30; onDays:
     <section className="card card__body homeblock" data-testid="home-overview">
       <div className="homeblock__head">
         <h2 className="card__title">{t('sh.overviewTitle')}</h2>
+        <Link href={`/analytics?days=${days}`} data-testid="home-analytics-link">
+          {t('an.seeAll')}
+        </Link>
         <Tabs
           label={t('sh.period')}
           value={String(days) as '7' | '30'}

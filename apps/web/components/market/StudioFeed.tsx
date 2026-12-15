@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   chipText,
   dealHref,
-  FEED_SURFACES,
   HIDE_REASONS,
   queryHash,
   type DiscoveryItem,
@@ -25,10 +24,32 @@ import type { Terms } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { CREATOR_FIELD_HREF, type Completeness } from '@/lib/seller-feed';
 
+import { CompletenessCard } from './SellerFeed';
 import { useDiscoveryEvents } from './useDiscoveryEvents';
 
-type View = FeedSurface | 'search' | 'saved';
+type View = FeedSurface | 'search' | 'saved' | 'paid_work';
+
+/** M1: the creator's Opportunities tabs. */
+const CREATOR_TABS: readonly Exclude<View, 'search'>[] = ['for_you', 'following', 'new', 'paid_work', 'saved'];
+
+/** M2: a shop carousel or a paid-work card blended into the feed. */
+interface ShopCardView {
+  seller_tenant_id: string;
+  slug: string | null;
+  name: string;
+  category: string;
+  live_deals: number;
+  logo_url: string | null;
+}
+type FeedEntry = DiscoveryItem & {
+  item_kind?: 'listing' | 'new_from_followed' | 'shop' | 'paid_work';
+  shops?: ShopCardView[];
+  state?: 'OPEN' | 'EARLY_ACCESS';
+  briefs?: { campaign_id: string; title: string }[];
+};
+type FeedPage = Omit<DiscoveryPage, 'items'> & { items: FeedEntry[]; followers?: number; completeness?: Completeness };
 
 /**
  * The Studio feed (V5 §4.9, WP-M5.8): For you, Trending, New and Following,
@@ -37,7 +58,7 @@ type View = FeedSurface | 'search' | 'saved';
  * or hidden with a reason, and counts an impression once it has been at least
  * half visible for a second.
  */
-export function StudioFeed() {
+export function StudioFeed({ paidWork }: { paidWork?: ReactNode } = {}) {
   const { t } = useSession();
   const [view, setView] = useState<View>('for_you');
   const [query, setQuery] = useState('');
@@ -83,7 +104,7 @@ export function StudioFeed() {
         ) : null}
       </form>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label={t('deal.feed.title')}>
-        {FEED_SURFACES.map((surface) => (
+        {CREATOR_TABS.map((surface) => (
           <button
             key={surface}
             type="button"
@@ -92,20 +113,13 @@ export function StudioFeed() {
             className={`btn btn--sm${view === surface ? ' btn--primary' : ''}`}
             onClick={() => setView(surface)}
           >
-            {t(`disc.tab.${surface}`)}
+            {surface === 'saved' ? t('disc.savedTitle') : surface === 'paid_work' ? t('cf.tab.paid_work') : t(`disc.tab.${surface}`)}
           </button>
         ))}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={view === 'saved'}
-          className={`btn btn--sm${view === 'saved' ? ' btn--primary' : ''}`}
-          onClick={() => setView('saved')}
-        >
-          {t('disc.savedTitle')}
-        </button>
       </div>
-      {view === 'saved' ? (
+      {view === 'paid_work' ? (
+        <div data-testid="paid-work-tab">{paidWork ?? <PaidWorkCard state="EARLY_ACCESS" briefs={[]} where={null} />}</div>
+      ) : view === 'saved' ? (
         <SavedDeals />
       ) : (
         <RankedFeed
@@ -129,30 +143,31 @@ function RankedFeed({
   query: string;
   events: ReturnType<typeof useDiscoveryEvents>;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const path = view === 'search' ? '/discovery/search' : '/discovery/feed';
   const params = view === 'search' ? { q: query } : { surface: view, platform: 'web' };
-  const first = useApi<DiscoveryPage>(path, params);
-  const [more, setMore] = useState<DiscoveryPage[]>([]);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const first = useApi<FeedPage>(path, params);
+  const [more, setMore] = useState<FeedPage[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [filters, setFilters] = useState<DealFilters>(NO_DEAL_FILTERS);
-  const { locale } = useSession();
 
   const pages = first.data ? [first.data, ...more] : [];
-  const all = pages.flatMap((page) => page.items.map((item) => ({ item, page }))).filter(({ item }) => !hidden.has(item.id));
+  const entries = pages.flatMap((page) => page.items.map((item) => ({ item, page })));
+  const isDeal = (item: FeedEntry) => !item.item_kind || item.item_kind === 'listing' || item.item_kind === 'new_from_followed';
+  const all = entries.filter(({ item }) => isDeal(item));
   // L10: niche, earning and discount filters over the deals loaded so far.
-  const kept = new Set(filterDeals(all.map(({ item }) => item as DiscoveryItem & { commission?: Terms }), filters));
-  const items = all.filter(({ item }) => kept.has(item));
-  const niches = [...new Set(all.map(({ item }) => item.category))].sort();
+  const kept = new Set<FeedEntry>(filterDeals(all.map(({ item }) => item as FeedEntry & { commission?: Terms }), filters));
   const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly;
+  // M2: shop carousels and paid work keep their slots unless deals are being filtered.
+  const items = entries.filter(({ item }) => (isDeal(item) ? kept.has(item) : !filtering));
+  const niches = [...new Set(all.map(({ item }) => item.category))].sort();
   const next = pages.at(-1)?.next_cursor ?? null;
 
   async function loadMore() {
     if (!next) return;
     setError(null);
     try {
-      const page = await api.get<DiscoveryPage>(path, { ...params, cursor: next });
+      const page = await api.get<FeedPage>(path, { ...params, cursor: next });
       setMore((current) => [...current, page]);
     } catch (caught) {
       setError(caught);
@@ -160,7 +175,8 @@ function RankedFeed({
   }
 
   return (
-    <>
+    <div className="feedlayout">
+      <div className="feedlayout__main stack">
       {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
       {all.length ? (
@@ -201,14 +217,28 @@ function RankedFeed({
       <div className="grid2">
         {items.map(({ item, page }) => {
           const where: FeedPosition = { surface: page.surface, request_id: page.request_id, position: item.position };
+          if (item.item_kind === 'shop') {
+            return <ShopCarousel key={`${page.request_id}:s${item.position}`} shops={item.shops ?? []} />;
+          }
+          if (item.item_kind === 'paid_work') {
+            return (
+              <PaidWorkCard
+                key={`${page.request_id}:p${item.position}`}
+                state={item.state ?? 'EARLY_ACCESS'}
+                briefs={item.briefs ?? []}
+                where={where}
+              />
+            );
+          }
           return (
             <DealCard
               key={`${page.request_id}:${item.id}`}
               item={item}
               where={where}
+              fromFollowed={item.item_kind === 'new_from_followed'}
               cardRef={events.watch(item.id, where)}
               onOpen={() => events.track({ type: 'open', listing_id: item.id, ...where })}
-              onHidden={() => setHidden((current) => new Set(current).add(item.id))}
+              hideable
             />
           );
         })}
@@ -218,7 +248,93 @@ function RankedFeed({
           {t('deal.feed.more')}
         </button>
       ) : null}
-    </>
+      </div>
+      <aside className="feedlayout__rail stack">
+        {first.data?.followers ? (
+          <Card>
+            <p style={{ margin: 0 }}>{first.data.followers === 1 ? t('cf.followersOne') : t('cf.followers', { n: first.data.followers })}</p>
+          </Card>
+        ) : null}
+        {first.data?.completeness ? <CompletenessCard meter={first.data.completeness} href={CREATOR_FIELD_HREF} /> : null}
+      </aside>
+    </div>
+  );
+}
+
+/** M2: "Shops you may like": a row of shops, none the creator already follows. */
+function ShopCarousel({ shops }: { shops: ShopCardView[] }) {
+  const { t } = useSession();
+  if (!shops.length) return null;
+  return (
+    <section className="card card__body" style={{ gridColumn: '1 / -1' }} data-testid="shop-carousel">
+      <h3 className="card__title">{t('cf.shops')}</h3>
+      <div style={{ display: 'flex', gap: 10, overflowX: 'auto' }}>
+        {shops.map((shop) => (
+          <Link
+            key={shop.seller_tenant_id}
+            href="/studio/brands"
+            className="matchcard"
+            style={{ minWidth: 150 }}
+          >
+            {shop.logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shop.logo_url} alt="" width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover' }} />
+            ) : null}
+            <strong>{shop.name}</strong>
+            <span className="table__sub">{shop.category.replace(/-/g, ' ')}</span>
+            <span className="table__sub">{t('cf.shopDeals', { n: shop.live_deals })}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** M2: paid work. While campaigns are not open it is "Early access" and its button only
+ * records interest (never an error to the creator). */
+export function PaidWorkCard({
+  state,
+  briefs,
+  where,
+}: {
+  state: 'OPEN' | 'EARLY_ACCESS';
+  briefs: { campaign_id: string; title: string }[];
+  where: FeedPosition | null;
+}) {
+  const { t } = useSession();
+  const [sent, setSent] = useState(false);
+  if (state === 'OPEN') {
+    return (
+      <Card title={t('cf.paidOpen')}>
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {briefs.map((brief) => (
+            <li key={brief.campaign_id}>
+              <Link href={`/studio/opportunities/${brief.campaign_id}`}>{brief.title}</Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    );
+  }
+  return (
+    <Card title={t('cf.paidTitle')} actions={<Chip label={t('cf.paidEarly')} />}>
+      <p className="card__hint">{t('cf.paidEarlyBody')}</p>
+      {sent ? (
+        <p className="card__hint">{t('cf.paidThanks')}</p>
+      ) : (
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          onClick={() => {
+            // Records interest only; a failure is not shown (it never blocks the creator).
+            void api.post('/market/paid-work/interest', { surface: where?.surface ?? 'paid_work' }).catch(() => undefined);
+            setSent(true);
+          }}
+        >
+          {t('cf.paidWant')}
+        </button>
+      )}
+    </Card>
   );
 }
 
@@ -228,16 +344,22 @@ export function DealCard({
   cardRef,
   onOpen,
   onHidden,
+  hideable = false,
+  fromFollowed = false,
 }: {
   item: DiscoveryItem;
   where: FeedPosition | null;
   cardRef?: (element: Element | null) => (() => void) | undefined;
   onOpen?: () => void;
   onHidden?: () => void;
+  /** M6: "Not for me" with a reason, then "Hidden for 90 days · Undo" in its place. */
+  hideable?: boolean;
+  fromFollowed?: boolean;
 }) {
   const { t, locale } = useSession();
   const [saved, setSaved] = useState(item.saved);
   const [hiding, setHiding] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   async function toggleSave() {
@@ -259,10 +381,35 @@ export function DealCard({
     try {
       await api.post(`/market/listings/${item.id}/hide`, { reason, ...(where ?? {}) });
       setHiding(false);
+      if (hideable) setHidden(true);
       onHidden?.();
     } catch (caught) {
       setError(caught);
     }
+  }
+
+  async function undo() {
+    setError(null);
+    try {
+      await api.delete(`/market/listings/${item.id}/hide`);
+      setHidden(false);
+    } catch (caught) {
+      setError(caught);
+    }
+  }
+
+  if (hidden) {
+    return (
+      <Card>
+        {error ? <ErrorState error={error} /> : null}
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+          <span className="card__hint">{t('cf.hidden')}</span>
+          <button type="button" className="btn btn--sm" onClick={() => void undo()}>
+            {t('sf.undo')}
+          </button>
+        </div>
+      </Card>
+    );
   }
 
   const title = (locale === 'bn' ? item.title_bn : null) ?? item.title_en;
@@ -271,7 +418,7 @@ export function DealCard({
       <Card
         title={title}
         hint={`${formatPaisa(item.display_price_paisa, { locale })} · ${t('deal.by', { seller: item.seller_name })}`}
-        actions={item.explore ? <Chip label={t('disc.explore')} /> : null}
+        actions={fromFollowed ? <Chip label={t('cf.newFromFollowed')} tone="good" /> : item.explore ? <Chip label={t('disc.explore')} /> : null}
       >
         {error ? <ErrorState error={error} /> : null}
         {item.image_urls[0] ? (
@@ -327,7 +474,7 @@ export function DealCard({
             <button type="button" className="btn btn--sm" aria-pressed={saved} onClick={() => void toggleSave()}>
               {saved ? t('disc.saved') : t('disc.save')}
             </button>
-            {onHidden ? (
+            {onHidden || hideable ? (
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setHiding(true)}>
                 {t('disc.hide')}
               </button>
@@ -457,5 +604,38 @@ export function FeedSettings({ open = false }: { open?: boolean } = {}) {
         ) : null}
       </div>
     </details>
+  );
+}
+
+/** M1: Studio Home shows the top 3 of For you with "See all". */
+export function StudioFeedTop() {
+  const { t } = useSession();
+  const events = useDiscoveryEvents();
+  const page = useApi<FeedPage>('/discovery/feed', { surface: 'for_you', platform: 'web' });
+  const deals = (page.data?.items ?? []).filter((item) => !item.item_kind || item.item_kind === 'listing' || item.item_kind === 'new_from_followed').slice(0, 3);
+  if (!page.data || deals.length === 0) return null;
+  return (
+    <section className="card card__body homeblock" data-testid="home-studio-feed">
+      <div className="homeblock__head">
+        <h2 className="card__title">{t('sf.homeStudio')}</h2>
+        <Link href="/studio/opportunities">{t('sf.seeAll')}</Link>
+      </div>
+      <div className="grid2">
+        {deals.map((item) => {
+          const where: FeedPosition = { surface: 'home', request_id: page.data!.request_id, position: item.position };
+          return (
+            <DealCard
+              key={item.id}
+              item={item}
+              where={where}
+              fromFollowed={item.item_kind === 'new_from_followed'}
+              cardRef={events.watch(item.id, where)}
+              onOpen={() => events.track({ type: 'open', listing_id: item.id, ...where })}
+              hideable
+            />
+          );
+        })}
+      </div>
+    </section>
   );
 }

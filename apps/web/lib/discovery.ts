@@ -96,6 +96,11 @@ export interface ClientEvent {
   /** V6 (`lib/hire-signals.ts`): a campaign or a creator instead of a deal. */
   campaign_id?: string;
   creator_handle?: string;
+  /** M5: a seller's creator card. */
+  creator_tenant_id?: string;
+  /** M2: a shop or paid-work card in the creator feed (default: a deal). */
+  item_kind?: 'listing' | 'new_from_followed' | 'shop' | 'paid_work';
+  entity_id?: string;
   surface?: string;
   request_id?: string;
   position?: number;
@@ -107,7 +112,7 @@ export interface ClientEvent {
 /** Where events go and what they are about. */
 export interface EventSink {
   path: string;
-  subject: 'listing_id' | 'campaign_id' | 'creator_handle';
+  subject: 'listing_id' | 'campaign_id' | 'creator_handle' | 'creator_tenant_id';
 }
 
 export const DEAL_EVENTS: EventSink = { path: '/discovery/events', subject: 'listing_id' };

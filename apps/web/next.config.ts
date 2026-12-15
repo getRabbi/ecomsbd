@@ -43,7 +43,7 @@ const STATIC_SITE = process.env.SITE_BUILD === 'static';
 const LEGACY_ROUTES: [string, string][] = [
   // D9: Creators is one screen (Search · Recommended for your deals · Shortlists).
   ['/creators', '/creators/explore'],
-  ['/creators/discover', '/creators/explore?tab=recommended'],
+  ['/creators/discover', '/creators/explore'],
 ];
 
 /**

@@ -22,6 +22,8 @@ export const NETWORK_ACTIONS: PaletteAction[] = [
   { id: 'post-deal', href: '/creators/deals/new', labelKey: 'pal.net.postDeal', icon: 'plus' },
   { id: 'invite', href: '/creators/applications?invite=', labelKey: 'pal.net.invite', icon: 'user' },
   { id: 'find', href: '/creators/explore', labelKey: 'pal.net.find', icon: 'search' },
+  { id: 'new-creators', href: '/creators/explore?tab=new', labelKey: 'sf.tab.new', icon: 'user' },
+  { id: 'analytics', href: '/analytics', labelKey: 'an.title', icon: 'insights' },
   { id: 'add-order', href: '/creators/deals?tab=orders&add=1', labelKey: 'pal.net.addOrder', icon: 'orders' },
   { id: 'payments', href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
   { id: 'shop-profile', href: '/creators/shop-profile', labelKey: 'nav.shopProfile', icon: 'store' },
