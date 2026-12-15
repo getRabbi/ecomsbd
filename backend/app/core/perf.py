@@ -126,11 +126,15 @@ def bump() -> None:
 # ------------------------------------------------------------------ hooks ---
 
 
-def _before(conn, cursor, statement, parameters, context, executemany) -> None:
+def _before(
+    conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+) -> None:
     conn.info["perf_t0"] = time.perf_counter()
 
 
-def _after(conn, cursor, statement, parameters, context, executemany) -> None:
+def _after(
+    conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+) -> None:
     timings = _timings.get()
     if timings is not None:
         started = conn.info.pop("perf_t0", None)
@@ -147,7 +151,7 @@ def _after(conn, cursor, statement, parameters, context, executemany) -> None:
     bump()
 
 
-def _end(conn) -> None:
+def _end(conn: Any) -> None:
     if conn.info.pop("perf_dirty", False):
         bump()
 
@@ -199,11 +203,11 @@ class TimedPool(AsyncAdaptedQueuePool):
                 timings.pool_ms += (time.perf_counter() - started) * 1000
 
 
-def _checkin(dbapi_connection, record) -> None:
+def _checkin(dbapi_connection: Any, record: Any) -> None:
     record.info["perf_idle_since"] = time.monotonic()
 
 
-def _checkout(dbapi_connection, record, proxy) -> None:
+def _checkout(dbapi_connection: Any, record: Any, proxy: Any) -> None:
     idle_since = record.info.get("perf_idle_since")
     if idle_since is None or time.monotonic() - idle_since < PING_AFTER_IDLE_SECONDS:
         return
