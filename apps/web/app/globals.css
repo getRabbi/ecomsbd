@@ -3653,3 +3653,10 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .bars--skeleton .bars__bar {
   opacity: 1;
 }
+
+.homeblock__best--skeleton {
+  min-height: 44px;
+}
+.feedskeleton {
+  min-height: 220px;
+}

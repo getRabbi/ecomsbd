@@ -69,7 +69,14 @@ export function SellerFeed({ surface }: { surface: SellerSurface }) {
       <div className="feedlayout__main stack">
         {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
-        {!first.data && !first.error ? <LoadingBlock rows={3} columns={2} /> : null}
+        {/* S3: card-shaped placeholders, the height of a match card. */}
+        {!first.data && !first.error
+          ? [0, 1].map((i) => (
+              <div key={i} className="card card__body feedskeleton" aria-hidden={i > 0 ? true : undefined}>
+                <LoadingBlock rows={4} columns={2} />
+              </div>
+            ))
+          : null}
         {first.data && items.length === 0 ? (
           <Card>
             <EmptyState title={t(`sf.empty.${surface}` as StringKey)} />
@@ -95,7 +102,8 @@ export function SellerFeed({ surface }: { surface: SellerSurface }) {
           </button>
         ) : null}
       </div>
-      <aside className="feedlayout__rail stack" aria-label={t('sf.rail.how')}>
+      {/* S3: the rail waits for the feed, so on a phone (rail under the feed) nothing is pushed down. */}
+      <aside className="feedlayout__rail stack" aria-label={t('sf.rail.how')} hidden={!first.data && !first.error}>
         {first.data?.followers ? (
           <Card>
             <p style={{ margin: 0 }}>

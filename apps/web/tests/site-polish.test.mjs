@@ -63,6 +63,10 @@ test('S3: Home blocks show their own skeleton and retry, never a lie while loadi
   assert.match(blocks, /\{!list\.data && !list\.error \? <LoadingBlock/);
   assert.match(blocks, /onRetry=\{settings\.reload\}/);
   assert.match(blocks, /settings\.data \? t\('sp\.meter'/);
+  assert.match(blocks, /homeblock__best--skeleton/);
+  const feed = read('components/market/SellerFeed.tsx');
+  assert.match(feed, /className="card card__body feedskeleton"/);
+  assert.match(feed, /hidden=\{!first\.data && !first\.error\}/);
   const home = read('app/(app)/(seller)/home/page.tsx');
   assert.match(home, /hidden=\{!setupReady\}/);
   assert.match(home, /!resultsReady \? \(\s*<LoadingBlock/);

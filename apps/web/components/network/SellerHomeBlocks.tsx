@@ -95,6 +95,10 @@ export function OverviewCard({ days, onDays, overview }: { days: 7 | 30; onDays:
               <span key={i} className="bars__bar skeleton" style={{ height: `${h}%` }} />
             ))}
           </div>
+          {/* The "best creator" line under the bars, so nothing below moves when it lands. */}
+          <p className="homeblock__best homeblock__best--skeleton">
+            <span className="skeleton skeleton--text" />
+          </p>
         </div>
       ) : null}
       {data ? (
