@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Tabs } from '@/components/glass/Tabs';
 import { ActionButton } from '@/components/glass/ActionButton';
 import { InvitePanel } from '@/components/network/CreatorCards';
-import { EmptyState, ErrorState } from '@/components/ui';
+import { EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import { count } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
@@ -79,6 +79,24 @@ export function OverviewCard({ days, onDays, overview }: { days: 7 | 30; onDays:
         />
       </div>
       {overview.error ? <ErrorState error={overview.error} onRetry={overview.reload} /> : null}
+      {/* S3: until the overview answers, the same boxes (4 tiles, bars, a line), never blank. */}
+      {!data && !overview.error ? (
+        <div data-testid="home-overview-skeleton" aria-hidden="true">
+          <div className="statgrid">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="stat stat--skeleton">
+                <span className="skeleton skeleton--text" />
+                <span className="skeleton skeleton--value" />
+              </div>
+            ))}
+          </div>
+          <div className="bars bars--skeleton">
+            {[30, 55, 40, 70, 45, 60, 35].map((h, i) => (
+              <span key={i} className="bars__bar skeleton" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        </div>
+      ) : null}
       {data ? (
         <>
           <div className="statgrid">
@@ -149,7 +167,8 @@ export function NeedsToday({ money }: { money: MoneySummary | undefined }) {
         <h2 className="card__title">{t('sh.needsTitle')}</h2>
         {rows.length ? <span className="statuschip">{t('sh.left', { n: count(rows.length, loc) })}</span> : null}
       </div>
-      {loading ? null : rows.length === 0 ? (
+      {toShip.error ? <ErrorState error={toShip.error} onRetry={toShip.reload} /> : null}
+      {loading ? <LoadingBlock rows={3} columns={2} /> : toShip.error ? null : rows.length === 0 ? (
         <EmptyState title={t('sh.caughtUp')} hint={t('sh.caughtUpHint')} />
       ) : (
         <ul className="linklist">
@@ -346,7 +365,7 @@ export function MatchedCreators({ listings }: { listings: ListingView[] }) {
 }
 
 /** "Your creator team" (top 4 by commission, the period) and "Bring the creators you know". */
-export function CreatorTeam({ overview }: { overview: SellerOverview | undefined }) {
+export function CreatorTeam({ overview, failed = false }: { overview: SellerOverview | undefined; failed?: boolean }) {
   const { t, locale } = useSession();
   const loc = locale as NetLocale;
   return (
@@ -360,7 +379,10 @@ export function CreatorTeam({ overview }: { overview: SellerOverview | undefined
             </Link>
           ) : null}
         </div>
-        {overview && overview.team.length ? (
+        {/* S3: "no creators yet" only once the overview has answered. */}
+        {!overview && !failed ? (
+          <LoadingBlock rows={3} columns={3} />
+        ) : overview && overview.team.length ? (
           <ol className="teamlist">
             {overview.team.map((member, i) => (
               <li key={member.creator_tenant_id}>
@@ -390,6 +412,8 @@ export function DealActivity() {
   return (
     <section className="card card__body homeblock" data-testid="home-activity">
       <h2 className="card__title">{t('sh.activityTitle')}</h2>
+      {!list.data && !list.error ? <LoadingBlock rows={3} columns={2} /> : null}
+      {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
       {list.data && !items.length ? <p className="card__hint">{t('sh.activityEmpty')}</p> : null}
       <ul className="linklist">
         {items.map((item) => {
@@ -423,15 +447,20 @@ export function ProfileAndEarly() {
   return (
     <section className="card card__body homeblock" data-testid="home-profile">
       <div className="homeblock__head">
-        <h2 className="card__title">{t('sp.meter', { n: String(meter.percent) })}</h2>
+        <h2 className="card__title">{settings.data ? t('sp.meter', { n: String(meter.percent) }) : t('nav.shopProfile')}</h2>
         <Link href="/creators/shop-profile" className="btn btn--sm">
           {t('acct.open')}
         </Link>
       </div>
-      <div className="meter" role="progressbar" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
-        <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
-      </div>
-      {meter.missing.length ? (
+      {settings.error ? <ErrorState error={settings.error} onRetry={settings.reload} /> : null}
+      {/* S3: no 0 % meter before the shop profile has answered. */}
+      {!settings.data && !settings.error ? <LoadingBlock rows={2} columns={1} /> : null}
+      {settings.data ? (
+        <div className="meter" role="progressbar" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+          <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
+        </div>
+      ) : null}
+      {settings.data && meter.missing.length ? (
         <p className="card__hint">
           {t('sp.missing')} {meter.missing.map((item) => t(`sp.${item}` as StringKey)).join(' · ')}
         </p>

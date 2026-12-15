@@ -12,7 +12,7 @@ import { SellerFeedTop } from '@/components/market/SellerFeed';
 import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState, PageSkeleton } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock, PageSkeleton } from '@/components/ui';
 import type { Access } from '@/lib/access';
 import { showPlanUi } from '@/lib/access';
 import { api } from '@/lib/api';
@@ -118,6 +118,11 @@ export default function SellerHomePage() {
     hires: hires.data?.items.length ?? 0,
   });
   const done = steps.filter((step) => step.state === 'done').length;
+  // S3: a count is shown only once everything it counts has answered (no "0 of 3" that flips).
+  const answered = (call: { data: unknown; error: unknown }, used: boolean) => !used || call.data !== null || call.error !== null;
+  const setupReady =
+    answered(accounts, known) && answered(listings, marketView) && answered(contracts, marketView) && answered(hires, marketView && hire);
+  const resultsReady = answered(money, marketView && can('money.view')) && answered(contracts, marketView) && answered(hires, marketView && hire);
   const results = creatorResults(money.data?.statements, contracts.data?.items ?? [], hires.data?.items.length ?? 0);
   const fees = site.data ? parseSiteConfig(site.data).fees : null;
   const saving = dealFeeSaving(fees, access.data?.plan, showPlanUi(access.data ?? null));
@@ -176,7 +181,7 @@ export default function SellerHomePage() {
         {marketView ? (
           <div className="grid2">
             <SellerFeedTop />
-            <CreatorTeam overview={overview.data ?? undefined} />
+            <CreatorTeam overview={overview.data ?? undefined} failed={Boolean(overview.error)} />
           </div>
         ) : null}
         {marketView ? (
@@ -187,8 +192,9 @@ export default function SellerHomePage() {
         ) : null}
 
         <div className="grid2">
-          <Card title={t('home.setupTitle')} hint={t('home.setupDone', { done, total: steps.length })}>
-            <ul className="linklist" data-testid="home-setup">
+          <Card title={t('home.setupTitle')} hint={setupReady ? t('home.setupDone', { done, total: steps.length }) : undefined}>
+            {setupReady ? null : <LoadingBlock rows={3} columns={2} />}
+            <ul className="linklist" data-testid="home-setup" hidden={!setupReady}>
               {steps.map((step) => {
                 const label = STEP_LABELS[step.key];
                 return (
@@ -225,7 +231,9 @@ export default function SellerHomePage() {
           </Card>
 
           <Card title={t('home.resultsTitle')}>
-            {hasResults(results) ? (
+            {!resultsReady ? (
+              <LoadingBlock rows={2} columns={4} />
+            ) : hasResults(results) ? (
               <div className="minitiles" data-testid="home-results">
                 <Mini label={t('home.results.creators')} value={String(results.creators)} />
                 <Mini label={t('home.results.payable')} value={formatPaisa(results.payablePaisa, { locale })} />

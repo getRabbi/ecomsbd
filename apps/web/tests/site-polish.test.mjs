@@ -36,3 +36,35 @@ test('S1: the tab title is "<Page> · ecomsbd <App>", on the server before any J
   assert.equal(en['shell.tab.network'], 'ecomsbd Seller');
   assert.equal(bn['shell.tab.network'], 'ecomsbd সেলার');
 });
+
+test('S2: phone navigation: five bottom tabs, a real drawer, 44 px targets, table cards', () => {
+  const shell = read('components/shell.tsx');
+  assert.match(shell, /narrow && app !== 'workstation' \? <BottomTabs/);
+  assert.match(shell, /inert=\{drawer === 'closed'\}/);
+  assert.match(shell, /data-testid="drawer-close"/);
+  assert.match(shell, /html\.style\.overflow = 'hidden'/);
+  assert.match(shell, /const navOpen = navOpenAt !== null && navOpenAt === pathname;/);
+  for (const href of ['/home', '/creators/explore', '/creators/deals', '/creators/inbox', '/studio', '/studio/opportunities', '/studio/work', '/studio/earnings']) {
+    assert.ok(shell.includes(`{ href: '${href}'`), href);
+  }
+  const css = read('app/globals.css');
+  assert.match(css, /\.bottomtabs__tab \{[^}]*min-height: 56px;/);
+  assert.match(css, /\.table--cards td\[data-label\]::before/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(read('components/DataTable.tsx'), /data-label=\{column\.header\}/);
+  assert.match(read('app/layout.tsx'), /viewportFit: 'cover'/);
+  for (const key of ['nav.close', 'nav.more', 'nav.tabs']) assert.ok(en[key] && bn[key], key);
+});
+
+test('S3: Home blocks show their own skeleton and retry, never a lie while loading', () => {
+  const blocks = read('components/network/SellerHomeBlocks.tsx');
+  assert.match(blocks, /data-testid="home-overview-skeleton"/);
+  assert.match(blocks, /!overview && !failed \? \(\s*<LoadingBlock/);
+  assert.match(blocks, /\{!list\.data && !list\.error \? <LoadingBlock/);
+  assert.match(blocks, /onRetry=\{settings\.reload\}/);
+  assert.match(blocks, /settings\.data \? t\('sp\.meter'/);
+  const home = read('app/(app)/(seller)/home/page.tsx');
+  assert.match(home, /hidden=\{!setupReady\}/);
+  assert.match(home, /!resultsReady \? \(\s*<LoadingBlock/);
+  assert.match(home, /if \(!known\) \{\s*\/\/[^\n]*\n\s*return <PageSkeleton \/>;/);
+});
