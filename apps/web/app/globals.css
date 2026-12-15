@@ -3546,7 +3546,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
     padding: 8px 12px;
   }
   .segmented button {
-    min-height: 40px;
+    min-height: 44px;
     min-width: 44px;
   }
   .input,
