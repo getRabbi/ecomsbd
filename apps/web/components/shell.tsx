@@ -765,8 +765,17 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
     } catch {}
   }, [app, remember]);
   // U5: the browser tab names the app you are in (never "Seller workstation").
+  // Next applies the route's metadata <title> after this effect on a full load,
+  // so the title is set again whenever the head changes it.
   useEffect(() => {
-    document.title = t(TAB_TITLE[app]);
+    const want = t(TAB_TITLE[app]);
+    const apply = () => {
+      if (document.title !== want) document.title = want;
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
   }, [app, pathname, t]);
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname, app);

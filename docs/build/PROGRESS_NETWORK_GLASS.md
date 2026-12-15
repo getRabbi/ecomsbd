@@ -13,7 +13,7 @@ Program: `docs/build/SITE_POLISH_PROMPT.md` (2026-12-16). Decisions S1–S5 ther
 
 | Phase | What | Branch / PR | Status |
 | --- | --- | --- | --- |
-| S-0 | Land the open work: speed P1–P4 (#153) + UI/copy U1–U12 (#154), release, smoke, 10-min watch, P1 before/after | `fx/p-speed` #153, `fx/u-ui` #154 | IN PROGRESS: CI red on #153 (mypy) fixed (d3272b8); local pre-merge browser check |
+| S-0 | Land the open work: speed P1–P4 (#153) + UI/copy U1–U12 (#154), release, smoke, 10-min watch, P1 before/after | `fx/p-speed` #153, `fx/u-ui` #154 | IN PROGRESS: CI red on #153 (mypy) fixed (d3272b8); #154 retargeted to main (carries #153 + ledger #152). Local pre-merge check (local API + DB `ecomsbd_uqa`, `next build`/`start`, one user with habiba (never verified) / sita (approved, market on) / Studio gg): 132 shots 360/1440 EN/BN in `qa-output/u-premerge/`, 0 automatic problems (overflow, 360 bar, avatar, raw role error); U1 switch gg→sita→Explore stays on sita after reload; U4, U6, U9, U10 pass. Found and fixed: tab title fell back to the root "ecomsbd" after Next's metadata (117/132), now re-applied on head changes; the early hint showed under two Home steps. Left for S-5: the account popover is see-through over page text. |
 | S-1 | App identity S1 (Seller / Creator / Workstation; server title template) | | TODO |
 | S-2 | Phone web S2 (bottom tab bar, drawer, 360/390/430) | | TODO |
 | S-3 | Loading S3 (real-layout skeletons; Home never paints the old layout) | | TODO |
