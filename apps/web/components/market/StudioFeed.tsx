@@ -360,6 +360,7 @@ export function DealCard({
   const [saved, setSaved] = useState(item.saved);
   const [hiding, setHiding] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [why, setWhy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   async function toggleSave() {
@@ -413,6 +414,11 @@ export function DealCard({
   }
 
   const title = (locale === 'bn' ? item.title_bn : null) ?? item.title_en;
+  const whyLines = [
+    ...item.reason_chips.map((chip) => chipText(chip, locale)),
+    ...(fromFollowed ? [t('cf.newFromFollowed')] : []),
+    ...(item.explore ? [t('disc.explore')] : []),
+  ];
   return (
     <div ref={cardRef}>
       <Card
@@ -453,6 +459,21 @@ export function DealCard({
               <Chip key={chip.code} label={chipText(chip, locale)} tone="good" />
             ))}
           </div>
+        ) : null}
+        {/* M4: "Why this?" lists the card's reasons in plain words, from the same real features as its chips. */}
+        {whyLines.length ? (
+          <>
+            <button type="button" className="btn btn--ghost btn--sm" aria-expanded={why} onClick={() => setWhy(!why)}>
+              {t('sf.whyThis')}
+            </button>
+            {why ? (
+              <ul className="card__hint" style={{ margin: '6px 0', paddingLeft: 18 }} data-testid="why-this">
+                {whyLines.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
+          </>
         ) : null}
         {hiding ? (
           <div style={{ display: 'grid', gap: 6 }} role="group" aria-label={t('disc.hideTitle')}>

@@ -472,6 +472,7 @@ class DiscoveryDealCard extends ConsumerStatefulWidget {
 class _DiscoveryDealCardState extends ConsumerState<DiscoveryDealCard> {
   late bool _saved = widget.item.saved;
   bool _busy = false;
+  bool _why = false;
 
   Future<void> _toggleSave() async {
     final repository = ref.read(discoveryRepositoryProvider);
@@ -577,6 +578,12 @@ class _DiscoveryDealCardState extends ConsumerState<DiscoveryDealCard> {
           color: EcomsbdColors.orange,
         ),
     ];
+    final whyLines = <String>[
+      for (final chip in item.chips) chip.text(bangla: bangla),
+      if (item.itemKind == 'new_from_followed')
+        context.tr('cf.newFromFollowed'),
+      if (item.explore) context.tr('disc.explore'),
+    ];
     return GlassCard(
       onTap: widget.onOpen,
       child: Column(
@@ -596,6 +603,23 @@ class _DiscoveryDealCardState extends ConsumerState<DiscoveryDealCard> {
           if (chips.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: chips),
+          ],
+          // M4: "Why this?" lists the card's reasons in plain words, from the
+          // same real features as its chips.
+          if (whyLines.isNotEmpty) ...<Widget>[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => setState(() => _why = !_why),
+                child: Text(context.tr('sf.whyThis')),
+              ),
+            ),
+            if (_why)
+              for (final line in whyLines)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text('• $line', style: EcomsbdType.caption),
+                ),
           ],
           const SizedBox(height: 4),
           Row(

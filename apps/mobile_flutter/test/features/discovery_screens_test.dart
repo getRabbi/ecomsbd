@@ -14,6 +14,7 @@ import 'package:ecomsbd/features/creator_studio/studio_deals.dart';
 import 'package:ecomsbd/features/market_seller/discover_creators.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:ecomsbd/l10n/analytics_strings.dart';
 import 'package:ecomsbd/l10n/discovery_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -268,6 +269,34 @@ void main() {
           expect(seen.single, containsPair('surface', 'for_you'));
         },
       );
+
+      testWidgets('"Why this?" lists the card\'s reasons (M4)', (tester) async {
+        await _pump(
+          tester,
+          const Scaffold(body: SingleChildScrollView(child: StudioFeed())),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter.onJson(
+              'GET',
+              '/discovery/feed',
+              _page('for_you', <Map<String, dynamic>>[_item()]),
+            );
+          },
+        );
+        final reason = locale == AppLocale.bn
+            ? '• আপনার নিশের সাথে মেলে'
+            : '• Matches your niche';
+        expect(find.text(reason), findsNothing);
+        await tester.tap(
+          find.text(
+            (locale == AppLocale.bn ? analyticsBn : analyticsEn)['sf.whyThis']!,
+          ),
+        );
+        await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        expect(find.text(reason), findsOneWidget);
+        await _leave(tester);
+      });
 
       testWidgets('"Not for me" asks why, then hides the deal', (tester) async {
         final auth = await _pump(
