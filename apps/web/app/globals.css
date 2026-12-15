@@ -3321,6 +3321,8 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .shortanswer .card__hint { color: var(--side-muted, rgba(255, 255, 255, 0.7)); }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .analytics-cards { display: none; }
+/* A16 (360 px): a wide table scrolls inside its card instead of widening the page column. */
+.analyticspage > * { min-width: 0; }
 @media (max-width: 720px) {
   .analytics-table { display: none; }
   .analytics-cards { display: grid; }

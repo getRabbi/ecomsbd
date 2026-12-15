@@ -135,3 +135,13 @@ test('M4: a creator deal card has "Why this?" with its reasons in plain words, l
   assert.match(studio, /data-testid="why-this"/);
   assert.match(studio, /item\.reason_chips\.map\(\(chip\) => chipText\(chip, locale\)\)/);
 });
+
+test('A16: the Analytics tables scroll inside their cards at 360 px (the real wrapper class, page children may shrink)', () => {
+  const page = read('components/analytics/SellerAnalytics.tsx');
+  assert.doesNotMatch(page, /table-wrap/);
+  assert.equal((page.match(/className="tablewrap/g) ?? []).length, 2);
+  assert.match(page, /className="content stack analyticspage"/);
+  const css = read('app/globals.css');
+  assert.match(css, /\.tablewrap \{\s*overflow-x: auto;/);
+  assert.match(css, /\.analyticspage > \* \{ min-width: 0; \}/);
+});

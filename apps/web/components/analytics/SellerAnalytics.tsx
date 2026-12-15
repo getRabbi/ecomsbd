@@ -89,7 +89,7 @@ function Analytics() {
           </button>
         }
       />
-      <div className="content stack" data-testid="seller-analytics">
+      <div className="content stack analyticspage" data-testid="seller-analytics">
         <div className="toolbar" style={{ flexWrap: 'wrap' }}>
           <Tabs
             label={t('an.periodLabel')}
@@ -354,7 +354,7 @@ function CreatorsTable({ rows, onPick }: { rows: CreatorRow[]; onPick: (id: stri
   );
   return (
     <Card title={t('an.creators')} hint={t('an.creatorsHint')}>
-      <div className="table-wrap analytics-table">
+      <div className="tablewrap analytics-table">
         <table className="table">
           <thead>
             <tr>
@@ -578,7 +578,7 @@ function ListingsTable({ data }: { data: AnalyticsReport }) {
   if (!data.listings.length) return null;
   return (
     <Card title={t('an.listings')}>
-      <div className="table-wrap">
+      <div className="tablewrap">
         <table className="table">
           <thead>
             <tr>
