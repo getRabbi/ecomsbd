@@ -41,7 +41,11 @@ __all__ = [
     "ANONYMOUS_TYPES",
     "BUFFER_KEY",
     "CLIENT_TYPES",
+    "ENTITY_KINDS",
     "HIDE_REASONS",
+    "ITEM_KINDS",
+    "SELLER_HIDE_REASONS",
+    "SELLER_SURFACES",
     "SERVER_TYPES",
     "SURFACES",
     "Event",
@@ -66,7 +70,28 @@ MAX_BATCH = 50
 CLIENT_TYPES = frozenset(
     {"impression", "open", "dwell", "share_click", "copy_link", "copy_caption", "search"}
 )
-ACTION_TYPES = frozenset({"save", "unsave", "hide", "take", "apply", "follow_seller"})
+ACTION_TYPES = frozenset(
+    {
+        "save",
+        "unsave",
+        "hide",
+        "unhide",
+        "take",
+        "apply",
+        "follow_seller",
+        # Analytics M2: interest in paid work while V6 is off (an action, never an error).
+        "paid_interest",
+        # Analytics M5-M7: what a seller does with a creator card.
+        "invite_creator",
+        "save_creator",
+        "unsave_creator",
+        "follow_creator",
+        "unfollow_creator",
+        "hide_creator",
+        "unhide_creator",
+        "message_creator",
+    }
+)
 SERVER_TYPES = frozenset(
     {
         "link_click",
@@ -91,10 +116,29 @@ SURFACES = frozenset(
         "public",
         "digest",
         "push",
+        "home",
+        "paid_work",
+        # Analytics M5: the seller surfaces.
+        "seller_for_you",
+        "seller_following",
+        "seller_new",
+        "seller_saved",
+        "seller_home",
         "other",
     }
 )
+SELLER_SURFACES = frozenset(
+    {"seller_for_you", "seller_following", "seller_new", "seller_saved", "seller_home"}
+)
+#: Analytics M2: what a card is. Deals and new-from-followed are listings; the rest
+#: carry their own id as ``entity_id`` (a shop or a creator workspace, a paid-work brief).
+ITEM_KINDS = frozenset({"listing", "new_from_followed", "shop", "paid_work", "creator"})
+ENTITY_KINDS = {"shop": "SHOP", "paid_work": "PAID_WORK", "creator": "CREATOR"}
 HIDE_REASONS = frozenset({"NOT_MY_NICHE", "COMMISSION_LOW", "SELLER_TRUST", "ALREADY_PROMOTED"})
+#: Analytics M6: why a seller passes on a creator.
+SELLER_HIDE_REASONS = frozenset(
+    {"NOT_MY_PRODUCT", "TOO_SMALL", "FAR_FROM_MY_BUYERS", "ALREADY_WORK_WITH"}
+)
 DWELL_BUCKETS = ("0-2", "2-5", "5-15", "15-60", "60+")
 PLATFORMS = frozenset({"web", "android", "ios"})
 
@@ -203,6 +247,8 @@ async def emit_action(
     request_id: str | None = None,
     position: int | None = None,
     extra: str | None = None,
+    entity: str | None = None,
+    entity_id: uuid.UUID | None = None,
 ) -> None:
     if action not in ACTION_TYPES:
         raise ValueError(f"not an action event: {action}")
@@ -219,6 +265,8 @@ async def emit_action(
                 request_id=(request_id or None) and str(request_id)[:40],
                 position=position,
                 extra=extra,
+                entity=entity,
+                entity_id=str(entity_id) if entity_id else None,
             )
         ]
     )
@@ -252,8 +300,22 @@ def _client_event(raw: dict[str, Any], viewer: uuid.UUID, now: float) -> Event |
     kind = str(raw.get("type") or "")
     if kind not in CLIENT_TYPES:
         return None
+    item_kind = str(raw.get("item_kind") or "listing")
+    if item_kind not in ITEM_KINDS:
+        return None
     listing = _uuid_or_none(raw.get("listing_id"))
-    if kind != "search" and listing is None:
+    entity: str | None = None
+    entity_id: str | None = None
+    if item_kind in ENTITY_KINDS:
+        # A shop, paid-work or creator card: never counted on a listing.
+        entity, entity_id, listing = (
+            ENTITY_KINDS[item_kind],
+            _uuid_or_none(raw.get("entity_id")),
+            None,
+        )
+        if entity_id is None or kind == "search":
+            return None
+    elif kind != "search" and listing is None:
         return None
     surface = str(raw.get("surface") or "other")
     extra: str | None = None
@@ -281,6 +343,8 @@ def _client_event(raw: dict[str, Any], viewer: uuid.UUID, now: float) -> Event |
         extra=extra,
         platform=platform if platform in PLATFORMS else None,
         id=str(raw.get("id") or "")[:64] or None,
+        entity=entity,
+        entity_id=entity_id,
     )
 
 

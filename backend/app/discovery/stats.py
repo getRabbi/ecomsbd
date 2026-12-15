@@ -579,6 +579,10 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
             log.error("discovery exposure Gini above 0.7", extra=exposure)
         report["exposure"] = exposure
         report["sales_samples"] = await _sales_samples(db, contracts, delivered_by_contract)
+        # Analytics M5: the seller heads' samples (invite accepted; delivered in 30 days).
+        from app.discovery.seller_feed import seller_samples
+
+        report["seller_samples"] = await seller_samples(db, now)
 
     # Fresh feature records for every live listing (chunks of 500).
     cache = get_cache()

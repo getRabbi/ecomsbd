@@ -42,10 +42,13 @@ from app.discovery.scoring import Item, Viewer, affinity, stage_a_predict
 from app.discovery.vectors import unit_cosine
 
 __all__ = [
+    "ALL_HEADS",
     "BUCKETS",
     "CALIBRATION_PROMOTE",
     "HEADS",
     "NE_GAIN",
+    "POISSON_HEADS",
+    "SELLER_HEADS",
     "LinearHead",
     "Row",
     "auc",
@@ -72,6 +75,12 @@ __all__ = [
 BUCKET_BITS = 18
 BUCKETS = 1 << BUCKET_BITS
 HEADS = ("open", "take", "sales")
+#: Analytics M5: the seller side. ``invite`` = the invite was accepted (logistic);
+#: ``s_sales`` = delivered orders from that creator within 30 days (Poisson). A seller
+#: head's sample has the seller as viewer and the creator workspace as the item.
+SELLER_HEADS = ("invite", "s_sales")
+ALL_HEADS = (*HEADS, *SELLER_HEADS)
+POISSON_HEADS = ("sales", "s_sales")
 LEARNING_RATE = 0.05
 L2 = 1e-6
 EPOCHS = 3
@@ -247,10 +256,10 @@ class LinearHead:
     """A hashed linear model: logistic (``open``/``take``) or Poisson (``sales``)."""
 
     def __init__(self, head: str, weights: array[float] | None = None) -> None:
-        if head not in HEADS:
+        if head not in ALL_HEADS:
             raise ValueError(f"unknown head {head!r}")
         self.head = head
-        self.poisson = head == "sales"
+        self.poisson = head in POISSON_HEADS
         self.w = weights if weights is not None else array("d", [0.0]) * BUCKETS
 
     def margin(self, ids: Sequence[int]) -> float:
@@ -303,7 +312,7 @@ class LinearHead:
     def to_bytes(self) -> bytes:
         pairs = [(i, v) for i, v in enumerate(self.w) if v != 0.0]
         out = bytearray(_MAGIC)
-        out += struct.pack("<BI", HEADS.index(self.head), len(pairs))
+        out += struct.pack("<BI", ALL_HEADS.index(self.head), len(pairs))
         for index, value in pairs:
             out += struct.pack("<If", index, value)
         return zlib.compress(bytes(out), 6)
@@ -321,7 +330,7 @@ class LinearHead:
             offset += 8
             if 0 <= index < BUCKETS:
                 weights[index] = value
-        return cls(HEADS[head_no], weights)
+        return cls(ALL_HEADS[head_no], weights)
 
 
 #: §4.5: a head turns on with ≥ 2,000 positive labels and ≥ 14 days of samples.
@@ -359,7 +368,7 @@ CALIBRATION_PROMOTE = (0.9, 1.1)
 
 
 def loss_key(head: str) -> str:
-    return "poisson_deviance" if head == "sales" else "ne"
+    return "poisson_deviance" if head in POISSON_HEADS else "ne"
 
 
 def beats(head: str, metrics: dict[str, float], reference: dict[str, float]) -> bool:

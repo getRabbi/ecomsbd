@@ -375,6 +375,54 @@ async def _creator_digest(db: AsyncSession, tenant_ids: Sequence[str]) -> int:
     return sent
 
 
+async def _new_creator_matches(db: AsyncSession) -> dict[str, int]:
+    """Verified creators who finished onboarding in the last day and whose niches include a
+    category the seller has a live deal in; test creators count only for test shops."""
+    from datetime import timedelta
+
+    from app.creators.models import CreatorProfile
+    from app.market.models import ListingStatus, MarketListing
+    from app.tenants.models import NetworkStatus, Tenant
+
+    since = utc_now() - timedelta(days=1)
+    with allow_cross_tenant("discovery: new creators matching sellers' deals"):
+        creators = (
+            await db.execute(
+                sa.select(CreatorProfile.niches, Tenant.is_test)
+                .join(Tenant, Tenant.id == CreatorProfile.tenant_id)
+                .where(
+                    CreatorProfile.onboarding_completed_at >= since,
+                    Tenant.network_status == NetworkStatus.APPROVED.value,
+                )
+            )
+        ).all()
+        if not creators:
+            return {}
+        listings = (
+            await db.execute(
+                sa.select(MarketListing.tenant_id, MarketListing.category, Tenant.is_test)
+                .join(Tenant, Tenant.id == MarketListing.tenant_id)
+                .where(MarketListing.status == ListingStatus.ACTIVE.value)
+                .distinct()
+            )
+        ).all()
+    categories: dict[str, set[str]] = {}
+    test_shop: dict[str, bool] = {}
+    for tenant_id, category, is_test in listings:
+        categories.setdefault(str(tenant_id), set()).add(category)
+        test_shop[str(tenant_id)] = bool(is_test)
+    out: dict[str, int] = {}
+    for seller, cats in categories.items():
+        n = sum(
+            1
+            for niches, is_test in creators
+            if (not is_test or test_shop[seller]) and cats & set(niches or [])
+        )
+        if n:
+            out[seller] = n
+    return out
+
+
 async def _seller_digest(db: AsyncSession) -> int:
     from app.market.deal_models import (
         ApplicationState,
@@ -417,6 +465,9 @@ async def _seller_digest(db: AsyncSession) -> int:
             ).all()
             for tenant_id, count in rows:
                 todo.setdefault(str(tenant_id), {})[key] = int(count or 0)
+    # Analytics M10: "N new creators match your deals" joins the same once-a-day notice.
+    for tenant_id, count in (await _new_creator_matches(db)).items():
+        todo.setdefault(tenant_id, {})["new_matches"] = count
     settings_by_tenant = await _tenant_settings(db, todo)
     today = business_date().isoformat()
     sent = 0

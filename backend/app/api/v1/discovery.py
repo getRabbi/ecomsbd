@@ -55,8 +55,22 @@ async def _page_view(
     db: DbSession, settings: Settings, page: FeedPage, viewer: uuid.UUID | None
 ) -> dict[str, Any]:
     hidden = await hidden_listing_ids(db, viewer)
-    ids = [uuid.UUID(entry.listing_id) for entry in page.entries]
+    listing_kinds = ("listing", "new_from_followed")
+    ids = [
+        uuid.UUID(entry.listing_id)
+        for entry in page.entries
+        if getattr(entry, "item_kind", "listing") in listing_kinds
+    ]
     ids = [i for i in ids if i not in hidden]
+    shops = await _shop_views(
+        db,
+        settings,
+        viewer,
+        {sid for e in page.entries if e.item_kind == "shop" for sid in e.entity_ids},
+    )
+    briefs = await _brief_views(
+        db, {bid for e in page.entries if e.item_kind == "paid_work" for bid in e.entity_ids}
+    )
     rows = (
         {
             str(row.id): row
@@ -71,12 +85,33 @@ async def _page_view(
     )
     items: list[dict[str, Any]] = []
     for entry in page.entries:
+        if entry.item_kind == "shop":
+            cards = [shops[i] for i in entry.entity_ids if i in shops]
+            if cards:
+                items.append({"item_kind": "shop", "position": entry.position, "shops": cards})
+            continue
+        if entry.item_kind == "paid_work":
+            state = entry.params.get("state", "EARLY_ACCESS")
+            found = [briefs[i] for i in entry.entity_ids if i in briefs]
+            if state == "OPEN" and not found:
+                continue
+            items.append(
+                {
+                    "item_kind": "paid_work",
+                    "position": entry.position,
+                    "state": state,
+                    "briefs": found,
+                    "chips": entry.params.get("chips", []),
+                }
+            )
+            continue
         row = rows.get(entry.listing_id)
         if row is None:  # went offline after the feed was cached
             continue
         items.append(
             {
                 **(await _public_view(row, settings)),
+                "item_kind": entry.item_kind,
                 "position": entry.position,
                 "source": entry.source,
                 "reason_chips": [chip_text(code, row.category) for code in entry.chips],
@@ -92,6 +127,91 @@ async def _page_view(
         "next_cursor": page.next_cursor,
         "cached": page.cached,
     }
+
+
+async def _shop_views(
+    db: DbSession, settings: Settings, viewer: uuid.UUID | None, ids: set[str]
+) -> dict[str, dict[str, Any]]:
+    """Analytics M2 shop cards: name, link, logo, category and live deals; test shops
+    only for test viewers."""
+    from app.market.images import image_urls
+    from app.market.models import MarketListing, SellerMarketSettings
+    from app.tenants.models import Tenant
+
+    if not ids:
+        return {}
+    uuids = [uuid.UUID(i) for i in ids]
+    viewer_test = bool(
+        viewer and await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == viewer))
+    )
+    out: dict[str, dict[str, Any]] = {}
+    with allow_cross_tenant("discovery: shops a creator may like"):
+        tests = set(
+            (
+                await db.scalars(
+                    sa.select(Tenant.id).where(Tenant.id.in_(uuids), Tenant.is_test.is_(True))
+                )
+            ).all()
+        )
+        rows = (
+            await db.execute(
+                sa.select(
+                    MarketListing.tenant_id,
+                    MarketPublicListing.seller_slug,
+                    MarketPublicListing.seller_name,
+                    MarketPublicListing.category,
+                )
+                .join(MarketListing, MarketListing.id == MarketPublicListing.id)
+                .where(MarketListing.tenant_id.in_(uuids))
+            )
+        ).all()
+        logos = dict(
+            (
+                await db.execute(
+                    sa.select(SellerMarketSettings.tenant_id, SellerMarketSettings.logo_key).where(
+                        SellerMarketSettings.tenant_id.in_(uuids)
+                    )
+                )
+            )
+            .tuples()
+            .all()
+        )
+    for tid, slug, name, category in rows:
+        if tid in tests and not viewer_test:
+            continue
+        card = out.setdefault(
+            str(tid),
+            {
+                "seller_tenant_id": str(tid),
+                "slug": slug,
+                "name": name,
+                "category": category,
+                "live_deals": 0,
+                "logo_url": None,
+            },
+        )
+        card["live_deals"] += 1
+    for tid, key in logos.items():
+        if str(tid) in out and key:
+            urls = await image_urls(settings, [key], limit=1)
+            out[str(tid)]["logo_url"] = urls[0] if urls else None
+    return out
+
+
+async def _brief_views(db: DbSession, ids: set[str]) -> dict[str, dict[str, Any]]:
+    if not ids:
+        return {}
+    from app.hire_campaigns.models import HireCampaign
+
+    with allow_cross_tenant("discovery: open briefs for a creator"):
+        rows = (
+            await db.execute(
+                sa.select(HireCampaign.id, HireCampaign.title).where(
+                    HireCampaign.id.in_([uuid.UUID(i) for i in ids])
+                )
+            )
+        ).all()
+    return {str(i): {"campaign_id": str(i), "title": t} for i, t in rows}
 
 
 async def _live_listing(db: DbSession, listing_id: uuid.UUID) -> MarketPublicListing:
@@ -127,10 +247,17 @@ async def feed(
     cursor: str | None = Query(default=None, max_length=24),
     platform: str | None = Query(default=None, max_length=8),
 ) -> dict[str, Any]:
-    page = await FeedService(db, settings).feed(
-        principal.require_tenant(), surface, cursor=cursor, platform=platform
-    )
-    return await _page_view(db, settings, page, principal.tenant_id)
+    tenant = principal.require_tenant()
+    page = await FeedService(db, settings).feed(tenant, surface, cursor=cursor, platform=platform)
+    view = await _page_view(db, settings, page, principal.tenant_id)
+    if cursor is None:
+        # Analytics M7/M8: "N follow you" and "Matches get better when…".
+        from app.api.v1.discovery_seller import _followers
+        from app.discovery.completeness import creator_completeness
+
+        view["followers"] = await _followers(db, tenant)
+        view["completeness"] = await creator_completeness(db, tenant)
+    return view
 
 
 @creator_router.get("/search", summary="Search deals (keyword, Banglish synonyms, meaning)")
@@ -307,6 +434,43 @@ async def hide(
         reason=payload.reason,
     )
     return {"listing_id": listing_id, "hidden": True, "reason": payload.reason}
+
+
+@creator_market_router.delete(
+    "/listings/{listing_id}/hide", summary='Undo "Not interested": the deal can come back'
+)
+async def unhide(listing_id: uuid.UUID, principal: Manager, db: DbSession) -> dict[str, Any]:
+    await record_action(
+        db,
+        "unhide",
+        tenant_id=principal.require_tenant(),
+        user_id=principal.user_id,
+        listing_id=listing_id,
+    )
+    return {"listing_id": listing_id, "hidden": False}
+
+
+class InterestPayload(BaseModel):
+    campaign_id: uuid.UUID | None = None
+    surface: str | None = Field(default=None, max_length=16)
+
+
+@creator_market_router.post(
+    "/paid-work/interest", summary="I want paid work (recorded; never an error while V6 is off)"
+)
+async def paid_interest(
+    payload: InterestPayload, principal: Manager, db: DbSession
+) -> dict[str, Any]:
+    """Analytics M2: the "Early access" paid-work card's button. It only records interest
+    (an interaction and an action event)."""
+    await record_action(
+        db,
+        "paid_interest",
+        tenant_id=principal.require_tenant(),
+        user_id=principal.user_id,
+        surface=payload.surface or "paid_work",
+    )
+    return {"recorded": True}
 
 
 class FollowPayload(BaseModel):
@@ -587,6 +751,18 @@ class ExperimentPayload(BaseModel):
     variants: list[dict[str, Any]] = Field(min_length=1, max_length=6)
     traffic_bps: int = Field(ge=0, le=10_000)
     status: str = Field(pattern="^(DRAFT|RUNNING|STOPPED)$")
+
+
+@admin_router.get("/funnel", summary="Feed funnel per surface, creator and seller sides (M12)")
+async def feed_funnel(
+    admin: CurrentAdmin, db: AdminDb, days: int = Query(default=7, ge=1, le=90)
+) -> dict[str, Any]:
+    """Impressions → opens → take or invite → accepted → delivered, and delivered per
+    1,000 impressions, per surface (the weekly ledger line)."""
+    from app.discovery.funnel import feed_funnel as build
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    return {"days": days, "surfaces": await build(db, days=days)}
 
 
 @admin_router.get("/experiments", summary="Discovery experiments")

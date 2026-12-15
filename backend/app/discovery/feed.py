@@ -90,6 +90,66 @@ class FeedEntry:
     explore: bool = False
     propensity: float = 1.0
     team: str | None = None
+    #: Analytics M2: ``listing`` (a deal), ``new_from_followed``, ``shop`` (a carousel of
+    #: ``entity_ids``) or ``paid_work`` (open briefs, or "Early access" while V6 is off).
+    item_kind: str = "listing"
+    entity_ids: list[str] = field(default_factory=list)
+    params: dict[str, Any] = field(default_factory=dict)
+
+
+#: Analytics M2 blending (For You).
+FOLLOWING_TOP10_MAX = 3
+SHOP_EVERY = 8
+PAID_EVERY = 6
+SHOPS_PER_CAROUSEL = 6
+NEW_FROM_FOLLOWED_DAYS = 14
+
+
+def blend_feed(
+    deals: Sequence[FeedEntry],
+    shop_carousels: Sequence[FeedEntry],
+    paid: Sequence[FeedEntry],
+) -> list[FeedEntry]:
+    """Each kind is ranked on its own, then placed by slot rules: at most 3 Following
+    items in the top 10, one shop carousel per 8 items, at most one paid-work card per
+    6 items. Deals keep their order; a Following item held back from the top 10 comes
+    right after it."""
+    from collections import deque
+
+    queue = deque(deals)
+    held: list[FeedEntry] = []
+    shops = deque(shop_carousels)
+    briefs = deque(paid)
+    out: list[FeedEntry] = []
+    following_top10 = 0
+    last_paid = -PAID_EVERY
+    while queue or held:
+        position = len(out) + 1
+        if position > 10 and held:
+            queue.extendleft(reversed(held))
+            held = []
+        if position % SHOP_EVERY == 0 and shops:
+            out.append(shops.popleft())
+            continue
+        if position % PAID_EVERY == 0 and briefs and position - last_paid >= PAID_EVERY:
+            out.append(briefs.popleft())
+            last_paid = position
+            continue
+        if not queue:
+            # Nothing else to put between them: the rest of the Following items go now.
+            out.extend(held)
+            held = []
+            continue
+        entry = queue.popleft()
+        if entry.source == "following" and position <= 10:
+            if following_top10 >= FOLLOWING_TOP10_MAX:
+                held.append(entry)
+                continue
+            following_top10 += 1
+        out.append(entry)
+    for position, entry in enumerate(out, start=1):
+        entry.position = position
+    return out
 
 
 @dataclass(slots=True)
@@ -325,7 +385,11 @@ class FeedService:
         ranked = self._ranked(context, items, sources, ranker, ctx, rng)
         challenger = await interleave_candidate(self._db, context.tenant_id, ranker)
         if challenger is None:
-            return ranker.version, [self._entry(s) for s in ranked], []
+            return (
+                ranker.version,
+                await self._blend(context, [self._entry(s) for s in ranked], ranked),
+                [],
+            )
         other = self._ranked(context, items, sources, challenger, ctx, rng)
         merged, team = team_draft(
             [s.item.id for s in ranked], [s.item.id for s in other], CACHE_SIZE, rng
@@ -342,7 +406,113 @@ class FeedService:
             for model, _head in getattr(challenger, "heads", {}).values()
             if model.status == "INTERLEAVE"
         ]
+        entries = await self._blend(context, entries, [*ranked, *other])
         return f"il:{challenger.version}"[:40], entries, interleaved
+
+    async def _blend(
+        self, context: ViewerContext, entries: list[FeedEntry], scored: Sequence[Scored]
+    ) -> list[FeedEntry]:
+        """Analytics M2: mark new-from-followed deals, add the shop carousels and the paid
+        work, then place them by the slot rules (:func:`blend_feed`)."""
+        age = {s.item.id: s.item.age_days for s in scored}
+        for entry in entries:
+            if (
+                entry.source == "following"
+                and age.get(entry.listing_id, 999.0) <= NEW_FROM_FOLLOWED_DAYS
+            ):
+                entry.item_kind = "new_from_followed"
+        try:
+            shops = await self._shop_carousels(context, scored)
+            paid = await self._paid_work(context)
+        except Exception:  # pragma: no cover - extras never break the deals
+            log.warning("discovery feed extras skipped", exc_info=True)
+            shops, paid = [], []
+        return blend_feed(entries, shops, paid)
+
+    async def _shop_carousels(
+        self, context: ViewerContext, scored: Sequence[Scored]
+    ) -> list[FeedEntry]:
+        """Shops you may like: mean of a shop's top-3 live-listing scores for this creator
+        × its trust (0.8 + 0.2 × delivered lower bound, 0.9 unknown), shops already
+        followed (and the creator's own) left out."""
+        from app.discovery.models import DiscoveryEntityStats
+
+        per_shop: dict[str, list[float]] = {}
+        for s in scored:
+            seller = s.item.seller_id
+            if not seller or seller in context.following or seller in context.self_sellers:
+                continue
+            per_shop.setdefault(seller, []).append(s.score)
+        if not per_shop:
+            return []
+        trust_rows = (
+            await self._db.execute(
+                sa.select(DiscoveryEntityStats.entity_id, DiscoveryEntityStats.params).where(
+                    DiscoveryEntityStats.entity_type == "SELLER",
+                    DiscoveryEntityStats.entity_id.in_(list(per_shop)),
+                )
+            )
+        ).all()
+        trust = {
+            str(entity_id): 0.8 + 0.2 * float((params or {}).get("delivered_lb") or 0.5)
+            for entity_id, params in trust_rows
+        }
+        ranked = sorted(
+            per_shop,
+            key=lambda shop: (
+                (sum(sorted(per_shop[shop], reverse=True)[:3]) / min(3, len(per_shop[shop])))
+                * trust.get(shop, 0.9)
+            ),
+            reverse=True,
+        )
+        return [
+            FeedEntry(
+                listing_id=f"shops:{i}",
+                position=0,
+                source="shops",
+                item_kind="shop",
+                entity_ids=ranked[i : i + SHOPS_PER_CAROUSEL],
+            )
+            for i in range(0, min(len(ranked), 4 * SHOPS_PER_CAROUSEL), SHOPS_PER_CAROUSEL)
+        ]
+
+    async def _paid_work(self, context: ViewerContext) -> list[FeedEntry]:
+        """Open briefs matched to the creator while campaigns are OPEN for them; else one
+        "Early access" card whose button records interest only (it never errors)."""
+        from app.network.features import network_features
+        from app.tenants.models import Tenant
+
+        status = await self._db.scalar(
+            sa.select(Tenant.network_status).where(Tenant.id == context.tenant_id)
+        )
+        features = await network_features(
+            self._db, tenant_id=context.tenant_id, kind="CREATOR", network_status=str(status)
+        )
+        if features.get("campaigns") == "OPEN":
+            from app.discovery.hire.match import opportunities
+
+            openings = await opportunities(self._db, self._settings, context.tenant_id, limit=12)
+            return [
+                FeedEntry(
+                    listing_id=f"paid:{opening.campaign.id}",
+                    position=0,
+                    source="paid_work",
+                    item_kind="paid_work",
+                    entity_ids=[str(opening.campaign.id)],
+                    params={"state": "OPEN", "chips": list(chips)},
+                )
+                for opening, chips in openings
+                if not opening.answered and not opening.reasons
+            ]
+        return [
+            FeedEntry(
+                listing_id="paid:early",
+                position=0,
+                source="paid_work",
+                item_kind="paid_work",
+                params={"state": "EARLY_ACCESS"},
+            )
+        ]
 
     def _ranked(
         self,

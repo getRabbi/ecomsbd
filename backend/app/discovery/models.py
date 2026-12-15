@@ -56,6 +56,17 @@ class InteractionKind(StrEnum):
     TAKE = "TAKE"
     APPLY = "APPLY"
     FOLLOW = "FOLLOW"
+    #: Analytics M6: "Not interested" undone.
+    UNHIDE = "UNHIDE"
+    #: Analytics M2: interest in paid work while V6 is off.
+    PAID_INTEREST = "PAID_INTEREST"
+    #: Analytics M5-M7: a seller's actions on a creator (``target_tenant_id``).
+    INVITE_CREATOR = "INVITE_CREATOR"
+    SAVE_CREATOR = "SAVE_CREATOR"
+    UNSAVE_CREATOR = "UNSAVE_CREATOR"
+    HIDE_CREATOR = "HIDE_CREATOR"
+    UNHIDE_CREATOR = "UNHIDE_CREATOR"
+    MESSAGE_CREATOR = "MESSAGE_CREATOR"
 
 
 class EmbeddingEntity(StrEnum):
@@ -63,6 +74,8 @@ class EmbeddingEntity(StrEnum):
     CREATOR_PROFILE = "CREATOR_PROFILE"
     CREATOR_INTEREST = "CREATOR_INTEREST"
     CATEGORY = "CATEGORY"
+    #: Analytics M9: a shop (about, category, its products' names and descriptions).
+    SHOP = "SHOP"
 
 
 class NeighborKind(StrEnum):

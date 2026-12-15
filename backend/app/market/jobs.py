@@ -120,6 +120,14 @@ async def _discovery_listing_changed(session: AsyncSession, listing_id: uuid.UUI
     from app.market.models import MarketPublicListing
 
     await queue_embedding("LISTING", str(listing_id))
+    from app.market.models import MarketListing
+
+    # Analytics M9: a shop's text includes its products, so its SHOP sketch follows.
+    seller = await session.scalar(
+        sa.select(MarketListing.tenant_id).where(MarketListing.id == listing_id)
+    )
+    if seller is not None:
+        await queue_embedding("SHOP", str(seller))
     await drop_listing_records([listing_id])
     live = await session.scalar(
         sa.select(MarketPublicListing.id).where(MarketPublicListing.id == listing_id)
@@ -143,6 +151,9 @@ async def on_public_profile_changed(session: AsyncSession, event: OutboxEvent) -
         await queue_embedding("CREATOR_PROFILE", str(tenant_id))
     elif payload.get("kind") == "SELLER":
         await sync_seller(session, tenant_id)
+        from app.discovery.embeddings import queue_embedding
+
+        await queue_embedding("SHOP", str(tenant_id))
 
 
 @register_handler(OutboxTopic.MARKET_CONTRACT_CHANGED)
