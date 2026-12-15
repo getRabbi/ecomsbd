@@ -132,7 +132,7 @@ test('the first glance speaks to both audiences, each through its own door (WP-S
   // Creator door: both ways to earn.
   for (const word of ['delivered order', 'video segments', 'overlays', 'Reels']) assert.ok(en.creator.line2.includes(word), word);
   assert.equal(en.seller.cta, 'Start free as a seller');
-  assert.equal(en.creator.cta, 'Join as a creator');
+  assert.equal(en.creator.cta, 'Join free as a creator');
   // U8: anyone can join as a creator; there is no "Request early access" button.
   assert.equal(en.creator.ctaEarly, undefined);
   assert.equal(en.seller.jump, "I'm a seller");
@@ -284,7 +284,8 @@ test('a role button says where it sits, from the list the API stores (WP-S2)', a
   const sources = (await Promise.all(CTA_FILES.map((f) => read(`../components/site/${f}`)))).join(' ');
   const used = new Set([...sources.matchAll(/data-cta-pos="([a-z_]+)"/g)].map((m) => m[1]));
   for (const position of used) assert.ok(CTA_POSITIONS.includes(position), position);
-  for (const position of ['mobile_row', 'split', 'final', 'header']) assert.ok(used.has(position), position);
+  // S4: the homepage's role switch replaced the phone jump row (mobile_row stays a stored value).
+  for (const position of ['split', 'final', 'header']) assert.ok(used.has(position), position);
   // The doors pass theirs through (hero or final).
   assert.match(sources, /data-cta-pos=\{position\}/);
   assert.match(sources, /position="hero"/);

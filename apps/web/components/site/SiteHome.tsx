@@ -1,86 +1,260 @@
 
 import { getSiteConfig, perRequest } from '@/lib/site-api';
-import type { SiteConfig } from '@/lib/site-config';
-import { siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { requestAccessHref, signupHref, type SiteConfig } from '@/lib/site-config';
+import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 import { keepLastWords } from '@/lib/site-text';
 
-import { Bento } from './BentoCard';
-import { Door } from './Door';
 import { FAQ } from './FAQ';
 import { FeeTable } from './FeeTable';
 import { FinalDoors } from './FinalDoors';
-import { FlowScrub } from './FlowScrub';
 import { Glyph } from './glyphs';
 import { HeroObject } from './HeroObject';
-import { LaptopFrame } from './LaptopFrame';
-import { PlacementStage } from './PlacementStage';
+import { HomeRail, LiveStrip, RoleSwitch, ROLE_BOOT, TakaCalc } from './HomeLive';
+import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
+import { courierList, SectionHead } from './parts';
 import { SiteShell } from './SiteChrome';
-import { SplitToggle } from './SplitToggle';
+import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
 /**
- * WP-S2: ecomsbd.com (`/`, rewritten to `/ecomsbd`) and `/bn` — "Two doors".
- * A seller and a creator each find their door in the first screen; the page
- * then follows one order, shows the placements, the four ways to work, what
- * each side gets, the business dashboard, fees and questions, and ends on
- * the doors again. Every status reads the site config.
+ * Site polish S4: ecomsbd.com (`/`, rewritten to `/ecomsbd`) and `/bn`, after
+ * HomeDesktop/HomeMobile.dc.html. One page for two readers: a role switch
+ * (`?role=` and the remembered choice, seller by default) swaps the copy that
+ * differs; both versions are in the HTML and a script before first paint
+ * picks one, so nothing jumps. Every status and count reads the site config.
  */
 
-function HeroDoors({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
-  const t = siteCopy[locale].hero;
+/** The Workstation door: a seller account, landing on the Workstation. */
+const WORKSTATION_SIGNUP = signupHref('seller', '/dashboard');
+
+function Hero({ locale }: { locale: SiteLocale }) {
+  const t = siteCopy[locale];
+  const h = t.home2;
+  const sides = [
+    { role: 'seller' as const, cls: s.forSeller, copy: h.seller, cta: t.hero.seller.cta, href: SELLER_SIGNUP, alt: sitePath('/explore', locale) },
+    { role: 'creator' as const, cls: s.forCreator, copy: h.creator, cta: t.hero.creator.cta, href: CREATOR_SIGNUP, alt: sitePath('/deals', locale) },
+  ];
   return (
-    <section className={s.hero} aria-labelledby="hero-title">
-      <div className={s.wrap}>
-        <div className={s.heroHead}>
-          <p className={s.eyebrow} data-hero="what">
-            {t.eyebrow}
-          </p>
-          <h1 className={s.h1} id="hero-title">
-            {keepLastWords(t.title)}
-          </h1>
-          <p className={s.heroSub} data-hero="lead">
-            {keepLastWords(t.sub)}
-          </p>
-          {/* Phones: both doors are a scroll away, so the first screen gets a button for each. */}
-          <div className={s.jumpRow} role="group" aria-label={t.jumpLabel}>
-            <a className={s.btn} href="#door-seller" data-cta="seller" data-cta-pos="mobile_row" data-hero-cta="seller">
-              {t.seller.jump}
-              <Glyph name="down" size={18} />
-            </a>
-            <a
-              className={s.btnDark}
-              href="#door-creator"
-              data-cta="creator"
-              data-cta-pos="mobile_row"
-              data-hero-cta="creator"
-            >
-              {t.creator.jump}
-              <Glyph name="down" size={18} />
-            </a>
-          </div>
+    <section className={`${s.hero} ${s.hero2}`} aria-labelledby="hero-title">
+      <div className={`${s.wrap} ${s.hero2Grid}`}>
+        <div className={s.hero2Text}>
+          <RoleSwitch label={h.roleLabel} seller={h.roleSeller} creator={h.roleCreator} />
+          {sides.map((side) => (
+            <div key={side.role} className={side.cls} data-hero-side={side.role}>
+              <h1 className={s.h1} id={side.role === 'seller' ? 'hero-title' : undefined}>
+                {keepLastWords(side.copy.h1)}
+              </h1>
+              <p className={s.heroSub}>{keepLastWords(side.copy.sub)}</p>
+              <div className={s.heroCtas}>
+                <a className={side.role === 'seller' ? s.btn : s.btnDark} href={side.href} data-cta={side.role} data-cta-pos="hero">
+                  {side.cta}
+                  <Glyph name="arrow" size={18} />
+                </a>
+                <a className={s.btnGhost} href={side.alt}>
+                  {side.copy.cta2}
+                </a>
+              </div>
+              <ul className={s.heroTrust}>
+                {side.copy.trust.map((line) => (
+                  <li key={line}>
+                    <Glyph name="check" size={16} />
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
-        <div className={s.heroDoors}>
-          <Door role="seller" locale={locale} config={config} position="hero" />
-          <div className={s.heroObjectCol} data-hero-col="object">
-            <HeroObject locale={locale} />
-          </div>
-          <Door role="creator" locale={locale} config={config} position="hero" />
+        <div className={s.heroObjectCol} data-hero-col="object">
+          <HeroObject locale={locale} />
         </div>
       </div>
     </section>
   );
 }
 
-/** The home's six questions, Bangla first. */
+function Steps({ locale }: { locale: SiteLocale }) {
+  const h = siteCopy[locale].home2;
+  const list = (steps: readonly { title: string; body: string }[]) => (
+    <ol className={s.steps2}>
+      {steps.map((step, i) => (
+        <li key={step.title} className={s.step2}>
+          <span className={s.step2Num} aria-hidden="true">
+            {i + 1}
+          </span>
+          <h3 className={s.h3}>{step.title}</h3>
+          <p className={s.body}>{step.body}</p>
+        </li>
+      ))}
+    </ol>
+  );
+  return (
+    <section className={`${s.section} ${s.eager}`} aria-labelledby="steps-title" id="how">
+      <div className={s.wrap}>
+        <SectionHead eyebrow={h.stepsEyebrow} title={h.stepsTitle} lead={h.stepsLead} id="steps-title" />
+        <div className={s.forSeller}>{list(h.sellerSteps)}</div>
+        <div className={s.forCreator}>{list(h.creatorSteps)}</div>
+        <p className={s.returnRule}>
+          <Glyph name="check" size={18} />
+          {h.returnRule}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Founding({ locale, role }: { locale: SiteLocale; role: 'seller' | 'creator' }) {
+  const t = siteCopy[locale];
+  const f = t.home2.founding;
+  return (
+    <div className={s.founding} data-testid={`founding-${role}`}>
+      <p className={s.eyebrow}>{f.eyebrow}</p>
+      <h3 className={s.h3}>{role === 'seller' ? f.sellerTitle : f.creatorTitle}</h3>
+      <p className={s.body}>{role === 'seller' ? f.sellerBody : f.creatorBody}</p>
+      <div>
+        {role === 'seller' ? (
+          <a className={s.btn} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="split">
+            {t.hero.seller.cta}
+          </a>
+        ) : (
+          <a className={s.btnDark} href={CREATOR_SIGNUP} data-cta="creator" data-cta-pos="split">
+            {t.hero.creator.cta}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Rail({ locale }: { locale: SiteLocale }) {
+  const t = siteCopy[locale];
+  const h = t.home2;
+  const head = (r: { eyebrow: string; title: string }, id: string) => <SectionHead eyebrow={r.eyebrow} title={r.title} lead={h.railNote} id={id} />;
+  return (
+    <section className={`${s.section} ${s.toneBand}`} aria-label={h.railSeller.title}>
+      <div className={`${s.wrap} ${s.railBox}`}>
+        <HomeRail
+          locale={locale}
+          sellerHead={head(h.railSeller, 'rail-seller-title')}
+          creatorHead={head(h.railCreator, 'rail-creator-title')}
+          sellerFounding={<Founding locale={locale} role="seller" />}
+          creatorFounding={<Founding locale={locale} role="creator" />}
+          perDelivered={t.live.perDelivered}
+          level={t.live.level}
+          dealsHref={sitePath('/deals', locale)}
+          creatorsHref={sitePath('/explore', locale)}
+        />
+      </div>
+    </section>
+  );
+}
+
+function Calc({ locale }: { locale: SiteLocale }) {
+  const c = siteCopy[locale].home2.calc;
+  return (
+    <section className={`${s.section} ${s.toneDark}`} aria-labelledby="calc-title">
+      <div className={`${s.wrap} ${s.calcGrid}`}>
+        <div>
+          <p className={s.eyebrow}>{c.eyebrow}</p>
+          <h2 className={`${s.h2} ${s.forSeller}`} id="calc-title">
+            {keepLastWords(c.sellerTitle)}
+          </h2>
+          <h2 className={`${s.h2} ${s.forCreator}`}>{keepLastWords(c.creatorTitle)}</h2>
+          <p className={`${s.lead} ${s.forSeller}`}>{c.sellerSub}</p>
+          <p className={`${s.lead} ${s.forCreator}`}>{c.creatorSub}</p>
+        </div>
+        <TakaCalc locale={locale} t={c} />
+      </div>
+    </section>
+  );
+}
+
+const TRUST_GLYPHS = ['truck', 'lock', 'shield', 'scale'] as const;
+
+function Trust({ locale }: { locale: SiteLocale }) {
+  const h = siteCopy[locale].home2;
+  return (
+    <section className={s.section} aria-labelledby="trust-title" id="safe">
+      <div className={s.wrap}>
+        <SectionHead eyebrow={h.trustEyebrow} title={h.trustTitle} id="trust-title" />
+        <ul className={s.trust4}>
+          {h.trust.map((card, i) => (
+            <li key={card.title} className={s.trustCard}>
+              <span className={s.trustIcon} aria-hidden="true">
+                <Glyph name={TRUST_GLYPHS[i] ?? 'check'} size={22} />
+              </span>
+              <h3 className={s.h3}>{card.title}</h3>
+              <p className={s.body}>{card.body}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function WorkstationBand({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+  const w = siteCopy[locale].home2.ws;
+  return (
+    <section className={`${s.section} ${s.toneBand}`} aria-labelledby="ws-title">
+      <div className={`${s.wrap} ${s.wsBand}`}>
+        <div>
+          <p className={s.eyebrow}>{w.eyebrow}</p>
+          <h2 className={s.h2} id="ws-title">
+            {keepLastWords(w.title)}
+          </h2>
+          <p className={s.lead}>{w.body.replace('{couriers}', courierList(config, locale))}</p>
+        </div>
+        <div>
+          <a className={s.btnDark} href={WORKSTATION_SIGNUP} data-cta="seller" data-cta-pos="final">
+            {w.cta}
+            <Glyph name="arrow" size={18} />
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const COMING = ['campaign', 'direct', 'swarm', 'cpm'] as const;
+
+function ComingNext({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+  const h = siteCopy[locale].home2;
+  return (
+    <section className={`${s.section} ${s.sectionTight}`} aria-labelledby="coming-title">
+      <div className={`${s.wrap} ${s.coming}`}>
+        <div>
+          <p className={s.eyebrow}>{h.comingEyebrow}</p>
+          <h2 className={s.h3} id="coming-title">
+            {h.comingTitle}
+          </h2>
+        </div>
+        <ul className={s.comingList}>
+          {COMING.map((key) => (
+            <li key={key}>
+              {h.coming[key]} <StatusBadge value={config.status[key]} locale={locale} feature={key} />
+            </li>
+          ))}
+        </ul>
+        <a className={s.requestLink} href={requestAccessHref('campaign')}>
+          {h.comingAsk}
+          <Glyph name="arrow" size={16} className={s.arrow} />
+        </a>
+      </div>
+    </section>
+  );
+}
+
+/** The home's six questions. */
 export function homeFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
   const t = siteCopy[locale].faq;
   return [
-    t.what,
+    t.start,
     { q: t.pay.q, a: config.money.escrow_live ? t.pay.escrow : t.pay.direct },
     t.returns,
     t.customers,
-    t.start,
     { q: t.join.q, a: t.join.a },
+    siteCopy[locale].home2.faqWorkstation,
   ];
 }
 
@@ -88,17 +262,30 @@ export async function SiteHome({ locale }: { locale: SiteLocale }) {
   // Rendered per request (and cached at the edge), never baked in at build time.
   await perRequest();
   const config = await getSiteConfig();
+  const h = siteCopy[locale].home2;
   return (
     <SiteShell locale={locale} config={config} path="/">
-      <HeroDoors locale={locale} config={config} />
-      <FlowScrub locale={locale} config={config} />
-      <PlacementStage locale={locale} config={config} />
-      <Bento locale={locale} config={config} />
-      <SplitToggle locale={locale} config={config} />
-      <LaptopFrame locale={locale} />
-      <FeeTable locale={locale} config={config} />
-      <FAQ locale={locale} items={homeFaq(locale, config)} title={siteCopy[locale].faq.title} />
-      <FinalDoors locale={locale} config={config} />
+      <div className={s.home2} data-site-role="seller" suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: ROLE_BOOT }} />
+        <Hero locale={locale} />
+        <LiveStrip
+          locale={locale}
+          label={h.live.label}
+          deals={h.live.deals}
+          creators={h.live.creators}
+          couriersLabel={h.live.couriers}
+          couriers={courierList(config, locale)}
+        />
+        <Steps locale={locale} />
+        <Rail locale={locale} />
+        <Calc locale={locale} />
+        <Trust locale={locale} />
+        <WorkstationBand locale={locale} config={config} />
+        <FeeTable locale={locale} config={config} />
+        <ComingNext locale={locale} config={config} />
+        <FAQ locale={locale} items={homeFaq(locale, config)} title={siteCopy[locale].faq.title} />
+        <FinalDoors locale={locale} config={config} />
+      </div>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

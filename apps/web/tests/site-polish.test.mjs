@@ -5,12 +5,14 @@ import { test } from 'node:test';
 import { homeBn, homeEn } from '../lib/home-strings.ts';
 import { networkBn, networkEn } from '../lib/network-strings.ts';
 import { shellBn, shellEn } from '../lib/shell-strings.ts';
+import { siteCopy } from '../lib/site-copy.ts';
 
 /** Site polish (SITE_POLISH_PROMPT.md, 2026-12-16): S1–S4. */
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const en = { ...homeEn, ...networkEn, ...shellEn };
 const bn = { ...homeBn, ...networkBn, ...shellBn };
+const siteCopyEn = siteCopy.en;
 
 test('S1: the word under the logo is Seller, Creator or Workstation', () => {
   assert.equal(en['shell.networkTagline'], 'Seller');
@@ -71,4 +73,39 @@ test('S3: Home blocks show their own skeleton and retry, never a lie while loadi
   assert.match(home, /hidden=\{!setupReady\}/);
   assert.match(home, /!resultsReady \? \(\s*<LoadingBlock/);
   assert.match(home, /if \(!known\) \{\s*\/\/[^\n]*\n\s*return <PageSkeleton \/>;/);
+});
+
+test('S4: the homepage follows the design, both roles in the HTML, honest live parts', () => {
+  const home = read('components/site/SiteHome.tsx');
+  const order = ['<Hero ', '<LiveStrip', '<Steps ', '<Rail ', '<Calc ', '<Trust ', '<WorkstationBand ', '<FeeTable ', '<ComingNext ', '<FAQ ', '<FinalDoors '];
+  let at = -1;
+  for (const part of order) {
+    const next = home.indexOf(part);
+    assert.ok(next > at, part);
+    at = next;
+  }
+  assert.match(home, /data-site-role="seller"/);
+  assert.match(home, /__html: ROLE_BOOT/);
+  const live = read('components/site/HomeLive.tsx');
+  assert.match(live, /get\('role'\)\|\|localStorage\.getItem/);
+  assert.match(live, /counts\?\.live_deals != null/);
+  assert.match(live, /creators\.length >= 4 \?/);
+  assert.match(live, /deals\.length >= 4 \?/);
+  assert.match(live, /market\.public === true/);
+  assert.doesNotMatch(live, /@\/lib\/network'/);
+  assert.equal(siteCopyEn.hero.creator.cta, 'Join free as a creator');
+  for (const key of ['seller', 'creator']) assert.equal(siteCopyEn.home2[key].trust.length, 3);
+  assert.equal(siteCopyEn.home2.trust.length, 4);
+  // Header: no transform on the row (bug 1) or the bar (bug 2); the lock only where the sheet shows.
+  const css = read('components/site/site.module.css');
+  assert.doesNotMatch(css, /@keyframes headerRow/);
+  assert.doesNotMatch(css, /scaleY\(0\.875\)/);
+  assert.match(css, /@media \(max-width: 1080px\) \{\s*html:has\(\.mobileNav\[open\]\)/);
+});
+
+test('S4: the taka calculator does the design maths', async () => {
+  const { calcMonth } = await import('../lib/site-home.ts');
+  const month = calcMonth(1850, 10, 8);
+  assert.equal(Math.round(month.sales), Math.round(1850 * 0.9 * 8 * 4.3));
+  assert.equal(month.commission, 167 * 8 * 4.3);
 });
