@@ -3323,6 +3323,9 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .analytics-cards { display: none; }
 /* A16 (360 px): a wide table scrolls inside its card instead of widening the page column. */
 .analyticspage > * { min-width: 0; }
+/* Label, number and note on their own lines ("People who clicked" / 0), not run together. */
+.analyticspage .funnel > li { display: grid; gap: 2px; align-content: start; }
+.analyticspage .table__sub { display: block; }
 @media (max-width: 720px) {
   .analytics-table { display: none; }
   .analytics-cards { display: grid; }

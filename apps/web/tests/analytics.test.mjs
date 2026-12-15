@@ -145,3 +145,9 @@ test('A16: the Analytics tables scroll inside their cards at 360 px (the real wr
   assert.match(css, /\.tablewrap \{\s*overflow-x: auto;/);
   assert.match(css, /\.analyticspage > \* \{ min-width: 0; \}/);
 });
+
+test('A7/A8: funnel steps and the creator cell stack label, number and note (no run-together text)', () => {
+  const css = read('app/globals.css');
+  assert.match(css, /\.analyticspage \.funnel > li \{ display: grid;/);
+  assert.match(css, /\.analyticspage \.table__sub \{ display: block; \}/);
+});
