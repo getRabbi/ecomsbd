@@ -1,6 +1,7 @@
 'use client';
 
 import { config } from './config';
+import { withQuietRetry } from './retry';
 import { getAccessToken, signOutHere } from './supabase';
 
 /**
@@ -133,16 +134,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(buildUrl(path, options.query), {
-    method: options.method ?? 'GET',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
-    // The API authenticates with the bearer token, not a cookie. Sending
-    // credentials would invite CSRF on a cross-origin call for no benefit.
-    credentials: 'omit',
-    cache: 'no-store',
-  });
+  const method = options.method ?? 'GET';
+  const send = () =>
+    fetch(buildUrl(path, options.query), {
+      method,
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+      // The API authenticates with the bearer token, not a cookie. Sending
+      // credentials would invite CSRF on a cross-origin call for no benefit.
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+
+  const response = method === 'GET' ? await withQuietRetry(send, options.signal) : await send();
 
   if (response.status === 401 && !options.anonymous) {
     // The session is gone or rejected. Clearing it locally stops every other

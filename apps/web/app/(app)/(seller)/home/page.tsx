@@ -12,7 +12,7 @@ import { SellerFeedTop } from '@/components/market/SellerFeed';
 import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState } from '@/components/ui';
+import { Card, Chip, ErrorState, PageSkeleton } from '@/components/ui';
 import type { Access } from '@/lib/access';
 import { showPlanUi } from '@/lib/access';
 import { api } from '@/lib/api';
@@ -54,6 +54,13 @@ const STEP_LABELS: Record<StepKey, { title: 'home.step.courier' | 'home.step.dea
  * WP "Two personas" (B3), R2 R3: the verification card while the shop is
  * not approved, and the creators to look at (browsing needs no approval).
  */
+/** U3/R3: why a deal step is not open yet, from the one feature state (no "ask for access"). */
+function earlyHintKey(state: ReturnType<typeof featureState>): 'home.earlyHint' | 'home.earlyStaged' | 'home.earlyReview' {
+  if (state === 'EARLY_ACCESS' || state === 'COMING_SOON') return 'home.earlyStaged';
+  if (state === 'PENDING') return 'home.earlyReview';
+  return 'home.earlyHint';
+}
+
 export default function SellerHomePage() {
   const { t, locale } = useSession();
   const { me, current, can, permissions } = useShop();
@@ -117,6 +124,10 @@ export default function SellerHomePage() {
 
   if (creator) {
     return null;
+  }
+  if (!known) {
+    // P4: a skeleton, not an empty page, until /me answers.
+    return <PageSkeleton />;
   }
   const weekly = days === 7 ? overview.data : week.data;
   const summary = !marketView
@@ -187,7 +198,10 @@ export default function SellerHomePage() {
                     </span>
                     <span className="homestep__text">
                       <strong>{t(label.title)}</strong>
-                      <span className="table__sub">{step.state === 'early' ? t('home.earlyHint') : t(label.hint)}</span>
+                      <span className="table__sub">
+                        {/* The verification hint once (on the deal step), not under every row. */}
+                        {step.state === 'early' && step.key === 'deal' ? t(earlyHintKey(featureState(me, 'deals'))) : t(label.hint)}
+                      </span>
                     </span>
                     {step.state === 'done' ? (
                       <Chip label={t('home.step.done')} tone="good" />

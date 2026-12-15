@@ -25,7 +25,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.feature_flags import FeatureFlag, FlagKey, FlagScope
+from app.common.feature_flags import FeatureFlag, FlagKey, FlagScope, flag_rows
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import ValidationError
@@ -75,13 +75,9 @@ _INVITE_PREFIX = "network-invite:"
 async def browse_open(db: AsyncSession) -> bool:
     """Browsing is open unless support turned the global ``creator_explore_enabled``
     row off (the kill switch). No row means open: browsing needs no approval."""
-    row = await db.scalar(
-        sa.select(FeatureFlag).where(
-            FeatureFlag.key == str(FlagKey.CREATOR_EXPLORE_ENABLED),
-            FeatureFlag.tenant_id.is_(None),
-        )
-    )
-    return row is None or row.enabled or row.rollout_percentage > 0
+    rows = await flag_rows(db, str(FlagKey.CREATOR_EXPLORE_ENABLED))
+    row = next((r for r in rows if r[0] is None), None)
+    return row is None or row[1] or row[2] > 0
 
 
 async def approved(db: AsyncSession, tenant_id: uuid.UUID | None) -> bool:

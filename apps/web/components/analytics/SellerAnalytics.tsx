@@ -6,7 +6,7 @@ import { Suspense, useState } from 'react';
 
 import { Tabs } from '@/components/glass/Tabs';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { download } from '@/lib/api';
 import {
   analyticsHref,
@@ -112,7 +112,7 @@ function Analytics() {
         </div>
         {csvError ? <ErrorState error={csvError} /> : null}
         {report.error ? <ErrorState error={report.error} onRetry={report.reload} /> : null}
-        {!data && !report.error ? <LoadingRows rows={4} columns={3} /> : null}
+        {!data && !report.error ? <LoadingBlock rows={4} columns={3} /> : null}
         {data?.empty ? <EmptyAnalytics hasListing={(listings.data?.items ?? []).length > 0} /> : null}
         {data && !data.empty ? (
           <Report data={data} days={days} creator={creator} onCreator={setCreator} />
@@ -422,7 +422,7 @@ function Panel({ id, days, name, onClose }: { id: string; days: Period; name: st
     >
       <div data-testid="creator-panel">
         {panel.error ? <ErrorState error={panel.error} onRetry={panel.reload} /> : null}
-        {!d && !panel.error ? <LoadingRows rows={2} columns={2} /> : null}
+        {!d && !panel.error ? <LoadingBlock rows={2} columns={2} /> : null}
         {d ? (
           <>
             <ChartFigure title={t('an.panel', { name })} summary={t('an.panel.summary', { orders: count(orders, loc), posts: count(posts, loc) })}>
@@ -664,8 +664,9 @@ function EmptyAnalytics({ hasListing }: { hasListing: boolean }) {
           </li>
         ))}
       </ol>
-      <Link className="btn btn--primary btn--sm" href="/creators/explore">
-        {t('an.empty.cta')}
+      {/* U7: the button is the next step itself (Post a listing first, then invite). */}
+      <Link className="btn btn--primary btn--sm" href={steps[next]?.href ?? '/creators/explore'} data-testid="analytics-empty-cta">
+        {next === 0 ? t('an.empty.step0') : t('an.empty.cta')}
       </Link>
       <div className="kpigrid" style={{ marginTop: 16 }} aria-hidden="true">
         {outlines.map((key) => (

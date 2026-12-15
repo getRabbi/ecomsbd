@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ecomsbd homepage (redesign)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:wght@400;500;600;700;800&amp;family=Noto+Sans+Bengali:wght@400;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.wrap{max-width:1200px;margin:0 auto;padding:0 40px;box-sizing:border-box}
+a{color:inherit;text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:14px;font:inherit;font-size:16px;font-weight:700;border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn--brand{background:#ff4500;color:#0b1220}
+.btn--dark{background:#0b1220;color:#fff}
+.btn--line{background:#fff;color:#0b1220;border-color:#cbd5e1}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#b53100}
+h2{margin:0;font-size:40px;line-height:1.1;letter-spacing:-.02em}
+.card{background:#fff;border:1px solid #e3e8ee;border-radius:20px;box-shadow:0 1px 2px rgba(11,18,32,.04)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.muted{color:#5b6673}
+.tk{font-family:'Noto Sans Bengali','Reddit Sans',sans-serif}
+</style>
+</helmet>
+<div style="min-height: 5760px; background: #ffffff; color: #0b1220; font-family: 'Reddit Sans', 'Noto Sans Bengali', system-ui, sans-serif">
+
+<header style="position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,.96); border-bottom: 1px solid #e3e8ee">
+<div class="wrap" style="display: flex; align-items: center; gap: 28px; height: 68px">
+<a href="#" style="display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 800; letter-spacing: -.02em"><span style="width: 32px; height: 32px; border-radius: 9px; background: #ff4500; display: flex; align-items: center; justify-content: center; font-weight: 800">e</span>ecomsbd</a>
+<nav aria-label="Main" style="display: flex; gap: 26px; font-size: 15px; font-weight: 600; color: #3a4554">
+<a href="#">Live deals</a><a href="#">For sellers</a><a href="#">For creators</a><a href="#">How it works</a><a href="#">Fees</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 14px">
+<span style="display: flex; padding: 3px; border-radius: 999px; border: 1px solid #e3e8ee; font-size: 13px; font-weight: 700"><span style="padding: 5px 10px">বাংলা</span><span style="padding: 5px 10px; border-radius: 999px; background: #0b1220; color: #fff">EN</span></span>
+<a href="#" style="font-weight: 700; font-size: 15px">Log in</a>
+<a href="#" class="btn btn--brand" style="min-height: 44px; padding: 0 18px; font-size: 15px">Start free</a>
+</div>
+</div>
+</header>
+
+<section style="background: radial-gradient(900px 420px at 80% 0%, #fff1ec 0%, rgba(255,241,236,0) 70%), #ffffff">
+<div class="wrap" style="display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: center; padding-top: 56px; padding-bottom: 64px">
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div role="tablist" aria-label="I am a" style="display: inline-flex; align-self: flex-start; padding: 4px; border-radius: 999px; background: #f2f4f7; gap: 2px"><sc-for list="{{roles}}" as="r" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{r.on}}" style="min-height: 42px; padding: 0 20px; border: 0; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; {{r.style}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div>
+<h1 style="margin: 0; font-size: 58px; line-height: 1.04; letter-spacing: -.03em">{{hero.h1}}</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.55; color: #3a4554; max-width: 560px">{{hero.sub}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><a href="#" class="btn btn--brand">{{hero.cta}} →</a><a href="#" class="btn btn--line">{{hero.cta2}}</a></div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: #3a4554"><sc-for list="{{hero.trust}}" as="t" hint-placeholder-count="3"><span style="display: flex; align-items: center; gap: 6px"><span style="color: #0f7a45; font-weight: 800">✓</span>{{t}}</span></sc-for></div>
+</div>
+
+<div style="position: relative; min-height: 470px">
+<sc-if value="{{isCreator}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; height: 470px">
+<div class="card" style="position: absolute; left: 30px; top: 0; width: 360px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(11,18,32,.35)">
+<div style="height: 170px; background: linear-gradient(135deg,#ffb59a,#c2410c); display: flex; align-items: flex-end; padding: 14px"><span class="chip" style="background: rgba(11,18,32,.75); color: #fff">Eid kurti · 3 colours</span></div>
+<div style="padding: 18px; display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; font-size: 14px"><b>Sita Fashion</b><span style="color: #0f7a45; font-weight: 700">✓ Verified</span></div><div style="display: flex; align-items: baseline; gap: 8px"><span class="tk" style="font-size: 32px; font-weight: 800; color: #4a2fc4">৳265</span><span class="muted" style="font-size: 14px">you earn per delivered order</span></div><div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip" style="background: #efebff; color: #4a2fc4">Buyers get 10% off</span><span class="chip" style="background: #f2f4f7; color: #3a4554">Free sample</span></div><span class="btn" style="background: #6d4aff; color: #fff; min-height: 46px">Take this deal</span></div>
+</div>
+<div class="card" style="position: absolute; right: 0; top: 210px; width: 270px; padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 30px 60px -30px rgba(11,18,32,.35)"><span class="muted" style="font-size: 13px">Your link · code MIM12</span><b style="font-size: 15px">ecomsbd.com/go/MIM12</b><div style="display: flex; justify-content: space-between; font-size: 14px; border-top: 1px solid #e3e8ee; padding-top: 8px"><span>Delivered this week</span><b>9</b></div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>On the way to bKash</span><b class="tk" style="color: #0f7a45">৳2,385</b></div></div>
+</div>
+</sc-if>
+<sc-if value="{{isSeller}}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; height: 470px">
+<div class="card" style="position: absolute; left: 0; top: 10px; width: 380px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 30px 60px -30px rgba(11,18,32,.35)">
+<div style="display: flex; justify-content: space-between; align-items: center"><b style="font-size: 15px">Matched for your Eid kurti</b><span class="chip" style="background: #fff1ec; color: #b53100">For you</span></div>
+<sc-for list="{{matches}}" as="m" hint-placeholder-count="3"><div style="display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 14px; background: #f8fafc"><span style="width: 42px; height: 42px; border-radius: 999px; background: {{m.bg}}; color: {{m.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 800; flex: none">{{m.i}}</span><span style="flex: 1; min-width: 0"><b style="font-size: 14px">{{m.name}}</b><br><span class="muted" style="font-size: 12.5px">{{m.line}}</span></span><span class="btn" style="min-height: 34px; padding: 0 12px; font-size: 13px; background: #ff4500; color: #0b1220">Invite</span></div></sc-for>
+</div>
+<div class="card" style="position: absolute; right: 0; top: 250px; width: 280px; padding: 16px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 30px 60px -30px rgba(11,18,32,.35)"><span class="muted" style="font-size: 13px">Order #1052 · code MIM12</span><div style="display: flex; gap: 6px"><span class="chip" style="background: #e7f4ec; color: #0f7a45">Delivered · Steadfast</span></div><div style="display: flex; justify-content: space-between; font-size: 14px; border-top: 1px solid #e3e8ee; padding-top: 8px"><span>You pay the creator</span><b class="tk">৳180</b></div><span class="muted" style="font-size: 12.5px">Returned parcels: no commission.</span></div>
+</div>
+</sc-if>
+</div>
+</div>
+</section>
+
+<section style="border-block: 1px solid #e3e8ee; background: #fafbfc">
+<div class="wrap" style="display: flex; flex-wrap: wrap; align-items: center; gap: 36px; padding-top: 20px; padding-bottom: 20px; font-size: 15px">
+<span style="display: flex; align-items: center; gap: 8px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 99px; background: #0f7a45"></span>Live now</span>
+<span><b>128</b> <span class="muted">deals open</span></span><span><b>420</b> <span class="muted">verified creators</span></span><span><b>37 of 100</b> <span class="muted">founding creator places left</span></span>
+<span style="margin-left: auto; display: flex; gap: 22px; align-items: center; color: #5b6673; font-weight: 700; font-size: 14px"><span>Couriers:</span><span>Steadfast</span><span>Pathao</span><span>RedX</span><span>CarryBee</span></span>
+</div>
+</section>
+
+<section style="padding: 96px 0">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 700px"><span class="eyebrow">How one order works</span><h2>Three steps. Money moves only when the parcel is delivered.</h2></div>
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="3"><div class="card" style="padding: 26px; display: flex; flex-direction: column; gap: 14px"><span style="width: 40px; height: 40px; border-radius: 12px; background: {{s.bg}}; color: {{s.ink}}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px">{{s.n}}</span><b style="font-size: 21px">{{s.title}}</b><span class="muted" style="font-size: 16px; line-height: 1.55">{{s.text}}</span><span style="margin-top: auto; padding: 10px 12px; border-radius: 12px; background: #f8fafc; font-size: 14px; font-weight: 600">{{s.proof}}</span></div></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-radius: 16px; background: #e7f4ec; color: #0a5c33; font-size: 16px; font-weight: 600"><span style="font-size: 20px">↩</span>A returned parcel never costs the seller a commission. Creators see this rule before they share.</div>
+</div>
+</section>
+
+<section style="padding: 0 0 96px">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px"><div style="display: flex; flex-direction: column; gap: 10px"><span class="eyebrow">{{rail.eyebrow}}</span><h2>{{rail.title}}</h2></div><a href="#" style="font-weight: 700; color: #b53100; font-size: 16px">{{rail.link}} →</a></div>
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px">
+<sc-for list="{{rail.items}}" as="d" hint-placeholder-count="4"><div class="card" style="overflow: hidden; display: flex; flex-direction: column"><div style="height: 150px; background: {{d.photo}}; display: flex; align-items: flex-end; padding: 12px"><span class="chip" style="background: rgba(11,18,32,.72); color: #fff">{{d.tag}}</span></div><div style="padding: 16px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 16px">{{d.title}}</b><span class="muted" style="font-size: 13.5px">{{d.by}}</span><span class="tk" style="font-size: 20px; font-weight: 800; color: {{d.ink}}">{{d.big}}</span><span class="muted" style="font-size: 13px">{{d.small}}</span></div></div></sc-for>
+</div>
+<p class="muted" style="margin: 0; font-size: 14px">Real deals and creators from the network, refreshed every minute. Until enough are live, this shows the founding programme instead.</p>
+</div>
+</section>
+
+<section style="padding: 96px 0; background: #0b1220; color: #fff">
+<div class="wrap" style="display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 56px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 16px"><span class="eyebrow" style="color: #ffb59a">Do the maths</span><h2 style="color: #fff">{{calc.title}}</h2><p style="margin: 0; font-size: 17px; line-height: 1.6; color: #c7cfdb">{{calc.sub}}</p></div>
+<div style="background: #131c2e; border: 1px solid #243042; border-radius: 22px; padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<sc-for list="{{calc.rows}}" as="c" hint-placeholder-count="3"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><span style="font-size: 16px; color: #c7cfdb">{{c.label}}</span><span style="display: flex; align-items: center; gap: 10px"><button type="button" aria-label="Less" style="width: 40px; height: 40px; border-radius: 12px; border: 1px solid #344155; background: transparent; color: #fff; font-size: 20px; cursor: pointer" onClick="{{c.minus}}">−</button><b class="tk" style="min-width: 96px; text-align: center; font-size: 20px">{{c.value}}</b><button type="button" aria-label="More" style="width: 40px; height: 40px; border-radius: 12px; border: 1px solid #344155; background: transparent; color: #fff; font-size: 20px; cursor: pointer" onClick="{{c.plus}}">+</button></span></div></sc-for>
+<div style="border-top: 1px solid #243042; padding-top: 18px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px"><span style="font-size: 16px; color: #c7cfdb">{{calc.resultLabel}}</span><span class="tk" style="font-size: 40px; font-weight: 800; color: {{calc.resultInk}}">{{calc.result}}</span></div>
+<span style="font-size: 13px; color: #8a96a8">{{calc.note}}</span>
+</div>
+</div>
+</section>
+
+<section style="padding: 96px 0">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 36px">
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 720px"><span class="eyebrow">Why it is safe</span><h2>Built for cash on delivery, couriers and Facebook selling.</h2></div>
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px">
+<sc-for list="{{trust}}" as="t" hint-placeholder-count="4"><div class="card" style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #fff1ec; color: #b53100; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800">{{t.icon}}</span><b style="font-size: 18px">{{t.title}}</b><span class="muted" style="font-size: 15px; line-height: 1.55">{{t.text}}</span></div></sc-for>
+</div>
+</div>
+</section>
+
+<section style="padding: 80px 0; background: #f5f7fa">
+<div class="wrap" style="display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 56px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 16px"><span class="eyebrow">Also free · Workstation</span><h2>Run the whole shop in the same place.</h2><p class="muted" style="margin: 0; font-size: 17px; line-height: 1.6">Orders from Facebook and Messenger, courier booking with Steadfast, Pathao, RedX and CarryBee, COD money matched to payouts, and real profit. Creator orders land here by themselves.</p><div><a href="#" class="btn btn--dark">Open Workstation free</a></div></div>
+<div style="border-radius: 22px; background: #0b1220; padding: 14px; box-shadow: 0 40px 80px -40px rgba(11,18,32,.5)"><div style="border-radius: 12px; background: #fff; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px"><sc-for list="{{ws}}" as="w" hint-placeholder-count="4"><div style="padding: 12px; border-radius: 12px; border: 1px solid #e3e8ee"><span class="muted" style="font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em">{{w.k}}</span><br><b class="tk" style="font-size: 20px; color: {{w.ink}}">{{w.v}}</b></div></sc-for></div>
+<sc-for list="{{orders}}" as="o" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 80px 1fr 110px 110px; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #f8fafc; font-size: 14px"><b>{{o.id}}</b><span class="muted">{{o.who}}</span><span class="tk">{{o.cod}}</span><span class="chip" style="background: {{o.bg}}; color: {{o.ink}}; justify-content: center">{{o.st}}</span></div></sc-for>
+</div></div>
+</div>
+</section>
+
+<section style="padding: 96px 0">
+<div class="wrap" style="display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap"><div style="display: flex; flex-direction: column; gap: 12px"><span class="eyebrow">Fees</span><h2>Free to start. A fee only on delivered commission.</h2></div><span class="chip" style="background: #e7f4ec; color: #0f7a45; font-size: 14px; padding: 8px 14px">Launch offer: every plan is free today</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px">
+<sc-for list="{{plans}}" as="p" hint-placeholder-count="3"><div class="card" style="padding: 26px; display: flex; flex-direction: column; gap: 12px; {{p.ring}}"><div style="display: flex; justify-content: space-between; align-items: center"><b style="font-size: 15px; letter-spacing: .06em; text-transform: uppercase">{{p.name}}</b><span class="chip" style="{{p.tagStyle}}">{{p.tag}}</span></div><span class="tk" style="font-size: 40px; font-weight: 800">{{p.price}}<span class="muted" style="font-size: 16px; font-weight: 500">{{p.per}}</span></span><div style="display: flex; justify-content: space-between; border-top: 1px solid #e3e8ee; padding-top: 12px; font-size: 15px"><span>Fee on delivered commission</span><b>{{p.fee}}</b></div><span class="muted" style="font-size: 14px">{{p.note}}</span></div></sc-for>
+</div>
+<p class="muted" style="margin: 0; font-size: 14px">Creators never pay ecomsbd. The fee is the seller's, taken only from commission on delivered orders.</p>
+</div>
+</section>
+
+<section style="padding: 0 0 80px">
+<div class="wrap"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 20px 24px; border-radius: 18px; border: 1px dashed #cbd5e1">
+<b style="font-size: 16px">Coming next</b><span class="chip" style="background: #fef3c7; color: #8a5200">Paid campaigns and bids</span><span class="chip" style="background: #fef3c7; color: #8a5200">Direct hire from rate cards</span><span class="chip" style="background: #fef3c7; color: #8a5200">Swarm launches</span><span class="chip" style="background: #fef3c7; color: #8a5200">Pay per verified views</span>
+<a href="#" style="margin-left: auto; font-weight: 700; color: #b53100">Tell me when they open →</a>
+</div></div>
+</section>
+
+<section style="padding: 80px 0; background: #fafbfc; border-top: 1px solid #e3e8ee">
+<div class="wrap" style="display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 56px">
+<div style="display: flex; flex-direction: column; gap: 12px"><span class="eyebrow">Questions</span><h2>What people ask first</h2><span class="muted" style="font-size: 16px">Still unsure? <a href="#" style="color: #b53100; font-weight: 700">Message us on WhatsApp</a></span></div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{faq}}" as="q" hint-placeholder-count="6"><div style="border-bottom: 1px solid #e3e8ee"><button type="button" aria-expanded="{{q.open}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 0; border: 0; background: transparent; font: inherit; font-size: 18px; font-weight: 700; text-align: left; cursor: pointer; color: #0b1220" onClick="{{q.toggle}}">{{q.q}}<span style="font-size: 22px; color: #5b6673">{{q.sign}}</span></button><sc-if value="{{q.open}}" hint-placeholder-val="{{ false }}"><p class="muted" style="margin: 0 0 18px; font-size: 16px; line-height: 1.6">{{q.a}}</p></sc-if></div></sc-for>
+</div>
+</div>
+</section>
+
+<section style="padding: 96px 0">
+<div class="wrap" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px">
+<div style="border-radius: 24px; padding: 36px; background: #fff1ec; display: flex; flex-direction: column; gap: 14px"><span class="eyebrow">For sellers</span><b style="font-size: 30px; line-height: 1.15">Post your first product in 2 minutes.</b><span style="font-size: 16px; color: #3a4554">No Workstation needed. Pay only on delivered orders.</span><div><a href="#" class="btn btn--brand">Start free as a seller →</a></div></div>
+<div style="border-radius: 24px; padding: 36px; background: #efebff; display: flex; flex-direction: column; gap: 14px"><span class="eyebrow" style="color: #4a2fc4">For creators</span><b style="font-size: 30px; line-height: 1.15">Pick a product today. Get paid every week.</b><span style="font-size: 16px; color: #3a4554">Join free. Staff verify your account by hand.</span><div><a href="#" class="btn" style="background: #6d4aff; color: #fff">Join free as a creator →</a></div></div>
+</div>
+</section>
+
+<footer style="background: #0b1220; color: #c7cfdb; padding: 56px 0 36px">
+<div class="wrap" style="display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 32px; font-size: 15px">
+<div style="display: flex; flex-direction: column; gap: 12px"><b style="color: #fff; font-size: 20px">ecomsbd</b><span>The network for Facebook sellers and creators in Bangladesh.</span></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><b style="color: #fff">Product</b><a href="#">Live deals</a><a href="#">For sellers</a><a href="#">For creators</a><a href="#">Fees</a><a href="#">Android app</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><b style="color: #fff">Help</b><a href="#">WhatsApp support</a><a href="#">Log in</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><b style="color: #fff">Legal</b><a href="#">Terms</a><a href="#">Privacy</a><a href="#">Account deletion</a></div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5760}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'seller', price: 1850, rate: 10, perWeek: 8, faq: 0 };
+  }
+  renderVals() {
+    const s = this.state;
+    const creator = s.role === 'creator';
+    const lakh = (n) => { const x = String(Math.round(n)); if (x.length <= 3) return x; return x.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + x.slice(-3); };
+    const tk = (n) => '৳' + lakh(n);
+    const on = 'background: #0b1220; color: #ffffff';
+    const off = 'background: transparent; color: #3a4554';
+    const roles = [['seller', 'I sell products'], ['creator', 'I create content']].map(([id, label]) => ({ label, on: s.role === id, style: s.role === id ? on : off, pick: () => this.setState({ role: id }) }));
+    const hero = creator ? {
+      h1: 'Share products you like. Earn on every delivered order.',
+      sub: 'Pick a deal, share it with your own link and code on Facebook, TikTok or YouTube, and get paid every week to bKash or Nagad.',
+      cta: 'Join free as a creator', cta2: 'See live deals',
+      trust: ['Free, always', 'Your own link and code', 'Paid weekly']
+    } : {
+      h1: 'Creators sell your products. You pay only when it is delivered.',
+      sub: 'Post a product in 2 minutes. Verified Facebook, TikTok and YouTube creators share it with their own code. Commission counts only from delivered COD orders.',
+      cta: 'Start free as a seller', cta2: 'See creators',
+      trust: ['Free to start', 'No card needed', 'Works with your courier']
+    };
+    const matches = [['A', 'Anika Wears', 'Facebook 48K · 91% delivered', '#ffd9cc', '#b53100'], ['T', 'Tania Looks', 'TikTok 73K · 88% delivered', '#e5ddff', '#4a2fc4'], ['D', 'Dhaka Style Diary', 'Facebook 92K · 94% delivered', '#dbe6ff', '#1d4fb8']].map(([i, name, line, bg, ink]) => ({ i, name, line, bg, ink }));
+    const steps = creator ? [
+      ['1', 'Pick a deal', 'Browse deals matched to your viewers. See exactly what you earn per delivered order.', 'Eid kurti · you earn ৳265', '#efebff', '#4a2fc4'],
+      ['2', 'Share your link', 'Post on Facebook, TikTok or YouTube with your own link and code. Buyers get a discount.', 'ecomsbd.com/go/MIM12', '#efebff', '#4a2fc4'],
+      ['3', 'Get paid weekly', 'When the courier delivers, your commission is counted. The shop pays you every week.', 'Delivered · ৳265 on its way', '#e7f4ec', '#0f7a45']
+    ] : [
+      ['1', 'Post a product', 'Add a product and set the commission per delivered order. No Workstation needed.', 'Eid kurti · 12% per delivered order', '#fff1ec', '#b53100'],
+      ['2', 'Creators share it', 'Matched creators take your deal and share it with their own code. You see every click.', '4 creators · 1,240 clicks', '#fff1ec', '#b53100'],
+      ['3', 'Pay on delivery', 'Commission counts only when the parcel is delivered. Statements are weekly and on record.', 'Delivered · you pay ৳180', '#e7f4ec', '#0f7a45']
+    ];
+    const rail = creator ? {
+      eyebrow: 'Live deals', title: 'Open right now', link: 'See all deals',
+      items: [['Eid kurti, cotton', 'Sita Fashion · ✓', '৳265', 'per delivered order', 'linear-gradient(135deg,#ffb59a,#c2410c)', 'Women\'s fashion', '#4a2fc4'], ['Vitamin C serum', 'Glow Lab BD · ✓', '৳140', '15% after 10 orders', 'linear-gradient(135deg,#b9cdfb,#1d4fb8)', 'Skin care', '#4a2fc4'], ['Kids frock, summer', 'Tiny Steps · ✓', '৳80', 'free sample', 'linear-gradient(135deg,#fde7c2,#b45309)', 'Kids', '#4a2fc4'], ['Handloom saree', 'Nakshi Ghor · ✓', '৳310', 'per delivered order', 'linear-gradient(135deg,#9fe0bd,#0f7a45)', 'Sarees', '#4a2fc4']]
+    } : {
+      eyebrow: 'Verified creators', title: 'Ready to sell for you', link: 'See all creators',
+      items: [['Anika Wears', 'Facebook 48K · Women\'s wear', '91%', 'delivered · 128 orders', 'linear-gradient(135deg,#ffb59a,#c2410c)', 'Level 3', '#0f7a45'], ['Tania Looks', 'TikTok 73K · Sarees', '88%', 'delivered · 64 orders', 'linear-gradient(135deg,#c4b5fd,#5b21b6)', 'Level 2', '#0f7a45'], ['Dhaka Style Diary', 'Facebook 92K · Fashion', '94%', 'delivered · 210 orders', 'linear-gradient(135deg,#b9cdfb,#1d4ed8)', 'Founding', '#0f7a45'], ['Pori\'s Closet', 'Facebook 21K · Kids', 'New', 'answers in 20 min', 'linear-gradient(135deg,#fde7c2,#b45309)', 'New', '#8a5200']]
+    };
+    rail.items = rail.items.map(([title, by, big, small, photo, tag, ink]) => ({ title, by, big, small, photo, tag, ink }));
+    const commission = Math.round((s.price * (1 - 0.1) * s.rate) / 100);
+    const calc = creator ? {
+      title: 'What could you earn in a month?',
+      sub: 'Change the numbers. Commission is paid on the price after the buyer\'s discount, and only on delivered orders.',
+      rows: [['Product price', tk(s.price), 'price', 50, 300, 20000], ['Commission', s.rate + '%', 'rate', 1, 1, 30], ['Delivered orders a week', String(s.perWeek), 'perWeek', 1, 1, 100]],
+      resultLabel: 'You earn a month (about)', result: tk(commission * s.perWeek * 4.3), resultInk: '#9fe0bd',
+      note: 'An estimate from the numbers above, not a promise.'
+    } : {
+      title: 'What does it cost you?',
+      sub: 'You set the commission. You pay it only for parcels the courier delivers, so returns cost you nothing.',
+      rows: [['Product price', tk(s.price), 'price', 50, 300, 20000], ['Commission', s.rate + '%', 'rate', 1, 1, 30], ['Delivered orders a week', String(s.perWeek), 'perWeek', 1, 1, 100]],
+      resultLabel: 'Sales from creators a month (about)', result: tk(s.price * 0.9 * s.perWeek * 4.3), resultInk: '#ffb59a',
+      note: `You pay about ${tk(commission * s.perWeek * 4.3)} in commission for it, only on delivered orders.`
+    };
+    calc.rows = calc.rows.map(([label, value, key, step, min, max]) => ({ label, value, minus: () => this.setState({ [key]: Math.max(min, s[key] - step) }), plus: () => this.setState({ [key]: Math.min(max, s[key] + step) }) }));
+    const trust = [['৳', 'Delivered orders only', 'Commission counts when the courier marks it delivered. Returns and cancellations cost nothing.'], ['🔒', 'Your customers stay yours', 'Creators never see buyer names, phone numbers or addresses.'], ['✓', 'Every creator checked', 'Staff look at each account and its real followers by hand before it can take deals.'], ['≡', 'Every taka on record', 'Weekly statements for both sides, so nobody argues about who sold what.']].map(([icon, title, text]) => ({ icon, title, text }));
+    const ws = [['Today\'s orders', '37', '#0b1220'], ['To ship', '12', '#0b1220'], ['COD with couriers', '৳48,250', '#0b1220'], ['Profit this month', '৳98,700', '#0f7a45']].map(([k, v, ink]) => ({ k, v, ink }));
+    const orders = [['#1052', 'Mirpur · code MIM12', '৳1,850', 'Delivered', '#e7f4ec', '#0f7a45'], ['#1051', 'Uttara · Messenger', '৳2,400', 'In transit', '#fff1ec', '#b53100'], ['#1050', 'Gazipur · Facebook', '৳1,250', 'Confirmed', '#f2f4f7', '#3a4554']].map(([id, who, cod, st, bg, ink]) => ({ id, who, cod, st, bg, ink }));
+    const plans = [['Free', '৳0', '', '20%', 'Everything to start.', 'Start here', 'background: #f2f4f7; color: #3a4554', ''], ['Starter', '৳199', '/month', '15%', 'For shops with a few creators.', 'Popular', 'background: #fff1ec; color: #b53100', 'border: 2px solid #0b1220;'], ['Pro', '৳399', '/month', '10%', 'For shops that sell mostly through creators.', 'Lowest fee', 'background: #e7f4ec; color: #0f7a45', '']].map(([name, price, per, fee, note, tag, tagStyle, ring]) => ({ name, price, per, fee, note, tag, tagStyle, ring }));
+    const faqs = [['Is it really free?', 'Yes. Signing up, posting products and joining as a creator are free. Sellers pay a small fee only from commission on delivered orders, and during launch every plan is free.'], ['When does the seller pay the creator?', 'Commission is counted when the courier delivers. After a short return window, it appears in the weekly statement and the seller pays the creator to bKash, Nagad or bank.'], ['What if the buyer returns the parcel?', 'No commission. The order shows as returned for both sides.'], ['Can creators see my customers?', 'No. Creators see orders and money, never names, phone numbers or addresses.'], ['How do I join as a creator?', 'Sign up free, add your pages and a few posts, and submit. Staff verify accounts by hand, usually within a day.'], ['Do I need the Workstation?', 'No. You can post products and work with creators without it. The Workstation is there, free, if you want to run orders and couriers in one place.']];
+    const faq = faqs.map(([q, a], i) => ({ q, a, open: s.faq === i, sign: s.faq === i ? '−' : '+', toggle: () => this.setState({ faq: s.faq === i ? -1 : i }) }));
+    return { roles, isCreator: creator, isSeller: !creator, hero, matches, steps: steps.map(([n, title, text, proof, bg, ink]) => ({ n, title, text, proof, bg, ink })), rail, calc, trust, ws, orders, plans, faq };
+  }
+}
+</script>
+</body>
+</html>

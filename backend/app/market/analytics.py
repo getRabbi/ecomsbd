@@ -6,7 +6,8 @@ and its CSV all count orders the same way:
 * Which orders: ACTIVE attributions of this seller, by ``order_created_at`` in
   Asia/Dhaka days (a 7-day period is today and the 6 Dhaka days before it).
 * Delivered = DELIVERED or PARTIAL_DELIVERED; returned = RETURN_REQUESTED, RETURNING
-  or RETURNED; finished = delivered + returned. An order cancelled before dispatch
+  or RETURNED; lost = a parcel LOST, DAMAGED or FAILED (finished, never delivered);
+  finished = delivered + returned + lost. An order cancelled before dispatch
   (the order or its parcel CANCELLED) is its own count. Every other order is on the way.
 * Delivery rate = delivered / finished, so new orders do not pull it down.
 * Sales = ``item_revenue_paisa`` of delivered orders. Commission = commission + bonus
@@ -37,6 +38,7 @@ __all__ = [
     "ALL_TIME",
     "CANCELLED",
     "DELIVERED",
+    "LOST",
     "RETURNED",
     "Totals",
     "Window",
@@ -52,6 +54,8 @@ __all__ = [
 
 DELIVERED = ("DELIVERED", "PARTIAL_DELIVERED")
 RETURNED = ("RETURN_REQUESTED", "RETURNING", "RETURNED")
+#: U12 (A2): the parcel's journey ended without a delivery; finished, not delivered.
+LOST = ("LOST", "DAMAGED", "FAILED")
 CANCELLED = ("CANCELLED",)
 PAID = (CommissionState.SETTLED.value, CommissionState.PAID_OUT.value)
 LINK_METHODS = ("REF_LINK", "LANDING")
@@ -164,13 +168,14 @@ class Totals:
     delivered: int = 0
     returned: int = 0
     cancelled: int = 0
+    lost: int = 0
     sales_paisa: int = 0
     commission_paisa: int = 0
     commission_paid_paisa: int = 0
 
     @property
     def finished(self) -> int:
-        return self.delivered + self.returned
+        return self.delivered + self.returned + self.lost
 
     @property
     def on_way(self) -> int:
@@ -185,6 +190,7 @@ class Totals:
         self.delivered += other.delivered
         self.returned += other.returned
         self.cancelled += other.cancelled
+        self.lost += other.lost
         self.sales_paisa += other.sales_paisa
         self.commission_paisa += other.commission_paisa
         self.commission_paid_paisa += other.commission_paid_paisa
@@ -195,6 +201,7 @@ class Totals:
             "delivered": self.delivered,
             "returned": self.returned,
             "cancelled": self.cancelled,
+            "lost": self.lost,
             "on_way": self.on_way,
             "finished": self.finished,
             "delivery_rate_bps": self.rate,
@@ -251,13 +258,13 @@ def commission_per_attribution(seller: uuid.UUID, since: datetime) -> Any:
 
 
 def outcome_columns(comm: Any) -> list[Any]:
-    """orders, delivered, returned, cancelled, sales, commission, paid (SQL sums)."""
+    """orders, delivered, returned, cancelled, lost, sales, commission, paid (SQL sums)."""
     from app.orders.models import Order
 
     status = MarketOrderAttribution.last_consignment_status
     is_delivered = status.in_(DELIVERED)
     is_cancelled = sa.and_(
-        sa.or_(status.is_(None), ~status.in_(DELIVERED + RETURNED)),
+        sa.or_(status.is_(None), ~status.in_(DELIVERED + RETURNED + LOST)),
         sa.or_(status.in_(CANCELLED), Order.status == "CANCELLED"),
     )
     amount = sa.func.coalesce(comm.c.amount, 0)
@@ -267,6 +274,7 @@ def outcome_columns(comm: Any) -> list[Any]:
         sa.func.sum(sa.case((is_delivered, 1), else_=0)).label("delivered"),
         sa.func.sum(sa.case((status.in_(RETURNED), 1), else_=0)).label("returned"),
         sa.func.sum(sa.case((is_cancelled, 1), else_=0)).label("cancelled"),
+        sa.func.sum(sa.case((status.in_(LOST), 1), else_=0)).label("lost"),
         sa.func.sum(
             sa.case((is_delivered, MarketOrderAttribution.item_revenue_paisa), else_=0)
         ).label("sales"),
@@ -316,6 +324,7 @@ def totals_of(row: Any) -> Totals:
         delivered=int(row.delivered or 0),
         returned=int(row.returned or 0),
         cancelled=int(row.cancelled or 0),
+        lost=int(getattr(row, "lost", 0) or 0),
         sales_paisa=int(row.sales or 0),
         commission_paisa=int(row.commission or 0),
         commission_paid_paisa=int(row.paid or 0),

@@ -162,4 +162,24 @@ async def workstation_used(db: AsyncSession, tenant_id: uuid.UUID | None, kind: 
     )
     courier = sa.exists().where(CourierAccount.tenant_id == tenant_id)
     product = sa.exists().where(Product.tenant_id == tenant_id)
-    return bool(await db.scalar(sa.select(sa.or_(own_order, courier, product))))
+    # P1: read on every /me. "Used" almost never goes back, so a yes is kept ten
+    # minutes and a no for the read-cache TTL (off in tests).
+    import time
+
+    from app.core.config import get_settings
+
+    ttl = get_settings().read_cache_ttl
+    now = time.monotonic()
+    cached = _WS_USED.get(tenant_id)
+    if ttl and cached is not None and now - cached[0] < (600 if cached[1] else ttl):
+        return cached[1]
+    used = bool(await db.scalar(sa.select(sa.or_(own_order, courier, product))))
+    if ttl:
+        if len(_WS_USED) > 5000:
+            _WS_USED.clear()
+        _WS_USED[tenant_id] = (now, used)
+    return used
+
+
+#: P1: tenant -> (monotonic time, used). See ``workstation_used``.
+_WS_USED: dict[uuid.UUID, tuple[float, bool]] = {}

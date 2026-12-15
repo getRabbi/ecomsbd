@@ -2,12 +2,10 @@ import type { ReactNode } from 'react';
 
 import { paidWorkLive, type CtaPosition, type SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
-import { STATIC_SITE } from '@/lib/site-static';
 import { keepLastWords } from '@/lib/site-text';
 
 import { Glyph } from './glyphs';
 import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
-import { LiveCreatorCta } from './live';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
@@ -20,13 +18,11 @@ import s from './site.module.css';
 export type Role = 'seller' | 'creator';
 
 /**
- * The creator button says "Join" only while sign-up is open to everyone. On the
- * static site both are laid out and the live config picks one.
+ * U8: anyone can join as a creator (verification follows), so the creator
+ * button always says "Join as a creator", never "Request early access".
  */
-export function creatorCta(locale: SiteLocale, config: SiteConfig): ReactNode {
-  const t = siteCopy[locale].hero.creator;
-  if (STATIC_SITE) return <LiveCreatorCta open={t.cta} closed={t.ctaEarly} />;
-  return config.market.creator_signup === 'OPEN' ? t.cta : t.ctaEarly;
+export function creatorCta(locale: SiteLocale, _config?: SiteConfig): ReactNode {
+  return siteCopy[locale].hero.creator.cta;
 }
 
 export function Door({

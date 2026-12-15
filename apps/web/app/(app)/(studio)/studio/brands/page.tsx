@@ -6,7 +6,7 @@ import { Suspense, useState } from 'react';
 
 import { GatedAction } from '@/components/network/Access';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { creatorActs } from '@/lib/personas';
@@ -116,7 +116,7 @@ function BrandList() {
   const { t } = useSession();
   const brands = useApi<{ items: Brand[] }>('/network/brands');
   if (brands.error) return <ErrorState error={brands.error} onRetry={brands.reload} />;
-  if (!brands.data) return <LoadingRows rows={3} columns={2} />;
+  if (!brands.data) return <LoadingBlock rows={3} columns={2} />;
   if (!brands.data.items.length) {
     return (
       <Card>
@@ -153,7 +153,7 @@ function BrandProfile({ id }: { id: string }) {
   const brand = useApi<Brand>(`/network/brands/${encodeURIComponent(id)}`);
   const acts = creatorActs(me);
   if (brand.error) return <ErrorState error={brand.error} onRetry={brand.reload} />;
-  if (!brand.data) return <LoadingRows rows={3} columns={2} />;
+  if (!brand.data) return <LoadingBlock rows={3} columns={2} />;
   const data = brand.data;
   const open = (data.deals?.length ?? 0) + (data.campaigns?.length ?? 0) > 0;
   return (
@@ -200,7 +200,7 @@ function BrandProfile({ id }: { id: string }) {
         {open ? (
           <ul className="linklist">
             {(data.deals ?? []).map((deal) => (
-              <li key={deal.id} className="homestep">
+              <li key={deal.id} className="homestep homestep--row">
                 <span className="homestep__text">
                   <strong>{(locale === 'bn' ? deal.title_bn : null) ?? deal.title_en}</strong>
                 </span>
@@ -208,7 +208,7 @@ function BrandProfile({ id }: { id: string }) {
               </li>
             ))}
             {(data.campaigns ?? []).map((campaign) => (
-              <li key={campaign.id} className="homestep">
+              <li key={campaign.id} className="homestep homestep--row">
                 <span className="homestep__text">
                   <strong>{campaign.title}</strong>
                 </span>

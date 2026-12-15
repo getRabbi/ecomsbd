@@ -7,7 +7,7 @@ import { FairRange } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { FeatureGate } from '@/components/network/Access';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine, type HireTerms } from '@/lib/channel';
@@ -52,7 +52,7 @@ function Opportunity({ id }: { id: string }) {
   }, [flush, id, loaded, track]);
 
   if (page.error) return <ErrorState error={page.error} onRetry={page.reload} />;
-  if (!page.data) return <LoadingRows rows={4} columns={2} />;
+  if (!page.data) return <LoadingBlock rows={4} columns={2} />;
   const o = page.data;
   const brief = o.brief as Record<string, unknown> & {
     title?: string;

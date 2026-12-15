@@ -116,6 +116,8 @@ def _status(value: str | None) -> str:
         return "DELIVERED"
     if value in an.RETURNED:
         return "RETURNED"
+    if value in an.LOST:
+        return "LOST"
     if value in an.CANCELLED:
         return "CANCELLED"
     return "ON_THE_WAY"

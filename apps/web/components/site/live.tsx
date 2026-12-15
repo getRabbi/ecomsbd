@@ -86,17 +86,6 @@ export function LiveBadge({
 }
 
 /** The creator button's words: "Join" only while creator sign-up is open to everyone. */
-export function LiveCreatorCta({ open, closed }: { open: string; closed: string }) {
-  const config = useLiveConfig();
-  const isOpen = config?.market.creator_signup === 'OPEN';
-  return (
-    <span className={s.swap}>
-      <span data-off={isOpen ? undefined : ''}>{open}</span>
-      <span data-off={isOpen ? '' : undefined}>{closed}</span>
-    </span>
-  );
-}
-
 /** A fee from the fee table, in the page's language. */
 export function LiveFee({
   table,

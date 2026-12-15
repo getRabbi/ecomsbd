@@ -1,0 +1,198 @@
+"""P1/P2 speed fixes (2026-12-15): read caches, quiet session touch, timings, CORS on 500.
+
+The read caches are off in the test environment (``read_cache_ttl`` is 0 there),
+so these tests turn them on explicitly and check both the saving and that a
+write in this process is seen by the very next request.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+
+import pytest
+import sqlalchemy as sa
+from httpx import ASGITransport, AsyncClient
+
+from app.api import deps
+from app.auth import principal_cache
+from app.auth.models import AuthSession
+from app.common.feature_flags import FeatureFlag, FeatureFlagService, FlagKey
+from app.core.clock import utc_now
+from app.db.session import get_engine, get_sessionmaker
+from app.db.tenancy import mark_session_system
+from app.main import create_app
+from app.tenants.models import Tenant, TenantUser
+from tests.test_supabase_auth import supabase  # noqa: F401
+
+SHOP = {
+    "name": "Speed shop",
+    "business_category": "OTHER",
+    "pickup_contact_name": "Seller",
+    "pickup_phone": "01712345678",
+    "pickup_address": "Dhaka",
+    "pickup_district": "Dhaka",
+    "pickup_area": "Dhanmondi",
+}
+
+
+@pytest.fixture
+def caches_on(settings, monkeypatch):
+    monkeypatch.setattr(type(settings), "read_cache_ttl", property(lambda s: 30))
+    principal_cache.clear()
+    yield
+    principal_cache.clear()
+
+
+@pytest.fixture
+def statements(settings):
+    seen: list[str] = []
+    engine = get_engine(settings).sync_engine
+
+    def record(conn, cursor, statement, params, context, executemany):
+        seen.append(statement)
+
+    sa.event.listen(engine, "after_cursor_execute", record)
+    yield seen
+    sa.event.remove(engine, "after_cursor_execute", record)
+
+
+async def _system(settings):
+    db = get_sessionmaker(settings)()
+    mark_session_system(db.sync_session, "p1 test")
+    return db
+
+
+async def _client(settings) -> AsyncClient:
+    app = create_app(settings)
+    app.dependency_overrides[deps.get_app_settings] = lambda: settings
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver")
+
+
+async def test_me_from_cache_and_writes_seen_at_once(settings, supabase, caches_on, statements):  # noqa: F811
+    _verifier, token = supabase
+    headers = {"Authorization": f"Bearer {token()}"}
+    async with await _client(settings) as client:
+        assert (await client.get("/v1/me", headers=headers)).status_code == 200
+        shop = await client.post("/v1/tenants", headers=headers, json=SHOP)
+        assert shop.status_code == 201, shop.text
+        tenant_id = uuid.UUID(shop.json()["tenant_id"])
+
+        first = await client.get("/v1/me", headers=headers)
+        assert first.json()["tenant_id"] == str(tenant_id)
+        statements.clear()
+        again = await client.get("/v1/me", headers=headers)
+        assert again.status_code == 200 and again.json() == first.json()
+        # Principal, memberships, flags and "workstation used" all from the process.
+        assert statements == []
+        timing = again.headers["server-timing"]
+        assert "app;dur=" in timing and 'cache;desc="hit"' in timing
+
+        # A rename and a role change in another session: the next request sees both.
+        db = await _system(settings)
+        try:
+            (await db.get(Tenant, tenant_id)).name = "Renamed shop"
+            member = (
+                await db.execute(sa.select(TenantUser).where(TenantUser.tenant_id == tenant_id))
+            ).scalar_one()
+            member.role = "VIEWER"
+            await db.commit()
+        finally:
+            await db.close()
+        after = (await client.get("/v1/me", headers=headers)).json()
+        assert after["role"] == "VIEWER"
+        assert after["tenants"][0]["name"] == "Renamed shop"
+
+
+async def test_revoked_session_refused_on_next_request(settings, supabase, caches_on):  # noqa: F811
+    _verifier, token = supabase
+    headers = {"Authorization": f"Bearer {token()}"}
+    async with await _client(settings) as client:
+        me = await client.get("/v1/me", headers=headers)
+        assert me.status_code == 200
+        assert (await client.get("/v1/me", headers=headers)).status_code == 200
+        db = await _system(settings)
+        try:
+            row = (
+                await db.execute(
+                    sa.select(AuthSession).where(
+                        AuthSession.user_id == uuid.UUID(me.json()["user_id"])
+                    )
+                )
+            ).scalar_one()
+            row.revoked_at = utc_now()
+            await db.commit()
+        finally:
+            await db.close()
+        assert (await client.get("/v1/me", headers=headers)).status_code == 401
+
+
+async def test_session_touch_is_throttled(settings, supabase, statements):  # noqa: F811
+    _verifier, token = supabase
+    headers = {"Authorization": f"Bearer {token()}"}
+    async with await _client(settings) as client:
+        me = await client.get("/v1/me", headers=headers)
+        assert me.status_code == 200
+        statements.clear()
+        await client.get("/v1/me", headers=headers)
+        assert not [s for s in statements if s.lstrip().upper().startswith("UPDATE AUTH_SESSIONS")]
+
+        db = await _system(settings)
+        try:
+            row = (
+                await db.execute(
+                    sa.select(AuthSession).where(
+                        AuthSession.user_id == uuid.UUID(me.json()["user_id"])
+                    )
+                )
+            ).scalar_one()
+            row.last_seen_at = utc_now() - timedelta(minutes=6)
+            await db.commit()
+            session_id = row.id
+        finally:
+            await db.close()
+        statements.clear()
+        await client.get("/v1/me", headers=headers)
+        assert [s for s in statements if s.lstrip().upper().startswith("UPDATE AUTH_SESSIONS")]
+        db = await _system(settings)
+        try:
+            fresh = await db.get(AuthSession, session_id)
+            assert utc_now() - fresh.last_seen_at < timedelta(minutes=1)
+        finally:
+            await db.close()
+
+
+async def test_flag_change_seen_at_once_with_cache(settings, caches_on, statements):
+    key = FlagKey.MARKET_DISPUTES_ENABLED
+    db = await _system(settings)
+    try:
+        await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == str(key)))
+        await db.commit()
+        assert await FeatureFlagService(db).is_enabled(key) is False
+        statements.clear()
+        assert await FeatureFlagService(db).is_enabled(key) is False
+        assert statements == []  # second service, same process: cached rows
+        db.add(FeatureFlag(key=str(key), scope="GLOBAL", enabled=True, rollout_percentage=100))
+        await db.commit()
+        assert await FeatureFlagService(db).is_enabled(key) is True
+    finally:
+        await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == str(key)))
+        await db.commit()
+        await db.close()
+
+
+async def test_unexpected_500_carries_cors(settings, monkeypatch):
+    monkeypatch.setattr(settings, "cors_allow_origins", ["https://app.ecomsbd.com"])
+    app = create_app(settings)
+
+    @app.get("/boom-p2")
+    async def boom() -> None:
+        raise RuntimeError("boom")
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.get("/boom-p2", headers={"Origin": "https://app.ecomsbd.com"})
+    assert response.status_code == 500
+    assert response.json()["code"] == "INTERNAL_ERROR"
+    assert response.headers["access-control-allow-origin"] == "https://app.ecomsbd.com"

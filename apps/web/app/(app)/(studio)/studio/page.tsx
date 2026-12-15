@@ -9,7 +9,7 @@ import { VerificationCard } from '@/components/network/Verification';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
 import { BrandsRail, LevelCard, MoneyPipeline, PaidBriefsCard, ShareKit, StudioActivity } from '@/components/network/StudioHomeBlocks';
 import { PageHeader } from '@/components/shell';
-import { Card, EmptyState, ErrorState } from '@/components/ui';
+import { Card, EmptyState, ErrorState, PageSkeleton } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { OpportunityView } from '@/lib/hire-work';
 import type { CreatorProfileView } from '@/lib/market';
@@ -41,6 +41,10 @@ export default function StudioPage() {
   const { me, current, switchShop } = useShop();
   const creator = workspaceKind(current ?? undefined) === 'CREATOR';
   const profile = useApi<CreatorProfileView>(creator ? '/market/creator/profile' : null);
+
+  // P4: until /me says which workspace this is, a skeleton (not the
+  // "become a creator" header flashing first).
+  if (!me) return <PageSkeleton />;
 
   return (
     <>

@@ -27,6 +27,7 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import AppEnv, Settings, get_settings
 from app.core.logging import get_logger
+from app.core.perf import TimedPool, install_perf_hooks
 from app.db.tenancy import install_tenancy_guards, mark_session_system
 
 __all__ = [
@@ -68,6 +69,9 @@ def _engine_kwargs(settings: Settings) -> dict[str, Any]:
         kwargs["poolclass"] = NullPool
     else:
         kwargs.update(
+            # P1: TimedPool pings only connections idle > 30 s (see app.core.perf).
+            pool_pre_ping=False,
+            poolclass=TimedPool,
             pool_size=settings.database_pool_size,
             max_overflow=settings.database_max_overflow,
             pool_timeout=settings.database_pool_timeout_seconds,
@@ -80,6 +84,7 @@ def create_engine(settings: Settings | None = None) -> AsyncEngine:
     """Build a fresh engine. Prefer :func:`get_engine` in application code."""
     settings = settings or get_settings()
     install_tenancy_guards()
+    install_perf_hooks()
     # Imported here, not at module load: the hooks know the auth and tenant
     # models, which themselves import this module's neighbours.
     from app.realtime.publisher import install_realtime_hooks

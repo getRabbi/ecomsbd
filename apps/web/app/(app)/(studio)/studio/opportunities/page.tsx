@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { PaidWorkCard, StudioFeed } from '@/components/market/StudioFeed';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { dateLine } from '@/lib/channel';
 import { BRIEF_EVENTS, type Served } from '@/lib/hire-signals';
 import type { OpportunityView } from '@/lib/hire-work';
@@ -46,7 +46,7 @@ function Briefs() {
       <h2 className="card__title">{t('hire.w.opportunities')}</h2>
       <div className="stack" data-testid="opportunities-briefs">
         {feed.error ? <ErrorState error={feed.error} onRetry={feed.reload} /> : null}
-        {!feed.data && !feed.error ? <LoadingRows rows={3} columns={3} /> : null}
+        {!feed.data && !feed.error ? <LoadingBlock rows={3} columns={3} /> : null}
         {feed.data && feed.data.items.length === 0 ? (
           <Card>
             <EmptyState title={t('hire.w.noOpportunities')} />

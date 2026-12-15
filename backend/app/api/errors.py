@@ -22,6 +22,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.context import current_context
 from app.core.errors import (
@@ -130,6 +131,40 @@ async def _handle_unexpected(_request: Request, exc: Exception) -> JSONResponse:
     )
     wrapped = AppError(code=ErrorCode.INTERNAL_ERROR)
     return _json(wrapped.to_response(reference), status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class UnhandledErrorMiddleware:
+    """Turn an unhandled exception into the API's 500 *inside* the CORS layer (P2).
+
+    Starlette sends the ``Exception`` handler's response from its outermost
+    layer, outside every user middleware, so a 500 carried no
+    ``Access-Control-Allow-Origin`` and the browser reported it as a network
+    error ("Could not reach the server", status 0) instead of an error it can
+    show and retry. Added first in ``create_app``, so it sits under CORS.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        except Exception as exc:
+            if started:
+                raise
+            response = await _handle_unexpected(Request(scope), exc)
+            await response(scope, receive, send)
 
 
 def install_exception_handlers(app: FastAPI) -> None:

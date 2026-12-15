@@ -89,6 +89,55 @@ export function LoadingRows({ rows = 6, columns = 6 }: { rows?: number; columns?
   );
 }
 
+/**
+ * P4: placeholder bars for a list or panel that is not a table. `LoadingRows`
+ * renders `<tbody>` rows, which outside a `<table>` collapse to nothing, so a
+ * loading card used to look empty (or the whole page blank).
+ */
+export function LoadingBlock({ rows = 4, columns = 2 }: { rows?: number; columns?: number }) {
+  const { t } = useSession();
+  return (
+    <div className="loadblock" role="status" aria-label={t('common.loading')} data-testid="loading-block">
+      {Array.from({ length: rows }).map((_, rowIndex) => (
+        <div className="loadblock__row" key={rowIndex}>
+          {Array.from({ length: Math.max(1, columns) }).map((__, columnIndex) => (
+            <div
+              key={columnIndex}
+              className="skeleton loadblock__bar"
+              style={{ flexGrow: columnIndex === 0 ? 2 : 1 }}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * P4: what a page shows before `/me` (or its first answer) is known: a title
+ * bar and three cards of placeholder lines, never a blank screen.
+ */
+export function PageSkeleton({ cards = 3 }: { cards?: number }) {
+  const { t } = useSession();
+  return (
+    <div className="pageskeleton" role="status" aria-label={t('common.loading')} data-testid="page-skeleton">
+      <div className="pageskeleton__head">
+        <div className="skeleton pageskeleton__title" />
+        <div className="skeleton pageskeleton__sub" />
+      </div>
+      <div className="stack">
+        {Array.from({ length: cards }).map((_, index) => (
+          <section className="card" key={index}>
+            <div className="card__body">
+              <LoadingBlock rows={3} columns={index === 0 ? 3 : 2} />
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function EmptyState({
   title,
   hint,

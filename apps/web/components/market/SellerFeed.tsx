@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { FeedPosition } from '@/lib/discovery';
 import type { StringKey } from '@/lib/i18n';
@@ -69,7 +69,7 @@ export function SellerFeed({ surface }: { surface: SellerSurface }) {
       <div className="feedlayout__main stack">
         {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
-        {!first.data && !first.error ? <LoadingRows rows={3} columns={2} /> : null}
+        {!first.data && !first.error ? <LoadingBlock rows={3} columns={2} /> : null}
         {first.data && items.length === 0 ? (
           <Card>
             <EmptyState title={t(`sf.empty.${surface}` as StringKey)} />

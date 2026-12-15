@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatName, platformName } from '@/lib/channel';
 import {
@@ -147,7 +147,7 @@ export function Leaderboard({ niches: offered }: { niches?: string[] }) {
         </select>
       </div>
       {board.error ? <ErrorState error={board.error} onRetry={board.reload} /> : null}
-      {!board.data ? <LoadingRows rows={3} columns={2} /> : null}
+      {!board.data ? <LoadingBlock rows={3} columns={2} /> : null}
       {board.data && !board.data.entries.length ? <p className="muted">{t('hire.g.boardEmpty')}</p> : null}
       {board.data?.entries.map((e) => (
         <Row

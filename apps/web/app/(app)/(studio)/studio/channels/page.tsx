@@ -4,7 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { count, platformName } from '@/lib/channel';
 import type { PlatformStatus, PortfolioItemView, SocialChannelView, SocialConnectionView } from '@/lib/hire';
@@ -169,7 +169,7 @@ function Channels() {
             <button className="btn" type="submit">{t('hire.ch.addButton')}</button>
           </form>
           {portfolio.error ? <ErrorState error={portfolio.error} onRetry={portfolio.reload} /> : null}
-          {!portfolio.data && !portfolio.error ? <LoadingRows rows={3} columns={3} /> : null}
+          {!portfolio.data && !portfolio.error ? <LoadingBlock rows={3} columns={3} /> : null}
           {portfolio.data && !portfolio.data.items.length ? <EmptyState title={t('hire.pf.empty')} /> : null}
           {portfolio.data?.items.length ? (
             <div className="tablewrap">

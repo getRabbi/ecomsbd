@@ -19,6 +19,11 @@ export const shellEn = {
   'nav.skip': 'Skip to content',
 
   'top.search': 'Search orders, customers, products…',
+  'top.search.network': 'Search creators, deals and creator orders…',
+  'top.search.studio': 'Search deals and brands…',
+  'shell.tab.network': 'ecomsbd Network',
+  'shell.tab.studio': 'ecomsbd Creator Studio',
+  'shell.tab.workstation': 'ecomsbd Workstation',
   'top.account': 'Account',
   'top.signedInAs': 'Signed in as',
   'top.unread': '{count} unread notifications',
@@ -108,6 +113,8 @@ export const shellEn = {
 
   'pal.label': 'Search and quick actions',
   'pal.placeholder': 'Search orders, customers, products — or jump to a page',
+  'pal.placeholder.network': 'Search creators, deals and creator orders — or jump to a page',
+  'pal.placeholder.studio': 'Search deals and brands — or jump to a page',
   'pal.actions': 'Quick actions',
   'pal.pages': 'Go to',
   'pal.minChars': 'Type at least 2 characters to search orders, customers and products.',
@@ -199,6 +206,11 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
   'nav.skip': 'মূল অংশে যান',
 
   'top.search': 'অর্ডার, কাস্টমার, পণ্য খুঁজুন…',
+  'top.search.network': 'ক্রিয়েটর, ডিল আর ক্রিয়েটরের অর্ডার খুঁজুন…',
+  'top.search.studio': 'ডিল আর ব্র্যান্ড খুঁজুন…',
+  'shell.tab.network': 'ecomsbd নেটওয়ার্ক',
+  'shell.tab.studio': 'ecomsbd ক্রিয়েটর স্টুডিও',
+  'shell.tab.workstation': 'ecomsbd ওয়ার্কস্টেশন',
   'top.account': 'অ্যাকাউন্ট',
   'top.signedInAs': 'সাইন ইন করা আছে',
   'top.unread': '{count}টি না-পড়া নোটিফিকেশন',
@@ -288,6 +300,8 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
 
   'pal.label': 'খোঁজা ও দ্রুত কাজ',
   'pal.placeholder': 'অর্ডার, কাস্টমার, পণ্য খুঁজুন — অথবা কোনো পেজে যান',
+  'pal.placeholder.network': 'ক্রিয়েটর, ডিল আর ক্রিয়েটরের অর্ডার খুঁজুন — অথবা কোনো পেজে যান',
+  'pal.placeholder.studio': 'ডিল আর ব্র্যান্ড খুঁজুন — অথবা কোনো পেজে যান',
   'pal.actions': 'দ্রুত কাজ',
   'pal.pages': 'যান',
   'pal.minChars': 'অর্ডার, কাস্টমার ও পণ্য খুঁজতে কমপক্ষে ২টি অক্ষর লিখুন।',

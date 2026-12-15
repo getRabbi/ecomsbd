@@ -3,7 +3,7 @@
 import Link from 'next/link';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { dateLine } from '@/lib/channel';
 import type { CampaignView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
@@ -33,7 +33,7 @@ export default function HireCampaignsPage() {
       />
       <div className="content">
         {campaigns.error ? <ErrorState error={campaigns.error} onRetry={campaigns.reload} /> : null}
-        {!campaigns.data && !campaigns.error ? <LoadingRows rows={3} columns={3} /> : null}
+        {!campaigns.data && !campaigns.error ? <LoadingBlock rows={3} columns={3} /> : null}
         {campaigns.data && campaigns.data.items.length === 0 ? (
           <Card>
             <EmptyState

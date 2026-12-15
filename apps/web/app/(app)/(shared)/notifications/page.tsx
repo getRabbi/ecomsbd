@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 
 import { PageHeader, useShellApp } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows, type Tone } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock, type Tone } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { formatDate, formatPaisa } from '@/lib/money';
@@ -170,7 +170,7 @@ export default function NotificationsPage() {
 
         <Card padded={false}>
           {list.loading ? (
-            <LoadingRows rows={5} columns={3} />
+            <LoadingBlock rows={5} columns={3} />
           ) : list.error ? (
             <ErrorState error={list.error} onRetry={list.reload} />
           ) : items.length === 0 ? (

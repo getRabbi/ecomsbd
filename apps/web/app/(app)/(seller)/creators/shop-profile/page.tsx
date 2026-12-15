@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 
 import { toast } from '@/components/glass/toast';
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
@@ -112,7 +112,7 @@ export default function ShopProfilePage() {
       <PageHeader title={t('nav.shopProfile')} subtitle={t('sp.subtitle')} />
       <div className="content stack">
         {settings.error ? <ErrorState error={settings.error} onRetry={settings.reload} /> : null}
-        {!settings.data && !settings.error ? <LoadingRows rows={4} columns={2} /> : null}
+        {!settings.data && !settings.error ? <LoadingBlock rows={4} columns={2} /> : null}
         {settings.data ? (
           <Card title={t('sp.meter', { n: String(meter.percent) })}>
             <div className="card__body stack" data-testid="shop-profile-meter">

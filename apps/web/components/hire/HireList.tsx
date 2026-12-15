@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import { Card, Chip, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { termsLine } from '@/lib/channel';
 import { HIRE_GROUPS, hireActions, hireGroup, timeLeft, type HireView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
@@ -14,7 +14,7 @@ export function HireList({ base }: { base: '/creators/hires' | '/studio/hires' }
   const { t, locale } = useSession();
   const hires = useApi<{ items: HireView[] }>('/hires');
   if (hires.error) return <ErrorState error={hires.error} onRetry={hires.reload} />;
-  if (!hires.data) return <LoadingRows rows={4} columns={3} />;
+  if (!hires.data) return <LoadingBlock rows={4} columns={3} />;
   if (hires.data.items.length === 0) {
     return (
       <Card>

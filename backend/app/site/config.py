@@ -243,10 +243,22 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
 
 async def cached_site_config(db: AsyncSession, settings: Settings) -> dict[str, Any]:
     """The answer, rebuilt at most once a minute per process."""
-    global _cache
+    global _cache, _rebuilding
     now = time.monotonic()
     if _cache is not None and now - _cache[0] < CACHE_SECONDS:
         return _cache[1]
-    value = await build_site_config(db, settings)
+    if _cache is not None and _rebuilding:
+        # P1: one request rebuilds (a dozen round trips to a far database); the
+        # others keep answering with the minute-old value instead of all
+        # rebuilding at once.
+        return _cache[1]
+    _rebuilding = True
+    try:
+        value = await build_site_config(db, settings)
+    finally:
+        _rebuilding = False
     _cache = (now, value)
     return value
+
+
+_rebuilding = False

@@ -28,7 +28,18 @@ const STATE_KEY: Record<FeatureState, StringKey> = {
   COMING_SOON: 'ea.state.soon',
 };
 
-export function EarlyAccess({ feature, title, creator = false }: { feature: NetworkFeature; title: StringKey; creator?: boolean }) {
+export function EarlyAccess({
+  feature,
+  title,
+  creator = false,
+  inline = false,
+}: {
+  feature: NetworkFeature;
+  title: StringKey;
+  creator?: boolean;
+  /** U4: inside a page that already has its header (Creators › For you). */
+  inline?: boolean;
+}) {
   const { t } = useSession();
   const { me } = useShop();
   const key = EARLY_ACCESS_KEY[feature] ?? feature;
@@ -60,24 +71,32 @@ export function EarlyAccess({ feature, title, creator = false }: { feature: Netw
       </span>
     ) : null;
   };
-  const steps = creator
-    ? (['ea.c.step1', 'ea.c.step2', 'ea.c.step3'] as const)
-    : (['ea.step1', 'ea.step2', 'ea.step3'] as const);
+  // U4: commission deals have their own explainer (not the paid-briefs one).
+  const deals = feature === 'deals';
+  const steps = deals
+    ? (['ea.d.step1', 'ea.d.step2', 'ea.d.step3'] as const)
+    : creator
+      ? (['ea.c.step1', 'ea.c.step2', 'ea.c.step3'] as const)
+      : (['ea.step1', 'ea.step2', 'ea.step3'] as const);
+  const promise = deals ? 'ea.d.promise' : creator ? 'ea.c.promise' : 'ea.promise';
+  const meanwhile = deals
+    ? { href: creator ? '/studio/profile' : '/creators/shop-profile', label: 'ea.d.meanwhile' as const }
+    : { href: creator ? '/studio' : '/creators/deals', label: creator ? ('ea.c.meanwhile' as const) : ('ea.meanwhile' as const) };
 
   return (
     <>
-      <PageHeader title={t(title)} subtitle={t(creator ? 'ea.c.promise' : 'ea.promise')} />
-      <div className="content earlyaccess" data-testid={`early-access-${feature}`}>
+      {inline ? null : <PageHeader title={t(title)} subtitle={t(promise)} />}
+      <div className={inline ? 'earlyaccess' : 'content earlyaccess'} data-testid={`early-access-${feature}`}>
         <section className="card card__body earlyaccess__status">
           <div className="earlyaccess__head">
-            <h2 className="card__title">{t('ea.title')}</h2>
+            <h2 className="card__title">{t(deals ? 'ea.d.title' : 'ea.title')}</h2>
             <span className="statuschip statuschip--soon">{t('ea.state.early')}</span>
           </div>
-          <p className="card__hint">{t('ea.body')}</p>
+          <p className="card__hint">{t(inline ? promise : 'ea.body')}</p>
           <div className="chiprow">
             {creator ? null : <span className="statuschip">{t(status)}</span>}
-            {chip('nav.creatorCampaigns', 'campaigns')}
-            {chip('ea.paidHires', 'direct_hire')}
+            {deals ? chip('nav.creatorDeals', 'deals') : chip('nav.creatorCampaigns', 'campaigns')}
+            {deals ? null : chip('ea.paidHires', 'direct_hire')}
           </div>
           {error ? <ErrorState error={error} /> : null}
           <div className="earlyaccess__actions">
@@ -90,13 +109,13 @@ export function EarlyAccess({ feature, title, creator = false }: { feature: Netw
                 {t('ea.ask')}
               </button>
             )}
-            <Link href={creator ? '/studio' : '/creators/deals'} className="btn">
-              {t(creator ? 'ea.c.meanwhile' : 'ea.meanwhile')}
+            <Link href={meanwhile.href} className="btn">
+              {t(meanwhile.label)}
             </Link>
           </div>
         </section>
 
-        <h2 className="earlyaccess__h2">{t(creator ? 'ea.c.howTitle' : 'ea.howTitle')}</h2>
+        <h2 className="earlyaccess__h2">{t(deals ? 'ea.d.howTitle' : creator ? 'ea.c.howTitle' : 'ea.howTitle')}</h2>
         <ol className="earlyaccess__steps">
           {steps.map((step, index) => (
             <li key={step} className="card card__body">
@@ -109,6 +128,7 @@ export function EarlyAccess({ feature, title, creator = false }: { feature: Netw
           ))}
         </ol>
 
+        {deals ? null : (
         <section className="card card__body">
           <h2 className="card__title">{t('ea.workTitle')}</h2>
           <div className="chiprow">
@@ -120,6 +140,7 @@ export function EarlyAccess({ feature, title, creator = false }: { feature: Netw
           </div>
           <p className="card__hint">{t('ea.direct')}</p>
         </section>
+        )}
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { useState, type FormEvent } from 'react';
 import { Tabs } from '@/components/glass/Tabs';
 import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
 import { CourierBooking, type OrderDetail as PanelOrder } from '@/components/OrderPanel';
-import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import { closesByHand, ORDER_STEPS, orderStep, stepCounts, type OrderStep } from '@/lib/creator-orders';
 import type { StringKey } from '@/lib/i18n';
@@ -116,7 +116,7 @@ export function CreatorOrders() {
       {error ? <ErrorState error={error} /> : null}
       {orders.error ? <ErrorState error={orders.error} onRetry={orders.reload} /> : null}
       <Card>
-        {!orders.data && !orders.error ? <LoadingRows rows={4} columns={5} /> : null}
+        {!orders.data && !orders.error ? <LoadingBlock rows={4} columns={5} /> : null}
         {orders.data && shown.length === 0 ? (
           <EmptyState title={t(filter ? 'oc.emptyFilter' : 'oc.empty')} hint={filter ? undefined : t('oc.emptyHint')} />
         ) : null}
@@ -240,7 +240,7 @@ function ShipDrawer({ order, onClose, onDone }: { order: OrderSummary; onClose: 
           ) : detail.data ? (
             <CourierBooking order={detail.data} onBooked={onDone} />
           ) : (
-            <LoadingRows rows={2} columns={2} />
+            <LoadingBlock rows={2} columns={2} />
           )
         ) : (
           <form className="form" onSubmit={(event) => void byHand(event)}>

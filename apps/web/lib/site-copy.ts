@@ -64,7 +64,6 @@ const bn = {
       line1: 'পছন্দের পণ্য বেছে নিজের লিংক শেয়ার করুন।',
       line2: 'প্রতিটা ডেলিভারি হওয়া অর্ডারে আয়, আর ভিডিও সেগমেন্ট, ওভারলে ও রিলের জন্য পেমেন্ট।',
       cta: 'ক্রিয়েটর হিসেবে যোগ দিন',
-      ctaEarly: 'আর্লি অ্যাক্সেস চান',
       jump: 'আমি ক্রিয়েটর',
     },
     object: {
@@ -288,8 +287,7 @@ const bn = {
     },
     join: {
       q: 'ক্রিয়েটর হিসেবে কীভাবে যোগ দেব?',
-      open: 'সাইন আপ করে “ক্রিয়েটর” বেছে নিন, চ্যানেল যোগ করুন, তারপর ডিল নিন।',
-      closed: 'ক্রিয়েটর সাইন-আপ এখন ধাপে ধাপে খুলছে। সাইন আপ করে আর্লি অ্যাক্সেস চান; জায়গা খুললেই জানিয়ে দেব।',
+      a: 'যে কেউ যোগ দিতে পারেন: সাইন আপ করে “ক্রিয়েটর” বেছে নিন, চ্যানেল যোগ করুন আর ভেরিফিকেশনের জন্য জমা দিন। ভেরিফাই হলেই ডিল নিতে পারবেন।',
     },
   },
   feesPage: {
@@ -450,7 +448,7 @@ const bn = {
     more: 'আরও ক্রিয়েটর',
     empty: 'এই ফিল্টারে এখনো কোনো ক্রিয়েটর নেই।',
     closedTitle: 'ক্রিয়েটর তালিকা ধাপে ধাপে খুলছে',
-    closedBody: 'পাবলিক নেটওয়ার্কের সাথে এটা খুলবে। সেলাররা এখনই সাইন আপ করে শপ সাজাতে পারেন; ক্রিয়েটররা আর্লি অ্যাক্সেস চাইতে পারেন।',
+    closedBody: 'পাবলিক নেটওয়ার্কের সাথে এটা খুলবে। সেলাররা এখনই সাইন আপ করে শপ সাজাতে পারেন; ক্রিয়েটররাও এখনই যোগ দিয়ে ভেরিফাই হয়ে নিতে পারেন।',
   },
   footer: {
     product: 'প্রোডাক্ট',
@@ -521,7 +519,6 @@ const en: SiteCopy = {
       line1: 'Pick products you like and share your own link.',
       line2: 'Earn on every delivered order, and get paid for video segments, overlays and Reels.',
       cta: 'Join as a creator',
-      ctaEarly: 'Request early access',
       jump: "I'm a creator",
     },
     object: {
@@ -745,8 +742,7 @@ const en: SiteCopy = {
     },
     join: {
       q: 'How do I join as a creator?',
-      open: 'Sign up, choose "Creator", add your channels, then take deals.',
-      closed: "Creator sign-up is opening in stages. Sign up and request early access; we'll tell you as soon as there's a place.",
+      a: 'Anyone can join: sign up, choose "Creator", add your channels and submit for verification. Once you are verified, take deals.',
     },
   },
   feesPage: {
@@ -908,7 +904,7 @@ const en: SiteCopy = {
     more: 'More creators',
     empty: 'No creators match these filters yet.',
     closedTitle: 'The creator directory is opening in stages',
-    closedBody: 'It opens with the public network. Sellers can sign up and set up their shop now; creators can request early access.',
+    closedBody: 'It opens with the public network. Sellers can sign up and set up their shop now; creators can join now and get verified.',
   },
   footer: {
     product: 'Product',
