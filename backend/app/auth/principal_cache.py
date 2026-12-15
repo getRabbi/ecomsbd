@@ -76,7 +76,7 @@ def clear() -> None:
 
 
 def _columns(obj: object) -> dict[str, Any]:
-    state = inspect(obj)
+    state: Any = inspect(obj)
     loaded = state.dict
     return {
         attr.key: copy.deepcopy(loaded[attr.key])
@@ -89,7 +89,7 @@ def _rebuild(db: AsyncSession, cls: type, values: dict[str, Any]) -> Any:
     existing = db.identity_map.get(inspect(cls).identity_key_from_primary_key([values["id"]]))
     if existing is not None:
         return existing
-    obj = inspect(cls).class_manager.new_instance()
+    obj: Any = inspect(cls).class_manager.new_instance()
     for key, value in values.items():
         set_committed_value(obj, key, copy.deepcopy(value))
     make_transient_to_detached(obj)
