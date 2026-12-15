@@ -31,6 +31,7 @@ from app.core.config import Settings
 from app.core.context import RequestContext, clear_context, current_context, set_context
 from app.core.ids import uuid7
 from app.core.logging import get_logger
+from app.core.perf import Timings, use_timings
 
 __all__ = ["BodySizeLimitMiddleware", "RequestContextMiddleware"]
 
@@ -157,6 +158,7 @@ class RequestContextMiddleware:
 
         started = time.perf_counter()
         status_holder: dict[str, Any] = {"status": 500}
+        timings = Timings(started=started)
 
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -164,10 +166,15 @@ class RequestContextMiddleware:
                 mutable = MutableHeaders(scope=message)
                 mutable[TRACE_HEADER] = trace_id
                 mutable[REQUEST_HEADER] = request_id
+                # P1: the same split as the log line, readable in the browser.
+                mutable["server-timing"] = timings.server_timing(
+                    (time.perf_counter() - started) * 1000
+                )
             await send(message)
 
         try:
-            await self.app(scope, receive, send_wrapper)
+            with use_timings(timings):
+                await self.app(scope, receive, send_wrapper)
         finally:
             path = scope.get("path", "")
             if path not in _QUIET_PATHS:
@@ -181,6 +188,7 @@ class RequestContextMiddleware:
                         "path": path,
                         "status": status_holder["status"],
                         "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                        **timings.fields(),
                         "tenant_id": str(final.tenant_id) if final.tenant_id else None,
                         "user_id": str(final.user_id) if final.user_id else None,
                     },

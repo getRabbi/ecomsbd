@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Card, Chip, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, fetchBlob } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
@@ -140,7 +140,7 @@ export function OverlayStudio({ hireId, contractId, format }: { hireId?: string;
   );
 
   if (error && !kit) return <ErrorState error={error} />;
-  if (!kit || !texts) return <LoadingRows rows={3} columns={1} />;
+  if (!kit || !texts) return <LoadingBlock rows={3} columns={1} />;
   const ordered = [
     ...kit.templates.filter((tpl) => kit.suggested.includes(tpl.code)),
     ...kit.templates.filter((tpl) => !kit.suggested.includes(tpl.code)),

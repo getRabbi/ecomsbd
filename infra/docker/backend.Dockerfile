@@ -56,4 +56,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD curl -fsS "http://localhost:${PORT:-8000}/health/live" || exit 1
 
 # Migrations run once as a controlled deployment job, never on container boot.
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]
+# P2: keep idle connections longer than uvicorn's 5 s default, so the platform's
+# proxy does not reuse a connection at the moment uvicorn closes it (a reset the
+# browser sees as a network error with no response).
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --timeout-keep-alive 75"]

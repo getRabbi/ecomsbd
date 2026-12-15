@@ -24,7 +24,7 @@ from app import __version__
 # broken relationship fails at startup rather than on a seller's first request.
 from app import models as _models  # noqa: F401
 from app.api.auth_links import router as auth_links_router
-from app.api.errors import install_exception_handlers
+from app.api.errors import UnhandledErrorMiddleware, install_exception_handlers
 from app.api.health import router as health_router
 from app.api.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from app.api.public_v1 import router as public_router
@@ -53,6 +53,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     install_tenancy_guards()
     get_engine(settings)
+    sampler = None
+    if settings.app_env is not AppEnv.TEST:
+        # P1: one "runtime sample" line a minute (CPU share, loop lag, throttling).
+        from app.core.perf import start_runtime_sampler
+
+        sampler = start_runtime_sampler()
     if settings.push_transport == "fcm":
         from app.notifications.transport import FcmPushTransport
 
@@ -87,6 +93,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if sampler is not None:
+            sampler.cancel()
         from app.common.cache import close_cache
         from app.realtime.broker import close_broker
         from app.realtime.hub import close_hub
@@ -121,7 +129,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
 
     # Middleware is applied bottom-up, so the context middleware added last runs
-    # first and every other layer sees a trace id.
+    # first and every other layer sees a trace id. The catch-all goes in first,
+    # under CORS, so an unexpected 500 still carries the CORS headers (P2).
+    app.add_middleware(UnhandledErrorMiddleware)
     if settings.cors_allow_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -129,7 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
-            expose_headers=["x-trace-id", "x-request-id"],
+            expose_headers=["x-trace-id", "x-request-id", "server-timing"],
         )
     # Host header allow-list. Empty means "something in front of this already
     # enforces one" — correct behind a proxy that terminates a known domain,

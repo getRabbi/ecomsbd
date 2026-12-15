@@ -8,7 +8,7 @@ import { SwarmSlots } from '@/components/hire/Growth';
 import { PredictionLine, RecommendedCreators, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import { buildTerms, splitList } from '@/lib/hire';
@@ -170,7 +170,7 @@ function HireCampaign({ id }: { id: string }) {
           <TeamSuggestion campaignId={id} canInvite={c.accepting} />
         ) : null}
         {c && ['DRAFT', 'OPEN'].includes(c.state) ? <RecommendedCreators campaignId={id} /> : null}
-        {!bids.data && !bids.error ? <LoadingRows rows={3} columns={4} /> : null}
+        {!bids.data && !bids.error ? <LoadingBlock rows={3} columns={4} /> : null}
         {bids.data && bids.data.items.length === 0 ? (
           <Card>
             <EmptyState title={t('hire.w.noBids')} />
@@ -302,7 +302,7 @@ function HireCampaign({ id }: { id: string }) {
               </button>
             </>
           ) : (
-            <LoadingRows rows={3} columns={2} />
+            <LoadingBlock rows={3} columns={2} />
           )}
         </Drawer>
       ) : null}

@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatName, platformName, termsLine, type ChannelProfile } from '@/lib/channel';
 import { addDays, dhakaToday, type HireView, type QuoteView } from '@/lib/hire-work';
@@ -83,7 +83,7 @@ function DirectHire() {
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
         {profile.error ? <ErrorState error={profile.error} /> : null}
-        {!profile.data && !profile.error ? <LoadingRows rows={3} columns={2} /> : null}
+        {!profile.data && !profile.error ? <LoadingBlock rows={3} columns={2} /> : null}
         {packages.length ? (
           <Card title={t('hire.ex.packages')}>
             {packages.map((p) => (

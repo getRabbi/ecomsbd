@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { Icon } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
-import { Card, EmptyState } from '@/components/ui';
+import { Card, EmptyState, PageSkeleton } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
 import { featureState, gateOfState, isEarly, type NetworkFeature } from '@/lib/features';
 import { workspaceKind } from '@/lib/me';
@@ -224,7 +224,7 @@ export function FeatureGate({
   const { t } = useSession();
   const { me } = useShop();
   const state = featureState(me, feature);
-  if (state === null) return null;
+  if (state === null) return <PageSkeleton />;
   if (!isEarly(state)) return <>{children}</>;
   if (feature === 'campaigns' || feature === 'direct_hire') {
     return <EarlyAccess feature={feature} title={title} creator={creator} />;

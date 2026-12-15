@@ -9,7 +9,7 @@ import { ChannelCard, FoundingRail, InvitePanel, profileHref } from '@/component
 import { CreatorTabs, creatorTab } from '@/components/network/CreatorTabs';
 import { SellerFeed } from '@/components/market/SellerFeed';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { FeatureGate } from '@/components/network/Access';
 import { api } from '@/lib/api';
 import {
@@ -179,7 +179,7 @@ function Explore() {
             ) : null}
 
             {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
-            {!page.data && !page.error ? <LoadingRows rows={4} columns={3} /> : null}
+            {!page.data && !page.error ? <LoadingBlock rows={4} columns={3} /> : null}
             {page.data && !page.data.items.length ? (
               hasFilters(filters) ? (
                 <EmptyState

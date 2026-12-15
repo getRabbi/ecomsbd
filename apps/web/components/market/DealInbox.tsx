@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { SponsoredCard, SponsoredOfferForm } from '@/components/market/SponsoredCard';
-import { Card, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   percentOffer,
@@ -39,7 +39,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
     <div className="inbox" data-open={selected ? 'true' : 'false'} data-testid="inbox">
       <section className="inbox__list card" aria-label={t('deal.inbox.title')}>
         {threads.error ? <ErrorState error={threads.error} onRetry={threads.reload} /> : null}
-        {!threads.data && !threads.error ? <LoadingRows rows={4} columns={1} /> : null}
+        {!threads.data && !threads.error ? <LoadingBlock rows={4} columns={1} /> : null}
         {threads.data && items.length === 0 ? (
           <EmptyState
             title={t('deal.inbox.empty')}

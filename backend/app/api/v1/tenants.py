@@ -57,7 +57,8 @@ TenantServiceDep = Annotated[TenantService, Depends(_tenant_service)]
 async def get_me(
     principal: CurrentPrincipal, auth: AuthServiceDep, db: DbSession, settings: SettingsDep
 ) -> MeResponse:
-    memberships = await auth.list_memberships(principal.user_id)
+    # P1: the principal already read them for this request.
+    memberships = list(principal.memberships) or await auth.list_memberships(principal.user_id)
     active = next((m for m in memberships if m.id == principal.tenant_id), None)
     flags = FeatureFlagService(db)
     autopilot = principal.tenant_id is not None and await flags.is_enabled(

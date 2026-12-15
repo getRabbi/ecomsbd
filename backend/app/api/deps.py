@@ -14,6 +14,7 @@ quietly fall back to "no tenant".
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
 from dataclasses import dataclass, replace
@@ -22,12 +23,13 @@ from typing import Annotated, Any
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import principal_cache
 from app.auth.models import AuthSession
 from app.auth.oidc import IdTokenVerifier, build_apple_verifier, build_google_verifier
 from app.auth.otp_providers import OtpSender, build_otp_provider
 from app.auth.passwords import PasswordHasher
-from app.auth.service import AuthService, auto_tenant
-from app.auth.supabase import SupabaseVerifier, resolve_session, resolve_user
+from app.auth.service import AuthService, TenantSummary, auto_tenant
+from app.auth.supabase import SupabaseVerifier, resolve_session, resolve_user, touch_session
 from app.billing.models import DistributionChannel
 from app.billing.providers.registry import BillingProviderRegistry, build_registry, resolve_channel
 from app.billing.service import BillingService
@@ -38,6 +40,7 @@ from app.core.clock import utc_now
 from app.core.config import Settings, get_settings
 from app.core.context import ActorType, RequestContext, clear_context, current_context, set_context
 from app.core.errors import AuthenticationError, ErrorCode, ForbiddenError
+from app.core.perf import current_timings
 from app.core.security import CredentialVault, SecretHasher, TokenService
 from app.couriers.accounts import CourierAccountService
 from app.couriers.booking import CourierBookingService
@@ -187,6 +190,10 @@ class Principal:
     role: TenantRole | None
     #: ``TenantKind`` of the active workspace, read with the membership (ADR 0006).
     tenant_kind: str | None = None
+    #: Every workspace of the user, as read for this request (P1: ``/me`` reuses
+    #: it instead of reading the memberships a second time). Empty on the legacy
+    #: token path when no workspace is bound.
+    memberships: tuple[TenantSummary, ...] = ()
 
     @property
     def user_id(self) -> uuid.UUID:
@@ -228,18 +235,40 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
     """
     user: User | None
     session_row: AuthSession | None
+    memberships: list[TenantSummary] | tuple[TenantSummary, ...] = ()
+    timings = current_timings()
+    started = time.perf_counter()
     if settings.supabase_auth_active:
         verifier = get_supabase_verifier(settings)
         claims = await verifier.verify(token)
-        user = await resolve_user(db, verifier, token, claims)
-        session_row = await resolve_session(db, claims, user)
-        auth = await get_auth_service(db, settings, await get_rate_limiter())
-        memberships = await auth.list_memberships(user.id)
-        if session_row.tenant_id is None:
-            # One workspace, or a shop and a Studio: open the one used last (WP-S4).
-            opened = auto_tenant(memberships, user.last_tenant_id)
-            if opened is not None:
-                session_row.tenant_id = opened.id
+
+        async def load() -> tuple[User, AuthSession, list[TenantSummary], bool]:
+            loaded_user = await resolve_user(db, verifier, token, claims)
+            row = await resolve_session(db, claims, loaded_user)
+            auth = await get_auth_service(db, settings, await get_rate_limiter())
+            listed = await auth.list_memberships(loaded_user.id)
+            changed = False
+            if row.tenant_id is None:
+                # One workspace, or a shop and a Studio: open the one used last (WP-S4).
+                opened = auto_tenant(listed, loaded_user.last_tenant_id)
+                if opened is not None:
+                    row.tenant_id = opened.id
+                    changed = True
+            return loaded_user, row, listed, changed
+
+        # P1: a short per-process cache of this resolution (see principal_cache).
+        resolved = await principal_cache.resolve(
+            db,
+            session_id=claims.session_id,
+            subject=claims.subject,
+            expires_at=claims.expires_at,
+            ttl=settings.read_cache_ttl,
+            load=load,
+        )
+        user, session_row, memberships = resolved.user, resolved.session, resolved.memberships
+        await touch_session(db, session_row, claims)
+        if timings is not None:
+            timings.auth_cache = "hit" if resolved.hit else "miss"
         tenant_id = session_row.tenant_id
         membership = next((m for m in memberships if m.id == tenant_id), None)
         if tenant_id is not None and membership is None:
@@ -289,8 +318,15 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
             role = TenantRole(membership.role)
             kind = membership.kind
 
+    if timings is not None:
+        timings.auth_ms += (time.perf_counter() - started) * 1000
     return Principal(
-        user=user, session=session_row, tenant_id=tenant_id, role=role, tenant_kind=kind
+        user=user,
+        session=session_row,
+        tenant_id=tenant_id,
+        role=role,
+        tenant_kind=kind,
+        memberships=tuple(memberships),
     )
 
 
@@ -328,7 +364,10 @@ async def get_optional_principal(
             device_id=session_row.device_id,
         )
     )
-    session_row.last_seen_at = utc_now()
+    if not settings.supabase_auth_active:
+        # The Supabase path keeps this current itself, at most every five
+        # minutes (P1: ``touch_session``).
+        session_row.last_seen_at = utc_now()
     try:
         yield principal
     finally:

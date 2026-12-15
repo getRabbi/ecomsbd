@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { SlideToConfirm } from '@/components/glass/SlideToConfirm';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import {
@@ -77,7 +77,7 @@ export function StatementsCard({
   return (
     <Card title={t(title ?? (side === 'seller' ? 'money.statements' : 'money.creator.statements'))}>
       {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
-      {!list.data && !list.error ? <LoadingRows rows={2} columns={3} /> : null}
+      {!list.data && !list.error ? <LoadingBlock rows={2} columns={3} /> : null}
       {list.data && items.length === 0 ? (
         <EmptyState title={t(empty ?? (side === 'seller' ? 'money.statementsEmpty' : 'money.creator.statementsEmpty'))} />
       ) : null}

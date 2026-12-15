@@ -7,7 +7,7 @@ import { DeliverableCard } from '@/components/hire/DeliverableCard';
 import { ResultCard } from '@/components/hire/Growth';
 import { HireExtras } from '@/components/hire/HireExtras';
 import { HireReviewCard } from '@/components/hire/Review';
-import { Card, Chip, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import type { HireWithWork } from '@/lib/hire-deliver';
@@ -35,7 +35,7 @@ export function HireDetail({ id }: { id: string }) {
   const [trx, setTrx] = useState('');
 
   if (hire.error) return <ErrorState error={hire.error} onRetry={hire.reload} />;
-  if (!hire.data) return <LoadingRows rows={4} columns={2} />;
+  if (!hire.data) return <LoadingBlock rows={4} columns={2} />;
   const h = hire.data;
   const seller = h.side === 'SELLER';
   const left = (iso: string) => {

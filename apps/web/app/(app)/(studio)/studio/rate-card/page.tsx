@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatName, platformName } from '@/lib/channel';
 import {
@@ -42,7 +42,7 @@ export default function StudioRateCardPage() {
       <PageHeader title={t('hire.rc.title')} subtitle={t('hire.rc.subtitle')} />
       <div className="content">
         {failed ? <ErrorState error={failed} onRetry={card.reload} /> : null}
-        {!card.data && !failed ? <LoadingRows rows={4} columns={2} /> : null}
+        {!card.data && !failed ? <LoadingBlock rows={4} columns={2} /> : null}
         {card.data && formats.data ? (
           <RateCardEditor
             key={`card-${card.data.version}`}

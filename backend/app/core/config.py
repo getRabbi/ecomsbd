@@ -232,6 +232,18 @@ class Settings(BaseSettings):
     database_pool_size: int = 5
     database_max_overflow: int = 0
     database_pool_timeout_seconds: int = 30
+    #: P1 (2026-12-15): how long the process may reuse a signed-in principal or a
+    #: feature flag's rows without reading the database again. The API runs far
+    #: from its database (every statement is a long round trip), so this is the
+    #: difference between ~0 and ~20 round trips on `/v1/me`. Writes made by this
+    #: process are seen at once (``app.core.perf`` generation); writes from the
+    #: worker or another pod within this many seconds. 0 turns the caches off;
+    #: the test environment always runs with them off.
+    read_cache_seconds: int = 30
+
+    @property
+    def read_cache_ttl(self) -> int:
+        return 0 if self.app_env is AppEnv.TEST else max(0, self.read_cache_seconds)
 
     # -------------------------------------------------------------- redis ---
     # Optional in local/test: the rate limiter and cache fall back to an

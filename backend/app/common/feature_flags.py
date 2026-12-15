@@ -13,6 +13,7 @@ comparable across runs.
 from __future__ import annotations
 
 import hashlib
+import time
 import uuid
 from datetime import datetime
 from enum import StrEnum
@@ -27,7 +28,40 @@ from app.core.ids import new_id
 from app.db.base import Base
 from app.db.types import GUID, JSONColumn, TZDateTime
 
-__all__ = ["FeatureFlag", "FeatureFlagService", "FlagKey", "FlagScope"]
+__all__ = ["FeatureFlag", "FeatureFlagService", "FlagKey", "FlagScope", "flag_rows"]
+
+#: One flag row as the resolver needs it: (tenant_id, enabled, rollout_percentage).
+FlagRow = tuple["uuid.UUID | None", bool, int]
+#: P1: key -> (generation, monotonic time, rows). See ``flag_rows``.
+_ROWS: dict[str, tuple[int, float, tuple[FlagRow, ...]]] = {}
+
+
+async def flag_rows(session: AsyncSession, key: str) -> tuple[FlagRow, ...]:
+    """Every row of one flag key, from a short process cache (P1).
+
+    Flags are read on almost every request and change a few times a month, while
+    each read is a long round trip to the database. A write to ``feature_flags``
+    from this process bumps the generation (``app.core.perf``), so a change made
+    through the admin API is seen at once; one made elsewhere (a script, the
+    worker) within ``read_cache_seconds``. Off in the test environment.
+    """
+    from app.core.config import get_settings
+    from app.core.perf import generation
+
+    ttl = get_settings().read_cache_ttl
+    now = time.monotonic()
+    if ttl:
+        cached = _ROWS.get(key)
+        if cached is not None and cached[0] == generation() and now - cached[1] < ttl:
+            return cached[2]
+    seen = generation()
+    stmt = sa.select(
+        FeatureFlag.tenant_id, FeatureFlag.enabled, FeatureFlag.rollout_percentage
+    ).where(FeatureFlag.key == key)
+    rows = tuple((r[0], bool(r[1]), int(r[2] or 0)) for r in (await session.execute(stmt)).all())
+    if ttl:
+        _ROWS[key] = (seen, now, rows)
+    return rows
 
 
 class FlagScope(StrEnum):
@@ -298,22 +332,19 @@ class FeatureFlagService:
         if cache_key in self._cache:
             return self._cache[cache_key]
 
-        stmt = sa.select(FeatureFlag).where(FeatureFlag.key == str(key))
-        rows = list((await self._session.execute(stmt)).scalars().all())
+        rows = await flag_rows(self._session, str(key))
 
-        tenant_row = (
-            next((r for r in rows if r.tenant_id == tenant_id), None) if tenant_id else None
-        )
-        global_row = next((r for r in rows if r.tenant_id is None), None)
+        tenant_row = next((r for r in rows if r[0] == tenant_id), None) if tenant_id else None
+        global_row = next((r for r in rows if r[0] is None), None)
 
         if tenant_row is not None:
-            result = tenant_row.enabled
+            result = tenant_row[1]
         elif global_row is None:
             result = _DEFAULTS.get(str(key), False)
-        elif global_row.enabled:
+        elif global_row[1]:
             result = True
         elif tenant_id is not None:
-            result = _in_rollout(str(key), tenant_id, global_row.rollout_percentage)
+            result = _in_rollout(str(key), tenant_id, global_row[2])
         else:
             result = False
 

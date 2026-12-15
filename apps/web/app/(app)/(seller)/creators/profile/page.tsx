@@ -7,7 +7,7 @@ import { Badges } from '@/components/hire/Growth';
 import { GatedAction } from '@/components/network/Access';
 import { NetAvatar, PlatformChips } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   availabilityLine, count, formatName, money, percent, platformName, termsLine, word, type ChannelProfile,
@@ -89,7 +89,7 @@ function Profile() {
       <div className="content" data-testid="creator-profile">
         {answer.error ? <ErrorState error={answer.error} onRetry={answer.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
-        {!creator && !answer.error ? <LoadingRows rows={3} columns={2} /> : null}
+        {!creator && !answer.error ? <LoadingBlock rows={3} columns={2} /> : null}
         {creator ? (
           <>
             <section className="profilehead">

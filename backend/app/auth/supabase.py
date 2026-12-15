@@ -14,6 +14,7 @@ import jwt
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.auth.identities import AuthIdentity, AuthProvider, normalize_email
 from app.auth.models import AuthSession
@@ -246,9 +247,43 @@ async def resolve_session(db: AsyncSession, claims: SupabaseClaims, user: User) 
             row = await db.get(AuthSession, claims.session_id)
     if row is None or row.user_id != user.id or row.is_revoked:
         raise AuthenticationError("Session revoked", code=ErrorCode.SESSION_REVOKED)
-    row.expires_at = max(row.expires_at, claims.expires_at)
-    row.last_seen_at = utc_now()
     return row
+
+
+#: P1: ``last_seen_at`` is written at most this often per session. It feeds the
+#: "signed-in devices" list, which never needed per-request precision.
+TOUCH_EVERY_SECONDS = 300
+
+
+async def touch_session(db: AsyncSession, row: AuthSession, claims: SupabaseClaims) -> None:
+    """Keep ``expires_at``/``last_seen_at`` current without a write per request.
+
+    Before P1 every request flushed an UPDATE of the session row, so the dozen
+    calls of one page load each waited on the same row and paid a round trip.
+    Now: one quiet UPDATE when the token outlives the row or the last touch is
+    older than five minutes. Quiet = it does not clear the read caches
+    (``app.core.perf``), since nothing cached depends on these two columns.
+    """
+    from app.auth import principal_cache
+    from app.core.perf import QUIET
+
+    now = utc_now()
+    expires = max(row.expires_at, claims.expires_at)
+    stale = row.last_seen_at is None or (now - row.last_seen_at).total_seconds() >= (
+        TOUCH_EVERY_SECONDS
+    )
+    if expires == row.expires_at and not stale:
+        return
+    values = {"expires_at": expires, "last_seen_at": now}
+    await db.execute(
+        sa.update(AuthSession)
+        .where(AuthSession.id == row.id)
+        .values(**values)
+        .execution_options(**{QUIET: True, "synchronize_session": False})
+    )
+    for key, value in values.items():
+        set_committed_value(row, key, value)
+    principal_cache.note_touch(row.id, values)
 
 
 async def delete_auth_identity(subject: str, settings: Settings) -> None:

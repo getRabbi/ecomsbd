@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 
-import { Card, ErrorState, LoadingRows, Row } from '@/components/ui';
+import { Card, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
@@ -37,7 +37,7 @@ export function CampaignResults({ campaignId }: { campaignId: string }) {
   const { t, locale } = useSession();
   const board = useApi<Dashboard>(`/hire/campaigns/${campaignId}/dashboard`);
   if (board.error) return <ErrorState error={board.error} onRetry={board.reload} />;
-  if (!board.data) return <LoadingRows rows={2} columns={3} />;
+  if (!board.data) return <LoadingBlock rows={2} columns={3} />;
   const { items, totals } = board.data;
   const number = (n: number) => n.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US');
   const cost = (paisa: number | null) => (paisa === null ? '—' : money(paisa, locale));
