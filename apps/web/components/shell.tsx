@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -118,7 +119,8 @@ function Sidebar({
   const { permissions } = useShop();
   const groups = visibleNav(navFor(app), permissions);
   const studio = app === 'studio';
-  const tagline = studio ? t('studio.tagline') : t(app === 'network' ? 'shell.networkTagline' : 'shell.workstationTagline');
+  // S1: the word under the logo names the app: Seller, Creator or Workstation.
+  const tagline = t(studio ? 'shell.creatorTagline' : app === 'network' ? 'shell.networkTagline' : 'shell.workstationTagline');
   const path = navPath(pathname);
 
   return (
@@ -126,7 +128,7 @@ function Sidebar({
       <Link href={HOME[app]} className="sidebar__brand" onClick={onNavigate} data-testid="sidebar-brand">
         <BrandMark size={30} />
         <span className="sidebar__wordmark">
-          <span className="sidebar__name">{studio ? t('studio.brandName') : t('app.name')}</span>
+          <span className="sidebar__name">{t('app.name')}</span>
           <span className="sidebar__tagline">{tagline}</span>
         </span>
       </Link>
@@ -243,8 +245,8 @@ function ShopSwitcher() {
             const group = shops.filter((shop) => workspaceKind(shop) === kind);
             if (!group.length) return null;
             return (
-              <div key={kind} role="group" aria-label={t(kind === 'SELLER' ? 'shop.yourShops' : 'studio.brandName')}>
-                <div className="menu__label">{t(kind === 'SELLER' ? 'shop.yourShops' : 'studio.brandName')}</div>
+              <div key={kind} role="group" aria-label={t(kind === 'SELLER' ? 'shop.yourShops' : 'shop.yourCreator')}>
+                <div className="menu__label">{t(kind === 'SELLER' ? 'shop.yourShops' : 'shop.yourCreator')}</div>
                 {group.map((shop) => {
             const selected = shop.id === me?.tenant_id;
             return (
@@ -538,7 +540,7 @@ function AppMenu() {
             >
               <span className="appmenu__icon appmenu__icon--studio" aria-hidden="true">S</span>
               <span className="menuitem__main">
-                <span className="menuitem__title">{t('studio.brandName')}</span>
+                <span className="menuitem__title">{t('shell.appCreator')}</span>
                 <span className="menuitem__sub">{studio.name} · {t('shell.appStudioSub')}</span>
               </span>
               <span className="appmenu__note appmenu__note--open">{t('shell.switchTo')}</span>
@@ -767,8 +769,15 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   // U5: the browser tab names the app you are in (never "Seller workstation").
   // Next applies the route's metadata <title> after this effect on a full load,
   // so the title is set again whenever the head changes it.
+  // S1: "<Page> · ecomsbd Seller" (Creator, Workstation); the page is the active nav entry.
+  const tabPage = useMemo(() => {
+    const items = navFor(app).flatMap((group) => group.items);
+    const active = activeHref(navPath(pathname), items.map((item) => item.href));
+    return items.find((item) => item.href === active)?.labelKey ?? null;
+  }, [app, pathname]);
   useEffect(() => {
-    const want = t(TAB_TITLE[app]);
+    const appTitle = t(TAB_TITLE[app]);
+    const want = tabPage ? `${t(tabPage)} · ${appTitle}` : appTitle;
     const apply = () => {
       if (document.title !== want) document.title = want;
     };
@@ -776,7 +785,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
     const observer = new MutationObserver(apply);
     observer.observe(document.head, { subtree: true, childList: true, characterData: true });
     return () => observer.disconnect();
-  }, [app, pathname, t]);
+  }, [app, tabPage, t]);
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname, app);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);

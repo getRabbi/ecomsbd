@@ -49,11 +49,11 @@ test('U4: commission deals have their own early-access explainer, in both langua
 test('U5: the search box and the tab title name the app, not "Seller workstation"', () => {
   const shell = read('components/shell.tsx');
   assert.match(shell, /t\(SEARCH_KEY\[app\]\)/);
-  assert.match(shell, /const want = t\(TAB_TITLE\[app\]\)/);
+  assert.match(shell, /const appTitle = t\(TAB_TITLE\[app\]\)/);
   assert.match(shell, /new MutationObserver\(apply\)/);
   assert.doesNotMatch(read('app/layout.tsx'), /Seller workstation/);
   assert.match(strings.en['top.search.network'], /creators/i);
-  assert.match(strings.en['shell.tab.studio'], /Creator Studio/);
+  assert.equal(strings.en['shell.tab.studio'], 'ecomsbd Creator');
   assert.match(read('components/CommandPalette.tsx'), /pal\.placeholder\.network/);
 });
 

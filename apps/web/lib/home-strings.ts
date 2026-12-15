@@ -3,7 +3,7 @@
  * from the public site with the creator network alone.
  */
 export const homeEn = {
-  'nav.networkGroup': 'Network',
+  'nav.networkGroup': 'Seller',
   'nav.home': 'Home',
   'nav.creatorsOverview': 'Creators',
   'nav.creatorDeals': 'Deals',
@@ -49,7 +49,7 @@ export const homeEn = {
   'home.upsell': 'On Starter the platform fee on commission deals drops from {from} to {to} of the commission.',
   'home.upsellCta': 'See plans',
   'biz.setupTitle': 'Your business dashboard is on',
-  'biz.setupBody': 'Three things that make it useful from day one. You can switch back to Network from the top bar any time.',
+  'biz.setupBody': 'Three things that make it useful from day one. You can switch back to Seller from the top bar any time.',
   'biz.step.products': 'Add your products and costs, so every order shows its profit',
   'biz.step.payouts': 'Import a courier payout, so COD is reconciled for you',
   'biz.step.expenses': 'Record this month’s expenses',
@@ -59,7 +59,7 @@ export const homeEn = {
 export type HomeKey = keyof typeof homeEn;
 
 export const homeBn: Record<HomeKey, string> = {
-  'nav.networkGroup': 'নেটওয়ার্ক',
+  'nav.networkGroup': 'সেলার',
   'nav.home': 'হোম',
   'nav.creatorsOverview': 'ক্রিয়েটর',
   'nav.creatorDeals': 'ডিল',
