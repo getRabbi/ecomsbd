@@ -94,9 +94,11 @@ class DiscoveryDeal {
     required this.chips,
     required this.explore,
     required this.saved,
+    this.itemKind = 'listing',
   });
 
   factory DiscoveryDeal.fromJson(Map<String, dynamic> json) => DiscoveryDeal(
+    itemKind: json['item_kind'] as String? ?? 'listing',
     deal: FeedDeal.fromJson(json),
     category: json['category'] as String? ?? '',
     position: (json['position'] as num?)?.toInt() ?? 0,
@@ -114,8 +116,14 @@ class DiscoveryDeal {
   final bool explore;
   final bool saved;
 
+  /// Analytics M2: `listing` or `new_from_followed` (a followed shop's new deal).
+  final String itemKind;
+
   String get id => deal.id;
 }
+
+/// M2: the creator feed's non-deal cards: a "Shops you may like" carousel or paid work.
+const Set<String> _dealKinds = <String>{'listing', 'new_from_followed'};
 
 @immutable
 class DiscoveryPage {
@@ -123,6 +131,7 @@ class DiscoveryPage {
     required this.requestId,
     required this.surface,
     required this.items,
+    this.extras = const <Map<String, dynamic>>[],
     this.nextCursor,
   });
 
@@ -130,7 +139,13 @@ class DiscoveryPage {
     requestId: json['request_id'] as String? ?? '',
     surface: json['surface'] as String? ?? 'other',
     items: <DiscoveryDeal>[
-      for (final row in _items(json)) DiscoveryDeal.fromJson(row),
+      for (final row in _items(json))
+        if (_dealKinds.contains(row['item_kind'] ?? 'listing'))
+          DiscoveryDeal.fromJson(row),
+    ],
+    extras: <Map<String, dynamic>>[
+      for (final row in _items(json))
+        if (!_dealKinds.contains(row['item_kind'] ?? 'listing')) row,
     ],
     nextCursor: json['next_cursor'] as String?,
   );
@@ -138,6 +153,9 @@ class DiscoveryPage {
   final String requestId;
   final String surface;
   final List<DiscoveryDeal> items;
+
+  /// Shop carousels and paid-work cards, each with its `position`.
+  final List<Map<String, dynamic>> extras;
   final String? nextCursor;
 
   FeedPosition where(DiscoveryDeal item) => FeedPosition(
@@ -361,6 +379,19 @@ class DiscoveryRepository {
     await _api.post(
       '/market/listings/$listingId/hide',
       body: <String, dynamic>{'reason': reason, ...?where?.toJson()},
+    );
+  }
+
+  /// Analytics M6: Undo of "Not for me" (the deal can come back).
+  Future<void> unhide(String listingId) async {
+    await _api.delete('/market/listings/$listingId/hide');
+  }
+
+  /// Analytics M2: the "Early access" paid-work card records interest only.
+  Future<void> paidInterest() async {
+    await _api.post(
+      '/market/paid-work/interest',
+      body: <String, dynamic>{'surface': 'paid_work'},
     );
   }
 

@@ -15,10 +15,12 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../hire/explore_screen.dart';
+import 'analytics_screen.dart';
 import 'discover_creators.dart';
 import 'listing_screen.dart';
 import 'post_listing_screen.dart';
 import 'seller_deals_screens.dart';
+import 'seller_feed_screen.dart';
 
 /// Which of the seller's two network tabs this is (network-first P7).
 enum CreatorsSection {
@@ -175,6 +177,21 @@ class _FindCreators extends StatelessWidget {
     );
     return ListCard(
       children: <Widget>[
+        // M1: Creators opens on the matched feed; A1: Analytics sits beside it.
+        ListCardRow(
+          key: const ValueKey<String>('creators-feed'),
+          icon: Icons.auto_awesome_outlined,
+          title: context.tr('sf.title'),
+          subtitle: context.tr('sf.subtitle'),
+          onTap: () => push(const SellerFeedScreen()),
+        ),
+        ListCardRow(
+          key: const ValueKey<String>('seller-analytics'),
+          icon: Icons.insights_outlined,
+          title: context.tr('an.title'),
+          subtitle: context.tr('an.homeCard'),
+          onTap: () => push(const SellerAnalyticsScreen()),
+        ),
         ListCardRow(
           key: const ValueKey<String>('creators-explore'),
           icon: Icons.travel_explore_outlined,

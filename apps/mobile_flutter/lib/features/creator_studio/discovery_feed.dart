@@ -166,6 +166,16 @@ class StudioFeed extends ConsumerStatefulWidget {
 }
 
 const _savedTab = 'saved';
+const _paidTab = 'paid_work';
+
+/// M1: the Opportunities tabs on the phone, as on the web.
+const List<String> _creatorTabs = <String>[
+  'for_you',
+  'following',
+  'new',
+  _paidTab,
+  _savedTab,
+];
 
 class _StudioFeedState extends ConsumerState<StudioFeed>
     with WidgetsBindingObserver {
@@ -217,7 +227,9 @@ class _StudioFeedState extends ConsumerState<StudioFeed>
       }
     });
     try {
-      if (_query == null && _tab == _savedTab) {
+      if (_query == null && _tab == _paidTab) {
+        // M2: paid work is the early-access card while V6 is off; nothing to load.
+      } else if (_query == null && _tab == _savedTab) {
         final items = await repository.saved();
         if (!mounted || generation != _generation) return;
         setState(() => _saved = items);
@@ -328,13 +340,17 @@ class _StudioFeedState extends ConsumerState<StudioFeed>
           scrollDirection: Axis.horizontal,
           child: Row(
             children: <Widget>[
-              for (final tab in <String>[...feedSurfaces, _savedTab])
+              for (final tab in _creatorTabs)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
                     label: Text(
                       context.tr(
-                        tab == _savedTab ? 'disc.savedTitle' : 'disc.tab.$tab',
+                        tab == _savedTab
+                            ? 'disc.savedTitle'
+                            : tab == _paidTab
+                            ? 'cf.tab.paid_work'
+                            : 'disc.tab.$tab',
                       ),
                     ),
                     selected: _query == null && _tab == tab,
@@ -345,7 +361,9 @@ class _StudioFeedState extends ConsumerState<StudioFeed>
           ),
         ),
         const SizedBox(height: EcomsbdSpacing.md),
-        if (_error != null)
+        if (_query == null && _tab == _paidTab)
+          const PaidWorkCard()
+        else if (_error != null)
           GlassCard(
             child: EmptyState(
               icon: Icons.local_offer_outlined,
@@ -388,9 +406,28 @@ class _StudioFeedState extends ConsumerState<StudioFeed>
                         where: where,
                         onOpen: () => unawaited(_open(item, where)),
                         onHidden: () => setState(() => _hidden.add(item.id)),
+                        onUnhidden: () =>
+                            setState(() => _hidden.remove(item.id)),
                       ),
                     ),
             ),
+        // M2: the shop carousels and paid-work cards of the loaded pages.
+        if (_query == null && _tab != _savedTab && _tab != _paidTab)
+          for (final page in _pages)
+            for (final extra in page.extras)
+              Padding(
+                key: ValueKey<String>(
+                  '${page.requestId}:x${extra['position']}',
+                ),
+                padding: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
+                child: extra['item_kind'] == 'shop'
+                    ? _ShopCarousel(
+                        shops:
+                            extra['shops'] as List<dynamic>? ??
+                            const <dynamic>[],
+                      )
+                    : const PaidWorkCard(),
+              ),
         if (next != null && entries.isNotEmpty)
           TextButton(
             onPressed: _loading ? null : () => unawaited(_load()),
@@ -416,6 +453,7 @@ class DiscoveryDealCard extends ConsumerStatefulWidget {
     required this.onOpen,
     this.where,
     this.onHidden,
+    this.onUnhidden,
     super.key,
   });
 
@@ -423,6 +461,9 @@ class DiscoveryDealCard extends ConsumerStatefulWidget {
   final FeedPosition? where;
   final VoidCallback onOpen;
   final VoidCallback? onHidden;
+
+  /// M6: Undo of "Not for me" (the snackbar's action).
+  final VoidCallback? onUnhidden;
 
   @override
   ConsumerState<DiscoveryDealCard> createState() => _DiscoveryDealCardState();
@@ -488,13 +529,27 @@ class _DiscoveryDealCardState extends ConsumerState<DiscoveryDealCard> {
     );
     if (reason == null || !mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final hidden = context.tr('disc.hidden');
+    final hidden = context.tr('cf.hidden');
+    final undo = context.tr('sf.undo');
+    final repository = ref.read(discoveryRepositoryProvider);
     try {
       await ref
           .read(discoveryRepositoryProvider)
           .hide(widget.item.id, reason, where: widget.where);
       widget.onHidden?.call();
-      messenger?.showSnackBar(SnackBar(content: Text(hidden)));
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(hidden),
+          action: SnackBarAction(
+            label: undo,
+            onPressed: () => unawaited(
+              repository.unhide(widget.item.id).then((_) {
+                widget.onUnhidden?.call();
+              }, onError: (Object _) {}),
+            ),
+          ),
+        ),
+      );
     } on ApiError catch (error) {
       messenger?.showSnackBar(SnackBar(content: Text(error.displayMessage)));
     }
@@ -515,6 +570,11 @@ class _DiscoveryDealCardState extends ConsumerState<DiscoveryDealCard> {
         _ReasonChip(
           label: context.tr('disc.explore'),
           color: EcomsbdColors.blue,
+        ),
+      if (item.itemKind == 'new_from_followed')
+        _ReasonChip(
+          label: context.tr('cf.newFromFollowed'),
+          color: EcomsbdColors.orange,
         ),
     ];
     return GlassCard(
@@ -714,4 +774,110 @@ class _FeedSettingsSheetState extends ConsumerState<FeedSettingsSheet> {
       ),
     );
   }
+}
+
+/// M2: "Shops you may like" (none the creator already follows).
+class _ShopCarousel extends StatelessWidget {
+  const _ShopCarousel({required this.shops});
+
+  final List<dynamic> shops;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    key: const ValueKey<String>('shop-carousel'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(context.tr('cf.shops'), style: EcomsbdType.sectionTitle),
+        const SizedBox(height: EcomsbdSpacing.sm),
+        SizedBox(
+          height: 72,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: <Widget>[
+              for (final raw in shops)
+                if (raw is Map<String, dynamic>)
+                  Container(
+                    width: 150,
+                    margin: const EdgeInsets.only(right: EcomsbdSpacing.sm),
+                    padding: const EdgeInsets.all(EcomsbdSpacing.sm),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: EcomsbdColors.stroke),
+                      borderRadius: EcomsbdRadii.card,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${raw['name'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          context.tr('cf.shopDeals', <String, Object?>{
+                            'n': raw['live_deals'] ?? 0,
+                          }),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// M2: paid work while V6 is off: "Early access"; the button records interest only and
+/// never shows an error.
+class PaidWorkCard extends ConsumerStatefulWidget {
+  const PaidWorkCard({super.key});
+
+  @override
+  ConsumerState<PaidWorkCard> createState() => _PaidWorkCardState();
+}
+
+class _PaidWorkCardState extends ConsumerState<PaidWorkCard> {
+  bool _sent = false;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    key: const ValueKey<String>('paid-work'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                context.tr('cf.paidTitle'),
+                style: EcomsbdType.sectionTitle,
+              ),
+            ),
+            Chip(label: Text(context.tr('cf.paidEarly'))),
+          ],
+        ),
+        Text(context.tr('cf.paidEarlyBody')),
+        const SizedBox(height: EcomsbdSpacing.sm),
+        if (_sent)
+          Text(context.tr('cf.paidThanks'))
+        else
+          FilledButton(
+            onPressed: () {
+              unawaited(
+                ref
+                    .read(discoveryRepositoryProvider)
+                    .paidInterest()
+                    .catchError((Object _) {}),
+              );
+              setState(() => _sent = true);
+            },
+            child: Text(context.tr('cf.paidWant')),
+          ),
+      ],
+    ),
+  );
 }
