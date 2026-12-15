@@ -56,11 +56,12 @@ test('the seller section and the Studio are workspace routes', () => {
   assert.ok(workspaceRoutes.includes('studio'));
 });
 
-test('D4: the Network nav is exactly Home, five creator screens, Payments, Shop profile, Settings', () => {
+test('D4: the Network nav is exactly Home, Analytics (A1), five creator screens, Payments, Shop profile, Settings', () => {
   const network = navFor('network');
   assert.equal(network, NETWORK_NAV);
   assert.deepEqual(hrefs(network), [
     '/home',
+    '/analytics',
     '/creators/explore',
     '/creators/deals',
     '/creators/campaigns',
