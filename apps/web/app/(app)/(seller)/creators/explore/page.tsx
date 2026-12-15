@@ -10,7 +10,10 @@ import { CreatorTabs, creatorTab } from '@/components/network/CreatorTabs';
 import { SellerFeed } from '@/components/market/SellerFeed';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
-import { FeatureGate } from '@/components/network/Access';
+import { DealsNotOpen, FeatureGate } from '@/components/network/Access';
+import { featureState } from '@/lib/features';
+import type { SellerSurface } from '@/lib/seller-feed';
+import { useShop } from '@/lib/shop';
 import { api } from '@/lib/api';
 import {
   count, FORMAT_CODES, formatName, money, platformName, termsLine, word,
@@ -25,6 +28,8 @@ import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
 const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
+/** The matched-feed tabs (they need creator deals open; Search and Shortlists do not). */
+const FEED_TABS = new Set(['for_you', 'following', 'new', 'saved']);
 
 /**
  * V6 WP-H1.4: the seller's Explore page (spec §3.2): filter, save, compare.
@@ -55,13 +60,19 @@ function Explore() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [listId, setListId] = useState('');
   const [error, setError] = useState<unknown>(null);
+  // U4 (D7): Explore's API needs network view (market.view or hire.manage), and the
+  // matched feed needs creator deals open. Without them the page explains why,
+  // and none of those APIs is called (no "Your role does not allow this").
+  const { me, can, permissions } = useShop();
+  const browse = can('market.view') || can('hire.manage');
+  const feedOpen = featureState(me, 'deals') === 'OPEN' && can('market.view');
   const page = useApi<Served & ExplorePage>(
-    tab === 'search' ? `/creators/explore?${exploreQuery(filters, offset)}` : null,
+    tab === 'search' && browse ? `/creators/explore?${exploreQuery(filters, offset)}` : null,
   );
   const events = useDiscoveryEvents(CREATOR_EVENTS);
-  const lists = useApi<{ items: Shortlist[] }>('/shortlists');
+  const lists = useApi<{ items: Shortlist[] }>(browse ? '/shortlists' : null);
   const compared = useApi<{ items: CompareCard[] }>(
-    tab === 'search' && chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
+    browse && tab === 'search' && chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
   );
   const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
 
@@ -102,8 +113,10 @@ function Explore() {
       <CreatorTabs active={tab} saved={active?.items.length} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
-        {tab === 'for_you' || tab === 'following' || tab === 'new' || tab === 'saved' ? <SellerFeed key={tab} surface={tab} /> : null}
-        {tab === 'shortlists' ? (
+        {permissions === null ? <LoadingBlock rows={4} columns={3} /> : null}
+        {permissions !== null && (FEED_TABS.has(tab) ? !feedOpen : !browse) ? <DealsNotOpen /> : null}
+        {FEED_TABS.has(tab) && feedOpen ? <SellerFeed key={tab} surface={tab as SellerSurface} /> : null}
+        {tab === 'shortlists' && browse ? (
           <Shortlists
             lists={lists.data?.items ?? []}
             activeId={active?.id ?? ''}
@@ -111,7 +124,7 @@ function Explore() {
             onRun={run}
           />
         ) : null}
-        {tab === 'search' ? (
+        {tab === 'search' && browse ? (
           <>
             <FoundingRail />
             <Spotlight />

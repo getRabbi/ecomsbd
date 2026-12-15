@@ -121,7 +121,7 @@ function earnFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string
     { q: t.paid.q, a: config.money.escrow_live ? t.paid.escrow : t.paid.direct },
     t.returns,
     t.customers,
-    { q: home.join.q, a: config.market.creator_signup === 'OPEN' ? home.join.open : home.join.closed },
+    { q: home.join.q, a: home.join.a },
   ];
 }
 

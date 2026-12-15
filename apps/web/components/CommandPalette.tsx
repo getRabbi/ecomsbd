@@ -293,7 +293,7 @@ export function CommandPalette({ app, onClose }: { app: AppName; onClose: () => 
             className="palette__input"
             autoFocus
             value={query}
-            placeholder={t('pal.placeholder')}
+            placeholder={t(app === 'network' ? 'pal.placeholder.network' : app === 'studio' ? 'pal.placeholder.studio' : 'pal.placeholder')}
             role="combobox"
             aria-expanded="true"
             aria-controls={listId}

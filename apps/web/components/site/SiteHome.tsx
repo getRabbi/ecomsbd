@@ -80,7 +80,7 @@ export function homeFaq(locale: SiteLocale, config: SiteConfig): { q: string; a:
     t.returns,
     t.customers,
     t.start,
-    { q: t.join.q, a: config.market.creator_signup === 'OPEN' ? t.join.open : t.join.closed },
+    { q: t.join.q, a: t.join.a },
   ];
 }
 

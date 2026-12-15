@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { Icon } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
-import { Card, EmptyState, PageSkeleton } from '@/components/ui';
+import { Card, EmptyState, LoadingBlock, PageSkeleton } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
 import { featureState, gateOfState, isEarly, type NetworkFeature } from '@/lib/features';
 import { workspaceKind } from '@/lib/me';
@@ -151,7 +151,7 @@ export function NetworkGate({
   const gate = gateOfState(state);
   // The decline reason is the only thing the screen needs from support's review.
   const access = useApi<NetworkAccess>(gate === 'declined' ? '/network/access' : null);
-  if (!me) return null;
+  if (!me) return <PageSkeleton />;
   if (gate === 'open') return <>{children}</>;
   if (isEarly(state)) return <EarlyAccess feature={feature} title={EMPTY[screen].page} />;
   const copy = EMPTY[screen];
@@ -173,6 +173,34 @@ export function NetworkGate({
       </Card>
     </div>
     </>
+  );
+}
+
+/**
+ * U4 (D7): inside Creators, what a shop sees while creator deals are not open for
+ * it: the commission-deal early-access explainer, or where its verification
+ * stands. Never the API's "Your role does not allow this" error.
+ */
+export function DealsNotOpen() {
+  const { t } = useSession();
+  const { me } = useShop();
+  const state = featureState(me, 'deals');
+  const gate = gateOfState(state);
+  const access = useApi<NetworkAccess>(gate === 'declined' ? '/network/access' : null);
+  if (!me) return <LoadingBlock />;
+  if (isEarly(state)) return <EarlyAccess feature="deals" title="nav.creators" inline />;
+  if (gate === 'open') {
+    // Open for the shop, but this member's role has no network view.
+    return (
+      <Card>
+        <EmptyState title={t('err.forbidden')} />
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <AccessStatus gate={gate} reason={access.data?.reason} />
+    </Card>
   );
 }
 

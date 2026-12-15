@@ -210,7 +210,7 @@ function Profile() {
                 channel?.rate_card?.packages.length ? (
                   <ul className="linklist" data-testid="creator-rates">
                     {channel.rate_card.packages.map((pkg) => (
-                      <li key={pkg.id} className="homestep">
+                      <li key={pkg.id} className="homestep homestep--row">
                         <span className="homestep__text">
                           <strong>{pkg.title ?? formatName(pkg.format, locale)}</strong>
                           <span className="table__sub">

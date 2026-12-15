@@ -22,7 +22,7 @@ import { workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
 import { hrefFor, NOTIFICATIONS_CHANGED, useUnreadCount, type AppNotification } from '@/lib/notifications';
 import { navPath, personaLinks } from '@/lib/personas';
-import { useMediaQuery, usePersistedFlag } from '@/lib/prefs';
+import { readPref, useMediaQuery, usePersistedFlag, writePref } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
@@ -238,8 +238,14 @@ function ShopSwitcher() {
       </button>
       {open ? (
         <div className="popover popover--left" role="menu" aria-label={t('shop.yourShops')}>
-          <div className="menu__label">{t('shop.yourShops')}</div>
-          {shops.map((shop) => {
+          {/* U6: shops first, then the creator workspace(s) under their own label. */}
+          {(['SELLER', 'CREATOR'] as const).map((kind) => {
+            const group = shops.filter((shop) => workspaceKind(shop) === kind);
+            if (!group.length) return null;
+            return (
+              <div key={kind} role="group" aria-label={t(kind === 'SELLER' ? 'shop.yourShops' : 'studio.brandName')}>
+                <div className="menu__label">{t(kind === 'SELLER' ? 'shop.yourShops' : 'studio.brandName')}</div>
+                {group.map((shop) => {
             const selected = shop.id === me?.tenant_id;
             return (
               <button
@@ -264,13 +270,16 @@ function ShopSwitcher() {
                 {selected ? <Icon name="check" size={16} /> : null}
               </button>
             );
+                })}
+              </div>
+            );
           })}
           {failed ? (
             <p className="formerror menu__error" role="alert">
               {t('shop.switchFailed')}
             </p>
           ) : null}
-          {can('settings.manage') ? (
+          {can('settings.manage') && workspaceKind(current ?? undefined) === 'SELLER' ? (
             <>
               <div className="menu__sep" />
               <Link href="/settings" className="menuitem" role="menuitem" onClick={close}>
@@ -343,6 +352,11 @@ function AccountMenu({ app }: { app: AppName }) {
                 </span>
               ) : null}
             </span>
+          </div>
+          {/* U10: on a phone the language toggle lives here, not in the top bar. */}
+          <div className="menu__locale" data-testid="menu-locale">
+            <span className="menu__caption">{t('common.language')}</span>
+            <LocaleToggle />
           </div>
           <div className="menu__sep" />
           {/* WP "Two personas": one sign-in, a shop and a Creator Studio. */}
@@ -457,12 +471,24 @@ function AccountMenu({ app }: { app: AppName }) {
   );
 }
 
+const WS_USED_KEY = 'ecomsbd.wsUsed';
+
 /** D2: the Network's "Workstation" button opens "Your apps" (AppSwitch.dc.html). */
 function AppMenu() {
   const { t } = useSession();
-  const { me } = useShop();
+  const { me, workspaceKey, switchShop } = useShop();
   // D2: a shop that never used the Workstation is invited to set it up (free).
-  const label = me?.workstation_used === false ? t('ws.setUp') : t('shell.workstation');
+  // U6: decided once per shop: before /me the label this browser last saw for
+  // this shop (no "Workstation" → "Set up" flip after load), then /me's answer.
+  const [seen] = useState(() => (workspaceKey ? readPref(`${WS_USED_KEY}.${workspaceKey}`) : null));
+  const used = me ? me.workstation_used !== false : seen !== 'no';
+  useEffect(() => {
+    if (me?.tenant_id && me.workstation_used !== undefined) {
+      writePref(`${WS_USED_KEY}.${me.tenant_id}`, me.workstation_used ? 'yes' : 'no');
+    }
+  }, [me?.tenant_id, me?.workstation_used]);
+  const label = used ? t('shell.workstation') : t('ws.setUp');
+  const studio = me?.tenants.find((tenant) => workspaceKind(tenant) === 'CREATOR') ?? null;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -499,6 +525,25 @@ function AppMenu() {
             </span>
             <span className="appmenu__note appmenu__note--open">{t('shell.open')}</span>
           </Link>
+          {studio ? (
+            <button
+              type="button"
+              className="appmenu__item"
+              role="menuitem"
+              data-testid="open-studio"
+              onClick={() => {
+                close();
+                void switchShop(studio.id, '/studio');
+              }}
+            >
+              <span className="appmenu__icon appmenu__icon--studio" aria-hidden="true">S</span>
+              <span className="menuitem__main">
+                <span className="menuitem__title">{t('studio.brandName')}</span>
+                <span className="menuitem__sub">{studio.name} · {t('shell.appStudioSub')}</span>
+              </span>
+              <span className="appmenu__note appmenu__note--open">{t('shell.switchTo')}</span>
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -668,13 +713,15 @@ function Topbar({
         aria-keyshortcuts="/ Control+K Meta+K"
       >
         <Icon name="search" size={16} />
-        <span className="searchtrigger__text">{t('top.search')}</span>
+        <span className="searchtrigger__text">{t(SEARCH_KEY[app])}</span>
         <kbd>/</kbd>
       </button>
       <div className="topbar__tools">
         <BellMenu app={app} unread={unread} />
         {app === 'network' ? <AppMenu /> : null}
-        <LocaleToggle />
+        <span className="topbar__locale">
+          <LocaleToggle />
+        </span>
         <AccountMenu app={app} />
       </div>
     </header>
@@ -701,7 +748,12 @@ export function PageHeader({
   );
 }
 
+/** U5: the search box and the browser tab speak for the app they are in. */
+const SEARCH_KEY = { network: 'top.search.network', studio: 'top.search.studio', workstation: 'top.search' } as const;
+const TAB_TITLE = { network: 'shell.tab.network', studio: 'shell.tab.studio', workstation: 'shell.tab.workstation' } as const;
+
 /** The frame of one app. `remember` records the app for the shared pages (team, plans …). */
+
 export function AppShell({ app, remember = true, children }: { app: AppName; remember?: boolean; children: ReactNode }) {
   const pathname = usePathname();
   const { t } = useSession();
@@ -712,6 +764,10 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
       window.sessionStorage.setItem(APP_KEY, app);
     } catch {}
   }, [app, remember]);
+  // U5: the browser tab names the app you are in (never "Seller workstation").
+  useEffect(() => {
+    document.title = t(TAB_TITLE[app]);
+  }, [app, pathname, t]);
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname, app);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);

@@ -20,8 +20,15 @@ import { rememberedKind, useShop } from '@/lib/shop';
  * creator in a seller group goes to the Studio, a seller in the Studio to the Network.
  */
 function useKind(): { kind: WorkspaceKind | null; confirmed: boolean } {
-  const { me, current } = useShop();
+  const { me, current, switchingTo } = useShop();
   const [remembered] = useState(rememberedKind);
+  // U1: while a switch the person asked for is landing, the frame follows the
+  // workspace they chose, unconfirmed. The old /me must not send them to the
+  // other app (or, on a Studio page, let R2 switch them straight back).
+  if (me && switchingTo) {
+    const target = me.tenants.find((tenant) => tenant.id === switchingTo);
+    return { kind: target ? workspaceKind(target) : null, confirmed: false };
+  }
   if (me) return { kind: workspaceKind(current ?? undefined), confirmed: true };
   return { kind: remembered, confirmed: false };
 }

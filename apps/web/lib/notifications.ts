@@ -43,6 +43,20 @@ export interface AppNotification {
   created_at: string;
 }
 
+/**
+ * U3: staff's verification decision. Home's VerificationCard is the one place
+ * that says whether the account is verified, so an old "Your account is
+ * verified" notice is not repeated in the activity list beside it.
+ */
+export function isVerificationNotice(notification: Pick<AppNotification, 'payload'>): boolean {
+  return notification.payload?.target?.route === 'network_access';
+}
+
+/** Activity rows for a Home: deal news only, newest `limit`. */
+export function activityItems(items: AppNotification[] | undefined, limit = 5): AppNotification[] {
+  return (items ?? []).filter((item) => !isVerificationNotice(item)).slice(0, limit);
+}
+
 export interface NotificationPreferences {
   muted_categories: string[];
   /** The categories this member's role receives, decided by the API. */

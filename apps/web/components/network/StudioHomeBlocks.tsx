@@ -11,7 +11,7 @@ import type { ContractView, EarningsSummary } from '@/lib/market-deals';
 import type { CreatorTrust } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
-import { hrefFor, type AppNotification } from '@/lib/notifications';
+import { activityItems, hrefFor, type AppNotification } from '@/lib/notifications';
 import { pipeline } from '@/lib/studio-home';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -135,7 +135,7 @@ export function BrandsRail() {
         {items.map((brand) => {
           const on = brand.following || followed[brand.id];
           return (
-            <li key={brand.id} className="homestep">
+            <li key={brand.id} className="homestep homestep--row">
               <span className="homestep__text">
                 <Link href={`/studio/brands?shop=${brand.id}`}>
                   <strong>{brand.name}</strong>
@@ -156,8 +156,8 @@ export function BrandsRail() {
 /** "On your deals right now" from the creator's market notifications. */
 export function StudioActivity() {
   const { t, locale } = useSession();
-  const list = useApi<Page<AppNotification>>('/notifications', { limit: 5, category: 'MARKET', lang: locale });
-  const items = list.data?.items ?? [];
+  const list = useApi<Page<AppNotification>>('/notifications', { limit: 8, category: 'MARKET', lang: locale });
+  const items = activityItems(list.data?.items);
   return (
     <section className="card card__body homeblock" data-testid="studio-activity">
       <h2 className="card__title">{t('sh.activityTitle')}</h2>
@@ -166,7 +166,7 @@ export function StudioActivity() {
         {items.map((item) => {
           const href = hrefFor(item, 'studio');
           return (
-            <li key={item.id} className="homestep">
+            <li key={item.id} className="homestep homestep--row">
               <span className="homestep__text">
                 <strong>{item.title}</strong>
                 <span className="table__sub">{item.body}</span>

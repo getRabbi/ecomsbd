@@ -521,6 +521,7 @@ def _series(w: an.Window, by_day: dict[int, an.Totals]) -> list[dict[str, Any]]:
                 "orders": t.orders,
                 "delivered": t.delivered,
                 "returned": t.returned,
+                "lost": t.lost,
                 "on_way": t.on_way,
                 "cancelled": t.cancelled,
                 "delivery_rate_bps": t.rate,
@@ -678,6 +679,7 @@ async def report(
         "finished": current.finished,
         "delivery_rate_bps": current.rate,
         "returned": current.returned,
+        "lost": current.lost,
         "clicks_since": (
             retention_start.astimezone(DHAKA).date().isoformat()
             if w.start < retention_start

@@ -133,7 +133,8 @@ test('the first glance speaks to both audiences, each through its own door (WP-S
   for (const word of ['delivered order', 'video segments', 'overlays', 'Reels']) assert.ok(en.creator.line2.includes(word), word);
   assert.equal(en.seller.cta, 'Start free as a seller');
   assert.equal(en.creator.cta, 'Join as a creator');
-  assert.equal(en.creator.ctaEarly, 'Request early access');
+  // U8: anyone can join as a creator; there is no "Request early access" button.
+  assert.equal(en.creator.ctaEarly, undefined);
   assert.equal(en.seller.jump, "I'm a seller");
   assert.equal(en.creator.jump, "I'm a creator");
   // The hero's 3D object uses generic names only.

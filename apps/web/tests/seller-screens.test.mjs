@@ -48,7 +48,12 @@ test('D9/D10: /creators opens Explore (a config redirect, R2 F1); Creators and D
   }
   const explore = src('app/(app)/(seller)/creators/explore/page.tsx');
   assert.match(explore, /<CreatorTabs active=\{tab\}/);
-  assert.match(explore, /<SellerFeed key=\{tab\} surface=\{tab\} \/>/);
+  assert.match(explore, /<SellerFeed key=\{tab\} surface=\{tab as SellerSurface\} \/>/);
+  // U4 (D7): the feed is called only while creator deals are open and the role can
+  // view the market; otherwise the early-access state, never "Your role does not allow this".
+  assert.match(explore, /FEED_TABS\.has\(tab\) && feedOpen \? <SellerFeed/);
+  assert.match(explore, /<DealsNotOpen \/>/);
+  assert.match(explore, /tab === 'search' && browse \? `\/creators\/explore\?/);
   const tabs = src('components/network/DealTabs.tsx');
   for (const href of ["'/creators/deals'", "'/creators/applications'", "'/creators/contracts'", "'/creators/deals?tab=orders'"]) {
     assert.ok(tabs.includes(href), href);

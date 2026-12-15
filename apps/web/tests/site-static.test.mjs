@@ -83,7 +83,6 @@ test('the live update stays out of the network copy tables and keeps space for e
   assert.match(css, /\.swap > \[data-off\] \{\s*visibility: hidden;/);
   for (const [file, pattern] of [
     ['components/site/StatusBadge.tsx', /if \(STATIC_SITE\)/],
-    ['components/site/Door.tsx', /if \(STATIC_SITE\) return <LiveCreatorCta/],
     ['components/site/FeeTable.tsx', /STATIC_SITE \? \(\s*<LiveFee/],
     ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef \/> : null\}/],
   ]) {

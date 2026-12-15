@@ -17,7 +17,7 @@ import type { MoneySummary } from '@/lib/market-money';
 import { formatPaisa } from '@/lib/money';
 import { percent, type NetLocale } from '@/lib/network';
 import type { AppNotification } from '@/lib/notifications';
-import { hrefFor } from '@/lib/notifications';
+import { activityItems, hrefFor } from '@/lib/notifications';
 import { barHeights, change, needsToday, type NeedKey, type SellerOverview } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { profileCompleteness } from '@/lib/shop-profile';
@@ -154,7 +154,7 @@ export function NeedsToday({ money }: { money: MoneySummary | undefined }) {
       ) : (
         <ul className="linklist">
           {rows.map((row) => (
-            <li key={row.key} className="homestep">
+            <li key={row.key} className="homestep homestep--row">
               <span className="homestep__text">
                 <strong>{t(NEED_LABEL[row.key].label, { n: count(row.count, loc) })}</strong>
               </span>
@@ -385,8 +385,8 @@ export function CreatorTeam({ overview }: { overview: SellerOverview | undefined
 /** "On your deals right now": the newest 5 market notifications (no new event store). */
 export function DealActivity() {
   const { t, locale } = useSession();
-  const list = useApi<Page<AppNotification>>('/notifications', { limit: 5, category: 'MARKET', lang: locale });
-  const items = list.data?.items ?? [];
+  const list = useApi<Page<AppNotification>>('/notifications', { limit: 8, category: 'MARKET', lang: locale });
+  const items = activityItems(list.data?.items);
   return (
     <section className="card card__body homeblock" data-testid="home-activity">
       <h2 className="card__title">{t('sh.activityTitle')}</h2>
@@ -395,7 +395,7 @@ export function DealActivity() {
         {items.map((item) => {
           const href = hrefFor(item, 'network');
           return (
-            <li key={item.id} className="homestep">
+            <li key={item.id} className="homestep homestep--row">
               <span className="homestep__text">
                 <strong>{item.title}</strong>
                 <span className="table__sub">{item.body}</span>

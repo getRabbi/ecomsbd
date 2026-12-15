@@ -664,8 +664,9 @@ function EmptyAnalytics({ hasListing }: { hasListing: boolean }) {
           </li>
         ))}
       </ol>
-      <Link className="btn btn--primary btn--sm" href="/creators/explore">
-        {t('an.empty.cta')}
+      {/* U7: the button is the next step itself (Post a listing first, then invite). */}
+      <Link className="btn btn--primary btn--sm" href={steps[next]?.href ?? '/creators/explore'} data-testid="analytics-empty-cta">
+        {next === 0 ? t('an.empty.step0') : t('an.empty.cta')}
       </Link>
       <div className="kpigrid" style={{ marginTop: 16 }} aria-hidden="true">
         {outlines.map((key) => (

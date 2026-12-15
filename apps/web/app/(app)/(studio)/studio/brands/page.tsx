@@ -200,7 +200,7 @@ function BrandProfile({ id }: { id: string }) {
         {open ? (
           <ul className="linklist">
             {(data.deals ?? []).map((deal) => (
-              <li key={deal.id} className="homestep">
+              <li key={deal.id} className="homestep homestep--row">
                 <span className="homestep__text">
                   <strong>{(locale === 'bn' ? deal.title_bn : null) ?? deal.title_en}</strong>
                 </span>
@@ -208,7 +208,7 @@ function BrandProfile({ id }: { id: string }) {
               </li>
             ))}
             {(data.campaigns ?? []).map((campaign) => (
-              <li key={campaign.id} className="homestep">
+              <li key={campaign.id} className="homestep homestep--row">
                 <span className="homestep__text">
                   <strong>{campaign.title}</strong>
                 </span>

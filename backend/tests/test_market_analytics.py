@@ -36,6 +36,9 @@ def test_delivery_rate_is_delivered_over_finished() -> None:
     t = an.Totals(orders=10, delivered=6, returned=2, cancelled=1)
     assert t.finished == 8 and t.on_way == 1
     assert t.rate == 7500
+    # U12 (A2): a LOST, DAMAGED or FAILED parcel is finished and not delivered.
+    lost = an.Totals(orders=10, delivered=6, returned=1, lost=1, cancelled=1)
+    assert lost.finished == 8 and lost.on_way == 1 and lost.rate == 7500
     assert an.Totals(orders=3).rate is None  # nothing finished yet: no rate, not 0 %
 
 
@@ -343,7 +346,7 @@ async def test_report_counts_with_the_definitions(client: AsyncClient) -> None:
     cur = r["current"]
     assert cur["orders"] == 11
     assert cur["delivered"] == 7 and cur["returned"] == 2 and cur["finished"] == 9
-    assert cur["cancelled"] == 1 and cur["on_way"] == 1
+    assert cur["cancelled"] == 1 and cur["on_way"] == 1 and cur["lost"] == 0
     assert cur["delivery_rate_bps"] == round(7 * 10_000 / 9)
     assert cur["sales_paisa"] == 700_000
     # Commission on delivered orders only (the VOID ones on returns are not counted).
@@ -379,6 +382,31 @@ async def test_report_counts_with_the_definitions(client: AsyncClient) -> None:
     quarter = (await client.get(f"{URL}?days=90", headers=auth_header(shop))).json()
     assert quarter["current"]["orders"] == 14 and len(quarter["series"]) == 13
     assert (await client.get(f"{URL}?days=14", headers=auth_header(shop))).status_code == 422
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_lost_damaged_failed_are_finished_not_delivered(client: AsyncClient) -> None:
+    """U12 (A2): a parcel that ended without a delivery is finished, never on the way."""
+    deal = await _deal(client)
+    await _seed(
+        deal,
+        [
+            {"at": _days_ago(1), "status": "DELIVERED", "commission": 10_000},
+            *[{"at": _days_ago(1), "status": s} for s in ("LOST", "DAMAGED", "FAILED")],
+            {"at": _days_ago(1), "status": "IN_TRANSIT"},
+        ],
+    )
+    await _uncache(deal)
+    r = (await client.get(f"{URL}?days=7", headers=auth_header(deal["shop"]))).json()
+    cur = r["current"]
+    assert cur["orders"] == 5 and cur["delivered"] == 1 and cur["lost"] == 3
+    assert cur["finished"] == 4 and cur["on_way"] == 1 and cur["cancelled"] == 0
+    assert cur["delivery_rate_bps"] == 2500
+    assert sum(p["lost"] for p in r["series"]) == 3
+    ov = (
+        await client.get("/v1/market/seller/overview?days=7", headers=auth_header(deal["shop"]))
+    ).json()
+    assert ov["current"]["delivery_rate_bps"] == 2500
 
 
 @pytest.mark.usefixtures("market_flags")

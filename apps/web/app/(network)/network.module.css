@@ -47,11 +47,19 @@
   font-size: 14px;
 }
 
-.chipActive {
-  composes: chip;
+/* U8: a full rule, not `composes: chip` — in the built CSS `.chip`'s colour could
+   land after this one and paint the text ink on ink (an empty black pill). */
+.chipActive,
+a.chipActive:link,
+a.chipActive:visited {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ink);
   background: var(--ink);
-  border-color: var(--ink);
   color: #fff;
+  text-decoration: none;
+  font-size: 14px;
 }
 
 .search {

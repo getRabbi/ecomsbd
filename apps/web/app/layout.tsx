@@ -4,9 +4,9 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'ecomsbd — Seller workstation',
-  description:
-    'Desktop workstation for ecomsbd sellers: orders, couriers, money and reconciliation.',
+  // U5: each app shell sets its own tab title (Network, Creator Studio, Workstation).
+  title: 'ecomsbd',
+  description: 'ecomsbd: the creator network, Creator Studio and the seller Workstation.',
   // A seller dashboard has nothing to gain from being indexed, and its URLs
   // are not public content.
   robots: { index: false, follow: false },
