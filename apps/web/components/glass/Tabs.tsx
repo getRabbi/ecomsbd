@@ -1,5 +1,7 @@
 'use client';
 
+import { useMediaQuery } from '@/lib/prefs';
+
 import { useKit } from './runtime';
 
 export type TabOption<T extends string> = { value: T; label: string };
@@ -10,7 +12,9 @@ export type TabOption<T extends string> = { value: T; label: string };
  */
 export function Tabs<T extends string>({ options, value, onChange, label, testId }: { options: readonly TabOption<T>[]; value: T; onChange: (value: T) => void; label: string; testId?: string }) {
   const kit = useKit();
-  if (kit) {
+  // S2: on a phone the segmented control (44 px targets); the kit's lens on wider screens.
+  const phone = useMediaQuery('(max-width: 899px)');
+  if (kit && !phone) {
     return (
       <div data-glass-host="" data-testid={testId}>
         <kit.GlassTabs options={options} value={value} onValueChange={onChange} size="md" aria-label={label} />
