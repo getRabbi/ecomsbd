@@ -15,10 +15,11 @@ import {
 } from 'react';
 
 import { CommandPalette } from '@/components/CommandPalette';
-import { Icon } from '@/components/icons';
+import { Icon, type IconName } from '@/components/icons';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
+import type { StringKey } from '@/lib/i18n';
 import { workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
 import { hrefFor, NOTIFICATIONS_CHANGED, useUnreadCount, type AppNotification } from '@/lib/notifications';
@@ -106,10 +107,13 @@ function Sidebar({
   onToggleCollapsed,
   onNavigate,
   unread,
+  drawer,
 }: {
   app: AppName;
   collapsed: boolean;
   canCollapse: boolean;
+  /** S2: on a phone the sidebar is a drawer: open, closed (inert) or not a drawer. */
+  drawer?: 'open' | 'closed';
   onToggleCollapsed: () => void;
   onNavigate: () => void;
   unread: number;
@@ -123,15 +127,58 @@ function Sidebar({
   const tagline = t(studio ? 'shell.creatorTagline' : app === 'network' ? 'shell.networkTagline' : 'shell.workstationTagline');
   const path = navPath(pathname);
 
+  const ref = useRef<HTMLElement>(null);
+  // S2: while the drawer is open, focus moves into it and Tab stays inside.
+  useEffect(() => {
+    if (drawer !== 'open') return;
+    const aside = ref.current;
+    if (!aside) return;
+    const focusable = () =>
+      Array.from(aside.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')).filter((el) => el.offsetParent !== null);
+    focusable()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    aside.addEventListener('keydown', onKey);
+    return () => aside.removeEventListener('keydown', onKey);
+  }, [drawer]);
+
   return (
-    <aside className="sidebar">
-      <Link href={HOME[app]} className="sidebar__brand" onClick={onNavigate} data-testid="sidebar-brand">
-        <BrandMark size={30} />
-        <span className="sidebar__wordmark">
-          <span className="sidebar__name">{t('app.name')}</span>
-          <span className="sidebar__tagline">{tagline}</span>
-        </span>
-      </Link>
+    <aside
+      className="sidebar"
+      ref={ref}
+      id="app-drawer"
+      inert={drawer === 'closed'}
+      role={drawer ? 'dialog' : undefined}
+      aria-modal={drawer === 'open' ? true : undefined}
+      aria-label={drawer ? t('nav.main') : undefined}
+      data-testid="app-drawer"
+    >
+      <div className="sidebar__head">
+        <Link href={HOME[app]} className="sidebar__brand" onClick={onNavigate} data-testid="sidebar-brand">
+          <BrandMark size={30} />
+          <span className="sidebar__wordmark">
+            <span className="sidebar__name">{t('app.name')}</span>
+            <span className="sidebar__tagline">{tagline}</span>
+          </span>
+        </Link>
+        {drawer ? (
+          <button type="button" className="iconbtn sidebar__close" onClick={onNavigate} aria-label={t('nav.close')} data-testid="drawer-close">
+            <Icon name="close" />
+          </button>
+        ) : null}
+      </div>
 
       <nav className="sidebar__nav" aria-label={t('nav.main')}>
         {groups.map((group, _index, all) => (
@@ -697,7 +744,14 @@ function Topbar({
   return (
     <header className="topbar">
       {narrow ? (
-        <button type="button" className="iconbtn" onClick={onOpenNav} aria-label={t('nav.open')}>
+        <button
+          type="button"
+          className="iconbtn"
+          onClick={onOpenNav}
+          aria-label={t('nav.open')}
+          aria-controls="app-drawer"
+          data-testid="drawer-open"
+        >
           <Icon name="menu" />
         </button>
       ) : null}
@@ -750,6 +804,51 @@ export function PageHeader({
   );
 }
 
+/**
+ * S2: below 900 px the Seller and the Creator apps get five bottom tabs; "More" opens
+ * the full drawer. The Workstation keeps its drawer only.
+ */
+const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: StringKey; icon: IconName }[]> = {
+  network: [
+    { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
+    { href: '/creators/explore', labelKey: 'nav.creators', icon: 'search' },
+    { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
+    { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
+  ],
+  studio: [
+    { href: '/studio', labelKey: 'nav.home', icon: 'dashboard' },
+    { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'campaigns' },
+    { href: '/studio/work', labelKey: 'nav.myWork', icon: 'document' },
+    { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'money' },
+  ],
+};
+
+function BottomTabs({ app, onMore }: { app: 'network' | 'studio'; onMore: () => void }) {
+  const { t } = useSession();
+  const pathname = usePathname();
+  const tabs = BOTTOM_TABS[app];
+  const active = activeHref(navPath(pathname), tabs.map((tab) => tab.href));
+  return (
+    <nav className="bottomtabs" aria-label={t('nav.tabs')} data-testid="bottom-tabs">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.href}
+          href={tab.href}
+          className="bottomtabs__tab"
+          aria-current={tab.href === active ? 'page' : undefined}
+        >
+          <Icon name={tab.icon} size={20} />
+          <span>{t(tab.labelKey)}</span>
+        </Link>
+      ))}
+      <button type="button" className="bottomtabs__tab" onClick={onMore} aria-controls="app-drawer" data-testid="bottom-more">
+        <Icon name="menu" size={20} />
+        <span>{t('nav.more')}</span>
+      </button>
+    </nav>
+  );
+}
+
 /** U5: the search box and the browser tab speak for the app they are in. */
 const SEARCH_KEY = { network: 'top.search.network', studio: 'top.search.studio', workstation: 'top.search' } as const;
 const TAB_TITLE = { network: 'shell.tab.network', studio: 'shell.tab.studio', workstation: 'shell.tab.workstation' } as const;
@@ -791,7 +890,10 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
   const medium = useMediaQuery('(max-width: 1199px)');
   const narrow = useMediaQuery('(max-width: 899px)');
-  const [navOpen, setNavOpen] = useState(false);
+  // S2: the drawer remembers the page it was opened on, so a route change closes it.
+  const [navOpenAt, setNavOpenAt] = useState<string | null>(null);
+  const navOpen = navOpenAt !== null && navOpenAt === pathname;
+  const setNavOpen = useCallback((open: boolean) => setNavOpenAt(open ? pathname : null), [pathname]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const collapsed = !narrow && (medium || collapsedPref);
 
@@ -810,15 +912,27 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
         event.preventDefault();
         setPaletteOpen(true);
       } else if (event.key === 'Escape') {
-        setNavOpen(false);
+        setNavOpenAt(null);
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const closeNav = useCallback(() => setNavOpen(false), []);
+  const closeNav = useCallback(() => setNavOpenAt(null), []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const drawerOpen = narrow && navOpen;
+  // S2: the page is locked only while the drawer is visible; focus goes back to ☰.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const html = document.documentElement;
+    const before = html.style.overflow;
+    html.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = before;
+      document.querySelector<HTMLElement>('[data-testid="drawer-open"]')?.focus();
+    };
+  }, [drawerOpen]);
 
   return (
     <ShellAppContext.Provider value={app}>
@@ -833,6 +947,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
         onToggleCollapsed={() => setCollapsedPref(!collapsedPref)}
         onNavigate={closeNav}
         unread={unread}
+        drawer={narrow ? (navOpen ? 'open' : 'closed') : undefined}
       />
       {narrow && navOpen ? (
         <div className="shell__scrim" role="presentation" onClick={closeNav} />
@@ -849,6 +964,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
           {children}
         </main>
       </div>
+      {narrow && app !== 'workstation' ? <BottomTabs app={app} onMore={() => setNavOpen(true)} /> : null}
       {paletteOpen ? <CommandPalette app={app} onClose={closePalette} /> : null}
     </div>
     </ShellAppContext.Provider>

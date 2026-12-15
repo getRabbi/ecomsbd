@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // S2: draw under the notch and home bar; bars pad themselves with env(safe-area-inset-*).
+  viewportFit: 'cover',
 };
 
 /**
