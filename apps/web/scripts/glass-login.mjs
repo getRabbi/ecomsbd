@@ -29,11 +29,18 @@ await page.goto(`${BASE}/sign-in`);
 console.log('Sign in to the test shop in the browser window (10 minutes)…');
 
 const AUTH_PAGES = /^\/(sign-in|sign-up|auth|verify|reset)/;
-await page.waitForFunction(
-  (re) => !new RegExp(re).test(location.pathname) && document.readyState === 'complete',
-  AUTH_PAGES.source,
-  { timeout: 10 * 60_000, polling: 1000 },
-);
+// Done only when the app's own origin shows a page that is not a sign-in step: Google's
+// sign-in (accounts.google.com/v3/signin/...) also "left /sign-in" but holds no session yet.
+const appOrigin = new URL(BASE).origin;
+const signedIn = () => {
+  const url = new URL(page.url());
+  return url.origin === appOrigin && !AUTH_PAGES.test(url.pathname);
+};
+const deadline = Date.now() + 10 * 60_000;
+while (!signedIn()) {
+  if (Date.now() > deadline) throw new Error('No sign-in within 10 minutes; nothing saved.');
+  await page.waitForTimeout(1000);
+}
 await page.waitForLoadState('networkidle').catch(() => {});
 mkdirSync(dirname(OUT), { recursive: true });
 await context.storageState({ path: OUT });

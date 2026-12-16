@@ -79,7 +79,7 @@ export function StatementsCard({
       {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
       {!list.data && !list.error ? <LoadingBlock rows={2} columns={3} /> : null}
       {list.data && items.length === 0 ? (
-        <EmptyState title={t(empty ?? (side === 'seller' ? 'money.statementsEmpty' : 'money.creator.statementsEmpty'))} />
+        <EmptyState icon="money" title={t(empty ?? (side === 'seller' ? 'money.statementsEmpty' : 'money.creator.statementsEmpty'))} />
       ) : null}
       {items.map((item) => (
         <div key={item.id} style={row}>
@@ -243,7 +243,7 @@ export function FeeInvoicesCard() {
     <Card title={t('money.fees')}>
       {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
-      {list.data && list.data.items.length === 0 ? <EmptyState title={t('money.feesEmpty')} /> : null}
+      {list.data && list.data.items.length === 0 ? <EmptyState icon="money" title={t('money.feesEmpty')} /> : null}
       {(list.data?.items ?? []).map((invoice) => (
         <div key={invoice.id} style={row}>
           <div style={line}>

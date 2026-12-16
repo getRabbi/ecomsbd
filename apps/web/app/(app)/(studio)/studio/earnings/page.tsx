@@ -57,7 +57,7 @@ export default function StudioEarningsPage() {
       <div className="content">
         {summary.error ? <ErrorState error={summary.error} onRetry={summary.reload} /> : null}
         {summary.data ? (
-          <div className="grid2">
+          <div className="grid2 earnbuckets">
             {BUCKETS.map((bucket) => {
               const entry = summary.data?.buckets[bucket];
               return (

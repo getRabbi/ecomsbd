@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useAccess } from '@/lib/access-context';
 import { launchCopy } from '@/lib/access';
+import { Icon, type IconName } from '@/components/icons';
 
 /** Small shared pieces. Deliberately plain — the tables are the product here. */
 
@@ -138,17 +139,28 @@ export function PageSkeleton({ cards = 3 }: { cards?: number }) {
   );
 }
 
+/**
+ * S5: one empty-state pattern everywhere: an icon, one line (and an optional hint),
+ * at most one action. `icon={null}` leaves the icon out (a state inside a small box).
+ */
 export function EmptyState({
   title,
   hint,
   action,
+  icon = 'inbox',
 }: {
   title: string;
   hint?: string;
   action?: ReactNode;
+  icon?: IconName | null;
 }) {
   return (
     <div className="state">
+      {icon ? (
+        <span className="state__icon" aria-hidden="true">
+          <Icon name={icon} size={20} />
+        </span>
+      ) : null}
       <p className="state__title">{title}</p>
       {hint ? <p className="state__hint">{hint}</p> : null}
       {action}
@@ -183,6 +195,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
   return (
     <EmptyState
+      icon="globe"
       title={title}
       hint={hint}
       action={

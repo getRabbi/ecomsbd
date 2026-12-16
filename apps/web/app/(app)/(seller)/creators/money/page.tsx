@@ -52,10 +52,6 @@ function Payments() {
     <>
       <PageHeader title={t('nav.payments')} subtitle={t('money.subtitle')} />
       <div className="content">
-        <p className="card__hint" data-testid="payments-cod-line">
-          {t('pay.codLine')}{' '}
-          <Link href="/money">{t('pay.codLink')}</Link>
-        </p>
         <nav className="tabbar" aria-label={t('nav.payments')} data-testid="payments-tabs">
           {TABS.map((item) => (
             <Link
@@ -69,49 +65,56 @@ function Payments() {
             </Link>
           ))}
         </nav>
-        {summary.error ? <ErrorState error={summary.error} onRetry={summary.reload} /> : null}
-        {tab === 'due' ? (
-          <>
-            {data ? (
-              <Card>
-                <p>{t(`money.mode.${data.settlement_mode}`)}</p>
-                {data.overdue ? (
-                  <p className="card__hint">
-                    <strong>{t('money.overdue')}</strong>
-                  </p>
-                ) : null}
-              </Card>
-            ) : null}
-            {data?.wallet ? <WalletCard wallet={data.wallet} onChanged={summary.reload} /> : null}
+        {/* S5: one gap between the cards (they touched); the COD note last, not above the tabs. */}
+        <div className="stack">
+          {summary.error ? <ErrorState error={summary.error} onRetry={summary.reload} /> : null}
+          {tab === 'due' ? (
+            <>
+              {data ? (
+                <Card>
+                  <p>{t(`money.mode.${data.settlement_mode}`)}</p>
+                  {data.overdue ? (
+                    <p className="card__hint">
+                      <strong>{t('money.overdue')}</strong>
+                    </p>
+                  ) : null}
+                </Card>
+              ) : null}
+              {data?.wallet ? <WalletCard wallet={data.wallet} onChanged={summary.reload} /> : null}
+              <StatementsCard
+                side="seller"
+                disputesEnabled={disputesEnabled}
+                states={DUE_STATES}
+                title="money.dueTitle"
+                empty="money.dueEmpty"
+                expanded
+              />
+            </>
+          ) : null}
+          {tab === 'history' ? (
             <StatementsCard
               side="seller"
               disputesEnabled={disputesEnabled}
-              states={DUE_STATES}
-              title="money.dueTitle"
-              empty="money.dueEmpty"
-              expanded
+              states={HISTORY_STATES}
+              title="money.historyTitle"
+              empty="money.historyEmpty"
             />
-          </>
-        ) : null}
-        {tab === 'history' ? (
-          <StatementsCard
-            side="seller"
-            disputesEnabled={disputesEnabled}
-            states={HISTORY_STATES}
-            title="money.historyTitle"
-            empty="money.historyEmpty"
-          />
-        ) : null}
-        {tab === 'fees' ? <FeeInvoicesCard /> : null}
-        {tab === 'disputes' ? (
-          <DisputesView
-            enabled={disputesEnabled}
-            contracts={(contracts.data?.items ?? []).map((c) => ({
-              id: c.id,
-              label: `${c.listing.title_en ?? c.id} · ${c.counterpart.name ?? ''}`,
-            }))}
-          />
-        ) : null}
+          ) : null}
+          {tab === 'fees' ? <FeeInvoicesCard /> : null}
+          {tab === 'disputes' ? (
+            <DisputesView
+              enabled={disputesEnabled}
+              contracts={(contracts.data?.items ?? []).map((c) => ({
+                id: c.id,
+                label: `${c.listing.title_en ?? c.id} · ${c.counterpart.name ?? ''}`,
+              }))}
+            />
+          ) : null}
+          <p className="card__hint" data-testid="payments-cod-line">
+            {t('pay.codLine')}{' '}
+            <Link href="/money">{t('pay.codLink')}</Link>
+          </p>
+        </div>
       </div>
     </>
   );
