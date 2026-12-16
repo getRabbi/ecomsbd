@@ -18,8 +18,9 @@
   --brand-on-dark: #ff7d52;
 
   --ink: #11161d;
-  --muted: #697481;
-  --muted-2: #77818b;
+  /* S6: darkened from #697481 / #77818b, which fell under 4.5:1 on the page background. */
+  --muted: #5f6a77;
+  --muted-2: #646f7b;
 
   /* The mobile hero's navy, used for the sidebar and emphasis surfaces. */
   --navy: #07111e;
@@ -3815,4 +3816,10 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 /* S5: five earnings buckets in one row where they fit (3 columns left a hole). */
 .earnbuckets {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+/* S6: a card in a grid or flex row never grows past the screen to fit a wide child
+   (forms laid out with display: grid and no column size widened the page on phones). */
+.card {
+  min-width: 0;
 }

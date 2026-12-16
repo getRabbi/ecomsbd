@@ -153,7 +153,7 @@ function PurchaseOrderDetail({ id }: { id: string }) {
         ) : null}
 
         <Card title={open && data.can_receive ? t('pr.receive') : t('pr.col.item')} hint={open && data.can_receive ? t('pr.receiveHint') : undefined} padded={false}>
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>

@@ -87,12 +87,12 @@ export default function SuppliersPage() {
         <Card
           title={t('pr.tab.suppliers')}
           padded={false}
-          actions={<input className="input" placeholder={t('pr.st.search')} value={search} onChange={(e) => setSearch(e.target.value)} />}
+          actions={<input className="input" placeholder={t('pr.st.search')} aria-label={t('pr.st.search')} value={search} onChange={(e) => setSearch(e.target.value)} />}
         >
           {(list.data?.items.length ?? 0) === 0 && !list.loading ? (
             <EmptyState title={t('pr.empty')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>
@@ -124,7 +124,7 @@ export default function SuppliersPage() {
 
         {detail.data ? (
           <Card title={`${detail.data.supplier.name} · ${t('pr.s.items')}`} hint={t('pr.s.preferredHint')} padded={false}>
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <tbody>
                   {detail.data.items.map((item) => (

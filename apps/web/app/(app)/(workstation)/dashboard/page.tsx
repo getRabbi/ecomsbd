@@ -277,7 +277,7 @@ export default function DashboardPage() {
               ) : (recent.data?.items ?? []).length === 0 && !recent.loading ? (
                 <EmptyState title={t('orders.empty')} />
               ) : (
-                <div className="tablewrap">
+                <div className="tablewrap" tabIndex={0}>
                   <table className="table">
                     <tbody>
                       {(recent.data?.items ?? []).map((order) => {

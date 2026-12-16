@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { percent } from '../lib/network.ts';
@@ -8,7 +10,7 @@ import { parseSiteConfig } from '../lib/site-config.ts';
 import { liveStatus, percentText } from '../lib/site-live.ts';
 import { buildSiteConfig, conservative } from '../lib/site-static.ts';
 import { keepLastWords } from '../lib/site-text.ts';
-import { APP_ORIGIN, headersFile, redirectsFile } from '../scripts/site-build.mjs';
+import { APP_ORIGIN, flattenSegmentFiles, headersFile, redirectsFile } from '../scripts/site-build.mjs';
 import worker from '../site-worker/index.ts';
 import { workspaceRoutes } from '../workspace-routes.mjs';
 
@@ -278,4 +280,22 @@ test('Bangla headings and sublines keep their last two words together', () => {
   assert.equal(keepLastWords('Sellers bring products. Creators bring buyers.'), 'Sellers bring products. Creators bring buyers.');
   assert.equal(keepLastWords('আমি সেলার'), 'আমি সেলার');
   assert.equal(keepLastWords(''), '');
+});
+
+test('S6: every segment prefetch file is also at the flat name the router asks for', () => {
+  const out = mkdtempSync(join(tmpdir(), 'site-'));
+  try {
+    mkdirSync(join(out, 'terms', '__next.terms'), { recursive: true });
+    mkdirSync(join(out, 'terms', 'bn', '__next.terms', 'bn'), { recursive: true });
+    writeFileSync(join(out, 'terms', '__next.terms', '__PAGE__.txt'), 'en');
+    writeFileSync(join(out, 'terms', 'bn', '__next.terms', 'bn', '__PAGE__.txt'), 'bn');
+    writeFileSync(join(out, 'terms', '__next._tree.txt'), 'tree');
+    assert.equal(flattenSegmentFiles(out), 2);
+    assert.equal(readFileSync(join(out, 'terms', '__next.terms.__PAGE__.txt'), 'utf8'), 'en');
+    assert.equal(readFileSync(join(out, 'terms', 'bn', '__next.terms.bn.__PAGE__.txt'), 'utf8'), 'bn');
+    // The folders stay, for routers that ask for them.
+    assert.equal(readFileSync(join(out, 'terms', '__next.terms', '__PAGE__.txt'), 'utf8'), 'en');
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });

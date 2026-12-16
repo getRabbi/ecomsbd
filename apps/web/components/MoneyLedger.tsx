@@ -350,7 +350,7 @@ function ReceivableDrawer({ receivable, onClose, onChanged }: { receivable: Rece
       <h3 className="card__title" style={{ marginTop: 14 }}>{t('ml.ledger')}</h3>
       <p className="card__hint">{t('ml.ledgerHint')}</p>
       {ledger.error ? <ErrorState error={ledger.error} onRetry={ledger.reload} /> : null}
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
@@ -643,7 +643,7 @@ function StatementUpload({ onClose, onImported }: { onClose: () => void; onImpor
           <Row label={t('ml.rows')} value={preview.row_count} />
           <Row label={t('ml.invalidRows')} value={preview.invalid_row_count ? <Chip label={String(preview.invalid_row_count)} tone="warn" /> : 0} />
           <Row label={t('money.total')} value={formatPaisa(preview.total_paisa, { locale })} />
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>
@@ -833,7 +833,7 @@ function PayoutDrawer({ payoutId, onClose, onChanged }: { payoutId: string; onCl
           ) : null}
 
           <h3 className="card__title" style={{ marginTop: 10 }}>{t('ml.lines')}</h3>
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>
@@ -908,7 +908,7 @@ function LineActions({
       {line.candidates.length > 0 ? (
         <>
           <p className="card__hint">{t('ml.candidatesHint')}</p>
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>

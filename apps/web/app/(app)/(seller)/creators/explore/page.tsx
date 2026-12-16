@@ -282,7 +282,7 @@ function Compare({ items, onClose }: { items: CompareCard[]; onClose: () => void
   ];
   return (
     <Card title={t('hire.ex.comparing')}>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0}>
         <table className="table">
           <thead><tr><th />{items.map((c) => <th key={c.handle}>{c.display_name}</th>)}</tr></thead>
           <tbody>

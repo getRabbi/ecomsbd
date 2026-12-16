@@ -39,7 +39,7 @@ export default function CashOutlookPage() {
               <Tile label={t('fc.cash.unplaced')} value={money(data.unplaced_inflow_paisa)} />
             </div>
             <Card title={t('fc.cash.title')} hint={t('fc.cash.hint')} padded={false}>
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>

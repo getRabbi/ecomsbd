@@ -176,7 +176,7 @@ export default function NotificationsPage() {
           ) : items.length === 0 ? (
             <EmptyState title={t('notif.empty')} hint={t('notif.emptyHint')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <tbody>
                   {items.map((notification) => (

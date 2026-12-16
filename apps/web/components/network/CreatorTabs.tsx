@@ -35,7 +35,6 @@ export function CreatorTabs({ active, saved }: { active: CreatorTab; saved?: num
           href={tab.href}
           className="tabbar__tab"
           aria-current={tab.key === active ? 'page' : undefined}
-          aria-selected={tab.key === active}
         >
           {t(tab.label)}
           {tab.key === 'shortlists' && saved ? <span className="dealtabs__count">{saved}</span> : null}

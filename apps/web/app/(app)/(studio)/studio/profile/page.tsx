@@ -95,12 +95,13 @@ export default function StudioProfilePage() {
                   </option>
                 ))}
               </select>
-              <input className="input" value={url} required placeholder={t('mkt.onb.url')} onChange={(e) => setUrl(e.target.value)} />
+              <input className="input" value={url} required placeholder={t('mkt.onb.url')} aria-label={t('mkt.onb.url')} onChange={(e) => setUrl(e.target.value)} />
               <input
                 className="input"
                 inputMode="numeric"
                 value={followers}
                 placeholder={t('mkt.onb.followers')}
+                aria-label={t('mkt.onb.followers')}
                 onChange={(e) => setFollowers(e.target.value.replace(/\D/g, ''))}
               />
               <div>

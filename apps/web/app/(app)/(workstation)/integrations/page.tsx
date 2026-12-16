@@ -129,7 +129,7 @@ export default function IntegrationsPage() {
               {items.length === 0 && !hub.loading ? (
                 <EmptyState title={t('int.empty')} hint={t('int.emptyHint')} />
               ) : (
-                <div className="tablewrap">
+                <div className="tablewrap" tabIndex={0}>
                   <table className="table">
                     <thead>
                       <tr>

@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState, Row, Tile } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row, Tile } from '@/components/ui';
 import { itemLabel, type ItemDetail } from '@/lib/forecasting';
 import type { StringKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/money';
@@ -86,7 +86,33 @@ function ForecastItem() {
   });
   const item = detail.data;
   if (!item) {
-    return <div className="content">{detail.error ? <ErrorState error={detail.error} onRetry={detail.reload} /> : null}</div>;
+    // S6: no item picked, or still loading, never a blank page.
+    return (
+      <>
+        <PageHeader title={t('fc.title')} />
+        <div className="content">
+          {!productId ? (
+            <Card>
+              <EmptyState
+                title={t('fc.item.none')}
+                hint={t('fc.item.noneHint')}
+                action={
+                  <Link className="btn" href="/forecasting">
+                    {t('fc.item.back')}
+                  </Link>
+                }
+              />
+            </Card>
+          ) : detail.error ? (
+            <ErrorState error={detail.error} onRetry={detail.reload} />
+          ) : (
+            <Card>
+              <LoadingBlock rows={4} columns={2} />
+            </Card>
+          )}
+        </div>
+      </>
+    );
   }
   const insufficient = item.confidence === 'INSUFFICIENT';
   return (
@@ -108,7 +134,7 @@ function ForecastItem() {
           <DemandChart history={item.history} title={t('fc.item.chart')} soldLabel={t('fc.item.legendSold')} outLabel={t('fc.item.legendOut')} locale={locale} />
           <details>
             <summary>{t('fc.item.table')}</summary>
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr><th>{t('fc.item.date')}</th><th className="num">{t('fc.item.units')}</th><th>{t('fc.item.inStock')}</th></tr>

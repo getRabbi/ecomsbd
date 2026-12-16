@@ -133,7 +133,7 @@ function Drafts({ onReview }: { onReview: (prefill: OrderPrefill) => void }) {
       <Card title={t('inbox.drafts')} hint={t('inbox.draftsHint')} padded={false}>
         {drafts.error ? <ErrorState error={drafts.error} onRetry={drafts.reload} /> : null}
         {failure ? <p className="formerror" style={{ padding: '0 16px' }}>{failure}</p> : null}
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

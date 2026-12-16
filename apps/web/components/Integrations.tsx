@@ -149,7 +149,7 @@ export function EventsTable({
   return (
     <>
       {error ? problem ? <p className="formerror">{problem}</p> : <ErrorState error={error} /> : null}
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>

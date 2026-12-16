@@ -331,7 +331,7 @@ export default function OrdersPage() {
           {error && rows.length === 0 ? (
             <ErrorState error={error} onRetry={reload} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>

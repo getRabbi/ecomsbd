@@ -40,9 +40,9 @@ export default function PayablesPage() {
           title={t('pr.tab.payables')}
           padded={false}
           actions={
-            <div role="tablist" style={{ display: 'flex', gap: 6 }}>
+            <div role="tablist" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {STATES.map((s) => (
-                <button key={s} type="button" className={`btn btn--sm${state === s ? ' btn--primary' : ''}`} onClick={() => setState(s)}>{t(`pr.state.${s}` as StringKey)}</button>
+                <button key={s} type="button" role="tab" aria-selected={state === s} className={`btn btn--sm${state === s ? ' btn--primary' : ''}`} onClick={() => setState(s)}>{t(`pr.state.${s}` as StringKey)}</button>
               ))}
             </div>
           }
@@ -50,7 +50,7 @@ export default function PayablesPage() {
           {(list.data?.items.length ?? 0) === 0 && !list.loading ? (
             <EmptyState title={t('pr.empty')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>

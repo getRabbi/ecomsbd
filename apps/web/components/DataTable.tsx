@@ -78,7 +78,7 @@ export function DataTable<T extends { id: string }>({
     <>
       {toolbar ? <div className="toolbar">{toolbar}</div> : null}
 
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0}>
         <table className="table table--cards">
           <thead>
             <tr>

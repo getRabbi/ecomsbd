@@ -172,7 +172,7 @@ function Channels() {
           {!portfolio.data && !portfolio.error ? <LoadingBlock rows={3} columns={3} /> : null}
           {portfolio.data && !portfolio.data.items.length ? <EmptyState title={t('hire.pf.empty')} /> : null}
           {portfolio.data?.items.length ? (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <tbody>
                   {portfolio.data.items.map((item) => (

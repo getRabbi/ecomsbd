@@ -271,7 +271,7 @@ export default function ReturnsPage() {
             {trend.data ? <TrendChart points={trend.data.points} t={t} /> : null}
           </Card>
           <Card title={t('rto.windowsTitle')} padded={false}>
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>
@@ -321,7 +321,7 @@ export default function ReturnsPage() {
 
         <Card title={t('rto.couriersTitle')} hint={t('rto.couriersHint')} padded={false}>
           {couriers.error ? <ErrorState error={couriers.error} onRetry={couriers.reload} /> : null}
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>
@@ -398,7 +398,7 @@ export default function ReturnsPage() {
               </select>
             </div>
             {products.error ? <ErrorState error={products.error} onRetry={products.reload} /> : null}
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>
@@ -450,7 +450,7 @@ export default function ReturnsPage() {
               </p>
             ) : (
               <>
-                <div className="tablewrap">
+                <div className="tablewrap" tabIndex={0}>
                   <table className="table">
                     <thead>
                       <tr>
@@ -491,7 +491,7 @@ export default function ReturnsPage() {
             ) : (patterns.data?.items ?? []).length === 0 ? (
               <EmptyState title={t('rto.noPatterns')} />
             ) : (
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>
