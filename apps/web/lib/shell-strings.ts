@@ -15,6 +15,9 @@ export const shellEn = {
   'nav.collapse': 'Collapse sidebar',
   'nav.expand': 'Expand sidebar',
   'nav.open': 'Open menu',
+  'nav.close': 'Close menu',
+  'nav.more': 'More',
+  'nav.tabs': 'Main tabs',
   'nav.main': 'Main navigation',
   'nav.skip': 'Skip to content',
 
@@ -202,6 +205,9 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
   'nav.collapse': 'সাইডবার ছোট করুন',
   'nav.expand': 'সাইডবার বড় করুন',
   'nav.open': 'মেনু খুলুন',
+  'nav.close': 'মেনু বন্ধ করুন',
+  'nav.more': 'আরও',
+  'nav.tabs': 'প্রধান ট্যাব',
   'nav.main': 'প্রধান নেভিগেশন',
   'nav.skip': 'মূল অংশে যান',
 

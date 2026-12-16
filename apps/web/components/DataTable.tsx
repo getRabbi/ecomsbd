@@ -79,7 +79,7 @@ export function DataTable<T extends { id: string }>({
       {toolbar ? <div className="toolbar">{toolbar}</div> : null}
 
       <div className="tablewrap">
-        <table className="table">
+        <table className="table table--cards">
           <thead>
             <tr>
               {selection ? (
@@ -126,7 +126,7 @@ export function DataTable<T extends { id: string }>({
                       </td>
                     ) : null}
                     {columns.map((column) => (
-                      <td key={column.key} className={column.numeric ? 'num' : undefined}>
+                      <td key={column.key} className={column.numeric ? 'num' : undefined} data-label={column.header}>
                         {column.render(row)}
                       </td>
                     ))}
