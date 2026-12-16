@@ -246,6 +246,30 @@ jobs:
       - name: Build
         run: npm run build
 
+  # Speed run 2 (2026-12-16): the web app's own suite (node --test, ~430 tests, no
+  # build, no network) is a required check like Flutter's.
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Tests
+        run: npm test
+
   secrets-scan:
     name: Secret scan
     runs-on: ubuntu-latest
