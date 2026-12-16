@@ -61,7 +61,7 @@ export function LevelCard() {
           {t('acct.open')}
         </Link>
       </div>
-      <div className="meter" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}>
+      <div className="meter" role="progressbar" aria-label={t('st.level', { n: count(data.level, locale as NetLocale), name: data.level_name })} aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}>
         <span className="meter__fill" style={{ width: `${done}%` }} />
       </div>
       <p className="card__hint">

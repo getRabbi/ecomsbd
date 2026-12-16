@@ -11,7 +11,9 @@
  *    no build: a page without fees would under-say for good.
  * 2. `next build` with SITE_BUILD=static: only `*.site.tsx` / `*.site.ts`
  *    routes, exported to `.next-site/`.
- * 3. Writes `_redirects` (workspace paths and app-only pages to
+ * 3. Copies each nested segment prefetch file (`terms/__next.terms/__PAGE__.txt`)
+ *    to the flat name the router asks for (`terms/__next.terms.__PAGE__.txt`).
+ * 4. Writes `_redirects` (workspace paths and app-only pages to
  *    app.ecomsbd.com, the market shells for every slug and handle) and
  *    `_headers` (security headers, caching, noindex for the shells).
  *
@@ -19,8 +21,8 @@
  * NEXT_PUBLIC_SUPABASE_ANON_KEY (public values, as for `cf:build`).
  */
 import { spawnSync } from 'node:child_process';
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { workspaceRoutes } from '../workspace-routes.mjs';
@@ -114,6 +116,29 @@ function files(dir) {
   return out;
 }
 
+/**
+ * The export writes a route's segment prefetch files in folders
+ * (`terms/__next.terms/__PAGE__.txt`), but the client router asks for one flat
+ * name (`terms/__next.terms.__PAGE__.txt`), so the static host answered 404 for
+ * every prefetch of the legal pages. Copies each one to the flat name too.
+ */
+export function flattenSegmentFiles(dir) {
+  let copied = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const path = join(dir, entry.name);
+    if (entry.name.startsWith('__next.')) {
+      for (const file of files(path)) {
+        copyFileSync(file.path, join(dir, [entry.name, ...relative(path, file.path).split(sep)].join('.')));
+        copied += 1;
+      }
+    } else {
+      copied += flattenSegmentFiles(path);
+    }
+  }
+  return copied;
+}
+
 async function main() {
   for (const name of ['NEXT_PUBLIC_API_BASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) {
     if (!process.env[name]) throw new Error(`${name} is not set`);
@@ -130,6 +155,7 @@ async function main() {
     env: { ...process.env, SITE_BUILD: 'static', SITE_DIST_DIR: OUT_DIR, SITE_BUILD_CONFIG: config, NEXT_TELEMETRY_DISABLED: '1' },
   });
   if (result.status !== 0) throw new Error(`next build failed (${result.status})`);
+  console.log(`segment prefetch files flattened: ${flattenSegmentFiles(OUT_DIR)}`);
 
   const redirects = redirectsFile();
   writeFileSync(join(OUT_DIR, '_redirects'), redirects);

@@ -178,7 +178,7 @@ export default function MoneyPage() {
         {couriers.data && couriers.data.length > 0 ? (
           <div style={{ marginTop: 18 }}>
             <Card title={t('cf.couriers')} hint={t('cf.couriersHint')} padded={false}>
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>
@@ -236,7 +236,7 @@ export default function MoneyPage() {
         {aging.data && aging.data.length > 0 ? (
           <div style={{ marginTop: 18 }}>
             <Card title={t('money.aging')} hint={t('money.agingHint')} padded={false}>
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>
@@ -335,7 +335,7 @@ function CashflowSection({ flow }: { flow: Cashflow }) {
           padded={false}
         >
           {windows.length > 0 ? (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>

@@ -32,7 +32,7 @@ export default function CampaignsPage() {
   const manage = !!catalog.data?.can_manage;
 
   const table = (rows: Campaign[]) => (
-    <div className="tablewrap">
+    <div className="tablewrap" tabIndex={0}>
       <table className="table">
         <thead>
           <tr>

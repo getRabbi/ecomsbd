@@ -99,9 +99,12 @@ test('the only network calls go to the configured FastAPI', async () => {
   // (shared with the site Worker, given the base by their callers); the static
   // site's live parts read site-config, and its market shells the public
   // market API, from NEXT_PUBLIC_API_BASE_URL in the browser.
+  // S-4: the new homepage's deal and creator rails read that same public market API
+  // (components/site/HomeLive.tsx, credentials omitted).
   assert.deepEqual(callers.sort(), [
     'app/(network)/landing-form.tsx',
     'app/(network)/shells.tsx',
+    'components/site/HomeLive.tsx',
     'components/site/beacon.tsx',
     'components/site/live.tsx',
     'lib/admin-api.ts',

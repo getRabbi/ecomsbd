@@ -312,7 +312,7 @@ export function OrderPanel({
 
           {/* ---------------------------------------------------- items + totals */}
           <h3 className="card__title" style={{ marginTop: 14 }}>{t('orders.items')}</h3>
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>
@@ -648,7 +648,7 @@ export function CourierBooking({ order, onBooked, preselect = null }: { order: O
         </p>
       ) : null}
       {rows.length > 0 ? (
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

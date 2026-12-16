@@ -156,7 +156,7 @@ export default function TeamPage() {
         {roles.data ? (
           <div style={{ marginTop: 18 }}>
             <Card title={t('team.matrix')} hint={t('team.matrixHint')} padded={false}>
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>

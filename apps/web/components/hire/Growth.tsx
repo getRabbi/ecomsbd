@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 import { Card, Chip, ErrorState, LoadingBlock, Row } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { formatName, platformName } from '@/lib/channel';
 import {
   BOARD_ALL,
@@ -134,6 +134,8 @@ export function Leaderboard({ niches: offered }: { niches?: string[] }) {
   const [niche, setNiche] = useState(BOARD_ALL);
   const board = useApi<BoardView>('/creators/leaderboards', { metric, niche });
   const niches = [BOARD_ALL, ...new Set([...(board.data?.niches ?? []), ...(offered ?? [])].filter((n) => n !== BOARD_ALL))];
+  // S6: boards turned off (403 HIRE_DISABLED) hide the card instead of an error under a skeleton.
+  if (board.error instanceof ApiError && board.error.code === 'HIRE_DISABLED') return null;
   return (
     <Card title={t('hire.g.boards')} hint={t('hire.g.boardsHint')}>
       <div className="toolbar">
@@ -147,7 +149,7 @@ export function Leaderboard({ niches: offered }: { niches?: string[] }) {
         </select>
       </div>
       {board.error ? <ErrorState error={board.error} onRetry={board.reload} /> : null}
-      {!board.data ? <LoadingBlock rows={3} columns={2} /> : null}
+      {!board.data && !board.error ? <LoadingBlock rows={3} columns={2} /> : null}
       {board.data && !board.data.entries.length ? <p className="muted">{t('hire.g.boardEmpty')}</p> : null}
       {board.data?.entries.map((e) => (
         <Row

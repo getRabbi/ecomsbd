@@ -623,7 +623,7 @@ function ItemDrawer({
             value={<Chip label={t(`rv.st.${data.status}` as StringKey)} tone={itemTone(data.status)} />}
           />
 
-          <div className="tablewrap" style={{ marginTop: 14 }}>
+          <div className="tablewrap" tabIndex={0} style={{ marginTop: 14 }}>
             <table className="table">
               <thead>
                 <tr>

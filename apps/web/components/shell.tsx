@@ -547,6 +547,7 @@ function AppMenu() {
       <button
         type="button"
         className="appbtn"
+        aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
         data-testid="app-menu"

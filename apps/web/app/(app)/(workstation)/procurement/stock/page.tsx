@@ -63,7 +63,7 @@ export default function StockPage() {
           padded={false}
           actions={
             <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input className="input" placeholder={t('pr.st.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input className="input" placeholder={t('pr.st.search')} aria-label={t('pr.st.search')} value={search} onChange={(e) => setSearch(e.target.value)} />
               <label><input type="checkbox" checked={low} onChange={(e) => setLow(e.target.checked)} /> {t('pr.st.low')}</label>
             </span>
           }
@@ -71,7 +71,7 @@ export default function StockPage() {
           {(stock.data?.items.length ?? 0) === 0 && !stock.loading ? (
             <EmptyState title={t('pr.empty')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>

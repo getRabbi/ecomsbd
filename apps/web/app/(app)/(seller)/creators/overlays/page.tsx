@@ -1,10 +1,12 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { OverlayStudio } from '@/components/hire/OverlayStudio';
 import { PageHeader } from '@/components/shell';
+import { Card, EmptyState } from '@/components/ui';
 import { useSession } from '@/lib/session';
 
 /** V6 WP-H3.2: Overlay Studio for a hire (`?hire=`) or a creator's deal (`?contract=`). */
@@ -26,7 +28,20 @@ function Studio() {
       <PageHeader title={t('ov.title')} />
       {hire || contract ? (
         <OverlayStudio hireId={hire} contractId={hire ? undefined : contract} format={query.get('format') ?? undefined} />
-      ) : null}
+      ) : (
+        // S6: opened without a hire or deal, say where overlays come from instead of a blank page.
+        <Card>
+          <EmptyState
+            title={t('ov.none')}
+            hint={t('ov.noneHint')}
+            action={
+              <Link className="btn" href="/creators/hires">
+                {t('ov.goHires')}
+              </Link>
+            }
+          />
+        </Card>
+      )}
     </>
   );
 }

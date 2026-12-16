@@ -262,7 +262,7 @@ export default function CouriersPage() {
         {rows.length > 0 ? (
           <div style={{ marginTop: 18 }}>
             <Card title={t('cour.compare')} hint={t('cour.compareHint')} padded={false}>
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>

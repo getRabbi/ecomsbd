@@ -460,7 +460,7 @@ export function ProfileAndEarly() {
       {/* S3: no 0 % meter before the shop profile has answered. */}
       {!settings.data && !settings.error ? <LoadingBlock rows={2} columns={1} /> : null}
       {settings.data ? (
-        <div className="meter" role="progressbar" aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+        <div className="meter" role="progressbar" aria-label={t('nav.shopProfile')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
           <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
         </div>
       ) : null}

@@ -42,7 +42,7 @@ export default function PurchaseOrdersPage() {
           {items.length === 0 && !list.loading ? (
             <EmptyState title={t('pr.empty')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>

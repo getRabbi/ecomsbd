@@ -578,7 +578,7 @@ function ListingsTable({ data }: { data: AnalyticsReport }) {
   if (!data.listings.length) return null;
   return (
     <Card title={t('an.listings')}>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>

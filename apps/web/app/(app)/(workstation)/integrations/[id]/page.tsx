@@ -648,7 +648,7 @@ function RunsCard({ runs }: { runs: SyncRun[] }) {
       {runs.length === 0 ? (
         <p className="card__body card__hint">{t('int.sync.none')}</p>
       ) : (
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

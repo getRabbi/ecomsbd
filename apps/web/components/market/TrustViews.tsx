@@ -279,6 +279,7 @@ export function CreatorLevelCard({ trust }: { trust: CreatorTrust }) {
           </strong>
           <div
             role="progressbar"
+            aria-label={t(`trust.level.${next.name}` as StringKey)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={levelPercent(trust.progress)}

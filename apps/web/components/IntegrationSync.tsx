@@ -274,7 +274,7 @@ export function MappingPanel({ connection, canManage }: { connection: Connection
       {page.data && page.data.items.length === 0 ? (
         <EmptyState title={t('map.none')} />
       ) : (
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

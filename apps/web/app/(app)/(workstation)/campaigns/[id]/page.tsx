@@ -236,7 +236,7 @@ function CampaignDetail({ id }: { id: string }) {
           {recipients.data?.items.length === 0 ? (
             <EmptyState title={t('cmp.empty')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <tbody>
                   {recipients.data?.items.map((row) => (

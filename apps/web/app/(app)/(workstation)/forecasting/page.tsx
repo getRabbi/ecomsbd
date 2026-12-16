@@ -106,7 +106,7 @@ export default function ForecastsPage() {
           {items.length === 0 && !list.loading ? (
             <EmptyState title={t('fc.empty')} />
           ) : (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0}>
               <table className="table">
                 <thead>
                   <tr>

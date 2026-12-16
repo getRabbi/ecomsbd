@@ -111,7 +111,7 @@ export function PurchaseOrderForm({ initial, onSaved }: { initial?: PoDetail; on
 
   const text = problem(error, t);
   return (
-    <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
+    <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
       {suppliers.error ? <ErrorState error={suppliers.error} onRetry={suppliers.reload} /> : null}
       <Card title={po ? `${po.number} · ${t('pr.edit')}` : t('pr.newPo')}>
         <div className="grid2">
@@ -169,7 +169,7 @@ export function PurchaseOrderForm({ initial, onSaved }: { initial?: PoDetail; on
             ))}
           </div>
         ) : null}
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

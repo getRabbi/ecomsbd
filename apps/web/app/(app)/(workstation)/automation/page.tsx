@@ -97,7 +97,7 @@ export default function AutomationPage() {
             {workflows.data && workflows.data.items.length === 0 ? (
               <EmptyState title={t('auto.empty')} hint={t('auto.emptyHint')} />
             ) : (
-              <div className="tablewrap">
+              <div className="tablewrap" tabIndex={0}>
                 <table className="table">
                   <thead>
                     <tr>
@@ -260,7 +260,7 @@ function Runs({ status, onOpen }: { status: string; onOpen: (id: string) => void
       {page.data && rows.length === 0 ? (
         <EmptyState title={t(status ? 'auto.run.noFailures' : 'auto.run.none')} />
       ) : (
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>

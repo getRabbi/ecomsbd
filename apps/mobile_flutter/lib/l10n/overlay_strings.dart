@@ -5,6 +5,10 @@ library;
 
 const overlayEn = <String, String>{
   'ov.title': 'Overlay Studio',
+  'ov.none': 'Pick a hire or a deal first',
+  'ov.noneHint':
+      'Overlays are made for one hire or deal: open it and press Make overlays.',
+  'ov.goHires': 'Go to hires',
   'ov.hint':
       'Ready-made overlays with the product, price, code and a QR to your link. Download a PNG and add it in your video editor.',
   'ov.open': 'Make overlays',
@@ -34,6 +38,10 @@ const overlayEn = <String, String>{
 
 const overlayBn = <String, String>{
   'ov.title': 'ওভারলে স্টুডিও',
+  'ov.none': 'আগে একটি হায়ার বা ডিল বাছুন',
+  'ov.noneHint':
+      'ওভারলে একটি হায়ার বা ডিলের জন্য বানানো হয়: সেটি খুলে ওভারলে বানান চাপুন।',
+  'ov.goHires': 'হায়ারে যান',
   'ov.hint':
       'প্রোডাক্ট, দাম, কোড আর আপনার লিংকের QR সহ তৈরি ওভারলে। PNG নামিয়ে ভিডিও এডিটরে বসান।',
   'ov.open': 'ওভারলে বানান',

@@ -121,7 +121,7 @@ export function CreatorOrders() {
           <EmptyState title={t(filter ? 'oc.emptyFilter' : 'oc.empty')} hint={filter ? undefined : t('oc.emptyHint')} />
         ) : null}
         {shown.length ? (
-          <div className="tablewrap">
+          <div className="tablewrap" tabIndex={0}>
             <table className="table">
               <thead>
                 <tr>

@@ -777,7 +777,7 @@ function IssueRows({
           </button>
         ))}
       </div>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0}>
         <table className="table">
           <thead>
             <tr>
