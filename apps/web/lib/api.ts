@@ -1,6 +1,7 @@
 'use client';
 
 import { config } from './config';
+import { type AppName, createGetHub } from './get-hub';
 import { withQuietRetry } from './retry';
 import { getAccessToken, signOutHere } from './supabase';
 
@@ -92,14 +93,15 @@ function uiLocale(): 'en' | 'bn' {
   }
 }
 
-async function parseError(response: Response): Promise<ApiError> {
+/** The API's error body as an ApiError, in the UI's language. */
+function errorFromBody(status: number, raw: unknown): ApiError {
   let code = 'UNKNOWN';
-  let message = `Request failed (${response.status})`;
+  let message = `Request failed (${status})`;
   let retryable = false;
   let details: Record<string, unknown> | null = null;
 
-  try {
-    const body = (await response.json()) as Record<string, unknown>;
+  if (raw && typeof raw === 'object') {
+    const body = raw as Record<string, unknown>;
     code = typeof body.code === 'string' ? body.code : code;
     retryable = body.retryable === true;
     details = (body.details as Record<string, unknown> | null) ?? null;
@@ -108,12 +110,20 @@ async function parseError(response: Response): Promise<ApiError> {
     if (typeof localized === 'string' && localized) {
       message = localized;
     }
-  } catch {
-    // A non-JSON error body is a proxy or a gateway, not the API. The status
-    // line is all there is, and inventing a friendlier message would hide it.
   }
+  // A non-JSON error body is a proxy or a gateway, not the API. The status
+  // line is all there is, and inventing a friendlier message would hide it.
+  return new ApiError(status, code, message, { retryable, details });
+}
 
-  return new ApiError(response.status, code, message, { retryable, details });
+async function parseError(response: Response): Promise<ApiError> {
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    // Not the API's JSON: see errorFromBody.
+  }
+  return errorFromBody(response.status, body);
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -135,6 +145,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   const method = options.method ?? 'GET';
+  if (method !== 'GET') {
+    // A write may change what the shell's bootstrap answered.
+    hub.forget();
+  }
   const send = () =>
     fetch(buildUrl(path, options.query), {
       method,
@@ -182,9 +196,62 @@ export const publicApi = {
     request<T>(path, { anonymous: true, method: 'POST', body }),
 };
 
+/** A bare call to one of the API's own NDJSON routes (`/app/batch`, `/app/bootstrap`). */
+async function streamCall(path: string, body?: unknown, query?: Query): Promise<Response> {
+  const token = await getAccessToken();
+  if (!token) {
+    throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
+  }
+  const headers: Record<string, string> = {
+    Accept: 'application/x-ndjson',
+    'Accept-Language': 'en',
+    Authorization: `Bearer ${token}`,
+  };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  return withQuietRetry(() =>
+    fetch(buildUrl(path, query), {
+      method: body === undefined ? 'GET' : 'POST',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'omit',
+      cache: 'no-store',
+    }),
+  );
+}
+
+/** Speed run 2: bootstrap + batched GETs (`lib/get-hub.ts`). */
+const hub = createGetHub({
+  one: (path, query, signal) => request(path, { query, signal }),
+  partPath: (path, query) => {
+    const url = new URL(buildUrl(path, query));
+    return url.pathname.startsWith('/v1/') && !url.pathname.startsWith('/v1/app/')
+      ? `${url.pathname}${url.search}`
+      : null;
+  },
+  batch: (parts) => streamCall('/app/batch', { requests: parts }),
+  boot: (app) => streamCall('/app/bootstrap', undefined, { app }),
+  settle: async (status, body) => {
+    if (status === 401) {
+      await signOutHere();
+      throw new ApiError(401, 'NOT_AUTHENTICATED', 'Your session has ended. Please sign in again.');
+    }
+    if (status < 200 || status >= 300) throw errorFromBody(status, body);
+    return status === 204 ? undefined : body;
+  },
+});
+
+/** The app shell's first reads in one call; GETs for them share its answer. */
+export function startBootstrap(app: AppName): void {
+  hub.startBoot(app);
+}
+
+/** Forget the bootstrap answers (another tab switched the shop). */
+export function forgetBootstrap(): void {
+  hub.forget();
+}
+
 export const api = {
-  get: <T>(path: string, query?: Query, signal?: AbortSignal) =>
-    request<T>(path, { query, signal }),
+  get: <T>(path: string, query?: Query, signal?: AbortSignal) => hub.get<T>(path, query, signal),
   post: <T>(path: string, body?: unknown, query?: Query) =>
     request<T>(path, { method: 'POST', body, query }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),

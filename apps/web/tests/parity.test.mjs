@@ -150,7 +150,8 @@ test('the only network calls go to the configured FastAPI', async () => {
 
   const api = await readFile(join(ROOT, 'lib/api.ts'), 'utf8');
   assert.match(api, /const base = config\.apiBaseUrl/);
-  assert.equal((api.match(/fetch\(buildUrl\(/g) ?? []).length, 3);
+  // Speed run 2: the fourth is the shell's bootstrap and the page batch, same base.
+  assert.equal((api.match(/fetch\(buildUrl\(/g) ?? []).length, 4);
 });
 
 test("a shop switch in one tab moves this browser's other tabs too", async () => {
@@ -159,7 +160,7 @@ test("a shop switch in one tab moves this browser's other tabs too", async () =>
   const shop = code(await readFile(join(ROOT, 'lib/shop.tsx'), 'utf8'));
   assert.match(shop, /api\.post\('\/auth\/select-tenant'[^;]*;\s*writePref\(LAST_SHOP_KEY, tenantId\)/);
   assert.match(shop, /addEventListener\('storage', onStorage\)/);
-  assert.match(shop, /event\.key === LAST_SHOP_KEY\)\s*\{\s*reload\(\);/);
+  assert.match(shop, /event\.key === LAST_SHOP_KEY\)\s*\{\s*forgetBootstrap\(\);\s*reload\(\);/);
 });
 
 test('no server-side data path exists beside the API', async () => {

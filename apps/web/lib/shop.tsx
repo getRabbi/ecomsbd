@@ -11,8 +11,9 @@ import {
   type ReactNode,
 } from 'react';
 
-import { api } from './api';
-import { KIND_KEY, shownShop, workspaceKind, workspaceReady, type Me, type ShopSummary } from './me';
+import { api, forgetBootstrap, startBootstrap } from './api';
+import { bootApp } from './get-hub';
+import { KIND_KEY, rememberedKind as readKind, shownShop, workspaceKind, workspaceReady, type Me, type ShopSummary } from './me';
 
 export { rememberedKind } from './me';
 import { readPref, writePref } from './prefs';
@@ -65,8 +66,22 @@ export function rememberedShop(): string | null {
   return readPref(LAST_SHOP_KEY);
 }
 
+/** sessionStorage key of the app a shared page sits in (`APP_KEY` in components/shell). */
+const SHARED_APP_KEY = 'ecomsbd.app';
+
+function startShellBootstrap(): null {
+  // Speed run 2: in render, before any child's effect asks for /me or the badge.
+  let stored: string | null = null;
+  try {
+    stored = window.sessionStorage.getItem(SHARED_APP_KEY);
+  } catch {}
+  startBootstrap(bootApp(window.location.pathname, readKind(), stored));
+  return null;
+}
+
 export function ShopProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const router = useRouter();
+  useState(startShellBootstrap);
   const { data, loading, error, reload } = useApi<Me>('/me');
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   const [remembered] = useState(() => readPref(readyKey(userId)));
@@ -86,6 +101,7 @@ export function ShopProvider({ userId, children }: { userId: string; children: R
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === LAST_SHOP_KEY) {
+        forgetBootstrap();
         reload();
       }
     };

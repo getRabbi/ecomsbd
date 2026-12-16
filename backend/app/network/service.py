@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import uuid
+from dataclasses import dataclass
 from typing import Any
 
 import sqlalchemy as sa
@@ -207,35 +208,68 @@ async def decide(
 # ------------------------------------------------------------ checklist ---
 
 
-async def creator_checklist(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, bool]:
-    """The "Approval pending" banner: profile complete, channel connected, rate card."""
-    from app.creator_profiles.models import RateCard, RateCardPackage
-    from app.creators.models import CreatorProfile
+@dataclass(slots=True)
+class CreatorFacts:
+    """What the checklist, the verification list and the strength meter read about a
+    creator, in two statements (speed run 2: ``GET /network/access`` ran 18)."""
+
+    profile: Any
+    links: int
+    connected: int
+    packages: int
+    videos: int
+    kit: bool
+
+
+async def creator_facts(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorFacts:
+    from app.creator_profiles.models import MediaKit, PortfolioItem, RateCard, RateCardPackage
+    from app.creators.models import CreatorChannel, CreatorProfile
     from app.social.models import SocialChannel
 
-    with allow_cross_tenant("network checklist"):
+    def count(model: Any, *where: Any) -> Any:
+        return sa.select(sa.func.count()).select_from(model).where(*where).scalar_subquery()
+
+    with allow_cross_tenant("network creator facts"):
         profile = await db.scalar(
             sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
         )
-        channel = await db.scalar(
-            sa.select(sa.func.count())
-            .select_from(SocialChannel)
-            .where(SocialChannel.tenant_id == tenant_id)
-        )
-        packages = await db.scalar(
-            sa.select(sa.func.count())
-            .select_from(RateCardPackage)
-            .join(RateCard, RateCard.id == RateCardPackage.rate_card_id)
-            .where(
-                RateCard.tenant_id == tenant_id,
-                RateCard.published.is_(True),
-                RateCardPackage.active.is_(True),
+        row = (
+            await db.execute(
+                sa.select(
+                    count(CreatorChannel, CreatorChannel.tenant_id == tenant_id),
+                    count(SocialChannel, SocialChannel.tenant_id == tenant_id),
+                    sa.select(sa.func.count())
+                    .select_from(RateCardPackage)
+                    .join(RateCard, RateCard.id == RateCardPackage.rate_card_id)
+                    .where(
+                        RateCard.tenant_id == tenant_id,
+                        RateCard.published.is_(True),
+                        RateCardPackage.active.is_(True),
+                    )
+                    .scalar_subquery(),
+                    count(
+                        PortfolioItem,
+                        PortfolioItem.tenant_id == tenant_id,
+                        PortfolioItem.hidden.is_(False),
+                    ),
+                    count(MediaKit, MediaKit.tenant_id == tenant_id, MediaKit.published),
+                )
             )
-        )
+        ).one()
+    links, connected, packages, videos, kits = (int(v or 0) for v in row)
+    return CreatorFacts(profile, links, connected, packages, videos, kits > 0)
+
+
+async def creator_checklist(
+    db: AsyncSession, tenant_id: uuid.UUID, facts: CreatorFacts | None = None
+) -> dict[str, bool]:
+    """The "Approval pending" banner: profile complete, channel connected, rate card."""
+    facts = facts or await creator_facts(db, tenant_id)
+    profile = facts.profile
     return {
         "profile_complete": profile is not None and profile.onboarding_completed_at is not None,
-        "channel_connected": int(channel or 0) > 0,
-        "rate_card": int(packages or 0) > 0,
+        "channel_connected": facts.connected > 0,
+        "rate_card": facts.packages > 0,
     }
 
 
@@ -252,7 +286,9 @@ SELLER_ITEMS: tuple[str, ...] = ("shop_name", "category", "phone", "page_or_webs
 CREATOR_ITEMS: tuple[str, ...] = ("name", "handle", "niche", "city", "channel", "receive_method")
 
 
-async def verification_missing(db: AsyncSession, tenant: Tenant) -> list[str]:
+async def verification_missing(
+    db: AsyncSession, tenant: Tenant, facts: CreatorFacts | None = None
+) -> list[str]:
     """The checklist items this account has not done yet (empty = may submit).
 
     Seller: shop name, category, phone (pickup or WhatsApp), Facebook page or
@@ -260,23 +296,9 @@ async def verification_missing(db: AsyncSession, tenant: Tenant) -> list[str]:
     a channel link or a connected channel, a receive method."""
     done: dict[str, bool]
     if tenant.kind == TenantKind.CREATOR:
-        from app.creators.models import CreatorChannel, CreatorProfile
-        from app.social.models import SocialChannel
-
-        with allow_cross_tenant("verification checklist"):
-            profile = await db.scalar(
-                sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant.id)
-            )
-            links = await db.scalar(
-                sa.select(sa.func.count())
-                .select_from(CreatorChannel)
-                .where(CreatorChannel.tenant_id == tenant.id)
-            )
-            connected = await db.scalar(
-                sa.select(sa.func.count())
-                .select_from(SocialChannel)
-                .where(SocialChannel.tenant_id == tenant.id)
-            )
+        facts = facts or await creator_facts(db, tenant.id)
+        profile = facts.profile
+        links, connected = facts.links, facts.connected
         done = {
             "name": bool(profile and (profile.display_name or "").strip()),
             "handle": bool(profile and profile.handle),
@@ -306,11 +328,13 @@ async def verification_missing(db: AsyncSession, tenant: Tenant) -> list[str]:
     return [item for item in order if not done[item]]
 
 
-async def verification_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
+async def verification_view(
+    db: AsyncSession, tenant: Tenant, facts: CreatorFacts | None = None
+) -> dict[str, Any]:
     status = str(tenant.network_status or NetworkStatus.NONE)
     return {
         "state": VERIFICATION_STATE.get(status, "NOT_SUBMITTED"),
-        "missing": await verification_missing(db, tenant),
+        "missing": await verification_missing(db, tenant, facts),
         # Staff's reason is shown only while the account needs changes.
         "reason": tenant.network_reason if status == NetworkStatus.DECLINED else None,
     }
@@ -343,29 +367,14 @@ def strength_bucket(score: int) -> str:
     return "0-24"
 
 
-async def profile_strength(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
+async def profile_strength(
+    db: AsyncSession, tenant_id: uuid.UUID, facts: CreatorFacts | None = None
+) -> dict[str, Any]:
     """A 0-100 meter from what a shop looks at first, with the missing parts named."""
-    from app.creator_profiles.models import MediaKit, PortfolioItem
-    from app.creators.models import CreatorChannel, CreatorProfile
-
-    checks = await creator_checklist(db, tenant_id)
-    with allow_cross_tenant("network profile strength"):
-        profile = await db.scalar(
-            sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
-        )
-        links = await db.scalar(
-            sa.select(sa.func.count())
-            .select_from(CreatorChannel)
-            .where(CreatorChannel.tenant_id == tenant_id)
-        )
-        videos = await db.scalar(
-            sa.select(sa.func.count())
-            .select_from(PortfolioItem)
-            .where(PortfolioItem.tenant_id == tenant_id, PortfolioItem.hidden.is_(False))
-        )
-        kit = await db.scalar(
-            sa.select(MediaKit.id).where(MediaKit.tenant_id == tenant_id, MediaKit.published)
-        )
+    facts = facts or await creator_facts(db, tenant_id)
+    checks = await creator_checklist(db, tenant_id, facts)
+    profile, links, videos = facts.profile, facts.links, facts.videos
+    kit = True if facts.kit else None
     parts: list[tuple[str, int, bool]] = [
         ("profile", 20, checks["profile_complete"]),
         ("photo", 10, bool(profile and profile.avatar_key)),
@@ -428,6 +437,8 @@ async def owner_user(db: AsyncSession, tenant_id: uuid.UUID) -> uuid.UUID | None
 async def network_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
     """``GET /v1/network/access``: the workspace's status and what it may do."""
     status = str(tenant.network_status or NetworkStatus.NONE)
+    # One read of the creator's profile and counts for all three views below.
+    facts = await creator_facts(db, tenant.id) if tenant.kind == TenantKind.CREATOR else None
     view: dict[str, Any] = {
         "kind": tenant.kind,
         "status": status,
@@ -440,11 +451,11 @@ async def network_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
         "browse_open": await browse_open(db),
         "invited": tenant.network_invited_by is not None,
         # R2 R3: verification replaces "request access" (same column).
-        "verification": await verification_view(db, tenant),
+        "verification": await verification_view(db, tenant, facts),
     }
-    if tenant.kind == TenantKind.CREATOR:
-        view["checklist"] = await creator_checklist(db, tenant.id)
-        view["strength"] = await profile_strength(db, tenant.id)
+    if facts is not None:
+        view["checklist"] = await creator_checklist(db, tenant.id, facts)
+        view["strength"] = await profile_strength(db, tenant.id, facts)
         chosen = dict((tenant.settings or {}).get("public_stats") or {})
         view["public_stats"] = {
             "followers": chosen.get("followers") is not False,
