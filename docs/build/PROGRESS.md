@@ -1,6 +1,14 @@
 # V4 build ledger
 Spec: docs/V4_MASTER_BUILD_SPEC.md · Started: 2026-11-17 · Branch: v4/phase-0
 
+## Launch run 19 summary (2026-11-30, autonomous; ledger `launch/run-19`)
+- **Part 1 Twilio voice** (PR #76, `e6682ba`, build `smooth-rain-5448`): `docs/providers/voice/twilio/CONTRACT.md` from Twilio's public docs only (each section cites its URL), manifest `twilio.yaml` (dtmf_capture, call_transfer, callback_signature, caller_id documented; inbound_calls false; dynamic_audio false; audio_upload false = Twilio fetches our file; credential_source environment), `TwilioVoiceTransport`, webhooks `/v1/webhooks/voice/twilio/{twiml,gather,status}` (X-Twilio-Signature + our own HMAC; intro from a 10-min presigned R2 link in a one-digit Gather, 6 s, repeated once; 3 + routing → `<Dial callerId=verified>`), status callbacks deduplicated, Price fetched 1/5/30 min after completion (outbox `voice.call_price_due`). First CI run failed one test (audit rows of other shops, suite order) → fixed `cf43496`.
+- **Part 2 Google TTS** (PR #77, `0fed0cc`, build `complex-motion-5072`): `GoogleTtsClient` (`text:synthesize`, `bn-IN-Wavenet-A`, MP3), `docs/providers/tts/google/CONTRACT.md`.
+- **Part 3 switches + limits** (PR #78, `4f87886`, build `sassy-cake-9650`; web `52276f6c-…`): `GET/PATCH /v1/shop/switches` + Settings → Features (web + phone, EN + BN); the voice gate, AI parser, call line and callback SMS need the shop's own switch; `AI_PARSE_DAILY_GLOBAL_CAP` 2000, `AI_PARSE_MONTHLY_SHOP_CAP` 300 (Free Launch), `AUTOPILOT_DAILY_SHOP_CAP` 20, `AUTOPILOT_MIN_CONFIRMED_ORDERS` 5; courier live verification recorded by the worker in `feature_flags` (`courier_live_verified:<provider>`). Voice caps unchanged (shop cap Free Launch only, operator decision 2026-11-20). CI first failed on format only → `2e7b0c9`.
+- **Part 4 feedback** (PR #79, `35729b0`, build `teeny-bushes-4958`): `POST /v1/feedback` → FEEDBACK support case + R2 screenshot + one operator push (`FEEDBACK_NOTIFY_TENANT_ID`), `GET /v1/admin/feedback`; web account menu, phone Settings. Production smoke `SC-20261130-0001` (text + PNG, read back from the admin list and the screenshot route).
+- Every deploy: rollout COMPLETED on api + worker, 10-min watch CLEAN (9/9 ready + live 200, 0 5xx, 0 worker errors); web 110/110. No migration (head `a48001`). The laptop slept 02:47–11:57 BDT; nothing ran in between.
+- **Part 5 (live smoke) waits for the operator's keys**; Part 6 (global turn-on) only after Part 5 passes. Not done: phone screens ship with the next Android build.
+
 ## Launch run 18 summary (2026-11-29, autonomous; ledger `launch/run-18`)
 - **A merges (merge commits, CI green):** PR #68 foreground push 01:42 (`838b74f`), PR #69 run 17 ledger 01:43 (`7426b33`, docs, `[skip ci]`), PR #70 shop contact routing 12:06 (`cf94834`, build `alleged-apparel-3353`). #70 first conflicted with #69 in LAUNCH_STATUS (both lines kept), then CI failed 2 tests: the new `INBOUND_CALL_ROUTED` rule had no sample in `test_every_smart_kind_renders_in_both_languages` → fixed on the PR (`f24e35c`; targeted 216 passed). Rollout 0 non-200; watch 12:09–12:19 PASS (20/20 ready 200, 0 api/worker errors, 0 5xx). The laptop slept ~02:30–12:05 BDT; nothing ran in between.
 - **Web:** `97b72ac0-f034-4afc-9072-74e9458e4d40` 12:20 (main `cf94834`, rollback `6374a9f0-…`), then after PR #71 `07be2fef-d879-471d-bdf6-b5cd0895c745` 13:51 (main `a7d8ec0`, rollback `97b72ac0-…`). Both 10-min web watches PASS (110/110 each).
@@ -303,6 +311,13 @@ Statuses: TODO · IN_PROGRESS · DONE · BLOCKED: <CODE> · PARTIAL: <what remai
 | G5 | waiting on operator | code complete (WP5). Needs: Chrome Web Store approval of `apps/extension` (listing + privacy disclosure in `apps/extension/STORE_LISTING.md`). |
 
 ## Operator actions waiting (things only Rabbi can do)
+Run 19 (2026-11-30), for Part 5 (live smoke) — then tell Claude "keys are in":
+- [ ] Secret group `ecomsbd-production`: `VOICE_TRANSPORT=twilio`, `TWILIO_ACCOUNT_SID` (AC…), `TWILIO_AUTH_TOKEN`, `TWILIO_CALLER_ID` (the account's verified caller ID, `+880…`); `TTS_PROVIDER=google`, `GOOGLE_TTS_CREDENTIALS_JSON` (one-line service-account JSON of the Firebase project; enable **Cloud Text-to-Speech API** on that project — the FCM service account works if the API is on); `AI_PARSE_API_KEY` (Anthropic) + `AI_PARSE_MODEL`; `FEEDBACK_NOTIFY_TENANT_ID` = the test shop's tenant id (`LAUNCH_TEST_TENANT_ID` in `backend/.env`). Claude restarts api + worker after.
+- [ ] Twilio console: Voice → Geo permissions → **Bangladesh** on; on a trial account also verify the test phone that will be called (and the transfer target).
+- [ ] Press-3 test: set the test shop's customer contact number (Settings → SMS) to a **second** phone you can answer — today it is the test phone itself, which is busy on the call.
+- [ ] Be at the test phone between 09:00 and 21:00 BDT (quiet hours): call 1 → press 1; call 2 → press 3.
+- [ ] Before Part 6 turns `bdcourier_enabled` / `ai_parse_enabled` on for every shop: the open WP0.6 items below (BD Courier's written OK, privacy policy + Play Data safety lines) and the AI eval holdout (30–50 messages) — decide whether they gate the global switch.
+
 Run 14 (2026-11-26), first:
 - [ ] Add `OPERATOR_TEST_ADDRESS=` (your real address for the test parcel) to git-ignored `backend/.env`, then ask for run 14 steps 1.3–1.4 (one real Steadfast parcel → `live_verification` → Autopilot).
 - [x] FCM: in Google Cloud (Firebase project of `FCM_PROJECT_ID`) create a new key for the service account in `FCM_CREDENTIALS_JSON`, put the new JSON into secret group `ecomsbd-production` → `FCM_CREDENTIALS_JSON`, restart ecomsbd-api and ecomsbd-worker. — done 2026-11-26 ~14:50 (run 16): new key `640f…`, api + worker restarted, pushes SENT (Launch log "runs 15–16"). Was: Google refused the old key (`Invalid JWT Signature`).
@@ -368,6 +383,17 @@ Run 14 (2026-11-26), first:
 - [x] Flaky test (seen on PR #50 CI, 2026-11-25, PostgreSQL run) — fixed on `fix/smart-alerts-uuid-flake`: ids are taken out before the leak check, the account id now always contains `abc123` / `9876` / `401` (random tail), and `Unauthorized` / `api key` are checked too. Was: `tests/test_smart_alerts.py::TestOtherDetectors::test_courier_account_alert_names_the_provider_and_clears` asserts the strings `9876` / `abc123` / `401` are absent from the alert, but the alert carries a random UUIDv7 that can contain `401` (`…-7401-…`). Fix by asserting on the message fields without the ids (stricter, not weaker); the failed job was re-run.
 - [ ] Web advisories left (2026-11-24): 3 moderate, all `glob` 13 / `minimatch` inside `@opennextjs/cloudflare`'s build CLI, not the Worker. Update when an OpenNext release allows `glob` ≥ 14.0.2.
 - [x] Perf test decision (2026-11-18): keep every budget; tag `perf`, run alone in CI with `--concurrency=1`. Done.
+
+## Launch log (run 19, production changes; rows written after each change from the session notes)
+| time BDT | change | scope | check | result | rollback |
+|---|---|---|---|---|---|
+| 11-30 01:55 | Part 1 merge PR #76 (Twilio voice adapter; CI green after `cf43496`) → CD | API + worker | rollout, 10-min watch | OK: build `smooth-rain-5448`, api + worker `e6682ba` 01:57; watch 01:57–02:06 CLEAN; Twilio routes 404 while `VOICE_TRANSPORT` is disabled | redeploy build `hearty-journey-5457` (`5372958`) |
+| 11-30 02:06 | Part 2 merge PR #77 (Google TTS client; CI green) → CD | API + worker | rollout, 10-min watch | OK: build `complex-motion-5072`, `0fed0cc` 02:08; watch 02:08–02:17 CLEAN | redeploy `smooth-rain-5448` (`e6682ba`) |
+| 11-30 11:57 | Part 3 merge PR #78 (shop switches, limits, courier live verification job; CI green after `2e7b0c9`) → CD | API + worker | rollout, 10-min watch, first cron run | OK: build `sassy-cake-9650`, `4f87886` 11:58; watch 12:00–12:09 CLEAN; `record_courier_live_verifications` ran 12:07 (recorded 0) | redeploy `complex-motion-5072` (`0fed0cc`) |
+| 11-30 11:59 | test shop: switches `sms_call_line` + `callback_sms` ON (`PATCH /v1/shop/switches` as the test shop), so its run 18 state holds under the new shop switch | test shop | GET switches | OK: SMS link on (kept), call line on, callback SMS on; everything else off | PATCH `enabled: false` |
+| 11-30 12:10 | Part 4 merge PR #79 (feedback; CI green) → CD | API + worker | rollout, 10-min watch | OK: build `teeny-bushes-4958`, `35729b0` 12:12; watch 12:12–12:21 CLEAN | redeploy `sassy-cake-9650` (`4f87886`) |
+| 11-30 12:23 | web deploy from `git archive 35729b0` (Features page, feedback page, paste-box AI warnings) | Cloudflare Worker `ecomsbd-web` | 10-min web watch, 11 URLs/min | OK: `52276f6c-88dc-4450-8700-8da2b4aa1b57`; 110/110 200 | `npx wrangler rollback 4d4c93ff-b667-43d1-9a95-d40f20f77bcd` |
+| 11-30 12:35 | feedback smoke from the test shop ("LAUNCH TEST run 19…", 1×1 PNG) | test shop | admin list + screenshot route | OK: `SC-20261130-0001`, has_screenshot, PNG bytes equal | — (test data) |
 
 ## Launch log (run 18, production changes; rows written after the run from the session notes)
 | time BDT | change | scope | check | result | rollback |
