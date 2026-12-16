@@ -114,7 +114,19 @@ Script: scratchpad `686526750691/scratchpad/ops/sita_ops.py` (admin token, never
 - Result as sita fashion (marked test): Explore and the Founding rail list "Site Release Test Creator 1210". On its profile, Save, Invite to deal, Hire (package) and Message are enabled, and the Hire form opens (nothing sent). No hire, deal or shortlist was made.
 - sita marked real again; the final flags equal "after". Screenshot: `design-review\personas\sita\explore-as-test-shop.jpg`.
 
+## Follow-up release r119 (PR #119 + ledger PR #118; started 2026-12-12, finished 2026-12-13, UTC)
+No migration; flags unchanged; no new production accounts.
+- 2026-12-12 22:51:53 Northflank CI paused.
+- 22:52:10 #119 (`a140774`) and #118 (`e156352`) merged → main `6c4062b`.
+- The pg_dump then hung (no file written) and the PC restarted. Production stayed on `1ae9e62` with CI paused. Resumed on the operator's word in chat 2026-12-13 (12:10 BDT), from the dump; nothing repeated.
+- 2026-12-13 06:15:02 pg_dump of the public schema: `E:\ecomsbd\.env.backup-pre-r119\ecomsbd-prod-public-pre-r119-20261213T061340Z.dump` (1.34 MB in 66 s, 215 tables, `alembic_version` data present, sha256 `4e899a44551272ea…` in the `.sha256` file next to it; git-ignored).
+- 06:15:35 build `youthful-horse-240` at `6c4062b` → SUCCESS 06:16:16 → api 06:17:52 + worker 06:17:54 on `6c4062b` (new pods). `/health/ready` samples: 200 × 25.
+- Light smoke 06:20 (`smoke_r119.py`, test accounts only, one request each): 9/9 PASS. The two 403s are gone: the test Studio's `/billing/entitlements` answers 200 with creator keys only, and a test shop with status NONE gets 200 from `/hire/events` on a creator profile; the shop's entitlements are unchanged.
+- 06:20:16 CI resumed (2 min 22 s after the deploy).
+- Rollback (ask first): `personas_ops.py rollback <buildId of short-hall-607>` (`1ae9e62`); no migration to undo. Web and site not touched.
+
 ## Session log (newest first, one line each)
+- 2026-12-13 (BDT): follow-up release r119 finished after the PC restart: main `6c4062b` live (build `youthful-horse-240`), smoke 9/9, CI resumed.
 - 2026-12-13 (BDT): "sita fashion" approved (audited; only its 3 flags changed); checked as the shop; follow-up PR #119 (Decisions 22–24).
 - 2026-12-12: B7 release: main `1ae9e62`, `a69001`, app `19af9126`, site `b3036d7f`; smoke PASS; "sita fashion" waits for the operator.
 - 2026-12-12: resumed after the PC restart; A2 report (zero 1102s → 2.5 ships); B6 walks 32/32 after five fixes (Decisions 17–21); targeted tests green.
