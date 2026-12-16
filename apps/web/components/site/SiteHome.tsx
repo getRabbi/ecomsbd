@@ -8,7 +8,7 @@ import { FAQ } from './FAQ';
 import { FeeTable } from './FeeTable';
 import { FinalDoors } from './FinalDoors';
 import { Glyph } from './glyphs';
-import { HeroObject } from './HeroObject';
+import { HeroStack } from './HeroStack';
 import { HomeRail, LiveStrip, RoleSwitch, ROLE_BOOT, TakaCalc } from './HomeLive';
 import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
 import { courierList, SectionHead } from './parts';
@@ -66,7 +66,7 @@ function Hero({ locale }: { locale: SiteLocale }) {
           ))}
         </div>
         <div className={s.heroObjectCol} data-hero-col="object">
-          <HeroObject locale={locale} />
+          <HeroStack locale={locale} />
         </div>
       </div>
     </section>
