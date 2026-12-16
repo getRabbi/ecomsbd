@@ -21,8 +21,11 @@ env:
   FLUTTER_VERSION: "3.44.1"
 
 jobs:
-  backend:
-    name: Backend
+  # The suite (28 min on SQLite + 35 on PostgreSQL in one job) runs as 4 file shards per
+  # database, each job with its own database (TEST_SHARD in tests/conftest.py). "Backend"
+  # stays the one check to read: it passes only when the checks and all 8 shards pass.
+  backend-checks:
+    name: Backend checks
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -73,14 +76,6 @@ jobs:
           php -l sdk/php/Ecomsbd.php
           php sdk/php/selftest.php
 
-      - name: Tests (SQLite)
-        run: pytest -q
-
-      - name: Tests (PostgreSQL)
-        env:
-          TEST_DATABASE_URL: postgresql+asyncpg://ecomsbd:ecomsbd@localhost:5432/ecomsbd_test
-        run: pytest -q
-
       - name: Migration sanity — apply from empty against PostgreSQL
         env:
           APP_ENV: test
@@ -101,6 +96,64 @@ jobs:
         run: |
           pip install pip-audit
           pip-audit --strict --progress-spinner=off
+
+  backend-tests:
+    name: Backend tests (${{ matrix.db }} ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgresql]
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ecomsbd
+          POSTGRES_PASSWORD: ecomsbd
+          POSTGRES_DB: ecomsbd_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ecomsbd"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/pyproject.toml
+            backend/constraints.txt
+
+      - name: Install
+        run: pip install -e ".[dev]" -c constraints.txt
+
+      - name: Tests (${{ matrix.db }}, shard ${{ matrix.shard }}/4)
+        env:
+          TEST_SHARD: ${{ matrix.shard }}/4
+          TEST_DATABASE_URL: ${{ matrix.db == 'postgresql' && 'postgresql+asyncpg://ecomsbd:ecomsbd@localhost:5432/ecomsbd_test' || '' }}
+        run: pytest -q
+
+  backend:
+    name: Backend
+    if: always()
+    needs: [backend-checks, backend-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: All backend jobs passed
+        run: |
+          echo "checks: ${{ needs.backend-checks.result }}, tests: ${{ needs.backend-tests.result }}"
+          test "${{ needs.backend-checks.result }}" = success
+          test "${{ needs.backend-tests.result }}" = success
 
   flutter:
     name: Flutter
