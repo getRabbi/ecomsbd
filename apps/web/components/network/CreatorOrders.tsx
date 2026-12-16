@@ -1,11 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { Tabs } from '@/components/glass/Tabs';
 import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
-import { CourierBooking, type OrderDetail as PanelOrder } from '@/components/OrderPanel';
+import type { OrderDetail as PanelOrder } from '@/components/OrderPanel';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import { closesByHand, ORDER_STEPS, orderStep, stepCounts, type OrderStep } from '@/lib/creator-orders';
@@ -16,6 +17,12 @@ import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import type { OrderSummary } from '@/lib/types';
 import { useApi } from '@/lib/useApi';
+
+// Q-1 item 4: the Workstation's courier booking (OrderPanel) loads when a booking opens.
+const CourierBooking = dynamic(() => import('@/components/OrderPanel').then((m) => m.CourierBooking), {
+  ssr: false,
+  loading: () => <LoadingBlock rows={2} columns={1} />,
+});
 
 const STEP_LABEL: Record<OrderStep, StringKey> = {
   confirm: 'oc.step.confirm',

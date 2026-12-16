@@ -45,6 +45,7 @@ import { hireIntelEn, hireIntelBn } from './hire-intel';
 import { hireReviewEn, hireReviewBn } from './hire-review';
 import { growthEn, growthBn } from './market-growth';
 import { networkEn, networkBn } from './network-strings';
+import type { NetworkScreenKey } from './network-screen-strings';
 
 /**
  * English and Bangla for the dashboard.
@@ -1399,7 +1400,18 @@ export const strings = {
   },
 } as const;
 
-export type StringKey = keyof (typeof strings)['en'];
+/**
+ * Every key the app may ask for: the dictionary above plus the strings that load
+ * with their screens (`registerStrings`; Q-1 item 4 keeps them off pages that do
+ * not show those screens).
+ */
+export type StringKey = keyof (typeof strings)['en'] | NetworkScreenKey;
+
+/** Adds a screen's strings to the dictionary (idempotent; called at module load). */
+export function registerStrings(en: Record<string, string>, bn: Record<string, string>): void {
+  Object.assign(strings.en as Record<string, string>, en);
+  Object.assign(strings.bn as Record<string, string>, bn);
+}
 
 export function translate(
   locale: Locale,
@@ -1409,7 +1421,7 @@ export function translate(
   const table = strings[locale] ?? strings.en;
   // Falling back to English rather than showing the key: a missing Bangla
   // string should read as English, not as `orders.title`.
-  let value: string = table[key] ?? strings.en[key] ?? key;
+  let value: string = (table as Record<string, string>)[key] ?? (strings.en as Record<string, string>)[key] ?? key;
   if (vars) {
     for (const [name, replacement] of Object.entries(vars)) {
       value = value.replaceAll(`{${name}}`, String(replacement));

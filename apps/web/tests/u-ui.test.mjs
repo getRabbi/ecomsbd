@@ -5,12 +5,13 @@ import { test } from 'node:test';
 import { homeBn, homeEn } from '../lib/home-strings.ts';
 import { moneyBn, moneyEn } from '../lib/market-money.ts';
 import { networkBn, networkEn } from '../lib/network-strings.ts';
+import { networkScreenBn, networkScreenEn } from '../lib/network-screen-strings.ts';
 import { shellBn, shellEn } from '../lib/shell-strings.ts';
 import { siteCopy } from '../lib/site-copy.ts';
 
 const strings = {
-  en: { ...homeEn, ...moneyEn, ...networkEn, ...shellEn },
-  bn: { ...homeBn, ...moneyBn, ...networkBn, ...shellBn },
+  en: { ...homeEn, ...moneyEn, ...networkEn, ...networkScreenEn, ...shellEn },
+  bn: { ...homeBn, ...moneyBn, ...networkBn, ...networkScreenBn, ...shellBn },
 };
 
 /** UI/copy round (2026-12-15): U1–U11 (U12 is tested in the backend). */

@@ -1,5 +1,7 @@
 'use client';
 
+// Q-1 item 4: this screen's strings load with it.
+import '@/lib/network-screen-register';
 import Link from 'next/link';
 
 import type { StringKey } from '@/lib/i18n';

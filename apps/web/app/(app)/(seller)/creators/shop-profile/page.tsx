@@ -1,5 +1,7 @@
 'use client';
 
+// Q-1 item 4: this screen's strings load with it.
+import '@/lib/network-screen-register';
 import { useState, type FormEvent } from 'react';
 
 import { toast } from '@/components/glass/toast';

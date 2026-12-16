@@ -4,14 +4,15 @@ import { test } from 'node:test';
 
 import { homeBn, homeEn } from '../lib/home-strings.ts';
 import { networkBn, networkEn } from '../lib/network-strings.ts';
+import { networkScreenBn, networkScreenEn } from '../lib/network-screen-strings.ts';
 import { shellBn, shellEn } from '../lib/shell-strings.ts';
 import { siteCopy } from '../lib/site-copy.ts';
 
 /** Site polish (SITE_POLISH_PROMPT.md, 2026-12-16): S1–S4. */
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const en = { ...homeEn, ...networkEn, ...shellEn };
-const bn = { ...homeBn, ...networkBn, ...shellBn };
+const en = { ...homeEn, ...networkEn, ...networkScreenEn, ...shellEn };
+const bn = { ...homeBn, ...networkBn, ...networkScreenBn, ...shellBn };
 const siteCopyEn = siteCopy.en;
 
 test('S1: the word under the logo is Seller, Creator or Workstation', () => {

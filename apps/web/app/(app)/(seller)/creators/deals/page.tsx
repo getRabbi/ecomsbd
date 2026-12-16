@@ -1,10 +1,10 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 
-import { CreatorOrders } from '@/components/network/CreatorOrders';
 import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
@@ -13,6 +13,17 @@ import { creatorEarns, type ListingView } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+
+// Q-1 item 4: the Orders tab (and its courier booking) is its own chunk, loaded
+// only when that tab opens, so the Deals list keeps a small first load.
+const CreatorOrders = dynamic(() => import('@/components/network/CreatorOrders').then((m) => m.CreatorOrders), {
+  ssr: false,
+  loading: () => (
+    <Card>
+      <LoadingBlock rows={4} columns={2} />
+    </Card>
+  ),
+});
 
 const TONE = { ACTIVE: 'good', PENDING_REVIEW: 'warn', REJECTED: 'bad' } as const;
 
