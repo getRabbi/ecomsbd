@@ -31,7 +31,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.context import current_context
@@ -149,22 +149,36 @@ def _require_bearer(request: Request) -> None:
         raise AuthenticationError("Please sign in again.")
 
 
-def _stream(request: Request, parts: list[tuple[str, str]]) -> StreamingResponse:
+def _line(part: dict[str, Any]) -> bytes:
+    return json.dumps(part, separators=(",", ":"), default=str).encode() + b"\n"
+
+
+async def _stream(request: Request, parts: list[tuple[str, str]]) -> Response:
     checked = [(key, *_check_path(path)) for key, path in parts]
 
-    async def lines() -> AsyncIterator[bytes]:
-        async def one(i: int, key: str, path: str, query: str) -> dict[str, Any]:
-            try:
-                status, body = await _call(request, path, query)
-            except Exception:  # pragma: no cover - the stack's own handler answers 500
-                status, body = 500, None
-            return {"i": i, "key": key, "status": status, "body": body}
-
-        tasks = [asyncio.create_task(one(i, *part)) for i, part in enumerate(checked)]
+    async def one(i: int, key: str, path: str, query: str) -> dict[str, Any]:
         try:
-            for done in asyncio.as_completed(tasks):
-                line = await done
-                yield json.dumps(line, separators=(",", ":"), default=str).encode() + b"\n"
+            status, body = await _call(request, path, query)
+        except Exception:  # pragma: no cover - the stack's own handler answers 500
+            status, body = 500, None
+        return {"i": i, "key": key, "status": status, "body": body}
+
+    tasks = [asyncio.create_task(one(i, *part)) for i, part in enumerate(checked)]
+    pending = asyncio.as_completed(tasks)
+    # Every part carries the same credentials: when the first one to finish is
+    # refused, they all are, and the whole call answers that 401 itself (a
+    # device's ingest key, an expired token) instead of a 200 full of refusals.
+    first = await next(pending)
+    if first["status"] == 401:
+        for task in tasks:
+            task.cancel()
+        return JSONResponse(first["body"] or {"code": "UNAUTHENTICATED"}, status_code=401)
+
+    async def lines() -> AsyncIterator[bytes]:
+        try:
+            yield _line(first)
+            for done in pending:
+                yield _line(await done)
         finally:
             for task in tasks:
                 task.cancel()
@@ -173,11 +187,9 @@ def _stream(request: Request, parts: list[tuple[str, str]]) -> StreamingResponse
 
 
 @router.get("/bootstrap", summary="The app shell's first reads, in one call (NDJSON)")
-async def bootstrap(
-    request: Request, app: Annotated[AppName, Query()] = "network"
-) -> StreamingResponse:
+async def bootstrap(request: Request, app: Annotated[AppName, Query()] = "network") -> Response:
     _require_bearer(request)
-    return _stream(request, bootstrap_parts(app))
+    return await _stream(request, bootstrap_parts(app))
 
 
 class BatchBody(BaseModel):
@@ -187,6 +199,6 @@ class BatchBody(BaseModel):
 
 
 @router.post("/batch", summary="Up to 12 GETs of one page, in one call (NDJSON)")
-async def batch(request: Request, body: BatchBody) -> StreamingResponse:
+async def batch(request: Request, body: BatchBody) -> Response:
     _require_bearer(request)
-    return _stream(request, [(str(i), path) for i, path in enumerate(body.requests)])
+    return await _stream(request, [(str(i), path) for i, path in enumerate(body.requests)])

@@ -122,9 +122,8 @@ async def test_batch_limits_and_needs_a_session(settings, supabase):  # noqa: F8
         anonymous = await client.post("/v1/app/batch", json={"requests": ["/v1/me"]})
         assert anonymous.status_code == 401
         assert (await client.get("/v1/app/bootstrap")).status_code == 401
-        # A bad token reaches the parts, which refuse it like a direct call.
+        # A bad token: the parts refuse it like a direct call, so the call is a 401.
         bad = await client.get(
             "/v1/app/bootstrap?app=network", headers={"Authorization": "Bearer nope"}
         )
-        assert bad.status_code == 200
-        assert {line["status"] for line in _lines(bad)} == {401}
+        assert bad.status_code == 401
