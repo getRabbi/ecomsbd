@@ -29,7 +29,8 @@ export function FeeTable({
 }: {
   locale: SiteLocale;
   config: SiteConfig;
-  variant?: 'short' | 'full';
+  /** `home` (S4): one launch line, no notes; on phones the whole table folds to one line. */
+  variant?: 'short' | 'full' | 'home';
 }) {
   const fees = config.fees;
   const plans = [...config.plans].sort(
@@ -38,6 +39,7 @@ export function FeeTable({
   if (!fees || !plans.length) return null;
   const t = siteCopy[locale].fees;
   const full = variant === 'full';
+  const home = variant === 'home';
   const modes = workModes(config);
   const dealsEarly = modes.commission !== 'LIVE';
   const hiresEarly = !paidWorkLive(config);
@@ -58,16 +60,38 @@ export function FeeTable({
     ) : (
       bps(fees[table], code)
     );
+  const cheapest = plans[plans.length - 1]?.code ?? 'free';
   return (
     <section
-      className={`${s.section} ${s.toneBand}`}
+      className={`${s.section} ${s.toneBand}${home ? ` ${s.feesHome}` : ''}`}
       aria-labelledby={full ? undefined : 'fees-title'}
       aria-label={full ? t.title : undefined}
       id="fees"
     >
       <div className={s.wrap}>
+        {home ? (
+          <Link prefetch={false} className={s.feesLine} href={sitePath('/fees', locale)}>
+            <span>
+              <strong>{t.eyebrow}</strong>
+              <span>
+                {fillCopy(t.oneLine, {
+                  from: bps(fees.market_seller_bps, 'free'),
+                  to: bps(fees.market_seller_bps, cheapest),
+                })}
+              </span>
+            </span>
+            <Glyph name="arrow" size={18} />
+          </Link>
+        ) : null}
         {full ? null : <SectionHead eyebrow={t.eyebrow} title={t.title} lead={t.lead} id="fees-title" center />}
-        {config.billing.free_launch || earlyNote ? (
+        {home ? (
+          // One launch line: the stages of each feature are in "Coming next".
+          config.billing.free_launch || earlyNote ? (
+            <div className={s.feeNotesTop}>
+              <p className={s.feeNote}>{config.billing.free_launch ? t.freeLaunch : earlyNote}</p>
+            </div>
+          ) : null
+        ) : config.billing.free_launch || earlyNote ? (
           <div className={s.feeNotesTop}>
             {config.billing.free_launch ? <p className={s.feeNote}>{t.freeLaunch}</p> : null}
             {earlyNote ? (
@@ -92,12 +116,12 @@ export function FeeTable({
                 <div className={s.planRow}>
                   <dt>{t.dealFee}</dt>
                   <dd>{cell('market_seller_bps', plan.code)}</dd>
-                  <small>{t.dealFeeNote}</small>
+                  <dd className={s.planNote}>{t.dealFeeNote}</dd>
                 </div>
                 <div className={s.planRow}>
                   <dt>{t.hireFee}</dt>
                   <dd>{cell('hire_seller_bps', plan.code)}</dd>
-                  <small>{t.hireFeeNote}</small>
+                  <dd className={s.planNote}>{t.hireFeeNote}</dd>
                 </div>
                 {full ? (
                   <>
@@ -123,22 +147,24 @@ export function FeeTable({
             </article>
           ))}
         </div>
-        <ul className={s.feeNotes}>
-          {fees.market_seller_bps.starter < fees.market_seller_bps.free ? (
+        {home ? null : (
+          <ul className={s.feeNotes}>
+            {fees.market_seller_bps.starter < fees.market_seller_bps.free ? (
+              <li>
+                {fillCopy(t.save, {
+                  from: bps(fees.market_seller_bps, 'free'),
+                  to: bps(fees.market_seller_bps, 'starter'),
+                })}
+              </li>
+            ) : null}
+            {fees.market_promo && promoDate ? (
+              <li>{fillCopy(t.promo, { fee: percent(fees.market_promo.bps, locale), until: promoDate })}</li>
+            ) : null}
             <li>
-              {fillCopy(t.save, {
-                from: bps(fees.market_seller_bps, 'free'),
-                to: bps(fees.market_seller_bps, 'starter'),
-              })}
+              {t.creators} {fillCopy(t.creatorsHire, { fee: percent(fees.hire_creator_bps, locale) })}
             </li>
-          ) : null}
-          {fees.market_promo && promoDate ? (
-            <li>{fillCopy(t.promo, { fee: percent(fees.market_promo.bps, locale), until: promoDate })}</li>
-          ) : null}
-          <li>
-            {t.creators} {fillCopy(t.creatorsHire, { fee: percent(fees.hire_creator_bps, locale) })}
-          </li>
-        </ul>
+          </ul>
+        )}
         {full ? null : (
           <p className={s.centerLink}>
             <Link prefetch={false} className={s.textLink} href={sitePath('/fees', locale)}>

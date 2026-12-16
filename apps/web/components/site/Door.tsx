@@ -19,7 +19,7 @@ export type Role = 'seller' | 'creator';
 
 /**
  * U8: anyone can join as a creator (verification follows), so the creator
- * button always says "Join as a creator", never "Request early access".
+ * button always says "Join free as a creator", never "Request early access".
  */
 export function creatorCta(locale: SiteLocale, _config?: SiteConfig): ReactNode {
   return siteCopy[locale].hero.creator.cta;
