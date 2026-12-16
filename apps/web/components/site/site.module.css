@@ -4312,3 +4312,36 @@ main > .section:not(:first-child):not(.eager),
     padding: var(--s5);
   }
 }
+
+/* S6: 44 px tap targets on phones for the brand, text links, the language switch and
+   the footer (links inside a sentence stay inline, as WCAG allows). */
+@media (max-width: 560px) {
+  .brand,
+  .textLink,
+  .requestLink {
+    min-height: 44px;
+  }
+
+  .lang {
+    padding: 0;
+  }
+
+  .lang a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .footer ul {
+    gap: 0;
+  }
+
+  .footer li > a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
