@@ -3632,3 +3632,31 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
     width: 100%;
   }
 }
+
+/* ===================================================== S3 loading (Site polish) ===
+   A skeleton has the boxes of the loaded block (CLS < 0.05): the overview's 4 tiles
+   (label line + value line, the tile's own height) and its bar row. */
+.stat--skeleton {
+  gap: 8px;
+  min-height: 76px;
+}
+.skeleton--text {
+  display: block;
+  width: 60%;
+  height: 12px;
+}
+.skeleton--value {
+  display: block;
+  width: 40%;
+  height: 24px;
+}
+.bars--skeleton .bars__bar {
+  opacity: 1;
+}
+
+.homeblock__best--skeleton {
+  min-height: 44px;
+}
+.feedskeleton {
+  min-height: 220px;
+}
