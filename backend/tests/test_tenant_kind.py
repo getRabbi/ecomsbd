@@ -137,6 +137,8 @@ def _has_rule(dependant: Dependant) -> bool:
 _SHARED_MODULES = {
     "account",
     "admin",
+    # Speed run 2: bootstrap/batch fan out to real routes, each with its own kind rule.
+    "app_bootstrap",
     "auth",
     "confirmations_public",
     "courier_webhooks",

@@ -17,6 +17,7 @@ from app.api.v1 import (
     account,
     admin,
     analytics,
+    app_bootstrap,
     auth,
     automation,
     autopilot,
@@ -134,6 +135,8 @@ api_router.include_router(external_risk.router, dependencies=SELLER_ONLY)
 api_router.include_router(network.router, dependencies=SELLER_ONLY)
 api_router.include_router(automation.router, dependencies=SELLER_ONLY)
 api_router.include_router(tenants.router)
+# Speed run 2: the shell's first reads and a page's GETs in one call each.
+api_router.include_router(app_bootstrap.router)
 api_router.include_router(products.router, dependencies=SELLER_ONLY)
 api_router.include_router(procurement.router, dependencies=SELLER_ONLY)
 api_router.include_router(forecasting.router, dependencies=SELLER_ONLY)
