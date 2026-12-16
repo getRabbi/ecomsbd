@@ -34,6 +34,11 @@ function send(event: SiteEvent) {
 }
 
 export function SiteBeacon({ page, locale }: { page: SitePageCode | null; locale: SiteLocale }) {
+  // P2 #7: the document's language follows the page after a client-side language switch
+  // (the static build already writes it into each Bangla file).
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   useEffect(() => {
     if (!page) return;
     send({ name: 'landing_view', page, locale });

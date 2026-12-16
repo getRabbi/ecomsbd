@@ -21,7 +21,7 @@
  * NEXT_PUBLIC_SUPABASE_ANON_KEY (public values, as for `cf:build`).
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -139,6 +139,32 @@ export function flattenSegmentFiles(dir) {
   return copied;
 }
 
+/**
+ * P2 #7: the root layout is shared by both languages and says `lang="en"`; every
+ * Bangla page (`bn.html`, `bn/**.html`) gets `lang="bn"` on its `<html>`, so a
+ * screen reader picks the right voice before any script runs.
+ */
+export function setBanglaLang(dir) {
+  let changed = 0;
+  const folder = join(dir, 'bn');
+  const bangla = [join(dir, 'bn.html'), ...(existsSync(folder) ? files(folder).map((file) => file.path) : [])];
+  for (const path of bangla) {
+    if (!path.endsWith('.html')) continue;
+    let html;
+    try {
+      html = readFileSync(path, 'utf8');
+    } catch {
+      continue;
+    }
+    const next = html.replace(/<html lang="en"/, '<html lang="bn"');
+    if (next !== html) {
+      writeFileSync(path, next);
+      changed += 1;
+    }
+  }
+  return changed;
+}
+
 async function main() {
   for (const name of ['NEXT_PUBLIC_API_BASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']) {
     if (!process.env[name]) throw new Error(`${name} is not set`);
@@ -156,6 +182,7 @@ async function main() {
   });
   if (result.status !== 0) throw new Error(`next build failed (${result.status})`);
   console.log(`segment prefetch files flattened: ${flattenSegmentFiles(OUT_DIR)}`);
+  console.log(`Bangla pages with lang="bn": ${setBanglaLang(OUT_DIR)}`);
 
   const redirects = redirectsFile();
   writeFileSync(join(OUT_DIR, '_redirects'), redirects);

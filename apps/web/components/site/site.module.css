@@ -1600,13 +1600,12 @@ main > .section:not(:first-child):not(.eager),
   }
 }
 
+/* P2 #1 (speed run 2): motion only; the text keeps full contrast before its step. */
 @keyframes flowLight {
   from {
-    opacity: 0.3;
     transform: translateY(18px) scale(0.97);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }

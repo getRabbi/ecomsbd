@@ -276,6 +276,10 @@ class MeResponse(BaseModel):
     #: answers (it is 403 FEATURE_DISABLED otherwise). Clients ask for the
     #: Autopilot card only then (launch run 18).
     autopilot_available: bool = False
+    #: ``voice_confirmation_enabled`` is on for the active shop, so ``GET /v1/voice/intro``
+    #: answers (403 FEATURE_DISABLED otherwise). Speed run 2, P2 #6: Settings -> Voice
+    #: asks only then.
+    voice_available: bool = False
     #: V5 WP-M0.5: ``market_enabled`` is on for the active workspace. A shop
     #: gets the "Creators" section; a creator workspace has its Studio either way.
     market_available: bool = False

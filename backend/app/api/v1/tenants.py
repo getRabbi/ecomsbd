@@ -64,6 +64,9 @@ async def get_me(
     autopilot = principal.tenant_id is not None and await flags.is_enabled(
         FlagKey.AUTOPILOT_ENABLED, tenant_id=principal.tenant_id
     )
+    voice = principal.tenant_id is not None and await flags.is_enabled(
+        FlagKey.VOICE_CONFIRMATION_ENABLED, tenant_id=principal.tenant_id
+    )
     # V5 WP-M0.5: the seller "Creators" section and the market permissions
     # appear only for a shop whose market is on (G-M0: no change otherwise).
     market = principal.tenant_id is not None and await flags.is_enabled(
@@ -95,6 +98,7 @@ async def get_me(
         ],
         needs_onboarding=active is None or not active.onboarding_complete,
         autopilot_available=autopilot,
+        voice_available=voice,
         market_available=market,
         market_seller_tab=settings.market_seller_tab,
         # WP "Two personas": creator sign-up is always open; support approves the workspace.
