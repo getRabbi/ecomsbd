@@ -3,9 +3,27 @@
 Program: `docs/build/NETWORK_GLASS_PROMPT.md` (v1, 2026-12-13). Glass details: `docs/build/GLASS_PROMPT.md`.
 Design: `docs/design/network-first/`.
 
-**Now:** Site polish RELEASED 2026-12-16 09:14 UTC (main 02c8337; web 31fc9633, rollback 62782b4d; site 4a6d94aa, rollback 91356859; API unchanged). S-0…S-7 done; 8 P2 open in the S-6 row. Previous Now: Analytics + Matching RELEASED 2026-12-15 (UTC): main 222eddb (A-1 #145, A-2 #146, A-3 #147, A-4 #148, A-5 #149 + #151), no migration (alembic head stays a71001), API+worker by Northflank auto deploy, web ecomsbd-web 557b6cb8. `market_public_enabled` ON since 09:45:10 UTC (operator in chat: "market_public_enabled on kore dao"; one GLOBAL row, enabled + rollout 100; off again: `C:\Users\userw\ecomsbd-retry-ops\flag_public.py off`). Analytics now OPEN for approved shops. Rollbacks (ask first): api/worker zippy-frogs-8427 (70705ce, before Analytics; same DB head), web c4cb2072 (before Analytics) or 73f91d1e (968c1e6). The other three matching flags were not read or changed.
+**Now:** Real-user QA (Q-0…Q-5) running; see its table. Speed 2 RELEASED 2026-12-16 20:05 UTC: #162–#166 merged 19:59–20:00 (main af35e20), API+worker ac08dc6 by Northflank auto deploy (build dynamic-summer-5178; af35e20 adds web only), no migration (head a71001), web ecomsbd-web 29c474b8 (rollback 31fc9633), site ecomsbd-site edd52b30 (rollback 4a6d94aa), api/worker rollback married-plastic-7370 (02c8337). Smoke `smoke_sp2.py` 39/39, 10-min watch 77/77 (all 200). Previous Now: Site polish RELEASED 2026-12-16 09:14 UTC (main 02c8337; web 31fc9633, rollback 62782b4d; site 4a6d94aa, rollback 91356859; API unchanged). S-0…S-7 done; 8 P2 open in the S-6 row. Previous Now: Analytics + Matching RELEASED 2026-12-15 (UTC): main 222eddb (A-1 #145, A-2 #146, A-3 #147, A-4 #148, A-5 #149 + #151), no migration (alembic head stays a71001), API+worker by Northflank auto deploy, web ecomsbd-web 557b6cb8. `market_public_enabled` ON since 09:45:10 UTC (operator in chat: "market_public_enabled on kore dao"; one GLOBAL row, enabled + rollout 100; off again: `C:\Users\userw\ecomsbd-retry-ops\flag_public.py off`). Analytics now OPEN for approved shops. Rollbacks (ask first): api/worker zippy-frogs-8427 (70705ce, before Analytics; same DB head), web c4cb2072 (before Analytics) or 73f91d1e (968c1e6). The other three matching flags were not read or changed.
 
 Before Analytics: Listings RELEASED 2026-12-14 19:03 UTC (12-15 BDT): main 6e853ed (c63765c + #142 test-shop filter + #141 ledger), migration a71001, API+worker build towering-stem-7182, web ecomsbd-web c4cb2072, site ecomsbd-site 91356859. Northflank auto deploy RESUMED (API CI+CD on, worker CD latest). Rollbacks (ask first): api/worker noted-bag-834 (a223ec8; ready on the ahead DB, no downgrade), web fd31d1b1, site b3036d7f. OPEN: the signed-in pass (operator: test later): shots 360/1440 EN/BN + the seller→creator→seller walk. Blockers for it: no saved sign-ins (`qa-output/.auth-*.json`), and the production API's CORS allows only https://app.ecomsbd.com, so a local web cannot call it (operator decides: allow http://localhost:3000, or walk on app.ecomsbd.com).
+
+## Real-user QA
+
+Program: the operator's prompt of 2026-12-16 (Q-0…Q-5, one run; Part 1 = finish the open ledger work, Part 2 = a real-user test on production with is_test accounts). Earlier decisions (D, R, L, A, M, S) still apply. Not touched (operator): the market_embeddings / learned_ranker / digest flags, CarryBee, R2 CORS for creator photos, region/CPU/hosting, the Android release.
+
+| Phase | What | Branch / PR | Status |
+| --- | --- | --- | --- |
+| Q-0 | Tonight's release of #162 → #166; live numbers (calls on first paint, Home time) | main af35e20 | RELEASED 2026-12-16 20:05 UTC (see Now). Signed-in numbers are read in the Q-3 pass (operator Chrome). |
+| Q-1 | Part 1 items 1–6 | `q1/settings-newshops` #167 → `q1/first-load-js` #168 | 1 F5 Settings (name + phone, email by Supabase confirm, statement note, default approver for new listings; support lines removed) and 2 L10 New shops (migration a72001: shop first-published date) in #167. 3 M12 funnel: lines below. 4 first-load JS: −5.1 KiB on every app/Workstation page, −10.7 on `/creators/deals` vs af35e20; still ~+36 KiB over the P0 baseline on every app page (shared shell growth from later programs) → decision. 5: 0 Studios at NONE on production; "finish N more" hint by the button. 6: shop rating (k = 5) on deal pages, Shop profile → Reviews link. |
+| Q-2 | Release Q-1 (manual procedure: migration a72001 first) | | |
+| Q-3 | Real-user test on production, report `qa-output/REAL_USER_TEST.md` | | |
+| Q-4 | Fix every P0/P1, re-test those steps; P2 list here | | |
+| Q-5 | Full suites once, release, smoke, 10-min watch, 12-line report | | |
+
+M12 weekly funnel (read-only on production 2026-12-16 20:20 UTC: the admin funnel's own `feed_funnel`, READ ONLY transaction; impressions → opens → invite or take → accepted → delivered, delivered per 1,000 impressions; weeks end on the read date, test accounts included as the admin view shows them):
+- Week to 2026-12-16 — creator: 0 → 0 → 0 → 0 → 0 (n/a); seller: 1 → 0 → 0 → 0 → 0 (0.0 per 1,000; surface seller_for_you).
+- Week to 2026-12-09 — creator: 0 → 0 → 1 (surface "other") → 0 → 0 (n/a); seller: 0 → 0 → 0 → 0 → 0.
+- Weeks to 2026-12-02 and 2026-11-25 — 0 on both sides.
 
 ## Site polish
 
@@ -56,7 +74,7 @@ Analytics + Matching gaps (not built; operator decides):
 - A-5 creator feed shots: the test creator's profile is empty (0 of 6) and the only test deal is mens fashion, so its For you is the honest empty state with the M8 meter; creator "Why this?" and "Not for me" are covered by tests (#149), not by production shots.
 - Pre-existing (shell, not changed here): at 360 px the network top bar is 390 px wide (`topbar__tools` pushes the avatar 30 px off-screen) for a shop whose Workstation button shows. Found on the A-5 shots; not built (outside B1–B9).
 - API latency from here: ~0.85 s for `/health/live`, ~2.5 s for signed-in reads, ~7 s for `/v1/me`; same as the L-5 smoke, so not from this release, but far over B2's 800 ms target in the browser (Analytics itself ~2.4 s to first byte, like `/billing/entitlements`). Not built (host/region, outside B1–B9).
-- M12 weekly funnel line: needs the admin `/v1/admin/market/discovery/funnel` on production (admin API: operator's OK). Not taken yet.
+- M12 weekly funnel line: taken from 2026-12-16 (Real-user QA, read-only approval); lines in the Real-user QA section.
 - Flags (not read: they are database rows): feeds answer `stage_a_v1` / `stage_a_v1:sf` (learned ranker not serving); `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_API_TOKEN` are not in the Northflank secret group, so embeddings could only run degraded. Last recorded state of all three: off.
 
 ## Listings (Upwork/Fiverr-style listings)
