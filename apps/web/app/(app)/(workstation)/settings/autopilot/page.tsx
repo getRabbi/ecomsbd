@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import {
   canTurnOn,
@@ -34,8 +34,11 @@ export default function AutopilotPage() {
   const { t } = useSession();
   const shop = useShop();
   const canEdit = shop.can('settings.manage') && shop.can('automation.manage');
-  const status = useApi<AutopilotStatus>(canEdit ? '/autopilot' : null);
-  const disabled = status.error instanceof ApiError && status.error.code === 'FEATURE_DISABLED';
+  // P2 #6: /me says whether the shop has it; an older API (no field) still asks.
+  const available = shop.me?.autopilot_available !== false;
+  const status = useApi<AutopilotStatus>(canEdit && available ? '/autopilot' : null);
+  const disabled =
+    !available || (status.error instanceof ApiError && status.error.code === 'FEATURE_DISABLED');
 
   return (
     <>
@@ -54,7 +57,9 @@ export default function AutopilotPage() {
         ) : status.data ? (
           <AutopilotPanel status={status.data} onChanged={status.reload} />
         ) : (
-          <p className="card__hint">{t('common.loading')}</p>
+          <Card>
+            <LoadingBlock rows={3} />
+          </Card>
         )}
       </div>
     </>

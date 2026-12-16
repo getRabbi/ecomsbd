@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 
@@ -76,7 +77,25 @@ function Profile() {
   }
 
   if (!handle) {
-    return <EmptyState title={t('net.p.notFound')} />;
+    // P2 #4: the page keeps its heading, and offers the way to find a creator.
+    return (
+      <>
+        <PageHeader title={t('nav.exploreCreators')} />
+        <div className="content">
+          <Card>
+            <EmptyState
+              icon="search"
+              title={t('net.p.notFound')}
+              action={
+                <Link className="btn btn--primary" href="/creators/explore">
+                  {t('nav.exploreCreators')}
+                </Link>
+              }
+            />
+          </Card>
+        </div>
+      </>
+    );
   }
   const creator = answer.data;
   const channel = creator?.channel ?? null;

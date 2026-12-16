@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState } from '@/components/ui';
+import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { type ProviderInfo, courierName, defaultCourierOptions } from '@/lib/couriers';
 import {
@@ -77,7 +77,7 @@ export default function DeliveryRulesPage() {
         ) : rules.data ? (
           <RulesEditor initial={rules.data} onSaved={rules.reload} />
         ) : (
-          <p className="card__hint">{t('common.loading')}</p>
+          <LoadingBlock rows={3} />
         )}
       </div>
     </>

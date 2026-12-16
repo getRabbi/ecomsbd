@@ -7,7 +7,7 @@ import { Suspense, useState } from 'react';
 import { CreatorOrders } from '@/components/network/CreatorOrders';
 import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { creatorEarns, type ListingView } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
@@ -67,6 +67,12 @@ function Deals() {
       <div className="content">
         {listings.error ? <ErrorState error={listings.error} onRetry={listings.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
+        {/* P2 #3: a placeholder, not a blank area, until the list answers. */}
+        {listings.loading ? (
+          <Card>
+            <LoadingBlock rows={3} />
+          </Card>
+        ) : null}
         {listings.data && items.length === 0 ? (
           <Card>
             <EmptyState

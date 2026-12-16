@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState, Row } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { providerNotice, when, type ProviderCatalog } from '@/lib/risk';
@@ -32,7 +32,7 @@ export default function RiskProviderPage() {
         {catalog.data?.providers.map((provider) => (
           <ProviderCard key={provider.provider_id} provider={provider} onChange={catalog.reload} />
         ))}
-        {!catalog.data && !catalog.error ? <p className="card__hint">{t('common.loading')}</p> : null}
+        {!catalog.data && !catalog.error ? <LoadingBlock rows={3} /> : null}
       </div>
     </>
   );

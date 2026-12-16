@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState } from '@/components/ui';
+import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { ApiError, api, fetchBlob } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -22,8 +22,11 @@ export default function CallVoicePage() {
   const { t } = useSession();
   const shop = useShop();
   const canEdit = shop.can('settings.manage');
-  const status = useApi<IntroStatus>(canEdit ? '/voice/intro' : null);
-  const disabled = status.error instanceof ApiError && status.error.code === 'FEATURE_DISABLED';
+  // P2 #6: /me says whether the shop has it; an older API (no field) still asks.
+  const available = shop.me?.voice_available !== false;
+  const status = useApi<IntroStatus>(canEdit && available ? '/voice/intro' : null);
+  const disabled =
+    !available || (status.error instanceof ApiError && status.error.code === 'FEATURE_DISABLED');
 
   return (
     <>
@@ -42,7 +45,9 @@ export default function CallVoicePage() {
         ) : status.data ? (
           <IntroPanel status={status.data} onChanged={status.reload} />
         ) : (
-          <p className="card__hint">{t('common.loading')}</p>
+          <Card>
+            <LoadingBlock rows={3} />
+          </Card>
         )}
       </div>
     </>

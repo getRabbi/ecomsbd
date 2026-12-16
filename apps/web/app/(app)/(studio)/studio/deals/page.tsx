@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { ContractCard } from '@/components/market/ContractCard';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { rateLabel, type ApplicationView, type ContractView, type InviteView } from '@/lib/market-deals';
 import { useSession } from '@/lib/session';
@@ -45,6 +45,12 @@ export default function StudioDealsPage() {
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
         {contracts.error ? <ErrorState error={contracts.error} onRetry={contracts.reload} /> : null}
+        {/* P2 #3: a placeholder, not a blank area, until the deals answer. */}
+        {contracts.loading ? (
+          <Card>
+            <LoadingBlock rows={3} />
+          </Card>
+        ) : null}
         {(invites.data?.items ?? []).map((invite) => (
           <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={`${invite.counterpart.name ?? ''} · ${rateLabel(invite.terms)}`}>
             {invite.note ? <p>{invite.note}</p> : null}
