@@ -88,9 +88,12 @@
   border-radius: 6px;
 }
 
-/* The menu sheet holds the page still while it is open. */
-html:has(.mobileNav[open]) {
-  overflow: hidden;
+/* The menu sheet holds the page still while it is open, and only where the
+   sheet can be seen (an open menu left behind on a wider screen locks nothing). */
+@media (max-width: 1080px) {
+  html:has(.mobileNav[open]) {
+    overflow: hidden;
+  }
 }
 
 /* WP-S5: a site preview shown inside the workspace (Seller Home's Business card). */
@@ -457,17 +460,15 @@ a:hover .arrow {
   height: 100%;
 }
 
-/* 64 → 56 px once the page scrolls: the bar scales and the row rises 4 px. */
+/*
+ * S4: once the page scrolls the bar only gains a shadow. No transform on the
+ * bar or the row: a transform made the row the containing block of the fixed
+ * menu sheet (49 px tall), and the scaled bar left a strip as it shrank.
+ */
 @supports (animation-timeline: scroll()) {
   @media (prefers-reduced-motion: no-preference) {
     .header::before {
       animation: headerBar linear both;
-      animation-timeline: scroll(root block);
-      animation-range: 0 120px;
-    }
-
-    .headerRow {
-      animation: headerRow linear both;
       animation-timeline: scroll(root block);
       animation-range: 0 120px;
     }
@@ -476,14 +477,7 @@ a:hover .arrow {
 
 @keyframes headerBar {
   to {
-    transform: scaleY(0.875);
     box-shadow: 0 6px 20px -12px rgba(11, 18, 32, 0.25);
-  }
-}
-
-@keyframes headerRow {
-  to {
-    transform: translateY(-4px);
   }
 }
 
@@ -559,6 +553,13 @@ a:hover .arrow {
 .lang a[aria-current='true'] {
   background: var(--ink);
   color: #fff;
+}
+
+/* S4: on an English page this one word was the only Bangla text, and it pulled
+   the 42 KB Noto Sans Bengali 700 onto the critical path. The system face
+   (Noto on Android, Nirmala UI, Kohinoor Bangla) draws it instead. */
+.site[lang='en'] .lang a[lang='bn'] {
+  font-family: system-ui, sans-serif;
 }
 
 .login {
@@ -743,10 +744,32 @@ a:hover .arrow {
   padding-block: var(--section-y);
 }
 
-/* Below the fold: skip rendering until it comes near the screen. */
-main > .section:not(:first-child) {
+/* Below the fold: skip rendering until it comes near the screen. S4: sized
+   near a real section (640 px, 900 on phones where they stack) so the scroll bar
+   does not jump; sections near the top render at once. */
+main > .section:not(:first-child):not(.eager),
+.home2 > .section:not(.eager) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 960px;
+  contain-intrinsic-size: auto 640px;
+}
+
+@media (max-width: 720px) {
+  main > .section:not(:first-child):not(.eager),
+  .home2 > .section:not(.eager) {
+    contain-intrinsic-size: auto 900px;
+  }
+}
+
+/* The home's sections measured 166–899 px (desktop) and 154–877 px (phone, after
+   the HomeMobile folds): the placeholders take the averages. */
+.home2 > .section:not(.eager) {
+  contain-intrinsic-size: auto 550px;
+}
+
+@media (max-width: 560px) {
+  .home2 > .section:not(.eager) {
+    contain-intrinsic-size: auto 570px;
+  }
 }
 
 .toneBand {
@@ -1251,7 +1274,8 @@ main > .section:not(:first-child) {
 
 .orderText span {
   overflow: hidden;
-  color: var(--muted);
+  /* S4: --ink-2, not --muted: mid-fade the chip read 4.11:1 (Lighthouse, BN desktop). */
+  color: var(--ink-2);
   font-size: 11.5px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -2086,6 +2110,11 @@ main > .section:not(:first-child) {
 
 .sectionTight {
   padding-top: 0;
+}
+
+/* S4: "Coming next" follows the grey fees band on the home, not a white section. */
+.feesHome + .sectionTight {
+  padding-top: var(--s6);
 }
 
 /* --------------------------------------------------------------- role hero --- */
@@ -3201,10 +3230,12 @@ main > .section:not(:first-child) {
   font-variant-numeric: tabular-nums;
 }
 
-.planRow small {
+/* A second <dd> (a <small> beside dt/dd broke the list: Lighthouse definition-list). */
+.planRow .planNote {
   flex-basis: 100%;
   color: var(--muted);
   font-size: 12.5px;
+  font-weight: 400;
 }
 
 .feeNotes {
@@ -3718,4 +3749,566 @@ main > .section:not(:first-child) {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* ===================================================== S4 homepage (Site polish) ===
+   HomeDesktop / HomeMobile.dc.html. The role switch sets data-site-role on .home2;
+   both versions are laid out and one is shown. */
+.home2:not([data-site-role='creator']) .forCreator,
+.home2[data-site-role='creator'] .forSeller {
+  display: none;
+}
+
+.eager {
+  content-visibility: visible;
+}
+
+.roleSwitch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+
+.roleSwitch button {
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.roleSwitch button[aria-pressed='true'] {
+  background: var(--night);
+  color: #fff;
+}
+
+.hero2 {
+  min-height: 0;
+}
+
+.hero2Grid {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: var(--s6);
+  align-items: center;
+}
+
+.hero2Text .h1 {
+  max-width: 14em;
+}
+
+.hero2Text .heroSub {
+  margin-inline: 0;
+}
+
+.hero2Grid .heroObjectCol {
+  min-height: 440px;
+}
+
+.heroCtas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  margin-top: var(--s5);
+}
+
+.heroTrust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  margin: var(--s5) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.heroTrust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.heroTrust svg {
+  color: var(--good);
+}
+
+.liveStrip {
+  border-block: 1px solid var(--line);
+  background: #fff;
+}
+
+.liveStripRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s5);
+  min-height: 56px;
+  margin: 0;
+  padding-block: var(--s3);
+  font-size: 15px;
+}
+
+.liveStripRow [hidden] {
+  display: none;
+}
+
+.liveDot::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 999px;
+  background: var(--good);
+  vertical-align: middle;
+}
+
+.liveCouriers {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.steps2 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step2 {
+  display: grid;
+  align-content: start;
+  gap: var(--s2);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+
+.step2Num {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-weight: 800;
+}
+
+.returnRule {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s5) 0 0;
+  padding: var(--s4) var(--s5);
+  border-radius: var(--radius-lg);
+  background: var(--good-soft);
+  color: var(--good);
+  font-weight: 600;
+}
+
+.railBox {
+  min-height: 420px;
+}
+
+.railGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: var(--s4);
+}
+
+.railCard {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.railImage {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: var(--band);
+  object-fit: cover;
+}
+
+.railAvatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 22px;
+  font-weight: 800;
+  object-fit: cover;
+}
+
+.railAll {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  border-radius: var(--radius-lg);
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 22px;
+  text-decoration: none;
+}
+
+.founding {
+  display: grid;
+  gap: var(--s3);
+  max-width: 640px;
+  padding: var(--s6);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+
+.calcGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s6);
+  align-items: center;
+}
+
+.calc {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.calcInputs {
+  display: grid;
+  gap: var(--s3);
+}
+
+.calcInputs .miniMuted {
+  margin: 0;
+  color: #b8c2cf;
+}
+
+.calcRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.calcStep {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.calcStep button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.calcStep output {
+  min-width: 6ch;
+  text-align: center;
+  font-weight: 700;
+}
+
+.calcResult {
+  padding-top: var(--s4);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.calcResult > div {
+  display: grid;
+  gap: 4px;
+}
+
+.calcResult strong {
+  font-size: 36px;
+  line-height: 1.1;
+}
+
+.calcResult .forSeller strong {
+  color: #ffb59a;
+}
+
+.calcResult .forCreator strong {
+  color: #9fe0bd;
+}
+
+.calcResult p {
+  margin: 0;
+  color: #b8c2cf;
+}
+
+.trust4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trustCard {
+  display: grid;
+  align-content: start;
+  gap: var(--s2);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+}
+
+.trustIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--band);
+  color: var(--ink);
+}
+
+.wsBand {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto;
+  gap: var(--s6);
+  align-items: center;
+}
+
+.coming {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--s5);
+  align-items: center;
+}
+
+.comingList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comingList li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+@media (max-width: 960px) {
+  .hero2Grid,
+  .calcGrid,
+  .wsBand,
+  .coming {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero2Grid .heroObjectCol {
+    min-height: 320px;
+  }
+
+  .steps2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .trust4,
+  .railGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .railAll {
+    min-height: 48px;
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phones fold the fees to one line (HomeMobile screen 3); wider screens show the plans. */
+.feesLine,
+.startBar {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  /*
+   * HomeMobile: about six screens. The first screen is the switch, the promise
+   * and the live numbers (no illustration; the start button is the sticky bar),
+   * then compact steps, deals that swipe sideways, trust 2 × 2, fees in one line.
+   */
+  .hero2Grid .heroObjectCol,
+  .hero2 .heroCtas {
+    display: none;
+  }
+
+  .startBar {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    display: block;
+    padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .startBar > a {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+
+  .home2:not([data-site-role='creator']) .startBar > .forCreator,
+  .home2[data-site-role='creator'] .startBar > .forSeller {
+    display: none;
+  }
+
+  .steps2 {
+    gap: var(--s4);
+  }
+
+  .step2 {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 2px var(--s3);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .step2Num {
+    grid-row: span 2;
+  }
+
+  .railGrid {
+    grid-auto-columns: 78%;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    margin-inline: calc(-1 * var(--s4));
+    padding: 0 var(--s4) var(--s2);
+    overflow-x: auto;
+    scroll-padding-inline: var(--s4);
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+  }
+
+  .railGrid > * {
+    scroll-snap-align: start;
+  }
+
+  .railAll {
+    grid-column: auto;
+  }
+
+  .trust4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+  }
+
+  .trustCard {
+    padding: var(--s4);
+  }
+
+  .trustCard .h3 {
+    font-size: 16px;
+  }
+
+  .trustCard .body {
+    font-size: 14px;
+  }
+
+  .trustIcon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .feesHome {
+    padding-block: var(--s5) 0;
+    background: transparent;
+  }
+
+  .feesHome > .wrap > :not(.feesLine) {
+    display: none;
+  }
+
+  /* A blur of the dark hero buttons under a 72 % white bar read as a smudge. */
+  .header::before {
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  .feesLine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-height: 64px;
+    padding: var(--s4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .feesLine > span {
+    display: grid;
+    gap: 2px;
+  }
+
+  .feesLine > span > span {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .heroCtas > a {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .roleSwitch {
+    display: flex;
+  }
+
+  .roleSwitch button {
+    flex: 1 1 0;
+    padding: 0 var(--s2);
+  }
+
+  .liveCouriers {
+    margin-left: 0;
+  }
+
+  .founding {
+    padding: var(--s5);
+  }
 }
