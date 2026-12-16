@@ -555,6 +555,13 @@ a:hover .arrow {
   color: #fff;
 }
 
+/* S4: on an English page this one word was the only Bangla text, and it pulled
+   the 42 KB Noto Sans Bengali 700 onto the critical path. The system face
+   (Noto on Android, Nirmala UI, Kohinoor Bangla) draws it instead. */
+.site[lang='en'] .lang a[lang='bn'] {
+  font-family: system-ui, sans-serif;
+}
+
 .login {
   color: var(--ink);
   font-size: 15.5px;
@@ -750,6 +757,18 @@ main > .section:not(:first-child):not(.eager),
   main > .section:not(:first-child):not(.eager),
   .home2 > .section:not(.eager) {
     contain-intrinsic-size: auto 900px;
+  }
+}
+
+/* The home's sections measured 166–899 px (desktop) and 154–877 px (phone, after
+   the HomeMobile folds): the placeholders take the averages. */
+.home2 > .section:not(.eager) {
+  contain-intrinsic-size: auto 550px;
+}
+
+@media (max-width: 560px) {
+  .home2 > .section:not(.eager) {
+    contain-intrinsic-size: auto 570px;
   }
 }
 
@@ -1255,7 +1274,8 @@ main > .section:not(:first-child):not(.eager),
 
 .orderText span {
   overflow: hidden;
-  color: var(--muted);
+  /* S4: --ink-2, not --muted: mid-fade the chip read 4.11:1 (Lighthouse, BN desktop). */
+  color: var(--ink-2);
   font-size: 11.5px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -2090,6 +2110,11 @@ main > .section:not(:first-child):not(.eager),
 
 .sectionTight {
   padding-top: 0;
+}
+
+/* S4: "Coming next" follows the grey fees band on the home, not a white section. */
+.feesHome + .sectionTight {
+  padding-top: var(--s6);
 }
 
 /* --------------------------------------------------------------- role hero --- */
@@ -3205,10 +3230,12 @@ main > .section:not(:first-child):not(.eager),
   font-variant-numeric: tabular-nums;
 }
 
-.planRow small {
+/* A second <dd> (a <small> beside dt/dd broke the list: Lighthouse definition-list). */
+.planRow .planNote {
   flex-basis: 100%;
   color: var(--muted);
   font-size: 12.5px;
+  font-weight: 400;
 }
 
 .feeNotes {
@@ -4129,9 +4156,138 @@ main > .section:not(:first-child):not(.eager),
   }
 }
 
+/* Phones fold the fees to one line (HomeMobile screen 3); wider screens show the plans. */
+.feesLine,
+.startBar {
+  display: none;
+}
+
 @media (max-width: 560px) {
+  /*
+   * HomeMobile: about six screens. The first screen is the switch, the promise
+   * and the live numbers (no illustration; the start button is the sticky bar),
+   * then compact steps, deals that swipe sideways, trust 2 × 2, fees in one line.
+   */
+  .hero2Grid .heroObjectCol,
+  .hero2 .heroCtas {
+    display: none;
+  }
+
+  .startBar {
+    position: sticky;
+    bottom: 0;
+    z-index: 40;
+    display: block;
+    padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.96);
+  }
+
+  .startBar > a {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+
+  .home2:not([data-site-role='creator']) .startBar > .forCreator,
+  .home2[data-site-role='creator'] .startBar > .forSeller {
+    display: none;
+  }
+
+  .steps2 {
+    gap: var(--s4);
+  }
+
+  .step2 {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 2px var(--s3);
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .step2Num {
+    grid-row: span 2;
+  }
+
+  .railGrid {
+    grid-auto-columns: 78%;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    margin-inline: calc(-1 * var(--s4));
+    padding: 0 var(--s4) var(--s2);
+    overflow-x: auto;
+    scroll-padding-inline: var(--s4);
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+  }
+
+  .railGrid > * {
+    scroll-snap-align: start;
+  }
+
+  .railAll {
+    grid-column: auto;
+  }
+
   .trust4 {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+  }
+
+  .trustCard {
+    padding: var(--s4);
+  }
+
+  .trustCard .h3 {
+    font-size: 16px;
+  }
+
+  .trustCard .body {
+    font-size: 14px;
+  }
+
+  .trustIcon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .feesHome {
+    padding-block: var(--s5) 0;
+    background: transparent;
+  }
+
+  .feesHome > .wrap > :not(.feesLine) {
+    display: none;
+  }
+
+  /* A blur of the dark hero buttons under a 72 % white bar read as a smudge. */
+  .header::before {
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  .feesLine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-height: 64px;
+    padding: var(--s4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .feesLine > span {
+    display: grid;
+    gap: 2px;
+  }
+
+  .feesLine > span > span {
+    color: var(--muted);
+    font-size: 14px;
   }
 
   .heroCtas > a {

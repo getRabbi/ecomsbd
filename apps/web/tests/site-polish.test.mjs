@@ -109,3 +109,18 @@ test('S4: the taka calculator does the design maths', async () => {
   assert.equal(Math.round(month.sales), Math.round(1850 * 0.9 * 8 * 4.3));
   assert.equal(month.commission, 167 * 8 * 4.3);
 });
+
+test('S4: on phones the home folds to about six screens with a start bar that stays', () => {
+  const home = read('components/site/SiteHome.tsx');
+  assert.match(home, /<FeeTable locale=\{locale\} config=\{config\} variant="home" \/>/);
+  assert.ok(home.indexOf('<StartBar ') > home.indexOf('<FinalDoors '), 'the bar settles above the footer');
+  assert.equal((home.match(/data-cta-pos="mobile_row"/g) ?? []).length, 2);
+  const fees = read('components/site/FeeTable.tsx');
+  assert.match(fees, /className=\{s\.feesLine\}/);
+  assert.doesNotMatch(fees, /<small>/, 'a <small> beside dt/dd breaks the definition list');
+  const css = read('components/site/site.module.css');
+  assert.match(css, /\.startBar \{\s*position: sticky;\s*bottom: 0;/);
+  assert.match(css, /\.hero2Grid \.heroObjectCol,\s*\.hero2 \.heroCtas \{\s*display: none;/);
+  assert.match(css, /\.feesHome > \.wrap > :not\(\.feesLine\)/);
+  for (const copy of [siteCopyEn]) assert.match(copy.fees.oneLine, /\{from\}.*\{to\}/);
+});

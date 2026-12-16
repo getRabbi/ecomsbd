@@ -248,6 +248,7 @@ const bn = {
     earlyDeals: 'কমিশন ডিল ধাপে ধাপে খুলছে। এর ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
     earlyHires: 'ক্রিয়েটর হায়ার ধাপে ধাপে খুলছে। এর ফি প্রযোজ্য হয় আপনার শপে চালু হওয়ার পর থেকে।',
     all: 'সব ফি দেখুন',
+    oneLine: 'শুরু ফ্রি · প্ল্যান অনুযায়ী কমিশনের {from} → {to}',
   },
   faq: {
     eyebrow: 'প্রশ্নোত্তর',
@@ -794,6 +795,7 @@ const en: SiteCopy = {
     earlyDeals: 'Commission deals are opening in stages. Their fee applies once they are open for your shop.',
     earlyHires: 'Creator hires are opening in stages. Their fee applies once they are open for your shop.',
     all: 'See all fees',
+    oneLine: 'Free to start · {from} → {to} of the commission, by plan',
   },
   faq: {
     eyebrow: 'Questions',

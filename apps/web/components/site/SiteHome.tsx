@@ -73,6 +73,27 @@ function Hero({ locale }: { locale: SiteLocale }) {
   );
 }
 
+/**
+ * HomeMobile: on phones the start button stays at the bottom while the page
+ * scrolls (CSS sticky at the end of the page, so it settles above the footer
+ * and never covers it). Hidden from 561 px, where the hero keeps its buttons.
+ */
+function StartBar({ locale }: { locale: SiteLocale }) {
+  const t = siteCopy[locale];
+  return (
+    <div className={s.startBar}>
+      <a className={`${s.btn} ${s.forSeller}`} href={SELLER_SIGNUP} data-cta="seller" data-cta-pos="mobile_row">
+        {t.hero.seller.cta}
+        <Glyph name="arrow" size={18} />
+      </a>
+      <a className={`${s.btnDark} ${s.forCreator}`} href={CREATOR_SIGNUP} data-cta="creator" data-cta-pos="mobile_row">
+        {t.hero.creator.cta}
+        <Glyph name="arrow" size={18} />
+      </a>
+    </div>
+  );
+}
+
 function Steps({ locale }: { locale: SiteLocale }) {
   const h = siteCopy[locale].home2;
   const list = (steps: readonly { title: string; body: string }[]) => (
@@ -281,10 +302,11 @@ export async function SiteHome({ locale }: { locale: SiteLocale }) {
         <Calc locale={locale} />
         <Trust locale={locale} />
         <WorkstationBand locale={locale} config={config} />
-        <FeeTable locale={locale} config={config} />
+        <FeeTable locale={locale} config={config} variant="home" />
         <ComingNext locale={locale} config={config} />
         <FAQ locale={locale} items={homeFaq(locale, config)} title={siteCopy[locale].faq.title} />
         <FinalDoors locale={locale} config={config} />
+        <StartBar locale={locale} />
       </div>
       <script
         type="application/ld+json"
