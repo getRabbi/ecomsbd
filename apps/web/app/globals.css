@@ -3660,3 +3660,159 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .feedskeleton {
   min-height: 220px;
 }
+
+/* ============================================ S5 visual pass (Site polish) ===
+   One spacing scale (4/8/12/16/24/32), one type scale, one card, one button set
+   (primary, secondary, quiet: 40 px, 48 px on phones and for block buttons), one
+   empty state, aligned page headers. Seller and Creator shells; the empty state
+   everywhere. Existing tokens only. */
+.shell[data-app='network'],
+.shell[data-app='studio'] {
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --fs-title: 22px;
+  --fs-section: 15px;
+  --fs-body: 14px;
+  --fs-small: 13px;
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .header {
+  align-items: flex-end;
+  gap: var(--sp-3) var(--sp-4);
+  padding: var(--sp-5) var(--sp-5) 0;
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .header__title {
+  font-size: var(--fs-title);
+  line-height: 1.25;
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .header__subtitle {
+  margin-top: var(--sp-1);
+  font-size: var(--fs-small);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions {
+  gap: var(--sp-2);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .content {
+  padding: var(--sp-4) var(--sp-5) var(--sp-6);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .stack {
+  gap: var(--sp-4);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .card {
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .card__body {
+  padding: var(--sp-4) var(--sp-5);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .card__title {
+  font-size: var(--fs-section);
+  font-weight: 650;
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .card__hint {
+  font-size: var(--fs-small);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .btn {
+  min-height: 40px;
+  padding: 0 var(--sp-4);
+  font-size: var(--fs-small);
+  line-height: 1.2;
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) .btn--sm {
+  padding: 0 var(--sp-3);
+}
+
+:is(.shell[data-app='network'], .shell[data-app='studio']) :is(.btn--block, .btn--lg) {
+  min-height: 48px;
+  font-size: var(--fs-body);
+}
+
+@media (max-width: 899px) {
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .header {
+    padding: var(--sp-4) var(--sp-4) 0;
+  }
+
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .content {
+    padding: var(--sp-3) var(--sp-4) var(--sp-5);
+  }
+
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .card__body {
+    padding: var(--sp-4);
+  }
+
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .btn {
+    min-height: 48px;
+  }
+}
+
+/* Phones: the title and subtitle first, the actions on their own row under them. */
+@media (max-width: 599px) {
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions,
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions .toolbar {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  :is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions :is(.btn, .toolbar > a, .toolbar > button) {
+    flex: 1 1 auto;
+  }
+}
+
+/* One empty state: icon, one line, one action. */
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+}
+
+.state__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+
+.state__title {
+  max-width: 52ch;
+  margin: 0;
+  font-size: 14px;
+}
+
+.state__hint {
+  max-width: 52ch;
+  margin: 0;
+}
+
+.state > :is(.btn, a.btn, button) {
+  margin-top: 8px;
+}
+
+/* S5: five earnings buckets in one row where they fit (3 columns left a hole). */
+.earnbuckets {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}

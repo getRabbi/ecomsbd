@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
-import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   chipText,
@@ -208,9 +208,15 @@ function RankedFeed({
           </label>
         </div>
       ) : null}
+      {!first.data && !first.error ? (
+        // S5/S3: the feed's own placeholder while it loads (the area was blank for seconds).
+        <Card>
+          <LoadingBlock rows={4} columns={2} />
+        </Card>
+      ) : null}
       {first.data && all.length === 0 ? (
         <Card>
-          <EmptyState title={t(`disc.empty.${view}`)} />
+          <EmptyState icon="search" title={t(`disc.empty.${view}`)} />
         </Card>
       ) : null}
       {filtering && all.length > 0 && items.length === 0 ? <p className="card__hint">{t('ld.filterNone')}</p> : null}

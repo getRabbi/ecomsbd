@@ -72,3 +72,22 @@ test('S3: Home blocks show their own skeleton and retry, never a lie while loadi
   assert.match(home, /!resultsReady \? \(\s*<LoadingBlock/);
   assert.match(home, /if \(!known\) \{\s*\/\/[^\n]*\n\s*return <PageSkeleton \/>;/);
 });
+
+test('S5: one empty state, one button set, aligned headers, no blank loading area', () => {
+  const ui = read('components/ui.tsx');
+  assert.match(ui, /icon = 'inbox'/);
+  assert.match(ui, /className="state__icon" aria-hidden="true"/);
+  const css = read('app/globals.css');
+  const s5 = css.slice(css.indexOf('S5 visual pass'));
+  assert.match(s5, /--sp-1: 4px;[\s\S]*--sp-6: 32px;/);
+  assert.match(s5, /\.btn \{\s*min-height: 40px;/);
+  assert.match(s5, /:is\(\.btn--block, \.btn--lg\) \{\s*min-height: 48px;/);
+  assert.match(s5, /@media \(max-width: 599px\)[\s\S]*\.header \{\s*flex-direction: column;/);
+  assert.match(s5, /\.state__icon \{/);
+  // Payments: the COD note after the tabs and the cards, and a gap between the cards.
+  const pay = read('app/(app)/(seller)/creators/money/page.tsx');
+  assert.ok(pay.indexOf('payments-cod-line') > pay.indexOf('<FeeInvoicesCard />'));
+  assert.match(pay, /<div className="stack">/);
+  assert.match(read('components/market/StudioFeed.tsx'), /!first\.data && !first\.error \? \(/);
+  assert.match(read('app/(app)/(studio)/studio/earnings/page.tsx'), /className="grid2 earnbuckets"/);
+});

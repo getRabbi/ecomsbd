@@ -70,6 +70,7 @@ function Deals() {
         {listings.data && items.length === 0 ? (
           <Card>
             <EmptyState
+              icon="document"
               title={t('mkt.deals.empty')}
               action={
                 <Link className="btn btn--primary" href="/creators/deals/new">

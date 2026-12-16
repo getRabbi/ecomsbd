@@ -79,7 +79,7 @@ export function SellerFeed({ surface }: { surface: SellerSurface }) {
           : null}
         {first.data && items.length === 0 ? (
           <Card>
-            <EmptyState title={t(`sf.empty.${surface}` as StringKey)} />
+            <EmptyState icon="search" title={t(`sf.empty.${surface}` as StringKey)} />
           </Card>
         ) : null}
         {items.map(({ item, page }) =>
