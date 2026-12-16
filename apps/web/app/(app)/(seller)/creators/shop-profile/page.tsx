@@ -2,6 +2,7 @@
 
 // Q-1 item 4: this screen's strings load with it.
 import '@/lib/network-screen-register';
+import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { toast } from '@/components/glass/toast';
@@ -111,7 +112,16 @@ export default function ShopProfilePage() {
 
   return (
     <>
-      <PageHeader title={t('nav.shopProfile')} subtitle={t('sp.subtitle')} />
+      <PageHeader
+        title={t('nav.shopProfile')}
+        subtitle={t('sp.subtitle')}
+        actions={
+          // Q-1 item 6: the Reviews & badges page had no way in.
+          <Link className="btn" href="/creators/reviews" data-testid="shop-profile-reviews">
+            {t('trust.seller.title')}
+          </Link>
+        }
+      />
       <div className="content stack">
         {settings.error ? <ErrorState error={settings.error} onRetry={settings.reload} /> : null}
         {!settings.data && !settings.error ? <LoadingBlock rows={4} columns={2} /> : null}

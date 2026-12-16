@@ -36,6 +36,8 @@ interface DealView {
   deal_mode: 'OPEN' | 'APPROVAL';
   badges?: string[];
   creators_earning_band?: string | null;
+  /** L9 (Q-1 item 6): the shop's review average, only from 5 reviews. */
+  seller_rating?: { rating: string; reviews: number } | null;
 }
 
 interface Kit {
@@ -167,6 +169,11 @@ function Deal({ slug }: { slug: string }) {
               <Card>
                 <p className="dc__trust" data-testid="deal-trust">
                   <span>{t('ld.verifiedShop')}</span>
+                  {d.seller_rating ? (
+                    <span data-testid="deal-rating">
+                      · ★ {d.seller_rating.rating} ({d.seller_rating.reviews})
+                    </span>
+                  ) : null}
                   {(d.badges ?? []).map((badge) => (
                     <span key={badge}>· {t(`trust.badge.${badge}` as StringKey)}</span>
                   ))}
