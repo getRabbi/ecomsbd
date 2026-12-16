@@ -155,6 +155,11 @@ function StatementDetailView({
         {data.clawback_paisa ? ` · ${t('money.clawback')}: −${money(data.clawback_paisa)}` : ''}
         {side === 'seller' && data.fee_paisa ? ` · ${t('money.fee')}: ${money(data.fee_paisa)}` : ''}
       </span>
+      {data.payout_note ? (
+        <span data-testid="statement-shop-note" style={{ whiteSpace: 'pre-line' }}>
+          {t('money.shopNote')}: {data.payout_note}
+        </span>
+      ) : null}
       <span>
         {t('money.orders')}: {data.commissions.map((c) => `${c.order_number ?? '—'} (${money(c.net_to_creator_paisa)})`).join(', ')}
       </span>

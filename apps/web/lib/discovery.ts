@@ -35,6 +35,8 @@ export interface DiscoveryItem {
   seller_slug: string | null;
   badges: string[];
   deal_mode: string;
+  /** Q-1 (a72001): when the deal's shop first published any deal (L10 "New shops"). */
+  shop_first_published_at?: string | null;
   position: number;
   source: string;
   reason_chips: ReasonChip[];

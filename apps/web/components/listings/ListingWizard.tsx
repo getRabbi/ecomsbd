@@ -99,6 +99,8 @@ export function ListingWizard({ editId }: { editId: string | null }) {
   const [done, setDone] = useState<'published' | 'held' | 'draft' | 'updated' | null>(null);
   const [joining, setJoining] = useState(false);
   const original = useRef<SavedListing | null>(null);
+  // Q-1: a brand-new draft starts from the shop's Deal defaults once they load.
+  const fresh = useRef(false);
   const market = useApi<MarketSettings>(verified ? '/market/settings' : null);
   const edit = useApi<SavedListing>(editId && verified ? `/market/listings/${editId}` : null);
 
@@ -111,10 +113,24 @@ export function ListingWizard({ editId }: { editId: string | null }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved draft lives in this browser's storage
       setD(readDraft(window.localStorage.getItem(key)) ?? draftFromListing(edit.data));
     } else {
-      setD(readDraft(window.localStorage.getItem(key)) ?? emptyDraft());
+      const saved = readDraft(window.localStorage.getItem(key));
+      fresh.current = saved === null;
+      setD(saved ?? emptyDraft());
     }
     setLoaded(true);
   }, [me, edit.data, editId, key, loaded, verified]);
+
+  useEffect(() => {
+    const defaults = market.data;
+    if (!loaded || !fresh.current || !defaults) return;
+    fresh.current = false;
+    const rate = defaults.default_terms?.basis === 'PERCENT' ? defaults.default_terms.rate_bps : undefined;
+    setD((prev) => ({
+      ...prev,
+      join: defaults.default_deal_mode === 'APPROVAL' ? 'APPROVAL' : 'OPEN',
+      ...(rate ? { ratePct: Math.round(rate / 100) } : {}),
+    }));
+  }, [loaded, market.data]);
 
   // Autosave (L-2): every change, on this device.
   useEffect(() => {

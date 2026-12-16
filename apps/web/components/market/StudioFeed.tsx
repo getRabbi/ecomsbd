@@ -155,9 +155,9 @@ function RankedFeed({
   const entries = pages.flatMap((page) => page.items.map((item) => ({ item, page })));
   const isDeal = (item: FeedEntry) => !item.item_kind || item.item_kind === 'listing' || item.item_kind === 'new_from_followed';
   const all = entries.filter(({ item }) => isDeal(item));
-  // L10: niche, earning and discount filters over the deals loaded so far.
+  // L10: niche, earning, discount and new-shop filters over the deals loaded so far.
   const kept = new Set<FeedEntry>(filterDeals(all.map(({ item }) => item as FeedEntry & { commission?: Terms }), filters));
-  const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly;
+  const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly || filters.newShopsOnly;
   // M2: shop carousels and paid work keep their slots unless deals are being filtered.
   const items = entries.filter(({ item }) => (isDeal(item) ? kept.has(item) : !filtering));
   const niches = [...new Set(all.map(({ item }) => item.category))].sort();
@@ -205,6 +205,10 @@ function RankedFeed({
           <label className="dealfilters__check">
             <input type="checkbox" checked={filters.discountOnly} onChange={(e) => setFilters({ ...filters, discountOnly: e.target.checked })} />
             <span>{t('ld.filterDiscount')}</span>
+          </label>
+          <label className="dealfilters__check">
+            <input type="checkbox" checked={filters.newShopsOnly} onChange={(e) => setFilters({ ...filters, newShopsOnly: e.target.checked })} data-testid="filter-new-shops" />
+            <span>{t('ld.filterNewShops')}</span>
           </label>
         </div>
       ) : null}

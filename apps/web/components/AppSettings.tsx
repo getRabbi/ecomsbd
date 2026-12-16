@@ -13,6 +13,8 @@ import { VerificationCard } from '@/components/network/Verification';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LocaleToggle } from '@/components/ui';
 import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/orders';
+import { getSupabase } from '@/lib/supabase';
 import { percentToBps, SETTINGS_SECTIONS, settingsSection, type SettingsApp, type SettingsSection } from '@/lib/app-settings';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
@@ -27,8 +29,9 @@ const SETTINGS_HREF: Record<SettingsApp, string> = { network: '/creators/account
 /**
  * D4/D5 + R2 F5: Settings of the Network (`/creators/account`) and the Studio
  * (`/studio/settings`) as one page with a section list (`?s=`): a side list on a
- * desktop, the list then the section on a phone. Every section uses an existing
- * API; where none exists the section says so and points to support. The
+ * desktop, the list then the section on a phone. Every section saves through an
+ * API (Q-1: name/phone `PATCH /account/profile`, email via Supabase's confirm
+ * link, default approval and the statement note on `/market/settings`). The
  * Workstation keeps its own Settings (`/settings`), named in one line (D2).
  */
 export function AppSettings({ app }: { app: SettingsApp }) {
@@ -83,8 +86,8 @@ function Section({ app, section }: { app: SettingsApp; section: SettingsSection 
     case 'account':
       return (
         <Stack>
+          <ProfileCard app={app} />
           <AccountSecurity />
-          <SupportLine text={t('set.nameSupport')} />
         </Stack>
       );
     case 'language':
@@ -108,7 +111,7 @@ function Section({ app, section }: { app: SettingsApp; section: SettingsSection 
     case 'deals':
       return <DealDefaults editable={can('market.manage')} />;
     case 'paying':
-      return <SupportLine text={t('set.paying.body')} />;
+      return <PayingNote editable={can('market.manage')} />;
     case 'plan':
       return (
         <Card
@@ -158,13 +161,187 @@ function Stack({ children }: { children: ReactNode }) {
   return <div className="stack">{children}</div>;
 }
 
-/** A section whose API does not exist yet: say so, and where to ask. */
-function SupportLine({ text }: { text: string }) {
-  const { t } = useSession();
+/**
+ * Q-1 F5: the person's own name and mobile number (`PATCH /account/profile`), and
+ * the email through Supabase's confirm-new-email link (nothing changes until the
+ * link is opened). Each field saves on its own.
+ */
+function ProfileCard({ app }: { app: SettingsApp }) {
+  const { t, session } = useSession();
+  const { me, reload } = useShop();
+  const [name, setName] = useState<string | null>(null);
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState<'name' | 'phone' | 'email' | null>(null);
+  const [note, setNote] = useState<{ field: 'name' | 'phone' | 'email'; text: string; good: boolean } | null>(null);
+  const shownName = name ?? me?.display_name ?? '';
+  const currentEmail = session?.user.email ?? '';
+
+  async function save(field: 'name' | 'phone', body: Record<string, string>) {
+    if (busy) return;
+    setBusy(field);
+    setNote(null);
+    try {
+      await api.patch('/account/profile', body);
+      if (field === 'name') setName(null);
+      else setPhone('');
+      reload();
+      setNote({ field, text: t('set.saved'), good: true });
+    } catch (caught) {
+      setNote({ field, text: errorMessage(caught), good: false });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changeEmail(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const next = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(next)) return setNote({ field: 'email', text: t('set.profile.emailBad'), good: false });
+    if (next === currentEmail.toLowerCase()) return setNote({ field: 'email', text: t('set.profile.emailSame'), good: false });
+    setBusy('email');
+    setNote(null);
+    try {
+      const { error } = await getSupabase().auth.updateUser(
+        { email: next },
+        { emailRedirectTo: `${window.location.origin}${SETTINGS_HREF[app]}?s=account` },
+      );
+      if (error) throw error;
+      setEmail('');
+      setNote({ field: 'email', text: t('set.profile.emailSent'), good: true });
+    } catch (caught) {
+      setNote({ field: 'email', text: errorMessage(caught), good: false });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const status = (field: 'name' | 'phone' | 'email') =>
+    note?.field === field ? (
+      <span className={note.good ? 'notice notice--good' : 'notice notice--bad'} role="status">
+        {note.text}
+      </span>
+    ) : null;
+
   return (
-    <p className="card__hint" data-testid="settings-support">
-      {text} <Link href="/ecomsbd-support">{t('set.supportLink')}</Link>
-    </p>
+    <Card title={t('set.profile.title')}>
+      <div className="card__body stack" data-testid="settings-profile">
+        <form
+          className="toolbar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save('name', { display_name: shownName });
+          }}
+        >
+          <label className="field" style={{ flex: '1 1 220px' }}>
+            <span className="field__label">{t('set.profile.name')}</span>
+            <input className="input" value={shownName} maxLength={80} autoComplete="name" onChange={(event) => setName(event.target.value)} data-testid="settings-name" />
+          </label>
+          <button type="submit" className="btn btn--sm btn--primary" disabled={busy !== null || name === null || shownName.trim().length < 2}>
+            {t('set.save')}
+          </button>
+          {status('name')}
+        </form>
+        <form
+          className="toolbar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save('phone', { phone: phone.trim() });
+          }}
+        >
+          <label className="field" style={{ flex: '1 1 220px' }}>
+            <span className="field__label">
+              {t('set.profile.phone')} · {t('set.profile.phoneNow')}: {me?.masked_phone ?? t('set.profile.phoneNone')}
+            </span>
+            <input className="input" type="tel" inputMode="tel" value={phone} maxLength={20} autoComplete="tel" placeholder="01712345678" onChange={(event) => setPhone(event.target.value)} data-testid="settings-phone" />
+          </label>
+          <button type="submit" className="btn btn--sm btn--primary" disabled={busy !== null || phone.trim().length < 11}>
+            {t('set.save')}
+          </button>
+          {status('phone')}
+        </form>
+        <p className="card__hint">{t('set.profile.phoneHint')}</p>
+        <form className="toolbar" onSubmit={(event) => void changeEmail(event)}>
+          <label className="field" style={{ flex: '1 1 220px' }}>
+            <span className="field__label">
+              {t('set.profile.newEmail')} · {t('set.profile.email')}: {currentEmail || '—'}
+            </span>
+            <input className="input" type="email" inputMode="email" value={email} maxLength={254} autoComplete="email" onChange={(event) => setEmail(event.target.value)} data-testid="settings-email" />
+          </label>
+          <button type="submit" className="btn btn--sm" disabled={busy !== null || !email.trim()}>
+            {t('set.profile.sendLink')}
+          </button>
+          {status('email')}
+        </form>
+      </div>
+    </Card>
+  );
+}
+
+/** Q-1 F5 "Paying creators": the seller's note on every creator statement. */
+function PayingNote({ editable }: { editable: boolean }) {
+  const { t } = useSession();
+  const settings = useApi<MarketSettings>('/market/settings');
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState(false);
+  const value = draft ?? settings.data?.payout_note ?? '';
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await api.patch('/market/settings', { payout_note: value.trim() });
+      setDraft(null);
+      setSaved(true);
+      settings.reload();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (settings.error) return <ErrorState error={settings.error} onRetry={settings.reload} />;
+  return (
+    <Card title={t('set.paying.title')} hint={t('set.paying.body')}>
+      <form className="card__body stack" onSubmit={(event) => void save(event)} data-testid="settings-paying">
+        {error ? <ErrorState error={error} /> : null}
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={300}
+          value={value}
+          disabled={!editable || !settings.data}
+          placeholder={t('set.paying.placeholder')}
+          aria-label={t('set.paying.title')}
+          onChange={(event) => {
+            setSaved(false);
+            setDraft(event.target.value);
+          }}
+        />
+        <div className="toolbar">
+          <span className="card__hint">
+            {300 - value.length} {t('set.paying.left')}
+          </span>
+          {editable ? (
+            <button type="submit" className="btn btn--sm btn--primary" disabled={busy || draft === null}>
+              {t('set.save')}
+            </button>
+          ) : null}
+          {saved ? (
+            <span className="notice notice--good" role="status">
+              {t('set.saved')}
+            </span>
+          ) : null}
+        </div>
+      </form>
+    </Card>
   );
 }
 
@@ -265,13 +442,27 @@ function NotificationPrefs() {
 /** Default commission (`default_terms`, PATCH /market/settings) and who approves. */
 function DealDefaults({ editable }: { editable: boolean }) {
   const { t } = useSession();
-  const settings = useApi<MarketSettings & { default_terms?: { basis?: string; rate_bps?: number } }>('/market/settings');
+  const settings = useApi<MarketSettings>('/market/settings');
   const current = settings.data?.default_terms?.rate_bps;
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
+  const [modeSaved, setModeSaved] = useState(false);
   const value = draft ?? (current ? String(current / 100) : '10');
   const bps = percentToBps(value);
+  const mode = settings.data?.default_deal_mode === 'APPROVAL' ? 'APPROVAL' : 'OPEN';
+
+  async function saveMode(next: string) {
+    setError(null);
+    setModeSaved(false);
+    try {
+      await api.patch('/market/settings', { default_deal_mode: next });
+      setModeSaved(true);
+      settings.reload();
+    } catch (caught) {
+      setError(caught);
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -320,6 +511,25 @@ function DealDefaults({ editable }: { editable: boolean }) {
         </form>
       </Card>
       <Card title={t('set.deals.approves')} hint={t('set.deals.approvesBody')}>
+        <div className="card__body toolbar">
+          <select
+            className="input"
+            value={mode}
+            disabled={!editable || !settings.data}
+            aria-label={t('set.deals.approves')}
+            onChange={(event) => void saveMode(event.target.value)}
+            data-testid="settings-deal-mode"
+            style={{ maxWidth: 360 }}
+          >
+            <option value="OPEN">{t('set.deals.modeOpen')}</option>
+            <option value="APPROVAL">{t('set.deals.modeApproval')}</option>
+          </select>
+          {modeSaved ? (
+            <span className="notice notice--good" role="status">
+              {t('set.saved')}
+            </span>
+          ) : null}
+        </div>
         <div className="card__body toolbar">
           <Link href="/team" className="btn btn--sm">
             {t('set.team.open')}

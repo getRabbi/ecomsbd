@@ -36,6 +36,8 @@ export interface StatementDetail extends StatementView {
   /** Seller only, while unpaid: where to send the money. */
   pay_to?: Record<string, string> | null;
   open_dispute_id: string | null;
+  /** Q-1: the seller's note (how and when they pay), both sides. */
+  payout_note?: string | null;
 }
 
 export interface FeeInvoice {
@@ -219,6 +221,7 @@ export const moneyEn = {
   'money.clawback': 'Returned sales taken off',
   'money.fee': 'Platform fee (billed monthly)',
   'money.payTo': 'Pay to',
+  'money.shopNote': 'Note from the shop',
   'money.payToMissing': 'The creator has not added a receive number yet. Ask them in the deal chat.',
   'money.trxRef': 'Reference or TrxID',
   'money.payMethod': 'How you paid',
@@ -354,6 +357,7 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.clawback': 'ফেরত বিক্রির টাকা বাদ',
   'money.fee': 'প্ল্যাটফর্ম ফি (মাসে একবার বিল)',
   'money.payTo': 'যেখানে পাঠাবেন',
+  'money.shopNote': 'শপের নোট',
   'money.payToMissing': 'ক্রিয়েটর এখনো টাকা নেওয়ার নম্বর দেননি। ডিল চ্যাটে জিজ্ঞেস করুন।',
   'money.trxRef': 'রেফারেন্স বা TrxID',
   'money.payMethod': 'কীভাবে দিয়েছেন',

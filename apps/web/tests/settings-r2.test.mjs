@@ -42,7 +42,7 @@ test('one page with a section list: side list on a desktop, list then section on
   assert.match(css, /\.settingspage\[data-open='true'\] \.settingspage__list,\n  \.settingspage\[data-open='false'\] \.settingspage__detail \{\n    display: none;/);
 });
 
-test('each section saves through an existing API; missing ones point to support', async () => {
+test('each section saves through an API; none points to support any more (Q-1)', async () => {
   const page = await read('../components/AppSettings.tsx');
   for (const call of [
     "api.patch('/account/notification-preferences', patch)",
@@ -55,8 +55,8 @@ test('each section saves through an existing API; missing ones point to support'
   for (const piece of ['<AccountSecurity />', '<PrivacyData />', '<VerificationCard />', '<LeaderboardCard />', '<FeedSettings open />', '<LocaleToggle />', 'glass:lite']) {
     assert.ok(page.includes(piece), piece);
   }
-  assert.match(page, /case 'paying':\n      return <SupportLine text=\{t\('set\.paying\.body'\)\} \/>;/);
-  assert.match(page, /<SupportLine text=\{t\('set\.nameSupport'\)\} \/>/);
+  assert.match(page, /case 'paying':\n      return <PayingNote editable=\{can\('market\.manage'\)\} \/>;/);
+  assert.ok(!page.includes('SupportLine') && !page.includes('/ecomsbd-support'), 'no "Contact support" lines');
   assert.match(page, /href="\/dashboard"[^>]*data-testid="settings-open-workstation"/);
 });
 

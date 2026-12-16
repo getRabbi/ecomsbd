@@ -360,9 +360,12 @@ export interface DealFilters {
   niche: string;
   minEarnPaisa: number;
   discountOnly: boolean;
+  /** Q-1 L10: only shops whose first deal went live in the last NEW_SHOP_DAYS days. */
+  newShopsOnly: boolean;
 }
 
-export const NO_DEAL_FILTERS: DealFilters = { niche: '', minEarnPaisa: 0, discountOnly: false };
+export const NO_DEAL_FILTERS: DealFilters = { niche: '', minEarnPaisa: 0, discountOnly: false, newShopsOnly: false };
+export const NEW_SHOP_DAYS = 30;
 export const EARN_STEPS = [0, 10_000, 20_000, 50_000];
 
 interface FeedDeal {
@@ -370,6 +373,14 @@ interface FeedDeal {
   display_price_paisa: number;
   commission?: Terms | null;
   per_delivered_paisa: number;
+  /** Q-1 (a72001): when the shop first published any deal. */
+  shop_first_published_at?: string | null;
+}
+
+/** L10 "New shops": the shop's first deal went live within NEW_SHOP_DAYS of `now`. */
+export function isNewShop(item: Pick<FeedDeal, 'shop_first_published_at'>, now: number = Date.now()): boolean {
+  const first = item.shop_first_published_at ? Date.parse(item.shop_first_published_at) : Number.NaN;
+  return Number.isFinite(first) && now - first <= NEW_SHOP_DAYS * 86_400_000;
 }
 
 /** "You earn ~৳X" on a card: from the terms when the feed has them. */
@@ -382,12 +393,13 @@ export function cardDiscountPct(item: FeedDeal): number {
 }
 
 /** L10 filters over the deals the feed has loaded. */
-export function filterDeals<T extends FeedDeal>(items: T[], f: DealFilters): T[] {
+export function filterDeals<T extends FeedDeal>(items: T[], f: DealFilters, now: number = Date.now()): T[] {
   return items.filter(
     (item) =>
       (!f.niche || item.category === f.niche) &&
       cardEarnPaisa(item) >= f.minEarnPaisa &&
-      (!f.discountOnly || cardDiscountPct(item) > 0),
+      (!f.discountOnly || cardDiscountPct(item) > 0) &&
+      (!f.newShopsOnly || isNewShop(item, now)),
   );
 }
 
@@ -645,6 +657,7 @@ export const listingsEn = {
   'ld.filterNiche': 'Niche',
   'ld.filterEarn': 'You earn at least',
   'ld.filterDiscount': 'With a buyer discount',
+  'ld.filterNewShops': 'New shops',
   'ld.filterAll': 'All',
   'ld.filterNone': 'No deals match these filters.',
   'ld.cardEarn': 'You earn ~{amount}',
@@ -905,6 +918,7 @@ export const listingsBn: Record<ListingsKey, string> = {
   'ld.filterNiche': 'বিষয়',
   'ld.filterEarn': 'কমপক্ষে আয়',
   'ld.filterDiscount': 'ক্রেতার ছাড়সহ',
+  'ld.filterNewShops': 'নতুন শপ',
   'ld.filterAll': 'সব',
   'ld.filterNone': 'এই ফিল্টারে কোনো ডিল নেই।',
   'ld.cardEarn': 'আপনি পাবেন ~{amount}',

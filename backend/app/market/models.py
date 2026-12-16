@@ -176,6 +176,11 @@ class SellerMarketSettings(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     facebook_page: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
     website: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
     city: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
+    #: Q-1 (a72001): who approves applications on a NEW listing (``OPEN`` or
+    #: ``APPROVAL``); ``None`` keeps the OPEN default. Existing listings keep theirs.
+    default_deal_mode: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
+    #: Q-1 (a72001): "Paying creators", the seller's note on every creator statement.
+    payout_note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
 
 
 # ------------------------------------------------------------ projections ---
@@ -212,6 +217,8 @@ class MarketPublicListing(Base, TimestampMixin):
     #: Lower-case titles, tags and category names (EN, BN, Banglish) for ``q``.
     search_text: Mapped[str] = mapped_column(sa.Text, nullable=False, default="")
     published_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True, index=True)
+    #: Q-1 (a72001): when this listing's shop first published any deal ("New shops", L10).
+    shop_first_published_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
 
 
 class MarketPublicCreator(Base, TimestampMixin):

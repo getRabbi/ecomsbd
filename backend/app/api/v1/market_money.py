@@ -597,7 +597,21 @@ async def get_statement(
         )
     )
     view["open_dispute_id"] = open_dispute
+    view["payout_note"] = await _payout_note(db, row.seller_tenant_id)
     return view
+
+
+async def _payout_note(db: DbSession, seller_tenant_id: uuid.UUID) -> str | None:
+    """Q-1 "Paying creators": the seller's note (how and when they pay), on the statement."""
+    from app.db.tenancy import allow_cross_tenant
+    from app.market.models import SellerMarketSettings
+
+    with allow_cross_tenant("market money: the seller's note on a statement"):
+        return await db.scalar(
+            sa.select(SellerMarketSettings.payout_note).where(
+                SellerMarketSettings.tenant_id == seller_tenant_id
+            )
+        )
 
 
 @shared_router.get("/ledger", summary="Your money lines (newest first)")

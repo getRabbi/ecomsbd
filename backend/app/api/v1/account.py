@@ -2,6 +2,7 @@
 
 Master spec sections 89, 99, 100 and 101::
 
+    PATCH  /v1/account/profile
     GET    /v1/account/devices
     POST   /v1/account/devices/{id}/revoke
     POST   /v1/account/logout-others
@@ -38,13 +39,14 @@ from app.api.deps import (
     SettingsDep,
     TenantPrincipal,
     get_hasher,
+    get_vault,
     require_permission,
 )
 from app.auth.apple_revocation import revoke_apple_authorization
 from app.auth.models import AuthSession, Device, RevocationReason
 from app.common.audit import AuditAction, record_audit
 from app.core.clock import utc_now
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.exports.models import ExportJob, ExportKind
 from app.exports.service import ExportService, permission_for
 from app.notifications.delivery import NotificationDispatcher, NotificationPreference
@@ -56,6 +58,113 @@ from app.tenants.roles import Permission
 
 account_router = APIRouter(prefix="/account", tags=["account"])
 export_router = APIRouter(prefix="/exports", tags=["exports"])
+
+
+# --------------------------------------------------------------------------- #
+# Profile: name and contact phone (Q-1 F5)
+# --------------------------------------------------------------------------- #
+
+
+class ProfilePayload(BaseModel):
+    display_name: str | None = Field(default=None, max_length=160)
+    #: A Bangladeshi mobile number; an empty string removes it.
+    phone: str | None = Field(default=None, max_length=20)
+
+
+class ProfileResponse(BaseModel):
+    display_name: str | None
+    masked_phone: str | None
+
+
+@account_router.patch(
+    "/profile", response_model=ProfileResponse, summary="Change your name or phone"
+)
+async def update_profile(
+    payload: ProfilePayload, principal: CurrentPrincipal, db: DbSession, settings: SettingsDep
+) -> ProfileResponse:
+    """The signed-in person's own name and contact phone.
+
+    The phone is a contact detail here: phone sign-in is off, and an account that
+    has no other way in (no email, Google or Apple identity: an OTP-only account)
+    cannot move it from Settings, because that would move its sign-in. A number
+    already on another account is refused, as the users table keeps one account
+    per number. Both are audited without the number itself.
+    """
+    from app.auth.identities import AuthIdentity
+    from app.auth.service import USER_PHONE_CONTEXT
+    from app.common.phone import try_normalize_bd_phone
+    from app.users.models import User
+
+    changes = payload.model_dump(exclude_unset=True)
+    user = await db.get(User, principal.user_id)
+    if user is None:
+        raise NotFoundError("Account not found")
+    changed: list[str] = []
+    if "display_name" in changes:
+        name = " ".join((changes["display_name"] or "").split())
+        if not 2 <= len(name) <= 80:
+            raise ValidationError(
+                "Write your name (2 to 80 letters)",
+                details={"field": "display_name", "reason": "length"},
+                message_bn="আপনার নাম লিখুন (২ থেকে ৮০ অক্ষর)",
+            )
+        if name != user.display_name:
+            user.display_name = name
+            changed.append("display_name")
+    if "phone" in changes:
+        raw = (changes["phone"] or "").strip()
+        other_sign_in = await db.scalar(
+            sa.select(AuthIdentity.id).where(AuthIdentity.user_id == user.id).limit(1)
+        )
+        if other_sign_in is None:
+            raise ForbiddenError(
+                "This account signs in with its phone number; ask support to change it",
+                details={"field": "phone", "reason": "sign_in_phone"},
+                message_bn="এই অ্যাকাউন্টে ফোন নম্বর দিয়ে সাইন ইন হয়; বদলাতে সাপোর্টে জানান",
+            )
+        if not raw:
+            if user.phone_search_hmac is not None:
+                user.phone_search_hmac = None
+                user.phone_enc = None
+                user.phone_last4 = None
+                changed.append("phone")
+        else:
+            number = try_normalize_bd_phone(raw)
+            if number is None:
+                raise ValidationError(
+                    "Use a Bangladeshi mobile number, e.g. 01712345678",
+                    details={"field": "phone", "reason": "format"},
+                    message_bn="বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678",
+                )
+            phone_hmac = get_hasher(settings).phone_search_hash(number.e164)
+            if phone_hmac != user.phone_search_hmac:
+                taken = await db.scalar(
+                    sa.select(User.id).where(
+                        User.phone_search_hmac == phone_hmac, User.id != user.id
+                    )
+                )
+                if taken is not None:
+                    raise ConflictError(
+                        "This number is on another ecomsbd account",
+                        details={"field": "phone", "reason": "taken"},
+                        message_bn="এই নম্বরটি অন্য একটি ecomsbd অ্যাকাউন্টে আছে",
+                    )
+                user.phone_search_hmac = phone_hmac
+                user.phone_enc = get_vault(settings).encrypt(
+                    number.e164, context=USER_PHONE_CONTEXT
+                )
+                user.phone_last4 = number.last4
+                changed.append("phone")
+    if changed:
+        await db.flush()
+        await record_audit(
+            db,
+            AuditAction.USER_PROFILE_CHANGED,
+            entity_type="user",
+            entity_id=user.id,
+            context={"fields": changed},
+        )
+    return ProfileResponse(display_name=user.display_name, masked_phone=user.masked_phone)
 
 
 # --------------------------------------------------------------------------- #
