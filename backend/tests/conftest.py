@@ -38,6 +38,32 @@ def _test_database_url(tmp_path: Path) -> str:
     return f"sqlite+aiosqlite:///{tmp_path / 'ecomsbd_test.db'}"
 
 
+def shard_files(files: list[str], spec: str) -> set[str]:
+    """The test files of shard ``k`` of ``n`` (``spec`` = "k/n", 1-based).
+
+    Whole files, never single tests: the suite shares one database per session
+    and some files rely on their own earlier tests, so a file stays together
+    and keeps its order. Files go round-robin over the sorted list.
+    """
+    k, n = (int(part) for part in spec.split("/"))
+    if not 1 <= k <= n:
+        raise ValueError(f"TEST_SHARD={spec!r}: want k/n with 1 <= k <= n")
+    return {name for index, name in enumerate(sorted(set(files))) if index % n == k - 1}
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """CI runs the suite in 4 parallel jobs per database: ``TEST_SHARD=k/n``."""
+    spec = os.environ.get("TEST_SHARD")
+    if not spec:
+        return
+    keep = shard_files([item.nodeid.split("::")[0] for item in items], spec)
+    selected = [item for item in items if item.nodeid.split("::")[0] in keep]
+    deselected = [item for item in items if item.nodeid.split("::")[0] not in keep]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+    items[:] = selected
+
+
 @pytest.fixture(scope="session")
 def anyio_backend() -> str:
     return "asyncio"
