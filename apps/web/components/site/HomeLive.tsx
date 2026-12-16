@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 
+import { sitePath } from '@/lib/site-copy';
 import { calcMonth } from '@/lib/site-home';
 
 import { useLiveConfig } from './live';
@@ -205,7 +206,7 @@ export function HomeRail({
         {deals.length >= 4 ? (
           <div className={s.railGrid} data-testid="rail-deals">
             {deals.map((deal) => (
-              <a key={deal.slug} className={s.railCard} href={`${locale === 'bn' ? '/bn' : ''}/deals/${encodeURIComponent(deal.slug)}`}>
+              <a key={deal.slug} className={s.railCard} href={sitePath(`/deals/${encodeURIComponent(deal.slug)}`, locale)}>
                 {deal.image_urls[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img className={s.railImage} src={deal.image_urls[0]} alt="" loading="lazy" width={320} height={240} />
