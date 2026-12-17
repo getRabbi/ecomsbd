@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { confirmAction } from '@/components/glass/Confirm';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, Row, type Tone } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingNote, Row, type Tone } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -262,7 +262,7 @@ function HealthView() {
   const health = useApi<Health>('/developers/health');
   if (health.error) return <ErrorState error={health.error} onRetry={health.reload} />;
   const data = health.data;
-  if (!data) return <p className="card__hint">{t('common.loading')}</p>;
+  if (!data) return <LoadingNote />;
   return (
     <>
       <Card title={t('dev.health.api')}>

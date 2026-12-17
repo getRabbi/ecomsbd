@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
-import { Card, Chip, Tile, type Tone } from '@/components/ui';
+import { Card, Chip, LoadingNote, Tile, type Tone } from '@/components/ui';
 import { ApiError, api, download, upload } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import {
@@ -479,7 +479,7 @@ function MapStep({
               {preview === null && !previewError ? (
                 <tr>
                   <td colSpan={headers.length + 1} className="card__hint">
-                    {t('common.loading')}
+                    <LoadingNote />
                   </td>
                 </tr>
               ) : null}
@@ -790,7 +790,7 @@ function IssueRows({
             {loading ? (
               <tr>
                 <td colSpan={3} className="card__hint">
-                  {t('common.loading')}
+                  <LoadingNote />
                 </td>
               </tr>
             ) : error ? (

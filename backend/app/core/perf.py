@@ -152,7 +152,10 @@ def _after(
 
 
 def _end(conn: Any) -> None:
-    if conn.info.pop("perf_dirty", False):
+    # A request cancelled mid-query (the person left the page) rolls back on a
+    # connection that is already gone. Reading ``info`` there raises and hides
+    # the rollback; what it wrote is unknown, so the caches are dropped.
+    if conn.invalidated or conn.info.pop("perf_dirty", False):
         bump()
 
 

@@ -11,6 +11,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'growth_widgets.dart';
 import 'hire_extras.dart';
 import 'intel_widgets.dart';
@@ -92,7 +93,7 @@ class HireCampaignsScreen extends ConsumerWidget {
                     ),
                 ],
           loading: () => const <Widget>[
-            Center(child: CircularProgressIndicator()),
+            Center(child: EcomsLogoLoader(size: 72)),
           ],
           error: (error, _) => <Widget>[
             GlassCard(child: Text(errorText(error))),

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 
 import { Card, Chip, Row } from '@/components/ui';
 import { api } from '@/lib/api';
+import { withLoader } from '@/lib/logo-loader';
 import { formatDate } from '@/lib/money';
 import { errorMessage, type RiskCheck as RiskResult } from '@/lib/orders';
 import { useSession } from '@/lib/session';
@@ -30,7 +31,7 @@ export function RiskCheckCard({ autoFocus = false }: { autoFocus?: boolean }) {
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.get<RiskResult>('/customers/risk-check', { phone: phone.trim() }));
+      setResult(await withLoader(api.get<RiskResult>('/customers/risk-check', { phone: phone.trim() })));
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {

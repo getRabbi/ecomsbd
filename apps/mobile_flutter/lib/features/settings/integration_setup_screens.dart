@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/app_strings_data.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
 import 'integrations_screen.dart';
@@ -301,7 +302,7 @@ class _SignInState extends ConsumerState<ProviderSignInScreen> {
       }),
       subtitle: context.tr('ics.sub.${widget.provider}'),
       children: <Widget>[
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const EcomsBusyLogo(),
         if (_error != null) ...<Widget>[
           const SizedBox(height: EcomsbdSpacing.xs),
           _Problem(text: _error!),
@@ -656,7 +657,7 @@ class _WhatsAppState extends ConsumerState<WhatsAppConnectScreen> {
     title: context.tr('ics.waTitle'),
     subtitle: context.tr('ics.sub.WHATSAPP'),
     children: <Widget>[
-      if (_busy) const LinearProgressIndicator(),
+      if (_busy) const EcomsBusyLogo(),
       if (_error != null) _Problem(text: _error!),
       if (_connected) ...<Widget>[
         GlassCard(
@@ -778,7 +779,7 @@ class _CustomState extends ConsumerState<CustomWebsiteSetupScreen> {
       }),
       subtitle: context.tr('ics.sub.CUSTOM_WEBSITE'),
       children: <Widget>[
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const EcomsBusyLogo(),
         if (_error != null) _Problem(text: _error!),
         const SizedBox(height: EcomsbdSpacing.sm),
         GlassCard(

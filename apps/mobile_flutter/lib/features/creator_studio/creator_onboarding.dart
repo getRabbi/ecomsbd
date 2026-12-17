@@ -10,6 +10,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/inputs.dart';
 
 /// Creator onboarding (V5 WP-M1.1, ≤ 60 s on 360×800).
@@ -146,7 +147,7 @@ class _CreatorOnboardingState extends ConsumerState<CreatorOnboarding> {
                   niches.map((n) => (n.slug, bangla ? n.nameBn : n.nameEn)),
                   _niches,
                 ),
-                loading: () => const LinearProgressIndicator(),
+                loading: () => const Center(child: EcomsLogoLoader(size: 48)),
                 error: (_, _) => Text(context.tr('mkt.loadFailed')),
               ),
         ],

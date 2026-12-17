@@ -15,6 +15,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
 import '../shared/data_state.dart';
 import '../shared/network_status.dart';
 import 'courier_accounts_screen.dart';
@@ -131,7 +132,7 @@ class _ConnectionsScreenState extends ConsumerState<ConnectionsScreen>
         ),
       ],
       children: <Widget>[
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const EcomsBusyLogo(),
         _Summary(rows: activeRows, couriers: couriers.valueOrNull),
         _Attention(
           rows: activeRows ?? const <IntegrationRow>[],

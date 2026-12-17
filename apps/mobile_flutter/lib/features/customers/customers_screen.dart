@@ -5,6 +5,7 @@ import '../../data/commerce/list_controllers.dart';
 import '../../data/commerce/models.dart';
 import '../../data/commerce/crm_repository.dart';
 import '../../data/commerce/commerce_providers.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import 'crm_widgets.dart';
 import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
@@ -70,7 +71,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: controller.refresh,
               child: ListView(

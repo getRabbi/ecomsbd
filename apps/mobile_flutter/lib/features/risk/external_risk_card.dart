@@ -4,6 +4,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 final externalRiskCapabilityProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
@@ -124,7 +125,7 @@ class ExternalRiskCard extends ConsumerWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: profile.when(
-          loading: () => const LinearProgressIndicator(),
+          loading: () => const Center(child: EcomsLogoLoader(size: 48)),
           error: (error, _) => Text(_errorText(context, error)),
           data: (data) => _ProfileBody(customerId: id, data: data),
         ),
@@ -167,7 +168,7 @@ class _CapabilityCard extends ConsumerWidget {
             ),
             result.when(
               data: (data) => Text('${data[bn ? 'message_bn' : 'message_en']}'),
-              loading: () => const LinearProgressIndicator(),
+              loading: () => const Center(child: EcomsLogoLoader(size: 48)),
               error: (error, _) => Text(_errorText(context, error)),
             ),
           ],

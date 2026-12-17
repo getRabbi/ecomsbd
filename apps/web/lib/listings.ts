@@ -7,6 +7,7 @@
  * that says so (L12).
  */
 
+import { toBnDigits } from './digits.ts';
 import type { ListingView, Terms } from './market';
 
 // ----------------------------------------------------------------- types ---
@@ -344,9 +345,7 @@ export function conversion(orders: number, clicks: number): string | null {
   return `${(Math.round((orders / clicks) * 1000) / 10).toFixed(1)}%`;
 }
 
-export function toBnDigits(text: string): string {
-  return text.replace(/[0-9]/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)] ?? d);
-}
+export { toBnDigits };
 
 export function followersLabel(n: number): string {
   if (n >= 1_000_000) return `${Math.round(n / 100_000) / 10}M`;
@@ -621,6 +620,9 @@ export const listingsEn = {
   'lp.req.min_level': 'level',
   'lp.open.card': 'Open listing',
   'ld.back': '← Opportunities',
+  'ld.gone': 'This deal is not here any more',
+  'ld.goneBody': 'It may have ended, or the link is not complete. See the deals that are open now.',
+  'ld.goneCta': 'See open deals',
   'ld.verifiedShop': '✓ Verified shop',
   'ld.creatorsOn': '{band} creators are on this deal.',
   'ld.briefTitle': 'What the shop wants you to say',
@@ -883,6 +885,9 @@ export const listingsBn: Record<ListingsKey, string> = {
   'lp.req.min_level': 'লেভেল',
   'lp.open.card': 'লিস্টিং খুলুন',
   'ld.back': '← সুযোগ',
+  'ld.gone': 'এই ডিলটি আর নেই',
+  'ld.goneBody': 'ডিলটি হয়তো শেষ হয়ে গেছে, অথবা লিংকটি পুরো নয়। এখন যেসব ডিল চালু আছে সেগুলো দেখুন।',
+  'ld.goneCta': 'চালু ডিল দেখুন',
   'ld.verifiedShop': '✓ ভেরিফায়েড শপ',
   'ld.creatorsOn': '{band} ক্রিয়েটর এই ডিলে আছেন।',
   'ld.briefTitle': 'শপ আপনাকে যা বলতে বলছে',

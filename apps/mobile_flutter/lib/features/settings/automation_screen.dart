@@ -6,6 +6,7 @@ import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/automation_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
 import '../shared/network_status.dart';
 
 /// Automation on the phone (V3.4): workflows on/off, run status, failures and
@@ -117,7 +118,7 @@ class _AutomationState extends ConsumerState<AutomationScreen>
       ),
       body: Column(
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
           if (_notice != null)

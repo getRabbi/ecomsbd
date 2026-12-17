@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { confirmAction } from '@/components/glass/Confirm';
 import { DataTable, useCursorStack, type Column } from '@/components/DataTable';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, Drawer, ErrorState, Row, Tile, type Tone } from '@/components/ui';
+import { Card, Chip, Drawer, ErrorState, LoadingNote, Row, Tile, type Tone } from '@/components/ui';
 import { api, ApiError, type Page } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { formatDate, formatPaisa } from '@/lib/money';
@@ -609,7 +609,7 @@ function ItemDrawer({
 
   return (
     <Drawer title={t('rv.parcelDetail')} onClose={onClose}>
-      {loading ? <p className="card__hint">{t('common.loading')}</p> : null}
+      {loading ? <LoadingNote /> : null}
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data ? (
         <>
@@ -767,7 +767,7 @@ function CaseDrawer({
 
   return (
     <Drawer title={t('rv.caseDetail')} onClose={onClose}>
-      {loading ? <p className="card__hint">{t('common.loading')}</p> : null}
+      {loading ? <LoadingNote /> : null}
       {error ? <ErrorState error={error} onRetry={reload} /> : null}
       {data ? (
         <>

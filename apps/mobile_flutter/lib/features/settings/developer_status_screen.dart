@@ -4,6 +4,8 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 
 final developerHealthProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
@@ -48,13 +50,13 @@ class DeveloperStatusScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('dx.title'))),
       body: health.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (e, _) => Center(child: Text(_error(context, e))),
         data: (data) {
           final api = data['api'] as Map<String, dynamic>? ?? {};
           final hooks = data['webhooks'] as List? ?? const [];
           final connections = data['connections'] as List? ?? const [];
-          return RefreshIndicator(
+          return EcomsRefresh(
             onRefresh: () async {
               ref
                 ..invalidate(developerHealthProvider)
@@ -114,7 +116,7 @@ class DeveloperStatusScreen extends ConsumerWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 failed.when(
-                  loading: () => const LinearProgressIndicator(),
+                  loading: () => const Center(child: EcomsLogoLoader(size: 48)),
                   error: (e, _) => Text(_error(context, e)),
                   data: (items) => items.isEmpty
                       ? Text(context.tr('dx.noFailed'))

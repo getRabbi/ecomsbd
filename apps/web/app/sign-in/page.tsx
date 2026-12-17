@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 
 import { Icon } from '@/components/icons';
+import { useLoaderWhile } from '@/components/Loader';
 import { BrandMark, LocaleToggle } from '@/components/ui';
 import {
   codeFailure,
@@ -172,6 +173,7 @@ export default function SignInPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState<Busy>(null);
+  useLoaderWhile(busy !== null);
   const [error, setError] = useState<string | null>(null);
   //: R2 R1: the role could not be saved. Retry; never fall back to the shop form.
   const [intentFailed, setIntentFailed] = useState<{ intent: SignupRole; land: string } | null>(null);

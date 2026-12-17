@@ -9,6 +9,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../notifications/notification_centre_screen.dart'
     show notificationCategories;
 import '../shared/responsive.dart';
@@ -88,7 +89,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 preferences.when(
                   loading: () => const Padding(
                     padding: EdgeInsets.all(EcomsbdSpacing.lg),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: EcomsLogoLoader(size: 72)),
                   ),
                   error: (error, _) => SettingsError(
                     error: error,

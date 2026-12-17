@@ -10,6 +10,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/language_picker.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/responsive.dart';
 import 'auth_error.dart';
 
@@ -272,11 +273,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                     key: const Key('auth-submit'),
                     onPressed: state.isBusy ? null : _submit,
                     child: state.isBusy
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                        ? const EcomsLogoLoader(size: 28)
                         : Text(
                             _login
                                 ? context.tr('auth.signIn')

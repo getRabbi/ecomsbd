@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState, type FormEvent } from 'react';
 
 import { DataTable, useCursorStack, type Column } from '@/components/DataTable';
-import { Chip, Drawer, ErrorState, Row, type Tone } from '@/components/ui';
+import { Chip, Drawer, ErrorState, LoadingNote, Row, type Tone } from '@/components/ui';
 import { api, upload, type Page } from '@/lib/api';
 import { courierName } from '@/lib/couriers';
 import type { StringKey } from '@/lib/i18n';
@@ -13,6 +13,7 @@ import { errorMessage, takaToPaisa } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 type Translate = (key: StringKey, vars?: Record<string, string | number>) => string;
 
@@ -364,7 +365,7 @@ function ReceivableDrawer({ receivable, onClose, onChanged }: { receivable: Rece
               <tr key={entry.id}>
                 <td>{formatDate(entry.occurred_at, { locale, withTime: true })}</td>
                 <td>
-                  {entry.event_type.replaceAll('_', ' ').toLowerCase()}
+                  {codeText(entry.event_type, locale)}
                   <div className="table__sub">
                     {[entry.bucket, entry.source, entry.reversal_of ? t('ml.reversal') : null, entry.reason].filter(Boolean).join(' · ')}
                   </div>
@@ -460,7 +461,7 @@ export function PayoutsTable() {
     },
     { key: 'paid_on', header: t('money.paidOn'), render: (row) => formatDate(row.paid_on ?? row.received_at, { locale }) },
     { key: 'status', header: t('recon.state'), render: (row) => <Chip label={statusLabel(t, 'ml.ps', row.status)} tone={row.status === 'RECONCILED' ? 'good' : row.status === 'PARTIALLY_RECONCILED' ? 'warn' : 'neutral'} /> },
-    { key: 'source', header: t('ml.source'), render: (row) => <span className="table__sub">{row.source.replaceAll('_', ' ').toLowerCase()}</span> },
+    { key: 'source', header: t('ml.source'), render: (row) => <span className="table__sub">{codeText(row.source, locale)}</span> },
     { key: 'total', header: t('money.total'), numeric: true, render: (row) => formatPaisa(row.total_paisa, { locale }) },
     { key: 'applied', header: t('money.applied'), numeric: true, render: (row) => formatPaisa(row.applied_paisa, { locale }) },
     {
@@ -784,7 +785,7 @@ function PayoutDrawer({ payoutId, onClose, onChanged }: { payoutId: string; onCl
   return (
     <Drawer title={t('ml.payout')} wide onClose={onClose}>
       {payout.error ? <ErrorState error={payout.error} onRetry={payout.reload} /> : null}
-      {!data ? <p className="card__hint">{t('common.loading')}</p> : null}
+      {!data ? <LoadingNote /> : null}
       {data ? (
         <>
           <Row label={t('cour.provider')} value={courierName(data.provider, t('rv.manualCourier'))} />
@@ -870,7 +871,7 @@ function PayoutDrawer({ payoutId, onClose, onChanged }: { payoutId: string; onCl
               {data.adjustments.map((row) => (
                 <Row
                   key={row.id}
-                  label={`${row.type.replaceAll('_', ' ').toLowerCase()}${row.provider_label ? ` · ${row.provider_label}` : ''}`}
+                  label={`${codeText(row.type, locale)}${row.provider_label ? ` · ${row.provider_label}` : ''}`}
                   value={
                     <>
                       {formatPaisa(row.amount_paisa, { locale })} {row.accepted_at ? <Chip label={t('ml.accepted')} tone="good" /> : row.type === 'UNKNOWN_DEDUCTION' ? <Chip label={t('ml.unknownDeduction')} tone="warn" /> : null}

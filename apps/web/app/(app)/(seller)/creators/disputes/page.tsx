@@ -29,7 +29,7 @@ function SellerDisputes() {
       <PageHeader title={t('dispute.title')} subtitle={t('dispute.subtitle')} />
       <div className="content">
         <DisputesView
-          enabled={summary.data?.disputes_enabled ?? false}
+          enabled={summary.data?.disputes_enabled}
           commissionId={commissionId}
           contracts={(contracts.data?.items ?? []).map((c) => ({
             id: c.id,

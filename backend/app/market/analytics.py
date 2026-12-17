@@ -257,29 +257,41 @@ def commission_per_attribution(seller: uuid.UUID, since: datetime) -> Any:
     )
 
 
-def outcome_columns(comm: Any) -> list[Any]:
-    """orders, delivered, returned, cancelled, lost, sales, commission, paid (SQL sums)."""
-    from app.orders.models import Order
+OUTCOMES = ("delivered", "returned", "cancelled", "lost", "sales", "commission", "paid")
 
-    status = MarketOrderAttribution.last_consignment_status
+
+def order_outcome(attribution: Any, order: Any, comm: Any) -> list[Any]:
+    """One order's :data:`OUTCOMES`: 0/1 flags and its money (the A2 definitions)."""
+    status = attribution.last_consignment_status
     is_delivered = status.in_(DELIVERED)
     is_cancelled = sa.and_(
         sa.or_(status.is_(None), ~status.in_(DELIVERED + RETURNED + LOST)),
-        sa.or_(status.in_(CANCELLED), Order.status == "CANCELLED"),
+        sa.or_(status.in_(CANCELLED), order.status == "CANCELLED"),
     )
     amount = sa.func.coalesce(comm.c.amount, 0)
     paid = sa.func.coalesce(comm.c.paid, 0)
+    values = (
+        sa.case((is_delivered, 1), else_=0),
+        sa.case((status.in_(RETURNED), 1), else_=0),
+        sa.case((is_cancelled, 1), else_=0),
+        sa.case((status.in_(LOST), 1), else_=0),
+        sa.case((is_delivered, attribution.item_revenue_paisa), else_=0),
+        sa.case((is_delivered, amount), else_=0),
+        sa.case((is_delivered, paid), else_=0),
+    )
+    return [value.label(name) for name, value in zip(OUTCOMES, values, strict=True)]
+
+
+def outcome_columns(comm: Any) -> list[Any]:
+    """orders, then every one of :data:`OUTCOMES` (SQL sums)."""
+    from app.orders.models import Order
+
     return [
         sa.func.count().label("orders"),
-        sa.func.sum(sa.case((is_delivered, 1), else_=0)).label("delivered"),
-        sa.func.sum(sa.case((status.in_(RETURNED), 1), else_=0)).label("returned"),
-        sa.func.sum(sa.case((is_cancelled, 1), else_=0)).label("cancelled"),
-        sa.func.sum(sa.case((status.in_(LOST), 1), else_=0)).label("lost"),
-        sa.func.sum(
-            sa.case((is_delivered, MarketOrderAttribution.item_revenue_paisa), else_=0)
-        ).label("sales"),
-        sa.func.sum(sa.case((is_delivered, amount), else_=0)).label("commission"),
-        sa.func.sum(sa.case((is_delivered, paid), else_=0)).label("paid"),
+        *(
+            sa.func.sum(column.element).label(column.name)
+            for column in order_outcome(MarketOrderAttribution, Order, comm)
+        ),
     ]
 
 
@@ -360,6 +372,76 @@ async def aggregate(
     rows = (await db.execute(stmt)).all()
     n = len(group_by)
     return [(tuple(row[:n]), totals_of(row)) for row in rows]
+
+
+#: The breakdowns of :func:`breakdowns`: name -> (its key columns, this period only).
+_BREAKDOWNS: dict[str, tuple[tuple[str, ...], bool]] = {
+    "creator": (("is_current", "creator", "listing"), False),
+    "time": (("day", "hour"), True),
+    "method": (("method",), True),
+    "district": (("district",), True),
+    "contract": (("contract", "creator", "is_link"), True),
+}
+
+
+async def breakdowns(
+    db: AsyncSession,
+    seller: uuid.UUID,
+    w: Window,
+    *,
+    listing_id: uuid.UUID | None = None,
+) -> dict[str, list[tuple[tuple[str | None, ...], Totals]]]:
+    """Every breakdown the Analytics page needs, in one round trip.
+
+    The database is ~180 ms away, so one :func:`aggregate` per split made the page take
+    seconds. Here the period's orders (and the one before) are read once in a CTE and
+    each split is a GROUP BY over it, joined with UNION ALL. Keys come back as text.
+    """
+    from app.orders.models import Order
+
+    comm = commission_per_attribution(seller, w.prev_start)
+    dialect = dialect_of(db)
+    a = MarketOrderAttribution
+    base = scope(
+        base_from(
+            sa.select(
+                sa.case((a.order_created_at >= w.start, 1), else_=0).label("is_current"),
+                a.creator_tenant_id.label("creator"),
+                a.listing_id.label("listing"),
+                a.contract_id.label("contract"),
+                a.method.label("method"),
+                a.district.label("district"),
+                sa.case((a.method.in_(LINK_METHODS), 1), else_=0).label("is_link"),
+                sa.cast(dhaka_day(a.order_created_at, dialect), sa.Integer).label("day"),
+                sa.cast(dhaka_hour(a.order_created_at, dialect), sa.Integer).label("hour"),
+                *order_outcome(a, Order, comm),
+            ),
+            comm,
+        ),
+        seller,
+        w.prev_start,
+        w.end,
+        listing_id=listing_id,
+    ).cte("base")
+    sums = [
+        sa.func.count().label("orders"),
+        *(sa.func.sum(base.c[name]).label(name) for name in OUTCOMES),
+    ]
+    parts = []
+    for name, (keys, current_only) in _BREAKDOWNS.items():
+        columns = [sa.cast(base.c[k], sa.String) for k in keys]
+        columns += [sa.cast(sa.null(), sa.String)] * (3 - len(keys))
+        part = sa.select(
+            sa.literal(name).label("name"),
+            *(c.label(f"k{i}") for i, c in enumerate(columns)),
+            *sums,
+        ).group_by(*(base.c[k] for k in keys))
+        parts.append(part.where(base.c.is_current == 1) if current_only else part)
+    out: dict[str, list[tuple[tuple[str | None, ...], Totals]]] = {n: [] for n in _BREAKDOWNS}
+    for row in (await db.execute(sa.union_all(*parts))).all():
+        n = len(_BREAKDOWNS[row.name][0])
+        out[row.name].append(((row.k0, row.k1, row.k2)[:n], totals_of(row)))
+    return out
 
 
 async def totals(

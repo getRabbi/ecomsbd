@@ -2,6 +2,7 @@
 
 import { config } from './config';
 import { type AppName, createGetHub } from './get-hub';
+import { holdLoader, isBackgroundWrite, withLoader } from './logo-loader';
 import { withQuietRetry } from './retry';
 import { getAccessToken, signOutHere } from './supabase';
 
@@ -161,7 +162,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       cache: 'no-store',
     });
 
-  const response = method === 'GET' ? await withQuietRetry(send, options.signal) : await send();
+  // Something the person did is being saved: the running logo until the answer.
+  const release = method === 'GET' || isBackgroundWrite(path) ? () => undefined : holdLoader();
+  let response: Response;
+  try {
+    response = method === 'GET' ? await withQuietRetry(send, options.signal) : await send();
+  } finally {
+    release();
+  }
 
   if (response.status === 401 && !options.anonymous) {
     // The session is gone or rejected. Clearing it locally stops every other
@@ -272,14 +280,14 @@ export async function upload<T>(path: string, form: FormData, signal?: AbortSign
     throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
   }
 
-  const response = await fetch(buildUrl(path), {
+  const response = await withLoader(fetch(buildUrl(path), {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     body: form,
     signal,
     credentials: 'omit',
     cache: 'no-store',
-  });
+  }));
 
   if (response.status === 401) {
     await signOutHere();
@@ -322,11 +330,11 @@ export async function download(path: string, fallbackName: string): Promise<void
     throw new ApiError(401, 'NOT_AUTHENTICATED', 'Please sign in again.');
   }
 
-  const response = await fetch(buildUrl(path), {
+  const response = await withLoader(fetch(buildUrl(path), {
     headers: { Authorization: `Bearer ${token}` },
     credentials: 'omit',
     cache: 'no-store',
-  });
+  }));
   if (!response.ok) {
     throw await parseError(response);
   }

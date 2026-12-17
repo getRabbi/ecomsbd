@@ -15,6 +15,8 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.tenancy import allow_cross_tenant
+
 __all__ = ["CREATOR_FIELDS", "SHOP_FIELDS", "creator_completeness", "shop_completeness"]
 
 SHOP_FIELDS = ("logo", "cover", "about", "category", "links", "city")
@@ -47,29 +49,32 @@ async def shop_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str,
     return _meter(done, SHOP_FIELDS)
 
 
-async def creator_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
-    from app.creators.models import CreatorChannel, CreatorProfile
+async def creator_completeness(
+    db: AsyncSession, tenant_id: uuid.UUID
+) -> tuple[dict[str, Any], int]:
+    """The creator's meter and how many follow them, in one round trip."""
+    from app.creators.models import CreatorChannel, CreatorProfile, MarketFollow
     from app.market.deal_models import MarketContractPost
+    from app.tenants.models import Tenant
 
-    profile = await db.scalar(
-        sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
-    )
-    channels = int(
-        await db.scalar(
-            sa.select(sa.func.count())
-            .select_from(CreatorChannel)
-            .where(CreatorChannel.tenant_id == tenant_id)
-        )
-        or 0
-    )
-    posts = int(
-        await db.scalar(
-            sa.select(sa.func.count())
-            .select_from(MarketContractPost)
-            .where(MarketContractPost.creator_tenant_id == tenant_id)
-        )
-        or 0
-    )
+    def counted(model: Any, where: Any) -> Any:
+        return sa.select(sa.func.count()).select_from(model).where(where).scalar_subquery()
+
+    with allow_cross_tenant("follows: how many follow you"):
+        row = (
+            await db.execute(
+                sa.select(
+                    CreatorProfile,
+                    counted(CreatorChannel, CreatorChannel.tenant_id == tenant_id),
+                    counted(MarketContractPost, MarketContractPost.creator_tenant_id == tenant_id),
+                    counted(MarketFollow, MarketFollow.followee_tenant_id == tenant_id),
+                )
+                .select_from(Tenant)
+                .outerjoin(CreatorProfile, CreatorProfile.tenant_id == Tenant.id)
+                .where(Tenant.id == tenant_id)
+            )
+        ).first()
+    profile, channels, posts, followers = row if row else (None, 0, 0, 0)
     done = {
         "photo": bool(profile and profile.avatar_key),
         "bio": bool(profile and (profile.bio_en or profile.bio_bn)),
@@ -78,4 +83,4 @@ async def creator_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[s
         "channel": channels > 0,
         "posts": posts >= MIN_POSTS,
     }
-    return _meter(done, CREATOR_FIELDS)
+    return _meter(done, CREATOR_FIELDS), int(followers)

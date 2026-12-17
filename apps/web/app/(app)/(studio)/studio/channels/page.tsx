@@ -70,6 +70,9 @@ function Channels() {
     });
   }
 
+  // Adding by link works only where the platform is open; until then the form would always fail.
+  const youtube = platforms.data?.items.find((p) => p.code === 'youtube');
+  const closed = platforms.data && !youtube?.available ? <p className="muted">{t('hire.ch.linkOff')}</p> : null;
   const linked = (platforms.data?.items ?? []).filter((p) => p.needs_connection);
   return (
     <>
@@ -84,6 +87,7 @@ function Channels() {
         {channels.error ? <ErrorState error={channels.error} onRetry={channels.reload} /> : null}
         <div className="grid2">
           <Card title={t('hire.ch.add')}>
+            {closed ?? (
             <form onSubmit={addChannel}>
               <label className="field">
                 <span className="field__label">{t('hire.ch.link')}</span>
@@ -91,7 +95,8 @@ function Channels() {
               </label>
               <button className="btn btn--primary" type="submit">{t('hire.ch.addButton')}</button>
             </form>
-            {channels.data && !channels.data.items.length ? <p className="muted">{t('hire.ch.empty')}</p> : null}
+            )}
+            {!closed && channels.data && !channels.data.items.length ? <p className="muted">{t('hire.ch.empty')}</p> : null}
             {channels.data?.items.map((c) => (
               <div key={c.id} className="notice">
                 <strong>{c.title ?? c.url}</strong>{' '}
@@ -161,6 +166,7 @@ function Channels() {
         </div>
         <Card title={t('hire.pf.title')}>
           <p className="muted">{t('hire.pf.sub')}</p>
+          {closed ?? (
           <form onSubmit={addVideo}>
             <label className="field">
               <span className="field__label">{t('hire.pf.addLink')}</span>
@@ -168,6 +174,7 @@ function Channels() {
             </label>
             <button className="btn" type="submit">{t('hire.ch.addButton')}</button>
           </form>
+          )}
           {portfolio.error ? <ErrorState error={portfolio.error} onRetry={portfolio.reload} /> : null}
           {!portfolio.data && !portfolio.error ? <LoadingBlock rows={3} columns={3} /> : null}
           {portfolio.data && !portfolio.data.items.length ? <EmptyState title={t('hire.pf.empty')} /> : null}

@@ -435,7 +435,8 @@ export function DisputesView({
   commissionId,
   contracts,
 }: {
-  enabled: boolean;
+  /** Unknown until the money summary answers: nothing is said about opening one yet. */
+  enabled: boolean | undefined;
   commissionId?: string | null;
   contracts: { id: string; label: string }[];
 }) {
@@ -497,14 +498,12 @@ export function DisputesView({
             </div>
           </form>
         </Card>
-      ) : (
-        <Card>
-          <EmptyState title={t('dispute.off')} />
-        </Card>
-      )}
+      ) : null}
+      {/* One card, one message: "not open yet" replaces "no disputes" when both are true. */}
       <Card title={t('dispute.title')} hint={t('dispute.subtitle')}>
+        {list.loading ? <LoadingBlock rows={3} columns={2} /> : null}
         {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
-        {list.data && list.data.items.length === 0 ? <EmptyState title={t('dispute.empty')} /> : null}
+        {list.data && list.data.items.length === 0 ? <EmptyState title={t(enabled === false ? 'dispute.off' : 'dispute.empty')} /> : null}
         {(list.data?.items ?? []).map((item) => (
           <div key={item.id} style={row}>
             <div style={line}>

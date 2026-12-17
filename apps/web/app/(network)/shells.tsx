@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { LogoLoader } from '@/components/Loader';
 import { channelTab, type ChannelVideo } from '@/lib/channel';
 import {
   APP,
@@ -91,7 +92,7 @@ function Room({ children }: { children: ReactNode }) {
 
 function Status({ load, locale }: { load: Load<unknown>; locale: NetLocale }) {
   const c = copy[locale];
-  if (load.state === 'loading') return <p className={styles.muted} aria-busy="true">…</p>;
+  if (load.state === 'loading') return <LogoLoader label={locale === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'} screen />;
   return <p className={styles.muted}>{load.state === 'failed' && load.status === 404 ? c.empty : c.unavailable}</p>;
 }
 

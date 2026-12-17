@@ -7,7 +7,9 @@ import { ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useAccess } from '@/lib/access-context';
 import { launchCopy } from '@/lib/access';
+import { toBnDigits } from '@/lib/digits';
 import { Icon, type IconName } from '@/components/icons';
+import { LoadingMark, LogoLoader } from '@/components/Loader';
 
 /** Small shared pieces. Deliberately plain — the tables are the product here. */
 
@@ -63,11 +65,12 @@ export function Tile({
   value: string;
   hint?: string;
 }) {
+  const { locale } = useSession();
   return (
     <section className="card">
       <div className="card__body">
         <p className="tile__label">{label}</p>
-        <p className="tile__value">{value}</p>
+        <p className="tile__value">{locale === 'bn' ? toBnDigits(value) : value}</p>
         {hint ? <p className="tile__hint">{hint}</p> : null}
       </div>
     </section>
@@ -76,11 +79,12 @@ export function Tile({
 
 export function LoadingRows({ rows = 6, columns = 6 }: { rows?: number; columns?: number }) {
   return (
-    <tbody>
+    <tbody className="loadrows">
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <tr key={rowIndex}>
           {Array.from({ length: columns }).map((__, columnIndex) => (
             <td key={columnIndex}>
+              {rowIndex === 0 && columnIndex === 0 ? <LoadingMark /> : null}
               <div className="skeleton" style={{ height: 14 }} />
             </td>
           ))}
@@ -99,6 +103,7 @@ export function LoadingBlock({ rows = 4, columns = 2 }: { rows?: number; columns
   const { t } = useSession();
   return (
     <div className="loadblock" role="status" aria-label={t('common.loading')} data-testid="loading-block">
+      <LoadingMark />
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <div className="loadblock__row" key={rowIndex}>
           {Array.from({ length: Math.max(1, columns) }).map((__, columnIndex) => (
@@ -112,6 +117,12 @@ export function LoadingBlock({ rows = 4, columns = 2 }: { rows?: number; columns
       ))}
     </div>
   );
+}
+
+/** "Loading…" in words, with the running logo beside it. */
+export function LoadingNote({ screen = false }: { screen?: boolean }) {
+  const { t } = useSession();
+  return <LogoLoader label={t('common.loading')} screen={screen} />;
 }
 
 /**

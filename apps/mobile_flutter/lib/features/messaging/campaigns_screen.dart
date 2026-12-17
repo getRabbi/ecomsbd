@@ -5,6 +5,8 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/network_status.dart';
 
 /// Campaign monitoring on the phone: status, results and an emergency stop.
@@ -111,12 +113,12 @@ class _CampaignsScreenState extends ConsumerState<CampaignsScreen>
         ),
       ],
     ),
-    body: RefreshIndicator(
+    body: EcomsRefresh(
       onRefresh: () => _run(_load),
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Text(
               _error!,
@@ -272,7 +274,7 @@ class _CampaignDetailScreenState extends ConsumerState<CampaignDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Text(
               _error!,

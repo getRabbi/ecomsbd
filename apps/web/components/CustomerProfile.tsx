@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
-import { Card, Chip, ErrorState, Row } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingNote, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate, formatPaisa } from '@/lib/money';
 import { errorMessage } from '@/lib/orders';
@@ -70,7 +70,7 @@ export function CustomerProfile({ id }: { id: string }) {
   }
 
   if (customer.error) return <Card><ErrorState error={customer.error} onRetry={customer.reload} /></Card>;
-  if (!data) return <Card><p className="card__hint">{t('common.loading')}</p></Card>;
+  if (!data) return <Card><LoadingNote /></Card>;
 
   const success = data.success_rate_basis_points === null ? '—' : `${Math.round(data.success_rate_basis_points / 100)}%`;
 

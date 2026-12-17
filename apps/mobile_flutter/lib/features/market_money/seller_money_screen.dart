@@ -12,6 +12,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'statement_tile.dart';
 
 /// Seller "Creators → Money" on the phone (V5 §5.4.7, WP-M4.5): the weekly
@@ -94,7 +95,7 @@ class SellerMoneyScreen extends ConsumerWidget {
                         ),
                     ],
                   ),
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(child: EcomsLogoLoader(size: 72)),
             error: (_, _) => GlassCard(
               child: EmptyState(
                 icon: Icons.receipt_long_outlined,
@@ -209,7 +210,7 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
             if (statement.orders.isNotEmpty)
               Text(statement.orders.join(', '), style: EcomsbdType.caption),
           ] else
-            const LinearProgressIndicator(),
+            const Center(child: EcomsLogoLoader(size: 48)),
           TextField(
             controller: _trx,
             maxLength: 40,

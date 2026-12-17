@@ -6,6 +6,7 @@
  */
 
 import type { EventSink } from './discovery';
+import { codeText } from './words.ts';
 
 export const SELLER_SURFACES = ['for_you', 'following', 'new', 'saved'] as const;
 export type SellerSurface = (typeof SELLER_SURFACES)[number];
@@ -90,13 +91,13 @@ function list(values: unknown): string {
 }
 
 /** M4: one reason in plain words, from its code and real params. */
-export function reasonText(reason: Reason, t: T): string {
+export function reasonText(reason: Reason, t: T, locale = 'en'): string {
   const p = reason.params ?? {};
   switch (reason.code) {
     case 'POST_SOLD':
       return t('sf.why.POST_SOLD', { delivered: Number(p.delivered ?? 0), days: Number(p.days ?? 7), platform: t(`an.pf.${String(p.platform ?? 'OTHER')}`) });
     case 'NICHE_MATCH':
-      return t('sf.why.NICHE_MATCH', { category: String(p.category ?? '').replace(/-/g, ' ') });
+      return t('sf.why.NICHE_MATCH', { category: codeText(String(p.category ?? ''), locale) });
     case 'MATCH':
       return t('sf.why.MATCH', { pct: Number(p.pct ?? 0) });
     case 'DISTRICTS':

@@ -12,6 +12,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 /// V5 WP-M6.1 on the phone.
 ///
@@ -41,7 +42,7 @@ class CreatorTrustView extends ConsumerWidget {
         GroupTitle(context.tr('trust.studio.title')),
         trust.when(
           data: (data) => _LevelCard(trust: data),
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: EcomsLogoLoader(size: 72)),
           error: (_, _) => GlassCard(
             child: EmptyState(
               icon: Icons.workspace_premium_outlined,

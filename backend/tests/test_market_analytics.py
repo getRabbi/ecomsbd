@@ -385,6 +385,37 @@ async def test_report_counts_with_the_definitions(client: AsyncClient) -> None:
 
 
 @pytest.mark.usefixtures("market_flags")
+async def test_report_stays_within_its_round_trips(client: AsyncClient, settings: Any) -> None:
+    """Every statement is ~180 ms from the API: the page took over 8 s at 25 of them."""
+    from app.market.analytics_report import report
+
+    deal = await _deal(client)
+    seller = uuid.UUID(str(deal["shop"]["tenant_id"]))
+    seen: list[str] = []
+
+    async def count() -> int:
+        async with system_session("test: report round trips") as db:
+            assert db.bind is not None
+            engine = db.bind.sync_engine  # type: ignore[union-attr]
+
+            def record(conn: Any, cursor: Any, statement: str, *_: Any) -> None:
+                seen.append(statement)
+
+            sa.event.listen(engine, "after_cursor_execute", record)
+            try:
+                seen.clear()
+                body = await report(db, settings, seller, 30)
+            finally:
+                sa.event.remove(engine, "after_cursor_execute", record)
+        assert body["empty"] is (len(seen) <= 2)
+        return len([s for s in seen if s.lstrip().upper().startswith(("SELECT", "WITH"))])
+
+    assert await count() <= 2  # no creator order yet: the first steps, at once
+    await _seed(deal, [{"at": _days_ago(1), "status": "DELIVERED", "commission": 1_000}])
+    assert await count() <= 13
+
+
+@pytest.mark.usefixtures("market_flags")
 async def test_lost_damaged_failed_are_finished_not_delivered(client: AsyncClient) -> None:
     """U12 (A2): a parcel that ended without a delivery is finished, never on the way."""
     deal = await _deal(client)

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../glass.dart';
 import '../tokens.dart';
 import 'badges.dart';
@@ -298,17 +299,17 @@ class DashboardSkeleton extends StatelessWidget {
   }
 }
 
-/// A spinner centred in the usable content area.
+/// The running logo centred in the usable content area.
 ///
-/// A bare `Center(child: CircularProgressIndicator())` inside a scroll view
-/// collapses to the top of the page, which put the app's first-load spinner
+/// A bare `Center(child: EcomsLogoLoader(size: 72))` inside a scroll view
+/// collapses to the top of the page, which put the app's first-load logo
 /// under the floating top bar. This reserves a slice of the viewport and
 /// centres in it, so an initial load reads as "this area is loading" wherever
 /// it is used.
 class ContentLoader extends StatelessWidget {
   const ContentLoader({super.key, this.minHeight, this.message});
 
-  /// Defaults to a little under half the viewport, so the spinner lands in the
+  /// Defaults to a little under half the viewport, so the logo lands in the
   /// optical centre of the content rather than against the header.
   final double? minHeight;
 
@@ -323,11 +324,7 @@ class ContentLoader extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
+            const EcomsLogoLoader(size: 72),
             if (message != null) ...<Widget>[
               const SizedBox(height: EcomsbdSpacing.md),
               Text(

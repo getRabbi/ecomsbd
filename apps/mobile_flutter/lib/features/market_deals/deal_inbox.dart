@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'sponsored_card.dart';
 
 /// Deal chats for either persona (V5 §5.3.8, §5.4): one row per thread with
@@ -66,7 +67,7 @@ class DealInboxList extends ConsumerWidget {
                       ),
                   ],
                 ),
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: EcomsLogoLoader(size: 72)),
           error: (_, _) => GlassCard(
             child: EmptyState(
               icon: Icons.forum_outlined,
@@ -347,7 +348,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             ],
           ],
         ),
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (_, _) => Center(
           child: EmptyState(
             icon: Icons.forum_outlined,

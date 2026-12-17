@@ -6,7 +6,7 @@ import { Suspense, useState } from 'react';
 
 import { OrderComposer } from '@/components/OrderComposer';
 import { PageHeader } from '@/components/shell';
-import { Card, ErrorState } from '@/components/ui';
+import { Card, ErrorState, LoadingNote } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { draftIdFrom, draftPrefill, isOpenDraft, type QuickOrderDraft } from '@/lib/extension';
 import { useSession } from '@/lib/session';
@@ -59,7 +59,7 @@ function QuickOrder() {
         ) : draft.error ? (
           <ErrorState error={draft.error} onRetry={draft.reload} />
         ) : !draft.data ? (
-          <p className="card__hint">{t('common.loading')}</p>
+          <LoadingNote />
         ) : !isOpenDraft(draft.data) ? (
           <Card>
             <p>{t('qo.closed')}</p>

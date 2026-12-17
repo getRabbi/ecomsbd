@@ -10,6 +10,8 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 
 /// Seller Analytics on the phone (ANALYTICS_PROMPT A-4): the short answer, KPI cards two
 /// per row, the main chart, creator cards (tap → the creator panel), and where and when
@@ -39,7 +41,7 @@ class _SellerAnalyticsScreenState extends ConsumerState<SellerAnalyticsScreen> {
     );
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('an.title'))),
-      body: RefreshIndicator(
+      body: EcomsRefresh(
         onRefresh: () async =>
             ref.invalidate(analyticsReportProvider((_days, widget.listingId))),
         child: ListView(
@@ -70,7 +72,7 @@ class _SellerAnalyticsScreenState extends ConsumerState<SellerAnalyticsScreen> {
                   data.empty ? const _Empty() : _body(context, data),
               loading: () => const Padding(
                 padding: EdgeInsets.all(EcomsbdSpacing.lg),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: EcomsLogoLoader(size: 72)),
               ),
               error: (error, _) => GlassCard(
                 child: EmptyState(
@@ -489,7 +491,7 @@ class _CreatorPanel extends ConsumerWidget {
         EcomsbdSpacing.lg,
       ),
       child: panel.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (error, _) =>
             Text(error is ApiError ? error.displayMessage : '$error'),
         data: (d) => Column(

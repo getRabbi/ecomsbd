@@ -1,5 +1,6 @@
 'use client';
 
+import { toBnDigits } from './digits.ts';
 import { insightsEn, insightsBn } from './insights-strings';
 import { crmEn, crmBn } from './crm-strings';
 import { integrationsEn, integrationsBn } from './integrations-strings';
@@ -1424,7 +1425,9 @@ export function translate(
   let value: string = (table as Record<string, string>)[key] ?? (strings.en as Record<string, string>)[key] ?? key;
   if (vars) {
     for (const [name, replacement] of Object.entries(vars)) {
-      value = value.replaceAll(`{${name}}`, String(replacement));
+      // A count reads in the page's own digits; text (a phone, a code) stays as it is.
+      const text = locale === 'bn' && typeof replacement === 'number' ? toBnDigits(String(replacement)) : String(replacement);
+      value = value.replaceAll(`{${name}}`, text);
     }
   }
   return value;

@@ -8,8 +8,8 @@ import { ContractCard } from '@/components/market/ContractCard';
 import { DealShare } from '@/components/market/DealShare';
 import { DealCard } from '@/components/market/StudioFeed';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState } from '@/components/ui';
-import { api } from '@/lib/api';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
+import { api, ApiError } from '@/lib/api';
 import { dwellBucket, eventId, feedPositionFrom, type DiscoveryPage } from '@/lib/discovery';
 import { DISTRICTS } from '@/lib/market';
 import { rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
@@ -143,7 +143,26 @@ function Deal({ slug }: { slug: string }) {
         <Link className="lp__back" href="/studio/opportunities">
           {t('ld.back')}
         </Link>
-        {deal.error ? <ErrorState error={deal.error} onRetry={deal.reload} /> : null}
+        {deal.error instanceof ApiError && deal.error.status === 404 ? (
+          <Card>
+            <EmptyState
+              title={t('ld.gone')}
+              hint={t('ld.goneBody')}
+              action={
+                <Link className="btn btn--primary" href="/studio/opportunities">
+                  {t('ld.goneCta')}
+                </Link>
+              }
+            />
+          </Card>
+        ) : deal.error ? (
+          <ErrorState error={deal.error} onRetry={deal.reload} />
+        ) : null}
+        {deal.loading ? (
+          <Card>
+            <LoadingBlock rows={6} columns={2} />
+          </Card>
+        ) : null}
         {error ? <ErrorState error={error} /> : null}
         {done ? <p className="notice notice--good">{done}</p> : null}
         {d ? (

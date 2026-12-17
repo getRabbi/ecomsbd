@@ -9,6 +9,8 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
 import '../shared/responsive.dart';
@@ -164,7 +166,7 @@ class _CasesScreenState extends ConsumerState<CasesScreen> {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: _refreshAll,
               child: ListView(
@@ -862,7 +864,7 @@ class _CaseSheetState extends ConsumerState<_CaseSheet> {
           if (detail == null) {
             return const Padding(
               padding: EdgeInsets.all(EcomsbdSpacing.lg),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: EcomsLogoLoader(size: 72)),
             );
           }
           final item = detail.item;

@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, Drawer, ErrorState, Row, type Tone } from '@/components/ui';
+import { Card, Chip, Drawer, ErrorState, LoadingNote, Row, type Tone } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   accountReasonCopy,
@@ -21,6 +21,7 @@ import { errorMessage } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 interface WebhookSetup {
   provider: string;
@@ -174,7 +175,7 @@ export default function CouriersPage() {
                 {account?.reported_balance_paisa !== null && account?.reported_balance_paisa !== undefined ? (
                   <Row label={t('cour.balance')} value={formatPaisa(account.reported_balance_paisa, { locale })} />
                 ) : null}
-                <Row label={t('cour.capabilities')} value={verifiedCapabilities(provider.capabilities).map((key) => key.replaceAll('_', ' ')).join(', ') || '—'} />
+                <Row label={t('cour.capabilities')} value={verifiedCapabilities(provider.capabilities).map((key) => codeText(key, locale)).join(', ') || '—'} />
                 {bookableBy.get(provider.provider) ? (
                   <Row
                     label={t('cour.booking')}
@@ -286,7 +287,7 @@ export default function CouriersPage() {
                     </tr>
                     {capabilityKeys.map((key) => (
                       <tr key={key}>
-                        <td>{key.replaceAll('_', ' ')}</td>
+                        <td>{codeText(key, locale)}</td>
                         {rows.map((row) => {
                           const value = row.capabilities[key];
                           return (
@@ -472,7 +473,7 @@ function StoreDrawer({ provider, onClose, onSaved }: { provider: string; onClose
     <Drawer title={t('cour.chooseStore')} onClose={onClose}>
       <p className="card__hint">{t('cour.storeHint')}</p>
       {stores.error ? <ErrorState error={stores.error} onRetry={stores.reload} /> : null}
-      {stores.loading ? <p className="card__hint">{t('common.loading')}</p> : null}
+      {stores.loading ? <LoadingNote /> : null}
       <form onSubmit={save}>
         {(stores.data ?? []).map((store) => (
           <label key={store.provider_store_id} className="choice" style={{ display: 'flex', gap: 8, padding: '8px 0' }}>

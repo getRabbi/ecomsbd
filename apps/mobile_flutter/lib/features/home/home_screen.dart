@@ -14,6 +14,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../expenses/expenses_screen.dart';
 import '../autopilot/autopilot_home_card.dart';
 import '../orders/order_compose_screen.dart';
@@ -44,7 +45,7 @@ class HomeScreen extends ConsumerWidget {
     final home = ref.watch(homeMetricsProvider);
     final shopName = ref.watch(shopNameProvider);
 
-    return RefreshIndicator(
+    return EcomsRefresh(
       edgeOffset: EcomsbdLayout.shellRefreshOffset(context),
       onRefresh: () async {
         ref.invalidate(homeMetricsProvider);

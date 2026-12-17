@@ -141,18 +141,9 @@ async def _shop_views(
     if not ids:
         return {}
     uuids = [uuid.UUID(i) for i in ids]
-    viewer_test = bool(
-        viewer and await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == viewer))
-    )
+    viewer_test = sa.select(Tenant.is_test).where(Tenant.id == viewer).scalar_subquery()
     out: dict[str, dict[str, Any]] = {}
     with allow_cross_tenant("discovery: shops a creator may like"):
-        tests = set(
-            (
-                await db.scalars(
-                    sa.select(Tenant.id).where(Tenant.id.in_(uuids), Tenant.is_test.is_(True))
-                )
-            ).all()
-        )
         rows = (
             await db.execute(
                 sa.select(
@@ -160,25 +151,24 @@ async def _shop_views(
                     MarketPublicListing.seller_slug,
                     MarketPublicListing.seller_name,
                     MarketPublicListing.category,
+                    SellerMarketSettings.logo_key,
                 )
                 .join(MarketListing, MarketListing.id == MarketPublicListing.id)
-                .where(MarketListing.tenant_id.in_(uuids))
-            )
-        ).all()
-        logos = dict(
-            (
-                await db.execute(
-                    sa.select(SellerMarketSettings.tenant_id, SellerMarketSettings.logo_key).where(
-                        SellerMarketSettings.tenant_id.in_(uuids)
-                    )
+                .join(Tenant, Tenant.id == MarketListing.tenant_id)
+                .outerjoin(
+                    SellerMarketSettings, SellerMarketSettings.tenant_id == MarketListing.tenant_id
+                )
+                .where(
+                    MarketListing.tenant_id.in_(uuids),
+                    sa.or_(
+                        Tenant.is_test.is_(False), sa.func.coalesce(viewer_test, False).is_(True)
+                    ),
                 )
             )
-            .tuples()
-            .all()
-        )
-    for tid, slug, name, category in rows:
-        if tid in tests and not viewer_test:
-            continue
+        ).all()
+    logos: dict[uuid.UUID, str | None] = {}
+    for tid, slug, name, category, logo in rows:
+        logos[tid] = logo
         card = out.setdefault(
             str(tid),
             {
@@ -252,11 +242,9 @@ async def feed(
     view = await _page_view(db, settings, page, principal.tenant_id)
     if cursor is None:
         # Analytics M7/M8: "N follow you" and "Matches get better when…".
-        from app.api.v1.discovery_seller import _followers
         from app.discovery.completeness import creator_completeness
 
-        view["followers"] = await _followers(db, tenant)
-        view["completeness"] = await creator_completeness(db, tenant)
+        view["completeness"], view["followers"] = await creator_completeness(db, tenant)
     return view
 
 

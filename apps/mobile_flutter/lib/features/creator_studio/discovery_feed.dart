@@ -13,6 +13,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'studio_deals.dart';
 
 final _feedCategoriesProvider =
@@ -374,7 +375,7 @@ class _StudioFeedState extends ConsumerState<StudioFeed>
             ),
           )
         else if (entries.isEmpty && _loading)
-          const Center(child: CircularProgressIndicator())
+          const Center(child: EcomsLogoLoader(size: 72))
         else if (entries.isEmpty)
           GlassCard(
             child: EmptyState(

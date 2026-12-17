@@ -17,6 +17,8 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../messaging/messaging_screen.dart';
 import '../orders/order_compose_screen.dart';
 import '../orders/order_detail_screen.dart';
@@ -201,7 +203,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
     final channels = ref.watch(salesChannelsProvider);
     final provider = _provider;
 
-    return RefreshIndicator(
+    return EcomsRefresh(
       edgeOffset: EcomsbdLayout.shellRefreshOffset(context),
       onRefresh: () async {
         _refreshChat();
@@ -356,10 +358,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> {
                 FilledButton.icon(
                   onPressed: _detecting ? null : () => unawaited(_detect()),
                   icon: _detecting
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const EcomsLogoLoader(size: 24)
                       : const Icon(Icons.auto_awesome_outlined, size: 18),
                   label: Text(context.tr('inbox.detect')),
                   style: FilledButton.styleFrom(

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { LogoLoader } from '@/components/Loader';
 import { AdminApiError, adminRequest, type Decision, type EarlyAccessRow } from '@/lib/admin-api';
 import { safeHref } from '@/lib/admin-links';
 
@@ -249,7 +250,7 @@ export default function EarlyAccessAdminPage() {
         </p>
       ) : null}
       {rows === null || loading ? (
-        <p className="card__hint">Loading…</p>
+        <LogoLoader label="Loading…" />
       ) : rows.length === 0 ? (
         <p className="card__hint" data-testid="admin-empty">
           No requests here.

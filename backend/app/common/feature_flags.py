@@ -44,6 +44,9 @@ async def flag_rows(session: AsyncSession, key: str) -> tuple[FlagRow, ...]:
     from this process bumps the generation (``app.core.perf``), so a change made
     through the admin API is seen at once; one made elsewhere (a script, the
     worker) within ``read_cache_seconds``. Off in the test environment.
+
+    A miss reads every flag in one round trip: ``/me`` alone asks for eleven, and
+    one at a time they cost two seconds. The table holds a few rows per shop.
     """
     from app.core.config import get_settings
     from app.core.perf import generation
@@ -56,12 +59,18 @@ async def flag_rows(session: AsyncSession, key: str) -> tuple[FlagRow, ...]:
             return cached[2]
     seen = generation()
     stmt = sa.select(
-        FeatureFlag.tenant_id, FeatureFlag.enabled, FeatureFlag.rollout_percentage
-    ).where(FeatureFlag.key == key)
-    rows = tuple((r[0], bool(r[1]), int(r[2] or 0)) for r in (await session.execute(stmt)).all())
+        FeatureFlag.key, FeatureFlag.tenant_id, FeatureFlag.enabled, FeatureFlag.rollout_percentage
+    )
+    if not ttl:
+        stmt = stmt.where(FeatureFlag.key == key)
+    found: dict[str, list[FlagRow]] = {key: []}
+    for name, tenant_id, enabled, rollout in (await session.execute(stmt)).all():
+        found.setdefault(name, []).append((tenant_id, bool(enabled), int(rollout or 0)))
     if ttl:
-        _ROWS[key] = (seen, now, rows)
-    return rows
+        # A known flag without a row is an answer too (its default applies).
+        for name in {*found, *map(str, FlagKey)}:
+            _ROWS[name] = (seen, now, tuple(found.get(name, ())))
+    return tuple(found[key])
 
 
 class FlagScope(StrEnum):

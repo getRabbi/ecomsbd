@@ -7,12 +7,13 @@ import { CurrentAccess } from '@/components/current-access';
 import { Icon, type IconName } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
 import { ShopForm } from '@/components/ShopSetup';
-import { Card, ErrorState, Row } from '@/components/ui';
+import { Card, ErrorState, LoadingNote, Row } from '@/components/ui';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import type { ShopDetails } from '@/lib/shop-form';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 interface WorkspaceLink {
   href: string;
@@ -80,7 +81,7 @@ export default function SettingsPage() {
                   }}
                 />
               ) : (
-                <p className="card__hint">{t('common.loading')}</p>
+                <LoadingNote />
               )}
             </Card>
             <AccountSecurity />
@@ -94,10 +95,10 @@ export default function SettingsPage() {
                   <Row label={t('set.orderPrefix')} value={tenant.data.order_number_prefix} />
                   <Row label={t('set.timezone')} value={tenant.data.timezone} />
                   <Row label={t('set.currency')} value={tenant.data.currency} />
-                  <Row label={t('set.status')} value={tenant.data.status.replaceAll('_', ' ').toLowerCase()} />
+                  <Row label={t('set.status')} value={codeText(tenant.data.status, locale)} />
                 </>
               ) : (
-                <p className="card__hint">{tenant.error ? '—' : t('common.loading')}</p>
+                tenant.error ? <p className="card__hint">—</p> : <LoadingNote />
               )}
             </Card>
 

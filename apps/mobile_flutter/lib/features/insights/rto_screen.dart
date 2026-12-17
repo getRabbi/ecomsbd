@@ -11,6 +11,8 @@ import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart';
 import '../shared/responsive.dart';
 
@@ -98,7 +100,7 @@ class _RtoScreenState extends ConsumerState<RtoScreen> {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: _refresh,
               child: ListView(
@@ -199,7 +201,7 @@ class _RtoScreenState extends ConsumerState<RtoScreen> {
                   if (_loadingProducts)
                     const Padding(
                       padding: EdgeInsets.all(EcomsbdSpacing.md),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: EcomsLogoLoader(size: 72)),
                     )
                   else if (_hasMore)
                     TextButton(

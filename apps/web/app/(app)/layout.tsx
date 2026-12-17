@@ -5,6 +5,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 
 import { ConfirmHost } from '@/components/glass/Confirm';
 import { Toaster } from '@/components/glass/toast';
+import { LogoLoader } from '@/components/Loader';
 import { RealtimeBridge } from '@/components/RealtimeBridge';
 import { ShopGate } from '@/components/ShopSetup';
 import { AccessProvider } from '@/lib/access-context';
@@ -62,7 +63,7 @@ function AppFrame({ children }: { children: ReactNode }) {
   if (loading) {
     return (
       <div className="authpage">
-        <p className="card__hint">{t('common.loading')}</p>
+        <LogoLoader label={t('common.loading')} screen />
       </div>
     );
   }

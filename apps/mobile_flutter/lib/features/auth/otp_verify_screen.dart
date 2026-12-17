@@ -12,6 +12,7 @@ import '../../design/components/pills.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/responsive.dart';
 
 /// OTP verification.
@@ -189,14 +190,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
                         textStyle: EcomsbdType.label,
                       ),
                       child: state.isBusy
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
+                          ? const EcomsLogoLoader(size: 26)
                           : Text(context.tr('otp.verify')),
                     ),
                   ),

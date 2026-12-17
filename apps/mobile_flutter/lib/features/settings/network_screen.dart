@@ -4,6 +4,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 final networkBenchmarkProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
@@ -23,7 +24,7 @@ class NetworkScreen extends ConsumerWidget {
         ),
       ),
       body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (e, _) => Center(
           child: Text(
             e is ApiError

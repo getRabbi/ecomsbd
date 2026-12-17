@@ -28,6 +28,7 @@ import {
 } from '@/lib/hire-intel';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { StringKey } from '@/lib/i18n';
+import { withLoader } from '@/lib/logo-loader';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -238,7 +239,7 @@ export function TeamSuggestion({ campaignId, canInvite }: { campaignId: string; 
     setError(null);
     try {
       const query = typed === null ? undefined : { budget: typed };
-      setTeam(await api.get<TeamView>(`/hire/campaigns/${campaignId}/team-suggestion`, query));
+      setTeam(await withLoader(api.get<TeamView>(`/hire/campaigns/${campaignId}/team-suggestion`, query)));
       setDropped([]);
       setInvited(null);
     } catch (caught) {

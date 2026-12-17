@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { LogoLoader } from '@/components/Loader';
 import { homeHref } from '@/lib/nav';
 import { SessionProvider, useSession } from '@/lib/session';
 import { rememberedKind } from '@/lib/me';
@@ -37,7 +38,7 @@ function IndexRedirect() {
 
   return (
     <div className="authpage">
-      <p className="card__hint">{t('common.loading')}</p>
+      <LogoLoader label={t('common.loading')} screen />
     </div>
   );
 }

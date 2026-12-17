@@ -9,6 +9,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../creator_studio/discovery_feed.dart'
     show DiscoveryEvents, ImpressionProbe;
 
@@ -170,7 +171,7 @@ class _SellerFeedScreenState extends ConsumerState<SellerFeedScreen> {
                 ),
               )
             else if (entries.isEmpty && _loading)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: EcomsLogoLoader(size: 72))
             else if (entries.isEmpty)
               GlassCard(
                 child: EmptyState(

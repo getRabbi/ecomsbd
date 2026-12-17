@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState } from 'react';
 
+import { LogoLoader } from '@/components/Loader';
 import { ApiError, publicApi } from '@/lib/api';
 import {
   closedMessage,
@@ -70,7 +71,7 @@ export default function ConfirmLinkPage({ params }: { params: Promise<{ token: s
         </button>
       </div>
       <h1 style={{ fontSize: 22, margin: '8px 0 16px' }}>{t('cl.title')}</h1>
-      {view === null && problem === null ? <p>{t('cl.loading')}</p> : null}
+      {view === null && problem === null ? <LogoLoader label={t('cl.loading')} screen /> : null}
       {view !== null && view.status !== 'OPEN' ? (
         <div className={`notice ${view.status === 'ANSWERED' ? 'notice--good' : 'notice--warn'}`}>
           {view.shop_name ? <p>{t('cl.from', { shop: view.shop_name })}</p> : null}

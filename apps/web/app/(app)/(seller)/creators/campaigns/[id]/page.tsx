@@ -17,6 +17,7 @@ import {
   bidActions, OPEN_BIDS, type BidAction, type BidView, type CampaignView, type HireView, type QuoteView,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
+import { withLoader } from '@/lib/logo-loader';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -77,7 +78,7 @@ function HireCampaign({ id }: { id: string }) {
       setConsent(false);
       setQuote(null);
       setHireFor(bid);
-      const priced = await run(() => api.get<QuoteView>(`${path}/quote`));
+      const priced = await run(() => withLoader(api.get<QuoteView>(`${path}/quote`)));
       if (priced) setQuote(priced);
     }
   }

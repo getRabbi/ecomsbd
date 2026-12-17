@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'hire_page.dart';
 
 /// Paints one overlay template at its full canvas size (1920×1080 or 1080×1920).
@@ -208,7 +209,7 @@ class _OverlayStudioScreenState extends ConsumerState<OverlayStudioScreen> {
           if (_error != null)
             GlassCard(child: Text(errorText(_error!)))
           else
-            const Center(child: CircularProgressIndicator()),
+            const Center(child: EcomsLogoLoader(size: 72)),
         ],
       );
     }

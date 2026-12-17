@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 
 import { RiskCheckCard } from '@/components/RiskCheck';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingNote } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { formatPaisa } from '@/lib/money';
@@ -14,6 +14,7 @@ import { cellValue, when, type Cell, type CourierFacts, type Release } from '@/l
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 type Tab = 'overview' | 'cohorts' | 'couriers';
 type Dimension = 'COURIER' | 'CATEGORY' | 'VOLUME_BAND';
@@ -110,7 +111,7 @@ function ReleaseTable({ release, title }: { release: Release | null; title?: str
           {release.cells.map((cell) => (
             <tr key={`${cell.metric}-${cell.dimension}-${cell.cohort}`}>
               <td>{t(`net.metric.${cell.metric}` as StringKey)}</td>
-              <td>{cohortLabel(cell, t)}</td>
+              <td>{cohortLabel(cell, t, locale)}</td>
               <td>{cell.status === 'PUBLISHED' ? cellValue(cell, t) : <Chip label={t('net.insufficient')} />}</td>
               <td>{cell.shops_band ?? '—'}</td>
               <td>{cell.sample_band ?? '—'}</td>
@@ -122,9 +123,9 @@ function ReleaseTable({ release, title }: { release: Release | null; title?: str
   );
 }
 
-function cohortLabel(cell: Cell, t: (key: StringKey) => string): string {
+function cohortLabel(cell: Cell, t: (key: StringKey) => string, locale: string): string {
   if (cell.dimension === 'COURIER') return cell.cohort.charAt(0).toUpperCase() + cell.cohort.slice(1);
-  if (cell.dimension === 'CATEGORY') return cell.cohort.replaceAll('_', ' ').toLowerCase();
+  if (cell.dimension === 'CATEGORY') return codeText(cell.cohort, locale);
   return t(`net.cohort.${cell.cohort}` as StringKey);
 }
 
@@ -153,7 +154,7 @@ function Couriers() {
   const result = useApi<{ own_shop: { window_days: number; stuck_after_days: number; overdue_after_days: number; couriers: CourierFacts[] }; network: Release }>('/network-intelligence/couriers');
   if (result.error) return <ErrorState error={result.error} onRetry={result.reload} />;
   const own = result.data?.own_shop;
-  if (!own) return <p className="card__hint">{t('common.loading')}</p>;
+  if (!own) return <LoadingNote />;
   const pct = (bps: number | null) => (bps === null ? '—' : `${(bps / 100).toFixed(1)}%`);
   return (
     <>

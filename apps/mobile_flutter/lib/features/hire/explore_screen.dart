@@ -11,6 +11,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'growth_widgets.dart';
 import 'hire_seen.dart';
 
@@ -156,7 +157,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                   ],
             loading: () => const <Widget>[
-              Center(child: CircularProgressIndicator()),
+              Center(child: EcomsLogoLoader(size: 72)),
             ],
             error: (_, _) => <Widget>[
               GlassCard(
@@ -371,7 +372,7 @@ class CompareScreen extends ConsumerWidget {
             if (snapshot.hasError)
               Text(context.tr('mkt.loadFailed'))
             else if (!snapshot.hasData)
-              const Center(child: CircularProgressIndicator())
+              const Center(child: EcomsLogoLoader(size: 72))
             else
               for (final creator in snapshot.data!)
                 Padding(

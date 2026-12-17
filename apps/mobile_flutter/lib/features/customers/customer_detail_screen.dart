@@ -6,6 +6,8 @@ import '../../data/commerce/commerce_providers.dart';
 import '../../data/commerce/crm_repository.dart';
 import '../../data/commerce/list_controllers.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../risk/external_risk_card.dart';
 import '../shared/data_state.dart';
 import 'crm_records_screen.dart';
@@ -119,7 +121,7 @@ class _CustomerDetailState extends ConsumerState<CustomerDetailScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('crm.customer'))),
       body: detail.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         // What went wrong, not just a bare Retry: offline, slow and refused
         // each read differently.
         error: (error, _) => ListView(
@@ -136,7 +138,7 @@ class _CustomerDetailState extends ConsumerState<CustomerDetailScreen> {
           final canWrite = customer['can_write'] == true;
           final value = customer['value'] as Map<String, dynamic>?;
           final risk = customer['risk'] as Map<String, dynamic>?;
-          return RefreshIndicator(
+          return EcomsRefresh(
             onRefresh: () async {
               ref.invalidate(crmCustomerProvider(widget.customerId));
               await ref.read(crmCustomerProvider(widget.customerId).future);

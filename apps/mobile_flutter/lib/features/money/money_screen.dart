@@ -14,6 +14,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../couriers/courier_compare_screen.dart';
 import '../shared/data_state.dart';
 import '../shared/responsive.dart';
@@ -44,7 +45,7 @@ class MoneyScreen extends ConsumerWidget {
       ..listen(courierBalancesProvider, (_, _) {})
       ..listen(reconciliationItemListProvider, (_, _) {});
 
-    return RefreshIndicator(
+    return EcomsRefresh(
       edgeOffset: EcomsbdLayout.shellRefreshOffset(context),
       onRefresh: () async {
         ref.invalidate(moneySummaryProvider);

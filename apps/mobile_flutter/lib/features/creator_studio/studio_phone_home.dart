@@ -9,6 +9,7 @@ import '../../design/components/seller_blocks.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 /// The creator's Home on the phone (network-first P7, `StudioPhone.dc.html`):
 /// "Hi, {name}" and the promise, the earnings pipeline (on hold, due this
@@ -135,7 +136,7 @@ class _DealsForYou extends ConsumerWidget {
           if (feed.isLoading && deals.isEmpty)
             const Padding(
               padding: EdgeInsets.all(EcomsbdSpacing.md),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: EcomsLogoLoader(size: 72)),
             )
           else if (deals.isEmpty)
             GlassCard(child: Text(context.tr('nst.noDeals')))

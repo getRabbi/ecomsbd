@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { Card, Chip, ErrorState } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingNote } from '@/components/ui';
 import { api } from '@/lib/api';
 import { homeCard, homeCardPath, reasonKey, type AutopilotStatus, type AutopilotToday } from '@/lib/autopilot';
 import { useSession } from '@/lib/session';
@@ -97,7 +97,7 @@ export function AutopilotCard() {
       ) : today.error ? (
         <ErrorState error={today.error} onRetry={today.reload} />
       ) : (
-        <p className="card__hint">{t('common.loading')}</p>
+        <LoadingNote />
       )}
     </Card>
   );

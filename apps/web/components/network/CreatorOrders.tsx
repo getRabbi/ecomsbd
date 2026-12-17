@@ -11,6 +11,7 @@ import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock } from '@/comp
 import { api, type Page } from '@/lib/api';
 import { closesByHand, ORDER_STEPS, orderStep, stepCounts, type OrderStep } from '@/lib/creator-orders';
 import type { StringKey } from '@/lib/i18n';
+import { withLoader } from '@/lib/logo-loader';
 import type { ListingView } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -83,7 +84,7 @@ export function CreatorOrders() {
 
   async function close(order: OrderSummary, status: 'DELIVERED' | 'RETURNED') {
     await run(order.id, async () => {
-      const detail = await api.get<PanelOrder>(`/orders/${order.id}`);
+      const detail = await withLoader(api.get<PanelOrder>(`/orders/${order.id}`));
       if (!detail.consignment_id) throw new Error(t('oc.noParcel'));
       await api.post(`/consignments/${detail.consignment_id}/outcome`, { status });
     });
