@@ -12,6 +12,8 @@ import '../../design/components/seller_blocks.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../hire/hire_page.dart';
 import '../market_money/seller_money_screen.dart';
 import '../market_seller/post_listing_screen.dart';
@@ -31,7 +33,7 @@ class SellerPhoneHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(authControllerProvider).profile;
     final shop = profile?.activeTenant?.name ?? '';
-    return RefreshIndicator(
+    return EcomsRefresh(
       onRefresh: () async {
         ref
           ..invalidate(sellerTodayProvider)
@@ -138,7 +140,7 @@ class _TodayCard extends ConsumerWidget {
           if (jobs == null)
             const Padding(
               padding: EdgeInsets.all(EcomsbdSpacing.md),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: EcomsLogoLoader(size: 72)),
             )
           else if (jobs.isEmpty)
             GlassCard(

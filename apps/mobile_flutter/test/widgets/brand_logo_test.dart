@@ -101,7 +101,7 @@ void main() {
     testWidgets('the loader is announced to screen readers', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpAtSize(tester, _centred(const EcomsLogoLoader()));
-      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
       handle.dispose();
     });
   });

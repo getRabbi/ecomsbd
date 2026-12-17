@@ -7,6 +7,9 @@ import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/network_status.dart';
 
 /// Purchasing on the phone (V3.5): follow purchase orders, receive goods,
@@ -89,7 +92,7 @@ class _ProcurementScreenState extends ConsumerState<ProcurementScreen>
       ),
       body: Column(
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -101,7 +104,7 @@ class _ProcurementScreenState extends ConsumerState<ProcurementScreen>
           Expanded(
             child: TabBarView(
               children: [
-                RefreshIndicator(
+                EcomsRefresh(
                   onRefresh: _load,
                   child: ListView(
                     children: [
@@ -322,11 +325,11 @@ class _PurchaseOrderScreenState extends ConsumerState<PurchaseOrderScreen> {
     return Scaffold(
       appBar: AppBar(title: Text('${po?['number'] ?? context.tr('pr.title')}')),
       body: po == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: EcomsLogoLoader(size: 72))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (_busy) const LinearProgressIndicator(),
+                if (_busy) const EcomsBusyLogo(),
                 if (_error != null)
                   Text(
                     _error!,

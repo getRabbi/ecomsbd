@@ -13,6 +13,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 const _top = 10;
 
@@ -98,7 +99,7 @@ class _DiscoverCreatorsScreenState
         ),
       );
     } else if (listings.isLoading) {
-      children.add(const Center(child: CircularProgressIndicator()));
+      children.add(const Center(child: EcomsLogoLoader(size: 72)));
     } else if (listingId == null) {
       children.add(
         GlassCard(
@@ -203,7 +204,7 @@ class _DiscoverCreatorsScreenState
                     ),
                 ],
           loading: () => const <Widget>[
-            Center(child: CircularProgressIndicator()),
+            Center(child: EcomsLogoLoader(size: 72)),
           ],
           error: (_, _) => <Widget>[
             GlassCard(

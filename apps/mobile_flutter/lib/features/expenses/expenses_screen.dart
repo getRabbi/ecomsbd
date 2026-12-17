@@ -8,6 +8,8 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
 import '../shared/responsive.dart';
@@ -44,7 +46,7 @@ class ExpensesScreen extends ConsumerWidget {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: controller.refresh,
               child: ListView(
@@ -271,11 +273,7 @@ class _ExpenseCardState extends ConsumerState<ExpenseCard> {
               child: TextButton.icon(
                 onPressed: _busy ? null : _allocate,
                 icon: _busy
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const EcomsLogoLoader(size: 22)
                     : const Icon(Icons.call_split_rounded, size: 18),
                 label: Text(
                   expense.isAllocated

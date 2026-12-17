@@ -6,6 +6,8 @@ import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/network_status.dart';
 
 /// Forecasts on the phone (V3.6): items likely to run out with the suggested
@@ -244,7 +246,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
       ),
       body: Column(
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -258,7 +260,7 @@ class _ForecastScreenState extends ConsumerState<ForecastScreen>
           Expanded(
             child: TabBarView(
               children: [
-                RefreshIndicator(
+                EcomsRefresh(
                   onRefresh: _load,
                   child: ListView(
                     padding: const EdgeInsets.all(12),

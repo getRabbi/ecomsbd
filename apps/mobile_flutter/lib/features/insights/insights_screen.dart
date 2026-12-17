@@ -11,6 +11,7 @@ import '../../design/components/cards.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart';
 import '../shared/responsive.dart';
 import 'insight_screens.dart';
@@ -38,7 +39,7 @@ class InsightsScreen extends ConsumerWidget {
     final trend = ref.watch(insightsTrendProvider);
     final loaded = overview.valueOrNull?.value;
 
-    return RefreshIndicator(
+    return EcomsRefresh(
       edgeOffset: EcomsbdLayout.shellRefreshOffset(context),
       onRefresh: () async {
         ref

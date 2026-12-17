@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
 import '../../data/billing/billing_providers.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../billing/free_launch_notice.dart';
 import '../../data/commerce/paged_list_controller.dart';
 import '../../data/commerce/repository_support.dart';
@@ -212,11 +213,7 @@ class PagedListBody<T> extends StatelessWidget {
             child: state.isLoadingMore
                 ? const Padding(
                     padding: EdgeInsets.all(EcomsbdSpacing.md),
-                    child: SizedBox(
-                      height: 22,
-                      width: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
+                    child: EcomsLogoLoader(size: 30),
                   )
                 : OutlinedButton(
                     onPressed: onLoadMore,
@@ -407,7 +404,7 @@ class ChartData<T> extends StatelessWidget {
     return value.when(
       loading: () => SizedBox(
         height: height,
-        child: const Center(child: CircularProgressIndicator()),
+        child: const Center(child: EcomsLogoLoader(size: 72)),
       ),
       error: (error, _) => SizedBox(
         height: height,

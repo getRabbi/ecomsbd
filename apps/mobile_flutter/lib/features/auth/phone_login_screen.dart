@@ -10,6 +10,7 @@ import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/language_picker.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/responsive.dart';
 
 /// Phone sign-in.
@@ -154,14 +155,7 @@ class _PhoneLoginScreenState extends ConsumerState<PhoneLoginScreen> {
                           textStyle: EcomsbdType.label,
                         ),
                         child: state.isBusy
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
+                            ? const EcomsLogoLoader(size: 26)
                             : Text(context.tr('auth.sendCode')),
                       ),
                     ),

@@ -9,6 +9,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'growth_widgets.dart';
 import 'hire_page.dart';
 import 'hire_seen.dart';
@@ -82,7 +83,7 @@ List<Widget> opportunityFeed(BuildContext context, WidgetRef ref) {
                 ),
               ),
           ],
-    loading: () => const <Widget>[Center(child: CircularProgressIndicator())],
+    loading: () => const <Widget>[Center(child: EcomsLogoLoader(size: 72))],
     error: (error, _) => <Widget>[GlassCard(child: Text(errorText(error)))],
   );
 }
@@ -282,7 +283,7 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
           if (_error != null)
             GlassCard(child: Text(errorText(_error!)))
           else
-            const Center(child: CircularProgressIndicator()),
+            const Center(child: EcomsLogoLoader(size: 72)),
         ],
       );
     }

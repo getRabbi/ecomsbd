@@ -14,6 +14,7 @@ import '../../design/components/states.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../settings/courier_accounts_screen.dart';
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
@@ -367,11 +368,7 @@ class _CourierBookingSheetState extends ConsumerState<CourierBookingSheet> {
         const SizedBox(height: EcomsbdSpacing.lg),
         Row(
           children: <Widget>[
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            const EcomsLogoLoader(size: 26),
             const SizedBox(width: EcomsbdSpacing.sm),
             Text(context.tr('status.booking'), style: EcomsbdType.sectionTitle),
           ],

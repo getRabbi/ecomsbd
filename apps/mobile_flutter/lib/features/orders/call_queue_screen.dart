@@ -7,6 +7,8 @@ import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 
 /// The confirmation call queue (V4 WP2.3).
 ///
@@ -272,7 +274,7 @@ class _CallQueueScreenState extends ConsumerState<CallQueueScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('cq.title'))),
       body: queue.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (error, _) => _Centered(
           text: error is ApiError && error.code == ApiErrorCode.featureDisabled
               ? context.tr('cq.notEnabled')
@@ -282,7 +284,7 @@ class _CallQueueScreenState extends ConsumerState<CallQueueScreen> {
           final items = (body['items'] as List<dynamic>? ?? const <dynamic>[])
               .cast<Map<String, dynamic>>();
           final quiet = body['quiet_hours'] as Map<String, dynamic>?;
-          return RefreshIndicator(
+          return EcomsRefresh(
             onRefresh: () => ref.refresh(callQueueProvider.future),
             child: ListView(
               padding: const EdgeInsets.all(16),

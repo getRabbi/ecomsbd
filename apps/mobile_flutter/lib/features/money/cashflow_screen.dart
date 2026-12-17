@@ -11,6 +11,8 @@ import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart';
 import '../shared/responsive.dart';
 
@@ -44,7 +46,7 @@ class CashflowScreen extends ConsumerWidget {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: () => _refresh(ref),
               child: ListView(
@@ -75,7 +77,7 @@ class CashflowScreen extends ConsumerWidget {
                     loading: () => const <Widget>[
                       Padding(
                         padding: EdgeInsets.all(EcomsbdSpacing.xl),
-                        child: Center(child: CircularProgressIndicator()),
+                        child: Center(child: EcomsLogoLoader(size: 72)),
                       ),
                     ],
                     error: (error, _) => <Widget>[

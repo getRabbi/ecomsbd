@@ -8,6 +8,7 @@ import '../../core/env.dart';
 import '../../core/money.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/data_state.dart';
 import 'intake_native.dart';
 
@@ -170,7 +171,7 @@ class _AutoDetectScreenState extends ConsumerState<AutoDetectScreen>
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('intake.title'))),
       body: settings.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (error, _) {
           if (error is ApiError && error.code == ApiErrorCode.featureDisabled) {
             return _Message(context.tr('intake.notEnabled'));
@@ -188,7 +189,7 @@ class _AutoDetectScreenState extends ConsumerState<AutoDetectScreen>
     Object? settingsError,
   ) {
     return device.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: EcomsLogoLoader(size: 72)),
       error: (_, _) => _Message(context.tr('intake.loadFailed')),
       data: (status) {
         if (!status.supported) {

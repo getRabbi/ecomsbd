@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
 import '../shared/network_status.dart';
 
 class MessagingScreen extends ConsumerStatefulWidget {
@@ -138,7 +139,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen>
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Text(
               _error!,

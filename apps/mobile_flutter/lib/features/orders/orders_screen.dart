@@ -15,6 +15,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../couriers/courier_compare_screen.dart';
 import '../risk/risk_review_sheet.dart';
 import '../shared/data_state.dart';
@@ -148,7 +149,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return Stack(
       children: <Widget>[
-        RefreshIndicator(
+        EcomsRefresh(
           // Without this the spinner lands at y=0, behind the floating glass
           // top bar, where the seller never sees it.
           edgeOffset: EcomsbdLayout.shellRefreshOffset(context),

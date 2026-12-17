@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/commerce/crm_repository.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 String crmDate(BuildContext context, Object? value) {
   final date = DateTime.tryParse('$value')?.toLocal();
@@ -82,7 +83,7 @@ class _PickerState extends ConsumerState<_Picker> {
             );
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: EcomsLogoLoader(size: 72));
           }
           final data = snapshot.data!;
           final items = data['items'] as List;

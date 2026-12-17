@@ -14,6 +14,8 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../hire/explore_screen.dart';
 import 'analytics_screen.dart';
 import 'discover_creators.dart';
@@ -45,7 +47,7 @@ class CreatorsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(marketSettingsProvider);
-    return RefreshIndicator(
+    return EcomsRefresh(
       onRefresh: () async {
         ref
           ..invalidate(marketSettingsProvider)
@@ -77,7 +79,7 @@ class CreatorsTab extends ConsumerWidget {
                 : section == CreatorsSection.deals
                 ? const _Deals()
                 : const _FindCreators(),
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(child: EcomsLogoLoader(size: 72)),
             error: (_, _) => GlassCard(
               child: EmptyState(
                 icon: MarketDestination.creators.icon,
@@ -295,7 +297,7 @@ class _Deals extends ConsumerWidget {
                 ),
               ],
             ),
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Center(child: EcomsLogoLoader(size: 72)),
       error: (_, _) => GlassCard(
         child: EmptyState(
           icon: MarketDestination.creators.icon,

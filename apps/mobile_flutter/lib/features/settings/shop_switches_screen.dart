@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../autopilot/autopilot_screen.dart';
 
 /// One shop switch from `GET /shop/switches` (launch run 19).
@@ -134,7 +135,7 @@ class _ShopSwitchesScreenState extends ConsumerState<ShopSwitchesScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('sw.title'))),
       body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

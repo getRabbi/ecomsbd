@@ -8,6 +8,7 @@ import '../../data/couriers/courier_providers.dart';
 import '../../data/couriers/models.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 /// Shop delivery rules (V4 WP0.4): zone charges, default courier, COD and
 /// call thresholds. `GET/PATCH /shop/delivery-rules`; the server answers
@@ -72,7 +73,7 @@ class DeliveryRulesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('dr.title'))),
       body: rules.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (error, _) {
           final bn = context.strings.locale == AppLocale.bn;
           final message =

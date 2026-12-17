@@ -7,6 +7,7 @@ import '../../data/network/seller_home.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
 
 /// The shop profile creators see (network-first P5 on the phone): about in
@@ -120,9 +121,7 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
             ),
           ];
         },
-        loading: () => const <Widget>[
-          Center(child: CircularProgressIndicator()),
-        ],
+        loading: () => const <Widget>[Center(child: EcomsLogoLoader(size: 72))],
         error: (error, _) => <Widget>[GlassCard(child: Text(errorText(error)))],
       ),
     );

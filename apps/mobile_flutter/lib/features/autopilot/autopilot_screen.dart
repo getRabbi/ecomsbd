@@ -7,6 +7,7 @@ import '../../data/team/models.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/autopilot_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../settings/automation_screen.dart';
 
 /// Autopilot (V4 Phase 4): the Settings checklist and switch.
@@ -105,7 +106,7 @@ class AutopilotScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('ap.title'))),
       body: status.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: EcomsLogoLoader(size: 72)),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),

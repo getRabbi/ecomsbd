@@ -11,6 +11,8 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 
 /// The seller's listing page on the phone (Listings L8, L-4): status and terms,
 /// the 30-day numbers (B5), the creators on it with their own numbers (B4),
@@ -61,7 +63,7 @@ class _ListingScreenState extends ConsumerState<ListingScreen> {
         leading: GlassBackPill(onPressed: () => Navigator.of(context).pop()),
         actions: const <Widget>[],
       ),
-      child: RefreshIndicator(
+      child: EcomsRefresh(
         onRefresh: () async {
           ref
             ..invalidate(sellerListingProvider(id))
@@ -177,7 +179,7 @@ class _ListingScreenState extends ConsumerState<ListingScreen> {
                         ],
                       ),
                     ),
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: EcomsLogoLoader(size: 72)),
               error: (_, _) => GlassCard(
                 child: EmptyState(
                   icon: Icons.people_outline_rounded,

@@ -12,6 +12,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_screens.dart';
 import '../hire/opportunity_screens.dart';
 import '../market_deals/deal_inbox.dart';
@@ -68,7 +69,7 @@ class StudioTab extends ConsumerWidget {
                   ),
             loading: () => const Padding(
               padding: EdgeInsets.all(EcomsbdSpacing.xl),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: EcomsLogoLoader(size: 72)),
             ),
             error: (_, _) => GlassCard(
               child: EmptyState(

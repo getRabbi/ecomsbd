@@ -13,6 +13,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../billing/plans_screen.dart' show formatDay;
 import '../shared/responsive.dart';
 import 'settings_screen.dart' show SettingsError;
@@ -146,7 +147,7 @@ class DataPrivacyScreen extends ConsumerWidget {
                 privacy.when(
                   loading: () => const Padding(
                     padding: EdgeInsets.all(EcomsbdSpacing.lg),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: EcomsLogoLoader(size: 72)),
                   ),
                   error: (error, _) => SettingsError(
                     error: error,

@@ -12,6 +12,7 @@ import '../../data/chat_orders/chat_orders.dart';
 import '../../design/theme.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'intake_native.dart';
 import 'quick_order_form.dart';
 
@@ -319,7 +320,7 @@ class _SheetBody extends StatelessWidget {
     );
     switch (phase) {
       case _Phase.loading:
-        return const [Center(child: CircularProgressIndicator())];
+        return const [Center(child: EcomsLogoLoader(size: 72))];
       case _Phase.nothing:
         return [Text(context.tr('qo.nothing')), close];
       case _Phase.expired:
@@ -334,7 +335,7 @@ class _SheetBody extends StatelessWidget {
         break;
     }
     if (auth == AuthStage.restoring) {
-      return const [Center(child: CircularProgressIndicator())];
+      return const [Center(child: EcomsLogoLoader(size: 72))];
     }
     if (auth != AuthStage.ready) {
       return [
@@ -349,7 +350,7 @@ class _SheetBody extends StatelessWidget {
     }
     if (phase == _Phase.sending) {
       return [
-        const Center(child: CircularProgressIndicator()),
+        const Center(child: EcomsLogoLoader(size: 72)),
         const SizedBox(height: 8),
         Text(context.tr('qo.sending'), textAlign: TextAlign.center),
       ];

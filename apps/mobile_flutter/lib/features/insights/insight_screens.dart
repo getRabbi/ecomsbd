@@ -10,6 +10,7 @@ import '../../design/components/cards.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../money/cases_screen.dart';
 import '../shared/responsive.dart';
 import 'insight_widgets.dart';
@@ -270,7 +271,7 @@ class _InsightsProductsScreenState
         if (_loading)
           const Padding(
             padding: EdgeInsets.all(EcomsbdSpacing.md),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: EcomsLogoLoader(size: 72)),
           )
         else if (page?.hasMore ?? false)
           TextButton(
@@ -619,7 +620,7 @@ class _InsightsInventoryScreenState
         if (_loading)
           const Padding(
             padding: EdgeInsets.all(EcomsbdSpacing.md),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: EcomsLogoLoader(size: 72)),
           )
         else if (page?.hasMore ?? false)
           TextButton(

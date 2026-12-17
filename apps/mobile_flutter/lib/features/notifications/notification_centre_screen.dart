@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../imports/imports_screen.dart';
 import '../insights/rto_screen.dart';
 import '../money/cases_screen.dart';
@@ -139,7 +140,7 @@ class NotificationCentreScreen extends ConsumerWidget {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: controller.refresh,
               child: ListView(

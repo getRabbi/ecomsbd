@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/commerce/crm_repository.dart';
 import '../../data/commerce/list_controllers.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../orders/order_detail_screen.dart';
 import 'crm_widgets.dart';
 
@@ -111,7 +112,7 @@ class _CrmRecordsState extends ConsumerState<CrmRecordsScreen> {
           }
           if (!snapshot.hasData ||
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: EcomsLogoLoader(size: 72));
           }
           final data = snapshot.data!;
           final items = data['items'] as List;

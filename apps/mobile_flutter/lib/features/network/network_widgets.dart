@@ -9,6 +9,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
 import '../market_deals/deal_inbox.dart';
 
@@ -292,9 +293,7 @@ class BrandsScreen extends ConsumerWidget {
                     ),
                   ),
               ],
-        loading: () => const <Widget>[
-          Center(child: CircularProgressIndicator()),
-        ],
+        loading: () => const <Widget>[Center(child: EcomsLogoLoader(size: 72))],
         error: (error, _) => <Widget>[GlassCard(child: Text(errorText(error)))],
       ),
     );

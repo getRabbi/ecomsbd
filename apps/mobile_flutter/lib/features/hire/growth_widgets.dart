@@ -11,6 +11,7 @@ import '../../data/hire/work.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'hire_page.dart';
 import 'hire_seen.dart';
 
@@ -389,7 +390,7 @@ class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
               ),
               if (_error != null) Text(errorText(_error!)),
               if (board == null && _error == null)
-                const Center(child: CircularProgressIndicator())
+                const Center(child: EcomsLogoLoader(size: 72))
               else if (entries.isEmpty)
                 Text(context.tr('hire.g.boardEmpty'))
               else

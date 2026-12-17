@@ -8,6 +8,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/data_state.dart';
 import 'plans_screen.dart' show formatDay;
 
@@ -26,7 +27,7 @@ class ManualPaymentScreen extends ConsumerWidget {
       title: context.tr('mp.title'),
       children: <Widget>[
         options.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: EcomsLogoLoader(size: 72)),
           error: (error, _) => ErrorStateCard(
             error: error is ApiError ? error : ApiError.unexpected(error),
             onRetry: () => ref.invalidate(manualPaymentOptionsProvider),

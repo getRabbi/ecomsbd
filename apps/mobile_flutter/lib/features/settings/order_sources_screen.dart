@@ -4,6 +4,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
 
 class OrderSourcesScreen extends ConsumerStatefulWidget {
   const OrderSourcesScreen({super.key});
@@ -64,7 +65,7 @@ class _OrderSourcesState extends ConsumerState<OrderSourcesScreen> {
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) const EcomsBusyLogo(),
         if (_error != null) Text(_error!),
         for (final c in _capabilities)
           ListTile(

@@ -16,6 +16,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../market_deals/contract_tile.dart';
 import '../market_deals/deal_inbox.dart';
 
@@ -156,7 +157,7 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
                 _about(context, value),
               ],
             ),
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(child: EcomsLogoLoader(size: 72)),
             error: (_, _) => GlassCard(
               child: EmptyState(
                 icon: Icons.local_offer_outlined,
@@ -518,7 +519,7 @@ class MyDealsView extends ConsumerWidget {
                           ),
                       ],
                     ),
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: EcomsLogoLoader(size: 72)),
               error: (_, _) => GlassCard(
                 child: EmptyState(
                   icon: Icons.handshake_outlined,

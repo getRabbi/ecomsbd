@@ -21,6 +21,7 @@ import '../../../design/components/states.dart';
 import '../../../design/components/surfaces.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/app_strings.dart';
+import '../../../widgets/brand/ecoms_logo_loader.dart';
 import '../../couriers/courier_compare_screen.dart';
 import '../../money/receivables_screen.dart';
 import '../../orders/order_compose_screen.dart';
@@ -1206,7 +1207,7 @@ class SetupChecklistSheet extends ConsumerWidget {
     return progress.when(
       loading: () => const Padding(
         padding: EdgeInsets.all(EcomsbdSpacing.lg),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: EcomsLogoLoader(size: 72)),
       ),
       error: (_, __) => Text(context.tr('setup.unavailable')),
       // ListTile needs a Material to paint its ink on; the sheet is glass.

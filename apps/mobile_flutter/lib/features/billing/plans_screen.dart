@@ -8,6 +8,8 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart';
 import '../shared/responsive.dart';
 import '../../l10n/app_strings.dart';
@@ -57,7 +59,7 @@ class PlansScreen extends ConsumerWidget {
               onRetry: () => ref.invalidate(entitlementsProvider),
             )
           else
-            const Center(child: CircularProgressIndicator()),
+            const Center(child: EcomsLogoLoader(size: 72)),
         ],
       );
     }
@@ -68,7 +70,7 @@ class PlansScreen extends ConsumerWidget {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: () async =>
                   ref.refresh(billingOverviewProvider.future),
@@ -107,7 +109,7 @@ class _Loading extends StatelessWidget {
       children: const <Widget>[
         _Header(),
         SizedBox(height: EcomsbdSpacing.lg),
-        Center(child: CircularProgressIndicator()),
+        Center(child: EcomsLogoLoader(size: 72)),
       ],
     );
   }

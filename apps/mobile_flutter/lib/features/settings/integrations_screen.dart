@@ -10,6 +10,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/app_strings_data.dart';
+import '../../widgets/brand/ecoms_busy_logo.dart';
 import 'integration_setup_screens.dart';
 
 /// One store or channel connection: its health, its sync, its problems, and
@@ -101,7 +102,7 @@ class _DetailState extends ConsumerState<IntegrationDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy) const EcomsBusyLogo(),
           if (_error != null)
             Text(_error!, style: const TextStyle(color: EcomsbdColors.red)),
           if (c != null) ...[
@@ -554,7 +555,7 @@ class _MappingsState extends ConsumerState<IntegrationMappingsScreen> {
         children: [
           if (_error != null)
             Text(_error!, style: const TextStyle(color: EcomsbdColors.red)),
-          if (items == null && _error == null) const LinearProgressIndicator(),
+          if (items == null && _error == null) const EcomsBusyLogo(),
           if (items != null && items.isEmpty)
             Text(context.tr('int.sync.noMappings')),
           for (final link in items ?? const [])

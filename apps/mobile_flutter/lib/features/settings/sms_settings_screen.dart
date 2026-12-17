@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 
 /// One SMS switch: `available` is the platform side, `enabled` the shop's.
 typedef SmsSwitch = ({bool available, bool enabled});
@@ -136,7 +137,7 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
     if (state.isLoading && contact.isLoading) {
       return Scaffold(
         appBar: AppBar(title: Text(context.tr('ss.title'))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: EcomsLogoLoader(size: 72)),
       );
     }
     return Scaffold(
@@ -164,7 +165,7 @@ class _SmsSettingsScreenState extends ConsumerState<SmsSettingsScreen> {
               Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(),
+                  child: EcomsLogoLoader(size: 72),
                 ),
               ),
             ],

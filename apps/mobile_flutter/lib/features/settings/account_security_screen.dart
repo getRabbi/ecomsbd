@@ -8,6 +8,8 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../../widgets/brand/ecoms_refresh.dart';
 import '../shared/data_state.dart' show formatRelative;
 import '../shared/responsive.dart';
 import 'settings_screen.dart' show SettingsError;
@@ -30,7 +32,7 @@ class AccountSecurityScreen extends ConsumerWidget {
       body: EcomsbdBackground(
         child: SafeArea(
           child: ContentWidthLimit(
-            child: RefreshIndicator(
+            child: EcomsRefresh(
               edgeOffset: EcomsbdLayout.pushedRefreshOffset,
               onRefresh: () async => ref.refresh(devicesProvider.future),
               child: ListView(
@@ -72,7 +74,7 @@ class AccountSecurityScreen extends ConsumerWidget {
                   devices.when(
                     loading: () => const Padding(
                       padding: EdgeInsets.all(EcomsbdSpacing.lg),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: EcomsLogoLoader(size: 72)),
                     ),
                     error: (error, _) => SettingsError(
                       error: error,
