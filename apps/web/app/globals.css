@@ -1058,7 +1058,8 @@ kbd {
 /* Two cards side by side on a desktop, stacked on a narrow screen. */
 .grid2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  /* Q-3: never wider than the box it sits in (a card on a phone is 324px). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 14px;
 }
 
@@ -1665,6 +1666,13 @@ kbd {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 16px;
+}
+
+fieldset.formgrid {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .formgrid__full {
@@ -3367,6 +3375,10 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .lp__main { min-width: 0; }
 .lp__main .tabbar { overflow-x: auto; }
 .lp__tablewrap { overflow-x: auto; }
+/* Q-3: the creator's name is a row heading, not a column heading: no capitals. */
+.lp__table tbody th { background: none; color: inherit; font-size: inherit; letter-spacing: normal; text-transform: none; }
+/* Q-3: the slide control fills its box, so in a row of fields the box needs a width. */
+.slideconfirm { flex: 1 1 240px; min-width: min(100%, 240px); max-width: 340px; }
 .lp__addorder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 12px; padding: 12px; border-radius: 12px; background: #f5f7fa; font-size: 14px; }
 .lp__request { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
 .lp__request p { margin: 6px 0 0; }

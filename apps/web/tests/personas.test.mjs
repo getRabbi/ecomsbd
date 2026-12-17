@@ -57,4 +57,11 @@ test('Studio sub-pages light their sidebar entry', () => {
   assert.equal(navPath('/studio/rate-card'), '/studio/profile');
   assert.equal(navPath('/creators/profile'), '/creators/explore');
   assert.equal(navPath('/studio/brands'), '/studio/brands');
+  // Q-3: every seller page without its own nav entry still names itself in the tab and lights an entry.
+  assert.equal(navPath('/creators/applications'), '/creators/deals');
+  assert.equal(navPath('/creators/contracts'), '/creators/deals');
+  assert.equal(navPath('/creators/disputes'), '/creators/money');
+  assert.equal(navPath('/creators/reviews'), '/creators/shop-profile');
+  assert.equal(navPath('/creators/settings'), '/creators/account');
+  assert.equal(navPath('/creators/overlays'), '/creators/hires');
 });

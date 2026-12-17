@@ -179,6 +179,12 @@ export const NAV_ALIASES: Record<string, string> = {
   '/studio/overlays': '/studio/work',
   '/creators/hire': '/creators/explore',
   '/creators/profile': '/creators/explore',
+  '/creators/applications': '/creators/deals',
+  '/creators/contracts': '/creators/deals',
+  '/creators/disputes': '/creators/money',
+  '/creators/reviews': '/creators/shop-profile',
+  '/creators/settings': '/creators/account',
+  '/creators/overlays': '/creators/hires',
 };
 
 export function navPath(pathname: string): string {

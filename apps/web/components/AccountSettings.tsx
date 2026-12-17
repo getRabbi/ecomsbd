@@ -205,7 +205,7 @@ export function PrivacyData() {
         <div className="formsection__title">{t('acct.deletion')}</div>
         {privacy.data ? (
           <>
-            <p className="card__hint">{privacy.data.retention_note}</p>
+            <p className="card__hint">{t('acct.retentionNote')}</p>
             {privacy.data.deletion_requested ? (
               <div className="notice notice--warn" style={{ display: 'block' }}>
                 {t('acct.deletionScheduled', { date: formatDate(privacy.data.scheduled_for, { locale }) })}

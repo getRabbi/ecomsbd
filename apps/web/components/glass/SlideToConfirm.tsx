@@ -16,7 +16,7 @@ export function SlideToConfirm({ label, confirmLabel, pendingLabel, successLabel
 
   if (kit) {
     return (
-      <div data-glass-host="" data-testid={testId}>
+      <div className="slideconfirm" data-glass-host="" data-testid={testId}>
         <kit.GlassSlideToConfirm onConfirm={onConfirm} pendingLabel={pendingLabel} successLabel={successLabel} disabled={disabled} size="md">
           {label}
         </kit.GlassSlideToConfirm>

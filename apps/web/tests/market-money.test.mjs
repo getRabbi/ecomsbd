@@ -8,6 +8,7 @@ import {
   disputeOpen,
   moneyBn,
   moneyEn,
+  needsAnswer,
   payToLine,
   requestKey,
   statementTone,
@@ -37,6 +38,9 @@ test('only an unpaid statement takes Mark paid; the creator answers until settle
   assert.ok(!canMarkPaid('PAID_MARKED') && !canMarkPaid('SETTLED') && !canMarkPaid('DISPUTED'));
   assert.ok(canConfirm('PAID_MARKED') && canConfirm('OPEN'));
   assert.ok(!canConfirm('SETTLED') && !canConfirm('DISPUTED'));
+  // Q-3: once the seller says it paid, the creator's row opens by itself with Received on it.
+  assert.ok(needsAnswer('creator', 'PAID_MARKED'));
+  assert.ok(!needsAnswer('seller', 'PAID_MARKED') && !needsAnswer('creator', 'SETTLED'));
   assert.equal(statementTone('OVERDUE'), 'bad');
   assert.equal(statementTone('SETTLED'), 'good');
   assert.ok(disputeOpen('IN_MEDIATION') && !disputeOpen('RESOLVED') && !disputeOpen('WITHDRAWN'));
