@@ -47,6 +47,8 @@ class AuditAction(StrEnum):
     USER_REGISTERED = "auth.user_registered"
     PASSWORD_LOGIN_FAILED = "auth.password_login_failed"
     PASSWORD_CHANGED = "auth.password_changed"
+    #: Q-1 F5: the user changed their own name or contact phone in Settings.
+    USER_PROFILE_CHANGED = "auth.user_profile_changed"
     PASSWORD_RESET_REQUESTED = "auth.password_reset_requested"
     PASSWORD_RESET_COMPLETED = "auth.password_reset_completed"
     EMAIL_VERIFICATION_SENT = "auth.email_verification_sent"

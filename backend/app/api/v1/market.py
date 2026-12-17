@@ -136,6 +136,8 @@ def _settings_view(row: SellerMarketSettings) -> dict[str, Any]:
         "facebook_page": row.facebook_page,
         "website": row.website,
         "city": row.city,
+        "default_deal_mode": row.default_deal_mode or "OPEN",
+        "payout_note": row.payout_note,
         "logo_set": row.logo_key is not None,
         "cover_set": row.cover_key is not None,
     }
@@ -216,6 +218,7 @@ async def _public_view(row: MarketPublicListing, settings: Any) -> dict[str, Any
         "creators_earning_band": row.creators_earning_band,
         "deal_mode": row.deal_mode,
         "published_at": row.published_at,
+        "shop_first_published_at": row.shop_first_published_at,
     }
 
 
@@ -242,6 +245,9 @@ class SettingsPayload(BaseModel):
     facebook_page: str | None = Field(default=None, max_length=200)
     website: str | None = Field(default=None, max_length=200)
     city: str | None = Field(default=None, max_length=80)
+    # Q-1: who approves applications on new listings, and the note on creator statements.
+    default_deal_mode: str | None = Field(default=None, max_length=16)
+    payout_note: str | None = Field(default=None, max_length=300)
 
 
 @seller_router.get("/settings", summary="The shop's marketplace settings")

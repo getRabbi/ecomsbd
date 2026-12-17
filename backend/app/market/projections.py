@@ -213,6 +213,12 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
             if part
         ),
         "published_at": listing.published_at,
+        # L10 "New shops": the shop's first deal, ended ones included.
+        "shop_first_published_at": await db.scalar(
+            sa.select(sa.func.min(MarketListing.published_at)).where(
+                MarketListing.tenant_id == listing.tenant_id
+            )
+        ),
     }
     if public is None:
         db.add(MarketPublicListing(id=listing.id, **values))

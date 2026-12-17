@@ -250,6 +250,12 @@ export interface ListingView {
 export interface MarketSettings {
   joined: boolean;
   terms_version: string;
+  /** The shop's default deal (Settings → Deal defaults). */
+  default_terms?: { basis?: string; rate_bps?: number };
+  /** Q-1 (a72001): who approves applications on NEW listings. */
+  default_deal_mode?: 'OPEN' | 'APPROVAL';
+  /** Q-1 (a72001): the note on every creator statement ("Paying creators"). */
+  payout_note?: string | null;
   public_page_enabled: boolean;
   public_slug: string | null;
   public_name: string | null;

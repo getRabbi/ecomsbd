@@ -198,6 +198,11 @@ class ListingService:
                     "ওয়েবসাইটের লিংক প্রতিটি ডিলে আলাদা করে দিন",
                 )
             row.default_destination = destination
+        if "default_deal_mode" in changes:
+            mode = changes["default_deal_mode"]
+            if mode is not None and mode not in set(DealMode):
+                raise _invalid("default_deal_mode", "unknown", "Unknown deal type", "অজানা ডিলের ধরন")
+            row.default_deal_mode = mode
         if "default_max_creators" in changes:
             row.default_max_creators = self._max_creators(changes["default_max_creators"])
         if changes.get("default_terms") is not None:
@@ -382,7 +387,8 @@ class ListingService:
             tags=[],
             display_price_paisa=price,
             images=[product.image_storage_key] if product.image_storage_key else [],
-            deal_mode=DealMode.OPEN,
+            # Q-1: the shop's "who approves applications" default, new listings only.
+            deal_mode=settings_row.default_deal_mode or DealMode.OPEN,
             current_terms_version=0,
             status=ListingStatus.DRAFT,
             auto_approve={},
@@ -744,13 +750,15 @@ class ListingService:
             "facebook_page": 200,
             "website": 200,
             "city": 80,
+            # Q-1 "Paying creators": shown on every creator statement.
+            "payout_note": 300,
         }
         for field, limit in limits.items():
             if field not in changes:
                 continue
             raw = changes[field]
             text = (str(raw).strip() if raw is not None else "") or None
-            if field not in ("about_en", "about_bn") and text is not None:
+            if field not in ("about_en", "about_bn", "payout_note") and text is not None:
                 text = " ".join(text.split())
             if text is not None and len(text) > limit:
                 raise _invalid(field, "length", "Too long", "অনেক লম্বা")

@@ -152,6 +152,7 @@ async def _card(row: MarketPublicListing, settings: Settings, *, images: int = 1
         "creators_earning_band": row.creators_earning_band,
         "deal_mode": row.deal_mode,
         "published_at": row.published_at,
+        "shop_first_published_at": row.shop_first_published_at,
     }
 
 
