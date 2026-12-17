@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
@@ -23,4 +24,30 @@ test('the Studio deal page shows the shop rating when the API sends one', async 
 test('Shop profile links to Reviews & badges', async () => {
   const page = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
   assert.match(page, /href="\/creators\/reviews"/);
+});
+
+/** Q-4: the later dictionary in lib/i18n.ts silently wins, so one key may live in one file only. */
+test('Q-4: no string key is defined in two dictionary files', () => {
+  const dir = new URL('../lib/', import.meta.url);
+  const home = new Map();
+  const twice = [];
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts'))) {
+    const keys = new Set([...readFileSync(new URL(file, dir), 'utf8').matchAll(/^\s*'([\w.]+)':\s*['"`]/gm)].map((m) => m[1]));
+    for (const key of keys) {
+      if (home.has(key)) twice.push(`${key}: ${home.get(key)} and ${file}`);
+      else home.set(key, file);
+    }
+  }
+  assert.ok(home.size > 2000, 'the key pattern still reads the dictionaries');
+  assert.deepEqual(twice, []);
+});
+
+test('Q-4: Seller Home sits inside the padded content area like every other page', () => {
+  assert.match(readFileSync(new URL('../app/(app)/(seller)/home/page.tsx', import.meta.url), 'utf8'), /className="content stack"/);
+});
+
+test('Q-4: loading chart bars stay grey, never brand orange like real numbers', () => {
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bars__bar:not\(\.skeleton\) \{ background: var\(--brand\); \}/);
+  assert.doesNotMatch(css, /\.bars__bar \{[^}]*background/);
 });

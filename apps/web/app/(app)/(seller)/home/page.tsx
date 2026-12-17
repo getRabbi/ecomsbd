@@ -161,7 +161,7 @@ export default function SellerHomePage() {
           ) : undefined
         }
       />
-      <div className="stack">
+      <div className="content stack">
         {noted ? (
           <div className="notice notice--good" role="status">
             {t('home.accessNoted')}

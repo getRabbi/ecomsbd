@@ -310,7 +310,7 @@ function AddCreatorOrder({ onClose, onDone }: { onClose: () => void; onDone: () 
           <input className="input" required value={form.code} onChange={set('code')} autoCapitalize="characters" maxLength={40} />
         </label>
         <label className="field">
-          <span className="field__label">{t('oc.product')}</span>
+          <span className="field__label">{t('oc.dealProduct')}</span>
           <select className="select" required value={form.listing} onChange={set('listing')}>
             <option value="">—</option>
             {live.map((item) => (
@@ -325,11 +325,11 @@ function AddCreatorOrder({ onClose, onDone }: { onClose: () => void; onDone: () 
           <input className="input" type="number" min={1} max={99} value={form.qty} onChange={set('qty')} />
         </label>
         <label className="field">
-          <span className="field__label">{t('oc.customer')}</span>
+          <span className="field__label">{t('oc.customerName')}</span>
           <input className="input" required value={form.name} onChange={set('name')} maxLength={120} />
         </label>
         <label className="field">
-          <span className="field__label">{t('oc.phone')}</span>
+          <span className="field__label">{t('oc.customerPhone')}</span>
           <input className="input" required inputMode="tel" value={form.phone} onChange={set('phone')} maxLength={20} />
         </label>
         <label className="field">

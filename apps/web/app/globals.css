@@ -3225,7 +3225,8 @@ html[data-glass='lite'] .drawer {
 .delta--up { color: var(--good); }
 .delta--down { color: var(--bad); }
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 96px; padding-top: 6px; border-bottom: 1px solid var(--stroke); }
-.bars__bar { flex: 1; min-width: 6px; border-radius: 6px 6px 0 0; background: var(--brand); opacity: 0.85; }
+.bars__bar { flex: 1; min-width: 6px; border-radius: 6px 6px 0 0; opacity: 0.85; }
+.bars__bar:not(.skeleton) { background: var(--brand); }
 .featured { display: grid; gap: 14px; }
 .featured__who { display: flex; align-items: center; gap: 12px; }
 .featured__avatar { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-weight: 700; font-size: 22px; flex: none; }
