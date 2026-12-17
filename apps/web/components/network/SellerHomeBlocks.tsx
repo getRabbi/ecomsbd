@@ -234,16 +234,24 @@ function useSave() {
 }
 
 /** Featured: "Creators picked for {shop}", one large card at a time. */
-export function FeaturedCreators({ listings, shop }: { listings: ListingView[]; shop: string }) {
+export function FeaturedCreators({ listings, shop }: { listings: ListingView[] | null; shop: string }) {
   const { t, locale } = useSession();
   const { me } = useShop();
-  const live = listings.filter((item) => item.status === 'ACTIVE');
-  const deal = live[0] ?? null;
-  const picks = useApi<{ items: Pick[] }>(deal ? '/discovery/creators/recommended' : null, { listing_id: deal?.id });
+  // Q-7: the API picks the newest live deal, so this does not wait for the listings first.
+  const picks = useApi<{ listing_id: string | null; items: Pick[] }>('/discovery/creators/recommended');
+  const deal = listings?.find((item) => item.id === picks.data?.listing_id) ?? null;
   const [index, setIndex] = useState(0);
   const { invited, error, invite } = useInvite();
   const { saved, save } = useSave();
   const items = picks.data?.items ?? [];
+  if (!picks.data && !picks.error && listings?.some((item) => item.status === 'ACTIVE')) {
+    return (
+      <section className="card card__body homeblock">
+        <h2 className="card__title">{t('sh.featuredTitle', { shop })}</h2>
+        <LoadingBlock rows={2} columns={3} />
+      </section>
+    );
+  }
   if (!deal) return null;
   const at = Math.min(index, items.length - 1);
   const pick = items[at];

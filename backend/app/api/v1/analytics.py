@@ -41,6 +41,7 @@ from app.api.v1.analytics_schemas import (
     ProfitResponse,
     RateLineResponse,
     ReturnsResponse,
+    TodayResponse,
     UnreadCountResponse,
     WeeklySummaryResponse,
 )
@@ -207,6 +208,18 @@ async def home(
         incomplete_parcels=metrics.incomplete_parcels,
         alerts=[_alert(alert) for alert in metrics.alerts],
     )
+
+
+@router.get(
+    "/analytics/today",
+    response_model=TodayResponse,
+    summary="Today in the Workstation, for Seller Home",
+    dependencies=[Depends(require_permission(Permission.MONEY_VIEW))],
+)
+async def today(principal: TenantPrincipal, analytics: AnalyticsDep) -> TodayResponse:
+    """Three of ``/analytics/home``'s figures, the same numbers in a third of the reads."""
+    orders, delivered, cod = await analytics.today()
+    return TodayResponse(orders_today=orders, delivered_today=delivered, cod_outstanding_paisa=cod)
 
 
 @router.get(

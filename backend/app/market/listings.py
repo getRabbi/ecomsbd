@@ -15,6 +15,7 @@ import re
 import secrets
 import unicodedata
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 import sqlalchemy as sa
@@ -317,6 +318,24 @@ class ListingService:
             )
         )
         return TermsV1.model_validate(row.terms) if row is not None else None
+
+    async def terms_of(self, listings: Sequence[MarketListing]) -> dict[uuid.UUID, TermsV1]:
+        """The current terms of each listing, in one round trip."""
+        ids = [row.id for row in listings if row.current_terms_version > 0]
+        if not ids:
+            return {}
+        rows = await self._db.execute(
+            sa.select(MarketListingTerms.listing_id, MarketListingTerms.terms)
+            .join(
+                MarketListing,
+                sa.and_(
+                    MarketListing.id == MarketListingTerms.listing_id,
+                    MarketListing.current_terms_version == MarketListingTerms.version,
+                ),
+            )
+            .where(MarketListingTerms.listing_id.in_(ids))
+        )
+        return {listing_id: TermsV1.model_validate(raw) for listing_id, raw in rows.all()}
 
     async def terms_history(self, listing: MarketListing) -> list[MarketListingTerms]:
         return list(

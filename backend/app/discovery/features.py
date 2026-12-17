@@ -132,6 +132,29 @@ async def _stats(
     return {row.entity_id: row for row in rows}
 
 
+async def _stats_of(
+    db: AsyncSession, wanted: dict[str, set[str]]
+) -> dict[str, dict[str, DiscoveryEntityStats]]:
+    """:func:`_stats` for several entity types in one round trip."""
+    out: dict[str, dict[str, DiscoveryEntityStats]] = {kind: {} for kind in wanted}
+    rows = await db.scalars(
+        sa.select(DiscoveryEntityStats).where(
+            sa.or_(
+                *(
+                    sa.and_(
+                        DiscoveryEntityStats.entity_type == kind,
+                        DiscoveryEntityStats.entity_id.in_(sorted(ids)),
+                    )
+                    for kind, ids in wanted.items()
+                )
+            )
+        )
+    )
+    for row in rows.all():
+        out[row.entity_type][row.entity_id] = row
+    return out
+
+
 async def build_listing_records(
     db: AsyncSession, settings: Settings, listing_ids: Sequence[uuid.UUID]
 ) -> dict[str, dict[str, Any]]:
@@ -238,9 +261,16 @@ async def build_listing_records(
             terms[listing_id] = TermsV1.model_validate(raw)
         except ValueError:
             continue
-    listing_stats = await _stats(db, "LISTING", (str(i) for i in listings))
-    seller_stats = await _stats(db, "SELLER", (str(s) for s in sellers))
-    category_stats = await _stats(db, "CATEGORY", (row.category for row in listings.values()))
+    stats = await _stats_of(
+        db,
+        {
+            "LISTING": {str(i) for i in listings},
+            "SELLER": {str(s) for s in sellers},
+            "CATEGORY": {row.category for row in listings.values()},
+        },
+    )
+    listing_stats, seller_stats = stats["LISTING"], stats["SELLER"]
+    category_stats = stats["CATEGORY"]
     sketches = dict(
         (
             await db.execute(

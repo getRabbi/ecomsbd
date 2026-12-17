@@ -252,6 +252,12 @@ class ProductLine:
 _Key = tuple[uuid.UUID | None, str | None]
 
 
+def _delivered(outcomes: dict[str, int]) -> int:
+    return outcomes.get(str(ConsignmentStatus.DELIVERED), 0) + outcomes.get(
+        str(ConsignmentStatus.PARTIAL_DELIVERED), 0
+    )
+
+
 class AnalyticsService:
     """Read-only. Writes nothing, maintains nothing."""
 
@@ -274,6 +280,17 @@ class AnalyticsService:
 
     # ------------------------------------------------------------- home --
 
+    async def today(self) -> tuple[int, int, int]:
+        """Orders today, parcels delivered today, COD outstanding: :meth:`home`'s own
+        figures without its other eight reads (Seller Home's Workstation strip)."""
+        day = business_date(at=utc_now())
+        outcomes = await self._outcome_counts(day, day)
+        return (
+            await self.order_count(day, day),
+            _delivered(outcomes),
+            sum(amount for _, _, amount in await self._receivables.aging()),
+        )
+
     async def home(self, *, as_of: date | None = None) -> HomeMetrics:
         """The daily money control screen (section 1.1)."""
         day = as_of or business_date(at=utc_now())
@@ -288,8 +305,7 @@ class AnalyticsService:
         return HomeMetrics(
             as_of=day,
             orders_today=await self.order_count(day, day),
-            delivered_today=outcomes.get(str(ConsignmentStatus.DELIVERED), 0)
-            + outcomes.get(str(ConsignmentStatus.PARTIAL_DELIVERED), 0),
+            delivered_today=_delivered(outcomes),
             returned_today=sum(
                 count for outcome, count in outcomes.items() if is_rto_status(outcome)
             ),

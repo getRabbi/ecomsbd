@@ -28,7 +28,7 @@ party, projections, public webhooks for the seller).
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -272,20 +272,38 @@ class ContractService:
         await self._db.flush()
 
     async def links(self, contract_id: uuid.UUID) -> list[MarketTrackingLink]:
-        return list(
-            (
-                await self._db.scalars(
-                    sa.select(MarketTrackingLink)
-                    .where(MarketTrackingLink.contract_id == contract_id)
-                    .order_by(MarketTrackingLink.created_at)
-                )
-            ).all()
+        return (await self.links_of([contract_id])).get(contract_id, [])
+
+    async def links_of(
+        self, contract_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, list[MarketTrackingLink]]:
+        """Tracking links per contract, oldest first, in one round trip."""
+        out: dict[uuid.UUID, list[MarketTrackingLink]] = {}
+        if not contract_ids:
+            return out
+        rows = await self._db.scalars(
+            sa.select(MarketTrackingLink)
+            .where(MarketTrackingLink.contract_id.in_(contract_ids))
+            .order_by(MarketTrackingLink.created_at)
         )
+        for link in rows.all():
+            if link.contract_id is not None:
+                out.setdefault(link.contract_id, []).append(link)
+        return out
 
     async def promo_code(self, contract_id: uuid.UUID) -> MarketPromoCode | None:
-        return await self._db.scalar(
-            sa.select(MarketPromoCode).where(MarketPromoCode.contract_id == contract_id)
+        return (await self.promo_codes_of([contract_id])).get(contract_id)
+
+    async def promo_codes_of(
+        self, contract_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, MarketPromoCode]:
+        """The promo code of each contract, in one round trip."""
+        if not contract_ids:
+            return {}
+        rows = await self._db.scalars(
+            sa.select(MarketPromoCode).where(MarketPromoCode.contract_id.in_(contract_ids))
         )
+        return {code.contract_id: code for code in rows.all() if code.contract_id is not None}
 
     async def posts(self, contract_id: uuid.UUID) -> list[MarketContractPost]:
         return list(

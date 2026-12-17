@@ -1,11 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
 import { useNetworkAccess } from '@/components/network/Access';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, ErrorState } from '@/components/ui';
+import { Card, Chip, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { CHANNEL_PLATFORMS, type ChannelView, type CreatorProfileView } from '@/lib/market';
 import { SITE } from '@/lib/network';
@@ -14,9 +13,9 @@ import { useApi } from '@/lib/useApi';
 
 /**
  * The creator's profile and channels (§5.3.9). Counts are declared until support verifies them.
- * WP "Two personas" (B1, B4): the Profile hub (connected accounts, rate card and
- * media kit, level, the public preview / "View as seller") and which numbers the
- * public page shows.
+ * WP "Two personas" (B1, B4): the Profile hub (the public preview / "View as
+ * seller") and which numbers the public page shows; Q-7: level, channels and rate
+ * card are the section's tabs.
  */
 export default function StudioProfilePage() {
   const { t, locale } = useSession();
@@ -68,7 +67,9 @@ export default function StudioProfilePage() {
               onSave={(changes) => void run(() => api.patch('/market/creator/profile', changes))}
             />
           ) : null}
+          {!profile.data && !profile.error ? <LoadingBlock rows={4} columns={1} /> : null}
           <Card title={t('mkt.profile.channels')}>
+            {!channels.data && !channels.error ? <LoadingBlock rows={2} columns={2} /> : null}
             {(channels.data?.items ?? []).map((channel) => (
               <div className="row" key={channel.id}>
                 <span>
@@ -185,15 +186,6 @@ function ProfileHub({ handle }: { handle: string | null }) {
     <div className="grid2" data-testid="profile-hub">
       <Card title={t('nav.profile')} hint={t('net.profile.subtitle')}>
         <div className="toolbar">
-          <Link href="/studio/channels" className="btn btn--sm">
-            {t('net.profile.channels')}
-          </Link>
-          <Link href="/studio/rate-card" className="btn btn--sm">
-            {t('net.profile.rateCard')}
-          </Link>
-          <Link href="/studio/level" className="btn btn--sm">
-            {t('net.profile.level')}
-          </Link>
           {approved && handle ? (
             <a className="btn btn--sm btn--primary" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="view-as-seller">
               {t('net.home.viewAsSeller')}

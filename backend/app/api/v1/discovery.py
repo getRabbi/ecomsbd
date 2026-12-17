@@ -587,11 +587,18 @@ async def recommended(
     principal: Viewer,
     db: DbSession,
     settings: SettingsDep,
-    listing_id: uuid.UUID = Query(),
+    listing_id: uuid.UUID | None = Query(default=None, description="Default: the newest live deal"),
 ) -> dict[str, Any]:
-    from app.discovery.recommend import recommended_creators
+    """Without ``listing_id`` Seller Home need not wait for the shop's listings first."""
+    from app.discovery.recommend import newest_live_listing, recommended_creators
 
-    item, picks = await recommended_creators(db, settings, principal.require_tenant(), listing_id)
+    seller = principal.require_tenant()
+    if listing_id is None:
+        newest = await newest_live_listing(db, seller)
+        if newest is None:
+            return {"listing_id": None, "model_version": "stage_a_v1:creators", "items": []}
+        listing_id = newest.id
+    item, picks = await recommended_creators(db, settings, seller, listing_id)
     return {
         "listing_id": listing_id,
         "model_version": "stage_a_v1:creators",

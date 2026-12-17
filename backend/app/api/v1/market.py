@@ -157,9 +157,18 @@ async def _with_images(
 
 
 async def _listing_view(
-    listing: MarketListing, service: ListingService, settings: Any, *, detail: bool = False
+    listing: MarketListing,
+    service: ListingService,
+    settings: Any,
+    *,
+    detail: bool = False,
+    known_terms: dict[uuid.UUID, TermsV1] | None = None,
 ) -> dict[str, Any]:
-    terms = await service.terms(listing)
+    """``known_terms``: a list's terms read together (:meth:`ListingService.terms_of`)."""
+    if known_terms is None:
+        terms = await service.terms(listing)
+    else:
+        terms = known_terms.get(listing.id)
     view: dict[str, Any] = {
         "id": listing.id,
         "slug": listing.slug,
@@ -309,7 +318,10 @@ async def list_listings(
     principal: Viewer, listings: Listings, settings: SettingsDep, status: str | None = None
 ) -> dict[str, Any]:
     rows = await listings.listings(principal.require_tenant(), status=status)
-    return {"items": [await _listing_view(row, listings, settings) for row in rows]}
+    terms = await listings.terms_of(rows)
+    return {
+        "items": [await _listing_view(row, listings, settings, known_terms=terms) for row in rows]
+    }
 
 
 @seller_router.post(

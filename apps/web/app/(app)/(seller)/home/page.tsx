@@ -140,7 +140,7 @@ export default function SellerHomePage() {
   const summary = !marketView
     ? t('home.subtitle')
     : weekly && weekly.current.orders
-      ? t('sh.summary', { n: String(weekly.current.orders), m: String(weekly.current.delivered) })
+      ? t('sh.summary', { n: weekly.current.orders, m: weekly.current.delivered })
       : t('sh.summaryNone');
 
   return (
@@ -179,7 +179,7 @@ export default function SellerHomePage() {
             <NeedsToday money={money.data ?? undefined} />
           </div>
         ) : null}
-        {marketView ? <FeaturedCreators listings={listings.data?.items ?? []} shop={shopName} /> : null}
+        {marketView ? <FeaturedCreators listings={listings.data?.items ?? null} shop={shopName} /> : null}
         {marketView ? (
           <div className="grid2">
             <SellerFeedTop />

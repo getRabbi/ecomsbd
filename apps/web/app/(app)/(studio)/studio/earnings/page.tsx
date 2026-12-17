@@ -1,12 +1,15 @@
 'use client';
 
+// Q-7: the money steps' names.
+import '@/lib/network-screen-register';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { MonthlyBars } from '@/components/market/MonthlyBars';
 import { BalanceCard, ReceiveMethodCard, StatementsCard } from '@/components/market/MoneyViews';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import {
@@ -20,9 +23,11 @@ import {
 import type { MoneySummary } from '@/lib/market-money';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
+import { stepOf, stepParam, type PipelineKey } from '@/lib/studio-home';
 import { useApi } from '@/lib/useApi';
 
 const BUCKETS = ['tracked', 'pending', 'on_hold', 'due', 'paid'] as const;
+const STEPS = ['all', 'way', 'hold', 'due', 'paid'] as const;
 const TONE: Record<string, 'good' | 'warn' | 'bad' | 'neutral'> = {
   EARNED: 'good',
   RELEASABLE: 'good',
@@ -42,13 +47,35 @@ const TONE: Record<string, 'good' | 'warn' | 'bad' | 'neutral'> = {
  * WP-M4.5: where the creator receives money, the sellers' weekly statements
  * (Received / Not received), the ESCROW balance and withdrawal, and a dispute
  * on every commission.
+ * Q-7: `?step=` (from Home's money steps) shows the orders at that step.
  */
 export default function StudioEarningsPage() {
+  return (
+    <Suspense fallback={null}>
+      <Earnings />
+    </Suspense>
+  );
+}
+
+function Earnings() {
   const { t, locale } = useSession();
   const summary = useApi<EarningsSummary>('/market/earnings/summary');
   const orders = useApi<{ items: AttributedOrder[] }>('/market/attributions');
   const moneySide = useApi<MoneySummary>('/market/money/summary');
   const [open, setOpen] = useState<string | null>(null);
+  const asked = stepParam(useSearchParams().get('step'));
+  const [step, setStep] = useState<PipelineKey | 'all'>(asked ?? 'all');
+  const ordersCard = useRef<HTMLDivElement>(null);
+  const settled = summary.data !== null && orders.data !== null && moneySide.data !== null;
+  useEffect(() => {
+    // Once the cards above have their height, or the page would move on from the orders.
+    if (!asked || !settled) return;
+    ordersCard.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    ordersCard.current?.scrollIntoView({ block: 'start' });
+  }, [asked, settled]);
+  const shown = (orders.data?.items ?? []).filter(
+    (order) => step === 'all' || order.commissions.some((row) => stepOf(row.state) === step),
+  );
   const money = (paisa: number) => formatPaisa(paisa, { locale });
 
   return (
@@ -108,10 +135,22 @@ export default function StudioEarningsPage() {
           </Card>
         ) : null}
 
+        <div ref={ordersCard} className="earnorders">
         <Card title={t('earn.orders')}>
           {orders.error ? <ErrorState error={orders.error} onRetry={orders.reload} /> : null}
+          {!orders.data && !orders.error ? <LoadingBlock rows={3} columns={3} /> : null}
+          {orders.data?.items.length ? (
+            <div className="tabbar" role="group" aria-label={t('earn.orders')} data-testid="earn-steps">
+              {STEPS.map((key) => (
+                <button key={key} type="button" className="tabbar__tab" aria-pressed={step === key} onClick={() => setStep(key)}>
+                  {t(key === 'all' ? 'st.ordersAll' : `st.step.${key}`)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {orders.data && orders.data.items.length === 0 ? <EmptyState title={t('earn.ordersEmpty')} /> : null}
-          {(orders.data?.items ?? []).map((order) => (
+          {orders.data?.items.length && !shown.length ? <EmptyState title={t('st.ordersNone')} /> : null}
+          {shown.map((order) => (
             <div key={order.id} style={{ borderTop: '1px solid var(--stroke)', padding: '8px 0' }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <strong>{order.order_number}</strong>
@@ -149,6 +188,7 @@ export default function StudioEarningsPage() {
             </div>
           ))}
         </Card>
+        </div>
         <ClaimCard />
       </div>
     </>
