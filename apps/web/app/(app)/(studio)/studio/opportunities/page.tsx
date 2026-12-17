@@ -31,7 +31,7 @@ export default function OpportunitiesPage() {
     <>
       <PageHeader title={t('nav.opportunities')} subtitle={t('st.dealsHint')} />
       <div className="content stack">
-        <section data-testid="opportunities-deals">
+        <section className="stack" data-testid="opportunities-deals">
           <StudioFeed paidWork={briefs ? <Briefs /> : <PaidWorkCard state="EARLY_ACCESS" briefs={[]} where={null} />} />
         </section>
       </div>

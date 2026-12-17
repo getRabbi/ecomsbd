@@ -27,6 +27,7 @@ export const networkEn = {
 
   'acct.title': 'Settings',
   'acct.subtitle': 'Language, notifications, team and plan.',
+  'acct.subtitleStudio': 'Language, notifications, how you get paid and privacy.',
   'acct.language': 'Language',
   'acct.languageHint': 'The language of ecomsbd in this browser.',
   'acct.notifications': 'Notifications',
@@ -128,6 +129,7 @@ export const networkBn: Record<NetworkKey, string> = {
 
   'acct.title': 'সেটিংস',
   'acct.subtitle': 'ভাষা, নোটিফিকেশন, টিম ও প্ল্যান।',
+  'acct.subtitleStudio': 'ভাষা, নোটিফিকেশন, টাকা পাওয়ার উপায় ও প্রাইভেসি।',
   'acct.language': 'ভাষা',
   'acct.languageHint': 'এই ব্রাউজারে ecomsbd-এর ভাষা।',
   'acct.notifications': 'নোটিফিকেশন',

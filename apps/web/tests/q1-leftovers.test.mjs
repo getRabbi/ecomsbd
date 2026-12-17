@@ -51,3 +51,9 @@ test('Q-4: loading chart bars stay grey, never brand orange like real numbers', 
   assert.match(css, /\.bars__bar:not\(\.skeleton\) \{ background: var\(--brand\); \}/);
   assert.doesNotMatch(css, /\.bars__bar \{[^}]*background/);
 });
+
+test('Q-4: page cards get a gap and class-less form fields get the shared look, in both network shells', () => {
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.content:not\(\.stack, \.dc\) > \* \+ :is\(\.card, \.grid2\)/);
+  assert.match(css, /textarea:not\(\[class\]\)/);
+});
