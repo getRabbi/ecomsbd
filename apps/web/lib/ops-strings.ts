@@ -551,6 +551,8 @@ export const opsEn = {
   'acct.exportButton': 'Download CSV',
   'acct.exportReady': 'Export ready — {count} rows.',
   'acct.deletion': 'Delete shop',
+  'acct.retentionNote':
+    "Your customers' names, phone numbers and addresses are permanently anonymised. Your money records (the ledger, payouts and profit history) are kept in anonymised form because they are the record of money that moved between you, your courier and your customers.",
   'acct.deletionScheduled': 'This shop is scheduled for deletion on {date}.',
   'acct.cancelDeletion': 'Cancel deletion',
   'acct.deleteShop': 'Delete this shop…',
@@ -1101,6 +1103,8 @@ export const opsBn: Record<keyof typeof opsEn, string> = {
   'acct.exportButton': 'CSV ডাউনলোড',
   'acct.exportReady': 'এক্সপোর্ট তৈরি — {count}টি সারি।',
   'acct.deletion': 'শপ মুছুন',
+  'acct.retentionNote':
+    'আপনার কাস্টমারদের নাম, ফোন নম্বর ও ঠিকানা স্থায়ীভাবে মুছে বেনামি করা হয়। টাকার রেকর্ড (লেজার, পেআউট ও লাভের হিসাব) বেনামি অবস্থায় থেকে যায়, কারণ এগুলো আপনার, কুরিয়ারের আর কাস্টমারের মধ্যে টাকা লেনদেনের রেকর্ড।',
   'acct.deletionScheduled': 'এই শপ {date} তারিখে মুছে ফেলা হবে।',
   'acct.cancelDeletion': 'মোছা বাতিল করুন',
   'acct.deleteShop': 'এই শপ মুছুন…',

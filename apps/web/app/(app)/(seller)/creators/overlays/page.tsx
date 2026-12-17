@@ -30,17 +30,19 @@ function Studio() {
         <OverlayStudio hireId={hire} contractId={hire ? undefined : contract} format={query.get('format') ?? undefined} />
       ) : (
         // S6: opened without a hire or deal, say where overlays come from instead of a blank page.
-        <Card>
-          <EmptyState
-            title={t('ov.none')}
-            hint={t('ov.noneHint')}
-            action={
-              <Link className="btn" href="/creators/hires">
-                {t('ov.goHires')}
-              </Link>
-            }
-          />
-        </Card>
+        <div className="content">
+          <Card>
+            <EmptyState
+              title={t('ov.none')}
+              hint={t('ov.noneHint')}
+              action={
+                <Link className="btn" href="/creators/hires">
+                  {t('ov.goHires')}
+                </Link>
+              }
+            />
+          </Card>
+        </div>
       )}
     </>
   );

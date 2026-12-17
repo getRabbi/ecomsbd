@@ -12,6 +12,7 @@ import {
   disputeOpen,
   paidRef,
   PAY_METHODS,
+  needsAnswer,
   payToLine,
   requestKey,
   statementTone,
@@ -93,13 +94,13 @@ export function StatementsCard({
             {item.settled_reason === 'AUTO_CONFIRMED' || item.settled_reason === 'NOTHING_DUE' ? (
               <span className="card__hint">{t(`money.settled.${item.settled_reason}` as StringKey)}</span>
             ) : null}
-            {expanded ? null : (
+            {expanded || needsAnswer(side, item.state) ? null : (
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(open === item.id ? null : item.id)}>
                 {t('earn.why')}
               </button>
             )}
           </div>
-          {open === item.id || expanded ? (
+          {open === item.id || expanded || needsAnswer(side, item.state) ? (
             <StatementDetailView id={item.id} side={side} disputesEnabled={disputesEnabled} onChanged={list.reload} />
           ) : null}
         </div>
@@ -390,8 +391,8 @@ export function ReceiveMethodCard({ current, onSaved }: { current: ReceiveMethod
           </div>
         </form>
       ) : (
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setEditing(true)}>
-          {t('money.receive.save')}
+        <button type="button" className="btn btn--sm" onClick={() => setEditing(true)}>
+          {t('money.receive.change')}
         </button>
       )}
     </Card>

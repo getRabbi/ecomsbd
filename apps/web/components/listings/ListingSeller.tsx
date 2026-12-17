@@ -141,7 +141,7 @@ export function ListingSeller({ id }: { id: string }) {
           <Chip label={t(item.deal_mode === 'APPROVAL' ? 'lp.approval' : 'lp.open')} />
           <p className="card__hint">{termsLine}</p>
           <p className="card__hint">
-            {t('ls.side.earn', { amount: money(earnFromTerms(item.terms, item.display_price_paisa)) })}
+            {t('lp.creatorEarns', { amount: money(earnFromTerms(item.terms, item.display_price_paisa)) })}
           </p>
         </div>
         <div className="lp__actions">

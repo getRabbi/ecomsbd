@@ -57,3 +57,10 @@ test('Q-4: page cards get a gap and class-less form fields get the shared look, 
   assert.match(css, /\.content:not\(\.stack, \.dc\) > \* \+ :is\(\.card, \.grid2\)/);
   assert.match(css, /textarea:not\(\[class\]\)/);
 });
+
+test('Q-3: the pay slider keeps a usable width, and two-column grids fit a card on a phone', () => {
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
+  assert.match(css, /\.slideconfirm \{[^}]*min-width: min\(100%, 240px\)/);
+  assert.match(css, /\.grid2 \{[^}]*minmax\(min\(100%, 340px\), 1fr\)/);
+  assert.match(readFileSync(new URL('../components/glass/SlideToConfirm.tsx', import.meta.url), 'utf8'), /className="slideconfirm"/);
+});

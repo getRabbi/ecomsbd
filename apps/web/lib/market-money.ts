@@ -167,6 +167,11 @@ export function canConfirm(state: StatementState): boolean {
   return state === 'OPEN' || state === 'OVERDUE' || state === 'PAID_MARKED';
 }
 
+/** Q-3: the seller says it paid, so the creator must answer: the row opens by itself. */
+export function needsAnswer(side: 'seller' | 'creator', state: StatementState): boolean {
+  return side === 'creator' && state === 'PAID_MARKED';
+}
+
 export function statementTone(state: StatementState): 'good' | 'warn' | 'bad' | 'neutral' {
   if (state === 'SETTLED') return 'good';
   if (state === 'OVERDUE') return 'bad';
@@ -285,6 +290,7 @@ export const moneyEn = {
   'money.receive.accountNumber': 'Account number',
   'money.receive.branch': 'Branch',
   'money.receive.save': 'Save',
+  'money.receive.change': 'Change',
   'money.receive.missing': 'Add where you receive money so sellers can pay you.',
   'money.receive.current': 'Current: {masked}',
   'money.balance.title': 'Your balance',
@@ -420,6 +426,7 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.receive.accountNumber': 'অ্যাকাউন্ট নম্বর',
   'money.receive.branch': 'শাখা',
   'money.receive.save': 'সেভ করুন',
+  'money.receive.change': 'বদলান',
   'money.receive.missing': 'সেলাররা যেন টাকা দিতে পারেন, টাকা নেওয়ার নম্বর দিন।',
   'money.receive.current': 'বর্তমান: {masked}',
   'money.balance.title': 'আপনার ব্যালেন্স',
