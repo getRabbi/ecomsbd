@@ -104,9 +104,7 @@ export const shellEn = {
 
   'set.shopSection': 'Shop details',
   'set.shopHint': 'The same details the mobile app shows. A change here applies to both.',
-  'set.save': 'Save changes',
   'set.saving': 'Saving…',
-  'set.saved': 'Saved.',
   'set.noChanges': 'Nothing to save yet.',
   'set.readOnly': 'Only the shop owner can change these details.',
   'set.fixedTitle': 'Set by ecomsbd',
@@ -294,9 +292,7 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
 
   'set.shopSection': 'শপের তথ্য',
   'set.shopHint': 'মোবাইল অ্যাপেও একই তথ্য দেখায়। এখানে বদলালে দুই জায়গাতেই বদলাবে।',
-  'set.save': 'পরিবর্তন সংরক্ষণ করুন',
   'set.saving': 'সংরক্ষণ হচ্ছে…',
-  'set.saved': 'সংরক্ষণ হয়েছে।',
   'set.noChanges': 'সংরক্ষণের মতো কোনো পরিবর্তন নেই।',
   'set.readOnly': 'শুধু শপের মালিক এই তথ্য বদলাতে পারেন।',
   'set.fixedTitle': 'ecomsbd নির্ধারিত',

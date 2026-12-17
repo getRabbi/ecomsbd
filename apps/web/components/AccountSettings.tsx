@@ -71,7 +71,7 @@ export function AccountSecurity() {
   }
 
   return (
-    <Card title={t('acct.title')} hint={t('acct.hint')}>
+    <Card title={t('acct.security')} hint={t('acct.hint')}>
       <Row label={t('acct.email')} value={session?.user.email ?? '—'} />
       <Row label={t('oc.name')} value={me?.display_name ?? '—'} />
       <Row label={t('oc.phone')} value={me?.masked_phone ?? '—'} />

@@ -50,7 +50,7 @@ function Payments() {
   const disputesEnabled = data?.disputes_enabled ?? false;
   return (
     <>
-      <PageHeader title={t('nav.payments')} subtitle={t('money.subtitle')} />
+      <PageHeader title={t('nav.payments')} subtitle={t('money.creatorsSubtitle')} />
       <div className="content">
         <nav className="tabbar" aria-label={t('nav.payments')} data-testid="payments-tabs">
           {TABS.map((item) => (

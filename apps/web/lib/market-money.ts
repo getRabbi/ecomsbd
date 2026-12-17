@@ -204,8 +204,7 @@ export function payToLine(payTo: Record<string, string> | null | undefined): str
 // ---------------------------------------------------------------- strings ---
 
 export const moneyEn = {
-  'money.title': 'Creator money',
-  'money.subtitle': 'Weekly creator statements, the marketplace fee and disputes.',
+  'money.creatorsSubtitle': 'Weekly creator statements, the marketplace fee and disputes.',
   'money.overview': 'Creator money',
   'money.disputes': 'Disputes',
   'money.mode.DIRECT': 'You pay creators directly (bKash, Nagad or bank) each week.',
@@ -239,7 +238,7 @@ export const moneyEn = {
   'pay.tab.fees': 'Fees',
   'pay.tab.disputes': 'Disputes',
   'money.markPaid': 'Mark paid',
-  'money.received': 'Received',
+  'money.markReceived': 'Received',
   'money.notReceived': 'Not received',
   'money.notReceivedWhy': 'What happened? (the seller sees this)',
   'money.orders': 'Orders',
@@ -340,8 +339,7 @@ export const moneyEn = {
 export type MoneyKey = keyof typeof moneyEn;
 
 export const moneyBn: Record<MoneyKey, string> = {
-  'money.title': 'ক্রিয়েটরের টাকা',
-  'money.subtitle': 'ক্রিয়েটরদের সাপ্তাহিক স্টেটমেন্ট, মার্কেটপ্লেস ফি ও অভিযোগ।',
+  'money.creatorsSubtitle': 'ক্রিয়েটরদের সাপ্তাহিক স্টেটমেন্ট, মার্কেটপ্লেস ফি ও অভিযোগ।',
   'money.overview': 'ক্রিয়েটরের টাকা',
   'money.disputes': 'অভিযোগ',
   'money.mode.DIRECT': 'প্রতি সপ্তাহে আপনি নিজে ক্রিয়েটরদের টাকা দেন (বিকাশ, নগদ বা ব্যাংক)।',
@@ -375,7 +373,7 @@ export const moneyBn: Record<MoneyKey, string> = {
   'pay.tab.fees': 'ফি',
   'pay.tab.disputes': 'বিরোধ',
   'money.markPaid': 'পেমেন্ট দিয়েছি',
-  'money.received': 'পেয়েছি',
+  'money.markReceived': 'পেয়েছি',
   'money.notReceived': 'পাইনি',
   'money.notReceivedWhy': 'কী হয়েছে? (সেলার এটি দেখবেন)',
   'money.orders': 'অর্ডার',

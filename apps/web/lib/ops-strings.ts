@@ -522,7 +522,7 @@ export const opsEn = {
   // Settings
   'set.courierAccounts': 'Courier accounts',
   'set.notificationSettings': 'Notification settings',
-  'acct.title': 'Account & security',
+  'acct.security': 'Account & security',
   'acct.hint': 'Your sign-in, shared across every shop you belong to.',
   'acct.email': 'Email',
   'acct.signInWith': 'Signs in with',
@@ -1072,7 +1072,7 @@ export const opsBn: Record<keyof typeof opsEn, string> = {
 
   'set.courierAccounts': 'কুরিয়ার অ্যাকাউন্ট',
   'set.notificationSettings': 'নোটিফিকেশন সেটিংস',
-  'acct.title': 'অ্যাকাউন্ট ও নিরাপত্তা',
+  'acct.security': 'অ্যাকাউন্ট ও নিরাপত্তা',
   'acct.hint': 'আপনার সাইন-ইন, আপনার সব শপে একই।',
   'acct.email': 'ইমেইল',
   'acct.signInWith': 'সাইন ইন করেন',

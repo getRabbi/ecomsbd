@@ -205,7 +205,7 @@ function StatementDetailView({
         <div style={{ display: 'grid', gap: 6, maxWidth: 480 }}>
           <div style={line}>
             <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void act(`/market/statements/${id}/received`)}>
-              {t('money.received')}
+              {t('money.markReceived')}
             </button>
             {disputesEnabled ? (
               <>
