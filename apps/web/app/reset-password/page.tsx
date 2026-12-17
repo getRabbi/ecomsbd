@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
-import { BrandMark, Card, LocaleToggle } from '@/components/ui';
+import { BrandMark, Card, LoadingNote, LocaleToggle } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { getSupabase } from '@/lib/supabase';
 
@@ -59,7 +59,7 @@ export default function ResetPasswordPage() {
         </div>
         <Card title={t('auth.resetTitle')}>
           {loading ? (
-            <p className="card__hint">{t('common.loading')}</p>
+            <LoadingNote />
           ) : done ? (
             <div className="notice notice--good" role="status">{t('auth.passwordUpdated')}</div>
           ) : !ready ? (

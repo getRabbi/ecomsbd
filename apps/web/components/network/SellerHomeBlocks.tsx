@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { Tabs } from '@/components/glass/Tabs';
 import { ActionButton } from '@/components/glass/ActionButton';
+import { LoadingMark } from '@/components/Loader';
 import { InvitePanel } from '@/components/network/CreatorCards';
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
@@ -83,7 +84,8 @@ export function OverviewCard({ days, onDays, overview }: { days: 7 | 30; onDays:
       {overview.error ? <ErrorState error={overview.error} onRetry={overview.reload} /> : null}
       {/* S3: until the overview answers, the same boxes (4 tiles, bars, a line), never blank. */}
       {!data && !overview.error ? (
-        <div data-testid="home-overview-skeleton" aria-hidden="true">
+        <div data-testid="home-overview-skeleton" className="hasloadmark" aria-hidden="true">
+          <LoadingMark />
           <div className="statgrid">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="stat stat--skeleton">

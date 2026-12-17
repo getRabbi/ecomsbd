@@ -20,11 +20,13 @@ import {
 } from '@/lib/discovery';
 import type { StringKey } from '@/lib/i18n';
 import { EARN_STEPS, NO_DEAL_FILTERS, cardDiscountPct, cardEarnPaisa, filterDeals, type DealFilters } from '@/lib/listings';
+import { withLoader } from '@/lib/logo-loader';
 import type { Terms } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { CREATOR_FIELD_HREF, type Completeness } from '@/lib/seller-feed';
+import { codeText } from '@/lib/words';
 
 import { CompletenessCard } from './SellerFeed';
 import { useDiscoveryEvents } from './useDiscoveryEvents';
@@ -167,7 +169,7 @@ function RankedFeed({
     if (!next) return;
     setError(null);
     try {
-      const page = await api.get<FeedPage>(path, { ...params, cursor: next });
+      const page = await withLoader(api.get<FeedPage>(path, { ...params, cursor: next }));
       setMore((current) => [...current, page]);
     } catch (caught) {
       setError(caught);
@@ -187,7 +189,7 @@ function RankedFeed({
               <option value="">{t('ld.filterAll')}</option>
               {niches.map((niche) => (
                 <option key={niche} value={niche}>
-                  {niche.replace(/-/g, ' ')}
+                  {codeText(niche, locale)}
                 </option>
               ))}
             </select>
@@ -273,7 +275,7 @@ function RankedFeed({
 
 /** M2: "Shops you may like": a row of shops, none the creator already follows. */
 function ShopCarousel({ shops }: { shops: ShopCardView[] }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   if (!shops.length) return null;
   return (
     <section className="card card__body" style={{ gridColumn: '1 / -1' }} data-testid="shop-carousel">
@@ -291,7 +293,7 @@ function ShopCarousel({ shops }: { shops: ShopCardView[] }) {
               <img src={shop.logo_url} alt="" width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover' }} />
             ) : null}
             <strong>{shop.name}</strong>
-            <span className="table__sub">{shop.category.replace(/-/g, ' ')}</span>
+            <span className="table__sub">{codeText(shop.category, locale)}</span>
             <span className="table__sub">{t('cf.shopDeals', { n: shop.live_deals })}</span>
           </Link>
         ))}

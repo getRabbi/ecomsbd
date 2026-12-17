@@ -16,6 +16,7 @@ import {
 
 import { CommandPalette } from '@/components/CommandPalette';
 import { Icon, type IconName } from '@/components/icons';
+import { LogoLoader } from '@/components/Loader';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
@@ -984,7 +985,7 @@ export function ShellSkeleton() {
       <div className="main">
         <header className="topbar" aria-hidden="true" />
         <main id="main" className="workspace" tabIndex={-1}>
-          <p className="card__hint content">{t('common.loading')}</p>
+          <LogoLoader label={t('common.loading')} screen />
         </main>
       </div>
     </div>

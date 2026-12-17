@@ -25,6 +25,7 @@ import {
 } from '@/lib/seller-feed';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 import { useDiscoveryEvents } from './useDiscoveryEvents';
 
@@ -149,7 +150,7 @@ function BenchmarkCard({ item }: { item: SellerFeedItem }) {
       <p style={{ margin: 0 }}>
         <strong>
           {t('sf.bench', {
-            category: String(p.category ?? '').replace(/-/g, ' '),
+            category: codeText(String(p.category ?? ''), locale),
             low: formatPaisa(Number(p.low_paisa ?? 0), { locale }),
             high: formatPaisa(Number(p.high_paisa ?? 0), { locale }),
           })}
@@ -173,7 +174,7 @@ export function CreatorMatchCard({
   where: FeedPosition;
   events: Events;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const creator = item.creator!;
   const [saved, setSaved] = useState(Boolean(item.saved));
   const [following, setFollowing] = useState(Boolean(item.following));
@@ -234,11 +235,11 @@ export function CreatorMatchCard({
         {item.chips?.length ? (
           <div className="chiprow" style={{ marginBottom: 8 }}>
             {(item.why ?? []).slice(0, 3).map((reason) => (
-              <Chip key={reason.code} label={reasonText(reason, t as never)} tone="good" />
+              <Chip key={reason.code} label={reasonText(reason, t as never, locale)} tone="good" />
             ))}
           </div>
         ) : null}
-        {creator.niches.length ? <p className="card__hint" style={{ margin: '0 0 8px' }}>{creator.niches.map((n) => n.replace(/-/g, ' ')).join(' · ')}</p> : null}
+        {creator.niches.length ? <p className="card__hint" style={{ margin: '0 0 8px' }}>{creator.niches.map((n) => codeText(n, locale)).join(' · ')}</p> : null}
         <button
           type="button"
           className="btn btn--ghost btn--sm"
@@ -253,7 +254,7 @@ export function CreatorMatchCard({
         {why ? (
           <ul className="card__hint" style={{ margin: '6px 0', paddingLeft: 18 }} data-testid="why-this">
             {(item.why ?? []).map((reason) => (
-              <li key={reason.code}>{reasonText(reason, t as never)}</li>
+              <li key={reason.code}>{reasonText(reason, t as never, locale)}</li>
             ))}
           </ul>
         ) : null}

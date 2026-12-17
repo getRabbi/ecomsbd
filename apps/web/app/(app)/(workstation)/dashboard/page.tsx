@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { AutopilotCard } from '@/components/AutopilotCard';
 import { Icon, type IconName } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, type Tone } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingNote, type Tone } from '@/components/ui';
 import type { Page } from '@/lib/api';
 import { courierName, createNotPermitted, type CourierAccount } from '@/lib/couriers';
 import type { StringKey } from '@/lib/i18n';
@@ -304,7 +304,7 @@ export default function DashboardPage() {
 
           <Card title={t('dash.recentAlerts')} actions={<Link className="btn btn--sm" href="/notifications">{t('nav.notifications')}</Link>}>
             {(notes.data?.items ?? []).length === 0 ? (
-              <p className="card__hint">{notes.loading ? t('common.loading') : t('dash.noNotifications')}</p>
+              notes.loading ? <LoadingNote /> : <p className="card__hint">{t('dash.noNotifications')}</p>
             ) : (
               <ul className="linklist">
                 {(notes.data?.items ?? []).map((note) => {

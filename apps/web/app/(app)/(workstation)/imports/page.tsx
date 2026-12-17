@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { DataTable, type Column } from '@/components/DataTable';
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, type Tone } from '@/components/ui';
+import { Card, Chip, LoadingNote, type Tone } from '@/components/ui';
 import { download } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { describeError, isResumable, type ImportBatch as WizardBatch } from '@/lib/imports';
@@ -196,7 +196,7 @@ export default function ImportsPage() {
         <div style={{ marginTop: 18 }}>
           <Card title={t('imp.mappings')} hint={t('imp.mappingsHint')}>
             {mappings.loading ? (
-              <p className="card__hint">{t('common.loading')}</p>
+              <LoadingNote />
             ) : (mappings.data ?? []).length === 0 ? (
               <p className="card__hint">{t('common.nothingHere')}</p>
             ) : (

@@ -78,6 +78,7 @@ export function ListingSeller({ id }: { id: string }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [invited, setInvited] = useState<Record<string, true>>({});
+  const percent = (text: string) => (locale === 'bn' ? toBnDigits(text) : text);
   const num = (n: number) => (locale === 'bn' ? toBnDigits(n.toLocaleString('en-IN')) : n.toLocaleString('en-IN'));
   const money = (paisa: number) => formatPaisa(paisa, { locale });
 
@@ -173,7 +174,7 @@ export function ListingSeller({ id }: { id: string }) {
           ['lp.kClicks', totals ? num(totals.clicks_30d) : '…'],
           ['lp.kOrders', totals ? num(totals.orders) : '…'],
           ['lp.kDelivered', totals ? num(totals.delivered) : '…'],
-          ['lp.kConv', totals ? (conversion(totals.orders, clicksAll) ?? '—') : '…'],
+          ['lp.kConv', totals ? percent(conversion(totals.orders, clicksAll) ?? '—') : '…'],
           ['lp.kEarned', totals ? money(totals.earned_paisa) : '…'],
         ].map(([label, value]) => (
           <div key={label} className="lp__kpi">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from './api';
+import { holdForRead } from './logo-loader';
 import {
   keepIfUnchanged,
   MIN_REVALIDATE_GAP_MS,
@@ -63,6 +64,9 @@ export function useApi<T>(
   //: Runs once a request in flight lands, when a change was announced while
   //: it was out.
   const followUp = useRef<(() => void) | null>(null);
+  //: The last question answered (path and query): a changed filter or a retry shows the
+  //: running logo, the same question asked again does not.
+  const answered = useRef<string | null>(null);
   // Serialised so the effect compares by value: a fresh object literal on every
   // render would otherwise refetch forever.
   const queryKey = JSON.stringify(query ?? {});
@@ -76,11 +80,14 @@ export function useApi<T>(
     const key = `${path}|${queryKey}|${nonce}`;
     const ticket = ++sequence.current;
     const controller = new AbortController();
+    const question = `${path}|${queryKey}`;
+    const release = holdForRead(path, question, answered.current);
 
     api
       .get<T>(path, JSON.parse(queryKey), controller.signal)
       .then((result) => {
         if (ticket === sequence.current) {
+          answered.current = question;
           settledTicket.current = ticket;
           settledAt.current = Date.now();
           setData(result);
@@ -95,12 +102,18 @@ export function useApi<T>(
         }
         settledTicket.current = ticket;
         settledAt.current = Date.now();
+        // Not an answer: asking again is the person's own retry.
+        answered.current = '';
         setError(caught);
         setSettledKey(key);
         followUp.current?.();
-      });
+      })
+      .finally(release);
 
-    return () => controller.abort();
+    return () => {
+      release();
+      controller.abort();
+    };
   }, [path, queryKey, nonce]);
 
   useEffect(() => {

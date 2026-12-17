@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-import { BrandMark, Card, ErrorState, LocaleToggle } from '@/components/ui';
+import { BrandMark, Card, ErrorState, LoadingNote, LocaleToggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { forgetRef, rememberRef } from '@/lib/market-growth';
@@ -338,7 +338,7 @@ function FinishSetup() {
         ) : tenant.data ? (
           <ShopForm mode="finish" shop={tenant.data} onDone={shop.reload} />
         ) : (
-          <p className="card__hint">{t('common.loading')}</p>
+          <LoadingNote />
         )}
       </Card>
     </SetupFrame>
@@ -582,7 +582,11 @@ export function ShopGate({ children }: { children: ReactNode }) {
         </FullPageMessage>
       );
     }
-    return <FullPageMessage text={t('common.loading')} />;
+    return (
+      <div className="authpage">
+        <LoadingNote screen />
+      </div>
+    );
   }
 
   if (workspaceReady(me)) {

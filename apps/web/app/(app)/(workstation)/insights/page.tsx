@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 
 import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, Row, Tile } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingNote, Row, Tile } from '@/components/ui';
 import { strings, type StringKey } from '@/lib/i18n';
 import type { Cash, Comparison, Counts, Couriers, Customers, Explanation, Inventory, Overview, ProductPage, Reconciliation, Trend } from '@/lib/insights';
 import { formatDate, formatPaisa } from '@/lib/money';
@@ -25,9 +25,8 @@ const rate = (t: Translate, counts: Counts) => !counts.completed ? t('ins.notEno
   : counts.sufficient ? pct(counts.rto_rate_basis_points) : t('ins.limited');
 
 function Result<T>({ state, children }: { state: AsyncState<T>; children: (data: T) => ReactNode }) {
-  const { t } = useSession();
   // A new period never borrows figures from the previous request on screen.
-  if (state.loading || state.refreshing) return <p role="status">{t('common.loading')}</p>;
+  if (state.loading || state.refreshing) return <LoadingNote />;
   if (state.error) return <ErrorState error={state.error} onRetry={state.reload} />;
   return state.data ? children(state.data) : null;
 }

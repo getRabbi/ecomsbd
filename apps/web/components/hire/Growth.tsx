@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Card, Chip, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { formatName, platformName } from '@/lib/channel';
+import { count, formatName, platformName } from '@/lib/channel';
 import {
   BOARD_ALL,
   BOARD_METRICS,
@@ -129,7 +129,7 @@ export function SwarmSlots({ campaignId, swarm }: { campaignId: string; swarm: S
 
 /** This month's niche board, for sellers (Explore) and creators (their standing). */
 export function Leaderboard({ niches: offered }: { niches?: string[] }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const [metric, setMetric] = useState<(typeof BOARD_METRICS)[number]>('VIEWS');
   const [niche, setNiche] = useState(BOARD_ALL);
   const board = useApi<BoardView>('/creators/leaderboards', { metric, niche });
@@ -155,7 +155,7 @@ export function Leaderboard({ niches: offered }: { niches?: string[] }) {
         <Row
           key={e.handle}
           label={`${e.rank}. ${e.display_name ?? e.handle} @${e.handle}`}
-          value={metric === 'VIEWS' ? t('hire.g.views', { n: (e.views ?? 0).toLocaleString() }) : e.orders_band ?? '—'}
+          value={metric === 'VIEWS' ? t('hire.g.views', { n: count(e.views ?? 0, locale) }) : e.orders_band ?? '—'}
         />
       ))}
     </Card>
@@ -182,7 +182,7 @@ export function ResultCard({
     if (!ctx || !card.data || !headline) return;
     drawResultCard(ctx, {
       brand: 'ecomsbd',
-      headline: t(headline.key as StringKey, { n: headline.n.toLocaleString(), format: formatName(hire.format, locale) }),
+      headline: t(headline.key as StringKey, { n: count(headline.n, locale), format: formatName(hire.format, locale) }),
       sub: t('hire.g.cardSub', { shop: card.data.shop ?? '' }),
       who: card.data.creator ?? '',
     });

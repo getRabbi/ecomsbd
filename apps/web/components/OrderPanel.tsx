@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 
-import { Chip, Drawer, ErrorState, Row } from '@/components/ui';
+import { Chip, Drawer, ErrorState, LoadingNote, Row } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import {
   autoCallErrorKey,
@@ -47,6 +47,7 @@ import {
 } from '@/lib/states';
 import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 interface OrderItem {
   id: string;
@@ -194,7 +195,7 @@ export function OrderPanel({
 
   return (
     <Drawer title={data ? `${t('orders.order')} ${data.order_number}` : t('orders.detail')} wide onClose={onClose}>
-      {!data ? <p className="card__hint">{t('common.loading')}</p> : null}
+      {!data ? <LoadingNote /> : null}
       {data ? (
         <>
           {data.review_hold ? (
@@ -208,7 +209,7 @@ export function OrderPanel({
             {courierChip ? (
               <Chip label={`${t('risk.ext.history')}: ${courierChip}`} tone={courierHistory?.state === 'OK' ? 'neutral' : 'warn'} />
             ) : null}
-            <span className="table__sub">{formatDate(data.created_at, { locale, withTime: true })} · {data.channel.replaceAll('_', ' ').toLowerCase()}</span>
+            <span className="table__sub">{formatDate(data.created_at, { locale, withTime: true })} · {codeText(data.channel, locale)}</span>
           </div>
 
           {/* ---------------------------------------------------- printing */}

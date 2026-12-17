@@ -9,7 +9,7 @@ import type { StringKey } from '@/lib/i18n';
 import { cellValue, when, type ProviderSection, type RiskProfile } from '@/lib/risk';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
-import { Card, Chip, ErrorState, Row, type Tone } from './ui';
+import { Card, Chip, ErrorState, LoadingNote, Row, type Tone } from './ui';
 
 const STATE_TONE: Record<string, Tone> = { LOW: 'good', MEDIUM: 'warn', HIGH: 'bad', INSUFFICIENT_DATA: 'neutral' };
 
@@ -44,7 +44,7 @@ export function ExternalRisk({ customerId }: { customerId: string }) {
 
   if (profile.error) return <ErrorState error={profile.error} onRetry={profile.reload} />;
   const data = profile.data;
-  if (!data) return <Card title={t('risk.title')}><p className="card__hint">{t('common.loading')}</p></Card>;
+  if (!data) return <Card title={t('risk.title')}><LoadingNote /></Card>;
   const own = data.own_shop;
   const external = data.external;
   const network = data.network.cells.filter((c) => c.dimension === 'ALL');
