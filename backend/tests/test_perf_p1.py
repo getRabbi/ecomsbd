@@ -181,6 +181,22 @@ async def test_flag_change_seen_at_once_with_cache(settings, caches_on, statemen
         await db.close()
 
 
+async def test_one_round_trip_reads_every_flag(settings, caches_on, statements):
+    """The database is ~180 ms away: /me asks for eleven flags and may not pay for each."""
+    from app.core import perf
+
+    db = await _system(settings)
+    try:
+        perf.bump()
+        statements.clear()
+        flags = FeatureFlagService(db)
+        for key in FlagKey:
+            await flags.is_enabled(key)
+        assert len([s for s in statements if "feature_flags" in s]) == 1
+    finally:
+        await db.close()
+
+
 async def test_unexpected_500_carries_cors(settings, monkeypatch):
     monkeypatch.setattr(settings, "cors_allow_origins", ["https://app.ecomsbd.com"])
     app = create_app(settings)

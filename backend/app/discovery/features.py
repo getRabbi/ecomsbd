@@ -22,7 +22,7 @@ import json
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -474,76 +474,92 @@ async def _interest(
 
 
 async def viewer_context(db: AsyncSession, tenant_id: uuid.UUID) -> ViewerContext:
-    """The creator (``tenant_id``) as the ranker and the filters see them."""
+    """The creator (``tenant_id``) as the ranker and the filters see them.
+
+    Three round trips (each ~180 ms): the profile with its stats, then everything the
+    filters need as one UNION ALL, then the interest sketch.
+    """
     from app.creators.models import CreatorProfile, MarketFollow
+    from app.db.types import GUID, TZDateTime
     from app.discovery.models import DiscoveryInteraction, InteractionKind
     from app.market.deal_models import ContractStatus, MarketContract
-    from app.tenants.models import TenantRole, TenantUser
+    from app.tenants.models import Tenant, TenantRole, TenantUser
+
+    def part(tag: str, first: Any, second: Any = None, text: Any = None, at: Any = None) -> Any:
+        return sa.select(
+            sa.literal(tag).label("tag"),
+            first.label("first"),
+            (sa.cast(sa.null(), GUID) if second is None else second).label("second"),
+            (sa.cast(sa.null(), sa.String) if text is None else text).label("text"),
+            (sa.cast(sa.null(), TZDateTime) if at is None else at).label("at"),
+        )
 
     with allow_cross_tenant("discovery: one creator's profile, contracts and interactions"):
-        profile = await db.scalar(
-            sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
-        )
-        contracts = (
+        found = (
             await db.execute(
-                sa.select(
-                    MarketContract.listing_id,
-                    MarketContract.seller_tenant_id,
-                    MarketContract.status,
-                    MarketContract.started_at,
-                ).where(MarketContract.creator_tenant_id == tenant_id)
-            )
-        ).all()
-        hidden_since = utc_now().replace(microsecond=0)
-        from datetime import timedelta
-
-        interactions = (
-            await db.execute(
-                sa.select(
-                    DiscoveryInteraction.kind,
-                    DiscoveryInteraction.listing_id,
-                    DiscoveryInteraction.occurred_at,
-                )
-                .where(
-                    DiscoveryInteraction.tenant_id == tenant_id,
-                    DiscoveryInteraction.kind.in_(
-                        [
-                            str(InteractionKind.HIDE),
-                            str(InteractionKind.UNHIDE),
-                            str(InteractionKind.SAVE),
-                            str(InteractionKind.UNSAVE),
-                        ]
+                sa.select(CreatorProfile, DiscoveryEntityStats.params)
+                .select_from(Tenant)
+                .outerjoin(CreatorProfile, CreatorProfile.tenant_id == Tenant.id)
+                .outerjoin(
+                    DiscoveryEntityStats,
+                    sa.and_(
+                        DiscoveryEntityStats.entity_type == "CREATOR",
+                        DiscoveryEntityStats.entity_id == str(tenant_id),
                     ),
-                    DiscoveryInteraction.occurred_at >= hidden_since - timedelta(days=180),
                 )
-                .order_by(DiscoveryInteraction.occurred_at)
+                .where(Tenant.id == tenant_id)
             )
-        ).all()
-        following = {
-            str(row)
-            for row in (
-                await db.scalars(
-                    sa.select(MarketFollow.followee_tenant_id).where(
-                        MarketFollow.tenant_id == tenant_id
-                    )
-                )
-            ).all()
-        }
+        ).first()
+        profile, stats_params = (found[0], found[1]) if found else (None, None)
+        hidden_since = utc_now().replace(microsecond=0)
         owners = sa.select(TenantUser.user_id).where(
             TenantUser.tenant_id == tenant_id, TenantUser.role == str(TenantRole.OWNER)
         )
-        self_sellers = {
-            str(row)
-            for row in (
-                await db.scalars(
-                    sa.select(TenantUser.tenant_id).where(
+        rows = (
+            await db.execute(
+                sa.union_all(
+                    part(
+                        "contract",
+                        MarketContract.listing_id,
+                        MarketContract.seller_tenant_id,
+                        MarketContract.status,
+                        MarketContract.started_at,
+                    ).where(MarketContract.creator_tenant_id == tenant_id),
+                    part(
+                        "interaction",
+                        DiscoveryInteraction.listing_id,
+                        None,
+                        DiscoveryInteraction.kind,
+                        DiscoveryInteraction.occurred_at,
+                    ).where(
+                        DiscoveryInteraction.tenant_id == tenant_id,
+                        DiscoveryInteraction.kind.in_(
+                            [
+                                str(InteractionKind.HIDE),
+                                str(InteractionKind.UNHIDE),
+                                str(InteractionKind.SAVE),
+                                str(InteractionKind.UNSAVE),
+                            ]
+                        ),
+                        DiscoveryInteraction.occurred_at >= hidden_since - timedelta(days=180),
+                    ),
+                    part("following", MarketFollow.followee_tenant_id).where(
+                        MarketFollow.tenant_id == tenant_id
+                    ),
+                    part("self", TenantUser.tenant_id).where(
                         TenantUser.role == str(TenantRole.OWNER),
                         TenantUser.user_id.in_(owners),
                         TenantUser.tenant_id != tenant_id,
-                    )
+                    ),
                 )
-            ).all()
-        }
+            )
+        ).all()
+    contracts = [(r.first, r.second, r.text, r.at) for r in rows if r.tag == "contract"]
+    interactions = sorted(
+        ((r.text, r.first, r.at) for r in rows if r.tag == "interaction"), key=lambda i: i[2]
+    )
+    following = {str(r.first) for r in rows if r.tag == "following"}
+    self_sellers = {str(r.first) for r in rows if r.tag == "self"}
     niches = tuple(profile.niches or []) if profile else ()
     interest, _learned = await _interest(db, tenant_id, niches)
     contracted = {
@@ -551,8 +567,7 @@ async def viewer_context(db: AsyncSession, tenant_id: uuid.UUID) -> ViewerContex
         for listing_id, _seller, status, _started in contracts
         if status in (ContractStatus.ACTIVE, ContractStatus.PAUSED)
     }
-    stats = await _stats(db, "CREATOR", [str(tenant_id)])
-    params = stats[str(tenant_id)].params if str(tenant_id) in stats else {}
+    params = stats_params or {}
     saved: set[str] = set()
     hidden: set[str] = set()
     for kind, listing_id, _at in interactions:

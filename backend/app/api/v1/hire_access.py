@@ -19,11 +19,16 @@ from app.social.port import (
     QuotaExhaustedError,
     SocialError,
     UnsupportedUrlError,
+    manifests,
 )
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
 __all__ = ["hire_access", "social_errors"]
+
+#: A platform ecomsbd has not opened (its switch, key or app review): trying again
+#: changes nothing, so the creator is told that instead of "try again later".
+_NOT_OPEN = {"FLAG_OFF", *(m.blocked_code for m in manifests().values() if m.blocked_code)}
 
 
 def hire_access(
@@ -75,6 +80,14 @@ def social_errors() -> Iterator[None]:
     except QuotaExhaustedError as exc:
         raise AppError(code=ErrorCode.SOCIAL_QUOTA_EXHAUSTED) from exc
     except PlatformUnavailableError as exc:
+        if exc.reason in _NOT_OPEN:
+            raise AppError(
+                "This platform is not open on ecomsbd yet.",
+                code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE,
+                details={"reason": exc.reason},
+                retryable=False,
+                message_bn="এই প্ল্যাটফর্ম এখনো ecomsbd-এ চালু হয়নি।",
+            ) from exc
         raise AppError(
             code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE, details={"reason": exc.reason}
         ) from exc

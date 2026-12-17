@@ -187,6 +187,8 @@ async def test_flags_off_refuse(client: AsyncClient, hire_fakes: dict[str, FakeP
     await set_flags(["social_youtube_enabled"], enabled=False)
     off = await _add(client, creator, f"https://youtu.be/{VID}")
     assert off.status_code == 503 and off.json()["details"]["reason"] == "FLAG_OFF"
+    # Not open yet is not an outage: nobody is told to try again.
+    assert off.json()["retryable"] is False and "not open" in off.json()["message_en"]
     await set_flags(["hire_enabled"], enabled=False)
     # WP "Two personas": a creator connects channels before approval (``hire_enabled``).
     hire_off = await client.get("/v1/social/channels", headers=auth_header(creator))

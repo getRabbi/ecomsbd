@@ -63,14 +63,9 @@ def weekday_sat_first(day_number: int) -> int:
     return (day_number + 5) % 7
 
 
-def _slot_expr(hour: Any) -> Any:
-    return sa.case(
-        (sa.and_(hour >= 6, hour < 12), 0),
-        (sa.and_(hour >= 12, hour < 16), 1),
-        (sa.and_(hour >= 16, hour < 20), 2),
-        (hour >= 20, 3),
-        else_=4,
-    )
+def _slot(hour: int) -> int:
+    """Dhaka hour → its index in ``an.SLOTS``."""
+    return 4 if hour < 6 else 0 if hour < 12 else 1 if hour < 16 else 2 if hour < 20 else 3
 
 
 async def _own_listing_title(
@@ -107,33 +102,31 @@ async def creator_meta(
         for tid in ids
     }
     with allow_cross_tenant("seller analytics: names of creators who brought this seller orders"):
-        for tid, name, handle, avatar in (
+        named: set[uuid.UUID] = set()
+        best: dict[uuid.UUID, int] = {}
+        for tid, name, handle, avatar, platform, declared, verified in (
             await db.execute(
                 sa.select(
                     CreatorProfile.tenant_id,
                     CreatorProfile.display_name,
                     CreatorProfile.handle,
                     CreatorProfile.avatar_key,
-                ).where(CreatorProfile.tenant_id.in_(ids))
-            )
-        ).all():
-            urls = await image_urls(settings, [avatar] if avatar else [], limit=1)
-            out[tid].update(
-                name=name or handle or "", handle=handle, avatar_url=urls[0] if urls else None
-            )
-        best: dict[uuid.UUID, int] = {}
-        for tid, platform, declared, verified in (
-            await db.execute(
-                sa.select(
-                    CreatorChannel.tenant_id,
                     CreatorChannel.platform,
                     CreatorChannel.followers_declared,
                     CreatorChannel.followers_verified,
-                ).where(CreatorChannel.tenant_id.in_(ids))
+                )
+                .outerjoin(CreatorChannel, CreatorChannel.tenant_id == CreatorProfile.tenant_id)
+                .where(CreatorProfile.tenant_id.in_(ids))
             )
         ).all():
+            if tid not in named:
+                named.add(tid)
+                urls = await image_urls(settings, [avatar] if avatar else [], limit=1)
+                out[tid].update(
+                    name=name or handle or "", handle=handle, avatar_url=urls[0] if urls else None
+                )
             size = int(verified or declared or 0)
-            if tid not in best or size > best[tid]:
+            if platform is not None and (tid not in best or size > best[tid]):
                 best[tid] = size
                 out[tid]["platform"] = platform_of_channel(platform)
     for tid, code in (
@@ -183,48 +176,28 @@ async def _clicks(
 
     per: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: {"clicks": 0, "people": 0})
     left_out = {"bots": 0, "previews": 0}
+    human = MarketLinkClick.is_bot.is_(False)
+    preview = sa.and_(MarketLinkClick.is_bot.is_(True), MarketLinkClick.bot_reason == "PREVIEW")
+    visitor = sa.func.coalesce(MarketLinkClick.vid_hash, MarketLinkClick.ip_hash)
+    day = sa.cast(an.dhaka_day(MarketLinkClick.clicked_at, dialect), sa.String)
     rows = (
         await db.execute(
             scoped(
                 sa.select(
                     MarketLinkClick.creator_tenant_id,
-                    MarketLinkClick.is_bot,
-                    MarketLinkClick.bot_reason,
                     sa.func.count(),
+                    sa.func.sum(sa.case((human, 1), else_=0)),
+                    sa.func.sum(sa.case((preview, 1), else_=0)),
+                    sa.func.count(sa.distinct(sa.case((human, day + ":" + visitor)))),
                 ).select_from(MarketLinkClick)
-            ).group_by(
-                MarketLinkClick.creator_tenant_id,
-                MarketLinkClick.is_bot,
-                MarketLinkClick.bot_reason,
-            )
+            ).group_by(MarketLinkClick.creator_tenant_id)
         )
     ).all()
-    for tid, is_bot, reason, n in rows:
-        if not is_bot:
-            per[tid]["clicks"] += int(n)
-        elif reason == "PREVIEW":
-            left_out["previews"] += int(n)
-        else:
-            left_out["bots"] += int(n)
-    visitor = sa.func.coalesce(MarketLinkClick.vid_hash, MarketLinkClick.ip_hash)
-    distinct = (
-        scoped(
-            sa.select(
-                MarketLinkClick.creator_tenant_id.label("creator"),
-                an.dhaka_day(MarketLinkClick.clicked_at, dialect).label("day"),
-                visitor.label("visitor"),
-            ).select_from(MarketLinkClick)
-        )
-        .where(MarketLinkClick.is_bot.is_(False))
-        .distinct()
-        .subquery()
-    )
-    for tid, n in (
-        await db.execute(
-            sa.select(distinct.c.creator, sa.func.count()).group_by(distinct.c.creator)
-        )
-    ).all():
-        per[tid]["people"] = int(n)
+    for tid, total, clicks, previews, people in rows:
+        left_out["previews"] += int(previews)
+        left_out["bots"] += int(total) - int(clicks) - int(previews)
+        if clicks:
+            per[tid].update(clicks=int(clicks), people=int(people))
     return dict(per), left_out
 
 
@@ -261,21 +234,12 @@ async def _platform_split(
     db: AsyncSession,
     seller: uuid.UUID,
     w: an.Window,
-    listing_id: uuid.UUID | None,
+    grouped: list[tuple[tuple[uuid.UUID, uuid.UUID, bool], an.Totals]],
     meta: dict[uuid.UUID, dict[str, Any]],
 ) -> dict[str, an.Totals]:
     """Post platform; else the clicks' referrer; a code with no click → main channel."""
     from app.market.deal_models import MarketContractPost, MarketLinkClick, MarketTrackingLink
 
-    link = sa.case((MarketOrderAttribution.method.in_(an.LINK_METHODS), 1), else_=0)
-    grouped = await an.aggregate(
-        db,
-        seller,
-        w.start,
-        w.end,
-        [MarketOrderAttribution.contract_id, MarketOrderAttribution.creator_tenant_id, link],
-        listing_id=listing_id,
-    )
     contracts = list({key[0] for key, _ in grouped})
     post_platform: dict[uuid.UUID, tuple[datetime, str]] = {}
     click_platform: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -418,57 +382,59 @@ async def _feedback(db: AsyncSession, seller: uuid.UUID, now: datetime) -> dict[
     from app.reviews.trust import ON_TIME_DAYS
 
     out: dict[str, Any] = {}
-    params = await db.scalar(
-        sa.select(DiscoveryEntityStats.params).where(
-            DiscoveryEntityStats.entity_type == "SELLER",
-            DiscoveryEntityStats.entity_id == str(seller),
-        )
+    since = now - timedelta(days=TRUST_DAYS)
+    dialect = an.dialect_of(db)
+    statement = (
+        MarketStatement.seller_tenant_id == seller,
+        MarketStatement.created_at >= since,
+        MarketStatement.state.in_(
+            [
+                StatementState.SETTLED.value,
+                StatementState.PAID_MARKED.value,
+                StatementState.OVERDUE.value,
+            ]
+        ),
     )
+    took = an.epoch_seconds(MarketStatement.marked_at, dialect) - an.epoch_seconds(
+        MarketStatement.created_at, dialect
+    )
+    dispute = (MarketDispute.seller_tenant_id == seller, MarketDispute.created_at >= since)
+    solved_states = (DisputeState.RESOLVED.value, DisputeState.WITHDRAWN.value)
+
+    def counted(model: Any, *where: Any) -> Any:
+        return sa.select(sa.func.count()).select_from(model).where(*where).scalar_subquery()
+
+    # One round trip: the shop's stats row and the four counts.
+    params, made, on_time, total, solved = (
+        await db.execute(
+            sa.select(
+                sa.select(DiscoveryEntityStats.params)
+                .where(
+                    DiscoveryEntityStats.entity_type == "SELLER",
+                    DiscoveryEntityStats.entity_id == str(seller),
+                )
+                .scalar_subquery(),
+                counted(MarketStatement, *statement),
+                counted(
+                    MarketStatement,
+                    *statement,
+                    MarketStatement.marked_at.is_not(None),
+                    took <= ON_TIME_DAYS * an.DAY_S,
+                ),
+                counted(MarketDispute, *dispute),
+                counted(MarketDispute, *dispute, MarketDispute.state.in_(solved_states)),
+            )
+        )
+    ).one()
     stats = dict(params or {})
     if int(stats.get("reviews") or 0) > 0 and stats.get("rating") is not None:
         out["rating"] = {"rating": stats.get("rating"), "reviews": int(stats["reviews"])}
     if int(stats.get("reply_threads") or 0) > 0 and stats.get("reply_median_minutes") is not None:
         out["reply_median_minutes"] = stats.get("reply_median_minutes")
-    since = now - timedelta(days=TRUST_DAYS)
-    statements = (
-        await db.execute(
-            sa.select(
-                MarketStatement.state, MarketStatement.created_at, MarketStatement.marked_at
-            ).where(
-                MarketStatement.seller_tenant_id == seller,
-                MarketStatement.created_at >= since,
-                MarketStatement.state.in_(
-                    [
-                        StatementState.SETTLED.value,
-                        StatementState.PAID_MARKED.value,
-                        StatementState.OVERDUE.value,
-                    ]
-                ),
-            )
-        )
-    ).all()
-    if statements:
-        on_time = sum(
-            1
-            for _s, made, marked in statements
-            if marked is not None and _aware(marked) - _aware(made) <= timedelta(days=ON_TIME_DAYS)
-        )
-        out["statements"] = {"on_time": on_time, "total": len(statements)}
-    disputes = (
-        await db.execute(
-            sa.select(MarketDispute.state, sa.func.count())
-            .where(MarketDispute.seller_tenant_id == seller, MarketDispute.created_at >= since)
-            .group_by(MarketDispute.state)
-        )
-    ).all()
-    if disputes:
-        total = sum(int(n) for _s, n in disputes)
-        solved = sum(
-            int(n)
-            for s, n in disputes
-            if s in (DisputeState.RESOLVED.value, DisputeState.WITHDRAWN.value)
-        )
-        out["disputes"] = {"total": total, "solved": solved}
+    if made:
+        out["statements"] = {"on_time": int(on_time), "total": int(made)}
+    if total:
+        out["disputes"] = {"total": int(total), "solved": int(solved)}
     received = await ReviewService(db).listed(seller, Party.SELLER, "received")
     lines = [
         {"stars": r.stars, "text": r.text, "submitted_at": r.submitted_at}
@@ -542,7 +508,6 @@ async def report(
 ) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     w = an.window(days, now)
-    dialect = an.dialect_of(db)
     listing = None
     if listing_id is not None:
         listing = await _own_listing_title(db, seller, listing_id)
@@ -551,34 +516,34 @@ async def report(
 
             raise NotFoundError("Listing not found")
 
-    period = sa.case((MarketOrderAttribution.order_created_at >= w.start, 1), else_=0)
-    per_creator = await an.aggregate(
-        db,
-        seller,
-        w.prev_start,
-        w.end,
-        [period, MarketOrderAttribution.creator_tenant_id],
-        listing_id=listing_id,
-    )
+    split = await an.breakdowns(db, seller, w, listing_id=listing_id)
+    #: A shop no creator has ever sold for sees the first steps, not the page: none of
+    #: the reads below can have anything to say about it.
+    started = bool(split["creator"]) or await _ever_had_orders(db, seller)
     current, previous = an.Totals(), an.Totals()
     cur_c: dict[uuid.UUID, an.Totals] = defaultdict(an.Totals)
     prev_c: dict[uuid.UUID, an.Totals] = defaultdict(an.Totals)
-    for (is_current, creator), t in per_creator:
-        (current if is_current else previous).add(t)
-        (cur_c if is_current else prev_c)[creator].add(t)
+    listing_rows: dict[uuid.UUID, dict[str, Any]] = {}
+    for (is_current, creator_key, listing_key), t in split["creator"]:
+        creator = uuid.UUID(creator_key)
+        if is_current != "1":
+            previous.add(t)
+            prev_c[creator].add(t)
+            continue
+        current.add(t)
+        cur_c[creator].add(t)
+        row = listing_rows.setdefault(
+            uuid.UUID(listing_key), {"totals": an.Totals(), "creators": 0}
+        )
+        row["totals"].add(t)
+        row["creators"] += 1
 
-    day = an.dhaka_day(MarketOrderAttribution.order_created_at, dialect)
-    by_day = {
-        int(key[0]): t
-        for key, t in await an.aggregate(db, seller, w.start, w.end, [day], listing_id=listing_id)
-    }
-    hour = an.dhaka_hour(MarketOrderAttribution.order_created_at, dialect)
-    heat_rows = await an.aggregate(
-        db, seller, w.start, w.end, [(day + 5) % 7, _slot_expr(hour)], listing_id=listing_id
-    )
+    by_day: dict[int, an.Totals] = defaultdict(an.Totals)
     heat = [[0] * 7 for _ in an.SLOTS]
-    for (weekday, slot), t in heat_rows:
-        heat[int(slot)][int(weekday)] += t.orders
+    for (day, hour), t in split["time"]:
+        number = int(day or 0)
+        by_day[number].add(t)
+        heat[_slot(int(hour or 0))][weekday_sat_first(number)] += t.orders
     best_slot = None
     if current.orders:
         best = max(
@@ -589,54 +554,36 @@ async def report(
             best_slot = best
 
     methods: dict[str, an.Totals] = {m: an.Totals() for m in METHODS}
-    for (method,), t in await an.aggregate(
-        db, seller, w.start, w.end, [MarketOrderAttribution.method], listing_id=listing_id
-    ):
+    for (method,), t in split["method"]:
         methods.setdefault(method_group(method), an.Totals()).add(t)
 
     districts = sorted(
-        (
-            (key[0] or "", t)
-            for key, t in await an.aggregate(
-                db,
-                seller,
-                w.start,
-                w.end,
-                [MarketOrderAttribution.district],
-                listing_id=listing_id,
-            )
-        ),
+        ((key[0] or "", t) for key, t in split["district"]),
         key=lambda kv: kv[1].orders,
         reverse=True,
     )
 
-    listing_rows: dict[uuid.UUID, dict[str, Any]] = {}
-    for (lid, _creator), t in await an.aggregate(
-        db,
-        seller,
-        w.start,
-        w.end,
-        [MarketOrderAttribution.listing_id, MarketOrderAttribution.creator_tenant_id],
-        listing_id=listing_id,
-    ):
-        row = listing_rows.setdefault(lid, {"totals": an.Totals(), "creators": 0})
-        row["totals"].add(t)
-        row["creators"] += 1
-
     creator_ids = sorted(set(cur_c) | set(prev_c), key=str)
-    clicks, left_out = await _clicks(db, seller, w.start, w.end, listing_id)
+    clicks: dict[uuid.UUID, dict[str, int]] = {}
+    left_out = {"bots": 0, "previews": 0}
+    if started:
+        clicks, left_out = await _clicks(db, seller, w.start, w.end, listing_id)
     for tid in clicks:
         if tid not in creator_ids:
             creator_ids.append(tid)
-    posts = await _posts(db, seller, w.start, w.end, listing_id)
+    posts = await _posts(db, seller, w.start, w.end, listing_id) if started else []
     post_count: dict[uuid.UUID, int] = defaultdict(int)
     for p in posts:
         post_count[p.creator_tenant_id] += 1
-    quiet_rows = await _quiet(db, seller, now, listing_id)
+    quiet_rows = await _quiet(db, seller, now, listing_id) if started else []
     meta = await creator_meta(
         db, settings, seller, list({*creator_ids, *(q[0] for q in quiet_rows)})
     )
-    platforms = await _platform_split(db, seller, w, listing_id, meta)
+    by_contract = [
+        ((uuid.UUID(contract), uuid.UUID(creator), is_link == "1"), t)
+        for (contract, creator, is_link), t in split["contract"]
+    ]
+    platforms = await _platform_split(db, seller, w, by_contract, meta)
 
     with_five = [t.orders for t in cur_c.values() if t.orders >= 5]
     med = an.median(with_five)
@@ -771,11 +718,11 @@ async def report(
         "listing": listing,
         "first_day": w.first_day.isoformat(),
         "last_day": w.last_day.isoformat(),
-        "empty": not await _ever_had_orders(db, seller),
+        "empty": not started,
         "current": cur_v,
         "previous": prev_v,
         "changes": changes,
-        "other_orders_rate_bps": await _other_orders_rate(db, seller, w),
+        "other_orders_rate_bps": await _other_orders_rate(db, seller, w) if started else None,
         "series": _series(w, by_day),
         "funnel": funnel,
         "creators": creators,
@@ -799,7 +746,7 @@ async def report(
             ),
         },
         "listings": listings_view,
-        "feedback": await _feedback(db, seller, now),
+        "feedback": await _feedback(db, seller, now) if started else {},
         "insights": an.insights(facts),
     }
 
