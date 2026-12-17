@@ -222,22 +222,31 @@ async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep)
     ).all()
     from app.db.tenancy import allow_cross_tenant
     from app.market.models import Destination, MarketListing
+    from app.market.projections import _public_rating, _trust
 
     # Listings B6: a WEBSITE deal is ordered on the shop's own page, with the code.
     with allow_cross_tenant("public deal: where a WEBSITE deal's buyers order"):
         where = (
             await db.execute(
-                sa.select(MarketListing.destination, MarketListing.destination_url).where(
-                    MarketListing.id == row.id
-                )
+                sa.select(
+                    MarketListing.destination,
+                    MarketListing.destination_url,
+                    MarketListing.tenant_id,
+                ).where(MarketListing.id == row.id)
             )
         ).first()
     website = where is not None and where[0] == Destination.WEBSITE and bool(where[1])
+    # L9 trust line (Q-1 item 6): the shop's review average, public only from k = 5.
+    trust = await _trust(db, "SELLER", where[2]) if where is not None else {}
+    rating = _public_rating(trust)
     return {
         **(await _card(row, settings, images=6)),
         "description_en": row.description_en,
         "description_bn": row.description_bn,
         "order_on": {"kind": "WEBSITE", "url": where[1]} if website and where else None,
+        "seller_rating": (
+            {"rating": rating, "reviews": int(trust.get("reviews") or 0)} if rating else None
+        ),
         "similar": [await _card(item, settings) for item in similar],
     }
 

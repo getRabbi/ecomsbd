@@ -163,7 +163,7 @@ test('L1: "Post a listing" in the Deals header, on Home and in ⌘K; deal cards 
   assert.match(deals, /href=\{`\/creators\/deals\/\$\{item\.id\}`\}/);
   assert.match(read('../app/(app)/(seller)/home/page.tsx'), /href="\/creators\/deals\/new"[^>]*>\s*\{t\('sh\.postDeal'\)\}/);
   assert.match(read('../lib/palette.ts'), /'pal\.net\.postDeal': 'Post a listing'/);
-  assert.match(read('../lib/network-strings.ts'), /'sh\.postDeal': 'Post a listing'/);
+  assert.match(read('../lib/network-screen-strings.ts'), /'sh\.postDeal': 'Post a listing'/);
   assert.match(read('../components/CommandPalette.tsx'), /`\/creators\/deals\/\$\{item\.id\}`/);
 });
 

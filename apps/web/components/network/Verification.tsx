@@ -126,6 +126,12 @@ export function VerificationCard({ hideWhenVerified = false }: { hideWhenVerifie
               >
                 {t('net.v.submit')}
               </button>
+              {/* Q-1 item 5: say why the one button waits, instead of a silent grey button. */}
+              {missing.size > 0 ? (
+                <p className="card__hint" data-testid="verification-finish-first">
+                  {t('net.v.finishFirst', { n: missing.size })}
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="card__hint">{t('net.v.ownerOnly')}</p>
