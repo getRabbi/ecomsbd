@@ -306,3 +306,43 @@ async def test_go_sends_website_deals_to_the_shops_page(
     public = await client.get(f"/v1/public/market/deals/{listing['slug']}")
     assert public.status_code == 200, public.text
     assert public.json()["order_on"] == {"kind": "WEBSITE", "url": page}
+
+
+async def test_an_order_for_a_product_added_with_its_listing_ships_and_returns(
+    client: AsyncClient,
+) -> None:
+    """Q-3: such a product does not track stock, and its order could not be shipped."""
+    shop = await _seller(client)
+    headers = auth_header(shop)
+    listing = (await _with_product(client, shop)).json()
+    created = await client.post(
+        "/v1/orders",
+        json={
+            "phone": "01700000091",
+            "customer_name": "Karim",
+            "address": "House 3, Road 4, Mirpur, Dhaka",
+            "district": "Dhaka",
+            "items": [
+                {"product_id": listing["product_id"], "quantity": 1, "unit_price_paisa": 250_000}
+            ],
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    shipped = await client.post(
+        f"/v1/consignments/orders/{created.json()['order']['id']}/dispatch",
+        json={"provider": "manual"},
+        headers=headers,
+    )
+    assert shipped.status_code in (200, 201), shipped.text
+    parcel = shipped.json()["id"]
+    returned = await client.post(
+        f"/v1/consignments/{parcel}/outcome", json={"status": "RETURNED"}, headers=headers
+    )
+    assert returned.status_code == 200, returned.text
+    received = await client.post(
+        f"/v1/consignments/{parcel}/return-receipt",
+        json={"decision": "RESTOCK_ALL"},
+        headers=headers,
+    )
+    assert received.status_code == 200, received.text
