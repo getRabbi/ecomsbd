@@ -196,3 +196,22 @@ async def test_unexpected_500_carries_cors(settings, monkeypatch):
     assert response.status_code == 500
     assert response.json()["code"] == "INTERNAL_ERROR"
     assert response.headers["access-control-allow-origin"] == "https://app.ecomsbd.com"
+
+
+def test_a_rollback_on_a_lost_connection_raises_nothing_and_drops_the_caches() -> None:
+    """Q-4: a cancelled request's connection is invalidated before its rollback."""
+    from app.core import perf
+
+    perf.install_perf_hooks()
+    engine = sa.create_engine("sqlite://")
+    try:
+        with engine.connect() as conn:
+            transaction = conn.begin()
+            conn.execute(sa.text("SELECT 1"))
+            conn.invalidate()
+            before = perf.generation()
+            transaction.rollback()
+            assert perf.generation() == before + 1
+            assert conn.execute(sa.text("SELECT 1")).scalar() == 1
+    finally:
+        engine.dispose()
