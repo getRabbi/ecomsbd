@@ -50,7 +50,7 @@ function SettingsPage({ app }: { app: SettingsApp }) {
   const base = SETTINGS_HREF[app];
   return (
     <>
-      <PageHeader title={t('acct.title')} subtitle={t('acct.subtitle')} />
+      <PageHeader title={t('acct.title')} subtitle={t(app === 'studio' ? 'acct.subtitleStudio' : 'acct.subtitle')} />
       <div className="content">
         <div className="settingspage" data-open={chosen ? 'true' : 'false'} data-testid={`settings-${app}`}>
           <nav className="settingspage__list card" aria-label={t('acct.title')}>

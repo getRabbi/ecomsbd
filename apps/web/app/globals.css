@@ -3824,3 +3824,41 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .card {
   min-width: 0;
 }
+
+/* Q-4: cards in a page never touch. Block margins collapse, so a page that already
+   spaces its blocks does not gain a second gap (.stack and .dc are grids with their own). */
+:is(.shell[data-app='network'], .shell[data-app='studio']) .content:not(.stack, .dc) > * + :is(.card, .grid2),
+:is(.shell[data-app='network'], .shell[data-app='studio']) .content:not(.stack, .dc) > :is(.card, .grid2) + *,
+:is(.shell[data-app='network'], .shell[data-app='studio']) .card__body > .choice + :is(.choice, .btn) {
+  margin-top: var(--sp-4);
+}
+
+/* Q-4: a form field written without a class looks like .input, not like the browser's
+   default box. :where() keeps it weaker than any class or inline style. */
+:where(.shell[data-app='network'], .shell[data-app='studio'])
+  :where(main)
+  :where(
+    input:not([class], [type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']),
+    select:not([class]),
+    textarea:not([class])
+  ) {
+  min-width: 0;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+:where(.field) > :where(input, select, textarea):where(:not([class], [type='checkbox'], [type='radio'])) {
+  width: 100%;
+}
+
+@media (max-width: 899px) {
+  :where(.shell[data-app='network'], .shell[data-app='studio']) :where(main) :where(input, select, textarea):where(:not([class])) {
+    font-size: 16px; /* no zoom on focus (iOS) */
+  }
+}
