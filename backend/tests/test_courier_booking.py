@@ -41,9 +41,10 @@ from app.couriers.steadfast.errors import SteadfastAmbiguousError
 from app.couriers.steadfast.transport import FakeSteadfastTransport
 from app.money.models import CodReceivable
 from app.money.service import ReceivableService
-from app.products.models import Product
+from app.products.models import Product, StockMovement
 from tests.conftest_commerce import create_order, create_product, signed_in_shop
 from tests.fixtures.steadfast import bodies
+from tests.test_auth_flow import auth_header
 
 # Each test here is about a courier a shop may use, so the kill switches are on.
 pytestmark = pytest.mark.usefixtures("courier_flags_on")
@@ -1240,3 +1241,51 @@ async def test_support_finds_the_account_and_the_order_says_why(
     body = detail.json()
     assert body["booking_error_code"] == "COURIER_CREATE_REFUSED"
     assert body["book_again_allowed"] is False
+
+
+# ------------------------------------------- a product without stock count --
+
+
+async def _untracked_parcel(client, shop, db, booking, transport) -> tuple[uuid.UUID, Consignment]:
+    product = await create_product(
+        client, shop, name="Not counted", opening_stock=0, stock_tracking_enabled=False
+    )
+    order = await _order(client, shop, product=product)
+    transport.enqueue("POST", "/create_order", body=bodies.create_ok(invoice=order["order_number"]))
+    report = await booking.book(uuid.UUID(order["id"]))
+    assert report.booked == 1
+    parcel = await _consignment(db, order["id"])
+    assert parcel is not None
+    return uuid.UUID(product["id"]), parcel
+
+
+async def _movements(db, product_id: uuid.UUID) -> int:
+    return await db.scalar(
+        sa.select(sa.func.count())
+        .select_from(StockMovement)
+        .where(StockMovement.product_id == product_id)
+    )
+
+
+async def test_a_product_that_does_not_track_stock_books_like_any_other(
+    client, shop, db, booking, transport
+) -> None:
+    """The courier already took the parcel: the booking must be recorded (Q-3)."""
+    product_id, parcel = await _untracked_parcel(client, shop, db, booking, transport)
+    assert parcel.consignment_status is ConsignmentStatus.BOOKED
+    assert await _movements(db, product_id) == 0
+    assert await db.scalar(
+        sa.select(CodReceivable.id).where(CodReceivable.consignment_id == parcel.id)
+    )
+
+
+async def test_an_untracked_parcel_can_be_cancelled(client, shop, db, booking, transport) -> None:
+    product_id, parcel = await _untracked_parcel(client, shop, db, booking, transport)
+    await db.commit()  # the request below writes through its own session
+    cancelled = await client.post(
+        f"/v1/consignments/{parcel.id}/outcome",
+        json={"status": "CANCELLED"},
+        headers=auth_header(shop),
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    assert await _movements(db, product_id) == 0

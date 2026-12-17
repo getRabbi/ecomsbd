@@ -24,6 +24,7 @@ Two rules shape it:
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -43,7 +44,7 @@ from app.core.clock import utc_now
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.money.service import ReceivableService
 from app.orders.models import Order, OrderItem, OrderStatus
-from app.products.models import StockMovementReason, StockMovementSource
+from app.products.models import Product, StockMovementReason, StockMovementSource
 from app.products.service import StockAdjustment, StockService
 from app.profit.models import ReturnReason
 from app.profit.service import ProfitService
@@ -244,6 +245,7 @@ class ConsignmentService:
             return consignment
 
         items = await self._load_order_items(consignment.order_id)
+        tracked = await self._stock_tracked(item.product_id for item, _ in items)
         for order_item, unit_collectible in items:
             self._db.add(
                 ConsignmentItem(
@@ -254,7 +256,7 @@ class ConsignmentService:
                     unit_cost_snapshot_paisa=order_item.unit_cost_snapshot_paisa,
                 )
             )
-            if order_item.product_id is not None:
+            if order_item.product_id in tracked:
                 await self._stock.record_movement(
                     StockAdjustment(
                         product_id=order_item.product_id,
@@ -469,13 +471,14 @@ class ConsignmentService:
             return
 
         lines = await self._order_lines([item.order_item_id for item in returned])
+        tracked = await self._stock_tracked(line.product_id for line in lines.values())
         for item in returned:
             line = lines.get(item.order_item_id)
             item.qty_restocked = item.qty_returned
             item.return_received_at = moment
-            if line is None or line.product_id is None:
-                # A free-text line with no catalogue product behind it. There
-                # is no stock to restore, and inventing one would be worse.
+            if line is None or line.product_id not in tracked:
+                # A free-text line, or a product that does not track stock.
+                # There is no stock to restore, and inventing one would be worse.
                 continue
             await self._stock.record_movement(
                 StockAdjustment(
@@ -491,6 +494,23 @@ class ConsignmentService:
                     idempotency_key=f"cancel-restore:{item.id}",
                 )
             )
+
+    async def _stock_tracked(self, product_ids: Iterable[uuid.UUID | None]) -> set[uuid.UUID]:
+        """The products among these whose stock is counted.
+
+        A shop may sell without counting stock (a product added with its
+        creator listing starts that way). Its parcels ship, cancel and return
+        like any other; they only write no stock movement.
+        """
+        ids = {product_id for product_id in product_ids if product_id is not None}
+        if not ids:
+            return set()
+        rows = await self._db.scalars(
+            sa.select(Product.id).where(
+                Product.id.in_(ids), Product.stock_tracking_enabled.is_(True)
+            )
+        )
+        return set(rows)
 
     async def _order_lines(self, order_item_ids: list[uuid.UUID]) -> dict[uuid.UUID, OrderItem]:
         """The order lines behind consignment items, in one query.
@@ -585,9 +605,10 @@ class ConsignmentService:
             else StockMovementReason.RETURN_RESTORE
         )
         order_lines = await self._order_lines([item.order_item_id for item, _ in pending])
+        tracked = await self._stock_tracked(line.product_id for line in order_lines.values())
         for item, line in pending:
             order_line = order_lines.get(item.order_item_id)
-            if line.qty_restocked > 0 and order_line is not None and order_line.product_id:
+            if line.qty_restocked > 0 and order_line and order_line.product_id in tracked:
                 await self._stock.record_movement(
                     StockAdjustment(
                         product_id=order_line.product_id,
