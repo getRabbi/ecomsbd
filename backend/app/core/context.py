@@ -57,6 +57,8 @@ class RequestContext:
     device_id: uuid.UUID | None = None
     app_version: str | None = None
     client_ip: str | None = None
+    #: The phone app's installation id; only ever stored as a keyed hash.
+    install_id: str | None = None
     job_name: str | None = None
 
     def log_fields(self) -> dict[str, str]:

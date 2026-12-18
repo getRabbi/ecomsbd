@@ -132,12 +132,14 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-18 (P2, D4): `link_signals` (migration `a73001`) holds one row per user, kind (NETWORK, DEVICE) and keyed hash. `app/auth/link_signals.py` is the only writer: new sign-ins (both auth paths) and the routes in `MONEY_ACTIONS`. **P3 and P4 must add their own money routes there** (credit packs, code apply, phone claim); a test fails if a listed route does not exist. P4 compares rows between the members of two workspaces on (`kind`, `value_hash`) with `last_seen_at` in the last 30 days.
+- 2026-12-18 (P2, D4): the device signal comes from the phone app only (header `X-Install-Id`, from the next Android release on). The web has no installation id and none was added, so web users have the network signal only. An IPv6 address counts by its /56. Deleting an account deletes its signals. Env name: `LINK_SIGNAL_PEPPER` (32+ characters; unset = nothing recorded).
 - 2026-12-18 (P1): the API stores no ad format for a sponsored offer and no position for a campaign or hire. The seller's choice therefore goes out as one readable line at the top of the brief ("Ad placement: Product segment inside a video · Middle"; EN or BN), and the frame is drawn by reading that line back (`readPlacement`, web and phone). It uses up to one of the ten key messages, or part of the 500-character offer brief. Older offers without the line show no frame. Changing the format names, position names or the line's prefix breaks the reading of old briefs.
 - 2026-12-18 (P1): `/earn` and `/how-it-works` keep the six overlay scenes; `/sell` shows all 13. The 14 formats use 13 scenes (both live formats share one).
 - 2026-12-18: the prompt is saved as `docs/build/FEES_PLACEMENTS_PROMPT.md`, the name the prompts use.
 
 ## Operator actions
-1. P8, before the merge: add the link-signal pepper (D4) and the phone pepper (D3) to production.
+1. P8, before the merge: add the link-signal pepper (D4, `LINK_SIGNAL_PEPPER`) and the phone pepper (D3) to production.
 2. At the end (from the brief): Play one-time products SMS_200, SMS_1000, CALLS_100, CALLS_500 · deactivate the old Play subscriptions · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
 
 ## Log

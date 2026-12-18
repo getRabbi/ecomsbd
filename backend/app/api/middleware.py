@@ -27,6 +27,7 @@ from typing import Any
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.auth.link_signals import INSTALL_ID_HEADER, clean_install_id
 from app.core.config import Settings
 from app.core.context import RequestContext, clear_context, current_context, set_context
 from app.core.ids import uuid7
@@ -152,6 +153,7 @@ class RequestContextMiddleware:
             request_id=request_id,
             app_version=headers.get(APP_VERSION_HEADER),
             client_ip=client_ip,
+            install_id=clean_install_id(headers.get(INSTALL_ID_HEADER)),
         )
         token = set_context(context)
         scope["ecomsbd_context"] = context

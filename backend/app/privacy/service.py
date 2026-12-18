@@ -31,7 +31,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.identities import AuthIdentity, AuthProvider
-from app.auth.models import AuthSession, Device, RefreshToken, RevocationReason
+from app.auth.models import AuthSession, Device, LinkSignal, RefreshToken, RevocationReason
 from app.auth.supabase import delete_auth_identity
 from app.billing.models import BillingProviderKind
 from app.common.audit import AuditAction, record_audit
@@ -535,4 +535,5 @@ class PrivacyService:
             user.phone_enc = ""
             user.phone_search_hmac = f"deleted:{user.id.hex}"
             user.phone_last4 = "0000"
+            await self._db.execute(sa.delete(LinkSignal).where(LinkSignal.user_id == user.id))
         return len(memberships)

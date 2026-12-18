@@ -35,6 +35,7 @@ class ApiClient {
     required SessionProvider sessionProvider,
     Dio? dio,
     String? appVersion,
+    this.installId,
     this.reachability,
   }) : _sessions = sessionProvider,
        _uuid = const Uuid(),
@@ -63,6 +64,19 @@ class ApiClient {
   final Dio _dio;
   final SessionProvider _sessions;
   final Uuid _uuid;
+
+  /// This installation's id. The server keeps only a keyed hash of it, to tell
+  /// whether a shop and a creator are the same people.
+  final Future<String> Function()? installId;
+  Future<String?>? _installId;
+
+  Future<String?> _readInstallId() async {
+    try {
+      return await installId?.call();
+    } on Object {
+      return null; // Never a reason to stop a request.
+    }
+  }
 
   /// Told whether each request reached the server, which is what drives the
   /// app-wide offline state.
@@ -93,6 +107,10 @@ class ApiClient {
       }
       if (session != null) {
         options.headers['authorization'] = 'Bearer ${session.accessToken}';
+        final install = await (_installId ??= _readInstallId());
+        if (install != null) {
+          options.headers['x-install-id'] = install;
+        }
       }
     }
     options.headers['x-trace-id'] ??= _uuid.v4().replaceAll('-', '');

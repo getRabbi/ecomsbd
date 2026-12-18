@@ -39,6 +39,8 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   repository.client = ApiClient(
     sessionProvider: repository,
     appVersion: ref.watch(appVersionProvider),
+    installId: () =>
+        ref.read(tokenStoreProvider).installId(() => const Uuid().v4()),
     reachability: ref.watch(networkMonitorProvider.notifier),
   );
   ref.onDispose(repository.dispose);

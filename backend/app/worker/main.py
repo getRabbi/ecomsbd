@@ -27,6 +27,7 @@ import app.referrals.jobs  # registers the referral outbox handler
 import app.voice.jobs  # noqa: F401  (registers the voice outbox handlers)
 from app import __version__
 from app.analytics.network import build_network_benchmarks
+from app.auth.link_signals import link_signals_prune
 from app.automation.jobs import dispatch_automation, scan_segment_entries
 from app.chat_orders.jobs import chat_order_housekeeping, process_chat_messages
 from app.commissions.hold import market_hold_estimator
@@ -336,6 +337,8 @@ class WorkerSettings:
         cron(metrics_integrity, minute={26}, timeout=300),
         # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
+        # Fees D4: network and device hashes unseen for 90 days: 03:20 Dhaka.
+        cron(link_signals_prune, hour={21}, minute=20, timeout=300),
         # V6 H5: view models per creator and platform, tiers, format factors: 02:15 Dhaka.
         cron(creator_metric_models, hour={20}, minute=15, timeout=900),
         # V6 H5: CPM benchmarks per platform, format, tier and niche: 02:45 Dhaka.

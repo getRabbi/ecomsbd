@@ -30,6 +30,7 @@ from typing import NoReturn
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import link_signals
 from app.auth.identities import (
     MAX_EMAIL_LENGTH,
     AuthIdentity,
@@ -631,6 +632,7 @@ class AuthService:
         )
         self._db.add(session_row)
         await self._db.flush()
+        await link_signals.record(self._db, user.id, link_signals.SIGN_IN)
         return session_row
 
     async def _issue_tokens(self, session_row: AuthSession, *, role: str | None) -> tuple[str, str]:

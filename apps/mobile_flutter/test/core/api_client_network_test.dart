@@ -73,6 +73,36 @@ void main() {
     );
   });
 
+  test('a signed-in request names the installation, read once', () async {
+    api.onJson('GET', '/orders', <String, dynamic>{});
+    var reads = 0;
+    final named = ApiClient(
+      sessionProvider: FakeSessions(),
+      dio: Dio()..httpClientAdapter = api,
+      installId: () async {
+        reads++;
+        return 'install-0001';
+      },
+    );
+    await named.get('/orders');
+    await named.get('/orders');
+    await named.get('/orders', authenticated: false);
+    expect(api.requests.map((r) => r.headers['x-install-id']), <String?>[
+      'install-0001',
+      'install-0001',
+      null,
+    ]);
+    expect(reads, 1);
+
+    final broken = ApiClient(
+      sessionProvider: FakeSessions(),
+      dio: Dio()..httpClientAdapter = api,
+      installId: () async => throw StateError('no storage'),
+    );
+    await broken.get('/orders');
+    expect(api.requests.last.headers['x-install-id'], isNull);
+  });
+
   test('no connection is offline, with the connection copy', () async {
     api.offline = true;
 

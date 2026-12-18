@@ -256,6 +256,7 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "refresh_tokens",
         "otp_challenges",
         "devices",
+        "link_signals",
         "platform_admins",
         "admin_repair_actions",
         "support_cases",
