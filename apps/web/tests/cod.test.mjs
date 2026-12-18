@@ -48,6 +48,7 @@ test('the composer, the order editor and the chat review use the rule', async ()
   const composer = await readFile(new URL('../components/OrderComposer.tsx', import.meta.url), 'utf8');
   const panel = await readFile(new URL('../components/OrderPanel.tsx', import.meta.url), 'utf8');
   const inbox = await readFile(new URL('../app/(app)/(workstation)/inbox/page.tsx', import.meta.url), 'utf8');
+  const prefill = await readFile(new URL('../lib/extension.ts', import.meta.url), 'utf8');
   for (const source of [composer, panel]) {
     assert.match(source, /orderTotalPaisa\(/);
     assert.match(source, /codSetByHand\(/);
@@ -55,6 +56,8 @@ test('the composer, the order editor and the chat review use the rule', async ()
   }
   // The composer sends COD only when it was set by hand; otherwise the API's total stands.
   assert.match(composer, /cod_amount_paisa: codByHand/);
-  // A chat draft's zone charge arrives as the delivery charge, not inside COD alone.
-  assert.match(inbox, /delivery_fee_paisa: draft\.delivery_fee_paisa/);
+  // A chat draft's zone charge arrives as the delivery charge, not inside COD alone
+  // (the Inbox review and the extension share draftPrefill, Q-7).
+  assert.match(inbox, /onReview\(draftPrefill\(draft\)\)/);
+  assert.match(prefill, /delivery_fee_paisa: draft\.delivery_fee_paisa/);
 });
