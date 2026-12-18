@@ -112,6 +112,10 @@ export const marketEn = {
   'mkt.profile.title': 'Profile',
   'mkt.profile.bioEn': 'Bio (English)',
   'mkt.profile.bioBn': 'Bio (Bangla)',
+  'mkt.profile.photo': 'Profile photo',
+  'mkt.profile.photoAdd': 'Upload photo',
+  'mkt.profile.photoChange': 'Change photo',
+  'mkt.profile.photoHint': 'Shops see it on your card and public page. JPEG, PNG or WebP.',
   'mkt.profile.channels': 'Channels',
   'mkt.profile.verified': 'verified',
   'mkt.profile.declared': 'declared',
@@ -212,6 +216,10 @@ export const marketBn: Record<MarketKey, string> = {
   'mkt.profile.title': 'প্রোফাইল',
   'mkt.profile.bioEn': 'বায়ো (ইংরেজি)',
   'mkt.profile.bioBn': 'বায়ো (বাংলা)',
+  'mkt.profile.photo': 'প্রোফাইল ছবি',
+  'mkt.profile.photoAdd': 'ছবি দিন',
+  'mkt.profile.photoChange': 'ছবি বদলান',
+  'mkt.profile.photoHint': 'শপরা আপনার কার্ড আর পাবলিক পেজে এটা দেখে। JPEG, PNG বা WebP।',
   'mkt.profile.channels': 'চ্যানেল',
   'mkt.profile.verified': 'যাচাই করা',
   'mkt.profile.declared': 'নিজের দেওয়া',
@@ -296,6 +304,7 @@ export interface Advice {
 }
 
 export interface CreatorProfileView {
+  avatar_url?: string | null;
   handle: string | null;
   display_name: string;
   bio_en: string | null;

@@ -3,11 +3,14 @@
 import { useState, type FormEvent } from 'react';
 
 import { useNetworkAccess } from '@/components/network/Access';
+import { NetAvatar } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingBlock } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, upload } from '@/lib/api';
+import { platformName } from '@/lib/channel';
 import { CHANNEL_PLATFORMS, type ChannelView, type CreatorProfileView } from '@/lib/market';
 import { SITE } from '@/lib/network';
+import { shrinkPhoto } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -40,6 +43,16 @@ export default function StudioProfilePage() {
     }
   }
 
+  function setPhoto(file: File | undefined) {
+    if (!file) return;
+    void run(async () => {
+      const form = new FormData();
+      // A file that is not an image goes as it is: the API says which kinds it takes.
+      form.append('image', (await shrinkPhoto(file)) ?? file);
+      await upload('/market/creator/profile/photo', form);
+    });
+  }
+
   function addChannel(event: FormEvent) {
     event.preventDefault();
     void run(async () => {
@@ -64,6 +77,7 @@ export default function StudioProfilePage() {
             <ProfileForm
               key={`${profile.data.display_name}|${profile.data.bio_en}|${profile.data.bio_bn}`}
               initial={profile.data}
+              onPhoto={setPhoto}
               onSave={(changes) => void run(() => api.patch('/market/creator/profile', changes))}
             />
           ) : null}
@@ -73,7 +87,7 @@ export default function StudioProfilePage() {
             {(channels.data?.items ?? []).map((channel) => (
               <div className="row" key={channel.id}>
                 <span>
-                  <strong>{channel.platform.replace('_', ' ').toLowerCase()}</strong>{' '}
+                  <strong>{platformName(channel.platform.toLowerCase())}</strong>{' '}
                   <span className="table__sub">
                     {channel.url} · {count(channel.followers_verified ?? channel.followers_declared)}{' '}
                     ({channel.verified ? t('mkt.profile.verified') : t('mkt.profile.declared')})
@@ -92,7 +106,7 @@ export default function StudioProfilePage() {
               <select className="select" value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label={t('mkt.onb.platform')}>
                 {CHANNEL_PLATFORMS.map((item) => (
                   <option key={item} value={item}>
-                    {item.replace('_', ' ').toLowerCase()}
+                    {platformName(item.toLowerCase())}
                   </option>
                 ))}
               </select>
@@ -121,9 +135,11 @@ export default function StudioProfilePage() {
 /** Seeded once from the loaded profile; a reload remounts it with the saved values. */
 function ProfileForm({
   initial,
+  onPhoto,
   onSave,
 }: {
   initial: CreatorProfileView;
+  onPhoto: (file: File | undefined) => void;
   onSave: (changes: Record<string, string>) => void;
 }) {
   const { t } = useSession();
@@ -138,6 +154,27 @@ function ProfileForm({
 
   return (
     <Card title={t('mkt.profile.title')}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }} data-testid="profile-photo">
+        <NetAvatar name={initial.display_name} url={initial.avatar_url} large />
+        <span>
+          <label className="btn btn--sm">
+            {t(initial.avatar_url ? 'mkt.profile.photoChange' : 'mkt.profile.photoAdd')}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              aria-label={t('mkt.profile.photo')}
+              onChange={(e) => {
+                onPhoto(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <span className="card__hint" style={{ display: 'block', marginTop: 6 }}>
+            {t('mkt.profile.photoHint')}
+          </span>
+        </span>
+      </div>
       <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
         <label style={{ display: 'grid', gap: 6 }}>
           <span>{t('mkt.studio.createName')}</span>

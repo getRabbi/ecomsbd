@@ -152,6 +152,7 @@ function Stat({ label, value, delta }: { label: string; value: string; delta: Re
 
 const NEED_LABEL: Record<NeedKey, { label: StringKey; action: StringKey }> = {
   ship: { label: 'sh.need.ship', action: 'sh.need.shipCta' },
+  check: { label: 'sh.need.check', action: 'sh.need.checkCta' },
   requests: { label: 'sh.need.requests', action: 'sh.need.requestsCta' },
   statement: { label: 'sh.need.statement', action: 'sh.need.statementCta' },
   messages: { label: 'sh.need.messages', action: 'sh.need.messagesCta' },
@@ -162,12 +163,14 @@ export function NeedsToday({ money }: { money: MoneySummary | undefined }) {
   const { t, locale } = useSession();
   const loc = locale as NetLocale;
   const toShip = useApi<Page<OrderSummary>>('/orders', { via_creator: true, status: 'CONFIRMED', limit: 50 });
+  const drafts = useApi<{ ready: number; needs_info: number }>('/chat-orders/summary');
   const requests = useApi<{ items: ApplicationView[] }>('/market/applications', { state: 'PENDING' });
   const threads = useApi<{ items: ThreadView[] }>('/market/threads');
   const ship = (toShip.data?.items ?? []).filter((order) => (order.fulfillment_state ?? 'NOT_BOOKED') === 'NOT_BOOKED').length;
   const due = (money?.statements.OPEN?.count ?? 0) + (money?.statements.OVERDUE?.count ?? 0);
   const unread = (threads.data?.items ?? []).reduce((sum, thread) => sum + (thread.unread ?? 0), 0);
-  const rows = needsToday({ toShip: ship, requests: requests.data?.items.length ?? 0, statementsDue: due, unread });
+  const check = (drafts.data?.ready ?? 0) + (drafts.data?.needs_info ?? 0);
+  const rows = needsToday({ toCheck: check, toShip: ship, requests: requests.data?.items.length ?? 0, statementsDue: due, unread });
   const loading = !toShip.data && !toShip.error;
   return (
     <section className="card card__body homeblock" data-testid="home-needs">

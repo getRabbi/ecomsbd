@@ -166,9 +166,16 @@ export function NetworkGate({
           title={t(copy.title)}
           hint={t(copy.hint)}
           action={
-            <Link href="/creators/explore" className="btn btn--sm">
-              {t('net.exploreCta')}
-            </Link>
+            <div className="chiprow">
+              <Link href="/creators/explore" className="btn btn--sm">
+                {t('net.exploreCta')}
+              </Link>
+              {screen === 'deals' && gate !== 'closed' ? (
+                <Link href="/creators/deals/new" className="btn btn--sm" data-testid="draft-listing">
+                  {t('net.draftDeal')}
+                </Link>
+              ) : null}
+            </div>
           }
         />
         <AccessStatus gate={gate} reason={access.data?.reason} />

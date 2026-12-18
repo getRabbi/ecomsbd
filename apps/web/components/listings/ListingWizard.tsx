@@ -11,6 +11,7 @@ import { ErrorState } from '@/components/ui';
 import { api, upload, type Page } from '@/lib/api';
 import { featureOpen, featureState } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
+import { shrinkPhoto } from '@/lib/photo';
 import {
   DESTINATIONS,
   EXAMPLE_MONTHLY_SALES,
@@ -52,29 +53,6 @@ interface Category {
 type SavedListing = ListingView & Record<string, unknown>;
 
 const STEP_KEYS: StringKey[] = ['ls.step1', 'ls.step2', 'ls.step3', 'ls.step4', 'ls.step5', 'ls.step6', 'ls.step7'];
-const MAX_PHOTO_BYTES = 1_000_000;
-
-/** A phone photo above 1 MB is redrawn at ≤ 1600 px as JPEG (the API takes ≤ 1 MB). */
-async function shrinkPhoto(file: File): Promise<File | null> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return null;
-  if (file.size <= MAX_PHOTO_BYTES) return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.85, 0.7, 0.55]) {
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-      if (blob && blob.size <= MAX_PHOTO_BYTES) return new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 /**
  * L1–L7, L11 (`ListingNew.dc.html`): "Post a listing" in seven steps, one
  * screen each, with "What creators see" and "Your cost, clearly" beside it.
@@ -435,6 +413,11 @@ export function ListingWizard({ editId }: { editId: string | null }) {
             </div>
           ) : null}
           {error ? <ErrorState error={error} /> : null}
+          {done === 'draft' ? (
+            <div className="notice notice--good" role="status">
+              {t('ls.savedLocal')}
+            </div>
+          ) : null}
           {done === 'updated' ? <div className="notice notice--good">{t('ls.updated')}</div> : null}
           {done === 'held' ? <div className="notice">{t('ls.held')}</div> : null}
           {done === 'published' ? <div className="notice notice--good">{t('ls.published')}</div> : null}

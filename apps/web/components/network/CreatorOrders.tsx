@@ -1,6 +1,9 @@
 'use client';
 
+import '@/lib/network-screen-register';
+
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
@@ -45,6 +48,9 @@ export function CreatorOrders() {
   const { t, locale } = useSession();
   const { can } = useShop();
   const orders = useApi<Page<OrderSummary>>('/orders', { via_creator: true, limit: 100 });
+  // Orders from the deal's order page wait in the Inbox until the shop confirms them.
+  const drafts = useApi<{ ready: number; needs_info: number }>(can('order.write') ? '/chat-orders/summary' : null);
+  const toCheck = (drafts.data?.ready ?? 0) + (drafts.data?.needs_info ?? 0);
   const [filter, setFilter] = useState<OrderStep | ''>('');
   const [shipping, setShipping] = useState<OrderSummary | null>(null);
   const [why, setWhy] = useState<OrderSummary | null>(null);
@@ -101,6 +107,14 @@ export function CreatorOrders() {
           </ol>
         </div>
       </Card>
+      {toCheck > 0 ? (
+        <div className="notice" role="status" data-testid="orders-to-check">
+          {t('sh.need.check', { n: new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en-BD').format(toCheck) })}{' '}
+          <Link href="/inbox" className="btn btn--sm btn--primary">
+            {t('sh.need.checkCta')}
+          </Link>
+        </div>
+      ) : null}
       <div className="toolbar toolbar--flat">
         <div className="chiprow" role="group" aria-label={t('oc.filter')}>
           {ORDER_STEPS.map((step) => (
@@ -148,7 +162,7 @@ export function CreatorOrders() {
                     <tr key={order.id} data-step={step}>
                       <td>
                         <strong>#{order.order_number}</strong>
-                        <span className="table__sub">{new Date(order.created_at).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
+                        <div className="table__sub">{new Date(order.created_at).toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
                       </td>
                       <td>
                         {order.customer_name ?? '—'}

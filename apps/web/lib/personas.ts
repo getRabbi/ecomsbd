@@ -246,6 +246,7 @@ export const personasEn = {
   'net.cardBody':
     'Browse creators, build your profile, draft deals and shortlist now. Publishing, inviting, hiring, messaging and appearing in search need a verified account.',
   'net.approvedTitle': 'Your account is verified',
+  'net.draftDeal': 'Draft a listing',
   'net.empty.deals': 'No deals yet',
   'net.empty.dealsHint':
     'A deal pays creators a commission on delivered orders. Publishing one needs a verified account.',
@@ -404,6 +405,7 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.cardBody':
     'এখনই ক্রিয়েটর খুঁজুন, প্রোফাইল তৈরি করুন, ডিলের খসড়া আর শর্টলিস্ট রাখুন। প্রকাশ, ইনভাইট, হায়ার, মেসেজ আর সার্চে দেখা যেতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.approvedTitle': 'আপনার অ্যাকাউন্ট ভেরিফায়েড',
+  'net.draftDeal': 'লিস্টিংয়ের খসড়া করুন',
   'net.empty.deals': 'এখনো কোনো ডিল নেই',
   'net.empty.dealsHint':
     'ডিলে ডেলিভারি হওয়া অর্ডারে ক্রিয়েটর কমিশন পান। ডিল প্রকাশ করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',

@@ -55,7 +55,7 @@ test('each section saves through an API; none points to support any more (Q-1)',
   for (const piece of ['<AccountSecurity />', '<PrivacyData />', '<VerificationCard />', '<LeaderboardCard />', '<FeedSettings open />', '<LocaleToggle />', 'glass:lite']) {
     assert.ok(page.includes(piece), piece);
   }
-  assert.match(page, /case 'paying':\n      return <PayingNote editable=\{can\('market\.manage'\)\} \/>;/);
+  assert.match(page, /case 'paying':\n      return <PayingNote editable=\{mayEditShopProfile\(me, can\)\} \/>;/);
   assert.ok(!page.includes('SupportLine') && !page.includes('/ecomsbd-support'), 'no "Contact support" lines');
   assert.match(page, /href="\/dashboard"[^>]*data-testid="settings-open-workstation"/);
 });

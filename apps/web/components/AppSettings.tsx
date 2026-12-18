@@ -16,6 +16,7 @@ import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/orders';
 import { getSupabase } from '@/lib/supabase';
 import { percentToBps, SETTINGS_SECTIONS, settingsSection, type SettingsApp, type SettingsSection } from '@/lib/app-settings';
+import { mayEditShopProfile } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
 import type { ReceiveMethod } from '@/lib/market-money';
@@ -81,7 +82,7 @@ function SettingsPage({ app }: { app: SettingsApp }) {
 
 function Section({ app, section }: { app: SettingsApp; section: SettingsSection }) {
   const { t } = useSession();
-  const { can } = useShop();
+  const { me, can } = useShop();
   switch (section) {
     case 'account':
       return (
@@ -109,9 +110,9 @@ function Section({ app, section }: { app: SettingsApp; section: SettingsSection 
         />
       );
     case 'deals':
-      return <DealDefaults editable={can('market.manage')} />;
+      return <DealDefaults editable={mayEditShopProfile(me, can)} />;
     case 'paying':
-      return <PayingNote editable={can('market.manage')} />;
+      return <PayingNote editable={mayEditShopProfile(me, can)} />;
     case 'plan':
       return (
         <Card

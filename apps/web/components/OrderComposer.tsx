@@ -72,6 +72,10 @@ interface Line {
   variantId: string;
   variantLabel: string;
   stock: number | null;
+  /** A matched draft item whose catalogue row (its options and stock) is still to be read. */
+  unread: boolean;
+  /** A draft item whose name fits several catalogue products: the seller picks one. */
+  ambiguous?: boolean;
   quantity: string;
   price: string;
 }
@@ -86,6 +90,7 @@ function blankLine(): Line {
     variantId: '',
     variantLabel: '',
     stock: null,
+    unread: false,
     quantity: '1',
     price: '',
   };
@@ -145,6 +150,10 @@ export function OrderComposer({
           ...blankLine(),
           productName: item.name,
           variantLabel: item.variant_label ?? '',
+          productId: item.product_id ?? null,
+          variantId: item.variant_id ?? '',
+          unread: Boolean(item.product_id),
+          ambiguous: Boolean(item.ambiguous),
           quantity: String(item.quantity || 1),
           price: paisaToTaka(item.unit_price_paisa),
         }))
@@ -580,6 +589,24 @@ function ItemLine({
   );
   const options = useMemo(() => (hits.data?.items ?? []).filter((item) => item.is_active), [hits.data]);
 
+  // A draft matched to the catalogue brings the product's id only: read its options and
+  // stock. The price stays the draft's.
+  const matched = useApi<ProductHit>(line.unread && line.productId && can('product.view') ? `/products/${line.productId}` : null);
+  const found = matched.data;
+  useEffect(() => {
+    if (!line.unread || !found || found.id !== line.productId) return;
+    const variant = found.variants.find((row) => row.id === line.variantId && row.is_active);
+    onChange({
+      unread: false,
+      productName: found.name,
+      hasVariants: found.has_variants,
+      variants: found.variants.filter((row) => row.is_active),
+      variantId: variant?.id ?? '',
+      stock: variant ? variant.stock_on_hand : found.stock_tracking_enabled && !found.has_variants ? found.stock_on_hand : null,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onChange` is a new function each render; once per product read
+  }, [found, line.unread, line.productId]);
+
   function pick(product: ProductHit) {
     onChange({
       productId: product.id,
@@ -587,6 +614,8 @@ function ItemLine({
       hasVariants: product.has_variants,
       variants: product.variants.filter((variant) => variant.is_active),
       variantId: '',
+      unread: false,
+      ambiguous: false,
       stock: product.stock_tracking_enabled && !product.has_variants ? product.stock_on_hand : null,
       price: paisaToTaka(product.default_selling_price_paisa),
     });
@@ -606,7 +635,7 @@ function ItemLine({
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 150)}
             onChange={(event) =>
-              onChange({ productName: event.target.value, productId: null, hasVariants: false, variants: [], variantId: '', stock: null })
+              onChange({ productName: event.target.value, productId: null, unread: false, hasVariants: false, variants: [], variantId: '', stock: null })
             }
           />
           {focused && options.length > 0 ? (
@@ -627,7 +656,13 @@ function ItemLine({
               ))}
             </ul>
           ) : null}
-          {line.productId ? <span className="field__hint">{t('oc.fromCatalogue')}</span> : line.productName ? <span className="field__hint">{t('oc.freeText')}</span> : null}
+          {line.productId ? (
+            <span className="field__hint">{t('oc.fromCatalogue')}</span>
+          ) : line.ambiguous ? (
+            <span className="field__hint field__hint--warn" data-testid="oc-pick-one">{t('oc.pickOne')}</span>
+          ) : line.productName ? (
+            <span className="field__hint">{t('oc.freeText')}</span>
+          ) : null}
         </label>
         {line.hasVariants ? (
           <label className="field">

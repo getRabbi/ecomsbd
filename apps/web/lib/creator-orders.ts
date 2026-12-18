@@ -10,7 +10,7 @@ export const ORDER_STEPS: readonly Exclude<OrderStep, 'cancelled'>[] = ['confirm
 
 const ON_THE_WAY = new Set(['BOOKING', 'BOOKING_UNKNOWN', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY']);
 const DELIVERED = new Set(['DELIVERED', 'PARTIAL_DELIVERED']);
-const RETURNED = new Set(['RETURN_REQUESTED', 'RETURNING', 'RETURNED', 'LOST', 'CANCELLED_AT_COURIER']);
+const RETURNED = new Set(['RETURN_REQUESTED', 'RETURNING', 'RETURNED', 'LOST', 'DAMAGED', 'CANCELLED_AT_COURIER']);
 
 /** Where one order with a creator stands. */
 export function orderStep(order: Pick<OrderSummary, 'status' | 'fulfillment_state'>): OrderStep {

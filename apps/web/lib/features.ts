@@ -74,3 +74,14 @@ export function gateOfState(state: FeatureState | null): Gate {
 export function isEarly(state: FeatureState | null): boolean {
   return state === 'EARLY_ACCESS' || state === 'COMING_SOON';
 }
+
+/**
+ * May this member edit the shop's profile and network settings? `/me` lists the
+ * `market.*` permissions only once the shop is verified, but the API takes these edits
+ * before that (`profile_access`: the profile feeds the verification checklist). The
+ * roles are the API's: OWNER and MANAGER hold `market.manage`.
+ */
+export function mayEditShopProfile(me: Me | null, can: (permission: string) => boolean): boolean {
+  if (can('market.manage')) return true;
+  return me !== null && me.market_available !== true && (me.role === 'OWNER' || me.role === 'MANAGER');
+}

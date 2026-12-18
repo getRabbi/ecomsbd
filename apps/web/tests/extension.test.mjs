@@ -75,6 +75,17 @@ test('a catalogue draft keeps its matched price and zone charge', () => {
   assert.equal(draftPrefill(draft()).delivery_fee_paisa, null, 'a COD from the chat carries no charge');
 });
 
+test('a matched draft item keeps its catalogue product: the commission counts on it', () => {
+  const match = { status: 'MATCHED', product_id: ID, variant_id: null, unit_price_paisa: 145000 };
+  const [item] = draftPrefill(draft({ items: [{ name: 'Saree', quantity: 1, match }] })).items;
+  assert.equal(item.product_id, ID);
+  assert.equal('variant_id' in item, false);
+  const unsure = { ...match, status: 'AMBIGUOUS' };
+  const [picked] = draftPrefill(draft({ items: [{ name: 'Saree', match: unsure }] })).items;
+  assert.equal(picked.product_id, undefined);
+  assert.equal(picked.ambiguous, true, 'several products fit: the composer asks the seller to pick one');
+});
+
 test('closed or converted drafts are not offered again', () => {
   assert.equal(isOpenDraft(draft()), true);
   assert.equal(isOpenDraft(draft({ status: 'NEEDS_INFO' })), true);

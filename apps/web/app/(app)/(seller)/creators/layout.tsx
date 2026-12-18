@@ -29,6 +29,8 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
   ) {
     return null;
   }
+  // A listing is drafted on this device before verification; only publishing needs it.
+  if (path === '/creators/deals/new') return null;
   if (path.startsWith('/creators/campaigns')) return { screen: 'campaigns', hire: true };
   if (path.startsWith('/creators/hires') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };
   if (path.startsWith('/creators/inbox')) return { screen: 'messages', hire: false };

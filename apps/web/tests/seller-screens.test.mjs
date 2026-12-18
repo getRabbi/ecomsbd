@@ -35,6 +35,9 @@ test('Seller Home numbers: change, bars, needs, greeting', () => {
   const rows = needsToday({ toShip: 3, requests: 0, statementsDue: 1, unread: 2 });
   assert.deepEqual(rows.map((r) => r.key), ['ship', 'statement', 'messages']);
   assert.equal(rows[0].href, '/creators/deals?tab=orders');
+  // An order from the deal's order page waits in the Inbox: first, since nothing ships before it.
+  const waiting = needsToday({ toCheck: 1, toShip: 3, requests: 0, statementsDue: 0, unread: 0 });
+  assert.deepEqual(waiting.map((r) => [r.key, r.href]), [['check', '/inbox'], ['ship', '/creators/deals?tab=orders']]);
   assert.equal(greetingKey(new Date('2026-12-13T02:00:00Z')), 'sh.morning'); // 08:00 Dhaka
   assert.equal(greetingKey(new Date('2026-12-13T08:00:00Z')), 'sh.afternoon'); // 14:00
   assert.equal(greetingKey(new Date('2026-12-13T14:00:00Z')), 'sh.evening'); // 20:00

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 
 import { Card, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
+import { platformName } from '@/lib/channel';
 import { CHANNEL_PLATFORMS, DISTRICTS, type CreatorProfileView } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -108,7 +109,7 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
               <select className="select" value={platform} onChange={(e) => setPlatform(e.target.value)}>
                 {CHANNEL_PLATFORMS.map((item) => (
                   <option key={item} value={item}>
-                    {item.replace('_', ' ').toLowerCase()}
+                    {platformName(item.toLowerCase())}
                   </option>
                 ))}
               </select>

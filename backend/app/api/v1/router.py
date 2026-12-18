@@ -9,9 +9,9 @@ has no data.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from app.api.deps import CREATOR_ONLY, MARKET_KINDS, SELLER_ONLY
+from app.api.deps import CREATOR_ONLY, MARKET_KINDS, SELLER_ONLY, commit_before_answering
 from app.api.v1 import (
     access_requests_admin,
     account,
@@ -96,7 +96,7 @@ from app.api.v1 import (
     whatsapp_signup,
 )
 
-api_router = APIRouter()
+api_router = APIRouter(dependencies=[Depends(commit_before_answering, scope="function")])
 # V5 (ADR 0006): routers mounted with ``SELLER_ONLY`` refuse a creator or
 # platform workspace with 403 MARKET_WRONG_WORKSPACE. Unmounted ones serve
 # every kind (sign-in, the workspace itself, team, account, feedback) or take

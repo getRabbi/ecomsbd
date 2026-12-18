@@ -1724,6 +1724,9 @@ fieldset.formgrid {
   font-size: 11.5px;
   color: var(--muted);
 }
+.field__hint--warn {
+  color: var(--warn);
+}
 
 .field__error {
   display: block;

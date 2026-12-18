@@ -21,7 +21,9 @@ from dataclasses import dataclass, replace
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction
 
 from app.auth import principal_cache
 from app.auth.models import AuthSession
@@ -173,6 +175,37 @@ async def get_db() -> AsyncIterator[AsyncSession]:
 
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+_WROTE = "request_wrote"
+_READS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+@event.listens_for(Session, "after_flush")
+def _note_flush(session: Session, _flush: UOWTransaction) -> None:
+    session.info[_WROTE] = True
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _note_write(state: ORMExecuteState) -> None:
+    if state.is_insert or state.is_update or state.is_delete:
+        state.session.info[_WROTE] = True
+
+
+async def commit_before_answering(request: Request, db: DbSession) -> AsyncIterator[None]:
+    """A write is committed before its answer is sent (Q-7).
+
+    ``get_db`` commits after the response, so the next call of a flow (publish right
+    after accepting the terms, edit right after creating) could still read the row
+    before, and a failed commit was invisible to the person who saw "Saved". Mounted
+    function-scoped on the API router, this runs after the handler and before the
+    response goes out. Reads (GET) keep committing after the response: no extra
+    round trip on the pages people open most.
+    """
+    yield
+    if request.method in _READS:
+        return
+    if db.info.pop(_WROTE, False) or db.new or db.dirty or db.deleted:
+        await db.commit()
 
 
 # --------------------------------------------------------------------------- #

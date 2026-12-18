@@ -402,6 +402,8 @@ class OrderResponse(BaseModel):
     #: Placeholders until the engines that produce them exist. Explicitly not
     #: fabricated: an order card must not show a courier state or a profit
     #: figure the system has not computed.
+    #: ``fulfillment_state`` is real: the newest parcel's status on a read (the list
+    #: and the detail); an order just written has no parcel yet.
     fulfillment_state: str = "NOT_BOOKED"
     risk_state: str = "NOT_CHECKED"
     profit_state: str = "PENDING_CALCULATION"
