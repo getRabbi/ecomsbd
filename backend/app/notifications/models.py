@@ -158,6 +158,8 @@ class NotificationKind(StrEnum):
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
     #: Fees P2: a Pricing Book version changes what this workspace pays or gets.
     PRICING_CHANGED = "PRICING_CHANGED"
+    #: Fees P3: last month's creator deals earned this shop extra SMS and calls.
+    AD_BONUS = "AD_BONUS"
     #: V5 WP-M2.1: a deal changed for this workspace (an application, an
     #: invite, a contract started, paused or ended, terms, samples, the
     #: first click). ``params.event`` says which.

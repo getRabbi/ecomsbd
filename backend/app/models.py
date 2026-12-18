@@ -20,6 +20,7 @@ import app.commissions.models
 import app.confirmations.models
 import app.creator_profiles.models
 import app.creators.models
+import app.credits.models
 import app.delivery_rules.models
 import app.device_links.models
 import app.discovery.hire.models
@@ -42,6 +43,7 @@ import app.overlay_studio.models
 import app.pricing.models
 import app.procurement.models
 import app.product_events.models
+import app.promotions.models
 import app.public_api.models
 import app.referrals.models
 import app.reviews.models

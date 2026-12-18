@@ -25,7 +25,6 @@ from app.discovery.vectors import fallback_sketch, pack_f16
 from app.hire_campaigns.bids import Opening
 from app.hire_campaigns.models import HireCampaign, HireCampaignItem
 from app.social.fakes import FakePlatform
-from tests.conftest_commerce import grant_plan
 from tests.hire_support import hire_fakes_fixture  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import FLAT, _project, _ready
@@ -255,10 +254,7 @@ async def test_recommended_creators_and_invite_top(
     for creator in (strong, weak, unpriced, unproven):
         assert str(creator["tenant_id"]) not in got.text
 
-    # Inviting the top is a STARTER feature (V5) and goes through the ordinary invite.
-    locked = await client.post(f"{path}/invite-top", json={"count": 2}, headers=headers)
-    assert locked.status_code == 402, locked.text
-    await grant_plan(str(shop["tenant_id"]), "starter")
+    # Inviting the top goes through the ordinary invite.
     sent = await client.post(f"{path}/invite-top", json={"count": 2}, headers=headers)
     assert sent.status_code == 200, sent.text
     invited = {i["handle"] for i in sent.json()["sent"]}

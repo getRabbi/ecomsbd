@@ -22,6 +22,7 @@ from app.common.audit import AuditAction, AuditLog
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.core.config import Settings
 from app.db.session import session_scope, system_session
+from app.pricing.seed import V2_BODY
 from app.tenants.models import Tenant
 from app.tenants.switches import ShopSwitch, set_switch, shop_switch_on, switch_states
 from tests.conftest import _global_flag_on
@@ -76,7 +77,7 @@ async def test_every_switch_is_off_and_unavailable_by_default(client: AsyncClien
     assert _by_key(body)["autopilot"]["read_only"] is True
     assert body["limits"] == {
         "voice_calls_per_shop_per_day": 30,
-        "ai_readings_per_shop_per_month": 300,
+        "ai_readings_per_shop_per_month": V2_BODY["fair_use"]["ai_parse_monthly"],
         "autopilot_orders_per_shop_per_day": 20,
     }
     refused = await client.patch(
@@ -263,7 +264,7 @@ async def test_ai_reading_needs_the_switch_and_stops_at_the_platforms_day(
     assert capped.phones, "the rules still read the order"
 
 
-async def test_free_launch_keeps_a_monthly_ai_reading_cap_per_shop(
+async def test_ai_reading_has_the_books_monthly_cap_per_shop(
     system_db: AsyncSession, settings: Settings
 ) -> None:
     from app.entitlements.catalog import Entitlement
@@ -272,9 +273,9 @@ async def test_free_launch_keeps_a_monthly_ai_reading_cap_per_shop(
     tenant = Tenant(name="Free Launch AI Shop", business_category="CLOTHING")
     system_db.add(tenant)
     await system_db.flush()
-    free = settings.model_copy(update={"free_launch_mode": True})
-    service = EntitlementService(system_db, settings=free)
-    assert await service.limit(tenant.id, Entitlement.AI_PARSE_MONTHLY) == 300
+    service = EntitlementService(system_db, settings=settings)
+    cap = V2_BODY["fair_use"]["ai_parse_monthly"]
+    assert await service.limit(tenant.id, Entitlement.AI_PARSE_MONTHLY) == cap
 
 
 def test_autopilot_caps_come_from_config(settings: Settings) -> None:

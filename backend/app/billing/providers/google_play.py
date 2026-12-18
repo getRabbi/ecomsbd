@@ -42,7 +42,6 @@ import base64
 import hashlib
 import hmac
 import json
-import uuid
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -50,7 +49,6 @@ from app.billing.models import BillingEventType, BillingProviderKind, hash_provi
 from app.billing.providers.base import (
     BillingEvent,
     CancelResult,
-    CheckoutSession,
     ProviderAvailability,
     ProviderBlocker,
     ProviderNotConfiguredError,
@@ -59,10 +57,11 @@ from app.billing.providers.base import (
     VerificationResult,
     VerifiedPurchase,
 )
+from app.billing.providers.play_products import PlayProductsApi
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.core.redaction import redact_value
-from app.entitlements.catalog import PlanCode, get_plan
+from app.entitlements.catalog import PlanCode
 
 __all__ = ["PLACEHOLDER_PACKAGE_PREFIX", "GooglePlayBillingProvider", "PlayApiClient"]
 
@@ -112,9 +111,16 @@ class GooglePlayBillingProvider:
 
     kind = BillingProviderKind.PLAY
 
-    def __init__(self, settings: Settings, *, api: PlayApiClient | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        api: PlayApiClient | None = None,
+        products: PlayProductsApi | None = None,
+    ) -> None:
         self._settings = settings
         self._api = api
+        self._products = products
 
     # ---------------------------------------------------------- availability ---
 
@@ -161,36 +167,6 @@ class GooglePlayBillingProvider:
         return self._settings.play_package_name, self._api
 
     # -------------------------------------------------------------- checkout ---
-
-    async def create_checkout(
-        self, *, tenant_id: uuid.UUID, plan: PlanCode, reference: str
-    ) -> CheckoutSession:
-        """Tell the client which Play product to launch.
-
-        There is no server-side checkout for Play: the purchase happens in the
-        app through the platform billing library, and the server's only job is
-        naming the product. No redirect URL is returned, because sending a Play
-        user to an external payment page is precisely what section 27.1 forbids.
-        """
-        state = self.availability()
-        if not state.available:
-            raise ProviderNotConfiguredError("play", state.blocker, state.detail)
-
-        product_id = self._product_for_plan(plan)
-        if product_id is None:
-            raise ProviderNotConfiguredError(
-                "play",
-                ProviderBlocker.PLAY_BILLING_EXTERNAL_CONFIGURATION_REQUIRED,
-                f"No Play product is mapped to plan '{plan}'",
-            )
-        return CheckoutSession(
-            provider=self.kind,
-            checkout_reference=reference,
-            plan=plan,
-            amount_paisa=get_plan(plan).price_paisa,
-            redirect_url=None,
-            client_payload={"play_product_id": product_id, "mode": "in_app_billing"},
-        )
 
     # ---------------------------------------------------------- verification ---
 
@@ -315,6 +291,86 @@ class GooglePlayBillingProvider:
             )
             or None,
             metadata=redact_value(response),
+        )
+
+    # -------------------------------------------------------- credit packs ---
+
+    @property
+    def sells_packs(self) -> bool:
+        """Whether one-time products can be verified: the package and a live client."""
+        package = self._settings.play_package_name or ""
+        return bool(
+            package
+            and not package.startswith(PLACEHOLDER_PACKAGE_PREFIX)
+            and self._products is not None
+        )
+
+    async def verify_pack(
+        self, *, token: str, product_id: str, package_name: str | None
+    ) -> VerifiedPurchase:
+        """Ask Play about a one-time purchase. Only ``purchaseState`` 0 (bought) passes;
+        2 is a payment that has not finished yet, so it is not refused for good."""
+
+        def answer(result: VerificationResult, detail: str, **more: Any) -> VerifiedPurchase:
+            return VerifiedPurchase(
+                provider=self.kind,
+                result=result,
+                detail=detail,
+                provider_product_id=product_id,
+                **more,
+            )
+
+        ours = self._settings.play_package_name
+        if not self.sells_packs or self._products is None or ours is None:
+            return answer(
+                VerificationResult.NOT_CONFIGURED,
+                "Needs PLAY_PACKAGE_NAME and PLAY_SERVICE_ACCOUNT_JSON",
+            )
+        if package_name and package_name != ours:
+            return answer(
+                VerificationResult.WRONG_PACKAGE,
+                "The purchase was made against a different application package",
+            )
+        try:
+            found = await self._products.get_product(
+                package_name=ours, product_id=product_id, token=token
+            )
+        except Exception as exc:
+            log.warning("play verification unavailable", extra={"error": type(exc).__name__})
+            return answer(VerificationResult.UNAVAILABLE, "Google Play did not respond")
+        if found is None:
+            return answer(VerificationResult.REJECTED, "Google Play does not know this purchase")
+        state = str(found.get("purchaseState", ""))
+        if state == "2":
+            return answer(
+                VerificationResult.UNAVAILABLE,
+                "The payment is not finished in Google Play yet",
+                purchase_state=state,
+            )
+        if state != "0":
+            return answer(
+                VerificationResult.REJECTED,
+                f"Play reports the purchase as '{state or 'unknown'}'",
+                purchase_state=state or None,
+                metadata=redact_value(found),
+            )
+        return VerifiedPurchase(
+            provider=self.kind,
+            result=VerificationResult.VERIFIED,
+            provider_reference=hash_provider_token(token),
+            provider_event_id=str(found.get("orderId") or "") or None,
+            provider_product_id=product_id,
+            purchase_state=state,
+            quantity=max(1, int(found.get("quantity") or 1)),
+            metadata=redact_value(found),
+        )
+
+    async def consume_pack(self, *, token: str, product_id: str) -> None:
+        """Tell Play the units were given: acknowledges it and allows buying again."""
+        if self._products is None or self._settings.play_package_name is None:
+            raise ProviderNotConfiguredError("play", ProviderBlocker.TRANSPORT_NOT_IMPLEMENTED)
+        await self._products.consume(
+            package_name=self._settings.play_package_name, product_id=product_id, token=token
         )
 
     async def acknowledge(self, token: str) -> None:
@@ -478,12 +534,6 @@ class GooglePlayBillingProvider:
         except ValueError:
             log.error("play product maps to unknown plan", extra={"plan": mapped})
             return None
-
-    def _product_for_plan(self, plan: PlanCode) -> str | None:
-        for product_id, plan_code in self._settings.play_product_plan_map.items():
-            if plan_code == str(plan):
-                return product_id
-        return None
 
 
 def _nested(value: Any, *path: Any) -> Any:

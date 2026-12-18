@@ -346,6 +346,9 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "voice_callback_deliveries",
         "voice_call_charges",
         "voice_credit_packs",
+        # Fees P3: credits are read with the billing screen
+        "sms_credit_packs",
+        "promotion_ledger",
         "voice_daily_usage",
         "voice_intro_audio",
         # V4 WP7.1: the platform SMS gateway account (admin console only)

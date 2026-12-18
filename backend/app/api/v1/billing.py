@@ -17,6 +17,9 @@ Master spec section 39's billing routes, completed in Phase F::
     GET  /v1/billing/manual-payments/options   (V4 WP2.5)
     GET  /v1/billing/manual-payments
     POST /v1/billing/manual-payments
+    GET  /v1/billing/packs                     (fees P3)
+    POST /v1/billing/packs/pay
+    POST /v1/billing/packs/play-verify
 
 Three rules are visible in the routing itself:
 
@@ -25,8 +28,8 @@ Three rules are visible in the routing itself:
 *   the webhook route is **unauthenticated by necessity** and therefore verifies
     a provider signature before it reads the body, and returns success on a
     replay so a provider does not retry forever;
-*   what the client may *offer* comes from ``GET /billing/channel``, not from a
-    platform check in the app (section 27.1).
+*   what the client may *offer* comes from ``GET /billing/packs``, not from a
+    platform check in the app (section 27.1). Plans are not sold any more.
 """
 
 from __future__ import annotations
@@ -49,18 +52,21 @@ from app.api.deps import (
 )
 from app.api.v1.billing_schemas import (
     BillingChannelResponse,
-    BillingProviderStateResponse,
     BillingTransactionResponse,
     CancelSubscriptionPayload,
     CheckoutPayload,
     CheckoutResponse,
     ConfirmCheckoutPayload,
+    CreditPackView,
+    CreditView,
     ManualPaymentAccountResponse,
     ManualPaymentOptionsResponse,
-    ManualPaymentPlanResponse,
-    ManualPaymentQuoteResponse,
     ManualPaymentSubmissionResponse,
     ManualPaymentSubmitPayload,
+    PackOnSale,
+    PackPayPayload,
+    PacksResponse,
+    PlayPackResponse,
     PlayVerifyPayload,
     PurchaseResultResponse,
     RestorePurchasesPayload,
@@ -74,15 +80,16 @@ from app.api.v1.schemas import EntitlementsResponse, MoneyAmount, PlanResponse
 from app.billing.manual_payments import (
     MAX_MONTHS,
     MIN_MONTHS,
-    MONTH_CHOICES,
-    PAID_PLANS,
     ManualPaymentService,
-    amount_for,
+    PaymentPurpose,
+    Unavailable,
+    payment_unavailable,
 )
 from app.billing.models import (
     BillingPaymentSubmission,
     BillingProviderKind,
     BillingTransaction,
+    DistributionChannel,
     ManualPaymentState,
     SubscriptionEvent,
     TransactionKind,
@@ -91,8 +98,10 @@ from app.billing.providers.registry import PROVIDER_FLAGS
 from app.billing.service import PurchaseOutcome
 from app.core.clock import utc_now
 from app.core.errors import ValidationError
-from app.entitlements.catalog import CREATOR_ENTITLEMENTS, PlanCode, plan_catalog
+from app.credits.state import credit_state
+from app.entitlements.catalog import CREATOR_ENTITLEMENTS, plan_catalog
 from app.entitlements.models import Subscription
+from app.pricing.service import active
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
@@ -146,13 +155,8 @@ async def get_entitlements(
 
 
 @router.get("/plans", response_model=list[PlanResponse], summary="Available plans")
-async def list_plans(principal: TenantPrincipal) -> list[PlanResponse]:
-    """Plan catalogue.
-
-    Prices are the section 26 hypothesis pending seller validation, and are
-    overridable from configuration — so this reads the resolved catalogue rather
-    than the module constant.
-    """
+async def list_plans(principal: TenantPrincipal, db: DbSession) -> list[PlanResponse]:
+    """Kept for installed apps: the three codes, all free and all the same."""
     return [
         PlanResponse(
             code=str(plan.code),
@@ -160,7 +164,7 @@ async def list_plans(principal: TenantPrincipal) -> list[PlanResponse]:
             price=MoneyAmount(amount_paisa=plan.price_paisa),
             entitlements={str(k): v for k, v in plan.entitlements.items()},
         )
-        for plan in plan_catalog().values()
+        for plan in plan_catalog((await active(db)).body).values()
     ]
 
 
@@ -224,42 +228,16 @@ async def _is_support_credit(db: DbSession, subscription: Subscription) -> bool:
 )
 async def get_channel(
     principal: TenantPrincipal,
-    registry: ProviderRegistryDep,
-    flags: FeatureFlagsDep,
     channel: DistributionChannelDep,
 ) -> BillingChannelResponse:
-    """The one place the billing call-to-action is decided (section 27.1).
-
-    A Play build never receives an external payment provider here, so no screen
-    has to remember the policy.
-    """
-    tenant_id = principal.tenant_id
-    disabled = {
-        flag
-        for provider_kind, flag in PROVIDER_FLAGS.items()
-        if not await flags.is_enabled(flag, tenant_id=tenant_id)
-    }
-    policy = registry.policy(channel, disabled_flags=frozenset(disabled))
-
+    """Kept for installed apps, which ask here whether to offer a plan. They never should:
+    everything is free. Credit packs have their own list (``GET /billing/packs``)."""
     return BillingChannelResponse(
-        channel=str(policy.channel),
-        can_purchase=policy.can_purchase_in_app,
-        allows_external_payment_link=policy.allows_external_payment_cta,
-        providers=[
-            BillingProviderStateResponse(
-                provider=str(state.provider),
-                available=state.available,
-                blocker=str(state.blocker),
-                allowed_in_channel=state.allowed_in_channel,
-                detail=None,  # operator detail is admin-only
-            )
-            for state in policy.providers
-        ],
-        unavailable_message_bn=(
-            None
-            if policy.can_purchase_in_app
-            else "এখন অ্যাপ থেকে প্ল্যান কেনা যাচ্ছে না। আমরা শীঘ্রই চালু করছি।"
-        ),
+        channel=str(channel),
+        can_purchase=False,
+        allows_external_payment_link=False,
+        providers=[],
+        unavailable_message_bn="ecomsbd-এর সব ফিচার ফ্রি। কোনো প্ল্যান কিনতে হবে না।",
     )
 
 
@@ -421,46 +399,13 @@ async def restore_purchases(
     "/web/checkout", response_model=CheckoutResponse, summary="Start a web/direct checkout"
 )
 async def start_checkout(
-    payload: CheckoutPayload,
-    principal: TenantPrincipal,
-    billing: BillingServiceDep,
-    registry: ProviderRegistryDep,
-    flags: FeatureFlagsDep,
-    channel: DistributionChannelDep,
-    _: BillingManager,
+    payload: CheckoutPayload, principal: TenantPrincipal, _: BillingManager
 ) -> CheckoutResponse:
-    """Begin a purchase outside the app store.
-
-    Refused outright in a Play build (section 27.1): the channel policy decides,
-    and this endpoint enforces the same decision the UI was told about, so a
-    client that ignores ``GET /billing/channel`` gains nothing.
-    """
-    plan = _plan_or_400(payload.plan)
-    provider_kind = _provider_or_400(payload.provider, default=BillingProviderKind.BKASH_WEB)
-
-    disabled = {
-        flag
-        for _kind, flag in PROVIDER_FLAGS.items()
-        if not await flags.is_enabled(flag, tenant_id=principal.tenant_id)
-    }
-    policy = registry.policy(channel, disabled_flags=frozenset(disabled))
-    if provider_kind not in {state.provider for state in policy.purchasable}:
-        raise ValidationError(
-            f"{provider_kind} cannot be used from a {channel} build",
-            details={"channel": str(channel), "provider": str(provider_kind)},
-        )
-
-    session = await billing.start_checkout(
-        tenant_id=principal.require_tenant(), plan=plan, provider_kind=provider_kind
-    )
-    return CheckoutResponse(
-        provider=str(session.provider),
-        checkout_reference=session.checkout_reference,
-        plan=str(session.plan),
-        amount=MoneyAmount(amount_paisa=session.amount_paisa, currency=session.currency),
-        redirect_url=session.redirect_url,
-        expires_at=session.expires_at,
-        client_payload=session.client_payload,
+    """Kept for installed apps. There is no plan to buy any more."""
+    raise ValidationError(
+        "Everything in ecomsbd is free; there is no plan to buy",
+        message_bn="ecomsbd-এর সব ফিচার ফ্রি। কোনো প্ল্যান কিনতে হবে না।",
+        details={"reason": "plans_not_sold"},
     )
 
 
@@ -529,35 +474,12 @@ async def manual_payment_options(
     service: ManualPaymentsDep,
     channel: DistributionChannelDep,
 ) -> ManualPaymentOptionsResponse:
-    """Off unless the flag is on, Free Launch Mode is off, the build may show an
-    external payment option (never Play) and a receiving number is configured."""
+    """Kept for installed apps: how to pay for a plan. Never available, as plans are not
+    sold; packs are at ``GET /billing/packs``."""
     availability = await service.availability(principal.require_tenant(), channel)
-    catalog = plan_catalog()
     return ManualPaymentOptionsResponse(
-        available=availability.available,
-        unavailable_reason=str(availability.reason) if availability.reason else None,
-        accounts=[
-            ManualPaymentAccountResponse(**account.as_dict()) for account in availability.accounts
-        ],
-        plans=(
-            [
-                ManualPaymentPlanResponse(
-                    code=str(code),
-                    name=catalog[code].name,
-                    monthly_price=MoneyAmount(amount_paisa=catalog[code].price_paisa),
-                    amounts=[
-                        ManualPaymentQuoteResponse(
-                            months=months,
-                            amount=MoneyAmount(amount_paisa=amount_for(code, months)),
-                        )
-                        for months in MONTH_CHOICES
-                    ],
-                )
-                for code in PAID_PLANS
-            ]
-            if availability.available
-            else []
-        ),
+        available=False,
+        unavailable_reason=str(availability.reason),
         min_months=MIN_MONTHS,
         max_months=MAX_MONTHS,
     )
@@ -583,6 +505,93 @@ async def list_manual_payments(
 )
 async def submit_manual_payment(
     payload: ManualPaymentSubmitPayload,
+    principal: TenantPrincipal,
+    _: BillingManager,
+    service: ManualPaymentsDep,
+    channel: DistributionChannelDep,
+) -> ManualPaymentSubmissionResponse:
+    """Kept for installed apps: a TrxID for a plan, always refused as plans are not sold."""
+    availability = await service.availability(principal.require_tenant(), channel)
+    raise payment_unavailable(availability.reason)
+
+
+# --------------------------------------------------------------------------- #
+# Credit packs (fees P3)
+# --------------------------------------------------------------------------- #
+
+
+@router.get(
+    "/packs", response_model=PacksResponse, summary="SMS and call credit, and the packs on sale"
+)
+async def list_packs(
+    principal: TenantPrincipal,
+    _: BillingManager,
+    db: DbSession,
+    service: ManualPaymentsDep,
+    registry: ProviderRegistryDep,
+    flags: FeatureFlagsDep,
+    channel: DistributionChannelDep,
+) -> PacksResponse:
+    """What the shop has left this month, and how this build may buy more: a bKash / Nagad
+    TrxID on the web, Google Play in the Play build."""
+    tenant_id = principal.require_tenant()
+    body = (await active(db)).body
+    reason: str | None = None
+    accounts: list[ManualPaymentAccountResponse] = []
+    if channel is DistributionChannel.PLAY:
+        play = registry.get(BillingProviderKind.PLAY)
+        if not body.benefits.metered:
+            reason = str(Unavailable.FREE_NOW)
+        elif not await flags.is_enabled(
+            PROVIDER_FLAGS[BillingProviderKind.PLAY], tenant_id=tenant_id
+        ):
+            reason = str(Unavailable.FEATURE_OFF)
+        elif not getattr(play, "sells_packs", False):
+            reason = "NOT_CONFIGURED"
+    else:
+        found = await service.availability(tenant_id, channel, purpose=PaymentPurpose.CREDIT_PACK)
+        reason = str(found.reason) if found.reason else None
+        accounts = [ManualPaymentAccountResponse(**a.as_dict()) for a in found.accounts]
+    return PacksResponse(
+        available=reason is None,
+        unavailable_reason=reason,
+        pay_with="PLAY" if channel is DistributionChannel.PLAY else "TRX_ID",
+        accounts=accounts,
+        packs=[
+            PackOnSale(
+                code=pack.code,
+                kind=str(pack.kind),
+                name_en=pack.name_en,
+                name_bn=pack.name_bn,
+                units=pack.units,
+                price=MoneyAmount(amount_paisa=pack.price_paisa),
+                play_product_id=pack.play_product_id,
+            )
+            for pack in body.packs
+        ],
+        credit=[
+            CreditView(
+                kind=str(state.kind),
+                metered=state.metered,
+                included=state.included,
+                used=state.used,
+                remaining=state.remaining,
+                extra_remaining=sum(pack.remaining for pack in state.packs),
+                packs=[CreditPackView.model_validate(pack) for pack in state.packs],
+            )
+            for state in await credit_state(db, tenant_id, now=utc_now())
+        ],
+    )
+
+
+@router.post(
+    "/packs/pay",
+    response_model=ManualPaymentSubmissionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit a bKash / Nagad TrxID for a credit pack",
+)
+async def pay_for_pack(
+    payload: PackPayPayload,
     response: Response,
     principal: TenantPrincipal,
     _: BillingManager,
@@ -591,16 +600,15 @@ async def submit_manual_payment(
 ) -> ManualPaymentSubmissionResponse:
     """Nothing is granted here: an operator checks the TrxID first.
 
-    The same TrxID sent again for the same plan returns the first submission
+    The same TrxID sent again for the same pack returns the first submission
     (200); a TrxID used before for anything else is refused (409
     ``TRX_ID_ALREADY_USED``).
     """
-    row, created = await service.submit(
+    row, created = await service.submit_pack(
         tenant_id=principal.require_tenant(),
         actor_id=principal.user_id,
         channel=channel,
-        plan_code=payload.plan_code,
-        months=payload.months,
+        pack_code=payload.pack_code,
         method=payload.method,
         payer_number=payload.payer_number,
         trx_id=payload.trx_id,
@@ -610,12 +618,42 @@ async def submit_manual_payment(
     return manual_payment_response(row)
 
 
+@router.post(
+    "/packs/play-verify",
+    response_model=PlayPackResponse,
+    summary="Turn a Google Play pack purchase into credit",
+)
+async def verify_play_pack(
+    payload: PlayVerifyPayload,
+    principal: TenantPrincipal,
+    billing: BillingServiceDep,
+    _: BillingManager,
+) -> PlayPackResponse:
+    """The server asks Google and consumes the purchase itself; the app must not. When
+    ``consumed`` is false the app sends the same token again later: it adds nothing twice."""
+    outcome = await billing.verify_play_pack(
+        tenant_id=principal.require_tenant(),
+        user_id=principal.user_id,
+        purchase_token=payload.purchase_token,
+        product_id=payload.product_id,
+        package_name=payload.package_name,
+    )
+    return PlayPackResponse(
+        pack_code=outcome.sold.code,
+        kind=str(outcome.sold.kind),
+        credit=CreditPackView.model_validate(outcome.credit),
+        replayed=outcome.replayed,
+        consumed=outcome.consumed,
+    )
+
+
 def manual_payment_response(row: BillingPaymentSubmission) -> ManualPaymentSubmissionResponse:
     return ManualPaymentSubmissionResponse(
         id=row.id,
         plan=row.plan_code,
         purpose=row.purpose,
         market_fee_invoice_id=row.market_fee_invoice_id,
+        pack_code=(row.pack or {}).get("code"),
         months=row.months,
         amount=MoneyAmount(amount_paisa=row.amount_paisa),
         method=row.method,
@@ -672,13 +710,6 @@ async def billing_webhook(
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
-
-
-def _plan_or_400(value: str) -> PlanCode:
-    try:
-        return PlanCode(value)
-    except ValueError as exc:
-        raise ValidationError(f"'{value}' is not a plan code") from exc
 
 
 def _provider_or_400(value: str | None, *, default: BillingProviderKind) -> BillingProviderKind:

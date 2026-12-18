@@ -4,16 +4,16 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0, P1 and P2 done (2026-12-18). Next: P3 (workstation, benefits, ad bonus, packs). Same branch.**
-Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 working notes before P3 and P4.
+**P0 to P3 done (2026-12-19). Next: P4 (promotions engine). Same branch.**
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 and P3 working notes before P4.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | P0 | Map and ledger | done | `a9db961` |
 | P1 | Ad placements for sellers (web + phone, UI only) | done | "fees: P1 placements" |
 | P2 | Link signals first (D4), then Pricing Book (backend, migration) | done | "fees: P2 link signals (D4)", "fees: P2 pricing book" |
-| P3 | Workstation, benefits, ad bonus, packs (backend, migration) | next | |
-| P4 | Promotions engine (backend, migration) | | |
+| P3 | Workstation, benefits, ad bonus, packs (backend, migration) | done | "fees: P3 workstation, SMS credit, ad bonus, packs" |
+| P4 | Promotions engine (backend, migration) | next | |
 | P5 | Admin panel | | |
 | P6 | Seller UI, phone, public site | | |
 | P7 | Notices and docs | | |
@@ -132,6 +132,16 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-19 (P3): `entitlements/catalog.py` has one set, `workstation(body)`; the three plan codes all map to it at price 0. The entitlement checks listed under Seams still run and always pass. Only fair use (risk checks a day, AI reading and AI helpers a month) and, when metered, SMS and calls have a ceiling, all from the book.
+- 2026-12-19 (P3): `FREE_LAUNCH_MODE` is ignored (one log line at boot when it is set). Gone: `RISK_CHECKS_DAILY_SAFETY_LIMIT`, `AI_PARSE_MONTHLY_SHOP_CAP`, `MARKET_AI_MONTHLY_SHOP_CAP`, `PLAN_PRICE_OVERRIDES`, `PLAN_ENTITLEMENT_OVERRIDES`. **A shop's AI month rises from 300 (reading) and 100 (helpers) to the book's 1,000 when this deploys**; the platform's daily AI caps stay.
+- 2026-12-19 (P3, D1): metering follows `benefits.metered` and is off in both versions, so SMS and calls stay free. The shop and global daily call caps now always apply, metered or not. To test metering, use `meter(monkeypatch, ...)` from `tests/conftest_billing.py`.
+- 2026-12-19 (P3): credit lives in `app/credits`. Order: month's benefit, ad bonus, promotion grants (`PackSource.PROMO`), oldest pack. One SMS may be paid from several of them, all or nothing. **P4 gives SMS and calls with `credits.packs.grant(source=PROMO, grant_key=...)` plus one `promotion_ledger` GRANT row.**
+- 2026-12-19 (P3): `promotion_ledger` (migration `a75001`, the last link of the chain) is append-only in the ORM. P4 adds its campaign types to `PromotionType` and the foreign key of `promotion_id` with its own table.
+- 2026-12-19 (P3): no shop can connect its own SMS gateway or voice provider: both are ecomsbd's. Only WhatsApp goes through the shop's own connection, and it is never metered. **P6 must not promise "connect your own SMS or voice provider".**
+- 2026-12-19 (P3): packs: `GET /v1/billing/packs`, `POST /v1/billing/packs/pay` (TrxID, web and direct APK), `POST /v1/billing/packs/play-verify` (Play). **P6, Android: the app must not consume or acknowledge the purchase; the server does. When the answer says `consumed: false`, send the same token again later.** The Play product id is the pack code in lower case.
+- 2026-12-19 (P3): nothing sells a plan. The old routes keep their shape and say no. Stored plan payments and Play subscriptions can still be read, verified and reviewed. With plans free, the old shop referral (credit after a plan payment) is closed for good; P4 replaces it.
+- 2026-12-19 (P3): no code turns a paid subscription into wallet credit, because there are 0 paid ones. **P8 counts them again before the deploy.** If one exists by then, the operator decides by hand.
+- 2026-12-19 (P3): not built: taking a pack back when Google refunds or voids a Play purchase, and an admin grant of SMS credit (calls have one). The second belongs to P5.
 - 2026-12-18 (P2): the Pricing Book is `app/pricing` (table `pricing_versions`, migration `a74001`, the last link of the chain). Default numbers live only in `app/pricing/seed.py`. Read a price with `pricing.service.active(db)`, a new deal's rates with `fees.rates.current(db)`, a contract's with `contract_fee_bps`, and round every ecomsbd fee with `fees.quote.fee_of` (half up). Holdback, TDS and the kill fee are not ecomsbd fees: `hires.settlement.share_paisa`, rounded down as before. `test_pricing.py` fails on a fee number anywhere else in `app/`.
 - 2026-12-18 (P2): version 1 (20 %) and version 2 (10 %, active from the moment the migration runs) are written by the migration. So the 10 % starts in P8 with the migrate step, a few minutes before the new build: a contract the old build makes in between has no stored rate and is priced by its start time.
 - 2026-12-18 (P2, D1): `benefits.metered` is false in both versions: SMS and calls are free as today. **P3 reads this flag**, and the version that turns it on counts as worse, so the 7 days are enforced by the code.
@@ -148,9 +158,10 @@ Working notes:
 
 ## Operator actions
 1. P8, before the merge: add the link-signal pepper (D4, `LINK_SIGNAL_PEPPER`) and the phone pepper (D3) to production.
-2. At the end (from the brief): Play one-time products SMS_200, SMS_1000, CALLS_100, CALLS_500 · deactivate the old Play subscriptions · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
+2. At the end (from the brief): Play one-time products (consumable) `sms_200`, `sms_1000`, `calls_100`, `calls_500` (lower case: Play allows no capitals), at the book's prices · set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled` · deactivate the old Play subscriptions · remove `FREE_LAUNCH_MODE` and the five retired settings from production · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
 
 ## Log
 - 2026-12-18 · P0 · production numbers, seams and findings written. No code changed, so no tests were run. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-18 · P1 · placements on `/sell`, the campaign wizard, the sponsored offer and its card, the hire page and the Creators hub, web + phone. Targeted tests pass: web 101 (14 files), phone 82 (6 files), typecheck, lint and analyze clean. Screenshots in `qa-output/fees-p1/` (git-ignored). The workspace parts were checked on a local page with mocked API answers; the hub section was not opened inside the signed-in app, so that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-18 · P2 · link signals (D4) and the Pricing Book: versions, notice rule, preview, admin API, `GET /v1/fees/quote`, site-config `pricing`, and the version stored on every deal. All fee pickers now read the book. Targeted tests pass (pricing, money, hire, market, site, admin, config, migrations); mypy and ruff clean. The backfill was checked on SQLite with one old row in each of the four tables, up, down and up again. Not run locally: PostgreSQL, because Docker keeps its data on the failing disk. CI runs the migrations and the suite on PostgreSQL on push; read that result in P8 at the latest. Checkpoint saved — start a new session with Prompt B.
+- 2026-12-19 · P3 · one free workstation for every plan code, SMS and call credit (benefit, bonus, grants, packs), the monthly ad bonus, `promotion_ledger`, packs by TrxID and in Google Play, plans no longer sold. Targeted tests pass (48 files around credits, billing, entitlements, voice, messaging, hire, market, site, admin, config); mypy and ruff clean. Migration `a75001` checked on SQLite: up, down, up. Not checked: PostgreSQL (CI, read in P8), and Google Play with a real purchase (no service account or products yet; tests use a fake). Checkpoint saved — start a new session with Prompt B.

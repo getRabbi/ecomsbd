@@ -7,10 +7,12 @@ from datetime import timedelta
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_email_transport, get_vault
 from app.core.clock import utc_now
 from app.core.context import ActorType, RequestContext, clear_context, set_context
+from app.credits import sms
 from app.db.session import session_scope, system_session
 from app.messaging import providers
 from app.messaging.models import (
@@ -22,6 +24,7 @@ from app.messaging.models import (
     MessageAttempt,
 )
 from app.messaging.service import capability, marketing_block, unsubscribe_url
+from app.notifications.transport import count_sms_segments
 
 #: Statuses the dispatcher still owns. Everything else is final or provider-driven.
 LIVE = ("QUEUED", "RETRY", "SENDING")
@@ -37,6 +40,7 @@ async def deliver_message(tenant_id: uuid.UUID, message_id: uuid.UUID) -> None:
         )
     )
     try:
+        paid: sms.SmsSpend | None = None
         # Commit the first-attempt clock BEFORE network I/O. A crashed worker must
         # never restart the provider's 24-hour idempotency window.
         async with session_scope() as db:
@@ -62,91 +66,101 @@ async def deliver_message(tenant_id: uuid.UUID, message_id: uuid.UUID) -> None:
                 # after the request left is never resent blind.
                 row.status, row.last_error = "UNKNOWN", "SEND_INTERRUPTED"
                 return
+            if row.channel == "SMS":
+                # Paid with the attempt, before the network: a crash after this keeps
+                # the charge, as the message may have left (it becomes UNKNOWN).
+                paid = await sms.reserve(db, tenant_id, count_sms_segments(row.body))
+                if paid is None:
+                    row.status, row.last_error = "FAILED", "NO_SMS_CREDIT"
+                    row.failed_at = utc_now()
+                    return
             row.first_attempt_at = row.first_attempt_at or utc_now()
             row.attempts += 1
             row.status = "SENDING"
             row.next_attempt_at = utc_now() + timedelta(minutes=2)
         async with session_scope() as db:
-            row = await db.scalar(
-                sa.select(Message).where(Message.id == message_id).with_for_update()
-            )
-            if not row or row.status != "SENDING":
-                return
-            conversation = await db.scalar(
-                sa.select(Conversation)
-                .where(Conversation.id == row.conversation_id)
-                .with_for_update()
-            )
-            if conversation is None:
-                row.status, row.last_error = "SUPPRESSED", "CONSENT_REQUIRED"
-                return
-            # Consent is checked again at the moment of sending: an opt-out
-            # recorded after queueing always wins.
-            if row.purpose == MARKETING:
-                blocked = marketing_block(conversation)
-                if blocked:
-                    row.status, row.last_error = "SUPPRESSED", blocked
-                    return
-            elif not conversation.consent or conversation.consent_version != row.consent_version:
-                row.status, row.last_error = "SUPPRESSED", "CONSENT_REQUIRED"
-                return
-            elif conversation.undeliverable_at is not None:
-                row.status, row.last_error = "SUPPRESSED", "UNDELIVERABLE"
-                return
-            channel = await db.scalar(
-                sa.select(Channel).where(Channel.kind == conversation.channel)
-            )
-            if conversation.channel == "SMS":
-                on = (await providers.sms_capability(db))[0]
-            else:
-                on = capability(conversation.channel)[0]
-            if not on or not channel or not channel.enabled:
-                row.status, row.last_error = "FAILED", "CHANNEL_DISABLED"
-                row.failed_at = utc_now()
-                return
-            language = None
-            template_name = None
-            if row.channel == "WHATSAPP":
-                from app.messaging.service import template, template_language
-
-                found = await template(db, row.template_key)
-                template_name = found["provider_name"]
-                language = template_language(found, row.locale)
-            result = await providers.send(
-                db,
-                providers.Outbound(
-                    message_id=row.id,
-                    channel=row.channel,
-                    purpose=row.purpose,
-                    to=get_vault().decrypt(
-                        conversation.recipient_enc, context=f"message-contact:{conversation.id}"
-                    ),
-                    subject=row.subject,
-                    body=row.body,
-                    template_name=template_name,
-                    language=language,
-                    params=list(row.params or []),
-                    unsubscribe_url=unsubscribe_url(conversation)
-                    if row.purpose == MARKETING and row.channel == "EMAIL"
-                    else None,
-                ),
-                email_transport=get_email_transport(),
-            )
-            db.add(MessageAttempt(message_id=row.id, outcome=result.error or result.outcome))
-            row.provider = result.provider
-            row.provider_reference = result.reference or row.provider_reference
-            row.last_error = result.error if result.outcome != "SENT" else None
-            if result.outcome == "SENT":
-                row.status, row.sent_at = "SENT", utc_now()
-            elif result.outcome == "RETRY" and row.attempts < 5:
-                row.status = "RETRY"
-            elif result.outcome == "UNKNOWN":
-                row.status = "UNKNOWN"
-            else:
-                row.status, row.failed_at = "FAILED", utc_now()
-            row.next_attempt_at = utc_now() + timedelta(seconds=min(3600, 30 * 2**row.attempts))
+            status = await _send(db, message_id)
+            if paid is not None and status not in ("SENT", "UNKNOWN"):
+                await sms.undo(db, paid)
     finally:
         clear_context(token)
+
+
+async def _send(db: AsyncSession, message_id: uuid.UUID) -> str | None:
+    """The attempt itself; the status the message has afterwards."""
+    row = await db.scalar(sa.select(Message).where(Message.id == message_id).with_for_update())
+    if not row or row.status != "SENDING":
+        return None
+    conversation = await db.scalar(
+        sa.select(Conversation).where(Conversation.id == row.conversation_id).with_for_update()
+    )
+    if conversation is None:
+        row.status, row.last_error = "SUPPRESSED", "CONSENT_REQUIRED"
+        return row.status
+    # Consent is checked again at the moment of sending: an opt-out
+    # recorded after queueing always wins.
+    if row.purpose == MARKETING:
+        blocked = marketing_block(conversation)
+        if blocked:
+            row.status, row.last_error = "SUPPRESSED", blocked
+            return row.status
+    elif not conversation.consent or conversation.consent_version != row.consent_version:
+        row.status, row.last_error = "SUPPRESSED", "CONSENT_REQUIRED"
+        return row.status
+    elif conversation.undeliverable_at is not None:
+        row.status, row.last_error = "SUPPRESSED", "UNDELIVERABLE"
+        return row.status
+    channel = await db.scalar(sa.select(Channel).where(Channel.kind == conversation.channel))
+    if conversation.channel == "SMS":
+        on = (await providers.sms_capability(db))[0]
+    else:
+        on = capability(conversation.channel)[0]
+    if not on or not channel or not channel.enabled:
+        row.status, row.last_error = "FAILED", "CHANNEL_DISABLED"
+        row.failed_at = utc_now()
+        return row.status
+    language = None
+    template_name = None
+    if row.channel == "WHATSAPP":
+        from app.messaging.service import template, template_language
+
+        found = await template(db, row.template_key)
+        template_name = found["provider_name"]
+        language = template_language(found, row.locale)
+    result = await providers.send(
+        db,
+        providers.Outbound(
+            message_id=row.id,
+            channel=row.channel,
+            purpose=row.purpose,
+            to=get_vault().decrypt(
+                conversation.recipient_enc, context=f"message-contact:{conversation.id}"
+            ),
+            subject=row.subject,
+            body=row.body,
+            template_name=template_name,
+            language=language,
+            params=list(row.params or []),
+            unsubscribe_url=unsubscribe_url(conversation)
+            if row.purpose == MARKETING and row.channel == "EMAIL"
+            else None,
+        ),
+        email_transport=get_email_transport(),
+    )
+    db.add(MessageAttempt(message_id=row.id, outcome=result.error or result.outcome))
+    row.provider = result.provider
+    row.provider_reference = result.reference or row.provider_reference
+    row.last_error = result.error if result.outcome != "SENT" else None
+    if result.outcome == "SENT":
+        row.status, row.sent_at = "SENT", utc_now()
+    elif result.outcome == "RETRY" and row.attempts < 5:
+        row.status = "RETRY"
+    elif result.outcome == "UNKNOWN":
+        row.status = "UNKNOWN"
+    else:
+        row.status, row.failed_at = "FAILED", utc_now()
+    row.next_attempt_at = utc_now() + timedelta(seconds=min(3600, 30 * 2**row.attempts))
+    return row.status
 
 
 async def dispatch_messages(ctx: dict[str, Any] | None = None) -> dict[str, int]:

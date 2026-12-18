@@ -20,8 +20,7 @@ or approve it. With a 0 % seller fee in the Pricing Book fees are 0 and no
 invoice is issued.
 
 ## Flag
-`manual_payments_enabled` must be on for sellers to submit a TrxID (Free Launch
-Mode does not hide the fee form: the fee is a price, not a limit).
+`manual_payments_enabled` must be on for sellers to submit a TrxID.
 
 ## Recovery
 `(tenant_id, month)` is unique; a re-run returns the existing invoice. A missed

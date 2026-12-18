@@ -2,13 +2,11 @@
 
 Every IVR call is paid for before the provider is asked:
 
-*   **What pays.** The plan's monthly allowance (``voice_calls_monthly``:
-    Free 0, Starter 50, Pro 200) first, then the shop's oldest unexpired
-    :class:`~app.voice.models.VoiceCreditPack`. ``VOICE_DAILY_GLOBAL_CAP``
-    (Asia/Dhaka day, every shop together) applies in every mode (operator
-    decision 2026-11-20). In Free Launch Mode the plan is unlimited, so
-    ``VOICE_DAILY_SHOP_CAP`` per shop protects the operator's bill as well;
-    packs are not spent then.
+*   **What pays.** The month's free calls (``benefits.auto_calls`` of the Pricing Book;
+    without end while the book does not meter them, decision D1), then the shop's packs:
+    the ad bonus, promotion grants, the oldest pack (:mod:`app.credits.packs`).
+*   **Daily caps.** ``VOICE_DAILY_SHOP_CAP`` and ``VOICE_DAILY_GLOBAL_CAP`` (Asia/Dhaka
+    day) stop every call past them, whatever pays for it.
 *   **Atomic.** Each spend is one conditional ``UPDATE`` whose ``WHERE`` holds
     the check, so two workers dialling at the boundary cannot both take the
     last call. The spend happens in the dispatcher's first transaction, with
@@ -27,7 +25,7 @@ import math
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any, cast
 
 import sqlalchemy as sa
@@ -37,27 +35,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import business_date, utc_now
 from app.core.config import Settings, get_settings
-from app.core.errors import (
-    AppError,
-    ErrorCode,
-    IdempotencyConflictError,
-    NotFoundError,
-    ValidationError,
-)
+from app.core.errors import ValidationError
+from app.credits import packs
+from app.credits.models import PackSource
 from app.entitlements.catalog import UNLIMITED, Entitlement
 from app.entitlements.service import EntitlementService
 from app.entitlements.usage import (
     UsageCounter,
     UsagePeriod,
     decrement_atomically,
+    ensure_counter,
     increment_atomically,
     period_key_for,
 )
+from app.pricing.schema import PackKind
 from app.voice.models import (
-    PACK_TTL_DAYS,
     ChargeSource,
     ChargeState,
-    PackSource,
     VoiceCallCharge,
     VoiceCreditPack,
     VoiceDailyUsage,
@@ -75,8 +69,7 @@ __all__ = [
     "voice_report",
 ]
 
-#: The Free Launch per-shop daily counter, kept in ``usage_counters`` beside
-#: the plan quotas. An operational ceiling, not a plan entitlement.
+#: The shop's calls today, kept in ``usage_counters`` beside the monthly ones.
 SHOP_DAILY_KEY = "voice_calls_daily_safety"
 #: Largest single pack an operator can grant.
 MAX_PACK_CALLS = 10_000
@@ -109,16 +102,16 @@ class Reservation:
 
 @dataclass(frozen=True, slots=True)
 class CreditBalance:
+    #: Calls are not metered (the name is the admin API's, from before the book).
     free_launch: bool
     has_credit: bool
-    #: This month's plan allowance (``limit`` -1 = unlimited).
+    #: This month's free calls (``limit`` -1 = not metered).
     allowance_limit: int
     allowance_used: int
     allowance_period: str
-    #: Unexpired packs with calls left, oldest first.
+    #: Unexpired packs with calls left, in the order they are spent.
     packs: tuple[VoiceCreditPack, ...]
-    #: Today's counts against the ceilings: the shop's in Free Launch only,
-    #: the platform-wide one in every mode.
+    #: Today's calls against the two daily caps.
     shop_today: int = 0
     shop_cap: int = 0
     global_today: int = 0
@@ -145,23 +138,20 @@ class VoiceCredits:
     # ------------------------------------------------------------ spend ---
 
     async def reserve(self, tenant_id: uuid.UUID, *, now: datetime) -> Reservation | None:
-        """Spend one call's credit, or ``None`` when the shop has none."""
+        """Spend one call's credit, or ``None`` when the shop has none or a daily cap is
+        reached."""
         day = _day(now)
-        if self._settings.free_launch_mode:
-            return await self._reserve_free_launch(tenant_id, day)
-        # The platform-wide ceiling first (operator decision 2026-11-20): it
-        # is the cheapest spend to give back when the shop has no credit.
-        if not await self._take_global(day):
+        if not await self._take_day(tenant_id, day):
             return None
         period = await EntitlementService(self._db, settings=self._settings).try_consume(
             tenant_id, _PLAN, at=now
         )
         if period is not None:
             return Reservation(tenant_id, ChargeSource.PLAN_ALLOWANCE, day, period_key=period)
-        pack_id = await self._spend_pack(tenant_id, now)
-        if pack_id is not None:
-            return Reservation(tenant_id, ChargeSource.PACK, day, pack_id=pack_id)
-        await self._give_global(day)
+        taken = await packs.spend(self._db, VoiceCreditPack, tenant_id, 1, now=now)
+        if taken:
+            return Reservation(tenant_id, ChargeSource.PACK, day, pack_id=taken[0][0])
+        await self._give_day(tenant_id, day)
         return None
 
     async def undo(self, reservation: Reservation) -> None:
@@ -176,26 +166,45 @@ class VoiceCredits:
                 amount=1,
             )
         elif reservation.source is ChargeSource.PACK and reservation.pack_id is not None:
-            await self._db.execute(
-                sa.update(VoiceCreditPack)
-                .where(
-                    VoiceCreditPack.id == reservation.pack_id,
-                    VoiceCreditPack.tenant_id == tenant_id,
-                    VoiceCreditPack.remaining < VoiceCreditPack.calls,
-                )
-                .values(remaining=VoiceCreditPack.remaining + 1, updated_at=utc_now())
-                .execution_options(synchronize_session=False)
-            )
-        elif reservation.source is ChargeSource.FREE_LAUNCH:
-            await decrement_atomically(
-                self._db,
-                tenant_id=tenant_id,
-                entitlement=SHOP_DAILY_KEY,
-                period_key=reservation.day,
-                amount=1,
-            )
-        # Every source took one off the day's platform-wide count.
-        await self._give_global(reservation.day)
+            await packs.give_back(self._db, VoiceCreditPack, tenant_id, reservation.pack_id, 1)
+        await self._give_day(tenant_id, reservation.day)
+
+    async def _take_day(self, tenant_id: uuid.UUID, day: str) -> bool:
+        """One call off today's two caps: the shop's, then every shop together."""
+        shop_cap = self._settings.voice_daily_shop_cap
+        if shop_cap <= 0:
+            return False
+        await ensure_counter(
+            self._db,
+            tenant_id=tenant_id,
+            key=SHOP_DAILY_KEY,
+            period_key=day,
+            period_type=UsagePeriod.DAILY,
+            cap=shop_cap,
+            plan_code="daily_cap",
+        )
+        if not await increment_atomically(
+            self._db,
+            tenant_id=tenant_id,
+            entitlement=SHOP_DAILY_KEY,
+            period_key=day,
+            amount=1,
+            limit_value=shop_cap,
+        ):
+            return False
+        if await self._take_global(day):
+            return True
+        await self._give_shop_day(tenant_id, day)
+        return False
+
+    async def _give_day(self, tenant_id: uuid.UUID, day: str) -> None:
+        await self._give_shop_day(tenant_id, day)
+        await self._give_global(day)
+
+    async def _give_shop_day(self, tenant_id: uuid.UUID, day: str) -> None:
+        await decrement_atomically(
+            self._db, tenant_id=tenant_id, entitlement=SHOP_DAILY_KEY, period_key=day, amount=1
+        )
 
     async def _take_global(self, day: str) -> bool:
         """One call off ``VOICE_DAILY_GLOBAL_CAP`` for the day (0 = no calls)."""
@@ -264,82 +273,6 @@ class VoiceCredits:
         await self._db.flush()
         return True
 
-    async def _reserve_free_launch(self, tenant_id: uuid.UUID, day: str) -> Reservation | None:
-        shop_cap = self._settings.voice_daily_shop_cap
-        global_cap = self._settings.voice_daily_global_cap
-        if shop_cap <= 0 or global_cap <= 0:
-            return None
-        await self._ensure_shop_counter(tenant_id, day, shop_cap)
-        if not await increment_atomically(
-            self._db,
-            tenant_id=tenant_id,
-            entitlement=SHOP_DAILY_KEY,
-            period_key=day,
-            amount=1,
-            limit_value=shop_cap,
-        ):
-            return None
-        if not await self._take_global(day):
-            await decrement_atomically(
-                self._db, tenant_id=tenant_id, entitlement=SHOP_DAILY_KEY, period_key=day, amount=1
-            )
-            return None
-        return Reservation(tenant_id, ChargeSource.FREE_LAUNCH, day, period_key=day)
-
-    async def _spend_pack(self, tenant_id: uuid.UUID, now: datetime) -> uuid.UUID | None:
-        """One call off the oldest unexpired pack that has one."""
-        candidates = (
-            await self._db.scalars(
-                sa.select(VoiceCreditPack.id)
-                .where(
-                    VoiceCreditPack.tenant_id == tenant_id,
-                    VoiceCreditPack.remaining > 0,
-                    VoiceCreditPack.expires_at > now,
-                )
-                .order_by(VoiceCreditPack.created_at, VoiceCreditPack.id)
-                .limit(5)
-            )
-        ).all()
-        for pack_id in candidates:
-            spent = await self._db.execute(
-                sa.update(VoiceCreditPack)
-                .where(
-                    VoiceCreditPack.id == pack_id,
-                    VoiceCreditPack.tenant_id == tenant_id,
-                    VoiceCreditPack.remaining >= 1,
-                    VoiceCreditPack.expires_at > now,
-                )
-                .values(remaining=VoiceCreditPack.remaining - 1, updated_at=utc_now())
-                .execution_options(synchronize_session=False)
-            )
-            if _rowcount(spent):
-                return pack_id
-        return None
-
-    async def _ensure_shop_counter(self, tenant_id: uuid.UUID, day: str, cap: int) -> None:
-        existing = await self._shop_counter(tenant_id, day)
-        if existing is not None:
-            if existing.limit_value != cap:
-                existing.limit_value = cap
-                await self._db.flush()
-            return
-        savepoint = await self._db.begin_nested()
-        try:
-            self._db.add(
-                UsageCounter(
-                    tenant_id=tenant_id,
-                    entitlement_key=SHOP_DAILY_KEY,
-                    period_key=day,
-                    period_type=str(UsagePeriod.DAILY),
-                    used=0,
-                    limit_value=cap,
-                    plan_code="free_launch",
-                )
-            )
-            await savepoint.commit()
-        except IntegrityError:
-            await savepoint.rollback()
-
     async def _ensure_global_row(self, day: str) -> None:
         if await self._db.scalar(sa.select(VoiceDailyUsage.id).where(VoiceDailyUsage.day == day)):
             return
@@ -350,17 +283,6 @@ class VoiceCredits:
         except IntegrityError:
             await savepoint.rollback()
 
-    async def _shop_counter(self, tenant_id: uuid.UUID, day: str) -> UsageCounter | None:
-        return await self._db.scalar(
-            sa.select(UsageCounter)
-            .where(
-                UsageCounter.tenant_id == tenant_id,
-                UsageCounter.entitlement_key == SHOP_DAILY_KEY,
-                UsageCounter.period_key == day,
-            )
-            .execution_options(populate_existing=True)
-        )
-
     # ----------------------------------------------------------- read ---
 
     async def balance(self, tenant_id: uuid.UUID, *, now: datetime) -> CreditBalance:
@@ -368,63 +290,44 @@ class VoiceCredits:
         entitlements = EntitlementService(self._db, settings=self._settings)
         limit = await entitlements.limit(tenant_id, _PLAN)
         period = period_key_for(_PLAN, at=now)
-        used = await self._db.scalar(
-            sa.select(UsageCounter.used)
-            .where(
-                UsageCounter.tenant_id == tenant_id,
-                UsageCounter.entitlement_key == str(_PLAN),
-                UsageCounter.period_key == period,
-            )
-            .execution_options(populate_existing=True)
-        )
-        packs = tuple(
-            (
-                await self._db.scalars(
-                    sa.select(VoiceCreditPack)
-                    .where(
-                        VoiceCreditPack.tenant_id == tenant_id,
-                        VoiceCreditPack.remaining > 0,
-                        VoiceCreditPack.expires_at > now,
-                    )
-                    .order_by(VoiceCreditPack.created_at, VoiceCreditPack.id)
-                    .execution_options(populate_existing=True)
-                )
-            ).all()
-        )
         day = _day(now)
-        global_today = int(
-            await self._db.scalar(
-                sa.select(VoiceDailyUsage.used)
-                .where(VoiceDailyUsage.day == day)
-                .execution_options(populate_existing=True)
+        counters = {
+            row.entitlement_key: row.used
+            for row in await self._db.execute(
+                sa.select(UsageCounter.entitlement_key, UsageCounter.used).where(
+                    UsageCounter.tenant_id == tenant_id,
+                    sa.or_(
+                        sa.and_(
+                            UsageCounter.entitlement_key == str(_PLAN),
+                            UsageCounter.period_key == period,
+                        ),
+                        sa.and_(
+                            UsageCounter.entitlement_key == SHOP_DAILY_KEY,
+                            UsageCounter.period_key == day,
+                        ),
+                    ),
+                )
             )
+        }
+        used, shop_today = counters.get(str(_PLAN), 0), counters.get(SHOP_DAILY_KEY, 0)
+        open_packs = tuple(await packs.open_packs(self._db, VoiceCreditPack, tenant_id, now=now))
+        global_today = int(
+            await self._db.scalar(sa.select(VoiceDailyUsage.used).where(VoiceDailyUsage.day == day))
             or 0
         )
+        shop_cap = self._settings.voice_daily_shop_cap
         global_cap = self._settings.voice_daily_global_cap
-        if self._settings.free_launch_mode:
-            shop = await self._shop_counter(tenant_id, day)
-            shop_today = shop.used if shop is not None else 0
-            shop_cap = self._settings.voice_daily_shop_cap
-            return CreditBalance(
-                free_launch=True,
-                has_credit=shop_today < shop_cap and global_today < global_cap,
-                allowance_limit=limit,
-                allowance_used=int(used or 0),
-                allowance_period=period,
-                packs=packs,
-                shop_today=shop_today,
-                shop_cap=shop_cap,
-                global_today=global_today,
-                global_cap=global_cap,
-            )
-        allowance_left = limit == UNLIMITED or (limit > 0 and int(used or 0) < limit)
         return CreditBalance(
-            free_launch=False,
-            has_credit=(allowance_left or bool(packs)) and global_today < global_cap,
+            free_launch=limit == UNLIMITED,
+            has_credit=(limit == UNLIMITED or used < limit or bool(open_packs))
+            and shop_today < shop_cap
+            and global_today < global_cap,
             allowance_limit=limit,
-            allowance_used=int(used or 0),
+            allowance_used=used,
             allowance_period=period,
-            packs=packs,
+            packs=cast("tuple[VoiceCreditPack, ...]", open_packs),
+            shop_today=shop_today,
+            shop_cap=shop_cap,
             global_today=global_today,
             global_cap=global_cap,
         )
@@ -442,95 +345,27 @@ class VoiceCredits:
         payment_submission_id: uuid.UUID | None = None,
         now: datetime | None = None,
     ) -> tuple[VoiceCreditPack, bool]:
-        """Grant a pack (admin). Returns the pack and whether it is new: the
-        same ``grant_key`` with the same terms returns the first pack."""
-        from app.billing.models import BillingPaymentSubmission, ManualPaymentState
-
+        """Grant a pack (admin). Returns the pack and whether it is new."""
         if not 1 <= calls <= MAX_PACK_CALLS:
             raise ValidationError(
                 f"A pack holds 1 to {MAX_PACK_CALLS} calls",
                 message_bn=f"একটি প্যাকে ১ থেকে {MAX_PACK_CALLS}টি কল দেওয়া যায়।",
             )
-        reason = reason.strip()
-        grant_key = grant_key.strip()
-        if not reason or not grant_key:
-            raise ValidationError("A reason and an idempotency key are required")
-        source = PackSource.PAYMENT_SUBMISSION if payment_submission_id else PackSource.ADMIN_GRANT
-        existing = await self._db.scalar(
-            sa.select(VoiceCreditPack).where(
-                VoiceCreditPack.tenant_id == tenant_id, VoiceCreditPack.grant_key == grant_key
-            )
-        )
-        if existing is not None:
-            return self._same_grant(existing, calls, source, payment_submission_id), False
-        if payment_submission_id is not None:
-            submission = await self._db.get(BillingPaymentSubmission, payment_submission_id)
-            if submission is None or submission.tenant_id != tenant_id:
-                raise NotFoundError("Payment not found")
-            if submission.state != ManualPaymentState.APPROVED:
-                raise AppError(
-                    "Only an approved payment can carry a pack",
-                    code=ErrorCode.VOICE_PACK_PAYMENT_INVALID,
-                    details={"reason": "NOT_APPROVED"},
-                )
-            used = await self._db.scalar(
-                sa.select(VoiceCreditPack.id).where(
-                    VoiceCreditPack.payment_submission_id == payment_submission_id
-                )
-            )
-            if used is not None:
-                raise AppError(
-                    "This payment already carries a pack",
-                    code=ErrorCode.VOICE_PACK_PAYMENT_INVALID,
-                    details={"reason": "ALREADY_USED"},
-                )
-        at = now or utc_now()
-        pack = VoiceCreditPack(
-            tenant_id=tenant_id,
-            calls=calls,
-            remaining=calls,
-            expires_at=at + timedelta(days=PACK_TTL_DAYS),
-            source=str(source),
-            grant_key=grant_key[:80],
+        pack, created = await packs.grant(
+            self._db,
+            PackKind.CALLS,
+            tenant_id,
+            units=calls,
+            source=(
+                PackSource.PAYMENT_SUBMISSION if payment_submission_id else PackSource.ADMIN_GRANT
+            ),
+            grant_key=grant_key,
+            reason=reason,
+            granted_by=granted_by,
             payment_submission_id=payment_submission_id,
-            granted_by=granted_by[:120],
-            reason=reason[:400],
+            now=now,
         )
-        savepoint = await self._db.begin_nested()
-        try:
-            self._db.add(pack)
-            await savepoint.commit()
-        except IntegrityError:
-            # A racing grant with the same key or payment won.
-            await savepoint.rollback()
-            winner = await self._db.scalar(
-                sa.select(VoiceCreditPack).where(
-                    VoiceCreditPack.tenant_id == tenant_id, VoiceCreditPack.grant_key == grant_key
-                )
-            )
-            if winner is None:
-                raise AppError(
-                    "This payment already carries a pack",
-                    code=ErrorCode.VOICE_PACK_PAYMENT_INVALID,
-                    details={"reason": "ALREADY_USED"},
-                ) from None
-            return self._same_grant(winner, calls, source, payment_submission_id), False
-        return pack, True
-
-    @staticmethod
-    def _same_grant(
-        pack: VoiceCreditPack,
-        calls: int,
-        source: PackSource,
-        payment_submission_id: uuid.UUID | None,
-    ) -> VoiceCreditPack:
-        if (
-            pack.calls != calls
-            or pack.source != source
-            or pack.payment_submission_id != payment_submission_id
-        ):
-            raise IdempotencyConflictError("This idempotency key granted a different pack")
-        return pack
+        return cast("VoiceCreditPack", pack), created
 
 
 # --------------------------------------------------------------------------- #

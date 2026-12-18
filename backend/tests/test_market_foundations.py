@@ -23,7 +23,6 @@ from app.common.feature_flags import _DEFAULTS, MARKET_FLAGS, FeatureFlag, FlagK
 from app.core.config import AppEnv, Settings
 from app.core.errors import _CATALOG, ErrorCode
 from app.db.session import system_session
-from app.entitlements.catalog import PLANS, UNLIMITED, Entitlement, PlanCode
 from app.realtime.topics import RealtimeTopic
 from app.tenants.models import PLATFORM_TENANT_ID, Tenant, TenantKind
 from app.tenants.roles import (
@@ -186,28 +185,6 @@ async def test_me_gives_a_creator_workspace_the_creator_matrix(
         str(p) for p in permissions_for(TenantRole.OWNER, str(TenantKind.CREATOR))
     }
     assert "order.view" not in me["permissions"]
-
-
-# ----------------------------------------------------------- entitlements ---
-
-
-def test_every_plan_has_the_market_entitlements_from_the_spec() -> None:
-    expected = {
-        PlanCode.FREE: (3, 30, False, False, 20),
-        PlanCode.STARTER: (20, 300, True, False, 200),
-        PlanCode.PRO: (UNLIMITED, UNLIMITED, True, True, 1000),
-    }
-    for code, values in expected.items():
-        plan = PLANS[code]
-        got = (
-            plan.value(Entitlement.MARKET_ACTIVE_LISTINGS),
-            plan.value(Entitlement.MARKET_ACTIVE_CONTRACTS),
-            plan.value(Entitlement.MARKET_AUTO_INVITE),
-            plan.value(Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED),
-            plan.value(Entitlement.MARKET_AI_MONTHLY),
-        )
-        assert got == values, code
-        assert set(plan.entitlements) == set(Entitlement), code
 
 
 # --------------------------------------------------------------- settings ---

@@ -18,7 +18,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.v1.schemas import MoneyAmount
 
@@ -30,12 +30,18 @@ __all__ = [
     "CheckoutPayload",
     "CheckoutResponse",
     "ConfirmCheckoutPayload",
+    "CreditPackView",
+    "CreditView",
     "ManualPaymentAccountResponse",
     "ManualPaymentOptionsResponse",
     "ManualPaymentPlanResponse",
     "ManualPaymentQuoteResponse",
     "ManualPaymentSubmissionResponse",
     "ManualPaymentSubmitPayload",
+    "PackOnSale",
+    "PackPayPayload",
+    "PacksResponse",
+    "PlayPackResponse",
     "PlayVerifyPayload",
     "PurchaseResultResponse",
     "RestorePurchase",
@@ -251,12 +257,77 @@ class ManualPaymentSubmitPayload(BaseModel):
     trx_id: str = Field(min_length=1, max_length=40)
 
 
+class PackPayPayload(BaseModel):
+    pack_code: str = Field(min_length=1, max_length=40)
+    method: str = Field(min_length=1, max_length=16)
+    #: The number the money was sent from. Stored masked only.
+    payer_number: str = Field(min_length=6, max_length=20)
+    trx_id: str = Field(min_length=1, max_length=40)
+
+
+class PackOnSale(BaseModel):
+    code: str
+    #: ``SMS`` (segments) or ``CALLS``.
+    kind: str
+    name_en: str
+    name_bn: str
+    units: int
+    price: MoneyAmount
+    play_product_id: str
+
+
+class CreditPackView(BaseModel):
+    """Units on top of the month's free ones. ``source``: AD_BONUS, PROMO,
+    PAYMENT_SUBMISSION, PLAY or ADMIN_GRANT."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    source: str
+    units: int
+    remaining: int
+    expires_at: datetime
+
+
+class CreditView(BaseModel):
+    kind: str
+    #: False while SMS and calls are free without a limit; ``included`` and ``remaining``
+    #: are then null.
+    metered: bool
+    included: int | None
+    used: int
+    remaining: int | None
+    extra_remaining: int
+    #: In the order they are spent.
+    packs: list[CreditPackView]
+
+
+class PacksResponse(BaseModel):
+    available: bool
+    #: FREE_NOW (nothing is metered yet), FEATURE_OFF, NO_ACCOUNTS or NOT_CONFIGURED.
+    unavailable_reason: str | None = None
+    #: ``TRX_ID`` or ``PLAY``.
+    pay_with: str
+    accounts: list[ManualPaymentAccountResponse] = Field(default_factory=list)
+    packs: list[PackOnSale]
+    credit: list[CreditView]
+
+
+class PlayPackResponse(BaseModel):
+    pack_code: str
+    kind: str
+    credit: CreditPackView
+    replayed: bool
+    consumed: bool
+
+
 class ManualPaymentSubmissionResponse(BaseModel):
     id: uuid.UUID
     plan: str
-    #: ``PLAN`` or ``MARKET_FEE`` (V5 WP-M4.2: a marketplace fee invoice).
+    #: ``CREDIT_PACK``, ``MARKET_FEE`` (a marketplace fee invoice) or an old ``PLAN``.
     purpose: str = "PLAN"
     market_fee_invoice_id: uuid.UUID | None = None
+    #: ``CREDIT_PACK`` only.
+    pack_code: str | None = None
     months: int
     amount: MoneyAmount
     method: str

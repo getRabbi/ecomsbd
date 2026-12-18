@@ -32,6 +32,7 @@ from typing import Any, cast
 
 import sqlalchemy as sa
 from sqlalchemy.engine import CursorResult
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -46,6 +47,9 @@ __all__ = [
     "UsageCounter",
     "UsagePeriod",
     "UsageView",
+    "decrement_atomically",
+    "ensure_counter",
+    "increment_atomically",
     "period_key_for",
 ]
 
@@ -163,6 +167,54 @@ class UsageView:
             "unlimited": self.limit == UNLIMITED,
             "resets_at": self.resets_at.isoformat() if self.resets_at else None,
         }
+
+
+async def ensure_counter(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    key: str,
+    period_key: str,
+    period_type: UsagePeriod,
+    cap: int,
+    plan_code: str,
+) -> None:
+    """Create a period's counter row, or move its ceiling and keep what was spent.
+
+    A unique constraint decides the race, not a check: two requests opening a shop's first
+    order of the month both try, and the loser goes on to the conditional update.
+    """
+    existing = await session.scalar(
+        sa.select(UsageCounter)
+        .where(
+            UsageCounter.tenant_id == tenant_id,
+            UsageCounter.entitlement_key == key,
+            UsageCounter.period_key == period_key,
+        )
+        .execution_options(populate_existing=True)
+    )
+    if existing is not None:
+        if existing.limit_value != cap:
+            existing.limit_value = cap
+            existing.plan_code = plan_code
+            await session.flush()
+        return
+    savepoint = await session.begin_nested()
+    try:
+        session.add(
+            UsageCounter(
+                tenant_id=tenant_id,
+                entitlement_key=key,
+                period_key=period_key,
+                period_type=str(period_type),
+                used=0,
+                limit_value=cap,
+                plan_code=plan_code,
+            )
+        )
+        await savepoint.commit()
+    except IntegrityError:
+        await savepoint.rollback()
 
 
 async def increment_atomically(

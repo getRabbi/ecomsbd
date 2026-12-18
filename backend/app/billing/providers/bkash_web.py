@@ -28,7 +28,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import uuid
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -36,7 +35,6 @@ from app.billing.models import BillingEventType, BillingProviderKind
 from app.billing.providers.base import (
     BillingEvent,
     CancelResult,
-    CheckoutSession,
     ProviderAvailability,
     ProviderBlocker,
     ProviderNotConfiguredError,
@@ -49,7 +47,7 @@ from app.core.clock import ensure_utc, utc_now
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.core.redaction import redact_value
-from app.entitlements.catalog import PlanCode, get_plan
+from app.entitlements.catalog import PlanCode
 
 __all__ = ["BkashApiClient", "BkashWebBillingProvider"]
 
@@ -75,10 +73,6 @@ class BkashApiClient(Protocol):
     exposes — tokenized checkout, subscription mandate, or a plain one-time
     payment — without the domain changing.
     """
-
-    async def create_payment(
-        self, *, reference: str, amount_paisa: int, currency: str, plan: str
-    ) -> dict[str, Any]: ...
 
     async def query_payment(self, *, reference: str) -> dict[str, Any]: ...
 
@@ -145,46 +139,6 @@ class BkashWebBillingProvider:
         return self._api is not None and self._api.supports_recurring
 
     # -------------------------------------------------------------- checkout ---
-
-    async def create_checkout(
-        self, *, tenant_id: uuid.UUID, plan: PlanCode, reference: str
-    ) -> CheckoutSession:
-        """Start a payment and return where to send the seller.
-
-        The provider is asked for a redirect target; nothing about its shape is
-        assumed beyond "a URL, under one of a small set of plausible keys".
-        A response with no usable URL is an error, not a silent success.
-        """
-        api = self._require_ready()
-        definition = get_plan(plan)
-
-        response = await api.create_payment(
-            reference=reference,
-            amount_paisa=definition.price_paisa,
-            currency="BDT",
-            plan=str(plan),
-        )
-        redirect = _first_str(response, "bkashURL", "redirect_url", "checkout_url", "url")
-        if not redirect:
-            raise ProviderNotConfiguredError(
-                "bkash_web",
-                ProviderBlocker.TRANSPORT_NOT_IMPLEMENTED,
-                "The bKash client returned no redirect target for the checkout",
-            )
-
-        return CheckoutSession(
-            provider=self.kind,
-            checkout_reference=_first_str(response, "paymentID", "payment_id") or reference,
-            plan=plan,
-            amount_paisa=definition.price_paisa,
-            currency="BDT",
-            redirect_url=redirect,
-            expires_at=_parse_instant(response.get("expires_at")),
-            client_payload={
-                "mode": "recurring" if self.supports_recurring else "one_time",
-                "merchant_reference": reference,
-            },
-        )
 
     # ---------------------------------------------------------- verification ---
 

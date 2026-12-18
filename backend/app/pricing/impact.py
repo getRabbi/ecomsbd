@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import business_date
 from app.db.tenancy import allow_cross_tenant
 from app.fees.quote import fee_of, vat_part
+from app.fees.settled import settled_deals
 from app.pricing.schema import PackKind, PriceBody
 
 __all__ = ["MONTHS", "WINDOW_DAYS", "ShopUse", "impact", "monthly_cost", "recent_use", "tau"]
@@ -116,11 +117,9 @@ def impact(old: PriceBody, new: PriceBody, shops: list[ShopUse]) -> dict[str, An
 
 async def recent_use(db: AsyncSession, now: datetime) -> list[ShopUse]:
     """Every shop with a settled deal, a message or a call in the window."""
+    from app.credits.sms import PACK_USE_KEY
     from app.entitlements.catalog import Entitlement
     from app.entitlements.usage import UsageCounter
-    from app.hires.models import HireSettlement
-    from app.market.sponsor_models import MarketSponsorship
-    from app.market_ledger.models import MarketStatement, StatementState
     from app.tenants.models import test_tenant_ids
     from app.voice.models import ChargeState, VoiceCallCharge
 
@@ -128,45 +127,15 @@ async def recent_use(db: AsyncSession, now: datetime) -> list[ShopUse]:
     today = business_date(at=now)
     first = today.year * 12 + today.month - MONTHS  # months since year 0, of the oldest one
     first_month = f"{first // 12:04d}-{first % 12 + 1:02d}"
-    count, total = sa.func.count(), sa.func.sum
     queries: dict[str, sa.Select[Any]] = {
-        "statements": sa.select(
-            MarketStatement.seller_tenant_id,
-            total(
-                MarketStatement.gross_paisa
-                + MarketStatement.tds_paisa
-                - MarketStatement.clawback_paisa
-            ),
-            count,
-        )
+        "sms": sa.select(UsageCounter.tenant_id, sa.func.sum(UsageCounter.used))
         .where(
-            MarketStatement.state == StatementState.SETTLED, MarketStatement.confirmed_at >= since
-        )
-        .group_by(MarketStatement.seller_tenant_id),
-        "sponsored": sa.select(
-            MarketSponsorship.seller_tenant_id, total(MarketSponsorship.released_paisa), count
-        )
-        .where(MarketSponsorship.released_paisa > 0, MarketSponsorship.ended_at >= since)
-        .group_by(MarketSponsorship.seller_tenant_id),
-        "hires": sa.select(
-            HireSettlement.seller_tenant_id,
-            total(
-                HireSettlement.gross_paisa
-                + HireSettlement.kill_fee_paisa
-                - HireSettlement.holdback_refund_paisa
-            ),
-            count,
-        )
-        .where(HireSettlement.settled_at >= since)
-        .group_by(HireSettlement.seller_tenant_id),
-        "sms": sa.select(UsageCounter.tenant_id, total(UsageCounter.used), count)
-        .where(
-            UsageCounter.entitlement_key == str(Entitlement.SMS_SEGMENTS_MONTHLY),
+            UsageCounter.entitlement_key.in_([str(Entitlement.SMS_SEGMENTS_MONTHLY), PACK_USE_KEY]),
             UsageCounter.period_key >= first_month,
             UsageCounter.used > 0,
         )
         .group_by(UsageCounter.tenant_id),
-        "calls": sa.select(VoiceCallCharge.tenant_id, count, count)
+        "calls": sa.select(VoiceCallCharge.tenant_id, sa.func.count())
         .where(
             VoiceCallCharge.state == ChargeState.CHARGED,
             VoiceCallCharge.day >= business_date(at=since).isoformat(),
@@ -174,13 +143,11 @@ async def recent_use(db: AsyncSession, now: datetime) -> list[ShopUse]:
         .group_by(VoiceCallCharge.tenant_id),
     }
     found: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for tenant_id, (paisa, deals) in (await settled_deals(db, since, now)).items():
+        found[tenant_id] |= {"deals_paisa": paisa, "deals": deals}
     with allow_cross_tenant("pricing preview: every shop's use"):
         tests = set((await db.scalars(test_tenant_ids())).all())
         for name, query in queries.items():
-            for tenant_id, amount, rows in (await db.execute(query)).all():
-                if name in ("sms", "calls"):
-                    found[tenant_id][name] += int(amount)
-                else:
-                    found[tenant_id]["deals_paisa"] += max(0, int(amount or 0))
-                    found[tenant_id]["deals"] += int(rows)
+            for tenant_id, amount in (await db.execute(query)).all():
+                found[tenant_id][name] += int(amount)
     return [ShopUse(**use) for tenant_id, use in found.items() if tenant_id not in tests]

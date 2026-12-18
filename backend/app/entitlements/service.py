@@ -20,36 +20,44 @@ grace/trial/downgrade rules testable without fixtures — and means there is
 exactly one place that decides whether a subscription is currently worth
 anything.
 
-**Downgrade never removes data** (section 51). A lapsed subscription resolves to
-Free, which restricts automation, volume and collaboration. Nothing in this
-module — or anywhere else — gates *reading a seller's own history* behind a
-plan.
+Every plan now has the same entitlements (:func:`app.entitlements.catalog.workstation`),
+so a subscription only decides which plan *code* a workspace shows. The numbers come
+from the active Pricing Book. Nothing here gates *reading a seller's own history*
+(section 51).
 """
 
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.audit import AuditAction, record_audit
 from app.core.clock import utc_now
 from app.core.config import Settings, get_settings
 from app.core.errors import EntitlementRequiredError, RateLimitedError
-from app.entitlements.catalog import UNLIMITED, Entitlement, PlanCode, PlanDefinition, get_plan
+from app.entitlements.catalog import (
+    UNLIMITED,
+    Entitlement,
+    PlanCode,
+    PlanDefinition,
+    plan_catalog,
+    plan_code,
+)
 from app.entitlements.models import Subscription, SubscriptionStatus
 from app.entitlements.usage import (
     METERED_ENTITLEMENTS,
     PLAN_USAGE_ENTITLEMENTS,
     UsageCounter,
     UsageView,
+    ensure_counter,
     increment_atomically,
     period_key_for,
 )
+from app.pricing.service import active
 
 __all__ = [
     "EntitlementResolver",
@@ -64,7 +72,7 @@ __all__ = [
 class ResolvedEntitlements:
     """What a subscription resolves to at one instant. Pure data."""
 
-    plan: PlanDefinition
+    plan: PlanCode
     status: str
     source: str | None
     valid_until: datetime | None
@@ -88,7 +96,7 @@ class EntitlementResolver:
             # No subscription, or a lapsed one. Free is the floor, never an
             # error and never a lockout: the seller's own history stays open.
             return ResolvedEntitlements(
-                plan=get_plan(PlanCode.FREE),
+                plan=PlanCode.FREE,
                 status=str(SubscriptionStatus.EXPIRED) if subscription else "none",
                 source=subscription.source if subscription else None,
                 valid_until=subscription.access_until() if subscription else None,
@@ -103,7 +111,7 @@ class EntitlementResolver:
             and subscription.current_period_end <= at < subscription.grace_until
         )
         return ResolvedEntitlements(
-            plan=get_plan(subscription.plan_code),
+            plan=plan_code(subscription.plan_code),
             status=str(status),
             source=subscription.source,
             valid_until=subscription.access_until(),
@@ -125,9 +133,11 @@ class EntitlementSnapshot:
     in_grace: bool = False
     ends_at_period_end: bool = False
     usage: tuple[UsageView, ...] = ()
-    free_launch_mode: bool = False
+    #: Constants since the fees program, for installed apps: they read these as
+    #: "everything is open, sell nothing".
+    free_launch_mode: bool = True
     billing_enabled: bool = False
-    effective_access: str = "plan"
+    effective_access: str = "full_access"
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -191,27 +201,13 @@ class EntitlementService:
         return resolved
 
     async def plan_for(self, tenant_id: uuid.UUID) -> PlanDefinition:
-        """Effective capabilities, retaining the real plan's identity.
+        """The workspace's plan code with the values in force now.
 
-        This copy is never persisted. All enforcement paths (including workers,
-        imports, standing limits and usage counters) consume this same policy.
-        Provider switches, permissions and operational limits live outside it.
+        Every enforcement path (workers, imports, standing limits, usage counters) reads
+        this. Provider switches, permissions and operational caps live outside it.
         """
-        plan = (await self._resolved(tenant_id)).plan
-        if not self._settings.free_launch_mode:
-            return plan
-        values = {
-            key: True if isinstance(value, bool) else UNLIMITED
-            for key, value in plan.entitlements.items()
-        }
-        values[Entitlement.RISK_CHECKS_DAILY] = self._settings.risk_checks_daily_safety_limit
-        # Launch run 19: AI order reading has a per-shop month too (model spend).
-        values[Entitlement.AI_PARSE_MONTHLY] = self._settings.ai_parse_monthly_shop_cap
-        # V5 WP-M1.3: marketplace AI has a per-tenant month in free launch too.
-        values[Entitlement.MARKET_AI_MONTHLY] = self._settings.market_ai_monthly_shop_cap
-        # V6: hire brief and pitch drafts, the same month on their own counter.
-        values[Entitlement.HIRE_AI_MONTHLY] = self._settings.market_ai_monthly_shop_cap
-        return replace(plan, entitlements=values)
+        code = (await self._resolved(tenant_id)).plan
+        return plan_catalog((await active(self._db)).body)[code]
 
     # ------------------------------------------------------------ snapshot ---
 
@@ -225,14 +221,12 @@ class EntitlementService:
         if include_usage:
             usage = tuple(await self.usage(tenant_id))
         return EntitlementSnapshot(
-            plan=PlanCode(resolved.plan.code),
+            plan=resolved.plan,
             status=resolved.status,
             source=resolved.source,
             valid_until=resolved.valid_until,
             entitlements={str(k): v for k, v in effective.entitlements.items()},
-            free_launch_mode=self._settings.free_launch_mode,
             billing_enabled=self._settings.billing_enabled,
-            effective_access="full_access" if self._settings.free_launch_mode else "plan",
             in_grace=resolved.in_grace,
             ends_at_period_end=resolved.ends_at_period_end,
             usage=usage,
@@ -281,7 +275,7 @@ class EntitlementService:
         used: int | None = None,
         cap: int | None = None,
     ) -> None:
-        if self._settings.free_launch_mode and entitlement is Entitlement.RISK_CHECKS_DAILY:
+        if entitlement is Entitlement.RISK_CHECKS_DAILY:
             raise RateLimitedError(
                 "The daily risk-check safety limit has been reached.",
                 message_bn="আজকের নিরাপদ রিস্ক চেকের সীমা শেষ হয়েছে।",
@@ -311,7 +305,7 @@ class EntitlementService:
             details["limit"] = str(cap)
         raise EntitlementRequiredError(
             str(entitlement),
-            f"The {plan.name} plan does not include {entitlement}",
+            f"The limit for {entitlement} has been reached",
             details=details,
         )
 
@@ -413,38 +407,15 @@ class EntitlementService:
         cap: int,
         plan_code: str,
     ) -> None:
-        """Create the period's counter row if it does not exist yet.
-
-        A unique constraint decides the race, not a check: two requests opening
-        a shop's first order of the month will both try, one will lose, and the
-        loser simply proceeds to the conditional update.
-        """
-        existing = await self._counter(tenant_id, entitlement, period_key)
-        if existing is not None:
-            if existing.limit_value != cap:
-                # Plan changed mid-period. Move the ceiling, keep the spend:
-                # an upgrade should grant headroom immediately, and a downgrade
-                # should not pretend the used allowance was never used.
-                existing.limit_value = cap
-                existing.plan_code = plan_code
-            return
-
-        savepoint = await self._db.begin_nested()
-        try:
-            self._db.add(
-                UsageCounter(
-                    tenant_id=tenant_id,
-                    entitlement_key=str(entitlement),
-                    period_key=period_key,
-                    period_type=str(METERED_ENTITLEMENTS[entitlement]),
-                    used=0,
-                    limit_value=cap,
-                    plan_code=plan_code,
-                )
-            )
-            await savepoint.commit()
-        except IntegrityError:
-            await savepoint.rollback()
+        await ensure_counter(
+            self._db,
+            tenant_id=tenant_id,
+            key=str(entitlement),
+            period_key=period_key,
+            period_type=METERED_ENTITLEMENTS[entitlement],
+            cap=cap,
+            plan_code=plan_code,
+        )
 
     async def _counter(
         self, tenant_id: uuid.UUID, entitlement: Entitlement, period_key: str

@@ -25,7 +25,6 @@ from app.hire_campaigns.models import SWARM_TABLES, HireCampaign
 from app.hire_campaigns.service import campaigns_due
 from app.realtime.topics import TABLE_TOPICS
 from app.worker.jobs import HANDLERS
-from tests.conftest_commerce import grant_plan
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import ready_creator, submit
@@ -121,9 +120,6 @@ async def test_creators_join_a_funded_swarm_and_free_slots_reopen(client: AsyncC
     shop_h = auth_header(shop)
     made = await _post(client, shop, swarm())
     publish = f"/v1/hire/campaigns/{made['id']}/publish"
-    free_plan = await client.post(publish, headers=shop_h)
-    assert free_plan.status_code in (402, 403), free_plan.text  # swarm is a PRO feature
-    await grant_plan(shop["tenant_id"], "pro")
     short = await client.post(publish, headers=shop_h)
     assert short.json()["code"] == "MARKET_INSUFFICIENT_BALANCE", short.text
     await _deposit(client, shop, 3 * SLOT_COST + 50_000)
@@ -189,7 +185,6 @@ async def test_creators_join_a_funded_swarm_and_free_slots_reopen(client: AsyncC
 @pytest.mark.usefixtures("escrow_on", "swarm_on")
 async def test_unfilled_slots_go_back_when_the_intake_ends(client: AsyncClient) -> None:
     shop = await _seller(client)
-    await grant_plan(shop["tenant_id"], "pro")
     await _deposit(client, shop, 8 * SLOT_COST)
     shop_h = auth_header(shop)
     first = await _post(client, shop, swarm(slots=4))
@@ -225,7 +220,6 @@ async def test_unfilled_slots_go_back_when_the_intake_ends(client: AsyncClient) 
 
 async def test_swarm_needs_its_flag(client: AsyncClient) -> None:
     shop = await _seller(client)
-    await grant_plan(shop["tenant_id"], "pro")
     made = await _post(client, shop, swarm())
     off = await client.post(f"/v1/hire/campaigns/{made['id']}/publish", headers=auth_header(shop))
     assert off.status_code == 403 and off.json()["code"] == "HIRE_DISABLED"

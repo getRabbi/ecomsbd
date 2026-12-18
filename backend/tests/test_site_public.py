@@ -23,7 +23,6 @@ from pydantic import SecretStr
 
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.db.session import system_session
-from app.entitlements.catalog import PlanCode, plan_catalog
 from app.pricing.seed import V2_BODY
 from app.product_events.models import ProductEvent
 from app.site.config import NOT_BUILT, reset_site_config_cache
@@ -89,10 +88,7 @@ async def test_nothing_on_means_early_access_or_coming_soon(client: AsyncClient,
     assert body["hire"]["enabled"] is False and body["money"]["escrow_live"] is False
     assert body["verified_platforms"] == [] and body["couriers"] == []
     assert body["counts"] == {"live_deals": None, "creators": None}
-    assert body["billing"] == {
-        "free_launch": settings.free_launch_mode,
-        "purchases": settings.purchases_enabled,
-    }
+    assert body["billing"] == {"free_launch": True, "purchases": False}
 
 
 @pytest.mark.usefixtures("site_flags")
@@ -127,12 +123,10 @@ async def test_fees_come_from_the_pricing_book_and_plans_from_the_catalogue(
     assert pricing["seller_fee_bps"] == V2_BODY["seller_fee_bps"] and pricing["vat_included"]
     assert pricing["packs"] == V2_BODY["packs"] and pricing["benefits"] == V2_BODY["benefits"]
     assert "cost_basis" not in str(pricing)
-    catalog = plan_catalog()
     assert [p["code"] for p in body["plans"]] == ["free", "starter", "pro"]
     for plan in body["plans"]:
-        assert plan["monthly_price_paisa"] == catalog[PlanCode(plan["code"])].price_paisa
-        assert plan["name"] == catalog[PlanCode(plan["code"])].name
-    assert body["plans"][2]["limits"]["orders_monthly"] == -1
+        assert plan["monthly_price_paisa"] == 0 and plan["name"] == plan["code"].title()
+        assert plan["limits"]["orders_monthly"] == -1
 
 
 @pytest.mark.usefixtures("site_flags")

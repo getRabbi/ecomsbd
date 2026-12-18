@@ -25,7 +25,7 @@ from app.core.clock import ensure_utc, utc_now
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.pricing.models import PricingState, PricingVersion
-from app.pricing.schema import Change, PriceBody, changes
+from app.pricing.schema import Change, Pack, PriceBody, changes
 
 __all__ = [
     "CACHE_SECONDS",
@@ -35,6 +35,7 @@ __all__ = [
     "active",
     "parse_body",
     "pick",
+    "play_pack",
     "reset_pricing_cache",
 ]
 
@@ -93,6 +94,23 @@ async def _book(db: AsyncSession) -> tuple[Version, ...]:
 async def active(db: AsyncSession, at: datetime | None = None) -> Version:
     """The version in force now (or at ``at``)."""
     return pick(await _book(db), ensure_utc(at) if at is not None else utc_now())
+
+
+async def play_pack(db: AsyncSession, product_id: str) -> tuple[Version, Pack] | None:
+    """The pack a Play product stands for: today's book first, then the newest older one,
+    as a buyer may have paid just before the pack was taken out."""
+    now = utc_now()
+    first = await active(db, now)
+    older = sorted(
+        (v for v in await _book(db) if v.effective_from <= now),
+        key=lambda v: v.number,
+        reverse=True,
+    )
+    for version in (first, *older):
+        for pack in version.body.packs:
+            if pack.play_product_id == product_id:
+                return version, pack
+    return None
 
 
 def parse_body(raw: dict[str, Any], settings: Settings) -> PriceBody:

@@ -46,6 +46,7 @@ from app.voice.transport import (
     VoiceNotice,
 )
 from tests.conftest import _global_flag_on
+from tests.conftest_billing import meter
 from tests.conftest_commerce import create_order, grant_plan, signed_in_shop
 from tests.test_auth_flow import auth_header
 from tests.test_confirmation_links import (  # noqa: F401  (fixtures)
@@ -357,7 +358,8 @@ async def test_press_3_sends_no_sms_with_the_flag_off_or_no_allowance(
     row = await _press_3(client, voice, off, "01700000512")
     await _run_handlers(off, row)
 
-    free = await _shop(client, _phone())  # Free plan: no SMS allowance
+    meter(monkeypatch, sms_segments=0)  # no SMS left
+    free = await _shop(client, _phone())
     await _sms_on(client, free)
     await _set_contact(client, free, SHOP_NUMBER)
     await _tenant_flag(free, FlagKey.CALLBACK_SMS_ENABLED)

@@ -547,6 +547,11 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     """No TrxID, number or rejection text: a push is shown on a lock screen."""
     plan = str(p.get("plan") or "")
     until = str(p.get("valid_until") or "")
+    pack = p.get(f"pack_{locale}") or p.get("pack_en")
+    if pack and str(p.get("state")) == "APPROVED":
+        if locale == "bn":
+            return "পেমেন্ট গ্রহণ করা হয়েছে", f"{pack} যোগ হয়েছে, {until} পর্যন্ত চলবে।"
+        return "Payment approved", f"{pack} added. Use them by {until}."
     if str(p.get("state")) == "APPROVED":
         if locale == "bn":
             return (
@@ -562,6 +567,21 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     return (
         "Payment not approved",
         "We could not accept your bKash/Nagad payment. Open Billing to see why.",
+    )
+
+
+def _ad_bonus(p: Params, locale: str) -> tuple[str, str]:
+    sms, calls = int(p["sms"]), int(p["calls"])
+    if locale == "bn":
+        gifts = [f"+{n:,} {unit}" for n, unit in ((sms, "এসএমএস"), (calls, "কল")) if n]
+        return (
+            f"আপনার বিজ্ঞাপন থেকে পেলেন {' ও '.join(gifts)}",
+            "গত মাসের ক্রিয়েটর ডিলের জন্য, এই মাসে ব্যবহার করুন।",
+        )
+    gifts = [f"+{n:,} {unit}" for n, unit in ((sms, "SMS"), (calls, "calls")) if n]
+    return (
+        f"Your ads earned you {' and '.join(gifts)}",
+        "For last month's creator deals. Use them this month.",
     )
 
 
@@ -1023,6 +1043,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.TTS_QUOTA_EXCEEDED: _tts_quota_exceeded,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
     NotificationKind.PRICING_CHANGED: _pricing_changed,
+    NotificationKind.AD_BONUS: _ad_bonus,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
     NotificationKind.RECONCILIATION_DISCREPANCY: _reconciliation,

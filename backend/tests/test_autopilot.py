@@ -283,7 +283,7 @@ async def test_the_checklist_shows_each_condition_and_turning_on_needs_all_of_th
     courier_flags_on: None,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    shop = await signed_in_shop(client, unique_phone)  # Free plan
+    shop = await signed_in_shop(client, unique_phone)
     headers = auth_header(shop)
     status = await _status(client, shop)
     assert [line["key"] for line in status["checklist"]] == [
@@ -296,7 +296,6 @@ async def test_the_checklist_shows_each_condition_and_turning_on_needs_all_of_th
         "CONSENT",
     ]
     assert _failing(status) == [
-        "NOT_IN_PLAN",
         "COURIER_NOT_READY",
         "DELIVERY_RULES_INCOMPLETE",
         "VOICE_UNAVAILABLE",
@@ -311,9 +310,6 @@ async def test_the_checklist_shows_each_condition_and_turning_on_needs_all_of_th
     assert refused.json()["details"]["failing"] == ["DELIVERY_RULES_INCOMPLETE"]
     assert await count(ShopDeliveryRules, ShopDeliveryRules.tenant_id == _tenant(shop)) == 0
 
-    from tests.conftest_commerce import grant_plan
-
-    await grant_plan(shop["tenant_id"], "pro")
     await _rules(client, shop, inside_dhaka_charge_paisa=0)
     courier = lambda s: next(x for x in s["checklist"] if x["key"] == "COURIER")  # noqa: E731
     status = await _status(client, shop)

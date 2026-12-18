@@ -52,9 +52,22 @@ REFERRALS = "/v1/referrals"
 
 
 @pytest.fixture
-async def referrals_on(settings: Any, payments_on: Any) -> AsyncIterator[Any]:  # noqa: F811
+async def referrals_on(
+    settings: Any,
+    payments_on: Any,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[Any]:
+    """The program follows a plan payment and plans are free now, so it is closed for
+    good (P4 replaces it). Asked as if plans were still sold, until its code goes."""
+    from app.billing.manual_payments import ManualPaymentService, PaymentPurpose
     from tests.conftest import _global_flag_on
 
+    real = ManualPaymentService.availability
+
+    async def sold(self: Any, tenant_id: Any, channel: Any, **_: Any) -> Any:
+        return await real(self, tenant_id, channel, purpose=PaymentPurpose.MARKET_FEE)
+
+    monkeypatch.setattr(ManualPaymentService, "availability", sold)
     async for _ in _global_flag_on(settings, str(FlagKey.REFERRALS_ENABLED)):
         yield payments_on
 

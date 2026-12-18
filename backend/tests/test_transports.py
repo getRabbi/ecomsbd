@@ -508,11 +508,18 @@ class TestSmsMetering:
         )
         assert segments.used == 2
 
-    async def test_a_free_shop_cannot_send_sms_at_all(
-        self, client: AsyncClient, unique_phone: str, system_db: AsyncSession, settings
+    async def test_a_shop_with_no_sms_left_cannot_send(
+        self,
+        client: AsyncClient,
+        unique_phone: str,
+        system_db: AsyncSession,
+        settings,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         from app.core.errors import EntitlementRequiredError
+        from tests.conftest_billing import meter
 
+        meter(monkeypatch, sms_segments=0)
         session = await _tenant_with_device(client, unique_phone)
         tenant_id = uuid.UUID(session["tenant_id"])
         notification = await _notify(system_db, tenant_id)

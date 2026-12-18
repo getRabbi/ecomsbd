@@ -785,6 +785,7 @@ class TestPushAndWording:
                 "date": "2027-02-01",
                 "creator": False,
             },
+            NotificationKind.AD_BONUS: {"sms": 100, "calls": 20, "month": "2027-01"},
             NotificationKind.BILLING_PAYMENT_REVIEWED: {
                 "state": "APPROVED",
                 "plan": "starter",

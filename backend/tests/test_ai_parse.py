@@ -43,6 +43,7 @@ from app.orders.parser.enhanced import (
 )
 from app.orders.parser.llm_schema import validate_llm_output
 from app.orders.parser.merge import merge, needs_model
+from tests.conftest_billing import meter
 from tests.conftest_commerce import create_order, signed_in_shop
 from tests.test_auth_flow import auth_header
 
@@ -518,9 +519,10 @@ class TestEnhancedParser:
         assert await cache.get(cache_key(tenant_id, LOOSE_TEXT)) is None
 
     async def test_quota_exhausted_stops_calling(
-        self, system_db: AsyncSession, settings: Settings
+        self, system_db: AsyncSession, settings: Settings, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        tenant_id = await _shop(system_db)  # Free plan: 5 a month
+        meter(monkeypatch, ai_parse_monthly=5)
+        tenant_id = await _shop(system_db)
         fake = FakeAiParseClient(answer())
         parser = EnhancedOrderParser(system_db, settings, client=fake, cache=InMemoryBackend())
         results = [await parser.parse(f"{LOOSE_TEXT} #{n}", tenant_id=tenant_id) for n in range(6)]

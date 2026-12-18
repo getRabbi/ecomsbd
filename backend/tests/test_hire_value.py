@@ -37,7 +37,6 @@ from app.discovery.hire.value import (
 from app.discovery.scoring import wilson_lower_bound
 from app.hires.models import Hire, HireDeliverable, HireEvent
 from app.hires.terms import parse_terms
-from tests.conftest_commerce import grant_plan
 from tests.hire_support import hire_fakes_fixture  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import open_campaign, ready_creator, submit
@@ -317,7 +316,6 @@ async def _hires(shop: dict[str, Any], creator: dict[str, Any], outcomes: list[s
 @pytest.mark.usefixtures("market_flags", "hire_fakes")
 async def test_the_bid_table_ranks_and_suggests_a_team(client: AsyncClient) -> None:
     shop, other_shop = await _seller(client), await _seller(client)
-    await grant_plan(str(shop["tenant_id"]), "starter")
     campaign = await open_campaign(client, shop)
     steady, risky = await ready_creator(client, "Steady"), await ready_creator(client, "Risky")
     plain = await ready_creator(client, "Unproven")

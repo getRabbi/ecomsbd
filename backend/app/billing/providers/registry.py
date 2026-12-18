@@ -1,58 +1,32 @@
-"""Provider registry and distribution-channel policy.
+"""The billing providers, and which distribution channel a request comes from.
 
-Master spec section 27.1 forbids a Play-distributed build from steering users to
-an external payment channel where Play policy disallows it. The decision of
-*which* billing call-to-action a client may show is made here, once, on the
-server — never by a platform check inside a widget, which is how one screen ends
-up out of step with the policy.
-
-The rule composes three inputs, in this order:
-
-1.  **distribution channel** — which build is asking;
-2.  **provider availability** — is it configured at all;
-3.  **entitlement** — what the tenant already has.
-
-A provider that is allowed in the channel but unconfigured is reported as
-unavailable *with its blocker code*, so the seller sees "not available yet"
-rather than a button that fails.
+Master spec section 27.1 forbids a Play-distributed build from steering users to an external
+payment channel. The channel is decided here, once, on the server; what may be offered in it
+follows from that (``GET /billing/packs``). A provider that is allowed but not configured is
+reported as unavailable *with its blocker code*.
 """
 
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 from app.billing.models import BillingProviderKind, DistributionChannel
 from app.billing.providers.base import BillingProvider, ProviderAvailability
 from app.billing.providers.bkash_web import BkashApiClient, BkashWebBillingProvider
 from app.billing.providers.google_play import GooglePlayBillingProvider, PlayApiClient
 from app.billing.providers.manual import AdminManualBillingProvider
+from app.billing.providers.play_products import GooglePlayProducts, PlayProductsApi
 from app.common.feature_flags import FlagKey
 from app.core.config import Settings, get_settings
+from app.core.logging import get_logger
 
 __all__ = [
     "PROVIDER_FLAGS",
     "BillingProviderRegistry",
-    "ChannelPolicy",
     "build_registry",
     "resolve_channel",
 ]
 
 
-#: Which providers a build may *offer* for purchase. Manual is absent from
-#: every channel: it is support-only and must never be reachable from the app.
-_CHANNEL_PROVIDERS: dict[DistributionChannel, tuple[BillingProviderKind, ...]] = {
-    # Section 27.1: a Play build sells through Play Billing and shows no
-    # external payment link. Bangladesh is not in the alternative-billing
-    # country list in the sources this spec was verified against.
-    DistributionChannel.PLAY: (BillingProviderKind.PLAY,),
-    DistributionChannel.WEB: (BillingProviderKind.BKASH_WEB,),
-    DistributionChannel.DIRECT: (BillingProviderKind.BKASH_WEB,),
-    # An internal build may exercise either, so QA can test both paths.
-    DistributionChannel.INTERNAL_TEST: (
-        BillingProviderKind.PLAY,
-        BillingProviderKind.BKASH_WEB,
-    ),
-}
+log = get_logger(__name__)
 
 #: Kill switch per provider (master spec section 45). Public: the API needs it
 #: to resolve flag state, which requires the tenant context this module lacks.
@@ -83,36 +57,6 @@ def resolve_channel(header_value: str | None, settings: Settings) -> Distributio
     if claimed is DistributionChannel.PLAY:
         return DistributionChannel.PLAY
     return default
-
-
-@dataclass(frozen=True, slots=True)
-class ChannelPolicy:
-    """What a given build is allowed to offer right now."""
-
-    channel: DistributionChannel
-    providers: tuple[ProviderAvailability, ...]
-    purchases_enabled: bool = True
-
-    @property
-    def purchasable(self) -> tuple[ProviderAvailability, ...]:
-        """Providers a client may actually render a purchase CTA for."""
-        return tuple(p for p in self.providers if p.available and p.allowed_in_channel)
-
-    @property
-    def can_purchase_in_app(self) -> bool:
-        return bool(self.purchasable)
-
-    @property
-    def allows_external_payment_cta(self) -> bool:
-        return self.purchases_enabled and self.channel.allows_external_payment_cta
-
-    def as_dict(self) -> dict[str, object]:
-        return {
-            "channel": str(self.channel),
-            "can_purchase": self.can_purchase_in_app,
-            "allows_external_payment_link": self.allows_external_payment_cta,
-            "providers": [p.as_dict() for p in self.providers],
-        }
 
 
 class BillingProviderRegistry:
@@ -146,66 +90,37 @@ class BillingProviderRegistry:
     def availability(self, kind: BillingProviderKind) -> ProviderAvailability:
         return self.get(kind).availability()
 
-    def policy(
-        self,
-        channel: DistributionChannel,
-        *,
-        disabled_flags: frozenset[FlagKey] = frozenset(),
-    ) -> ChannelPolicy:
-        """The billing options this build may present.
 
-        ``disabled_flags`` comes from the caller, which has the tenant context
-        the flag service needs. A flag that is off produces an *unavailable*
-        provider with a ``FEATURE_FLAG_DISABLED`` blocker rather than an absent
-        one, so an operator can see the kill switch was the reason.
-        """
-        from app.billing.providers.base import ProviderBlocker
-
-        if not self._settings.purchases_enabled:
-            return ChannelPolicy(channel=channel, providers=(), purchases_enabled=False)
-        allowed = _CHANNEL_PROVIDERS.get(channel, ())
-        results: list[ProviderAvailability] = []
-        for kind, provider in self._providers.items():
-            state = provider.availability()
-            in_channel = kind in allowed and state.allowed_in_channel
-            flag = PROVIDER_FLAGS.get(kind)
-            if flag is not None and flag in disabled_flags:
-                state = ProviderAvailability(
-                    provider=kind,
-                    available=False,
-                    blocker=ProviderBlocker.FEATURE_FLAG_DISABLED,
-                    detail=f"The '{flag}' feature flag is off",
-                    allowed_in_channel=in_channel,
-                )
-            else:
-                state = ProviderAvailability(
-                    provider=state.provider,
-                    available=state.available,
-                    blocker=state.blocker,
-                    detail=state.detail,
-                    allowed_in_channel=in_channel,
-                )
-            results.append(state)
-
-        return ChannelPolicy(channel=channel, providers=tuple(results))
+def _live_products(settings: Settings) -> PlayProductsApi | None:
+    if settings.play_service_account_json is None:
+        return None
+    try:
+        return GooglePlayProducts(settings.play_service_account_json.get_secret_value())
+    except (ValueError, AttributeError):
+        # Packs stay unavailable in Play; everything else keeps working.
+        log.error("PLAY_SERVICE_ACCOUNT_JSON is not a usable service account")
+        return None
 
 
 def build_registry(
     settings: Settings,
     *,
     play_api: PlayApiClient | None = None,
+    play_products: PlayProductsApi | None = None,
     bkash_api: BkashApiClient | None = None,
 ) -> BillingProviderRegistry:
     """Construct the registry.
 
-    The two transport ports default to ``None``, which is the honest production
-    state today: no Play service account and no bKash merchant contract exist,
-    so both providers report themselves unavailable with a blocker code. Tests
-    pass fixture clients to exercise the full verification path.
+    The subscription and bKash ports default to ``None``: neither has a live client, so
+    both providers report themselves unavailable with a blocker code. Credit packs in
+    Google Play have one, as soon as a service account is configured. Tests pass
+    fixture clients to exercise the full verification path.
     """
     return BillingProviderRegistry(
         {
-            BillingProviderKind.PLAY: GooglePlayBillingProvider(settings, api=play_api),
+            BillingProviderKind.PLAY: GooglePlayBillingProvider(
+                settings, api=play_api, products=play_products or _live_products(settings)
+            ),
             BillingProviderKind.BKASH_WEB: BkashWebBillingProvider(settings, api=bkash_api),
             BillingProviderKind.MANUAL_ADMIN: AdminManualBillingProvider(),
         },

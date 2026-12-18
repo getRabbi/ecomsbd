@@ -82,8 +82,9 @@ def _limit(value: object) -> int | bool:
     return value if isinstance(value, bool | int) else 0
 
 
-def _plans() -> list[dict[str, Any]]:
-    catalog = plan_catalog()
+def _plans(version: Version) -> list[dict[str, Any]]:
+    """Kept for older clients: three codes, all free and all the same."""
+    catalog = plan_catalog(version.body)
     out = []
     for code in (PlanCode.FREE, PlanCode.STARTER, PlanCode.PRO):
         plan = catalog[code]
@@ -234,17 +235,15 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
             "explore": await on(FlagKey.CREATOR_EXPLORE_ENABLED),
         },
         "money": {"escrow_live": escrow},
-        "billing": {
-            "free_launch": settings.free_launch_mode,
-            "purchases": settings.purchases_enabled,
-        },
+        # For older clients: everything is open and no plan is sold.
+        "billing": {"free_launch": True, "purchases": False},
         "disputes": await on(FlagKey.MARKET_DISPUTES_ENABLED),
         "verified_platforms": platforms,
         "couriers": couriers,
         "status": status,
         "fees": _fees(version),
         "pricing": _pricing(version),
-        "plans": _plans(),
+        "plans": _plans(version),
         "counts": await _counts(db, market_public),
     }
 

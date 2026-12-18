@@ -49,7 +49,7 @@ from app.core.redaction import redact_value
 from app.customers.models import Customer
 from app.customers.service import CUSTOMER_PHONE_CONTEXT
 from app.entitlements.models import Subscription
-from app.entitlements.service import EntitlementResolver
+from app.entitlements.service import EntitlementResolver, EntitlementService
 from app.notifications.models import Notification
 from app.orders.models import Order
 from app.payouts.models import Payout, PayoutSourceFile
@@ -198,7 +198,7 @@ class AdminService:
             kind=tenant.kind,
             business_category=tenant.business_category,
             created_at=tenant.created_at,
-            plan=str(resolved.plan.code),
+            plan=str(resolved.plan),
             subscription_status=resolved.status,
             owner_masked_phone=owner.masked_phone if owner else None,
             order_count=int(order_count),
@@ -218,7 +218,6 @@ class AdminService:
 
         summary = await self._summarise(tenant)
         subscription = await self._subscription(tenant_id)
-        resolved = EntitlementResolver.resolve(subscription, at=utc_now())
         health = await ProviderHealthService(self._db).snapshot(tenant_id=tenant_id)
 
         members = (
@@ -244,7 +243,7 @@ class AdminService:
         return {
             "tenant": summary.as_dict(),
             "subscription": _subscription_view(subscription),
-            "entitlements": {str(k): v for k, v in resolved.plan.entitlements.items()},
+            "entitlements": (await EntitlementService(self._db).snapshot(tenant_id)).entitlements,
             "members": [
                 {
                     "user_id": str(user.id),

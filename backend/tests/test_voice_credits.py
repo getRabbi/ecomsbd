@@ -1,18 +1,17 @@
-"""Voice call credits (V4 WP3.4).
+"""Voice call credits (V4 WP3.4, fees P3).
 
-The plan allowance (Free 0 / Starter 50 / Pro 200 a month) is spent first, then
-the oldest unexpired pack; Free Launch Mode spends neither but stops at the
-per-shop and global daily ceilings. The dispatcher spends a call's credit in
-the same transaction as the attempt; only a call the provider certainly never
-placed gets it back. Packs are granted by the operator (idempotent, 90 days,
-optionally against one approved payment), and the admin report gives calls,
-answer and confirm rates and cost per shop per day.
+While the Pricing Book does not meter calls (decision D1) a call costs the shop nothing.
+Metered, the month's free calls are spent first, then the packs. Either way the per-shop and
+the global daily ceilings stop it. The dispatcher spends a call's credit in the same
+transaction as the attempt; only a call the provider certainly never placed gets it back.
+Packs are granted by the operator (idempotent, 90 days, optionally against one approved
+payment), and the admin report gives calls, answer and confirm rates and cost per shop per day.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -22,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing.models import (
     BillingPaymentSubmission,
-    BillingProviderKind,
     ManualPaymentState,
 )
 from app.common.audit import AuditAction, AuditLog
@@ -39,9 +37,9 @@ from app.core.errors import (
     ValidationError,
 )
 from app.db.session import system_session
-from app.entitlements.catalog import PLANS, Entitlement, PlanCode
-from app.entitlements.models import Subscription, SubscriptionStatus
+from app.entitlements.catalog import Entitlement
 from app.entitlements.usage import METERED_ENTITLEMENTS, UsageCounter, UsagePeriod
+from app.pricing.service import reset_pricing_cache
 from app.voice.credits import SHOP_DAILY_KEY, VoiceCredits, call_cost, voice_report
 from app.voice.models import (
     ChargeSource,
@@ -50,7 +48,7 @@ from app.voice.models import (
     VoiceDailyUsage,
 )
 from app.voice.transport import VoiceCallOutcome, VoiceEventKind
-from tests.conftest_commerce import grant_plan
+from tests.conftest_billing import meter
 from tests.test_admin import _provision_admin, admin_client, admin_header
 from tests.test_entitlements import _tenant
 from tests.test_voice_calls import (
@@ -74,20 +72,13 @@ _VOICE = Entitlement.VOICE_CALLS_MONTHLY
 _DAY = business_date(None, at=NOON).isoformat()
 
 
+@pytest.fixture(autouse=True)
+def packs_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Metered with no free calls, so a test's packs show every spend."""
+    meter(monkeypatch, auto_calls=0)
+
+
 # ------------------------------------------------------------- helpers ---
-
-
-async def _starter(db: AsyncSession, tenant_id: uuid.UUID) -> None:
-    db.add(
-        Subscription(
-            tenant_id=tenant_id,
-            plan_code=str(PlanCode.STARTER),
-            status=str(SubscriptionStatus.ACTIVE),
-            source=str(BillingProviderKind.MANUAL_ADMIN),
-            current_period_end=datetime.now(UTC) + timedelta(days=30),
-        )
-    )
-    await db.flush()
 
 
 async def _pack(
@@ -156,9 +147,7 @@ async def _payment(
 # ------------------------------------------------------------- catalog ---
 
 
-def test_plans_carry_monthly_voice_calls_and_free_launch_caps_default() -> None:
-    limits = [PLANS[code].limit(_VOICE) for code in (PlanCode.FREE, PlanCode.STARTER, PlanCode.PRO)]
-    assert limits == [0, 50, 200]
+def test_calls_are_counted_by_the_month_and_the_daily_caps_have_defaults() -> None:
     assert METERED_ENTITLEMENTS[_VOICE] is UsagePeriod.MONTHLY
     assert Settings.model_fields["voice_daily_global_cap"].default == 300
     assert Settings.model_fields["voice_daily_shop_cap"].default == 30
@@ -186,10 +175,13 @@ def test_a_call_costs_what_the_provider_reported_else_the_manifest_price_marked_
 
 
 async def test_the_allowance_goes_first_then_the_oldest_unexpired_pack(
-    system_db: AsyncSession, settings: Any
+    system_db: AsyncSession, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    meter(monkeypatch, auto_calls=50)
+    settings = settings.model_copy(
+        update={"voice_daily_shop_cap": 100, "voice_daily_global_cap": 10**6}
+    )
     tenant = await _tenant(system_db, "Voice Allowance Shop")
-    await _starter(system_db, tenant)
     expired = await _pack(system_db, tenant, 5, age_days=91)
     older = await _pack(system_db, tenant, 2, age_days=10)
     newer = await _pack(system_db, tenant, 1, age_days=1)
@@ -216,7 +208,9 @@ async def test_the_allowance_goes_first_then_the_oldest_unexpired_pack(
     assert (balance.has_credit, balance.packs, balance.pack_calls_remaining) == (False, (), 0)
 
 
-async def test_a_free_shop_calls_only_on_a_pack(system_db: AsyncSession, settings: Any) -> None:
+async def test_without_free_calls_a_shop_calls_only_on_a_pack(
+    system_db: AsyncSession, settings: Any
+) -> None:
     tenant = await _tenant(system_db, "Voice Free Shop")
     credits = VoiceCredits(system_db, settings=settings)
     now = utc_now()
@@ -233,11 +227,11 @@ async def test_a_free_shop_calls_only_on_a_pack(system_db: AsyncSession, setting
 
 
 async def test_undo_gives_each_credit_back_once_and_never_below_zero(
-    system_db: AsyncSession, settings: Any
+    system_db: AsyncSession, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     now = utc_now()
     starter = await _tenant(system_db, "Voice Undo Starter")
-    await _starter(system_db, starter)
+    meter(monkeypatch, auto_calls=5)
     credits = VoiceCredits(system_db, settings=settings)
     allowance = await credits.reserve(starter, now=now)
     assert allowance is not None and await _used(system_db, starter, str(_VOICE)) == 1
@@ -245,6 +239,7 @@ async def test_undo_gives_each_credit_back_once_and_never_below_zero(
     await credits.undo(allowance)
     assert await _used(system_db, starter, str(_VOICE)) == 0
 
+    meter(monkeypatch, auto_calls=0)
     free = await _tenant(system_db, "Voice Undo Free")
     pack = await _pack(system_db, free, 1)
     reserved = await credits.reserve(free, now=now)
@@ -254,32 +249,31 @@ async def test_undo_gives_each_credit_back_once_and_never_below_zero(
     assert await _packs(system_db, free) == {pack.id: 1}, "never above the pack's size"
 
 
-async def test_free_launch_spends_no_pack_and_stops_at_the_shop_and_global_daily_caps(
+async def test_unmetered_calls_spend_no_pack_and_stop_at_both_daily_caps(
     system_db: AsyncSession, settings: Any
 ) -> None:
+    """The published book (decision D1): free, within the two ceilings."""
+    reset_pricing_cache()
     now = utc_now()
     day = business_date(None, at=now).isoformat()
     before = await _global(system_db, day)
-    free = settings.model_copy(
-        update={
-            "free_launch_mode": True,
-            "voice_daily_shop_cap": 2,
-            "voice_daily_global_cap": before + 3,
-        }
+    capped = settings.model_copy(
+        update={"voice_daily_shop_cap": 2, "voice_daily_global_cap": before + 3}
     )
     a = await _tenant(system_db, "Voice Launch A")
     b = await _tenant(system_db, "Voice Launch B")
     pack = await _pack(system_db, a, 10)
-    credits = VoiceCredits(system_db, settings=free)
+    credits = VoiceCredits(system_db, settings=capped)
 
     first = [await credits.reserve(a, now=now) for _ in range(3)]
     assert [r.source if r else None for r in first] == [
-        ChargeSource.FREE_LAUNCH,
-        ChargeSource.FREE_LAUNCH,
+        ChargeSource.PLAN_ALLOWANCE,
+        ChargeSource.PLAN_ALLOWANCE,
         None,  # the shop's daily cap
     ]
-    assert first[0] is not None and first[0].period_key == day
-    assert await _packs(system_db, a) == {pack.id: 10}, "Free Launch spends no pack"
+    assert first[0] is not None and first[0].day == day
+    assert await _packs(system_db, a) == {pack.id: 10}, "free calls spend no pack"
+    assert await _used(system_db, a, str(_VOICE)) == 2, "the month is counted all the same"
     assert await credits.reserve(b, now=now) is not None
     assert await credits.reserve(b, now=now) is None  # every shop together: the global cap
     assert await _used(system_db, b, SHOP_DAILY_KEY) == 1, (
@@ -295,63 +289,47 @@ async def test_free_launch_spends_no_pack_and_stops_at_the_shop_and_global_daily
         2,
     )
     assert (balance.global_today, balance.global_cap) == (before + 3, before + 3)
-    assert balance.allowance_remaining is None, "the plan itself is unlimited"
+    assert balance.allowance_remaining is None
 
     await credits.undo(first[0])
     assert await _used(system_db, a, SHOP_DAILY_KEY) == 1
+    assert await _used(system_db, a, str(_VOICE)) == 1
     assert await _global(system_db, day) == before + 2
 
-    none_left = free.model_copy(update={"voice_daily_shop_cap": 0})
-    assert await VoiceCredits(system_db, settings=none_left).reserve(b, now=now) is None
+    for key in ("voice_daily_shop_cap", "voice_daily_global_cap"):
+        none_left = capped.model_copy(update={key: 0})
+        assert await VoiceCredits(system_db, settings=none_left).reserve(b, now=now) is None
 
 
-async def test_the_global_daily_cap_also_stops_paid_shops(
-    system_db: AsyncSession, settings: Any
+async def test_the_daily_caps_also_stop_a_shop_with_credit_left(
+    system_db: AsyncSession, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Operator decision 2026-11-20: ``VOICE_DAILY_GLOBAL_CAP`` applies in every
-    mode; a paid shop still pays from its allowance and packs, and has no
-    per-shop daily ceiling."""
+    meter(monkeypatch, auto_calls=1)
     now = utc_now()
     day = business_date(None, at=now).isoformat()
     before = await _global(system_db, day)
-    paid = settings.model_copy(
-        update={
-            "free_launch_mode": False,
-            "voice_daily_shop_cap": 1,  # Free Launch only: not applied here
-            "voice_daily_global_cap": before + 2,
-        }
+    capped = settings.model_copy(
+        update={"voice_daily_shop_cap": 2, "voice_daily_global_cap": before + 50}
     )
-    shop = await _tenant(system_db, "Voice Paid Global Cap")
-    await _starter(system_db, shop)
+    shop = await _tenant(system_db, "Voice Paid Cap")
     pack = await _pack(system_db, shop, 3)
-    credits = VoiceCredits(system_db, settings=paid)
-
+    credits = VoiceCredits(system_db, settings=capped)
     spent = [await credits.reserve(shop, now=now) for _ in range(3)]
     assert [r.source if r else None for r in spent] == [
         ChargeSource.PLAN_ALLOWANCE,
-        ChargeSource.PLAN_ALLOWANCE,
-        None,  # every shop together: the global cap, though credit is left
+        ChargeSource.PACK,
+        None,
     ]
-    assert await _used(system_db, shop, str(_VOICE)) == 2, "the refused call spent nothing"
-    assert await _packs(system_db, shop) == {pack.id: 3}
-    assert await _used(system_db, shop, SHOP_DAILY_KEY) == 0
-    assert await _global(system_db, day) == before + 2
+    assert await _packs(system_db, shop) == {pack.id: 2}, "the refused call spent nothing"
     balance = await credits.balance(shop, now=now)
     assert (balance.free_launch, balance.has_credit) == (False, False)
-    assert (balance.global_today, balance.global_cap) == (before + 2, before + 2)
 
-    assert spent[0] is not None
-    await credits.undo(spent[0])  # a call never placed gives both back
-    assert await _used(system_db, shop, str(_VOICE)) == 1
-    assert await _global(system_db, day) == before + 1
-    assert (await credits.balance(shop, now=now)).has_credit is True
-
-    # No allowance and no pack left: the global count taken is given back.
+    # No free call and no pack left: the day's counts taken are given back.
+    meter(monkeypatch, auto_calls=0)
     broke = await _tenant(system_db, "Voice Paid No Credit")
     assert await credits.reserve(broke, now=now) is None
-    assert await _global(system_db, day) == before + 1
-    zero = paid.model_copy(update={"voice_daily_global_cap": 0})
-    assert await VoiceCredits(system_db, settings=zero).reserve(shop, now=now) is None
+    assert await _used(system_db, broke, SHOP_DAILY_KEY) == 0
+    assert await _global(system_db, day) == before + 2
 
 
 # --------------------------------------------------------------- grant ---
@@ -535,11 +513,11 @@ async def test_an_open_breaker_spends_nothing_on_the_call_it_holds(
     assert pack.remaining == 100, "five given back, the held call never spent"
 
 
-async def test_the_dispatcher_spends_the_plan_allowance_before_a_pack(
-    client: AsyncClient, voice: Voice
+async def test_the_dispatcher_spends_the_months_free_calls_before_a_pack(
+    client: AsyncClient, voice: Voice, monkeypatch: pytest.MonkeyPatch
 ):
+    meter(monkeypatch, auto_calls=50)
     shop = await _shop(client, "01700000507")
-    await grant_plan(shop["tenant_id"], str(PlanCode.STARTER))
     await _queued(client, shop, "01700000508")
     await jobs.dispatch_confirmation_calls()
     (charge,) = await _charges(shop)

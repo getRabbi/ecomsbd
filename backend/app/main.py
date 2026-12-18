@@ -56,6 +56,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_engine(settings)
     # Q-9: before the first request, not during it (seconds on a small CPU).
     configure_mappers()
+    if "free_launch_mode" in settings.model_fields_set:
+        log.info("FREE_LAUNCH_MODE is ignored: limits come from the Pricing Book")
     sampler = None
     if settings.app_env is not AppEnv.TEST:
         # P1: one "runtime sample" line a minute (CPU share, loop lag, throttling).

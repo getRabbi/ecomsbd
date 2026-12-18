@@ -49,6 +49,7 @@ from app.confirmations.models import (
 from app.confirmations.service import LINK_TTL, MAX_CALL_ATTEMPTS, ConfirmationService
 from app.confirmations.state_machine import Cause
 from app.core.config import get_settings
+from app.credits import sms
 from app.notifications.transport import (
     DeliveryOutcome,
     SmsMessage,
@@ -94,6 +95,10 @@ class LinkStatus(StrEnum):
     STARTED = "STARTED"
     SENT = "SENT"
     ANSWERED = "ANSWERED"
+
+
+#: ``confirmation_attempts.status`` when the shop had no SMS left for the link.
+NO_SMS_CREDIT = "NO_SMS_CREDIT"
 
 
 class FollowUp(StrEnum):
@@ -342,6 +347,11 @@ class LinkService:
             link_text(tenant.name if tenant else "", row.cod_paisa_snapshot, link_url(base, token)),
             await call_line_contact(self._db, tenant),
         )
+        segments = count_sms_segments(text)
+        paid = await sms.reserve(self._db, row.tenant_id, segments, now=now)
+        if paid is None:
+            await self._undelivered(row, link, attempt, NO_SMS_CREDIT, now)
+            return Sent(DeliveryOutcome.REJECTED, None)
         result = await (await current_sms_transport(self._db)).send(
             SmsMessage(
                 phone_e164=customers.phone_number(customer).e164,
@@ -350,10 +360,13 @@ class LinkService:
             )
         )
         if result.retryable:
+            # Rolls the transaction back, and the credit with it.
             raise RuntimeError(f"SMS link not sent yet: {result.outcome}")
+        if not sms.may_have_left(result.outcome):
+            await sms.undo(self._db, paid)
         attempt.provider = result.provider
         attempt.provider_ref = result.provider_reference
-        attempt.segments = result.provider_segments or count_sms_segments(text)
+        attempt.segments = result.provider_segments or segments
         if result.outcome in (DeliveryOutcome.SENT, DeliveryOutcome.DUPLICATE):
             attempt.status = str(LinkStatus.SENT)
             await self._db.flush()

@@ -13,12 +13,15 @@ the hook is the last step of `ManualPaymentReview.approve`
 (`apps/web/components/Referral.tsx`). Tables `referral_codes`, `referrals`
 (migration `a47001`).
 
+> **Closed since fees P3.** The credit follows a plan payment, and plans are free, so
+> `GET /v1/referrals` always says `FREE_LAUNCH`. P4 of the fees program replaces it.
+
 ## Switches
 
 | What | Where | Default |
 |---|---|---|
 | Feature + kill switch | flag `referrals_enabled` (global or per shop) | off |
-| Also needed | everything the TrxID payment needs (runbook `MANUAL_PAYMENTS.md`): `manual_payments_enabled`, `MANUAL_PAYMENT_ACCOUNTS`, `FREE_LAUNCH_MODE=false`, not a Play build | — |
+| Also needed | everything the TrxID payment needs (runbook `MANUAL_PAYMENTS.md`): `manual_payments_enabled`, `MANUAL_PAYMENT_ACCOUNTS`, not a Play build | — |
 
 `GET /v1/referrals` returns `available` and, when off, `unavailable_reason`:
 `FEATURE_OFF` (referrals), `PAYMENTS_OFF`, `FREE_LAUNCH`, `CHANNEL` or `NO_ACCOUNTS`.

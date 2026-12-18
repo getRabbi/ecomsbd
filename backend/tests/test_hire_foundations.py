@@ -15,7 +15,6 @@ from pydantic import SecretStr
 from app.common.feature_flags import _DEFAULTS, HIRE_FLAGS
 from app.core.config import AppEnv, Settings
 from app.core.errors import _CATALOG, ErrorCode
-from app.entitlements.catalog import PLANS, UNLIMITED, Entitlement, PlanCode
 from app.realtime.topics import RealtimeTopic
 from app.tenants.roles import (
     MARKET_PERMISSIONS,
@@ -69,22 +68,6 @@ def test_hire_permissions_follow_the_market_listing_rule() -> None:
     assert not [p for p in off if p.startswith("hire.")]
     on = listed_permissions(TenantRole.FINANCE, kind="SELLER", market_enabled=True)
     assert "hire.money" in on and "hire.manage" not in on
-
-
-def test_every_plan_has_the_hire_entitlements() -> None:
-    expected = {
-        PlanCode.FREE: (1, 20, False, False),
-        PlanCode.STARTER: (5, 200, True, False),
-        PlanCode.PRO: (UNLIMITED, 1000, True, True),
-    }
-    for code, values in expected.items():
-        limits = PLANS[code].entitlements
-        assert (
-            limits[Entitlement.HIRE_ACTIVE_CAMPAIGNS],
-            limits[Entitlement.HIRE_AI_MONTHLY],
-            limits[Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS],
-            limits[Entitlement.HIRE_SWARM],
-        ) == values, code
 
 
 def test_settings_defaults_match_the_spec() -> None:

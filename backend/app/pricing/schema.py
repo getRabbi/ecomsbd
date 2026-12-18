@@ -47,13 +47,17 @@ class AdBonus(_Frozen):
 
 
 class Pack(_Frozen):
-    #: Also the Google Play product id.
+    #: In lower case it is the Google Play product id (Play allows no capitals).
     code: str = Field(pattern=r"^[A-Z][A-Z0-9_]{2,39}$")
     kind: PackKind = Field(strict=False)
     name_en: str = Field(min_length=1, max_length=40)
     name_bn: str = Field(min_length=1, max_length=40)
     units: int = Field(ge=1, le=100_000)
     price_paisa: int = Field(ge=1, le=100_000_000)
+
+    @property
+    def play_product_id(self) -> str:
+        return self.code.lower()
 
 
 class FairUse(_Frozen):

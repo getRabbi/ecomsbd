@@ -61,6 +61,8 @@ MONEY_ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/v1/billing/web/checkout"): "PLAN_PAY",
     ("POST", "/v1/billing/web/confirm"): "PLAN_PAY",
     ("POST", "/v1/billing/manual-payments"): "PLAN_PAY",
+    ("POST", "/v1/billing/packs/pay"): "PACK_PAY",
+    ("POST", "/v1/billing/packs/play-verify"): "PACK_PAY",
     ("POST", "/v1/referrals/apply"): "REFERRAL_APPLY",
     ("POST", "/v1/market/listings/{id}/take"): "DEAL_AGREE",
     ("POST", "/v1/market/applications/{id}/approve"): "DEAL_AGREE",

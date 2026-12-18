@@ -46,6 +46,7 @@ from app.couriers.jobs import (
 from app.couriers.live_verification import record_courier_live_verifications
 from app.creator_profiles.growth import creator_growth_nightly
 from app.creator_profiles.jobs import portfolio_sync
+from app.credits.jobs import ad_bonus_monthly
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
 from app.discovery.budget import market_db_size_guard
@@ -340,6 +341,8 @@ class WorkerSettings:
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
         # Fees P2: a scheduled Pricing Book version that has begun: every 5 minutes.
         cron(pricing_activate, minute=set(range(4, 60, 5)), timeout=120),
+        # 00:10 Asia/Dhaka; acts on the first three days of a month.
+        cron(ad_bonus_monthly, hour={18}, minute=10, timeout=600),
         # Fees D4: network and device hashes unseen for 90 days: 03:20 Dhaka.
         cron(link_signals_prune, hour={21}, minute=20, timeout=300),
         # V6 H5: view models per creator and platform, tiers, format factors: 02:15 Dhaka.

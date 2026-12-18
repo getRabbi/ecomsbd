@@ -176,17 +176,6 @@ class TestExports:
         await create_order(client, session, phone="01755000001")
         return session
 
-    async def test_an_export_is_gated_by_the_plan(
-        self, client: AsyncClient, unique_phone: str
-    ) -> None:
-        """Free has no CSV export (section 26)."""
-        session = await signed_in_shop(client, unique_phone, shop_name="Free Export")
-        response = await client.post(
-            "/v1/exports", json={"kind": "ORDERS"}, headers=auth_header(session)
-        )
-        assert response.status_code == 402
-        assert response.json()["details"]["entitlement"] == "csv_export"
-
     async def test_an_export_returns_its_token_once(
         self, client: AsyncClient, unique_phone: str
     ) -> None:

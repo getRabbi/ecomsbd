@@ -305,10 +305,9 @@ def test_every_new_table_has_a_realtime_rule() -> None:
         assert table in TABLE_TOPICS or table in SILENT_TABLES, table
 
 
-def test_ai_settings_cap_free_launch(settings) -> None:
+def test_the_platform_ai_day_has_a_cap() -> None:
     local = Settings(app_env=AppEnv.LOCAL)
     assert local.market_ai_daily_global_cap == 500
-    assert local.market_ai_monthly_shop_cap == 100
 
 
 # ------------------------------------------------------- creator workspace ---
@@ -646,20 +645,14 @@ async def test_prohibited_words_hold_a_listing_for_review(client: AsyncClient, s
 
 
 @pytest.mark.usefixtures("market_flags")
-async def test_free_plan_allows_three_live_listings(client: AsyncClient) -> None:
+async def test_a_new_shop_may_have_many_live_listings(client: AsyncClient) -> None:
     shop = await _seller(client)
-    for index in range(3):
+    for index in range(4):
         listing = await _listing(client, shop, name=f"Cotton Panjabi {index}")
         response = await client.post(
             f"/v1/market/listings/{listing['id']}/publish", headers=auth_header(shop)
         )
         assert response.json()["status"] == "ACTIVE"
-    fourth = await _listing(client, shop, name="Cotton Panjabi 4")
-    refused = await client.post(
-        f"/v1/market/listings/{fourth['id']}/publish", headers=auth_header(shop)
-    )
-    assert refused.status_code == 402
-    assert refused.json()["details"]["entitlement"] == "market_active_listings"
 
 
 @pytest.mark.usefixtures("market_flags")

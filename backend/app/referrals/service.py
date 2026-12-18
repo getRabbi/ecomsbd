@@ -9,7 +9,7 @@ after any time already paid.
 Rules (conservative where the spec is silent, see the build ledger):
 
 *   Off unless ``referrals_enabled`` is on **and** the shop could pay by TrxID
-    (the reward only ever follows such a payment): never in Free Launch Mode,
+    (the reward only ever follows such a payment): closed while plans are free,
     never in a Play build, never without a receiving number.
 *   A shop is referred once, before its first payment, by an active shop that
     is not itself, does not share an owner with it and was not referred by it.
@@ -588,7 +588,7 @@ class ReferralRewards:
     ) -> PlanCode:
         """The shop's current paid plan; a Free shop gets the plan that was paid for."""
         subscription = await _current_subscription(self._db, tenant_id)
-        plan = EntitlementResolver.resolve(subscription, at=at).plan.code
+        plan = EntitlementResolver.resolve(subscription, at=at).plan
         return plan if plan is not PlanCode.FREE else fallback
 
     async def _referrer_hold(

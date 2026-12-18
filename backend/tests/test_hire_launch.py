@@ -26,7 +26,6 @@ from app.privacy.models import DeletionRequest
 from app.privacy.service import PrivacyService
 from app.social.fakes import FakePlatform
 from app.social.models import SocialChannel, SocialConnection
-from tests.conftest_commerce import grant_plan
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import open_campaign, ready_creator, submit
@@ -131,9 +130,6 @@ async def test_each_side_exports_its_own_hires(
     channels = await _rows(client, creator, await _export(client, creator, "CREATOR_CHANNELS"))
     assert any(line.startswith("CHANNEL,youtube") for line in channels)
 
-    refused = await _export(client, shop, "HIRES")
-    assert refused.status_code in (402, 403)  # a shop dataset: the plan's CSV export
-    await grant_plan(str(shop["tenant_id"]), "starter")
     mine = await _rows(client, shop, await _export(client, shop, "HIRES"))
     assert "fee_paisa" in mine[0] and "most_you_get" not in mine[0]
     assert any(line.startswith("HIRE,") and creator["handle"] in line for line in mine)

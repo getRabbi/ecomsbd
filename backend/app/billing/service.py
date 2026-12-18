@@ -33,12 +33,13 @@ import hashlib
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, NoReturn
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.billing.manual_payments import PACK_PLAN_CODE
 from app.billing.models import (
     BillingAttempt,
     BillingAttemptState,
@@ -57,25 +58,28 @@ from app.billing.models import (
 )
 from app.billing.providers.base import (
     BillingEvent,
-    CheckoutSession,
     VerificationResult,
     VerifiedPurchase,
 )
+from app.billing.providers.google_play import GooglePlayBillingProvider
 from app.billing.providers.registry import BillingProviderRegistry
 from app.common.audit import AuditAction, record_audit
 from app.core.clock import ensure_utc, utc_now
 from app.core.config import Settings
 from app.core.errors import BillingVerificationError, ConflictError, NotFoundError
-from app.core.ids import new_id
 from app.core.logging import get_logger
 from app.core.redaction import redact_value
+from app.credits import packs
+from app.credits.models import PackSource
 from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import PlanCode
 from app.entitlements.models import Subscription, SubscriptionStatus
+from app.pricing.schema import Pack
+from app.pricing.service import play_pack
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
 
-__all__ = ["BillingService", "PurchaseOutcome"]
+__all__ = ["BillingService", "PackOutcome", "PurchaseOutcome"]
 
 log = get_logger(__name__)
 
@@ -92,6 +96,17 @@ class PurchaseOutcome:
     #: True when the same token was already spent by this tenant. The API
     #: returns success: a retried request must not look like a failure.
     replayed: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PackOutcome:
+    """A Play purchase that gave (or had already given) a credit pack."""
+
+    credit: packs.CreditPack
+    sold: Pack
+    replayed: bool
+    #: ``False``: Play has not taken the confirmation yet; present the token again.
+    consumed: bool
 
 
 class BillingService:
@@ -175,36 +190,7 @@ class BillingService:
         existing = await self._find_play_token(token_hash)
 
         if existing is not None and existing.tenant_id != tenant_id:
-            # The single most important refusal in this module.
-            await record_audit(
-                self._db,
-                AuditAction.BILLING_REPLAY_BLOCKED,
-                entity_type="play_purchase_token",
-                entity_id=existing.id,
-                context={
-                    "reason": "token_bound_to_other_tenant",
-                    "product_id": product_id,
-                },
-                tenant_id=tenant_id,
-            )
-            transaction = await self._record_transaction(
-                tenant_id=tenant_id,
-                subscription=None,
-                provider=BillingProviderKind.PLAY,
-                plan=PlanCode.FREE,
-                kind=TransactionKind.PURCHASE,
-                state=TransactionState.FAILED,
-                result=VerificationResult.WRONG_TENANT,
-                detail="This purchase is already attached to another shop",
-                provider_product_id=product_id,
-                provider_reference=token_hash,
-            )
-            await self._commit_refusal()
-            raise BillingVerificationError(
-                str(VerificationResult.WRONG_TENANT),
-                "This purchase is already attached to another shop",
-                details={"transaction_id": str(transaction.id)},
-            )
+            await self._refuse_foreign_token(existing, tenant_id, product_id)
 
         provider = self._registry.get(BillingProviderKind.PLAY)
         verified = await provider.verify_purchase(
@@ -292,6 +278,159 @@ class BillingService:
             replayed=replayed,
         )
 
+    async def _refuse_foreign_token(
+        self, existing: PlayPurchaseToken, tenant_id: uuid.UUID, product_id: str
+    ) -> NoReturn:
+        # The single most important refusal in this module.
+        await record_audit(
+            self._db,
+            AuditAction.BILLING_REPLAY_BLOCKED,
+            entity_type="play_purchase_token",
+            entity_id=existing.id,
+            context={
+                "reason": "token_bound_to_other_tenant",
+                "product_id": product_id,
+            },
+            tenant_id=tenant_id,
+        )
+        transaction = await self._record_transaction(
+            tenant_id=tenant_id,
+            subscription=None,
+            provider=BillingProviderKind.PLAY,
+            plan=PlanCode.FREE,
+            kind=TransactionKind.PURCHASE,
+            state=TransactionState.FAILED,
+            result=VerificationResult.WRONG_TENANT,
+            detail="This purchase is already attached to another shop",
+            provider_product_id=product_id,
+            provider_reference=existing.token_hash,
+        )
+        await self._commit_refusal()
+        raise BillingVerificationError(
+            str(VerificationResult.WRONG_TENANT),
+            "This purchase is already attached to another shop",
+            details={"transaction_id": str(transaction.id)},
+        )
+
+    async def verify_play_pack(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID | None,
+        purchase_token: str,
+        product_id: str,
+        package_name: str | None = None,
+    ) -> PackOutcome:
+        """Turn a one-time Play purchase into a credit pack, once.
+
+        The same order as :meth:`verify_play_purchase`: replay first, then Google, then
+        token, pack and transaction together. The purchase is consumed last; when that
+        fails the pack stays and the app presents the token again, which only consumes.
+        """
+        token_hash = hash_provider_token(purchase_token)
+        existing = await self._find_play_token(token_hash)
+        if existing is not None and existing.tenant_id != tenant_id:
+            await self._refuse_foreign_token(existing, tenant_id, product_id)
+        provider = self._registry.get(BillingProviderKind.PLAY)
+        assert isinstance(provider, GooglePlayBillingProvider)  # noqa: S101 - the registry's kind
+
+        sold = await play_pack(self._db, product_id)
+        if sold is None:
+            verified = VerifiedPurchase(
+                provider=BillingProviderKind.PLAY,
+                result=VerificationResult.UNKNOWN_PRODUCT,
+                provider_product_id=product_id,
+                detail=f"Product '{product_id}' is not sold by this application",
+            )
+            await self._record_refusal(tenant_id, verified, product_id, token_hash)
+            raise BillingVerificationError(str(verified.result), verified.detail)
+        version, pack = sold
+
+        if existing is not None:
+            model = packs.PACK_MODELS[pack.kind]
+            given: packs.CreditPack | None = await self._db.scalar(
+                sa.select(model).where(
+                    model.tenant_id == tenant_id, model.grant_key == f"play:{existing.id}"
+                )
+            )
+            if given is not None:
+                existing.presentation_count += 1
+                if not existing.acknowledged:
+                    await self._consume_play_pack(provider, purchase_token, existing)
+                return PackOutcome(given, pack, replayed=True, consumed=existing.acknowledged)
+
+        verified = await provider.verify_pack(
+            token=purchase_token, product_id=product_id, package_name=package_name
+        )
+        if not verified.verified:
+            await self._record_refusal(tenant_id, verified, product_id, token_hash)
+            raise BillingVerificationError(
+                str(verified.result), verified.detail or "The purchase could not be verified"
+            )
+        token_row = await self._bind_play_token(
+            existing,
+            token_hash=token_hash,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            product_id=product_id,
+            package_name=package_name or self._settings.play_package_name or "",
+            verified=verified,
+            plan_code=PACK_PLAN_CODE,
+        )
+        credit, _created = await packs.grant(
+            self._db,
+            pack.kind,
+            tenant_id,
+            units=pack.units * verified.quantity,
+            source=PackSource.PLAY,
+            grant_key=f"play:{token_row.id}",
+            reason=f"Google Play: {pack.code} x {verified.quantity}",
+            granted_by="PLAY",
+        )
+        await self._record_transaction(
+            tenant_id=tenant_id,
+            subscription=None,
+            provider=BillingProviderKind.PLAY,
+            plan=PACK_PLAN_CODE,
+            kind=TransactionKind.PURCHASE,
+            state=TransactionState.VERIFIED,
+            result=VerificationResult.VERIFIED,
+            detail=f"{pack.name_en} x {verified.quantity}",
+            provider_product_id=product_id,
+            provider_reference=token_hash,
+            provider_event_id=verified.provider_event_id,
+            # The book's price; Play's own amount is in its reports.
+            amount_paisa=pack.price_paisa * verified.quantity,
+            metadata=verified.metadata,
+        )
+        await record_audit(
+            self._db,
+            AuditAction.BILLING_PURCHASE_VERIFIED,
+            entity_type=f"{str(pack.kind).lower()}_credit_pack",
+            entity_id=credit.id,
+            context={
+                "provider": str(BillingProviderKind.PLAY),
+                "pack": pack.code,
+                "units": credit.units,
+                "pricing_version": version.number,
+            },
+            tenant_id=tenant_id,
+        )
+        await self._consume_play_pack(provider, purchase_token, token_row)
+        return PackOutcome(credit, pack, replayed=False, consumed=token_row.acknowledged)
+
+    async def _consume_play_pack(
+        self, provider: GooglePlayBillingProvider, token: str, row: PlayPurchaseToken
+    ) -> None:
+        """Logged, not raised: the seller has paid and has the units."""
+        try:
+            await provider.consume_pack(token=token, product_id=row.product_id)
+        except Exception as exc:
+            log.warning("play consumption failed", extra={"error": type(exc).__name__})
+            return
+        row.acknowledged = True
+        row.acknowledged_at = utc_now()
+
     async def _find_play_token(self, token_hash: str) -> PlayPurchaseToken | None:
         """Look up a purchase token across every tenant.
 
@@ -318,6 +457,7 @@ class BillingService:
         product_id: str,
         package_name: str,
         verified: VerifiedPurchase,
+        plan_code: str | None = None,
     ) -> PlayPurchaseToken:
         now = utc_now()
         if existing is not None:
@@ -336,7 +476,7 @@ class BillingService:
             user_id=user_id,
             package_name=package_name,
             product_id=product_id,
-            plan_code=str(verified.plan or PlanCode.FREE),
+            plan_code=plan_code or str(verified.plan or PlanCode.FREE),
             purchase_state=verified.purchase_state,
             provider_order_id=verified.provider_event_id,
             expiry_at=verified.expiry_at,
@@ -425,56 +565,6 @@ class BillingService:
     # ===================================================================== #
     # Web / direct checkout
     # ===================================================================== #
-
-    async def start_checkout(
-        self,
-        *,
-        tenant_id: uuid.UUID,
-        plan: PlanCode,
-        provider_kind: BillingProviderKind,
-    ) -> CheckoutSession:
-        """Begin a purchase at a provider, recording our reference first.
-
-        The reference is minted and written before the provider is called, so a
-        callback that arrives while the response is still in flight has
-        something to attach itself to.
-        """
-        if not self._settings.purchases_enabled:
-            from app.core.errors import ServiceUnavailableError
-
-            raise ServiceUnavailableError(
-                "Plan purchases are currently unavailable.",
-                message_bn="প্ল্যান কেনা বর্তমানে বন্ধ আছে।",
-                details={"reason": "billing_disabled"},
-            )
-        provider = self._registry.get(provider_kind)
-        reference = f"ecomsbd-{new_id().hex}"
-
-        session = await provider.create_checkout(
-            tenant_id=tenant_id, plan=plan, reference=reference
-        )
-        await self._record_transaction(
-            tenant_id=tenant_id,
-            subscription=await self.current_subscription(tenant_id),
-            provider=provider_kind,
-            plan=plan,
-            kind=TransactionKind.PURCHASE,
-            state=TransactionState.PENDING,
-            result=VerificationResult.UNAVAILABLE,
-            detail="Checkout started; awaiting provider confirmation",
-            provider_reference=session.checkout_reference,
-            amount_paisa=session.amount_paisa,
-            currency=session.currency,
-        )
-        await record_audit(
-            self._db,
-            AuditAction.BILLING_CHECKOUT_STARTED,
-            entity_type="tenant",
-            entity_id=tenant_id,
-            context={"provider": str(provider_kind), "plan": str(plan), "reference": reference},
-            tenant_id=tenant_id,
-        )
-        return session
 
     async def confirm_checkout(
         self,
@@ -1324,7 +1414,7 @@ class BillingService:
         tenant_id: uuid.UUID,
         subscription: Subscription | None,
         provider: BillingProviderKind,
-        plan: PlanCode,
+        plan: PlanCode | str,
         kind: TransactionKind,
         state: TransactionState,
         result: VerificationResult,

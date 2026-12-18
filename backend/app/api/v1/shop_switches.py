@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict
 from app.api.deps import DbSession, TenantPrincipal
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError
+from app.pricing.service import active
 from app.tenants.roles import TenantRole
 from app.tenants.switches import ShopSwitch, set_switch, switch_states
 
@@ -62,11 +63,12 @@ def _owner_or_manager(principal: TenantPrincipal) -> None:
 async def _response(db: DbSession, principal: TenantPrincipal) -> SwitchesResponse:
     settings = get_settings()
     states = await switch_states(db, principal.require_tenant())
+    fair_use = (await active(db)).body.fair_use
     return SwitchesResponse(
         switches=[SwitchView.model_validate(state.as_dict()) for state in states],
         limits=Limits(
             voice_calls_per_shop_per_day=settings.voice_daily_shop_cap,
-            ai_readings_per_shop_per_month=settings.ai_parse_monthly_shop_cap,
+            ai_readings_per_shop_per_month=fair_use.ai_parse_monthly,
             autopilot_orders_per_shop_per_day=settings.autopilot_daily_shop_cap,
         ),
     )
