@@ -24,6 +24,7 @@ from fastapi import Depends, Request
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction
+from starlette.requests import HTTPConnection
 
 from app.auth import principal_cache
 from app.auth.models import AuthSession
@@ -191,7 +192,7 @@ def _note_write(state: ORMExecuteState) -> None:
         state.session.info[_WROTE] = True
 
 
-async def commit_before_answering(request: Request, db: DbSession) -> AsyncIterator[None]:
+async def commit_before_answering(connection: HTTPConnection, db: DbSession) -> AsyncIterator[None]:
     """A write is committed before its answer is sent (Q-7).
 
     ``get_db`` commits after the response, so the next call of a flow (publish right
@@ -202,7 +203,7 @@ async def commit_before_answering(request: Request, db: DbSession) -> AsyncItera
     round trip on the pages people open most.
     """
     yield
-    if request.method in _READS:
+    if connection.scope["type"] != "http" or connection.scope["method"] in _READS:
         return
     if db.info.pop(_WROTE, False) or db.new or db.dirty or db.deleted:
         await db.commit()
