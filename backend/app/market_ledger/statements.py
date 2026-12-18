@@ -58,6 +58,7 @@ __all__ = [
     "StatementService",
     "market_statements_daily",
     "market_statements_weekly",
+    "overdue_clause",
     "period_end_for",
     "seller_overdue",
 ]
@@ -89,37 +90,29 @@ def _conflict(state: str, reason: str) -> AppError:
     )
 
 
-async def seller_overdue(db: AsyncSession, seller_tenant_id: uuid.UUID) -> bool:
-    """§3.9/§3.10 ``UNPAID_STATEMENT``: an overdue statement, or a fee invoice
-    unpaid past its due date. Runs in any session (a creator's take)."""
+def overdue_clause(seller_tenant_id: uuid.UUID) -> sa.ColumnElement[bool]:
+    """§3.9/§3.10 ``UNPAID_STATEMENT`` as one SQL value: an overdue statement, or a
+    fee invoice unpaid past its due date."""
     now = utc_now()
+    late = sa.exists().where(
+        MarketStatement.seller_tenant_id == seller_tenant_id,
+        sa.or_(
+            MarketStatement.state == StatementState.OVERDUE,
+            sa.and_(MarketStatement.state == StatementState.OPEN, MarketStatement.due_at < now),
+        ),
+    )
+    fee = sa.exists().where(
+        MarketFeeInvoice.tenant_id == seller_tenant_id,
+        MarketFeeInvoice.state == FeeInvoiceState.OPEN,
+        MarketFeeInvoice.due_at < now,
+    )
+    return sa.or_(late.correlate(None), fee.correlate(None))
+
+
+async def seller_overdue(db: AsyncSession, seller_tenant_id: uuid.UUID) -> bool:
+    """:func:`overdue_clause` on its own. Runs in any session (a creator's take)."""
     with allow_cross_tenant("market overdue check: the seller's statements and fees"):
-        late = await db.scalar(
-            sa.select(MarketStatement.id)
-            .where(
-                MarketStatement.seller_tenant_id == seller_tenant_id,
-                sa.or_(
-                    MarketStatement.state == StatementState.OVERDUE,
-                    sa.and_(
-                        MarketStatement.state == StatementState.OPEN,
-                        MarketStatement.due_at < now,
-                    ),
-                ),
-            )
-            .limit(1)
-        )
-        if late is not None:
-            return True
-        fee = await db.scalar(
-            sa.select(MarketFeeInvoice.id)
-            .where(
-                MarketFeeInvoice.tenant_id == seller_tenant_id,
-                MarketFeeInvoice.state == FeeInvoiceState.OPEN,
-                MarketFeeInvoice.due_at < now,
-            )
-            .limit(1)
-        )
-    return fee is not None
+        return bool(await db.scalar(sa.select(overdue_clause(seller_tenant_id))))
 
 
 class StatementService:

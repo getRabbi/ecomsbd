@@ -75,8 +75,15 @@ def _engine_kwargs(settings: Settings) -> dict[str, Any]:
             pool_size=settings.database_pool_size,
             max_overflow=settings.database_max_overflow,
             pool_timeout=settings.database_pool_timeout_seconds,
-            pool_recycle=1800,
+            # Q-9: a new connection costs ~5 round trips (~1 s from the API) and
+            # starts with no prepared statements, so keep them for hours (dead ones
+            # are caught by the ping) and reuse the most recently used one first.
+            pool_recycle=6 * 3600,
+            pool_use_lifo=True,
         )
+        # An unprepared statement costs one more round trip (the default keeps 100).
+        # Not more: each one also takes memory in the small database.
+        kwargs["connect_args"] = {"prepared_statement_cache_size": 200}
     return kwargs
 
 
