@@ -107,3 +107,21 @@ test('Seller Home and the Workstation home are wired to the API, with no mode re
   // R1: the chooser handles no role; the shop form only ever shows to a seller, trimmed.
   assert.match(gate, /<ShopForm mode="create" shop=\{null\} trimmed onDone/);
 });
+
+test('Q-8: the first screen reads first, the cards below wait until they are near', async () => {
+  const home = await read('../app/(app)/(seller)/home/page.tsx');
+  const page = home.slice(home.indexOf('export default'), home.indexOf('function SetupAndResults'));
+  // The page itself reads only the money and overview; listings wait for a lower card.
+  assert.deepEqual(page.match(/useApi<[^;]*?'(\/[^']+)'/g)?.map((call) => call.match(/'(\/[^']+)'/)[1]), [
+    '/market/money/summary',
+    '/market/listings',
+  ]);
+  assert.match(page, /marketView && lower \? '\/market\/listings'/);
+  const gates = page.match(/<WhenNear ready=\{topReady\}/g) ?? [];
+  assert.equal(gates.length, 4);
+  for (const card of ['FeaturedCreators', 'SellerFeedTop', 'DealActivity', 'SetupAndResults']) {
+    const at = page.indexOf(`<${card}`);
+    assert.ok(page.lastIndexOf('<WhenNear', at) > page.lastIndexOf('</WhenNear>', at), `${card} waits`);
+  }
+  assert.ok(!home.includes("useApi<{ items: { feature: string }[] }>"), 'the unused early-access read is gone');
+});
