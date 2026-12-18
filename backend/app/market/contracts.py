@@ -52,6 +52,7 @@ from app.creators.service import CREATOR_TERMS_VERSION
 from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
+from app.fees import rates as fee_rates
 from app.market.deal_models import (
     ApplicationState,
     ContractSource,
@@ -463,7 +464,11 @@ class ContractService:
         await self._require_no_contract(listing.id, creator_tenant_id)
         await self._require_capacity(listing)
         await self._require_plan_room(listing.tenant_id, actor)
+        rates = await fee_rates.current(self._db)
         contract = MarketContract(
+            pricing_version_id=rates.version_id,
+            seller_fee_bps=rates.seller_fee_bps,
+            creator_fee_bps=rates.creator_fee_bps,
             seller_tenant_id=listing.tenant_id,
             creator_tenant_id=creator_tenant_id,
             listing_id=listing.id,

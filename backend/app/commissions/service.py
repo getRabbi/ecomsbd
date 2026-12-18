@@ -68,6 +68,8 @@ from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+from app.fees.rates import contract_fee_bps
+from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
 from app.market.terms import TermsV1
 from app.orders.models import Order, OrderItem, OrderStatus
@@ -76,7 +78,6 @@ __all__ = [
     "EARNED_ONWARD",
     "CommissionService",
     "commissions_release",
-    "fee_bps_for",
     "parcel_commission_cost",
 ]
 
@@ -147,24 +148,6 @@ async def parcel_commission_cost(db: AsyncSession, consignment_id: uuid.UUID) ->
         commission += sign * int(amount)
         fee += sign * int(adjusted_fee)
     return max(0, commission), max(0, fee)
-
-
-async def fee_bps_for(db: AsyncSession, settings: Settings, seller_tenant_id: uuid.UUID) -> int:
-    """§3.8: the platform fee on commission, from the seller's plan (or the promo)."""
-    from app.core.clock import business_date
-    from app.entitlements.service import EntitlementService
-
-    until = settings.market_promo_fee_until
-    if until is not None and business_date() <= until:
-        return settings.market_promo_fee_bps
-    with allow_cross_tenant("market fee: the seller's plan"):
-        plan = await EntitlementService(db, settings=settings).plan_for(seller_tenant_id)
-    code = str(plan.code)
-    if code == "pro":
-        return settings.market_fee_bps_pro
-    if code == "starter":
-        return settings.market_fee_bps_starter
-    return settings.market_fee_bps_free
 
 
 def _month_start(now: datetime) -> datetime:
@@ -259,6 +242,9 @@ class CommissionService:
         terms = TermsV1.model_validate(attribution.terms_snapshot)
         listing = await self._listing(attribution.listing_id)
         now = utc_now()
+        contract = await self._db.get(MarketContract, commission.contract_id)
+        if contract is None:
+            raise LookupError(f"commission {commission.id} without its contract")
         return compute(
             terms,
             await self._lines(order.id),
@@ -269,7 +255,7 @@ class CommissionService:
                 commission.contract_id, commission.id, now
             ),
             is_new_customer=await self._new_customer(order, delivered_at),
-            fee_bps=await fee_bps_for(self._db, self._settings, order.tenant_id),
+            fee_bps=await contract_fee_bps(self._db, contract),
             tds_bps=self._settings.market_creator_tds_bps,
         )
 

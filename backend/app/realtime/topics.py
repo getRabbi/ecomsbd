@@ -258,6 +258,7 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "devices",
         "link_signals",
         "platform_admins",
+        "pricing_versions",
         "admin_repair_actions",
         "support_cases",
         "deletion_requests",

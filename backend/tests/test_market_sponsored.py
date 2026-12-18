@@ -205,7 +205,7 @@ async def test_offer_accept_post_changes_and_approval_pay_the_creator(
 
     short = await _offer(client, shop, thread, 200_000)
     assert short.status_code == 409 and short.json()["code"] == "MARKET_INSUFFICIENT_BALANCE"
-    assert short.json()["details"]["needed_paisa"] == 240_000
+    assert short.json()["details"]["needed_paisa"] == 220_000
     too_small = await _offer(client, shop, thread, 1_000)
     assert too_small.status_code == 422
 
@@ -219,14 +219,12 @@ async def test_offer_accept_post_changes_and_approval_pay_the_creator(
     assert (sponsorship["state"], sponsorship["fee_paisa"], sponsorship["reserved_paisa"]) == (
         "OFFERED",
         50_000,
-        60_000,
+        55_000,
     )
-    assert (
-        sponsorship["platform_fee_paisa"] == 10_000 and sponsorship["seller_cost_paisa"] == 60_000
-    )
+    assert sponsorship["platform_fee_paisa"] == 5_000 and sponsorship["seller_cost_paisa"] == 55_000
     assert sponsorship["brief_masked"] is True and "223344" not in sponsorship["brief"]
     balances = await _balances(seller)
-    assert (balances["SELLER_WALLET"], balances["SELLER_RESERVE"]) == (40_000, 60_000)
+    assert (balances["SELLER_WALLET"], balances["SELLER_RESERVE"]) == (45_000, 55_000)
 
     seen = await client.get(
         f"/v1/market/threads/{thread['id']}/messages", headers=auth_header(creator)
@@ -287,10 +285,10 @@ async def test_offer_accept_post_changes_and_approval_pay_the_creator(
     assert (approved.json()["state"], approved.json()["released_paisa"]) == ("RELEASED", 50_000)
     assert (await _act(client, shop, sponsorship["id"], "approve")).status_code == 409
     balances = await _balances(seller)
-    assert (balances["SELLER_WALLET"], balances["SELLER_RESERVE"]) == (40_000, 0)
+    assert (balances["SELLER_WALLET"], balances["SELLER_RESERVE"]) == (45_000, 0)
     assert (await _balances(creator_id))["CREATOR_AVAILABLE"] == 50_000
     platform = await _balances(settings.market_platform_tenant_id)
-    assert platform["PLATFORM_FEES"] >= 10_000
+    assert platform["PLATFORM_FEES"] >= 5_000
     await _invariants_ok()
 
     await _run_handlers(OutboxTopic.MARKET_CONTRACT_CHANGED, seller)
@@ -315,7 +313,7 @@ async def test_every_other_ending_returns_the_money(client: AsyncClient, setting
     ).json()["items"]
     states = {m["id"]: m["offer_state"] for m in messages}
     assert (states[first["id"]], states[second["id"]]) == ("SUPERSEDED", "OPEN")
-    assert (await _balances(seller))["SELLER_RESERVE"] == 48_000
+    assert (await _balances(seller))["SELLER_RESERVE"] == 44_000
 
     declined = await _act(client, creator, second["sponsorship"]["id"], "decline")
     assert declined.json()["state"] == "CLOSED" and declined.json()["end_reason"] == "DECLINED"
@@ -368,7 +366,7 @@ async def test_every_other_ending_returns_the_money(client: AsyncClient, setting
     assert (await _row(expiring["id"])).end_reason == "EXPIRED"
 
     balances = await _balances(seller)
-    assert (balances["SELLER_WALLET"], balances["SELLER_RESERVE"]) == (200_000 - 36_000, 0)
+    assert (balances["SELLER_WALLET"], balances["SELLER_RESERVE"]) == (200_000 - 33_000, 0)
     assert (await _balances(creator_id))["CREATOR_AVAILABLE"] == 30_000
     await _invariants_ok()
     await _run_handlers(OutboxTopic.MARKET_CONTRACT_CHANGED, seller)
@@ -434,10 +432,10 @@ async def test_a_deal_dispute_holds_the_fee_and_mediation_decides(
         "RELEASED",
         "DISPUTE",
         20_000,
-        36_000,
+        33_000,
     )
     assert (await _balances(creator_id))["CREATOR_AVAILABLE"] == 20_000
-    assert (await _balances(seller))["SELLER_WALLET"] == 200_000 - 24_000
+    assert (await _balances(seller))["SELLER_WALLET"] == 200_000 - 22_000
 
     later = (await _offer(client, shop, thread, 30_000)).json()["sponsorship"]
     assert (await _act(client, creator, later["id"], "accept")).status_code == 200

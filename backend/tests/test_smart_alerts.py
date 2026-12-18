@@ -779,6 +779,12 @@ class TestPushAndWording:
                 "fallback": "Twilio",
             },
             NotificationKind.TTS_QUOTA_EXCEEDED: {"provider": "Azure"},
+            NotificationKind.PRICING_CHANGED: {
+                "old_fee_bps": 1000,
+                "new_fee_bps": 1200,
+                "date": "2027-02-01",
+                "creator": False,
+            },
             NotificationKind.BILLING_PAYMENT_REVIEWED: {
                 "state": "APPROVED",
                 "plan": "starter",

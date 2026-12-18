@@ -156,6 +156,8 @@ class NotificationKind(StrEnum):
     TTS_QUOTA_EXCEEDED = "TTS_QUOTA_EXCEEDED"
     #: A bKash / Nagad TrxID payment was approved or rejected (V4 WP2.5).
     BILLING_PAYMENT_REVIEWED = "BILLING_PAYMENT_REVIEWED"
+    #: Fees P2: a Pricing Book version changes what this workspace pays or gets.
+    PRICING_CHANGED = "PRICING_CHANGED"
     #: V5 WP-M2.1: a deal changed for this workspace (an application, an
     #: invite, a contract started, paused or ended, terms, samples, the
     #: first click). ``params.event`` says which.

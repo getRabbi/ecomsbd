@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from app.fees.quote import fee_of
 from app.hires.terms import (
     AnyTerms,
     CpaTerms,
@@ -170,7 +171,12 @@ class Recheck:
 
 
 def fee_paisa(amount_paisa: int, bps: int) -> int:
-    """``floor(amount × bps / 10000)``: every hire fee (spec H10)."""
+    """Every hire fee: the one rounding of :func:`app.fees.quote.fee_of`."""
+    return fee_of(amount_paisa, bps)
+
+
+def share_paisa(amount_paisa: int, bps: int) -> int:
+    """``floor(amount × bps / 10000)``: a holdback, TDS or kill fee, not ecomsbd's fee."""
     return max(0, amount_paisa) * max(0, bps) // _BPS
 
 
@@ -354,7 +360,7 @@ def settle(
     holdback = 0
     if holdback_able and not removed_early and gross > 0:
         bps = context.integrity_holdback_bps if context.integrity_hold else context.holdback_bps
-        holdback = fee_paisa(gross, bps)
+        holdback = share_paisa(gross, bps)
         explain.append(
             {
                 "step": "holdback",

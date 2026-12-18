@@ -166,7 +166,7 @@ async def test_a_bid_becomes_a_funded_hire_and_a_cancel_returns_everything(
     assert twice.status_code == 409
     path = f"/v1/hires/{hire['id']}"
     theirs = (await client.get(path, headers=studio)).json()
-    assert theirs["net_max_paisa"] == 285_000 and "total_paisa" not in theirs
+    assert theirs["net_max_paisa"] == 300_000 and "total_paisa" not in theirs
     assert "seller_fee_paisa" not in theirs and "budget_paisa" not in theirs["brief"]
 
     assert (await client.post(f"{path}/fund", headers=studio)).status_code == 403

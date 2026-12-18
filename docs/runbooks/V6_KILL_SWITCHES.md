@@ -40,7 +40,7 @@ hire disputes follow the hire's rules).
 | `YOUTUBE_DAILY_UNIT_BUDGET` | Units a Dhaka day for all V6 YouTube calls (default 5,000; the snapshot share 3,000, portfolio 2,000) |
 | `SOCIAL_TOKEN_ENC_KEY` unset | No OAuth connection can be made; `social_token_refresh` skips |
 | `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET` unset | Those platforms answer their `*_REQUIRED` code |
-| `HIRE_FEE_SELLER_BPS_*`, `HIRE_FEE_CREATOR_BPS` | Fees of new hires only (each hire freezes its own) |
+| Pricing Book (`/v1/admin/pricing`; no longer a setting) | Fees of new hires only (each hire freezes its own) |
 | `HIRE_DIRECT_MAX_PAISA` | The most an unprotected hire may be (default ৳10,000) |
 | `HIRE_CPM_HOLDBACK_BPS`, `HIRE_RECHECK_DAYS`, `HIRE_RECHECK_DROP_BPS`, `HIRE_KILL_FEE_BPS` | Terms of new hires; running ones keep theirs |
 | `MARKET_AI_DAILY_GLOBAL_CAP=0` | No marketplace or hire LLM call for anyone today |

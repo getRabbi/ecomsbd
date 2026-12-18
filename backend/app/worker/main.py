@@ -79,6 +79,7 @@ from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
+from app.pricing.jobs import pricing_activate
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
 from app.site.workers_budget import workers_budget_check
@@ -337,6 +338,8 @@ class WorkerSettings:
         cron(metrics_integrity, minute={26}, timeout=300),
         # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
+        # Fees P2: a scheduled Pricing Book version that has begun: every 5 minutes.
+        cron(pricing_activate, minute=set(range(4, 60, 5)), timeout=120),
         # Fees D4: network and device hashes unseen for 90 days: 03:20 Dhaka.
         cron(link_signals_prune, hour={21}, minute=20, timeout=300),
         # V6 H5: view models per creator and platform, tiers, format factors: 02:15 Dhaka.

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
+from typing import Any
 
+import pytest
 import pytest_asyncio
 import sqlalchemy as sa
 
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.db.session import system_session
+from app.fees import rates as fee_rates
 from app.social import registry
 from app.social.fakes import FakePlatform
 
@@ -28,6 +32,17 @@ async def set_flags(keys: list[str], *, enabled: bool = True) -> None:
         for key in keys:
             # A disabled global row with a rollout still enables tenants in it: 0 %.
             db.add(FeatureFlag(key=key, enabled=enabled, rollout_percentage=100 if enabled else 0))
+
+
+@pytest.fixture(name="creator_fee")
+def creator_fee_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
+    """New hires carry a 5 % creator fee, which the launch book does not charge."""
+    book = fee_rates.current
+
+    async def current(db: Any) -> fee_rates.Rates:
+        return replace(await book(db), creator_fee_bps=500)
+
+    monkeypatch.setattr(fee_rates, "current", current)
 
 
 @pytest_asyncio.fixture(name="hire_fakes")

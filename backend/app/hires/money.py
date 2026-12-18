@@ -62,6 +62,7 @@ from app.hires.settlement import (
     recheck_due,
     settle,
     settle_due,
+    share_paisa,
 )
 from app.hires.terms import FlatPlusCpmTerms, FlatTerms, HybridTerms, parse_terms
 from app.market.deal_models import MarketLinkClick, Party
@@ -142,7 +143,7 @@ class HireMoney:
         return self.settings.market_platform_tenant_id
 
     def _tds(self, amount: int) -> int:
-        return fee_paisa(amount, self.settings.market_creator_tds_bps)
+        return share_paisa(amount, self.settings.market_creator_tds_bps)
 
     # ---------------------------------------------------------------- inputs ---
 
@@ -507,7 +508,7 @@ class HireMoney:
                 message_bn="আগে বদল চান: আরও রিভিশন বাকি আছে",
             )
         now = utc_now()
-        kill = fee_paisa(kill_fee_base(hire.terms), self.settings.hire_kill_fee_bps)
+        kill = share_paisa(kill_fee_base(hire.terms), self.settings.hire_kill_fee_bps)
         escrow = hire.protection == Protection.ESCROW
         fee_seller = fee_paisa(kill, hire.seller_fee_bps)
         fee_creator = fee_paisa(kill, hire.creator_fee_bps) if escrow else 0

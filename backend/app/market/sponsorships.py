@@ -58,6 +58,8 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+from app.fees import rates as fee_rates
+from app.fees.quote import fee_of
 from app.market.contracts import ContractService, contract_event
 from app.market.deal_models import (
     ContractSource,
@@ -114,9 +116,9 @@ _OPEN_CONTRACT = (ContractStatus.ACTIVE, ContractStatus.PAUSED)
 
 
 def split(fee_paisa: int, fee_bps: int, tds_bps: int) -> tuple[int, int]:
-    """``(platform fee, TDS)`` of a flat fee: the fee on top for the seller (§3.8),
+    """``(platform fee, TDS)`` of a flat fee: the fee on top for the seller,
     TDS withheld from the creator's part."""
-    return fee_paisa * fee_bps // 10_000, fee_paisa * tds_bps // 10_000
+    return fee_of(fee_paisa, fee_bps), fee_paisa * tds_bps // 10_000
 
 
 def share_parts(row: MarketSponsorship, share: int) -> tuple[int, int]:
@@ -284,7 +286,6 @@ class SponsorshipService:
         post_due_days: int | None = None,
         terms: Any = None,
     ) -> tuple[MarketMessage, MarketSponsorship]:
-        from app.commissions.service import fee_bps_for
         from app.market.threads import ThreadService
 
         threads = ThreadService(self._db, self._settings)
@@ -308,8 +309,8 @@ class SponsorshipService:
         if not await threads.unmasked(thread):
             result = mask_contacts(text)
             text, masked = result.text, result.masked
-        fee_bps = await fee_bps_for(self._db, self._settings, seller)
-        platform_fee, tds = split(fee, fee_bps, self._settings.market_creator_tds_bps)
+        rates = await fee_rates.current(self._db)
+        platform_fee, tds = split(fee, rates.seller_fee_bps, self._settings.market_creator_tds_bps)
         cost = fee + platform_fee
         await self._supersede(thread)
         await self._ledger.lock(seller, AccountKind.SELLER_WALLET)
@@ -338,7 +339,8 @@ class SponsorshipService:
             state=SponsorshipState.OFFERED,
             fee_paisa=fee,
             platform_fee_paisa=platform_fee,
-            fee_bps=fee_bps,
+            fee_bps=rates.seller_fee_bps,
+            pricing_version_id=rates.version_id,
             tds_paisa=tds,
             reserved_paisa=0,
             released_paisa=0,

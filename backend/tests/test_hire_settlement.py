@@ -49,6 +49,11 @@ def floor(numerator: int, denominator: int) -> int:
     return math.floor(Fraction(numerator, denominator))
 
 
+def fee(amount: int, bps: int) -> int:
+    """ecomsbd's fee rounds half up; every other share rounds down."""
+    return floor(2 * amount * bps + 10_000, 20_000)
+
+
 def at_day(days: float, views: int, level: str = "L1") -> Snapshot:
     return Snapshot(read_at=PUB + timedelta(days=days), views=views, source_level=level)
 
@@ -92,10 +97,10 @@ def test_cpm_grid(rate: int, views: int, cap: int) -> None:
     holdback = floor(gross * 2000, 10_000) if gross else 0
     assert (s.gross_paisa, s.holdback_paisa) == (gross, holdback)
     assert s.payable_now_paisa == gross - holdback
-    assert s.fee_seller_paisa == floor(gross * 1000, 10_000)
-    assert s.fee_creator_paisa == floor((gross - holdback) * 500, 10_000)
+    assert s.fee_seller_paisa == fee(gross, 1000)
+    assert s.fee_creator_paisa == fee(gross - holdback, 500)
     assert s.refund_seller_paisa == cap - gross
-    assert s.fee_seller_refund_paisa == floor(cap * 1000, 10_000) - s.fee_seller_paisa
+    assert s.fee_seller_refund_paisa == fee(cap, 1000) - s.fee_seller_paisa
     assert s.gross_paisa <= cap
 
 
@@ -341,7 +346,7 @@ def test_recheck_drop_rule(v_settle: int, v_recheck: int, state: str, released: 
     assert r.state == state
     assert r.released_paisa == released
     assert r.released_paisa + r.refund_seller_paisa == s.holdback_paisa
-    assert r.fee_creator_paisa == floor(released * 500, 10_000)
+    assert r.fee_creator_paisa == fee(released, 500)
 
 
 def test_recheck_waits_for_an_api_reading() -> None:
@@ -447,8 +452,8 @@ def test_seller_fee_per_plan_and_refund_of_the_unused_cap(
         terms, [at_day(7, gross_views)], NO_CLICKS, [], context=ctx(seller_fee_bps=seller_bps)
     )
     gross = min(500_000, floor(7_000 * gross_views, 1000))
-    assert s.fee_funded_paisa == floor(500_000 * seller_bps, 10_000)
-    assert s.fee_seller_paisa == floor(gross * seller_bps, 10_000)
+    assert s.fee_funded_paisa == fee(500_000, seller_bps)
+    assert s.fee_seller_paisa == fee(gross, seller_bps)
     assert s.fee_seller_paisa + s.fee_seller_refund_paisa == s.fee_funded_paisa
     assert s.gross_paisa + s.refund_seller_paisa == s.funded_paisa
 

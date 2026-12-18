@@ -28,8 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.config import Settings
 from app.delivery_rules.models import ShopDeliveryRules
-from app.entitlements.catalog import PlanCode
-from app.entitlements.service import EntitlementService
+from app.fees import rates as fee_rates
 
 __all__ = [
     "DEFAULT_DELIVERY_CHARGE_PAISA",
@@ -39,7 +38,6 @@ __all__ = [
     "AdviceInputs",
     "advise",
     "commission_advice",
-    "fee_bps_for_plan",
 ]
 
 #: Low / suggested / high price-response elasticity (Appendix A.2 prior 0.6).
@@ -140,21 +138,6 @@ def advise(inputs: AdviceInputs, *, min_bps: int, max_bps: int) -> Advice:
     )
 
 
-def fee_bps_for_plan(settings: Settings, plan: PlanCode | str) -> int:
-    """The marketplace fee on a commission, by the seller's plan (§3.8)."""
-    from app.core.clock import business_date
-
-    promo_until = settings.market_promo_fee_until
-    if promo_until is not None and business_date(None) <= promo_until:
-        return settings.market_promo_fee_bps
-    code = str(plan)
-    if code == PlanCode.STARTER:
-        return settings.market_fee_bps_starter
-    if code == PlanCode.PRO:
-        return settings.market_fee_bps_pro
-    return settings.market_fee_bps_free
-
-
 async def _delivery_rate(db: AsyncSession, tenant_id: uuid.UUID) -> float | None:
     finished = [s for s in ConsignmentStatus if s.is_terminal]
     delivered = [s for s in finished if s.produces_collectible]
@@ -206,7 +189,7 @@ async def commission_advice(
         estimated.append("delivery_rate")
     if cost_paisa <= 0:
         estimated.append("cost")
-    plan = (await EntitlementService(db, settings=settings).plan_for(tenant_id)).code
+    rates = await fee_rates.current(db)
     inputs = AdviceInputs(
         price_paisa=price_paisa,
         cost_paisa=max(0, cost_paisa),
@@ -214,7 +197,7 @@ async def commission_advice(
         cod_fee_paisa=price_paisa * COD_FEE_BPS // 10_000,
         return_loss_paisa=delivery + RETURN_EXTRA_PAISA,
         delivery_rate=round(rate, 4),
-        fee_share=fee_bps_for_plan(settings, plan) / 10_000,
+        fee_share=rates.seller_fee_bps / 10_000,
         estimated=tuple(estimated),
     )
     return advise(

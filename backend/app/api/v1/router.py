@@ -74,6 +74,7 @@ from app.api.v1 import (
     overlays,
     payment_rail_webhooks,
     payouts,
+    pricing,
     procurement,
     products,
     providers,
@@ -231,6 +232,9 @@ api_router.include_router(early_access_admin.router)
 # WP "Two personas": network access for shops and creators, and support's queue.
 api_router.include_router(network_access.router, dependencies=MARKET_KINDS)
 api_router.include_router(access_requests_admin.router)
+# Fees P2: the public fee quote and the operator's Pricing Book.
+api_router.include_router(pricing.router)
+api_router.include_router(pricing.admin_router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)
 api_router.include_router(social.admin_router)

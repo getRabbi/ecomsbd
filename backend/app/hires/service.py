@@ -35,6 +35,7 @@ from app.creator_profiles.models import RateCard, RateCardPackage
 from app.creator_profiles.service import cpm_allowed, validated_terms
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.fees import rates as fee_rates
 from app.hire_campaigns.brief import Brief
 from app.hire_campaigns.models import (
     BidState,
@@ -47,7 +48,6 @@ from app.hire_campaigns.service import sync_phase
 from app.hires import tracking
 from app.hires.access import protection_for, require_creator
 from app.hires.events import hire_event
-from app.hires.fees import creator_fee_bps, seller_fee_bps
 from app.hires.formats import CPM_MODELS, get_formats
 from app.hires.models import (
     BEFORE_DRAFT,
@@ -245,7 +245,7 @@ class HireService:
     ) -> dict[str, Any]:
         """What the seller pays and how it is held, before they say yes (§2.7)."""
         funding = funding_paisa(terms)
-        bps = await seller_fee_bps(self.db, self.settings, seller_tenant_id)
+        bps = (await fee_rates.current(self.db)).seller_fee_bps
         fee = fee_paisa(funding, bps)
         out: dict[str, Any] = {
             "funding_paisa": funding,
@@ -303,7 +303,7 @@ class HireService:
         if direct and not accept_unprotected:
             raise _consent()
         now = utc_now()
-        fee_bps = await seller_fee_bps(self.db, self.settings, seller_tenant_id)
+        rates = await fee_rates.current(self.db)
         hire = Hire(
             seller_tenant_id=seller_tenant_id,
             creator_tenant_id=creator_tenant_id,
@@ -319,9 +319,10 @@ class HireService:
             pricing_model=pricing_models(terms)[0],
             licence=terms.licence if isinstance(terms, FlatTerms) else None,
             funding_paisa=funding,
-            seller_fee_bps=fee_bps,
-            seller_fee_paisa=fee_paisa(funding, fee_bps),
-            creator_fee_bps=creator_fee_bps(self.settings),
+            pricing_version_id=rates.version_id,
+            seller_fee_bps=rates.seller_fee_bps,
+            seller_fee_paisa=fee_paisa(funding, rates.seller_fee_bps),
+            creator_fee_bps=rates.creator_fee_bps,
             protection=protection,
             seller_unprotected_ok_at=now if direct else None,
             advance_paisa=funding * min(advance_bps, MAX_ADVANCE_BPS) // 10_000 if direct else 0,
@@ -476,8 +477,10 @@ class HireService:
             campaign_id=campaign.id,
             announce=False,
         )
-        # Every slot costs what was reserved for it at publish, whatever the plan now.
-        hire.seller_fee_bps = campaign.swarm_fee_bps or hire.seller_fee_bps
+        # Every slot costs what was reserved for it at publish, whatever the price now.
+        if campaign.swarm_fee_bps is not None:
+            hire.seller_fee_bps = campaign.swarm_fee_bps
+            hire.pricing_version_id = campaign.pricing_version_id
         hire.seller_fee_paisa = fee_paisa(hire.funding_paisa, hire.seller_fee_bps)
         cost = hire.funding_paisa + hire.seller_fee_paisa
         if cost > campaign.swarm_pool_paisa:

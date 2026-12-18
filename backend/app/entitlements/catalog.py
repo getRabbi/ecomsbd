@@ -69,7 +69,7 @@ class Entitlement(StrEnum):
     WEB_DASHBOARD = "web_dashboard"
     CSV_EXPORT = "csv_export"
     # V5 Creator Marketplace (spec §9). The marketplace fee is a price, not a
-    # limit, so it is configuration (MARKET_FEE_BPS_*), not an entitlement.
+    # limit: it comes from the Pricing Book (app.pricing), not from a plan.
     #: Listings a shop may have ACTIVE at once.
     MARKET_ACTIVE_LISTINGS = "market_active_listings"
     #: Contracts with creators a shop may have ACTIVE at once.

@@ -151,6 +151,11 @@ class MarketContract(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     terms_origin: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=TermsOrigin.LISTING
     )
+    #: The Pricing Book version and rates the deal was made under, for its life
+    #: (``app.fees.rates.contract_fee_bps``; empty only on rows of the build before).
+    pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    seller_fee_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    creator_fee_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     pending_terms_version: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     pending_terms_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
     #: A reduction reaches the contract at this moment unless accepted earlier.

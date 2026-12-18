@@ -17,7 +17,7 @@ ever carries comes from here (invariant 2).
 5. PERCENT: ``floor(base × rate / 10000)``; FIXED: ``fixed × eligible delivered units``.
 6. ``+ new_customer_bonus_paisa`` for a customer with no earlier delivered order.
 7. ``cap_paisa_per_order`` caps commission + bonus (the bonus gives way first).
-8. ``fee = floor(total × fee_bps / 10000)``, ``tds = floor(total × tds_bps / 10000)``.
+8. ``fee = round half up(total × fee_bps / 10000)``, ``tds = floor(total × tds_bps / 10000)``.
 9. ``net_to_creator = total − tds``; ``seller_cost = total + fee``.
 
 No eligible base (for either basis) gives a zero quote
@@ -30,6 +30,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.fees.quote import fee_of
 from app.market.terms import TermsV1
 
 __all__ = [
@@ -206,7 +207,7 @@ def compute(
             bonus = cap - commission
         explain.append({"step": "cap", "cap_paisa": cap})
     total = commission + bonus
-    fee = total * max(0, fee_bps) // 10_000
+    fee = fee_of(total, fee_bps)
     tds = total * max(0, tds_bps) // 10_000
     explain.append({"step": "fee", "fee_bps": fee_bps, "fee_paisa": fee})
     if tds:

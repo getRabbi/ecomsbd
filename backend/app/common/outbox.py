@@ -198,6 +198,11 @@ class OutboxTopic(StrEnum):
     #: V6: a hire took a step (payload ``event``, ``actor``, ``hire_id``), or a
     #: creator's social connection ran out. Handled in app.hires.jobs.
     HIRE_CHANGED = "hire.changed"
+    #: Fees P2: a Pricing Book version was published, or a scheduled one began
+    #: (payload ``number``, ``from_number``, ``keys``). Handled in app.pricing.jobs.
+    PRICING_PUBLISHED = "pricing.published"
+    #: Fees P2: the same news for one workspace. Handled in app.pricing.jobs.
+    PRICING_NOTICE = "pricing.notice"
 
 
 class OutboxEvent(Base):

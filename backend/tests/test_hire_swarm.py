@@ -39,7 +39,7 @@ pytestmark = pytest.mark.usefixtures("market_flags", "hire_fakes")
 
 PRICE = 200_000
 #: PRO: 5 % seller fee on each slot.
-SLOT_COST = PRICE + PRICE * 500 // 10_000
+SLOT_COST = PRICE + PRICE * 1000 // 10_000
 
 
 def swarm(slots: int | None = 3, **changes: Any) -> dict[str, Any]:
@@ -131,7 +131,7 @@ async def test_creators_join_a_funded_swarm_and_free_slots_reopen(client: AsyncC
     assert opened.status_code == 200, opened.text
     money = opened.json()["swarm"]
     assert money["slots"] == 3 and money["funded_paisa"] == 3 * SLOT_COST
-    assert money["unassigned_paisa"] == 3 * SLOT_COST and money["fee_bps"] == 500
+    assert money["unassigned_paisa"] == 3 * SLOT_COST and money["fee_bps"] == 1000
     wallet = await _balances(_id(shop))
     assert (wallet["SELLER_WALLET"], wallet["SELLER_RESERVE"]) == (50_000, 3 * SLOT_COST)
 

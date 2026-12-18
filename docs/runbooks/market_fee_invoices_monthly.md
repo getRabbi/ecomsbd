@@ -16,7 +16,7 @@ Worker log `market fee invoices` (`month`, `issued`, `failed`).
 
 ## Containment
 A disputed fee: reject the TrxID with a reason (the invoice goes back to OPEN)
-or approve it. With `MARKET_PROMO_FEE_BPS=0` (launch promo) fees are 0 and no
+or approve it. With a 0 % seller fee in the Pricing Book fees are 0 and no
 invoice is issued.
 
 ## Flag

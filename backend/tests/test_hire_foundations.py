@@ -16,7 +16,6 @@ from app.common.feature_flags import _DEFAULTS, HIRE_FLAGS
 from app.core.config import AppEnv, Settings
 from app.core.errors import _CATALOG, ErrorCode
 from app.entitlements.catalog import PLANS, UNLIMITED, Entitlement, PlanCode
-from app.hires.fees import creator_fee_bps, seller_fee_bps_for_plan
 from app.realtime.topics import RealtimeTopic
 from app.tenants.roles import (
     MARKET_PERMISSIONS,
@@ -90,16 +89,6 @@ def test_every_plan_has_the_hire_entitlements() -> None:
 
 def test_settings_defaults_match_the_spec() -> None:
     s = Settings(_env_file=None)  # type: ignore[call-arg]
-    assert (
-        s.hire_fee_seller_bps_free,
-        s.hire_fee_seller_bps_starter,
-        s.hire_fee_seller_bps_pro,
-    ) == (
-        1000,
-        800,
-        500,
-    )
-    assert s.hire_fee_creator_bps == 500
     assert s.hire_direct_max_paisa == 1_000_000
     assert (s.hire_cpm_holdback_bps, s.hire_recheck_days, s.hire_recheck_drop_bps) == (
         2000,
@@ -110,15 +99,6 @@ def test_settings_defaults_match_the_spec() -> None:
     assert (s.hire_kill_fee_bps, s.hire_max_revisions) == (3000, 2)
     assert s.youtube_api_key is None and s.youtube_daily_unit_budget == 5000
     assert s.social_token_enc_key is None
-
-
-@pytest.mark.parametrize(
-    ("plan", "bps"), [("free", 1000), ("starter", 800), ("pro", 500), ("STARTER", 800), ("x", 1000)]
-)
-def test_seller_fee_by_plan(plan: str, bps: int) -> None:
-    s = Settings(_env_file=None)  # type: ignore[call-arg]
-    assert seller_fee_bps_for_plan(plan, s) == bps
-    assert creator_fee_bps(s) == 500
 
 
 def test_social_credentials_go_together_and_the_token_key_is_long() -> None:

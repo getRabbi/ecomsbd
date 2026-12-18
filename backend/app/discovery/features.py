@@ -160,12 +160,11 @@ async def build_listing_records(
 ) -> dict[str, dict[str, Any]]:
     """Records for live listings, from the database (one batch of queries)."""
     from app.delivery_rules.models import ShopDeliveryRules
-    from app.entitlements.service import EntitlementService
+    from app.fees import rates as fee_rates
     from app.market.advisor import (
         COD_FEE_BPS,
         DEFAULT_DELIVERY_CHARGE_PAISA,
         AdviceInputs,
-        fee_bps_for_plan,
         margin_per_delivered,
     )
     from app.market.contracts import seller_overdue
@@ -249,11 +248,9 @@ async def build_listing_records(
                 )
             ).all()
         }
-        fee_share: dict[uuid.UUID, float] = {}
+        fee_share = (await fee_rates.current(db)).seller_fee_bps / 10_000
         overdue: dict[uuid.UUID, bool] = {}
         for seller in sellers:
-            plan = (await EntitlementService(db, settings=settings).plan_for(seller)).code
-            fee_share[seller] = fee_bps_for_plan(settings, plan) / 10_000
             overdue[seller] = await seller_overdue(db, seller)
     terms: dict[uuid.UUID, TermsV1] = {}
     for listing_id, raw in terms_rows:
@@ -310,7 +307,7 @@ async def build_listing_records(
             cod_fee_paisa=price * COD_FEE_BPS // 10_000,
             return_loss_paisa=delivery,
             delivery_rate=0.7,
-            fee_share=fee_share.get(listing.tenant_id, 0.2),
+            fee_share=fee_share,
         )
         margin = margin_per_delivered(inputs, term.rate_bps or 0)
         if term.basis == "FIXED":

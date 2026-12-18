@@ -409,7 +409,7 @@ async def test_direct_statement_mark_paid_received_and_a_clawback(
 
     listed = (await client.get("/v1/market/statements", headers=auth_header(deal["shop"]))).json()
     item = next(i for i in listed["items"] if i["id"] == str(statement_id))
-    assert (item["amount_paisa"], item["fee_paisa"], item["state"]) == (10_000, 2_000, "OPEN")
+    assert (item["amount_paisa"], item["fee_paisa"], item["state"]) == (10_000, 1_000, "OPEN")
     assert deal["creator"]["handle"] in item["counterpart"]
     mine = (await client.get("/v1/market/statements", headers=auth_header(deal["creator"]))).json()
     assert "fee_paisa" not in mine["items"][0]
@@ -474,7 +474,7 @@ async def test_direct_statement_mark_paid_received_and_a_clawback(
         10_000,
         10_000,
     )
-    assert view["fee_credit_paisa"] == 2_000
+    assert view["fee_credit_paisa"] == 1_000
     async with system_session("test: applied") as sdb:
         applied = await sdb.get(MarketCommissionAdjustment, clawback.id)
         assert applied is not None and applied.state == "APPLIED"
@@ -545,7 +545,7 @@ async def test_fee_invoice_is_paid_with_a_trx_id(client: AsyncClient, db, settin
     month = business_date().strftime("%Y-%m")
     async with system_session("test: fee invoice") as sdb:
         invoice = await FeeInvoiceService(sdb, settings).issue(seller, month)
-        assert invoice is not None and invoice.amount_paisa == 2_000
+        assert invoice is not None and invoice.amount_paisa == 1_000
         invoice_id = invoice.id
         again = await FeeInvoiceService(sdb, settings).issue(seller, month)
         assert again is not None and again.id == invoice_id
@@ -554,7 +554,7 @@ async def test_fee_invoice_is_paid_with_a_trx_id(client: AsyncClient, db, settin
         assert await seller_overdue(sdb, seller)
 
     listed = (await client.get("/v1/market/fee-invoices", headers=auth_header(deal["shop"]))).json()
-    assert [i["amount_paisa"] for i in listed["items"]] == [2_000]
+    assert [i["amount_paisa"] for i in listed["items"]] == [1_000]
     trx = "TX" + uuid.uuid4().hex[:10].upper()
     paid = await client.post(
         f"/v1/market/fee-invoices/{invoice_id}/pay",
@@ -563,7 +563,7 @@ async def test_fee_invoice_is_paid_with_a_trx_id(client: AsyncClient, db, settin
     )
     assert paid.status_code == 201, paid.text
     payment = paid.json()["payment"]
-    assert payment["purpose"] == "MARKET_FEE" and payment["amount"]["amount_paisa"] == 2_000
+    assert payment["purpose"] == "MARKET_FEE" and payment["amount"]["amount_paisa"] == 1_000
     assert paid.json()["invoice"]["state"] == "SUBMITTED"
     async with system_session("test: submitted is not overdue") as sdb:
         assert not await seller_overdue(sdb, seller)
@@ -644,7 +644,7 @@ async def test_escrow_reserve_release_payout_clawback_and_refund(
     )
     assert topped.status_code == 201
     (funded,) = await _commissions(order_id)
-    assert funded.reserved_paisa == 12_000 and funded.pending_reason is None
+    assert funded.reserved_paisa == 11_000 and funded.pending_reason is None
     listing = (
         await client.get(f"/v1/market/listings/{deal['listing']['id']}", headers=shop)
     ).json()

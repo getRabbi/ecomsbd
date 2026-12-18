@@ -4,15 +4,15 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 and P1 done (2026-12-18). Next: P2, starting with the link signals (D4) as its first commit, then the Pricing Book. Same branch.**
-Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams" and "Findings" before P2, P3 and P4.
+**P0, P1 and P2 done (2026-12-18). Next: P3 (workstation, benefits, ad bonus, packs). Same branch.**
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 working notes before P3 and P4.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | P0 | Map and ledger | done | `a9db961` |
 | P1 | Ad placements for sellers (web + phone, UI only) | done | "fees: P1 placements" |
-| P2 | Link signals first (D4), then Pricing Book (backend, migration) | next | |
-| P3 | Workstation, benefits, ad bonus, packs (backend, migration) | | |
+| P2 | Link signals first (D4), then Pricing Book (backend, migration) | done | "fees: P2 link signals (D4)", "fees: P2 pricing book" |
+| P3 | Workstation, benefits, ad bonus, packs (backend, migration) | next | |
 | P4 | Promotions engine (backend, migration) | | |
 | P5 | Admin panel | | |
 | P6 | Seller UI, phone, public site | | |
@@ -55,7 +55,7 @@ Read 2026-12-18 in READ ONLY transactions (aggregates only) and from the public 
 
 ## Seams
 
-### Where a fee rate is picked (P2 switches all of these)
+### Where a fee rate was picked (history: P2 replaced all of these)
 - `commissions/service.py:152` `fee_bps_for`; used at `:272` (`_quote`, so today the rate is read again **per order**, not per contract) and `market/sponsorships.py:311`.
 - `hires/fees.py:19,29,33`; used at `hires/service.py:248,306,324` and `hire_campaigns/swarm.py:145` (**not in the brief**).
 - `market/advisor.py:143` `fee_bps_for_plan`: a second copy of the picker (**not in the brief**); also used by `discovery/features.py:256`.
@@ -132,6 +132,14 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-18 (P2): the Pricing Book is `app/pricing` (table `pricing_versions`, migration `a74001`, the last link of the chain). Default numbers live only in `app/pricing/seed.py`. Read a price with `pricing.service.active(db)`, a new deal's rates with `fees.rates.current(db)`, a contract's with `contract_fee_bps`, and round every ecomsbd fee with `fees.quote.fee_of` (half up). Holdback, TDS and the kill fee are not ecomsbd fees: `hires.settlement.share_paisa`, rounded down as before. `test_pricing.py` fails on a fee number anywhere else in `app/`.
+- 2026-12-18 (P2): version 1 (20 %) and version 2 (10 %, active from the moment the migration runs) are written by the migration. So the 10 % starts in P8 with the migrate step, a few minutes before the new build: a contract the old build makes in between has no stored rate and is priced by its start time.
+- 2026-12-18 (P2, D1): `benefits.metered` is false in both versions: SMS and calls are free as today. **P3 reads this flag**, and the version that turns it on counts as worse, so the 7 days are enforced by the code.
+- 2026-12-18 (P2): what state a version has is for people; which price applies follows `effective_from` alone. One version may be scheduled at a time; publishing another needs `replace_scheduled`. A rollback is a new version and obeys the same notice rule.
+- 2026-12-18 (P2): every shop gets a notice when a version is published and again when a scheduled one begins. Creators get one only when the creator fee changes. **The migration itself sends no notice**: the 20 % to 10 % news is the P7/P8 notice.
+- 2026-12-18 (P2): the creator fee applies to hires only. Commission and sponsored deals have no creator-fee line in the ledger; they store the rate and do not charge it. Creator fee on new hires falls from 5 % to 0 %.
+- 2026-12-18 (P2): the settings `MARKET_FEE_BPS_*`, `MARKET_PROMO_FEE_*`, `HIRE_FEE_SELLER_BPS_*` and `HIRE_FEE_CREATOR_BPS` are gone; leftover values in production are ignored. Site-config keeps its old `fees` keys (every plan = the one fee) and has a new `pricing` key.
+- 2026-12-18 (P2): the preview prices past deals at the draft's rates, although real deals keep theirs, so a real change arrives more slowly than it shows.
 - 2026-12-18 (P2, D4): `link_signals` (migration `a73001`) holds one row per user, kind (NETWORK, DEVICE) and keyed hash. `app/auth/link_signals.py` is the only writer: new sign-ins (both auth paths) and the routes in `MONEY_ACTIONS`. **P3 and P4 must add their own money routes there** (credit packs, code apply, phone claim); a test fails if a listed route does not exist. P4 compares rows between the members of two workspaces on (`kind`, `value_hash`) with `last_seen_at` in the last 30 days.
 - 2026-12-18 (P2, D4): the device signal comes from the phone app only (header `X-Install-Id`, from the next Android release on). The web has no installation id and none was added, so web users have the network signal only. An IPv6 address counts by its /56. Deleting an account deletes its signals. Env name: `LINK_SIGNAL_PEPPER` (32+ characters; unset = nothing recorded).
 - 2026-12-18 (P1): the API stores no ad format for a sponsored offer and no position for a campaign or hire. The seller's choice therefore goes out as one readable line at the top of the brief ("Ad placement: Product segment inside a video · Middle"; EN or BN), and the frame is drawn by reading that line back (`readPlacement`, web and phone). It uses up to one of the ten key messages, or part of the 500-character offer brief. Older offers without the line show no frame. Changing the format names, position names or the line's prefix breaks the reading of old briefs.
@@ -145,3 +153,4 @@ Working notes:
 ## Log
 - 2026-12-18 · P0 · production numbers, seams and findings written. No code changed, so no tests were run. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-18 · P1 · placements on `/sell`, the campaign wizard, the sponsored offer and its card, the hire page and the Creators hub, web + phone. Targeted tests pass: web 101 (14 files), phone 82 (6 files), typecheck, lint and analyze clean. Screenshots in `qa-output/fees-p1/` (git-ignored). The workspace parts were checked on a local page with mocked API answers; the hub section was not opened inside the signed-in app, so that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.
+- 2026-12-18 · P2 · link signals (D4) and the Pricing Book: versions, notice rule, preview, admin API, `GET /v1/fees/quote`, site-config `pricing`, and the version stored on every deal. All fee pickers now read the book. Targeted tests pass (pricing, money, hire, market, site, admin, config, migrations); mypy and ruff clean. The backfill was checked on SQLite with one old row in each of the four tables, up, down and up again. Not run locally: PostgreSQL, because Docker keeps its data on the failing disk. CI runs the migrations and the suite on PostgreSQL on push; read that result in P8 at the latest. Checkpoint saved — start a new session with Prompt B.

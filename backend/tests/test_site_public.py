@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import date, timedelta
 
 import pytest
 import pytest_asyncio
@@ -25,6 +24,7 @@ from pydantic import SecretStr
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.db.session import system_session
 from app.entitlements.catalog import PlanCode, plan_catalog
+from app.pricing.seed import V2_BODY
 from app.product_events.models import ProductEvent
 from app.site.config import NOT_BUILT, reset_site_config_cache
 from app.tenants.models import PLATFORM_TENANT_ID
@@ -109,42 +109,30 @@ async def test_an_allowlist_reads_as_allowlist_while_sign_up_is_closed(
 
 
 @pytest.mark.usefixtures("site_flags")
-async def test_fees_and_plans_come_from_settings_and_the_catalogue(
-    client: AsyncClient, settings, monkeypatch
+async def test_fees_come_from_the_pricing_book_and_plans_from_the_catalogue(
+    client: AsyncClient,
 ) -> None:
-    from app.core.config import get_settings
-
-    # The API reads get_settings(), a new object once an earlier test reset the
-    # settings cache: patch both (as the market_flags fixture does).
-    both = list({id(settings): settings, id(get_settings()): get_settings()}.values())
-
-    def _set(name: str, value: object) -> None:
-        for target in both:
-            monkeypatch.setattr(target, name, value)
-
-    _set("market_fee_bps_starter", 1400)
-    _set("market_promo_fee_bps", 500)
-    _set("market_promo_fee_until", date.today() + timedelta(days=30))
     body = await _config(client)
     fees = body["fees"]
-    assert fees["market_seller_bps"] == {
-        "free": settings.market_fee_bps_free,
-        "starter": 1400,
-        "pro": settings.market_fee_bps_pro,
+    one_fee = dict.fromkeys(("free", "starter", "pro"), V2_BODY["seller_fee_bps"])
+    # The keys installed apps read stay, all with the one fee.
+    assert fees == {
+        "market_seller_bps": one_fee,
+        "market_promo": None,
+        "hire_seller_bps": one_fee,
+        "hire_creator_bps": 0,
+        "market_creator_bps": 0,
     }
-    assert fees["hire_seller_bps"]["pro"] == settings.hire_fee_seller_bps_pro
-    assert fees["hire_creator_bps"] == settings.hire_fee_creator_bps
-    assert fees["market_creator_bps"] == 0
-    assert fees["market_promo"]["bps"] == 500
+    pricing = body["pricing"]
+    assert pricing["seller_fee_bps"] == V2_BODY["seller_fee_bps"] and pricing["vat_included"]
+    assert pricing["packs"] == V2_BODY["packs"] and pricing["benefits"] == V2_BODY["benefits"]
+    assert "cost_basis" not in str(pricing)
     catalog = plan_catalog()
     assert [p["code"] for p in body["plans"]] == ["free", "starter", "pro"]
     for plan in body["plans"]:
         assert plan["monthly_price_paisa"] == catalog[PlanCode(plan["code"])].price_paisa
         assert plan["name"] == catalog[PlanCode(plan["code"])].name
     assert body["plans"][2]["limits"]["orders_monthly"] == -1
-
-    _set("market_promo_fee_until", date.today() - timedelta(days=1))
-    assert (await _config(client))["fees"]["market_promo"] is None
 
 
 @pytest.mark.usefixtures("site_flags")

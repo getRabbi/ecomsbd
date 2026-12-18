@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import date
 
 import pytest
 import pytest_asyncio
@@ -218,11 +217,6 @@ def test_settings_default_to_the_spec_values() -> None:
     settings = Settings(app_env=AppEnv.LOCAL)
     assert settings.market_platform_tenant_id == PLATFORM_TENANT_ID
     assert settings.market_settlement_mode == "DIRECT"
-    assert (
-        settings.market_fee_bps_free,
-        settings.market_fee_bps_starter,
-        settings.market_fee_bps_pro,
-    ) == (2000, 1500, 1000)
     assert (settings.market_min_commission_bps, settings.market_max_commission_bps) == (500, 5000)
     assert (
         settings.market_hold_min_days,
@@ -233,13 +227,11 @@ def test_settings_default_to_the_spec_values() -> None:
     assert settings.market_embed_daily_neuron_budget == 8000
     assert (settings.discovery_db_soft_limit_mb, settings.discovery_db_hard_limit_mb) == (350, 450)
     assert settings.market_link_hmac_key is None
-    assert settings.market_promo_fee_until is None
 
 
 def test_blank_and_case_insensitive_values_are_read() -> None:
     settings = Settings(
         app_env=AppEnv.LOCAL,
-        market_promo_fee_until="",
         market_link_hmac_key="",
         cloudflare_account_id="",
         cloudflare_ai_api_token="",
@@ -247,12 +239,9 @@ def test_blank_and_case_insensitive_values_are_read() -> None:
         market_settlement_mode="escrow",
         market_seller_tab="more",
     )
-    assert settings.market_promo_fee_until is None
     assert settings.market_link_hmac_key is None
     assert settings.market_settlement_mode == "ESCROW"
     assert settings.market_seller_tab == "MORE"
-    dated = Settings(app_env=AppEnv.LOCAL, market_promo_fee_until="2027-03-31")
-    assert dated.market_promo_fee_until == date(2027, 3, 31)
 
 
 def test_the_creator_signup_allowlist_reads_ids_from_the_environment(monkeypatch) -> None:
@@ -284,7 +273,7 @@ def test_the_market_model_falls_back_to_the_parse_model() -> None:
         ({"market_settlement_mode": "WALLET"}, "MARKET_SETTLEMENT_MODE"),
         ({"market_seller_tab": "SIDE"}, "MARKET_SELLER_TAB"),
         ({"embeddings_provider": "openai"}, "EMBEDDINGS_PROVIDER"),
-        ({"market_fee_bps_free": 10_001}, "market_fee_bps_free"),
+        ({"market_min_commission_bps": 10_001}, "market_min_commission_bps"),
         ({"market_embed_daily_neuron_budget": 20_000}, "market_embed_daily_neuron_budget"),
     ],
 )

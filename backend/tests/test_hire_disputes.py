@@ -33,7 +33,7 @@ from app.hires.models import Hire, HireSettlement
 from app.market.ai import FakeMarketAiClient, set_market_ai_client
 from app.market.deal_models import MarketTrackingLink
 from app.social.fakes import FakePlatform
-from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import creator_fee_fixture, hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_admin import BOOTSTRAP_TOKEN, admin_client  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import open_campaign, ready_creator, submit
@@ -198,7 +198,7 @@ async def test_an_unfixed_post_opens_a_dispute_and_support_refunds_the_seller(
     assert "HIRE_DISPUTE_RESOLVED" in await _notices(_id(creator))
 
 
-@pytest.mark.usefixtures("admin_client")
+@pytest.mark.usefixtures("admin_client", "creator_fee")
 async def test_a_seller_dispute_freezes_the_money_until_support_splits_or_resumes(
     client: AsyncClient, hire_fakes: dict[str, FakePlatform]
 ) -> None:

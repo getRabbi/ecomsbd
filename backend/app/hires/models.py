@@ -168,6 +168,8 @@ class Hire(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     licence: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     #: The price or the cap; 0 for CPA only.
     funding_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
+    #: The Pricing Book version the rates below come from.
+    pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     seller_fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     seller_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
     creator_fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False)

@@ -19,7 +19,6 @@ import base64
 import json
 import re
 import uuid
-from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
@@ -742,13 +741,6 @@ class Settings(BaseSettings):
     market_creator_signup_allowlist: Annotated[list[uuid.UUID], NoDecode] = Field(
         default_factory=list
     )
-    #: The marketplace fee on a commission, by the seller's plan, in basis points.
-    market_fee_bps_free: int = Field(default=2000, ge=0, le=10_000)
-    market_fee_bps_starter: int = Field(default=1500, ge=0, le=10_000)
-    market_fee_bps_pro: int = Field(default=1000, ge=0, le=10_000)
-    #: A launch promotion fee that replaces the plan fee until the given date.
-    market_promo_fee_bps: int = Field(default=0, ge=0, le=10_000)
-    market_promo_fee_until: date | None = None
     #: Commission terms a listing may offer.
     market_min_commission_bps: int = Field(default=500, ge=0, le=10_000)
     market_max_commission_bps: int = Field(default=5000, ge=0, le=10_000)
@@ -842,12 +834,6 @@ class Settings(BaseSettings):
 
     # V6 Creator Hire (spec §6.6). Every V6 feature sits behind a flag that
     # defaults off; these values only matter once the operator flips one.
-    #: Seller service fee on hire value, by plan, in basis points (spec H10).
-    hire_fee_seller_bps_free: int = Field(default=1000, ge=0, le=10_000)
-    hire_fee_seller_bps_starter: int = Field(default=800, ge=0, le=10_000)
-    hire_fee_seller_bps_pro: int = Field(default=500, ge=0, le=10_000)
-    #: Creator fee on hire payouts (V5 commissions keep 0 %).
-    hire_fee_creator_bps: int = Field(default=500, ge=0, le=10_000)
     #: DIRECT-Unprotected cap per hire (spec H5), ৳10,000.
     hire_direct_max_paisa: int = Field(default=1_000_000, ge=0)
     #: Share of a CPM/FLAT amount held to the recheck, and the recheck rule (spec H4).
@@ -944,7 +930,6 @@ class Settings(BaseSettings):
         "awaj_api_token",
         "awaj_sender",
         "awaj_webhook_secret",
-        "market_promo_fee_until",
         "market_link_hmac_key",
         "market_ip_hash_key",
         "link_signal_pepper",

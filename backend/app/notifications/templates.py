@@ -565,6 +565,25 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
+    """``date`` is empty once the new prices are in force."""
+    old, new = (f"{int(p[key]) / 100:g}%" for key in ("old_fee_bps", "new_fee_bps"))
+    date = p.get("date")
+    creator = bool(p.get("creator"))
+    if locale == "bn":
+        title = f"{date} থেকে নতুন দাম" if date else "ecomsbd-এর দাম বদলেছে"
+        if old == new:
+            return title, "ফ্রি এসএমএস, কল বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
+        whose = "ক্রিয়েটর ফি" if creator else "ecomsbd ফি"
+        return title, f"{whose} {old} থেকে {new}। আগের ডিলের ফি বদলাবে না।"
+    title = f"New prices from {date}" if date else "ecomsbd prices have changed"
+    if old == new:
+        return title, "Free SMS, calls or pack prices changed. Open to see them."
+    whose = "The creator fee" if creator else "The ecomsbd fee"
+    verb = "goes" if date else "went"
+    return title, f"{whose} {verb} from {old} to {new}. Deals you already have keep their fee."
+
+
 def _automation(p: Params, locale: str) -> tuple[str, str]:
     return str(p[f"title_{locale}"]), str(p[f"text_{locale}"])
 
@@ -1003,6 +1022,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.VOICE_PROVIDER_BALANCE_LOW: _voice_provider_balance_low,
     NotificationKind.TTS_QUOTA_EXCEEDED: _tts_quota_exceeded,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
+    NotificationKind.PRICING_CHANGED: _pricing_changed,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
     NotificationKind.RECONCILIATION_DISCREPANCY: _reconciliation,

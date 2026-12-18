@@ -21,6 +21,7 @@ from app.hire_campaigns.models import HireCampaign, HireCampaignBid
 from app.hires.digest import campaign_digest
 from app.hires.models import Hire
 from app.notifications.models import Notification, NotificationKind
+from app.pricing.seed import V2_BODY
 from app.privacy.models import DeletionRequest
 from app.privacy.service import PrivacyService
 from app.social.fakes import FakePlatform
@@ -385,10 +386,7 @@ def test_the_legal_drafts_match_the_rules_in_the_code() -> None:
         return f"{bps // 100} %"
 
     for bps in (
-        settings.hire_fee_seller_bps_free,
-        settings.hire_fee_seller_bps_starter,
-        settings.hire_fee_seller_bps_pro,
-        settings.hire_fee_creator_bps,
+        V2_BODY["seller_fee_bps"],
         settings.hire_kill_fee_bps,
         settings.hire_cpm_holdback_bps,
         settings.hire_recheck_drop_bps,
