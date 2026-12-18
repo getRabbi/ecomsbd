@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import configure_mappers
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import __version__
@@ -53,6 +54,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     install_tenancy_guards()
     get_engine(settings)
+    # Q-9: before the first request, not during it (seconds on a small CPU).
+    configure_mappers()
     sampler = None
     if settings.app_env is not AppEnv.TEST:
         # P1: one "runtime sample" line a minute (CPU share, loop lag, throttling).

@@ -497,20 +497,25 @@ async def money_summary(
         summary["settlement_mode"] = str(mode)
         if mode == SettlementMode.ESCROW:
             summary["wallet"] = await escrow.seller_view(tenant_id)
-        invoices = (
-            await db.execute(
-                sa.select(
-                    sa.func.count(), sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0)
-                ).where(
-                    MarketFeeInvoice.tenant_id == tenant_id,
-                    MarketFeeInvoice.state != FeeInvoiceState.PAID,
-                )
-            )
-        ).one()
-        summary["fee_invoices_open"] = {"count": int(invoices[0]), "amount_paisa": int(invoices[1])}
-        from app.market_ledger.statements import seller_overdue
+        from app.db.tenancy import allow_cross_tenant
+        from app.market_ledger.statements import overdue_clause
 
-        summary["overdue"] = await seller_overdue(db, tenant_id)
+        # One round trip for both (Q-9): what is still to pay, and whether any of it is late.
+        with allow_cross_tenant("market money: the shop's own open fees and overdue check"):
+            count, total, overdue = (
+                await db.execute(
+                    sa.select(
+                        sa.func.count(),
+                        sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0),
+                        overdue_clause(tenant_id),
+                    ).where(
+                        MarketFeeInvoice.tenant_id == tenant_id,
+                        MarketFeeInvoice.state != FeeInvoiceState.PAID,
+                    )
+                )
+            ).one()
+        summary["fee_invoices_open"] = {"count": int(count), "amount_paisa": int(total)}
+        summary["overdue"] = bool(overdue)
     return summary
 
 

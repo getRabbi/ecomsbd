@@ -1,6 +1,6 @@
 """Request timings and the read-cache generation (P1 speed work, 2026-12-15).
 
-Three things live here because they all hang off the same SQLAlchemy events:
+Four things live here because they all hang off the same SQLAlchemy events:
 
 *   **Timings.** Each HTTP request gets a :class:`Timings` in a ``ContextVar``;
     the engine hooks add every statement's time and count, the pool adds the
@@ -13,6 +13,8 @@ Three things live here because they all hang off the same SQLAlchemy events:
     rollback, and every cache entry remembers the generation it was read at.
     A write in this process is therefore seen at once; a write elsewhere (the
     worker, another pod, a manual SQL change) is seen within the cache's TTL.
+*   **Lazy transactions.** BEGIN is sent with the first statement that needs
+    it, see :func:`_begin` (Q-9).
 *   **The runtime sampler.** Once a minute: process CPU share, the worst
     event-loop lag and the container's CPU throttling, so a slow minute can be
     told apart as "waiting for the database" or "waiting for the CPU".
@@ -26,10 +28,12 @@ import re
 import time
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql.asyncpg import AsyncAdapt_asyncpg_connection
 from sqlalchemy.engine import Engine
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
@@ -42,6 +46,7 @@ __all__ = [
     "current_timings",
     "generation",
     "install_perf_hooks",
+    "is_plain_read",
     "start_runtime_sampler",
     "use_timings",
 ]
@@ -123,12 +128,49 @@ def bump() -> None:
     _generation += 1
 
 
+# ------------------------------------------------------- transactions (Q-9) ---
+
+#: Anything that needs a real transaction: a write, a row lock, a session effect.
+_NEEDS_TRANSACTION = re.compile(
+    r"\b(?:INSERT|UPDATE|DELETE|MERGE|INTO|SHARE|LOCK|set_config|nextval|setval|pg_notify"
+    r"|pg_(?:try_)?advisory\w*)\b",
+    re.IGNORECASE,
+)
+_SELECT = re.compile(r"\s*(?:SELECT|WITH)\b", re.IGNORECASE)
+
+
+@lru_cache(maxsize=1024)
+def is_plain_read(statement: str) -> bool:
+    """A SELECT that locks nothing and changes nothing. When in doubt: False."""
+    return bool(_SELECT.match(statement)) and not _NEEDS_TRANSACTION.search(statement)
+
+
+def _set_autocommit(dbapi_connection: Any, value: bool) -> None:
+    # asyncpg's adapter only: there this is a flag on our side, never a round trip.
+    if isinstance(dbapi_connection, AsyncAdapt_asyncpg_connection):
+        dbapi_connection.autocommit = value
+
+
+def _begin(conn: Any) -> None:
+    """Start every transaction lazily: BEGIN goes out with the first statement that needs it.
+
+    The API is ~180 ms from its database, so BEGIN and COMMIT around one SELECT made a
+    small read cost three round trips. Under READ COMMITTED (the only level used here)
+    each SELECT has its own snapshot anyway: reads before the first write are the same
+    inside and outside a transaction. From the first write or lock on, everything runs
+    in one transaction and commits or rolls back together, as before.
+    """
+    _set_autocommit(conn.connection.dbapi_connection, True)
+
+
 # ------------------------------------------------------------------ hooks ---
 
 
 def _before(
     conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
 ) -> None:
+    if not is_plain_read(statement):
+        _set_autocommit(conn.connection.dbapi_connection, False)
     conn.info["perf_t0"] = time.perf_counter()
 
 
@@ -167,6 +209,7 @@ def install_perf_hooks() -> None:
     global _installed
     if _installed:
         return
+    sa.event.listen(Engine, "begin", _begin)
     sa.event.listen(Engine, "before_cursor_execute", _before)
     sa.event.listen(Engine, "after_cursor_execute", _after)
     sa.event.listen(Engine, "commit", _end)
@@ -208,6 +251,8 @@ class TimedPool(AsyncAdaptedQueuePool):
 
 def _checkin(dbapi_connection: Any, record: Any) -> None:
     record.info["perf_idle_since"] = time.monotonic()
+    # The ping of an idle connection is then one round trip, not BEGIN, ping, ROLLBACK.
+    _set_autocommit(dbapi_connection, True)
 
 
 def _checkout(dbapi_connection: Any, record: Any, proxy: Any) -> None:
