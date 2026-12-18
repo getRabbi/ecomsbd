@@ -19,7 +19,7 @@ import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { describeFulfillment, describeOrderStatus } from '@/lib/states';
 import type { OrderSummary } from '@/lib/types';
-import { useApi } from '@/lib/useApi';
+import { SHOWN, useApi } from '@/lib/useApi';
 
 interface Home {
   as_of: string;
@@ -116,7 +116,7 @@ export default function DashboardPage() {
   const today = useApi<Overview>(known && !money && can('order.view') ? '/analytics/insights/overview' : null, { days: 1 });
   const summary = useApi<MoneySummary>(known && money ? '/money/summary' : null);
   const stock = useApi<StockSummary>(known && can('product.view') ? '/products/stock-summary' : null);
-  const accounts = useApi<CourierAccount[]>(known ? '/couriers/accounts' : null);
+  const accounts = useApi<CourierAccount[]>(known ? '/couriers/accounts' : null, undefined, SHOWN);
   const recent = useApi<Page<OrderSummary>>(known && can('order.view') ? '/orders' : null, { limit: 8 });
   const notes = useApi<Page<AppNotification>>(known ? '/notifications' : null, { limit: 6, lang: locale });
   const trend = useApi<Trend>(known && can('order.view') ? '/analytics/insights/trend' : null, { days: 30 });

@@ -12,7 +12,7 @@ import { errorMessage, paisaToTaka, takaToPaisa } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useSearchParamState } from '@/lib/url-state';
-import { useApi, useDebounced } from '@/lib/useApi';
+import { SHOWN, useApi, useDebounced } from '@/lib/useApi';
 
 interface Variant {
   id: string;
@@ -116,7 +116,7 @@ export default function ProductsPage() {
     [paging.cursor, debounced, filter, archived],
   );
 
-  const { data, loading, error, reload } = useApi<Page<Product>>('/products', query);
+  const { data, loading, error, reload } = useApi<Page<Product>>('/products', query, SHOWN);
   const summary = useApi<StockSummary>('/products/stock-summary');
   const rows = data?.items ?? [];
 

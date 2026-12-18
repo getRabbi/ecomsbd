@@ -20,7 +20,7 @@ import { forgetInvite, rememberInvite } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { featureOpen } from '@/lib/features';
-import { useApi } from '@/lib/useApi';
+import { SHOWN, useApi } from '@/lib/useApi';
 
 /**
  * The creator Studio's home (V5 §5.3).
@@ -40,7 +40,7 @@ export default function StudioPage() {
   const { t } = useSession();
   const { me, current, switchShop } = useShop();
   const creator = workspaceKind(current ?? undefined) === 'CREATOR';
-  const profile = useApi<CreatorProfileView>(creator ? '/market/creator/profile' : null);
+  const profile = useApi<CreatorProfileView>(creator ? '/market/creator/profile' : null, undefined, SHOWN);
 
   // P4: until /me says which workspace this is, a skeleton (not the
   // "become a creator" header flashing first).

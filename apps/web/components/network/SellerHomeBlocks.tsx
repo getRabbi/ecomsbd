@@ -26,7 +26,7 @@ import { useSession } from '@/lib/session';
 import { profileCompleteness } from '@/lib/shop-profile';
 import { useShop } from '@/lib/shop';
 import type { OrderSummary } from '@/lib/types';
-import { useApi } from '@/lib/useApi';
+import { SHOWN, useApi } from '@/lib/useApi';
 
 interface Pick {
   handle: string;
@@ -460,7 +460,7 @@ export function DealActivity() {
 export function ProfileAndEarly() {
   const { t } = useSession();
   const { me } = useShop();
-  const settings = useApi<MarketSettings>('/market/settings');
+  const settings = useApi<MarketSettings>('/market/settings', undefined, SHOWN);
   const meter = profileCompleteness(settings.data);
   const early = !featureOpen(me, 'campaigns') || !featureOpen(me, 'direct_hire');
   return (
