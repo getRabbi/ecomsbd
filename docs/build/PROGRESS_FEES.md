@@ -4,14 +4,14 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 done (2026-12-18). Next: P1, ad placements for sellers (UI only), same branch.**
+**P0 and P1 done (2026-12-18). Next: P2, starting with the link signals (D4) as its first commit, then the Pricing Book. Same branch.**
 Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams" and "Findings" before P2, P3 and P4.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | P0 | Map and ledger | done | `a9db961` |
-| P1 | Ad placements for sellers (web + phone, UI only) | next | |
-| P2 | Link signals first (D4), then Pricing Book (backend, migration) | | |
+| P1 | Ad placements for sellers (web + phone, UI only) | done | "fees: P1 placements" |
+| P2 | Link signals first (D4), then Pricing Book (backend, migration) | next | |
 | P3 | Workstation, benefits, ad bonus, packs (backend, migration) | | |
 | P4 | Promotions engine (backend, migration) | | |
 | P5 | Admin panel | | |
@@ -132,6 +132,8 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-18 (P1): the API stores no ad format for a sponsored offer and no position for a campaign or hire. The seller's choice therefore goes out as one readable line at the top of the brief ("Ad placement: Product segment inside a video · Middle"; EN or BN), and the frame is drawn by reading that line back (`readPlacement`, web and phone). It uses up to one of the ten key messages, or part of the 500-character offer brief. Older offers without the line show no frame. Changing the format names, position names or the line's prefix breaks the reading of old briefs.
+- 2026-12-18 (P1): `/earn` and `/how-it-works` keep the six overlay scenes; `/sell` shows all 13. The 14 formats use 13 scenes (both live formats share one).
 - 2026-12-18: the prompt is saved as `docs/build/FEES_PLACEMENTS_PROMPT.md`, the name the prompts use.
 
 ## Operator actions
@@ -140,3 +142,4 @@ Working notes:
 
 ## Log
 - 2026-12-18 · P0 · production numbers, seams and findings written. No code changed, so no tests were run. Checkpoint saved — start a new session with Prompt B.
+- 2026-12-18 · P1 · placements on `/sell`, the campaign wizard, the sponsored offer and its card, the hire page and the Creators hub, web + phone. Targeted tests pass: web 101 (14 files), phone 82 (6 files), typecheck, lint and analyze clean. Screenshots in `qa-output/fees-p1/` (git-ignored). The workspace parts were checked on a local page with mocked API answers; the hub section was not opened inside the signed-in app, so that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.

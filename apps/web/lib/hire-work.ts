@@ -1,6 +1,7 @@
 import type { HireTerms } from './channel.ts';
 import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
 import type { FIT_CHIPS, PredictionView, ValueView } from './hire-intel.ts';
+import { placementLine } from './placements.ts';
 
 /**
  * V6 WP-H2.5: campaigns, bids and hires on the web (spec §7). Types mirror
@@ -171,6 +172,8 @@ export interface WizardState {
   productId: string;
   objective: Objective;
   format: string;
+  /** Where in the video the segment sits (`PlacementPosition`); empty: the creator decides. */
+  position: string;
   platforms: string[];
   pricingMode: 'FIXED' | 'BIDDING' | 'SWARM';
   /** SWARM only (H4): how many creators may join. */
@@ -204,7 +207,7 @@ export function dhakaToday(now = new Date()): string {
 
 export function emptyWizard(today: string): WizardState {
   return {
-    template: null, title: '', category: '', productId: '', objective: 'AWARENESS', format: '', platforms: [],
+    template: null, title: '', category: '', productId: '', objective: 'AWARENESS', format: '', position: '', platforms: [],
     pricingMode: 'BIDDING', pricingModels: ['FLAT'], fixedTerms: null, slots: '', budget: '', perCreator: '', settleDays: 7,
     applyUntil: addDays(today, 7), draftDue: addDays(today, 14), publishFrom: addDays(today, 15),
     publishUntil: addDays(today, 25), keyMessages: '', dos: '', donts: '', visibility: 'PUBLIC', minLevel: 1,
@@ -219,6 +222,7 @@ export function fromTemplate(state: WizardState, template: CampaignTemplate, loc
     title: state.title || (locale === 'bn' ? template.name_bn : template.name_en),
     objective: template.objective,
     format: template.formats[0] ?? state.format,
+    position: '',
     platforms: template.platforms.slice(0, 1),
     pricingModels: template.pricing_models.slice(0, 2),
     keyMessages: (locale === 'bn' ? template.key_messages_bn : template.key_messages_en).join('\n'),
@@ -274,7 +278,9 @@ export function stepProblems(state: WizardState, step: number, today: string, pl
 }
 
 /** The brief `POST /v1/hire/campaigns` takes (`backend/app/hire_campaigns/brief.py`). */
-export function briefOf(state: WizardState): Record<string, unknown> {
+export function briefOf(state: WizardState, locale: 'en' | 'bn' = 'bn'): Record<string, unknown> {
+  // The API has no position field: an agreed one is the brief's first message (`readPlacement` draws it back).
+  const spot = state.position ? placementLine(state.format, state.position, locale) : null;
   const fixed = state.pricingMode !== 'BIDDING' && state.fixedTerms
     ? { ...state.fixedTerms, settle_days: state.settleDays }
     : null;
@@ -290,7 +296,7 @@ export function briefOf(state: WizardState): Record<string, unknown> {
     per_creator_max_paisa: taka(state.perCreator) ?? 0,
     settle_days: state.settleDays,
     requirements: { min_level: state.minLevel },
-    key_messages: lines(state.keyMessages),
+    key_messages: [...(spot ? [spot] : []), ...lines(state.keyMessages)].slice(0, 10),
     dos: lines(state.dos),
     donts: lines(state.donts),
     timeline: {

@@ -189,16 +189,6 @@ const bn = {
       endCard: { name: 'এন্ড কার্ড', body: 'ভিডিওর শেষে পণ্য, দাম আর অর্ডারের লিংক।' },
       short: { name: 'শর্ট / রিল', body: 'খাড়া ছোট ভিডিও, ক্যাপশনে কোড আর লিংক।' },
     },
-    frame: {
-      title: 'এক বাজেটে পাঁচটা ঈদ লুক',
-      channel: '@creator',
-      code: 'CREATOR10',
-      sponsored: 'স্পনসরড',
-      offer: '১০% ছাড় · কোড CREATOR10',
-      segment: 'স্পনসরড অংশ',
-      order: 'অর্ডার করুন',
-      caption: 'থ্রি-পিসটা কোথায় পাবেন? কোড CREATOR10 — লিংক নিচে',
-    },
     pricingTitle: 'দামের ধরন',
     pricing: {
       flat: { name: 'ফ্ল্যাট ফি', body: 'একটা কাজের জন্য একটা দাম।' },
@@ -764,16 +754,6 @@ const en: SiteCopy = {
       topBanner: { name: 'Top banner', body: 'A slim offer line across the top.' },
       endCard: { name: 'End card', body: 'Your product, price and order link at the end.' },
       short: { name: 'Short / Reel', body: 'A vertical short video, with the code and link in the caption.' },
-    },
-    frame: {
-      title: 'Five Eid looks on one budget',
-      channel: '@creator',
-      code: 'CREATOR10',
-      sponsored: 'Sponsored',
-      offer: '10% off · code CREATOR10',
-      segment: 'Sponsored segment',
-      order: 'Order now',
-      caption: 'Where to get the three-piece? Code CREATOR10 — link below',
     },
     pricingTitle: 'Pricing models',
     pricing: {

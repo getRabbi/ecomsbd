@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { AdPlacement, PositionField } from '@/components/hire/AdPlacement';
 import { api } from '@/lib/api';
+import { formatName } from '@/lib/channel';
 import { formatTaka } from '@/lib/manual-payment';
 import { CHANNEL_PLATFORMS } from '@/lib/market';
 import {
@@ -15,6 +17,14 @@ import {
 import { takaToPaisa } from '@/lib/market-money';
 import { formatDate } from '@/lib/money';
 import type { StringKey } from '@/lib/i18n';
+import {
+  placementCopy,
+  PLACEMENT_FORMATS,
+  placementLine,
+  readPlacement,
+  withPlacement,
+  type PlacementPosition,
+} from '@/lib/placements';
 import { useSession } from '@/lib/session';
 
 type Act = (action: () => Promise<unknown>) => Promise<void>;
@@ -22,17 +32,24 @@ type Act = (action: () => Promise<unknown>) => Promise<void>;
 /**
  * V5 WP-M6.4: the seller's sponsored-post offer (ESCROW only). The API reserves
  * the fee and the platform fee from the wallet when the offer is sent and
- * answers 409 MARKET_INSUFFICIENT_BALANCE when the wallet is short.
+ * answers 409 MARKET_INSUFFICIENT_BALANCE when the wallet is short. The chosen
+ * format and position go out as the brief's first line (fees P1).
  */
 export function SponsoredOfferForm({ threadId, busy, onAct }: { threadId: string; busy: boolean; onAct: Act }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
+  const c = placementCopy[locale];
   const [open, setOpen] = useState(false);
   const [fee, setFee] = useState('');
   const [days, setDays] = useState('7');
   const [brief, setBrief] = useState('');
+  const [format, setFormat] = useState('');
+  const [position, setPosition] = useState('');
+  // The API takes 500 characters, the placement line included.
+  const line = placementLine(format, position, locale);
+  const room = 500 - (line ? line.length + 1 : 0);
   const feePaisa = takaToPaisa(fee);
   const dueDays = Number.parseInt(days, 10);
-  const ready = feePaisa !== null && dueDays >= 1 && dueDays <= 30 && brief.trim().length > 0;
+  const ready = feePaisa !== null && dueDays >= 1 && dueDays <= 30 && brief.trim().length > 0 && brief.trim().length <= room;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -41,10 +58,12 @@ export function SponsoredOfferForm({ threadId, busy, onAct }: { threadId: string
       await api.post(`/market/threads/${threadId}/sponsored-offers`, {
         fee_paisa: feePaisa,
         post_due_days: dueDays,
-        brief: brief.trim(),
+        brief: withPlacement(brief, format, position, locale),
       });
       setFee('');
       setBrief('');
+      setFormat('');
+      setPosition('');
       setOpen(false);
     });
   }
@@ -80,10 +99,31 @@ export function SponsoredOfferForm({ threadId, busy, onAct }: { threadId: string
           style={{ maxWidth: 110 }}
         />
       </div>
+      <label className="field">
+        <span className="field__label">{c.sponsorFormat}</span>
+        <select
+          className="select"
+          value={format}
+          data-testid="sponsor-format"
+          onChange={(event) => {
+            setFormat(event.target.value);
+            setPosition('');
+          }}
+        >
+          <option value="">{c.noFormat}</option>
+          {PLACEMENT_FORMATS.map((code) => (
+            <option key={code} value={code}>
+              {formatName(code, locale)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <PositionField format={format} value={position} onChange={setPosition} />
+      <AdPlacement format={format} position={(position || null) as PlacementPosition | null} facts />
       <textarea
         className="input"
         value={brief}
-        maxLength={500}
+        maxLength={room}
         rows={2}
         placeholder={t('deal.sponsor.brief')}
         aria-label={t('deal.sponsor.brief')}
@@ -109,6 +149,7 @@ export function SponsoredCard({ view, busy, onAct }: { view: SponsorshipView; bu
   const [url, setUrl] = useState('');
   const [note, setNote] = useState('');
   const actions = sponsorActions(view);
+  const placement = readPlacement([view.brief]);
   const date = (iso: string | null) => formatDate(iso, { locale });
 
   function act(action: SponsorAction) {
@@ -127,6 +168,7 @@ export function SponsoredCard({ view, busy, onAct }: { view: SponsorshipView; bu
       <strong>{t('deal.sponsor.label', { fee: formatTaka(view.fee_paisa) })}</strong>
       <span className="chip">{t(`deal.sponsor.state.${view.state}` as StringKey)}</span>
       <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{view.brief}</p>
+      {placement ? <AdPlacement {...placement} /> : null}
       {view.side === 'SELLER' && view.seller_cost_paisa !== null ? (
         <span className="card__hint">{t('deal.sponsor.sellerCost', { cost: formatTaka(view.seller_cost_paisa) })}</span>
       ) : (

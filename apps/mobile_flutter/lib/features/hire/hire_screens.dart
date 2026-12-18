@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/hire/placements.dart';
 import '../../data/hire/work.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import 'ad_placement.dart';
 import 'deliverable_card.dart';
 import 'growth_widgets.dart';
 import 'hire_extras.dart';
@@ -189,6 +191,10 @@ class _HireScreenState extends ConsumerState<HireScreen> {
       );
     }
     final text = Theme.of(context).textTheme;
+    final placement = hirePlacement(
+      hire.json['format'] as String?,
+      hire.json['brief'],
+    );
     return HirePage(
       title: hire.title,
       description: context.tr('hire.w.with', <String, Object?>{
@@ -240,6 +246,13 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                       : null,
                 ),
               ),
+              if (placement != null) ...<Widget>[
+                const SizedBox(height: EcomsbdSpacing.md),
+                AdPlacement(
+                  format: placement.format,
+                  position: placement.position,
+                ),
+              ],
             ],
           ),
         ),

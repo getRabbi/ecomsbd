@@ -103,6 +103,7 @@ export async function SellPage({ locale }: { locale: SiteLocale }) {
       />
       <FlowScrub locale={locale} config={config} />
       <Bento locale={locale} config={config} detail />
+      <PlacementStage locale={locale} config={config} seller />
       <LaptopFrame locale={locale} />
       <FeeTable locale={locale} config={config} />
       <FAQ locale={locale} items={sellFaq(locale, config)} title={t.faqTitle} />

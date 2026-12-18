@@ -3,18 +3,21 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { AdPlacement, PositionField } from '@/components/hire/AdPlacement';
 import { BudgetAdviceCard } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatName, platformName } from '@/lib/channel';
+import { count, formatName, platformName } from '@/lib/channel';
 import { buildTerms, type HireFormat } from '@/lib/hire';
 import {
   briefOf, dhakaToday, emptyWizard, fromTemplate, OBJECTIVES, SETTLE_DAYS, stepProblems, WIZARD_STEPS,
   type CampaignTemplate, type CampaignView, type WizardState,
 } from '@/lib/hire-work';
+import type { BudgetAdvice } from '@/lib/hire-intel';
 import type { StringKey } from '@/lib/i18n';
+import { exposureShare, PLACEMENTS, type PlacementPosition } from '@/lib/placements';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -40,6 +43,8 @@ export default function NewHireCampaignPage() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [aiOff, setAiOff] = useState(false);
+  // The budget step's answer, so the format step can show the views it found.
+  const [advice, setAdvice] = useState<BudgetAdvice | null>(null);
   const templates = useApi<{ items: CampaignTemplate[] }>('/hire/campaigns/templates');
   const formats = useApi<{ items: (HireFormat & { name_en: string; name_bn: string; publishes: boolean })[] }>(
     '/hire/campaigns/formats',
@@ -52,6 +57,9 @@ export default function NewHireCampaignPage() {
   const withFixed: WizardState = { ...state, fixedTerms: buildTerms(fixed.model, fixed.amounts, null) };
   const problems = stepProblems(withFixed, step, today, (format?.platforms.length ?? 1) > 0);
   const last = step === WIZARD_STEPS.length - 1;
+  const exposure = exposureShare(state.format);
+  const views =
+    advice?.format === state.format && advice.platforms.join() === state.platforms.join() ? advice.views : null;
   const models = format ? format.pricing.filter((m) => m !== 'HYBRID') : ['FLAT'];
 
   async function aiDraft() {
@@ -84,7 +92,7 @@ export default function NewHireCampaignPage() {
     setBusy(true);
     setError(null);
     try {
-      const made = await api.post<CampaignView>('/hire/campaigns', briefOf(withFixed));
+      const made = await api.post<CampaignView>('/hire/campaigns', briefOf(withFixed, locale));
       if (publish) await api.post(`/hire/campaigns/${made.id}/publish`);
       router.push(`/creators/campaigns/${made.id}`);
     } catch (caught) {
@@ -160,7 +168,7 @@ export default function NewHireCampaignPage() {
             <div className="grid2">
               <label className="field">
                 <span className="field__label">{t('hire.rc.format')}</span>
-                <select value={state.format} onChange={(e) => set({ format: e.target.value, platforms: [] })}>
+                <select value={state.format} onChange={(e) => set({ format: e.target.value, position: '', platforms: [] })}>
                   <option value="" />
                   {(formats.data?.items ?? []).map((f) => (
                     <option key={f.code} value={f.code}>{formatName(f.code, locale)}</option>
@@ -180,6 +188,24 @@ export default function NewHireCampaignPage() {
                   </label>
                 ))}
               </div>
+              {PLACEMENTS[state.format] ? (
+                <div className="stack">
+                  <PositionField format={state.format} value={state.position} onChange={(position) => set({ position })} />
+                  <AdPlacement format={state.format} position={(state.position || null) as PlacementPosition | null} facts>
+                    {exposure !== null ? <span>{t('hire.i.exposure', { pct: exposure })}</span> : null}
+                    {views ? (
+                      <span>
+                        {t('hire.i.budgetViews')}:{' '}
+                        {t('hire.i.span', {
+                          low: count(views.p10, locale),
+                          high: count(views.p90, locale),
+                          mid: count(views.median, locale),
+                        })}
+                      </span>
+                    ) : null}
+                  </AdPlacement>
+                </div>
+              ) : null}
             </div>
           ) : null}
           {step === 3 ? (
@@ -236,7 +262,7 @@ export default function NewHireCampaignPage() {
                   </select>
                 </label>
               </div>
-              {state.pricingMode === 'SWARM' ? null : <BudgetAdviceCard state={state} />}
+              {state.pricingMode === 'SWARM' ? null : <BudgetAdviceCard state={state} onAdvice={setAdvice} />}
             </div>
           ) : null}
           {step === 4 ? (

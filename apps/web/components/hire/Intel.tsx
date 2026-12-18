@@ -135,8 +135,10 @@ function SpanRow({ label, span }: { label: StringKey; span: Span | null }) {
 /** H5.2: the seller's budget advisor on the wizard's budget step. */
 export function BudgetAdviceCard({
   state,
+  onAdvice,
 }: {
   state: { budget: string; format: string; platforms: string[]; category: string };
+  onAdvice?: (advice: BudgetAdvice) => void;
 }) {
   const { t, locale } = useSession();
   const [advice, setAdvice] = useState<BudgetAdvice | null>(null);
@@ -149,7 +151,9 @@ export function BudgetAdviceCard({
     setBusy(true);
     setError(null);
     try {
-      setAdvice(await api.post<BudgetAdvice>('/hire/campaigns/advice', body));
+      const got = await api.post<BudgetAdvice>('/hire/campaigns/advice', body);
+      setAdvice(got);
+      onAdvice?.(got);
     } catch (caught) {
       setError(caught);
     } finally {

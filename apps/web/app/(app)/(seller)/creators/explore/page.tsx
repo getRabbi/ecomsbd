@@ -2,6 +2,7 @@
 
 // Q-1 item 4: this screen's strings load with it.
 import '@/lib/network-screen-register';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 
@@ -26,8 +27,15 @@ import {
 } from '@/lib/hire-explore';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { StringKey } from '@/lib/i18n';
+import { placementCopy } from '@/lib/placements';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+
+// Fees P1: the guide and its drawings load when a seller opens it.
+const AdPlacementGuide = dynamic(
+  () => import('@/components/hire/AdPlacementGuide').then((m) => m.AdPlacementGuide),
+  { ssr: false, loading: () => <LoadingBlock rows={3} columns={2} /> },
+);
 
 const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
 /** The matched-feed tabs (they need creator deals open; Search and Shortlists do not). */
@@ -118,6 +126,7 @@ function Explore() {
       <CreatorTabs active={tab} saved={active?.items.length} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
+        <WhereAdsAppear />
         {permissions === null ? <LoadingBlock rows={4} columns={3} /> : null}
         {permissions !== null && (FEED_TABS.has(tab) ? !feedOpen : !browse) ? <DealsNotOpen /> : null}
         {FEED_TABS.has(tab) && feedOpen ? <SellerFeed key={tab} surface={tab as SellerSurface} /> : null}
@@ -366,6 +375,25 @@ function Shortlists({
         ) : null}
       </form>
     </Card>
+  );
+}
+
+/** Fees P1: "Where your ad appears", closed until asked for, on every Creators tab. */
+function WhereAdsAppear() {
+  const { locale } = useSession();
+  const [open, setOpen] = useState(false);
+  const c = placementCopy[locale];
+  return (
+    <details className="card" style={{ padding: 16 }} data-testid="where-ads-appear" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary style={{ cursor: 'pointer' }}>
+        <strong>{c.title}</strong> <span className="card__hint">{c.lead}</span>
+      </summary>
+      {open ? (
+        <div style={{ marginTop: 14 }}>
+          <AdPlacementGuide />
+        </div>
+      ) : null}
+    </details>
   );
 }
 

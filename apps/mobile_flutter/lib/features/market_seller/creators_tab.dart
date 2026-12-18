@@ -16,6 +16,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../../widgets/brand/ecoms_refresh.dart';
+import '../hire/ad_placement.dart';
 import '../hire/explore_screen.dart';
 import 'analytics_screen.dart';
 import 'discover_creators.dart';
@@ -78,7 +79,14 @@ class CreatorsTab extends ConsumerWidget {
                 ? _JoinCard(settings: value)
                 : section == CreatorsSection.deals
                 ? const _Deals()
-                : const _FindCreators(),
+                : const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _FindCreators(),
+                      SizedBox(height: EcomsbdSpacing.md),
+                      AdPlacementGuide(),
+                    ],
+                  ),
             loading: () => const Center(child: EcomsLogoLoader(size: 72)),
             error: (_, _) => GlassCard(
               child: EmptyState(

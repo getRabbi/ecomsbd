@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
 import '../../data/hire/intel.dart';
+import '../../data/hire/placements.dart';
 import '../../data/hire/work.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
@@ -12,6 +13,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import 'ad_placement.dart';
 import 'growth_widgets.dart';
 import 'hire_extras.dart';
 import 'intel_widgets.dart';
@@ -122,6 +124,10 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
   String _category = '';
   String _objective = 'AWARENESS';
   String _format = '';
+  String? _position;
+
+  /// The budget step's answer, so the format step can show the views it found.
+  Json? _advice;
   final List<String> _platforms = <String>[];
   final List<String> _models = <String>['FLAT'];
   final _title = TextEditingController();
@@ -184,6 +190,7 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
                   .firstOrNull
               as String? ??
           '';
+      _position = null;
       _platforms
         ..clear()
         ..addAll(<String>[
@@ -252,6 +259,24 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
     return '${day}T${end ? '23:59:00' : '00:00:00'}+06:00';
   }
 
+  /// The API has no position field: an agreed one is the brief's first message.
+  String? get _placementLine => _position == null
+      ? null
+      : placementLine(
+          _format,
+          _position,
+          bangla: activeAppLocale == AppLocale.bn,
+        );
+
+  /// The advised views, while the format and platforms are still the ones asked about.
+  Json? get _views {
+    final advice = _advice;
+    final asked = (advice?['platforms'] as List<dynamic>?)?.join(',');
+    return advice?['format'] == _format && asked == _platforms.join(',')
+        ? (advice?['views'] as Json?)
+        : null;
+  }
+
   Future<void> _save({required bool publish}) async {
     setState(() {
       _busy = true;
@@ -270,7 +295,7 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
         'pricing_models': _models,
         'budget_paisa': _taka(_budget.text),
         'per_creator_max_paisa': _taka(_perCreator.text),
-        'key_messages': _lines,
+        'key_messages': <String>[?_placementLine, ..._lines].take(10).toList(),
         'timeline': <String, dynamic>{
           'apply_until': _day(7, end: true),
           'draft_due': _day(14, end: true),
@@ -391,6 +416,7 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
           ],
           onChanged: (v) => setState(() {
             _format = v ?? '';
+            _position = null;
             _platforms.clear();
           }),
         ),
@@ -405,6 +431,26 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
             (on) =>
                 setState(() => on ? _platforms.add(p) : _platforms.remove(p)),
           ),
+        if (adFormats.containsKey(_format)) ...<Widget>[
+          AdPositionField(
+            format: _format,
+            value: _position,
+            onChanged: (v) => setState(() => _position = v),
+          ),
+          const SizedBox(height: EcomsbdSpacing.sm),
+          AdPlacement(
+            format: _format,
+            position: _position,
+            facts: true,
+            lines: <String>[
+              if (adFormats[_format]?.exposurePercent case final share?)
+                context.tr('hire.i.exposure', <String, Object?>{'pct': share}),
+              if (_views case final views?)
+                '${context.tr('hire.i.budgetViews')}: '
+                    '${context.tr('hire.i.span', <String, Object?>{'low': views['p10'], 'high': views['p90'], 'mid': views['median']})}',
+            ],
+          ),
+        ],
       ],
       3 => <Widget>[
         Text(context.tr('hire.w.models')),
@@ -436,6 +482,7 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
           onChanged: (_) => setState(() {}),
         ),
         BudgetAdviceCard(
+          onAdvice: (got) => setState(() => _advice = got),
           body: budgetAdviceBody(
             budgetPaisa: _taka(_budget.text),
             format: _format,
