@@ -1,23 +1,41 @@
 # Fees, placements, Pricing Book and promotions: build ledger
 
-Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) · Base: main `c3edbf3` · One branch and one PR per phase (`fees/pN`)
+Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) · Base: main `c3edbf3` · **One branch (`fees/p0`), one draft PR (#182), one merge, in P8**
 
 ## Now
 
-**P0 done (2026-12-18). Next: P1, ad placements for sellers (UI only), branch `fees/p1`.**
-Read "Seams" and "Findings" below before P2, P3 and P4.
+**P0 done (2026-12-18). Next: P1, ad placements for sellers (UI only), same branch.**
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams" and "Findings" before P2, P3 and P4.
 
-| Phase | What | State | PR |
+| Phase | What | State | Commit |
 | --- | --- | --- | --- |
-| P0 | Map and ledger | done | this PR |
+| P0 | Map and ledger | done | `a9db961` |
 | P1 | Ad placements for sellers (web + phone, UI only) | next | |
-| P2 | Pricing Book (backend, migration) | | |
+| P2 | Link signals first (D4), then Pricing Book (backend, migration) | | |
 | P3 | Workstation, benefits, ad bonus, packs (backend, migration) | | |
 | P4 | Promotions engine (backend, migration) | | |
 | P5 | Admin panel | | |
 | P6 | Seller UI, phone, public site | | |
 | P7 | Notices and docs | | |
-| P8 | Full suites, deploy, production checks | | |
+| P8 | Rebase, full suites, the one merge and deploy, production checks | | |
+
+## Process: one branch, one merge (operator, 2026-12-18)
+
+This replaces "one PR per phase, merge when CI is green" in the brief.
+
+- PR #182 is not merged before P8. It is named "Fees, Pricing Book, promotions, placements (P0–P8)" and stays a **draft** until P8. All work goes on its branch.
+- Each phase ends with one commit ("fees: P1 placements" …) and a push. The ledger checkpoint and "Checkpoint saved — start a new session with Prompt B" stay the same. No merge and no deploy before P8.
+- Tests per phase: targeted only. CI runs on push: do not wait for it and do not fix unrelated CI noise mid-way. Look at CI only in P8.
+- All migrations go in this branch as **one alembic chain**. None is deployed before the final merge.
+- If main moves, rebase once only, at the start of P8.
+
+### P8: the only release step
+1. Rebase on main. Run each full suite once: backend pytest on PostgreSQL · alembic round trip · web typecheck, `npm test`, `next build` · OpenNext dry-run · `flutter analyze`, `flutter test`.
+2. Fix only what fails, then wait for CI to be green on the PR.
+3. The operator adds the link-signal pepper and the phone pepper. Check them as set/missing only; never print a value.
+4. Mark the PR ready and merge it, once. Note the rollback point (the last main build before the merge). Watch for 10 minutes, then run the P8 production checks from the brief.
+5. After the deploy: (a) publish the in-app and push notice; (b) schedule the SMS/call limits for the 1st of a month at least 7 days later (D1); (c) activate WELCOME_DEAL and REFERRAL (D2, D3).
+6. Final report: the 6 lines, plus the operator actions.
 
 ## P0 production numbers
 
@@ -89,19 +107,36 @@ There is no `market_trust` backend module: that name exists only as a Flutter fo
 
 ## Findings that shape the later phases
 1. **Version 1 of the book.** It holds one seller rate, while production has several. v1 = seller 2000, creator 0: exactly what the only existing contract pays. No hire or sponsorship exists, so the hire rates need no backfill.
-2. **No median exists.** The math must work with no data. Proposed: C = the promotion's cap, marked "no settled deals yet". ৳2,000 stays a test fixture only.
-3. **Ending free launch is a change for the worse.** Today SMS is unlimited and calls stop only at the daily cap; P3 makes them 50 / 20 a month plus packs. Part 1 §1.2 rule 3 then asks for 7 days' notice, but notices are built in P7. See operator decision 1.
-4. **A merge to main deploys the API and worker by itself.** So P2, P3 and P4 go live when merged, and each has a migration. Each needs the manual order (dump, pause auto deploy, migrate, deploy, watch) at its own phase end, not only in P8.
-5. **P4 before P6 would give discounts nobody sees.** Proposed: seed WELCOME_DEAL and REFERRAL as DRAFT in P4 and switch them on in P8, where the brief checks that the welcome offer is ACTIVE.
-6. **Creator → creator referrals.** Creators pay 0 %, so a 0 % deal gives them nothing. Proposed: keep the visibility boost as that referral's benefit.
+2. **No median exists.** The math must work with no data. **Settled by D7.** ৳2,000 stays a test fixture only.
+3. **Ending free launch is a change for the worse.** Today SMS is unlimited and calls stop only at the daily cap; P3 makes them 50 / 20 a month plus packs. Part 1 §1.2 rule 3 then asks for 7 days' notice, but notices are built in P7. **Settled by D1.**
+4. **A merge to main deploys the API and worker by itself.** So P2, P3 and P4 go live when merged, and each has a migration. **Settled by Process:** one merge, in P8, using the manual order (dump, pause auto deploy, migrate, deploy, watch).
+5. **P4 before P6 would give discounts nobody sees.** **Settled by D2.**
+6. **Creator → creator referrals.** Creators pay 0 %, so a 0 % deal gives them nothing. **Settled by D5.**
 
 ## Decisions
+
+Operator, 2026-12-18. These are final.
+
+- **D1 — SMS and call limits (P3).** P3 builds the metering but publishes it in a Pricing Book version whose `effective_from` is the 1st of a month, at least 7 days after the in-app and push notice. The notice goes out in P8, after the workstation screen exists. Until then today's behaviour stays: free, with the voice daily caps.
+- **D2 — Promotions (P4).** Seed WELCOME_DEAL, REFERRAL and FEE_HOLIDAY as DRAFT. Activate WELCOME_DEAL and REFERRAL in P8, after the seller screens are live and D3 is in place. FEE_HOLIDAY stays DRAFT.
+- **D3 — Who counts as one person (P4).** Email is not enough: emails cost nothing to make.
+  - WELCOME_DEAL and FEE_HOLIDAY need a one-time phone verification by OTP, asked at the moment of claiming. The FeeBreakdown offer line says "Verify your phone to unlock".
+  - `person_key` = HMAC(pepper, E.164 phone).
+  - Secondary link signals: the verified email, payout numbers, bKash TrxID sender numbers from paid invoices, the device ID and the IP /24 hash.
+  - The OTP is sent by the platform SMS provider and does not count against the shop's SMS benefit.
+  - Limits: 3 OTP sends per phone per day, 10 per IP per day.
+  - Store only hashes plus the last 2 digits for display. Add a line to PRIVACY.md.
+- **D4 — Link signals (the first commit of P2, in this branch).** Record an IP /24 hash (HMAC with a pepper, rotated yearly) and the app device ID, on sign-in and on every money action. Keep them 90 days. Counts stay out of this public repo.
+- **D5 — Creator referrals.** Creator refers a creator: today's visibility boost, unchanged. Creator refers a shop: the shop gets the REFERRAL fee credit (one 0 % deal, cap ৳300) and the creator gets the visibility boost. The linked-party rule still applies: a deal between the referring creator and the referred shop is allowed only if they are not linked.
+- **D6 — Fee pickers.** `market/advisor.py` and `hire_campaigns/swarm.py` join P2's callers that switch to `app/fees/rates.py` and `quote.py`. The grep test for fee literals covers both.
+- **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
+
+Working notes:
 - 2026-12-18: the prompt is saved as `docs/build/FEES_PLACEMENTS_PROMPT.md`, the name the prompts use.
 
 ## Operator actions
-1. **Decide before P3:** when does metering start? Proposed: a published date at least 7 days after the in-app notice.
-2. Confirm findings 5 and 6, or say otherwise, before P4.
-3. At the end (from the brief): Play one-time products SMS_200, SMS_1000, CALLS_100, CALLS_500 · deactivate the old Play subscriptions · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
+1. P8, before the merge: add the link-signal pepper (D4) and the phone pepper (D3) to production.
+2. At the end (from the brief): Play one-time products SMS_200, SMS_1000, CALLS_100, CALLS_500 · deactivate the old Play subscriptions · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
 
 ## Log
 - 2026-12-18 · P0 · production numbers, seams and findings written. No code changed, so no tests were run. Checkpoint saved — start a new session with Prompt B.
