@@ -34,7 +34,13 @@ export interface DraftItem {
   size?: string | null;
   color?: string | null;
   /** The catalogue product the item was matched to; its price is the draft's. */
-  match?: { unit_price_paisa?: number | null } | null;
+  match?: {
+    status?: string;
+    product_id?: string | null;
+    variant_id?: string | null;
+    product_name?: string | null;
+    unit_price_paisa?: number | null;
+  } | null;
 }
 
 /** The fields of `GET /v1/chat-orders/{id}` this page uses. */
@@ -64,7 +70,14 @@ export interface DraftPrefill {
   phones?: string[];
   customer_name?: string;
   address?: string;
-  items: { name: string; quantity: number; unit_price_paisa: number | null; variant_label: string | null }[];
+  items: {
+    name: string;
+    quantity: number;
+    unit_price_paisa: number | null;
+    variant_label: string | null;
+    product_id?: string;
+    variant_id?: string;
+  }[];
   cod_amount_paisa: number | null;
   delivery_fee_paisa: number | null;
   note?: string;
@@ -85,8 +98,8 @@ export function isOpenDraft(draft: Pick<QuickOrderDraft, 'status' | 'confirmed_o
   return draft.confirmed_order_id === null && ['COLLECTING', 'NEEDS_INFO', 'READY_FOR_REVIEW'].includes(draft.status);
 }
 
-/** The composer's prefill for a draft: the same mapping the Inbox review uses. */
-export function draftPrefill(draft: QuickOrderDraft): DraftPrefill {
+/** The composer's prefill for a draft (the Inbox review and the extension's quick order). */
+export function draftPrefill(draft: Omit<QuickOrderDraft, 'capture_source'>): DraftPrefill {
   return {
     chatDraftId: draft.id,
     phone: draft.selected_phone ?? undefined,
@@ -100,6 +113,12 @@ export function draftPrefill(draft: QuickOrderDraft): DraftPrefill {
       // order would be saved with a ৳0 item and a COD that is not its total.
       unit_price_paisa: item.unit_price_paisa ?? item.match?.unit_price_paisa ?? null,
       variant_label: [item.size, item.color].filter(Boolean).join(' / ') || null,
+      // The order must carry the catalogue product: stock and a creator's commission follow it.
+      ...(item.match?.status === 'MATCHED' && item.match.product_id
+        ? { product_id: item.match.product_id, ...(item.match.variant_id ? { variant_id: item.match.variant_id } : {}) }
+        : item.match?.status === 'AMBIGUOUS'
+          ? { ambiguous: true }
+          : {}),
     })),
     cod_amount_paisa: draft.cod_amount_paisa,
     // The zone charge already inside a catalogue COD: the order's delivery charge.

@@ -140,9 +140,6 @@ function Deal({ slug }: { slug: string }) {
     <>
       <PageHeader title={title || t('deal.open')} subtitle={d ? t('deal.by', { seller: d.seller_name }) : undefined} />
       <div className="content dc">
-        <Link className="lp__back" href="/studio/opportunities">
-          {t('ld.back')}
-        </Link>
         {deal.error instanceof ApiError && deal.error.status === 404 ? (
           <Card>
             <EmptyState

@@ -17,6 +17,7 @@ import {
 import { CommandPalette } from '@/components/CommandPalette';
 import { Icon, type IconName } from '@/components/icons';
 import { LogoLoader } from '@/components/Loader';
+import { SectionTabs } from '@/components/network/SectionTabs';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
@@ -25,6 +26,7 @@ import { workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
 import { hrefFor, NOTIFICATIONS_CHANGED, useUnreadCount, type AppNotification } from '@/lib/notifications';
 import { navPath, personaLinks } from '@/lib/personas';
+import { parentOf, sectionTabsOf } from '@/lib/section-nav';
 import { readPref, useMediaQuery, usePersistedFlag, writePref } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -795,14 +797,28 @@ export function PageHeader({
   subtitle?: string;
   actions?: ReactNode;
 }) {
+  const { t } = useSession();
+  // Q-7: a page that is not on the menu says where it belongs and takes you there,
+  // and a Studio section keeps its other screens in sight.
+  const pathname = usePathname();
+  const parent = parentOf(pathname);
+  const section = sectionTabsOf(pathname);
   return (
+    <>
     <header className="header">
       <div className="header__text">
+        {parent ? (
+          <Link className="header__back" href={parent.href} aria-label={t('nav.backTo', { page: t(parent.label) })} data-testid="page-back">
+            <span aria-hidden="true">←</span> {t(parent.label)}
+          </Link>
+        ) : null}
         <h1 className="header__title">{title}</h1>
         {subtitle ? <p className="header__subtitle">{subtitle}</p> : null}
       </div>
       {actions ? <div className="header__actions">{actions}</div> : null}
     </header>
+    {section ? <SectionTabs section={section} pathname={pathname} /> : null}
+    </>
   );
 }
 
@@ -829,7 +845,9 @@ function BottomTabs({ app, onMore }: { app: 'network' | 'studio'; onMore: () => 
   const { t } = useSession();
   const pathname = usePathname();
   const tabs = BOTTOM_TABS[app];
-  const active = activeHref(navPath(pathname), tabs.map((tab) => tab.href));
+  // Q-7: matched against the whole menu: Profile is not a tab, and "/studio" (Home) is
+  // where every Studio path starts, so Home lit up on Profile, Messages and Brands.
+  const active = activeHref(navPath(pathname), navFor(app).flatMap((group) => group.items.map((item) => item.href)));
   return (
     <nav className="bottomtabs" aria-label={t('nav.tabs')} data-testid="bottom-tabs">
       {tabs.map((tab) => (

@@ -36,6 +36,8 @@ const ALLOWED_EXITS = [
   { file: 'components/network/WorkstationStrip.tsx', to: 'workstation', why: 'Home strip "Today in your Workstation" (D2)' },
   { file: 'app/(app)/(seller)/creators/money/page.tsx', to: 'workstation', why: 'explicit line: COD stays in the Workstation (D8)' },
   { file: 'components/AppSettings.tsx', to: 'workstation', why: 'explicit line: Workstation settings (Network Settings)' },
+  { file: 'lib/seller-overview.ts', to: 'workstation', why: 'Home "Needs you today": order-page orders are confirmed in the Workstation Inbox' },
+  { file: 'components/network/CreatorOrders.tsx', to: 'workstation', why: 'explicit line: order-page orders waiting in the Workstation Inbox' },
   { file: 'lib/seller-home.ts', to: 'workstation', why: 'Home setup step "Connect a courier": courier accounts live only in the Workstation (ledger gap)' },
   { file: 'app/(app)/(seller)/home/page.tsx', to: 'studio', why: 'D1 landing guard: a creator workspace on /home goes to its Studio' },
   { file: 'app/(app)/(workstation)/dashboard/page.tsx', to: 'studio', why: 'D1 landing guard: a creator workspace has no Workstation' },

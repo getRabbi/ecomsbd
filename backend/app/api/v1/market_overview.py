@@ -96,16 +96,22 @@ async def seller_overview(
         raise ValidationError("days is 7 or 30", details={"field": "days"})
     tenant = principal.require_tenant()
     w = an.window(days, datetime.now(UTC))
-    period = sa.case((MarketOrderAttribution.order_created_at >= w.start, 1), else_=0)
+    # Both periods by creator and Dhaka day in one round trip; the rest is sums of it.
+    day = an.dhaka_day(MarketOrderAttribution.order_created_at, an.dialect_of(db))
     rows = await an.aggregate(
-        db, tenant, w.prev_start, w.end, [period, MarketOrderAttribution.creator_tenant_id]
+        db, tenant, w.prev_start, w.end, [day, MarketOrderAttribution.creator_tenant_id]
     )
+    first = an.dhaka_day_number(w.start)
     current, previous = an.Totals(), an.Totals()
     by_creator: dict[uuid.UUID, an.Totals] = defaultdict(an.Totals)
-    for (is_current, creator), t in rows:
-        (current if is_current else previous).add(t)
-        if is_current:
-            by_creator[creator].add(t)
+    by_day: dict[int, an.Totals] = defaultdict(an.Totals)
+    for (day_number, creator), t in rows:
+        if int(day_number) < first:
+            previous.add(t)
+            continue
+        current.add(t)
+        by_creator[creator].add(t)
+        by_day[int(day_number)].add(t)
 
     owed = MarketCommission.commission_paisa + MarketCommission.bonus_paisa
     to_pay = int(
@@ -118,10 +124,7 @@ async def seller_overview(
         or 0
     )
 
-    day = an.dhaka_day(MarketOrderAttribution.order_created_at, an.dialect_of(db))
-    by_day = {int(k[0]): t for k, t in await an.aggregate(db, tenant, w.start, w.end, [day])}
     # A day per point for 7 days, a week per point for 30 (5 points, the last one short).
-    first = an.dhaka_day_number(w.start)
     last = an.dhaka_day_number(w.end - timedelta(seconds=1))
     step = 1 if days == 7 else 7
     series: list[Point] = []

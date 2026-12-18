@@ -13,7 +13,7 @@ import { SellerFeed } from '@/components/market/SellerFeed';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { DealsNotOpen, FeatureGate } from '@/components/network/Access';
-import { featureState } from '@/lib/features';
+import { featureOpen, featureState } from '@/lib/features';
 import type { SellerSurface } from '@/lib/seller-feed';
 import { useShop } from '@/lib/shop';
 import { api } from '@/lib/api';
@@ -55,7 +55,7 @@ export default function ExplorePageView() {
 
 function Explore() {
   const { t, locale } = useSession();
-  const tab = creatorTab(useSearchParams().get('tab'));
+  const wanted = useSearchParams().get('tab');
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
   const [draft, setDraft] = useState<ExploreFilters>(NO_FILTERS);
   const [offset, setOffset] = useState(0);
@@ -66,8 +66,11 @@ function Explore() {
   // matched feed needs creator deals open. Without them the page explains why,
   // and none of those APIs is called (no "Your role does not allow this").
   const { me, can, permissions } = useShop();
-  const browse = can('market.view') || can('hire.manage');
+  // Looking around needs no verification (`seller_browse`), and `/me` hides market.view until then.
+  const browse = can('market.view') || can('hire.manage') || featureOpen(me, 'explore');
   const feedOpen = featureState(me, 'deals') === 'OPEN' && can('market.view');
+  // The feed needs a verified shop: until then Creators opens on the search, which does not.
+  const tab = creatorTab(wanted ?? (permissions !== null && !feedOpen && browse ? 'search' : null));
   const page = useApi<Served & ExplorePage>(
     tab === 'search' && browse ? `/creators/explore?${exploreQuery(filters, offset)}` : null,
   );

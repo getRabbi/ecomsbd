@@ -15,6 +15,7 @@ import re
 import secrets
 import unicodedata
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 import sqlalchemy as sa
@@ -50,6 +51,7 @@ __all__ = [
     "guess_category",
     "image_type",
     "slugify",
+    "store_image",
 ]
 
 #: The seller marketplace terms the app shows; bump when the text changes.
@@ -103,6 +105,26 @@ def image_type(content: bytes) -> tuple[str, str] | None:
     if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
         return "image/webp", "webp"
     return None
+
+
+async def store_image(settings: Settings, prefix: str, content: bytes) -> str:
+    """Check and store one market image (listing photo, shop logo or cover, creator
+    photo); returns its object key, ``prefix`` + a random name."""
+    if len(content) > MAX_IMAGE_BYTES:
+        raise _invalid("image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি")
+    found = image_type(content)
+    if found is None:
+        raise _invalid("image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন")
+    if not settings.r2_configured:
+        raise AppError(
+            "Images cannot be stored right now", code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED
+        )
+    from app.common.object_storage import ObjectStorage
+
+    content_type, extension = found
+    key = f"{prefix}{uuid.uuid4().hex}.{extension}"
+    await ObjectStorage(settings).put(key, content, content_type)
+    return key
 
 
 class ListingService:
@@ -317,6 +339,24 @@ class ListingService:
             )
         )
         return TermsV1.model_validate(row.terms) if row is not None else None
+
+    async def terms_of(self, listings: Sequence[MarketListing]) -> dict[uuid.UUID, TermsV1]:
+        """The current terms of each listing, in one round trip."""
+        ids = [row.id for row in listings if row.current_terms_version > 0]
+        if not ids:
+            return {}
+        rows = await self._db.execute(
+            sa.select(MarketListingTerms.listing_id, MarketListingTerms.terms)
+            .join(
+                MarketListing,
+                sa.and_(
+                    MarketListing.id == MarketListingTerms.listing_id,
+                    MarketListing.current_terms_version == MarketListingTerms.version,
+                ),
+            )
+            .where(MarketListingTerms.listing_id.in_(ids))
+        )
+        return {listing_id: TermsV1.model_validate(raw) for listing_id, raw in rows.all()}
 
     async def terms_history(self, listing: MarketListing) -> list[MarketListingTerms]:
         return list(
@@ -784,23 +824,7 @@ class ListingService:
         """The shop's logo or cover, through the market image pipeline."""
         if kind not in ("logo", "cover"):
             raise _invalid("kind", "choice", "Choose logo or cover", "লোগো বা কভার বেছে নিন")
-        if len(content) > MAX_IMAGE_BYTES:
-            raise _invalid("image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি")
-        found = image_type(content)
-        if found is None:
-            raise _invalid(
-                "image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন"
-            )
-        if not self._settings.r2_configured:
-            raise AppError(
-                "Images cannot be stored right now",
-                code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED,
-            )
-        from app.common.object_storage import ObjectStorage
-
-        content_type, extension = found
-        key = f"market/{tenant_id}/profile/{kind}-{uuid.uuid4().hex}.{extension}"
-        await ObjectStorage(self._settings).put(key, content, content_type)
+        key = await store_image(self._settings, f"market/{tenant_id}/profile/{kind}-", content)
         row = await self.settings_row(tenant_id)
         setattr(row, f"{kind}_key", key)
         await self._db.flush()
@@ -816,23 +840,7 @@ class ListingService:
                 details={"field": "image", "reason": "count"},
                 message_bn="একটি ডিলে সর্বোচ্চ ৬টি ছবি",
             )
-        if len(content) > MAX_IMAGE_BYTES:
-            raise _invalid("image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি")
-        kind = image_type(content)
-        if kind is None:
-            raise _invalid(
-                "image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন"
-            )
-        if not self._settings.r2_configured:
-            raise AppError(
-                "Images cannot be stored right now",
-                code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED,
-            )
-        from app.common.object_storage import ObjectStorage
-
-        content_type, extension = kind
-        key = f"market/{tenant_id}/{listing.id}/{uuid.uuid4().hex}.{extension}"
-        await ObjectStorage(self._settings).put(key, content, content_type)
+        key = await store_image(self._settings, f"market/{tenant_id}/{listing.id}/", content)
         listing.images = [*(listing.images or []), key]
         await self._db.flush()
         await self._changed(listing)

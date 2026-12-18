@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { DealShare } from '@/components/market/DealShare';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
+import { platformName } from '@/lib/channel';
 import { CHANNEL_PLATFORMS } from '@/lib/market';
 import { rateLabel, type ContractView } from '@/lib/market-deals';
 import { formatPaisa } from '@/lib/money';
@@ -146,7 +147,7 @@ export function ContractCard({
           <select className="select" value={platform} aria-label={t('deal.postPlatform')} onChange={(event) => setPlatform(event.target.value)}>
             {CHANNEL_PLATFORMS.map((item) => (
               <option key={item} value={item}>
-                {item.replace('_', ' ').toLowerCase()}
+                {platformName(item.toLowerCase())}
               </option>
             ))}
           </select>

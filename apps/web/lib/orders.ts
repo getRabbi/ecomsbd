@@ -114,7 +114,7 @@ export interface OrderPrefill {
   phones?: string[];
   customer_name?: string;
   address?: string;
-  items?: { name: string; quantity: number; unit_price_paisa: number | null; variant_label?: string | null }[];
+  items?: { name: string; quantity: number; unit_price_paisa: number | null; variant_label?: string | null; product_id?: string; variant_id?: string; ambiguous?: boolean }[];
   cod_amount_paisa?: number | null;
   /** A chat draft's zone charge (its COD already includes it). */
   delivery_fee_paisa?: number | null;

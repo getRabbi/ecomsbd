@@ -172,7 +172,7 @@ export function forgetInvite(store: Store | null): void {
 export const NAV_ALIASES: Record<string, string> = {
   '/studio/deals': '/studio/work',
   '/studio/hires': '/studio/work',
-  '/studio/disputes': '/studio/work',
+  '/studio/disputes': '/studio/earnings',
   '/studio/channels': '/studio/profile',
   '/studio/rate-card': '/studio/profile',
   '/studio/level': '/studio/profile',
@@ -246,6 +246,7 @@ export const personasEn = {
   'net.cardBody':
     'Browse creators, build your profile, draft deals and shortlist now. Publishing, inviting, hiring, messaging and appearing in search need a verified account.',
   'net.approvedTitle': 'Your account is verified',
+  'net.draftDeal': 'Draft a listing',
   'net.empty.deals': 'No deals yet',
   'net.empty.dealsHint':
     'A deal pays creators a commission on delivered orders. Publishing one needs a verified account.',
@@ -338,6 +339,11 @@ export const personasEn = {
   'net.work.hires': 'Hires',
   'net.work.hiresHint': 'Paid work from your rate card and campaigns.',
   'net.work.open': 'Open',
+  'net.sect.overview': 'Overview',
+  'net.sect.level': 'Level & reviews',
+  'net.sect.channels': 'Channels',
+  'net.sect.rateCard': 'Rate card',
+  'nav.backTo': 'Back to {page}',
   'net.openShop.title': 'Open a shop',
   'net.openShop.subtitle': 'A shop of your own next to your Studio. Switch between them from the avatar menu.',
   'net.profile.subtitle': 'What shops see: your profile, channels, rate card and media kit.',
@@ -399,6 +405,7 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.cardBody':
     'এখনই ক্রিয়েটর খুঁজুন, প্রোফাইল তৈরি করুন, ডিলের খসড়া আর শর্টলিস্ট রাখুন। প্রকাশ, ইনভাইট, হায়ার, মেসেজ আর সার্চে দেখা যেতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.approvedTitle': 'আপনার অ্যাকাউন্ট ভেরিফায়েড',
+  'net.draftDeal': 'লিস্টিংয়ের খসড়া করুন',
   'net.empty.deals': 'এখনো কোনো ডিল নেই',
   'net.empty.dealsHint':
     'ডিলে ডেলিভারি হওয়া অর্ডারে ক্রিয়েটর কমিশন পান। ডিল প্রকাশ করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
@@ -492,6 +499,11 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.work.hires': 'হায়ার',
   'net.work.hiresHint': 'রেট কার্ড আর ক্যাম্পেইন থেকে পাওয়া পেইড কাজ।',
   'net.work.open': 'খুলুন',
+  'net.sect.overview': 'এক নজরে',
+  'net.sect.level': 'লেভেল ও রিভিউ',
+  'net.sect.channels': 'চ্যানেল',
+  'net.sect.rateCard': 'রেট কার্ড',
+  'nav.backTo': '{page}-এ ফিরে যান',
   'net.openShop.title': 'শপ খুলুন',
   'net.openShop.subtitle': 'স্টুডিওর পাশাপাশি নিজের একটি শপ। অ্যাভাটার মেনু থেকে দুটোর মধ্যে বদলান।',
   'net.profile.subtitle': 'শপরা যা দেখে: আপনার প্রোফাইল, চ্যানেল, রেট কার্ড আর মিডিয়া কিট।',

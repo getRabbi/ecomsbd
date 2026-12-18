@@ -76,7 +76,7 @@ function CreatorHome() {
     <>
       <VerificationCard hideWhenVerified />
       <div className="grid2">
-        <MoneyPipeline earnings={earnings.data} />
+        <MoneyPipeline earnings={earnings} />
         <div className="stack">
           <LevelCard />
           <StrengthMeter strength={access.data?.strength} />

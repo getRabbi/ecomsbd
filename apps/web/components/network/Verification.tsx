@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/icons';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
+import { mayEditShopProfile } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import {
   VERIFY_HREF,
@@ -37,7 +38,7 @@ const TONE: Record<VerificationState, 'neutral' | 'warn' | 'good' | 'bad'> = {
  */
 export function VerificationCard({ hideWhenVerified = false }: { hideWhenVerified?: boolean }) {
   const { t } = useSession();
-  const { can, reload: reloadMe } = useShop();
+  const { me, can, reload: reloadMe } = useShop();
   const access = useApi<NetworkAccess>('/network/access');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -50,7 +51,7 @@ export function VerificationCard({ hideWhenVerified = false }: { hideWhenVerifie
   if (hideWhenVerified && state === 'VERIFIED') return null;
   const missing = new Set(data.verification?.missing ?? []);
   const items = VERIFY_ITEMS[data.kind];
-  const mayAct = can('settings.manage') || can('market.manage');
+  const mayAct = can('settings.manage') || mayEditShopProfile(me, can);
   const canSubmit = (state === 'NOT_SUBMITTED' || state === 'NEEDS_CHANGES') && missing.size === 0 && mayAct;
 
   async function submit() {

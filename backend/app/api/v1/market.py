@@ -32,7 +32,13 @@ from app.creators.service import CREATOR_TERMS_VERSION, CreatorService
 from app.market.advisor import commission_advice
 from app.market.ai import MarketAi
 from app.market.images import image_urls
-from app.market.listings import MAX_IMAGE_BYTES, MAX_IMAGES, SELLER_TERMS_VERSION, ListingService
+from app.market.listings import (
+    MAX_IMAGE_BYTES,
+    MAX_IMAGES,
+    SELLER_TERMS_VERSION,
+    ListingService,
+    store_image,
+)
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.taxonomy import get_taxonomy
 from app.market.terms import TermsV1
@@ -157,9 +163,18 @@ async def _with_images(
 
 
 async def _listing_view(
-    listing: MarketListing, service: ListingService, settings: Any, *, detail: bool = False
+    listing: MarketListing,
+    service: ListingService,
+    settings: Any,
+    *,
+    detail: bool = False,
+    known_terms: dict[uuid.UUID, TermsV1] | None = None,
 ) -> dict[str, Any]:
-    terms = await service.terms(listing)
+    """``known_terms``: a list's terms read together (:meth:`ListingService.terms_of`)."""
+    if known_terms is None:
+        terms = await service.terms(listing)
+    else:
+        terms = known_terms.get(listing.id)
     view: dict[str, Any] = {
         "id": listing.id,
         "slug": listing.slug,
@@ -280,7 +295,7 @@ async def patch_settings(
     ):
         raise ForbiddenError(code=ErrorCode.MARKET_DISABLED)
     row = await listings.update_settings(principal.require_tenant(), changes)
-    return _settings_view(row)
+    return await _committed(db, _settings_view(row))
 
 
 @seller_router.post(
@@ -290,12 +305,13 @@ async def set_profile_image(
     kind: str,
     principal: ProfileEditor,
     listings: Listings,
+    db: DbSession,
     settings: SettingsDep,
     image: Annotated[UploadFile, File()],
 ) -> dict[str, Any]:
     content = await image.read(MAX_IMAGE_BYTES + 1)
     row = await listings.set_profile_image(principal.require_tenant(), kind, content)
-    return await _with_images(_settings_view(row), row, settings)
+    return await _committed(db, await _with_images(_settings_view(row), row, settings))
 
 
 class FromProductPayload(BaseModel):
@@ -309,14 +325,21 @@ async def list_listings(
     principal: Viewer, listings: Listings, settings: SettingsDep, status: str | None = None
 ) -> dict[str, Any]:
     rows = await listings.listings(principal.require_tenant(), status=status)
-    return {"items": [await _listing_view(row, listings, settings) for row in rows]}
+    terms = await listings.terms_of(rows)
+    return {
+        "items": [await _listing_view(row, listings, settings, known_terms=terms) for row in rows]
+    }
 
 
 @seller_router.post(
     "/listings/from-product", status_code=201, summary="Make a listing from a product"
 )
 async def create_listing(
-    payload: FromProductPayload, principal: Manager, listings: Listings, settings: SettingsDep
+    payload: FromProductPayload,
+    principal: Manager,
+    listings: Listings,
+    settings: SettingsDep,
+    db: DbSession,
 ) -> dict[str, Any]:
     row = await listings.create_from_product(
         principal.require_tenant(),
@@ -325,7 +348,8 @@ async def create_listing(
         variant_ids=payload.variant_ids,
         category=payload.category,
     )
-    return await _listing_view(row, listings, settings, detail=True)
+    # The wizard edits the new listing in its next call: it must exist by then.
+    return await _committed(db, await _listing_view(row, listings, settings, detail=True))
 
 
 class WithProductPayload(BaseModel):
@@ -349,6 +373,7 @@ async def create_with_product(
     principal: Manager,
     listings: Listings,
     settings: SettingsDep,
+    db: DbSession,
     data: Annotated[str, Form(max_length=20_000)],
     images: Annotated[list[UploadFile] | None, File()] = None,
 ) -> dict[str, Any]:
@@ -382,7 +407,7 @@ async def create_with_product(
         stock_tracking_enabled=payload.stock_tracking_enabled,
         images=contents,
     )
-    return await _listing_view(row, listings, settings, detail=True)
+    return await _committed(db, await _listing_view(row, listings, settings, detail=True))
 
 
 class ListingPatch(BaseModel):
@@ -583,10 +608,14 @@ class ProfilePatch(BaseModel):
     leaderboard_opt_in: bool | None = None
 
 
-async def _profile_view(service: CreatorService, tenant_id: uuid.UUID) -> dict[str, Any]:
+async def _profile_view(
+    service: CreatorService, tenant_id: uuid.UUID, settings: Any
+) -> dict[str, Any]:
     row = await service.profile(tenant_id)
+    avatar = await image_urls(settings, [row.avatar_key] if row.avatar_key else [], limit=1)
     return {
         **profile_snapshot(row),
+        "avatar_url": avatar[0] if avatar else None,
         "next_step": await service.next_step(tenant_id),
         "terms_version": CREATOR_TERMS_VERSION,
     }
@@ -610,17 +639,36 @@ async def _committed(db: DbSession, answer: dict[str, Any]) -> dict[str, Any]:
 
 
 @creator_router.get("/profile", summary="Your creator profile")
-async def get_profile(principal: Viewer, db: DbSession) -> dict[str, Any]:
-    return await _profile_view(CreatorService(db), principal.require_tenant())
+async def get_profile(principal: Viewer, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    return await _profile_view(CreatorService(db), principal.require_tenant(), settings)
 
 
 @creator_router.patch("/profile", summary="Edit your creator profile")
-async def patch_profile(payload: ProfilePatch, principal: Manager, db: DbSession) -> dict[str, Any]:
+async def patch_profile(
+    payload: ProfilePatch, principal: Manager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
     tenant_id = principal.require_tenant()
     service = CreatorService(db)
     await service.update_profile(tenant_id, payload.model_dump(exclude_unset=True))
     await _profile_changed(db, tenant_id)
-    return await _committed(db, await _profile_view(service, tenant_id))
+    return await _committed(db, await _profile_view(service, tenant_id, settings))
+
+
+@creator_router.post("/profile/photo", summary="Set your profile photo (JPEG/PNG/WebP, ≤ 1 MB)")
+async def set_profile_photo(
+    principal: Manager,
+    db: DbSession,
+    settings: SettingsDep,
+    image: Annotated[UploadFile, File()],
+) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
+    service = CreatorService(db)
+    content = await image.read(MAX_IMAGE_BYTES + 1)
+    row = await service.profile(tenant_id)
+    row.avatar_key = await store_image(settings, f"market/{tenant_id}/profile/photo-", content)
+    await db.flush()
+    await _profile_changed(db, tenant_id)
+    return await _committed(db, await _profile_view(service, tenant_id, settings))
 
 
 @creator_router.get("/onboarding", summary="The next onboarding step")
@@ -635,12 +683,14 @@ async def onboarding(principal: Viewer, db: DbSession) -> dict[str, Any]:
 
 
 @creator_router.post("/terms", summary="Accept the creator terms")
-async def accept_terms(payload: JoinPayload, principal: Manager, db: DbSession) -> dict[str, Any]:
+async def accept_terms(
+    payload: JoinPayload, principal: Manager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
     tenant_id = principal.require_tenant()
     service = CreatorService(db)
     await service.accept_terms(tenant_id, payload.version)
     await _profile_changed(db, tenant_id)
-    return await _committed(db, await _profile_view(service, tenant_id))
+    return await _committed(db, await _profile_view(service, tenant_id, settings))
 
 
 def _channel_view(row: CreatorChannel) -> dict[str, Any]:

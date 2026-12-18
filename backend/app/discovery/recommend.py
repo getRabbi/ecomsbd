@@ -21,9 +21,10 @@ handle, level, niches and audience districts, as the invite card does.
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from typing import Any
 
@@ -32,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.cache import get_cache
 from app.core.clock import business_date, utc_now
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.core.logging import get_logger
 from app.creators.referrals import REFERRAL_BOOST, boosted_creators
@@ -51,6 +52,7 @@ __all__ = [
     "CreatorPick",
     "invite_top",
     "lookalike_creators",
+    "newest_live_listing",
     "recommended_creators",
 ]
 
@@ -60,6 +62,8 @@ MAX_CREATORS_READ = 5000
 MAX_CANDIDATES = 400
 MMR_MU = 0.3
 RECOMMEND_LIMIT = 30
+#: How long the process keeps the creators to choose from (see ``_pool``).
+POOL_TTL_SECONDS = 300
 INVITE_TOP_MAX = 10
 _SELLER_CHIPS: dict[str, tuple[str, str]] = {
     "AUDIENCE_MATCH": ("Audience: {cat}", "অডিয়েন্স: {cat_bn}"),
@@ -214,6 +218,48 @@ async def _creator_records(db: AsyncSession, ids: Sequence[str]) -> dict[str, di
     return out
 
 
+@dataclass(frozen=True, slots=True)
+class _Pool:
+    """Every onboarded creator with what the ranking reads about them."""
+
+    creators: tuple[CreatorPick, ...]
+    records: dict[str, dict[str, float]]
+    boosted: frozenset[str]
+
+
+_POOL: tuple[float, _Pool] | None = None
+
+
+async def _pool(db: AsyncSession) -> _Pool:
+    """The creators to choose from: the same for every seller, so the process keeps it.
+
+    Read per request it cost five round trips of ~180 ms on every Seller Home.
+    Profiles, sketches and delivery records change by the hour or slower; what a
+    seller must see at once (who is on the deal, who was just invited) is still
+    read per request. Copy a pick before changing it. Off in tests.
+    """
+    global _POOL
+    keep = get_settings().read_cache_ttl > 0
+    now = time.monotonic()
+    if keep and _POOL is not None and now - _POOL[0] < POOL_TTL_SECONDS:
+        return _POOL[1]
+    creators = await _creators(db, set())
+    ids = [c.tenant_id for c in creators]
+    sketches = await _sketches(db, ids)
+    for pick in creators:
+        pick.sketch = sketches.get(pick.tenant_id)
+        if pick.sketch is None and pick.niches:
+            pick.sketch = mean([fallback_sketch(n) for n in pick.niches])
+    pool = _Pool(
+        creators=tuple(creators),
+        records=await _creator_records(db, ids) if ids else {},
+        boosted=frozenset(await boosted_creators(db, ids)) if ids else frozenset(),
+    )
+    if keep:
+        _POOL = (now, pool)
+    return pool
+
+
 async def _open_invites(
     db: AsyncSession, ids: Sequence[str]
 ) -> tuple[dict[str, int], dict[str, int]]:
@@ -254,42 +300,25 @@ async def _seller_exclusions(
         owners = sa.select(TenantUser.user_id).where(
             TenantUser.tenant_id == seller_tenant_id, TenantUser.role == str(TenantRole.OWNER)
         )
-        own = {
-            str(t)
-            for t in (
-                await db.scalars(
-                    sa.select(TenantUser.tenant_id).where(
-                        TenantUser.user_id.in_(owners), TenantUser.role == str(TenantRole.OWNER)
-                    )
-                )
-            ).all()
-        }
-        on_deal: set[str] = set()
+        who = [
+            sa.select(TenantUser.tenant_id).where(
+                TenantUser.user_id.in_(owners), TenantUser.role == str(TenantRole.OWNER)
+            )
+        ]
         if listing_id is not None:
-            on_deal = {
-                str(t)
-                for t in (
-                    await db.scalars(
-                        sa.select(MarketContract.creator_tenant_id).where(
-                            MarketContract.listing_id == listing_id,
-                            MarketContract.status.in_(
-                                (ContractStatus.ACTIVE, ContractStatus.PAUSED)
-                            ),
-                        )
-                    )
-                ).all()
-            } | {
-                str(t)
-                for t in (
-                    await db.scalars(
-                        sa.select(MarketInvite.creator_tenant_id).where(
-                            MarketInvite.listing_id == listing_id,
-                            MarketInvite.state == str(InviteState.PENDING),
-                        )
-                    )
-                ).all()
-            }
-    return own | on_deal
+            who += [
+                sa.select(MarketContract.creator_tenant_id).where(
+                    MarketContract.listing_id == listing_id,
+                    MarketContract.status.in_((ContractStatus.ACTIVE, ContractStatus.PAUSED)),
+                ),
+                sa.select(MarketInvite.creator_tenant_id).where(
+                    MarketInvite.listing_id == listing_id,
+                    MarketInvite.state == str(InviteState.PENDING),
+                ),
+            ]
+        # One round trip for the three lists.
+        rows = (await db.execute(sa.union_all(*who))).all()
+    return {str(tenant_id) for (tenant_id,) in rows}
 
 
 # ------------------------------------------------------------- scoring ---
@@ -396,6 +425,22 @@ async def _listing_item(
     return item_from_record(record)
 
 
+async def newest_live_listing(db: AsyncSession, seller_tenant_id: uuid.UUID) -> Any | None:
+    """The deal Seller Home shows creators for: the first live one on the shop's list."""
+    from app.market.models import ListingStatus, MarketListing
+
+    # The row, not its id: while the caller holds it, ``_listing_item`` reads nothing more.
+    return await db.scalar(
+        sa.select(MarketListing)
+        .where(
+            MarketListing.tenant_id == seller_tenant_id,
+            MarketListing.status == ListingStatus.ACTIVE,
+        )
+        .order_by(MarketListing.created_at.desc())
+        .limit(1)
+    )
+
+
 async def recommended_creators(
     db: AsyncSession,
     settings: Settings,
@@ -407,15 +452,11 @@ async def recommended_creators(
     """The best creators for one of the seller's listings, MMR across niches."""
     item = await _listing_item(db, settings, seller_tenant_id, listing_id)
     exclude = await _seller_exclusions(db, seller_tenant_id, listing_id)
-    creators = await _creators(db, exclude)
+    pool = await _pool(db)
+    creators = [c for c in pool.creators if c.tenant_id not in exclude]
     if not creators:
         return item, []
-    sketches = await _sketches(db, [c.tenant_id for c in creators])
     listing_sketch = item.sketch if item.sketch is not None else fallback_sketch(item.category)
-    for pick in creators:
-        pick.sketch = sketches.get(pick.tenant_id)
-        if pick.sketch is None and pick.niches:
-            pick.sketch = mean([fallback_sketch(n) for n in pick.niches])
     eligible = [
         c
         for c in creators
@@ -432,16 +473,13 @@ async def recommended_creators(
     for pick in [*niche[:250], *nearest]:
         if len(chosen) >= MAX_CANDIDATES:
             break
-        chosen.setdefault(pick.tenant_id, pick)
-    ids = list(chosen)
-    records = await _creator_records(db, ids)
-    pending, today = await _open_invites(db, ids)
-    boosted = await boosted_creators(db, ids)
+        chosen.setdefault(pick.tenant_id, replace(pick))
+    pending, today = await _open_invites(db, list(chosen))
     for key, pick in chosen.items():
         pick.open_invites = pending.get(key, 0)
-        pick.boosted = key in boosted
+        pick.boosted = key in pool.boosted
         pick.invite_capped = today.get(key, 0) >= settings.market_invites_per_creator_daily
-        record = records.get(key, {})
+        record = pool.records.get(key, {})
         pick.score = score_creator(pick, item, record)
         pick.chips = _chips(pick, item, record)
     ranked = mmr_creators(list(chosen.values()), limit)

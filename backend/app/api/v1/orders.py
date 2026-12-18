@@ -170,7 +170,8 @@ async def list_orders(
         response = _to_response(order)
         found = couriers.get(order.id)
         if found is not None:
-            response.courier_provider, response.tracking_code = found
+            response.courier_provider, response.tracking_code, parcel = found
+            response.fulfillment_state = _fulfillment_state(parcel)
         response.creator_handle = creators.get(order.id)
         return response
 
@@ -202,8 +203,8 @@ async def _creator_for_orders(db: DbSession, order_ids: list[uuid.UUID]) -> dict
 
 async def _courier_for_orders(
     db: DbSession, order_ids: list[uuid.UUID]
-) -> dict[uuid.UUID, tuple[str, str | None]]:
-    """The courier and tracking code for each order's current parcel.
+) -> dict[uuid.UUID, tuple[str, str | None, str]]:
+    """The courier, tracking code and status of each order's current parcel.
 
     One bounded query for the whole page rather than a join on the list query
     or a lookup per row: the list query is the hottest read in the product and
@@ -222,6 +223,7 @@ async def _courier_for_orders(
                 Consignment.order_id,
                 Consignment.provider,
                 Consignment.tracking_code,
+                Consignment.status,
                 Consignment.created_at,
             )
             .where(Consignment.order_id.in_(order_ids))
@@ -229,13 +231,21 @@ async def _courier_for_orders(
         )
     ).all()
 
-    found: dict[uuid.UUID, tuple[str, str | None]] = {}
-    for order_id, provider, tracking_code, _created_at in rows:
+    found: dict[uuid.UUID, tuple[str, str | None, str]] = {}
+    for order_id, provider, tracking_code, parcel_status, _created_at in rows:
         # Ordered newest first, so the first row seen for an order is the one
         # that counts and later ones are its history.
         if order_id not in found:
-            found[order_id] = (provider, tracking_code)
+            found[order_id] = (provider, tracking_code, parcel_status)
     return found
+
+
+def _fulfillment_state(parcel_status: str) -> str:
+    """Where the order's parcel is: the newest parcel's own status. A cancelled
+    parcel is history (the order can go out again), so it reads as not booked."""
+    if parcel_status == str(ConsignmentStatus.CANCELLED):
+        return str(ConsignmentStatus.NOT_BOOKED)
+    return parcel_status
 
 
 @router.post(
@@ -436,6 +446,7 @@ async def get_order(
     if parcel is not None:
         detail.consignment_id = parcel.id
         detail.consignment_status = parcel.status
+        detail.fulfillment_state = _fulfillment_state(parcel.status)
         detail.courier_provider = parcel.provider
         detail.tracking_code = parcel.tracking_code
         detail.return_pending_units = sum(item.qty_return_pending for item in parcel.items)

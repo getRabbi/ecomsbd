@@ -17,13 +17,13 @@ interface Today {
 /**
  * D2: the only Workstation part on the Network's Home, "Today in your Workstation",
  * shown only when the shop uses the Workstation (`/me.workstation_used`). It reads
- * `/analytics/home` (money permission); everything else stays in the Workstation.
+ * `/analytics/today` (money permission); everything else stays in the Workstation.
  */
 export function WorkstationStrip() {
   const { t, locale } = useSession();
   const { me, can } = useShop();
   const show = me?.workstation_used === true && can('money.view');
-  const today = useApi<Today>(show ? '/analytics/home' : null);
+  const today = useApi<Today>(show ? '/analytics/today' : null);
   if (!show || !today.data) return null;
   const d = today.data;
   return (

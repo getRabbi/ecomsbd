@@ -9,8 +9,10 @@ import { toast } from '@/components/glass/toast';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, upload } from '@/lib/api';
+import { mayEditShopProfile } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
+import { shrinkPhoto } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { profileCompleteness, type ProfileItem } from '@/lib/shop-profile';
@@ -49,9 +51,12 @@ function draftOf(settings: MarketSettings): Draft {
  */
 export default function ShopProfilePage() {
   const { t, locale } = useSession();
-  const { can } = useShop();
+  const { me, can } = useShop();
   const settings = useApi<MarketSettings>('/market/settings');
   const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
+  // The answer of the last save: shown as it is, since a read sent right after a save can still see the row before it.
+  const [latest, setLatest] = useState<MarketSettings | null>(null);
+  const shown = latest ?? settings.data;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -59,12 +64,12 @@ export default function ShopProfilePage() {
   // R2 R3: the phone for the verification checklist. Stored encrypted and never sent
   // back, so the field starts empty and is sent only when filled.
   const [phone, setPhone] = useState('');
-  const editable = can('market.manage');
+  const editable = mayEditShopProfile(me, can);
 
   // The form starts from the saved profile; edits live in `draft` until saved.
-  const form = draft ?? (settings.data ? draftOf(settings.data) : null);
+  const form = draft ?? (shown ? draftOf(shown) : null);
 
-  const meter = profileCompleteness(settings.data);
+  const meter = profileCompleteness(shown);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -77,11 +82,11 @@ export default function ShopProfilePage() {
         '/market/settings',
         phone.trim() ? { ...form, whatsapp_number: phone.trim() } : form,
       );
+      setLatest({ ...next, logo_url: shown?.logo_url ?? null, cover_url: shown?.cover_url ?? null });
       setDraft(draftOf(next));
       setPhone('');
       setSaved(true);
       toast(t('sp.saved'));
-      settings.reload();
     } catch (caught) {
       setError(caught);
     } finally {
@@ -93,10 +98,10 @@ export default function ShopProfilePage() {
     if (!file) return;
     setError(null);
     const form = new FormData();
-    form.append('image', file);
+    // A file that is not an image goes as it is: the API says which kinds it takes.
+    form.append('image', (await shrinkPhoto(file)) ?? file);
     try {
-      await upload(`/market/settings/images/${kind}`, form);
-      settings.reload();
+      setLatest(await upload<MarketSettings>(`/market/settings/images/${kind}`, form));
     } catch (caught) {
       setError(caught);
     }
@@ -105,7 +110,7 @@ export default function ShopProfilePage() {
   const set = (key: keyof Draft) => (event: { target: { value: string } }) => {
     const value = event.target.value;
     setDraft((current) => {
-      const base = current ?? (settings.data ? draftOf(settings.data) : null);
+      const base = current ?? (shown ? draftOf(shown) : null);
       return base ? { ...base, [key]: value } : base;
     });
   };
@@ -124,8 +129,8 @@ export default function ShopProfilePage() {
       />
       <div className="content stack">
         {settings.error ? <ErrorState error={settings.error} onRetry={settings.reload} /> : null}
-        {!settings.data && !settings.error ? <LoadingBlock rows={4} columns={2} /> : null}
-        {settings.data ? (
+        {!shown && !settings.error ? <LoadingBlock rows={4} columns={2} /> : null}
+        {shown ? (
           <Card title={t('sp.meter', { n: String(meter.percent) })}>
             <div className="card__body stack" data-testid="shop-profile-meter">
               <div className="meter" role="progressbar" aria-label={t('nav.shopProfile')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
@@ -142,16 +147,16 @@ export default function ShopProfilePage() {
           </Card>
         ) : null}
         {error ? <ErrorState error={error} /> : null}
-        {settings.data ? (
+        {shown ? (
           <Card title={t('sp.images')}>
             <div className="card__body profileimages">
-              <div className="profileimages__cover" style={settings.data.cover_url ? { backgroundImage: `url(${settings.data.cover_url})` } : undefined}>
-                {settings.data.logo_url ? (
+              <div className="profileimages__cover" style={shown.cover_url ? { backgroundImage: `url(${shown.cover_url})` } : undefined}>
+                {shown.logo_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img className="profileimages__logo" src={settings.data.logo_url} alt="" width={72} height={72} />
+                  <img className="profileimages__logo" src={shown.logo_url} alt="" width={72} height={72} />
                 ) : (
                   <span className="profileimages__logo profileimages__logo--empty" aria-hidden="true">
-                    {(settings.data.public_name ?? '?').slice(0, 1).toUpperCase()}
+                    {(shown.public_name ?? '?').slice(0, 1).toUpperCase()}
                   </span>
                 )}
               </div>
@@ -222,7 +227,7 @@ export default function ShopProfilePage() {
                     placeholder="01XXXXXXXXX"
                     data-testid="shop-profile-phone"
                   />
-                  {settings.data?.whatsapp_set ? <span className="field__hint">{t('sp.phoneSet')}</span> : null}
+                  {shown?.whatsapp_set ? <span className="field__hint">{t('sp.phoneSet')}</span> : null}
                 </label>
               </fieldset>
               {editable ? (

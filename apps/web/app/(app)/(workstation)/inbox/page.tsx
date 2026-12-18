@@ -9,42 +9,18 @@ import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatDate, formatPaisa } from '@/lib/money';
+import { draftPrefill, type QuickOrderDraft } from '@/lib/extension';
 import { errorMessage, type OrderPrefill } from '@/lib/orders';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
-interface DraftItem {
-  name?: string;
-  quantity?: number;
-  unit_price_paisa?: number | null;
-  size?: string | null;
-  color?: string | null;
-  /** The catalogue product the server matched, with its price. */
-  match?: { unit_price_paisa?: number | null } | null;
-}
-
-interface ChatDraft {
-  id: string;
+interface ChatDraft extends QuickOrderDraft {
   provider: string;
-  status: string;
-  promo_code?: string | null;
-  attribution_code?: string | null;
   sender: { display_name: string | null; phone_masked: string | null; known: boolean };
   customer: { id: string; name: string | null; phone_masked: string } | null;
-  customer_name: string | null;
-  phones: string[];
-  selected_phone: string | null;
-  address: string | null;
-  items: DraftItem[];
-  cod_amount_paisa: number | null;
-  /** The zone charge inside a calculated COD; null when unknown. */
-  delivery_fee_paisa?: number | null;
-  notes: string | null;
-  missing_fields: string[];
   uncertain_fields: string[];
   last_message_at: string | null;
-  confirmed_order_id: string | null;
 }
 
 interface DraftSummary {
@@ -150,7 +126,7 @@ function Drafts({ onReview }: { onReview: (prefill: OrderPrefill) => void }) {
               {(drafts.data?.items ?? []).map((draft) => (
                 <tr key={draft.id}>
                   <td>
-                    {draft.provider}
+                    {draft.capture_source === 'MARKET_LANDING' ? t('inbox.orderPage') : draft.provider}
                     <div className="table__sub">{draft.status.replaceAll('_', ' ').toLowerCase()}</div>
                   </td>
                   <td>
@@ -166,23 +142,7 @@ function Drafts({ onReview }: { onReview: (prefill: OrderPrefill) => void }) {
                       type="button"
                       className="btn btn--sm btn--primary"
                       onClick={() =>
-                        onReview({
-                          chatDraftId: draft.id,
-                          phone: draft.selected_phone ?? undefined,
-                          phones: draft.phones.length > 1 ? draft.phones : undefined,
-                          customer_name: draft.customer_name ?? undefined,
-                          address: draft.address ?? undefined,
-                          items: draft.items.map((item) => ({
-                            name: item.name ?? '',
-                            quantity: item.quantity ?? 1,
-                            unit_price_paisa: item.unit_price_paisa ?? item.match?.unit_price_paisa ?? null,
-                            variant_label: [item.size, item.color].filter(Boolean).join(' / ') || null,
-                          })),
-                          cod_amount_paisa: draft.cod_amount_paisa,
-                          delivery_fee_paisa: draft.delivery_fee_paisa ?? null,
-                          note: draft.notes ?? undefined,
-                          creator_code: draft.attribution_code ?? draft.promo_code ?? undefined,
-                        })
+                        onReview(draftPrefill(draft))
                       }
                     >
                       {t('inbox.review')}

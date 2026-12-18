@@ -198,13 +198,16 @@ async def _contract_views(
 ) -> list[dict[str, Any]]:
     listings = await _listing_cards(db, settings, {c.listing_id for c in contracts})
     others = await _counterparts(db, side, contracts)
-    clicks = await _click_counts(db, [c.id for c in contracts])
+    ids = [c.id for c in contracts]
+    clicks = await _click_counts(db, ids)
+    all_links = await service.links_of(ids)
+    codes = await service.promo_codes_of(ids)
     views = []
     for contract in contracts:
         terms = TermsV1.model_validate(contract.terms_snapshot)
         listing = listings.get(contract.listing_id, {})
-        links = await service.links(contract.id)
-        promo = await service.promo_code(contract.id)
+        links = all_links.get(contract.id, [])
+        promo = codes.get(contract.id)
         view: dict[str, Any] = {
             "id": contract.id,
             "listing_id": contract.listing_id,

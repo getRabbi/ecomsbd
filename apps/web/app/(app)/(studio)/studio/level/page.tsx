@@ -11,7 +11,7 @@ import {
 import { Leaderboard } from '@/components/hire/Growth';
 import { ReferralCard } from '@/components/market/ReferralCard';
 import { PageHeader } from '@/components/shell';
-import { ErrorState } from '@/components/ui';
+import { ErrorState, LoadingBlock } from '@/components/ui';
 import type { CreatorTrust } from '@/lib/market-trust';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -30,6 +30,7 @@ export default function StudioLevelPage() {
         {trust.error ? <ErrorState error={trust.error} onRetry={trust.reload} /> : null}
         <div className="grid2">
           {trust.data?.kind === 'CREATOR' ? <CreatorLevelCard trust={trust.data} /> : null}
+          {!trust.data && !trust.error ? <LoadingBlock rows={3} columns={2} /> : null}
           <LeaderboardCard />
           <Leaderboard />
         </div>

@@ -6,43 +6,82 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { DealShare } from '@/components/market/DealShare';
+import { ErrorState, LoadingBlock } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import { count } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
+import type { StringKey } from '@/lib/i18n';
 import type { ContractView, EarningsSummary } from '@/lib/market-deals';
 import type { CreatorTrust } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
 import { activityItems, hrefFor, type AppNotification } from '@/lib/notifications';
-import { pipeline } from '@/lib/studio-home';
+import { currentStep, pipeline, type PipelineKey } from '@/lib/studio-home';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
-import { useApi } from '@/lib/useApi';
+import { useApi, type AsyncState } from '@/lib/useApi';
 
 /** P5 Studio Home blocks (StudioHome.dc.html), real data only (D13). */
 
-/** "Money on its way to you": on the way → on hold → due → paid. */
-export function MoneyPipeline({ earnings }: { earnings: EarningsSummary | null | undefined }) {
+/**
+ * "Money on its way to you": on the way → on hold → due → paid. Q-7: each step is a
+ * button. The step holding the money nearest to the creator is open first; tapping
+ * another says what it means, how many orders stand there and opens those orders.
+ */
+export function MoneyPipeline({ earnings }: { earnings: AsyncState<EarningsSummary> }) {
   const { t, locale } = useSession();
-  const steps = pipeline(earnings ?? null, new Date());
+  const [chosen, setChosen] = useState<PipelineKey | null>(null);
+  const loc = locale as NetLocale;
+  const data = earnings.data;
+  const steps = pipeline(data, new Date());
+  const now = currentStep(steps);
+  const open = steps.find((step) => step.key === (chosen ?? now ?? 'way'));
+  const escrow = data?.settlement_mode === 'ESCROW';
   return (
     <section className="card card__body homeblock" data-testid="studio-pipeline">
       <h2 className="card__title">{t('st.pipelineTitle')}</h2>
-      <ol className="pipeline">
-        {steps.map((step, index) => (
-          <li key={step.key} className={`pipeline__step${step.key === 'due' ? ' pipeline__step--due' : ''}`}>
-            <span className="pipeline__num" aria-hidden="true">
-              {count(index + 1, locale as NetLocale)}
-            </span>
-            <span className="tile__label">{t(`st.step.${step.key}`)}</span>
-            <strong className="stat__value">{formatPaisa(step.amount_paisa, { locale })}</strong>
-            {step.key === 'hold' && step.safeInDays !== null ? (
-              <span className="delta">{t('st.safeIn', { n: count(step.safeInDays, locale as NetLocale) })}</span>
-            ) : null}
-          </li>
-        ))}
-      </ol>
-      <p className="card__hint">{t(earnings?.settlement_mode === 'ESCROW' ? 'st.escrowLine' : 'st.directLine')}</p>
+      {earnings.error && !data ? <ErrorState error={earnings.error} onRetry={earnings.reload} /> : null}
+      {!data && !earnings.error ? <LoadingBlock rows={2} columns={4} /> : null}
+      {data && open ? (
+        <>
+          <ol className="pipeline">
+            {steps.map((step, index) => (
+              <li key={step.key}>
+                <button
+                  type="button"
+                  className={`pipeline__step${step.count ? ' pipeline__step--has' : ''}`}
+                  aria-pressed={step.key === open.key}
+                  aria-controls="pipeline-about"
+                  onClick={() => setChosen(step.key)}
+                >
+                  <span className="pipeline__num" aria-hidden="true">
+                    {count(index + 1, loc)}
+                  </span>
+                  <span className="tile__label">{t(`st.step.${step.key}`)}</span>
+                  <strong className="stat__value">{formatPaisa(step.amount_paisa, { locale })}</strong>
+                  <span className="delta">{t('earn.count', { n: count(step.count, loc) })}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="pipeline__about" id="pipeline-about" aria-live="polite" data-testid="pipeline-about">
+            <p>{t(open.key === 'due' && escrow ? 'st.about.dueEscrow' : `st.about.${open.key}`)}</p>
+            {open.safeInDays !== null ? <p className="card__hint">{t('st.nextSafe', { n: count(open.safeInDays, loc) })}</p> : null}
+            {now === null ? (
+              <Link href="/studio/opportunities" className="btn btn--sm btn--primary">
+                {t('st.findDeal')}
+              </Link>
+            ) : open.count ? (
+              <Link href={`/studio/earnings?step=${open.key}`} className="btn btn--sm btn--primary">
+                {t('st.seeOrders')}
+              </Link>
+            ) : (
+              <p className="card__hint">{t('st.ordersNone')}</p>
+            )}
+          </div>
+          <p className="card__hint">{t(escrow ? 'st.escrowLine' : 'st.directLine')}</p>
+        </>
+      ) : null}
     </section>
   );
 }
@@ -54,20 +93,22 @@ export function LevelCard() {
   const data = trust.data;
   if (!data || data.kind !== 'CREATOR') return null;
   const next = data.progress.next;
+  const named = (code: string) => t(`trust.level.${code}` as StringKey);
+  const title = t('st.level', { n: count(data.level, locale as NetLocale), name: named(data.level_name) });
   const done = next ? Math.min(100, Math.round((data.progress.delivered / Math.max(next.min_delivered, 1)) * 100)) : 100;
   return (
     <section className="card card__body homeblock" data-testid="studio-level">
       <div className="homeblock__head">
-        <h2 className="card__title">{t('st.level', { n: count(data.level, locale as NetLocale), name: data.level_name })}</h2>
+        <h2 className="card__title">{title}</h2>
         <Link href="/studio/level" className="btn btn--sm btn--ghost">
           {t('acct.open')}
         </Link>
       </div>
-      <div className="meter" role="progressbar" aria-label={t('st.level', { n: count(data.level, locale as NetLocale), name: data.level_name })} aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}>
+      <div className="meter" role="progressbar" aria-label={title} aria-valuenow={done} aria-valuemin={0} aria-valuemax={100}>
         <span className="meter__fill" style={{ width: `${done}%` }} />
       </div>
       <p className="card__hint">
-        {next ? t('st.toNext', { n: count(next.delivered_to_go, locale as NetLocale), name: next.name }) : t('st.topLevel')}
+        {next ? t('st.toNext', { n: count(next.delivered_to_go, locale as NetLocale), name: named(next.name) }) : t('st.topLevel')}
       </p>
     </section>
   );

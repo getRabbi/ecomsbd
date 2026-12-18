@@ -57,6 +57,14 @@ class AlertResponse(BaseModel):
     amount_paisa: int
 
 
+class TodayResponse(BaseModel):
+    """The Workstation strip on Seller Home: three figures of ``HomeResponse``."""
+
+    orders_today: int
+    delivered_today: int
+    cod_outstanding_paisa: int
+
+
 class HomeResponse(BaseModel):
     """Section 1.1's daily money control screen."""
 

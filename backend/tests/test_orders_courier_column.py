@@ -79,7 +79,7 @@ async def test_a_booked_order_reports_its_courier_and_tracking(db) -> None:
 
     found = await _courier_for_orders(db, [order.id])
 
-    assert found[order.id] == ("pathao", "DA200101")
+    assert found[order.id] == ("pathao", "DA200101", "BOOKED")
 
 
 @pytest.mark.asyncio
@@ -114,7 +114,7 @@ async def test_a_reshipped_order_reports_the_newest_parcel(db) -> None:
 
     found = await _courier_for_orders(db, [order.id])
 
-    assert found[order.id] == ("pathao", "NEW-2")
+    assert found[order.id] == ("pathao", "NEW-2", "BOOKED")
 
 
 @pytest.mark.asyncio
@@ -155,3 +155,39 @@ async def test_a_whole_page_costs_one_query_not_one_per_row(db) -> None:
 @pytest.mark.asyncio
 async def test_an_empty_page_asks_the_database_nothing(db) -> None:
     assert await _courier_for_orders(db, []) == {}
+
+
+async def test_the_delivery_state_follows_the_parcel(client, unique_phone: str) -> None:
+    """The list and the detail say where the parcel is. ``Orders from creators`` offers
+    "Delivered" by this field, and the creator's commission waits for that press."""
+    from tests.conftest_commerce import create_order, signed_in_shop
+    from tests.test_auth_flow import auth_header
+
+    shop = await signed_in_shop(client, unique_phone)
+    headers = auth_header(shop)
+    order_id = (await create_order(client, shop))["order"]["id"]
+
+    async def states() -> set[str]:
+        listed = (await client.get("/v1/orders", headers=headers)).json()["items"]
+        detail = (await client.get(f"/v1/orders/{order_id}", headers=headers)).json()
+        return {listed[0]["fulfillment_state"], detail["fulfillment_state"]}
+
+    assert await states() == {"NOT_BOOKED"}
+    confirmed = await client.patch(
+        f"/v1/orders/{order_id}", json={"status": "CONFIRMED"}, headers=headers
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    sent = await client.post(
+        f"/v1/consignments/orders/{order_id}/dispatch",
+        json={"provider": "manual"},
+        headers=headers,
+    )
+    assert sent.status_code == 201, sent.text
+    assert await states() == {"BOOKED"}
+    done = await client.post(
+        f"/v1/consignments/{sent.json()['id']}/outcome",
+        json={"status": "DELIVERED"},
+        headers=headers,
+    )
+    assert done.status_code == 200, done.text
+    assert await states() == {"DELIVERED"}

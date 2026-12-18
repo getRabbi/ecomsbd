@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/shell';
 import { Card } from '@/components/ui';
 import type { HireView } from '@/lib/hire-work';
 import type { ContractView } from '@/lib/market-deals';
+import { count } from '@/lib/channel';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { featureOpen } from '@/lib/features';
@@ -17,7 +18,7 @@ import { useApi } from '@/lib/useApi';
  * opens its own full screen.
  */
 export default function MyWorkPage() {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { me } = useShop();
   const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
   // D7: hires exist only while paid work is open for this Studio.
@@ -36,7 +37,7 @@ export default function MyWorkPage() {
               </Link>
             }
           >
-            <p className="mini__value">{contracts.data ? contracts.data.items.length : '—'}</p>
+            <p className="mini__value">{contracts.data ? count(contracts.data.items.length, locale) : '—'}</p>
           </Card>
           <Card
             title={t('net.work.hires')}
@@ -47,7 +48,7 @@ export default function MyWorkPage() {
               </Link>
             }
           >
-            <p className="mini__value">{hires.data ? hires.data.items.length : '—'}</p>
+            <p className="mini__value">{hires.data ? count(hires.data.items.length, locale) : '—'}</p>
           </Card>
         </div>
       </div>
