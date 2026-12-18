@@ -40,7 +40,7 @@ import { greetingKey } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { parseSiteConfig } from '@/lib/site-config';
 import { useShop } from '@/lib/shop';
-import { useApi, type AsyncState } from '@/lib/useApi';
+import { type AsyncState, SHOWN, useApi } from '@/lib/useApi';
 
 const STEP_LABELS: Record<StepKey, { title: 'home.step.courier' | 'home.step.deal' | 'home.step.creator'; hint: 'home.step.courierHint' | 'home.step.dealHint' | 'home.step.creatorHint' }> = {
   courier: { title: 'home.step.courier', hint: 'home.step.courierHint' },
@@ -220,7 +220,7 @@ function SetupAndResults({
 }) {
   const { t, locale } = useSession();
   const { me, can } = useShop();
-  const accounts = useApi<CourierAccount[]>('/couriers/accounts');
+  const accounts = useApi<CourierAccount[]>('/couriers/accounts', undefined, SHOWN);
   const contracts = useApi<{ items: ContractView[] }>(marketView ? '/market/contracts' : null);
   const hires = useApi<{ items: HireView[] }>(marketView && hire ? '/hires' : null);
   const access = useApi<Access>('/billing/entitlements');

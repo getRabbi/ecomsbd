@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from './api';
+import { currentEra, forgetAnswer, isScreen, recall, remember } from './last-answers';
 import { holdForRead } from './logo-loader';
 import {
   keepIfUnchanged,
@@ -36,6 +37,10 @@ import {
  * topic this query shows does the same at once, and is never skipped: if a
  * request is already in flight, it may have been answered before the change,
  * so one more follows it.
+ *
+ * **A screen you come back to opens with its last answer** (Q-10, `./last-answers`),
+ * and the same silent refresh brings it up to date. `lastAnswer` overrides the list of
+ * screens there: for a path that a form reads too, say `true` where it is only shown.
  */
 export interface AsyncState<T> {
   data: T | null;
@@ -47,14 +52,28 @@ export interface AsyncState<T> {
   reload: () => void;
 }
 
+/** `useApi`'s third argument where a form's path is only shown, never edited. */
+export const SHOWN = { lastAnswer: true } as const;
+
 export function useApi<T>(
   path: string | null,
   query?: Record<string, string | number | boolean | null | undefined>,
+  options?: { lastAnswer?: boolean },
 ): AsyncState<T> {
-  const [data, setData] = useState<T | null>(null);
+  // Serialised so the effect compares by value: a fresh object literal on every
+  // render would otherwise refetch forever.
+  const queryKey = JSON.stringify(query ?? {});
+  const keeps = path !== null && (options?.lastAnswer ?? isScreen(path));
+  const [opened] = useState(() => {
+    const question = `${path}|${queryKey}`;
+    const answer = keeps ? recall<T>(question) : null;
+    return answer === null ? null : { question, answer };
+  });
+
+  const [data, setData] = useState<T | null>(opened?.answer ?? null);
   const [error, setError] = useState<unknown>(null);
   const [nonce, setNonce] = useState(0);
-  const [settledKey, setSettledKey] = useState<string | null>(null);
+  const [settledKey, setSettledKey] = useState<string | null>(opened ? `${opened.question}|0` : null);
 
   const sequence = useRef(0);
   //: The ticket of the last request that answered, and when. Equal to
@@ -66,10 +85,7 @@ export function useApi<T>(
   const followUp = useRef<(() => void) | null>(null);
   //: The last question answered (path and query): a changed filter or a retry shows the
   //: running logo, the same question asked again does not.
-  const answered = useRef<string | null>(null);
-  // Serialised so the effect compares by value: a fresh object literal on every
-  // render would otherwise refetch forever.
-  const queryKey = JSON.stringify(query ?? {});
+  const answered = useRef<string | null>(opened?.question ?? null);
   const requestKey = path === null ? null : `${path}|${queryKey}|${nonce}`;
 
   useEffect(() => {
@@ -82,15 +98,19 @@ export function useApi<T>(
     const controller = new AbortController();
     const question = `${path}|${queryKey}`;
     const release = holdForRead(path, question, answered.current);
+    const era = currentEra();
 
     api
       .get<T>(path, JSON.parse(queryKey), controller.signal)
       .then((result) => {
         if (ticket === sequence.current) {
+          // Over the answer this screen opened with, the same one again changes nothing.
+          const overOpened = settledTicket.current === 0;
           answered.current = question;
           settledTicket.current = ticket;
           settledAt.current = Date.now();
-          setData(result);
+          if (keeps) remember(question, result, era);
+          setData((previous) => (overOpened ? keepIfUnchanged(previous, result) : result));
           setError(null);
           setSettledKey(key);
           followUp.current?.();
@@ -102,6 +122,7 @@ export function useApi<T>(
         }
         settledTicket.current = ticket;
         settledAt.current = Date.now();
+        forgetAnswer(question);
         // Not an answer: asking again is the person's own retry.
         answered.current = '';
         setError(caught);
@@ -114,7 +135,7 @@ export function useApi<T>(
       release();
       controller.abort();
     };
-  }, [path, queryKey, nonce]);
+  }, [path, queryKey, nonce, keeps]);
 
   useEffect(() => {
     if (path === null) {
@@ -130,12 +151,14 @@ export function useApi<T>(
       const current = new AbortController();
       controller = current;
       changedSince = false;
+      const era = currentEra();
       api
         .get<T>(path, JSON.parse(queryKey), current.signal)
         .then((result) => {
           // A filter changed or a reload started meanwhile: that answer wins.
           if (ticket === sequence.current) {
             settledAt.current = Date.now();
+            if (keeps) remember(`${path}|${queryKey}`, result, era);
             setData((previous) => keepIfUnchanged(previous, result));
             setError(null);
           }
@@ -185,7 +208,7 @@ export function useApi<T>(
       followUp.current = null;
       controller?.abort();
     };
-  }, [path, queryKey]);
+  }, [path, queryKey, keeps]);
 
   const reload = useCallback(() => setNonce((value) => value + 1), []);
 

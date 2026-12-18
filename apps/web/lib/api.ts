@@ -2,6 +2,7 @@
 
 import { config } from './config';
 import { type AppName, createGetHub } from './get-hub';
+import { forgetAnswers } from './last-answers';
 import { holdLoader, isBackgroundWrite, withLoader } from './logo-loader';
 import { withQuietRetry } from './retry';
 import { getAccessToken, signOutHere } from './supabase';
@@ -127,6 +128,9 @@ async function parseError(response: Response): Promise<ApiError> {
   return errorFromBody(response.status, body);
 }
 
+/** "This card was seen": sent all the time, and no screen shows it. */
+const SIGNAL = /^\/(discovery\/(seller\/)?events|hire\/events)$/;
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = options.anonymous ? null : await getAccessToken();
   if (!token && !options.anonymous) {
@@ -150,6 +154,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     // A write may change what the shell's bootstrap answered.
     hub.forget();
   }
+  // ...and what the last screens showed: forgotten before it is sent and again once it is
+  // done, so no read from in between is kept.
+  const changes = method !== 'GET' && !options.anonymous && !SIGNAL.test(path);
+  if (changes) forgetAnswers();
   const send = () =>
     fetch(buildUrl(path, options.query), {
       method,
@@ -169,6 +177,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = method === 'GET' ? await withQuietRetry(send, options.signal) : await send();
   } finally {
     release();
+    if (changes) forgetAnswers();
   }
 
   if (response.status === 401 && !options.anonymous) {
@@ -253,9 +262,10 @@ export function startBootstrap(app: AppName): void {
   hub.startBoot(app);
 }
 
-/** Forget the bootstrap answers (another tab switched the shop). */
+/** Forget the bootstrap answers and the last screens (another tab switched the shop). */
 export function forgetBootstrap(): void {
   hub.forget();
+  forgetAnswers();
 }
 
 export const api = {
@@ -287,7 +297,7 @@ export async function upload<T>(path: string, form: FormData, signal?: AbortSign
     signal,
     credentials: 'omit',
     cache: 'no-store',
-  }));
+  }).finally(forgetAnswers));
 
   if (response.status === 401) {
     await signOutHere();

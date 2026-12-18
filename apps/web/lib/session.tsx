@@ -13,6 +13,7 @@ import {
 } from 'react';
 
 import { type Locale, translate, type StringKey } from './i18n';
+import { answersBelongTo } from './last-answers';
 import { getSupabase, signOutHere } from './supabase';
 
 /**
@@ -93,6 +94,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(({ data }) => {
       if (active) {
+        answersBelongTo(data.session?.user.id ?? null);
         setSession(data.session);
         setLoading(false);
       }
@@ -102,6 +104,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // the page sits open overnight — all of which must move the UI, not just
     // start failing requests.
     const { data: subscription } = supabase.auth.onAuthStateChange((event, next) => {
+      answersBelongTo(next?.user.id ?? null);
       setSession(next);
       setLoading(false);
       if (event === 'PASSWORD_RECOVERY') {
