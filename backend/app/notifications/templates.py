@@ -609,23 +609,48 @@ def _promotion_update(p: Params, locale: str) -> tuple[str, str]:
     return f"Offer used up: {name}", "Its budget or number of uses ran out, so it has stopped."
 
 
+_MONTHS = {
+    "en": "January February March April May June July August September October November December",
+    "bn": "জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর",
+}
+
+
+def _day(iso: str, locale: str) -> str:
+    """``2027-02-01`` as ``1 February 2027``."""
+    year, month, day = (int(part) for part in iso.split("-"))
+    text = f"{day} {_MONTHS[locale].split()[month - 1]} {year}"
+    return text.translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")) if locale == "bn" else text
+
+
 def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
-    """``date`` is empty once the new prices are in force."""
+    """``date`` is empty once the new prices are in force; ``sms`` and ``calls`` are the free
+    month, sent only when that is what changes."""
     old, new = (f"{int(p[key]) / 100:g}%" for key in ("old_fee_bps", "new_fee_bps"))
-    date = p.get("date")
+    bn = locale == "bn"
+    day = _day(str(p["date"]), "bn" if bn else "en") if p.get("date") else None
     creator = bool(p.get("creator"))
-    if locale == "bn":
-        title = f"{date} থেকে নতুন দাম" if date else "ecomsbd-এর দাম বদলেছে"
-        if old == new:
-            return title, "ফ্রি এসএমএস, কল বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
-        whose = "ক্রিয়েটর ফি" if creator else "ecomsbd ফি"
-        return title, f"{whose} {old} থেকে {new}। আগের ডিলের ফি বদলাবে না।"
-    title = f"New prices from {date}" if date else "ecomsbd prices have changed"
-    if old == new:
-        return title, "Free SMS, calls or pack prices changed. Open to see them."
-    whose = "The creator fee" if creator else "The ecomsbd fee"
-    verb = "goes" if date else "went"
-    return title, f"{whose} {verb} from {old} to {new}. Deals you already have keep their fee."
+    text = []
+    if bn:
+        title = f"{day} থেকে নতুন দাম" if day else "ecomsbd-এর দাম বদলেছে"
+        if old != new:
+            whose = "ক্রিয়েটর ফি" if creator else "ecomsbd ফি"
+            text.append(f"{whose} {old} থেকে {new}। আগের ডিলের ফি বদলাবে না।")
+        if p.get("sms") is not None and not creator:
+            text.append(
+                f"প্রতি মাসে {p['sms']}টি এসএমএস আর {p['calls']}টি কল ফ্রি। ক্রিয়েটর ডিল করলে আরও পাবেন।"
+            )
+        return title, " ".join(text) or "ফ্রি সীমা বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
+    title = f"New prices from {day}" if day else "ecomsbd prices have changed"
+    if old != new:
+        whose = "The creator fee" if creator else "The ecomsbd fee"
+        verb = "goes" if day else "went"
+        text.append(f"{whose} {verb} from {old} to {new}. Deals you already have keep their fee.")
+    if p.get("sms") is not None and not creator:
+        text.append(
+            f"Every month has {p['sms']} free SMS and {p['calls']} free calls. "
+            "Creator deals give you more."
+        )
+    return title, " ".join(text) or "Free limits or pack prices changed. Open to see them."
 
 
 def _automation(p: Params, locale: str) -> tuple[str, str]:

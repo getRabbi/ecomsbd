@@ -69,6 +69,9 @@ async def _on_published(_session: AsyncSession, event: OutboxEvent) -> None:
                 )
             )
         ).all()
+        free = new["benefits"]
+        # Said in words only when shops start to have a free number, or get another one.
+        told = free["metered"] and any(key.startswith("benefits.") for key in keys)
         now = utc_now()
         for tenant_id, kind in workspaces:
             fee = "creator_fee_bps" if kind == TenantKind.CREATOR else "seller_fee_bps"
@@ -83,6 +86,8 @@ async def _on_published(_session: AsyncSession, event: OutboxEvent) -> None:
                         "creator": kind == TenantKind.CREATOR,
                         "old_fee_bps": old[fee],
                         "new_fee_bps": new[fee],
+                        "sms": free["sms_segments"] if told else None,
+                        "calls": free["auto_calls"] if told else None,
                         "date": payload["effective_from"],
                     },
                     available_at=now,
@@ -107,6 +112,8 @@ async def _on_notice(_session: AsyncSession, event: OutboxEvent) -> None:
         "creator": bool(payload.get("creator")),
         "old_fee_bps": int(payload["old_fee_bps"]),
         "new_fee_bps": int(payload["new_fee_bps"]),
+        "sms": payload.get("sms"),
+        "calls": payload.get("calls"),
         "date": None if started else business_date(at=begins).isoformat(),
     }
     title, body = render(NotificationKind.PRICING_CHANGED, params, "en") or ("", "")

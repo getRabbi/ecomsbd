@@ -335,6 +335,7 @@ function History({ versions, canWrite, onChange }: { versions: PricingVersion[];
   const [back, setBack] = useState<number | null>(null);
   const [reason, setReason] = useState('');
   const [failed, setFailed] = useState<string | null>(null);
+  const [told, setTold] = useState(false);
   const published = versions.filter((row) => row.state !== 'DRAFT').sort((a, b) => b.number - a.number);
 
   async function rollback(number: number) {
@@ -344,6 +345,16 @@ function History({ versions, canWrite, onChange }: { versions: PricingVersion[];
       setBack(null);
       setReason('');
       onChange();
+    } catch (caught) {
+      setFailed(problem(caught));
+    }
+  }
+
+  async function announce() {
+    setFailed(null);
+    try {
+      await call('/pricing/announce', { method: 'POST', body: { reason: 'told shops about the prices in force' } });
+      setTold(true);
     } catch (caught) {
       setFailed(problem(caught));
     }
@@ -393,6 +404,11 @@ function History({ versions, canWrite, onChange }: { versions: PricingVersion[];
                           Roll back to this
                         </button>
                       )
+                    ) : null}
+                    {canWrite && row.state === 'ACTIVE' && row.published_by === 'SYSTEM' ? (
+                      <button type="button" className="btn btn--ghost btn--sm" disabled={told} onClick={() => void announce()}>
+                        {told ? 'Shops are being told' : 'Tell shops now'}
+                      </button>
                     ) : null}
                   </td>
                 </tr>

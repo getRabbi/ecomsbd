@@ -20,7 +20,7 @@ from pydantic import ValidationError as BodyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.audit import AuditAction, record_audit
-from app.common.outbox import OutboxTopic, enqueue
+from app.common.outbox import OutboxEvent, OutboxTopic, enqueue
 from app.core.clock import ensure_utc, utc_now
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
@@ -242,6 +242,36 @@ class PricingService:
             context={"rollback_to": to_number},
         )
 
+    async def announce(self, reason: str) -> PricingVersion:
+        """Tell shops about the version in force when nobody has: a version that a migration
+        wrote sends no notice of its own."""
+        row = await self.in_force()
+        before = await self._db.scalar(
+            sa.select(PricingVersion)
+            .where(
+                PricingVersion.number < row.number,
+                PricingVersion.effective_from.is_not(None),
+            )
+            .order_by(PricingVersion.number.desc())
+            .limit(1)
+        )
+        told = await self._db.scalar(
+            sa.select(OutboxEvent.id).where(OutboxEvent.dedupe_key == _notice_key(row, True))
+        )
+        if before is None or told is not None:
+            raise ConflictError(
+                "This version was already announced", details={"reason": "announced"}
+            )
+        diff = changes(PriceBody.model_validate(before.body), PriceBody.model_validate(row.body))
+        await self._audit(
+            AuditAction.ADMIN_PRICING_PUBLISHED,
+            row,
+            reason,
+            {"number": row.number, "announced": True},
+        )
+        await _announce(self._db, row, before, diff, started=True)
+        return row
+
     async def _publish(
         self,
         row: PricingVersion,
@@ -339,6 +369,10 @@ async def _start(db: AsyncSession, row: PricingVersion) -> None:
     await db.flush()
 
 
+def _notice_key(row: PricingVersion, started: bool) -> str:
+    return f"pricing:{row.number}:{'started' if started else 'scheduled'}"
+
+
 async def _announce(
     db: AsyncSession,
     row: PricingVersion,
@@ -357,7 +391,7 @@ async def _announce(
             "started": started,
             "keys": [c.key for c in diff],
         },
-        dedupe_key=f"pricing:{row.number}:{'started' if started else 'scheduled'}",
+        dedupe_key=_notice_key(row, started),
     )
 
 

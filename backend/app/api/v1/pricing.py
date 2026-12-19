@@ -66,6 +66,10 @@ class PublishPayload(BaseModel):
     replace_scheduled: bool = False
 
 
+class AnnouncePayload(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
 class RollbackPayload(PublishPayload):
     to_version: int = Field(ge=1)
 
@@ -138,6 +142,14 @@ async def publish_draft(
 ) -> dict[str, Any]:
     admin.require(AdminPermission.PRICING_WRITE)
     return _view(await _service(db, settings, admin).publish(**payload.model_dump()))
+
+
+@admin_router.post("/announce", summary="Tell shops about the version in force, once")
+async def announce(
+    payload: AnnouncePayload, db: AdminDb, settings: SettingsDep, admin: CurrentAdmin
+) -> dict[str, Any]:
+    admin.require(AdminPermission.PRICING_WRITE)
+    return _view(await _service(db, settings, admin).announce(payload.reason))
 
 
 @admin_router.post("/rollback", summary="Publish an old version again as a new one")

@@ -4,8 +4,8 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P6 done (2026-12-19). Next: P7 (notices and docs). Same branch.** The operator asked to run P5 to P7 in a row, then stop and list their actions before the P8 tests and merge.
-Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 to P6 working notes before P7.
+**P0 to P7 done (2026-12-19). Next: P8, the release. It waits for the operator: do "Operator actions", part 1, then say go.**
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "P8: the only release step", "Operator actions" and the working notes before P8.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -16,8 +16,8 @@ Read "Process" and "Decisions" first; where they differ from the brief, they win
 | P4 | Promotions engine (backend, migration) | done | "fees: P4 promotions engine" |
 | P5 | Admin panel | done | "fees: P5 admin panel" |
 | P6 | Seller UI, phone, public site | done | "fees: P6 seller screens" |
-| P7 | Notices and docs | next | |
-| P8 | Rebase, full suites, the one merge and deploy, production checks | | |
+| P7 | Notices and docs | done | "fees: P7 notices and docs" |
+| P8 | Rebase, full suites, the one merge and deploy, production checks | waits for the operator | |
 
 ## Process: one branch, one merge (operator, 2026-12-18)
 
@@ -34,7 +34,7 @@ This replaces "one PR per phase, merge when CI is green" in the brief.
 2. Fix only what fails, then wait for CI to be green on the PR.
 3. The operator adds the link-signal pepper and the phone pepper. Check them as set/missing only; never print a value.
 4. Mark the PR ready and merge it, once. Note the rollback point (the last main build before the merge). Watch for 10 minutes, then run the P8 production checks from the brief.
-5. After the deploy: (a) publish the in-app and push notice; (b) schedule the SMS/call limits for the 1st of a month at least 7 days later (D1); (c) activate WELCOME_DEAL and REFERRAL (D2, D3).
+5. After the deploy: (a) send the in-app and push notice of the 10 % fee (admin console → Pricing → History → "Tell shops now", once); (b) schedule the SMS/call limits for the 1st of a month at least 7 days later (D1); (c) activate WELCOME_DEAL and REFERRAL (D2, D3).
 6. Final report: the 6 lines, plus the operator actions.
 
 ## P0 production numbers
@@ -132,6 +132,8 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-19 (P7): the price notice names the day in words and, when SMS and calls begin to count, the free month. `POST /v1/admin/pricing/announce` ("Tell shops now") sends the notice of the version in force once; needed because the migration that writes version 2 tells nobody.
+- 2026-12-19 (P7): docs: `docs/PRICING_BOOK.md`, `docs/PROMOTIONS.md`, `docs/WORKSTATION.md` (was `FREE_LAUNCH_MODE.md`).
 - 2026-12-19 (P6): web: `lib/fees.ts` (lines and copy), `components/fees/*`, `(shared)/workstation`. Phone: `lib/design/components/fee_breakdown.dart`, `lib/features/billing/*`, `lib/l10n/fees_strings.dart`. The copy of the two means the same; change both. `/plans`, `/pricing`, `/subscription` and `/upgrade` lead to `/workstation`, on the web and in the app.
 - 2026-12-19 (P6): the code field, the phone check and the packs show only to who has `billing.manage` (the owner), as in the API. The packs stay hidden while SMS and calls are free (`FREE_NOW`); the page then says what will be free later and that we tell 7 days before.
 - 2026-12-19 (P6): `GET /v1/promotions/mine` has `held` (deals whose discount is under review). While `PROMO_PHONE_PEPPER` is unset, an offer that needs a phone is not shown at all, so nobody meets a check that cannot work.
@@ -174,8 +176,27 @@ Working notes:
 - 2026-12-18: the prompt is saved as `docs/build/FEES_PLACEMENTS_PROMPT.md`, the name the prompts use.
 
 ## Operator actions
-1. P8, before the merge: add the link-signal pepper (D4, `LINK_SIGNAL_PEPPER`) and the phone pepper (D3, `PROMO_PHONE_PEPPER`) to production: two different random texts of 32 letters or more. Never change the second one later: every shop would have to prove its phone again.
-2. At the end (from the brief): Play one-time products (consumable) `sms_200`, `sms_1000`, `calls_100`, `calls_500` (lower case: Play allows no capitals), at the book's prices · set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled` · deactivate the old Play subscriptions · remove `FREE_LAUNCH_MODE` and the five retired settings from production · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
+
+**Part 1, before the merge (P8 waits for these):**
+1. Add two secrets to production: `LINK_SIGNAL_PEPPER` (D4) and `PROMO_PHONE_PEPPER` (D3): two different random texts of 32 letters or more. Never change the second one later: every shop would have to prove its phone again.
+2. Read the legal lines below and decide the new wording, or say that they may wait.
+3. Ask the accountant whether "10 %, VAT included" (15 % VAT inside the fee) may be shown like this.
+4. Say go for the one merge and deploy.
+
+**Part 2, after the deploy:**
+1. Google Play: create one-time products (consumable) `sms_200` ৳100, `sms_1000` ৳500, `calls_100` ৳100, `calls_500` ৳500 (lower case: Play allows no capitals). Deactivate the old subscriptions. Set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled`. Nothing is sold before SMS and calls are metered (D1).
+2. Build and publish the Android release. The fee lines, offers and the Workstation page reach phones only with it. `in_app_purchase` is new: make one real test purchase before packs go on sale.
+3. Remove `FREE_LAUNCH_MODE` and the five retired settings from production.
+4. Decide on FEE_HOLIDAY (stays a draft until then).
+
+## Legal lines that name plans or fees (P7; nothing was rewritten)
+
+Each has a Bangla twin beside it.
+- `apps/web/app/terms/content.ts:35-39`, section 3 "Free Launch Mode and pricing". Says that billing is switched off, that Free Launch Mode may end and that a "paid plan" may come. **No longer true after P8**: there are no plans, and there is a 10 % fee on creator deals.
+- `apps/web/app/terms/content.ts:27`, section 2. Says ecomsbd is not a marketplace. Not a price, but it does not fit the creator deals.
+- `apps/web/app/terms/page.tsx:7`, the page description: "Free Launch Mode". The Bangla page has its own.
+- `apps/web/app/privacy-policy/content.ts:44`, section 4. Says "free launch mode with billing disabled" and that no bKash or Nagad payment details are collected. **When packs go on sale, we store the payer's number and TrxID.** The phone check of an offer (a hash and 2 digits) is in `docs/PRIVACY.md`, not yet in the public policy.
+- `docs/legal/V6_SPONSORSHIP_TERMS_DRAFT.md:37-40` (Bangla `:126-128`), clause 4: "10 % on the Free plan, 8 % on Starter, 5 % on Pro. The creator pays 5 %". A draft, not published. Must become 10 % for every shop and nothing for creators before it is shown.
 
 ## Log
 - 2026-12-18 · P0 · production numbers, seams and findings written. No code changed, so no tests were run. Checkpoint saved — start a new session with Prompt B.
@@ -185,3 +206,4 @@ Working notes:
 - 2026-12-19 · P4 · promotions: one best offer per deal, budgets and limits per person, codes, phone check by text, review queue, numbers (break-even, lift, payback), referral rewards, advertised offers in site-config, seller and admin API. Seeded offers are drafts (D2). Targeted tests pass (61 new, plus money, hires, referrals, payments, pricing, config, isolation); mypy and ruff clean; the migration goes up and down. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P5 · admin console: Pricing Book (draft, preview, publish, history, rollback), promotions (templates, live cost panel, payback chart, measured effect, export), codes and credit, review queue. Targeted tests pass (web 27, backend promotions 39); typecheck, lint, mypy and ruff clean. Looked at with mocked API answers at 1440 and 390; screenshots in `qa-output/fees-p5/` (git-ignored). Not walked against a real API: that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P6 · seller screens on web and phone: fee breakdown with offer and code on every deal, offer banner, the Workstation page instead of plans, packs by TrxID and Google Play, `/fees` with a calculator, plan words gone (a test on each side checks). Targeted tests pass: web 87 (10 files) after one run of the whole web list, phone 284 (19 files), backend promotions 3; typecheck, lint, analyze and mypy clean. Screenshots at 360 and 1440, EN + BN, with mocked API answers in `qa-output/fees-p6/` (git-ignored); the seller Home banner was seen only on the Creators page there. Phone layout is checked by tests at 360×800, not on a device. Checkpoint saved — start a new session with Prompt B.
+- 2026-12-19 · P7 · the price notice in clear words (day, fee, free month) and a button that sends it once for the version in force; `PRICING_BOOK.md`, `PROMOTIONS.md`, `WORKSTATION.md`, status table; the legal lines for the operator. Targeted tests pass (backend pricing 41 and alerts, web admin); typecheck, lint, mypy and ruff clean. Stopped here as asked: P8 waits for the operator. Checkpoint saved — start a new session with Prompt B.

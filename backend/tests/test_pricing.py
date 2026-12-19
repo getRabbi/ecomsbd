@@ -204,9 +204,16 @@ def test_the_preview_against_a_hand_computed_fixture() -> None:
 def test_the_notice_names_the_fee_and_the_day(locale: str) -> None:
     params = {"old_fee_bps": 1000, "new_fee_bps": 1250, "date": "2027-02-01", "creator": False}
     title, text = render(NotificationKind.PRICING_CHANGED, params, locale) or ("", "")
-    assert "2027-02-01" in title and "10%" in text and "12.5%" in text
+    assert {"en": "1 February 2027", "bn": "১ ফেব্রুয়ারি ২০২৭"}[locale] in title
+    assert "10%" in text and "12.5%" in text
     same = render(NotificationKind.PRICING_CHANGED, {**params, "new_fee_bps": 1000}, locale)
     assert same is not None and "%" not in same[1]
+    # Metering begins (D1): the free month is named, and a creator is not told about it.
+    free = {**params, "new_fee_bps": 1000, "sms": 50, "calls": 20}
+    metered = render(NotificationKind.PRICING_CHANGED, free, locale)
+    assert metered is not None and "50" in metered[1] and "20" in metered[1]
+    other = render(NotificationKind.PRICING_CHANGED, {**free, "creator": True}, locale)
+    assert other is not None and "50" not in other[1]
 
 
 def test_no_price_number_lives_outside_the_seed() -> None:
@@ -465,6 +472,11 @@ async def test_the_admin_drafts_previews_publishes(
         f"{base}/draft", json={"body": body(seller_fee_bps=700)}, headers=head
     )
     assert edited.json()["body"]["seller_fee_bps"] == 700
+    # The migration wrote version 2 without a notice: it can be sent once.
+    told = await client.post(f"{base}/announce", json={"reason": "launch"}, headers=head)
+    assert told.status_code == 200 and told.json()["number"] == 2
+    again = await client.post(f"{base}/announce", json={"reason": "launch"}, headers=head)
+    assert again.status_code == 409 and again.json()["details"]["reason"] == "announced"
     preview = (await client.post(f"{base}/draft/preview", headers=head)).json()
     assert preview["needs_notice"] is False and preview["notice_days"] == 7
     assert [c["key"] for c in preview["changes"]] == ["seller_fee_bps"]
