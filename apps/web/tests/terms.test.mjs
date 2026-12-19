@@ -24,8 +24,9 @@ test('every section reads in English and Bangla', () => {
 
 test('the terms say what the operator asked them to say', () => {
   const en = termsSections.map((section) => [section.en.title, ...section.en.paragraphs].join(' ')).join(' ');
-  assert.match(en, /Free Launch Mode/);
-  assert.match(en, /billing is switched off/);
+  assert.doesNotMatch(en, /Free Launch|paid plan/i);
+  assert.match(en, /ecomsbd 10% of that amount on top\. VAT is included/);
+  assert.match(en, /Creators pay us no fee/);
   assert.match(en, /belong to you/);
   assert.match(en, /Courier accounts are yours/);
   assert.match(en, /your own account with that courier/);

@@ -2,7 +2,7 @@
 // Status: draft, pending legal review (docs/launch/LAUNCH_STATUS.md).
 import type { PolicyLocale } from '../privacy-policy/content';
 
-export const termsUpdated = '2026-11-25';
+export const termsUpdated = '2026-12-19';
 
 export const termsSections: {
   id: string;
@@ -24,24 +24,32 @@ export const termsSections: {
     id: 'service',
     en: { title: '2. What ecomsbd does', paragraphs: [
       'ecomsbd is a tool for sellers in Bangladesh to run their shop: turn chat messages into orders, keep customers, products and stock, confirm orders with customers, book parcels with the seller’s own courier accounts, print invoices and labels, follow cash on delivery (COD) and payouts, and see their figures.',
-      'ecomsbd is software. It is not a courier, a payment service or a marketplace. It does not sell goods, carry parcels or collect money from your customers, and it is not a party to the sale between you and your customer.'
+      'ecomsbd is software. It is not a courier or a bank. It does not sell goods, carry parcels or collect money from your customers, and it is not a party to the sale between you and your customer. Shops and creators can also find each other on ecomsbd and agree on deals. A deal is between the shop and the creator. ecomsbd shows the terms, counts the orders and works out the amounts, but it does not do the work and does not promise a result.'
     ] },
     bn: { title: '২. ecomsbd কী করে', paragraphs: [
       'ecomsbd বাংলাদেশের বিক্রেতাদের দোকান চালানোর একটি টুল: চ্যাটের মেসেজ থেকে অর্ডার তৈরি, ক্রেতা, পণ্য ও স্টকের হিসাব রাখা, ক্রেতার সঙ্গে অর্ডার নিশ্চিত করা, বিক্রেতার নিজের কুরিয়ার অ্যাকাউন্টে পার্সেল বুক করা, চালান ও লেবেল প্রিন্ট, ক্যাশ অন ডেলিভারি (COD) ও পেআউটের হিসাব এবং ব্যবসার সংখ্যাগুলো দেখা।',
-      'ecomsbd একটি সফটওয়্যার। এটি কুরিয়ার, পেমেন্ট সেবা বা মার্কেটপ্লেস নয়। ecomsbd পণ্য বিক্রি করে না, পার্সেল বহন করে না, আপনার ক্রেতার কাছ থেকে টাকা নেয় না এবং আপনার ও আপনার ক্রেতার মধ্যকার কেনাবেচার কোনো পক্ষ নয়।'
+      'ecomsbd একটি সফটওয়্যার। এটি কুরিয়ার বা ব্যাংক নয়। ecomsbd পণ্য বিক্রি করে না, পার্সেল বহন করে না, আপনার ক্রেতার কাছ থেকে টাকা নেয় না এবং আপনার ও আপনার ক্রেতার মধ্যকার কেনাবেচার কোনো পক্ষ নয়। দোকান ও ক্রিয়েটররা ecomsbd-এ একে অন্যকে খুঁজে ডিল করতে পারেন। ডিলটা দোকান আর ক্রিয়েটরের মধ্যে। ecomsbd শর্ত দেখায়, অর্ডার গোনে আর টাকার হিসাব করে দেয়, কিন্তু কাজটা করে না এবং ফলাফলের নিশ্চয়তা দেয় না।'
     ] }
   },
   {
-    id: 'free-launch',
-    en: { title: '3. Free Launch Mode and pricing', paragraphs: [
-      'ecomsbd currently runs in Free Launch Mode: every feature is free and billing is switched off. We do not ask for card, bKash or Nagad details for an ecomsbd plan.',
-      'Free Launch Mode may end. Before any paid plan applies to your shop we will tell you in the app or by email, with the price and the date, and nothing is charged unless you choose a paid plan. Costs charged by other companies, such as your courier’s delivery and COD charges, are between you and them.',
-      'Features may be added, changed, limited or switched off during the launch, for example while a feature waits for a provider’s approval or is tested with a few shops first.'
+    id: 'price',
+    en: { title: '3. What is free and what costs money', paragraphs: [
+      'The workstation is free: orders, customers, products, courier accounts, team members, reports and exports. There is no monthly plan. Some tools have a daily or monthly limit for fair use.',
+      'We charge one fee. When a creator earns from a deal with your shop (the commission on a delivered order, a sponsored post or a hire), your shop pays ecomsbd 10% of that amount on top. VAT is included in the 10%. Creators pay us no fee. You see the fee and your total before you agree.',
+      'If an order is returned or cancelled before its commission is paid, there is no commission and no fee. If it happens later, the next statement corrects it.',
+      'SMS and automatic calls are free today, within a daily limit. Later, each month may include a free amount, and you may buy a pack if you need more. A pack lasts 90 days and never renews by itself. Nothing is charged unless you buy one.',
+      'We tell you in the app at least 7 days before the fee goes up or a free amount goes down. A deal you already made keeps the fee it was made with.',
+      'An offer or code can lower the fee or add SMS and calls. One offer applies to one deal, and every offer has a limit and an end date. Some are one per person and need a mobile number proved by text. If a shop and a creator look like the same people, or an offer looks used twice, we check it first. Until then the normal fee applies; if all is fine, you get the discount back.',
+      'Costs charged by other companies, such as your courier’s delivery and COD charges, are between you and them. Features may be added, changed, limited or switched off, for example while a feature waits for a provider’s approval or is tested with a few shops first.'
     ] },
-    bn: { title: '৩. ফ্রি লঞ্চ মোড ও মূল্য', paragraphs: [
-      'ecomsbd বর্তমানে ফ্রি লঞ্চ মোডে চলছে: সব ফিচার বিনামূল্যে এবং বিলিং বন্ধ। ecomsbd প্ল্যানের জন্য আমরা কার্ড, bKash বা Nagad-এর তথ্য চাই না।',
-      'ফ্রি লঞ্চ মোড শেষ হতে পারে। আপনার দোকানে কোনো পেইড প্ল্যান চালুর আগে আমরা অ্যাপে বা ইমেইলে দাম ও তারিখসহ জানাব, এবং আপনি নিজে পেইড প্ল্যান না বাছলে কোনো টাকা কাটা হবে না। অন্য প্রতিষ্ঠানের চার্জ, যেমন আপনার কুরিয়ারের ডেলিভারি ও COD চার্জ, আপনার ও তাদের মধ্যকার বিষয়।',
-      'লঞ্চের সময় ফিচার যোগ, পরিবর্তন, সীমিত বা বন্ধ হতে পারে, যেমন কোনো প্রোভাইডারের অনুমোদনের অপেক্ষায় থাকলে বা প্রথমে কয়েকটি দোকানে পরীক্ষা চলাকালে।'
+    bn: { title: '৩. কী ফ্রি, কীসে টাকা লাগে', paragraphs: [
+      'ওয়ার্কস্টেশন ফ্রি: অর্ডার, ক্রেতা, পণ্য, কুরিয়ার অ্যাকাউন্ট, দলের সদস্য, রিপোর্ট ও এক্সপোর্ট। কোনো মাসিক প্ল্যান নেই। ন্যায্য ব্যবহারের জন্য কিছু টুলে দৈনিক বা মাসিক সীমা আছে।',
+      'আমাদের ফি একটাই। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে (ডেলিভারি হওয়া অর্ডারের কমিশন, স্পন্সরড পোস্ট বা হায়ার), আপনার দোকান সেই টাকার উপর ১০% ecomsbd-কে দেয়। ১০%-এর ভেতরেই ভ্যাট ধরা আছে। ক্রিয়েটরদের কোনো ফি নেই। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।',
+      'কমিশন দেওয়ার আগে অর্ডার ফেরত বা বাতিল হলে কমিশনও নেই, ফিও নেই। পরে হলে পরের স্টেটমেন্টে ঠিক করে দেওয়া হয়।',
+      'SMS ও অটো কল এখন ফ্রি, দৈনিক সীমার মধ্যে। পরে প্রতি মাসে একটা পরিমাণ ফ্রি থাকতে পারে, আর বেশি লাগলে প্যাক কিনতে পারবেন। একটা প্যাক ৯০ দিন চলে, নিজে থেকে কখনো রিনিউ হয় না। আপনি না কিনলে কোনো টাকা কাটা হবে না।',
+      'ফি বাড়ার বা ফ্রি পরিমাণ কমার অন্তত ৭ দিন আগে আমরা অ্যাপে জানাব। আগে করা ডিল তার আগের ফিতেই চলবে।',
+      'অফার বা কোডে ফি কমতে পারে, অথবা বাড়তি SMS ও কল পাওয়া যেতে পারে। এক ডিলে একটাই অফার চলে, আর প্রতিটা অফারের সীমা ও শেষ তারিখ আছে। কিছু অফার একজনের জন্য একবার, আর তার জন্য SMS কোড দিয়ে মোবাইল নম্বর যাচাই করতে হয়। দোকান আর ক্রিয়েটর একই মানুষ মনে হলে, বা একই অফার দুবার নেওয়া হয়েছে মনে হলে, আমরা আগে দেখে নিই। ততক্ষণ সাধারণ ফি চলবে; সব ঠিক থাকলে ছাড়টা ফেরত পাবেন।',
+      'অন্য প্রতিষ্ঠানের চার্জ, যেমন আপনার কুরিয়ারের ডেলিভারি ও COD চার্জ, আপনার ও তাদের মধ্যকার বিষয়। ফিচার যোগ, পরিবর্তন, সীমিত বা বন্ধ হতে পারে, যেমন কোনো প্রোভাইডারের অনুমোদনের অপেক্ষায় থাকলে বা প্রথমে কয়েকটি দোকানে পরীক্ষা চলাকালে।'
     ] }
   },
   {
@@ -135,11 +143,11 @@ export const termsSections: {
   {
     id: 'liability',
     en: { title: '12. Limits of our responsibility', paragraphs: [
-      'To the extent the law of Bangladesh allows, ecomsbd is not responsible for lost sales, lost profit, lost or delayed parcels, courier charges or payouts, or other indirect loss arising from your use of the service, from a courier or other company’s service, or from information you entered. During Free Launch Mode the service is free, and our total responsibility to you for any claim is limited to the amount you paid us for the service in the 12 months before the claim, if any.',
+      'To the extent the law of Bangladesh allows, ecomsbd is not responsible for lost sales, lost profit, lost or delayed parcels, courier charges or payouts, or other indirect loss arising from your use of the service, from a courier or other company’s service, or from information you entered. Our total responsibility to you for any claim is limited to the amount you paid us for the service in the 12 months before the claim, if any.',
       'Nothing in these terms removes rights you have by law that cannot be removed.'
     ] },
     bn: { title: '১২. আমাদের দায়ের সীমা', paragraphs: [
-      'বাংলাদেশের আইন যতটুকু অনুমতি দেয়, সেবা ব্যবহার, কুরিয়ার বা অন্য প্রতিষ্ঠানের সেবা, অথবা আপনার দেওয়া তথ্য থেকে হওয়া বিক্রি হারানো, লাভ হারানো, পার্সেল হারানো বা দেরি, কুরিয়ারের চার্জ বা পেআউট, অথবা অন্য পরোক্ষ ক্ষতির দায় ecomsbd-এর নয়। ফ্রি লঞ্চ মোডে সেবা বিনামূল্যে; যেকোনো দাবির ক্ষেত্রে আপনার প্রতি আমাদের মোট দায়, দাবির আগের ১২ মাসে সেবার জন্য আপনি আমাদের যা পরিশোধ করেছেন (যদি করে থাকেন), তার মধ্যে সীমিত।',
+      'বাংলাদেশের আইন যতটুকু অনুমতি দেয়, সেবা ব্যবহার, কুরিয়ার বা অন্য প্রতিষ্ঠানের সেবা, অথবা আপনার দেওয়া তথ্য থেকে হওয়া বিক্রি হারানো, লাভ হারানো, পার্সেল হারানো বা দেরি, কুরিয়ারের চার্জ বা পেআউট, অথবা অন্য পরোক্ষ ক্ষতির দায় ecomsbd-এর নয়। যেকোনো দাবির ক্ষেত্রে আপনার প্রতি আমাদের মোট দায়, দাবির আগের ১২ মাসে সেবার জন্য আপনি আমাদের যা পরিশোধ করেছেন (যদি করে থাকেন), তার মধ্যে সীমিত।',
       'আইনে আপনার যে অধিকার বাদ দেওয়া যায় না, এই শর্তাবলির কিছুই তা বাদ দেয় না।'
     ] }
   },
@@ -166,6 +174,6 @@ export const termsSections: {
 ];
 
 export const termsHeading: Record<PolicyLocale, { title: string; lead: string; date: string; eyebrow: string }> = {
-  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '25 November 2026', eyebrow: 'TERMS' },
-  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '২৫ নভেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
+  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '19 December 2026', eyebrow: 'TERMS' },
+  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '১৯ ডিসেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
 };

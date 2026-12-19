@@ -634,7 +634,8 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
         title = f"{day} থেকে নতুন দাম" if day else "ecomsbd-এর দাম বদলেছে"
         if old != new:
             whose = "ক্রিয়েটর ফি" if creator else "ecomsbd ফি"
-            text.append(f"{whose} {old} থেকে {new}। আগের ডিলের ফি বদলাবে না।")
+            vat = "" if creator else ", ভ্যাট সহ"
+            text.append(f"{whose} {old} থেকে {new}{vat}। আগের ডিলের ফি বদলাবে না।")
         if p.get("sms") is not None and not creator:
             text.append(
                 f"প্রতি মাসে {p['sms']}টি এসএমএস আর {p['calls']}টি কল ফ্রি। ক্রিয়েটর ডিল করলে আরও পাবেন।"
@@ -644,7 +645,10 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
     if old != new:
         whose = "The creator fee" if creator else "The ecomsbd fee"
         verb = "goes" if day else "went"
-        text.append(f"{whose} {verb} from {old} to {new}. Deals you already have keep their fee.")
+        vat = "" if creator else ", VAT included"
+        text.append(
+            f"{whose} {verb} from {old} to {new}{vat}. Deals you already have keep their fee."
+        )
     if p.get("sms") is not None and not creator:
         text.append(
             f"Every month has {p['sms']} free SMS and {p['calls']} free calls. "
