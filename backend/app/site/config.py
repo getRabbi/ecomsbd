@@ -25,9 +25,11 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.feature_flags import COURIER_PROVIDER_FLAGS, FeatureFlagService, FlagKey
-from app.core.clock import business_date
+from app.core.clock import utc_now
 from app.core.config import Settings
 from app.entitlements.catalog import Entitlement, PlanCode, plan_catalog
+from app.pricing.service import Version, active
+from app.promotions.offers import site_offers
 
 __all__ = [
     "CACHE_SECONDS",
@@ -82,8 +84,9 @@ def _limit(value: object) -> int | bool:
     return value if isinstance(value, bool | int) else 0
 
 
-def _plans() -> list[dict[str, Any]]:
-    catalog = plan_catalog()
+def _plans(version: Version) -> list[dict[str, Any]]:
+    """Kept for older clients: three codes, all free and all the same."""
+    catalog = plan_catalog(version.body)
     out = []
     for code in (PlanCode.FREE, PlanCode.STARTER, PlanCode.PRO):
         plan = catalog[code]
@@ -106,28 +109,34 @@ def _plans() -> list[dict[str, Any]]:
     return out
 
 
-def _fees(settings: Settings) -> dict[str, Any]:
-    until = settings.market_promo_fee_until
-    promo = (
-        {"bps": settings.market_promo_fee_bps, "until": until.isoformat()}
-        if until is not None and business_date() <= until
-        else None
-    )
+#: The plans older clients still look their fee up by; every one pays the same now.
+_PLAN_KEYS = ("free", "starter", "pro")
+
+
+def _fees(version: Version) -> dict[str, Any]:
+    """The shape from before the Pricing Book, filled from the version in force."""
+    seller = dict.fromkeys(_PLAN_KEYS, version.body.seller_fee_bps)
     return {
-        "market_seller_bps": {
-            "free": settings.market_fee_bps_free,
-            "starter": settings.market_fee_bps_starter,
-            "pro": settings.market_fee_bps_pro,
-        },
-        "market_promo": promo,
-        "hire_seller_bps": {
-            "free": settings.hire_fee_seller_bps_free,
-            "starter": settings.hire_fee_seller_bps_starter,
-            "pro": settings.hire_fee_seller_bps_pro,
-        },
-        "hire_creator_bps": settings.hire_fee_creator_bps,
+        "market_seller_bps": seller,
+        "market_promo": None,
+        "hire_seller_bps": seller,
+        "hire_creator_bps": version.body.creator_fee_bps,
         # V5 §3.8: creators pay nothing on commission deals.
         "market_creator_bps": 0,
+    }
+
+
+def _pricing(version: Version) -> dict[str, Any]:
+    body = version.body.dump()
+    return {
+        "version": version.number,
+        "seller_fee_bps": body["seller_fee_bps"],
+        "creator_fee_bps": body["creator_fee_bps"],
+        "vat_bps": body["vat_bps"],
+        "vat_included": True,
+        "benefits": body["benefits"],
+        "ad_bonus": body["ad_bonus"],
+        "packs": body["packs"],
     }
 
 
@@ -211,6 +220,7 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
         "views_instagram": _state(hire and meta, "views_instagram"),
         "views_tiktok": _state(hire and tiktok, "views_tiktok"),
     }
+    version = await active(db)
     return {
         "market": {
             "public": market_public,
@@ -227,16 +237,17 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
             "explore": await on(FlagKey.CREATOR_EXPLORE_ENABLED),
         },
         "money": {"escrow_live": escrow},
-        "billing": {
-            "free_launch": settings.free_launch_mode,
-            "purchases": settings.purchases_enabled,
-        },
+        # For older clients: everything is open and no plan is sold.
+        "billing": {"free_launch": True, "purchases": False},
         "disputes": await on(FlagKey.MARKET_DISPUTES_ENABLED),
         "verified_platforms": platforms,
         "couriers": couriers,
         "status": status,
-        "fees": _fees(settings),
-        "plans": _plans(),
+        "fees": _fees(version),
+        "pricing": _pricing(version),
+        #: Advertised promotions that run now (title, short rule, end), both languages.
+        "offers": await site_offers(db, utc_now()),
+        "plans": _plans(version),
         "counts": await _counts(db, market_public),
     }
 

@@ -217,6 +217,33 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="billing",
         ),
+        NotificationKind.PRICING_CHANGED: AlertRule(
+            category=NotificationCategory.MONEY,
+            severity=Severity.ACTION,
+            # One per version and moment (app.pricing.jobs).
+            cooldown=timedelta(days=3650),
+            audience=Permission.BILLING_MANAGE,
+            worsen_min_delta=10**9,
+            route="billing",
+        ),
+        NotificationKind.AD_BONUS: AlertRule(
+            category=NotificationCategory.MONEY,
+            severity=Severity.ACTION,
+            # One a month (app.credits.jobs).
+            cooldown=timedelta(days=3650),
+            audience=Permission.BILLING_MANAGE,
+            worsen_min_delta=10**9,
+            route="billing",
+        ),
+        NotificationKind.PROMOTION_UPDATE: AlertRule(
+            category=NotificationCategory.MONEY,
+            severity=Severity.ACTION,
+            # One per reward, held use or exhausted promotion (app.promotions.jobs).
+            cooldown=timedelta(days=3650),
+            audience=Permission.BILLING_MANAGE,
+            worsen_min_delta=10**9,
+            route="billing",
+        ),
         NotificationKind.FOLLOW_UP_DUE: AlertRule(
             category=NotificationCategory.CRM,
             severity=Severity.ACTION,

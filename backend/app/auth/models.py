@@ -165,6 +165,34 @@ class Device(Base, PrimaryKeyMixin, TimestampMixin):
         return self.revoked_at is not None
 
 
+class LinkSignalKind(StrEnum):
+    NETWORK = "NETWORK"
+    DEVICE = "DEVICE"
+
+
+class LinkSignal(Base, PrimaryKeyMixin):
+    """A network or app installation a user was seen on, as a keyed hash only.
+
+    Written and pruned by ``app.auth.link_signals`` (fees program, D4).
+    """
+
+    __tablename__ = "link_signals"
+    __table_args__ = (
+        sa.UniqueConstraint("user_id", "kind", "value_hash", name="uq_link_signals_user_kind_hash"),
+        sa.Index("ix_link_signals_kind_hash", "kind", "value_hash"),
+        sa.Index("ix_link_signals_last_seen_at", "last_seen_at"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(sa.String(16), nullable=False)
+    value_hash: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    last_action: Mapped[str] = mapped_column(sa.String(24), nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+
+
 class AuthSession(Base, PrimaryKeyMixin, TimestampMixin):
     """One signed-in session. Revoking it invalidates its whole token chain."""
 

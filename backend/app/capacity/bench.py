@@ -221,6 +221,7 @@ async def seed_hires(
     """V6 rows: a proven channel and ten videos per creator, ``live`` hires being read."""
     from app.creator_profiles.models import PortfolioItem
     from app.hires.models import Hire, HireDeliverable
+    from app.pricing.seed import V2_BODY
     from app.social.models import SocialChannel
 
     now = datetime.now(UTC)
@@ -279,9 +280,9 @@ async def seed_hires(
                 "terms": flat,
                 "pricing_model": "FLAT",
                 "funding_paisa": 200_000,
-                "seller_fee_bps": 500,
-                "seller_fee_paisa": 10_000,
-                "creator_fee_bps": 500,
+                "seller_fee_bps": V2_BODY["seller_fee_bps"],
+                "seller_fee_paisa": 20_000,
+                "creator_fee_bps": V2_BODY["creator_fee_bps"],
                 "protection": "DIRECT_UNPROTECTED",
                 "respond_by": published,
                 "draft_due_at": published,

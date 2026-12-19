@@ -1,0 +1,40 @@
+/* The admin console (fees program P5): a menu on the left, dense pages for a desktop. */
+.admin-gate { max-width: 480px; margin: 64px auto; padding: 0 16px; }
+.admin-gate h1 { margin: 0 0 4px; font-size: 22px; }
+.admin { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; }
+.admin__nav { display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; border-right: 1px solid var(--stroke); background: var(--surface); position: sticky; top: 0; height: 100vh; }
+.admin__nav strong { padding: 0 10px 12px; }
+.admin__nav a { padding: 8px 10px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.admin__nav a:hover { background: var(--surface-2); }
+.admin__nav a[aria-current='page'] { background: var(--brand-soft); font-weight: 650; }
+.admin__nav .card__hint { margin-top: auto; padding: 0 10px; overflow-wrap: anywhere; }
+.admin__main { padding: 24px 28px 64px; max-width: 1280px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+.admin__main h1 { margin: 0; font-size: 22px; }
+.admin__main h2 { margin: 0 0 10px; font-size: 15px; }
+.admin__main h3 { margin: 14px 0 6px; font-size: 13px; }
+.admin__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.admin__head > :first-child { margin-right: auto; }
+.admin__split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.admin__aside { position: sticky; top: 16px; display: grid; gap: 12px; }
+.admin__fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 14px; }
+.admin__fields--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin__row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.admin__math { display: grid; gap: 10px; margin: 0; }
+.admin__math dt { font-size: 12px; color: var(--muted); }
+.admin__math dd { margin: 0; }
+.admin__math strong { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.admin__tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.admin__budget { display: grid; gap: 4px; min-width: 150px; }
+.admin__budget .meter { height: 6px; }
+.admin__wrap { white-space: normal; min-width: 220px; }
+.admin__chart { position: relative; }
+.admin__chart svg { display: block; width: 100%; height: auto; }
+.admin__tip { position: absolute; top: 8px; transform: translateX(-50%); padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--surface); font-size: 12px; pointer-events: none; white-space: nowrap; }
+@media (max-width: 900px) {
+  .admin { display: block; }
+  .admin__nav { position: static; height: auto; flex-flow: row wrap; }
+  .admin__nav .card__hint { margin: 0; }
+  .admin__main { padding: 16px; }
+  .admin__split, .admin__fields, .admin__fields--2 { grid-template-columns: minmax(0, 1fr); }
+  .admin__aside { position: static; }
+}

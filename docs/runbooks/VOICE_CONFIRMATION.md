@@ -67,23 +67,18 @@ Every IVR call is paid for in the dispatcher's first transaction, with the
 attempt and before the provider is asked (`voice_call_charges`, one row per
 attempt). What pays, in order:
 
-1. The plan's `voice_calls_monthly` allowance (Free 0, Starter 50, Pro 200 a
-   month, Asia/Dhaka month), a `usage_counters` row spent by a conditional
-   `UPDATE`.
-2. The shop's **oldest** unexpired `voice_credit_packs` row with calls left
-   (packs last 90 days from the grant).
+1. The month's free calls (`voice_calls_monthly`, the Pricing Book's `benefits.auto_calls`,
+   Asia/Dhaka month), a `usage_counters` row spent by a conditional `UPDATE`. Until a version
+   with `benefits.metered` is in force they have no limit and packs are not spent.
+2. An unexpired `voice_credit_packs` row with calls left: the ad bonus first, then promotion
+   grants, then the **oldest** pack (packs last 90 days; the bonus ends with the month).
 3. None → the confirmation goes to the seller's manual call queue with cause
    `NO_VOICE_CREDIT` (one "needs attention" alert per order); nobody is called.
 
-**Platform-wide ceiling, every mode** (operator decision 2026-11-20):
-`VOICE_DAILY_GLOBAL_CAP` (default 300, platform table `voice_daily_usage`)
-counts every shop's IVR calls per Asia/Dhaka day, paid or Free Launch. It is
-taken before the shop's own credit and given back with it.
-
-**Free Launch Mode** (`FREE_LAUNCH_MODE=true`): the plan is unlimited and packs
-are not spent, so `VOICE_DAILY_SHOP_CAP` (default 30, counter
-`voice_calls_daily_safety` in `usage_counters`) also applies per shop. Paid
-shops have no per-shop daily ceiling: their plan allowance + packs limit them.
+**Two daily ceilings, whatever pays.** `VOICE_DAILY_SHOP_CAP` (default 30, counter
+`voice_calls_daily_safety` in `usage_counters`) for one shop and `VOICE_DAILY_GLOBAL_CAP`
+(default 300, platform table `voice_daily_usage`) for every shop together, per Asia/Dhaka day.
+Both are taken before the shop's own credit and given back with it.
 A call past a ceiling goes to the manual queue (`NO_VOICE_CREDIT`). 0 = no
 calls.
 
@@ -98,7 +93,7 @@ Console (all audited reads/writes go through the admin session):
 
 - `GET /v1/admin/voice/credits/{tenant_id}` (`admin.billing_read`): this
   month's allowance (limit / used / remaining), unexpired packs oldest first,
-  and in Free Launch today's shop and global counts against the caps.
+  and today's shop and global counts against the caps.
 - `POST /v1/admin/voice/credits/{tenant_id}/packs` (`admin.billing_grant`,
   SUPERADMIN): `{"calls": 1-10000, "reason": "...", "idempotency_key": "...",
   "payment_submission_id": null}`. The same key with the same terms returns the
@@ -114,8 +109,8 @@ Console (all audited reads/writes go through the admin session):
   with `cost_estimated: true`, else unknown (`calls_without_cost`; `cost_paisa`
   is `null` when no call's cost is known).
 
-Pack prices and a seller-facing "buy calls" offer are not built: G3 sets the
-pack price at 2 × the measured cost per call (operator decision).
+Pack prices are in the Pricing Book; a shop buys one with a TrxID (runbook
+`MANUAL_PAYMENTS.md`) or in Google Play (`POST /v1/billing/packs/play-verify`).
 
 ## How a call runs (WP3.2)
 
@@ -178,8 +173,8 @@ its `CALL_QUEUED` rows stay in the seller's manual call queue
 | shop intro `ON` | seller: web Settings → Confirmation call voice | none | calls for the shop play it; without one the shop's rows stay in the manual queue (WP3.3) |
 | `TTS_PROVIDER` | env | `disabled` | `disabled` makes no recordings (`TTS_PROVIDER_REQUIRED`); `azure` (with `AZURE_SPEECH_KEY` + `AZURE_SPEECH_REGION`, voice `AZURE_TTS_VOICE`, default `bn-BD-NabanitaNeural`) or `google` makes them; `fake` is local/test only and refused when deployed. On an Azure 429 a shop keeps its intro or plays the generic one (source `GENERIC`, no shop name) and the operator's shop gets one `TTS_QUOTA_EXCEEDED` push a month (docs/providers/tts/azure/CONTRACT.md §8) |
 | `VOICE_AMOUNT_PREFIX_AUDIO_REF` / `_SUFFIX_` | env | empty | both set + verified `dynamic_audio` → the COD is spoken after the intro |
-| `VOICE_DAILY_SHOP_CAP` / `VOICE_DAILY_GLOBAL_CAP` | env | 30 / 300 | IVR calls per shop (Free Launch Mode only) / for all shops, every mode, per Dhaka day (WP3.4, operator decision 2026-11-20) |
-| shop voice credit | plan allowance + packs (`POST /v1/admin/voice/credits/{tenant_id}/packs`) | Free 0 | no credit → `NO_VOICE_CREDIT`, manual queue (WP3.4) |
+| `VOICE_DAILY_SHOP_CAP` / `VOICE_DAILY_GLOBAL_CAP` | env | 30 / 300 | IVR calls per shop / for all shops, per Dhaka day (WP3.4, operator decision 2026-11-20) |
+| shop voice credit | the month's free calls + packs (`POST /v1/admin/voice/credits/{tenant_id}/packs`) | no limit until metered | no credit → `NO_VOICE_CREDIT`, manual queue (WP3.4) |
 | `callback_sms_enabled` | feature flag (global or per shop) | off | press 3 also SMSes the customer "<shop> apnake shighroi call korbe. Number: <customer contact number>" (one segment; needs the shop's order-update SMS switch on, the platform gateway, a contact number and SMS allowance; once per confirmation) |
 | `voice_routing_enabled` | feature flag (global for inbound, per shop for press 3) | off | press 3 → transfer to the shop's contact number where the manifest verifies `call_transfer`; inbound calls to a platform number routed where it verifies `inbound_calls` (below) |
 | customer contact number | seller: Settings → SMS (owner or manager), `GET/PATCH /v1/shop/customer-contact` | the pickup phone | the number SMS and transfers give customers |
@@ -231,7 +226,7 @@ has credentials **and** a callback secret. Refusals answer
   arriving: check `voice_callback_deliveries` for `REJECTED` rows (wrong
   callback secret) or none at all (callback URL not set at the provider).
 - WP3.4: `NO_CREDIT` in the worker counts, or `NO_VOICE_CREDIT` reviews, mean
-  shops ran out: `GET /v1/admin/voice/credits/{tenant_id}`. In Free Launch a
+  shops ran out: `GET /v1/admin/voice/credits/{tenant_id}`. A
   global count at the cap stops every shop until the Dhaka day ends.
   `GET /v1/admin/voice/report` shows calls, rates and cost per shop per day.
 - Rows stuck in `CALL_QUEUED` for a shop: `voice_available` in its queue

@@ -224,7 +224,7 @@ def test_engine_grid_follows_the_rules(case: tuple[Any, ...]) -> None:
         commission, bonus = (9_000, 0) if commission >= 9_000 else (commission, 9_000 - commission)
     assert (quote.commission_paisa, quote.bonus_paisa) == (commission, bonus)
     total = commission + bonus
-    assert quote.fee_paisa == total * 2000 // 10_000
+    assert quote.fee_paisa == (total * 2000 + 5_000) // 10_000  # half up
     assert quote.tds_paisa == total * 300 // 10_000
     assert quote.net_to_creator_paisa + quote.tds_paisa == total
     assert quote.seller_cost_paisa == total + quote.fee_paisa
@@ -497,7 +497,7 @@ async def test_composer_code_to_earned_and_releasable(client: AsyncClient, db, s
     parcel = await _ship_and_finish(db, settings, deal, order_id, ConsignmentStatus.DELIVERED)
     (earned,) = await _commissions(order_id)
     assert earned.state == "EARNED" and earned.consignment_id == parcel.id
-    assert (earned.commission_paisa, earned.fee_bps, earned.fee_paisa) == (10_000, 2000, 2_000)
+    assert (earned.commission_paisa, earned.fee_bps, earned.fee_paisa) == (10_000, 1000, 1_000)
     assert earned.net_to_creator_paisa == 10_000 and earned.hold_days == 10
     assert earned.hold_until is not None
     async with system_session("test: lock") as sdb:
@@ -513,7 +513,7 @@ async def test_composer_code_to_earned_and_releasable(client: AsyncClient, db, s
             )
         )
         assert snapshot is not None
-        assert (snapshot.creator_commission_paisa, snapshot.market_fee_paisa) == (10_000, 2_000)
+        assert (snapshot.creator_commission_paisa, snapshot.market_fee_paisa) == (10_000, 1_000)
         transitions = (
             await sdb.scalars(
                 sa.select(MarketCommissionTransition.to_state)

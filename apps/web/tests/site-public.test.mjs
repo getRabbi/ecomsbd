@@ -63,7 +63,8 @@ test('without an answer nothing is live: built features are early access, the re
     for (const key of FEATURE_KEYS) {
       assert.equal(config.status[key], NOT_BUILT.has(key) ? 'COMING_SOON' : 'EARLY_ACCESS', key);
     }
-    assert.equal(config.fees, null);
+    assert.equal(config.pricing, null);
+    assert.deepEqual(config.offers, []);
     assert.equal(config.market.creator_signup, 'CLOSED');
   }
 });
@@ -172,18 +173,40 @@ test('no claims the business cannot back', () => {
   assert.doesNotMatch(text, /official partner|partnered with|trusted by|ISO ?27001|SOC ?2|PCI|testimonial|\d+\+ (sellers|shops|creators)/i);
 });
 
-test('free launch is read from the API and is off without an answer', () => {
-  assert.deepEqual(SITE_CONFIG_OFF.billing, { free_launch: false, purchases: false });
-  assert.deepEqual(parseSiteConfig({ billing: { free_launch: true, purchases: false } }).billing, {
-    free_launch: true,
-    purchases: false,
-  });
+test('a price is shown only when the whole Pricing Book answer is there', () => {
+  const pricing = {
+    version: 3,
+    seller_fee_bps: 1000,
+    creator_fee_bps: 0,
+    vat_bps: 1500,
+    vat_included: true,
+    benefits: { metered: false, sms_segments: 100, auto_calls: 10 },
+    ad_bonus: { sms_per_1000: 50, calls_per_1000: 5, sms_cap: 1000, calls_cap: 100 },
+  };
+  assert.equal(parseSiteConfig({ pricing }).pricing.seller_fee_bps, 1000);
+  for (const broken of [null, {}, { ...pricing, seller_fee_bps: '1000' }, { ...pricing, seller_fee_bps: 20_000 }, { ...pricing, ad_bonus: {} }]) {
+    assert.equal(parseSiteConfig({ pricing: broken }).pricing, null);
+  }
+  const offer = { id: 'a', name_en: 'n', name_bn: 'n', rule_en: 'r', rule_bn: 'r', ends_at: '2027-01-01T00:00:00Z' };
+  assert.deepEqual(parseSiteConfig({ offers: [offer, { id: 'b' }, null] }).offers, [offer]);
+});
+
+test('the fees page takes every number from the site config', async () => {
+  const page = await readFile(new URL('../components/site/FeesPage.tsx', import.meta.url), 'utf8');
+  const table = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
+  const calc = await readFile(new URL('../components/site/FeeCalc.tsx', import.meta.url), 'utf8');
+  assert.match(table, /const pricing = config\.pricing;\n  if \(!pricing\) return null;/);
+  assert.match(page, /initialBps=\{config\.pricing\.seller_fee_bps\}/);
+  assert.match(calc, /useLiveConfig\(\)\?\.pricing\?\.seller_fee_bps \?\? initialBps/);
+  // No fee, price or free amount is typed into the words.
+  const words = strings([siteCopy.en.fees, siteCopy.en.feesPage, siteCopy.bn.fees, siteCopy.bn.feesPage, siteCopy.en.faq.fee, siteCopy.bn.faq.fee]).join('\n');
+  assert.doesNotMatch(words, /[0-9০-৯]+\s?%|৳\s?[0-9০-৯]/);
 });
 
 test('the fee table carries one early-access note, not a badge per row', async () => {
   const fees = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
   assert.equal((fees.match(/<StatusBadge /g) ?? []).length, 1);
-  assert.match(fees, /earlyNote \?/);
+  assert.match(fees, /earlyNote && !home \?/);
 });
 
 // ------------------------------------------------------------ WP-S3 ---

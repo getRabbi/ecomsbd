@@ -3,7 +3,7 @@ import { config } from './config';
 /**
  * Pilot prep: the admin console's client. It talks to `/v1/admin/*` with an
  * `X-Admin-Token` and nothing else: no Supabase session, no cookie. The token
- * lives only in the page's memory, so closing or reloading the tab forgets it.
+ * lives only in the console's memory, so closing or reloading the tab forgets it.
  */
 
 export type AdminWorkspace = { tenant_id: string; name: string; kind: string; is_test: boolean };
@@ -89,10 +89,16 @@ export async function adminRequest<T>(
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
     try {
-      const body = (await response.json()) as { code?: unknown; message?: unknown; message_en?: unknown };
+      const body = (await response.json()) as {
+        code?: unknown;
+        message?: unknown;
+        message_en?: unknown;
+        details?: { fields?: { field?: string; reason?: string }[] };
+      };
       const text = body.message_en ?? body.message;
       if (typeof text === 'string' && text) {
-        message = `${response.status} ${typeof body.code === 'string' ? body.code : ''}: ${text}`;
+        const at = (body.details?.fields ?? []).map((field) => `${field.field}: ${field.reason}`).join('; ');
+        message = `${response.status} ${typeof body.code === 'string' ? body.code : ''}: ${text}${at ? ` (${at})` : ''}`;
       }
     } catch {
       // A non-JSON error body: the status line is all there is.

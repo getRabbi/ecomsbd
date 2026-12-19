@@ -23,10 +23,11 @@ import app.discovery.jobs  # registers the discovery embed handler (V5 M5)
 import app.feedback.jobs  # registers the feedback outbox handler (launch run 19)
 import app.hires.jobs  # registers the hire outbox handlers (V6)
 import app.market.jobs  # registers the market outbox handlers (V5)
-import app.referrals.jobs  # registers the referral outbox handler
+import app.promotions.jobs  # registers the promotion notice handler
 import app.voice.jobs  # noqa: F401  (registers the voice outbox handlers)
 from app import __version__
 from app.analytics.network import build_network_benchmarks
+from app.auth.link_signals import link_signals_prune
 from app.automation.jobs import dispatch_automation, scan_segment_entries
 from app.chat_orders.jobs import chat_order_housekeeping, process_chat_messages
 from app.commissions.hold import market_hold_estimator
@@ -45,6 +46,7 @@ from app.couriers.jobs import (
 from app.couriers.live_verification import record_courier_live_verifications
 from app.creator_profiles.growth import creator_growth_nightly
 from app.creator_profiles.jobs import portfolio_sync
+from app.credits.jobs import ad_bonus_monthly
 from app.db.session import dispose_engine, get_engine
 from app.db.tenancy import install_tenancy_guards
 from app.discovery.budget import market_db_size_guard
@@ -78,6 +80,8 @@ from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
+from app.pricing.jobs import pricing_activate
+from app.promotions.jobs import promotions_hourly
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
 from app.site.workers_budget import workers_budget_check
@@ -336,6 +340,14 @@ class WorkerSettings:
         cron(metrics_integrity, minute={26}, timeout=300),
         # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
+        # Fees P2: a scheduled Pricing Book version that has begun: every 5 minutes.
+        cron(pricing_activate, minute=set(range(4, 60, 5)), timeout=120),
+        # Fees P4: ended offers, contracts whose offer ended, referral rewards: hourly.
+        cron(promotions_hourly, minute={16}, timeout=600),
+        # 00:10 Asia/Dhaka; acts on the first three days of a month.
+        cron(ad_bonus_monthly, hour={18}, minute=10, timeout=600),
+        # Fees D4: network and device hashes unseen for 90 days: 03:20 Dhaka.
+        cron(link_signals_prune, hour={21}, minute=20, timeout=300),
         # V6 H5: view models per creator and platform, tiers, format factors: 02:15 Dhaka.
         cron(creator_metric_models, hour={20}, minute=15, timeout=900),
         # V6 H5: CPM benchmarks per platform, format, tier and niche: 02:45 Dhaka.

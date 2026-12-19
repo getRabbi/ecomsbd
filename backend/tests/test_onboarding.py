@@ -175,18 +175,19 @@ class TestEntitlements:
         assert response.status_code == 200
         body = response.json()
         assert body["plan"] == "free"
-        assert body["entitlements"]["orders_monthly_limit"] == 20
-        assert body["entitlements"]["reconciliation"] is False
+        assert body["entitlements"]["orders_monthly_limit"] == -1
+        assert body["entitlements"]["reconciliation"] is True
 
-    async def test_plan_catalogue_prices_are_paisa(
+    async def test_the_plan_catalogue_is_free_and_keeps_its_shape(
         self, client: AsyncClient, unique_phone: str
     ) -> None:
         session = await create_shop(client, await sign_in(client, unique_phone))
         response = await client.get("/v1/billing/plans", headers=auth_header(session))
-        plans = {plan["code"]: plan for plan in response.json()}
-        assert plans["starter"]["price"]["amount_paisa"] == 19_900  # ৳199
-        assert plans["pro"]["price"]["amount_paisa"] == 39_900  # ৳399
-        assert plans["free"]["price"]["currency"] == "BDT"
+        assert [plan["code"] for plan in response.json()] == ["free", "starter", "pro"]
+        for plan in response.json():
+            assert set(plan) == {"code", "name", "price", "entitlements"}
+            assert (plan["price"]["amount_paisa"], plan["price"]["currency"]) == (0, "BDT")
+            assert plan["entitlements"] == response.json()[0]["entitlements"]
 
 
 class TestProviderCapabilities:

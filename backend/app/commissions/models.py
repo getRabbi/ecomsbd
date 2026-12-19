@@ -96,6 +96,11 @@ class MarketCommission(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     bonus_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: What a promotion took off ``fee_paisa`` (already subtracted).
+    fee_discount_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
+    promotion_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     tds_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     net_to_creator_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     seller_cost_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)

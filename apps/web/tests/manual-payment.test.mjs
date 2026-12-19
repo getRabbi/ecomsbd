@@ -3,41 +3,15 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
-  amountPaisa,
   cleanTrx,
-  monthChoices,
   formatTaka,
-  invalidFields,
   isBdMobile,
   isTrx,
   manualPaymentBn,
   manualPaymentEn,
   refusalKey,
   stateKey,
-  submitBody,
 } from '../lib/manual-payment.ts';
-
-const OPTIONS = {
-  available: true,
-  unavailable_reason: null,
-  accounts: [{ method: 'BKASH', number: '01700000001', label: 'Personal' }],
-  plans: [
-    {
-      code: 'starter',
-      name: 'Starter',
-      monthly_price: { amount_paisa: 19900, currency: 'BDT' },
-      amounts: [
-        { months: 1, amount: { amount_paisa: 19900, currency: 'BDT' } },
-        { months: 3, amount: { amount_paisa: 59700, currency: 'BDT' } },
-      ],
-    },
-    { code: 'pro', name: 'Pro', monthly_price: { amount_paisa: 39900, currency: 'BDT' }, amounts: [] },
-  ],
-  min_months: 1,
-  max_months: 12,
-};
-
-const FORM = { plan: 'starter', months: 3, method: 'BKASH', payer: '01700000077', trx: '8n7a 6d5c-4b' };
 
 test('every bKash / Nagad payment string has Bangla', () => {
   assert.deepEqual(Object.keys(manualPaymentBn).sort(), Object.keys(manualPaymentEn).sort());
@@ -49,11 +23,7 @@ test('every bKash / Nagad payment string has Bangla', () => {
   }
 });
 
-test('the amount is the server quote for the months, shown from integer paisa', () => {
-  assert.equal(amountPaisa(OPTIONS.plans[0], 3), 59700);
-  assert.equal(amountPaisa(OPTIONS.plans[0], 6), null);
-  assert.equal(amountPaisa(undefined, 3), null);
-  assert.deepEqual(monthChoices(OPTIONS.plans[0]), [1, 3]);
+test('an amount is shown from integer paisa', () => {
   assert.equal(formatTaka(59700), '৳597');
   assert.equal(formatTaka(478800), '৳4,788');
   assert.equal(formatTaka(125050), '৳1,250.50');
@@ -64,18 +34,6 @@ test('the TrxID and payer number are checked the way the server checks them', ()
   assert.equal(cleanTrx('৮N৭A৬D৫C৪B'), '8N7A6D5C4B');
   assert.ok(isTrx('8N7A6D5C4B') && !isTrx('12345') && !isTrx('AB$#12') && !isTrx('A'.repeat(21)));
   assert.ok(isBdMobile('01700000077') && isBdMobile('+8801700000077') && !isBdMobile('0123456789'));
-  assert.deepEqual(invalidFields(FORM, OPTIONS), []);
-  assert.deepEqual(
-    invalidFields({ plan: 'free', months: 13, method: 'NAGAD', payer: '123', trx: 'x' }, OPTIONS),
-    ['plan', 'months', 'method', 'payer', 'trx'],
-  );
-  assert.deepEqual(submitBody(FORM), {
-    plan_code: 'starter',
-    months: 3,
-    method: 'BKASH',
-    payer_number: '01700000077',
-    trx_id: '8N7A6D5C4B',
-  });
 });
 
 test('refusals read as plain copy', () => {
@@ -85,11 +43,13 @@ test('refusals read as plain copy', () => {
   assert.equal(refusalKey(null), null);
 });
 
-test('the card asks the server first and only the owner asks', async () => {
-  const card = await readFile(new URL('../components/ManualPayment.tsx', import.meta.url), 'utf8');
-  assert.match(card, /canPay \? '\/billing\/manual-payments\/options' : null/);
-  assert.match(card, /shop\.can\('billing\.manage'\)/);
-  assert.equal((card.match(/api\.post/g) ?? []).length, 1);
-  const page = await readFile(new URL('../app/(app)/(shared)/plans/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /<ManualPayment /);
+test('packs: the server says whether they are on sale, and only the owner asks', async () => {
+  const page = await readFile(new URL('../app/(app)/(shared)/workstation/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /permissions && owner \? '\/billing\/packs' : null/);
+  assert.match(page, /const owner = can\('billing\.manage'\)/);
+  assert.match(page, /<PackShop /);
+  const shop = await readFile(new URL('../components/fees/PackShop.tsx', import.meta.url), 'utf8');
+  assert.match(shop, /if \(!data\.available \|\| !pack\)/);
+  assert.match(shop, /pack_code: code, method, payer_number: payer\.trim\(\), trx_id: cleanTrx\(trx\)/);
+  assert.equal((shop.match(/api\.post/g) ?? []).length, 1);
 });

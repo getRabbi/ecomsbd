@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
+import '../../data/hire/placements.dart';
 import '../../data/market/deals.dart';
 import '../../data/market/market.dart';
 import '../../design/tokens.dart';
+import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../hire/ad_placement.dart';
 import '../settings/delivery_rules_screen.dart' show takaToPaisa;
+import '../billing/fee_widgets.dart';
 
 /// V5 WP-M6.4: a sponsored post in deal chat (ESCROW). The card shows the
 /// state, what this side pays or receives, the next date, the post link and
@@ -66,6 +70,7 @@ class _SponsoredCardState extends State<SponsoredCard> {
   Widget build(BuildContext context) {
     final view = widget.view;
     final actions = sponsorActions(view);
+    final placement = readPlacement(<String>[view.brief]);
     final caption = EcomsbdType.caption.copyWith(color: EcomsbdColors.muted);
     return Container(
       key: Key('sponsored-${view.id}'),
@@ -91,16 +96,25 @@ class _SponsoredCardState extends State<SponsoredCard> {
           const SizedBox(height: 4),
           Text(view.brief, style: EcomsbdType.body),
           const SizedBox(height: 4),
-          Text(
-            view.seller && view.sellerCostPaisa != null
-                ? context.tr('deal.sponsor.sellerCost', <String, Object?>{
-                    'cost': Money(view.sellerCostPaisa!).format(),
-                  })
-                : context.tr('deal.sponsor.creatorNet', <String, Object?>{
-                    'net': Money(view.creatorNetPaisa).format(),
-                  }),
-            style: caption,
-          ),
+          if (placement != null) ...<Widget>[
+            AdPlacement(format: placement.format, position: placement.position),
+            const SizedBox(height: 4),
+          ],
+          if (view.seller)
+            MadeDealFee(
+              dealId: view.id,
+              creatorPaisa: view.feePaisa,
+              feePaisa: view.platformFeePaisa,
+              discountPaisa: view.feeDiscountPaisa,
+              promotionId: view.promotionId,
+            )
+          else
+            Text(
+              context.tr('deal.sponsor.creatorNet', <String, Object?>{
+                'net': Money(view.creatorNetPaisa).format(),
+              }),
+              style: caption,
+            ),
           if (view.state == 'OFFERED' && view.offerExpiresAt != null)
             Text(
               context.tr('deal.sponsor.expires', <String, Object?>{
@@ -191,8 +205,9 @@ class _SponsoredCardState extends State<SponsoredCard> {
   }
 }
 
-/// The seller's offer form (a bottom sheet): fee in taka, days to post, brief.
-/// The API reserves the fee + platform fee when it is sent.
+/// The seller's offer form (a bottom sheet): fee in taka, days to post, the ad's
+/// format and position (the brief's first line, fees P1), brief. The API reserves
+/// the fee + platform fee when it is sent.
 Future<void> showSponsoredOfferSheet(
   BuildContext context, {
   required Future<void> Function(int feePaisa, int days, String brief) onSend,
@@ -217,6 +232,8 @@ class _SponsoredOfferSheetState extends State<_SponsoredOfferSheet> {
   final _fee = TextEditingController();
   final _days = TextEditingController(text: '7');
   final _brief = TextEditingController();
+  String _format = '';
+  String? _position;
   bool _sending = false;
 
   @override
@@ -237,13 +254,28 @@ class _SponsoredOfferSheetState extends State<_SponsoredOfferSheet> {
     return value != null && value >= 1 && value <= 30 ? value : null;
   }
 
+  /// The API takes 500 characters, the placement line included.
+  int get _room {
+    final line = placementLine(_format, _position, bangla: _bangla);
+    return 500 - (line == null ? 0 : line.length + 1);
+  }
+
+  bool get _bangla => activeAppLocale == AppLocale.bn;
+
   bool get _ready =>
-      _feePaisa != null && _dueDays != null && _brief.text.trim().isNotEmpty;
+      _feePaisa != null &&
+      _dueDays != null &&
+      _brief.text.trim().isNotEmpty &&
+      _brief.text.trim().length <= _room;
 
   Future<void> _send() async {
     setState(() => _sending = true);
     try {
-      await widget.onSend(_feePaisa!, _dueDays!, _brief.text.trim());
+      await widget.onSend(
+        _feePaisa!,
+        _dueDays!,
+        withPlacement(_brief.text, _format, _position, bangla: _bangla),
+      );
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -259,62 +291,100 @@ class _SponsoredOfferSheetState extends State<_SponsoredOfferSheet> {
         EcomsbdSpacing.page,
         MediaQuery.viewInsetsOf(context).bottom + EcomsbdSpacing.md,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            context.tr('deal.sponsor.make'),
-            style: EcomsbdType.sectionTitle,
-          ),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: TextField(
-                  key: const Key('sponsor-fee'),
-                  controller: _fee,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: context.tr('deal.sponsor.fee'),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: const Key('sponsor-days'),
-                  controller: _days,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: context.tr('deal.sponsor.days'),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          TextField(
-            key: const Key('sponsor-brief'),
-            controller: _brief,
-            maxLength: 500,
-            minLines: 2,
-            maxLines: 4,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: context.tr('deal.sponsor.brief'),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              context.tr('deal.sponsor.make'),
+              style: EcomsbdType.sectionTitle,
             ),
-          ),
-          Text(context.tr('deal.sponsor.hint'), style: EcomsbdType.caption),
-          const SizedBox(height: EcomsbdSpacing.md),
-          FilledButton(
-            key: const Key('sponsor-send'),
-            onPressed: _sending || !_ready ? null : () => unawaited(_send()),
-            child: Text(context.tr('deal.sponsor.send')),
-          ),
-        ],
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    key: const Key('sponsor-fee'),
+                    controller: _fee,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: context.tr('deal.sponsor.fee'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const Key('sponsor-days'),
+                    controller: _days,
+                    keyboardType: TextInputType.number,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: context.tr('deal.sponsor.days'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            DropdownButtonFormField<String>(
+              key: const Key('sponsor-format'),
+              isExpanded: true,
+              initialValue: _format,
+              decoration: InputDecoration(
+                labelText: context.tr('ad.sponsorFormat'),
+              ),
+              items: <DropdownMenuItem<String>>[
+                DropdownMenuItem<String>(
+                  value: '',
+                  child: Text(context.tr('ad.noFormat')),
+                ),
+                for (final code in adFormats.keys)
+                  DropdownMenuItem<String>(
+                    value: code,
+                    child: Text(
+                      context.tr('ad.formats.$code'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _format = value ?? '';
+                _position = null;
+              }),
+            ),
+            if (_format.isNotEmpty) ...<Widget>[
+              AdPositionField(
+                format: _format,
+                value: _position,
+                onChanged: (value) => setState(() => _position = value),
+              ),
+              const SizedBox(height: EcomsbdSpacing.sm),
+              AdPlacement(format: _format, position: _position, facts: true),
+            ],
+            TextField(
+              key: const Key('sponsor-brief'),
+              controller: _brief,
+              maxLength: _room,
+              minLines: 2,
+              maxLines: 4,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.tr('deal.sponsor.brief'),
+              ),
+            ),
+            DealFee(type: 'SPONSOR', amountPaisa: _feePaisa),
+            Text(context.tr('deal.sponsor.hint'), style: EcomsbdType.caption),
+            const SizedBox(height: EcomsbdSpacing.md),
+            FilledButton(
+              key: const Key('sponsor-send'),
+              onPressed: _sending || !_ready ? null : () => unawaited(_send()),
+              child: Text(context.tr('deal.sponsor.send')),
+            ),
+          ],
+        ),
       ),
     );
   }

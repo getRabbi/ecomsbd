@@ -537,8 +537,8 @@ void main() {
                 '/discovery/creators/invite-top',
                 (_) => const FakeReply(<String, dynamic>{
                   'code': 'ENTITLEMENT_REQUIRED',
-                  'message_en': 'Needs a plan',
-                  'message_bn': 'প্ল্যান লাগবে',
+                  'message_en': 'Not allowed now',
+                  'message_bn': 'এখন করা যাবে না',
                   'retryable': false,
                 }, statusCode: 402),
               );
@@ -585,7 +585,9 @@ void main() {
             <String, dynamic>{'listing_id': 'listing-1', 'count': 10},
           );
           expect(
-            find.text(_tr(locale, 'disc.seller.needsPlan')),
+            find.text(
+              locale == AppLocale.bn ? 'এখন করা যাবে না' : 'Not allowed now',
+            ),
             findsOneWidget,
           );
           expect(tester.takeException(), isNull);

@@ -25,7 +25,7 @@ from app.entitlements.catalog import Entitlement
 from app.entitlements.usage import METERED_ENTITLEMENTS, PLAN_USAGE_ENTITLEMENTS
 from app.hires.ai import BriefV1, PitchV1
 from app.market.ai import FakeMarketAiClient, set_market_ai_client
-from tests.conftest_commerce import create_product, grant_plan
+from tests.conftest_commerce import create_product
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import open_campaign, ready_creator
@@ -140,7 +140,6 @@ async def test_a_pitch_is_masked_and_uses_only_the_creators_own_videos(
     client: AsyncClient,
 ) -> None:
     shop = await _seller(client)
-    await grant_plan(str(shop["tenant_id"]), "starter")  # two live campaigns
     campaign = await open_campaign(client, shop)
     creator = await ready_creator(client)
     own = "https://youtu.be/own12345678"

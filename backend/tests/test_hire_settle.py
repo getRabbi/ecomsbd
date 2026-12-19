@@ -29,7 +29,7 @@ from app.metrics.models import FlagCode, MetricFlag
 from app.metrics.snapshots import SnapshotService
 from app.social.fakes import FakePlatform, FakeVideo
 from app.tenants.models import Tenant
-from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import creator_fee_fixture, hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import ready_creator
 from tests.test_hire_deliverables import _due, _funded, _prove, _video_id
@@ -116,7 +116,7 @@ async def _record(hire_id: str) -> HireSettlement:
         return row
 
 
-@pytest.mark.usefixtures("escrow_on")
+@pytest.mark.usefixtures("escrow_on", "creator_fee")
 async def test_a_cpm_hire_settles_and_rechecks_exactly_as_appendix_a1(
     client: AsyncClient, hire_fakes: dict[str, FakePlatform]
 ) -> None:
@@ -211,7 +211,7 @@ async def test_a_cpm_hire_settles_and_rechecks_exactly_as_appendix_a1(
     assert {"HIRE_SETTLED", "HIRE_HOLDBACK_RELEASED"} <= set(await _notices(_id(shop)))
 
 
-@pytest.mark.usefixtures("escrow_on")
+@pytest.mark.usefixtures("escrow_on", "creator_fee")
 async def test_a_rejected_draft_pays_the_kill_fee_and_ugc_settles_on_hand_over(
     client: AsyncClient,
 ) -> None:

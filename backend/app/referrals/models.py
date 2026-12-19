@@ -5,12 +5,10 @@ referred shop, owned by the **referrer** (``tenant_id`` is the code's shop), so
 the referrer's own list is an ordinary tenant-scoped read. The referred shop
 appears only as ``referred_tenant_id``; its name never leaves its own tenant.
 
-When the referred shop's first payment is approved, both shops get a 30-day
-plan credit through the admin-manual grant (``BillingService.
-grant_manual_subscription``), once: the row moves PENDING → REWARDED under a
-lock, and each grant carries the unique business key
-``referral:<id>:referred`` / ``referral:<id>:referrer`` as its billing
-``provider_event_id``. Ids, codes and states only: no phone, name or message.
+The reward (one creator deal at a lower fee for both shops, earned by the new shop's first
+settled deal) is a claim on the REFERRAL promotion: :mod:`app.referrals.rewards`. Rows from
+before the fees program earned 30 days of plan credit instead. Ids, codes and states only:
+no phone, name or message.
 """
 
 from __future__ import annotations
@@ -36,9 +34,9 @@ __all__ = [
 
 
 class ReferralState(StrEnum):
-    #: Code applied; waiting for the referred shop's first approved payment.
+    #: Code applied; waiting for the new shop's first settled creator deal.
     PENDING = "PENDING"
-    #: The first payment was approved and the credits were handled.
+    #: Earned; ``*_credit_state`` says who got it.
     REWARDED = "REWARDED"
     #: Can never be rewarded (``void_reason`` says why).
     VOID = "VOID"
@@ -48,13 +46,15 @@ class ReferralVoidReason(StrEnum):
     #: The approved payment was not the shop's first (a store purchase or an
     #: earlier TrxID payment came first, e.g. while the feature was off).
     NOT_FIRST_PAYMENT = "NOT_FIRST_PAYMENT"
+    #: Both shops are run by the same people.
+    LINKED = "LINKED"
 
 
 class ReferralCreditState(StrEnum):
     PENDING = "PENDING"
-    #: The 30 days were added through the admin-manual grant.
+    #: The reward was given.
     GRANTED = "GRANTED"
-    #: Not added automatically (``referrer_hold_reason``); support decides.
+    #: Not given (``referrer_hold_reason``).
     HELD = "HELD"
 
 
@@ -87,8 +87,7 @@ class Referral(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
         sa.CheckConstraint("referred_tenant_id <> tenant_id", name="ck_referrals_not_self"),
         sa.CheckConstraint(
             "(state = 'PENDING' AND rewarded_at IS NULL)"
-            " OR (state = 'REWARDED' AND rewarded_at IS NOT NULL"
-            " AND qualifying_submission_id IS NOT NULL)"
+            " OR (state = 'REWARDED' AND rewarded_at IS NOT NULL)"
             " OR (state = 'VOID' AND void_reason IS NOT NULL)",
             name="ck_referrals_state",
         ),
@@ -112,6 +111,8 @@ class Referral(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
         sa.ForeignKey("billing_payment_submissions.id", ondelete="RESTRICT"),
         nullable=True,
     )
+    #: ``<kind>:<id>`` of the creator deal that earned the reward (P4 fees program).
+    qualifying_deal: Mapped[str | None] = mapped_column(sa.String(60), nullable=True)
     rewarded_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     referred_credit_state: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=ReferralCreditState.PENDING

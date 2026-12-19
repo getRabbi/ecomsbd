@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
+from app.auth import link_signals
 from app.auth.identities import AuthIdentity, AuthProvider, normalize_email
 from app.auth.models import AuthSession
 from app.core.clock import utc_now
@@ -243,6 +244,7 @@ async def resolve_session(db: AsyncSession, claims: SupabaseClaims, user: User) 
                 )
                 db.add(row)
                 await db.flush()
+            await link_signals.record(db, user.id, link_signals.SIGN_IN)
         except IntegrityError:
             row = await db.get(AuthSession, claims.session_id)
     if row is None or row.user_id != user.id or row.is_revoked:

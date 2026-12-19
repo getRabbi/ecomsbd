@@ -39,7 +39,6 @@ from app.discovery.models import (
     ModelStatus,
 )
 from app.discovery.rollup import fold
-from tests.conftest_commerce import grant_plan
 from tests.test_admin import admin_client, admin_header  # noqa: F401  (fixture)
 from tests.test_auth_flow import auth_header
 from tests.test_market_deals import _live, _ready
@@ -454,14 +453,6 @@ async def test_recommended_creators_and_invite_top(client: AsyncClient) -> None:
         "LOOKALIKE",
     }
 
-    free = await client.post(
-        "/v1/discovery/creators/invite-top",
-        json={"listing_id": listing["id"], "count": 3},
-        headers=headers,
-    )
-    assert free.status_code in (402, 403), free.text  # STARTER+ only
-
-    await grant_plan(str(shop["tenant_id"]), "starter")
     sent = await client.post(
         "/v1/discovery/creators/invite-top",
         json={"listing_id": listing["id"], "count": 3},
@@ -479,7 +470,6 @@ async def test_invite_top_stops_at_the_daily_cap(
     from app.discovery.recommend import _auto_key
 
     shop = await _seller(client)
-    await grant_plan(str(shop["tenant_id"]), "starter")
     listing = await _deal(client, shop)
     await get_cache().set(
         _auto_key(uuid.UUID(listing["id"])),

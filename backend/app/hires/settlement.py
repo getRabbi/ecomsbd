@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from app.fees.quote import discount_of, fee_of
 from app.hires.terms import (
     AnyTerms,
     CpaTerms,
@@ -54,6 +55,7 @@ __all__ = [
     "fee_paisa",
     "recheck",
     "recheck_due",
+    "seller_fee",
     "settle",
     "settle_due",
     "views_at",
@@ -106,6 +108,14 @@ class SettleContext:
     reading_window_hours: int = 24
     recheck_days: int = 30
     recheck_drop_bps: int = 1_000
+    #: A promotion on the seller fee: the rate it leaves and the most it takes off.
+    promo_to_bps: int | None = None
+    promo_cap_paisa: int = 0
+
+    def seller_fee(self, amount_paisa: int) -> int:
+        return seller_fee(
+            amount_paisa, self.seller_fee_bps, self.promo_to_bps, self.promo_cap_paisa
+        )[0]
 
 
 @dataclass(slots=True)
@@ -170,7 +180,23 @@ class Recheck:
 
 
 def fee_paisa(amount_paisa: int, bps: int) -> int:
-    """``floor(amount × bps / 10000)``: every hire fee (spec H10)."""
+    """Every hire fee: the one rounding of :func:`app.fees.quote.fee_of`."""
+    return fee_of(amount_paisa, bps)
+
+
+def seller_fee(
+    amount_paisa: int, bps: int, promo_to_bps: int | None, promo_cap_paisa: int
+) -> tuple[int, int]:
+    """``(the seller's fee, what a promotion took off it)``."""
+    gross = fee_paisa(amount_paisa, bps)
+    if promo_to_bps is None:
+        return gross, 0
+    off = discount_of(amount_paisa, bps, promo_to_bps, promo_cap_paisa)
+    return gross - off, off
+
+
+def share_paisa(amount_paisa: int, bps: int) -> int:
+    """``floor(amount × bps / 10000)``: a holdback, TDS or kill fee, not ecomsbd's fee."""
     return max(0, amount_paisa) * max(0, bps) // _BPS
 
 
@@ -241,7 +267,7 @@ def settle(
         )
 
     funded = funding_paisa(terms)
-    fee_funded = fee_paisa(funded, context.seller_fee_bps)
+    fee_funded = context.seller_fee(funded)
     removed_early = False
     gross = 0
     holdback_able = False
@@ -354,7 +380,7 @@ def settle(
     holdback = 0
     if holdback_able and not removed_early and gross > 0:
         bps = context.integrity_holdback_bps if context.integrity_hold else context.holdback_bps
-        holdback = fee_paisa(gross, bps)
+        holdback = share_paisa(gross, bps)
         explain.append(
             {
                 "step": "holdback",
@@ -364,7 +390,7 @@ def settle(
             }
         )
     payable_now = gross - holdback
-    fee_seller = fee_paisa(gross, context.seller_fee_bps)
+    fee_seller = context.seller_fee(gross)
     fee_creator = fee_paisa(payable_now, context.creator_fee_bps)
     refund = max(0, funded - gross)
     fee_refund = max(0, fee_funded - fee_seller)
@@ -426,7 +452,7 @@ def recheck(
     def _done(state: str, released: int, views: int | None) -> Recheck:
         refund = holdback - released
         fee_before = settled.fee_seller_paisa
-        fee_after = fee_paisa(settled.gross_paisa - refund, context.seller_fee_bps)
+        fee_after = context.seller_fee(settled.gross_paisa - refund)
         result = Recheck(
             state=state,
             released_paisa=released,

@@ -17,11 +17,6 @@ const WORDS: Record<string, readonly [en: string, bn: string]> = {
   'sports-fitness': ['Sports & fitness', 'খেলাধুলা ও ফিটনেস'],
   'jewellery-watches': ['Jewellery & watches', 'গয়না ও ঘড়ি'],
   'crafts-local': ['Crafts & local products', 'হস্তশিল্প ও দেশি পণ্য'],
-  // Plans.
-  free: ['Free', 'ফ্রি'],
-  starter: ['Starter', 'স্টার্টার'],
-  pro: ['Pro', 'প্রো'],
-  business: ['Business', 'বিজনেস'],
   // A shop.
   ACTIVE: ['active', 'চালু'],
   SUSPENDED: ['suspended', 'স্থগিত'],

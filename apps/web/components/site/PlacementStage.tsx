@@ -1,4 +1,5 @@
 import { money, toBangla } from '@/lib/network';
+import { placementCopy, SCENES, type PlacementScene } from '@/lib/placements';
 import { paidWorkLive, pricingModels, type SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
 
@@ -9,20 +10,34 @@ import s from './site.module.css';
 
 /**
  * WP-S2: "Exactly where your brand sits in the video" — the dark section. A
- * held 16:9 frame where the six placements appear in turn as the page
- * scrolls (tabs for click and keyboard), then the pricing models, each with
- * its status from the site config.
+ * held 16:9 frame where the placements appear in turn as the page scrolls
+ * (tabs for click and keyboard), then the pricing models, each with its status
+ * from the site config. `/earn` and `/how-it-works` show the six overlays;
+ * `seller` (`/sell`, fees P1) shows every format, in words for the shop.
  */
 
 const SAMPLE_PRICE_PAISA = 185_000;
+const OVERLAYS: readonly PlacementScene[] = ['midroll', 'lowerThird', 'corner', 'topBanner', 'endCard', 'short'];
 
-export function PlacementStage({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+export function PlacementStage({
+  locale,
+  config,
+  seller = false,
+}: {
+  locale: SiteLocale;
+  config: SiteConfig;
+  seller?: boolean;
+}) {
   const t = siteCopy[locale].placements;
   const models = pricingModels(config);
   const digits = (text: string) => (locale === 'bn' ? toBangla(text) : text);
   return (
     <section className={`${s.section} ${s.toneDark} ${s.placeSection}`} aria-labelledby="placements-title" id="placements" data-dark="">
       <Placements
+        scroll
+        className={s.wrap}
+        scenes={seller ? SCENES : OVERLAYS}
+        items={seller ? placementCopy[locale].scenes : t.items}
         head={
           <SectionHead
             eyebrow={t.eyebrow}
@@ -40,9 +55,7 @@ export function PlacementStage({ locale, config }: { locale: SiteLocale; config:
           />
         }
         label={t.tabsLabel}
-        items={t.items}
-        frame={t.frame}
-        shop={siteCopy[locale].flow.shop}
+        copy={placementCopy[locale].frame}
         price={money(SAMPLE_PRICE_PAISA, locale)}
         time={{ at: digits('2:31'), total: digits('8:04') }}
         segment={digits('2:10–3:05')}

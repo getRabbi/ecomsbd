@@ -105,6 +105,7 @@ class HireCampaign(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     slots_filled: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     #: The seller fee rate frozen when the slots were funded (every slot pays the same).
     swarm_fee_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     #: ``slots × (price + fee)`` moved into the reserve when the campaign opened.
     swarm_funded_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     #: What of that is in no hire yet (unfilled or released slots).

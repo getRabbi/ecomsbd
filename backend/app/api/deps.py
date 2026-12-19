@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction
 from starlette.requests import HTTPConnection
 
-from app.auth import principal_cache
+from app.auth import link_signals, principal_cache
 from app.auth.models import AuthSession
 from app.auth.oidc import IdTokenVerifier, build_apple_verifier, build_google_verifier
 from app.auth.otp_providers import OtpSender, build_otp_provider
@@ -403,6 +403,9 @@ async def get_optional_principal(
         # minutes (P1: ``touch_session``).
         session_row.last_seen_at = utc_now()
     try:
+        action = link_signals.money_action(request.method, request.url.path)
+        if action is not None:
+            await link_signals.record(db, user.id, action)
         yield principal
     finally:
         clear_context(context_token)

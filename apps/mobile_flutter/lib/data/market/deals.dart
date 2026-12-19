@@ -301,7 +301,9 @@ class Sponsorship {
     required this.creatorNetPaisa,
     required this.brief,
     required this.changeRequests,
-    this.sellerCostPaisa,
+    this.platformFeePaisa = 0,
+    this.feeDiscountPaisa = 0,
+    this.promotionId,
     this.offerExpiresAt,
     this.postDueAt,
     this.reviewDueAt,
@@ -315,7 +317,9 @@ class Sponsorship {
     side: json['side'] as String? ?? 'CREATOR',
     feePaisa: (json['fee_paisa'] as num?)?.toInt() ?? 0,
     creatorNetPaisa: (json['creator_net_paisa'] as num?)?.toInt() ?? 0,
-    sellerCostPaisa: (json['seller_cost_paisa'] as num?)?.toInt(),
+    platformFeePaisa: (json['platform_fee_paisa'] as num?)?.toInt() ?? 0,
+    feeDiscountPaisa: (json['fee_discount_paisa'] as num?)?.toInt() ?? 0,
+    promotionId: json['promotion_id'] as String?,
     brief: json['brief'] as String? ?? '',
     changeRequests: (json['change_requests'] as num?)?.toInt() ?? 0,
     offerExpiresAt: DateTime.tryParse(
@@ -332,7 +336,11 @@ class Sponsorship {
   final String side;
   final int feePaisa;
   final int creatorNetPaisa;
-  final int? sellerCostPaisa;
+
+  /// The seller's side only: what is paid, after [feeDiscountPaisa].
+  final int platformFeePaisa;
+  final int feeDiscountPaisa;
+  final String? promotionId;
   final String brief;
   final int changeRequests;
   final DateTime? offerExpiresAt;

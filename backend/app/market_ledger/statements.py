@@ -237,6 +237,7 @@ class StatementService:
             gross_paisa=gross,
             tds_paisa=sum(c.tds_paisa for c in commissions),
             fee_paisa=sum(c.fee_paisa for c in commissions),
+            fee_discount_paisa=sum(c.fee_discount_paisa for c in commissions),
             due_at=now + timedelta(days=self._settings.market_statement_due_days),
             state=StatementState.OPEN,
             version=1,

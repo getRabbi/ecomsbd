@@ -1,0 +1,60 @@
+{
+  "seller_fee_bps": 1000,
+  "creator_fee_bps": 0,
+  "vat_bps": 1500,
+  "benefits": {
+    "metered": false,
+    "sms_segments": 50,
+    "auto_calls": 20
+  },
+  "ad_bonus": {
+    "sms_per_1000": 50,
+    "calls_per_1000": 10,
+    "sms_cap": 1000,
+    "calls_cap": 200
+  },
+  "packs": [
+    {
+      "code": "SMS_200",
+      "kind": "SMS",
+      "name_en": "200 SMS",
+      "name_bn": "২০০ এসএমএস",
+      "units": 200,
+      "price_paisa": 10000
+    },
+    {
+      "code": "SMS_1000",
+      "kind": "SMS",
+      "name_en": "1,000 SMS",
+      "name_bn": "১,০০০ এসএমএস",
+      "units": 1000,
+      "price_paisa": 50000
+    },
+    {
+      "code": "CALLS_100",
+      "kind": "CALLS",
+      "name_en": "100 calls",
+      "name_bn": "১০০ কল",
+      "units": 100,
+      "price_paisa": 10000
+    },
+    {
+      "code": "CALLS_500",
+      "kind": "CALLS",
+      "name_en": "500 calls",
+      "name_bn": "৫০০ কল",
+      "units": 500,
+      "price_paisa": 50000
+    }
+  ],
+  "fair_use": {
+    "risk_checks_daily": 500,
+    "ai_parse_monthly": 1000,
+    "ai_helpers_monthly": 1000
+  },
+  "cost_basis": {
+    "sms_paisa": 35,
+    "call_paisa": 55,
+    "collection_bps": 150
+  }
+}

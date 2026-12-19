@@ -168,8 +168,17 @@ class Hire(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     licence: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     #: The price or the cap; 0 for CPA only.
     funding_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
+    #: The Pricing Book version the rates below come from.
+    pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     seller_fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     seller_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
+    #: What a promotion took off the seller fee (already subtracted above).
+    fee_discount_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
+    promotion_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: The fee rate the promotion leaves, for a settlement at a lower price.
+    promo_to_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     creator_fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     protection: Mapped[str] = mapped_column(sa.String(20), nullable=False)
     #: Both sides said yes to an unprotected hire (§2.7).
@@ -425,6 +434,10 @@ class HireSettlement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     quote: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False)
     gross_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     fee_seller_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: What a promotion took off ``fee_seller_paisa`` (already subtracted).
+    fee_discount_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
     fee_creator_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     tds_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     holdback_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)

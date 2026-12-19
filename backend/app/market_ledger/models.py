@@ -97,6 +97,8 @@ class EntryKind(StrEnum):
     HIRE_HOLDBACK = "HIRE_HOLDBACK"
     HIRE_REFUND = "HIRE_REFUND"
     HIRE_KILL_FEE = "HIRE_KILL_FEE"
+    #: Fees P4: a promotion discount cleared after a review.
+    PROMO_CREDIT = "PROMO_CREDIT"
 
 
 class StatementState(StrEnum):
@@ -222,6 +224,10 @@ class MarketStatement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     tds_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     #: The platform fee on these commissions (billed monthly; seller only).
     fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: What promotions took off the fee (``fee_paisa`` is after it).
+    fee_discount_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
     fee_credit_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     state: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=StatementState.OPEN, index=True
@@ -252,6 +258,14 @@ class MarketFeeInvoice(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     month: Mapped[str] = mapped_column(sa.String(7), nullable=False)
     fees_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     credits_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
+    #: What promotions took off this month's fees (``fees_paisa`` is after it).
+    discount_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
+    #: The part of ``credits_paisa`` that is discounts cleared after a review.
+    promo_credit_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
     amount_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     state: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=FeeInvoiceState.OPEN, index=True

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import date
 
 import pytest
 import pytest_asyncio
@@ -24,7 +23,6 @@ from app.common.feature_flags import _DEFAULTS, MARKET_FLAGS, FeatureFlag, FlagK
 from app.core.config import AppEnv, Settings
 from app.core.errors import _CATALOG, ErrorCode
 from app.db.session import system_session
-from app.entitlements.catalog import PLANS, UNLIMITED, Entitlement, PlanCode
 from app.realtime.topics import RealtimeTopic
 from app.tenants.models import PLATFORM_TENANT_ID, Tenant, TenantKind
 from app.tenants.roles import (
@@ -189,28 +187,6 @@ async def test_me_gives_a_creator_workspace_the_creator_matrix(
     assert "order.view" not in me["permissions"]
 
 
-# ----------------------------------------------------------- entitlements ---
-
-
-def test_every_plan_has_the_market_entitlements_from_the_spec() -> None:
-    expected = {
-        PlanCode.FREE: (3, 30, False, False, 20),
-        PlanCode.STARTER: (20, 300, True, False, 200),
-        PlanCode.PRO: (UNLIMITED, UNLIMITED, True, True, 1000),
-    }
-    for code, values in expected.items():
-        plan = PLANS[code]
-        got = (
-            plan.value(Entitlement.MARKET_ACTIVE_LISTINGS),
-            plan.value(Entitlement.MARKET_ACTIVE_CONTRACTS),
-            plan.value(Entitlement.MARKET_AUTO_INVITE),
-            plan.value(Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED),
-            plan.value(Entitlement.MARKET_AI_MONTHLY),
-        )
-        assert got == values, code
-        assert set(plan.entitlements) == set(Entitlement), code
-
-
 # --------------------------------------------------------------- settings ---
 
 
@@ -218,11 +194,6 @@ def test_settings_default_to_the_spec_values() -> None:
     settings = Settings(app_env=AppEnv.LOCAL)
     assert settings.market_platform_tenant_id == PLATFORM_TENANT_ID
     assert settings.market_settlement_mode == "DIRECT"
-    assert (
-        settings.market_fee_bps_free,
-        settings.market_fee_bps_starter,
-        settings.market_fee_bps_pro,
-    ) == (2000, 1500, 1000)
     assert (settings.market_min_commission_bps, settings.market_max_commission_bps) == (500, 5000)
     assert (
         settings.market_hold_min_days,
@@ -233,13 +204,11 @@ def test_settings_default_to_the_spec_values() -> None:
     assert settings.market_embed_daily_neuron_budget == 8000
     assert (settings.discovery_db_soft_limit_mb, settings.discovery_db_hard_limit_mb) == (350, 450)
     assert settings.market_link_hmac_key is None
-    assert settings.market_promo_fee_until is None
 
 
 def test_blank_and_case_insensitive_values_are_read() -> None:
     settings = Settings(
         app_env=AppEnv.LOCAL,
-        market_promo_fee_until="",
         market_link_hmac_key="",
         cloudflare_account_id="",
         cloudflare_ai_api_token="",
@@ -247,12 +216,9 @@ def test_blank_and_case_insensitive_values_are_read() -> None:
         market_settlement_mode="escrow",
         market_seller_tab="more",
     )
-    assert settings.market_promo_fee_until is None
     assert settings.market_link_hmac_key is None
     assert settings.market_settlement_mode == "ESCROW"
     assert settings.market_seller_tab == "MORE"
-    dated = Settings(app_env=AppEnv.LOCAL, market_promo_fee_until="2027-03-31")
-    assert dated.market_promo_fee_until == date(2027, 3, 31)
 
 
 def test_the_creator_signup_allowlist_reads_ids_from_the_environment(monkeypatch) -> None:
@@ -284,7 +250,7 @@ def test_the_market_model_falls_back_to_the_parse_model() -> None:
         ({"market_settlement_mode": "WALLET"}, "MARKET_SETTLEMENT_MODE"),
         ({"market_seller_tab": "SIDE"}, "MARKET_SELLER_TAB"),
         ({"embeddings_provider": "openai"}, "EMBEDDINGS_PROVIDER"),
-        ({"market_fee_bps_free": 10_001}, "market_fee_bps_free"),
+        ({"market_min_commission_bps": 10_001}, "market_min_commission_bps"),
         ({"market_embed_daily_neuron_budget": 20_000}, "market_embed_daily_neuron_budget"),
     ],
 )

@@ -12,7 +12,7 @@ from httpx import AsyncClient
 from app.hire_campaigns.brief import Brief, problems, templates
 from app.hire_campaigns.models import HIRE_CAMPAIGN_TABLES
 from app.realtime.topics import TABLE_TOPICS
-from tests.conftest_commerce import create_product, grant_plan
+from tests.conftest_commerce import create_product
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_admin import BOOTSTRAP_TOKEN, admin_client  # noqa: F401
 from tests.test_auth_flow import auth_header
@@ -164,17 +164,13 @@ async def test_isolation_visibility_and_other_shops_products(client: AsyncClient
     assert refused.status_code in (403, 404)
 
 
-async def test_the_plan_limits_active_campaigns(client: AsyncClient) -> None:
-    shop = await _seller(client)  # FREE: one
+async def test_a_shop_may_run_several_campaigns(client: AsyncClient) -> None:
+    shop = await _seller(client)
     headers = auth_header(shop)
-    first, second = await _post(client, shop, brief()), await _post(client, shop, brief())
-    one = await client.post(f"/v1/hire/campaigns/{first['id']}/publish", headers=headers)
-    assert one.status_code == 200
-    over = await client.post(f"/v1/hire/campaigns/{second['id']}/publish", headers=headers)
-    assert over.status_code in (402, 403), over.text
-    await grant_plan(str(shop["tenant_id"]), "starter")
-    more = await client.post(f"/v1/hire/campaigns/{second['id']}/publish", headers=headers)
-    assert more.status_code == 200
+    for _ in range(2):
+        made = await _post(client, shop, brief())
+        live = await client.post(f"/v1/hire/campaigns/{made['id']}/publish", headers=headers)
+        assert live.status_code == 200, live.text
 
 
 async def test_an_unready_brief_is_refused_with_every_problem(client: AsyncClient) -> None:
@@ -194,7 +190,6 @@ async def test_moderation_holds_a_brief_until_support_decides(client: AsyncClien
 
     shop = await _seller(client)
     headers = auth_header(shop)
-    await grant_plan(str(shop["tenant_id"]), "pro")
     bad = next(c.slug for c in get_taxonomy().categories if c.prohibited)
     states = []
     for approve in (False, True):

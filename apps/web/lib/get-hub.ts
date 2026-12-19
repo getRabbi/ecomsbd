@@ -260,7 +260,7 @@ export function bootApp(pathname: string, kind: string | null, storedApp: string
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/studio' || path.startsWith('/studio/')) return 'studio';
   if (/^\/(home|analytics|creators)(\/|$)/.test(path)) return 'network';
-  if (/^\/(feedback|notifications|plans|pricing|subscription|team|upgrade)(\/|$)/.test(path)) {
+  if (/^\/(feedback|notifications|plans|pricing|subscription|team|upgrade|workstation)(\/|$)/.test(path)) {
     if (kind === 'CREATOR') return 'studio';
     return storedApp === 'workstation' ? 'workstation' : 'network';
   }

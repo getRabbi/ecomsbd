@@ -30,6 +30,7 @@ from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
 from app.db.tenancy import allow_cross_tenant
+from app.fees import rates as fee_rates
 from app.hire_campaigns.brief import Brief
 from app.hire_campaigns.models import (
     HireCampaign,
@@ -38,7 +39,6 @@ from app.hire_campaigns.models import (
     SwarmSlot,
 )
 from app.hires.events import campaign_event
-from app.hires.fees import seller_fee_bps
 from app.hires.models import Hire
 from app.hires.settlement import fee_paisa
 from app.hires.terms import funding_paisa, parse_terms
@@ -138,20 +138,20 @@ class SwarmService:
         self.rail = rail
         self.ledger = LedgerService(db)
 
-    async def _cost(self, campaign: HireCampaign) -> tuple[int, int]:
+    async def _cost(self, campaign: HireCampaign) -> tuple[int, fee_rates.Rates]:
         brief = Brief.model_validate(campaign.brief)
         if brief.slots is None:
             raise ValidationError("A swarm needs slots", details={"field": "slots"})
-        bps = await seller_fee_bps(self.db, self.settings, campaign.tenant_id)
+        rates = await fee_rates.current(self.db)
         price = slot_price(campaign)
-        return brief.slots * (price + fee_paisa(price, bps)), bps
+        return brief.slots * (price + fee_paisa(price, rates.seller_fee_bps)), rates
 
     async def check_wallet(self, campaign: HireCampaign) -> int:
         """ESCROW on and enough in the wallet for every slot and its fee."""
         await EscrowService(self.db, self.settings, rail=self.rail).require_enabled(
             campaign.tenant_id
         )
-        cost, _bps = await self._cost(campaign)
+        cost, _rates = await self._cost(campaign)
         await self.ledger.lock(campaign.tenant_id, AccountKind.SELLER_WALLET)
         wallet = await self.ledger.balance(campaign.tenant_id, AccountKind.SELLER_WALLET)
         if wallet < cost:
@@ -166,7 +166,7 @@ class SwarmService:
         if campaign.pricing_mode != SWARM or campaign.swarm_funded_paisa > 0:
             return
         cost = await self.check_wallet(campaign)
-        _cost, bps = await self._cost(campaign)
+        _cost, rates = await self._cost(campaign)
         await self.ledger.post(
             EntryKind.HIRE_FUND,
             f"swarm-fund:{campaign.id}",
@@ -175,7 +175,8 @@ class SwarmService:
             ref_type=_REF,
             ref_id=campaign.id,
         )
-        campaign.swarm_fee_bps = bps
+        campaign.swarm_fee_bps = rates.seller_fee_bps
+        campaign.pricing_version_id = rates.version_id
         campaign.swarm_funded_paisa = cost
         campaign.swarm_pool_paisa = cost
         campaign.slots = Brief.model_validate(campaign.brief).slots

@@ -19,7 +19,6 @@ import base64
 import json
 import re
 import uuid
-from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
@@ -416,16 +415,10 @@ class Settings(BaseSettings):
     fcm_credentials_json: SecretStr | None = None
 
     # ----------------------------------------------------------- billing ---
-    # Backend-only launch policy. Stored subscriptions are never changed.
+    #: Ignored since the fees program: every workspace has the whole workstation and the
+    #: limits come from the Pricing Book. Still read so an old environment says so at boot.
     free_launch_mode: bool = False
     billing_enabled: bool = False
-    # First-party risk lookup also protects against phone-number probing.
-    # Keep a plan-independent ceiling during free launch (the existing top tier).
-    risk_checks_daily_safety_limit: int = Field(default=500, ge=1)
-
-    @property
-    def purchases_enabled(self) -> bool:
-        return self.billing_enabled and not self.free_launch_mode
 
     @property
     def api_hosts(self) -> list[str]:
@@ -449,14 +442,6 @@ class Settings(BaseSettings):
         if not self.trusted_hosts:
             return []
         return [*self.trusted_hosts, *(h for h in self.api_hosts if h not in self.trusted_hosts)]
-
-    # Plan pricing and entitlement values are product-validation data, not
-    # technical constants (master spec section 26), so both are overridable
-    # without a release. JSON objects keyed by plan code, e.g.
-    #   PLAN_PRICE_OVERRIDES='{"starter": 24900}'
-    #   PLAN_ENTITLEMENT_OVERRIDES='{"pro": {"sms_segments_monthly": 2000}}'
-    plan_price_overrides: Annotated[dict[str, Any], NoDecode] = Field(default_factory=dict)
-    plan_entitlement_overrides: Annotated[dict[str, Any], NoDecode] = Field(default_factory=dict)
 
     #: Which build this deployment serves. Decides whether an out-of-app
     #: payment CTA may be shown at all (master spec section 27.1).
@@ -581,17 +566,13 @@ class Settings(BaseSettings):
     #: when the provider's manifest verifies ``dynamic_audio``; both or neither.
     voice_amount_prefix_audio_ref: str | None = None
     voice_amount_suffix_audio_ref: str | None = None
-    #: V4 WP3.4: Free Launch Mode gives every shop unlimited calls, so these
-    #: Asia/Dhaka daily ceilings protect the operator's provider bill: every
-    #: shop together, and one shop. Not a plan allowance; unused outside it.
+    #: V4 WP3.4: Asia/Dhaka daily ceilings that protect the operator's provider
+    #: bill, whatever pays for a call: every shop together, and one shop.
     voice_daily_global_cap: int = Field(default=300, ge=0)
     voice_daily_shop_cap: int = Field(default=30, ge=0)
-    #: Launch run 19 global limits (server-side, every mode). AI order reading:
-    #: model calls per Asia/Dhaka day across every shop, and per shop per month
-    #: (in Free Launch Mode this replaces the plan's unlimited ai_parse_monthly;
-    #: plans keep their own). Past either: the rules-only reading, and a message.
+    #: Launch run 19: AI order reading, model calls per Asia/Dhaka day across every
+    #: shop (a shop's month is in the Pricing Book). Past it: the rules-only reading.
     ai_parse_daily_global_cap: int = Field(default=2000, ge=0)
-    ai_parse_monthly_shop_cap: int = Field(default=300, ge=0)
     #: Autopilot orders per shop per Asia/Dhaka day: the shop's own daily cap is
     #: never above this.
     autopilot_daily_shop_cap: int = Field(default=20, ge=0)
@@ -742,13 +723,6 @@ class Settings(BaseSettings):
     market_creator_signup_allowlist: Annotated[list[uuid.UUID], NoDecode] = Field(
         default_factory=list
     )
-    #: The marketplace fee on a commission, by the seller's plan, in basis points.
-    market_fee_bps_free: int = Field(default=2000, ge=0, le=10_000)
-    market_fee_bps_starter: int = Field(default=1500, ge=0, le=10_000)
-    market_fee_bps_pro: int = Field(default=1000, ge=0, le=10_000)
-    #: A launch promotion fee that replaces the plan fee until the given date.
-    market_promo_fee_bps: int = Field(default=0, ge=0, le=10_000)
-    market_promo_fee_until: date | None = None
     #: Commission terms a listing may offer.
     market_min_commission_bps: int = Field(default=500, ge=0, le=10_000)
     market_max_commission_bps: int = Field(default=5000, ge=0, le=10_000)
@@ -779,6 +753,13 @@ class Settings(BaseSettings):
     #: market endpoints refuse everything while either is missing.
     market_link_hmac_key: SecretStr | None = None
     market_ip_hash_key: SecretStr | None = None
+    #: Fees program D4: keys the network and device hashes of ``link_signals``.
+    #: Unset = nothing is recorded. Changing it makes older rows unmatchable.
+    link_signal_pepper: SecretStr | None = None
+    #: Fees program D3: keys the hash of a phone proved for a promotion. Unset = nobody can
+    #: prove a phone, so the offers that need one stay locked. Never change it: the rule
+    #: "one per person" compares hashes for good.
+    promo_phone_pepper: SecretStr | None = None
     #: Listing embeddings. ``fake`` is the local/test double and is refused
     #: outside local/test.
     embeddings_provider: str = "cloudflare"
@@ -833,18 +814,9 @@ class Settings(BaseSettings):
     ai_market_model: str | None = None
     #: WP-M1.3: marketplace model calls per Asia/Dhaka day, every tenant together.
     market_ai_daily_global_cap: int = Field(default=500, ge=0)
-    #: WP-M1.3: one tenant's monthly marketplace AI calls in Free Launch Mode
-    #: (the plan allowance otherwise), so free launch cannot run up model spend.
-    market_ai_monthly_shop_cap: int = Field(default=100, ge=0)
 
     # V6 Creator Hire (spec §6.6). Every V6 feature sits behind a flag that
     # defaults off; these values only matter once the operator flips one.
-    #: Seller service fee on hire value, by plan, in basis points (spec H10).
-    hire_fee_seller_bps_free: int = Field(default=1000, ge=0, le=10_000)
-    hire_fee_seller_bps_starter: int = Field(default=800, ge=0, le=10_000)
-    hire_fee_seller_bps_pro: int = Field(default=500, ge=0, le=10_000)
-    #: Creator fee on hire payouts (V5 commissions keep 0 %).
-    hire_fee_creator_bps: int = Field(default=500, ge=0, le=10_000)
     #: DIRECT-Unprotected cap per hire (spec H5), ৳10,000.
     hire_direct_max_paisa: int = Field(default=1_000_000, ge=0)
     #: Share of a CPM/FLAT amount held to the recheck, and the recheck rule (spec H4).
@@ -941,9 +913,10 @@ class Settings(BaseSettings):
         "awaj_api_token",
         "awaj_sender",
         "awaj_webhook_secret",
-        "market_promo_fee_until",
         "market_link_hmac_key",
         "market_ip_hash_key",
+        "link_signal_pepper",
+        "promo_phone_pepper",
         "origin_auth_secret",
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
@@ -1004,8 +977,6 @@ class Settings(BaseSettings):
         return _parse_env_list(value)
 
     @field_validator(
-        "plan_price_overrides",
-        "plan_entitlement_overrides",
         "play_product_plan_map",
         mode="before",
     )
@@ -1429,6 +1400,8 @@ class Settings(BaseSettings):
             for name, secret in (
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),
+                ("LINK_SIGNAL_PEPPER", self.link_signal_pepper),
+                ("PROMO_PHONE_PEPPER", self.promo_phone_pepper),
                 ("ORIGIN_AUTH_SECRET", self.origin_auth_secret),
                 ("SOCIAL_TOKEN_ENC_KEY", self.social_token_enc_key),
             ):

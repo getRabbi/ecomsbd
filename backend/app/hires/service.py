@@ -31,10 +31,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import DHAKA, business_date, utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from app.core.ids import new_id
 from app.creator_profiles.models import RateCard, RateCardPackage
 from app.creator_profiles.service import cpm_allowed, validated_terms
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.fees import rates as fee_rates
+from app.fees.quote import DealType
 from app.hire_campaigns.brief import Brief
 from app.hire_campaigns.models import (
     BidState,
@@ -47,7 +50,6 @@ from app.hire_campaigns.service import sync_phase
 from app.hires import tracking
 from app.hires.access import protection_for, require_creator
 from app.hires.events import hire_event
-from app.hires.fees import creator_fee_bps, seller_fee_bps
 from app.hires.formats import CPM_MODELS, get_formats
 from app.hires.models import (
     BEFORE_DRAFT,
@@ -91,6 +93,8 @@ from app.market_ledger.models import AccountKind, EntryKind
 from app.market_ledger.service import LedgerService
 from app.payment_rails.port import PaymentRail
 from app.products.models import Product
+from app.promotions.engine import Deal, Promotions
+from app.promotions.offers import OfferService
 
 __all__ = ["MAX_ADVANCE_BPS", "HireService", "end_of_day", "payer_of", "side_of"]
 
@@ -227,6 +231,8 @@ class HireService:
         hire.ended_at = utc_now()
         hire.ended_by = str(actor)
         hire.end_reason = mask_contacts(reason).text[:300] if reason else None
+        if hire.promotion_id is not None:
+            await Promotions(self.db, self.settings).release(DealType.HIRE, hire.id)
         await self.move(hire, to, event, actor)
         await self._sync_campaign(hire)
 
@@ -245,13 +251,24 @@ class HireService:
     ) -> dict[str, Any]:
         """What the seller pays and how it is held, before they say yes (§2.7)."""
         funding = funding_paisa(terms)
-        bps = await seller_fee_bps(self.db, self.settings, seller_tenant_id)
-        fee = fee_paisa(funding, bps)
+        offer = await OfferService(self.db, self.settings).quote(
+            seller_tenant_id,
+            Deal(
+                DealType.HIRE if funding else DealType.COMMISSION,
+                funding or None,
+                creator_tenant_id=creator_tenant_id,
+            ),
+        )
         out: dict[str, Any] = {
             "funding_paisa": funding,
-            "fee_bps": bps,
-            "fee_paisa": fee,
-            "total_paisa": funding + fee,
+            "fee_bps": offer["seller_fee_bps"],
+            "fee_gross_paisa": offer["fee_gross_paisa"],
+            "discount_paisa": offer["discount_paisa"],
+            "fee_paisa": offer["fee_paisa"],
+            "fee_vat_paisa": offer["fee_vat_paisa"],
+            "total_paisa": offer["seller_total_paisa"],
+            "promotion": offer["promotion"],
+            "locked": offer["locked"],
             "max_advance_paisa": 0,
             "protection": None,
             "problem": None,
@@ -303,8 +320,20 @@ class HireService:
         if direct and not accept_unprotected:
             raise _consent()
         now = utc_now()
-        fee_bps = await seller_fee_bps(self.db, self.settings, seller_tenant_id)
+        rates = await fee_rates.current(self.db)
+        hire_id = new_id()
+        promo = None
+        # A swarm's slots were priced and reserved at publish: no offers on them. A hire
+        # paid only by commission gets its offer on the contract (``_open_contract``).
+        if funding and source is not HireSource.SWARM:
+            promo = await Promotions(self.db, self.settings).reserve(
+                seller_tenant_id,
+                Deal(DealType.HIRE, funding, creator_tenant_id=creator_tenant_id, id=hire_id),
+                bps=rates.seller_fee_bps,
+            )
+        discount = promo.reserved_paisa if promo is not None and not promo.by_credit else 0
         hire = Hire(
+            id=hire_id,
             seller_tenant_id=seller_tenant_id,
             creator_tenant_id=creator_tenant_id,
             campaign_id=bid.campaign_id if bid else campaign_id,
@@ -319,9 +348,13 @@ class HireService:
             pricing_model=pricing_models(terms)[0],
             licence=terms.licence if isinstance(terms, FlatTerms) else None,
             funding_paisa=funding,
-            seller_fee_bps=fee_bps,
-            seller_fee_paisa=fee_paisa(funding, fee_bps),
-            creator_fee_bps=creator_fee_bps(self.settings),
+            pricing_version_id=rates.version_id,
+            seller_fee_bps=rates.seller_fee_bps,
+            seller_fee_paisa=fee_paisa(funding, rates.seller_fee_bps) - discount,
+            fee_discount_paisa=discount,
+            promotion_id=promo.promotion_id if promo is not None else None,
+            promo_to_bps=promo.to_bps if promo is not None and discount else None,
+            creator_fee_bps=rates.creator_fee_bps,
             protection=protection,
             seller_unprotected_ok_at=now if direct else None,
             advance_paisa=funding * min(advance_bps, MAX_ADVANCE_BPS) // 10_000 if direct else 0,
@@ -476,8 +509,10 @@ class HireService:
             campaign_id=campaign.id,
             announce=False,
         )
-        # Every slot costs what was reserved for it at publish, whatever the plan now.
-        hire.seller_fee_bps = campaign.swarm_fee_bps or hire.seller_fee_bps
+        # Every slot costs what was reserved for it at publish, whatever the price now.
+        if campaign.swarm_fee_bps is not None:
+            hire.seller_fee_bps = campaign.swarm_fee_bps
+            hire.pricing_version_id = campaign.pricing_version_id
         hire.seller_fee_paisa = fee_paisa(hire.funding_paisa, hire.seller_fee_bps)
         cost = hire.funding_paisa + hire.seller_fee_paisa
         if cost > campaign.swarm_pool_paisa:
@@ -823,6 +858,8 @@ class HireService:
                 actor=Party.SELLER,
             )
             hire.contract_owned = True
+            if not hire.funding_paisa:
+                await self.contracts.reserve_promotion(contract, besides=hire.id)
         else:
             if contract.status == ContractStatus.PAUSED:
                 paused_by = Party(contract.paused_by or Party.SELLER)

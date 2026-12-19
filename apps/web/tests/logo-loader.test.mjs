@@ -116,7 +116,7 @@ test('every loading spot uses it, on the app and on the public site', () => {
 
 test('codes read as words in both languages', () => {
   assert.equal(codeText('womens-fashion', 'bn'), 'মেয়েদের ফ্যাশন');
-  assert.equal(codeText('free', 'bn'), 'ফ্রি');
+  assert.equal(codeText('ACTIVE', 'bn'), 'চালু');
   assert.equal(codeText('CSV_IMPORT', 'en'), 'CSV import');
   assert.equal(codeText('SOME_NEW_THING', 'bn'), 'some new thing');
   assert.equal(codeText('new-category', 'en'), 'new category');

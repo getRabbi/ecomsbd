@@ -1,41 +1,31 @@
-"""Plan catalogue and entitlement keys.
+"""Entitlement keys, and the one set of values every workspace has.
 
-Master spec sections 26 and 43. The rule that shapes this module is: never
-scatter ``if plan == "pro"`` through the codebase. Features ask for a named
-entitlement; plans are data that maps entitlement keys to values.
+Features ask for a named entitlement (master spec section 43), never for a plan. Since the
+fees program every seller gets the whole workstation free, so the plan codes (``free``,
+``starter``, ``pro``) all map to the same set: they live on only because subscriptions,
+usage counters and installed apps still carry them.
 
-Section 51 is the other constraint: **a seller's own historical data is never
-locked**. Every plan grants read access to history. What plans gate is volume,
-automation, collaboration and advanced analysis.
-
-Prices here are the hypothesis from section 26, still to be validated with real
-sellers; they are not a commitment. Because they are product-validation data
-rather than a technical constant, both the displayed price and the entitlement
-values are **overridable from configuration** — see :func:`plan_catalog`. Plan
-*codes* are not overridable: they are written into subscriptions, usage counters
-and provider product mappings, so renaming one would orphan existing rows.
-
-A price is never copied into a business table. What a seller was actually
-charged is a snapshot on the billing transaction; this module only says what a
-plan costs today.
+What is left of the numbers is a monthly benefit (SMS segments, automatic calls) and the
+fair-use ceilings, both from the active Pricing Book. Section 51 still holds: a seller's own
+history is never locked.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+
+from app.pricing.schema import PriceBody
 
 __all__ = [
     "CREATOR_ENTITLEMENTS",
-    "PLANS",
     "UNLIMITED",
     "Entitlement",
     "PlanCode",
     "PlanDefinition",
-    "get_plan",
     "plan_catalog",
+    "plan_code",
+    "workstation",
 ]
 
 #: Sentinel for "no cap". Chosen over ``None`` so comparisons stay numeric.
@@ -69,7 +59,7 @@ class Entitlement(StrEnum):
     WEB_DASHBOARD = "web_dashboard"
     CSV_EXPORT = "csv_export"
     # V5 Creator Marketplace (spec §9). The marketplace fee is a price, not a
-    # limit, so it is configuration (MARKET_FEE_BPS_*), not an entitlement.
+    # limit: it comes from the Pricing Book (app.pricing), not from a plan.
     #: Listings a shop may have ACTIVE at once.
     MARKET_ACTIVE_LISTINGS = "market_active_listings"
     #: Contracts with creators a shop may have ACTIVE at once.
@@ -125,181 +115,58 @@ class PlanDefinition:
         return value
 
 
-PLANS: dict[PlanCode, PlanDefinition] = {
-    PlanCode.FREE: PlanDefinition(
-        code=PlanCode.FREE,
-        name="Free",
-        price_paisa=0,
-        entitlements={
-            Entitlement.ORDERS_MONTHLY_LIMIT: 20,
-            Entitlement.RISK_CHECKS_DAILY: 10,
-            Entitlement.AUTO_RISK: False,
-            Entitlement.COURIER_ACCOUNT_LIMIT: 1,
-            Entitlement.BULK_BOOKING: False,
-            # Read-only view of reconciliation results. Section 51: a downgraded
-            # seller keeps read access to their own money history.
-            Entitlement.RECONCILIATION: False,
-            Entitlement.PROFIT_HISTORY_DAYS: 1,
-            Entitlement.ADVANCED_PROFIT: False,
-            Entitlement.SMS_SEGMENTS_MONTHLY: 0,
-            Entitlement.AI_PARSE_MONTHLY: 5,
-            Entitlement.VOICE_CALLS_MONTHLY: 0,
-            Entitlement.AUTOPILOT: False,
-            Entitlement.TEAM_MEMBER_LIMIT: 1,
-            Entitlement.WEB_DASHBOARD: False,
-            Entitlement.CSV_EXPORT: False,
-            Entitlement.MARKET_ACTIVE_LISTINGS: 3,
-            Entitlement.MARKET_ACTIVE_CONTRACTS: 30,
-            Entitlement.MARKET_AUTO_INVITE: False,
-            Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: False,
-            Entitlement.MARKET_AI_MONTHLY: 20,
-            Entitlement.HIRE_ACTIVE_CAMPAIGNS: 1,
-            Entitlement.HIRE_AI_MONTHLY: 20,
-            Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS: False,
-            Entitlement.HIRE_SWARM: False,
-        },
-    ),
-    PlanCode.STARTER: PlanDefinition(
-        code=PlanCode.STARTER,
-        name="Starter",
-        price_paisa=19_900,  # ৳199
-        entitlements={
-            Entitlement.ORDERS_MONTHLY_LIMIT: UNLIMITED,
-            Entitlement.RISK_CHECKS_DAILY: 100,
-            Entitlement.AUTO_RISK: True,
-            Entitlement.COURIER_ACCOUNT_LIMIT: 3,
-            Entitlement.BULK_BOOKING: True,
-            Entitlement.RECONCILIATION: True,
-            Entitlement.PROFIT_HISTORY_DAYS: UNLIMITED,
-            Entitlement.ADVANCED_PROFIT: False,
-            Entitlement.SMS_SEGMENTS_MONTHLY: 300,
-            Entitlement.AI_PARSE_MONTHLY: 100,
-            Entitlement.VOICE_CALLS_MONTHLY: 50,
-            Entitlement.AUTOPILOT: False,
-            Entitlement.TEAM_MEMBER_LIMIT: 1,
-            Entitlement.WEB_DASHBOARD: False,
-            Entitlement.CSV_EXPORT: True,
-            Entitlement.MARKET_ACTIVE_LISTINGS: 20,
-            Entitlement.MARKET_ACTIVE_CONTRACTS: 300,
-            Entitlement.MARKET_AUTO_INVITE: True,
-            Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: False,
-            Entitlement.MARKET_AI_MONTHLY: 200,
-            Entitlement.HIRE_ACTIVE_CAMPAIGNS: 5,
-            Entitlement.HIRE_AI_MONTHLY: 200,
-            Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS: True,
-            Entitlement.HIRE_SWARM: False,
-        },
-    ),
-    PlanCode.PRO: PlanDefinition(
-        code=PlanCode.PRO,
-        name="Pro",
-        price_paisa=39_900,  # ৳399
-        entitlements={
-            Entitlement.ORDERS_MONTHLY_LIMIT: UNLIMITED,
-            Entitlement.RISK_CHECKS_DAILY: 500,
-            Entitlement.AUTO_RISK: True,
-            Entitlement.COURIER_ACCOUNT_LIMIT: UNLIMITED,
-            Entitlement.BULK_BOOKING: True,
-            Entitlement.RECONCILIATION: True,
-            Entitlement.PROFIT_HISTORY_DAYS: UNLIMITED,
-            Entitlement.ADVANCED_PROFIT: True,
-            Entitlement.SMS_SEGMENTS_MONTHLY: 1000,
-            Entitlement.AI_PARSE_MONTHLY: 500,
-            Entitlement.VOICE_CALLS_MONTHLY: 200,
-            Entitlement.AUTOPILOT: True,
-            Entitlement.TEAM_MEMBER_LIMIT: 5,
-            Entitlement.WEB_DASHBOARD: True,
-            Entitlement.CSV_EXPORT: True,
-            Entitlement.MARKET_ACTIVE_LISTINGS: UNLIMITED,
-            Entitlement.MARKET_ACTIVE_CONTRACTS: UNLIMITED,
-            Entitlement.MARKET_AUTO_INVITE: True,
-            Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED: True,
-            Entitlement.MARKET_AI_MONTHLY: 1000,
-            Entitlement.HIRE_ACTIVE_CAMPAIGNS: UNLIMITED,
-            Entitlement.HIRE_AI_MONTHLY: 1000,
-            Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS: True,
-            Entitlement.HIRE_SWARM: True,
-        },
-    ),
-}
+#: The on/off entitlements; every other key is a number.
+_SWITCHES: frozenset[Entitlement] = frozenset(
+    {
+        Entitlement.AUTO_RISK,
+        Entitlement.BULK_BOOKING,
+        Entitlement.RECONCILIATION,
+        Entitlement.ADVANCED_PROFIT,
+        Entitlement.AUTOPILOT,
+        Entitlement.WEB_DASHBOARD,
+        Entitlement.CSV_EXPORT,
+        Entitlement.MARKET_AUTO_INVITE,
+        Entitlement.MARKET_CREATOR_ANALYTICS_ADVANCED,
+        Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS,
+        Entitlement.HIRE_SWARM,
+    }
+)
 
 
-def _apply_overrides(
-    plans: dict[PlanCode, PlanDefinition],
-    prices: Mapping[str, Any] | None,
-    entitlements: Mapping[str, Any] | None,
-) -> dict[PlanCode, PlanDefinition]:
-    """Apply configured price and entitlement overrides to a catalogue copy.
+def workstation(body: PriceBody) -> dict[Entitlement, int | bool]:
+    """What every workspace may use under this Pricing Book version.
 
-    Unknown plan codes and unknown entitlement keys are ignored rather than
-    raising. A typo in an operator's environment variable must not take the API
-    down; it shows up as "the price did not change", which is visible and
-    harmless, instead of a boot failure at 2am.
+    SMS and calls are unlimited until the book meters them (decision D1); the voice daily
+    caps are outside this set and always apply.
     """
-    result = dict(plans)
-
-    for code_str, price in (prices or {}).items():
-        try:
-            code = PlanCode(code_str)
-        except ValueError:
-            continue
-        if isinstance(price, int) and price >= 0:
-            result[code] = replace(result[code], price_paisa=price)
-
-    for code_str, values in (entitlements or {}).items():
-        try:
-            code = PlanCode(code_str)
-        except ValueError:
-            continue
-        if not isinstance(values, Mapping):
-            continue
-        merged = dict(result[code].entitlements)
-        for key_str, value in values.items():
-            try:
-                key = Entitlement(key_str)
-            except ValueError:
-                continue
-            current = merged[key]
-            # Refuse a type change: flipping a numeric cap to a boolean would
-            # make plan.limit() raise deep inside a request.
-            if (isinstance(current, bool) and isinstance(value, bool)) or (
-                not isinstance(current, bool) and isinstance(value, int)
-            ):
-                merged[key] = value
-        result[code] = replace(result[code], entitlements=merged)
-
-    return result
+    values: dict[Entitlement, int | bool] = {
+        key: True if key in _SWITCHES else UNLIMITED for key in Entitlement
+    }
+    fair = body.fair_use
+    values[Entitlement.RISK_CHECKS_DAILY] = fair.risk_checks_daily
+    values[Entitlement.AI_PARSE_MONTHLY] = fair.ai_parse_monthly
+    values[Entitlement.MARKET_AI_MONTHLY] = fair.ai_helpers_monthly
+    values[Entitlement.HIRE_AI_MONTHLY] = fair.ai_helpers_monthly
+    if body.benefits.metered:
+        values[Entitlement.SMS_SEGMENTS_MONTHLY] = body.benefits.sms_segments
+        values[Entitlement.VOICE_CALLS_MONTHLY] = body.benefits.auto_calls
+    return values
 
 
-def plan_catalog(
-    *,
-    price_overrides: Mapping[str, Any] | None = None,
-    entitlement_overrides: Mapping[str, Any] | None = None,
-) -> dict[PlanCode, PlanDefinition]:
-    """The plan catalogue with configuration applied.
-
-    Called with no arguments this reads the process settings, so ordinary code
-    can simply ask for the catalogue. Tests pass overrides explicitly.
-    """
-    if price_overrides is None and entitlement_overrides is None:
-        from app.core.config import get_settings
-
-        settings = get_settings()
-        price_overrides = settings.plan_price_overrides
-        entitlement_overrides = settings.plan_entitlement_overrides
-
-    return _apply_overrides(PLANS, price_overrides, entitlement_overrides)
+def plan_catalog(body: PriceBody) -> dict[PlanCode, PlanDefinition]:
+    """The three codes, all free and all the same."""
+    values = workstation(body)
+    return {
+        code: PlanDefinition(
+            code=code, name=str(code).title(), price_paisa=0, entitlements=dict(values)
+        )
+        for code in PlanCode
+    }
 
 
-def get_plan(code: PlanCode | str) -> PlanDefinition:
-    """Look up a plan, falling back to Free for an unknown code.
-
-    Falling back rather than raising is deliberate: an unrecognised plan string
-    (a rolled-back release, a manual database edit) must degrade to the least
-    privilege, never to an exception that blocks the seller's whole app.
-    """
-    catalog = plan_catalog()
+def plan_code(raw: str) -> PlanCode:
+    """A stored plan code; one this build does not know reads as Free, never as an error."""
     try:
-        return catalog[PlanCode(code)]
+        return PlanCode(raw)
     except ValueError:
-        return catalog[PlanCode.FREE]
+        return PlanCode.FREE

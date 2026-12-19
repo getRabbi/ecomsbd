@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ecomsbd/data/billing/billing_providers.dart';
 import 'package:ecomsbd/data/hire/work.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
@@ -104,6 +105,7 @@ Future<AuthHarness> _pump(
           HireWorkRepository(auth.repository.api),
         ),
         creatorHireProvider.overrideWithValue(creator),
+        canManageBillingProvider.overrideWithValue(!creator),
       ],
       child: MaterialApp(
         theme: buildEcomsbdTheme(),

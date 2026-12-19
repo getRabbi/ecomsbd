@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+import { AdminConsole } from '@/components/admin/AdminConsole';
+
+import './admin.css';
+
 export const metadata: Metadata = {
   title: 'ecomsbd admin',
   robots: { index: false, follow: false },
@@ -11,5 +15,5 @@ export const metadata: Metadata = {
  * separate identity (an `X-Admin-Token`), so a seller sign-in is worth nothing.
  */
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <main style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 16px' }}>{children}</main>;
+  return <AdminConsole>{children}</AdminConsole>;
 }

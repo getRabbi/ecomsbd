@@ -7,7 +7,8 @@ platform fees last month gets one invoice:
 
 where F is the fee of every statement so far, C the fee given back by
 clawbacks on statemented commissions so far, and I what earlier invoices
-already asked for. A month whose credits exceed its fees carries the rest
+already asked for. F is after promotions; C also holds the discounts an admin cleared
+after the deal had paid the full fee. A month whose credits exceed its fees carries the rest
 forward by itself; nothing is invoiced twice.
 
 The seller pays through the existing manual payment (TrxID) flow with purpose
@@ -96,8 +97,45 @@ class FeeInvoiceService:
             or 0
         )
 
-    async def _credits_before(self, seller: uuid.UUID, end: datetime) -> int:
+    async def _discounts(self, seller: uuid.UUID, start: datetime, end: datetime) -> int:
+        """What promotions took off this month's fees: shown, already left out of F."""
+        from app.hires.models import HireSettlement, Protection
+
+        statements = await self._db.scalar(
+            sa.select(sa.func.coalesce(sa.func.sum(MarketStatement.fee_discount_paisa), 0)).where(
+                MarketStatement.seller_tenant_id == seller,
+                MarketStatement.created_at >= start,
+                MarketStatement.created_at < end,
+            )
+        )
+        hires = await self._db.scalar(
+            sa.select(sa.func.coalesce(sa.func.sum(HireSettlement.fee_discount_paisa), 0)).where(
+                HireSettlement.seller_tenant_id == seller,
+                HireSettlement.protection == Protection.DIRECT_UNPROTECTED,
+                HireSettlement.settled_at >= start,
+                HireSettlement.settled_at < end,
+            )
+        )
+        return int(statements or 0) + int(hires or 0)
+
+    async def _promo_credits_before(self, seller: uuid.UUID, end: datetime) -> int:
+        from app.promotions.models import PromotionRedemption
+
         return int(
+            await self._db.scalar(
+                sa.select(
+                    sa.func.coalesce(sa.func.sum(PromotionRedemption.credited_paisa), 0)
+                ).where(
+                    PromotionRedemption.tenant_id == seller,
+                    PromotionRedemption.credited_to == "INVOICE",
+                    PromotionRedemption.credited_at < end,
+                )
+            )
+            or 0
+        )
+
+    async def _credits_before(self, seller: uuid.UUID, end: datetime) -> int:
+        return await self._promo_credits_before(seller, end) + int(
             await self._db.scalar(
                 sa.select(sa.func.coalesce(sa.func.sum(MarketCommissionAdjustment.fee_paisa), 0))
                 .join(
@@ -146,6 +184,11 @@ class FeeInvoiceService:
                 month=month,
                 fees_paisa=fees_total - await self._fees_before(seller, start),
                 credits_paisa=credits_total - await self._credits_before(seller, start),
+                discount_paisa=await self._discounts(seller, start, end),
+                promo_credit_paisa=(
+                    await self._promo_credits_before(seller, end)
+                    - await self._promo_credits_before(seller, start)
+                ),
                 amount_paisa=amount,
                 state=FeeInvoiceState.OPEN,
                 issued_at=now,

@@ -33,6 +33,7 @@ from app.auth.models import Device
 from app.common.audit import AuditAction, record_audit
 from app.core.clock import utc_now
 from app.core.config import Settings
+from app.core.errors import EntitlementRequiredError
 from app.core.logging import get_logger
 from app.db.base import Base, PrimaryKeyMixin, TenantOwned
 from app.db.types import GUID, JSONColumn, TZDateTime
@@ -658,19 +659,23 @@ class NotificationDispatcher:
         body: str,
         sender_id: str | None = None,
     ) -> NotificationDelivery | None:
-        """Send one SMS, metering it against the shop's segment quota.
+        """Send one SMS, paid from the shop's SMS credit (:mod:`app.credits.sms`).
 
-        Metered *before* sending: a quota checked after the message has gone is
-        not a quota. The estimate is what is charged against the plan until the
-        provider reports its own count, which is then kept alongside.
+        Paid *before* sending, by our own segment count, and given back when the
+        provider certainly did not send it. The provider's count is kept alongside.
         """
+        from app.credits import sms
         from app.entitlements.catalog import Entitlement
-        from app.entitlements.service import EntitlementService
 
         segments = count_sms_segments(body)
-        await EntitlementService(self._db).consume(
-            tenant_id, Entitlement.SMS_SEGMENTS_MONTHLY, amount=max(1, segments)
-        )
+        paid = await sms.reserve(self._db, tenant_id, segments)
+        if paid is None:
+            raise EntitlementRequiredError(
+                str(Entitlement.SMS_SEGMENTS_MONTHLY),
+                "No SMS left this month. You can buy a pack on the Workstation page.",
+                message_bn="এই মাসের এসএমএস শেষ। ওয়ার্কস্টেশন পেজে প্যাক কিনতে পারবেন।",
+                details={"reason": "quota_exhausted"},
+            )
 
         from app.billing.models import hash_provider_token
 
@@ -703,6 +708,8 @@ class NotificationDispatcher:
         delivery.provider_reference = result.provider_reference
         delivery.provider_segments = result.provider_segments
         delivery.last_error = result.detail
+        if not sms.may_have_left(result.outcome):
+            await sms.undo(self._db, paid)
 
         if result.delivered:
             delivery.state = str(DeliveryState.SENT)

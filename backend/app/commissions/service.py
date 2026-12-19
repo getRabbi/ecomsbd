@@ -68,15 +68,17 @@ from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+from app.fees.rates import contract_fee_bps
+from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
 from app.market.terms import TermsV1
 from app.orders.models import Order, OrderItem, OrderStatus
+from app.promotions.engine import Promotions
 
 __all__ = [
     "EARNED_ONWARD",
     "CommissionService",
     "commissions_release",
-    "fee_bps_for",
     "parcel_commission_cost",
 ]
 
@@ -147,24 +149,6 @@ async def parcel_commission_cost(db: AsyncSession, consignment_id: uuid.UUID) ->
         commission += sign * int(amount)
         fee += sign * int(adjusted_fee)
     return max(0, commission), max(0, fee)
-
-
-async def fee_bps_for(db: AsyncSession, settings: Settings, seller_tenant_id: uuid.UUID) -> int:
-    """§3.8: the platform fee on commission, from the seller's plan (or the promo)."""
-    from app.core.clock import business_date
-    from app.entitlements.service import EntitlementService
-
-    until = settings.market_promo_fee_until
-    if until is not None and business_date() <= until:
-        return settings.market_promo_fee_bps
-    with allow_cross_tenant("market fee: the seller's plan"):
-        plan = await EntitlementService(db, settings=settings).plan_for(seller_tenant_id)
-    code = str(plan.code)
-    if code == "pro":
-        return settings.market_fee_bps_pro
-    if code == "starter":
-        return settings.market_fee_bps_starter
-    return settings.market_fee_bps_free
 
 
 def _month_start(now: datetime) -> datetime:
@@ -259,6 +243,9 @@ class CommissionService:
         terms = TermsV1.model_validate(attribution.terms_snapshot)
         listing = await self._listing(attribution.listing_id)
         now = utc_now()
+        contract = await self._db.get(MarketContract, commission.contract_id)
+        if contract is None:
+            raise LookupError(f"commission {commission.id} without its contract")
         return compute(
             terms,
             await self._lines(order.id),
@@ -269,7 +256,7 @@ class CommissionService:
                 commission.contract_id, commission.id, now
             ),
             is_new_customer=await self._new_customer(order, delivered_at),
-            fee_bps=await fee_bps_for(self._db, self._settings, order.tenant_id),
+            fee_bps=await contract_fee_bps(self._db, contract),
             tds_bps=self._settings.market_creator_tds_bps,
         )
 
@@ -480,16 +467,25 @@ class CommissionService:
         if terms.hold_days_override is not None:
             hold = max(hold, terms.hold_days_override)
         delivered_at = consignment.delivered_at or utc_now()
+        discount, promotion_id = await Promotions(self._db, self._settings).take(
+            commission.contract_id,
+            commission.id,
+            quote.commission_paisa + quote.bonus_paisa,
+            bps=quote.fee_bps,
+        )
         commission.base_paisa = quote.base_paisa
         commission.rate_bps = quote.rate_bps
         commission.commission_paisa = quote.commission_paisa
         commission.bonus_paisa = quote.bonus_paisa
         commission.fee_bps = quote.fee_bps
-        commission.fee_paisa = quote.fee_paisa
+        commission.fee_paisa = quote.fee_paisa - discount
+        commission.fee_discount_paisa = discount
+        commission.promotion_id = promotion_id
         commission.tds_paisa = quote.tds_paisa
         commission.net_to_creator_paisa = quote.net_to_creator_paisa
-        commission.seller_cost_paisa = quote.seller_cost_paisa
-        commission.explain = [*quote.explain, {"step": "hold", "days": hold}]
+        commission.seller_cost_paisa = quote.seller_cost_paisa - discount
+        offer = [{"step": "fee_discount", "amount_paisa": discount}] if discount else []
+        commission.explain = [*quote.explain, *offer, {"step": "hold", "days": hold}]
         commission.hold_days = hold
         commission.hold_until = delivered_at + timedelta(days=hold)
         commission.earned_at = utc_now()
@@ -610,7 +606,15 @@ class CommissionService:
         if state == CommissionState.VOID:
             return
         commission.void_reason = reason
+        await self._offer_back(commission)
         await self._transition(commission, state, CommissionState.VOID, reason, key=reason)
+
+    async def _offer_back(self, commission: MarketCommission) -> None:
+        """The fee is not charged after all, so its discount was not used either."""
+        if commission.fee_discount_paisa:
+            await Promotions(self._db, self._settings).give_back(
+                commission.contract_id, commission.id, commission.fee_discount_paisa
+            )
 
     async def clawback(
         self, commission: MarketCommission, reason: str, *, kind: str = "CLAWBACK"
@@ -641,6 +645,7 @@ class CommissionService:
         )
         self._db.add(row)
         await self._db.flush()
+        await self._offer_back(commission)
         await self._apply_now(row, commission)
         state = CommissionState(commission.state)
         await self._event(commission, state, state, f"CLAWBACK:{reason}")

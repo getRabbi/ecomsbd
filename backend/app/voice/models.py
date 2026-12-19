@@ -13,7 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, synonym
 
 from app.core.clock import utc_now
 from app.db.base import Base, PrimaryKeyMixin, TenantOwned, TimestampMixin
@@ -21,13 +21,11 @@ from app.db.types import GUID, JSONColumn, TZDateTime
 
 __all__ = [
     "INTRO_ON_PREDICATE",
-    "PACK_TTL_DAYS",
     "CallbackState",
     "ChargeSource",
     "ChargeState",
     "IntroSource",
     "IntroState",
-    "PackSource",
     "VoiceCallCharge",
     "VoiceCallEvent",
     "VoiceCallbackDelivery",
@@ -253,20 +251,12 @@ class VoiceIntroAudio(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
 # --------------------------------------------------------------------------- #
 
 
-class PackSource(StrEnum):
-    """Where a voice credit pack came from."""
-
-    ADMIN_GRANT = "ADMIN_GRANT"
-    #: Granted against one approved bKash / Nagad payment (WP2.5).
-    PAYMENT_SUBMISSION = "PAYMENT_SUBMISSION"
-
-
 class ChargeSource(StrEnum):
     """What one call was paid from."""
 
     PLAN_ALLOWANCE = "PLAN_ALLOWANCE"
     PACK = "PACK"
-    #: Free Launch Mode: no allowance spent; the daily safety caps counted it.
+    #: Calls placed before the fees program. Never written any more.
     FREE_LAUNCH = "FREE_LAUNCH"
 
 
@@ -276,16 +266,8 @@ class ChargeState(StrEnum):
     RELEASED = "RELEASED"
 
 
-#: A pack's life from its grant.
-PACK_TTL_DAYS = 90
-
-
 class VoiceCreditPack(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
-    """Calls bought or granted on top of the plan's monthly allowance.
-
-    Spent oldest first, after the allowance, by one conditional ``UPDATE``
-    (``remaining >= 1``), so two workers can never spend its last call twice.
-    """
+    """Calls bought or given on top of the monthly benefit (:mod:`app.credits.packs`)."""
 
     __tablename__ = "voice_credit_packs"
     __table_args__ = (
@@ -297,10 +279,13 @@ class VoiceCreditPack(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     )
 
     calls: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    #: The name the SMS pack has for the same thing.
+    units: Mapped[int] = synonym("calls")
     remaining: Mapped[int] = mapped_column(sa.Integer, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+    #: :class:`app.credits.models.PackSource`.
     source: Mapped[str] = mapped_column(sa.String(20), nullable=False)
-    #: The operator's idempotency key: a repeated grant returns the first pack.
+    #: The granter's idempotency key: a repeated grant returns the first pack.
     grant_key: Mapped[str] = mapped_column(sa.String(80), nullable=False)
     #: ``PAYMENT_SUBMISSION`` only: the approved payment; one pack per payment.
     payment_submission_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -335,7 +320,7 @@ class VoiceCallCharge(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     pack_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID, sa.ForeignKey("voice_credit_packs.id", ondelete="RESTRICT"), nullable=True
     )
-    #: The usage counter's period: the allowance month, or the Free Launch day.
+    #: The usage counter's period: the month (old rows: the Free Launch day).
     period_key: Mapped[str | None] = mapped_column(sa.String(10), nullable=True)
     #: Asia/Dhaka business day of the call (the admin report's day).
     day: Mapped[str] = mapped_column(sa.String(10), nullable=False)
@@ -344,7 +329,7 @@ class VoiceCallCharge(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
 
 
 class VoiceDailyUsage(Base, PrimaryKeyMixin, TimestampMixin):
-    """Platform-wide IVR calls per Asia/Dhaka day: the Free Launch global cap
+    """Platform-wide IVR calls per Asia/Dhaka day: the global cap
     (``VOICE_DAILY_GLOBAL_CAP``) protecting the operator's provider bill.
     Platform-level: one row per day, spent by a conditional ``UPDATE``."""
 

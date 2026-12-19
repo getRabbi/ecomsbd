@@ -28,17 +28,19 @@ const LIVE_CONFIG = {
   market: { public: true, creator_signup: 'OPEN' },
   hire: { enabled: true, campaigns: true, direct: true, swarm: true, cpm: true, explore: true },
   money: { escrow_live: true },
-  billing: { free_launch: true, purchases: false },
   disputes: true,
   verified_platforms: ['youtube'],
-  fees: {
-    market_seller_bps: { free: 2000, starter: 1500, pro: 1000 },
-    market_promo: null,
-    hire_seller_bps: { free: 1000, starter: 800, pro: 500 },
-    hire_creator_bps: 500,
-    market_creator_bps: 0,
+  pricing: {
+    version: 1,
+    seller_fee_bps: 1000,
+    creator_fee_bps: 0,
+    vat_bps: 1500,
+    vat_included: true,
+    benefits: { metered: false, sms_segments: 100, auto_calls: 10 },
+    ad_bonus: { sms_per_1000: 50, calls_per_1000: 5, sms_cap: 1000, calls_cap: 100 },
+    packs: {},
   },
-  plans: [{ code: 'free', name: 'Free', monthly_price_paisa: 0, limits: { orders_monthly: 20 } }],
+  offers: [],
   counts: { live_deals: 48, creators: 126 },
   couriers: ['steadfast'],
 };
@@ -54,13 +56,14 @@ test('the HTML claims nothing the API has not confirmed in the browser', () => {
   assert.equal(safe.status.commission, 'EARLY_ACCESS');
   assert.equal(safe.status.escrow, 'EARLY_ACCESS', 'a LIVE escrow shows as early access');
   assert.equal(safe.status.views_facebook, 'COMING_SOON', 'a COMING_SOON stays COMING_SOON');
-  // Fees, plans and couriers are the build's.
-  assert.deepEqual(safe.fees, live.fees);
-  assert.deepEqual(safe.plans, live.plans);
+  // Prices, offers and couriers are the build's.
+  assert.deepEqual(safe.pricing, live.pricing);
+  assert.equal(safe.pricing.seller_fee_bps, 1000);
+  assert.deepEqual(safe.offers, live.offers);
   assert.deepEqual(safe.couriers, ['steadfast']);
   // The build reads the API's answer from SITE_BUILD_CONFIG; without one nothing is claimed.
   assert.deepEqual(buildSiteConfig(JSON.stringify(LIVE_CONFIG)), safe);
-  assert.equal(buildSiteConfig('not json').fees, null);
+  assert.equal(buildSiteConfig('not json').pricing, null);
   assert.equal(buildSiteConfig(undefined).market.creator_signup, 'CLOSED');
 });
 
@@ -85,7 +88,7 @@ test('the live update stays out of the network copy tables and keeps space for e
   assert.match(css, /\.swap > \[data-off\] \{\s*visibility: hidden;/);
   for (const [file, pattern] of [
     ['components/site/StatusBadge.tsx', /if \(STATIC_SITE\)/],
-    ['components/site/FeeTable.tsx', /STATIC_SITE \? \(\s*<LiveFee/],
+    ['components/site/FeeTable.tsx', /STATIC_SITE \? <LiveFee/],
     ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef \/> : null\}/],
   ]) {
     assert.match(read(file), pattern, file);

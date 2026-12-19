@@ -16,8 +16,7 @@ import { WhenNear } from '@/components/WhenNear';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingBlock, PageSkeleton } from '@/components/ui';
-import type { Access } from '@/lib/access';
-import { showPlanUi } from '@/lib/access';
+import { OfferBanner } from '@/components/fees/OfferBanner';
 import { api } from '@/lib/api';
 import type { CourierAccount } from '@/lib/couriers';
 import type { HireView } from '@/lib/hire-work';
@@ -26,19 +25,16 @@ import type { ContractView } from '@/lib/market-deals';
 import type { MoneySummary } from '@/lib/market-money';
 import { shownShop, workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
-import { percent } from '@/lib/network';
 import { featureOpen, featureState, gateOfState } from '@/lib/features';
 import {
   accessFeature,
   creatorResults,
-  dealFeeSaving,
   hasResults,
   setupSteps,
   type StepKey,
 } from '@/lib/seller-home';
 import { greetingKey } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
-import { parseSiteConfig } from '@/lib/site-config';
 import { useShop } from '@/lib/shop';
 import { type AsyncState, SHOWN, useApi } from '@/lib/useApi';
 
@@ -223,8 +219,6 @@ function SetupAndResults({
   const accounts = useApi<CourierAccount[]>('/couriers/accounts', undefined, SHOWN);
   const contracts = useApi<{ items: ContractView[] }>(marketView ? '/market/contracts' : null);
   const hires = useApi<{ items: HireView[] }>(marketView && hire ? '/hires' : null);
-  const access = useApi<Access>('/billing/entitlements');
-  const site = useApi<unknown>(market ? '/public/site-config' : null);
   const steps = setupSteps({
     couriers: accounts.data?.length ?? 0,
     market,
@@ -238,11 +232,10 @@ function SetupAndResults({
     answered(accounts, true) && answered(listings, marketView) && answered(contracts, marketView) && answered(hires, marketView && hire);
   const resultsReady = answered(money, marketView && can('money.view')) && answered(contracts, marketView) && answered(hires, marketView && hire);
   const results = creatorResults(money.data?.statements, contracts.data?.items ?? [], hires.data?.items.length ?? 0);
-  const fees = site.data ? parseSiteConfig(site.data).fees : null;
-  const saving = dealFeeSaving(fees, access.data?.plan, showPlanUi(access.data ?? null));
 
   return (
     <>
+      <OfferBanner when={marketView} />
       <div className="grid2">
         <Card title={t('home.setupTitle')} hint={setupReady ? t('home.setupDone', { done, total: steps.length }) : undefined}>
           {setupReady ? null : <LoadingBlock rows={3} columns={2} />}
@@ -298,20 +291,6 @@ function SetupAndResults({
         </Card>
       </div>
 
-      {saving ? (
-        <Card
-          title={t('home.upsellTitle')}
-          actions={
-            <Link href="/plans" className="btn btn--sm">
-              {t('home.upsellCta')}
-            </Link>
-          }
-        >
-          <p className="card__hint" data-testid="home-upsell">
-            {t('home.upsell', { from: percent(saving.fromBps, locale), to: percent(saving.toBps, locale) })}
-          </p>
-        </Card>
-      ) : null}
     </>
   );
 }

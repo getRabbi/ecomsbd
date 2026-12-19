@@ -19,7 +19,6 @@ from app.creator_profiles.explore import Filters, Row, matches, recommend
 from app.creator_profiles.jobs import sync_channel
 from app.realtime.topics import TABLE_TOPICS
 from app.social.fakes import FakePlatform
-from tests.conftest_commerce import grant_plan
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import FLAT, _project, _ready
@@ -185,14 +184,11 @@ async def test_explore_shortlist_and_compare(
     assert (await client.delete(path, headers=headers)).status_code == 204
 
 
-async def test_advanced_filters_need_the_plan_and_flags_refuse(client: AsyncClient) -> None:
-    shop = await _seller(client)  # the Free plan a new shop gets
+async def test_advanced_filters_are_open_and_flags_refuse(client: AsyncClient) -> None:
+    shop = await _seller(client)
     headers = auth_header(shop)
     simple = await client.get("/v1/creators/explore?platform=youtube", headers=headers)
-    assert simple.status_code == 200 and simple.json()["advanced_filters"] is False
-    refused = await client.get("/v1/creators/explore?min_followers=1000", headers=headers)
-    assert refused.status_code in (402, 403), refused.text
-    await grant_plan(str(shop["tenant_id"]), "starter")
+    assert simple.status_code == 200 and simple.json()["advanced_filters"] is True
     allowed = await client.get("/v1/creators/explore?min_followers=1000", headers=headers)
     assert allowed.status_code == 200 and allowed.json()["advanced_filters"] is True
 

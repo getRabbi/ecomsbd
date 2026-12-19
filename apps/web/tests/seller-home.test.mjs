@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import {
   accessFeature,
   creatorResults,
-  dealFeeSaving,
   hasResults,
   setupSteps,
 } from '../lib/seller-home.ts';
@@ -48,24 +47,6 @@ test('creator results count who works with the shop and what it owes', () => {
   assert.deepEqual(results, { creators: 2, payablePaisa: 12_500, paidPaisa: 45_000, hires: 1 });
   assert.equal(hasResults(results), true);
   assert.equal(hasResults(creatorResults(undefined, [], 0)), false);
-});
-
-const fees = {
-  market_seller_bps: { free: 1000, starter: 700, pro: 500 },
-  hire_seller_bps: { free: 1000, starter: 800, pro: 600 },
-  hire_creator_bps: 500,
-  market_creator_bps: 0,
-  market_promo: null,
-};
-
-test('the plan upsell names the real fee saving, and only when there is one', () => {
-  assert.deepEqual(dealFeeSaving(fees, 'free', true), { fromBps: 1000, toBps: 700 });
-  // Free launch (plans not on sale), a paid plan, a launch offer, or no saving: nothing.
-  assert.equal(dealFeeSaving(fees, 'free', false), null);
-  assert.equal(dealFeeSaving(fees, 'starter', true), null);
-  assert.equal(dealFeeSaving({ ...fees, market_promo: { bps: 500, until: '2027-01-31' } }, 'free', true), null);
-  assert.equal(dealFeeSaving({ ...fees, market_seller_bps: { free: 700, starter: 700, pro: 500 } }, 'free', true), null);
-  assert.equal(dealFeeSaving(null, 'free', true), null);
 });
 
 test('?access= takes only a seller feature the API accepts', () => {

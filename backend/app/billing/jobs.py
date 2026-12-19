@@ -48,6 +48,8 @@ async def _on_manual_payment_reviewed(_session: AsyncSession, event: OutboxEvent
             "state": row.state,
             "plan": row.plan_code,
             "months": row.months,
+            "pack_en": (row.pack or {}).get("name_en"),
+            "pack_bn": (row.pack or {}).get("name_bn"),
             "valid_until": (
                 business_date(at=row.period_end).isoformat() if row.period_end else None
             ),

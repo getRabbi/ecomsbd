@@ -1,23 +1,15 @@
-"""Shop referrals (V4 WP7.4).
+"""Shop referrals (V4 WP7.4; the reward since the fees program P4).
 
-A shop shares its code; another shop enters it before its first payment.
-When that shop's first bKash / Nagad payment is approved (WP2.5), both shops
-get :data:`CREDIT_DAYS` days of plan credit through the admin-manual grant —
-the same path as support credit, so it is audited, never auto-renews and adds
-after any time already paid.
+A shop shares its code; another shop enters it before its first settled creator deal.
+When that shop settles a deal of the REFERRAL promotion's minimum, both shops get one deal
+at the promotion's lower fee (:mod:`app.referrals.rewards`). A shop may also enter a
+creator's ``@handle``: then the shop gets the deal and the creator a visibility boost.
 
-Rules (conservative where the spec is silent, see the build ledger):
+Rules:
 
-*   Off unless ``referrals_enabled`` is on **and** the shop could pay by TrxID
-    (the reward only ever follows such a payment): never in Free Launch Mode,
-    never in a Play build, never without a receiving number.
-*   A shop is referred once, before its first payment, by an active shop that
-    is not itself, does not share an owner with it and was not referred by it.
-*   The reward is granted once: the referral row moves PENDING → REWARDED
-    under a row lock, and each grant carries a unique billing
-    ``provider_event_id`` (``referral:<id>:referred|referrer``).
-*   A referrer paying through a billing provider (Play, bKash web) is held for
-    support rather than having its provider's subscription replaced.
+*   Off unless ``referrals_enabled`` is on and a REFERRAL promotion is running.
+*   A shop is referred once, by an active shop that is not itself, does not share an owner
+    with it and was not referred by it.
 
 Ids, codes and states only: no shop name, phone or message is stored or logged.
 """
@@ -28,54 +20,35 @@ import re
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.billing.manual_payments import ManualPaymentService
-from app.billing.manual_payments import Unavailable as PaymentUnavailable
-from app.billing.models import (
-    BillingPaymentSubmission,
-    BillingProviderKind,
-    BillingTransaction,
-    DistributionChannel,
-    ManualPaymentState,
-    TransactionKind,
-    TransactionState,
-)
 from app.common.audit import AuditAction, record_audit
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.common.phone import normalize_digits
-from app.core.clock import ensure_utc, utc_now
+from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, RateLimitedError, ValidationError
 from app.core.logging import get_logger
+from app.creators.models import CreatorProfile, MarketReferral
+from app.creators.models import ReferralState as CreatorReferralState
 from app.db.session import system_session
-from app.entitlements.catalog import PlanCode
-from app.entitlements.models import Subscription
-from app.entitlements.service import EntitlementResolver
-from app.referrals.models import (
-    Referral,
-    ReferralCode,
-    ReferralCreditState,
-    ReferralHoldReason,
-    ReferralState,
-    ReferralVoidReason,
-)
+from app.fees.settled import settled_events
+from app.promotions.models import Promotion
+from app.referrals.models import Referral, ReferralCode, ReferralCreditState, ReferralState
+from app.referrals.rewards import referral_offer
 from app.tenants.models import Tenant, TenantStatus, TenantUser
 from app.tenants.roles import TenantRole
 
 __all__ = [
     "APPLIES_PER_WINDOW",
     "CODE_LENGTH",
-    "CREDIT_DAYS",
     "Availability",
     "ReferralOverview",
-    "ReferralRewards",
     "ReferralService",
     "ReferredBy",
     "list_referrals",
@@ -85,8 +58,6 @@ __all__ = [
 
 log = get_logger("app.referrals")
 
-#: Days of plan credit each shop gets.
-CREDIT_DAYS = 30
 CODE_LENGTH = 8
 #: No 0/O, 1/I/L: read aloud or typed from a screenshot without mistakes.
 _ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -96,10 +67,6 @@ _SEPARATORS = re.compile(r"[\s\-]+")
 #: Per shop. Enough for typos; too few to walk the code space.
 APPLIES_PER_WINDOW = 10
 APPLY_WINDOW_SECONDS = 3600
-
-#: A payment already made: a verified (or later refunded) purchase or renewal.
-_PAID_KINDS = (str(TransactionKind.PURCHASE), str(TransactionKind.RENEWAL))
-_PAID_STATES = (str(TransactionState.VERIFIED), str(TransactionState.REFUNDED))
 
 
 def new_code() -> str:
@@ -121,9 +88,9 @@ def normalise_code(raw: str | None) -> str:
 @dataclass(frozen=True, slots=True)
 class Availability:
     available: bool
-    #: ``FEATURE_OFF`` (referrals), ``PAYMENTS_OFF``, ``FREE_LAUNCH``,
-    #: ``CHANNEL`` or ``NO_ACCOUNTS`` (the TrxID payment the reward follows).
+    #: ``FEATURE_OFF`` or ``NO_OFFER`` (no referral promotion is running).
     reason: str | None = None
+    offer: Promotion | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,46 +123,49 @@ def _referred_by(row: Referral, code: str) -> ReferredBy:
     )
 
 
+def _by_creator_view(row: MarketReferral, code: str) -> ReferredBy:
+    given = row.state == CreatorReferralState.REWARDED
+    return ReferredBy(
+        referral_id=row.id,
+        code=code,
+        state=row.state,
+        credit_state=str(ReferralCreditState.GRANTED if given else ReferralCreditState.PENDING),
+        applied_at=row.created_at,
+        rewarded_at=row.rewarded_at,
+    )
+
+
 def _refused(message: str, message_bn: str, code: str, *, conflict: bool = False) -> AppError:
     error = ConflictError if conflict else ValidationError
     return error(message, message_bn=message_bn, details={"code": code})
 
 
-async def _has_paid(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
-    approved = await db.scalar(
-        sa.select(BillingPaymentSubmission.id)
-        .where(
-            BillingPaymentSubmission.tenant_id == tenant_id,
-            BillingPaymentSubmission.state == str(ManualPaymentState.APPROVED),
-        )
-        .limit(1)
+def _already_applied() -> AppError:
+    return _refused(
+        "This shop already joined with a referral code",
+        "এই দোকান আগেই একটি রেফারেল কোড ব্যবহার করেছে",
+        "REFERRAL_ALREADY_APPLIED",
+        conflict=True,
     )
-    if approved is not None:
-        return True
-    purchase = await db.scalar(
-        sa.select(BillingTransaction.id)
-        .where(
-            BillingTransaction.tenant_id == tenant_id,
-            BillingTransaction.kind.in_(_PAID_KINDS),
-            BillingTransaction.state.in_(_PAID_STATES),
-        )
-        .limit(1)
+
+
+def _too_late() -> AppError:
+    return _refused(
+        "A code can only be used before the first completed creator deal",
+        "প্রথম ক্রিয়েটর ডিল শেষ হওয়ার আগেই শুধু কোড ব্যবহার করা যায়",
+        "REFERRAL_AFTER_FIRST_DEAL",
+        conflict=True,
     )
-    return purchase is not None
+
+
+async def _has_settled(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    start = datetime(2000, 1, 1, tzinfo=UTC)
+    return bool(await settled_events(db, start, utc_now(), shops=[tenant_id]))
 
 
 async def _shop_active(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
     tenant = await db.get(Tenant, tenant_id)
     return tenant is not None and tenant.status == str(TenantStatus.ACTIVE)
-
-
-async def _current_subscription(db: AsyncSession, tenant_id: uuid.UUID) -> Subscription | None:
-    return await db.scalar(
-        sa.select(Subscription)
-        .where(Subscription.tenant_id == tenant_id)
-        .order_by(Subscription.created_at.desc())
-        .limit(1)
-    )
 
 
 class ReferralService:
@@ -219,22 +189,14 @@ class ReferralService:
         self._flags = flags or FeatureFlagService(db)
         self._limiter = limiter
 
-    async def availability(
-        self, tenant_id: uuid.UUID, channel: DistributionChannel
-    ) -> Availability:
+    async def availability(self, tenant_id: uuid.UUID) -> Availability:
         if not await self._flags.is_enabled(FlagKey.REFERRALS_ENABLED, tenant_id=tenant_id):
             return Availability(False, "FEATURE_OFF")
-        payments = await ManualPaymentService(
-            self._db, settings=self._settings, flags=self._flags
-        ).availability(tenant_id, channel)
-        if not payments.available:
-            if payments.reason is PaymentUnavailable.FEATURE_OFF:
-                return Availability(False, "PAYMENTS_OFF")
-            return Availability(False, str(payments.reason))
-        return Availability(True)
+        offer = await referral_offer(self._db, utc_now())
+        return Availability(True, offer=offer) if offer else Availability(False, "NO_OFFER")
 
-    async def _require_available(self, tenant_id: uuid.UUID, channel: DistributionChannel) -> None:
-        availability = await self.availability(tenant_id, channel)
+    async def _require_available(self, tenant_id: uuid.UUID) -> None:
+        availability = await self.availability(tenant_id)
         if not availability.available:
             raise AppError(
                 "Referrals are not available",
@@ -253,10 +215,9 @@ class ReferralService:
         *,
         tenant_id: uuid.UUID,
         actor_id: uuid.UUID | None,
-        channel: DistributionChannel,
     ) -> tuple[ReferralCode, bool]:
         """The shop's code, made on first use. Returns ``(row, created)``."""
-        await self._require_available(tenant_id, channel)
+        await self._require_available(tenant_id)
         existing = await self._own_code(tenant_id)
         if existing is not None:
             return existing, False
@@ -304,7 +265,17 @@ class ReferralService:
                 sa.select(Referral).where(Referral.referred_tenant_id == tenant_id)
             )
             if row is None:
-                return None
+                by_creator = await db.scalar(
+                    sa.select(MarketReferral).where(MarketReferral.referred_tenant_id == tenant_id)
+                )
+                if by_creator is None:
+                    return None
+                handle = await db.scalar(
+                    sa.select(CreatorProfile.handle).where(
+                        CreatorProfile.tenant_id == by_creator.tenant_id
+                    )
+                )
+                return _by_creator_view(by_creator, f"@{handle or ''}")
             code = await db.scalar(
                 sa.select(ReferralCode.code).where(
                     ReferralCode.id == row.referral_code_id,
@@ -318,7 +289,6 @@ class ReferralService:
         *,
         tenant_id: uuid.UUID,
         actor_id: uuid.UUID | None,
-        channel: DistributionChannel,
         raw_code: str,
     ) -> tuple[ReferredBy, bool]:
         """Join with another shop's code. Returns ``(referral, created)``.
@@ -326,8 +296,9 @@ class ReferralService:
         The same code sent again returns the first answer (200); every refusal
         is a stable code in ``details.code``.
         """
-        await self._require_available(tenant_id, channel)
-        code = normalise_code(raw_code)
+        await self._require_available(tenant_id)
+        handle = raw_code.strip()
+        code = "" if handle.startswith("@") else normalise_code(raw_code)
         limited = await (self._limiter or RateLimiter()).hit(
             "referral-apply",
             str(tenant_id),
@@ -338,6 +309,12 @@ class ReferralService:
             raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
 
         async with system_session("referrals: apply a code across two shops") as db:
+            if not code:
+                return await self._by_creator(db, tenant_id, actor_id, handle)
+            if await db.scalar(
+                sa.select(MarketReferral.id).where(MarketReferral.referred_tenant_id == tenant_id)
+            ):
+                raise _already_applied()
             owner = await db.scalar(sa.select(ReferralCode).where(ReferralCode.code == code))
             existing = await db.scalar(
                 sa.select(Referral).where(Referral.referred_tenant_id == tenant_id)
@@ -345,12 +322,7 @@ class ReferralService:
             if existing is not None:
                 if owner is not None and existing.referral_code_id == owner.id:
                     return _referred_by(existing, code), False
-                raise _refused(
-                    "This shop already joined with a referral code",
-                    "এই দোকান আগেই একটি রেফারেল কোড ব্যবহার করেছে",
-                    "REFERRAL_ALREADY_APPLIED",
-                    conflict=True,
-                )
+                raise _already_applied()
             if owner is None or not await _shop_active(db, owner.tenant_id):
                 raise _refused(
                     "No shop has this referral code",
@@ -381,13 +353,8 @@ class ReferralService:
                     "ওই দোকান আপনার কোড দিয়ে যোগ দিয়েছে",
                     "REFERRAL_CYCLE",
                 )
-            if await _has_paid(db, tenant_id):
-                raise _refused(
-                    "A code can only be used before the first payment",
-                    "প্রথম পেমেন্টের আগেই শুধু কোড ব্যবহার করা যায়",
-                    "REFERRAL_AFTER_FIRST_PAYMENT",
-                    conflict=True,
-                )
+            if await _has_settled(db, tenant_id):
+                raise _too_late()
 
             row = Referral(
                 tenant_id=owner.tenant_id,
@@ -409,12 +376,7 @@ class ReferralService:
                 )
                 if raced is not None and raced.referral_code_id == owner.id:
                     return _referred_by(raced, code), False
-                raise _refused(
-                    "This shop already joined with a referral code",
-                    "এই দোকান আগেই একটি রেফারেল কোড ব্যবহার করেছে",
-                    "REFERRAL_ALREADY_APPLIED",
-                    conflict=True,
-                ) from None
+                raise _already_applied() from None
             await record_audit(
                 db,
                 AuditAction.REFERRAL_APPLIED,
@@ -433,6 +395,41 @@ class ReferralService:
             )
             return _referred_by(row, code), True
 
+    async def _by_creator(
+        self, db: AsyncSession, tenant_id: uuid.UUID, actor_id: uuid.UUID | None, handle: str
+    ) -> tuple[ReferredBy, bool]:
+        """The shop was invited by a creator: the same row a creator's own link makes."""
+        from app.creators.referrals import record_referral
+
+        known = await db.scalar(
+            sa.select(MarketReferral).where(MarketReferral.referred_tenant_id == tenant_id)
+        )
+        if known is None:
+            if await db.scalar(
+                sa.select(Referral.id).where(Referral.referred_tenant_id == tenant_id)
+            ):
+                raise _already_applied()
+            if await _has_settled(db, tenant_id):
+                raise _too_late()
+        row = known or await record_referral(
+            db, referrer_handle=handle, referred_tenant_id=tenant_id
+        )
+        if row is None:
+            raise _refused(
+                "No creator has this name", "এই নামে কোনো ক্রিয়েটর নেই", "REFERRAL_CODE_UNKNOWN"
+            )
+        if known is None:
+            await record_audit(
+                db,
+                AuditAction.REFERRAL_APPLIED,
+                entity_type="market_referral",
+                entity_id=row.id,
+                context={"referrer_tenant_id": str(row.tenant_id)},
+                tenant_id=tenant_id,
+                actor_id=actor_id,
+            )
+        return _by_creator_view(row, handle), known is None
+
     @staticmethod
     async def _share_an_owner(db: AsyncSession, first: uuid.UUID, second: uuid.UUID) -> bool:
         owners = sa.select(TenantUser.user_id).where(
@@ -448,183 +445,6 @@ class ReferralService:
             .limit(1)
         )
         return shared is not None
-
-
-class ReferralRewards:
-    """Grants the two credits. Runs in a system session (the outbox handler),
-    because it writes two shops; every query names its tenant."""
-
-    def __init__(self, db: AsyncSession, *, settings: Settings, registry: Any = None) -> None:
-        self._db = db
-        self._settings = settings
-        self._registry = registry
-
-    async def payment_approved(self, submission_id: uuid.UUID) -> Referral | None:
-        """Reward the referral of the paying shop, once. Safe to repeat."""
-        submission = await self._db.get(BillingPaymentSubmission, submission_id)
-        if submission is None or submission.state != ManualPaymentState.APPROVED:
-            return None
-        tenant_id = submission.tenant_id
-        referral = (
-            await self._db.execute(
-                sa.select(Referral)
-                .where(Referral.referred_tenant_id == tenant_id)
-                .with_for_update()
-            )
-        ).scalar_one_or_none()
-        if referral is None or referral.state != ReferralState.PENDING:
-            return referral
-        if not await FeatureFlagService(self._db).is_enabled(
-            FlagKey.REFERRALS_ENABLED, tenant_id=tenant_id
-        ):
-            # Kill switch: nothing is granted while off. The referral waits;
-            # the shop's next approved payment looks again.
-            log.info("referral reward waits: feature off", extra={"referral_id": str(referral.id)})
-            return referral
-
-        first = await self._first_approved(tenant_id)
-        if first is None:
-            return referral
-        if await self._paid_elsewhere_before(tenant_id, first) or (
-            first.reviewed_at is not None
-            and ensure_utc(first.reviewed_at) < ensure_utc(referral.created_at)
-        ):
-            referral.state = str(ReferralState.VOID)
-            referral.void_reason = str(ReferralVoidReason.NOT_FIRST_PAYMENT)
-            await self._db.flush()
-            await self._audit(referral, tenant_id)
-            log.info(
-                "referral void: not the first payment", extra={"referral_id": str(referral.id)}
-            )
-            return referral
-
-        await self._grant(referral, first)
-        return referral
-
-    async def _first_approved(self, tenant_id: uuid.UUID) -> BillingPaymentSubmission | None:
-        return await self._db.scalar(
-            sa.select(BillingPaymentSubmission)
-            .where(
-                BillingPaymentSubmission.tenant_id == tenant_id,
-                BillingPaymentSubmission.state == str(ManualPaymentState.APPROVED),
-            )
-            .order_by(BillingPaymentSubmission.reviewed_at.asc(), BillingPaymentSubmission.id.asc())
-            .limit(1)
-        )
-
-    async def _paid_elsewhere_before(
-        self, tenant_id: uuid.UUID, first: BillingPaymentSubmission
-    ) -> bool:
-        """A store / provider purchase came before the first TrxID payment."""
-        stmt = sa.select(BillingTransaction.id).where(
-            BillingTransaction.tenant_id == tenant_id,
-            BillingTransaction.provider != str(BillingProviderKind.MANUAL_ADMIN),
-            BillingTransaction.kind.in_(_PAID_KINDS),
-            BillingTransaction.state.in_(_PAID_STATES),
-        )
-        if first.reviewed_at is not None:
-            stmt = stmt.where(BillingTransaction.occurred_at <= first.reviewed_at)
-        return await self._db.scalar(stmt.limit(1)) is not None
-
-    async def _grant(self, referral: Referral, first: BillingPaymentSubmission) -> None:
-        from app.billing.providers.registry import build_registry
-        from app.billing.service import BillingService
-
-        billing = BillingService(
-            self._db,
-            settings=self._settings,
-            registry=self._registry or build_registry(self._settings),
-        )
-        now = utc_now()
-        reason = f"Referral credit: {CREDIT_DAYS} days (referral {referral.id})"
-        paid_plan = PlanCode(first.plan_code)
-
-        referred_plan = await self._credit_plan(first.tenant_id, fallback=paid_plan, at=now)
-        await billing.grant_manual_subscription(
-            tenant_id=first.tenant_id,
-            plan=referred_plan,
-            days=CREDIT_DAYS,
-            reason=reason,
-            actor_id=None,
-            actor_label="referral",
-            provider_event_id=f"referral:{referral.id}:referred",
-        )
-        referral.referred_credit_state = str(ReferralCreditState.GRANTED)
-
-        hold = await self._referrer_hold(referral.tenant_id, at=now)
-        if hold is not None:
-            referral.referrer_credit_state = str(ReferralCreditState.HELD)
-            referral.referrer_hold_reason = str(hold)
-        else:
-            referrer_plan = await self._credit_plan(referral.tenant_id, fallback=paid_plan, at=now)
-            await billing.grant_manual_subscription(
-                tenant_id=referral.tenant_id,
-                plan=referrer_plan,
-                days=CREDIT_DAYS,
-                reason=reason,
-                actor_id=None,
-                actor_label="referral",
-                provider_event_id=f"referral:{referral.id}:referrer",
-            )
-            referral.referrer_credit_state = str(ReferralCreditState.GRANTED)
-
-        referral.state = str(ReferralState.REWARDED)
-        referral.rewarded_at = now
-        referral.qualifying_submission_id = first.id
-        await self._db.flush()
-        await self._audit(referral, first.tenant_id)
-        await self._audit(referral, referral.tenant_id)
-        log.info(
-            "referral rewarded",
-            extra={
-                "referral_id": str(referral.id),
-                "referrer_credit_state": referral.referrer_credit_state,
-                "referrer_hold_reason": referral.referrer_hold_reason,
-            },
-        )
-
-    async def _credit_plan(
-        self, tenant_id: uuid.UUID, *, fallback: PlanCode, at: datetime
-    ) -> PlanCode:
-        """The shop's current paid plan; a Free shop gets the plan that was paid for."""
-        subscription = await _current_subscription(self._db, tenant_id)
-        plan = EntitlementResolver.resolve(subscription, at=at).plan.code
-        return plan if plan is not PlanCode.FREE else fallback
-
-    async def _referrer_hold(
-        self, tenant_id: uuid.UUID, *, at: datetime
-    ) -> ReferralHoldReason | None:
-        if not await _shop_active(self._db, tenant_id):
-            return ReferralHoldReason.SHOP_NOT_ACTIVE
-        subscription = await _current_subscription(self._db, tenant_id)
-        if (
-            subscription is not None
-            and subscription.source != str(BillingProviderKind.MANUAL_ADMIN)
-            and subscription.plan_code != str(PlanCode.FREE)
-            and subscription.is_current(at=at)
-        ):
-            return ReferralHoldReason.PROVIDER_SUBSCRIPTION
-        return None
-
-    async def _audit(self, referral: Referral, tenant_id: uuid.UUID) -> None:
-        await record_audit(
-            self._db,
-            AuditAction.REFERRAL_REWARDED,
-            entity_type="referral",
-            entity_id=referral.id,
-            reason=referral.void_reason or referral.referrer_hold_reason,
-            context={
-                "state": referral.state,
-                "referred_credit_state": referral.referred_credit_state,
-                "referrer_credit_state": referral.referrer_credit_state,
-                "qualifying_submission_id": (
-                    str(referral.qualifying_submission_id)
-                    if referral.qualifying_submission_id
-                    else None
-                ),
-            },
-            tenant_id=tenant_id,
-        )
 
 
 async def list_referrals(

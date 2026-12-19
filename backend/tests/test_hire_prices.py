@@ -50,7 +50,6 @@ from app.discovery.hire.viewmodels import write_models
 from app.hire_campaigns.models import HireCampaignBid
 from app.hires.models import Hire, HireSettlement
 from app.social.fakes import FakePlatform
-from tests.conftest_commerce import grant_plan
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_admin import BOOTSTRAP_TOKEN, admin_client  # noqa: F401
 from tests.test_auth_flow import auth_header
@@ -539,7 +538,6 @@ async def test_a_creator_sees_a_fair_range_only_with_enough_data(
     assert bare["status"] == "NO_PREDICTION" and bare["prediction"] is None
     assert bare["fair"] is None and bare["cpm"]["data_points"] == MIN_DATA_POINTS
     # The brief must be one the creator may read.
-    await grant_plan(str(shop["tenant_id"]), "starter")  # Free = one open brief
     hidden = await open_campaign(client, shop, visibility="INVITE_ONLY")
     shut = await client.get(
         f"/v1/opportunities/{hidden['id']}/advice",

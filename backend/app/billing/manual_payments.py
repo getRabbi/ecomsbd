@@ -1,12 +1,11 @@
 """Seller payment by bKash / Nagad TrxID (V4 WP2.5).
 
-A seller who cannot buy a plan in the app sends the plan price to the
-operator's own bKash or Nagad number and types the TrxID their wallet showed.
-The submission waits in ``SUBMITTED`` until an operator finds that TrxID in the
-receiving wallet and approves it; approval grants the plan through the manual
-billing provider (:class:`~app.billing.providers.manual.AdminManualBillingProvider`,
-via :meth:`~app.billing.service.BillingService.grant_manual_subscription`) with
-an absolute period end that is fixed once and stored on the row.
+A seller sends an exact amount to the operator's own bKash or Nagad number and types the
+TrxID their wallet showed. It pays for one of two things: a marketplace fee invoice (V5
+WP-M4.2) or a credit pack (fees P3). The submission waits in ``SUBMITTED`` until an operator
+finds that TrxID in the receiving wallet and approves it: the invoice is then paid, or the
+pack granted. Plans are not sold any more; a plan payment already in the queue can still be
+reviewed.
 
 What never happens:
 
@@ -18,15 +17,10 @@ What never happens:
 *   one TrxID pays twice: ``(method, trx_id)`` is unique across every shop and
     state, enforced by the database rather than a tenant-filtered read.
 
-The form is offered only when ``manual_payments_enabled`` is on, Free Launch
-Mode is off, the calling build may show an external payment option (never a
-Play build, master spec section 27.1) and at least one receiving account is
-configured in ``MANUAL_PAYMENT_ACCOUNTS``.
-
-V5 WP-M4.2: the same flow pays a marketplace fee invoice (purpose
-``MARKET_FEE``): the amount is the invoice's, approval marks the invoice paid
-instead of granting a plan, and a rejection opens the invoice again. Free
-Launch Mode does not hide it (the fee is a price, not a plan limit, §9).
+The form is offered only when ``manual_payments_enabled`` is on, the calling build may show
+an external payment option (never a Play build, master spec section 27.1) and at least one
+receiving account is configured in ``MANUAL_PAYMENT_ACCOUNTS``; packs only while the Pricing
+Book meters SMS and calls.
 """
 
 from __future__ import annotations
@@ -63,23 +57,30 @@ from app.core.errors import (
     RateLimitedError,
     ValidationError,
 )
-from app.entitlements.catalog import PlanCode, plan_catalog
+from app.core.ids import new_id
+from app.credits import packs
+from app.credits.models import PackSource
+from app.entitlements.catalog import PlanCode
+from app.pricing.schema import PackKind
+from app.pricing.service import active
+from app.promotions.engine import PACK, Promotions
+from app.promotions.offers import OfferService
+from app.promotions.people import person_key
 
 __all__ = [
     "DAYS_PER_MONTH",
     "MARKET_FEE_PLAN_CODE",
     "MAX_MONTHS",
     "MIN_MONTHS",
-    "MONTH_CHOICES",
-    "PAID_PLANS",
+    "PACK_PLAN_CODE",
     "Availability",
     "ManualPaymentReview",
     "ManualPaymentService",
     "PaymentPurpose",
     "ReceivingAccount",
     "Unavailable",
-    "amount_for",
     "normalise_trx_id",
+    "payment_unavailable",
     "period_end_for",
     "receiving_accounts",
 ]
@@ -87,20 +88,19 @@ __all__ = [
 MIN_MONTHS = 1
 #: ``plan_code`` of a marketplace fee payment (purpose ``MARKET_FEE``).
 MARKET_FEE_PLAN_CODE = "market_fee"
+#: ``plan_code`` of a pack payment, by TrxID or in Google Play.
+PACK_PLAN_CODE = "credit_pack"
 
 
 class PaymentPurpose(StrEnum):
     PLAN = "PLAN"
     MARKET_FEE = "MARKET_FEE"
+    CREDIT_PACK = "CREDIT_PACK"
 
 
 MAX_MONTHS = 12
 #: A paid month is 30 days, whatever the calendar month.
 DAYS_PER_MONTH = 30
-PAID_PLANS: tuple[PlanCode, ...] = (PlanCode.STARTER, PlanCode.PRO)
-#: What the screens offer (the API accepts any 1–12). Each comes with its exact
-#: amount from the server: the client never computes money.
-MONTH_CHOICES: tuple[int, ...] = (1, 3, 6, 12)
 
 #: Per shop. Enough for typos; too few to probe which TrxIDs exist.
 SUBMITS_PER_WINDOW = 10
@@ -114,7 +114,10 @@ _SEPARATORS = re.compile(r"[\s\-]+")
 
 class Unavailable(StrEnum):
     FEATURE_OFF = "FEATURE_OFF"
+    #: Plans are not sold (the name installed apps know).
     FREE_LAUNCH = "FREE_LAUNCH"
+    #: SMS and calls are not metered yet, so there is no pack to buy.
+    FREE_NOW = "FREE_NOW"
     CHANNEL = "CHANNEL"
     NO_ACCOUNTS = "NO_ACCOUNTS"
 
@@ -162,36 +165,10 @@ def normalise_trx_id(raw: str | None) -> str:
     return text
 
 
-def amount_for(plan: PlanCode, months: int) -> int:
-    """Catalogue price × months, integer paisa."""
-    return plan_catalog()[plan].price_paisa * months
-
-
 def period_end_for(current_end: datetime | None, months: int, now: datetime) -> datetime:
     """From the later of now and the current paid end: paid time is never lost."""
     base = max(now, ensure_utc(current_end)) if current_end is not None else now
     return base + timedelta(days=DAYS_PER_MONTH * months)
-
-
-def _paid_plan(raw: str) -> PlanCode:
-    for plan in PAID_PLANS:
-        if str(plan) == str(raw).strip().lower():
-            return plan
-    raise ValidationError(
-        "Choose a paid plan",
-        message_bn="একটি পেইড প্ল্যান বেছে নিন",
-        details={"code": "PLAN_NOT_PAYABLE", "field": "plan_code"},
-    )
-
-
-def _months(value: int) -> int:
-    if not MIN_MONTHS <= value <= MAX_MONTHS:
-        raise ValidationError(
-            f"Months must be between {MIN_MONTHS} and {MAX_MONTHS}",
-            message_bn="মাস ১ থেকে ১২ এর মধ্যে হতে হবে",
-            details={"code": "MONTHS_OUT_OF_RANGE", "field": "months"},
-        )
-    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,11 +178,33 @@ class Availability:
     accounts: tuple[ReceivingAccount, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class _Claim:
+    """A checked "I sent the money": the wallet, the masked payer, the TrxID."""
+
+    method: str
+    payer_masked: str
+    trx_id: str
+    #: This shop's earlier submission with the same TrxID.
+    earlier: BillingPaymentSubmission | None
+    #: Keyed hash of the paying number; never the number.
+    payer_key: str | None
+
+
 def _already_used() -> ConflictError:
     return ConflictError(
         "This TrxID has already been submitted",
         message_bn="এই TrxID আগেই জমা দেওয়া হয়েছে",
         details={"code": "TRX_ID_ALREADY_USED", "field": "trx_id"},
+    )
+
+
+def payment_unavailable(reason: Unavailable | None) -> AppError:
+    return AppError(
+        "Paying by bKash or Nagad is not available",
+        code=ErrorCode.FEATURE_DISABLED,
+        message_bn="এখন বিকাশ বা নগদে পেমেন্ট নেওয়া যাচ্ছে না",
+        details={"code": "MANUAL_PAYMENT_UNAVAILABLE", "reason": str(reason)},
     )
 
 
@@ -226,55 +225,43 @@ class ManualPaymentService:
         self._limiter = limiter
 
     async def availability(
-        self, tenant_id: uuid.UUID, channel: DistributionChannel, *, fee: bool = False
+        self,
+        tenant_id: uuid.UUID,
+        channel: DistributionChannel,
+        *,
+        purpose: PaymentPurpose = PaymentPurpose.PLAN,
     ) -> Availability:
         if not await self._flags.is_enabled(FlagKey.MANUAL_PAYMENTS_ENABLED, tenant_id=tenant_id):
             return Availability(False, Unavailable.FEATURE_OFF)
-        if self._settings.free_launch_mode and not fee:
+        if purpose is PaymentPurpose.PLAN:
             return Availability(False, Unavailable.FREE_LAUNCH)
         if not channel.allows_external_payment_cta:
             return Availability(False, Unavailable.CHANNEL)
+        if (
+            purpose is PaymentPurpose.CREDIT_PACK
+            and not (await active(self._db)).body.benefits.metered
+        ):
+            return Availability(False, Unavailable.FREE_NOW)
         accounts = tuple(receiving_accounts(self._settings))
         if not accounts:
             return Availability(False, Unavailable.NO_ACCOUNTS)
         return Availability(True, None, accounts)
 
-    async def submit(
+    async def _claim(
         self,
-        *,
         tenant_id: uuid.UUID,
-        actor_id: uuid.UUID | None,
         channel: DistributionChannel,
-        plan_code: str,
-        months: int,
+        purpose: PaymentPurpose,
+        *,
         method: str,
         payer_number: str,
         trx_id: str,
-    ) -> tuple[BillingPaymentSubmission, bool]:
-        """Record the claim. Returns ``(row, created)``.
-
-        The same shop sending the same TrxID for the same plan again (a retry
-        after a dropped connection) gets its first row back; anything else
-        with a used TrxID is refused.
-        """
-        availability = await self.availability(tenant_id, channel)
+    ) -> _Claim:
+        availability = await self.availability(tenant_id, channel, purpose=purpose)
         if not availability.available:
-            raise AppError(
-                "Paying by bKash or Nagad is not available",
-                code=ErrorCode.FEATURE_DISABLED,
-                message_bn="এখন বিকাশ বা নগদে পেমেন্ট নেওয়া যাচ্ছে না",
-                details={
-                    "code": "MANUAL_PAYMENT_UNAVAILABLE",
-                    "reason": str(availability.reason),
-                },
-            )
-        plan = _paid_plan(plan_code)
-        months = _months(months)
-        try:
-            chosen = ManualPaymentMethod(str(method).strip().upper())
-        except ValueError:
-            chosen = None
-        if chosen is None or all(a.method is not chosen for a in availability.accounts):
+            raise payment_unavailable(availability.reason)
+        chosen = str(method).strip().upper()
+        if all(str(account.method) != chosen for account in availability.accounts):
             raise ValidationError(
                 "Choose bKash or Nagad",
                 message_bn="বিকাশ বা নগদ বেছে নিন",
@@ -288,22 +275,27 @@ class ManualPaymentService:
                 details={"field": "payer_number"},
             )
         trx = normalise_trx_id(trx_id)
-        amount = amount_for(plan, months)
-
-        mine = (
-            await self._db.execute(
-                sa.select(BillingPaymentSubmission).where(
-                    BillingPaymentSubmission.tenant_id == tenant_id,
-                    BillingPaymentSubmission.method == str(chosen),
-                    BillingPaymentSubmission.trx_id == trx,
-                )
+        earlier = await self._db.scalar(
+            sa.select(BillingPaymentSubmission).where(
+                BillingPaymentSubmission.tenant_id == tenant_id,
+                BillingPaymentSubmission.method == chosen,
+                BillingPaymentSubmission.trx_id == trx,
             )
-        ).scalar_one_or_none()
-        if mine is not None:
-            if (mine.plan_code, mine.months, mine.amount_paisa) == (str(plan), months, amount):
-                return mine, False
-            raise _already_used()
+        )
+        return _Claim(chosen, payer.masked, trx, earlier, person_key(self._settings, payer.e164))
 
+    async def _record(
+        self,
+        claim: _Claim,
+        *,
+        tenant_id: uuid.UUID,
+        actor_id: uuid.UUID | None,
+        purpose: PaymentPurpose,
+        plan_code: str,
+        amount_paisa: int,
+        audit: dict[str, Any],
+        **columns: Any,
+    ) -> BillingPaymentSubmission:
         limited = await (self._limiter or RateLimiter()).hit(
             "manual-payment-submit",
             str(tenant_id),
@@ -312,21 +304,23 @@ class ManualPaymentService:
         )
         if not limited.allowed:
             raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
-
         # Created inside the savepoint, so a refused insert leaves nothing
         # pending for the next flush (see BillingService._record_transaction).
         savepoint = await self._db.begin_nested()
         try:
             row = BillingPaymentSubmission(
                 tenant_id=tenant_id,
-                plan_code=str(plan),
-                months=months,
-                amount_paisa=amount,
-                method=str(chosen),
-                payer_number_masked=payer.masked,
-                trx_id=trx,
+                plan_code=plan_code,
+                months=1,
+                amount_paisa=amount_paisa,
+                method=claim.method,
+                payer_number_masked=claim.payer_masked,
+                payer_key=claim.payer_key,
+                trx_id=claim.trx_id,
                 state=str(ManualPaymentState.SUBMITTED),
                 submitted_by=actor_id,
+                purpose=str(purpose),
+                **columns,
             )
             self._db.add(row)
             await self._db.flush()
@@ -335,19 +329,77 @@ class ManualPaymentService:
             await savepoint.rollback()
             # Another shop's row: this read cannot see it, the constraint can.
             raise _already_used() from None
-
         await record_audit(
             self._db,
             AuditAction.BILLING_MANUAL_PAYMENT_SUBMITTED,
             entity_type="billing_payment_submission",
             entity_id=row.id,
             context={
-                "plan": str(plan),
-                "months": months,
-                "amount_paisa": amount,
-                "method": str(chosen),
+                "purpose": str(purpose),
+                "amount_paisa": amount_paisa,
+                "method": claim.method,
+                **audit,
             },
             tenant_id=tenant_id,
+        )
+        return row
+
+    async def submit_pack(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor_id: uuid.UUID | None,
+        channel: DistributionChannel,
+        pack_code: str,
+        method: str,
+        payer_number: str,
+        trx_id: str,
+    ) -> tuple[BillingPaymentSubmission, bool]:
+        """Record a claim for one credit pack at today's price. Returns ``(row, created)``.
+
+        The same shop sending the same TrxID for the same pack again (a retry
+        after a dropped connection) gets its first row back; anything else
+        with a used TrxID is refused.
+        """
+        claim = await self._claim(
+            tenant_id,
+            channel,
+            PaymentPurpose.CREDIT_PACK,
+            method=method,
+            payer_number=payer_number,
+            trx_id=trx_id,
+        )
+        if claim.earlier is not None:
+            if (claim.earlier.pack or {}).get("code") == pack_code:
+                return claim.earlier, False
+            raise _already_used()
+        version = await active(self._db)
+        pack = next((p for p in version.body.packs if p.code == pack_code), None)
+        if pack is None:
+            raise ValidationError(
+                "Choose one of the packs",
+                message_bn="একটি প্যাক বেছে নিন",
+                details={"code": "PACK_NOT_SOLD", "field": "pack_code"},
+            )
+        payment_id = new_id()
+        offer = await OfferService(self._db, self._settings).reserve_pack(
+            tenant_id, pack.price_paisa, payment_id
+        )
+        discount = offer.reserved_paisa if offer is not None else 0
+        row = await self._record(
+            claim,
+            tenant_id=tenant_id,
+            actor_id=actor_id,
+            purpose=PaymentPurpose.CREDIT_PACK,
+            plan_code=PACK_PLAN_CODE,
+            amount_paisa=pack.price_paisa - discount,
+            audit={"pack": pack.code, "discount_paisa": discount},
+            id=payment_id,
+            pack={
+                **pack.model_dump(mode="json"),
+                "pricing_version_id": str(version.id),
+                "discount_paisa": discount,
+            },
         )
         return row, True
 
@@ -366,97 +418,38 @@ class ManualPaymentService:
         from app.market_ledger.fees import FeeInvoiceService
         from app.market_ledger.models import FeeInvoiceState
 
-        availability = await self.availability(tenant_id, channel, fee=True)
-        if not availability.available:
-            raise AppError(
-                "Paying by bKash or Nagad is not available",
-                code=ErrorCode.FEATURE_DISABLED,
-                message_bn="এখন বিকাশ বা নগদে পেমেন্ট নেওয়া যাচ্ছে না",
-                details={"code": "MANUAL_PAYMENT_UNAVAILABLE", "reason": str(availability.reason)},
-            )
+        claim = await self._claim(
+            tenant_id,
+            channel,
+            PaymentPurpose.MARKET_FEE,
+            method=method,
+            payer_number=payer_number,
+            trx_id=trx_id,
+        )
         fees = FeeInvoiceService(self._db, self._settings)
         invoice = await fees.get(invoice_id)
         if invoice.tenant_id != tenant_id:
             raise NotFoundError("Fee invoice not found")
-        try:
-            chosen = ManualPaymentMethod(str(method).strip().upper())
-        except ValueError:
-            chosen = None
-        if chosen is None or all(a.method is not chosen for a in availability.accounts):
-            raise ValidationError(
-                "Choose bKash or Nagad",
-                message_bn="বিকাশ বা নগদ বেছে নিন",
-                details={"code": "METHOD_NOT_OFFERED", "field": "method"},
-            )
-        payer = try_normalize_bd_phone(payer_number)
-        if payer is None:
-            raise ValidationError(
-                "Not a valid Bangladeshi mobile number",
-                code=ErrorCode.INVALID_PHONE_NUMBER,
-                details={"field": "payer_number"},
-            )
-        trx = normalise_trx_id(trx_id)
-        mine = (
-            await self._db.execute(
-                sa.select(BillingPaymentSubmission).where(
-                    BillingPaymentSubmission.tenant_id == tenant_id,
-                    BillingPaymentSubmission.method == str(chosen),
-                    BillingPaymentSubmission.trx_id == trx,
-                )
-            )
-        ).scalar_one_or_none()
-        if mine is not None:
-            if mine.market_fee_invoice_id == invoice.id:
-                return mine, False
+        if claim.earlier is not None:
+            if claim.earlier.market_fee_invoice_id == invoice.id:
+                return claim.earlier, False
             raise _already_used()
         if invoice.state != FeeInvoiceState.OPEN:
             raise AppError(
                 code=ErrorCode.MARKET_STATEMENT_STATE,
                 details={"state": invoice.state, "reason": "not_open"},
             )
-        limited = await (self._limiter or RateLimiter()).hit(
-            "manual-payment-submit",
-            str(tenant_id),
-            limit=SUBMITS_PER_WINDOW,
-            window_seconds=SUBMIT_WINDOW_SECONDS,
-        )
-        if not limited.allowed:
-            raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
-        savepoint = await self._db.begin_nested()
-        try:
-            row = BillingPaymentSubmission(
-                tenant_id=tenant_id,
-                plan_code=MARKET_FEE_PLAN_CODE,
-                months=1,
-                amount_paisa=invoice.amount_paisa,
-                method=str(chosen),
-                payer_number_masked=payer.masked,
-                trx_id=trx,
-                state=str(ManualPaymentState.SUBMITTED),
-                submitted_by=actor_id,
-                purpose=PaymentPurpose.MARKET_FEE,
-                market_fee_invoice_id=invoice.id,
-            )
-            self._db.add(row)
-            await self._db.flush()
-            await savepoint.commit()
-        except IntegrityError:
-            await savepoint.rollback()
-            raise _already_used() from None
-        await fees.submitted(invoice, row.id)
-        await record_audit(
-            self._db,
-            AuditAction.BILLING_MANUAL_PAYMENT_SUBMITTED,
-            entity_type="billing_payment_submission",
-            entity_id=row.id,
-            context={
-                "purpose": PaymentPurpose.MARKET_FEE,
-                "invoice_month": invoice.month,
-                "amount_paisa": invoice.amount_paisa,
-                "method": str(chosen),
-            },
+        row = await self._record(
+            claim,
             tenant_id=tenant_id,
+            actor_id=actor_id,
+            purpose=PaymentPurpose.MARKET_FEE,
+            plan_code=MARKET_FEE_PLAN_CODE,
+            amount_paisa=invoice.amount_paisa,
+            audit={"invoice_month": invoice.month},
+            market_fee_invoice_id=invoice.id,
         )
+        await fees.submitted(invoice, row.id)
         return row, True
 
     async def list_mine(
@@ -533,7 +526,7 @@ class ManualPaymentReview:
     async def approve(
         self, submission_id: uuid.UUID, *, note: str | None = None
     ) -> tuple[BillingPaymentSubmission, bool]:
-        """Grant the plan once. A repeat returns the stored result unchanged."""
+        """Grant what was paid for, once. A repeat returns the stored result unchanged."""
         from app.billing.service import BillingService
 
         row = await self._locked(submission_id)
@@ -551,6 +544,31 @@ class ManualPaymentReview:
             row.reviewed_by = self._admin_label[:120]
             row.reviewed_at = utc_now()
             row.reason = (note or "").strip()[:300] or None
+            await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
+            return row, True
+
+        if row.purpose == PaymentPurpose.CREDIT_PACK and row.pack is not None:
+            row.state = str(ManualPaymentState.APPROVED)
+            row.reviewed_by = self._admin_label[:120]
+            row.reviewed_at = utc_now()
+            row.reason = (note or "").strip()[:300] or None
+            await self._db.flush()
+            pack, _created = await packs.grant(
+                self._db,
+                PackKind(row.pack["kind"]),
+                row.tenant_id,
+                units=int(row.pack["units"]),
+                source=PackSource.PAYMENT_SUBMISSION,
+                grant_key=f"payment:{row.id}",
+                reason=f"{row.method} TrxID {row.trx_id}: {row.pack['code']}",
+                granted_by=self._admin_label,
+                payment_submission_id=row.id,
+            )
+            row.period_end = pack.expires_at
+            price, off = int(row.pack["price_paisa"]), int(row.pack.get("discount_paisa") or 0)
+            await Promotions(self._db, self._settings).settle(
+                PACK, row.id, price, bps=0, discount_paisa=off
+            )
             await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
             return row, True
 
@@ -581,15 +599,6 @@ class ManualPaymentReview:
         row.period_end = period_end
         row.subscription_id = subscription.id
         await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
-        # V4 WP7.4: the shop's referral (if any) is rewarded by its handler,
-        # after this commit, so a referral problem never undoes the payment.
-        await enqueue(
-            self._db,
-            OutboxTopic.REFERRAL_PAYMENT_APPROVED,
-            {"submission_id": str(row.id)},
-            tenant_id=row.tenant_id,
-            dedupe_key=f"referral_payment:{row.id}",
-        )
         return row, True
 
     async def reject(
@@ -616,6 +625,8 @@ class ManualPaymentReview:
             await FeeInvoiceService(self._db, self._settings).payment_rejected(
                 row.market_fee_invoice_id, row.id
             )
+        if row.purpose == PaymentPurpose.CREDIT_PACK:
+            await Promotions(self._db, self._settings).release(PACK, row.id)
         await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_REJECTED)
         return row, True
 

@@ -161,8 +161,8 @@ _SHARED_MODULES = {
 
 
 #: No workspace session at all: public reads, the operator's own token, signed
-#: provider calls and the OAuth return.
-_SHARED_PATHS = ("/public/", "/admin/", "/webhooks/", "/social/oauth/")
+#: provider calls, the OAuth return and the fee quote (the site's calculator).
+_SHARED_PATHS = ("/public/", "/admin/", "/webhooks/", "/social/oauth/", "/fees/quote")
 
 
 def test_every_route_is_either_seller_only_or_listed_as_shared(settings) -> None:

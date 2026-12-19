@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/device/kom_effect.dart';
 import '../../core/api/api_error.dart';
-import '../../data/billing/billing_providers.dart';
 import '../../data/couriers/courier_providers.dart';
 import '../../data/couriers/models.dart';
 import '../../design/components/badges.dart';
@@ -13,7 +12,7 @@ import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../l10n/language_picker.dart';
-import '../billing/plans_screen.dart';
+import '../billing/workstation_screen.dart';
 import '../shared/responsive.dart';
 import '../messaging/campaigns_screen.dart';
 import '../forecasting/forecast_screen.dart';
@@ -267,7 +266,12 @@ class SettingsScreen extends ConsumerWidget {
                 ),
 
                 SectionHeader(title: context.tr('settings.sectionPlan')),
-                const _SubscriptionRow(),
+                _SettingsRow(
+                  icon: Icons.sms_outlined,
+                  title: context.tr('fee.menu'),
+                  subtitle: context.tr('fee.menuSub'),
+                  onTap: () => openWorkstation(context),
+                ),
 
                 SectionHeader(title: context.tr('settings.sectionCouriers')),
                 Consumer(
@@ -413,69 +417,18 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-class _SubscriptionRow extends ConsumerWidget {
-  const _SubscriptionRow();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final entitlements = ref.watch(entitlementsProvider);
-
-    return _SettingsRow(
-      icon: Icons.star_outline_rounded,
-      title: context.tr(
-        entitlements.valueOrNull?.freeLaunchMode == true
-            ? 'launch.currentAccess'
-            : 'settings.subscription',
-      ),
-      subtitle: entitlements.when(
-        data: (value) => value.freeLaunchMode
-            ? context.tr('launch.fullAccess')
-            : switch (value.status) {
-                // The status codes are API values and are matched, never shown.
-                'GRACE' || 'PAST_DUE' => context.tr('settings.paymentProblem'),
-                'CANCEL_AT_PERIOD_END' => context.tr('settings.endsSoon'),
-                _ => context.tr('settings.planName', <String, Object?>{
-                  'plan':
-                      '${value.plan[0].toUpperCase()}${value.plan.substring(1)}',
-                }),
-              },
-        loading: () => context.tr('common.loading'),
-        // Never guess. A screen that says "Free" because the network failed is
-        // telling the seller something that may not be true.
-        error: (_, __) => context.tr('settings.couldNotCheckPlan'),
-      ),
-      trailing: entitlements.maybeWhen(
-        data: (value) =>
-            !value.freeLaunchMode &&
-                (value.status == 'GRACE' || value.status == 'PAST_DUE')
-            ? StatusChip(
-                label: context.tr('settings.actionNeeded'),
-                tone: Tone.bad,
-              )
-            : null,
-        orElse: () => null,
-      ),
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const PlansScreen())),
-    );
-  }
-}
-
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({
     required this.icon,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.trailing,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -501,10 +454,6 @@ class _SettingsRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...<Widget>[
-            const SizedBox(width: EcomsbdSpacing.sm),
-            trailing!,
-          ],
           const SizedBox(width: 4),
           const Icon(
             Icons.chevron_right_rounded,

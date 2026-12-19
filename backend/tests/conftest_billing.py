@@ -14,6 +14,7 @@ what they were asked. A fake that contained logic would end up testing itself.
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import pytest
@@ -21,6 +22,9 @@ from pydantic import SecretStr
 
 from app.billing.providers.registry import build_registry
 from app.core.config import Settings
+from app.pricing import service as pricing
+from app.pricing.schema import PriceBody
+from app.pricing.seed import V1_EFFECTIVE_FROM, V2_BODY, V2_ID
 
 __all__ = [
     "BKASH_WEBHOOK_SECRET",
@@ -30,8 +34,10 @@ __all__ = [
     "PLAY_RTDN_SECRET",
     "FakeBkashApi",
     "FakePlayApi",
+    "FakePlayProducts",
     "billing_settings",
     "install_registry",
+    "meter",
     "play_response",
 ]
 
@@ -143,20 +149,53 @@ class FakePlayApi:
         self.revoked.append(token)
 
 
+class FakePlayProducts:
+    """One-time products: ``purchases[token]`` is Play's answer, missing = unknown to Play."""
+
+    def __init__(self, purchases: dict[str, dict[str, Any]] | None = None) -> None:
+        self.purchases = purchases or {}
+        self.consumed: list[str] = []
+        self.calls = 0
+        self.consume_raises: Exception | None = None
+
+    async def get_product(
+        self, *, package_name: str, product_id: str, token: str
+    ) -> dict[str, Any] | None:
+        self.calls += 1
+        return self.purchases.get(token)
+
+    async def consume(self, *, package_name: str, product_id: str, token: str) -> None:
+        if self.consume_raises is not None:
+            raise self.consume_raises
+        self.consumed.append(token)
+
+
+def meter(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    sms_segments: int = 50,
+    auto_calls: int = 20,
+    **fair_use: int,
+) -> None:
+    """For one test the Pricing Book meters SMS and calls; ``fair_use`` changes its ceilings."""
+    body = {
+        **V2_BODY,
+        "benefits": {"metered": True, "sms_segments": sms_segments, "auto_calls": auto_calls},
+        "fair_use": {**V2_BODY["fair_use"], **fair_use},
+    }
+    version = pricing.Version(V2_ID, 2, V1_EFFECTIVE_FROM, PriceBody.model_validate(body))
+    monkeypatch.setattr(pricing, "_cache", (time.monotonic() + 1e6, (version,)))
+
+
 class FakeBkashApi:
     """A scripted :class:`~app.billing.providers.bkash_web.BkashApiClient`."""
 
     def __init__(
         self,
         *,
-        create_response: dict[str, Any] | None = None,
         query_response: dict[str, Any] | None = None,
         recurring: bool = False,
     ) -> None:
-        self.create_response = create_response or {
-            "paymentID": "TR0011FIXTURE",
-            "bkashURL": "https://bkash.invalid/fixture/checkout/TR0011FIXTURE",
-        }
         self.query_response = query_response or {
             "transactionStatus": "Completed",
             "plan": "starter",
@@ -174,11 +213,6 @@ class FakeBkashApi:
     @property
     def supports_recurring(self) -> bool:
         return self._recurring
-
-    async def create_payment(
-        self, *, reference: str, amount_paisa: int, currency: str, plan: str
-    ) -> dict[str, Any]:
-        return dict(self.create_response)
 
     async def query_payment(self, *, reference: str) -> dict[str, Any]:
         return dict(self.query_response)
@@ -202,6 +236,7 @@ def install_registry(
     *,
     play_api: FakePlayApi | None = None,
     bkash_api: FakeBkashApi | None = None,
+    play_products: FakePlayProducts | None = None,
 ) -> None:
     """Replace the process-wide provider registry for one test.
 
@@ -214,5 +249,7 @@ def install_registry(
     monkeypatch.setattr(
         deps,
         "_registry",
-        build_registry(settings, play_api=play_api, bkash_api=bkash_api),
+        build_registry(
+            settings, play_api=play_api, bkash_api=bkash_api, play_products=play_products
+        ),
     )

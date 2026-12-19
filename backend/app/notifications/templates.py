@@ -547,6 +547,11 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     """No TrxID, number or rejection text: a push is shown on a lock screen."""
     plan = str(p.get("plan") or "")
     until = str(p.get("valid_until") or "")
+    pack = p.get(f"pack_{locale}") or p.get("pack_en")
+    if pack and str(p.get("state")) == "APPROVED":
+        if locale == "bn":
+            return "পেমেন্ট গ্রহণ করা হয়েছে", f"{pack} যোগ হয়েছে, {until} পর্যন্ত চলবে।"
+        return "Payment approved", f"{pack} added. Use them by {until}."
     if str(p.get("state")) == "APPROVED":
         if locale == "bn":
             return (
@@ -563,6 +568,89 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
         "Payment not approved",
         "We could not accept your bKash/Nagad payment. Open Billing to see why.",
     )
+
+
+def _ad_bonus(p: Params, locale: str) -> tuple[str, str]:
+    sms, calls = int(p["sms"]), int(p["calls"])
+    if locale == "bn":
+        gifts = [f"+{n:,} {unit}" for n, unit in ((sms, "এসএমএস"), (calls, "কল")) if n]
+        return (
+            f"আপনার বিজ্ঞাপন থেকে পেলেন {' ও '.join(gifts)}",
+            "গত মাসের ক্রিয়েটর ডিলের জন্য, এই মাসে ব্যবহার করুন।",
+        )
+    gifts = [f"+{n:,} {unit}" for n, unit in ((sms, "SMS"), (calls, "calls")) if n]
+    return (
+        f"Your ads earned you {' and '.join(gifts)}",
+        "For last month's creator deals. Use them this month.",
+    )
+
+
+def _promotion_update(p: Params, locale: str) -> tuple[str, str]:
+    """``REWARD`` for a seller; ``EXHAUSTED`` and ``HELD`` for the operator."""
+    event, bn = str(p["event"]), locale == "bn"
+    name = str(p["name_bn" if bn else "name_en"])
+    if event == "REWARD":
+        cap = f"৳{int(p['cap_paisa']) / 100:,.0f}"
+        if bn:
+            return (
+                "একটি ডিলে ফি ছাড় পেলেন",
+                f"আমন্ত্রণের পুরস্কার: পরের একটি ডিলে ecomsbd ফি নেই, {cap} পর্যন্ত।",
+            )
+        return (
+            "You earned a deal free of the fee",
+            f"Your invite reward: no ecomsbd fee on your next deal, up to {cap}.",
+        )
+    if event == "HELD":
+        if bn:
+            return f"পর্যালোচনা দরকার: {name}", "একটি ছাড় আটকে রাখা হয়েছে। অ্যাডমিনে দেখুন।"
+        return f"To review: {name}", "A discount is on hold. Decide it in the admin console."
+    if bn:
+        return f"অফারের সীমা শেষ: {name}", "বাজেট বা ব্যবহারের সীমা শেষ, তাই অফারটি থেমে গেছে।"
+    return f"Offer used up: {name}", "Its budget or number of uses ran out, so it has stopped."
+
+
+_MONTHS = {
+    "en": "January February March April May June July August September October November December",
+    "bn": "জানুয়ারি ফেব্রুয়ারি মার্চ এপ্রিল মে জুন জুলাই আগস্ট সেপ্টেম্বর অক্টোবর নভেম্বর ডিসেম্বর",
+}
+
+
+def _day(iso: str, locale: str) -> str:
+    """``2027-02-01`` as ``1 February 2027``."""
+    year, month, day = (int(part) for part in iso.split("-"))
+    text = f"{day} {_MONTHS[locale].split()[month - 1]} {year}"
+    return text.translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")) if locale == "bn" else text
+
+
+def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
+    """``date`` is empty once the new prices are in force; ``sms`` and ``calls`` are the free
+    month, sent only when that is what changes."""
+    old, new = (f"{int(p[key]) / 100:g}%" for key in ("old_fee_bps", "new_fee_bps"))
+    bn = locale == "bn"
+    day = _day(str(p["date"]), "bn" if bn else "en") if p.get("date") else None
+    creator = bool(p.get("creator"))
+    text = []
+    if bn:
+        title = f"{day} থেকে নতুন দাম" if day else "ecomsbd-এর দাম বদলেছে"
+        if old != new:
+            whose = "ক্রিয়েটর ফি" if creator else "ecomsbd ফি"
+            text.append(f"{whose} {old} থেকে {new}। আগের ডিলের ফি বদলাবে না।")
+        if p.get("sms") is not None and not creator:
+            text.append(
+                f"প্রতি মাসে {p['sms']}টি এসএমএস আর {p['calls']}টি কল ফ্রি। ক্রিয়েটর ডিল করলে আরও পাবেন।"
+            )
+        return title, " ".join(text) or "ফ্রি সীমা বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
+    title = f"New prices from {day}" if day else "ecomsbd prices have changed"
+    if old != new:
+        whose = "The creator fee" if creator else "The ecomsbd fee"
+        verb = "goes" if day else "went"
+        text.append(f"{whose} {verb} from {old} to {new}. Deals you already have keep their fee.")
+    if p.get("sms") is not None and not creator:
+        text.append(
+            f"Every month has {p['sms']} free SMS and {p['calls']} free calls. "
+            "Creator deals give you more."
+        )
+    return title, " ".join(text) or "Free limits or pack prices changed. Open to see them."
 
 
 def _automation(p: Params, locale: str) -> tuple[str, str]:
@@ -1003,6 +1091,9 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.VOICE_PROVIDER_BALANCE_LOW: _voice_provider_balance_low,
     NotificationKind.TTS_QUOTA_EXCEEDED: _tts_quota_exceeded,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
+    NotificationKind.PRICING_CHANGED: _pricing_changed,
+    NotificationKind.AD_BONUS: _ad_bonus,
+    NotificationKind.PROMOTION_UPDATE: _promotion_update,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
     NotificationKind.RECONCILIATION_DISCREPANCY: _reconciliation,

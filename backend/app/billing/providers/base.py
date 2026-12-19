@@ -37,7 +37,6 @@ __all__ = [
     "BillingEvent",
     "BillingProvider",
     "CancelResult",
-    "CheckoutSession",
     "ProviderAvailability",
     "ProviderBlocker",
     "ProviderNotConfiguredError",
@@ -134,24 +133,6 @@ class ProviderAvailability:
 
 
 @dataclass(frozen=True, slots=True)
-class CheckoutSession:
-    """A started purchase the seller has to complete somewhere else."""
-
-    provider: BillingProviderKind
-    checkout_reference: str
-    plan: PlanCode
-    amount_paisa: int
-    currency: str = "BDT"
-    #: Where to send the seller. ``None`` for Play, where the purchase happens
-    #: inside the app through the platform billing library.
-    redirect_url: str | None = None
-    expires_at: datetime | None = None
-    #: Provider-neutral instructions for the client, e.g. which in-app product
-    #: id to launch. Never contains a secret.
-    client_payload: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass(frozen=True, slots=True)
 class VerifiedPurchase:
     """What the provider said about a purchase.
 
@@ -170,6 +151,8 @@ class VerifiedPurchase:
     purchase_state: str | None = None
     amount_paisa: int = 0
     currency: str = "BDT"
+    #: One-time products only: Play can sell several in one purchase.
+    quantity: int = 1
     expiry_at: datetime | None = None
     starts_at: datetime | None = None
     auto_renewing: bool = False
@@ -266,10 +249,6 @@ class BillingProvider(Protocol):
     kind: BillingProviderKind
 
     def availability(self) -> ProviderAvailability: ...
-
-    async def create_checkout(
-        self, *, tenant_id: uuid.UUID, plan: PlanCode, reference: str
-    ) -> CheckoutSession: ...
 
     async def verify_purchase(self, payload: dict[str, Any]) -> VerifiedPurchase: ...
 

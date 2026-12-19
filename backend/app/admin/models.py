@@ -92,6 +92,10 @@ class AdminPermission(StrEnum):
     MARKET_MODERATE = "admin.market_moderate"
     #: Pilot prep: decide early-access requests, mark test workspaces.
     PILOT_MANAGE = "admin.pilot_manage"
+    #: Fees P2: draft, publish and roll back the Pricing Book. SUPERADMIN only.
+    PRICING_WRITE = "admin.pricing_write"
+    #: Fees P4: write and run promotions, make codes, decide held uses.
+    PROMO_WRITE = "admin.promo_write"
 
 
 _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
@@ -118,6 +122,7 @@ _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
             AdminPermission.VOICE_AUDIO_WRITE,
             AdminPermission.MARKET_MODERATE,
             AdminPermission.PILOT_MANAGE,
+            AdminPermission.PROMO_WRITE,
         }
     ),
     PlatformAdminRole.SUPERADMIN: frozenset(AdminPermission),

@@ -196,10 +196,13 @@ class _FairRangeCardState extends ConsumerState<FairRangeCard> {
 
 /// H5.2: the seller's budget advisor on the wizard's budget step.
 class BudgetAdviceCard extends ConsumerStatefulWidget {
-  const BudgetAdviceCard({required this.body, super.key});
+  const BudgetAdviceCard({required this.body, this.onAdvice, super.key});
 
   /// `null` until the budget, format and platforms are set.
   final Json? body;
+
+  /// The answer, for the wizard's format step (fees P1).
+  final ValueChanged<Json>? onAdvice;
 
   @override
   ConsumerState<BudgetAdviceCard> createState() => _BudgetAdviceCardState();
@@ -221,7 +224,10 @@ class _BudgetAdviceCardState extends ConsumerState<BudgetAdviceCard> {
       final got = await ref
           .read(hireIntelRepositoryProvider)
           .budgetAdvice(body);
-      if (mounted) setState(() => _advice = got);
+      if (mounted) {
+        setState(() => _advice = got);
+        widget.onAdvice?.call(got);
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {

@@ -32,8 +32,8 @@ test('old Creators paths redirect to the Creators tabs (D9)', () => {
   assert.ok(result.routes.some((r) => r.url === '/creators/contracts'));
 });
 
-test('the apex path set is unchanged (38 paths: + /analytics, Analytics A1)', () => {
+test('the apex path set is unchanged (39 paths: + /workstation, fees P6)', () => {
   const routes = workspaceRoutes().sort();
-  assert.equal(routes.length, 38);
-  assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex').slice(0, 12), '50c71ca39bad');
+  assert.equal(routes.length, 39);
+  assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex').slice(0, 12), 'c3f2c9bb31ce');
 });

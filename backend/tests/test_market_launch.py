@@ -26,6 +26,7 @@ import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
+from app.auth.models import LinkSignal
 from app.common.feature_flags import FlagKey
 from app.common.outbox import OutboxTopic
 from app.core.clock import utc_now
@@ -43,6 +44,7 @@ from app.market.deal_models import (
 from app.market.models import MarketPublicCreator
 from app.privacy.models import DeletionRequest
 from app.privacy.service import PrivacyService
+from app.tenants.models import TenantUser
 from tests.test_auth_flow import auth_header
 from tests.test_market_deals import _live, _ready, _take
 from tests.test_market_supply import (  # noqa: F401  (fixture)
@@ -508,6 +510,19 @@ async def test_deleting_a_creator_workspace(client: AsyncClient) -> None:
     assert sent.status_code == 201, sent.text
     async with system_session("test: feed history") as db:
         db.add(DiscoveryInteraction(tenant_id=creator_tenant, kind="SAVE", occurred_at=utc_now()))
+        creator_user = await db.scalar(
+            sa.select(TenantUser.user_id).where(TenantUser.tenant_id == creator_tenant)
+        )
+        db.add(
+            LinkSignal(
+                user_id=creator_user,
+                kind="NETWORK",
+                value_hash="a" * 64,
+                last_action="SIGN_IN",
+                first_seen_at=utc_now(),
+                last_seen_at=utc_now(),
+            )
+        )
 
     status = await client.get("/v1/account/privacy", headers=auth_header(creator))
     assert status.status_code == 200, status.text
@@ -531,6 +546,8 @@ async def test_deleting_a_creator_workspace(client: AsyncClient) -> None:
     assert steps["market_discovery_rows_deleted"] >= 1
 
     async with system_session("test: after deletion") as db:
+        signals = sa.select(LinkSignal.id).where(LinkSignal.user_id == creator_user)
+        assert (await db.scalars(signals)).all() == []
         row = await db.get(MarketContract, uuid.UUID(str(contract["id"])))
         assert row is not None and row.status == ContractStatus.ENDED
         assert row.end_reason == "ACCOUNT_DELETED"

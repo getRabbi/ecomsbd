@@ -14,7 +14,6 @@ import sqlalchemy as sa
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entitlements.catalog import Entitlement
 from app.tenants.roles import TenantRole
 from tests.conftest_commerce import create_product, grant_plan, signed_in_shop
 from tests.test_auth_flow import auth_header, sign_in
@@ -124,48 +123,17 @@ class TestTeamMembership:
         )
         assert response.status_code == 422
 
-    async def test_the_seat_limit_is_a_standing_cap(
+    async def test_a_shop_may_invite_as_many_as_it_needs(
         self, client: AsyncClient, unique_phone: str
     ) -> None:
-        """Starter includes one seat: the Owner. There is no second."""
-        owner = await signed_in_shop(client, unique_phone, shop_name="Solo Shop", plan="starter")
-        response = await client.post(
-            "/v1/team/invitations",
-            json={"phone": "01733111003", "role": "ORDER_OPERATOR"},
-            headers=auth_header(owner),
-        )
-        assert response.status_code == 402
-        body = response.json()
-        assert body["code"] == "ENTITLEMENT_REQUIRED"
-        assert body["details"]["entitlement"] == str(Entitlement.TEAM_MEMBER_LIMIT)
-
-    async def test_removing_a_member_frees_their_seat(
-        self, client: AsyncClient, unique_phone: str
-    ) -> None:
-        """A standing cap, not a period quota: leaving gives the seat back."""
-        owner = await signed_in_shop(client, unique_phone, shop_name="Pro Shop", plan="pro")
-        # Real members, accepted, because the seat is freed by removing one.
-        for index in range(4):
-            await _member_session(client, owner, f"0173322100{index}", TenantRole.ORDER_OPERATOR)
-
-        full = await client.post(
-            "/v1/team/invitations",
-            json={"phone": "01733222999", "role": "ORDER_OPERATOR"},
-            headers=auth_header(owner),
-        )
-        assert full.status_code == 402
-
-        roster = (await client.get("/v1/team", headers=auth_header(owner))).json()
-        victim = next(row for row in roster if row["role"] == "ORDER_OPERATOR")
-        removed = await client.delete(f"/v1/team/{victim['user_id']}", headers=auth_header(owner))
-        assert removed.status_code == 204
-
-        again = await client.post(
-            "/v1/team/invitations",
-            json={"phone": "01733222999", "role": "ORDER_OPERATOR"},
-            headers=auth_header(owner),
-        )
-        assert again.status_code == 201
+        owner = await signed_in_shop(client, unique_phone, shop_name="Solo Shop")
+        for index in range(6):
+            response = await client.post(
+                "/v1/team/invitations",
+                json={"phone": f"0173322100{index}", "role": "ORDER_OPERATOR"},
+                headers=auth_header(owner),
+            )
+            assert response.status_code == 201, response.text
 
     async def test_a_shop_cannot_be_left_without_an_owner(
         self, client: AsyncClient, unique_phone: str

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
@@ -12,9 +10,8 @@ import 'models.dart';
 
 /// Wiring for billing, account and privacy.
 ///
-/// None of these are cached on the device. An entitlement read from a cache is
-/// the local `paid = true` master spec section 27.3 forbids, and a stale device
-/// list is a security answer that is wrong.
+/// None of these are cached on the device. A cached price or credit is wrong money,
+/// and a stale device list is a security answer that is wrong.
 
 final billingRepositoryProvider = Provider<BillingRepository>((ref) {
   return BillingRepository(ref.watch(apiClientProvider));
@@ -24,52 +21,38 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
   return AccountRepository(ref.watch(apiClientProvider));
 });
 
-/// Everything the plans screen needs.
-final billingOverviewProvider = FutureProvider.autoDispose<BillingOverview>((
-  ref,
-) {
-  ref.watch(entitlementsProvider);
-  return ref.watch(billingRepositoryProvider).overview();
-});
+/// Who may buy packs, use codes and prove the shop's phone (`billing.manage`), as in the API.
+final canManageBillingProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(authControllerProvider).profile?.can('billing.manage') ?? false,
+);
 
-/// The shop's plan and entitlements, on their own.
-///
-/// Used by screens that gate a control on a plan. They ask the server; they do
-/// not consult a flag the app is holding.
-final entitlementsProvider = FutureProvider.autoDispose<Entitlements>((ref) {
+/// The offers this shop has, for the Workstation page and the banner.
+final myOffersProvider = FutureProvider.autoDispose<MyOffers>((ref) {
   ref.watch(tenantIdProvider);
-  final refresh = Timer(const Duration(minutes: 1), ref.invalidateSelf);
-  ref.onDispose(refresh.cancel);
-  return ref.watch(billingRepositoryProvider).entitlements();
+  return ref.watch(billingRepositoryProvider).offers();
 });
 
-/// Never flash purchase navigation while the authoritative state is unknown.
-final showPlanUiProvider = Provider<bool>((ref) {
-  return ref.watch(entitlementsProvider).valueOrNull?.freeLaunchMode == false;
-});
-
-/// Metered usage, refreshed on demand. The client never counts.
-final usageProvider = FutureProvider<List<UsageLine>>((ref) {
-  return ref.watch(billingRepositoryProvider).usage();
-});
-
-final billingHistoryProvider = FutureProvider<List<BillingEvent>>((ref) {
-  return ref.watch(billingRepositoryProvider).history();
-});
-
-/// V4 WP2.5: whether bKash / Nagad TrxID payment is offered, and where to send.
-/// Only the owner may ask (`billing.manage`); anyone else gets a 403, which
-/// the plans screen treats as "not offered".
-final manualPaymentOptionsProvider =
-    FutureProvider.autoDispose<ManualPaymentOptions>((ref) {
-      ref.watch(entitlementsProvider);
-      return ref.watch(billingRepositoryProvider).manualPaymentOptions();
+/// What a deal of this type and amount costs the shop now.
+final dealQuoteProvider = FutureProvider.autoDispose
+    .family<DealQuote, ({String type, int amount})>((ref, ask) {
+      return ref.watch(billingRepositoryProvider).quote(ask.type, ask.amount);
     });
 
-final manualPaymentsProvider =
-    FutureProvider.autoDispose<List<ManualPaymentSubmission>>((ref) {
-      return ref.watch(billingRepositoryProvider).manualPayments();
-    });
+final publicPricingProvider = FutureProvider.autoDispose<PublicPricing?>(
+  (ref) => ref.watch(billingRepositoryProvider).pricing(),
+);
+
+/// SMS and call credit, and the packs on sale.
+final packShelfProvider = FutureProvider.autoDispose<PackShelf>((ref) {
+  ref.watch(tenantIdProvider);
+  return ref.watch(billingRepositoryProvider).packs();
+});
+
+final packPaymentsProvider =
+    FutureProvider.autoDispose<List<ManualPaymentSubmission>>(
+      (ref) => ref.watch(billingRepositoryProvider).packPayments(),
+    );
 
 // --------------------------------------------------------------------------- //
 // Account

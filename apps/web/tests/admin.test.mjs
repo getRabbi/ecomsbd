@@ -23,12 +23,13 @@ test('only http(s) channel links become anchors', () => {
 test('the admin page uses the admin token and keeps it in memory only', async () => {
   const page = await read('../app/admin/early-access/page.tsx');
   const client = await read('../lib/admin-api.ts');
-  for (const source of [page, client]) {
+  const frame = await read('../components/admin/AdminConsole.tsx');
+  for (const source of [page, client, frame]) {
     assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie/);
     assert.doesNotMatch(source, /@\/lib\/session|@\/lib\/api'|getAccessToken/);
   }
   assert.match(client, /'X-Admin-Token': token/);
-  assert.match(page, /type="password"/);
+  assert.match(frame, /type="password"/);
   // Approve / Decline only where the API says the row can be decided.
   assert.match(page, /row\.decidable && canDecide \? \(/);
   assert.match(page, /\/early-access\/\$\{row\.id\}\/\$\{approve \? 'approve' : 'decline'\}/);

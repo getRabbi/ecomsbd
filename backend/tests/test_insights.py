@@ -463,24 +463,12 @@ class TestAccess:
         assert (await get(finance, "customers", days=30)).status_code == 403
         assert (await get(finance, "overview", days=30)).json()["money"] is not None
 
-    async def test_money_follows_the_plan(self, client: AsyncClient) -> None:
-        free = _Shop(client, await signed_in_shop(client, _phone(), shop_name="Free"))
-        body = await free.get(f"{BASE}/overview", days=7)
-        assert body["money"] is None and body["money_locked"] == "PLAN"
-        assert body["orders"]["current"] == 0
-
-        starter = _Shop(
-            client, await signed_in_shop(client, _phone(), shop_name="Starter", plan="starter")
-        )
-        assert (await starter.get(f"{BASE}/overview", days=30))["money_locked"] is None
-        rows = await starter.get(f"{BASE}/products", days=30)
-        assert rows["money_locked"] == "PLAN"
-        refused = await client.get(
-            f"{BASE}/products",
-            params={"days": 30, "category": "top_profit"},
-            headers=starter.headers,
-        )
-        assert refused.status_code in (402, 403)
+    async def test_a_new_shop_sees_its_money(self, client: AsyncClient) -> None:
+        shop = _Shop(client, await signed_in_shop(client, _phone(), shop_name="Free"))
+        for path in ("overview", "products"):
+            body = await shop.get(f"{BASE}/{path}", days=30)
+            assert body["money_locked"] is None, path
+        await shop.get(f"{BASE}/products", days=30, category="top_profit")
 
     async def test_bad_ranges_are_refused(self, shop: _Shop) -> None:
         today = business_date()

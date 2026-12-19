@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
-import '../../data/billing/billing_providers.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
-import '../billing/free_launch_notice.dart';
 import '../../data/commerce/paged_list_controller.dart';
 import '../../data/commerce/repository_support.dart';
 import '../../data/local/tables.dart';
@@ -15,7 +13,7 @@ import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
-import '../billing/plans_screen.dart';
+import '../billing/workstation_screen.dart';
 
 /// Says that what is on screen came off the device, and when it was true.
 ///
@@ -107,18 +105,14 @@ class SyncBadge extends StatelessWidget {
 /// Uses the server's own Bangla message rather than inventing copy: the wording
 /// of a money error is a product decision that belongs on the server (master
 /// spec section 46).
-class ErrorStateCard extends ConsumerWidget {
+class ErrorStateCard extends StatelessWidget {
   const ErrorStateCard({required this.error, super.key, this.onRetry});
 
   final ApiError error;
   final VoidCallback? onRetry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (error.isPlanLimited &&
-        ref.watch(entitlementsProvider).valueOrNull?.freeLaunchMode == true) {
-      return const FreeLaunchNotice();
-    }
+  Widget build(BuildContext context) {
     if (error.isOffline) {
       return EmptyState(
         icon: Icons.cloud_off_rounded,
@@ -126,6 +120,15 @@ class ErrorStateCard extends ConsumerWidget {
         message: context.tr('error.offlineListBody'),
         actionLabel: onRetry == null ? null : context.tr('common.tryAgain'),
         onAction: onRetry,
+      );
+    }
+    if (error.isCreditLimit) {
+      return EmptyState(
+        icon: Icons.sms_outlined,
+        title: context.tr('fee.creditTitle'),
+        message: error.displayMessage,
+        actionLabel: context.tr('fee.open'),
+        onAction: () => openWorkstation(context),
       );
     }
     return EmptyState(
@@ -261,6 +264,11 @@ String formatRelative(DateTime? timestamp) {
   final dhaka = timestamp.toUtc().add(const Duration(hours: 6));
   return '${dhaka.day} ${strings.t('month.${dhaka.month}')}';
 }
+
+/// `10 Sep 2026` in the language in force.
+String formatDay(DateTime value) =>
+    '${value.day} ${AppStrings(activeAppLocale).t('month.${value.month}')} '
+    '${value.year}';
 
 /// The standard detail-screen chrome: a back pill and a title over the app's
 /// gradient, with content beneath.
@@ -408,19 +416,15 @@ class ChartData<T> extends StatelessWidget {
       ),
       error: (error, _) => SizedBox(
         height: height,
-        child: error is ApiError && error.isPlanLimited
-            ? const PlanLockedNotice()
-            : Center(
-                child: Text(
-                  error is ApiError && error.isOffline
-                      ? context.tr('common.notSavedOnDevice')
-                      : context.tr('common.couldNotLoadThis'),
-                  textAlign: TextAlign.center,
-                  style: EcomsbdType.caption.copyWith(
-                    color: EcomsbdColors.muted,
-                  ),
-                ),
-              ),
+        child: Center(
+          child: Text(
+            error is ApiError && error.isOffline
+                ? context.tr('common.notSavedOnDevice')
+                : context.tr('common.couldNotLoadThis'),
+            textAlign: TextAlign.center,
+            style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+          ),
+        ),
       ),
       data: (sourced) {
         if (isEmpty?.call(sourced.value) ?? false) {
@@ -444,64 +448,6 @@ class ChartData<T> extends StatelessWidget {
         }
         return builder(sourced.value);
       },
-    );
-  }
-}
-
-/// Shown where the server refused a read because the shop's plan does not
-/// include it (`ENTITLEMENT_REQUIRED`).
-///
-/// This is not a failure and must not read like one: "Could not load this"
-/// sends a seller on the free plan looking for a connection problem that does
-/// not exist. It says what is going on and where to change it.
-class PlanLockedNotice extends ConsumerWidget {
-  const PlanLockedNotice({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final access = ref.watch(entitlementsProvider);
-    if (access.valueOrNull?.freeLaunchMode == true) {
-      return const FreeLaunchNotice();
-    }
-    if (!ref.watch(showPlanUiProvider)) return const SizedBox.shrink();
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: EcomsbdSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(
-                  Icons.lock_outline_rounded,
-                  size: 18,
-                  color: EcomsbdColors.muted,
-                ),
-                const SizedBox(width: EcomsbdSpacing.xs),
-                Flexible(
-                  child: Text(
-                    context.tr('plan.lockedTitle'),
-                    style: EcomsbdType.bodyStrong,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              context.tr('plan.lockedBody'),
-              textAlign: TextAlign.center,
-              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const PlansScreen()),
-              ),
-              child: Text(context.tr('plan.seePlans')),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

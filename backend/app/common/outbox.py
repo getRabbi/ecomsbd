@@ -137,9 +137,6 @@ class OutboxTopic(StrEnum):
     # V4 WP2.5: an operator approved or rejected a seller's TrxID payment.
     # Handled in app.billing.jobs (the seller's notification).
     BILLING_MANUAL_PAYMENT_REVIEWED = "billing.manual_payment_reviewed"
-    # V4 WP7.4: a TrxID payment was approved; reward the paying shop's
-    # referral once (ids only). Handled in app.referrals.jobs.
-    REFERRAL_PAYMENT_APPROVED = "referral.payment_approved"
 
     # V4 WP3.3: make the shop's confirmation-call intro with the TTS port, for
     # the shop name in the payload. Handled in app.voice.jobs.
@@ -198,6 +195,14 @@ class OutboxTopic(StrEnum):
     #: V6: a hire took a step (payload ``event``, ``actor``, ``hire_id``), or a
     #: creator's social connection ran out. Handled in app.hires.jobs.
     HIRE_CHANGED = "hire.changed"
+    #: Fees P4: a promotion ran out, or a use waits for review (payload ``event``): one
+    #: notice in the operator's shop. Handled in app.promotions.jobs.
+    PROMOTION_CHANGED = "promotion.changed"
+    #: Fees P2: a Pricing Book version was published, or a scheduled one began
+    #: (payload ``number``, ``from_number``, ``keys``). Handled in app.pricing.jobs.
+    PRICING_PUBLISHED = "pricing.published"
+    #: Fees P2: the same news for one workspace. Handled in app.pricing.jobs.
+    PRICING_NOTICE = "pricing.notice"
 
 
 class OutboxEvent(Base):

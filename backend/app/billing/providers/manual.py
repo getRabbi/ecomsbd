@@ -15,17 +15,13 @@ it and why.
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 from app.billing.models import BillingProviderKind
 from app.billing.providers.base import (
     BillingEvent,
     CancelResult,
-    CheckoutSession,
     ProviderAvailability,
-    ProviderBlocker,
-    ProviderNotConfiguredError,
     RefundResult,
     SubscriptionState,
     VerificationResult,
@@ -50,15 +46,6 @@ class AdminManualBillingProvider:
             available=True,
             allowed_in_channel=False,
             detail="Support-issued credit only. Not a self-service billing channel.",
-        )
-
-    async def create_checkout(
-        self, *, tenant_id: uuid.UUID, plan: PlanCode, reference: str
-    ) -> CheckoutSession:
-        raise ProviderNotConfiguredError(
-            "manual_admin",
-            ProviderBlocker.NONE,
-            "Manual billing has no checkout. Support issues credit through the admin console.",
         )
 
     async def verify_purchase(self, payload: dict[str, Any]) -> VerifiedPurchase:

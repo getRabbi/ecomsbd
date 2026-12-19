@@ -11,6 +11,7 @@ import { addDays, dhakaToday, type HireView, type QuoteView } from '@/lib/hire-w
 import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
+import { HireFee } from '@/components/fees/HireFee';
 import { useApi } from '@/lib/useApi';
 
 /** V6 WP-H2.5: "Hire now" from a creator's rate card (`ecomsbd.com/@handle` links here). */
@@ -40,6 +41,8 @@ function DirectHire() {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  /** Counts up when a code or a proved phone changes the price. */
+  const [again, setAgain] = useState(0);
   const packageId = picked || packages[0]?.id || '';
   const chosen = packages.find((p) => p.id === packageId);
   const days = chosen ? (rush && chosen.extras.rush_days ? chosen.extras.rush_days : chosen.delivery_days) : null;
@@ -55,7 +58,7 @@ function DirectHire() {
     return () => {
       live = false;
     };
-  }, [handle, packageId, rush]);
+  }, [handle, packageId, rush, again]);
 
   async function offer() {
     setBusy(true);
@@ -112,9 +115,7 @@ function DirectHire() {
           </label>
           {quote ? (
             <>
-              <Row label={t('hire.w.quote')} value={money(quote.funding_paisa, locale)} />
-              <Row label={t('hire.w.fee')} value={money(quote.fee_paisa, locale)} />
-              <Row label={t('hire.w.total')} value={money(quote.total_paisa, locale)} />
+              <HireFee quote={quote} onChanged={() => setAgain((n) => n + 1)} />
               {quote.problem ? (
                 <p className="notice notice--bad">{t(`hire.w.problem.${quote.problem}` as StringKey)}</p>
               ) : null}

@@ -2,8 +2,9 @@
 
 What must hold:
 
-*   the form is offered only with the flag on, Free Launch Mode off, a build
-    that may show an external payment (never Play) and a receiving number;
+*   the form is offered only with the flag on, a Pricing Book that meters SMS and
+    calls, a build that may show an external payment (never Play) and a receiving
+    number; what is sold is a credit pack, never a plan;
 *   a submission grants nothing; the payer's number is kept masked only;
 *   one TrxID pays once — per method, across every shop and state — while the
     same shop retrying the same submission gets its first row back;
@@ -26,7 +27,7 @@ from httpx import AsyncClient
 
 from app.admin.models import PlatformAdminRole
 from app.billing.manual_payments import (
-    amount_for,
+    PaymentPurpose,
     normalise_trx_id,
     period_end_for,
     receiving_accounts,
@@ -36,11 +37,13 @@ from app.common.audit import AuditAction, AuditLog
 from app.common.outbox import OutboxEvent, OutboxTopic
 from app.core.context import RequestContext, clear_context, set_context
 from app.core.errors import ValidationError
-from app.entitlements.catalog import PlanCode
+from app.credits.models import SmsCreditPack
 from app.entitlements.models import Subscription
 from app.notifications.models import Notification, NotificationKind
 from app.notifications.templates import render
+from app.pricing.seed import V2_BODY
 from app.tenants.roles import TenantRole
+from tests.conftest_billing import meter
 from tests.conftest_commerce import grant_plan, signed_in_shop
 from tests.test_admin import BOOTSTRAP_TOKEN, _provision_admin, admin_header
 from tests.test_auth_flow import auth_header
@@ -56,6 +59,9 @@ ACCOUNTS = [
 PAYER = "01700000077"
 OPTIONS = "/v1/billing/manual-payments/options"
 SUBMIT = "/v1/billing/manual-payments"
+PACKS = "/v1/billing/packs"
+PAY = "/v1/billing/packs/pay"
+PRICES = {pack["code"]: pack["price_paisa"] for pack in V2_BODY["packs"]}
 
 
 def _env(monkeypatch: pytest.MonkeyPatch, **values: str) -> Any:
@@ -69,7 +75,7 @@ def _env(monkeypatch: pytest.MonkeyPatch, **values: str) -> Any:
 
 @pytest.fixture
 async def payments_on(settings: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Any]:
-    """Flag on, two receiving accounts, the bootstrap admin token."""
+    """Flag on, the book meters SMS and calls, two receiving accounts, the admin token."""
     from app.common.feature_flags import FlagKey
     from app.core.config import reset_settings_cache
     from tests.conftest import _global_flag_on
@@ -81,6 +87,7 @@ async def payments_on(settings: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIt
     )
     try:
         async for _ in _global_flag_on(settings, str(FlagKey.MANUAL_PAYMENTS_ENABLED)):
+            meter(monkeypatch)
             yield live
     finally:
         monkeypatch.undo()
@@ -97,8 +104,7 @@ def _trx() -> str:
 
 def _body(trx: str, **overrides: Any) -> dict[str, Any]:
     body = {
-        "plan_code": "starter",
-        "months": 3,
+        "pack_code": "SMS_200",
         "method": "BKASH",
         "payer_number": PAYER,
         "trx_id": trx,
@@ -108,7 +114,7 @@ def _body(trx: str, **overrides: Any) -> dict[str, Any]:
 
 
 async def _submit(client: AsyncClient, shop: dict[str, Any], trx: str, **overrides: Any) -> Any:
-    return await client.post(SUBMIT, json=_body(trx, **overrides), headers=auth_header(shop))
+    return await client.post(PAY, json=_body(trx, **overrides), headers=auth_header(shop))
 
 
 async def _rows(model: Any, *where: Any) -> list[Any]:
@@ -158,9 +164,7 @@ def test_only_sensible_receiving_accounts_are_kept(monkeypatch: pytest.MonkeyPat
         reset_settings_cache()
 
 
-def test_the_amount_is_the_catalogue_price_times_months_and_paid_time_is_never_lost():
-    assert amount_for(PlanCode.STARTER, 3) == 19_900 * 3
-    assert amount_for(PlanCode.PRO, 12) == 39_900 * 12
+def test_time_already_paid_is_never_lost():
     now = datetime(2026, 11, 19, 6, 0, tzinfo=UTC)
     assert period_end_for(None, 1, now) == now + timedelta(days=30)
     assert period_end_for(now - timedelta(days=5), 2, now) == now + timedelta(days=60)
@@ -171,67 +175,85 @@ def test_the_amount_is_the_catalogue_price_times_months_and_paid_time_is_never_l
 # ------------------------------------------------------------ options ---
 
 
+async def _packs(client: AsyncClient, shop: dict[str, Any], channel: str = "WEB") -> Any:
+    headers = {**auth_header(shop), "X-Distribution-Channel": channel}
+    response = await client.get(PACKS, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
 async def test_the_form_is_off_by_default_and_says_nothing(client: AsyncClient, unique_phone: str):
     shop = await signed_in_shop(client, unique_phone)
-    body = (await client.get(OPTIONS, headers=auth_header(shop))).json()
-    assert body["available"] is False
-    assert body["unavailable_reason"] == "FEATURE_OFF"
-    assert body["accounts"] == [] and body["plans"] == []
+    body = await _packs(client, shop)
+    assert (body["available"], body["unavailable_reason"]) == (False, "FEATURE_OFF")
+    assert body["accounts"] == []
     refused = await _submit(client, shop, _trx())
     assert refused.status_code == 403, refused.text
     assert refused.json()["details"]["code"] == "MANUAL_PAYMENT_UNAVAILABLE"
 
 
-async def test_options_show_the_receiving_numbers_and_the_monthly_prices(
+async def test_the_packs_on_sale_come_from_the_book_with_the_receiving_numbers(
     client: AsyncClient, unique_phone: str, payments_on: Any
 ):
     shop = await signed_in_shop(client, unique_phone)
-    body = (await client.get(OPTIONS, headers=auth_header(shop))).json()
+    body = await _packs(client, shop)
     assert body["available"] is True and body["unavailable_reason"] is None
+    assert body["pay_with"] == "TRX_ID"
     assert [a["method"] for a in body["accounts"]] == ["BKASH", "NAGAD"]
-    assert {p["code"]: p["monthly_price"]["amount_paisa"] for p in body["plans"]} == {
-        "starter": 19_900,
-        "pro": 39_900,
-    }
-    assert (body["min_months"], body["max_months"]) == (1, 12)
-    starter = body["plans"][0]
-    assert [(q["months"], q["amount"]["amount_paisa"]) for q in starter["amounts"]] == [
-        (1, 19_900),
-        (3, 59_700),
-        (6, 119_400),
-        (12, 238_800),
-    ]
+    assert {p["code"]: p["price"]["amount_paisa"] for p in body["packs"]} == PRICES
+    assert [p["play_product_id"] for p in body["packs"]] == [code.lower() for code in PRICES]
+    sms, calls = body["credit"]
+    assert (sms["kind"], sms["metered"], sms["included"], sms["remaining"]) == ("SMS", True, 50, 50)
+    assert (calls["kind"], calls["included"], calls["packs"]) == ("CALLS", 20, [])
 
 
 async def test_a_play_build_never_gets_the_form(
     client: AsyncClient, unique_phone: str, payments_on: Any
 ):
     shop = await signed_in_shop(client, unique_phone)
+    body = await _packs(client, shop, "PLAY")
+    assert (body["pay_with"], body["accounts"], body["available"]) == ("PLAY", [], False)
     play = {**auth_header(shop), "X-Distribution-Channel": "PLAY"}
-    body = (await client.get(OPTIONS, headers=play)).json()
-    assert (body["available"], body["unavailable_reason"]) == (False, "CHANNEL")
-    assert body["accounts"] == []
-    refused = await client.post(SUBMIT, json=_body(_trx()), headers=play)
+    refused = await client.post(PAY, json=_body(_trx()), headers=play)
     assert refused.status_code == 403
     assert refused.json()["details"]["reason"] == "CHANNEL"
 
 
-async def test_free_launch_mode_and_no_accounts_hide_the_form(
+async def test_nothing_is_sold_while_everything_is_free_or_no_number_can_receive(
     client: AsyncClient, unique_phone: str, payments_on: Any, monkeypatch: pytest.MonkeyPatch
 ):
+    from app.pricing.service import reset_pricing_cache
+
     shop = await signed_in_shop(client, unique_phone)
-    _env(monkeypatch, FREE_LAUNCH_MODE="true")
+    _env(monkeypatch, MANUAL_PAYMENT_ACCOUNTS="[]")
+    assert (await _packs(client, shop))["unavailable_reason"] == "NO_ACCOUNTS"
+    reset_pricing_cache()  # the published book: not metered (decision D1)
+    body = await _packs(client, shop)
+    assert (body["available"], body["unavailable_reason"]) == (False, "FREE_NOW")
+    sms = body["credit"][0]
+    assert (sms["metered"], sms["included"], sms["remaining"]) == (False, None, None)
+    refused = await _submit(client, shop, _trx())
+    assert refused.status_code == 403 and refused.json()["details"]["reason"] == "FREE_NOW"
+
+
+async def test_the_old_plan_form_stays_closed_for_installed_apps(
+    client: AsyncClient, unique_phone: str, payments_on: Any
+):
+    shop = await signed_in_shop(client, unique_phone)
     body = (await client.get(OPTIONS, headers=auth_header(shop))).json()
     assert (body["available"], body["unavailable_reason"]) == (False, "FREE_LAUNCH")
-    _env(monkeypatch, FREE_LAUNCH_MODE="false", MANUAL_PAYMENT_ACCOUNTS="[]")
-    body = (await client.get(OPTIONS, headers=auth_header(shop))).json()
-    assert (body["available"], body["unavailable_reason"]) == (False, "NO_ACCOUNTS")
+    assert (body["accounts"], body["plans"], body["max_months"]) == ([], [], 12)
+    old = {"plan_code": "starter", "months": 3, "method": "BKASH", "payer_number": PAYER}
+    refused = await client.post(SUBMIT, json={**old, "trx_id": _trx()}, headers=auth_header(shop))
+    assert refused.status_code == 403
+    assert refused.json()["details"]["reason"] == "FREE_LAUNCH"
 
 
 async def test_only_the_owner_may_pay(client: AsyncClient, unique_phone: str, payments_on: Any):
     owner = await signed_in_shop(client, unique_phone, plan="pro")
     manager = await _member_session(client, owner, _another_phone(), TenantRole.MANAGER)
-    assert (await client.get(OPTIONS, headers=auth_header(manager))).status_code == 403
+    for path in (OPTIONS, PACKS):
+        assert (await client.get(path, headers=auth_header(manager))).status_code == 403
     assert (await _submit(client, manager, _trx())).status_code == 403
 
 
@@ -249,7 +271,8 @@ async def test_a_submission_grants_nothing_and_keeps_the_payer_number_masked(
     body = response.json()
     assert body["state"] == "SUBMITTED"
     assert body["trx_id"] == trx
-    assert body["amount"]["amount_paisa"] == 59_700
+    assert body["amount"]["amount_paisa"] == PRICES["SMS_200"]
+    assert (body["purpose"], body["pack_code"]) == ("CREDIT_PACK", "SMS_200")
     assert body["payer_number_masked"] == "01700****77"
     assert PAYER not in response.text
     # The application's own logs (the SQLite driver's DEBUG echo is not ours).
@@ -263,8 +286,7 @@ async def test_a_submission_grants_nothing_and_keeps_the_payer_number_masked(
     (row,) = await _rows(BillingPaymentSubmission, BillingPaymentSubmission.trx_id == trx)
     assert row.payer_number_masked == "01700****77"
     assert str(row.tenant_id) == shop["tenant_id"]
-    entitlements = (await client.get("/v1/billing/entitlements", headers=auth_header(shop))).json()
-    assert entitlements["plan"] == "free"
+    assert (await _packs(client, shop))["credit"][0]["packs"] == []
 
     (audit,) = await _rows(
         AuditLog,
@@ -288,7 +310,7 @@ async def test_one_trx_id_pays_once(client: AsyncClient, unique_phone: str, paym
     assert retry.status_code == 200 and retry.json()["id"] == first.json()["id"]
 
     for refused in (
-        await _submit(client, shop, trx, months=1),
+        await _submit(client, shop, trx, pack_code="SMS_1000"),
         await _submit(client, other, trx),
     ):
         assert refused.status_code == 409, refused.text
@@ -302,13 +324,10 @@ async def test_one_trx_id_pays_once(client: AsyncClient, unique_phone: str, paym
 @pytest.mark.parametrize(
     ("overrides", "code"),
     [
-        ({"plan_code": "free"}, "PLAN_NOT_PAYABLE"),
-        ({"plan_code": "gold"}, "PLAN_NOT_PAYABLE"),
+        ({"pack_code": "SMS_7"}, "PACK_NOT_SOLD"),
         ({"method": "ROCKET"}, "METHOD_NOT_OFFERED"),
         ({"trx_id": "AB$#12"}, "TRX_ID_INVALID"),
         ({"payer_number": "0123456789"}, None),
-        ({"months": 13}, None),
-        ({"months": 0}, None),
     ],
 )
 async def test_a_bad_submission_is_refused(
@@ -329,9 +348,52 @@ async def test_a_bad_submission_is_refused(
 
 
 async def _submitted(client: AsyncClient, shop: dict[str, Any], **overrides: Any) -> dict[str, Any]:
-    response = await _submit(client, shop, _trx(), **overrides)
-    assert response.status_code == 201, response.text
-    return response.json()
+    """A plan payment left from before plans were free: they are only reviewed now."""
+    from app.db.session import system_session
+
+    plan, months = overrides.get("plan_code", "starter"), overrides.get("months", 3)
+    row = BillingPaymentSubmission(
+        tenant_id=uuid.UUID(shop["tenant_id"]),
+        plan_code=plan,
+        months=months,
+        amount_paisa={"starter": 19_900, "pro": 39_900}[plan] * months,
+        method="BKASH",
+        payer_number_masked="01700****77",
+        trx_id=_trx(),
+        state="SUBMITTED",
+        purpose=str(PaymentPurpose.PLAN),
+    )
+    async with system_session("test: an old plan payment") as db:
+        db.add(row)
+        await db.flush()
+        return {"id": str(row.id), "trx_id": row.trx_id}
+
+
+async def test_approving_a_pack_grants_it_once_at_the_price_it_was_sold_for(
+    client: AsyncClient, unique_phone: str, payments_on: Any
+):
+    shop = await signed_in_shop(client, unique_phone)
+    submitted = (await _submit(client, shop, _trx())).json()
+    url = f"/v1/admin/payments/{submitted['id']}/approve"
+    (queued,) = [
+        row
+        for row in (await client.get("/v1/admin/payments", headers=admin_header())).json()
+        if row["id"] == submitted["id"]
+    ]
+    assert (queued["pack"]["code"], queued["purpose"]) == ("SMS_200", "CREDIT_PACK")
+    for _ in range(2):
+        approved = await client.post(url, json={}, headers=admin_header())
+        assert approved.status_code == 200, approved.text
+    tenant_id = uuid.UUID(shop["tenant_id"])
+    (pack,) = await _rows(SmsCreditPack, SmsCreditPack.tenant_id == tenant_id)
+    assert (pack.units, pack.remaining, pack.source) == (200, 200, "PAYMENT_SUBMISSION")
+    assert str(pack.payment_submission_id) == submitted["id"]
+    assert datetime.fromisoformat(approved.json()["period_end"]) == pack.expires_at
+    assert pack.expires_at - pack.created_at >= timedelta(days=90) - timedelta(minutes=1)
+    sms = (await _packs(client, shop))["credit"][0]
+    assert (sms["extra_remaining"], sms["packs"][0]["source"]) == (200, "PAYMENT_SUBMISSION")
+    # A pack changes no subscription.
+    assert await _rows(BillingTransaction, BillingTransaction.tenant_id == tenant_id) == []
 
 
 async def test_approve_grants_the_plan_once_with_a_fixed_end(
@@ -469,6 +531,18 @@ def test_the_review_topic_has_a_handler():
 
 @pytest.mark.parametrize("locale", ["en", "bn"])
 def test_the_review_notification_reads_in_both_languages(locale: str):
+    pack = render(
+        NotificationKind.BILLING_PAYMENT_REVIEWED,
+        {
+            "state": "APPROVED",
+            "plan": "credit_pack",
+            "pack_en": "200 SMS",
+            "pack_bn": "২০০ এসএমএস",
+            "valid_until": "2027-02-17",
+        },
+        locale,
+    )
+    assert pack and {"en": "200 SMS", "bn": "২০০ এসএমএস"}[locale] in pack[1]
     approved = render(
         NotificationKind.BILLING_PAYMENT_REVIEWED,
         {"state": "APPROVED", "plan": "starter", "valid_until": "2027-02-17"},

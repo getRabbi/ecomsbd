@@ -37,8 +37,7 @@ const listingsEn = <String, String>{
   'ls.samples': 'Send free samples to creators',
   'ls.seeTitle': 'What creators see',
   'ls.seeEarn': 'You earn ~{amount} per delivered order',
-  'ls.cost':
-      'Your cost: {amount} on each delivered order, only after delivery.',
+  'ls.costWhen': 'You pay only after an order is delivered.',
   'ls.open': 'Anyone who matches, instantly',
   'ls.openHint': 'Creators who meet your needs start at once.',
   'ls.approval': 'I approve each creator',
@@ -146,8 +145,7 @@ const listingsBn = <String, String>{
   'ls.samples': 'ক্রিয়েটরকে ফ্রি স্যাম্পল পাঠান',
   'ls.seeTitle': 'ক্রিয়েটর যা দেখবেন',
   'ls.seeEarn': 'ডেলিভারি হওয়া অর্ডারপ্রতি আপনি পাবেন ~{amount}',
-  'ls.cost':
-      'আপনার খরচ: প্রতিটি ডেলিভারি হওয়া অর্ডারে {amount}, শুধু ডেলিভারির পরে।',
+  'ls.costWhen': 'অর্ডার ডেলিভারি হলেই শুধু টাকা দেবেন।',
   'ls.open': 'যিনি মেলেন, সঙ্গে সঙ্গে',
   'ls.openHint': 'আপনার শর্ত মেলা ক্রিয়েটর সঙ্গে সঙ্গে শুরু করেন।',
   'ls.approval': 'প্রত্যেক ক্রিয়েটর আমি অনুমোদন করব',

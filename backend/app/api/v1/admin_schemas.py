@@ -220,9 +220,12 @@ class ManualPaymentReviewResponse(BaseModel):
     id: uuid.UUID
     tenant_id: uuid.UUID
     plan_code: str
-    #: ``PLAN`` or ``MARKET_FEE`` (V5 WP-M4.2: approving pays a fee invoice).
+    #: ``CREDIT_PACK`` (approving grants ``pack``), ``MARKET_FEE`` (pays a fee invoice) or
+    #: an old ``PLAN``.
     purpose: str = "PLAN"
     market_fee_invoice_id: uuid.UUID | None = None
+    #: The pack as it was sold: code, kind, names, units, price, pricing version.
+    pack: dict[str, Any] | None = None
     months: int
     amount_paisa: int
     method: str
@@ -252,6 +255,7 @@ class ReferralAdminResponse(BaseModel):
     referrer_credit_state: str
     referrer_hold_reason: str | None = None
     qualifying_submission_id: uuid.UUID | None = None
+    qualifying_deal: str | None = None
     rewarded_at: datetime | None = None
     created_at: datetime
 
@@ -329,6 +333,12 @@ class VoicePackGrantPayload(BaseModel):
     payment_submission_id: uuid.UUID | None = None
 
 
+class SmsPackGrantPayload(BaseModel):
+    units: int = Field(ge=1, le=10_000)
+    reason: str = Field(min_length=8, max_length=400)
+    idempotency_key: str = Field(min_length=8, max_length=80)
+
+
 class VoicePackView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -361,7 +371,7 @@ class VoiceCreditsResponse(BaseModel):
     allowance_remaining: int | None
     pack_calls_remaining: int
     packs: list[VoicePackView]
-    #: Free Launch Mode only: today's calls against the two daily ceilings.
+    #: Today's calls against the two daily caps.
     shop_today: int
     shop_cap: int
     global_today: int

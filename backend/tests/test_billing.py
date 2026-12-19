@@ -135,20 +135,6 @@ class TestProviderAvailability:
 
 
 class TestDistributionChannel:
-    def test_a_play_build_may_not_offer_an_external_payment_link(self, settings) -> None:
-        """Master spec section 27.1."""
-        registry = build_registry(billing_settings(settings), bkash_api=FakeBkashApi())
-        policy = registry.policy(DistributionChannel.PLAY)
-        assert policy.allows_external_payment_cta is False
-        offered = {state.provider for state in policy.purchasable}
-        assert BillingProviderKind.BKASH_WEB not in offered
-
-    def test_a_web_build_may(self, settings) -> None:
-        registry = build_registry(billing_settings(settings), bkash_api=FakeBkashApi())
-        policy = registry.policy(DistributionChannel.WEB)
-        assert policy.allows_external_payment_cta is True
-        assert BillingProviderKind.BKASH_WEB in {s.provider for s in policy.purchasable}
-
     def test_a_client_may_narrow_the_channel_but_never_widen_it(self, settings) -> None:
         """A build claiming to be Play is believed; one claiming to be web is not."""
         play_settings = settings.model_copy(update={"distribution_channel": "PLAY"})
@@ -957,14 +943,6 @@ class TestManualGrants:
         )
         assert subscription.current_period_end == paid_until + timedelta(days=7)
 
-    async def test_the_manual_provider_has_no_checkout(self, settings) -> None:
-        """Section 92: it must not be reachable as self-service billing."""
-        from app.billing.providers.base import ProviderNotConfiguredError
-
-        provider = build_registry(settings).get(BillingProviderKind.MANUAL_ADMIN)
-        with pytest.raises(ProviderNotConfiguredError):
-            await provider.create_checkout(tenant_id=uuid.uuid4(), plan=PlanCode.PRO, reference="r")
-
 
 # --------------------------------------------------------------------------- #
 # HTTP surface
@@ -972,56 +950,31 @@ class TestManualGrants:
 
 
 class TestBillingApi:
-    async def test_channel_endpoint_drives_the_client_cta(
+    async def test_no_build_is_offered_a_plan(
         self, client: AsyncClient, unique_phone: str, settings, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        """Even with both providers configured; the old answer keeps its shape."""
         session = await signed_in_shop(client, unique_phone)
         install_registry(monkeypatch, billing_settings(settings), bkash_api=FakeBkashApi())
-
-        response = await client.get(
-            "/v1/billing/channel",
-            headers={**auth_header(session), "X-Distribution-Channel": "PLAY"},
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["channel"] == "PLAY"
-        assert body["allows_external_payment_link"] is False
-        offered = {p["provider"] for p in body["providers"] if p["allowed_in_channel"]}
-        assert "bkash_web" not in offered
-
-    async def test_channel_never_leaks_operator_detail_to_a_seller(
-        self, client: AsyncClient, unique_phone: str
-    ) -> None:
-        """'PLAY_SERVICE_ACCOUNT_JSON is missing' is not seller-facing copy."""
-        session = await signed_in_shop(client, unique_phone)
-        response = await client.get("/v1/billing/channel", headers=auth_header(session))
-        assert all(p["detail"] is None for p in response.json()["providers"])
-
-    async def test_a_web_checkout_is_refused_in_a_play_build(
-        self, client: AsyncClient, unique_phone: str, settings, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The server enforces the policy the UI was told about."""
-        session = await signed_in_shop(client, unique_phone)
-        install_registry(monkeypatch, billing_settings(settings), bkash_api=FakeBkashApi())
-
-        response = await client.post(
-            "/v1/billing/web/checkout",
-            json={"plan": "starter", "provider": "bkash_web"},
-            headers={**auth_header(session), "X-Distribution-Channel": "PLAY"},
-        )
-        assert response.status_code == 422
-        assert response.json()["code"] == "VALIDATION_ERROR"
-
-    async def test_the_manual_provider_cannot_be_named_from_a_seller_route(
-        self, client: AsyncClient, unique_phone: str
-    ) -> None:
-        session = await signed_in_shop(client, unique_phone)
-        response = await client.post(
-            "/v1/billing/web/checkout",
-            json={"plan": "pro", "provider": "manual_admin"},
-            headers=auth_header(session),
-        )
-        assert response.status_code == 422
+        for channel in ("PLAY", "DIRECT"):
+            headers = {**auth_header(session), "X-Distribution-Channel": channel}
+            response = await client.get("/v1/billing/channel", headers=headers)
+            assert response.status_code == 200
+            body = response.json()
+            assert body.pop("unavailable_message_bn")
+            assert body == {
+                "channel": channel,
+                "can_purchase": False,
+                "allows_external_payment_link": False,
+                "providers": [],
+            }
+            refused = await client.post(
+                "/v1/billing/web/checkout",
+                json={"plan": "starter", "provider": "bkash_web"},
+                headers=headers,
+            )
+            assert refused.status_code == 422
+            assert refused.json()["details"]["reason"] == "plans_not_sold"
 
     async def test_play_verify_refuses_when_the_provider_is_unconfigured(
         self, client: AsyncClient, unique_phone: str

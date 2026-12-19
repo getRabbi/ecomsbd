@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { DealFee } from '@/components/fees/FeeBreakdown';
 import { JoinTerms } from '@/components/market/JoinTerms';
 import { EarlyAccess } from '@/components/network/EarlyAccess';
 import { VerificationCard } from '@/components/network/Verification';
 import { ErrorState } from '@/components/ui';
 import { api, upload, type Page } from '@/lib/api';
 import { featureOpen, featureState } from '@/lib/features';
+import { feesCopy } from '@/lib/fees';
 import type { StringKey } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
 import {
@@ -480,6 +482,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
                   sales: money(buyer * EXAMPLE_MONTHLY_SALES),
                 })}
               </p>
+              <DealFee type="COMMISSION" amountPaisa={earn} note={feesCopy[locale].perOrder} />
             </div>
           ) : null}
         </aside>

@@ -85,6 +85,9 @@ that an `OPS` admin is refused.
 | Orders, consignments, receivables, payouts, ledger, profit snapshots | **For the life of the account, and after deletion in anonymised form** | The record of money that moved between a seller, a courier and a customer. Section 81 makes the ledger append-only; deleting entries would break the invariants every figure in the product rests on. |
 | Customer contact details | Life of the account. **Anonymised on deletion.** | Needed for fulfilment; not needed afterwards. |
 | OTP challenges | 5 minutes live; rows retained short-term for abuse investigation | Codes are hashed and never stored in clear text. |
+| Network and app-installation hashes of a user | 90 days after last seen; deleted with the account | On sign-in and on money actions, to tell whether a shop and a creator are the same people (a discount must not be paid to oneself). Keyed hashes only: never the address (its /24 network is hashed) or the installation id. The key changes every year. |
+| Phone proved for an offer (one per person) | Until the account is deleted. The offer that was used keeps the keyed hash with its accounting record | A keyed hash and the last 2 digits to show. Never the number: it is used once, to text the code. |
+| Payer number of a TrxID payment | With the payment record | Masked to show, plus a keyed hash to compare: a discount must not be paid to oneself. |
 | Audit log | Indefinitely | It is the record of who did what. An audit log with a retention policy is an audit log with a horizon over which nothing can be answered. |
 | Export files | 15 minutes by default, then the content is dropped | A generated CSV is a copy of the shop's data behind a token. The **record** of who exported what survives the file. |
 | Payout source statements | Life of the account | Section 81.4. It is what lets support explain a settlement months later. |

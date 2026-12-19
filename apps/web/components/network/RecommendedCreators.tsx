@@ -17,7 +17,7 @@ const TOP = 10;
  * Creators › "Recommended for your deals" (D9; was `/creators/discover`, V5 §4.9,
  * WP-M5.8): for one live deal, the creators most likely to sell it
  * (`R = p_take · s · Md · Q · G_load · L`, spread across niches), why each is
- * there, one-click invites and "Invite top 10" (Starter and above; a daily cap
+ * there, one-click invites and "Invite top 10" (a daily cap
  * per deal). Below, creators like the shop's best creator so far.
  * D7: its APIs are deals APIs, called only while deals are OPEN.
  */
@@ -49,7 +49,6 @@ function Recommended() {
   const lookalike = useApi<{ seed: RecommendedCreator | null; items: RecommendedCreator[] }>('/discovery/creators/lookalike');
   const [invited, setInvited] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<InviteTopResult | null>(null);
-  const [needsPlan, setNeedsPlan] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const manage = can('market.manage');
@@ -71,7 +70,6 @@ function Recommended() {
   async function inviteTop() {
     if (!listingId) return;
     setError(null);
-    setNeedsPlan(false);
     setBusy(true);
     try {
       const sent = await api.post<InviteTopResult>('/discovery/creators/invite-top', { listing_id: listingId, count: TOP });
@@ -83,11 +81,7 @@ function Recommended() {
       });
       recommended.reload();
     } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 402) {
-        setNeedsPlan(true);
-      } else {
-        setError(caught);
-      }
+      setError(caught);
     } finally {
       setBusy(false);
     }
@@ -131,7 +125,6 @@ function Recommended() {
               <span className="card__hint">{t('disc.seller.sent', { count: result.sent, left: result.remaining_today })}</span>
             ) : null}
           </div>
-          {needsPlan ? <p className="card__hint">{t('disc.seller.needsPlan')}</p> : null}
         </Card>
       ) : null}
       {recommended.error ? <ErrorState error={recommended.error} onRetry={recommended.reload} /> : null}

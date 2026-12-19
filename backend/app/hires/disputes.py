@@ -302,6 +302,8 @@ class HireDisputes:
         settled = await self.db.scalar(
             sa.select(HireSettlement).where(HireSettlement.hire_id == hire.id)
         )
+        from app.hires.money import hire_fee
+
         now = utc_now()
         if settled is not None:
             # The holdback is what is left: released (or not) like a recheck.
@@ -311,7 +313,7 @@ class HireDisputes:
                     "More than the held part", details={"field": "release", "max_paisa": held}
                 )
             refund = held - release
-            fee_after = fee_paisa(settled.gross_paisa - refund, hire.seller_fee_bps)
+            fee_after = hire_fee(hire, settled.gross_paisa - refund)[0]
             outcome = Recheck(
                 state="DISPUTE",
                 released_paisa=release,
@@ -328,13 +330,12 @@ class HireDisputes:
             settled.rechecked_at = now
             await money._holdback(hire, settled, outcome)
             return release
-        if hire.protection == Protection.ESCROW:
-            fee_seller = fee_paisa(release, hire.seller_fee_bps)
-            if release + fee_seller > hire.reserved_paisa:
-                raise ValidationError(
-                    "More than the hire's reserve",
-                    details={"field": "release", "max_paisa": hire.reserved_paisa},
-                )
+        fee_seller, discount = hire_fee(hire, release)
+        if hire.protection == Protection.ESCROW and release + fee_seller > hire.reserved_paisa:
+            raise ValidationError(
+                "More than the hire's reserve",
+                details={"field": "release", "max_paisa": hire.reserved_paisa},
+            )
         record = HireSettlement(
             seller_tenant_id=hire.seller_tenant_id,
             creator_tenant_id=hire.creator_tenant_id,
@@ -344,7 +345,8 @@ class HireDisputes:
             settled_at=now,
             quote={"state": "DISPUTE", "explain": [{"step": "dispute", "release_paisa": release}]},
             gross_paisa=release,
-            fee_seller_paisa=fee_paisa(release, hire.seller_fee_bps),
+            fee_seller_paisa=fee_seller,
+            fee_discount_paisa=discount,
             fee_creator_paisa=(
                 fee_paisa(release, hire.creator_fee_bps)
                 if hire.protection == Protection.ESCROW
@@ -366,4 +368,5 @@ class HireDisputes:
         from app.market_ledger.models import EntryKind
 
         await money._pay(hire, record, None, "hire-dispute", EntryKind.HIRE_RELEASE)
+        await money.promotion_settled(hire, release)
         return release
