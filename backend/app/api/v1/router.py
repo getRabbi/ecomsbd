@@ -236,7 +236,7 @@ api_router.include_router(access_requests_admin.router)
 # Fees P2: the public fee quote and the operator's Pricing Book.
 api_router.include_router(pricing.router)
 api_router.include_router(pricing.admin_router)
-api_router.include_router(promotions.router)
+api_router.include_router(promotions.router, dependencies=SELLER_ONLY)
 api_router.include_router(promotions.admin_router)
 # V6 (spec §6.4).
 api_router.include_router(social.creator_router, dependencies=CREATOR_ONLY)

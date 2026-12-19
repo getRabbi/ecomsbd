@@ -4,7 +4,7 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P7 done (2026-12-19). Next: P8, the release. It waits for the operator: do "Operator actions", part 1, then say go.**
+**P0 to P7 done (2026-12-19). P8, the release: the operator said go on 2026-12-19 (add both secrets, show "10 %, VAT included", draft the legal wording, then test, merge and deploy).**
 Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "P8: the only release step", "Operator actions" and the working notes before P8.
 
 | Phase | What | State | Commit |
@@ -17,7 +17,7 @@ Read "Process" and "Decisions" first; where they differ from the brief, they win
 | P5 | Admin panel | done | "fees: P5 admin panel" |
 | P6 | Seller UI, phone, public site | done | "fees: P6 seller screens" |
 | P7 | Notices and docs | done | "fees: P7 notices and docs" |
-| P8 | Rebase, full suites, the one merge and deploy, production checks | waits for the operator | |
+| P8 | Rebase, full suites, the one merge and deploy, production checks | running, 2026-12-19 | |
 
 ## Process: one branch, one merge (operator, 2026-12-18)
 
@@ -132,6 +132,7 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-19 (P8): the seller routes of `/v1/promotions` were mounted without `SELLER_ONLY`; a creator workspace could call them. Fixed. Main had not moved, so no rebase.
 - 2026-12-19 (P7): the price notice names the day in words and, when SMS and calls begin to count, the free month. `POST /v1/admin/pricing/announce` ("Tell shops now") sends the notice of the version in force once; needed because the migration that writes version 2 tells nobody.
 - 2026-12-19 (P7): docs: `docs/PRICING_BOOK.md`, `docs/PROMOTIONS.md`, `docs/WORKSTATION.md` (was `FREE_LAUNCH_MODE.md`).
 - 2026-12-19 (P6): web: `lib/fees.ts` (lines and copy), `components/fees/*`, `(shared)/workstation`. Phone: `lib/design/components/fee_breakdown.dart`, `lib/features/billing/*`, `lib/l10n/fees_strings.dart`. The copy of the two means the same; change both. `/plans`, `/pricing`, `/subscription` and `/upgrade` lead to `/workstation`, on the web and in the app.
@@ -191,7 +192,7 @@ Working notes:
 
 ## Legal lines that name plans or fees (P7; nothing was rewritten)
 
-Each has a Bangla twin beside it.
+Each has a Bangla twin beside it. New wording, written 2026-12-19 and **not published**: `docs/legal/TERMS_PRIVACY_FEES_DRAFT.md`. The site changes only when the operator says yes.
 - `apps/web/app/terms/content.ts:35-39`, section 3 "Free Launch Mode and pricing". Says that billing is switched off, that Free Launch Mode may end and that a "paid plan" may come. **No longer true after P8**: there are no plans, and there is a 10 % fee on creator deals.
 - `apps/web/app/terms/content.ts:27`, section 2. Says ecomsbd is not a marketplace. Not a price, but it does not fit the creator deals.
 - `apps/web/app/terms/page.tsx:7`, the page description: "Free Launch Mode". The Bangla page has its own.

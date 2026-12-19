@@ -507,7 +507,9 @@ async def test_followup_assignee_must_belong_to_this_shop_and_authorship_is_fixe
     ).status_code == 422
 
 
-async def test_high_value_shop_population_and_plan_gate_do_not_leak(client, crm, system_db):
+async def test_high_value_shop_population_does_not_leak_and_no_plan_locks_it(
+    client, crm, system_db
+):
     from app.entitlements.models import Subscription
     from app.profit.models import ProfitSnapshot
 
@@ -539,12 +541,15 @@ async def test_high_value_shop_population_and_plan_gate_do_not_leak(client, crm,
         sa.update(Subscription).where(Subscription.tenant_id == tenant).values(plan_code="free")
     )
     await system_db.commit()
+    # One free workstation: old history and the HIGH_VALUE list stay open on every plan code.
     detail = await shop.get(f"/v1/customers/{customer['id']}/crm")
-    assert detail["money_locked"] == "PLAN"
-    assert detail["value"] is None
-    assert (
-        await client.get("/v1/customers/crm", params={"segment": "HIGH_VALUE"}, headers=headers)
-    ).status_code == 403
+    assert detail["money_locked"] is None
+    assert detail["value"] is not None
+    listed = await client.get(
+        "/v1/customers/crm", params={"segment": "HIGH_VALUE"}, headers=headers
+    )
+    assert listed.status_code == 200
+    assert listed.json()["items"] == []
 
 
 async def test_measured_profit_includes_return_and_loss_and_uses_money_rounding(
