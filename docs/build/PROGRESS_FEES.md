@@ -4,7 +4,7 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P8 released (2026-12-19, PR #182, main `ab14dff`).** Left: PR "Notice and legal wording", then, after it is live, "Tell shops now" and the version that counts SMS and calls (D1). Both send a notice to every shop, so they wait for the operator's yes.
+**P0 to P8 done and released (2026-12-19, PR #182 and #183, main `3f3b6a9`).** Left: "Operator actions", part 2, and the refund rule for unused packs before 1 January 2027, when packs go on sale.
 Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "P8: the only release step", "Operator actions" and the working notes before P8.
 
 | Phase | What | State | Commit |
@@ -17,7 +17,7 @@ Read "Process" and "Decisions" first; where they differ from the brief, they win
 | P5 | Admin panel | done | "fees: P5 admin panel" |
 | P6 | Seller UI, phone, public site | done | "fees: P6 seller screens" |
 | P7 | Notices and docs | done | "fees: P7 notices and docs" |
-| P8 | Full suites, the one merge and deploy, production checks | released; the notices wait | PR #182, `ab14dff` |
+| P8 | Full suites, the one merge and deploy, production checks | done | PR #182, #183 |
 
 ## Process: one branch, one merge (operator, 2026-12-18)
 
@@ -178,7 +178,7 @@ Working notes:
 
 ## Operator actions
 
-**Part 1, before the merge: done 2026-12-19** (both secrets added; "10 %, VAT included" approved by the operator; go given). Still open here: item 2, a yes to the new legal wording.
+**Part 1, before the merge: done 2026-12-19** (both secrets added; "10 %, VAT included" approved by the operator; go given). The legal wording (item 2) is live since the same day.
 1. Add two secrets to production: `LINK_SIGNAL_PEPPER` (D4) and `PROMO_PHONE_PEPPER` (D3): two different random texts of 32 letters or more. Never change the second one later: every shop would have to prove its phone again.
 2. Read the legal lines below and decide the new wording, or say that they may wait.
 3. Ask the accountant whether "10 %, VAT included" (15 % VAT inside the fee) may be shown like this.
@@ -192,7 +192,7 @@ Working notes:
 
 ## Legal lines that name plans or fees (P7; nothing was rewritten)
 
-Each has a Bangla twin beside it. New wording, written 2026-12-19: `docs/legal/TERMS_PRIVACY_FEES_DRAFT.md`. The PR "Notice and legal wording" puts it on the pages; it is merged only when the operator says yes.
+Each has a Bangla twin beside it. New wording, written 2026-12-19: `docs/legal/TERMS_PRIVACY_FEES_DRAFT.md`. Live since 2026-12-19 (PR #183, the operator's yes). The old lines below are history.
 - `apps/web/app/terms/content.ts:35-39`, section 3 "Free Launch Mode and pricing". Says that billing is switched off, that Free Launch Mode may end and that a "paid plan" may come. **No longer true after P8**: there are no plans, and there is a 10 % fee on creator deals.
 - `apps/web/app/terms/content.ts:27`, section 2. Says ecomsbd is not a marketplace. Not a price, but it does not fit the creator deals.
 - `apps/web/app/terms/page.tsx:7`, the page description: "Free Launch Mode". The Bangla page has its own.
@@ -209,3 +209,4 @@ Each has a Bangla twin beside it. New wording, written 2026-12-19: `docs/legal/T
 - 2026-12-19 · P6 · seller screens on web and phone: fee breakdown with offer and code on every deal, offer banner, the Workstation page instead of plans, packs by TrxID and Google Play, `/fees` with a calculator, plan words gone (a test on each side checks). Targeted tests pass: web 87 (10 files) after one run of the whole web list, phone 284 (19 files), backend promotions 3; typecheck, lint, analyze and mypy clean. Screenshots at 360 and 1440, EN + BN, with mocked API answers in `qa-output/fees-p6/` (git-ignored); the seller Home banner was seen only on the Creators page there. Phone layout is checked by tests at 360×800, not on a device. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P7 · the price notice in clear words (day, fee, free month) and a button that sends it once for the version in force; `PRICING_BOOK.md`, `PROMOTIONS.md`, `WORKSTATION.md`, status table; the legal lines for the operator. Targeted tests pass (backend pricing 41 and alerts, web admin); typecheck, lint, mypy and ruff clean. Stopped here as asked: P8 waits for the operator. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P8 · released. CI green on `4c171b7` (16 jobs: backend on SQLite and PostgreSQL, Flutter, web), the same tree as main `ab14dff`. Order: auto deploy paused, merge, backup, migrations a73001-a76001 (34 s), API and worker (build `stable-oil-5474`, boot 72 s), web `187f06e0`, site `e7da6ac5`. Rollback: build `lavish-mailbox-3142`, web `15a335b2`, site `3f84804f`; the database stays. Checks: API 13/13, web 17/17, site 15/15, no error lines in the logs, a signed-in walk with the test shop (desktop and 390 px), admin Pricing and Promotions. WELCOME_DEAL and REFERRAL are running; FEE_HOLIDAY is a draft. The backup is a CSV export from one read-only snapshot, not a `pg_dump`: Docker's data is on the failing disk. A restore from it was not tried. Not tried either: the phone code with a real phone.
+- 2026-12-19 · P8 · PR #183 merged on the operator's yes (main `3f3b6a9`; site `88a18c32`, web `c158c2c2`; rollback site `e7da6ac5`, web `187f06e0`). New Terms and Privacy pages live, EN + BN. "Tell shops now" sent once for version 2. Version 3 (only `benefits.metered` changes) is scheduled for 1 January 2027, 00:00 in Dhaka, and every shop was told. A third notice goes out by itself when it begins. To stop it, publish another version with `replace_scheduled` before that day, and tell shops.
