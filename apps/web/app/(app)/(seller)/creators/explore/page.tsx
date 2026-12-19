@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 
+import { OfferBanner } from '@/components/fees/OfferBanner';
 import { Leaderboard } from '@/components/hire/Growth';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { ChannelCard, FoundingRail, InvitePanel, profileHref } from '@/components/network/CreatorCards';
@@ -126,6 +127,7 @@ function Explore() {
       <CreatorTabs active={tab} saved={active?.items.length} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
+        <OfferBanner />
         <WhereAdsAppear />
         {permissions === null ? <LoadingBlock rows={4} columns={3} /> : null}
         {permissions !== null && (FEED_TABS.has(tab) ? !feedOpen : !browse) ? <DealsNotOpen /> : null}
@@ -194,8 +196,6 @@ function Explore() {
                       </select>
                     </label>
                   </>
-                ) : page.data ? (
-                  <p className="muted">{t('hire.ex.upgrade')}</p>
                 ) : null}
                 <button className="btn btn--primary" type="submit">{t('common.search')}</button>
               </form>

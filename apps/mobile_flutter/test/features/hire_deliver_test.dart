@@ -304,6 +304,10 @@ void main() {
           );
       });
       expectNoOverflow(tester);
+      await scrollTo(
+        tester,
+        find.byKey(const ValueKey<String>('deliver-approve')),
+      );
       expect(
         find.byKey(const ValueKey<String>('deliver-approve')),
         findsOneWidget,

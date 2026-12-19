@@ -1,3 +1,4 @@
+import type { Offer } from './fees.ts';
 import type { HireTerms } from './channel.ts';
 import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
 import type { FIT_CHIPS, PredictionView, ValueView } from './hire-intel.ts';
@@ -147,6 +148,9 @@ export interface HireView {
   counterpart: { name?: string; handle?: string | null; display_name?: string };
   side: 'SELLER' | 'CREATOR';
   seller_fee_paisa?: number;
+  /** Already off the seller fee. */
+  fee_discount_paisa?: number;
+  promotion_id?: string | null;
   total_paisa?: number;
   reserved_paisa?: number;
   net_max_paisa?: number;
@@ -156,7 +160,14 @@ export interface HireView {
 
 export interface QuoteView {
   funding_paisa: number;
+  fee_bps: number;
+  fee_gross_paisa: number;
+  /** Already off `fee_paisa`. */
+  discount_paisa: number;
   fee_paisa: number;
+  promotion: (Offer & { up_to_paisa: number }) | null;
+  /** An offer that waits for a proved phone. */
+  locked: Offer | null;
   total_paisa: number;
   max_advance_paisa: number;
   protection: HireView['protection'] | null;

@@ -4,14 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../data/auth/auth_models.dart';
-import '../../data/billing/billing_providers.dart';
 
 import '../../design/components/pills.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
-import '../billing/plans_screen.dart';
+import '../billing/workstation_screen.dart';
 import '../creator_studio/become_creator_screen.dart';
 import '../couriers/courier_compare_screen.dart';
 import '../customers/customers_screen.dart';
@@ -184,10 +183,10 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
           open: _page(TeamScreen.new),
         ),
         _Tool(
-          Icons.star_outline_rounded,
-          'menu.subscription',
-          'menu.subscriptionSub',
-          open: _page(PlansScreen.new),
+          Icons.sms_outlined,
+          'fee.menu',
+          'fee.menuSub',
+          open: _page(WorkstationScreen.new),
         ),
         _Tool(
           Icons.settings_outlined,
@@ -229,10 +228,6 @@ class _MoreScreenState extends ConsumerState<MoreScreen> {
   }
 
   bool _matches(BuildContext context, _Tool tool) {
-    if (tool.titleKey == 'menu.subscription' &&
-        !ref.watch(showPlanUiProvider)) {
-      return false;
-    }
     if (_query.isEmpty) return true;
     final text = '${context.tr(tool.titleKey)} ${context.tr(tool.subtitleKey)}'
         .toLowerCase();

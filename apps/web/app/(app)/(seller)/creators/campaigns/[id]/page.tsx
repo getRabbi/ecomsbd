@@ -20,6 +20,7 @@ import type { StringKey } from '@/lib/i18n';
 import { withLoader } from '@/lib/logo-loader';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
+import { HireFee } from '@/components/fees/HireFee';
 import { useApi } from '@/lib/useApi';
 import { useShellParam } from '@/lib/use-shell-param';
 
@@ -81,6 +82,13 @@ function HireCampaign({ id }: { id: string }) {
       const priced = await run(() => withLoader(api.get<QuoteView>(`${path}/quote`)));
       if (priced) setQuote(priced);
     }
+  }
+
+  /** A code or a proved phone changed the price: the open sheet keeps its place. */
+  async function priceAgain() {
+    if (!hireFor) return;
+    const priced = await run(() => api.get<QuoteView>(`/hire/bids/${hireFor.id}/quote`));
+    if (priced) setQuote(priced);
   }
 
   async function sendCounter() {
@@ -256,9 +264,7 @@ function HireCampaign({ id }: { id: string }) {
         <Drawer title={t('hire.w.action.hire')} onClose={() => setHireFor(null)}>
           {quote ? (
             <>
-              <Row label={t('hire.w.quote')} value={money(quote.funding_paisa, locale)} />
-              <Row label={t('hire.w.fee')} value={money(quote.fee_paisa, locale)} />
-              <Row label={t('hire.w.total')} value={money(quote.total_paisa, locale)} />
+              <HireFee quote={quote} onChanged={() => void priceAgain()} />
               {quote.problem ? (
                 <p className="notice notice--bad">{t(`hire.w.problem.${quote.problem}` as StringKey)}</p>
               ) : null}

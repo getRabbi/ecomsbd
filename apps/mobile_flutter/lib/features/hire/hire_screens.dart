@@ -10,6 +10,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../billing/fee_widgets.dart';
 import 'ad_placement.dart';
 import 'deliverable_card.dart';
 import 'growth_widgets.dart';
@@ -211,11 +212,15 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                 style: text.titleMedium,
               ),
               HireLine(context.tr('hire.w.model'), termsLine(hire.terms, taka)),
-              if (hire.seller) ...<Widget>[
-                HireLine(context.tr('hire.w.quote'), taka(hire.fundingPaisa)),
-                HireLine(context.tr('hire.w.fee'), taka(hire.feePaisa)),
-                HireLine(context.tr('hire.w.total'), taka(hire.totalPaisa)),
-              ] else
+              if (hire.seller)
+                MadeDealFee(
+                  dealId: hire.id,
+                  creatorPaisa: hire.fundingPaisa,
+                  feePaisa: hire.feePaisa,
+                  discountPaisa: hire.feeDiscountPaisa,
+                  promotionId: hire.promotionId,
+                )
+              else
                 HireLine(context.tr('hire.w.youGet'), taka(hire.netMaxPaisa)),
               if (hire.respondBy != null)
                 HireLine(

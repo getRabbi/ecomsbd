@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
-import { creatorSignupHref, parseSiteConfig, type Availability, type PlanCode, type SiteConfig } from '@/lib/site-config';
+import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig, type SiteOffer } from '@/lib/site-config';
 import { liveStatus, percentText } from '@/lib/site-live';
 
 import s from './site.module.css';
@@ -85,21 +85,44 @@ export function LiveBadge({
   );
 }
 
-/** The creator button's words: "Join" only while creator sign-up is open to everyone. */
-/** A fee from the fee table, in the page's language. */
-export function LiveFee({
-  table,
-  plan,
-  initial,
-  locale,
-}: {
-  table: 'market_seller_bps' | 'hire_seller_bps';
-  plan: PlanCode;
-  initial: string;
-  locale: 'en' | 'bn';
-}) {
-  const fees = useLiveConfig()?.fees;
-  return <>{fees ? percentText(fees[table][plan], locale) : initial}</>;
+/** A fee from the Pricing Book, in the page's language. */
+export function LiveFee({ who, initial, locale }: { who: 'seller_fee_bps' | 'creator_fee_bps'; initial: string; locale: 'en' | 'bn' }) {
+  const pricing = useLiveConfig()?.pricing;
+  return <>{pricing ? percentText(pricing[who], locale) : initial}</>;
+}
+
+/** The "opening in stages" note keeps its place but not its words once the live config says it is open. */
+export function LiveEarly({ children }: { children: ReactNode }) {
+  const config = useLiveConfig();
+  const open = config !== null && config.status.commission === 'LIVE' && liveStatus(config, 'paid_work', 'EARLY_ACCESS') === 'LIVE';
+  return (
+    <div className={s.feeNotesTop} style={open ? { visibility: 'hidden' } : undefined}>
+      {children}
+    </div>
+  );
+}
+
+/** The advertised offers: the build's until the live config answers; ended ones drop out then. */
+export function LiveOffers({ locale, initial, title, until }: { locale: 'en' | 'bn'; initial: SiteOffer[]; title: string; until: string }) {
+  const offers = useLiveConfig()?.offers ?? initial;
+  if (!offers.length) return null;
+  const day = new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' });
+  return (
+    <div data-testid="site-offers">
+      <h3 className={s.h3} style={{ marginTop: 28 }}>
+        {title}
+      </h3>
+      <ul className={s.feeNotes} style={{ marginTop: 12 }}>
+        {offers.map((offer) => (
+          <li key={offer.id}>
+            <strong>{locale === 'bn' ? offer.name_bn : offer.name_en}</strong>
+            <span>{locale === 'bn' ? offer.rule_bn : offer.rule_en}</span>
+            <span>({until.replace('{date}', day.format(new Date(offer.ends_at)))})</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 /**

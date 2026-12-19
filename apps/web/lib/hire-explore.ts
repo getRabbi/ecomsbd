@@ -37,7 +37,7 @@ export interface Shortlist {
 
 export const EXPLORE_SORTS = ['recommended', 'best_value', 'most_views', 'top_rated', 'new'] as const;
 export const EXPLORE_REASONS = ['NICHE_MATCH', 'VERIFIED_CHANNEL', 'TOP_RATED', 'OPEN_FOR_WORK'] as const;
-/** Filters of the advanced set (STARTER and up): the API refuses them on FREE. */
+/** Filters of the advanced set . */
 export const ADVANCED_FIELDS = ['min_followers', 'min_median_views', 'max_price', 'format'] as const;
 export const MAX_COMPARE = 4;
 
@@ -121,7 +121,6 @@ export const exploreEn = {
   'hire.ex.minFollowers': 'Followers at least',
   'hire.ex.minViews': 'Typical views at least',
   'hire.ex.maxPrice': 'Price at most (৳)',
-  'hire.ex.upgrade': 'More filters come with the Starter plan.',
   'hire.ex.empty': 'No creator matches these filters.',
   'hire.ex.found': '{n} creators',
   'hire.ex.more': 'Next page',
@@ -168,7 +167,6 @@ export const exploreBn: typeof exploreEn = {
   'hire.ex.minFollowers': 'কমপক্ষে ফলোয়ার',
   'hire.ex.minViews': 'কমপক্ষে সাধারণ ভিউ',
   'hire.ex.maxPrice': 'সর্বোচ্চ দাম (৳)',
-  'hire.ex.upgrade': 'আরও ফিল্টার পাবেন স্টার্টার প্ল্যানে।',
   'hire.ex.empty': 'এই ফিল্টারে কোনো ক্রিয়েটর মেলেনি।',
   'hire.ex.found': '{n} জন ক্রিয়েটর',
   'hire.ex.more': 'পরের পাতা',

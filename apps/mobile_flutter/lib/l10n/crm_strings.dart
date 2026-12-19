@@ -53,8 +53,7 @@ const crmEn = <String, String>{
   'crm.coverage':
       '{measured} of {completed} completed parcels have fully measured values. Totals cover those parcels only.',
   'crm.noValue': 'Not measured yet',
-  'crm.locked':
-      'Historical money figures are unavailable for your role or plan.',
+  'crm.locked': 'Your role cannot see past money figures.',
   'crm.noteHint':
       'Seller notes are personal observations, not verified facts. Notes cannot be edited or deleted.',
   'crm.addNote': 'Add note',
@@ -169,7 +168,7 @@ const crmBn = <String, String>{
   'crm.coverage':
       'সম্পন্ন {completed}টি পার্সেলের মধ্যে {measured}টির সব হিসাব মাপা আছে। মোট হিসাবে শুধু সেগুলো আছে।',
   'crm.noValue': 'এখনো মাপা হয়নি',
-  'crm.locked': 'আপনার ভূমিকা বা প্ল্যানে আগের টাকার হিসাব দেখা যায় না।',
+  'crm.locked': 'আপনার ভূমিকায় আগের টাকার হিসাব দেখা যায় না।',
   'crm.noteHint':
       'বিক্রেতার নোট ব্যক্তিগত মন্তব্য, যাচাই করা তথ্য নয়। নোট বদলানো বা মুছে ফেলা যায় না।',
   'crm.addNote': 'নোট যোগ করুন',

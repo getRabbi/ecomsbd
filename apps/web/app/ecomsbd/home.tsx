@@ -565,6 +565,8 @@ export function HomePage({ locale }: { locale: Locale }) {
     inLanguage: locale === 'bn' ? 'bn-BD' : 'en',
     installUrl: links.play,
     image: `${SITE_URL}/brand/og-image.jpg`,
+    // The workstation is free; the creator-deal fee is on /fees.
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'BDT' },
   };
 
   const languageLink = (className: string | undefined) => (

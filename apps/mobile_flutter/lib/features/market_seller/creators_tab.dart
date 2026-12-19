@@ -18,6 +18,7 @@ import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../../widgets/brand/ecoms_refresh.dart';
 import '../hire/ad_placement.dart';
 import '../hire/explore_screen.dart';
+import '../billing/fee_widgets.dart';
 import 'analytics_screen.dart';
 import 'discover_creators.dart';
 import 'listing_screen.dart';
@@ -74,6 +75,7 @@ class CreatorsTab extends ConsumerWidget {
                   : 'np.creatorsHint',
             ),
           ),
+          const OfferBanner(),
           settings.when(
             data: (value) => !value.joined
                 ? _JoinCard(settings: value)

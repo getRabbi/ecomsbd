@@ -174,8 +174,7 @@ class WhatChangedCard extends StatelessWidget {
   }
 }
 
-/// Why money is missing: the role cannot see it, or the plan does not cover
-/// this range. Never a row of zeroes.
+/// Why money is missing: the role cannot see it. Never a row of zeroes.
 class MoneyLockedNotice extends StatelessWidget {
   const MoneyLockedNotice({required this.reason, super.key});
 
@@ -183,9 +182,6 @@ class MoneyLockedNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (reason == 'PLAN') {
-      return const GlassCard(child: PlanLockedNotice());
-    }
     return GlassCard(
       child: Row(
         children: <Widget>[
@@ -415,9 +411,7 @@ List<Widget> sourcedSection<T>(
   return value.when(
     loading: () => <Widget>[SkeletonLoader.card(height: 180)],
     error: (error, _) => <Widget>[
-      if (error is ApiError && error.isPlanLimited)
-        const GlassCard(child: PlanLockedNotice())
-      else if (error is ApiError)
+      if (error is ApiError)
         ErrorStateCard(error: error, onRetry: onRetry)
       else
         EmptyState(

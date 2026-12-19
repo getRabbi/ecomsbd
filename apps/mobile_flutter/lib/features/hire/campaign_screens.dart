@@ -13,6 +13,9 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../billing/fee_widgets.dart';
+import '../../data/billing/models.dart';
+import '../../design/components/fee_breakdown.dart';
 import 'ad_placement.dart';
 import 'growth_widgets.dart';
 import 'hire_extras.dart';
@@ -673,7 +676,7 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
 
   Future<void> _hire(Json bid) async {
     final repo = ref.read(hireWorkRepositoryProvider);
-    final Json quote;
+    Json quote;
     try {
       quote = await repo.quote(bid['id'] as String);
     } on Object catch (error) {
@@ -685,24 +688,39 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
     var consent = false;
     final go = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => StatefulBuilder(
-        builder: (context, setSheet) => Padding(
-          padding: const EdgeInsets.all(EcomsbdSpacing.page),
+        builder: (context, setSheet) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            EcomsbdSpacing.page,
+            EcomsbdSpacing.page,
+            EcomsbdSpacing.page,
+            EcomsbdSpacing.page + MediaQuery.viewInsetsOf(context).bottom,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              HireLine(
-                context.tr('hire.w.quote'),
-                taka((quote['funding_paisa'] as num).toInt()),
-              ),
-              HireLine(
-                context.tr('hire.w.fee'),
-                taka((quote['fee_paisa'] as num).toInt()),
-              ),
-              HireLine(
-                context.tr('hire.w.total'),
-                taka((quote['total_paisa'] as num).toInt()),
+              FeeBreakdown(
+                view: FeeView.fromHireQuote(quote),
+                children: dealOffers(
+                  locked: Offer.maybe(quote['locked']),
+                  context: <String, dynamic>{
+                    'place': 'DEAL',
+                    'deal_type': 'HIRE',
+                    'amount_paisa': (quote['funding_paisa'] as num).toInt(),
+                  },
+                  // The offer changes the numbers: read the quote again.
+                  onChanged: () => unawaited(
+                    repo
+                        .quote(bid['id'] as String)
+                        .then((fresh) {
+                          if (context.mounted) setSheet(() => quote = fresh);
+                        })
+                        .catchError((Object _) {}),
+                  ),
+                ),
               ),
               if (quote['problem'] != null)
                 Text(context.tr('hire.w.problem.${quote['problem']}')),

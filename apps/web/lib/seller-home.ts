@@ -1,5 +1,3 @@
-import type { PlanCode, SiteFees } from './site-config.ts';
-
 /**
  * WP-S5: Seller Home, the first screen of a NETWORK_SIMPLE shop. Pure
  * helpers, so the rules are tested without a browser.
@@ -89,21 +87,4 @@ export function creatorResults(
 
 export function hasResults(results: CreatorResults): boolean {
   return results.creators + results.hires > 0 || results.payablePaisa + results.paidPaisa > 0;
-}
-
-/**
- * The plan upsell on Seller Home: only while plans are being sold, only on
- * Free, only when Starter's deal fee is actually lower, and never while a
- * launch offer sets one fee for everyone. The numbers are the API's own.
- */
-export function dealFeeSaving(
-  fees: SiteFees | null | undefined,
-  plan: string | null | undefined,
-  plansOnSale: boolean,
-): { fromBps: number; toBps: number } | null {
-  if (!fees || !plansOnSale || fees.market_promo) return null;
-  if ((plan ?? '').toLowerCase() !== ('free' satisfies PlanCode)) return null;
-  const fromBps = fees.market_seller_bps.free;
-  const toBps = fees.market_seller_bps.starter;
-  return toBps < fromBps ? { fromBps, toBps } : null;
 }

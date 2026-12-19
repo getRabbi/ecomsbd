@@ -5,40 +5,30 @@ import { studioHref } from './market-growth.ts';
  *
  * Every section of ecomsbd.com renders from this answer. A feature that is off
  * is shown as "Coming soon" or not at all, so the site can never promise more
- * than the API serves. The API answers from its flags, settings and plan
- * catalogue and caches the answer for 60 s; the pages are edge-cached for the
+ * than the API serves. The API answers from its flags, settings and the Pricing
+ * Book and caches the answer for 60 s; the pages are edge-cached for the
  * same time (`next.config.ts`), so this is called once a minute at most.
  */
 
 export type SignupState = 'OPEN' | 'ALLOWLIST' | 'CLOSED';
 export type VerifiedPlatform = 'youtube' | 'facebook' | 'instagram' | 'tiktok';
-export type PlanCode = 'free' | 'starter' | 'pro';
-
-export interface SitePlan {
-  code: PlanCode;
-  name: string;
-  monthly_price_paisa: number;
-  /** A few entitlement values; `-1` means unlimited (the catalogue's UNLIMITED). */
-  limits: {
-    orders_monthly: number;
-    courier_accounts: number;
-    sms_segments_monthly: number;
-    team_members: number;
-    hire_active_campaigns: number;
-    hire_swarm: boolean;
-  };
+/** The Pricing Book's public part (`pricing`): the only numbers the site may show. */
+export interface SitePricing {
+  seller_fee_bps: number;
+  creator_fee_bps: number;
+  vat_bps: number;
+  benefits: { metered: boolean; sms_segments: number; auto_calls: number };
+  ad_bonus: { sms_per_1000: number; calls_per_1000: number; sms_cap: number; calls_cap: number };
 }
 
-export interface SiteFees {
-  /** The platform fee on a commission, charged to the seller, by plan (basis points). */
-  market_seller_bps: Record<PlanCode, number>;
-  /** A launch offer on that fee, when one is configured and not over. */
-  market_promo: { bps: number; until: string } | null;
-  /** Hire fees by the seller's plan, and the creator's fee on a hire. */
-  hire_seller_bps: Record<PlanCode, number>;
-  hire_creator_bps: number;
-  /** Creators pay nothing on commission deals (V5 §3.8). */
-  market_creator_bps: number;
+/** An offer that runs now and is advertised (`offers`). */
+export interface SiteOffer {
+  id: string;
+  name_en: string;
+  name_bn: string;
+  rule_en: string;
+  rule_bn: string;
+  ends_at: string;
 }
 
 export interface SiteConfig {
@@ -60,15 +50,10 @@ export interface SiteConfig {
     escrow_live: boolean;
   };
   disputes: boolean;
-  /**
-   * Free launch: every shop has full access and no plan can be bought
-   * (`FREE_LAUNCH_MODE`); `purchases` is the API's `purchases_enabled`.
-   */
-  billing: { free_launch: boolean; purchases: boolean };
   /** Platforms whose views ecomsbd reads from the platform's own API. */
   verified_platforms: VerifiedPlatform[];
-  fees: SiteFees | null;
-  plans: SitePlan[];
+  pricing: SitePricing | null;
+  offers: SiteOffer[];
   /** Real counts, already withheld by the API below k = 5. */
   counts: { live_deals: number | null; creators: number | null };
   /** Couriers a shop can book today (adapter built and its switch on); null = not known. */
@@ -168,11 +153,10 @@ const OFF_BASE: Omit<SiteConfig, 'status'> = {
   market: { public: false, creator_signup: 'CLOSED' },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
   money: { escrow_live: false },
-  billing: { free_launch: false, purchases: false },
   disputes: false,
   verified_platforms: [],
-  fees: null,
-  plans: [],
+  pricing: null,
+  offers: [],
   counts: { live_deals: null, creators: null },
   couriers: null,
 };
@@ -203,7 +187,6 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
   const hire = (body.hire ?? {}) as Record<string, unknown>;
   const money = (body.money ?? {}) as Record<string, unknown>;
   const counts = (body.counts ?? {}) as Record<string, unknown>;
-  const billing = (body.billing ?? {}) as Record<string, unknown>;
   const signup = SIGNUP.includes(market.creator_signup as SignupState)
     ? (market.creator_signup as SignupState)
     : 'CLOSED';
@@ -219,13 +202,12 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
       explore: bool(hire.explore),
     },
     money: { escrow_live: bool(money.escrow_live) },
-    billing: { free_launch: bool(billing.free_launch), purchases: bool(billing.purchases) },
     disputes: bool(body.disputes),
     verified_platforms: Array.isArray(body.verified_platforms)
       ? PLATFORMS.filter((p) => (body.verified_platforms as unknown[]).includes(p))
       : [],
-    fees: parseFees(body.fees),
-    plans: Array.isArray(body.plans) ? body.plans.filter(isPlan) : [],
+    pricing: parsePricing(body.pricing),
+    offers: Array.isArray(body.offers) ? body.offers.filter(isOffer) : [],
     counts: { live_deals: count(counts.live_deals), creators: count(counts.creators) },
     couriers: Array.isArray(body.couriers)
       ? KNOWN_COURIERS.filter((c) => (body.couriers as unknown[]).includes(c))
@@ -234,42 +216,37 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
   return { ...base, status: featureStates(base, body.status) };
 }
 
-function isBpsTable(value: unknown): value is Record<PlanCode, number> {
-  if (!value || typeof value !== 'object') return false;
-  const table = value as Record<string, unknown>;
-  return (['free', 'starter', 'pro'] as const).every(
-    (code) => typeof table[code] === 'number' && (table[code] as number) >= 0 && (table[code] as number) <= 10_000,
-  );
+/** A count or a rate: a whole number, zero or more. */
+function whole(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
-function parseFees(value: unknown): SiteFees | null {
+/** The named numbers of one group, or null when any is missing: half a price is no price. */
+function numbers<K extends string>(value: unknown, keys: readonly K[]): Record<K, number> | null {
   if (!value || typeof value !== 'object') return null;
-  const fees = value as Record<string, unknown>;
-  if (!isBpsTable(fees.market_seller_bps) || !isBpsTable(fees.hire_seller_bps)) return null;
-  if (typeof fees.hire_creator_bps !== 'number') return null;
-  const promo = fees.market_promo as { bps?: unknown; until?: unknown } | null | undefined;
-  return {
-    market_seller_bps: fees.market_seller_bps,
-    hire_seller_bps: fees.hire_seller_bps,
-    hire_creator_bps: fees.hire_creator_bps,
-    market_creator_bps: typeof fees.market_creator_bps === 'number' ? fees.market_creator_bps : 0,
-    market_promo:
-      promo && typeof promo.bps === 'number' && typeof promo.until === 'string'
-        ? { bps: promo.bps, until: promo.until }
-        : null,
-  };
+  const given = value as Record<string, unknown>;
+  const out = {} as Record<K, number>;
+  for (const key of keys) {
+    const number = whole(given[key]);
+    if (number === null) return null;
+    out[key] = number;
+  }
+  return out;
 }
 
-function isPlan(value: unknown): value is SitePlan {
+function parsePricing(value: unknown): SitePricing | null {
+  const rates = numbers(value, ['seller_fee_bps', 'creator_fee_bps', 'vat_bps'] as const);
+  const given = (value ?? {}) as Record<string, Record<string, unknown> | undefined>;
+  const benefits = numbers(given.benefits, ['sms_segments', 'auto_calls'] as const);
+  const bonus = numbers(given.ad_bonus, ['sms_per_1000', 'calls_per_1000', 'sms_cap', 'calls_cap'] as const);
+  if (!rates || !benefits || !bonus || Math.max(rates.seller_fee_bps, rates.creator_fee_bps) > 10_000) return null;
+  return { ...rates, benefits: { ...benefits, metered: given.benefits?.metered === true }, ad_bonus: bonus };
+}
+
+function isOffer(value: unknown): value is SiteOffer {
   if (!value || typeof value !== 'object') return false;
-  const plan = value as Record<string, unknown>;
-  return (
-    (plan.code === 'free' || plan.code === 'starter' || plan.code === 'pro') &&
-    typeof plan.name === 'string' &&
-    typeof plan.monthly_price_paisa === 'number' &&
-    !!plan.limits &&
-    typeof plan.limits === 'object'
-  );
+  const offer = value as Record<string, unknown>;
+  return (['id', 'name_en', 'name_bn', 'rule_en', 'rule_bn', 'ends_at'] as const).every((key) => typeof offer[key] === 'string');
 }
 
 // ------------------------------------------------------------ derived states ---

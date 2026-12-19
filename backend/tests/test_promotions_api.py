@@ -20,6 +20,7 @@ from app.promotions.models import (
     PromotionPhone,
     PromotionRedemption,
     PromotionStatus,
+    RedemptionState,
 )
 from tests.conftest_commerce import signed_in_shop
 from tests.test_admin import admin_client, admin_header  # noqa: F401  (fixture)
@@ -63,7 +64,7 @@ async def prove_phone(client: AsyncClient, shop: dict[str, Any]) -> str:
 
 @pytest.mark.usefixtures("market_flags", "escrow_on")
 async def test_a_new_shops_first_sponsored_post_costs_no_fee(
-    client: AsyncClient, welcome_on: uuid.UUID
+    client: AsyncClient, welcome_on: uuid.UUID, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     deal = await _deal(client)
     shop, head = deal["shop"], auth_header(deal["shop"])
@@ -72,6 +73,11 @@ async def test_a_new_shops_first_sponsored_post_costs_no_fee(
     quote = "/v1/promotions/quote?type=SPONSOR&amount=200000"
     locked = (await client.get(quote, headers=head)).json()
     assert (locked["fee_paisa"], locked["locked"]["type"]) == (20_000, "WELCOME_DEAL")
+    # While no phone can be proved, the offer is not shown.
+    with monkeypatch.context() as no_pepper:
+        no_pepper.setattr(get_settings(), "promo_phone_pepper", None)
+        assert (await client.get(quote, headers=head)).json()["locked"] is None
+        assert (await client.get("/v1/promotions/mine", headers=head)).json()["items"] == []
     phone = await prove_phone(client, shop)
     async with system_session("test: no number is kept") as db:
         row = await db.scalar(sa.select(PromotionPhone).where(PromotionPhone.tenant_id == tenant))
@@ -104,6 +110,16 @@ async def test_a_new_shops_first_sponsored_post_costs_no_fee(
 
     made = (await _offer(client, shop, thread, 200_000)).json()["sponsorship"]
     assert made["platform_fee_paisa"] == 0 and made["promotion_id"] == str(welcome_on)
+    # A use an admin still checks is named, so the deal can say "under review".
+    for state, waiting in ((RedemptionState.HELD, [made["id"]]), (RedemptionState.RESERVED, [])):
+        async with system_session("test: the use waits") as db:
+            await db.execute(
+                sa.update(PromotionRedemption)
+                .where(PromotionRedemption.deal_id == uuid.UUID(made["id"]))
+                .values(state=state)
+            )
+        held = (await client.get("/v1/promotions/mine", headers=head)).json()["held"]
+        assert held == waiting
     assert (await _act(client, creator, made["id"], "accept")).status_code == 200
     posted = await _act(
         client, creator, made["id"], "post", platform="FACEBOOK_PAGE", url="facebook.com/r/posts/9"

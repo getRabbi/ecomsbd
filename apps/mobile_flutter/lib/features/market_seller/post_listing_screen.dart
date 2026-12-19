@@ -13,6 +13,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../billing/fee_widgets.dart';
 import 'listing_screen.dart';
 
 /// "Post a listing" on the phone (Listings L1–L7, L-4): seven steps, one per
@@ -420,9 +421,11 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                context.tr('ls.cost', <String, Object?>{'amount': earn}),
-                style: EcomsbdType.body,
+              Text(context.tr('ls.costWhen'), style: EcomsbdType.body),
+              DealFee(
+                type: 'COMMISSION',
+                amountPaisa: draftEarnPaisa(_d),
+                note: context.tr('fee.perOrder'),
               ),
             ],
           ),

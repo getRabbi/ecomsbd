@@ -2712,7 +2712,7 @@ main > .section:not(:first-child):not(.eager),
   background: #fff;
 }
 
-/* -- plans -- */
+/* -- fee table -- */
 .plans {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2729,7 +2729,7 @@ main > .section:not(:first-child):not(.eager),
   background: #fff;
 }
 
-.plan[data-plan='starter'] {
+.plan[data-fee='seller'] {
   border-color: var(--ink);
 }
 
@@ -3543,6 +3543,34 @@ main > .section:not(:first-child):not(.eager),
   font-weight: 700;
 }
 
+/* The fee calculator (/fees) on the dark section. */
+.calcInput {
+  width: 9ch;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: end;
+}
+
+.calcRows .planRow {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+.calcRows .planRow dt {
+  color: #b8c2cf;
+}
+
+.calcRows .planRow:last-child dd {
+  color: #ffb59a;
+  font-size: 28px;
+}
+
 .calcResult {
   padding-top: var(--s4);
   border-top: 1px solid rgba(255, 255, 255, 0.14);
@@ -3656,7 +3684,7 @@ main > .section:not(:first-child):not(.eager),
   }
 }
 
-/* Phones fold the fees to one line (HomeMobile screen 3); wider screens show the plans. */
+/* Phones fold the fees to one line (HomeMobile screen 3); wider screens show the table. */
 .feesLine,
 .startBar {
   display: none;

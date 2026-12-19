@@ -18,7 +18,7 @@ import '../insights/rto_screen.dart';
 import '../money/cases_screen.dart';
 import '../money/payouts_screen.dart';
 import '../money/receivables_screen.dart';
-import '../billing/plans_screen.dart';
+import '../billing/workstation_screen.dart';
 import '../customers/customers_screen.dart';
 import '../orders/call_queue_screen.dart';
 import '../orders/order_detail_screen.dart';
@@ -98,7 +98,7 @@ Widget? notificationDestination(AppNotification notification) {
     'purchase_orders' ||
     'payables' => const ProcurementScreen(),
     'forecasting' => const ForecastScreen(),
-    'billing' => const PlansScreen(),
+    'billing' => const WorkstationScreen(),
     _ => null,
   };
 }

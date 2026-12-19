@@ -15,7 +15,7 @@ test('nested route groups keep every URL: the apex path set is the one measured 
     'expenses', 'feedback', 'forecasting', 'home', 'imports', 'inbox', 'insights', 'integrations',
     'messaging', 'money', 'network', 'notifications', 'order-sources', 'orders', 'plans', 'pricing',
     'procurement', 'products', 'quick-order', 'reconciliation', 'reset-password', 'returns', 'settings',
-    'sign-in', 'signup', 'studio', 'subscription', 'team', 'upgrade',
+    'sign-in', 'signup', 'studio', 'subscription', 'team', 'upgrade', 'workstation',
   ]);
 });
 

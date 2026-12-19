@@ -14,7 +14,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/glass.dart';
 import '../../design/tokens.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
-import '../billing/plans_screen.dart' show formatDay;
+import '../shared/data_state.dart';
 import '../shared/responsive.dart';
 import 'settings_screen.dart' show SettingsError;
 import '../../l10n/app_strings.dart';

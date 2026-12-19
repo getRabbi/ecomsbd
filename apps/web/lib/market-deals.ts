@@ -157,6 +157,9 @@ export interface SponsorshipView {
   contract_id: string | null;
   fee_paisa: number;
   platform_fee_paisa: number | null;
+  /** Already off the platform fee; seller only. */
+  fee_discount_paisa?: number | null;
+  promotion_id?: string | null;
   seller_cost_paisa: number | null;
   tds_paisa: number;
   creator_net_paisa: number;
@@ -499,9 +502,8 @@ export const dealsEn = {
   'deal.sponsor.days': 'Days to post',
   'deal.sponsor.brief': 'What the post must show',
   'deal.sponsor.send': 'Offer and reserve',
-  'deal.sponsor.hint': 'The fee and the platform fee leave your wallet for the reserve now. They come back if the creator declines or does not post; they are paid when you approve the post.',
+  'deal.sponsor.hint': 'The creator’s price and the ecomsbd fee leave your wallet for the reserve now. They come back if the creator declines or does not post; they are paid when you approve the post.',
   'deal.sponsor.label': 'Sponsored post: {fee}',
-  'deal.sponsor.sellerCost': 'You pay {cost} (fee + platform fee)',
   'deal.sponsor.creatorNet': 'You receive {net}',
   'deal.sponsor.expires': 'Open until {date}',
   'deal.sponsor.due': 'Post by {date}',
@@ -571,7 +573,7 @@ export const dealsEn = {
   'earn.method.CLAIM': 'claim',
   'earn.order.title': 'Creator',
   'earn.order.creator': 'Counts for {who} ({method})',
-  'earn.order.cost': 'Cost to the shop {amount} (commission + platform fee)',
+  'earn.order.cost': 'Cost to the shop {amount} (commission + ecomsbd fee)',
   'earn.order.costEstimate': 'Expected cost {amount} if every item is delivered (estimate)',
   'earn.claim.title': 'Claim an order',
   'earn.claim.hint': 'An order from your post that did not count for you? Ask the seller.',
@@ -718,7 +720,6 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.sponsor.send': 'অফার দিন ও টাকা রিজার্ভ করুন',
   'deal.sponsor.hint': 'ফি ও প্ল্যাটফর্ম ফি এখনই ওয়ালেট থেকে রিজার্ভে যাবে। ক্রিয়েটর না নিলে বা পোস্ট না করলে ফেরত আসবে; পোস্ট অনুমোদন করলে দেওয়া হবে।',
   'deal.sponsor.label': 'স্পন্সরড পোস্ট: {fee}',
-  'deal.sponsor.sellerCost': 'আপনার খরচ {cost} (ফি + প্ল্যাটফর্ম ফি)',
   'deal.sponsor.creatorNet': 'আপনি পাবেন {net}',
   'deal.sponsor.expires': '{date} পর্যন্ত খোলা',
   'deal.sponsor.due': '{date}-এর মধ্যে পোস্ট করুন',

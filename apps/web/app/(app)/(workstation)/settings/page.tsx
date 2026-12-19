@@ -3,7 +3,6 @@
 import Link from 'next/link';
 
 import { AccountSecurity, PrivacyData } from '@/components/AccountSettings';
-import { CurrentAccess } from '@/components/current-access';
 import { Icon, type IconName } from '@/components/icons';
 import { PageHeader } from '@/components/shell';
 import { ShopForm } from '@/components/ShopSetup';
@@ -101,8 +100,6 @@ export default function SettingsPage() {
                 tenant.error ? <p className="card__hint">—</p> : <LoadingNote />
               )}
             </Card>
-
-            <CurrentAccess />
 
             <Card title={t('set.workspace')} hint={t('set.workspaceHint')} padded={false}>
               <ul className="linklist">

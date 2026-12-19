@@ -254,7 +254,7 @@ void main() {
       <String>['approve'],
     );
     expect(sponsorActions(view('RELEASED', 'CREATOR')), isEmpty);
-    expect(view('OFFERED', 'CREATOR').sellerCostPaisa, isNull);
+    expect(view('OFFERED', 'CREATOR').platformFeePaisa, 0);
   });
 
   test('rates and offers read the way people type them', () {

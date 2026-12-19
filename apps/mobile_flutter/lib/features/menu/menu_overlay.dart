@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/billing/billing_providers.dart';
 
 import '../../app/providers.dart';
 import '../../design/glass.dart';
@@ -8,7 +7,7 @@ import '../../design/components/pills.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
-import '../billing/plans_screen.dart';
+import '../billing/workstation_screen.dart';
 import '../customers/customers_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../insights/insights_screen.dart';
@@ -141,10 +140,10 @@ class MenuOverlay extends ConsumerWidget {
       destination: TeamScreen.new,
     ),
     _MenuItem(
-      icon: Icons.star_outline_rounded,
-      titleKey: 'menu.subscription',
-      subtitleKey: 'menu.subscriptionSub',
-      destination: PlansScreen.new,
+      icon: Icons.sms_outlined,
+      titleKey: 'fee.menu',
+      subtitleKey: 'fee.menuSub',
+      destination: WorkstationScreen.new,
     ),
     _MenuItem(
       icon: Icons.settings_outlined,
@@ -322,12 +321,7 @@ class _MenuSection extends ConsumerWidget {
           minTileWidth: 160,
           maxColumns: 2,
           spacing: EcomsbdSpacing.sm,
-          children: <Widget>[
-            for (final item in items)
-              if (item.titleKey != 'menu.subscription' ||
-                  ref.watch(showPlanUiProvider))
-                _MenuTile(item: item),
-          ],
+          children: <Widget>[for (final item in items) _MenuTile(item: item)],
         ),
       ],
     );

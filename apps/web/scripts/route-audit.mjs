@@ -50,10 +50,10 @@ const ROUTE_MAPS = [{ file: 'lib/notifications.ts', from: 'const WEB_ROUTES', to
 /** One line for a page whose file has no doc comment above `export default`. */
 const PURPOSE = {
   '/creators/profile': 'A creator profile as a seller sees it',
-  '/plans': 'Plans and what each includes',
-  '/pricing': 'Plan prices',
-  '/subscription': 'Your plan, billing and invoices',
-  '/upgrade': 'Upgrade the plan',
+  '/plans': 'Old address: opens /workstation',
+  '/pricing': 'Old address: opens /workstation',
+  '/subscription': 'Old address: opens /workstation',
+  '/upgrade': 'Old address: opens /workstation',
   '/studio/brands': 'Brands (seller shop profiles) a creator can browse',
   '/automation': 'Automation rules',
   '/automation/new': 'New automation rule',

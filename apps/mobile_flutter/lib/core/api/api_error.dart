@@ -150,9 +150,11 @@ class ApiError implements Exception {
 
   bool get isTimeout => code == ApiErrorCode.timeout;
 
-  /// The shop's plan does not include this. Not a failure: the screen should
-  /// say so and point at the plans, not offer a retry that cannot succeed.
-  bool get isPlanLimited => code == ApiErrorCode.entitlementRequired;
+  /// No SMS or calls left: the Workstation page says what is left and sells packs.
+  bool get isCreditLimit => const <String>{
+    'sms_segments_monthly',
+    'voice_calls_monthly',
+  }.contains(details?['entitlement']);
 
   /// Remaining OTP attempts, when the server reported them.
   int? get attemptsRemaining => details?['attempts_remaining'] as int?;

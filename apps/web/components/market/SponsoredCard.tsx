@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { DealFee, MadeDealFee } from '@/components/fees/FeeBreakdown';
 import { AdPlacement, PositionField } from '@/components/hire/AdPlacement';
 import { api } from '@/lib/api';
 import { formatName } from '@/lib/channel';
@@ -129,6 +130,7 @@ export function SponsoredOfferForm({ threadId, busy, onAct }: { threadId: string
         aria-label={t('deal.sponsor.brief')}
         onChange={(event) => setBrief(event.target.value)}
       />
+      <DealFee type="SPONSOR" amountPaisa={feePaisa} />
       <p className="card__hint">{t('deal.sponsor.hint')}</p>
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="submit" className="btn btn--primary btn--sm" disabled={busy || !ready}>
@@ -170,7 +172,13 @@ export function SponsoredCard({ view, busy, onAct }: { view: SponsorshipView; bu
       <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{view.brief}</p>
       {placement ? <AdPlacement {...placement} /> : null}
       {view.side === 'SELLER' && view.seller_cost_paisa !== null ? (
-        <span className="card__hint">{t('deal.sponsor.sellerCost', { cost: formatTaka(view.seller_cost_paisa) })}</span>
+        <MadeDealFee
+          dealId={view.id}
+          creatorPaisa={view.fee_paisa}
+          feePaisa={view.platform_fee_paisa ?? 0}
+          discountPaisa={view.fee_discount_paisa}
+          promotionId={view.promotion_id}
+        />
       ) : (
         <span className="card__hint">{t('deal.sponsor.creatorNet', { net: formatTaka(view.creator_net_paisa) })}</span>
       )}

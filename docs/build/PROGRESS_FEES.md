@@ -4,8 +4,8 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P5 done (2026-12-19). Next: P6 (seller screens, phone, public site). Same branch.** The operator asked to run P5 to P7 in a row, then stop and list their actions before the P8 tests and merge.
-Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 to P5 working notes before P6.
+**P0 to P6 done (2026-12-19). Next: P7 (notices and docs). Same branch.** The operator asked to run P5 to P7 in a row, then stop and list their actions before the P8 tests and merge.
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 to P6 working notes before P7.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -15,8 +15,8 @@ Read "Process" and "Decisions" first; where they differ from the brief, they win
 | P3 | Workstation, benefits, ad bonus, packs (backend, migration) | done | "fees: P3 workstation, SMS credit, ad bonus, packs" |
 | P4 | Promotions engine (backend, migration) | done | "fees: P4 promotions engine" |
 | P5 | Admin panel | done | "fees: P5 admin panel" |
-| P6 | Seller UI, phone, public site | next | |
-| P7 | Notices and docs | | |
+| P6 | Seller UI, phone, public site | done | "fees: P6 seller screens" |
+| P7 | Notices and docs | next | |
 | P8 | Rebase, full suites, the one merge and deploy, production checks | | |
 
 ## Process: one branch, one merge (operator, 2026-12-18)
@@ -132,6 +132,11 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-19 (P6): web: `lib/fees.ts` (lines and copy), `components/fees/*`, `(shared)/workstation`. Phone: `lib/design/components/fee_breakdown.dart`, `lib/features/billing/*`, `lib/l10n/fees_strings.dart`. The copy of the two means the same; change both. `/plans`, `/pricing`, `/subscription` and `/upgrade` lead to `/workstation`, on the web and in the app.
+- 2026-12-19 (P6): the code field, the phone check and the packs show only to who has `billing.manage` (the owner), as in the API. The packs stay hidden while SMS and calls are free (`FREE_NOW`); the page then says what will be free later and that we tell 7 days before.
+- 2026-12-19 (P6): `GET /v1/promotions/mine` has `held` (deals whose discount is under review). While `PROMO_PHONE_PEPPER` is unset, an offer that needs a phone is not shown at all, so nobody meets a check that cannot work.
+- 2026-12-19 (P6, Android): new package `in_app_purchase`. The app starts the purchase and sends the token; the server consumes it. Unfinished purchases are sent again when the Workstation page opens. **Not tried with a real purchase or a real Android build** (the Android SDK on this machine is broken): both are part of the Android release.
+- 2026-12-19 (P6): the public site reads `pricing` and `offers` from site-config while it is built and again in the browser. A new price shows at once; the words in the static HTML follow at the next site build.
 - 2026-12-19 (P5): `/admin/*` has one sign-in and one menu (`components/admin/AdminConsole.tsx`); the token stays in that component's memory, and the two older admin pages use it too. New pages: pricing, promotions (+ one promotion), coupons, review. English only.
 - 2026-12-19 (P5): the math panel shows the answer of `POST /v1/admin/promotions/simulate`; the web computes only how long a budget lasts. `apps/web/tests/fixtures/promotion-math.json` is checked by a backend test and a web test, so the two cannot drift.
 - 2026-12-19 (P5): added to the API: `GET /v1/admin/promotions/coupons?q=` (start of a code), `GET …/review/{use}/links` (what a shop and a creator share right now, by kind only), names in the lists of uses, and `POST /v1/admin/sms/credits/{shop}/packs` (SMS for one shop, audited; calls had one).
@@ -179,3 +184,4 @@ Working notes:
 - 2026-12-19 · P3 · one free workstation for every plan code, SMS and call credit (benefit, bonus, grants, packs), the monthly ad bonus, `promotion_ledger`, packs by TrxID and in Google Play, plans no longer sold. Targeted tests pass (48 files around credits, billing, entitlements, voice, messaging, hire, market, site, admin, config); mypy and ruff clean. Migration `a75001` checked on SQLite: up, down, up. Not checked: PostgreSQL (CI, read in P8), and Google Play with a real purchase (no service account or products yet; tests use a fake). Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P4 · promotions: one best offer per deal, budgets and limits per person, codes, phone check by text, review queue, numbers (break-even, lift, payback), referral rewards, advertised offers in site-config, seller and admin API. Seeded offers are drafts (D2). Targeted tests pass (61 new, plus money, hires, referrals, payments, pricing, config, isolation); mypy and ruff clean; the migration goes up and down. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P5 · admin console: Pricing Book (draft, preview, publish, history, rollback), promotions (templates, live cost panel, payback chart, measured effect, export), codes and credit, review queue. Targeted tests pass (web 27, backend promotions 39); typecheck, lint, mypy and ruff clean. Looked at with mocked API answers at 1440 and 390; screenshots in `qa-output/fees-p5/` (git-ignored). Not walked against a real API: that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.
+- 2026-12-19 · P6 · seller screens on web and phone: fee breakdown with offer and code on every deal, offer banner, the Workstation page instead of plans, packs by TrxID and Google Play, `/fees` with a calculator, plan words gone (a test on each side checks). Targeted tests pass: web 87 (10 files) after one run of the whole web list, phone 284 (19 files), backend promotions 3; typecheck, lint, analyze and mypy clean. Screenshots at 360 and 1440, EN + BN, with mocked API answers in `qa-output/fees-p6/` (git-ignored); the seller Home banner was seen only on the Creators page there. Phone layout is checked by tests at 360×800, not on a device. Checkpoint saved — start a new session with Prompt B.

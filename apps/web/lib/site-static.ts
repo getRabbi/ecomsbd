@@ -7,8 +7,8 @@ import { FEATURE_KEYS, parseSiteConfig, type FeatureKey, type FeatureState, type
  *
  * The HTML says only what is safe to say until the browser has asked the API:
  * every LIVE status shows as EARLY_ACCESS, creator sign-up as closed ("Request
- * early access"), the public market as off, escrow as not live. Fees, plans and
- * couriers are the ones the API answered at build time. After load, the live
+ * early access"), the public market as off, escrow as not live. Prices, offers
+ * and couriers are the ones the API answered at build time. After load, the live
  * parts (status badges, the creator button, fee numbers) update from
  * `/v1/public/site-config` (`components/site/live.tsx`) in space reserved for
  * them. Anything else the flags change (the public market's pages and nav,

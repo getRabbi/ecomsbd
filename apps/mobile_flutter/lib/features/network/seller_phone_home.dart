@@ -18,6 +18,7 @@ import '../hire/hire_page.dart';
 import '../market_money/seller_money_screen.dart';
 import '../market_seller/post_listing_screen.dart';
 import '../market_seller/seller_deals_screens.dart';
+import '../billing/fee_widgets.dart';
 import 'network_widgets.dart';
 
 /// The seller's Home on the phone (network-first P7, `SellerPhone.dc.html`):
@@ -80,6 +81,7 @@ class SellerPhoneHome extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: EcomsbdSpacing.md),
+          const OfferBanner(),
           const RequestAccessCard(),
           _TodayCard(onNavigate: onNavigate),
           if ((profile?.workstationUsed ?? false) &&

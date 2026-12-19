@@ -142,5 +142,5 @@ test('S4: on phones the home folds to about six screens with a start bar that st
   assert.match(css, /\.startBar \{\s*position: sticky;\s*bottom: 0;/);
   assert.match(css, /\.hero2Grid \.heroObjectCol,\s*\.hero2 \.heroCtas \{\s*display: none;/);
   assert.match(css, /\.feesHome > \.wrap > :not\(\.feesLine\)/);
-  for (const copy of [siteCopyEn]) assert.match(copy.fees.oneLine, /\{from\}.*\{to\}/);
+  for (const copy of [siteCopyEn]) assert.match(copy.fees.oneLine, /\{fee\}.*\{creator\}/);
 });

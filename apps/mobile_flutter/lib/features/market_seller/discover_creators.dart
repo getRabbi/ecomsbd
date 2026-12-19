@@ -34,7 +34,6 @@ class _DiscoverCreatorsScreenState
   String? _chosen;
   final Set<String> _invited = <String>{};
   InviteTopResult? _result;
-  bool _needsPlan = false;
   bool _busy = false;
   String? _message;
 
@@ -42,19 +41,12 @@ class _DiscoverCreatorsScreenState
     setState(() {
       _busy = true;
       _message = null;
-      _needsPlan = false;
     });
     try {
       await action();
     } on ApiError catch (error) {
       if (!mounted) return;
-      setState(() {
-        if (error.statusCode == 402) {
-          _needsPlan = true;
-        } else {
-          _message = error.displayMessage;
-        }
-      });
+      setState(() => _message = error.displayMessage);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -160,15 +152,6 @@ class _DiscoverCreatorsScreenState
                     'left': _result!.remainingToday,
                   }),
                   style: EcomsbdType.caption,
-                ),
-              ],
-              if (_needsPlan) ...<Widget>[
-                const SizedBox(height: 6),
-                Text(
-                  context.tr('disc.seller.needsPlan'),
-                  style: EcomsbdType.caption.copyWith(
-                    color: EcomsbdColors.amber,
-                  ),
                 ),
               ],
               if (_message != null) ...<Widget>[

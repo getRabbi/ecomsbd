@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { MadeDealFee } from '@/components/fees/FeeBreakdown';
 import { AdPlacement } from '@/components/hire/AdPlacement';
 import { DeliverableCard } from '@/components/hire/DeliverableCard';
 import { ResultCard } from '@/components/hire/Growth';
@@ -86,11 +87,13 @@ export function HireDetail({ id }: { id: string }) {
         <Row label={t('hire.rc.format')} value={`${formatName(h.format, locale)}${h.platform ? ` · ${platformName(h.platform)}` : ''}`} />
         <Row label={t('hire.rc.model')} value={termsLine(h.terms, locale)} />
         {seller ? (
-          <>
-            <Row label={t('hire.w.quote')} value={money(h.funding_paisa, locale)} />
-            <Row label={t('hire.w.fee')} value={money(h.seller_fee_paisa ?? 0, locale)} />
-            <Row label={t('hire.w.total')} value={money(h.total_paisa ?? 0, locale)} />
-          </>
+          <MadeDealFee
+            dealId={h.id}
+            creatorPaisa={h.funding_paisa}
+            feePaisa={h.seller_fee_paisa ?? 0}
+            discountPaisa={h.fee_discount_paisa}
+            promotionId={h.promotion_id}
+          />
         ) : (
           <Row label={t('hire.w.youGet')} value={money(h.net_max_paisa ?? 0, locale)} />
         )}

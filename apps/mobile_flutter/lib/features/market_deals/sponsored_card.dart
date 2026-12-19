@@ -11,6 +11,7 @@ import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../hire/ad_placement.dart';
 import '../settings/delivery_rules_screen.dart' show takaToPaisa;
+import '../billing/fee_widgets.dart';
 
 /// V5 WP-M6.4: a sponsored post in deal chat (ESCROW). The card shows the
 /// state, what this side pays or receives, the next date, the post link and
@@ -99,16 +100,21 @@ class _SponsoredCardState extends State<SponsoredCard> {
             AdPlacement(format: placement.format, position: placement.position),
             const SizedBox(height: 4),
           ],
-          Text(
-            view.seller && view.sellerCostPaisa != null
-                ? context.tr('deal.sponsor.sellerCost', <String, Object?>{
-                    'cost': Money(view.sellerCostPaisa!).format(),
-                  })
-                : context.tr('deal.sponsor.creatorNet', <String, Object?>{
-                    'net': Money(view.creatorNetPaisa).format(),
-                  }),
-            style: caption,
-          ),
+          if (view.seller)
+            MadeDealFee(
+              dealId: view.id,
+              creatorPaisa: view.feePaisa,
+              feePaisa: view.platformFeePaisa,
+              discountPaisa: view.feeDiscountPaisa,
+              promotionId: view.promotionId,
+            )
+          else
+            Text(
+              context.tr('deal.sponsor.creatorNet', <String, Object?>{
+                'net': Money(view.creatorNetPaisa).format(),
+              }),
+              style: caption,
+            ),
           if (view.state == 'OFFERED' && view.offerExpiresAt != null)
             Text(
               context.tr('deal.sponsor.expires', <String, Object?>{
@@ -369,6 +375,7 @@ class _SponsoredOfferSheetState extends State<_SponsoredOfferSheet> {
                 labelText: context.tr('deal.sponsor.brief'),
               ),
             ),
+            DealFee(type: 'SPONSOR', amountPaisa: _feePaisa),
             Text(context.tr('deal.sponsor.hint'), style: EcomsbdType.caption),
             const SizedBox(height: EcomsbdSpacing.md),
             FilledButton(

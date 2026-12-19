@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { Card, Chip, ErrorState, type Tone } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { taka } from '@/lib/fees';
 import { formatDate } from '@/lib/money';
 import {
   cleanCode,
@@ -25,14 +26,14 @@ const STATE_TONE: Record<ReferralState, Tone> = {
 };
 
 /**
- * Plans → "Refer a shop" (V4 WP7.4).
+ * Workstation page → "Refer a shop" (V4 WP7.4; the reward since the fees program is one deal
+ * without the ecomsbd fee for both).
  *
- * Renders nothing unless `GET /v1/referrals` says referrals are available: the
- * server owns the flag and the TrxID-payment gate the credit follows. Only the
+ * Renders nothing unless `GET /v1/referrals` says a referral offer is running. Only the
  * owner (`billing.manage`) asks. Other shops appear as states and dates only.
  */
 export function Referral() {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const shop = useShop();
   const canUse = shop.can('billing.manage');
   const overview = useApi<ReferralOverview>(canUse ? '/referrals' : null);
@@ -43,10 +44,10 @@ export function Referral() {
   const [copied, setCopied] = useState(false);
 
   const data = overview.data;
-  if (!canUse || overview.error || !data || !data.available) {
+  if (!canUse || overview.error || !data || !data.available || !data.reward) {
     return null;
   }
-  const days = data.credit_days;
+  const { reward } = data;
   const refusal = error instanceof ApiError ? refusalKey(error.details) : null;
 
   async function makeCode() {
@@ -82,11 +83,11 @@ export function Referral() {
   }
 
   function copy(code: string) {
-    void navigator.clipboard?.writeText(t('ref.share', { code, days })).then(() => setCopied(true));
+    void navigator.clipboard?.writeText(t('ref.share', { code })).then(() => setCopied(true));
   }
 
   return (
-    <Card title={t('ref.title')} hint={t('ref.intro', { days })}>
+    <Card title={t('ref.title')} hint={t('ref.intro', { min: taka(reward.min_deal_paisa, locale), cap: taka(reward.cap_paisa, locale) })}>
       <p className="card__hint">{t('ref.yourCode')}</p>
       {data.code ? (
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -110,7 +111,7 @@ export function Referral() {
             <Chip label={t(stateKey(row.state))} tone={STATE_TONE[row.state]} />
           </div>
           {row.state === 'REWARDED' ? (
-            <p className="card__hint">{t(creditKey(row.credit_state), { days })}</p>
+            <p className="card__hint">{t(creditKey(row.credit_state))}</p>
           ) : null}
         </div>
       ))}
@@ -119,7 +120,7 @@ export function Referral() {
         {data.referred_by ? (
           <>
             <p>{t('ref.usedCode', { code: data.referred_by.code })}</p>
-            <p className="card__hint">{t(creditKey(data.referred_by.credit_state), { days })}</p>
+            <p className="card__hint">{t(creditKey(data.referred_by.credit_state))}</p>
           </>
         ) : (
           <label style={{ display: 'block' }} aria-invalid={invalid}>
@@ -127,9 +128,9 @@ export function Referral() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <input
                 className="input"
-                autoCapitalize="characters"
+                autoCapitalize="none"
                 spellCheck={false}
-                maxLength={16}
+                maxLength={32}
                 value={entered}
                 onChange={(e) => setEntered(e.target.value)}
               />

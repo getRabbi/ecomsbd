@@ -478,7 +478,9 @@ class OfferService:
                     promotion=promotion,
                 )
             ),
-            "locked": brief(locked.promotion) if locked is not None else None,
+            "locked": brief(locked.promotion)
+            if locked is not None and self.settings.promo_phone_pepper
+            else None,
         }
 
     async def mine(self, tenant_id: uuid.UUID) -> dict[str, Any]:
@@ -493,6 +495,8 @@ class OfferService:
                 reason = await self.engine.refusal(promotion, shop, None, now, claim=claim)
                 if reason not in (None, "VERIFY_PHONE"):
                     continue
+                if reason and not self.settings.promo_phone_pepper:
+                    continue  # Nobody can prove a phone yet: do not offer it.
                 first_only = promotion.conditions.get("first_deal_only")
                 if claim is None and first_only and shop.deals:
                     continue
@@ -532,10 +536,19 @@ class OfferService:
                 )
             )
             names = [brief(row) for row in used]
+            held = await self.db.scalars(
+                sa.select(PromotionRedemption.deal_id).where(
+                    PromotionRedemption.tenant_id == tenant_id,
+                    PromotionRedemption.state == RedemptionState.HELD,
+                )
+            )
+            waiting = [str(deal_id) for deal_id in held if deal_id]
         return {
             "items": items,
             #: What the ``promotion_id`` on a deal, statement or order refers to.
             "used": names,
+            #: Deals that paid the normal fee while an admin checks their discount.
+            "held": waiting,
             "saved_paisa": int(saved or 0),
             "phone": {
                 "available": self.settings.promo_phone_pepper is not None,

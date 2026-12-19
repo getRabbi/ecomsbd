@@ -15,6 +15,7 @@ library;
 
 import 'automation_strings.dart';
 import 'call_queue_strings.dart';
+import 'fees_strings.dart';
 import 'manual_payment_strings.dart';
 import 'chat_order_strings.dart';
 import 'delivery_rules_strings.dart';
@@ -51,10 +52,6 @@ import 'placement_strings.dart';
 import 'network_phone_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
-  'launch.currentAccess': 'বর্তমান অ্যাক্সেস',
-  'launch.fullAccess': 'সম্পূর্ণ অ্যাক্সেস — ফ্রি লঞ্চ',
-  'launch.message':
-      'ecomsbd-এর সব ফিচার বর্তমানে বিনামূল্যে ব্যবহার করা যাচ্ছে।',
   'messaging.title': 'গ্রাহককে মেসেজ',
   'sources.title': 'অর্ডারের উৎস',
   'network.title': 'বেনামি নেটওয়ার্ক বেঞ্চমার্ক',
@@ -92,6 +89,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...autopilotBn,
   ...callQueueBn,
   ...manualPaymentBn,
+  ...feesBn,
   ...intakeBn,
   ...documentsBn,
   ...finalUiBn,
@@ -121,9 +119,6 @@ final Map<String, String> banglaStrings = <String, String>{
 };
 
 final Map<String, String> englishStrings = <String, String>{
-  'launch.currentAccess': 'Current access',
-  'launch.fullAccess': 'Full access — Free launch',
-  'launch.message': 'All ecomsbd features are currently available for free.',
   'messaging.title': 'Customer messaging',
   'sources.title': 'Order sources',
   'network.title': 'Anonymous benchmarks',
@@ -161,6 +156,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...autopilotEn,
   ...callQueueEn,
   ...manualPaymentEn,
+  ...feesEn,
   ...intakeEn,
   ...documentsEn,
   ...finalUiEn,
@@ -197,9 +193,6 @@ const Map<String, String> _commonEn = <String, String>{
   'common.tryAgain': 'Try again',
   'common.retry': 'Retry',
   'common.cancel': 'Cancel',
-  'plans.upgradeWith': 'Upgrade with {provider}',
-  'pl.restored.one': 'Restored {count} purchase.',
-  'pl.restored.other': 'Restored {count} purchases.',
   'imp.rowNumber': 'Row {n}',
   'sec.signOutDevice': 'Sign out {device}?',
   'common.close': 'Close',
@@ -273,11 +266,6 @@ const Map<String, String> _commonEn = <String, String>{
       'Nothing here is saved on this phone yet. It will load by itself when '
       'you are back online.',
 
-  'plan.lockedTitle': 'Not included in your plan',
-  'plan.lockedBody':
-      'Your plan shows today’s figures. Upgrade for history and breakdowns.',
-  'plan.seePlans': 'See plans',
-
   'weekday.mon': 'Mon',
   'weekday.tue': 'Tue',
   'weekday.wed': 'Wed',
@@ -304,9 +292,6 @@ const Map<String, String> _commonBn = <String, String>{
   'common.tryAgain': 'আবার চেষ্টা করুন',
   'common.retry': 'আবার',
   'common.cancel': 'বাতিল',
-  'plans.upgradeWith': '{provider} দিয়ে আপগ্রেড করুন',
-  'pl.restored.one': '{count}টি কেনা ফিরিয়ে আনা হয়েছে।',
-  'pl.restored.other': '{count}টি কেনা ফিরিয়ে আনা হয়েছে।',
   'imp.rowNumber': 'সারি {n}',
   'sec.signOutDevice': '{device} থেকে সাইন আউট করবেন?',
   'common.close': 'বন্ধ করুন',
@@ -377,12 +362,6 @@ const Map<String, String> _commonBn = <String, String>{
       'ইন্টারনেট লাগবে।',
   'error.offlineListBody':
       'এখানের কিছুই এখনও এই ফোনে সেভ নেই। অনলাইনে ফিরলে নিজেই লোড হবে।',
-
-  'plan.lockedTitle': 'আপনার প্ল্যানে এটি নেই',
-  'plan.lockedBody':
-      'আপনার প্ল্যানে শুধু আজকের হিসাব দেখা যায়। পুরোনো হিসাব আর বিস্তারিত '
-      'ভাগের জন্য আপগ্রেড করুন।',
-  'plan.seePlans': 'প্ল্যান দেখুন',
 
   'weekday.mon': 'সোম',
   'weekday.tue': 'মঙ্গল',
@@ -1128,8 +1107,6 @@ const Map<String, String> _menuEn = <String, String>{
   'team.waitingOnSub': 'They are not members until they accept.',
   'team.withdraw': 'Withdraw',
   'team.you': '(you)',
-  'menu.subscription': 'Subscription',
-  'menu.subscriptionSub': 'Plan · usage · billing',
   'menu.settings': 'Settings',
   'menu.settingsSub': 'Language · devices · privacy',
   'menu.support': 'Support',
@@ -1210,8 +1187,6 @@ const Map<String, String> _menuBn = <String, String>{
   'team.waitingOnSub': 'রাজি না হওয়া পর্যন্ত তাঁরা সদস্য নন।',
   'team.withdraw': 'ফিরিয়ে নিন',
   'team.you': '(আপনি)',
-  'menu.subscription': 'সাবস্ক্রিপশন',
-  'menu.subscriptionSub': 'প্ল্যান · ব্যবহার · বিল',
   'menu.settings': 'সেটিংস',
   'menu.settingsSub': 'ভাষা · ডিভাইস · প্রাইভেসি',
   'menu.support': 'সাপোর্ট',
@@ -1355,12 +1330,6 @@ const Map<String, String> _settingsEn = <String, String>{
   'settings.notificationsSub': 'What we interrupt you about',
   'settings.privacy': 'Your data and privacy',
   'settings.privacySub': 'Export everything, or close your account',
-  'settings.subscription': 'Subscription',
-  'settings.paymentProblem': 'Payment problem — tap to fix',
-  'settings.endsSoon': 'Ends soon',
-  'settings.planName': '{plan} plan',
-  'settings.couldNotCheckPlan': 'Could not check your plan',
-  'settings.actionNeeded': 'Action needed',
   'settings.everythingSynced':
       'Everything on this phone has reached the server.',
   'settings.changesWaiting.one':
@@ -1400,12 +1369,6 @@ const Map<String, String> _settingsBn = <String, String>{
   'settings.notificationsSub': 'কী কী বিষয়ে আপনাকে জানানো হবে',
   'settings.privacy': 'আপনার তথ্য ও প্রাইভেসি',
   'settings.privacySub': 'সব তথ্য নামিয়ে নিন, বা অ্যাকাউন্ট বন্ধ করুন',
-  'settings.subscription': 'সাবস্ক্রিপশন',
-  'settings.paymentProblem': 'পেমেন্টে সমস্যা — ঠিক করতে চাপ দিন',
-  'settings.endsSoon': 'শীঘ্রই শেষ হবে',
-  'settings.planName': '{plan} প্ল্যান',
-  'settings.couldNotCheckPlan': 'আপনার প্ল্যান দেখা যায়নি',
-  'settings.actionNeeded': 'ব্যবস্থা নিতে হবে',
   'settings.everythingSynced': 'এই ফোনের সবকিছু সার্ভারে পৌঁছে গেছে।',
   'settings.changesWaiting.one':
       '{count}টি পরিবর্তন সিঙ্কের অপেক্ষায়। কিছু হারায়নি।',
@@ -1711,7 +1674,7 @@ const Map<String, String> _secEn = <String, String>{
   'bookable.needsStore': 'Choose a pickup store in Settings',
   'bookable.noContract': 'Not available yet',
   'bookable.notConnected': 'Not connected — connect it in Settings',
-  'bookable.notEnabled': 'Not available on your plan',
+  'bookable.notEnabled': 'Not available',
   'bookable.unavailable': 'Not accepting bookings right now',
   'bookable.unknown': 'Not available right now',
   'book.courier': 'Courier',
@@ -2257,50 +2220,6 @@ const Map<String, String> _secEn = <String, String>{
       'Stock changes by recording a movement, so there is always a reason behind the number.',
   'pf.warnBelow': 'Warn me below',
   'pf.wholeNumber': 'Enter a whole number',
-  'pl.active': 'Active',
-  'pl.advancedProfit': 'Advanced profit analysis',
-  'pl.allowanceUsed':
-      'You have used this month’s allowance. Upgrading raises it straight away, and what you have already recorded stays.',
-  'pl.alreadyPaid': 'Already paid?',
-  'pl.bulkBooking': 'Bulk booking',
-  'pl.checkoutFailed': 'Checkout could not be started.',
-  'pl.continueBrowser': 'Continue in your browser to finish paying.',
-  'pl.csvExport': 'CSV export of your own data',
-  'pl.ended': 'Ended',
-  'pl.failed': 'Payment failed',
-  'pl.free': 'Free',
-  'pl.freeBody':
-      'You are on the Free plan for now. Your orders, customers and money records are all still here.',
-  'pl.freePlan': 'Free plan',
-  'pl.fullProfit': 'Full profit history',
-  'pl.fullRecon': 'Full COD reconciliation',
-  'pl.grantedBody':
-      'This plan was given to you by our support team. It will not renew or charge you.',
-  'pl.iapOff': 'In-app purchase is not switched on yet.',
-  'pl.noMeter': 'Nothing metered on this plan.',
-  'pl.noPurchases': 'No purchases were found on this device.',
-  'pl.noRenew': 'This plan will not renew.',
-  'pl.paymentProblemTitle': 'We could not take your payment',
-  'pl.paymentsOff': 'Payments are not switched on yet.',
-  'pl.plans': 'Plans',
-  'pl.playOff': 'Google Play purchase is not switched on yet.',
-  'pl.recordsBody':
-      'If your plan ends, every order, customer, payout and profit figure stays readable. What stops is automation, bulk actions and the monthly order allowance — never your history.',
-  'pl.recordsTitle': 'Your records stay yours',
-  'pl.refunded': 'Refunded',
-  'pl.restore': 'Restore',
-  'pl.restoreBody': 'If you bought a plan on another phone, restore it here.',
-  'pl.retrying': 'Payment retrying',
-  'pl.stoppedTitle': 'Your plan has stopped',
-  'pl.suspended': 'Suspended',
-  'pl.todayProfitOnly': 'Today’s profit only',
-  'pl.trial': 'Trial',
-  'pl.unlimitedCouriers': 'Unlimited courier accounts',
-  'pl.unlimitedOrders': 'Unlimited orders',
-  'pl.usage': 'What you have used',
-  'pl.usageSub': 'Counted on the server, not on this phone',
-  'pl.viewRecon': 'View reconciliation results',
-  'pl.yourPlan': 'Your plan',
   'pls.checkThis': 'Check this',
   'pls.couldNotRead': 'Could not read',
   'pls.matched': 'Matched',
@@ -2493,13 +2412,6 @@ const Map<String, String> _secEn = <String, String>{
   'status.pending': 'Pending',
   'status.returned': 'Returned',
   'status.unconfirmedChecking': 'Unconfirmed — checking',
-  'vo.confirmed': 'Confirmed',
-  'vo.notConfigured': 'Payments are not switched on yet',
-  'vo.rejected': 'The store did not confirm this payment',
-  'vo.unavailable': 'We could not reach the store — nothing changed',
-  'vo.unknownProduct': 'That product is not one we sell',
-  'vo.wrongPackage': 'That purchase is from a different app',
-  'vo.wrongTenant': 'This purchase belongs to another shop',
 };
 
 const Map<String, String> _secBn = <String, String>{
@@ -2573,7 +2485,7 @@ const Map<String, String> _secBn = <String, String>{
   'bookable.needsStore': 'সেটিংসে একটি পিকআপ স্টোর বাছুন',
   'bookable.noContract': 'এখনও পাওয়া যাচ্ছে না',
   'bookable.notConnected': 'যুক্ত নেই — সেটিংসে যুক্ত করুন',
-  'bookable.notEnabled': 'আপনার প্ল্যানে নেই',
+  'bookable.notEnabled': 'এখন পাওয়া যাচ্ছে না',
   'bookable.unavailable': 'এখন বুকিং নিচ্ছে না',
   'bookable.unknown': 'এখন পাওয়া যাচ্ছে না',
   'book.courier': 'কুরিয়ার',
@@ -3113,50 +3025,6 @@ const Map<String, String> _secBn = <String, String>{
       'স্টক বদলায় মুভমেন্ট লিখে, তাই সংখ্যার পেছনে সব সময় একটা কারণ থাকে।',
   'pf.warnBelow': 'এর নিচে নামলে জানান',
   'pf.wholeNumber': 'পূর্ণ সংখ্যা দিন',
-  'pl.active': 'চালু',
-  'pl.advancedProfit': 'গভীর লাভ বিশ্লেষণ',
-  'pl.allowanceUsed':
-      'এই মাসের কোটা শেষ হয়ে গেছে। আপগ্রেড করলে সাথে সাথেই বাড়বে, আর আপনি যা লিখে রেখেছেন সব থেকে যাবে।',
-  'pl.alreadyPaid': 'আগেই টাকা দিয়েছেন?',
-  'pl.bulkBooking': 'একসাথে অনেক বুকিং',
-  'pl.checkoutFailed': 'চেকআউট শুরু করা যায়নি।',
-  'pl.continueBrowser': 'পেমেন্ট শেষ করতে ব্রাউজারে চালিয়ে যান।',
-  'pl.csvExport': 'নিজের তথ্য CSV-তে নামানো',
-  'pl.ended': 'শেষ হয়েছে',
-  'pl.failed': 'পেমেন্ট ব্যর্থ',
-  'pl.free': 'ফ্রি',
-  'pl.freeBody':
-      'আপাতত আপনি ফ্রি প্ল্যানে আছেন। আপনার অর্ডার, কাস্টমার আর টাকার হিসাব সব এখানেই আছে।',
-  'pl.freePlan': 'ফ্রি প্ল্যান',
-  'pl.fullProfit': 'পুরো লাভের ইতিহাস',
-  'pl.fullRecon': 'পুরো COD হিসাব মেলানো',
-  'pl.grantedBody':
-      'এই প্ল্যান আমাদের সাপোর্ট টিম আপনাকে দিয়েছে। এটি নবায়নও হবে না, টাকাও কাটবে না।',
-  'pl.iapOff': 'অ্যাপের ভেতরে কেনাকাটা এখনও চালু হয়নি।',
-  'pl.noMeter': 'এই প্ল্যানে কোনো কোটা গোনা হয় না।',
-  'pl.noPurchases': 'এই ফোনে কোনো কেনাকাটা পাওয়া যায়নি।',
-  'pl.noRenew': 'এই প্ল্যান আর নবায়ন হবে না।',
-  'pl.paymentProblemTitle': 'আপনার পেমেন্ট নেওয়া যায়নি',
-  'pl.paymentsOff': 'পেমেন্ট এখনও চালু হয়নি।',
-  'pl.plans': 'প্ল্যান',
-  'pl.playOff': 'Google Play দিয়ে কেনা এখনও চালু হয়নি।',
-  'pl.recordsBody':
-      'প্ল্যান শেষ হলেও প্রতিটি অর্ডার, কাস্টমার, পেআউট আর লাভের হিসাব পড়া যাবে। যা বন্ধ হয় তা হলো অটোমেশন, একসাথে অনেক কাজ আর মাসিক অর্ডারের কোটা — আপনার পুরোনো হিসাব কখনও নয়।',
-  'pl.recordsTitle': 'আপনার রেকর্ড আপনারই থাকে',
-  'pl.refunded': 'টাকা ফেরত দেওয়া হয়েছে',
-  'pl.restore': 'ফিরিয়ে আনুন',
-  'pl.restoreBody': 'অন্য ফোনে প্ল্যান কিনে থাকলে এখান থেকে ফিরিয়ে আনুন।',
-  'pl.retrying': 'পেমেন্ট আবার চেষ্টা হচ্ছে',
-  'pl.stoppedTitle': 'আপনার প্ল্যান বন্ধ হয়ে গেছে',
-  'pl.suspended': 'স্থগিত',
-  'pl.todayProfitOnly': 'শুধু আজকের লাভ',
-  'pl.trial': 'ট্রায়াল',
-  'pl.unlimitedCouriers': 'যত খুশি কুরিয়ার অ্যাকাউন্ট',
-  'pl.unlimitedOrders': 'যত খুশি অর্ডার',
-  'pl.usage': 'আপনি যা ব্যবহার করেছেন',
-  'pl.usageSub': 'সার্ভারে গোনা হয়, এই ফোনে নয়',
-  'pl.viewRecon': 'হিসাব মেলানোর ফল দেখা',
-  'pl.yourPlan': 'আপনার প্ল্যান',
   'pls.checkThis': 'এটি দেখুন',
   'pls.couldNotRead': 'পড়া যায়নি',
   'pls.matched': 'মিলেছে',
@@ -3347,13 +3215,6 @@ const Map<String, String> _secBn = <String, String>{
   'status.pending': 'বাকি আছে',
   'status.returned': 'ফেরত এসেছে',
   'status.unconfirmedChecking': 'নিশ্চিত নয় — দেখা হচ্ছে',
-  'vo.confirmed': 'নিশ্চিত হয়েছে',
-  'vo.notConfigured': 'পেমেন্ট এখনও চালু হয়নি',
-  'vo.rejected': 'স্টোর এই পেমেন্ট নিশ্চিত করেনি',
-  'vo.unavailable': 'স্টোরে পৌঁছানো যায়নি — কিছু বদলায়নি',
-  'vo.unknownProduct': 'ওই প্রোডাক্ট আমরা বিক্রি করি না',
-  'vo.wrongPackage': 'ওই কেনাকাটা অন্য একটি অ্যাপের',
-  'vo.wrongTenant': 'এই কেনাকাটা অন্য একটি শপের',
 };
 // <<< generated: secondary screens
 

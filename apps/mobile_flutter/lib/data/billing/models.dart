@@ -1,380 +1,417 @@
-import '../../core/money.dart';
-import '../../l10n/app_strings.dart';
-import '../../l10n/app_locale.dart';
-
-/// Seller-facing labels below are read where no `BuildContext` exists, so
-/// they resolve against the active locale directly — the same approach
-/// `formatRelative` uses. A language change rebuilds the tree, so the next
-/// paint is already in the new language.
-String _t(String key) => AppStrings(activeAppLocale).t(key);
-
-/// Billing, as the app sees it.
+/// Fees, offers, codes and SMS / call credit (fees program P6), as the API says them.
 ///
-/// Master spec section 27.3: **the client never decides what a seller is
-/// entitled to.** Everything here is a server answer, rendered. There is no
-/// local `isPro`, no cached "paid = true", and no code path that grants
-/// anything — the one place the app makes a decision is which button to draw,
-/// and even that is answered by `GET /v1/billing/channel`.
+/// Nothing here computes a price or decides what a shop may have: every figure is a
+/// server answer (`GET /promotions/quote`, `/promotions/mine`, `/billing/packs`).
+library;
 
-/// One plan in the catalogue.
-class Plan {
-  const Plan({
-    required this.code,
-    required this.name,
-    required this.price,
-    required this.entitlements,
-  });
+import 'package:meta/meta.dart';
 
-  factory Plan.fromJson(Map<String, dynamic> json) {
-    return Plan(
-      code: json['code'] as String,
-      name: json['name'] as String,
-      price: Money.fromJson(json['price'] as Map<String, dynamic>),
-      entitlements: Map<String, dynamic>.from(
-        json['entitlements'] as Map<dynamic, dynamic>? ??
-            const <String, dynamic>{},
-      ),
-    );
-  }
+int _int(Object? value) => (value as num?)?.toInt() ?? 0;
 
-  final String code;
-  final String name;
-  final Money price;
-  final Map<String, dynamic> entitlements;
+List<T> _list<T>(Object? rows, T Function(Map<String, dynamic>) read) => <T>[
+  for (final row in rows as List<dynamic>? ?? const <dynamic>[])
+    read(row as Map<String, dynamic>),
+];
 
-  bool get isFree => price.paisa == 0;
-
-  /// A numeric entitlement, or `null` when it is unlimited or absent.
-  ///
-  /// `-1` is the server's sentinel for "no cap"; returning `null` for it means
-  /// a screen that forgets to handle unlimited renders nothing rather than the
-  /// literal `-1`.
-  int? limit(String key) {
-    final value = entitlements[key];
-    if (value is! int || value == -1) return null;
-    return value;
-  }
-
-  bool allows(String key) {
-    final value = entitlements[key];
-    if (value is bool) return value;
-    if (value is int) return value != 0;
-    return false;
-  }
-
-  bool isUnlimited(String key) => entitlements[key] == -1;
-}
-
-/// What the shop's plan currently grants.
-class Entitlements {
-  const Entitlements({
-    required this.plan,
-    required this.status,
-    required this.entitlements,
-    this.source,
-    this.validUntil,
-    this.freeLaunchMode = false,
-    this.billingEnabled = false,
-  });
-
-  factory Entitlements.fromJson(Map<String, dynamic> json) {
-    return Entitlements(
-      freeLaunchMode: json['free_launch_mode'] as bool? ?? false,
-      billingEnabled: json['billing_enabled'] as bool? ?? false,
-      plan: json['plan'] as String,
-      status: json['status'] as String,
-      source: json['source'] as String?,
-      validUntil: json['valid_until'] == null
-          ? null
-          : DateTime.parse(json['valid_until'] as String).toLocal(),
-      entitlements: Map<String, dynamic>.from(
-        json['entitlements'] as Map<dynamic, dynamic>? ??
-            const <String, dynamic>{},
-      ),
-    );
-  }
-
-  final String plan;
-  final String status;
-  final String? source;
-  final DateTime? validUntil;
-  final bool freeLaunchMode;
-  final bool billingEnabled;
-  final Map<String, dynamic> entitlements;
-
-  bool get isFree => plan == 'free';
-}
-
-/// The shop's subscription record.
-class SubscriptionState {
-  const SubscriptionState({
+/// A promotion in both languages.
+@immutable
+class Offer {
+  const Offer({
     required this.id,
-    required this.plan,
-    required this.status,
-    required this.provider,
-    required this.distributionChannel,
-    required this.cancelAtPeriodEnd,
-    required this.inGrace,
-    this.currentPeriodEnd,
-    this.trialEnd,
-    this.graceUntil,
-    this.statusReason,
-    this.verifiedAt,
-    this.supportCredit,
+    required this.nameEn,
+    required this.nameBn,
+    required this.ruleEn,
+    required this.ruleBn,
+    this.endsAt,
   });
 
-  factory SubscriptionState.fromJson(Map<String, dynamic> json) {
-    DateTime? parse(String key) => json[key] == null
-        ? null
-        : DateTime.parse(json[key] as String).toLocal();
+  factory Offer.fromJson(Map<String, dynamic> json) => Offer(
+    id: json['id'] as String? ?? '',
+    nameEn: json['name_en'] as String? ?? '',
+    nameBn: json['name_bn'] as String? ?? '',
+    ruleEn: json['rule_en'] as String? ?? '',
+    ruleBn: json['rule_bn'] as String? ?? '',
+    endsAt: DateTime.tryParse(json['ends_at'] as String? ?? '')?.toLocal(),
+  );
 
-    return SubscriptionState(
-      id: json['id'] as String,
-      plan: json['plan'] as String,
-      status: json['status'] as String,
-      provider: json['provider'] as String,
-      distributionChannel: json['distribution_channel'] as String,
-      cancelAtPeriodEnd: json['cancel_at_period_end'] as bool? ?? false,
-      inGrace: json['in_grace'] as bool? ?? false,
-      currentPeriodEnd: parse('current_period_end'),
-      trialEnd: parse('trial_end'),
-      graceUntil: parse('grace_until'),
-      statusReason: json['status_reason'] as String?,
-      verifiedAt: parse('verified_at'),
-      supportCredit: json['support_credit'] as bool?,
-    );
-  }
+  static Offer? maybe(Object? json) =>
+      json == null ? null : Offer.fromJson(json as Map<String, dynamic>);
 
   final String id;
-  final String plan;
-  final String status;
-  final String provider;
-  final String distributionChannel;
-  final bool cancelAtPeriodEnd;
-  final bool inGrace;
-  final DateTime? currentPeriodEnd;
-  final DateTime? trialEnd;
-  final DateTime? graceUntil;
-  final String? statusReason;
-  final DateTime? verifiedAt;
+  final String nameEn;
+  final String nameBn;
+  final String ruleEn;
+  final String ruleBn;
+  final DateTime? endsAt;
 
-  /// The server's answer (V4 WP2.5): an approved bKash / Nagad payment is
-  /// also `manual_admin` but was paid. Absent from older servers.
-  final bool? supportCredit;
-
-  bool get isPaymentFailing => status == 'GRACE' || status == 'PAST_DUE';
-  bool get hasEnded =>
-      status == 'EXPIRED' || status == 'CANCELLED' || status == 'REFUNDED';
-
-  /// Support-issued credit. Worth naming on screen, because it explains why a
-  /// plan is active that the seller does not remember paying for.
-  bool get isSupportCredit => supportCredit ?? provider == 'manual_admin';
+  String name({required bool bangla}) => bangla ? nameBn : nameEn;
+  String rule({required bool bangla}) => bangla ? ruleBn : ruleEn;
 }
 
-/// One metered entitlement's spend this period.
-class UsageLine {
-  const UsageLine({
-    required this.entitlement,
-    required this.period,
-    required this.periodKey,
-    required this.used,
-    required this.limit,
-    required this.unlimited,
-    this.remaining,
+/// What a deal costs the seller; [discountPaisa] is already off [feePaisa].
+@immutable
+class FeeView {
+  const FeeView({
+    required this.creatorPaisa,
+    required this.grossPaisa,
+    required this.discountPaisa,
+    required this.feePaisa,
+    required this.totalPaisa,
+    this.feeBps,
+    this.offer,
   });
 
-  factory UsageLine.fromJson(Map<String, dynamic> json) {
-    return UsageLine(
-      entitlement: json['entitlement'] as String,
-      period: json['period'] as String,
-      periodKey: json['period_key'] as String,
-      used: json['used'] as int? ?? 0,
-      limit: json['limit'] as int? ?? -1,
-      unlimited: json['unlimited'] as bool? ?? false,
-      remaining: json['remaining'] as int?,
+  /// A deal already made: the fee it stores has its discount taken off.
+  const FeeView.made({
+    required this.creatorPaisa,
+    required this.feePaisa,
+    this.discountPaisa = 0,
+    this.offer,
+  }) : grossPaisa = feePaisa + discountPaisa,
+       totalPaisa = creatorPaisa + feePaisa,
+       feeBps = null;
+
+  /// `GET /hire/bids/{id}/quote` and `POST /hires/quote`.
+  factory FeeView.fromHireQuote(Map<String, dynamic> json) => FeeView(
+    creatorPaisa: _int(json['funding_paisa']),
+    grossPaisa: _int(json['fee_gross_paisa'] ?? json['fee_paisa']),
+    discountPaisa: _int(json['discount_paisa']),
+    feePaisa: _int(json['fee_paisa']),
+    totalPaisa: _int(json['total_paisa']),
+    feeBps: (json['fee_bps'] as num?)?.toInt(),
+    offer: Offer.maybe(json['promotion']),
+  );
+
+  final int creatorPaisa;
+  final int grossPaisa;
+  final int discountPaisa;
+  final int feePaisa;
+  final int totalPaisa;
+  final int? feeBps;
+  final Offer? offer;
+}
+
+/// `GET /promotions/quote`.
+@immutable
+class DealQuote {
+  const DealQuote({required this.view, this.upToPaisa = 0, this.locked});
+
+  factory DealQuote.fromJson(Map<String, dynamic> json) => DealQuote(
+    view: FeeView(
+      creatorPaisa: _int(json['creator_paisa']),
+      grossPaisa: _int(json['fee_gross_paisa']),
+      discountPaisa: _int(json['discount_paisa']),
+      feePaisa: _int(json['fee_paisa']),
+      totalPaisa: _int(json['seller_total_paisa']),
+      feeBps: _int(json['seller_fee_bps']),
+      offer: Offer.maybe(json['promotion']),
+    ),
+    upToPaisa: _int(
+      (json['promotion'] as Map<String, dynamic>?)?['up_to_paisa'],
+    ),
+    locked: Offer.maybe(json['locked']),
+  );
+
+  final FeeView view;
+
+  /// The most the offer saves on one deal (a commission deal has many orders).
+  final int upToPaisa;
+
+  /// An offer that waits for a proved phone.
+  final Offer? locked;
+}
+
+@immutable
+class MyOffer {
+  const MyOffer({
+    required this.offer,
+    required this.useAt,
+    required this.needsPhone,
+    required this.usesLeft,
+    this.leftPaisa,
+  });
+
+  factory MyOffer.fromJson(Map<String, dynamic> json) => MyOffer(
+    offer: Offer.fromJson(json),
+    useAt: json['use_at'] as String? ?? 'DEAL',
+    needsPhone: json['needs_phone'] == true,
+    usesLeft: _int(json['uses_left']),
+    leftPaisa: (json['left_paisa'] as num?)?.toInt(),
+  );
+
+  final Offer offer;
+
+  /// `DEAL`, `WORKSTATION` or `PACK`.
+  final String useAt;
+  final bool needsPhone;
+  final int usesLeft;
+  final int? leftPaisa;
+}
+
+/// `GET /promotions/mine`.
+@immutable
+class MyOffers {
+  const MyOffers({
+    this.items = const <MyOffer>[],
+    this.used = const <Offer>[],
+    this.held = const <String>{},
+    this.savedPaisa = 0,
+    this.phoneLast2,
+  });
+
+  factory MyOffers.fromJson(Map<String, dynamic> json) {
+    final phone =
+        json['phone'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    return MyOffers(
+      items: _list(json['items'], MyOffer.fromJson),
+      used: _list(json['used'], Offer.fromJson),
+      held: <String>{
+        for (final id in json['held'] as List<dynamic>? ?? const <dynamic>[])
+          id as String,
+      },
+      savedPaisa: _int(json['saved_paisa']),
+      phoneLast2: phone['verified'] == true ? phone['last2'] as String? : null,
     );
   }
 
-  final String entitlement;
-  final String period;
-  final String periodKey;
-  final int used;
-  final int limit;
-  final bool unlimited;
-  final int? remaining;
+  final List<MyOffer> items;
+  final List<Offer> used;
 
-  /// `0.0`–`1.0`, or `null` when there is no cap to be a fraction of.
-  double? get fraction {
-    if (unlimited || limit <= 0) return null;
-    return (used / limit).clamp(0.0, 1.0);
-  }
+  /// The deals whose discount an admin still checks.
+  final Set<String> held;
+  final int savedPaisa;
 
-  bool get isExhausted => !unlimited && limit > 0 && used >= limit;
+  /// Set once the shop proved a phone.
+  final String? phoneLast2;
 
-  /// Approaching the cap. The threshold is here rather than in a widget so
-  /// every surface warns at the same point.
-  bool get isNearLimit {
-    final value = fraction;
-    return value != null && value >= 0.8 && !isExhausted;
-  }
-
-  /// Seller-facing label. The server sends stable keys; the words live here.
-  String get label => switch (entitlement) {
-    'orders_monthly_limit' => 'Orders this month',
-    'risk_checks_daily' => 'Risk checks today',
-    'sms_segments_monthly' => 'SMS this month',
-    'ai_parse_monthly' => 'AI paste-parse this month',
-    'voice_calls_monthly' => 'Confirmation calls this month',
-    _ => entitlement,
-  };
-}
-
-/// One billing provider's state in this build.
-class BillingProviderState {
-  const BillingProviderState({
-    required this.provider,
-    required this.available,
-    required this.blocker,
-    required this.allowedInChannel,
-  });
-
-  factory BillingProviderState.fromJson(Map<String, dynamic> json) {
-    return BillingProviderState(
-      provider: json['provider'] as String,
-      available: json['available'] as bool? ?? false,
-      blocker: json['blocker'] as String? ?? 'NONE',
-      allowedInChannel: json['allowed_in_channel'] as bool? ?? false,
-    );
-  }
-
-  final String provider;
-  final bool available;
-  final String blocker;
-  final bool allowedInChannel;
-
-  bool get isPurchasable => available && allowedInChannel;
-
-  String get displayName => switch (provider) {
-    'play' => 'Google Play',
-    'bkash_web' => 'bKash',
-    'manual_admin' => 'Support credit',
-    _ => provider,
-  };
-}
-
-/// What this build may offer for purchase (master spec section 27.1).
-///
-/// The whole reason this type exists: the *server* decides whether a purchase
-/// CTA may be shown, so no screen has to remember a store policy and no two
-/// screens can disagree about it.
-class BillingChannel {
-  const BillingChannel({
-    required this.channel,
-    required this.canPurchase,
-    required this.allowsExternalPaymentLink,
-    required this.providers,
-    this.unavailableMessageBn,
-  });
-
-  factory BillingChannel.fromJson(Map<String, dynamic> json) {
-    return BillingChannel(
-      channel: json['channel'] as String,
-      canPurchase: json['can_purchase'] as bool? ?? false,
-      allowsExternalPaymentLink:
-          json['allows_external_payment_link'] as bool? ?? false,
-      unavailableMessageBn: json['unavailable_message_bn'] as String?,
-      providers: <BillingProviderState>[
-        for (final row
-            in (json['providers'] as List<dynamic>? ?? const <dynamic>[]))
-          BillingProviderState.fromJson(row as Map<String, dynamic>),
-      ],
-    );
-  }
-
-  final String channel;
-  final bool canPurchase;
-  final bool allowsExternalPaymentLink;
-  final List<BillingProviderState> providers;
-  final String? unavailableMessageBn;
-
-  Iterable<BillingProviderState> get purchasable =>
-      providers.where((p) => p.isPurchasable);
-}
-
-/// One line of billing history, including refusals.
-class BillingEvent {
-  const BillingEvent({
-    required this.id,
-    required this.provider,
-    required this.plan,
-    required this.kind,
-    required this.state,
-    required this.amount,
-    required this.verificationResult,
-    required this.occurredAt,
-    this.detail,
-  });
-
-  factory BillingEvent.fromJson(Map<String, dynamic> json) {
-    return BillingEvent(
-      id: json['id'] as String,
-      provider: json['provider'] as String,
-      plan: json['plan'] as String,
-      kind: json['kind'] as String,
-      state: json['state'] as String,
-      amount: Money.fromJson(json['amount'] as Map<String, dynamic>),
-      verificationResult: json['verification_result'] as String,
-      detail: json['detail'] as String?,
-      occurredAt: DateTime.parse(json['occurred_at'] as String).toLocal(),
-    );
-  }
-
-  final String id;
-  final String provider;
-  final String plan;
-  final String kind;
-  final String state;
-  final Money amount;
-  final String verificationResult;
-  final String? detail;
-  final DateTime occurredAt;
-
-  bool get succeeded => state == 'VERIFIED';
-
-  /// Why a refusal happened, in the seller's terms. The machine codes are
-  /// stable; these sentences are the app's job.
-  String get outcomeLabel => switch (verificationResult) {
-    'VERIFIED' => _t('vo.confirmed'),
-    'REJECTED' => _t('vo.rejected'),
-    'UNAVAILABLE' => _t('vo.unavailable'),
-    'NOT_CONFIGURED' => _t('vo.notConfigured'),
-    'WRONG_TENANT' => _t('vo.wrongTenant'),
-    'UNKNOWN_PRODUCT' => _t('vo.unknownProduct'),
-    'WRONG_PACKAGE' => _t('vo.wrongPackage'),
-    _ => verificationResult,
-  };
-}
-
-/// Everything the plans screen needs, fetched together.
-class BillingOverview {
-  const BillingOverview({
-    required this.plans,
-    required this.entitlements,
-    required this.usage,
-    required this.channel,
-    this.subscription,
-  });
-
-  final List<Plan> plans;
-  final Entitlements entitlements;
-  final List<UsageLine> usage;
-  final BillingChannel channel;
-  final SubscriptionState? subscription;
-
-  Plan? get currentPlan {
-    for (final plan in plans) {
-      if (plan.code == entitlements.plan) return plan;
+  Offer? usedOffer(String? id) {
+    for (final offer in used) {
+      if (offer.id == id) return offer;
     }
     return null;
   }
+
+  /// The first offer that still takes something off a deal.
+  MyOffer? get banner {
+    for (final item in items) {
+      if (item.useAt == 'DEAL' &&
+          item.usesLeft > 0 &&
+          (item.leftPaisa ?? 1) > 0) {
+        return item;
+      }
+    }
+    return null;
+  }
+}
+
+/// `POST /promotions/code/check` and `/apply`: the sentence is the server's.
+@immutable
+class CodeAnswer {
+  const CodeAnswer({
+    required this.valid,
+    required this.result,
+    required this.messageEn,
+    required this.messageBn,
+  });
+
+  factory CodeAnswer.fromJson(Map<String, dynamic> json) => CodeAnswer(
+    valid: json['valid'] == true,
+    result: json['result'] as String? ?? '',
+    messageEn: json['message_en'] as String? ?? '',
+    messageBn: json['message_bn'] as String? ?? '',
+  );
+
+  final bool valid;
+  final String result;
+  final String messageEn;
+  final String messageBn;
+}
+
+@immutable
+class ReceivingAccount {
+  const ReceivingAccount({
+    required this.method,
+    required this.number,
+    required this.label,
+  });
+
+  factory ReceivingAccount.fromJson(Map<String, dynamic> json) =>
+      ReceivingAccount(
+        method: json['method'] as String,
+        number: json['number'] as String,
+        label: json['label'] as String? ?? '',
+      );
+
+  final String method;
+  final String number;
+  final String label;
+}
+
+@immutable
+class CreditPack {
+  const CreditPack({
+    required this.code,
+    required this.nameEn,
+    required this.nameBn,
+    required this.pricePaisa,
+    required this.discountPaisa,
+    required this.playProductId,
+  });
+
+  factory CreditPack.fromJson(Map<String, dynamic> json) => CreditPack(
+    code: json['code'] as String,
+    nameEn: json['name_en'] as String? ?? '',
+    nameBn: json['name_bn'] as String? ?? '',
+    pricePaisa: _int((json['price'] as Map<String, dynamic>?)?['amount_paisa']),
+    discountPaisa: _int(json['discount_paisa']),
+    playProductId: json['play_product_id'] as String? ?? '',
+  );
+
+  final String code;
+  final String nameEn;
+  final String nameBn;
+  final int pricePaisa;
+  final int discountPaisa;
+  final String playProductId;
+
+  int get payPaisa => pricePaisa - discountPaisa;
+}
+
+/// Extra SMS or calls, until a day.
+@immutable
+class CreditGrant {
+  const CreditGrant({
+    required this.source,
+    required this.units,
+    required this.remaining,
+    this.expiresAt,
+  });
+
+  factory CreditGrant.fromJson(Map<String, dynamic> json) => CreditGrant(
+    source: json['source'] as String? ?? '',
+    units: _int(json['units']),
+    remaining: _int(json['remaining']),
+    expiresAt: DateTime.tryParse(
+      json['expires_at'] as String? ?? '',
+    )?.toLocal(),
+  );
+
+  final String source;
+  final int units;
+  final int remaining;
+  final DateTime? expiresAt;
+}
+
+/// This month's SMS or calls.
+@immutable
+class CreditLine {
+  const CreditLine({
+    required this.sms,
+    required this.metered,
+    required this.used,
+    required this.extra,
+    required this.grants,
+    this.included,
+    this.remaining,
+  });
+
+  factory CreditLine.fromJson(Map<String, dynamic> json) => CreditLine(
+    sms: json['kind'] == 'SMS',
+    metered: json['metered'] == true,
+    used: _int(json['used']),
+    extra: _int(json['extra_remaining']),
+    included: (json['included'] as num?)?.toInt(),
+    remaining: (json['remaining'] as num?)?.toInt(),
+    grants: _list(json['packs'], CreditGrant.fromJson),
+  );
+
+  final bool sms;
+
+  /// False while SMS and calls are free: then there is nothing left to count.
+  final bool metered;
+  final int used;
+  final int extra;
+  final int? included;
+  final int? remaining;
+  final List<CreditGrant> grants;
+}
+
+/// `GET /billing/packs`: the credit, and what may be bought in this build.
+@immutable
+class PackShelf {
+  const PackShelf({
+    required this.available,
+    required this.payWithPlay,
+    required this.accounts,
+    required this.packs,
+    required this.credit,
+    this.unavailableReason,
+  });
+
+  factory PackShelf.fromJson(Map<String, dynamic> json) => PackShelf(
+    available: json['available'] == true,
+    unavailableReason: json['unavailable_reason'] as String?,
+    payWithPlay: json['pay_with'] == 'PLAY',
+    accounts: _list(json['accounts'], ReceivingAccount.fromJson),
+    packs: _list(json['packs'], CreditPack.fromJson),
+    credit: _list(json['credit'], CreditLine.fromJson),
+  );
+
+  final bool available;
+  final String? unavailableReason;
+
+  /// The server decides how this build may take money (master spec §27.1).
+  final bool payWithPlay;
+  final List<ReceivingAccount> accounts;
+  final List<CreditPack> packs;
+  final List<CreditLine> credit;
+
+  bool get freeNow => unavailableReason == 'FREE_NOW';
+
+  List<String> get methods =>
+      <String>{for (final account in accounts) account.method}.toList();
+}
+
+/// The Pricing Book's public part (`GET /public/site-config` → `pricing`).
+@immutable
+class PublicPricing {
+  const PublicPricing({
+    required this.sellerFeeBps,
+    required this.sms,
+    required this.calls,
+    required this.bonusSms,
+    required this.bonusCalls,
+    required this.bonusSmsCap,
+    required this.bonusCallsCap,
+  });
+
+  static PublicPricing? fromConfig(Map<String, dynamic> config) {
+    final pricing = config['pricing'] as Map<String, dynamic>?;
+    final benefits = pricing?['benefits'] as Map<String, dynamic>?;
+    final bonus = pricing?['ad_bonus'] as Map<String, dynamic>?;
+    if (pricing == null || benefits == null || bonus == null) return null;
+    return PublicPricing(
+      sellerFeeBps: _int(pricing['seller_fee_bps']),
+      sms: _int(benefits['sms_segments']),
+      calls: _int(benefits['auto_calls']),
+      bonusSms: _int(bonus['sms_per_1000']),
+      bonusCalls: _int(bonus['calls_per_1000']),
+      bonusSmsCap: _int(bonus['sms_cap']),
+      bonusCallsCap: _int(bonus['calls_cap']),
+    );
+  }
+
+  final int sellerFeeBps;
+  final int sms;
+  final int calls;
+  final int bonusSms;
+  final int bonusCalls;
+  final int bonusSmsCap;
+  final int bonusCallsCap;
+}
+
+/// `1000` → `10%`, `1250` → `12.5%`.
+String percentOfBps(int bps) {
+  final value = bps / 100;
+  return '${value == value.roundToDouble() ? value.toInt() : value}%';
 }

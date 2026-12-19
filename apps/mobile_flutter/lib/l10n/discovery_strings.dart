@@ -51,8 +51,6 @@ const discoveryEn = <String, String>{
   'disc.seller.inviteOne': 'Invite',
   'disc.seller.capped': 'Has many open invites today',
   'disc.seller.sent': '{count} invites sent · {left} left today',
-  'disc.seller.needsPlan':
-      'Inviting the top creators at once needs the Starter plan or above.',
   'disc.seller.level': 'Level {level}',
   'disc.seller.lookalike': 'Creators like your best creator',
   'disc.seller.lookalikeNone':
@@ -106,8 +104,6 @@ const discoveryBn = <String, String>{
   'disc.seller.inviteOne': 'আমন্ত্রণ',
   'disc.seller.capped': 'আজ অনেক আমন্ত্রণ অপেক্ষায় আছে',
   'disc.seller.sent': '{count}টি আমন্ত্রণ পাঠানো হয়েছে · আজ বাকি {left}',
-  'disc.seller.needsPlan':
-      'একসাথে সেরা ক্রিয়েটরদের আমন্ত্রণ জানাতে Starter বা তার উপরের প্ল্যান লাগে।',
   'disc.seller.level': 'লেভেল {level}',
   'disc.seller.lookalike': 'আপনার সেরা ক্রিয়েটরের মতো ক্রিয়েটর',
   'disc.seller.lookalikeNone':

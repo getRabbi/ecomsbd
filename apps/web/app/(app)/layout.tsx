@@ -1,14 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 
 import { ConfirmHost } from '@/components/glass/Confirm';
 import { Toaster } from '@/components/glass/toast';
 import { LogoLoader } from '@/components/Loader';
 import { RealtimeBridge } from '@/components/RealtimeBridge';
 import { ShopGate } from '@/components/ShopSetup';
-import { AccessProvider } from '@/lib/access-context';
 import { SessionProvider, useSession } from '@/lib/session';
 import { ShopProvider, useShop } from '@/lib/shop';
 
@@ -95,5 +94,5 @@ function AppFrame({ children }: { children: ReactNode }) {
  */
 function Workspace({ children }: { children: ReactNode }) {
   const { workspaceKey } = useShop();
-  return <AccessProvider key={workspaceKey ?? 'none'}>{children}</AccessProvider>;
+  return <Fragment key={workspaceKey ?? 'none'}>{children}</Fragment>;
 }

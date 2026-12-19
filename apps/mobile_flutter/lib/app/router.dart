@@ -11,7 +11,7 @@ import '../features/auth/phone_login_screen.dart';
 import '../features/onboarding/shop_setup_screen.dart';
 import '../features/shell/main_shell.dart';
 import '../features/splash/splash_screen.dart';
-import '../features/billing/plans_screen.dart';
+import '../features/billing/workstation_screen.dart';
 import '../features/intake/quick_order_screen.dart';
 import 'providers.dart';
 
@@ -34,7 +34,10 @@ class Routes {
 
   /// V4 WP1.4: Create on an order heads-up while the app is open.
   static const String quickOrder = '/quick-order';
-  static const Set<String> plans = {
+
+  /// The Workstation page, and the old plan links that lead to it.
+  static const Set<String> workstation = {
+    '/workstation',
     '/plans',
     '/upgrade',
     '/subscription',
@@ -82,7 +85,7 @@ String? authRedirect(
     AuthStage.ready =>
       location == Routes.home ||
               location == Routes.quickOrder ||
-              Routes.plans.contains(location)
+              Routes.workstation.contains(location)
           ? null
           : Routes.home,
   };
@@ -256,8 +259,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.quickOrder,
         builder: (context, state) => const QuickOrderScreen(),
       ),
-      for (final path in Routes.plans)
-        GoRoute(path: path, builder: (context, state) => const PlansScreen()),
+      for (final path in Routes.workstation)
+        GoRoute(
+          path: path,
+          builder: (context, state) => const WorkstationScreen(),
+        ),
     ],
     errorBuilder: (context, state) =>
         const SplashScreen(message: 'Taking you back…'),

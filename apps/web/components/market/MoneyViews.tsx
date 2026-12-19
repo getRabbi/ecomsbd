@@ -29,6 +29,7 @@ import {
   type StatementState,
   type StatementView,
 } from '@/lib/market-money';
+import { feesCopy } from '@/lib/fees';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -226,7 +227,7 @@ function StatementDetailView({
 
 /** DIRECT: the monthly platform fee, paid by bKash / Nagad TrxID (purpose MARKET_FEE). */
 export function FeeInvoicesCard() {
-  const { t, money, date } = useMoney();
+  const { t, locale, money, date } = useMoney();
   const list = useApi<{ items: FeeInvoice[] }>('/market/fee-invoices');
   const [paying, setPaying] = useState<string | null>(null);
   const [form, setForm] = useState({ method: 'BKASH', payer_number: '', trx_id: '' });
@@ -265,6 +266,12 @@ export function FeeInvoicesCard() {
               </button>
             ) : null}
           </div>
+          {invoice.credits_paisa ? (
+            <span className="card__hint">
+              {feesCopy[locale].feeOfOrders} {money(invoice.fees_paisa)} · {feesCopy[locale].credits} −{money(invoice.credits_paisa)} · {feesCopy[locale].toPay}{' '}
+              {money(invoice.amount_paisa)}
+            </span>
+          ) : null}
           {paying === invoice.id ? (
             <form onSubmit={(event) => void pay(event, invoice.id)} style={{ display: 'grid', gap: 6, maxWidth: 420, paddingTop: 6 }}>
               <select className="select" aria-label={t('money.fee.method')} value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })}>

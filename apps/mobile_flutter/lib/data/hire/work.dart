@@ -151,6 +151,8 @@ class HireRow {
   Json get terms => json['terms'] as Json? ?? const <String, dynamic>{};
   int get fundingPaisa => _int(json['funding_paisa']);
   int get feePaisa => _int(json['seller_fee_paisa']);
+  int get feeDiscountPaisa => _int(json['fee_discount_paisa']);
+  String? get promotionId => json['promotion_id'] as String?;
   int get totalPaisa => _int(json['total_paisa']);
   int get netMaxPaisa => _int(json['net_max_paisa']);
   String? get respondBy => json['respond_by'] as String?;

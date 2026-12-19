@@ -79,7 +79,7 @@ function sellFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string
     t.returns,
     ...(known.length ? [{ q: t.couriers.q, a: fillCopy(t.couriers.a, { couriers }) }] : []),
     t.customers,
-    t.plan,
+    ...(config.pricing ? [{ q: t.fee.q, a: fillCopy(t.fee.a, { fee: percent(config.pricing.seller_fee_bps, locale) }) }] : []),
   ];
 }
 
@@ -118,7 +118,7 @@ function earnFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string
   const t = siteCopy[locale].earnPage.faq;
   const home = siteCopy[locale].faq;
   return [
-    ...(config.fees ? [{ q: t.fee.q, a: fillCopy(t.fee.a, { fee: percent(config.fees.hire_creator_bps, locale) }) }] : []),
+    ...(config.pricing?.creator_fee_bps === 0 ? [t.fee] : []),
     { q: t.paid.q, a: config.money.escrow_live ? t.paid.escrow : t.paid.direct },
     t.returns,
     t.customers,

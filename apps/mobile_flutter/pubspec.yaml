@@ -81,6 +81,7 @@ dependencies:
   # V4 WP0.5: invoices and labels are HTML from the API; the OS print
   # system (Android WebView print) shapes Bangla correctly and makes the PDF.
   printing: ^5.15.1
+  in_app_purchase: ^3.3.2
 
   # Deliberately NOT included:
   #   - a chart package: every chart in the prototype is a CustomPainter, which

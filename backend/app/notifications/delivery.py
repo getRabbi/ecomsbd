@@ -672,8 +672,8 @@ class NotificationDispatcher:
         if paid is None:
             raise EntitlementRequiredError(
                 str(Entitlement.SMS_SEGMENTS_MONTHLY),
-                "No SMS left this month",
-                message_bn="এই মাসের এসএমএস শেষ।",
+                "No SMS left this month. You can buy a pack on the Workstation page.",
+                message_bn="এই মাসের এসএমএস শেষ। ওয়ার্কস্টেশন পেজে প্যাক কিনতে পারবেন।",
                 details={"reason": "quota_exhausted"},
             )
 

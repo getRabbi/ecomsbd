@@ -1,12 +1,12 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useEffect, type ReactNode } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { useAccess } from '@/lib/access-context';
-import { launchCopy } from '@/lib/access';
+import { creditCopy, creditLimit } from '@/lib/credit-limit';
 import { toBnDigits } from '@/lib/digits';
 import { Icon, type IconName } from '@/components/icons';
 import { LoadingMark, LogoLoader } from '@/components/Loader';
@@ -189,16 +189,12 @@ export function EmptyState({
  */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t, locale } = useSession();
-  const access = useAccess()?.data;
 
   let title = t('common.couldNotLoad');
   let hint = t('err.offline');
 
   if (error instanceof ApiError) {
     hint = error.message;
-    if (error.status === 402 && access?.free_launch_mode) {
-      hint = launchCopy[locale].message;
-    }
     if (error.isPermissionFailure) {
       title = t('err.forbidden');
     }
@@ -210,7 +206,11 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       title={title}
       hint={hint}
       action={
-        onRetry ? (
+        error instanceof ApiError && creditLimit(error.details) ? (
+          <Link href="/workstation" className="btn">
+            {creditCopy[locale]}
+          </Link>
+        ) : onRetry ? (
           <button type="button" className="btn" onClick={onRetry}>
             {t('common.retry')}
           </button>
