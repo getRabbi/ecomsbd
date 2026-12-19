@@ -103,6 +103,11 @@ class MarketSponsorship(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     platform_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: What a promotion took off the platform fee (already subtracted above).
+    fee_discount_paisa: Mapped[int] = mapped_column(
+        Paisa, nullable=False, default=0, server_default="0"
+    )
+    promotion_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     tds_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     reserved_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     #: The creator's gross share paid out of the reserve (all of the fee, or a

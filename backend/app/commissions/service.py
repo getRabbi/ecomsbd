@@ -73,6 +73,7 @@ from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
 from app.market.terms import TermsV1
 from app.orders.models import Order, OrderItem, OrderStatus
+from app.promotions.engine import Promotions
 
 __all__ = [
     "EARNED_ONWARD",
@@ -466,16 +467,25 @@ class CommissionService:
         if terms.hold_days_override is not None:
             hold = max(hold, terms.hold_days_override)
         delivered_at = consignment.delivered_at or utc_now()
+        discount, promotion_id = await Promotions(self._db, self._settings).take(
+            commission.contract_id,
+            commission.id,
+            quote.commission_paisa + quote.bonus_paisa,
+            bps=quote.fee_bps,
+        )
         commission.base_paisa = quote.base_paisa
         commission.rate_bps = quote.rate_bps
         commission.commission_paisa = quote.commission_paisa
         commission.bonus_paisa = quote.bonus_paisa
         commission.fee_bps = quote.fee_bps
-        commission.fee_paisa = quote.fee_paisa
+        commission.fee_paisa = quote.fee_paisa - discount
+        commission.fee_discount_paisa = discount
+        commission.promotion_id = promotion_id
         commission.tds_paisa = quote.tds_paisa
         commission.net_to_creator_paisa = quote.net_to_creator_paisa
-        commission.seller_cost_paisa = quote.seller_cost_paisa
-        commission.explain = [*quote.explain, {"step": "hold", "days": hold}]
+        commission.seller_cost_paisa = quote.seller_cost_paisa - discount
+        offer = [{"step": "fee_discount", "amount_paisa": discount}] if discount else []
+        commission.explain = [*quote.explain, *offer, {"step": "hold", "days": hold}]
         commission.hold_days = hold
         commission.hold_until = delivered_at + timedelta(days=hold)
         commission.earned_at = utc_now()
@@ -596,7 +606,15 @@ class CommissionService:
         if state == CommissionState.VOID:
             return
         commission.void_reason = reason
+        await self._offer_back(commission)
         await self._transition(commission, state, CommissionState.VOID, reason, key=reason)
+
+    async def _offer_back(self, commission: MarketCommission) -> None:
+        """The fee is not charged after all, so its discount was not used either."""
+        if commission.fee_discount_paisa:
+            await Promotions(self._db, self._settings).give_back(
+                commission.contract_id, commission.id, commission.fee_discount_paisa
+            )
 
     async def clawback(
         self, commission: MarketCommission, reason: str, *, kind: str = "CLAWBACK"
@@ -627,6 +645,7 @@ class CommissionService:
         )
         self._db.add(row)
         await self._db.flush()
+        await self._offer_back(commission)
         await self._apply_now(row, commission)
         state = CommissionState(commission.state)
         await self._event(commission, state, state, f"CLAWBACK:{reason}")

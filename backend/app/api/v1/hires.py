@@ -327,6 +327,8 @@ async def hire_view(
         if mine is Party.SELLER:
             view |= {
                 "seller_fee_paisa": row.seller_fee_paisa,
+                "fee_discount_paisa": row.fee_discount_paisa,
+                "promotion_id": row.promotion_id,
                 "total_paisa": row.funding_paisa + row.seller_fee_paisa,
                 "reserved_paisa": row.reserved_paisa,
                 "refunded_paisa": row.refunded_paisa,

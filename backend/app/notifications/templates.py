@@ -585,6 +585,30 @@ def _ad_bonus(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _promotion_update(p: Params, locale: str) -> tuple[str, str]:
+    """``REWARD`` for a seller; ``EXHAUSTED`` and ``HELD`` for the operator."""
+    event, bn = str(p["event"]), locale == "bn"
+    name = str(p["name_bn" if bn else "name_en"])
+    if event == "REWARD":
+        cap = f"৳{int(p['cap_paisa']) / 100:,.0f}"
+        if bn:
+            return (
+                "একটি ডিলে ফি ছাড় পেলেন",
+                f"আমন্ত্রণের পুরস্কার: পরের একটি ডিলে ecomsbd ফি নেই, {cap} পর্যন্ত।",
+            )
+        return (
+            "You earned a deal free of the fee",
+            f"Your invite reward: no ecomsbd fee on your next deal, up to {cap}.",
+        )
+    if event == "HELD":
+        if bn:
+            return f"পর্যালোচনা দরকার: {name}", "একটি ছাড় আটকে রাখা হয়েছে। অ্যাডমিনে দেখুন।"
+        return f"To review: {name}", "A discount is on hold. Decide it in the admin console."
+    if bn:
+        return f"অফারের সীমা শেষ: {name}", "বাজেট বা ব্যবহারের সীমা শেষ, তাই অফারটি থেমে গেছে।"
+    return f"Offer used up: {name}", "Its budget or number of uses ran out, so it has stopped."
+
+
 def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
     """``date`` is empty once the new prices are in force."""
     old, new = (f"{int(p[key]) / 100:g}%" for key in ("old_fee_bps", "new_fee_bps"))
@@ -1044,6 +1068,7 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,
     NotificationKind.PRICING_CHANGED: _pricing_changed,
     NotificationKind.AD_BONUS: _ad_bonus,
+    NotificationKind.PROMOTION_UPDATE: _promotion_update,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
     NotificationKind.RECONCILIATION_DISCREPANCY: _reconciliation,

@@ -102,6 +102,7 @@ from app.credits.state import credit_state
 from app.entitlements.catalog import CREATOR_ENTITLEMENTS, plan_catalog
 from app.entitlements.models import Subscription
 from app.pricing.service import active
+from app.promotions.offers import OfferService
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
 
@@ -531,6 +532,7 @@ async def list_packs(
     registry: ProviderRegistryDep,
     flags: FeatureFlagsDep,
     channel: DistributionChannelDep,
+    settings: SettingsDep,
 ) -> PacksResponse:
     """What the shop has left this month, and how this build may buy more: a bKash / Nagad
     TrxID on the web, Google Play in the Play build."""
@@ -552,6 +554,12 @@ async def list_packs(
         found = await service.availability(tenant_id, channel, purpose=PaymentPurpose.CREDIT_PACK)
         reason = str(found.reason) if found.reason else None
         accounts = [ManualPaymentAccountResponse(**a.as_dict()) for a in found.accounts]
+    offers = OfferService(db, settings)
+    discounts = {}
+    if channel is not DistributionChannel.PLAY:
+        for pack in body.packs:
+            offer = await offers.pack_offer(tenant_id, pack.price_paisa)
+            discounts[pack.code] = offer.discount_paisa if offer is not None else 0
     return PacksResponse(
         available=reason is None,
         unavailable_reason=reason,
@@ -566,6 +574,7 @@ async def list_packs(
                 units=pack.units,
                 price=MoneyAmount(amount_paisa=pack.price_paisa),
                 play_product_id=pack.play_product_id,
+                discount_paisa=discounts.get(pack.code, 0),
             )
             for pack in body.packs
         ],

@@ -252,7 +252,7 @@ class ManualPaymentSubmitPayload(BaseModel):
     plan_code: str = Field(min_length=1, max_length=32)
     months: int = Field(ge=1, le=12)
     method: str = Field(min_length=1, max_length=16)
-    #: The number the money was sent from. Stored masked only.
+    #: The number the money was sent from. Stored masked, and as a keyed hash.
     payer_number: str = Field(min_length=6, max_length=20)
     trx_id: str = Field(min_length=1, max_length=40)
 
@@ -260,7 +260,7 @@ class ManualPaymentSubmitPayload(BaseModel):
 class PackPayPayload(BaseModel):
     pack_code: str = Field(min_length=1, max_length=40)
     method: str = Field(min_length=1, max_length=16)
-    #: The number the money was sent from. Stored masked only.
+    #: The number the money was sent from. Stored masked, and as a keyed hash.
     payer_number: str = Field(min_length=6, max_length=20)
     trx_id: str = Field(min_length=1, max_length=40)
 
@@ -274,6 +274,8 @@ class PackOnSale(BaseModel):
     units: int
     price: MoneyAmount
     play_product_id: str
+    #: Web only: what a saved code takes off this pack. Pay ``price`` less this.
+    discount_paisa: int = 0
 
 
 class CreditPackView(BaseModel):

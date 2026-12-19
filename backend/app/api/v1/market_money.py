@@ -159,6 +159,7 @@ def _statement_view(row: MarketStatement, *, seller: bool) -> dict[str, Any]:
     if seller:
         view["fee_paisa"] = row.fee_paisa
         view["fee_credit_paisa"] = row.fee_credit_paisa
+        view["fee_discount_paisa"] = row.fee_discount_paisa
     return view
 
 
@@ -204,7 +205,10 @@ def _invoice_view(row: MarketFeeInvoice) -> dict[str, Any]:
         "id": row.id,
         "month": row.month,
         "fees_paisa": row.fees_paisa,
+        # Already taken off the fees; the cleared part of it is inside the credits.
+        "discount_paisa": row.discount_paisa,
         "credits_paisa": row.credits_paisa,
+        "promo_credit_paisa": row.promo_credit_paisa,
         "amount_paisa": row.amount_paisa,
         "state": row.state,
         "issued_at": row.issued_at,

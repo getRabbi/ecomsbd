@@ -131,12 +131,16 @@ def _commission_view(row: MarketCommission, *, seller: bool) -> dict[str, Any]:
         "earned_at": row.earned_at,
         "releasable_at": row.releasable_at,
         # The platform fee is the seller's business: a creator's "why?" skips it.
-        "explain": [s for s in (row.explain or []) if seller or s.get("step") != "fee"],
+        "explain": [
+            s for s in (row.explain or []) if seller or s.get("step") not in ("fee", "fee_discount")
+        ],
         "created_at": row.created_at,
     }
     if seller:
         view["fee_bps"] = row.fee_bps
         view["fee_paisa"] = row.fee_paisa
+        view["fee_discount_paisa"] = row.fee_discount_paisa
+        view["promotion_id"] = row.promotion_id
         view["seller_cost_paisa"] = (
             row.seller_cost_paisa
             if not estimate

@@ -30,7 +30,7 @@ import app.confirmations.jobs
 import app.feedback.jobs
 import app.integrations.outbound
 import app.market.jobs
-import app.referrals.jobs
+import app.promotions.jobs
 import app.voice.jobs
 from app.common.outbox import OutboxEvent, OutboxTopic, enqueue
 from app.market import hooks

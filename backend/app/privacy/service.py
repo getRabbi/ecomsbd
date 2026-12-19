@@ -41,6 +41,7 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.customers.models import Customer, CustomerAddress
 from app.entitlements.models import Subscription, SubscriptionStatus
 from app.privacy.models import DELETION_GRACE_DAYS, DeletionRequest, DeletionStatus
+from app.promotions.models import PromotionPhone
 from app.tenants.models import Tenant, TenantStatus, TenantUser
 from app.tenants.roles import TenantRole
 from app.users.models import User, UserStatus
@@ -536,4 +537,7 @@ class PrivacyService:
             user.phone_search_hmac = f"deleted:{user.id.hex}"
             user.phone_last4 = "0000"
             await self._db.execute(sa.delete(LinkSignal).where(LinkSignal.user_id == user.id))
+            await self._db.execute(
+                sa.delete(PromotionPhone).where(PromotionPhone.user_id == user.id)
+            )
         return len(memberships)

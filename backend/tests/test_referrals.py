@@ -1,80 +1,74 @@
-"""Shop referrals (V4 WP7.4).
+"""Shop referrals (V4 WP7.4; the reward since the fees program P4).
 
 What must hold:
 
-*   off unless ``referrals_enabled`` is on and the shop could pay by TrxID;
-*   a shop's code is made once; another shop joins with it before its first
-    payment — never its own, a shop with the same owner, the shop it referred,
-    or a shop that is not active; the same code again is a 200 repeat;
-*   when the referred shop's first TrxID payment is approved, both shops get
-    30 days through the admin-manual grant, once (the handler may run twice),
-    with the unique business keys ``referral:<id>:referred|referrer``;
-*   a referrer on a billing-provider subscription is held, not overwritten;
-    a store purchase before the first TrxID payment makes the referral void;
-    with the flag off nothing is granted and the referral waits.
+*   off unless ``referrals_enabled`` is on and a referral promotion runs;
+*   a shop's code is made once; another shop joins with it before its first settled creator
+    deal — never its own, a shop with the same owner, the shop it referred, or a shop that
+    is not active; the same code again is a 200 repeat; a creator's ``@handle`` works too;
+*   when the new shop settles a deal of the promotion's minimum with a creator it is not
+    linked to, both shops get one deal at the lower fee, once, however often the job runs;
+*   shops run by the same people get nothing, and nothing is promised beyond the budget.
 """
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
-from app.billing.models import BillingPaymentSubmission, BillingTransaction
 from app.common.audit import AuditAction, AuditLog
-from app.common.feature_flags import _DEFAULTS, FeatureFlag, FlagKey, FlagScope
-from app.common.outbox import OutboxEvent, OutboxTopic
+from app.common.feature_flags import _DEFAULTS, FlagKey
 from app.core.clock import utc_now
-from app.core.context import RequestContext, clear_context, set_context
 from app.core.errors import ValidationError
-from app.entitlements.models import Subscription, SubscriptionStatus
+from app.creators.models import CreatorProfile, MarketReferral
+from app.db.session import system_session
+from app.market_ledger.models import MarketStatement, StatementState
+from app.notifications.models import Notification, NotificationKind
+from app.promotions.models import Promotion, PromotionClaim, PromotionStatus
 from app.referrals.models import Referral
+from app.referrals.rewards import reward_due
 from app.referrals.service import CODE_LENGTH, new_code, normalise_code
-from app.tenants.models import Tenant, TenantStatus
+from app.tenants.models import Tenant, TenantStatus, TenantUser
 from app.tenants.roles import TenantRole
-from tests.conftest_commerce import grant_plan, signed_in_shop
-from tests.test_admin import admin_header
+from tests.conftest_commerce import signed_in_shop
 from tests.test_auth_flow import auth_header
-from tests.test_manual_payments import (  # noqa: F401  (fixture)
-    _another_phone,
-    _rows,
-    _submitted,
-    payments_on,
-)
+from tests.test_manual_payments import _another_phone, _rows
+from tests.test_market_deals import _ready
+from tests.test_market_supply import market_flags  # noqa: F401  (fixture)
 from tests.test_team import _member_session
 
 REFERRALS = "/v1/referrals"
 
 
+OFFER = uuid.UUID("00000000-0000-0000-0000-0000000c0003")
+
+
 @pytest.fixture
-async def referrals_on(
-    settings: Any,
-    payments_on: Any,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch,
-) -> AsyncIterator[Any]:
-    """The program follows a plan payment and plans are free now, so it is closed for
-    good (P4 replaces it). Asked as if plans were still sold, until its code goes."""
-    from app.billing.manual_payments import ManualPaymentService, PaymentPurpose
+async def referrals_on(settings: Any) -> AsyncIterator[None]:
+    """The flag and the seeded promotion, switched on as an admin would."""
     from tests.conftest import _global_flag_on
 
-    real = ManualPaymentService.availability
-
-    async def sold(self: Any, tenant_id: Any, channel: Any, **_: Any) -> Any:
-        return await real(self, tenant_id, channel, purpose=PaymentPurpose.MARKET_FEE)
-
-    monkeypatch.setattr(ManualPaymentService, "availability", sold)
+    await _offer(PromotionStatus.ACTIVE)
     async for _ in _global_flag_on(settings, str(FlagKey.REFERRALS_ENABLED)):
-        yield payments_on
+        yield
+    await _offer(PromotionStatus.DRAFT)
+
+
+async def _offer(status: PromotionStatus, **values: Any) -> None:
+    await _system(
+        lambda db: db.execute(
+            sa.update(Promotion).where(Promotion.id == OFFER).values(status=str(status), **values)
+        )
+    )
 
 
 async def _system(work: Any) -> Any:
-    from app.db.session import system_session
-
     async with system_session("test: referral fixture") as db:
         return await work(db)
 
@@ -99,39 +93,39 @@ async def _pair(client: AsyncClient, unique_phone: str) -> tuple[dict, dict, str
     return referrer, referred, code
 
 
-async def _approve(client: AsyncClient, shop: dict[str, Any], **overrides: Any) -> dict[str, Any]:
-    submitted = await _submitted(client, shop, **overrides)
-    approved = await client.post(
-        f"/v1/admin/payments/{submitted['id']}/approve", json={}, headers=admin_header()
-    )
-    assert approved.status_code == 200, approved.text
-    return approved.json()
+async def _settled(shop: dict[str, Any], paisa: int, creator: uuid.UUID | None = None) -> None:
+    """The shop paid a creator: one settled weekly statement."""
+    now = utc_now()
+
+    async def work(db: Any) -> None:
+        other = creator
+        if other is None:
+            row = Tenant(name="Paid Creator", business_category="CLOTHING")
+            db.add(row)
+            await db.flush()
+            other = row.id
+        db.add(
+            MarketStatement(
+                seller_tenant_id=uuid.UUID(shop["tenant_id"]),
+                creator_tenant_id=other,
+                period_start=now - timedelta(days=7),
+                period_end=now,
+                due_at=now,
+                state=str(StatementState.SETTLED),
+                confirmed_at=now,
+                gross_paisa=paisa,
+            )
+        )
+
+    await _system(work)
 
 
-async def _run_reward_events(tenant_id: uuid.UUID, *, times: int = 1) -> None:
-    import app.referrals.jobs  # noqa: F401  (registers the handler, as the worker does)
-    from app.db.session import session_scope
-    from app.worker.jobs import HANDLERS
-
-    events = await _rows(
-        OutboxEvent,
-        OutboxEvent.tenant_id == tenant_id,
-        OutboxEvent.topic == str(OutboxTopic.REFERRAL_PAYMENT_APPROVED),
-    )
-    assert events, "the approve wrote no referral event"
-    token = set_context(RequestContext(trace_id="test", tenant_id=tenant_id))
-    try:
-        for _ in range(times):
-            for event in events:
-                async with session_scope() as db:
-                    await HANDLERS[event.topic](db, event)
-    finally:
-        clear_context(token)
+async def _claims(shop: dict[str, Any]) -> list[PromotionClaim]:
+    return await _rows(PromotionClaim, PromotionClaim.tenant_id == uuid.UUID(shop["tenant_id"]))
 
 
-async def _subscription(tenant_id: uuid.UUID) -> Subscription:
-    rows = await _rows(Subscription, Subscription.tenant_id == tenant_id)
-    return max(rows, key=lambda row: row.created_at)
+async def _hour() -> None:
+    await reward_due(utc_now() + timedelta(minutes=1))
 
 
 async def _referral(referred_tenant_id: uuid.UUID) -> Referral:
@@ -164,12 +158,8 @@ def test_new_codes_have_no_lookalike_characters():
         assert not set(code) & set("01OIL")
 
 
-def test_the_flag_is_off_by_default_and_the_topic_has_a_handler():
-    import app.referrals.jobs  # noqa: F401
-    from app.worker.jobs import HANDLERS
-
+def test_the_flag_is_off_by_default():
     assert _DEFAULTS[FlagKey.REFERRALS_ENABLED] is False
-    assert str(OutboxTopic.REFERRAL_PAYMENT_APPROVED) in HANDLERS
 
 
 # ---------------------------------------------------------- availability ---
@@ -182,7 +172,8 @@ async def test_referrals_are_off_by_default_and_say_nothing(client: AsyncClient,
     assert seen.json() == {
         "available": False,
         "unavailable_reason": "FEATURE_OFF",
-        "credit_days": 30,
+        "credit_days": 0,
+        "reward": None,
         "code": None,
         "referred_by": None,
         "referrals": [],
@@ -192,7 +183,7 @@ async def test_referrals_are_off_by_default_and_say_nothing(client: AsyncClient,
     assert refused.json()["details"]["code"] == "REFERRALS_UNAVAILABLE"
 
 
-async def test_referrals_follow_the_trx_id_payment_gate(
+async def test_without_a_running_offer_there_is_nothing_to_share(
     client: AsyncClient, unique_phone: str, settings: Any
 ):
     from tests.conftest import _global_flag_on
@@ -200,24 +191,13 @@ async def test_referrals_follow_the_trx_id_payment_gate(
     shop = await signed_in_shop(client, unique_phone)
     async for _ in _global_flag_on(settings, str(FlagKey.REFERRALS_ENABLED)):
         seen = (await client.get(REFERRALS, headers=auth_header(shop))).json()
-        assert (seen["available"], seen["unavailable_reason"]) == (False, "PAYMENTS_OFF")
-
-
-async def test_a_play_build_never_gets_referrals(
-    client: AsyncClient, unique_phone: str, referrals_on: Any
-):
-    shop = await signed_in_shop(client, unique_phone)
-    play = {**auth_header(shop), "X-Distribution-Channel": "PLAY"}
-    seen = (await client.get(REFERRALS, headers=play)).json()
-    assert (seen["available"], seen["unavailable_reason"]) == (False, "CHANNEL")
-    refused = await client.post(f"{REFERRALS}/apply", json={"code": "ABCD2345"}, headers=play)
-    assert refused.status_code == 403
+        assert (seen["available"], seen["unavailable_reason"]) == (False, "NO_OFFER")
 
 
 async def test_only_the_owner_sees_and_uses_referrals(
     client: AsyncClient, unique_phone: str, referrals_on: Any
 ):
-    owner = await signed_in_shop(client, unique_phone, plan="pro")
+    owner = await signed_in_shop(client, unique_phone)
     staff = await _member_session(client, owner, _another_phone(), TenantRole.MANAGER)
     for response in (
         await client.get(REFERRALS, headers=auth_header(staff)),
@@ -234,13 +214,16 @@ async def test_a_shop_gets_one_code(client: AsyncClient, unique_phone: str, refe
     first = await client.post(f"{REFERRALS}/code", headers=auth_header(shop))
     again = await client.post(f"{REFERRALS}/code", headers=auth_header(shop))
     assert (first.status_code, again.status_code) == (201, 200)
-    assert first.json() == again.json() == {"code": first.json()["code"], "credit_days": 30}
+    assert first.json() == again.json() == {"code": first.json()["code"], "credit_days": 0}
     seen = (await client.get(REFERRALS, headers=auth_header(shop))).json()
     assert (seen["available"], seen["code"], seen["referrals"]) == (
         True,
         first.json()["code"],
         [],
     )
+    reward = seen["reward"]
+    assert (reward["cap_paisa"], reward["min_deal_paisa"]) == (30_000, 100_000)
+    assert reward["rule_bn"] and reward["ends_at"]
 
 
 # ----------------------------------------------------------------- apply ---
@@ -319,16 +302,15 @@ async def test_a_code_cannot_be_used_by_the_wrong_shop(
     await refused({**first, **second.json()}, first_code, 422, "REFERRAL_SAME_OWNER")
 
 
-async def test_a_code_is_only_for_a_shop_that_has_not_paid(
+async def test_a_code_is_only_for_a_shop_before_its_first_settled_deal(
     client: AsyncClient, unique_phone: str, referrals_on: Any
 ):
-    referrer = await signed_in_shop(client, unique_phone)
-    code = await _code(client, referrer)
-    paid = await signed_in_shop(client, _another_phone())
-    await _approve(client, paid)
-    response = await _apply(client, paid, code)
+    code = await _code(client, await signed_in_shop(client, unique_phone))
+    old = await signed_in_shop(client, _another_phone())
+    await _settled(old, 50_000)
+    response = await _apply(client, old, code)
     assert response.status_code == 409
-    assert response.json()["details"]["code"] == "REFERRAL_AFTER_FIRST_PAYMENT"
+    assert response.json()["details"]["code"] == "REFERRAL_AFTER_FIRST_DEAL"
 
 
 async def test_wrong_codes_are_rate_limited(
@@ -342,207 +324,119 @@ async def test_wrong_codes_are_rate_limited(
 # ---------------------------------------------------------------- reward ---
 
 
-async def test_the_first_payment_credits_both_shops_once(
-    client: AsyncClient, unique_phone: str, referrals_on: Any
-):
-    referrer, referred, code = await _pair(client, unique_phone)
-    referrer_id, referred_id = uuid.UUID(referrer["tenant_id"]), uuid.UUID(referred["tenant_id"])
-    approved = await _approve(client, referred, plan_code="pro", months=1)
-
-    await _run_reward_events(referred_id, times=2)  # a retried event rewards once
-
-    referral = await _referral(referred_id)
-    assert (referral.state, referral.referred_credit_state, referral.referrer_credit_state) == (
-        "REWARDED",
-        "GRANTED",
-        "GRANTED",
-    )
-    assert str(referral.qualifying_submission_id) == approved["id"]
-
-    mine = await _subscription(referred_id)
-    assert mine.plan_code == "pro"
-    assert mine.current_period_end == datetime.fromisoformat(approved["period_end"]) + timedelta(
-        days=30
-    )
-    # A Free referrer gets the plan the referred shop paid for.
-    theirs = await _subscription(referrer_id)
-    assert theirs.plan_code == "pro" and theirs.status == "ACTIVE"
-    assert (
-        timedelta(days=29, hours=23) < theirs.current_period_end - utc_now() <= timedelta(days=30)
-    )
-
-    credits = await _rows(
-        BillingTransaction,
-        BillingTransaction.provider_event_id.like(f"referral:{referral.id}:%"),
-    )
-    assert sorted((row.provider_event_id, row.kind, row.amount_paisa) for row in credits) == [
-        (f"referral:{referral.id}:referred", "CREDIT", 0),
-        (f"referral:{referral.id}:referrer", "CREDIT", 0),
-    ]
-    rewarded = await _rows(AuditLog, AuditLog.action == str(AuditAction.REFERRAL_REWARDED))
-    assert {row.tenant_id for row in rewarded if row.entity_id == str(referral.id)} == {
-        referrer_id,
-        referred_id,
-    }
-
-    seen = (await client.get(REFERRALS, headers=auth_header(referrer))).json()
-    (row,) = seen["referrals"]
-    assert (row["state"], row["credit_state"]) == ("REWARDED", "GRANTED")
-    assert row["rewarded_at"] is not None
-    joined = (await client.get(REFERRALS, headers=auth_header(referred))).json()["referred_by"]
-    assert (joined["code"], joined["state"], joined["credit_state"]) == (
-        code,
-        "REWARDED",
-        "GRANTED",
-    )
-
-    # A second payment rewards nothing more.
-    await _approve(client, referred)
-    await _run_reward_events(referred_id)
-    assert (
-        len(
-            await _rows(
-                BillingTransaction,
-                BillingTransaction.provider_event_id.like(f"referral:{referral.id}:%"),
-            )
-        )
-        == 2
-    )
-
-
-async def test_a_paying_referrer_keeps_its_plan_and_gains_thirty_days(
+async def test_the_first_large_deal_rewards_both_shops_once(
     client: AsyncClient, unique_phone: str, referrals_on: Any
 ):
     referrer, referred, _ = await _pair(client, unique_phone)
-    referrer_id = uuid.UUID(referrer["tenant_id"])
-    await grant_plan(referrer["tenant_id"], "pro", days=20)
-    before = await _subscription(referrer_id)
-    await _approve(client, referred, plan_code="starter", months=1)
-    await _run_reward_events(uuid.UUID(referred["tenant_id"]))
+    await _settled(referred, 99_900)
+    await _hour()
+    assert await _claims(referred) == []  # under ৳1,000
+    await _settled(referred, 100_000)
+    await _hour()
+    await _hour()
+    for shop in (referrer, referred):
+        (claim,) = await _claims(shop)
+        assert claim.promotion_id == OFFER and claim.used_at is None
+        notices = await _rows(
+            Notification,
+            Notification.tenant_id == uuid.UUID(shop["tenant_id"]),
+            Notification.kind == str(NotificationKind.PROMOTION_UPDATE),
+        )
+        assert len(notices) == 1
+        mine = await client.get("/v1/promotions/mine", headers=auth_header(shop))
+        assert [i["from"] for i in mine.json()["items"]] == ["REWARD"]
+        deal = await client.get(
+            "/v1/promotions/quote?type=HIRE&amount=200000", headers=auth_header(shop)
+        )
+        assert (deal.json()["discount_paisa"], deal.json()["fee_paisa"]) == (20_000, 0)
+    row = await _referral(uuid.UUID(referred["tenant_id"]))
+    assert (row.state, row.referrer_credit_state) == ("REWARDED", "GRANTED")
+    assert row.qualifying_deal is not None and row.qualifying_deal.startswith("commission:")
 
-    after = await _subscription(referrer_id)
-    assert after.plan_code == "pro"
-    assert after.current_period_end == before.current_period_end + timedelta(days=30)
 
-
-async def test_a_referrer_on_a_provider_subscription_is_held_not_overwritten(
+async def test_a_referrer_that_is_no_longer_active_gets_nothing(
     client: AsyncClient, unique_phone: str, referrals_on: Any
 ):
     referrer, referred, _ = await _pair(client, unique_phone)
-    referrer_id, referred_id = uuid.UUID(referrer["tenant_id"]), uuid.UUID(referred["tenant_id"])
+    await _system(
+        lambda db: db.execute(
+            sa.update(Tenant)
+            .where(Tenant.id == uuid.UUID(referrer["tenant_id"]))
+            .values(status=str(TenantStatus.SUSPENDED))
+        )
+    )
+    await _settled(referred, 150_000)
+    await _hour()
+    assert len(await _claims(referred)) == 1 and await _claims(referrer) == []
+    row = await _referral(uuid.UUID(referred["tenant_id"]))
+    assert (row.referrer_credit_state, row.referrer_hold_reason) == ("HELD", "SHOP_NOT_ACTIVE")
 
-    async def on_play(db: Any) -> None:
+
+async def test_shops_of_the_same_people_get_nothing(
+    client: AsyncClient, unique_phone: str, referrals_on: Any
+):
+    referrer, referred, _ = await _pair(client, unique_phone)
+    me = (await client.get("/v1/me", headers=auth_header(referrer))).json()["user_id"]
+
+    async def joins_the_other_shop(db: Any) -> None:
         db.add(
-            Subscription(
-                tenant_id=referrer_id,
-                plan_code="starter",
-                status=str(SubscriptionStatus.ACTIVE),
-                source="play",
-                current_period_start=utc_now(),
-                current_period_end=utc_now() + timedelta(days=10),
-                verified_at=utc_now(),
+            TenantUser(
+                tenant_id=uuid.UUID(referred["tenant_id"]),
+                user_id=uuid.UUID(me),
+                role=str(TenantRole.MANAGER),
+                is_active=True,
             )
         )
 
-    await _system(on_play)
-    before = await _subscription(referrer_id)
-    await _approve(client, referred)
-    await _run_reward_events(referred_id)
-
-    referral = await _referral(referred_id)
-    assert (referral.state, referral.referred_credit_state) == ("REWARDED", "GRANTED")
-    assert (referral.referrer_credit_state, referral.referrer_hold_reason) == (
-        "HELD",
-        "PROVIDER_SUBSCRIPTION",
-    )
-    after = await _subscription(referrer_id)
-    assert (after.source, after.current_period_end) == ("play", before.current_period_end)
-
-    held = await client.get(
-        "/v1/admin/referrals", params={"referrer_credit": "HELD"}, headers=admin_header()
-    )
-    assert held.status_code == 200
-    assert str(referral.id) in [row["id"] for row in held.json()]
-    seen = (await client.get(REFERRALS, headers=auth_header(referrer))).json()
-    assert seen["referrals"][0]["credit_state"] == "HELD"
+    await _system(joins_the_other_shop)
+    await _settled(referred, 150_000)
+    await _hour()
+    assert await _claims(referred) == [] and await _claims(referrer) == []
+    row = await _referral(uuid.UUID(referred["tenant_id"]))
+    assert (row.state, row.void_reason) == ("VOID", "LINKED")
 
 
-async def test_a_store_purchase_first_makes_the_referral_void(
+async def test_the_reward_waits_for_the_flag_and_for_the_budget(
     client: AsyncClient, unique_phone: str, referrals_on: Any
 ):
     _, referred, _ = await _pair(client, unique_phone)
-    referred_id = uuid.UUID(referred["tenant_id"])
-
-    async def bought_on_play(db: Any) -> None:
-        db.add(
-            BillingTransaction(
-                tenant_id=referred_id,
-                provider="play",
-                plan_code="starter",
-                kind="PURCHASE",
-                state="VERIFIED",
-                amount_paisa=19_900,
-                verification_result="VERIFIED",
-                occurred_at=utc_now() - timedelta(minutes=5),
-            )
-        )
-
-    await _system(bought_on_play)
-    await _approve(client, referred)
-    await _run_reward_events(referred_id)
-
-    referral = await _referral(referred_id)
-    assert (referral.state, referral.void_reason) == ("VOID", "NOT_FIRST_PAYMENT")
-    assert (referral.referred_credit_state, referral.referrer_credit_state) == (
-        "PENDING",
-        "PENDING",
-    )
-    assert not await _rows(
-        BillingTransaction,
-        BillingTransaction.provider_event_id.like("referral:%"),
-        BillingTransaction.tenant_id == referred_id,
-    )
+    await _settled(referred, 150_000)
+    await _offer(PromotionStatus.PAUSED)
+    await _hour()
+    await _offer(PromotionStatus.ACTIVE, budget_paisa=30_000)  # enough for one shop, not two
+    await _hour()
+    assert await _claims(referred) == []
+    await _offer(PromotionStatus.ACTIVE, budget_paisa=3_000_000)
+    await _hour()
+    assert len(await _claims(referred)) == 1
 
 
-async def test_with_the_flag_off_nothing_is_granted_and_the_referral_waits(
-    client: AsyncClient, unique_phone: str, referrals_on: Any
+async def test_a_creators_handle_rewards_the_shop_and_boosts_the_creator(
+    client: AsyncClient,
+    unique_phone: str,
+    referrals_on: Any,
+    market_flags: Any,  # noqa: F811
 ):
-    _, referred, _ = await _pair(client, unique_phone)
-    referred_id = uuid.UUID(referred["tenant_id"])
-
-    async def switch(db: Any, enabled: bool) -> None:
-        await db.execute(
-            sa.delete(FeatureFlag).where(
-                FeatureFlag.key == str(FlagKey.REFERRALS_ENABLED),
-                FeatureFlag.tenant_id == referred_id,
-            )
-        )
-        if not enabled:
-            db.add(
-                FeatureFlag(
-                    key=str(FlagKey.REFERRALS_ENABLED),
-                    scope=str(FlagScope.TENANT),
-                    tenant_id=referred_id,
-                    enabled=False,
-                )
-            )
-
-    await _system(lambda db: switch(db, False))
-    first = await _approve(client, referred)
-    await _run_reward_events(referred_id)
-    referral = await _referral(referred_id)
-    assert (referral.state, referral.referred_credit_state) == ("PENDING", "PENDING")
-    assert not await _rows(
-        BillingTransaction, BillingTransaction.provider_event_id.like(f"referral:{referral.id}:%")
+    creator = await _ready(client, "Inviting Creator")
+    (profile,) = await _rows(
+        CreatorProfile, CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"]))
     )
-
-    # Back on: the next approved payment rewards, for the first payment.
-    await _system(lambda db: switch(db, True))
-    await _approve(client, referred)
-    await _run_reward_events(referred_id)
-    referral = await _referral(referred_id)
-    assert referral.state == "REWARDED"
-    assert str(referral.qualifying_submission_id) == first["id"]
-    assert (
-        await _rows(BillingPaymentSubmission, BillingPaymentSubmission.id == uuid.UUID(first["id"]))
-    )[0].state == "APPROVED"
+    shop = await signed_in_shop(client, unique_phone)
+    missing = await _apply(client, shop, "@nobody-here")
+    assert missing.json()["details"]["code"] == "REFERRAL_CODE_UNKNOWN"
+    joined = await _apply(client, shop, f"@{profile.handle}")
+    assert joined.status_code == 201, joined.text
+    assert (await _apply(client, shop, f"@{profile.handle}")).status_code == 200
+    code = await _code(client, await signed_in_shop(client, _another_phone()))
+    second = await _apply(client, shop, code)
+    assert second.json()["details"]["code"] == "REFERRAL_ALREADY_APPLIED"
+    # A deal with the creator who invited it counts; they are not the same people.
+    await _settled(shop, 150_000, creator=profile.tenant_id)
+    await _hour()
+    assert len(await _claims(shop)) == 1
+    (row,) = await _rows(
+        MarketReferral, MarketReferral.referred_tenant_id == uuid.UUID(shop["tenant_id"])
+    )
+    assert row.state == "REWARDED" and row.reward_until is not None
+    mine = (await client.get(REFERRALS, headers=auth_header(shop))).json()["referred_by"]
+    assert (mine["code"], mine["credit_state"]) == (f"@{profile.handle}", "GRANTED")

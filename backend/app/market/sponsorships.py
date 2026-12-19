@@ -56,10 +56,11 @@ from app.core.errors import (
     NotFoundError,
     ValidationError,
 )
+from app.core.ids import new_id
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
 from app.fees import rates as fee_rates
-from app.fees.quote import fee_of
+from app.fees.quote import DealType, fee_of
 from app.market.contracts import ContractService, contract_event
 from app.market.deal_models import (
     ContractSource,
@@ -83,6 +84,7 @@ from app.market_ledger.book import release_lines, reserve_lines, unreserve_lines
 from app.market_ledger.models import AccountKind, EntryKind
 from app.market_ledger.service import LedgerService
 from app.payment_rails.port import PaymentRail
+from app.promotions.engine import Deal, Promotions
 
 __all__ = [
     "MAX_CHANGE_REQUESTS",
@@ -311,8 +313,16 @@ class SponsorshipService:
             text, masked = result.text, result.masked
         rates = await fee_rates.current(self._db)
         platform_fee, tds = split(fee, rates.seller_fee_bps, self._settings.market_creator_tds_bps)
-        cost = fee + platform_fee
         await self._supersede(thread)
+        row_id = new_id()
+        promo = await Promotions(self._db, self._settings).reserve(
+            seller,
+            Deal(DealType.SPONSOR, fee, creator_tenant_id=thread.creator_tenant_id, id=row_id),
+            bps=rates.seller_fee_bps,
+        )
+        discount = promo.reserved_paisa if promo is not None and not promo.by_credit else 0
+        platform_fee -= discount
+        cost = fee + platform_fee
         await self._ledger.lock(seller, AccountKind.SELLER_WALLET)
         wallet = await self._ledger.balance(seller, AccountKind.SELLER_WALLET)
         if wallet < cost:
@@ -331,6 +341,7 @@ class SponsorshipService:
         )
         message.offer_state = OfferState.OPEN
         row = MarketSponsorship(
+            id=row_id,
             seller_tenant_id=seller,
             creator_tenant_id=thread.creator_tenant_id,
             listing_id=listing.id,
@@ -340,6 +351,8 @@ class SponsorshipService:
             fee_paisa=fee,
             platform_fee_paisa=platform_fee,
             fee_bps=rates.seller_fee_bps,
+            fee_discount_paisa=discount,
+            promotion_id=promo.promotion_id if promo is not None else None,
             pricing_version_id=rates.version_id,
             tds_paisa=tds,
             reserved_paisa=0,
@@ -415,6 +428,8 @@ class SponsorshipService:
             )
         row.refunded_paisa = amount
         row.reserved_paisa = 0
+        if row.promotion_id is not None:
+            await Promotions(self._db, self._settings).release(DealType.SPONSOR, row.id)
         await self._end(row, state, reason)
 
     async def _close(self, row: MarketSponsorship, reason: SponsorshipEnd) -> None:
@@ -462,6 +477,11 @@ class SponsorshipService:
         row.released_paisa = share
         row.refunded_paisa = row.reserved_paisa - share - fee
         row.reserved_paisa = 0
+        if row.promotion_id is not None:
+            gross = (row.platform_fee_paisa + row.fee_discount_paisa) * share // row.fee_paisa
+            await Promotions(self._db, self._settings).settle(
+                DealType.SPONSOR, row.id, share, bps=row.fee_bps, discount_paisa=gross - fee
+            )
         await self._end(row, SponsorshipState.RELEASED, reason)
 
     async def _event(self, row: MarketSponsorship, name: str, actor: Party | str) -> None:

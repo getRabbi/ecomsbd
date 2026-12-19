@@ -36,6 +36,7 @@ from app.core.config import Settings
 from app.core.errors import ConflictError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+from app.fees.quote import DealType
 from app.hires import tracking
 from app.hires.formats import get_formats
 from app.hires.models import (
@@ -60,6 +61,7 @@ from app.hires.settlement import (
     fee_paisa,
     recheck,
     recheck_due,
+    seller_fee,
     settle,
     settle_due,
     share_paisa,
@@ -71,8 +73,9 @@ from app.market_ledger.book import Line, release_lines, unreserve_lines
 from app.market_ledger.models import AccountKind, Direction, EntryKind
 from app.market_ledger.service import LedgerService
 from app.metrics.models import FlagCode, FlagState, MetricFlag, MetricSnapshot
+from app.promotions.engine import Promotions
 
-__all__ = ["HireMoney", "kill_fee_base", "settlement_view"]
+__all__ = ["HireMoney", "hire_fee", "kill_fee_base", "settlement_view"]
 
 log = get_logger(__name__)
 
@@ -92,6 +95,11 @@ def kill_fee_base(terms_raw: dict[str, Any]) -> int:
     if isinstance(base, FlatPlusCpmTerms):
         return base.base_paisa
     return 0
+
+
+def hire_fee(hire: Hire, amount_paisa: int) -> tuple[int, int]:
+    """``(the seller's fee, the promotion's discount)`` on ``amount_paisa`` of price."""
+    return seller_fee(amount_paisa, hire.seller_fee_bps, hire.promo_to_bps, hire.fee_discount_paisa)
 
 
 def _state_error(state: str, **details: Any) -> ConflictError:
@@ -120,6 +128,7 @@ def settlement_view(row: HireSettlement | None, *, seller: bool) -> dict[str, An
     if seller:
         return common | {
             "fee_paisa": row.fee_seller_paisa,
+            "fee_discount_paisa": row.fee_discount_paisa,
             "refund_paisa": row.refund_seller_paisa + row.fee_seller_refund_paisa,
             "holdback_refund_paisa": row.holdback_refund_paisa,
             "fee_invoiced_paisa": row.direct_fee_paisa,
@@ -198,6 +207,8 @@ class HireMoney:
         return SettleContext(
             published_at=row.published_at if row else None,
             seller_fee_bps=hire.seller_fee_bps,
+            promo_to_bps=hire.promo_to_bps,
+            promo_cap_paisa=hire.fee_discount_paisa,
             # DIRECT: ecomsbd holds nothing, so there is nothing to hold back or to
             # take a creator fee from.
             creator_fee_bps=0 if direct else hire.creator_fee_bps,
@@ -245,6 +256,7 @@ class HireMoney:
             quote=result.as_dict(),
             gross_paisa=result.gross_paisa,
             fee_seller_paisa=result.fee_seller_paisa,
+            fee_discount_paisa=hire_fee(hire, result.gross_paisa)[1],
             fee_creator_paisa=result.fee_creator_paisa,
             tds_paisa=tds,
             holdback_paisa=result.holdback_paisa,
@@ -269,6 +281,7 @@ class HireMoney:
         )
         self.db.add(record)
         await self._pay(hire, record, result, "hire-release", EntryKind.HIRE_RELEASE)
+        await self.promotion_settled(hire, result.gross_paisa)
         await self.hires.move(
             hire,
             S.SETTLED,
@@ -278,6 +291,13 @@ class HireMoney:
             holdback=result.holdback_paisa,
         )
         return record
+
+    async def promotion_settled(self, hire: Hire, paid_paisa: int) -> None:
+        """What the creator's price came to: the hire's promotion costs that much."""
+        if hire.promotion_id is not None:
+            await Promotions(self.db, self.settings).settle(
+                DealType.HIRE, hire.id, paid_paisa, bps=hire.seller_fee_bps
+            )
 
     async def _pay(
         self,
@@ -414,6 +434,10 @@ class HireMoney:
         tds = self._tds(released)
         record.released_holdback_paisa = released
         record.holdback_refund_paisa = refund + fee_back
+        if refund:
+            paid = record.gross_paisa - refund
+            record.fee_discount_paisa = hire_fee(hire, paid)[1]
+            await self.promotion_settled(hire, paid)
         if hire.protection != Protection.ESCROW or hire.reserved_paisa < held:
             return
         seller, creator = hire.seller_tenant_id, hire.creator_tenant_id
@@ -510,7 +534,7 @@ class HireMoney:
         now = utc_now()
         kill = share_paisa(kill_fee_base(hire.terms), self.settings.hire_kill_fee_bps)
         escrow = hire.protection == Protection.ESCROW
-        fee_seller = fee_paisa(kill, hire.seller_fee_bps)
+        fee_seller, discount = hire_fee(hire, kill)
         fee_creator = fee_paisa(kill, hire.creator_fee_bps) if escrow else 0
         record = HireSettlement(
             seller_tenant_id=hire.seller_tenant_id,
@@ -532,6 +556,7 @@ class HireMoney:
             },
             gross_paisa=kill,
             fee_seller_paisa=fee_seller,
+            fee_discount_paisa=discount,
             fee_creator_paisa=fee_creator,
             tds_paisa=self._tds(kill) if escrow else 0,
             holdback_paisa=0,
@@ -547,6 +572,7 @@ class HireMoney:
         )
         self.db.add(record)
         await self._pay(hire, record, None, "hire-kill", EntryKind.HIRE_KILL_FEE)
+        await self.promotion_settled(hire, kill)
         record.refund_seller_paisa = max(0, hire.funding_paisa - kill)
         record.fee_seller_refund_paisa = max(0, hire.seller_fee_paisa - fee_seller)
         row.state = D.REJECTED

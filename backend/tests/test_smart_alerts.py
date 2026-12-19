@@ -786,6 +786,12 @@ class TestPushAndWording:
                 "creator": False,
             },
             NotificationKind.AD_BONUS: {"sms": 100, "calls": 20, "month": "2027-01"},
+            NotificationKind.PROMOTION_UPDATE: {
+                "event": "REWARD",
+                "name_en": "Invite a shop",
+                "name_bn": "দোকান আমন্ত্রণ",
+                "cap_paisa": 30_000,
+            },
             NotificationKind.BILLING_PAYMENT_REVIEWED: {
                 "state": "APPROVED",
                 "plan": "starter",

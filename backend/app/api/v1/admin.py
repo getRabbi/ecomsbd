@@ -903,9 +903,8 @@ async def list_shop_referrals(
     tenant_id: Annotated[uuid.UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[ReferralAdminResponse]:
-    """``?referrer_credit=HELD`` is the work queue: referrers whose 30 days were
-    not added automatically (a billing-provider subscription, or a shop that is
-    not active); grant them by hand with the support-credit repair if right."""
+    """``?referrer_credit=HELD``: referrers who got no reward because their shop was
+    not active when it was earned."""
     admin.require(AdminPermission.BILLING_READ)
     rows = await list_referrals(
         db,

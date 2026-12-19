@@ -49,6 +49,7 @@ __all__ = [
     "payout_failed_lines",
     "payout_paid_lines",
     "payout_request_lines",
+    "promo_credit_lines",
     "refund_failed_lines",
     "refund_lines",
     "release_lines",
@@ -201,6 +202,15 @@ def credit_lines(
         _line(seller, A.SELLER_WALLET, D, amount),
         _line(creator, A.CREATOR_RECEIVABLE, C, paid_down),
         _line(creator, A.CREATOR_AVAILABLE, C, amount - paid_down),
+    ]
+
+
+def promo_credit_lines(seller: uuid.UUID, platform: uuid.UUID, amount: int) -> list[Line]:
+    """A fee discount cleared after the full fee was taken (ESCROW): platform revenue
+    goes back to the seller's wallet."""
+    return [
+        _line(platform, A.PLATFORM_FEES, D, amount),
+        _line(seller, A.SELLER_WALLET, C, amount),
     ]
 
 

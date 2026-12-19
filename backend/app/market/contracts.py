@@ -53,6 +53,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
 from app.fees import rates as fee_rates
+from app.fees.quote import DealType
 from app.market.deal_models import (
     ApplicationState,
     ContractSource,
@@ -81,6 +82,7 @@ from app.market.links import (
 from app.market.listing_extras import is_requirement_rule, requirement_checks, unmet
 from app.market.models import ListingStatus, MarketListing, MarketListingTerms
 from app.market.terms import TermsChange, TermsV1, check_bounds, classify
+from app.promotions.engine import Deal, Promotions
 
 __all__ = [
     "AUTO_APPROVE_MIN_LEVEL",
@@ -482,6 +484,9 @@ class ContractService:
         )
         self._db.add(contract)
         await self._db.flush()
+        # A sponsored post or a hire already had its one offer, on its own price.
+        if source not in (ContractSource.SPONSORED, ContractSource.HIRE):
+            await self.reserve_promotion(contract)
         profile = await self.profile(creator_tenant_id)
         await self._issue_link(contract)
         await self._issue_promo(contract, profile.handle if profile else None)
@@ -504,6 +509,23 @@ class ContractService:
             creator_tenant_id=creator_tenant_id,
         )
         return contract
+
+    async def reserve_promotion(
+        self, contract: MarketContract, *, besides: uuid.UUID | None = None
+    ) -> None:
+        """The seller's best offer, set aside up to its cap: each delivered order uses a
+        part of it (``CommissionService._earn``) until it is gone or the offer ends."""
+        await Promotions(self._db, self._settings).reserve(
+            contract.seller_tenant_id,
+            Deal(
+                DealType.COMMISSION,
+                None,
+                creator_tenant_id=contract.creator_tenant_id,
+                id=contract.id,
+                besides=besides,
+            ),
+            bps=contract.seller_fee_bps or 0,
+        )
 
     async def system_message(self, thread: MarketThread, code: str) -> MarketMessage:
         message = MarketMessage(

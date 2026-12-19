@@ -25,9 +25,11 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.feature_flags import COURIER_PROVIDER_FLAGS, FeatureFlagService, FlagKey
+from app.core.clock import utc_now
 from app.core.config import Settings
 from app.entitlements.catalog import Entitlement, PlanCode, plan_catalog
 from app.pricing.service import Version, active
+from app.promotions.offers import site_offers
 
 __all__ = [
     "CACHE_SECONDS",
@@ -243,6 +245,8 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
         "status": status,
         "fees": _fees(version),
         "pricing": _pricing(version),
+        #: Advertised promotions that run now (title, short rule, end), both languages.
+        "offers": await site_offers(db, utc_now()),
         "plans": _plans(version),
         "counts": await _counts(db, market_public),
     }

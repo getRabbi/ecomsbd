@@ -231,6 +231,12 @@ class AuditAction(StrEnum):
     #: Fees P2: the Pricing Book's draft was started or edited; a version published.
     ADMIN_PRICING_DRAFTED = "admin.pricing_drafted"
     ADMIN_PRICING_PUBLISHED = "admin.pricing_published"
+    #: Fees P4: a promotion was written, started or stopped; its codes were made; a held
+    #: use was cleared or refused.
+    ADMIN_PROMOTION_SAVED = "admin.promotion_saved"
+    ADMIN_PROMOTION_MOVED = "admin.promotion_moved"
+    ADMIN_PROMOTION_CODES = "admin.promotion_codes"
+    ADMIN_PROMOTION_REVIEWED = "admin.promotion_reviewed"
     #: V5 WP-M1.1: support recorded a creator channel's reviewed follower count.
     ADMIN_MARKET_CHANNEL_VERIFIED = "admin.market_channel_verified"
     #: V5 WP-M5.6: support promoted, rolled back or retired a ranker head.

@@ -482,6 +482,9 @@ class BillingPaymentSubmission(Base, TenantOwned, PrimaryKeyMixin, TimestampMixi
     amount_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
     method: Mapped[str] = mapped_column(sa.String(16), nullable=False)
     payer_number_masked: Mapped[str] = mapped_column(sa.String(20), nullable=False)
+    #: Keyed hash of the paying number (``promotions.people.person_key``): a promotion
+    #: never applies between a shop and a creator who use one wallet.
+    payer_key: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
     trx_id: Mapped[str] = mapped_column(sa.String(32), nullable=False)
     state: Mapped[str] = mapped_column(
         sa.String(16), nullable=False, default=ManualPaymentState.SUBMITTED

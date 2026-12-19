@@ -57,11 +57,15 @@ from app.core.errors import (
     RateLimitedError,
     ValidationError,
 )
+from app.core.ids import new_id
 from app.credits import packs
 from app.credits.models import PackSource
 from app.entitlements.catalog import PlanCode
 from app.pricing.schema import PackKind
 from app.pricing.service import active
+from app.promotions.engine import PACK, Promotions
+from app.promotions.offers import OfferService
+from app.promotions.people import person_key
 
 __all__ = [
     "DAYS_PER_MONTH",
@@ -183,6 +187,8 @@ class _Claim:
     trx_id: str
     #: This shop's earlier submission with the same TrxID.
     earlier: BillingPaymentSubmission | None
+    #: Keyed hash of the paying number; never the number.
+    payer_key: str | None
 
 
 def _already_used() -> ConflictError:
@@ -276,7 +282,7 @@ class ManualPaymentService:
                 BillingPaymentSubmission.trx_id == trx,
             )
         )
-        return _Claim(chosen, payer.masked, trx, earlier)
+        return _Claim(chosen, payer.masked, trx, earlier, person_key(self._settings, payer.e164))
 
     async def _record(
         self,
@@ -309,6 +315,7 @@ class ManualPaymentService:
                 amount_paisa=amount_paisa,
                 method=claim.method,
                 payer_number_masked=claim.payer_masked,
+                payer_key=claim.payer_key,
                 trx_id=claim.trx_id,
                 state=str(ManualPaymentState.SUBMITTED),
                 submitted_by=actor_id,
@@ -374,15 +381,25 @@ class ManualPaymentService:
                 message_bn="একটি প্যাক বেছে নিন",
                 details={"code": "PACK_NOT_SOLD", "field": "pack_code"},
             )
+        payment_id = new_id()
+        offer = await OfferService(self._db, self._settings).reserve_pack(
+            tenant_id, pack.price_paisa, payment_id
+        )
+        discount = offer.reserved_paisa if offer is not None else 0
         row = await self._record(
             claim,
             tenant_id=tenant_id,
             actor_id=actor_id,
             purpose=PaymentPurpose.CREDIT_PACK,
             plan_code=PACK_PLAN_CODE,
-            amount_paisa=pack.price_paisa,
-            audit={"pack": pack.code},
-            pack={**pack.model_dump(mode="json"), "pricing_version_id": str(version.id)},
+            amount_paisa=pack.price_paisa - discount,
+            audit={"pack": pack.code, "discount_paisa": discount},
+            id=payment_id,
+            pack={
+                **pack.model_dump(mode="json"),
+                "pricing_version_id": str(version.id),
+                "discount_paisa": discount,
+            },
         )
         return row, True
 
@@ -548,6 +565,10 @@ class ManualPaymentReview:
                 payment_submission_id=row.id,
             )
             row.period_end = pack.expires_at
+            price, off = int(row.pack["price_paisa"]), int(row.pack.get("discount_paisa") or 0)
+            await Promotions(self._db, self._settings).settle(
+                PACK, row.id, price, bps=0, discount_paisa=off
+            )
             await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
             return row, True
 
@@ -578,15 +599,6 @@ class ManualPaymentReview:
         row.period_end = period_end
         row.subscription_id = subscription.id
         await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
-        # V4 WP7.4: the shop's referral (if any) is rewarded by its handler,
-        # after this commit, so a referral problem never undoes the payment.
-        await enqueue(
-            self._db,
-            OutboxTopic.REFERRAL_PAYMENT_APPROVED,
-            {"submission_id": str(row.id)},
-            tenant_id=row.tenant_id,
-            dedupe_key=f"referral_payment:{row.id}",
-        )
         return row, True
 
     async def reject(
@@ -613,6 +625,8 @@ class ManualPaymentReview:
             await FeeInvoiceService(self._db, self._settings).payment_rejected(
                 row.market_fee_invoice_id, row.id
             )
+        if row.purpose == PaymentPurpose.CREDIT_PACK:
+            await Promotions(self._db, self._settings).release(PACK, row.id)
         await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_REJECTED)
         return row, True
 

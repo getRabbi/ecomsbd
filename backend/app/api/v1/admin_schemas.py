@@ -255,6 +255,7 @@ class ReferralAdminResponse(BaseModel):
     referrer_credit_state: str
     referrer_hold_reason: str | None = None
     qualifying_submission_id: uuid.UUID | None = None
+    qualifying_deal: str | None = None
     rewarded_at: datetime | None = None
     created_at: datetime
 

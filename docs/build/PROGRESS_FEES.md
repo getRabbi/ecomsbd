@@ -4,8 +4,8 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P3 done (2026-12-19). Next: P4 (promotions engine). Same branch.**
-Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 and P3 working notes before P4.
+**P0 to P4 done (2026-12-19). Next: P5 (admin panel). Same branch.** The operator asked to run P5 to P7 in a row, then stop and list their actions before the P8 tests and merge.
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 to P4 working notes before P5.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -13,8 +13,8 @@ Read "Process" and "Decisions" first; where they differ from the brief, they win
 | P1 | Ad placements for sellers (web + phone, UI only) | done | "fees: P1 placements" |
 | P2 | Link signals first (D4), then Pricing Book (backend, migration) | done | "fees: P2 link signals (D4)", "fees: P2 pricing book" |
 | P3 | Workstation, benefits, ad bonus, packs (backend, migration) | done | "fees: P3 workstation, SMS credit, ad bonus, packs" |
-| P4 | Promotions engine (backend, migration) | next | |
-| P5 | Admin panel | | |
+| P4 | Promotions engine (backend, migration) | done | "fees: P4 promotions engine" |
+| P5 | Admin panel | next | |
 | P6 | Seller UI, phone, public site | | |
 | P7 | Notices and docs | | |
 | P8 | Rebase, full suites, the one merge and deploy, production checks | | |
@@ -132,11 +132,15 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
-- 2026-12-19 (P4 not started, code read only; no P4 code exists): the operator asked to run P4 to P7 in a row, then stop and list the operator actions before the P8 tests and merge. Where a fee is charged, so where P4 hooks in:
-  - Sponsored: `market/sponsorships.py`. `offer()` computes the fee and reserves creator price + fee (RESERVE here, before the wallet check). `_release()` consumes; a dispute can release a share, and `share_parts` scales the stored fee. `_refund()` releases, and every decline, withdrawal, expiry and missed post goes through it.
-  - Hire: `hires/service.py` `_create()` stores `seller_fee_paisa`; `quote()` shows it before the yes. `hires/settlement.py` computes the fee AGAIN from `seller_fee_bps` in `settle()` and `recheck()` and refunds the unused part, so a discount must reach `context` too, not only the hire row. Swarm hires (`from_swarm`) use the price reserved when the campaign opened.
-  - Commission: `commissions/service.py` `_earn()` sets `fee_paisa` per delivered order from `contract_fee_bps`. `clawback()` copies the commission's fee, so it must copy the fee after the discount.
-  - Invoice: `market_ledger/fees.py` `issue()` is fees so far, less credits, less earlier invoices. A cleared hold can be one more term in `_credits_before`.
+- 2026-12-19 (P4): the engine is `app/promotions`. `engine.py`: one deal, one promotion: `reserve` when it is made, `settle` when it is paid, `release` when it is called off, `take` / `give_back` per order of a commission contract. `offers.py`: what the seller sees and types. `service.py`: the admin's side. `stats.py`: the math. Migration `a76001`, the last link of the chain.
+- 2026-12-19 (P4): a deal's fee column (`platform_fee_paisa`, `seller_fee_paisa`, `fee_paisa`) is **after** the discount, so wallets, statements and invoices needed no other change; `fee_discount_paisa` beside it says what was taken off, `promotion_id` which offer. Show full fee = the two added up.
+- 2026-12-19 (P4): a HELD use charges the normal fee. Clearing it pays the difference into the wallet (ESCROW) or off the next fee invoice (`promo_credit_paisa`).
+- 2026-12-19 (P4): **until `PROMO_PHONE_PEPPER` is set, nobody can prove a phone, so WELCOME_DEAL and FEE_HOLIDAY reach nobody**; `GET /v1/promotions/mine` says `phone.available: false`. Codes and referral rewards need no phone.
+- 2026-12-19 (P4): a commission contract's value is unknown at the start, so `min_deal_paisa` is not checked there, and the offer lasts until its cap or its end. Two shops that invite each other are compared by owner, phone, email and device, not by network: a whole market may share one.
+- 2026-12-19 (P4, **breaks old referral clients**): `GET /v1/referrals` answers `credit_days: 0` and a new `reward` (rule, cap, smallest deal, end). Error `REFERRAL_AFTER_FIRST_PAYMENT` is now `REFERRAL_AFTER_FIRST_DEAL`. A code may also be a creator's `@handle`. The old plan-credit code is gone; pending referrals earn the new reward. **P6 rewrites `components/Referral.tsx` and `lib/referral.ts`, which still promise free plan days.**
+- 2026-12-19 (P4, for P6): `GET /v1/promotions/quote?type=&amount=&creator=` is the fee breakdown with the shop's own offer (`promotion`, `discount_paisa`, `locked` = waits for a proved phone); the public `GET /v1/fees/quote` knows no shop. Hire quotes carry the same fields. `code/check` and `code/apply` take `{code, context: {place: DEAL | WORKSTATION | PACK, deal_type, amount_paisa, pack_code}}` and answer with ready sentences in both languages.
+- 2026-12-19 (P4, for P5): `/v1/admin/promotions`: list, create, read (with `stats` and `economics`), `PUT`, `POST {id}/activate|pause|resume|end`, `{id}/codes` (`?format=csv`), `{id}/codes/bulk`, `{id}/redemptions`, `review`, `review/{use}/clear|reject`, `simulate`. Reading needs BILLING_READ, writing PROMO_WRITE (OPS, SUPERADMIN).
+- 2026-12-19 (P4): P3 counted a hire's kill fee twice in the settled deals behind the ad bonus; fixed in `fees/settled.py`.
 - 2026-12-19 (P3): `entitlements/catalog.py` has one set, `workstation(body)`; the three plan codes all map to it at price 0. The entitlement checks listed under Seams still run and always pass. Only fair use (risk checks a day, AI reading and AI helpers a month) and, when metered, SMS and calls have a ceiling, all from the book.
 - 2026-12-19 (P3): `FREE_LAUNCH_MODE` is ignored (one log line at boot when it is set). Gone: `RISK_CHECKS_DAILY_SAFETY_LIMIT`, `AI_PARSE_MONTHLY_SHOP_CAP`, `MARKET_AI_MONTHLY_SHOP_CAP`, `PLAN_PRICE_OVERRIDES`, `PLAN_ENTITLEMENT_OVERRIDES`. **A shop's AI month rises from 300 (reading) and 100 (helpers) to the book's 1,000 when this deploys**; the platform's daily AI caps stay.
 - 2026-12-19 (P3, D1): metering follows `benefits.metered` and is off in both versions, so SMS and calls stay free. The shop and global daily call caps now always apply, metered or not. To test metering, use `meter(monkeypatch, ...)` from `tests/conftest_billing.py`.
@@ -162,7 +166,7 @@ Working notes:
 - 2026-12-18: the prompt is saved as `docs/build/FEES_PLACEMENTS_PROMPT.md`, the name the prompts use.
 
 ## Operator actions
-1. P8, before the merge: add the link-signal pepper (D4, `LINK_SIGNAL_PEPPER`) and the phone pepper (D3) to production.
+1. P8, before the merge: add the link-signal pepper (D4, `LINK_SIGNAL_PEPPER`) and the phone pepper (D3, `PROMO_PHONE_PEPPER`) to production: two different random texts of 32 letters or more. Never change the second one later: every shop would have to prove its phone again.
 2. At the end (from the brief): Play one-time products (consumable) `sms_200`, `sms_1000`, `calls_100`, `calls_500` (lower case: Play allows no capitals), at the book's prices · set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled` · deactivate the old Play subscriptions · remove `FREE_LAUNCH_MODE` and the five retired settings from production · confirm the VAT-inclusive display with the accountant · Android release · decide on FEE_HOLIDAY.
 
 ## Log
@@ -170,3 +174,4 @@ Working notes:
 - 2026-12-18 · P1 · placements on `/sell`, the campaign wizard, the sponsored offer and its card, the hire page and the Creators hub, web + phone. Targeted tests pass: web 101 (14 files), phone 82 (6 files), typecheck, lint and analyze clean. Screenshots in `qa-output/fees-p1/` (git-ignored). The workspace parts were checked on a local page with mocked API answers; the hub section was not opened inside the signed-in app, so that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-18 · P2 · link signals (D4) and the Pricing Book: versions, notice rule, preview, admin API, `GET /v1/fees/quote`, site-config `pricing`, and the version stored on every deal. All fee pickers now read the book. Targeted tests pass (pricing, money, hire, market, site, admin, config, migrations); mypy and ruff clean. The backfill was checked on SQLite with one old row in each of the four tables, up, down and up again. Not run locally: PostgreSQL, because Docker keeps its data on the failing disk. CI runs the migrations and the suite on PostgreSQL on push; read that result in P8 at the latest. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P3 · one free workstation for every plan code, SMS and call credit (benefit, bonus, grants, packs), the monthly ad bonus, `promotion_ledger`, packs by TrxID and in Google Play, plans no longer sold. Targeted tests pass (48 files around credits, billing, entitlements, voice, messaging, hire, market, site, admin, config); mypy and ruff clean. Migration `a75001` checked on SQLite: up, down, up. Not checked: PostgreSQL (CI, read in P8), and Google Play with a real purchase (no service account or products yet; tests use a fake). Checkpoint saved — start a new session with Prompt B.
+- 2026-12-19 · P4 · promotions: one best offer per deal, budgets and limits per person, codes, phone check by text, review queue, numbers (break-even, lift, payback), referral rewards, advertised offers in site-config, seller and admin API. Seeded offers are drafts (D2). Targeted tests pass (61 new, plus money, hires, referrals, payments, pricing, config, isolation); mypy and ruff clean; the migration goes up and down. Checkpoint saved — start a new session with Prompt B.

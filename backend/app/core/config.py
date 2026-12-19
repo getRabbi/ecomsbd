@@ -756,6 +756,10 @@ class Settings(BaseSettings):
     #: Fees program D4: keys the network and device hashes of ``link_signals``.
     #: Unset = nothing is recorded. Changing it makes older rows unmatchable.
     link_signal_pepper: SecretStr | None = None
+    #: Fees program D3: keys the hash of a phone proved for a promotion. Unset = nobody can
+    #: prove a phone, so the offers that need one stay locked. Never change it: the rule
+    #: "one per person" compares hashes for good.
+    promo_phone_pepper: SecretStr | None = None
     #: Listing embeddings. ``fake`` is the local/test double and is refused
     #: outside local/test.
     embeddings_provider: str = "cloudflare"
@@ -912,6 +916,7 @@ class Settings(BaseSettings):
         "market_link_hmac_key",
         "market_ip_hash_key",
         "link_signal_pepper",
+        "promo_phone_pepper",
         "origin_auth_secret",
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
@@ -1396,6 +1401,7 @@ class Settings(BaseSettings):
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),
                 ("LINK_SIGNAL_PEPPER", self.link_signal_pepper),
+                ("PROMO_PHONE_PEPPER", self.promo_phone_pepper),
                 ("ORIGIN_AUTH_SECRET", self.origin_auth_secret),
                 ("SOCIAL_TOKEN_ENC_KEY", self.social_token_enc_key),
             ):

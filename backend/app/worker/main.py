@@ -23,7 +23,7 @@ import app.discovery.jobs  # registers the discovery embed handler (V5 M5)
 import app.feedback.jobs  # registers the feedback outbox handler (launch run 19)
 import app.hires.jobs  # registers the hire outbox handlers (V6)
 import app.market.jobs  # registers the market outbox handlers (V5)
-import app.referrals.jobs  # registers the referral outbox handler
+import app.promotions.jobs  # registers the promotion notice handler
 import app.voice.jobs  # noqa: F401  (registers the voice outbox handlers)
 from app import __version__
 from app.analytics.network import build_network_benchmarks
@@ -81,6 +81,7 @@ from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.pricing.jobs import pricing_activate
+from app.promotions.jobs import promotions_hourly
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
 from app.site.workers_budget import workers_budget_check
@@ -341,6 +342,8 @@ class WorkerSettings:
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
         # Fees P2: a scheduled Pricing Book version that has begun: every 5 minutes.
         cron(pricing_activate, minute=set(range(4, 60, 5)), timeout=120),
+        # Fees P4: ended offers, contracts whose offer ended, referral rewards: hourly.
+        cron(promotions_hourly, minute={16}, timeout=600),
         # 00:10 Asia/Dhaka; acts on the first three days of a month.
         cron(ad_bonus_monthly, hour={18}, minute=10, timeout=600),
         # Fees D4: network and device hashes unseen for 90 days: 03:20 Dhaka.
