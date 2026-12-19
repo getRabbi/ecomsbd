@@ -205,7 +205,8 @@ def test_the_notice_names_the_fee_and_the_day(locale: str) -> None:
     params = {"old_fee_bps": 1000, "new_fee_bps": 1250, "date": "2027-02-01", "creator": False}
     title, text = render(NotificationKind.PRICING_CHANGED, params, locale) or ("", "")
     assert {"en": "1 February 2027", "bn": "১ ফেব্রুয়ারি ২০২৭"}[locale] in title
-    assert "10%" in text and "12.5%" in text
+    vat = {"en": "to 12.5%, VAT included.", "bn": "12.5%, ভ্যাট সহ।"}[locale]
+    assert "10%" in text and vat in text
     same = render(NotificationKind.PRICING_CHANGED, {**params, "new_fee_bps": 1000}, locale)
     assert same is not None and "%" not in same[1]
     # Metering begins (D1): the free month is named, and a creator is not told about it.

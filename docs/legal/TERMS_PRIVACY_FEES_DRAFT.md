@@ -1,8 +1,7 @@
 # Terms and Privacy: new wording for the 10 % fee (DRAFT)
 
-> **DRAFT, not on the site.** Written 2026-12-19 from what the product does after the fees
-> program. Not legal advice. It goes live only when the operator says yes; a lawyer should read it.
-> Files that change then: `apps/web/app/terms/content.ts`, `terms/page.tsx`, `terms/bn/page.tsx`,
+> **Not legal advice; a lawyer should read it.** Written 2026-12-19 from what the product does after
+> the fees program. It goes live with the PR that changes these files, when the operator says yes: `apps/web/app/terms/content.ts`, `terms/page.tsx`, `terms/bn/page.tsx`,
 > `apps/web/app/privacy-policy/content.ts`, `privacy-policy/policy.tsx` (the date).
 
 ## Terms
@@ -135,5 +134,5 @@ that offer.
    on sale.
 2. **Creators.** Neither page says anything else about creators, such as their channels and the numbers
    they are paid on. That needs its own section; it was missing before this program.
-3. The privacy page shows "29 September 2026" while its data says 25 November 2026. Publishing this
-   wording sets one date in both places.
+3. The privacy page shows "29 September 2026" while its data says 25 November 2026. The PR sets
+   19 December 2026 in both places: correct it if the pages go live on another day.
