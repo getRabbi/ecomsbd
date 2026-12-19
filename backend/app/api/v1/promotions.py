@@ -13,6 +13,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
+import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
@@ -26,14 +27,19 @@ from app.api.deps import (
 )
 from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.core.clock import ensure_utc, utc_now
+from app.core.errors import NotFoundError
+from app.db.tenancy import allow_cross_tenant
 from app.fees.quote import DealType
 from app.promotions import phones
+from app.promotions.codes import fold
 from app.promotions.engine import Deal, body_of
 from app.promotions.models import CouponCode, Promotion, PromotionRedemption, RedemptionState
 from app.promotions.offers import CodeContext, CodeResult, OfferService
+from app.promotions.people import links
 from app.promotions.schema import PromotionBody
 from app.promotions.service import MAX_CODES, PromotionService
 from app.promotions.stats import simulate, stats
+from app.tenants.models import Tenant
 from app.tenants.roles import Permission
 
 router = APIRouter(prefix="/promotions", tags=["promotions"])
@@ -233,6 +239,7 @@ def _view(row: Promotion) -> dict[str, Any]:
 def _code_view(row: CouponCode) -> dict[str, Any]:
     return {
         "id": row.id,
+        "promotion_id": row.promotion_id,
         "code": row.code,
         "single_use": row.single_use,
         "used_count": row.used_count,
@@ -262,6 +269,23 @@ def _use_view(row: PromotionRedemption) -> dict[str, Any]:
         "created_at",
     )
     return {name: getattr(row, name) for name in names}
+
+
+async def _uses(db: AdminDb, rows: list[PromotionRedemption]) -> dict[str, Any]:
+    """Uses with the names of both sides."""
+    ids = {i for row in rows for i in (row.tenant_id, row.creator_tenant_id) if i}
+    found = await db.execute(sa.select(Tenant.id, Tenant.name).where(Tenant.id.in_(ids)))
+    names = dict(found.tuples().all())
+    return {
+        "items": [
+            {
+                **_use_view(row),
+                "shop_name": names.get(row.tenant_id),
+                "creator_name": names.get(row.creator_tenant_id) if row.creator_tenant_id else None,
+            }
+            for row in rows
+        ]
+    }
 
 
 def _service(db: AdminDb, settings: SettingsDep, admin: CurrentAdmin) -> PromotionService:
@@ -294,10 +318,44 @@ async def simulate_promotion(
 
 
 @admin_router.get("/review", summary="Uses that wait for a decision, oldest first")
-async def review_queue(service: Service, admin: CurrentAdmin) -> dict[str, Any]:
+async def review_queue(service: Service, db: AdminDb, admin: CurrentAdmin) -> dict[str, Any]:
     admin.require(AdminPermission.BILLING_READ)
-    rows = await service.redemptions(state=RedemptionState.HELD, limit=200)
-    return {"items": [_use_view(row) for row in rows]}
+    return await _uses(db, await service.redemptions(state=RedemptionState.HELD, limit=200))
+
+
+@admin_router.get("/review/{use_id}/links", summary="What the shop and the creator share now")
+async def review_links(
+    use_id: uuid.UUID, db: AdminDb, settings: SettingsDep, admin: CurrentAdmin
+) -> dict[str, Any]:
+    admin.require(AdminPermission.BILLING_READ)
+    with allow_cross_tenant("admin: are a shop and a creator the same people"):
+        row = await db.get(PromotionRedemption, use_id)
+        if row is None:
+            raise NotFoundError("Not found")
+        found = (
+            await links(db, settings, row.tenant_id, row.creator_tenant_id, now=utc_now())
+            if row.creator_tenant_id
+            else []
+        )
+    return {"links": found}
+
+
+@admin_router.get("/coupons", summary="Search codes of every promotion")
+async def search_codes(
+    db: AdminDb, admin: CurrentAdmin, q: Annotated[str, Query(max_length=40)] = ""
+) -> dict[str, Any]:
+    """Codes that start with ``q``, newest first; without it the latest ones."""
+    admin.require(AdminPermission.BILLING_READ)
+    stmt = sa.select(CouponCode, Promotion).join(Promotion)
+    if q.strip():
+        stmt = stmt.where(CouponCode.code_normalised.startswith(fold(q), autoescape=True))
+    rows = await db.execute(stmt.order_by(CouponCode.created_at.desc(), CouponCode.id).limit(100))
+    return {
+        "items": [
+            {**_code_view(code), "promotion_name": row.name_en, "promotion_status": row.status}
+            for code, row in rows.tuples()
+        ]
+    }
 
 
 @admin_router.post("/review/{use_id}/{decision}", summary="Clear or refuse a held use")
@@ -338,13 +396,19 @@ async def update_promotion(
 async def list_redemptions(
     promotion_id: uuid.UUID,
     service: Service,
+    db: AdminDb,
     admin: CurrentAdmin,
     state: Annotated[RedemptionState | None, Query()] = None,
+    code_id: Annotated[uuid.UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ) -> dict[str, Any]:
     admin.require(AdminPermission.BILLING_READ)
-    rows = await service.redemptions(promotion_id=promotion_id, state=state, limit=limit)
-    return {"items": [_use_view(row) for row in rows]}
+    return await _uses(
+        db,
+        await service.redemptions(
+            promotion_id=promotion_id, state=state, code_id=code_id, limit=limit
+        ),
+    )
 
 
 @admin_router.get("/{promotion_id}/codes", summary="Its codes")

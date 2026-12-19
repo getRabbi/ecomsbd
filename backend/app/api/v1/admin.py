@@ -56,6 +56,7 @@ from app.api.v1.admin_schemas import (
     RepairResultResponse,
     RevealPhonePayload,
     RevealPhoneResponse,
+    SmsPackGrantPayload,
     SmsProviderConnectionView,
     SmsProviderResponse,
     SmsProviderUpdatePayload,
@@ -767,6 +768,40 @@ async def grant_voice_pack(
             },
         )
     return VoicePackGrantResponse(pack=VoicePackView.model_validate(pack), created=created)
+
+
+@router.post("/sms/credits/{tenant_id}/packs", summary="Grant a shop an SMS pack (90 days)")
+async def grant_sms_pack(
+    tenant_id: uuid.UUID, payload: SmsPackGrantPayload, admin: CurrentAdmin, db: AdminDb
+) -> dict[str, Any]:
+    """SMS on top of the monthly allowance. A repeated idempotency key returns the first pack."""
+    from app.credits import packs
+    from app.credits.models import PackSource
+    from app.pricing.schema import PackKind
+
+    admin.require(AdminPermission.BILLING_GRANT)
+    await _shop_or_404(db, tenant_id)
+    pack, created = await packs.grant(
+        db,
+        PackKind.SMS,
+        tenant_id,
+        units=payload.units,
+        source=PackSource.ADMIN_GRANT,
+        grant_key=payload.idempotency_key,
+        reason=payload.reason,
+        granted_by=admin.label,
+    )
+    if created:
+        await record_audit(
+            db,
+            AuditAction.ADMIN_SMS_PACK_GRANTED,
+            entity_type="sms_credit_pack",
+            entity_id=pack.id,
+            tenant_id=tenant_id,
+            reason=payload.reason,
+            context={"sms": payload.units, "admin": admin.label},
+        )
+    return {"id": pack.id, "expires_at": pack.expires_at, "created": created}
 
 
 @router.get(

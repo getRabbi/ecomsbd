@@ -333,6 +333,12 @@ class VoicePackGrantPayload(BaseModel):
     payment_submission_id: uuid.UUID | None = None
 
 
+class SmsPackGrantPayload(BaseModel):
+    units: int = Field(ge=1, le=10_000)
+    reason: str = Field(min_length=8, max_length=400)
+    idempotency_key: str = Field(min_length=8, max_length=80)
+
+
 class VoicePackView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

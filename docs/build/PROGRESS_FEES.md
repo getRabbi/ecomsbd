@@ -4,8 +4,8 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P4 done (2026-12-19). Next: P5 (admin panel). Same branch.** The operator asked to run P5 to P7 in a row, then stop and list their actions before the P8 tests and merge.
-Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 to P4 working notes before P5.
+**P0 to P5 done (2026-12-19). Next: P6 (seller screens, phone, public site). Same branch.** The operator asked to run P5 to P7 in a row, then stop and list their actions before the P8 tests and merge.
+Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "Seams", "Findings" and the P2 to P5 working notes before P6.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -14,8 +14,8 @@ Read "Process" and "Decisions" first; where they differ from the brief, they win
 | P2 | Link signals first (D4), then Pricing Book (backend, migration) | done | "fees: P2 link signals (D4)", "fees: P2 pricing book" |
 | P3 | Workstation, benefits, ad bonus, packs (backend, migration) | done | "fees: P3 workstation, SMS credit, ad bonus, packs" |
 | P4 | Promotions engine (backend, migration) | done | "fees: P4 promotions engine" |
-| P5 | Admin panel | next | |
-| P6 | Seller UI, phone, public site | | |
+| P5 | Admin panel | done | "fees: P5 admin panel" |
+| P6 | Seller UI, phone, public site | next | |
 | P7 | Notices and docs | | |
 | P8 | Rebase, full suites, the one merge and deploy, production checks | | |
 
@@ -132,6 +132,9 @@ Operator, 2026-12-18. These are final.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 
 Working notes:
+- 2026-12-19 (P5): `/admin/*` has one sign-in and one menu (`components/admin/AdminConsole.tsx`); the token stays in that component's memory, and the two older admin pages use it too. New pages: pricing, promotions (+ one promotion), coupons, review. English only.
+- 2026-12-19 (P5): the math panel shows the answer of `POST /v1/admin/promotions/simulate`; the web computes only how long a budget lasts. `apps/web/tests/fixtures/promotion-math.json` is checked by a backend test and a web test, so the two cannot drift.
+- 2026-12-19 (P5): added to the API: `GET /v1/admin/promotions/coupons?q=` (start of a code), `GET …/review/{use}/links` (what a shop and a creator share right now, by kind only), names in the lists of uses, and `POST /v1/admin/sms/credits/{shop}/packs` (SMS for one shop, audited; calls had one).
 - 2026-12-19 (P4): the engine is `app/promotions`. `engine.py`: one deal, one promotion: `reserve` when it is made, `settle` when it is paid, `release` when it is called off, `take` / `give_back` per order of a commission contract. `offers.py`: what the seller sees and types. `service.py`: the admin's side. `stats.py`: the math. Migration `a76001`, the last link of the chain.
 - 2026-12-19 (P4): a deal's fee column (`platform_fee_paisa`, `seller_fee_paisa`, `fee_paisa`) is **after** the discount, so wallets, statements and invoices needed no other change; `fee_discount_paisa` beside it says what was taken off, `promotion_id` which offer. Show full fee = the two added up.
 - 2026-12-19 (P4): a HELD use charges the normal fee. Clearing it pays the difference into the wallet (ESCROW) or off the next fee invoice (`promo_credit_paisa`).
@@ -175,3 +178,4 @@ Working notes:
 - 2026-12-18 · P2 · link signals (D4) and the Pricing Book: versions, notice rule, preview, admin API, `GET /v1/fees/quote`, site-config `pricing`, and the version stored on every deal. All fee pickers now read the book. Targeted tests pass (pricing, money, hire, market, site, admin, config, migrations); mypy and ruff clean. The backfill was checked on SQLite with one old row in each of the four tables, up, down and up again. Not run locally: PostgreSQL, because Docker keeps its data on the failing disk. CI runs the migrations and the suite on PostgreSQL on push; read that result in P8 at the latest. Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P3 · one free workstation for every plan code, SMS and call credit (benefit, bonus, grants, packs), the monthly ad bonus, `promotion_ledger`, packs by TrxID and in Google Play, plans no longer sold. Targeted tests pass (48 files around credits, billing, entitlements, voice, messaging, hire, market, site, admin, config); mypy and ruff clean. Migration `a75001` checked on SQLite: up, down, up. Not checked: PostgreSQL (CI, read in P8), and Google Play with a real purchase (no service account or products yet; tests use a fake). Checkpoint saved — start a new session with Prompt B.
 - 2026-12-19 · P4 · promotions: one best offer per deal, budgets and limits per person, codes, phone check by text, review queue, numbers (break-even, lift, payback), referral rewards, advertised offers in site-config, seller and admin API. Seeded offers are drafts (D2). Targeted tests pass (61 new, plus money, hires, referrals, payments, pricing, config, isolation); mypy and ruff clean; the migration goes up and down. Checkpoint saved — start a new session with Prompt B.
+- 2026-12-19 · P5 · admin console: Pricing Book (draft, preview, publish, history, rollback), promotions (templates, live cost panel, payback chart, measured effect, export), codes and credit, review queue. Targeted tests pass (web 27, backend promotions 39); typecheck, lint, mypy and ruff clean. Looked at with mocked API answers at 1440 and 390; screenshots in `qa-output/fees-p5/` (git-ignored). Not walked against a real API: that is on the P8 signed-in walk. Checkpoint saved — start a new session with Prompt B.

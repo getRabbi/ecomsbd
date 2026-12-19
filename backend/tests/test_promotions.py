@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -203,6 +205,16 @@ def test_the_simulation_matches_the_hand_calculation() -> None:
     # Too few deals to know the usual size: the cap, and it says so.
     guess = economics(promo_body(), prices, median_paisa=200_000, deals=29)
     assert guess["cost_per_use_paisa"] == 50_000 and guess["estimate"] is True
+
+
+def test_the_console_shows_these_numbers() -> None:
+    """``apps/web/tests/admin-promos.test.mjs`` checks the math panel against this file."""
+    path = Path(__file__).parents[2] / "apps/web/tests/fixtures/promotion-math.json"
+    prices = PriceBody.model_validate(V2_BODY)
+    sms = {"kind": "CREDIT_GRANT", "sms": 100}
+    cases = [(promo_body(), 30), (promo_body(), 3), (promo_body("COUPON", benefit=sms), 30)]
+    wanted = [economics(body, prices, median_paisa=200_000, deals=deals) for body, deals in cases]
+    assert [case["answer"] for case in json.loads(path.read_text(encoding="utf-8"))] == wanted
 
 
 @pytest.mark.parametrize(

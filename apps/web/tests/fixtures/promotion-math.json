@@ -1,0 +1,53 @@
+[
+  {
+    "name": "a known usual deal",
+    "answer": {
+      "cost_per_use_paisa": 20000,
+      "break_even_paisa": 234038,
+      "worst_case_paisa": 1000000,
+      "tau": 0.085457,
+      "median_deal_paisa": 200000,
+      "settled_deals": 30,
+      "estimate": false
+    },
+    "shows": [
+      "৳200",
+      "৳2,340.38",
+      "৳10,000"
+    ]
+  },
+  {
+    "name": "too few deals: the cap",
+    "answer": {
+      "cost_per_use_paisa": 50000,
+      "break_even_paisa": 585093,
+      "worst_case_paisa": 1000000,
+      "tau": 0.085457,
+      "median_deal_paisa": 200000,
+      "settled_deals": 3,
+      "estimate": true
+    },
+    "shows": [
+      "৳500",
+      "৳5,850.93",
+      "৳10,000"
+    ]
+  },
+  {
+    "name": "100 SMS",
+    "answer": {
+      "cost_per_use_paisa": 3500,
+      "break_even_paisa": 40957,
+      "worst_case_paisa": 350000,
+      "tau": 0.085457,
+      "median_deal_paisa": 200000,
+      "settled_deals": 30,
+      "estimate": false
+    },
+    "shows": [
+      "৳35",
+      "৳409.57",
+      "৳3,500"
+    ]
+  }
+]

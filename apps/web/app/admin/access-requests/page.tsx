@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 
+import { useAdmin } from '@/components/admin/AdminConsole';
 import { LogoLoader } from '@/components/Loader';
-import { AdminApiError, adminRequest, type AccessDecision, type AccessRow } from '@/lib/admin-api';
+import { adminRequest, type AccessDecision, type AccessRow } from '@/lib/admin-api';
 import { safeHref } from '@/lib/admin-links';
 
 /**
@@ -18,7 +19,6 @@ import { safeHref } from '@/lib/admin-links';
 
 type Kind = 'ALL' | 'SELLER' | 'CREATOR';
 type Status = 'NONE' | 'REQUESTED' | 'APPROVED' | 'DECLINED' | 'ALL';
-type Identity = { label: string; role: string; permissions: string[] };
 type Filters = {
   kind: Kind;
   status: Status;
@@ -68,9 +68,7 @@ function emailNotice(outcome: string): string {
 }
 
 export default function AccessRequestsPage() {
-  const [token, setToken] = useState<string | null>(null);
-  const [tokenInput, setTokenInput] = useState('');
-  const [identity, setIdentity] = useState<Identity | null>(null);
+  const { token, can } = useAdmin();
   const [filters, setFilters] = useState<Filters>(START);
   const [rows, setRows] = useState<AccessRow[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -96,21 +94,11 @@ export default function AccessRequestsPage() {
     }
   }
 
-  async function signIn(event: FormEvent) {
-    event.preventDefault();
-    const candidate = tokenInput.trim();
-    if (!candidate) return;
-    setError(null);
-    try {
-      const me = await adminRequest<Identity>(candidate, '/me');
-      setIdentity(me);
-      setToken(candidate);
-      setTokenInput('');
-      await load(candidate, filters);
-    } catch (caught) {
-      setError(caught instanceof AdminApiError && caught.status === 401 ? 'That admin token was not accepted.' : String(caught));
-    }
-  }
+  useEffect(() => {
+    void Promise.resolve().then(() => load(token, filters));
+    // Once, when the page opens; every filter loads for itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   function change(next: Partial<Filters>) {
     const merged = { ...filters, ...next };
@@ -146,58 +134,11 @@ export default function AccessRequestsPage() {
     }
   }
 
-  if (!token) {
-    return (
-      <section className="card" style={{ maxWidth: 480, margin: '64px auto' }}>
-        <h1 style={{ marginTop: 0 }}>Verification</h1>
-        <p className="card__hint">Admin console. Sign in with your admin token; it stays in this tab only.</p>
-        <form className="form" onSubmit={(event) => void signIn(event)}>
-          <label className="field">
-            <span className="field__label">Admin token</span>
-            <input
-              className="input"
-              type="password"
-              autoComplete="off"
-              value={tokenInput}
-              onChange={(event) => setTokenInput(event.target.value)}
-              data-testid="admin-token"
-            />
-          </label>
-          <button className="btn btn--primary" type="submit" data-testid="admin-sign-in">
-            Sign in
-          </button>
-        </form>
-        {error ? (
-          <p className="formerror" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </section>
-    );
-  }
-
-  const canDecide = identity?.permissions.includes('admin.pilot_manage') ?? false;
+  const canDecide = can('admin.pilot_manage');
   return (
     <section>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <h1 style={{ margin: 0 }}>Verification</h1>
-        <span className="card__hint">
-          {identity?.label} · {identity?.role}{' '}
-          <a className="linkbtn" href="/admin/early-access">
-            Early access
-          </a>{' '}
-          <button
-            type="button"
-            className="linkbtn"
-            onClick={() => {
-              setToken(null);
-              setIdentity(null);
-              setRows(null);
-            }}
-          >
-            Sign out
-          </button>
-        </span>
       </header>
       <div className="toolbar" style={{ margin: '16px 0', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
         <label className="field">

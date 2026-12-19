@@ -233,6 +233,7 @@ class AuditAction(StrEnum):
     ADMIN_PRICING_PUBLISHED = "admin.pricing_published"
     #: Fees P4: a promotion was written, started or stopped; its codes were made; a held
     #: use was cleared or refused.
+    ADMIN_SMS_PACK_GRANTED = "admin.sms_pack_granted"
     ADMIN_PROMOTION_SAVED = "admin.promotion_saved"
     ADMIN_PROMOTION_MOVED = "admin.promotion_moved"
     ADMIN_PROMOTION_CODES = "admin.promotion_codes"

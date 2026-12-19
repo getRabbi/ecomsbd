@@ -256,6 +256,7 @@ class PromotionService:
         *,
         promotion_id: uuid.UUID | None = None,
         state: RedemptionState | None = None,
+        code_id: uuid.UUID | None = None,
         limit: int = 100,
     ) -> list[PromotionRedemption]:
         stmt = sa.select(PromotionRedemption).where(
@@ -265,6 +266,8 @@ class PromotionService:
             stmt = stmt.where(PromotionRedemption.promotion_id == promotion_id)
         if state is not None:
             stmt = stmt.where(PromotionRedemption.state == state)
+        if code_id is not None:
+            stmt = stmt.where(PromotionRedemption.coupon_code_id == code_id)
         # The review queue is worked oldest first; a history is read newest first.
         order = (
             PromotionRedemption.created_at

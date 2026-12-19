@@ -169,8 +169,17 @@ async def test_the_admin_writes_starts_and_ends_a_promotion(
     assert used.status_code == 200 and used.json()["saved_paisa"] == 10_000, used.text
     mine = (await client.get("/v1/promotions/mine", headers=auth_header(shop))).json()["items"]
     assert [(i["from"], i["uses_left"]) for i in mine] == [("CODE", 1)]
+    found = (await client.get(f"{base}/coupons?q={code[:5].lower()}", headers=head)).json()["items"]
+    assert code in [c["code"] for c in found] and found[0]["promotion_name"] == "Test offer"
+    of_code = f"{path}/redemptions?code_id={bulk.json()['items'][0]['id']}"
+    assert (await client.get(of_code, headers=head)).json() == {"items": []}
     detail = (await client.get(path, headers=head)).json()
     assert detail["stats"]["uses"] == 0 and detail["economics"]["worst_case_paisa"] > 0
     assert (await client.get(f"{base}/review", headers=head)).status_code == 200
     assert (await client.post(f"{path}/end", headers=head)).json()["status"] == "ENDED"
     assert (await client.get(base)).status_code in (401, 403, 404)
+
+    gift = {"units": 25, "reason": "sorry for the outage", "idempotency_key": uuid.uuid4().hex}
+    grant = f"/v1/admin/sms/credits/{shop['tenant_id']}/packs"
+    made_now = [(await client.post(grant, json=gift, headers=head)).json() for _ in range(2)]
+    assert [g["created"] for g in made_now] == [True, False]

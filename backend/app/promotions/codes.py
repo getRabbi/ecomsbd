@@ -7,7 +7,7 @@ import secrets
 
 from app.common.phone import normalize_digits
 
-__all__ = ["ALPHABET", "normalise", "random_code"]
+__all__ = ["ALPHABET", "fold", "normalise", "random_code"]
 
 #: No 0/O, 1/I/L: read aloud or typed from a screenshot without mistakes.
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -17,11 +17,16 @@ _SHAPE = re.compile(r"^[A-Z0-9]{5,12}$")
 _LOOKALIKES = str.maketrans({"O": "0", "I": "1", "L": "1"})
 
 
-def normalise(raw: str | None) -> str | None:
-    """The form codes are compared in, or ``None`` when it cannot be a code: upper case,
-    Bangla digits to ASCII, spaces and dashes dropped, look-alike letters folded."""
+def fold(raw: str | None) -> str:
+    """Upper case, Bangla digits to ASCII, spaces and dashes dropped, look-alikes folded."""
     text = _SEPARATORS.sub("", normalize_digits(raw or "")).upper()
-    return text.translate(_LOOKALIKES) if _SHAPE.match(text) else None
+    return text.translate(_LOOKALIKES)
+
+
+def normalise(raw: str | None) -> str | None:
+    """The form codes are compared in, or ``None`` when it cannot be a code."""
+    text = fold(raw)
+    return text if _SHAPE.match(text) else None
 
 
 def random_code(prefix: str = "", length: int = 8) -> str:
