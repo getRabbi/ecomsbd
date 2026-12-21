@@ -1,0 +1,107 @@
+{
+  "seller_fee_bps": 1500,
+  "creator_fee_bps": 0,
+  "vat_bps": 1500,
+  "benefits": {
+    "metered": true,
+    "sms_segments": 50,
+    "auto_calls": 20
+  },
+  "ad_bonus": {
+    "sms_per_1000": 50,
+    "calls_per_1000": 10,
+    "sms_cap": 1000,
+    "calls_cap": 200
+  },
+  "packs": [
+    {
+      "code": "SMS_200",
+      "kind": "SMS",
+      "name_en": "200 SMS",
+      "name_bn": "২০০ এসএমএস",
+      "units": 200,
+      "price_paisa": 10000
+    },
+    {
+      "code": "SMS_1000",
+      "kind": "SMS",
+      "name_en": "1,000 SMS",
+      "name_bn": "১,০০০ এসএমএস",
+      "units": 1000,
+      "price_paisa": 45000
+    },
+    {
+      "code": "CALLS_100",
+      "kind": "CALLS",
+      "name_en": "100 calls",
+      "name_bn": "১০০ কল",
+      "units": 100,
+      "price_paisa": 10000
+    },
+    {
+      "code": "CALLS_500",
+      "kind": "CALLS",
+      "name_en": "500 calls",
+      "name_bn": "৫০০ কল",
+      "units": 500,
+      "price_paisa": 45000
+    }
+  ],
+  "fair_use": {
+    "risk_checks_daily": 500,
+    "ai_parse_monthly": 1000,
+    "ai_helpers_monthly": 1000
+  },
+  "cost_basis": {
+    "sms_paisa": 35,
+    "call_paisa": 55,
+    "collection_bps": 150
+  },
+  "plans": [
+    {
+      "code": "free",
+      "name_en": "Free",
+      "name_bn": "ফ্রি",
+      "price_monthly_paisa": 0,
+      "price_yearly_paisa": 0,
+      "seller_fee_bps": 1500,
+      "sms_segments": 50,
+      "auto_calls": 20,
+      "ai_parse_monthly": 1000,
+      "ai_helpers_monthly": 1000,
+      "priority_support": false,
+      "trial_days": 0,
+      "on_sale": true
+    },
+    {
+      "code": "starter",
+      "name_en": "Growth",
+      "name_bn": "গ্রোথ",
+      "price_monthly_paisa": 49900,
+      "price_yearly_paisa": 499000,
+      "seller_fee_bps": 700,
+      "sms_segments": 200,
+      "auto_calls": 50,
+      "ai_parse_monthly": 3000,
+      "ai_helpers_monthly": 3000,
+      "priority_support": true,
+      "trial_days": 7,
+      "on_sale": true
+    },
+    {
+      "code": "pro",
+      "name_en": "Pro",
+      "name_bn": "প্রো",
+      "price_monthly_paisa": 149900,
+      "price_yearly_paisa": 1499000,
+      "seller_fee_bps": 500,
+      "sms_segments": 600,
+      "auto_calls": 200,
+      "ai_parse_monthly": 10000,
+      "ai_helpers_monthly": 10000,
+      "priority_support": true,
+      "trial_days": 0,
+      "on_sale": true
+    }
+  ]
+}

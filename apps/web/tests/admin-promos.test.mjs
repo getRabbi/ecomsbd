@@ -12,6 +12,7 @@ import {
   newForm,
   paisaToTaka,
   percentToBps,
+  planProblem,
   priceBody,
   priceDiff,
   priceForm,
@@ -100,12 +101,37 @@ test('a price draft goes out as it came in, within its bounds', async () => {
   ]);
 });
 
+test('plans go out as they came in, Free follows the top-level numbers, and the rules hold', async () => {
+  // Written from the backend seed: backend/tests/test_plans.py checks that it still matches.
+  const body = JSON.parse(await read('./fixtures/price-body-plans.json'));
+  const form = priceForm(body);
+  assert.deepEqual(priceBody(form), { body });
+  assert.deepEqual(form.plans.map((plan) => plan.code), ['free', 'starter', 'pro']);
+  assert.equal(form.plans[1].values.price_monthly_paisa, '499');
+  assert.equal(form.plans[1].values.seller_fee_bps, '7');
+  // Free's fee is the Fees field: change it there and Free follows.
+  const lower = priceBody({ ...form, values: { ...form.values, seller_fee_bps: '12' } });
+  assert.equal(lower.body.plans.find((plan) => plan.code === 'free').seller_fee_bps, 1200);
+  // A dearer plan with a higher fee, or a year over 12 months, is refused before the API.
+  const plans = (changes) => form.plans.map((plan) => (plan.code === 'pro' ? { ...plan, values: { ...plan.values, ...changes } } : plan));
+  assert.deepEqual(priceBody({ ...form, plans: plans({ seller_fee_bps: '8' }) }), { field: 'Pro: a higher fee than a cheaper plan' });
+  assert.deepEqual(priceBody({ ...form, plans: plans({ price_yearly_paisa: '20000' }) }), { field: 'Pro: a year costs at most 12 months' });
+  assert.equal(planProblem(body.plans), null);
+  // The history says what changed in words.
+  const dearer = { ...body, plans: body.plans.map((plan) => (plan.code === 'starter' ? { ...plan, price_monthly_paisa: 59_900 } : plan)) };
+  assert.deepEqual(priceDiff(body, dearer).map(changeText), [{ label: 'Growth: Month', old: '৳499', new: '৳599' }]);
+  // An old book without plans stays without plans; the optional numbers are not added.
+  const old = JSON.parse(await read('./fixtures/price-body.json'));
+  assert.equal('plans' in priceBody(priceForm(old)).body, false);
+  assert.equal('alerts' in priceBody(priceForm(old)).body, false);
+});
+
 test('a held use says why in words', () => {
   assert.match(flagText({ creator_young_shop_deals: 6 })[0], /already had 6 promoted deals/);
 });
 
 test('every page uses the shared sign-in and asks with no browser dialog', async () => {
-  const pages = ['pricing', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests'];
+  const pages = ['pricing', 'subscriptions', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests'];
   const menu = await read('../components/admin/AdminConsole.tsx');
   for (const name of pages) {
     const page = await read(`../app/admin/${name}/page.tsx`);

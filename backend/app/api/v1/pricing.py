@@ -16,11 +16,13 @@ from pydantic import AwareDatetime, BaseModel, Field
 from app.admin.models import AdminPermission
 from app.api.deps import DbSession, SettingsDep
 from app.api.v1.admin import AdminDb, CurrentAdmin
+from app.billing.plan_admin import current_plans
 from app.core.clock import utc_now
 from app.fees import rates
 from app.fees.quote import DealType, quote
 from app.pricing.impact import impact, recent_use
 from app.pricing.models import PricingVersion
+from app.pricing.plan_preview import plan_preview
 from app.pricing.schema import PriceBody
 from app.pricing.service import PricingService
 
@@ -128,8 +130,12 @@ async def preview_draft(db: AdminDb, settings: SettingsDep, admin: CurrentAdmin)
     draft = PriceBody.model_validate((await service.draft()).body)
     current = PriceBody.model_validate((await service.in_force()).body)
     diff = await service.compare(draft)
+    now = utc_now()
+    shops = await recent_use(db, now)
     return {
-        **impact(current, draft, await recent_use(db, utc_now())),
+        **impact(current, draft, shops),
+        # Plans (PLANS_PROMPT.md Q2): break-evens and ecomsbd's net per plan, web and Play.
+        "plans": plan_preview(draft, shops, await current_plans(db, now)),
         "changes": [change.model_dump(mode="json") for change in diff],
         "needs_notice": any(change.worse for change in diff),
         "notice_days": settings.market_terms_notice_days,

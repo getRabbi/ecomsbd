@@ -57,7 +57,7 @@ from app.promotions.offers import OfferService
 from app.voice.credits import VoiceCredits
 from tests.conftest_billing import FakePlayApi, billing_settings, play_response
 from tests.conftest_commerce import signed_in_shop
-from tests.test_admin import admin_header
+from tests.test_admin import admin_client, admin_header  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_entitlements import _tenant
 from tests.test_manual_payments import payments_on  # noqa: F401
@@ -409,6 +409,18 @@ async def test_an_admin_sms_grant_is_audited_and_in_the_ledger(
         (LedgerKind.GRANT, 300, 300 * 35)
     ]
     assert rows[0].context["reason"] == "Sorry for the outage"
+    from app.common.audit import AuditAction, AuditLog
+
+    async with system_session("test: audit") as db:
+        audited = (
+            await db.scalars(
+                sa.select(AuditLog).where(
+                    AuditLog.tenant_id == uuid.UUID(tenant),
+                    AuditLog.action == str(AuditAction.ADMIN_SMS_PACK_GRANTED),
+                )
+            )
+        ).all()
+    assert len(audited) == 1
 
 
 # ================================================================= trial ===
@@ -578,3 +590,68 @@ async def test_the_old_shapes_only_gain_fields(
     old = {"code", "name", "monthly_price_paisa", "limits"}
     assert all(set(p) >= old | {"seller_fee_bps", "yearly_price_paisa"} for p in config["plans"])
     assert [p["code"] for p in config["pricing"]["plans"]] == ["free", "starter", "pro"]
+
+
+# ================================================================= admin ===
+
+
+def test_the_preview_numbers_of_part_1() -> None:
+    from app.pricing.plan_preview import best_plan, plan_preview
+
+    body = PriceBody.model_validate(LATER_BODY)
+    got = plan_preview(body, [])
+    rows = {row["code"]: row for row in got["plans"]}
+    at_30k = {code: row["at"][2] for code, row in rows.items()}
+    assert {code: a["deals_paisa"] for code, a in at_30k.items()} == dict.fromkeys(rows, 3_000_000)
+    for code, want in (("free", 3_846), ("starter", 2_160), ("pro", 2_293)):
+        assert abs(at_30k[code]["net_web_paisa"] - want * 100) <= 200, code
+    assert [at_30k[c]["seller_pays_paisa"] for c in rows] == [450_000, 259_900, 299_900]
+    # Break-evens ৳6,238 (Growth over Free) and ৳50,000 (Pro over Growth).
+    assert [rows[c]["break_even_paisa"] for c in rows] == [None, 623_750, 5_000_000]
+    # Play keeps less of the subscription; the fee part is the same.
+    assert rows["starter"]["fixed_net_paisa"]["play"] < rows["starter"]["fixed_net_paisa"]["web"]
+    assert [rows[c]["tau"] for c in rows] == [0.128185, 0.05982, 0.042728]
+    # The calculator's choice at ৳5k / ৳20k / ৳60k.
+    plans = body.all_plans()
+    assert [best_plan(plans, g).code for g in (500_000, 2_000_000, 6_000_000)] == [
+        "free",
+        "starter",
+        "pro",
+    ]
+
+
+@pytest.mark.usefixtures("clean_book", "admin_client")
+async def test_the_admin_sees_plans_in_the_preview_and_the_lists(client: AsyncClient) -> None:
+    head = admin_header()
+    assert (await client.get("/v1/admin/plans/numbers")).status_code in (401, 403)
+    made = await client.post("/v1/admin/pricing/draft", json={}, headers=head)
+    assert made.status_code == 201
+    put = await client.put("/v1/admin/pricing/draft", json={"body": NOW_BODY}, headers=head)
+    assert put.status_code == 200, put.text
+    preview = (await client.post("/v1/admin/pricing/draft/preview", headers=head)).json()
+    assert [p["code"] for p in preview["plans"]["plans"]] == ["free", "starter", "pro"]
+    assert preview["needs_notice"] is False
+    assert {"shops_would_save", "g_points_paisa"} <= set(preview["plans"])
+    for path in ("subscriptions", "trial", "numbers"):
+        got = await client.get(f"/v1/admin/plans/{path}", headers=head)
+        assert got.status_code == 200, (path, got.text)
+    numbers = (await client.get("/v1/admin/plans/numbers", headers=head)).json()
+    assert set(numbers) >= {"paid_share_pct", "churn_30d", "ad_value"}
+    trial = (await client.get("/v1/admin/plans/trial", headers=head)).json()
+    assert set(trial) == {
+        "started",
+        "running",
+        "converted",
+        "conversion_pct",
+        "flagged",
+        "review_paisa",
+    }
+
+
+def test_the_admin_web_fixture_is_the_seeded_plans_book() -> None:
+    """``apps/web/tests/fixtures/price-body-plans.json`` is what the admin form round-trips."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).parents[2] / "apps/web/tests/fixtures/price-body-plans.json"
+    assert json.loads(path.read_text(encoding="utf-8")) == json.loads(json.dumps(LATER_BODY))

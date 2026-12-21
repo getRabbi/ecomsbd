@@ -62,8 +62,8 @@ export function toCsv(rows: Record<string, unknown>[], columns: string[]): strin
 // ------------------------------------------------------------- promotions ---
 
 export type PromotionStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ENDED' | 'EXHAUSTED';
-export type PromotionType = 'WELCOME_DEAL' | 'FEE_HOLIDAY' | 'COUPON' | 'REFERRAL';
-export type BenefitKind = 'FEE_SET_BPS' | 'FEE_PERCENT_OFF' | 'CREDIT_GRANT' | 'PACK_PERCENT_OFF';
+export type PromotionType = 'WELCOME_DEAL' | 'FEE_HOLIDAY' | 'COUPON' | 'REFERRAL' | 'PLAN_TRIAL';
+export type BenefitKind = 'FEE_SET_BPS' | 'FEE_PERCENT_OFF' | 'CREDIT_GRANT' | 'PACK_PERCENT_OFF' | 'PLAN_TRIAL';
 export type AudienceKind = 'ALL' | 'NEW_SHOPS' | 'NO_DEAL_YET' | 'SHOPS' | 'DISTRICTS' | 'CATEGORIES';
 
 export interface PromotionBody {
@@ -484,6 +484,24 @@ export interface Pack {
   price_paisa: number;
 }
 
+/** Plans (PLANS_PROMPT.md): ``starter`` is shown as Growth. */
+export type PlanCode = 'free' | 'starter' | 'pro';
+export interface Plan {
+  code: PlanCode;
+  name_en: string;
+  name_bn: string;
+  price_monthly_paisa: number;
+  price_yearly_paisa: number;
+  seller_fee_bps: number;
+  sms_segments: number;
+  auto_calls: number;
+  ai_parse_monthly: number;
+  ai_helpers_monthly: number;
+  priority_support: boolean;
+  trial_days: number;
+  on_sale: boolean;
+}
+
 export interface PriceBody {
   seller_fee_bps: number;
   creator_fee_bps: number;
@@ -493,6 +511,9 @@ export interface PriceBody {
   packs: Pack[];
   fair_use: Record<string, number>;
   cost_basis: Record<string, number>;
+  /** Absent in books written before plans: then only Free, made of the numbers above. */
+  plans?: Plan[];
+  alerts?: Record<string, number>;
 }
 
 export interface PricingVersion {
@@ -509,8 +530,12 @@ export interface PricingVersion {
 
 type Unit = 'percent' | 'taka' | 'count';
 
-/** Every number of the book but the packs: where it sits, how it is typed, its bounds. */
-export const PRICE_FIELDS: { group: string; path: string; label: string; unit: Unit; max: number }[] = [
+/**
+ * Every number of the book but the packs and plans: where it sits, how it is typed, its bounds.
+ * ``fallback``: a number older books do not have; it is sent only when the book had it or the
+ * admin changed it, so an old book goes out as it came in.
+ */
+export const PRICE_FIELDS: { group: string; path: string; label: string; unit: Unit; max: number; fallback?: number }[] = [
   { group: 'Fees', path: 'seller_fee_bps', label: 'Seller fee, VAT included', unit: 'percent', max: 2500 },
   { group: 'Fees', path: 'creator_fee_bps', label: 'Creator fee (hires only)', unit: 'percent', max: 2000 },
   { group: 'Fees', path: 'vat_bps', label: 'VAT rate inside the fee', unit: 'percent', max: 2500 },
@@ -526,19 +551,53 @@ export const PRICE_FIELDS: { group: string; path: string; label: string; unit: U
   { group: 'Cost basis', path: 'cost_basis.sms_paisa', label: 'One SMS costs us', unit: 'taka', max: 10_000 },
   { group: 'Cost basis', path: 'cost_basis.call_paisa', label: 'One call costs us', unit: 'taka', max: 10_000 },
   { group: 'Cost basis', path: 'cost_basis.collection_bps', label: 'Collecting a fee costs', unit: 'percent', max: 10_000 },
+  { group: 'Cost basis', path: 'cost_basis.play_fee_bps', label: 'Google keeps of a Play sale', unit: 'percent', max: 5000, fallback: 1500 },
+  { group: 'Alerts', path: 'alerts.low_balance_pct', label: 'Warn when SMS or calls left fall to (%)', unit: 'count', max: 90, fallback: 20 },
+  { group: 'Alerts', path: 'alerts.trial_review_paisa', label: 'Review a trial deal above', unit: 'taka', max: 1_000_000_000, fallback: 5_000_000 },
 ];
 
-export const PRICE_GROUPS = ['Fees', 'Benefits', 'Ad bonus', 'Fair use', 'Cost basis'];
+export const PRICE_GROUPS = ['Fees', 'Benefits', 'Ad bonus', 'Fair use', 'Cost basis', 'Alerts'];
+
+/** The plan columns an admin edits; Free's fee, SMS and calls are the Fees and Benefits above. */
+export const PLAN_FIELDS: { key: keyof Plan; label: string; unit: Unit; max: number; free?: boolean }[] = [
+  { key: 'price_monthly_paisa', label: 'Month (৳)', unit: 'taka', max: 100_000_000 },
+  { key: 'price_yearly_paisa', label: 'Year (৳)', unit: 'taka', max: 1_000_000_000 },
+  { key: 'seller_fee_bps', label: 'Fee (%)', unit: 'percent', max: 2500 },
+  { key: 'sms_segments', label: 'SMS', unit: 'count', max: 100_000 },
+  { key: 'auto_calls', label: 'Calls', unit: 'count', max: 100_000 },
+  { key: 'ai_parse_monthly', label: 'AI reading', unit: 'count', max: 1_000_000, free: true },
+  { key: 'ai_helpers_monthly', label: 'AI helpers', unit: 'count', max: 1_000_000, free: true },
+  { key: 'trial_days', label: 'Trial days', unit: 'count', max: 31 },
+];
+
+export const PLAN_NAMES: Record<PlanCode, string> = { free: 'Free', starter: 'Growth', pro: 'Pro' };
+
+/** The rules the API checks, in words, shown beside the plans. */
+export const PLAN_RULES = [
+  'Free costs nothing and has no trial; its fee, SMS and calls are the Fees and Benefits above.',
+  'A dearer plan never has a higher fee, fewer SMS, calls or AI, or loses priority support.',
+  'A year costs at most 12 months.',
+  'A plan that costs more, charges more, gives less or leaves the sale needs the notice.',
+];
 
 export type PackForm = Omit<Pack, 'units' | 'price_paisa'> & { units: string; price: string };
+export type PlanForm = Pick<Plan, 'code' | 'name_en' | 'name_bn' | 'priority_support' | 'on_sale'> & { values: Record<string, string> };
 export interface PriceForm {
   values: Record<string, string>;
   metered: boolean;
   packs: PackForm[];
+  plans: PlanForm[];
+  /** The optional numbers the book already had. */
+  present: string[];
+}
+
+function find(body: PriceBody, path: string): number | undefined {
+  return path.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown> | undefined)?.[key], body) as number | undefined;
 }
 
 function at(body: PriceBody, path: string): number {
-  return path.split('.').reduce<unknown>((value, key) => (value as Record<string, unknown>)[key], body) as number;
+  const field = PRICE_FIELDS.find((item) => item.path === path);
+  return find(body, path) ?? field?.fallback ?? 0;
 }
 
 const READ: Record<Unit, (text: string) => number | null> = { percent: percentToBps, taka: takaToPaisa, count };
@@ -552,11 +611,42 @@ export function priceForm(body: PriceBody): PriceForm {
     values: Object.fromEntries(PRICE_FIELDS.map((field) => [field.path, SHOW[field.unit](at(body, field.path))])),
     metered: Boolean(body.benefits.metered),
     packs: body.packs.map(({ units, price_paisa, ...pack }) => ({ ...pack, units: String(units), price: paisaToTaka(price_paisa) })),
+    plans: (body.plans ?? []).map((plan) => ({
+      code: plan.code,
+      name_en: plan.name_en,
+      name_bn: plan.name_bn,
+      priority_support: plan.priority_support,
+      on_sale: plan.on_sale,
+      values: Object.fromEntries(PLAN_FIELDS.map((field) => [field.key, SHOW[field.unit](plan[field.key] as number)])),
+    })),
+    present: PRICE_FIELDS.filter((field) => field.fallback !== undefined && find(body, field.path) !== undefined).map((field) => field.path),
   };
 }
 
+/** The plans in price order against the API's rules: the first broken one, in words. */
+export function planProblem(plans: Plan[]): string | null {
+  const free = plans.find((plan) => plan.code === 'free');
+  if (!free) return 'Free must stay';
+  if (free.price_monthly_paisa || free.price_yearly_paisa || free.trial_days) return 'Free costs nothing and has no trial';
+  for (const plan of plans) {
+    if (plan.price_yearly_paisa > 12 * plan.price_monthly_paisa) return `${PLAN_NAMES[plan.code]}: a year costs at most 12 months`;
+  }
+  const ranked = [...plans].sort((a, b) => a.price_monthly_paisa - b.price_monthly_paisa);
+  for (let i = 1; i < ranked.length; i += 1) {
+    const [low, high] = [ranked[i - 1]!, ranked[i]!];
+    const name = PLAN_NAMES[high.code];
+    if (low.price_monthly_paisa === high.price_monthly_paisa) return `${name}: two plans at the same price`;
+    if (high.seller_fee_bps > low.seller_fee_bps) return `${name}: a higher fee than a cheaper plan`;
+    for (const key of ['sms_segments', 'auto_calls', 'ai_parse_monthly', 'ai_helpers_monthly'] as const) {
+      if (high[key] < low[key]) return `${name}: fewer ${key.replace('_', ' ')} than a cheaper plan`;
+    }
+    if (low.priority_support && !high.priority_support) return `${name}: loses priority support`;
+  }
+  return null;
+}
+
 export function priceBody(form: PriceForm): { body: PriceBody } | { field: string } {
-  const body: Record<string, unknown> = { benefits: { metered: form.metered }, ad_bonus: {}, fair_use: {}, cost_basis: {} };
+  const body: Record<string, unknown> = { benefits: { metered: form.metered }, ad_bonus: {}, fair_use: {}, cost_basis: {}, alerts: {} };
   for (const field of PRICE_FIELDS) {
     const value = READ[field.unit](form.values[field.path] ?? '');
     if (value === null || value > field.max) return { field: field.label };
@@ -564,13 +654,41 @@ export function priceBody(form: PriceForm): { body: PriceBody } | { field: strin
     if (key) (body[group!] as Record<string, unknown>)[key] = value;
     else body[group!] = value;
   }
+  for (const field of PRICE_FIELDS) {
+    // An optional number the book did not have, left as it was: not sent.
+    if (field.fallback === undefined || form.present.includes(field.path)) continue;
+    const [group, key] = field.path.split('.') as [string, string];
+    const part = body[group] as Record<string, unknown>;
+    if (part[key] === field.fallback) delete part[key];
+    if (Object.keys(part).length === 0) delete body[group];
+  }
   const packs: Pack[] = [];
   for (const { price, units, ...pack } of form.packs) {
     const [paid, size] = [takaToPaisa(price), count(units)];
     if (!paid || !size || !pack.name_en.trim() || !pack.name_bn.trim()) return { field: `Pack ${pack.code || '(no code)'}` };
     packs.push({ ...pack, code: pack.code.trim().toUpperCase(), units: size, price_paisa: paid });
   }
-  return { body: { ...body, packs } as unknown as PriceBody };
+  if (form.plans.length === 0) return { body: { ...body, packs } as unknown as PriceBody };
+  const plans: Plan[] = [];
+  for (const plan of form.plans) {
+    const row: Record<string, unknown> = { code: plan.code, name_en: plan.name_en.trim(), name_bn: plan.name_bn.trim(), priority_support: plan.priority_support, on_sale: plan.on_sale };
+    for (const field of PLAN_FIELDS) {
+      const value = READ[field.unit](plan.values[field.key] ?? '');
+      if (value === null || value > field.max) return { field: `${PLAN_NAMES[plan.code]}: ${field.label}` };
+      row[field.key] = value;
+    }
+    if (!row.name_en || !row.name_bn) return { field: `${PLAN_NAMES[plan.code]}: name` };
+    if (plan.code === 'free') {
+      // Free's fee, SMS and calls are the top-level numbers.
+      row.seller_fee_bps = body.seller_fee_bps;
+      row.sms_segments = (body.benefits as Record<string, number>).sms_segments;
+      row.auto_calls = (body.benefits as Record<string, number>).auto_calls;
+    }
+    plans.push(row as unknown as Plan);
+  }
+  const broken = planProblem(plans);
+  if (broken) return { field: broken };
+  return { body: { ...body, packs, plans } as unknown as PriceBody };
 }
 
 /** "seller_fee_bps 2000 → 1000" in words an admin reads. */
@@ -586,6 +704,23 @@ export function changeText(change: { key: string; old: unknown; new: unknown }):
     }
     return String(value);
   };
+  const plan = /^plans\.(free|starter|pro)(?:\.(\w+))?$/.exec(change.key);
+  if (plan) {
+    const column = PLAN_FIELDS.find((item) => item.key === plan[2]);
+    const name = PLAN_NAMES[plan[1] as PlanCode];
+    const value = (v: unknown): string => {
+      if (v == null) return 'none';
+      if (typeof v === 'boolean') return v ? 'yes' : 'no';
+      if (typeof v === 'object') {
+        const row = v as Plan;
+        return `${taka(row.price_monthly_paisa)} a month, ${percent(row.seller_fee_bps)}`;
+      }
+      if (column && typeof v === 'number') return column.unit === 'percent' ? percent(v) : column.unit === 'taka' ? taka(v) : v.toLocaleString('en-US');
+      return String(v);
+    };
+    const what = column?.label.replace(/ \(.*\)$/, '') ?? (plan[2] ? plan[2].replace(/_/g, ' ') : null);
+    return { label: what ? `${name}: ${what}` : `Plan ${name}`, old: value(change.old), new: value(change.new) };
+  }
   const label = field?.label ?? (change.key === 'benefits.metered' ? 'Count SMS and calls' : change.key.replace('packs.', 'Pack '));
   return { label, old: show(change.old), new: show(change.new) };
 }
@@ -602,6 +737,14 @@ export function priceDiff(old: PriceBody, next: PriceBody): { key: string; old: 
   const codes = new Set([...old.packs, ...next.packs].map((pack) => pack.code));
   for (const code of codes) {
     add(`packs.${code}`, part(old.packs.find((p) => p.code === code)), part(next.packs.find((p) => p.code === code)));
+  }
+  for (const code of ['starter', 'pro'] as const) {
+    const [before, after] = [old.plans?.find((p) => p.code === code), next.plans?.find((p) => p.code === code)];
+    if (!before || !after) {
+      add(`plans.${code}`, before ?? null, after ?? null);
+      continue;
+    }
+    for (const key of [...PLAN_FIELDS.map((field) => field.key), 'priority_support', 'on_sale'] as const) add(`plans.${code}.${key}`, before[key], after[key]);
   }
   return out;
 }

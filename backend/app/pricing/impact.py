@@ -41,6 +41,8 @@ class ShopUse:
     deals: int = 0
     sms: int = 0
     calls: int = 0
+    #: Which shop, for the plans preview (``None`` in pure tests).
+    tenant_id: uuid.UUID | None = None
 
 
 def tau(body: PriceBody) -> float:
@@ -150,4 +152,8 @@ async def recent_use(db: AsyncSession, now: datetime) -> list[ShopUse]:
         for name, query in queries.items():
             for tenant_id, amount in (await db.execute(query)).all():
                 found[tenant_id][name] += int(amount)
-    return [ShopUse(**use) for tenant_id, use in found.items() if tenant_id not in tests]
+    return [
+        ShopUse(**use, tenant_id=tenant_id)
+        for tenant_id, use in found.items()
+        if tenant_id not in tests
+    ]

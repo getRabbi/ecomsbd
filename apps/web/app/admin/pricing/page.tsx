@@ -9,6 +9,9 @@ import {
   changeText,
   fromDhakaInput,
   percent,
+  PLAN_FIELDS,
+  PLAN_NAMES,
+  PLAN_RULES,
   PRICE_FIELDS,
   PRICE_GROUPS,
   priceBody,
@@ -17,6 +20,7 @@ import {
   taka,
   when,
   type PackForm,
+  type PlanForm,
   type PriceForm,
   type PricingVersion,
 } from '@/lib/admin-promos';
@@ -28,6 +32,18 @@ import {
 
 type Side = { tau: number; net_revenue_paisa: number; benefit_cost_paisa: number };
 type Change = { key: string; old: unknown; new: unknown; worse: boolean };
+type PlanPoint = { deals_paisa: number; seller_pays_paisa: number; net_web_paisa: number; net_play_paisa: number };
+type PlanRow = {
+  code: 'free' | 'starter' | 'pro';
+  name_en: string;
+  price_monthly_paisa: number;
+  seller_fee_bps: number;
+  tau: number;
+  fixed_net_paisa: { web: number; play: number };
+  break_even_paisa: number | null;
+  at: PlanPoint[];
+  shops_best: number;
+};
 type Preview = {
   settled_deals: number;
   deals_paisa: number;
@@ -39,6 +55,7 @@ type Preview = {
   changes: Change[];
   needs_notice: boolean;
   notice_days: number;
+  plans?: { g_points_paisa: number[]; plans: PlanRow[]; shops_would_save: number };
 };
 
 const CHIP = { ACTIVE: 'chip chip--good', SCHEDULED: 'chip chip--warn', DRAFT: 'chip chip--neutral', RETIRED: 'chip chip--neutral' };
@@ -105,6 +122,23 @@ function ActiveCard({ version: { body, ...version } }: { version: PricingVersion
           </div>
         ))}
       </div>
+      {body.plans?.length ? (
+        <div className="admin__tiles" data-testid="pricing-active-plans">
+          {[...body.plans]
+            .sort((a, b) => a.price_monthly_paisa - b.price_monthly_paisa)
+            .map((plan) => (
+              <div className="stat" key={plan.code}>
+                <span className="card__hint">
+                  {plan.name_en} {plan.on_sale ? null : <span className="chip chip--neutral">not on sale</span>}
+                </span>
+                <span className="stat__value">{plan.price_monthly_paisa ? `${taka(plan.price_monthly_paisa)} + ${percent(plan.seller_fee_bps)}` : percent(plan.seller_fee_bps)}</span>
+                <span className="card__hint">
+                  {plan.sms_segments} SMS, {plan.auto_calls} calls a month{plan.trial_days ? `, ${plan.trial_days}-day trial` : ''}
+                </span>
+              </div>
+            ))}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -127,6 +161,8 @@ function Draft({ draft, canWrite, onChange }: { draft: PricingVersion; canWrite:
   }
   const editPack = (index: number, next: Partial<PackForm>) =>
     edit({ packs: form.packs.map((pack, i) => (i === index ? { ...pack, ...next } : pack)) });
+  const editPlan = (index: number, next: Partial<PlanForm>) =>
+    edit({ plans: form.plans.map((plan, i) => (i === index ? { ...plan, ...next } : plan)) });
 
   async function run(work: () => Promise<void>) {
     setBusy(true);
@@ -231,6 +267,74 @@ function Draft({ draft, canWrite, onChange }: { draft: PricingVersion; canWrite:
             Add a pack
           </button>
         ) : null}
+        <h3>Plans</h3>
+        {form.plans.length ? (
+          <div className="tablewrap" data-testid="pricing-plans">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Plan</th>
+                  <th>Name, English</th>
+                  <th>Name, Bangla</th>
+                  {PLAN_FIELDS.map((field) => (
+                    <th key={field.key} title={bound(field.unit, field.max)}>
+                      {field.label}
+                    </th>
+                  ))}
+                  <th>Priority support</th>
+                  <th>On sale</th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.plans.map((plan, index) => {
+                  const free = plan.code === 'free';
+                  return (
+                    <tr key={plan.code}>
+                      <td>{PLAN_NAMES[plan.code]}</td>
+                      {(['name_en', 'name_bn'] as const).map((name) => (
+                        <td key={name}>
+                          <input className="input" aria-label={`${PLAN_NAMES[plan.code]} ${name.replace('_', ' ')}`} value={plan[name]} disabled={!canWrite} onChange={(event) => editPlan(index, { [name]: event.target.value })} style={{ minWidth: 90 }} />
+                        </td>
+                      ))}
+                      {PLAN_FIELDS.map((field) => {
+                        // Free's price and trial are 0; its fee, SMS and calls are the Fees and Benefits above.
+                        const fixed = free && !field.free;
+                        const shown = fixed ? (field.key === 'seller_fee_bps' ? form.values.seller_fee_bps : field.key === 'sms_segments' ? form.values['benefits.sms_segments'] : field.key === 'auto_calls' ? form.values['benefits.auto_calls'] : '0') : plan.values[field.key];
+                        return (
+                          <td key={field.key}>
+                            <input
+                              className="input"
+                              inputMode="decimal"
+                              aria-label={`${PLAN_NAMES[plan.code]} ${field.label}`}
+                              value={shown ?? ''}
+                              disabled={!canWrite || fixed}
+                              onChange={(event) => editPlan(index, { values: { ...plan.values, [field.key]: event.target.value } })}
+                              style={{ width: '100%', minWidth: 70 }}
+                              data-testid={`plan-${plan.code}-${field.key}`}
+                            />
+                          </td>
+                        );
+                      })}
+                      <td>
+                        <input type="checkbox" aria-label={`${PLAN_NAMES[plan.code]} priority support`} checked={plan.priority_support} disabled={!canWrite} onChange={(event) => editPlan(index, { priority_support: event.target.checked })} />
+                      </td>
+                      <td>
+                        <input type="checkbox" aria-label={`${PLAN_NAMES[plan.code]} on sale`} checked={plan.on_sale} disabled={!canWrite || free} onChange={(event) => editPlan(index, { on_sale: event.target.checked })} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="card__hint">This book has only Free (its fee and benefits are above). Plans are added by the release script.</p>
+        )}
+        <ul className="card__hint" style={{ paddingLeft: 16 }}>
+          {PLAN_RULES.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
       </div>
       <aside className="admin__aside">
         <div className="card card__body">
@@ -306,10 +410,78 @@ function Effect({ preview }: { preview: Preview }) {
         {preview.settled_deals} settled deals worth {taka(preview.deals_paisa)}. {preview.shops_affected} of {preview.shops_active} shops would pay a different
         amount, {preview.shops_paying_more} of them more.
       </p>
+      {preview.plans ? <PlanEffect plans={preview.plans} /> : null}
       <Changes changes={preview.changes} />
       {preview.needs_notice ? (
         <p className="field__hint field__hint--warn">This costs somebody more, so it can start in {preview.notice_days} days at the earliest.</p>
       ) : null}
+    </div>
+  );
+}
+
+/** Per plan: where it starts to pay for a seller, and what ecomsbd keeps a month at four deal values. */
+function PlanEffect({ plans }: { plans: NonNullable<Preview['plans']> }) {
+  const [channel, setChannel] = useState<'web' | 'play'>('web');
+  return (
+    <div data-testid="pricing-plan-effect">
+      <h3>Plans</h3>
+      <div className="admin__row" role="radiogroup" aria-label="Paid on">
+        {(['web', 'play'] as const).map((name) => (
+          <label className="choice" key={name}>
+            <input type="radio" name="plan-channel" checked={channel === name} onChange={() => setChannel(name)} /> {name === 'web' ? 'Paid on the web' : 'Paid in Google Play'}
+          </label>
+        ))}
+      </div>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Deals a month</th>
+            {plans.plans.map((plan) => (
+              <th className="num" key={plan.code}>
+                {PLAN_NAMES[plan.code]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style={{ whiteSpace: 'normal' }}>Pays for itself from</td>
+            {plans.plans.map((plan) => (
+              <td className="num" key={plan.code}>
+                {plan.break_even_paisa === null ? '—' : taka(Math.ceil(plan.break_even_paisa / 100) * 100)}
+              </td>
+            ))}
+          </tr>
+          {plans.g_points_paisa.map((g, index) => (
+            <tr key={g}>
+              <td>
+                {taka(g)}
+                <div className="table__sub">seller pays / we keep</div>
+              </td>
+              {plans.plans.map((plan) => {
+                const point = plan.at[index]!;
+                return (
+                  <td className="num" key={plan.code}>
+                    {taka(point.seller_pays_paisa)}
+                    <div className="table__sub">{taka(channel === 'web' ? point.net_web_paisa : point.net_play_paisa)}</div>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+          <tr>
+            <td style={{ whiteSpace: 'normal' }}>Cheapest for, of the last 90 days&apos; shops</td>
+            {plans.plans.map((plan) => (
+              <td className="num" key={plan.code}>
+                {plan.shops_best}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+      <p className="card__hint">
+        {plans.shops_would_save} shops would pay less on another plan than on the one they are on. We keep: the subscription without VAT{channel === 'play' ? " and Google's share" : ''}, less the extra SMS and calls, plus the fee without VAT and collection.
+      </p>
     </div>
   );
 }
