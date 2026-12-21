@@ -13,6 +13,7 @@ consumer delays the work instead of losing it.
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -167,14 +168,33 @@ async def dispatch_outbox(ctx: dict[str, Any] | None = None) -> dict[str, int]:
     settings = get_settings()
     worker_id = str((ctx or {}).get("job_id") or f"worker-{uuid.uuid4().hex[:8]}")
 
-    processed = failed = skipped = 0
+    processed = failed = skipped = released = 0
+    started = time.monotonic()
 
     async with system_session("worker: outbox dispatch") as session:
         events = await claim_batch(
             session, worker_id=worker_id, batch_size=settings.outbox_batch_size
         )
 
-        for event in events:
+        for index, event in enumerate(events):
+            # The whole batch commits at the end. A run the worker cuts off at its
+            # job timeout rolls back every DONE mark, and the handlers run again
+            # (fee notices, 2026-12-19). Hand the rest back while there is time;
+            # the next run, 15 s later, takes them. At least one event always runs.
+            if (processed or failed) and (
+                time.monotonic() - started >= settings.outbox_time_budget_seconds
+            ):
+                for rest in events[index:]:
+                    rest.status = "PENDING"
+                    rest.locked_at = None
+                    rest.locked_by = None
+                released = len(events) - index
+                log.info(
+                    "outbox time budget used, rest handed back",
+                    extra={"processed": processed, "failed": failed, "released": released},
+                )
+                break
+
             handler = HANDLERS.get(event.topic)
             if handler is None:
                 # Release it so the handler's own release picks it up, instead
@@ -213,4 +233,4 @@ async def dispatch_outbox(ctx: dict[str, Any] | None = None) -> dict[str, int]:
             finally:
                 clear_context(token)
 
-    return {"processed": processed, "failed": failed, "skipped": skipped}
+    return {"processed": processed, "failed": failed, "skipped": skipped, "released": released}
