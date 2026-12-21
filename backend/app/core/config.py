@@ -858,6 +858,10 @@ class Settings(BaseSettings):
     worker_database_pool_size: int = 4
     outbox_batch_size: int = 50
     outbox_max_attempts: int = 12
+    #: Seconds one dispatch run may spend on handlers before it hands the rest of
+    #: its claimed batch back. Well under the worker's 120 s ``job_timeout``: a run
+    #: that is cut off rolls back every DONE mark it made, so the work repeats.
+    outbox_time_budget_seconds: float = 60.0
 
     # --------------------------------------------------------- validators ---
 
