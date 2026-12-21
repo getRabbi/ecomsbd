@@ -61,8 +61,8 @@ const feesEn = <String, String>{
       'Every ৳1,000 you spend on creator deals in a month gives {sms} SMS and {calls} calls the next month, up to {smsCap} SMS and {callsCap} calls.',
   'fee.packsTitle': 'Buy more SMS or calls',
   'fee.packsTrx':
-      'A pack lasts 90 days. Send the money first, then write the TrxID here. We check it, usually within a day.',
-  'fee.packsPlay': 'A pack lasts 90 days. You pay with Google Play.',
+      'A pack lasts 90 days and is not refunded, even if some of it is left unused. Send the money first, then write the TrxID here. We check it, usually within a day.',
+  'fee.packsPlay': 'A pack lasts 90 days and is not refunded, even if some of it is left unused. You pay with Google Play.',
   'fee.packsOff': 'Packs are not on sale right now.',
   'fee.sendTo': 'Send {amount} to',
   'fee.pay': 'Send the TrxID',
@@ -142,8 +142,8 @@ const feesBn = <String, String>{
       'এক মাসে ক্রিয়েটর ডিলে প্রতি ৳১,০০০ খরচে পরের মাসে {sms}টি এসএমএস আর {calls}টি কল পাবেন। সর্বোচ্চ {smsCap}টি এসএমএস আর {callsCap}টি কল।',
   'fee.packsTitle': 'আরও এসএমএস বা কল কিনুন',
   'fee.packsTrx':
-      'প্যাক ৯০ দিন চলে। আগে টাকা পাঠান, তারপর এখানে TrxID লিখুন। আমরা সাধারণত এক দিনের মধ্যে যাচাই করি।',
-  'fee.packsPlay': 'প্যাক ৯০ দিন চলে। টাকা দেবেন Google Play দিয়ে।',
+      'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না। আগে টাকা পাঠান, তারপর এখানে TrxID লিখুন। আমরা সাধারণত এক দিনের মধ্যে যাচাই করি।',
+  'fee.packsPlay': 'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না। টাকা দেবেন Google Play দিয়ে।',
   'fee.packsOff': 'এখন প্যাক বিক্রি হচ্ছে না।',
   'fee.sendTo': '{amount} পাঠান এই নম্বরে',
   'fee.pay': 'TrxID পাঠান',

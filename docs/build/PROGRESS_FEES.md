@@ -4,7 +4,7 @@ Brief: `docs/build/FEES_PLACEMENTS_PROMPT.md` (Part 1 = the decisions, final) ·
 
 ## Now
 
-**P0 to P8 done and released (2026-12-19, PR #182 and #183, main `3f3b6a9`).** Left: "Operator actions", part 2, and the refund rule for unused packs before 1 January 2027, when packs go on sale.
+**P0 to P8 done and released (2026-12-19, PR #182 and #183, main `3f3b6a9`).** Left: "Operator actions", part 2. Refund rule decided 2026-12-21 (D8).
 Read "Process" and "Decisions" first; where they differ from the brief, they win. Read "P8: the only release step", "Operator actions" and the working notes before P8.
 
 | Phase | What | State | Commit |
@@ -130,6 +130,7 @@ Operator, 2026-12-18. These are final.
 - **D5 — Creator referrals.** Creator refers a creator: today's visibility boost, unchanged. Creator refers a shop: the shop gets the REFERRAL fee credit (one 0 % deal, cap ৳300) and the creator gets the visibility boost. The linked-party rule still applies: a deal between the referring creator and the referred shop is allowed only if they are not linked.
 - **D6 — Fee pickers.** `market/advisor.py` and `hire_campaigns/swarm.py` join P2's callers that switch to `app/fees/rates.py` and `quote.py`. The grep test for fee literals covers both.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
+- **D8 — No refund of unused packs (operator, 2026-12-21).** A pack lasts 90 days; SMS and calls left unused are not paid back. Said in the Terms (section 3, both languages, dated 21 December 2026), on the web packs page and in the phone strings. FEE_HOLIDAY stays off (DRAFT).
 
 Working notes:
 - 2026-12-19 (P8): the seller routes of `/v1/promotions` were mounted without `SELLER_ONLY`; a creator workspace could call them. Fixed. Main had not moved, so no rebase.
@@ -188,7 +189,7 @@ Working notes:
 1. Google Play: create one-time products (consumable) `sms_200` ৳100, `sms_1000` ৳500, `calls_100` ৳100, `calls_500` ৳500 (lower case: Play allows no capitals). Deactivate the old subscriptions. Set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled`. Nothing is sold before SMS and calls are metered (D1).
 2. Build and publish the Android release. The fee lines, offers and the Workstation page reach phones only with it. `in_app_purchase` is new: make one real test purchase before packs go on sale.
 3. Remove `FREE_LAUNCH_MODE` and the five retired settings from production.
-4. Decide on FEE_HOLIDAY (stays a draft until then).
+4. Decide on FEE_HOLIDAY. **Operator 2026-12-21: stays off (DRAFT) for now.**
 
 ## Legal lines that name plans or fees (P7; nothing was rewritten)
 
