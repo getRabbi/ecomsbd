@@ -15,7 +15,7 @@ from urllib.parse import quote
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
-__all__ = ["GooglePlayProducts", "PlayProductsApi"]
+__all__ = ["GooglePlayProducts", "GooglePlaySubscriptions", "PlayProductsApi"]
 
 _BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 _SCOPE = "https://www.googleapis.com/auth/androidpublisher"
@@ -62,14 +62,54 @@ class GooglePlayProducts:
         response = await asyncio.to_thread(self._send, "POST", url)
         response.raise_for_status()
 
-    def _send(self, method: str, url: str) -> Any:
+    def _send(self, method: str, url: str, body: dict[str, Any] | None = None) -> Any:
         # One session a call: requests sessions are not made to be shared by threads.
         session = self._session or AuthorizedSession(self._credentials)
         try:
-            return session.request(method, url, timeout=_TIMEOUT_SECONDS)
+            if body is None:
+                return session.request(method, url, timeout=_TIMEOUT_SECONDS)
+            return session.request(method, url, json=body, timeout=_TIMEOUT_SECONDS)
         finally:
             if self._session is None:
                 session.close()
+
+
+class GooglePlaySubscriptions(GooglePlayProducts):
+    """The subscription port of :mod:`app.billing.providers.google_play` (plans).
+
+    ``purchases.subscriptionsv2.get`` and ``:revoke``, and ``purchases.subscriptions
+    .acknowledge`` (v1: v2 has no acknowledge; it needs the product id, read from the v2
+    answer). Same service account and scope as the packs.
+    """
+
+    async def get_subscription(self, *, package_name: str, token: str) -> dict[str, Any]:
+        response = await asyncio.to_thread(self._send, "GET", _v2_url(package_name, token))
+        response.raise_for_status()
+        body: dict[str, Any] = response.json()
+        return body
+
+    async def acknowledge(self, *, package_name: str, token: str) -> None:
+        found = await self.get_subscription(package_name=package_name, token=token)
+        items = found.get("lineItems") or [{}]
+        product = str(items[0].get("productId") or "")
+        package, purchase = (quote(v, safe="") for v in (package_name, token))
+        url = (
+            f"{_BASE}/{package}/purchases/subscriptions/{quote(product, safe='')}"
+            f"/tokens/{purchase}:acknowledge"
+        )
+        response = await asyncio.to_thread(self._send, "POST", url, {})
+        response.raise_for_status()
+
+    async def revoke(self, *, package_name: str, token: str) -> None:
+        url = _v2_url(package_name, token) + ":revoke"
+        body: dict[str, Any] = {"revocationContext": {"fullRefund": {}}}
+        response = await asyncio.to_thread(self._send, "POST", url, body)
+        response.raise_for_status()
+
+
+def _v2_url(package_name: str, token: str) -> str:
+    package, purchase = (quote(v, safe="") for v in (package_name, token))
+    return f"{_BASE}/{package}/purchases/subscriptionsv2/tokens/{purchase}"
 
 
 def _url(package_name: str, product_id: str, token: str) -> str:

@@ -28,7 +28,7 @@ from app.common.feature_flags import COURIER_PROVIDER_FLAGS, FeatureFlagService,
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.entitlements.catalog import Entitlement, PlanCode, plan_catalog
-from app.pricing.service import Version, active
+from app.pricing.service import Version, active, upcoming
 from app.promotions.offers import site_offers
 
 __all__ = [
@@ -85,17 +85,29 @@ def _limit(value: object) -> int | bool:
 
 
 def _plans(version: Version) -> list[dict[str, Any]]:
-    """Kept for older clients: three codes, all free and all the same."""
+    """The three codes; the old keys first (older clients), then each plan's own terms."""
     catalog = plan_catalog(version.body)
     out = []
     for code in (PlanCode.FREE, PlanCode.STARTER, PlanCode.PRO):
         plan = catalog[code]
         values = plan.entitlements
+        terms = version.body.plan_terms(str(code))
+        sold = terms.code == str(code)
         out.append(
             {
                 "code": str(code),
                 "name": plan.name,
                 "monthly_price_paisa": plan.price_paisa,
+                "name_bn": terms.name_bn if sold else plan.name,
+                "yearly_price_paisa": terms.price_yearly_paisa if sold else 0,
+                "seller_fee_bps": terms.seller_fee_bps,
+                "sms_segments": terms.sms_segments,
+                "auto_calls": terms.auto_calls,
+                "ai_parse_monthly": terms.ai_parse_monthly,
+                "ai_helpers_monthly": terms.ai_helpers_monthly,
+                "priority_support": terms.priority_support,
+                "trial_days": terms.trial_days if sold else 0,
+                "on_sale": terms.on_sale and sold,
                 "limits": {
                     "orders_monthly": _limit(values.get(Entitlement.ORDERS_MONTHLY_LIMIT)),
                     "courier_accounts": _limit(values.get(Entitlement.COURIER_ACCOUNT_LIMIT)),
@@ -109,13 +121,13 @@ def _plans(version: Version) -> list[dict[str, Any]]:
     return out
 
 
-#: The plans older clients still look their fee up by; every one pays the same now.
+#: The plans older clients still look their fee up by.
 _PLAN_KEYS = ("free", "starter", "pro")
 
 
 def _fees(version: Version) -> dict[str, Any]:
     """The shape from before the Pricing Book, filled from the version in force."""
-    seller = dict.fromkeys(_PLAN_KEYS, version.body.seller_fee_bps)
+    seller = {key: version.body.plan_terms(key).seller_fee_bps for key in _PLAN_KEYS}
     return {
         "market_seller_bps": seller,
         "market_promo": None,
@@ -126,9 +138,22 @@ def _fees(version: Version) -> dict[str, Any]:
     }
 
 
-def _pricing(version: Version) -> dict[str, Any]:
+def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any]:
     body = version.body.dump()
+    later = None
+    if upcoming is not None:
+        later = {
+            "version": upcoming.number,
+            "effective_from": upcoming.effective_from.isoformat(),
+            "seller_fee_bps": upcoming.body.seller_fee_bps,
+            "metered": upcoming.body.benefits.metered,
+            "plans": [plan.model_dump(mode="json") for plan in upcoming.body.all_plans()],
+        }
     return {
+        "plans": [plan.model_dump(mode="json") for plan in version.body.all_plans()],
+        "low_balance_pct": version.body.alerts.low_balance_pct,
+        #: The next version, when one is scheduled: the "From {date}" banner.
+        "next": later,
         "version": version.number,
         "seller_fee_bps": body["seller_fee_bps"],
         "creator_fee_bps": body["creator_fee_bps"],
@@ -244,7 +269,7 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
         "couriers": couriers,
         "status": status,
         "fees": _fees(version),
-        "pricing": _pricing(version),
+        "pricing": _pricing(version, await upcoming(db)),
         #: Advertised promotions that run now (title, short rule, end), both languages.
         "offers": await site_offers(db, utc_now()),
         "plans": _plans(version),

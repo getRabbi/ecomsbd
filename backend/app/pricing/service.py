@@ -37,6 +37,7 @@ __all__ = [
     "pick",
     "play_pack",
     "reset_pricing_cache",
+    "upcoming",
 ]
 
 CACHE_SECONDS = 60
@@ -94,6 +95,13 @@ async def _book(db: AsyncSession) -> tuple[Version, ...]:
 async def active(db: AsyncSession, at: datetime | None = None) -> Version:
     """The version in force now (or at ``at``)."""
     return pick(await _book(db), ensure_utc(at) if at is not None else utc_now())
+
+
+async def upcoming(db: AsyncSession, at: datetime | None = None) -> Version | None:
+    """The next version to begin after now (or ``at``), if one is scheduled."""
+    moment = ensure_utc(at) if at is not None else utc_now()
+    later = [v for v in await _book(db) if v.effective_from > moment]
+    return min(later, key=lambda v: (v.effective_from, v.number)) if later else None
 
 
 async def play_pack(db: AsyncSession, product_id: str) -> tuple[Version, Pack] | None:

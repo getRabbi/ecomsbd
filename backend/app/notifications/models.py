@@ -163,6 +163,10 @@ class NotificationKind(StrEnum):
     #: Fees P4. ``params.event``: REWARD (a referral earned this shop a deal free of the
     #: fee); EXHAUSTED or HELD, in the operator's shop only.
     PROMOTION_UPDATE = "PROMOTION_UPDATE"
+    #: Plans: SMS or calls down to 20 % of the month, or used up. ``params.kind``, ``level``.
+    CREDITS_LOW = "CREDITS_LOW"
+    #: Plans: a plan paid by TrxID ends soon, or ended and the shop is on Free again.
+    PLAN_UPDATE = "PLAN_UPDATE"
     #: V5 WP-M2.1: a deal changed for this workspace (an application, an
     #: invite, a contract started, paused or ended, terms, samples, the
     #: first click). ``params.event`` says which.

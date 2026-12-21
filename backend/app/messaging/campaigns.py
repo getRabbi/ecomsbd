@@ -60,7 +60,10 @@ FLOWS: dict[str, tuple[int, int, int]] = {
     "INACTIVE": (INACTIVE_DAYS, INACTIVE_DAYS, INACTIVE_DAYS),
 }
 ONE_OFF_FINAL = {"COMPLETED", "CANCELLED"}
-EDITABLE = {"DRAFT", "SCHEDULED", "PAUSED"}
+EDITABLE = {"DRAFT", "SCHEDULED", "PAUSED", "PAUSED_NO_CREDIT"}
+#: Out of SMS: waits for a top-up, then goes on by itself (PLANS_PROMPT.md §1.3).
+NO_CREDIT = "PAUSED_NO_CREDIT"
+PAUSED_STATES = frozenset({"PAUSED", NO_CREDIT})
 SKIP_REASONS = (
     "NO_CONTACT",
     "NO_MARKETING_CONSENT",
@@ -250,6 +253,31 @@ def _has_filters(audience: dict[str, Any]) -> bool:
 
 
 # ------------------------------------------------------------ validation ---
+
+
+async def pause_for_credit(db: AsyncSession, campaign_id: uuid.UUID) -> None:
+    """Out of SMS: stop the campaign until the shop tops up; it says so, it never fails."""
+    campaign = await db.get(Campaign, campaign_id, with_for_update=True)
+    if campaign is not None and campaign.status in {"SENDING", "ACTIVE"}:
+        campaign.status, campaign.last_error = NO_CREDIT, "NO_SMS_CREDIT"
+        await db.flush()
+
+
+async def resume_paused_for_credit(db: AsyncSession, tenant_id: uuid.UUID) -> int:
+    """After a top-up: every campaign that waited for SMS goes on. How many."""
+    rows = list(
+        await db.scalars(
+            sa.select(Campaign)
+            .where(Campaign.tenant_id == tenant_id, Campaign.status == NO_CREDIT)
+            .with_for_update()
+        )
+    )
+    for campaign in rows:
+        campaign.status = "ACTIVE" if campaign.kind == "FLOW" else "SENDING"
+        campaign.last_error = None
+    if rows:
+        await db.flush()
+    return len(rows)
 
 
 async def ready(db: AsyncSession, campaign: Campaign) -> str | None:

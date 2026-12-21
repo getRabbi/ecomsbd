@@ -4,13 +4,13 @@ Brief: `docs/build/PLANS_PROMPT.md` (Part 1 = the decisions, final) · Base: mai
 
 ## Now
 
-**Q0 done (2026-12-22).** Next: **Q1 (backend)**. Start a new session with Prompt B.
+**Q1 done (2026-12-22).** Next: **Q2 (admin)**. The operator asked for Q1–Q4 in one go, then Q5 (test, merge, deploy).
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | Q0 | Map (no code) | done | "plans: Q0 map" |
-| Q1 | Backend: plans in the book, fee per plan, credits, trial, payments | next | |
-| Q2 | Admin: pricing plans + preview, subscriptions, grants, trial stats, CEO numbers | | |
+| Q1 | Backend: plans in the book, fee per plan, credits, trial, payments | done | "plans: Q1 backend" |
+| Q2 | Admin: pricing plans + preview, subscriptions, grants, trial stats, CEO numbers | next | |
 | Q3 | Seller UI (web + phone), `/fees` | | |
 | Q4 | Every fees document says the same thing | | |
 | Q5 | Rebase, full suites, Play products, the one merge, production checks, notice | | |
@@ -82,6 +82,11 @@ From the brief (Part 1 is final). Defaults chosen in Q0, open to the operator:
 - **Q-D3 — Calculator default.** No shop has a settled deal in 30 (or 90) days. When a shop has none, the calculator starts at **৳10,000 a month** (between the two break-evens, so it shows what Growth saves) and says it is an example.
 - **Q-D4 — Play.** The Play client is not live: build the subscriptions transport behind `availability()`; Android shows "Subscribe on web" until the key exists. Android never links to an outside payment.
 
+- **Q-D5 — Free's numbers are the top-level ones.** A body without `plans` (v1, v2, D1) has a Free plan made from its top-level fee and benefits, so the two are never compared twice: `changes()` reports `seller_fee_bps`, not also `plans.free.seller_fee_bps`. A plan newly on sale is never "worse".
+- **Q-D6 — Commission orders take the lower rate.** Each delivered order of an open contract pays `min(stored, plan rate that day)` (§1.5 rule 2): an upgrade lowers an open contract, a downgrade does not raise one. Sponsored posts and hires keep their stored rate. `test_a_deal_keeps_the_rate_it_was_made_under` now expects this.
+- **Q-D7 — The trial review flag** is a `promotion_ledger` HOLD row (type PLAN_TRIAL, amount 0, the deal in `context`), over `alerts.trial_review_paisa` (৳50,000) while the shop is on TRIAL. Nothing is refused or held back.
+- **Q-D8 — A shop with no allowance at all** (calls 0, no packs) still hears "0 left" once a month the first time a spend is refused.
+
 ## Operator actions
 
 1. (Q5) Play Console: subscriptions `growth_monthly`, `growth_yearly`, `pro_monthly`, `pro_yearly` at the Pricing Book prices, and the Growth 7-day free-trial offer; change `sms_1000` and `calls_500` to ৳450.
@@ -91,4 +96,5 @@ From the brief (Part 1 is final). Defaults chosen in Q0, open to the operator:
 
 ## Log
 
+- 2026-12-22 · Q1 · Plans in the Pricing Book (`PlanTerms`, `plans_now`/`plans_later`, `publish_plans` with the 7-day `change_date`), fee per plan (`fees/rates.py`, deals store `seller_plan_code`), entitlements from the plan, credits (`credits/balance.py`: four sources, days left, 20 %/0 warnings; campaigns `PAUSED_NO_CREDIT`; `top_up` on every limit error; admin grants in the ledger), PLAN_TRIAL (migration a77001 seeds it), web plan payments with 3-day grace + reminders (`billing/plans.py`, hourly cron), Play subscriptions transport + the four products. Targeted tests: pricing, credits, entitlements, voice credits, billing, manual payments, promotions (+api), smart alerts, site public, campaigns, messaging (+sms), hires, sponsored, swarm, promotion deals, market deals, referrals, migrations (round trip), new `test_plans.py` (20). mypy: only the 9 errors already on base.
 - 2026-12-22 · Q0 · production map (read-only) and the code seams written; branch `plans/all` from main `4166c00`; brief copied to `docs/build/PLANS_PROMPT.md`. No code changed, so no tests were run. Checkpoint saved — start a new session with Prompt B.

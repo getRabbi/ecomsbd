@@ -56,6 +56,11 @@ class PromotionType(StrEnum):
     COUPON = "COUPON"
     #: One deal at a lower fee for both shops, once the new one has settled a deal.
     REFERRAL = "REFERRAL"
+    #: Plans: a paid plan free for a few days, once per person (phone proved, D3).
+    #: Not a deal discount: it starts a TRIAL subscription (app.billing.plans).
+    PLAN_TRIAL = "PLAN_TRIAL"
+    #: SMS or calls an admin gave a shop. Not a campaign: no promotion row.
+    ADMIN_GRANT = "ADMIN_GRANT"
 
 
 class PromotionStatus(StrEnum):

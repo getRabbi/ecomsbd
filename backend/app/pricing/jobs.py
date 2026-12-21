@@ -72,6 +72,20 @@ async def _on_published(_session: AsyncSession, event: OutboxEvent) -> None:
         free = new["benefits"]
         # Said in words only when shops start to have a free number, or get another one.
         told = free["metered"] and any(key.startswith("benefits.") for key in keys)
+        # Plans: "Growth (৳499) brings it to 7 %, Pro (৳1,499) to 5 %. The workstation stays
+        # free." Said with a change of the Free fee or of the plans.
+        plans = [
+            {
+                "name_en": plan["name_en"],
+                "name_bn": plan["name_bn"],
+                "price_paisa": plan["price_monthly_paisa"],
+                "fee_bps": plan["seller_fee_bps"],
+            }
+            for plan in sorted(new.get("plans") or [], key=lambda p: p["price_monthly_paisa"])
+            if plan["price_monthly_paisa"] > 0 and plan["on_sale"]
+        ]
+        if not (keys & {"seller_fee_bps"} or any(key.startswith("plans.") for key in keys)):
+            plans = []
         now = utc_now()
         for tenant_id, kind in workspaces:
             fee = "creator_fee_bps" if kind == TenantKind.CREATOR else "seller_fee_bps"
@@ -88,6 +102,7 @@ async def _on_published(_session: AsyncSession, event: OutboxEvent) -> None:
                         "new_fee_bps": new[fee],
                         "sms": free["sms_segments"] if told else None,
                         "calls": free["auto_calls"] if told else None,
+                        "plans": [] if kind == TenantKind.CREATOR else plans,
                         "date": payload["effective_from"],
                     },
                     available_at=now,
@@ -114,6 +129,7 @@ async def _on_notice(_session: AsyncSession, event: OutboxEvent) -> None:
         "new_fee_bps": int(payload["new_fee_bps"]),
         "sms": payload.get("sms"),
         "calls": payload.get("calls"),
+        "plans": payload.get("plans") or [],
         "date": None if started else business_date(at=begins).isoformat(),
     }
     title, body = render(NotificationKind.PRICING_CHANGED, params, "en") or ("", "")

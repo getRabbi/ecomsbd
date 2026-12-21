@@ -63,7 +63,21 @@ from app.core.logging import get_logger
 from app.core.redaction import redact_value
 from app.entitlements.catalog import PlanCode
 
-__all__ = ["PLACEHOLDER_PACKAGE_PREFIX", "GooglePlayBillingProvider", "PlayApiClient"]
+__all__ = [
+    "PLACEHOLDER_PACKAGE_PREFIX",
+    "PLAN_PRODUCTS",
+    "GooglePlayBillingProvider",
+    "PlayApiClient",
+]
+
+#: The Play subscription products (PLANS_PROMPT.md Q1): product id -> (plan, months).
+#: Prices live in the Pricing Book and are set to match in Play Console.
+PLAN_PRODUCTS: dict[str, tuple[str, int]] = {
+    "growth_monthly": ("starter", 1),
+    "growth_yearly": ("starter", 12),
+    "pro_monthly": ("pro", 1),
+    "pro_yearly": ("pro", 12),
+}
 
 log = get_logger(__name__)
 
@@ -527,6 +541,8 @@ class GooglePlayBillingProvider:
 
     def _plan_for_product(self, product_id: str) -> PlanCode | None:
         mapped = self._settings.play_product_plan_map.get(product_id)
+        if mapped is None and product_id in PLAN_PRODUCTS:
+            mapped = PLAN_PRODUCTS[product_id][0]
         if mapped is None:
             return None
         try:

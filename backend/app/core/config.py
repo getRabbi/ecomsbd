@@ -1715,11 +1715,9 @@ class Settings(BaseSettings):
         distinguish a genuine purchase from a fabricated token, so the provider
         reports itself unconfigured rather than approximating.
         """
-        return bool(
-            self.play_package_name
-            and self.play_service_account_json is not None
-            and self.play_product_plan_map
-        )
+        # Plans (2026-12-22): the four subscription products map to plans in code
+        # (``google_play.PLAN_PRODUCTS``); PLAY_PRODUCT_PLAN_MAP only adds to them.
+        return bool(self.play_package_name and self.play_service_account_json is not None)
 
     @property
     def bkash_billing_configured(self) -> bool:

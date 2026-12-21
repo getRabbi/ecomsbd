@@ -170,3 +170,44 @@ async def _give(
                 audience=Permission.BILLING_MANAGE,
                 payload={"params": params, "target": {"route": "billing"}},
             )
+
+
+# --------------------------------------------------------------- low credit (plans) ---
+
+
+def _register_low_credit() -> None:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.common.outbox import OutboxEvent, OutboxTopic
+    from app.worker.jobs import register_handler
+
+    @register_handler(OutboxTopic.CREDITS_LOW)
+    async def _on_low(_session: AsyncSession, event: OutboxEvent) -> None:
+        """In-app and push, with the Top up button (the billing route)."""
+        from app.db.session import session_scope
+        from app.notifications.models import NotificationKind, Severity
+        from app.notifications.service import NotificationService
+        from app.notifications.templates import render
+        from app.tenants.roles import Permission
+
+        payload = event.payload or {}
+        params = {"kind": payload["kind"], "level": int(payload["level"]), "top_up": True}
+        title, body = render(NotificationKind.CREDITS_LOW, params, "en") or ("", "")
+        with use_context(tenant_id=event.tenant_id):
+            async with session_scope() as db:
+                await NotificationService(db).notify(
+                    kind=NotificationKind.CREDITS_LOW,
+                    severity=Severity.ACTION,
+                    title=title,
+                    body=body,
+                    dedupe_key=f"credits:low:{payload['kind']}:{payload['month']}:{payload['level']}",
+                    entity_type="credits",
+                    audience=Permission.BILLING_MANAGE,
+                    payload={
+                        "params": params,
+                        "target": {"route": "billing", "action": "top_up"},
+                    },
+                )
+
+
+_register_low_credit()

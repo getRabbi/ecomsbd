@@ -189,7 +189,7 @@ async def commission_advice(
         estimated.append("delivery_rate")
     if cost_paisa <= 0:
         estimated.append("cost")
-    rates = await fee_rates.current(db)
+    rates = await fee_rates.current(db, tenant_id)
     inputs = AdviceInputs(
         price_paisa=price_paisa,
         cost_paisa=max(0, cost_paisa),

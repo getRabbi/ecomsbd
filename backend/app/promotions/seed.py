@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-__all__ = ["DAYS", "seed_rows"]
+__all__ = ["DAYS", "TRIAL_ID", "seed_rows", "trial_row"]
 
 DAYS = 90
 _ALL_DEALS = ["COMMISSION", "SPONSOR", "HIRE"]
@@ -97,3 +97,37 @@ def seed_rows(now: datetime) -> list[dict[str, Any]]:
             **common,
         },
     ]
+
+
+#: Plans (migration ``a77001``): the Growth trial, written ACTIVE (PLANS_PROMPT.md Q1 6).
+TRIAL_ID = uuid.UUID("00000000-0000-0000-0000-0000000c0004")
+TRIAL_DAYS_RUNNING = 180
+
+
+def trial_row(now: datetime) -> dict[str, Any]:
+    return {
+        "id": TRIAL_ID,
+        "type": "PLAN_TRIAL",
+        "status": "ACTIVE",
+        "name_en": "Try Growth free",
+        "name_bn": "গ্রোথ ফ্রি চালিয়ে দেখুন",
+        "rule_en": "Growth free for 7 days, once per person. Verify your phone to start.",
+        "rule_bn": "৭ দিন গ্রোথ ফ্রি, একজন একবার। শুরু করতে ফোন যাচাই করুন।",
+        "audience": _audience("ALL"),
+        "benefit": {"kind": "PLAN_TRIAL", "plan": "starter"},
+        "conditions": dict(_NO_CONDITIONS),
+        "valid_from": now,
+        "valid_to": now + timedelta(days=TRIAL_DAYS_RUNNING),
+        "max_redemptions": 1000,
+        "per_shop_limit": 1,
+        "budget_paisa": 20_000_000,
+        "used_paisa": 0,
+        "redemption_count": 0,
+        "advertised": False,
+        "holdout_bps": 0,
+        "channel": None,
+        "created_by": "SYSTEM",
+        "activated_at": now,
+        "created_at": now,
+        "updated_at": now,
+    }

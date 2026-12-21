@@ -23,6 +23,7 @@ __all__ = [
     "FeePercentOff",
     "FeeSetBps",
     "PackPercentOff",
+    "PlanTrial",
     "PromotionBody",
     "needs_phone",
 ]
@@ -99,8 +100,16 @@ class PackPercentOff(_Frozen):
     cap_paisa: _Cap
 
 
+class PlanTrial(_Frozen):
+    """A paid plan free for its ``trial_days`` in the Pricing Book (the days live there)."""
+
+    kind: Literal["PLAN_TRIAL"] = "PLAN_TRIAL"
+    plan: Literal["starter", "pro"] = "starter"
+
+
 Benefit = Annotated[
-    FeePercentOff | FeeSetBps | CreditGrant | PackPercentOff, Field(discriminator="kind")
+    FeePercentOff | FeeSetBps | CreditGrant | PackPercentOff | PlanTrial,
+    Field(discriminator="kind"),
 ]
 
 
@@ -138,8 +147,14 @@ class PromotionBody(_Frozen):
 
     @model_validator(mode="after")
     def _fits_together(self) -> PromotionBody:
-        if self.type is PromotionType.AD_BONUS:
-            raise ValueError("the ad bonus is set in the Pricing Book")
+        if self.type in (PromotionType.AD_BONUS, PromotionType.ADMIN_GRANT):
+            raise ValueError("the ad bonus and admin grants are not promotions")
+        if (self.type is PromotionType.PLAN_TRIAL) != isinstance(self.benefit, PlanTrial):
+            raise ValueError("a plan trial gives a plan, and only a plan trial does")
+        if self.type is PromotionType.PLAN_TRIAL:
+            if self.per_shop_limit != 1:
+                raise ValueError("a shop starts a trial once")
+            return self
         if not timedelta(0) < self.valid_to - self.valid_from <= timedelta(days=MAX_DAYS):
             raise ValueError(f"it runs for at most {MAX_DAYS} days")
         if self.advertised and self.holdout_bps:
@@ -160,4 +175,8 @@ class PromotionBody(_Frozen):
 
 def needs_phone(kind: str) -> bool:
     """Decision D3: one welcome offer and one holiday per person, so a phone is proved first."""
-    return kind in (PromotionType.WELCOME_DEAL, PromotionType.FEE_HOLIDAY)
+    return kind in (
+        PromotionType.WELCOME_DEAL,
+        PromotionType.FEE_HOLIDAY,
+        PromotionType.PLAN_TRIAL,
+    )

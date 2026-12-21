@@ -786,6 +786,13 @@ class TestPushAndWording:
                 "creator": False,
             },
             NotificationKind.AD_BONUS: {"sms": 100, "calls": 20, "month": "2027-01"},
+            NotificationKind.CREDITS_LOW: {"kind": "SMS", "level": 20, "top_up": True},
+            NotificationKind.PLAN_UPDATE: {
+                "event": "RENEW_DUE",
+                "name_en": "Growth",
+                "name_bn": "গ্রোথ",
+                "date": "2027-02-01",
+            },
             NotificationKind.PROMOTION_UPDATE: {
                 "event": "REWARD",
                 "name_en": "Invite a shop",

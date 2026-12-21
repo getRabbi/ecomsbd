@@ -200,6 +200,16 @@ class EntitlementService:
         self._cache[tenant_id] = resolved
         return resolved
 
+    async def plan_code(self, tenant_id: uuid.UUID) -> PlanCode:
+        """The plan a workspace is on now; another shop's is read across tenants."""
+        from app.core.context import current_context
+        from app.db.tenancy import allow_cross_tenant
+
+        if tenant_id in self._cache or current_context().tenant_id == tenant_id:
+            return (await self._resolved(tenant_id)).plan
+        with allow_cross_tenant("entitlements: another shop's plan, for its fee"):
+            return (await self._resolved(tenant_id)).plan
+
     async def plan_for(self, tenant_id: uuid.UUID) -> PlanDefinition:
         """The workspace's plan code with the values in force now.
 
@@ -300,9 +310,18 @@ class EntitlementService:
             context=context,
             tenant_id=tenant_id,
         )
-        details = {"plan": str(plan.code), "reason": reason}
+        details: dict[str, object] = {"plan": str(plan.code), "reason": reason}
         if cap is not None:
             details["limit"] = str(cap)
+        kinds = {
+            Entitlement.SMS_SEGMENTS_MONTHLY: "SMS",
+            Entitlement.VOICE_CALLS_MONTHLY: "CALLS",
+        }
+        if entitlement in kinds:
+            from app.credits.balance import top_up
+            from app.pricing.schema import PackKind
+
+            details.update(await top_up(self._db, PackKind(kinds[entitlement])))
         raise EntitlementRequiredError(
             str(entitlement),
             f"The limit for {entitlement} has been reached",

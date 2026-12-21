@@ -233,7 +233,9 @@ class ManualPaymentService:
     ) -> Availability:
         if not await self._flags.is_enabled(FlagKey.MANUAL_PAYMENTS_ENABLED, tenant_id=tenant_id):
             return Availability(False, Unavailable.FEATURE_OFF)
-        if purpose is PaymentPurpose.PLAN:
+        if purpose is PaymentPurpose.PLAN and not any(
+            plan.paid and plan.on_sale for plan in (await active(self._db)).body.plans
+        ):
             return Availability(False, Unavailable.FREE_LAUNCH)
         if not channel.allows_external_payment_cta:
             return Availability(False, Unavailable.CHANNEL)
@@ -294,6 +296,7 @@ class ManualPaymentService:
         plan_code: str,
         amount_paisa: int,
         audit: dict[str, Any],
+        months: int = 1,
         **columns: Any,
     ) -> BillingPaymentSubmission:
         limited = await (self._limiter or RateLimiter()).hit(
@@ -311,7 +314,7 @@ class ManualPaymentService:
             row = BillingPaymentSubmission(
                 tenant_id=tenant_id,
                 plan_code=plan_code,
-                months=1,
+                months=months,
                 amount_paisa=amount_paisa,
                 method=claim.method,
                 payer_number_masked=claim.payer_masked,
@@ -400,6 +403,58 @@ class ManualPaymentService:
                 "pricing_version_id": str(version.id),
                 "discount_paisa": discount,
             },
+        )
+        return row, True
+
+    async def submit_plan(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor_id: uuid.UUID | None,
+        channel: DistributionChannel,
+        plan_code: str,
+        period: str,
+        method: str,
+        payer_number: str,
+        trx_id: str,
+    ) -> tuple[BillingPaymentSubmission, bool]:
+        """A TrxID for a plan, a month or a year, at today's Pricing Book price.
+
+        An admin approves it; the plan then runs to the paid end plus a 3-day grace.
+        """
+        from app.billing.plans import PERIOD_MONTHS
+
+        months = PERIOD_MONTHS.get(str(period).upper())
+        body = (await active(self._db)).body
+        terms = next((p for p in body.plans if p.code == plan_code), None)
+        if months is None or terms is None or not terms.paid or not terms.on_sale:
+            raise ValidationError(
+                "Choose Growth or Pro, monthly or yearly",
+                message_bn="গ্রোথ বা প্রো, মাসিক বা বার্ষিক বেছে নিন",
+                details={"code": "PLAN_NOT_SOLD", "field": "plan_code"},
+            )
+        claim = await self._claim(
+            tenant_id,
+            channel,
+            PaymentPurpose.PLAN,
+            method=method,
+            payer_number=payer_number,
+            trx_id=trx_id,
+        )
+        if claim.earlier is not None:
+            if (claim.earlier.plan_code, claim.earlier.months) == (plan_code, months):
+                return claim.earlier, False
+            raise _already_used()
+        price = terms.price_yearly_paisa if months == 12 else terms.price_monthly_paisa
+        row = await self._record(
+            claim,
+            tenant_id=tenant_id,
+            actor_id=actor_id,
+            purpose=PaymentPurpose.PLAN,
+            plan_code=plan_code,
+            amount_paisa=price,
+            audit={"plan": plan_code, "months": months},
+            months=months,
         )
         return row, True
 
@@ -592,6 +647,10 @@ class ManualPaymentReview:
             provider_reference=f"{row.method}:{row.trx_id}",
             provider_event_id=f"manual_payment:{row.id}",
         )
+        # Plans: 3 days of grace after the paid end, then Free (PLANS_PROMPT.md §1.5 rule 3).
+        from app.billing.plans import GRACE_DAYS
+
+        subscription.grace_until = period_end + timedelta(days=GRACE_DAYS)
         row.state = str(ManualPaymentState.APPROVED)
         row.reviewed_by = self._admin_label[:120]
         row.reviewed_at = now

@@ -171,6 +171,8 @@ class Hire(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     #: The Pricing Book version the rates below come from.
     pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     seller_fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    #: The shop's plan when the hire was made.
+    seller_plan_code: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     seller_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
     #: What a promotion took off the seller fee (already subtracted above).
     fee_discount_paisa: Mapped[int] = mapped_column(
