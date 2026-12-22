@@ -288,7 +288,7 @@ async def test_the_friday_summary_adds_the_week_of_creators(
     assert "Creators: 1 delivered" in note.body
     _, bn = render(NotificationKind.WEEKLY_SUMMARY, note.payload, "bn") or ("", "")
     _, en = render(NotificationKind.WEEKLY_SUMMARY, note.payload, "en") or ("", "")
-    assert "ক্রিয়েটর: 1টি ডেলিভারি" in bn and "Creators: 1 delivered" in en
+    assert "ক্রিয়েটর: ১টি ডেলিভারি" in bn and "Creators: 1 delivered" in en
 
     # A shop without creators sees the summary it always had.
     plain = await signed_in_shop(client, unique_phone)
