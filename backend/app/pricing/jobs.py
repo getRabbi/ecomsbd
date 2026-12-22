@@ -72,8 +72,8 @@ async def _on_published(_session: AsyncSession, event: OutboxEvent) -> None:
         free = new["benefits"]
         # Said in words only when shops start to have a free number, or get another one.
         told = free["metered"] and any(key.startswith("benefits.") for key in keys)
-        # Plans: "Growth (৳499) brings it to 7 %, Pro (৳1,499) to 5 %. The workstation stays
-        # free." Said with a change of the Free fee or of the plans.
+        # Plans: "Growth (৳499) brings the fee to 7 %, Pro (৳1,499) to 5 %. The workstation
+        # stays free." Said with a change of the Free fee or of the plans.
         plans = [
             {
                 "name_en": plan["name_en"],

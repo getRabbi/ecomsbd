@@ -689,11 +689,14 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             )
         if p.get("plans") and not creator:
             parts = [
-                f"{x['name_bn']} (৳{x['price_paisa'] // 100:,}) নিলে {x['fee_bps'] / 100:g}%"
-                for x in p["plans"]
+                f"{x['name_bn']} (৳{x['price_paisa'] // 100:,}) নিলে {'ফি ' if not i and old != new else ''}"
+                f"{x['fee_bps'] / 100:g}%"
+                for i, x in enumerate(p["plans"])
             ]
+            # Name the fee: alone, "গ্রোথ নিলে ৭%" does not say what is 7 %.
+            lead = "" if old != new else f"প্ল্যানে ecomsbd ফি {old} থেকে কমে: "
             text.append(
-                ("; ".join(parts) + "। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।").translate(
+                (lead + ", ".join(parts) + "। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।").translate(
                     str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
                 )
             )
@@ -712,11 +715,16 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             "Creator deals give you more."
         )
     if p.get("plans") and not creator:
+        # "Growth (৳499) brings the fee to 7%, Pro (৳1,499) to 5%." When the fee itself does
+        # not change, a lead sentence names it, so the plans line never starts with "it".
+        verb = "brings the fee to" if old != new else "to"
         parts = [
-            f"{x['name_en']} (৳{x['price_paisa'] // 100:,}) brings it to {x['fee_bps'] / 100:g}%"
-            for x in p["plans"]
+            f"{x['name_en']} (৳{x['price_paisa'] // 100:,}) {verb if not i else 'to'} "
+            f"{x['fee_bps'] / 100:g}%"
+            for i, x in enumerate(p["plans"])
         ]
-        text.append(", ".join(parts) + ". The workstation stays free.")
+        lead = "" if old != new else f"Plans lower the ecomsbd fee from {old}: "
+        text.append(lead + ", ".join(parts) + ". The workstation stays free.")
     return title, " ".join(text) or "Free limits or pack prices changed. Open to see them."
 
 
