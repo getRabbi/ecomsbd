@@ -4,16 +4,16 @@ Brief: `docs/build/PLANS_PROMPT.md` (Part 1 = the decisions, final) · Base: mai
 
 ## Now
 
-**Q2 done (2026-12-22).** Next: **Q3 (seller UI, web + phone, `/fees`)**. The operator asked for Q1–Q4 in one go, then Q5 (test, merge, deploy).
+**Released (2026-12-22).** PR #188 merged (main `60fe268`); production at a77001; plans on sale (version 4); Free 15 % and the SMS/call limits scheduled for 1 January 2027, 00:00 BDT (version 5); the notice sent. Left: the operator actions below.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | Q0 | Map (no code) | done | "plans: Q0 map" |
 | Q1 | Backend: plans in the book, fee per plan, credits, trial, payments | done | "plans: Q1 backend" |
 | Q2 | Admin: pricing plans + preview, subscriptions, grants, trial stats, CEO numbers | done | "plans: Q2 admin" |
-| Q3 | Seller UI (web + phone), `/fees` | next | |
-| Q4 | Every fees document says the same thing | | |
-| Q5 | Rebase, full suites, Play products, the one merge, production checks, notice | | |
+| Q3 | Seller UI (web + phone), `/fees` | done | "plans: Q3 seller UI" |
+| Q4 | Every fees document says the same thing | done | "plans: Q4 docs and Terms" |
+| Q5 | Rebase, full suites, Play products, the one merge, production checks, notice | done (Play products: operator) | 2 fixes, merge `60fe268` |
 
 ## Process (from the brief's WORKING RULES)
 
@@ -100,10 +100,13 @@ From the brief (Part 1 is final). Defaults chosen in Q0, open to the operator:
    - EN ¶4 "Later, each month may include a free amount, and you may buy a pack if you need more." → "Later, each month includes an amount that depends on your plan, and you may buy a pack (top up) if you need more."
    - EN ¶5 adds "; later orders of a commission deal pay the lower of that fee and your plan’s fee on the day."
    - BN: the same four lines (¶1 "কোনো মাসিক প্ল্যান নেই।" → the optional plans sentence; ¶2 "১০%" → "ফ্রি প্ল্যানে ১৫% (… তারিখ পর্যন্ত ১০%), গ্রোথে ৭% আর প্রো-তে ৫%"; ¶4 the plan amount and top-up; ¶5 the lower-fee clause).
-4. (Q5) Send the notice on time for Q-D1, or accept 1 February.
+4. (Q5) Done: the notice went with version 5's publish on 2026-12-22, so Q-D1 holds (1 January 2027).
+5. (after Q5) Plans cannot be bought on web yet: the flag `MANUAL_PAYMENTS_ENABLED` is off and `MANUAL_PAYMENT_ACCOUNTS` (the bKash/Nagad numbers that receive money) is not set on production. Shops see the plans with Upgrade greyed out. The same two settings open the ৳450 packs once SMS/calls are counted (1 January).
+6. (after Q5) The Growth trial needs a phone proved by SMS code; try it once with a real phone on a test shop (start, then end after 7 days or by the admin list).
 
 ## Log
 
+- 2026-12-22 · Q5 · Release. Rebase: none needed (main `4166c00` already in the branch). Full suites once, in CI on `745b3ed`: backend SQLite + PostgreSQL (4 shards each), web, Flutter (format, analyze, test), secret scan, backup drill: all green after two fixes (`7b300bc` the hire tests' fee stub takes the shop; `745b3ed` phone copy passes the no-upsell guard, paid-plan test is ON_PLAN). Rollback point: main `4166c00`, Northflank build `able-soap-9549`, web `ee6c6cc8`, site `3425b253`. Backup (CSV, public schema, revision a76001) before the migration; a76001 → a77001 in 8 s; API + worker build `chilly-writer-2944` (`60fe268`) ready in 63 s, no rollback; web `a0cf7a23`, site `ba67aded`; Northflank CI/CD back on. Pricing through the admin API, the same steps as `publish_plans`: version 4 ACTIVE now (plans on sale, `SMS_1000`/`CALLS_500` ৳450, Free 10 %; it replaced the scheduled version 3), version 5 SCHEDULED 2027-01-01 00:00 BDT (Free 1500 bps + metered); each publish queued the in-app/push notice to every shop. Checks: public quote 10 % on version 4; site-config has the plans, ৳450 packs and `next` = 15 % on 1 January; `/fees` and `/bn/fees` show the plans and the calculator; the release test shop's workstation (1440 and 390) shows the banner, the plans, the trial's phone step and the credits, with no API errors. Not checked on production: a Growth shop's 7 % quote and the trial start/end (no shop is on Growth; the trial needs a real phone), the 0-credit Top up path (nothing is counted before 1 January); covered by the tests. 10-minute watch: 76/76 requests 200 (health, app, site, `/fees`, `/bn/fees`, site-config, quote).
 - 2026-12-22 · Q4 · Docs: `FEES_PLACEMENTS_PROMPT.md` (dated "superseded in part" note; §1.2 Free 15 %, plans, ৳450 packs, alerts; τ 0.1282 / 0.0598 / 0.0427 and break-evens; §1.3 plans only lower the fee; meter order; §1.4 X at τ 0.1282 = ৳2,340 / ৳7,800 / ৳4,680 and PLAN_TRIAL), `PROGRESS_FEES.md` D9, `PRICING_BOOK.md` (Plans section, lower-rate rule, plan changes count as worse), `PROMOTIONS.md` (PLAN_TRIAL row, FEE_HOLIDAY still DRAFT, worked example at τ 0.1282), `WORKSTATION.md` (plans, credits, Top up). Terms §3 EN + BN (lines in Operator actions 3). Grep test `no copy says 10 % where it means the Free fee` (web `fees.test.mjs`; buyer "10% off" and the Terms' "10% until" are allowed). Tests: `fees.test.mjs` 13/13.
 - 2026-12-22 · Q3 · Seller UI. Web: `/workstation` Plans card (3 plans, current plan and end, monthly/yearly, Growth trial with the phone check, TrxID pay on web, "Subscribe on web" with no link on Play), the calculator (shop's last 30 days, else ৳10,000 as an example), credit bars per source with days left, `#top-up`; Top up on every limit error, the SMS composer and settings, auto-call settings, campaigns paused `PAUSED_NO_CREDIT`, the order panel's call, the low-balance notice; FeeBreakdown save line and the "From {date}" banner (also seller home); `/fees` + `/bn/fees` plans table, calculator, credits table and the "workstation is free" line, all from site-config. Phone: `data/billing/plans.dart` (same math as `lib/plans.ts`), `PlansCard`, `PlanCalc`, `CreditBars`, `TopUpButton`, `FeeChangeBanner`, `PlanSaveLine`; `openTopUp` opens Workstation on the packs from the limit error, the low-balance notice, campaigns and the auto-call switch. Tests: web `plans.test.mjs` 7, `fees`, `notification-labels`, `admin-promos` and 17 related suites (143 pass), tsc and eslint clean; Flutter `plans_screens_test.dart` (calculator at ৳5k/20k/60k, save line only when it saves, banner only before the date, credit bars and days left, Top up paths, trial, TrxID, Play has no link; 360×800 EN + BN).
 
