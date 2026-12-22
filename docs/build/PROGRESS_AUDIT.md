@@ -6,7 +6,7 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 
 ## Now
 
-**R1, R2 and R3 done. Next: R4** (the one merge, the release, production checks, section J). The operator asked on 22 December for R1 to R4 in one go: no stop between phases, one commit a phase, then the merge and deploy of R4. R4 must be live before 1 January 2027, 00:00 BDT.
+**R4 released on 22 December 2026** (#192 `3e4c8c5`, then #193 from the live check). Left: section J parts that need a sign-in or a verified shop, and the operator actions below.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 | R1 | 1 January safety and security: B1, C2, C3, C4, C5 | done | "audit: R1 ..." |
 | R2 | Bugs and unfinished bits: E2–E10, F9, the TrxID list | done | "audit: R2 ..." |
 | R3 | Speed (E1), polish (G1–G12), docs (H1–H10) | done | "audit: R3 ..." |
-| R4 | Rebase, full suites, the one merge, production checks, the rest of the audit (section J) | next | |
+| R4 | Full suites, the merge, production checks, the rest of the audit (section J) | released; section J partly open | #192, #193 |
 
 ## Process
 
@@ -103,6 +103,44 @@ Reads per request, without sign-in, held by `backend/tests/test_perf_r3.py`. Liv
 | app start | | | 1402 / 6245 |
 | sign-in, added to a request when it is not cached | 5 | 2 | |
 
+## R4: release and live checks
+
+- **#192** merged 10:26 UTC. API and worker on the new build at 10:28, no failed readiness sample; web and site after it. 10-minute watch: 75 of 75 answers fine. Worker jobs run as before, no error lines.
+- **#193**, from the live check: Insights took 6 to 7 s and Explore 4.2 to 4.5 s at 360 px, so Insights asks half as often and Explore keeps the creator signals for five minutes. Also `/network` and `/automation/new` ran wider than a phone, and some counts showed English digits in Bangla. A request whose reader left is now logged 499; it was logged 500, which looked like faults (also before this release).
+- #193 merged 13:34 UTC, live 13:37, no failed readiness sample. Watch: 71 of 72 (one time-out at 13:41; the API had answered 200 in 15 ms), then a second watch, 75 of 75. No 5xx after it.
+- Rollback point of #193: main `3e4c8c5`, web version `28d1fcfd`. Of #192: main `ab7fc6f`, web `76131e21`, site `ba67aded`. No migration in either.
+
+### Live times after #193
+
+From the API's access log, 30 minutes from 13:38 UTC on 22 December, mostly our own test walks (few requests each, so p95 is close to the slowest one). "Before" is the 48 hours before the release.
+
+| Endpoint | Before p50 / p95 (ms) | After p50 / p95 (ms) | Target p95 | Met |
+| --- | --- | --- | --- | --- |
+| plan options | 3312 / 42120 | 1370 / 2280 | 1500 | no (median yes) |
+| my promotions | 5174 / 9003 | 1313 / 2737 | 1000 | no |
+| analytics home | 3981 / 4264 | 1452 / 2363 | 2000 | no (median yes) |
+| explore creators | 2774 / 4521 | 1210 / 3390 | 1500 | no (median yes) |
+| app start | 1402 / 6245 | 392 / 1317 | 1000 | no (median yes) |
+| insights overview | 8405 / 10687 | 2113 / 3709 | | |
+| packs | 3621 / 6175 | 1919 / 2401 | | |
+| credits | 1783 / 4261 | 1068 / 2298 | | |
+
+Pages at 360 px, our test shop (target: ready in 4 s): Receivables 1.2 to 1.6 s, Home 2.0 to 3.2 s, Workstation 3.1 to 4.1 s. Insights shows its first numbers in 2.9 to 3.9 s and is complete in 4.0 to 4.8 s, so the whole page misses the target. Explore 2.6 to 4.5 s, once 6.8 s. The first minutes after a deploy are slower (Insights up to 8.7 s).
+
+What is left is mostly distance and CPU: one read costs 180 to 340 ms, and a page's reads share 5 connections and 0.2 vCPU. Fewer reads still help; a server nearer to the database would help more.
+
+### Section J
+
+| Part | Result |
+| --- | --- |
+| Shop pages, EN and BN, both hosts | no loop any more, one hop from the app to the public site; checked with a made-up address, not with a real shop |
+| Seller pages in Bangla at 360 px | 68 opened with our test shop; the findings are fixed in #193 |
+| Price version 5 | SCHEDULED for 1 January 2027, 00:00 BDT |
+| Flags, promotions, coupons, support cases, failed webhooks | read from the database, read-only: 3 promotions active and 1 draft, no coupon code, no failed webhook, nothing waiting in the outbox |
+| Admin pages on screen | not opened: needs the operator's admin sign-in |
+| Creator side, signed in | not opened: needs a creator sign-in |
+| Courier booking, creator profile, sponsored offer, campaign brief, hire | needs a verified test shop |
+
 ## Operator actions
 
 | # | What | Needed by |
@@ -119,3 +157,4 @@ Reads per request, without sign-in, held by `backend/tests/test_perf_r3.py`. Liv
 - 2026-12-22, R1: B1, C2, C3, C4, C5. Tests: 500 shops told once each on one connection, through two crashes, while another job claims in between; every redirect of both hosts followed (no loop, at most one hop for shop pages); start-up refused without the code secret; plan lines. Backend 219 (pricing 44, plans 27, config and primitives 148), web 48, phone 18 pass.
 - 2026-12-22, R2: E2 to E10, F9, and Approve / Reject for TrxID payments on Admin > Payments. New pages: Flags, Failed jobs, Support cases. The files touched pass: backend credits and billing, admin, manual payments, network access, site directory; web 127; phone 40.
 - 2026-12-22, R3: E1, G1 to G12, H1 to H10; PRs #144, #120, #115, #102 and #80 closed. Tests of the files touched pass: backend about 700, web 526, phone 32. Walked locally in Bangla at 320, 330 and 340 px: 14 Workstation and Network pages, no sideways scroll, one app start a page.
+- 2026-12-22, R4: suites and CI green, #192 and #193 released, live checks above.
