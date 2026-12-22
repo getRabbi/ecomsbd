@@ -309,6 +309,40 @@ class TestReading:
         assert cleared.json() == {"unread": 0}
         assert (await count("network"), await count("workstation")) == (0, 1)
 
+    async def test_a_price_notice_shows_in_every_app(
+        self, client: AsyncClient, shop: dict, db: AsyncSession
+    ) -> None:
+        # Plans Q5: the fee is about deals (Network, Studio) and plans (Workstation).
+        service = NotificationService(db)
+        await service.notify(
+            kind=NotificationKind.PRICING_CHANGED,
+            severity=Severity.ACTION,
+            title="New prices from 1 January 2027",
+            body="The ecomsbd fee goes from 10% to 15%.",
+        )
+        await service.notify(
+            kind=NotificationKind.UNDERPAID,
+            severity=Severity.WARNING,
+            title="Paid short",
+            body="A payment came up short.",
+        )
+        await db.commit()
+        headers = auth_header(shop)
+        for app, kinds in (
+            ("network", ["PRICING_CHANGED"]),
+            ("studio", ["PRICING_CHANGED"]),
+            ("workstation", ["UNDERPAID", "PRICING_CHANGED"]),
+        ):
+            got = await client.get(f"/v1/notifications?app={app}&limit=10", headers=headers)
+            assert got.status_code == 200, got.text
+            assert [n["kind"] for n in got.json()["items"]] == kinds, app
+            badge = await client.get(f"/v1/notifications/unread-count?app={app}", headers=headers)
+            assert badge.json()["unread"] == len(kinds), app
+        cleared = await client.post("/v1/notifications/read-all?app=network", headers=headers)
+        assert cleared.json() == {"unread": 0}
+        badge = await client.get("/v1/notifications/unread-count?app=workstation", headers=headers)
+        assert badge.json()["unread"] == 1
+
 
 class TestSeverity:
     def test_info_never_justifies_a_push(self) -> None:

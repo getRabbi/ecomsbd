@@ -198,7 +198,8 @@ export default function NotificationsPage() {
                           {t(`notif.cat.${notification.category}` as StringKey)}
                         </div>
                       </td>
-                      <td>
+                      {/* Notices are sentences: they wrap here, so a long one never pushes the date off. */}
+                      <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
                         <div
                           className="table__primary"
                           style={{ fontWeight: notification.read_at ? 500 : 700 }}

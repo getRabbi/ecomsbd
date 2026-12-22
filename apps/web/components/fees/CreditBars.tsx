@@ -27,7 +27,7 @@ function CreditRow({ row, lowPct, compact }: { row: CreditBalance; lowPct: numbe
   const c = plansCopy[locale];
   const n = (value: number) => count(value, locale);
   const level = creditLevel(row, lowPct);
-  const name = row.kind === 'SMS' ? 'SMS' : locale === 'bn' ? 'কল' : 'Calls';
+  const name = row.kind === 'SMS' ? (locale === 'bn' ? 'এসএমএস' : 'SMS') : locale === 'bn' ? 'কল' : 'Calls';
   return (
     <div className="stat" style={{ alignContent: 'start' }} data-testid={`credit-${row.kind}`}>
       <span className="card__hint">
