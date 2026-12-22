@@ -39,7 +39,7 @@ export interface AppNotification {
   amount_paisa: number;
   read_at: string | null;
   resolved_at: string | null;
-  payload: { target?: { route?: string; id?: string } };
+  payload: { target?: { route?: string; id?: string; action?: string } };
   created_at: string;
 }
 
@@ -71,6 +71,8 @@ export interface NotificationPreferences {
  * guessing, because landing on the wrong page is worse than staying put.
  */
 const WEB_ROUTES: Record<string, string> = {
+  // Plans (Q3): low SMS / calls and plan reminders open the workstation page.
+  billing: '/workstation#plans',
   customers: '/customers?segment=FOLLOW_UP_DUE',
   receivables: '/money/receivables',
   payouts: '/money/payouts',
@@ -140,6 +142,8 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
 
 export function hrefFor(notification: Pick<AppNotification, 'payload'>, app?: NotificationApp): string | null {
   const route = notification.payload?.target?.route;
+  // The low-balance notification's button: straight to the packs.
+  if (route === 'billing' && notification.payload?.target?.action === 'top_up') return '/workstation#top-up';
   const id = notification.payload?.target?.id;
   const inApp = route && app ? APP_ROUTES[app][route] : undefined;
   if (inApp) {

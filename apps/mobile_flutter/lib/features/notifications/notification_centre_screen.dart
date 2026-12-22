@@ -98,6 +98,10 @@ Widget? notificationDestination(AppNotification notification) {
     'purchase_orders' ||
     'payables' => const ProcurementScreen(),
     'forecasting' => const ForecastScreen(),
+    // Plans Q3: the low-balance notice opens on the packs.
+    'billing'
+        when (notification.payload['target'] as Map?)?['action'] == 'top_up' =>
+      const WorkstationScreen(topUp: true),
     'billing' => const WorkstationScreen(),
     _ => null,
   };

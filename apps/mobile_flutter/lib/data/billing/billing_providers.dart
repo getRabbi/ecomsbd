@@ -7,6 +7,7 @@ import '../commerce/commerce_providers.dart';
 import 'billing_repository.dart';
 import 'manual_payment.dart';
 import 'models.dart';
+import 'plans.dart';
 
 /// Wiring for billing, account and privacy.
 ///
@@ -47,6 +48,17 @@ final publicPricingProvider = FutureProvider.autoDispose<PublicPricing?>(
 final packShelfProvider = FutureProvider.autoDispose<PackShelf>((ref) {
   ref.watch(tenantIdProvider);
   return ref.watch(billingRepositoryProvider).packs();
+});
+
+/// Plans (Q3): never cached, like every price here.
+final planOptionsProvider = FutureProvider.autoDispose<PlanOptions>((ref) {
+  ref.watch(tenantIdProvider);
+  return ref.watch(billingRepositoryProvider).planOptions();
+});
+
+final creditsProvider = FutureProvider.autoDispose<Credits>((ref) {
+  ref.watch(tenantIdProvider);
+  return ref.watch(billingRepositoryProvider).credits();
 });
 
 final packPaymentsProvider =

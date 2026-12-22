@@ -1,6 +1,6 @@
 import type { StringKey } from './i18n';
 
-export type CampaignStatus = 'DRAFT' | 'SCHEDULED' | 'SENDING' | 'PAUSED' | 'COMPLETED' | 'CANCELLED' | 'ACTIVE';
+export type CampaignStatus = 'DRAFT' | 'SCHEDULED' | 'SENDING' | 'PAUSED' | 'PAUSED_NO_CREDIT' | 'COMPLETED' | 'CANCELLED' | 'ACTIVE';
 export type Channel = 'EMAIL' | 'WHATSAPP';
 export type Flow = 'WIN_BACK' | 'REPEAT_NUDGE' | 'INACTIVE';
 
@@ -103,7 +103,7 @@ export const RUNNING: CampaignStatus[] = ['SCHEDULED', 'SENDING', 'ACTIVE'];
 
 export function statusTone(status: CampaignStatus): 'neutral' | 'good' | 'warn' | 'bad' {
   if (status === 'SENDING' || status === 'ACTIVE' || status === 'COMPLETED') return 'good';
-  if (status === 'PAUSED' || status === 'SCHEDULED') return 'warn';
+  if (status === 'PAUSED' || status === 'PAUSED_NO_CREDIT' || status === 'SCHEDULED') return 'warn';
   if (status === 'CANCELLED') return 'bad';
   return 'neutral';
 }

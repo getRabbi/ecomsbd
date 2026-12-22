@@ -15,6 +15,7 @@ import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/data_state.dart';
 import 'fee_widgets.dart';
 import 'pack_shop.dart';
+import 'plans_card.dart';
 
 /// Days before a change that costs more may start (the Pricing Book's notice rule).
 const int _noticeDays = 7;
@@ -25,11 +26,23 @@ void openWorkstation(BuildContext context) => unawaited(
   ).push(MaterialPageRoute<void>(builder: (_) => const WorkstationScreen())),
 );
 
-/// What is free, this month's SMS and calls, offers, codes and packs (fees program P6).
-///
-/// It took the place of the plans screen: no plan is sold any more.
+/// "Top up" from a limit error, a paused campaign, the call settings or the low-balance
+/// notice: the same page, with what is left and the packs first.
+void openTopUp(BuildContext context) => unawaited(
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => const WorkstationScreen(topUp: true),
+    ),
+  ),
+);
+
+/// What is free, the plans, SMS and calls left, offers, codes and packs (fees program P6,
+/// plans program Q3). The workstation itself stays free on every plan.
 class WorkstationScreen extends ConsumerWidget {
-  const WorkstationScreen({super.key});
+  const WorkstationScreen({this.topUp = false, super.key});
+
+  /// Opened from a Top up button: credit and packs come first.
+  final bool topUp;
 
   static const List<String> _included = <String>[
     'orders',
@@ -46,6 +59,10 @@ class WorkstationScreen extends ConsumerWidget {
     final pricing = ref.watch(publicPricingProvider).valueOrNull;
     final shelf = owner ? ref.watch(packShelfProvider) : null;
     final data = shelf?.valueOrNull;
+    final packs = <Widget>[
+      if (owner) const CreditBars(),
+      if (data != null && !data.freeNow) PackShop(shelf: data),
+    ];
     return DetailScaffold(
       title: context.tr('fee.title'),
       children: <Widget>[
@@ -53,6 +70,9 @@ class WorkstationScreen extends ConsumerWidget {
           context.tr('fee.subtitle'),
           style: EcomsbdType.body.copyWith(color: EcomsbdColors.muted),
         ),
+        const FeeChangeBanner(),
+        if (topUp) ...packs,
+        if (owner) const PlansCard(),
         SectionHeader(title: context.tr('fee.included')),
         GlassCard(
           child: Column(
@@ -100,7 +120,7 @@ class WorkstationScreen extends ConsumerWidget {
         ],
         SectionHeader(title: context.tr('fee.offersTitle')),
         _Offers(owner: owner),
-        if (data != null && !data.freeNow) PackShop(shelf: data),
+        if (!topUp) ...packs,
       ],
     );
   }

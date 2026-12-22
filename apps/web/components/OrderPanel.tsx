@@ -46,6 +46,7 @@ import {
   describeRisk,
 } from '@/lib/states';
 import { OrderCreatorLine } from '@/components/market/OrderCreatorLine';
+import { TopUpLink } from '@/components/fees/TopUp';
 import { useApi } from '@/lib/useApi';
 import { codeText } from '@/lib/words';
 
@@ -1040,6 +1041,7 @@ function ConfirmationCard({ orderId, canWrite, onChanged }: { orderId: string; c
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [outOfCalls, setOutOfCalls] = useState(false);
   const row = info.data?.confirmation;
   if (!info.data?.enabled || !row) return null;
   const stateKey = confirmationStateKey(row.state);
@@ -1059,6 +1061,7 @@ function ConfirmationCard({ orderId, canWrite, onChanged }: { orderId: string; c
       onChanged();
     } catch (caught) {
       const key = caught instanceof ApiError ? autoCallErrorKey(caught.details?.code) : null;
+      setOutOfCalls(caught instanceof ApiError && caught.details?.top_up === true);
       setFailure(key ? t(key as StringKey) : errorMessage(caught));
     } finally {
       setBusy(false);
@@ -1078,6 +1081,7 @@ function ConfirmationCard({ orderId, canWrite, onChanged }: { orderId: string; c
       ) : null}
       {notice ? <div className="notice notice--good">{notice}</div> : null}
       {failure ? <p className="formerror" role="alert">{failure}</p> : null}
+      {failure && outOfCalls ? <TopUpLink /> : null}
       {autoCallOffered(info.data, canWrite) ? (
         <>
           <p className="card__hint">{t('ac.hint')}</p>

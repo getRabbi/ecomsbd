@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { CreditBars } from '@/components/fees/CreditBars';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { ApiError, api, fetchBlob } from '@/lib/api';
@@ -32,6 +33,7 @@ export default function CallVoicePage() {
     <>
       <PageHeader title={t('nav.callVoice')} subtitle={t('vi.subtitle')} />
       <div className="content" style={{ display: 'grid', gap: 18 }}>
+        <CreditBars kinds={['CALLS']} compact />
         {!canEdit ? (
           <Card>
             <p>{t('vi.readOnly')}</p>

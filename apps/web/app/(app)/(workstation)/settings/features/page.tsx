@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { CreditBars } from '@/components/fees/CreditBars';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -57,6 +58,8 @@ export default function FeaturesPage() {
     <>
       <PageHeader title={t('nav.features')} subtitle={t('sw.subtitle')} />
       <div className="content" style={{ display: 'grid', gap: 18, maxWidth: 720 }}>
+        {/* Plans (Q3): auto-calls left this month, with Top up. */}
+        <CreditBars kinds={['CALLS']} compact />
         {!canEdit || refused ? (
           <Card>
             <p>{t('sw.readOnly')}</p>

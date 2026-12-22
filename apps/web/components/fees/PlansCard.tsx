@@ -1,0 +1,239 @@
+'use client';
+
+import { useState } from 'react';
+
+import { PhoneUnlock } from '@/components/fees/PhoneUnlock';
+import { PlanCalc } from '@/components/fees/PlanCalc';
+import { ErrorState, LoadingBlock } from '@/components/ui';
+import { ApiError, api } from '@/lib/api';
+import { count, feesCopy, fillFee, pct, taka } from '@/lib/fees';
+import { cleanTrx, isBdMobile, isTrx, methodKey, refusalKey } from '@/lib/manual-payment';
+import { formatDate } from '@/lib/money';
+import { CALC_DEFAULT_PAISA, choosable, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
+import { useSession } from '@/lib/session';
+import { useApi } from '@/lib/useApi';
+
+type Period = 'MONTHLY' | 'YEARLY';
+
+/**
+ * Plans on the workstation page (PLANS_PROMPT.md Q3): Free, Growth and Pro from the Pricing
+ * Book, the shop's plan and its end, the yearly toggle, the Growth trial (phone proved first),
+ * the calculator and, on the web, paying with a bKash / Nagad TrxID. The Play build is told
+ * "Subscribe on web" with no link: it never sends anyone to an outside payment.
+ */
+export function PlansCard({ onChanged }: { onChanged?: () => void }) {
+  const { locale } = useSession();
+  const c = plansCopy[locale];
+  const answer = useApi<PlanOptions>('/billing/plan-options');
+  const [period, setPeriod] = useState<Period>('MONTHLY');
+  const [paying, setPaying] = useState<Plan | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const data = answer.data;
+
+  function changed() {
+    answer.reload();
+    onChanged?.();
+  }
+  async function startTrial() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/billing/plans/trial', {});
+      setStarted(true);
+      changed();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card" id="plans" data-testid="plans">
+      <div className="card__body">
+        <h2 className="card__title">{c.plansTitle}</h2>
+        <p className="card__hint">{c.plansIntro}</p>
+        {answer.error ? <ErrorState error={answer.error} onRetry={answer.reload} /> : null}
+        {!data && !answer.error ? <LoadingBlock rows={3} columns={3} /> : null}
+        {data ? (
+          <>
+            <div role="radiogroup" aria-label={c.plansTitle} style={{ display: 'flex', gap: 12, margin: '8px 0' }}>
+              {(['MONTHLY', 'YEARLY'] as const).map((value) => (
+                <label className="choice" key={value}>
+                  <input type="radio" name="plan-period" checked={period === value} onChange={() => setPeriod(value)} data-testid={`plan-period-${value}`} />{' '}
+                  {value === 'MONTHLY' ? c.monthly : c.yearly}
+                </label>
+              ))}
+            </div>
+            <div className="grid3" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+              {choosable(data.plans).map((plan) => (
+                <PlanTile key={plan.code} plan={plan} options={data} period={period} onPay={() => setPaying(plan)} />
+              ))}
+            </div>
+            <CurrentLine options={data} />
+            <Trial options={data} busy={busy} started={started} onStart={() => void startTrial()} onVerified={changed} />
+            {error ? <ErrorState error={error} /> : null}
+            {paying ? <PayPlan key={`${paying.code}-${period}`} plan={paying} period={period} options={data} onPaid={changed} /> : null}
+            <h3 className="card__title" style={{ marginTop: 16 }}>
+              {c.calcTitle}
+            </h3>
+            <PlanCalc plans={data.plans} locale={locale} startPaisa={data.deal_value_30d_paisa || CALC_DEFAULT_PAISA} example={!data.deal_value_30d_paisa} />
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanOptions; period: Period; onPay: () => void }) {
+  const { locale } = useSession();
+  const c = plansCopy[locale];
+  const n = (value: number) => count(value, locale);
+  const mine = options.current.plan === plan.code;
+  const current = options.plans.find((item) => item.code === options.current.plan);
+  const price = period === 'YEARLY' ? plan.price_yearly_paisa : plan.price_monthly_paisa;
+  return (
+    <article className="stat" style={{ alignContent: 'start', border: mine ? '2px solid var(--brand)' : undefined, borderRadius: 12, padding: 12 }} data-testid={`plan-${plan.code}`}>
+      <strong>{planName(plan, locale)}</strong>
+      <span className="stat__value">{price ? fillFee(period === 'YEARLY' ? c.perYear : c.perMonth, { price: taka(price, locale) }) : c.freePrice}</span>
+      <span>{fillFee(c.fee, { rate: pct(plan.seller_fee_bps, locale) })}</span>
+      <span className="card__hint">{fillFee(c.smsCalls, { sms: n(plan.sms_segments), calls: n(plan.auto_calls) })}</span>
+      <span className="card__hint">{fillFee(c.ai, { n: n(plan.ai_parse_monthly) })}</span>
+      {plan.priority_support ? <span className="card__hint">{c.priority}</span> : null}
+      {mine ? (
+        <span className="chip chip--good">{c.yours}</span>
+      ) : plan.code === 'free' ? null : options.pay_with === 'TRX_ID' ? (
+        <button type="button" className="btn btn--primary btn--sm" disabled={!options.available} onClick={onPay} data-testid={`plan-pay-${plan.code}`}>
+          {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
+        </button>
+      ) : (
+        // The Play build: no link, no outside payment (Google Play policy).
+        <span className="card__hint" data-testid="plan-web-only">
+          <strong>{c.webOnly}</strong> — {c.webOnlyHint}
+        </span>
+      )}
+    </article>
+  );
+}
+
+function CurrentLine({ options }: { options: PlanOptions }) {
+  const { locale } = useSession();
+  const c = plansCopy[locale];
+  const { current } = options;
+  if (current.plan === 'free' || !current.period_end) return null;
+  const date = formatDate(current.period_end, { locale });
+  return (
+    <div style={{ marginTop: 10 }} data-testid="plan-current">
+      <p style={{ margin: 0 }}>{fillFee(current.trial ? c.trialEnds : c.ends, { date })}</p>
+      {current.grace_until && new Date(current.period_end) < new Date() ? <p className="field__error">{fillFee(c.grace, { date: formatDate(current.grace_until, { locale }) })}</p> : null}
+      {!current.trial && current.source !== 'google_play' ? <p className="card__hint">{fillFee(c.noRenew, { date })}</p> : null}
+    </div>
+  );
+}
+
+function Trial({ options, busy, started, onStart, onVerified }: { options: PlanOptions; busy: boolean; started: boolean; onStart: () => void; onVerified: () => void }) {
+  const { locale } = useSession();
+  const c = plansCopy[locale];
+  const plan = options.plans.find((item) => item.code === options.trial.plan);
+  if (started) return <p role="status">{c.trialStarted}</p>;
+  if (!plan || !options.trial.days || options.trial.reason === 'NO_TRIAL' || options.trial.reason === 'ON_PLAN') return null;
+  const label = fillFee(c.trial, { name: planName(plan, locale), days: count(options.trial.days, locale) });
+  if (options.trial.reason === 'USED') return <p className="card__hint">{c.trialUsed}</p>;
+  if (options.trial.reason === 'PHONE') {
+    return (
+      <>
+        <p className="card__hint" style={{ marginBottom: 0 }}>
+          {c.trialPhone}
+        </p>
+        <PhoneUnlock offer={{ name_en: label, name_bn: label }} onDone={onVerified} />
+      </>
+    );
+  }
+  return (
+    <button type="button" className="btn" style={{ marginTop: 10 }} disabled={busy || !options.trial.available} onClick={onStart} data-testid="plan-trial">
+      {label}
+    </button>
+  );
+}
+
+/** bKash / Nagad with a TrxID, as for packs: a person checks it, then the plan starts. */
+function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period; options: PlanOptions; onPaid: () => void }) {
+  const { t, locale } = useSession();
+  const c = plansCopy[locale];
+  const methods = [...new Set(options.accounts.map((account) => account.method))];
+  const [method, setMethod] = useState(methods[0] ?? 'BKASH');
+  const [payer, setPayer] = useState('');
+  const [trx, setTrx] = useState('');
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const price = period === 'YEARLY' ? plan.price_yearly_paisa : plan.price_monthly_paisa;
+  const refusal = error instanceof ApiError ? refusalKey(error.details) : null;
+  const payerOk = isBdMobile(payer);
+  const trxOk = isTrx(trx);
+
+  async function pay() {
+    setChecked(true);
+    if (!payerOk || !trxOk) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/billing/plans/pay', { plan_code: plan.code, period, method, payer_number: payer.trim(), trx_id: cleanTrx(trx) });
+      setSent(true);
+      setTrx('');
+      setChecked(false);
+      onPaid();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!options.available) return <p className="card__hint">{c.payOff}</p>;
+  return (
+    <div className="notice" style={{ display: 'grid', gap: 8, marginTop: 12 }} data-testid="plan-pay-form">
+      <strong>{fillFee(c.payTitle, { name: planName(plan, locale), period: period === 'YEARLY' ? c.yearly : c.monthly })}</strong>
+      <div className="formgrid">
+        <label className="field">
+          <span className="field__label">{t('mp.method')}</span>
+          <select className="input" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}>
+            {methods.map((value) => (
+              <option key={value} value={value}>
+                {t(methodKey(value))}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="field">
+          <span className="field__label">{fillFee(c.sendTo, { amount: taka(price, locale) })}</span>
+          {options.accounts
+            .filter((account) => account.method === method)
+            .map((account) => (
+              <strong key={account.number}>
+                {account.number}
+                {account.label ? ` · ${account.label}` : ''}
+              </strong>
+            ))}
+        </div>
+        <label className="field">
+          <span className="field__label">{t('mp.payer')}</span>
+          <input className="input" inputMode="tel" autoComplete="tel" value={payer} aria-invalid={checked && !payerOk} onChange={(event) => setPayer(event.target.value)} />
+        </label>
+        <label className="field">
+          <span className="field__label">{t('mp.trx')}</span>
+          <input className="input" autoCapitalize="characters" spellCheck={false} value={trx} aria-invalid={checked && !trxOk} onChange={(event) => setTrx(event.target.value)} />
+          <span className="field__hint">{t('mp.trxHint')}</span>
+        </label>
+      </div>
+      {checked && (!payerOk || !trxOk) ? <p className="field__error">{t('mp.invalid')}</p> : null}
+      {refusal ? <p className="field__error">{t(refusal)}</p> : error ? <ErrorState error={error} /> : null}
+      {sent ? <p role="status">{c.paid}</p> : null}
+      <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void pay()} data-testid="plan-pay-send">
+        {feesCopy[locale].pay}
+      </button>
+    </div>
+  );
+}

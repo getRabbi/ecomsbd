@@ -16,6 +16,7 @@ import { WhenNear } from '@/components/WhenNear';
 import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingBlock, PageSkeleton } from '@/components/ui';
+import { FeeChangeBanner } from '@/components/fees/FeeChangeBanner';
 import { OfferBanner } from '@/components/fees/OfferBanner';
 import { api } from '@/lib/api';
 import type { CourierAccount } from '@/lib/couriers';
@@ -236,6 +237,7 @@ function SetupAndResults({
   return (
     <>
       <OfferBanner when={marketView} />
+      <FeeChangeBanner />
       <div className="grid2">
         <Card title={t('home.setupTitle')} hint={setupReady ? t('home.setupDone', { done, total: steps.length }) : undefined}>
           {setupReady ? null : <LoadingBlock rows={3} columns={2} />}

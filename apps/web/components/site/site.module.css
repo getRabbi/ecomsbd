@@ -3543,6 +3543,24 @@ main > .section:not(:first-child):not(.eager),
   font-weight: 700;
 }
 
+/* The plan calculator (/fees, plans section) on the light section. */
+.planCalcLabel {
+  margin: var(--s2) 0;
+}
+
+.planCalcInput {
+  width: 12ch;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(17, 22, 29, 0.22);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 /* The fee calculator (/fees) on the dark section. */
 .calcInput {
   width: 9ch;

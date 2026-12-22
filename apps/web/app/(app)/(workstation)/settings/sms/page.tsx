@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { CreditBars } from '@/components/fees/CreditBars';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -59,6 +60,7 @@ export default function SmsSettingsPage() {
     <>
       <PageHeader title={t('nav.sms')} subtitle={t('ss.subtitle')} />
       <div className="content" style={{ display: 'grid', gap: 18, maxWidth: 720 }}>
+        <CreditBars kinds={['SMS']} compact />
         {canContact ? <ContactCard /> : null}
         {!canEdit ? (
           <Card>
