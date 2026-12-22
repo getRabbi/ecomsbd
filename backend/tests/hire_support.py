@@ -39,8 +39,9 @@ def creator_fee_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
     """New hires carry a 5 % creator fee, which the launch book does not charge."""
     book = fee_rates.current
 
-    async def current(db: Any) -> fee_rates.Rates:
-        return replace(await book(db), creator_fee_bps=500)
+    async def current(db: Any, *args: Any, **kwargs: Any) -> fee_rates.Rates:
+        # Plans Q1: the seller's shop may be passed, for its plan's fee.
+        return replace(await book(db, *args, **kwargs), creator_fee_bps=500)
 
     monkeypatch.setattr(fee_rates, "current", current)
 
