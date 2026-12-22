@@ -6,7 +6,7 @@ repository is public. The numbers are in the git-ignored backup folder.
 | Phase | State | Result |
 | --- | --- | --- |
 | 0 Preflight | done, 2026-12-22 | see below |
-| 1 Auth settings in NEW | part done | open: Google, Apple, SMTP, e-mail templates, comparison with OLD |
+| 1 Auth settings in NEW | part done | open: SMTP, the confirm template, the e-mail limit, the NEW callback at Google |
 | 2 Bridge for installed phones | live since 2026-12-22 18:24 UTC | PR #195, main `f04b8e9`; legacy settings empty |
 | 3 Rehearsal into NEW | done, 2026-12-22 | everything matches; 5 min 21 s in all; NEW empty again |
 | 4 Cutover | open | not between 30 December and 2 January |
@@ -34,6 +34,10 @@ repository is public. The numbers are in the git-ignored backup folder.
 - Set and read back: Site URL, the three redirect URLs, e-mail with confirmation, 8-digit code, phone,
   anonymous and Facebook off. Data API off; Auth still answers.
 - Templates cannot be changed on the free plan before custom SMTP is set, so SMTP comes first.
+- OLD read with its own token and compared field by field. Google (same web client, its secret checked with
+  Google) and Apple (native) are set as in OLD. OLD also allows two retired redirect addresses, left out on purpose.
+- Google does not accept the NEW callback address yet; it has to be added to the web client.
+- Left: SMTP with its password, then the confirm template and subject and 30 e-mails an hour, as in OLD.
 
 ## Phase 2
 
