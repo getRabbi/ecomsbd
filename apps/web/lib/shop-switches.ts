@@ -11,6 +11,8 @@
  * Same meaning as the phone's `sw.*` strings.
  */
 
+import { inDigits } from './digits.ts';
+
 export type SwitchKey =
   | 'voice_calls'
   | 'ai_parse'
@@ -169,6 +171,6 @@ export const shopSwitchesBn: Record<SwitchStringKey, string> = {
 };
 
 /** `{cap}` filled in; the text unchanged when there is none. */
-export function withCap(text: string, cap: number | null): string {
-  return cap === null ? text : text.replace('{cap}', String(cap));
+export function withCap(text: string, cap: number | null, locale = 'en'): string {
+  return cap === null ? text : text.replace('{cap}', inDigits(cap, locale));
 }

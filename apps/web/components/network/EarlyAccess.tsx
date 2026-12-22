@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { PageHeader } from '@/components/shell';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
+import { inDigits } from '@/lib/digits';
 import { EARLY_ACCESS_KEY, featureState, type FeatureState, type NetworkFeature } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
@@ -42,7 +43,7 @@ export function EarlyAccess({
   /** U4: inside a page that already has its header (Creators › For you). */
   inline?: boolean;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { me } = useShop();
   const key = EARLY_ACCESS_KEY[feature] ?? feature;
   const asked = useApi<{ items: { feature: string }[] }>(creator ? null : '/early-access');
@@ -122,7 +123,7 @@ export function EarlyAccess({
           {steps.map((step, index) => (
             <li key={step} className="card card__body">
               <span className="earlyaccess__num" aria-hidden="true">
-                {index + 1}
+                {inDigits(index + 1, locale)}
               </span>
               <b>{t(`${step}.title` as StringKey)}</b>
               <span className="card__hint">{t(`${step}.body` as StringKey)}</span>

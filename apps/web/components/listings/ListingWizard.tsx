@@ -10,6 +10,7 @@ import { EarlyAccess } from '@/components/network/EarlyAccess';
 import { VerificationCard } from '@/components/network/Verification';
 import { ErrorState } from '@/components/ui';
 import { api, upload, type Page } from '@/lib/api';
+import { inDigits } from '@/lib/digits';
 import { featureOpen, featureState } from '@/lib/features';
 import { feesCopy } from '@/lib/fees';
 import type { StringKey } from '@/lib/i18n';
@@ -222,7 +223,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
                 aria-current={n === d.step ? 'step' : undefined}
                 onClick={() => go(n)}
               >
-                <span className={`lw__dot${n < d.step ? ' lw__dot--done' : n === d.step ? ' lw__dot--on' : ''}`}>{n < d.step ? '✓' : n}</span>
+                <span className={`lw__dot${n < d.step ? ' lw__dot--done' : n === d.step ? ' lw__dot--on' : ''}`}>{n < d.step ? '✓' : inDigits(n, locale)}</span>
                 {t(label)}
               </button>
             );

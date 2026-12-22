@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { ReturnCosts } from '@/components/ReturnCosts';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, Row, Tile } from '@/components/ui';
+import { inDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
 import { formatDate, formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -147,10 +148,10 @@ function courier(provider: string): string {
 }
 
 /** Basis points as a percentage, formatted only — never recomputed here. */
-function pct(bps: number | null): string {
+function pct(bps: number | null, locale: string): string {
   if (bps === null) return '—';
   const value = bps / 100;
-  return `${Number.isInteger(value) ? value : value.toFixed(1)}%`;
+  return inDigits(`${Number.isInteger(value) ? value : value.toFixed(1)}%`, locale);
 }
 
 function observation(t: Translate, obs: Observation): string | null {
@@ -169,6 +170,7 @@ function observation(t: Translate, obs: Observation): string | null {
 
 /** The rate when the sample supports it, "limited data" otherwise. */
 function RateCell({ counts, t }: { counts: Counts; t: Translate }) {
+  const { locale } = useSession();
   if (counts.completed === 0) return <>—</>;
   if (!counts.sufficient) {
     return (
@@ -177,7 +179,7 @@ function RateCell({ counts, t }: { counts: Counts; t: Translate }) {
       </span>
     );
   }
-  return <strong>{pct(counts.rto_rate_basis_points)}</strong>;
+  return <strong>{pct(counts.rto_rate_basis_points, locale)}</strong>;
 }
 
 /**
@@ -227,7 +229,7 @@ export default function ReturnsPage() {
         <div className="tiles">
           <Tile
             label={t('rto.rate30')}
-            value={summary.loading || !counts ? '…' : pct(counts.rto_rate_basis_points)}
+            value={summary.loading || !counts ? '…' : pct(counts.rto_rate_basis_points, locale)}
             hint={
               counts
                 ? counts.completed === 0
@@ -285,8 +287,8 @@ export default function ReturnsPage() {
                   {(summary.data?.windows ?? []).map((w) => (
                     <tr key={w.days}>
                       <td>{t('rto.lastDays', { days: w.days })}</td>
-                      <td className="num">{w.counts.completed}</td>
-                      <td className="num">{w.counts.rto}</td>
+                      <td className="num">{inDigits(w.counts.completed, locale)}</td>
+                      <td className="num">{inDigits(w.counts.rto, locale)}</td>
                       <td className="num">
                         <RateCell counts={w.counts} t={t} />
                       </td>
@@ -338,17 +340,17 @@ export default function ReturnsPage() {
                 {(couriers.data?.items ?? []).map((row) => (
                   <tr key={row.provider}>
                     <td>{courier(row.provider)}</td>
-                    <td className="num">{row.counts.completed}</td>
-                    <td className="num">{row.counts.delivered + row.counts.partial}</td>
-                    <td className="num">{row.counts.rto}</td>
+                    <td className="num">{inDigits(row.counts.completed, locale)}</td>
+                    <td className="num">{inDigits(row.counts.delivered + row.counts.partial, locale)}</td>
+                    <td className="num">{inDigits(row.counts.rto, locale)}</td>
                     <td className="num">
                       <RateCell counts={row.counts} t={t} />
                     </td>
-                    <td className="num">{row.in_transit_now}</td>
+                    <td className="num">{inDigits(row.in_transit_now, locale)}</td>
                     <td>
                       {t(TRENDS[row.trend], {
-                        recent: pct(row.recent.rto_rate_basis_points),
-                        previous: pct(row.previous.rto_rate_basis_points),
+                        recent: pct(row.recent.rto_rate_basis_points, locale),
+                        previous: pct(row.previous.rto_rate_basis_points, locale),
                       })}
                     </td>
                   </tr>
@@ -414,9 +416,9 @@ export default function ReturnsPage() {
                   {(products.data?.items ?? []).map((row) => (
                     <tr key={`${row.product_id ?? 'free'}:${row.product_name}`}>
                       <td>{row.product_name}</td>
-                      <td className="num">{row.counts.completed}</td>
-                      <td className="num">{row.counts.delivered + row.counts.partial}</td>
-                      <td className="num">{row.counts.rto}</td>
+                      <td className="num">{inDigits(row.counts.completed, locale)}</td>
+                      <td className="num">{inDigits(row.counts.delivered + row.counts.partial, locale)}</td>
+                      <td className="num">{inDigits(row.counts.rto, locale)}</td>
                       <td className="num">
                         <RateCell counts={row.counts} t={t} />
                       </td>
@@ -444,8 +446,8 @@ export default function ReturnsPage() {
             {areas.data && areas.data.status !== 'ACTIVE' ? (
               <p className="card__hint" style={{ padding: 18 }}>
                 {t('rto.areasNotReliable', {
-                  coverage: pct(areas.data.coverage_basis_points ?? 0),
-                  needed: pct(areas.data.min_coverage_basis_points),
+                  coverage: pct(areas.data.coverage_basis_points ?? 0, locale),
+                  needed: pct(areas.data.min_coverage_basis_points, locale),
                 })}
               </p>
             ) : (
@@ -464,8 +466,8 @@ export default function ReturnsPage() {
                       {(areas.data?.items ?? []).map((row) => (
                         <tr key={row.label}>
                           <td>{row.label}</td>
-                          <td className="num">{row.counts.completed}</td>
-                          <td className="num">{row.counts.rto}</td>
+                          <td className="num">{inDigits(row.counts.completed, locale)}</td>
+                          <td className="num">{inDigits(row.counts.rto, locale)}</td>
                           <td className="num">
                             <RateCell counts={row.counts} t={t} />
                           </td>
@@ -582,6 +584,7 @@ function Pager({
 
 /** Weekly RTO as bars; a week below the sample is drawn faint, an empty week not at all. */
 function TrendChart({ points, t }: { points: Trend['points']; t: Translate }) {
+  const { locale } = useSession();
   const max = Math.max(1, ...points.map((p) => p.counts.rto_rate_basis_points ?? 0));
   const width = 480;
   const height = 120;
@@ -622,7 +625,7 @@ function TrendChart({ points, t }: { points: Trend['points']; t: Translate }) {
               fontSize="9"
               fill="var(--muted-2, #888)"
             >
-              {point.counts.completed}
+              {inDigits(point.counts.completed, locale)}
             </text>
           </g>
         );

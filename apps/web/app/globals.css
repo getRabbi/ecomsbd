@@ -1199,6 +1199,7 @@ kbd {
   color: var(--ink);
   font-size: 13px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .input:focus,
