@@ -135,6 +135,15 @@ class Cashflow:
     overall_delay: PayoutDelay | None
 
 
+@dataclass(frozen=True, slots=True)
+class HeldCod:
+    """What couriers hold and carry now, and how long they took to pay, as read once."""
+
+    receivables: list[CodReceivable]
+    in_transit: list[tuple[str, int, int]]
+    samples: dict[str, list[int]]
+
+
 class CashflowService:
     """Reads receivables, payouts and the ledger. Writes nothing."""
 
@@ -144,11 +153,22 @@ class CashflowService:
 
     # ------------------------------------------------------------ couriers --
 
-    async def courier_balances(self, *, as_of: datetime | None = None) -> list[CourierBalance]:
+    async def held(self, *, as_of: datetime | None = None) -> HeldCod:
+        """The rows :meth:`cashflow` and :meth:`courier_balances` share, for a caller of both."""
+        return HeldCod(
+            receivables=await self._open_receivables(),
+            in_transit=await self._in_transit(),
+            samples=await self._delay_samples(as_of=as_of),
+        )
+
+    async def courier_balances(
+        self, *, as_of: datetime | None = None, held: HeldCod | None = None, history: bool = True
+    ) -> list[CourierBalance]:
         """Every courier that holds money, is carrying COD, or has paid lately.
 
         Ordered by what is outstanding, largest first: the courier holding the
-        most is the one worth calling.
+        most is the one worth calling. Without ``history`` the last payment and
+        the usual delay are not read: enough for the sums, two reads fewer.
         """
         moment = as_of or utc_now()
         balances: dict[str, CourierBalance] = {}
@@ -161,7 +181,8 @@ class CashflowService:
                 )
             return balances[provider]
 
-        for receivable in await self._open_receivables():
+        receivables = held.receivables if held else await self._open_receivables()
+        for receivable in receivables:
             outstanding = receivable.outstanding_paisa
             if outstanding <= 0:
                 continue
@@ -185,16 +206,19 @@ class CashflowService:
                 for bucket, count, amount in row.aging
             ]
 
-        for provider, count, amount in await self._in_transit():
+        in_transit = held.in_transit if held else await self._in_transit()
+        for provider, count, amount in in_transit:
             row = balance(provider)
             row.in_transit_count = count
             row.in_transit_paisa = amount
 
-        for provider, paid_on in (await self._last_payments()).items():
-            balance(provider).last_payment_on = paid_on
+        if history:
+            for provider, paid_on in (await self._last_payments()).items():
+                balance(provider).last_payment_on = paid_on
 
-        for delay in (await self.payout_delays(as_of=moment)).values():
-            balance(delay.provider).delay = delay
+            samples = held.samples if held else await self._delay_samples(as_of=moment)
+            for delay in _delays(samples).values():
+                balance(delay.provider).delay = delay
 
         return sorted(
             balances.values(),
@@ -209,8 +233,7 @@ class CashflowService:
         one, otherwise the day it was recorded. Only payouts from the last
         ``DELAY_LOOKBACK_DAYS``.
         """
-        samples = await self._delay_samples(as_of=as_of)
-        return {provider: _delay(provider, days) for provider, days in samples.items() if days}
+        return _delays(await self._delay_samples(as_of=as_of))
 
     # ------------------------------------------------------------ cashflow --
 
@@ -220,6 +243,7 @@ class CashflowService:
         since: date | None = None,
         until: date | None = None,
         as_of: datetime | None = None,
+        held: HeldCod | None = None,
     ) -> Cashflow:
         moment = as_of or utc_now()
         today = business_date(at=moment)
@@ -230,8 +254,9 @@ class CashflowService:
         received = balances[LedgerBucket.COD_SETTLED].net_paisa
         by_courier = await self._received_by_courier(since=since, until=until)
 
-        samples = await self._delay_samples(as_of=moment)
-        delays = {provider: _delay(provider, days) for provider, days in samples.items() if days}
+        held = held or await self.held(as_of=moment)
+        samples = held.samples
+        delays = _delays(samples)
         every_sample = [day for days in samples.values() for day in days]
         overall = _delay("all", every_sample) if every_sample else None
 
@@ -240,7 +265,7 @@ class CashflowService:
             for key in (*(name for name, _, _ in FORECAST_WINDOWS), "past_expected", "no_history")
         }
         receivable = overdue = delivered_unpaid = 0
-        for row in await self._open_receivables():
+        for row in held.receivables:
             outstanding = row.outstanding_paisa
             if outstanding <= 0:
                 continue
@@ -255,7 +280,7 @@ class CashflowService:
             windows[key][0] += 1
             windows[key][1] += outstanding
 
-        in_transit = await self._in_transit()
+        in_transit = held.in_transit
         return Cashflow(
             since=since,
             until=until,
@@ -387,6 +412,10 @@ def _delay(provider: str, days: list[int]) -> PayoutDelay:
         average_days=round(sum(days) / len(days), 1),
         median_days=int(statistics.median_low(days)),
     )
+
+
+def _delays(samples: dict[str, list[int]]) -> dict[str, PayoutDelay]:
+    return {provider: _delay(provider, days) for provider, days in samples.items() if days}
 
 
 def _window_for(receivable: CodReceivable, delay: PayoutDelay | None, today: date) -> str:

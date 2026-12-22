@@ -103,12 +103,12 @@ function SwitchCard({
   busy: boolean;
   onChange: (on: boolean) => void;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const title = `sw.${item.key}.title` as SwitchStringKey;
   const hint = `sw.${item.key}.hint` as SwitchStringKey;
   const blocker = blockerKey(item.blocker);
   return (
-    <Card title={t(title)} hint={withCap(t(hint), cap)}>
+    <Card title={t(title)} hint={withCap(t(hint), cap, locale)}>
       <div data-testid={`feature-${item.key}`} style={{ display: 'grid', gap: 8 }}>
         {item.read_only ? (
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

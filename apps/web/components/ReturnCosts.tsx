@@ -1,6 +1,7 @@
 'use client';
 
 import { Card, Chip, ErrorState, Row } from '@/components/ui';
+import { inDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -51,7 +52,7 @@ export function ReturnCosts({ days }: { days: number }) {
   return (
     <div className="grid2" style={{ marginTop: 18 }}>
       <Card title={t('rc2.title')} hint={t('rc2.hint', { days })}>
-        <Row label={t('rc2.returns')} value={`${data.return_count} / ${data.parcel_count}${data.return_rate_basis_points !== null ? ` · ${(data.return_rate_basis_points / 100).toFixed(1)}%` : ''}`} />
+        <Row label={t('rc2.returns')} value={inDigits(`${data.return_count} / ${data.parcel_count}${data.return_rate_basis_points !== null ? ` · ${(data.return_rate_basis_points / 100).toFixed(1)}%` : ''}`, locale)} />
         <Row label={<strong>{t('rc2.directLoss')}</strong>} value={<strong>{formatPaisa(data.direct_loss_paisa, { locale })}</strong>} />
         <Row label={t('rc2.outward')} value={formatPaisa(data.outward_delivery_cost_paisa, { locale })} />
         <Row label={t('rc2.returnCharge')} value={formatPaisa(data.return_delivery_cost_paisa, { locale })} />

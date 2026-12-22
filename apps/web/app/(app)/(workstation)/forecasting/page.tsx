@@ -7,6 +7,7 @@ import { ForecastTabs } from '@/components/ForecastTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, Tile } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
+import { inDigits } from '@/lib/digits';
 import { itemHref, itemLabel, percent, type Accuracy, type Confidence, type DemandList, type ItemForecast } from '@/lib/forecasting';
 import { strings, type StringKey } from '@/lib/i18n';
 import { formatDate } from '@/lib/money';
@@ -90,14 +91,14 @@ export default function ForecastsPage() {
                 {FILTERS.map((f) => (
                   <option key={f} value={f}>
                     {t(`fc.filter.${f}` as StringKey)}
-                    {data ? ` (${data.counts[f]})` : ''}
+                    {data ? ` (${inDigits(data.counts[f] ?? 0, locale)})` : ''}
                   </option>
                 ))}
               </select>
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <span className="card__hint">{t('fc.coverDays')}</span>
                 <select className="select" value={cover} onChange={(e) => setCover(Number(e.target.value))}>
-                  {[7, 14, 30, 45, 60].map((d) => <option key={d} value={d}>{d}</option>)}
+                  {[7, 14, 30, 45, 60].map((d) => <option key={d} value={d}>{inDigits(d, locale)}</option>)}
                 </select>
               </label>
             </div>

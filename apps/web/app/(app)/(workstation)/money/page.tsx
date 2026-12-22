@@ -15,6 +15,7 @@ import {
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Tile } from '@/components/ui';
 import { courierName as baseCourierName } from '@/lib/couriers';
+import { inDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
 import { formatDate, formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
@@ -201,7 +202,7 @@ export default function MoneyPage() {
                       >
                         <td className="table__primary">{courierName(row.provider, t)}</td>
                         <td className="num">{formatPaisa(row.outstanding_paisa, { locale })}</td>
-                        <td className="num">{row.delivered_unpaid_count}</td>
+                        <td className="num">{inDigits(row.delivered_unpaid_count, locale)}</td>
                         <td className={`num${row.overdue_paisa > 0 ? ' text--bad' : ''}`}>
                           {formatPaisa(row.overdue_paisa, { locale })}
                         </td>
@@ -253,7 +254,7 @@ export default function MoneyPage() {
                         onClick={() => focus({ band: bandKey(band) })}
                       >
                         <td>{bandLabel(band, t)}</td>
-                        <td className="num">{band.parcel_count}</td>
+                        <td className="num">{inDigits(band.parcel_count, locale)}</td>
                         <td className="num">{formatPaisa(band.outstanding_paisa, { locale })}</td>
                       </tr>
                     ))}
@@ -348,7 +349,7 @@ function CashflowSection({ flow }: { flow: Cashflow }) {
                   {windows.map((window) => (
                     <tr key={window.key}>
                       <td>{t(`cf.win.${window.key}` as StringKey)}</td>
-                      <td className="num">{window.parcel_count}</td>
+                      <td className="num">{inDigits(window.parcel_count, locale)}</td>
                       <td className="num">{formatPaisa(window.amount_paisa, { locale })}</td>
                     </tr>
                   ))}

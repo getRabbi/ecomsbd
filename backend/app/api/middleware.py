@@ -17,6 +17,7 @@ Provides:
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import ipaddress
 import time
@@ -114,6 +115,10 @@ def _client_ip(
     return entries[-trusted_hops][:64]
 
 
+#: The access log's status of a request whose reader left before the answer.
+CLIENT_LEFT = 499
+
+
 class RequestContextMiddleware:
     """Establish trace context, log the outcome, echo correlation headers."""
 
@@ -160,10 +165,13 @@ class RequestContextMiddleware:
 
         started = time.perf_counter()
         status_holder: dict[str, Any] = {"status": 500}
+        answered = False
         timings = Timings(started=started)
 
         async def send_wrapper(message: Message) -> None:
+            nonlocal answered
             if message["type"] == "http.response.start":
+                answered = True
                 status_holder["status"] = message["status"]
                 mutable = MutableHeaders(scope=message)
                 mutable[TRACE_HEADER] = trace_id
@@ -177,6 +185,11 @@ class RequestContextMiddleware:
         try:
             with use_timings(timings):
                 await self.app(scope, receive, send_wrapper)
+        except asyncio.CancelledError:
+            # The person left before the answer: not a fault, so not the 500 of one.
+            if not answered:
+                status_holder["status"] = CLIENT_LEFT
+            raise
         finally:
             path = scope.get("path", "")
             if path not in _QUIET_PATHS:

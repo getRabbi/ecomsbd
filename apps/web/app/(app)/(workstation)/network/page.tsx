@@ -97,6 +97,7 @@ function ReleaseTable({ release, title }: { release: Release | null; title?: str
   if (!release.period) return <Card title={title}><p className="card__hint">{t('net.noRelease')}</p></Card>;
   return (
     <Card title={title} hint={`${t('net.period')}: ${release.period} (UTC) · ${t('net.computed', { when: when(release.computed_at, locale) })}`} padded={false}>
+      <div className="tablewrap" tabIndex={0}>
       <table className="table">
         <thead>
           <tr>
@@ -119,6 +120,7 @@ function ReleaseTable({ release, title }: { release: Release | null; title?: str
           ))}
         </tbody>
       </table>
+      </div>
     </Card>
   );
 }
@@ -162,6 +164,7 @@ function Couriers() {
         {own.couriers.length === 0 ? (
           <div className="card__body"><p className="card__hint">{t('net.cour.empty')}</p></div>
         ) : (
+          <div className="tablewrap" tabIndex={0}>
           <table className="table">
             <thead>
               <tr>
@@ -199,6 +202,7 @@ function Couriers() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </Card>
       <ReleaseTable release={result.data?.network ?? null} title={t('net.cour.network')} />

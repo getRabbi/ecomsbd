@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingNote, Row, Tile } from '@/components/ui';
+import { inDigits } from '@/lib/digits';
 import { strings, type StringKey } from '@/lib/i18n';
 import type { Cash, Comparison, Counts, Couriers, Customers, Explanation, Inventory, Overview, ProductPage, Reconciliation, Trend } from '@/lib/insights';
 import { formatDate, formatPaisa } from '@/lib/money';
@@ -16,11 +17,11 @@ const PAGE = 20;
 type Range = { days: number; since?: never; until?: never } | { days?: never; since: string; until: string };
 type Translate = ReturnType<typeof useSession>['t'];
 const courier = (name: string) => ({ steadfast: 'Steadfast', pathao: 'Pathao', redx: 'RedX', carrybee: 'Carrybee' })[name] ?? name;
-const pct = (bps: number | null | undefined) => bps == null ? '—' : `${(bps / 100).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`;
-const change = (t: Translate, value: Comparison) => value.change_basis_points === null
-  ? t('ins.noCompare') : t('ins.vsPrev', { change: `${value.change_basis_points > 0 ? '+' : ''}${pct(value.change_basis_points)}` });
-const rate = (t: Translate, counts: Counts) => !counts.completed ? t('ins.notEnough')
-  : counts.sufficient ? pct(counts.rto_rate_basis_points) : t('ins.limited');
+const pct = (bps: number | null | undefined, locale: string) => bps == null ? '—' : inDigits(`${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`, locale);
+const change = (t: Translate, value: Comparison, locale: string) => value.change_basis_points === null
+  ? t('ins.noCompare') : t('ins.vsPrev', { change: `${value.change_basis_points > 0 ? '+' : ''}${pct(value.change_basis_points, locale)}` });
+const rate = (t: Translate, counts: Counts, locale: string) => !counts.completed ? t('ins.notEnough')
+  : counts.sufficient ? pct(counts.rto_rate_basis_points, locale) : t('ins.limited');
 
 function Result<T>({ state, children }: { state: AsyncState<T>; children: (data: T) => ReactNode }) {
   // A new period never borrows figures from the previous request on screen.
@@ -43,9 +44,9 @@ function Facts({ items }: { items: Explanation[] }) {
     const vars: Record<string, string | number> = {};
     for (const [name, value] of Object.entries(p)) vars[name] = value ?? '—';
     Object.assign(vars, {
-      change: pct(typeof p.change_bps === 'number' ? Math.abs(p.change_bps) : null),
-      from: pct(p.rto_from_bps as number | null), to: pct(p.rto_to_bps as number | null),
-      share: pct(p.share_bps as number | null),
+      change: pct(typeof p.change_bps === 'number' ? Math.abs(p.change_bps) : null, locale),
+      from: pct(p.rto_from_bps as number | null, locale), to: pct(p.rto_to_bps as number | null, locale),
+      share: pct(p.share_bps as number | null, locale),
       courier: typeof p.provider === 'string' ? courier(p.provider) : '',
       amount: formatPaisa(p.amount_paisa as number | null, { locale }),
       courierAmount: formatPaisa(p.courier_paisa as number | null, { locale }),
@@ -59,11 +60,11 @@ function Facts({ items }: { items: Explanation[] }) {
 }
 
 function Table({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   if (!rows.length) return <EmptyState title={t('common.nothingHere')} />;
   return <div style={{ overflowX: 'auto' }}><table className="table">
     <thead><tr>{headers.map((header, i) => <th key={i}>{header}</th>)}</tr></thead>
-    <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
+    <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{typeof cell === 'number' ? inDigits(cell, locale) : cell}</td>)}</tr>)}</tbody>
   </table></div>;
 }
 
@@ -138,15 +139,15 @@ export default function InsightsPage() {
         <Locked reason={o.money_locked} />
         <div className="tiles">
           {o.money && <>
-            <Tile label={t('ins.revenue')} value={amount(o.money.revenue.current)} hint={change(t, o.money.revenue)} />
-            <Tile label={t('ins.profit')} value={amount(o.money.profit.current)} hint={o.money.profit_quality.MISSING ? t('ins.missingCost', { count: o.money.profit_quality.MISSING }) : o.money.profit_quality.ESTIMATED ? t('ins.estimated') : change(t, o.money.profit)} />
+            <Tile label={t('ins.revenue')} value={amount(o.money.revenue.current)} hint={change(t, o.money.revenue, locale)} />
+            <Tile label={t('ins.profit')} value={amount(o.money.profit.current)} hint={o.money.profit_quality.MISSING ? t('ins.missingCost', { count: o.money.profit_quality.MISSING }) : o.money.profit_quality.ESTIMATED ? t('ins.estimated') : change(t, o.money.profit, locale)} />
             <Tile label={t('ins.receivable')} value={amount(o.money.receivable_paisa)} />
             <Tile label={t('ins.overdue')} value={amount(o.money.overdue_paisa)} />
             <Tile label={t('ins.discrepancies')} value={String(o.money.discrepancy_count)} hint={amount(o.money.discrepancy_paisa)} />
           </>}
-          <Tile label={t('ins.orders')} value={String(o.orders.current)} hint={change(t, o.orders)} />
-          <Tile label={t('ins.delivered')} value={String(o.delivered.current)} hint={change(t, o.delivered)} />
-          <Tile label={t('ins.rtoRate')} value={rate(t, o.rto)} hint={t('ins.rtoOf', { rto: o.rto.rto, completed: o.rto.completed })} />
+          <Tile label={t('ins.orders')} value={String(o.orders.current)} hint={change(t, o.orders, locale)} />
+          <Tile label={t('ins.delivered')} value={String(o.delivered.current)} hint={change(t, o.delivered, locale)} />
+          <Tile label={t('ins.rtoRate')} value={rate(t, o.rto, locale)} hint={t('ins.rtoOf', { rto: o.rto.rto, completed: o.rto.completed })} />
           {o.stock && <Tile label={t('ins.stock')} value={t('ins.stockValue', { low: o.stock.low_stock_items, out: o.stock.out_of_stock_items })} hint={t('ins.slowCaption', { count: o.stock.slow_moving_items, days: o.stock.slow_moving_days })} />}
         </div>
         <Card title={t('ins.whatChanged')} hint={t('ins.whatChangedSub')}><Facts items={o.explanations} /></Card>
@@ -156,10 +157,10 @@ export default function InsightsPage() {
         <Result state={products}>{(data) => <>
           <Locked reason={data.money_locked} />
           <label className="field">{t('common.filter')}<select className="select" value={category} onChange={(e) => { setCategory(e.target.value); setProductOffset(0); }}>
-            {Object.entries(data.counts).filter(([key]) => `ins.cat.${key}` in strings.en).map(([key, count]) => <option key={key} value={key}>{t(`ins.cat.${key}` as StringKey)} · {count}</option>)}
+            {Object.entries(data.counts).filter(([key]) => `ins.cat.${key}` in strings.en).map(([key, count]) => <option key={key} value={key}>{t(`ins.cat.${key}` as StringKey)} · {inDigits(count, locale)}</option>)}
           </select></label>
           <Table headers={[t('ins.productsTile'), t('ins.sku'), t('ins.fact.completed'), t('ins.delivered'), t('ins.revenue'), t('ins.profit'), t('ins.margin'), 'RTO', t('ins.units')]}
-            rows={data.items.map((p) => [p.name, p.sku ?? '—', p.parcels, p.units_delivered, amount(p.revenue_paisa), p.profit_paisa === null ? t('ins.noProfit') : <>{amount(p.profit_paisa)}{p.profit_quality === 'ESTIMATED' && <p className="card__hint">{t('ins.estimated')}</p>}</>, pct(p.margin_basis_points), `${rate(t, p.rto)} · ${p.rto.rto}/${p.rto.completed}`, <>{p.stock_on_hand ?? '—'} {stockStatus(p.stock_status)}{p.slow_moving && <p className="card__hint">{t('ins.slowRow', { days: data.slow_moving_days, count: p.stock_on_hand ?? 0 })}</p>}</>])} />
+            rows={data.items.map((p) => [p.name, p.sku ?? '—', p.parcels, p.units_delivered, amount(p.revenue_paisa), p.profit_paisa === null ? t('ins.noProfit') : <>{amount(p.profit_paisa)}{p.profit_quality === 'ESTIMATED' && <p className="card__hint">{t('ins.estimated')}</p>}</>, pct(p.margin_basis_points, locale), `${rate(t, p.rto, locale)} · ${p.rto.rto}/${p.rto.completed}`, <>{p.stock_on_hand ?? '—'} {stockStatus(p.stock_status)}{p.slow_moving && <p className="card__hint">{t('ins.slowRow', { days: data.slow_moving_days, count: p.stock_on_hand ?? 0 })}</p>}</>])} />
           <Pages offset={productOffset} more={data.has_more} setOffset={setProductOffset} />
         </>}</Result>
       </Card>
@@ -167,7 +168,7 @@ export default function InsightsPage() {
         <Result state={couriers}>{(data) => <>
           <Locked reason={data.money_locked} />
           <Table headers={[t('ins.couriersTile'), t('ins.fact.completed'), t('ins.delivered'), 'RTO', t('ins.onRoad'), t('ins.fact.stuck'), t('ins.receivable'), t('ins.overdue'), t('ins.fact.delay'), t('ins.discrepancies')]}
-            rows={data.items.map((c) => [courier(c.provider), c.counts.completed, `${c.counts.delivered} + ${c.counts.partial}`, `${rate(t, c.counts)} · ${c.counts.rto}/${c.counts.completed}`, c.in_transit_now, c.stuck_now, amount(c.outstanding_paisa), amount(c.overdue_paisa), c.payout_delay?.reliable ? t('ins.fact.delayValue', { days: c.payout_delay.median_days }) : t(c.payout_delay ? 'ins.limited' : 'ins.notEnough'), c.discrepancy_count === null ? '—' : `${c.discrepancy_count} · ${amount(c.discrepancy_paisa)}`])} />
+            rows={data.items.map((c) => [courier(c.provider), c.counts.completed, inDigits(`${c.counts.delivered} + ${c.counts.partial}`, locale), `${rate(t, c.counts, locale)} · ${inDigits(`${c.counts.rto}/${c.counts.completed}`, locale)}`, c.in_transit_now, c.stuck_now, amount(c.outstanding_paisa), amount(c.overdue_paisa), c.payout_delay?.reliable ? t('ins.fact.delayValue', { days: c.payout_delay.median_days }) : t(c.payout_delay ? 'ins.limited' : 'ins.notEnough'), c.discrepancy_count === null ? '—' : `${c.discrepancy_count} · ${amount(c.discrepancy_paisa)}`])} />
           {data.excluded_providers.length > 0 && <p className="card__hint">{t('ins.excluded', { providers: data.excluded_providers.map(courier).join(', ') })}</p>}
         </>}</Result>
       </Card>
@@ -175,7 +176,7 @@ export default function InsightsPage() {
         <Card title={t('ins.cashTile')} hint={t('ins.cashDescription')} actions={link('/money')}>
           <Result state={cash}>{(data) => <>
             <Row label={t('ins.received')} value={amount(data.received.current)} />
-            <p className="card__hint">{change(t, data.received)}</p>
+            <p className="card__hint">{change(t, data.received, locale)}</p>
             <Row label={t('ins.receivable')} value={amount(data.receivable_paisa)} />
             <Row label={t('ins.overdue')} value={amount(data.overdue_paisa)} />
             <Row label={t('ins.onRoad')} value={amount(data.in_transit_paisa)} />
@@ -186,11 +187,11 @@ export default function InsightsPage() {
         <Card title={t('nav.reconciliation')} actions={link('/reconciliation')}>
           <Result state={reconciliation}>{(data) => <>
             <Row label={t('ins.matched')} value={data.matched} />
-            <Row label={t('ins.discrepancies')} value={`${data.discrepancy_count} · ${amount(data.difference_paisa)}`} />
-            <Row label={t('ins.missingCod')} value={`${data.missing_cod_count} · ${amount(data.missing_cod_paisa)}`} />
-            <Row label={t('ins.chargeMismatch')} value={`${data.charge_mismatch_count} · ${amount(data.charge_mismatch_paisa)}`} />
-            <Row label={t('ins.unmatched')} value={`${data.unmatched_count} · ${amount(data.unmatched_paisa)}`} />
-            <Row label={t('ins.openCases')} value={`${data.open_case_count} · ${amount(data.open_case_paisa)}`} />
+            <Row label={t('ins.discrepancies')} value={`${inDigits(data.discrepancy_count, locale)} · ${amount(data.difference_paisa)}`} />
+            <Row label={t('ins.missingCod')} value={`${inDigits(data.missing_cod_count, locale)} · ${amount(data.missing_cod_paisa)}`} />
+            <Row label={t('ins.chargeMismatch')} value={`${inDigits(data.charge_mismatch_count, locale)} · ${amount(data.charge_mismatch_paisa)}`} />
+            <Row label={t('ins.unmatched')} value={`${inDigits(data.unmatched_count, locale)} · ${amount(data.unmatched_paisa)}`} />
+            <Row label={t('ins.openCases')} value={`${inDigits(data.open_case_count, locale)} · ${amount(data.open_case_paisa)}`} />
             <Facts items={data.explanations} />
           </>}</Result>
         </Card>
@@ -198,10 +199,10 @@ export default function InsightsPage() {
       <Card title={t('ins.customersTile')} hint={t('ins.customersDescription')} actions={<>{link('/customers')} {link('/returns')}</>}>
         <Result state={customers}>{(data) => <>
           <div className="tiles">
-            <Tile label={t('ins.activeCustomers')} value={String(data.active.current)} hint={change(t, data.active)} />
-            <Tile label={t('ins.newCustomers')} value={String(data.new.current)} hint={change(t, data.new)} />
+            <Tile label={t('ins.activeCustomers')} value={String(data.active.current)} hint={change(t, data.active, locale)} />
+            <Tile label={t('ins.newCustomers')} value={String(data.new.current)} hint={change(t, data.new, locale)} />
             <Tile label={t('ins.returningCustomers')} value={String(data.returning)} />
-            <Tile label={t('ins.repeatShare')} value={!data.orders_with_customer ? t('ins.notEnough') : data.sufficient ? pct(data.repeat_order_rate_basis_points) : t('ins.limited')} hint={t('ins.repeatShareCaption', { repeat: data.repeat_orders, orders: data.orders_with_customer })} />
+            <Tile label={t('ins.repeatShare')} value={!data.orders_with_customer ? t('ins.notEnough') : data.sufficient ? pct(data.repeat_order_rate_basis_points, locale) : t('ins.limited')} hint={t('ins.repeatShareCaption', { repeat: data.repeat_orders, orders: data.orders_with_customer })} />
           </div>
           <h3>{t('ins.lifetime')}</h3>
           <Row label={t('ins.repeatCustomers')} value={data.repeat_customers} />

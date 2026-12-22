@@ -36,7 +36,7 @@ export const deliveryBn: Record<keyof typeof deliveryEn, string> = {
   'dr.notEnabled': 'আপনার শপে ডেলিভারি নিয়ম এখনো চালু হয়নি।',
   'dr.defaultsNote': 'আপনি এখনো ডেলিভারি নিয়ম সেভ করেননি। এগুলো ডিফল্ট মান।',
   'dr.sectionCharges': 'এলাকা অনুযায়ী ডেলিভারি চার্জ',
-  'dr.chargesNote': 'আপনার দাম থেকে হিসাব করা COD-এর সাথে যোগ হয়। 0 মানে সেট করা হয়নি।',
+  'dr.chargesNote': 'আপনার দাম থেকে হিসাব করা COD-এর সাথে যোগ হয়। ০ মানে সেট করা হয়নি।',
   'dr.inside': 'ঢাকার ভেতরে (৳)',
   'dr.suburb': 'ঢাকার আশেপাশে (৳)',
   'dr.outside': 'ঢাকার বাইরে (৳)',

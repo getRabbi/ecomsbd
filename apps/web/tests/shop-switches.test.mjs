@@ -47,7 +47,7 @@ test('blockers, caps and parse warnings read in words', () => {
   assert.equal(capFor('autopilot', limits), 20);
   assert.equal(capFor('callback_sms', limits), null);
   assert.match(withCap(shopSwitchesEn['sw.voice_calls.hint'], 30), /At most 30 calls a day/);
-  assert.match(withCap(shopSwitchesBn['sw.autopilot.hint'], 20), /20টি/);
+  assert.match(withCap(shopSwitchesBn['sw.autopilot.hint'], 20, 'bn'), /২০টি/);
   assert.equal(parseWarningKey('AI_PARSE_LIMIT_REACHED'), 'sw.w.AI_PARSE_LIMIT_REACHED');
   assert.equal(parseWarningKey('ZONE_UNKNOWN'), null);
 });

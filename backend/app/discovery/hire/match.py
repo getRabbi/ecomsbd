@@ -25,6 +25,7 @@ Ranks only: every invite goes through the ordinary invite path and its caps.
 from __future__ import annotations
 
 import random
+import time
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
@@ -35,7 +36,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import business_date, utc_now
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import ConflictError
 from app.creator_profiles import explore
 from app.creators.models import CreatorProfile
@@ -58,6 +59,7 @@ from app.discovery.hire.value import (
 )
 from app.discovery.recommend import (
     INVITE_TOP_MAX,
+    POOL_TTL_SECONDS,
     CreatorPick,
     _seller_exclusions,
     _sketches,
@@ -731,9 +733,32 @@ class Signals:
     p25: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
+#: The last answers of :func:`explore_signals`: a real shop and a test shop see two lists.
+_SIGNALS: dict[frozenset[tuple[str, tuple[str, ...]]], tuple[float, Signals]] = {}
+_SIGNALS_KEPT = 4
+
+
 async def explore_signals(db: AsyncSession, rows: Sequence[explore.Row]) -> Signals:
+    """The same for every shop and learned by the hour, so the process keeps it (as the
+    creator pool of ``recommend``): four round trips. Who is on the list is read each time.
+    Read only: copy before changing. Off in tests."""
     if not rows:
         return Signals()
+    keep = get_settings().read_cache_ttl > 0
+    key = frozenset((r.handle, tuple(map(str, r.niches))) for r in rows)
+    now = time.monotonic()
+    kept = _SIGNALS.get(key) if keep else None
+    if kept is not None and now - kept[0] < POOL_TTL_SECONDS:
+        return kept[1]
+    found = await _explore_signals(db, rows)
+    if keep:
+        while len(_SIGNALS) >= _SIGNALS_KEPT and key not in _SIGNALS:
+            del _SIGNALS[next(iter(_SIGNALS))]
+        _SIGNALS[key] = (now, found)
+    return found
+
+
+async def _explore_signals(db: AsyncSession, rows: Sequence[explore.Row]) -> Signals:
     handles = {r.handle: r for r in rows}
     with allow_cross_tenant("explore: the creators behind public handles"):
         found = await db.execute(
