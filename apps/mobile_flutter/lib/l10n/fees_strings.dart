@@ -112,7 +112,7 @@ const feesEn = <String, String>{
       'Subscribe on web: plans are not sold in this app yet. Open ecomsbd.com in a browser.',
   'plan.pay': 'Pay for {name}, {period}',
   'plan.sendTo': 'Send {amount} to',
-  'plan.paid': 'Thank you. We check the TrxID, then your plan starts.',
+  'plan.paid': 'Thank you. We check the TrxID, then the plan starts.',
   'plan.payOff': 'Paying for a plan is not open right now.',
   'plan.calcTitle': 'Which plan is cheapest for you?',
   'plan.calcLabel': 'Creator deals a month (৳)',

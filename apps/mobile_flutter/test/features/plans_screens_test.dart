@@ -421,7 +421,9 @@ void main() {
     await pumpCommerceScreen(
       tester,
       const SingleChildScrollView(child: PlansCard()),
-      harness: _harness(options: _options(current: 'starter')),
+      harness: _harness(
+        options: _options(current: 'starter', trialReason: 'ON_PLAN'),
+      ),
       size: _phone,
     );
     expect(find.byKey(const ValueKey<String>('plan-current')), findsOneWidget);
