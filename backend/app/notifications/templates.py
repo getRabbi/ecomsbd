@@ -695,12 +695,10 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             ]
             # Name the fee: alone, "গ্রোথ নিলে ৭%" does not say what is 7 %.
             lead = "" if old != new else f"প্ল্যানে ecomsbd ফি {old} থেকে কমে: "
-            text.append(
-                (lead + ", ".join(parts) + "। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।").translate(
-                    str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
-                )
-            )
-        return title, " ".join(text) or "ফ্রি সীমা বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
+            text.append(lead + ", ".join(parts) + "। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।")
+        # Bangla digits all through, not only in the plans line.
+        body = " ".join(text).translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"))
+        return title, body or "ফ্রি সীমা বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
     title = f"New prices from {day}" if day else "ecomsbd prices have changed"
     if old != new:
         whose = "The creator fee" if creator else "The ecomsbd fee"

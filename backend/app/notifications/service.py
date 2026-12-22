@@ -48,16 +48,20 @@ BUNDLE_THRESHOLD = 3
 #: show the network's (deals, chats, hires, verification: all MARKET); the
 #: Workstation shows everything else.
 NETWORK_CATEGORIES: tuple[str, ...] = (str(NotificationCategory.MARKET),)
+#: Shown in every app: a price change is about deals (the Network, the Studio) and about
+#: plans and credits (the Workstation), so each app's bell shows it.
+EVERY_APP_KINDS: tuple[str, ...] = (str(NotificationKind.PRICING_CHANGED),)
 APPS = ("network", "studio", "workstation")
 
 
-def app_clauses(app: str | None, column: Any = None) -> list[Any]:
+def app_clauses(app: str | None, column: Any = None, kind: Any = None) -> list[Any]:
     """Filter for one app's notices; ``None`` (or an unknown app) means all."""
     column = Notification.category if column is None else column
+    kind = Notification.kind if kind is None else kind
     if app in ("network", "studio"):
-        return [column.in_(NETWORK_CATEGORIES)]
+        return [sa.or_(column.in_(NETWORK_CATEGORIES), kind.in_(EVERY_APP_KINDS))]
     if app == "workstation":
-        return [column.not_in(NETWORK_CATEGORIES)]
+        return [sa.or_(column.not_in(NETWORK_CATEGORIES), kind.in_(EVERY_APP_KINDS))]
     return []
 
 
@@ -301,7 +305,7 @@ class NotificationService:
             .where(
                 table.c.tenant_id == require_tenant_id(),
                 table.c.read_at.is_(None),
-                *app_clauses(app, table.c.category),
+                *app_clauses(app, table.c.category, table.c.kind),
                 # Only what this reader can see: a finance member clearing
                 # their badge must not mark a courier alert read for operators.
                 *(

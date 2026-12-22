@@ -212,16 +212,19 @@ def test_the_notice_names_the_fee_and_the_day(locale: str) -> None:
     params = {"old_fee_bps": 1000, "new_fee_bps": 1250, "date": "2027-02-01", "creator": False}
     title, text = render(NotificationKind.PRICING_CHANGED, params, locale) or ("", "")
     assert {"en": "1 February 2027", "bn": "১ ফেব্রুয়ারি ২০২৭"}[locale] in title
-    vat = {"en": "to 12.5%, VAT included.", "bn": "12.5%, ভ্যাট সহ।"}[locale]
-    assert "10%" in text and vat in text
+    vat = {"en": "to 12.5%, VAT included.", "bn": "১২.৫%, ভ্যাট সহ।"}[locale]
+    assert {"en": "10%", "bn": "১০%"}[locale] in text and vat in text
     same = render(NotificationKind.PRICING_CHANGED, {**params, "new_fee_bps": 1000}, locale)
     assert same is not None and "%" not in same[1]
     # Metering begins (D1): the free month is named, and a creator is not told about it.
     free = {**params, "new_fee_bps": 1000, "sms": 50, "calls": 20}
     metered = render(NotificationKind.PRICING_CHANGED, free, locale)
-    assert metered is not None and "50" in metered[1] and "20" in metered[1]
+    fifty, twenty = {"en": ("50", "20"), "bn": ("৫০", "২০")}[locale]
+    assert metered is not None and fifty in metered[1] and twenty in metered[1]
     other = render(NotificationKind.PRICING_CHANGED, {**free, "creator": True}, locale)
-    assert other is not None and "50" not in other[1]
+    assert other is not None and fifty not in other[1]
+    if locale == "bn":
+        assert not any(ch.isascii() and ch.isdigit() for ch in metered[1])
 
 
 _PLANS = [
@@ -249,7 +252,7 @@ def test_the_plans_line_names_the_fee(locale: str) -> None:
         "bn": "গ্রোথ (৳৪৯৯) নিলে ফি ৭%, প্রো (৳১,৪৯৯) নিলে ৫%। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।",
     }
     assert text.endswith(want[locale]) and "brings it" not in text
-    assert {"en": "from 10% to 15%", "bn": "10% থেকে 15%"}[locale] in text
+    assert {"en": "from 10% to 15%", "bn": "১০% থেকে ১৫%"}[locale] in text
 
 
 def test_no_price_number_lives_outside_the_seed() -> None:
