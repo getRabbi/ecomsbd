@@ -7,6 +7,7 @@ production: a first call fills the Pricing Book and the flags, the second is cou
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -18,7 +19,11 @@ from httpx import ASGITransport, AsyncClient
 from app.auth import principal_cache
 from app.db.session import get_engine
 from app.main import create_app, warm_up
+from app.social.fakes import FakePlatform
+from tests.hire_support import hire_fakes_fixture  # noqa: F401  (fixture)
 from tests.test_auth_flow import auth_header
+from tests.test_channel_profile import _project
+from tests.test_creator_explore import _hireable
 from tests.test_market_supply import _seller, market_flags  # noqa: F401  (fixture)
 from tests.test_promotions_api import welcome_on  # noqa: F401  (fixture)
 
@@ -51,9 +56,11 @@ SIGN_IN = ("auth_sessions", "FROM users", "FROM tenant_users JOIN tenants")
         ("/billing/plan-options", 4),
         ("/promotions/mine", 5),
         ("/analytics/home", 5),
-        # 4 with nobody to show; the signals of the creators found are 4 more, for any number.
-        ("/creators/explore", 8),
-        ("/analytics/insights/overview", 16),
+        ("/creators/explore", 4),
+        ("/analytics/insights/overview", 8),
+        ("/analytics/insights/cash", 7),
+        ("/analytics/insights/customers", 3),
+        ("/analytics/insights/inventory", 4),
         ("/billing/packs", 7),
         ("/billing/credits", 5),
         ("/billing/entitlements", 1),
@@ -97,3 +104,61 @@ async def test_nothing_is_built_by_the_first_request(
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         for path in ("/v1/fees/quote?amount=200000", "/v1/billing/plan-options", "/v1/nothing"):
             assert (await client.get(path)).status_code in (200, 401, 404), path
+
+
+async def test_the_signals_of_explore_are_read_once_for_every_shop_and_filter(
+    client: AsyncClient,
+    statements: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    hire_fakes: dict[str, FakePlatform],
+) -> None:
+    """Who is on the list is still read each time: a creator who left is gone at once."""
+    from app.discovery.hire import match
+
+    monkeypatch.setattr(match, "_SIGNALS", {})
+    creator, handle = await _hireable(client, hire_fakes)
+    one, two = await _seller(client), await _seller(client)
+
+    async def explore(shop: dict[str, Any], query: str = "") -> list[str]:
+        found = await client.get(f"/v1/creators/explore?{query}", headers=auth_header(shop))
+        assert found.status_code == 200, found.text
+        return [c["handle"] for c in found.json()["items"]]
+
+    assert handle in await explore(one)
+    statements.clear()
+    assert handle in await explore(two)
+    assert await explore(one, f"q={handle}") == [handle]
+    assert not [s for s in statements if "creator_metric_models" in s or "discovery_" in s]
+
+    await client.patch(
+        "/v1/market/creator/profile",
+        json={"storefront_enabled": False},
+        headers=auth_header(creator),
+    )
+    await _project(creator)
+    assert handle not in await explore(two)
+
+
+async def test_a_request_the_person_left_is_not_logged_as_a_fault(
+    settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.api import middleware
+
+    logged: list[int] = []
+    monkeypatch.setattr(
+        middleware.log, "info", lambda _, *, extra: logged.append(extra["status"]), raising=True
+    )
+
+    async def left(*_: Any) -> None:
+        raise asyncio.CancelledError
+
+    async def broken(*_: Any) -> None:
+        raise ValueError
+
+    scope = {"type": "http", "method": "GET", "path": "/v1/orders", "headers": [], "client": None}
+    for app, fault in ((left, asyncio.CancelledError), (broken, ValueError)):
+        with pytest.raises(fault):
+            await middleware.RequestContextMiddleware(app, settings=settings)(
+                dict(scope), None, None
+            )
+    assert logged == [499, 500]

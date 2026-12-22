@@ -20,6 +20,7 @@ moving stock again.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
@@ -88,6 +89,49 @@ class StockSummary:
     total_units: int
     low_stock_items: int
     out_of_stock_items: int
+
+    @classmethod
+    def of(cls, values: Sequence[int | None]) -> StockSummary:
+        """From the answers of :func:`stock_counts`, in their order."""
+        tracked, units, simple_low, simple_out, variant_low, variant_out = (
+            int(value or 0) for value in values
+        )
+        return cls(
+            tracked_products=tracked,
+            total_units=units,
+            low_stock_items=simple_low + variant_low,
+            out_of_stock_items=simple_out + variant_out,
+        )
+
+
+def stock_counts() -> list[sa.Select[Any]]:
+    """The numbers of :class:`StockSummary`, for ``together`` (alone or with others)."""
+    live = (
+        Product.archived_at.is_(None),
+        Product.is_active.is_(True),
+        Product.stock_tracking_enabled.is_(True),
+    )
+    simple = (*live, Product.has_variants.is_(False))
+    variants = (
+        sa.select(sa.func.count(ProductVariant.id))
+        .join(Product, Product.id == ProductVariant.product_id)
+        .where(*live, ProductVariant.is_active.is_(True))
+    )
+    return [
+        sa.select(sa.func.count(Product.id)).where(*live),
+        sa.select(sa.func.sum(Product.stock_on_hand)).where(*live),
+        sa.select(sa.func.count(Product.id)).where(
+            *simple,
+            Product.low_stock_threshold.is_not(None),
+            Product.stock_on_hand <= Product.low_stock_threshold,
+        ),
+        sa.select(sa.func.count(Product.id)).where(*simple, Product.stock_on_hand <= 0),
+        variants.where(
+            ProductVariant.low_stock_threshold.is_not(None),
+            ProductVariant.stock_on_hand <= ProductVariant.low_stock_threshold,
+        ),
+        variants.where(ProductVariant.stock_on_hand <= 0),
+    ]
 
 
 def insufficient_stock(
@@ -1111,39 +1155,7 @@ class ProductService:
 
     async def stock_summary(self) -> StockSummary:
         """Counts for the inventory header, computed in the database."""
-        live = (
-            Product.archived_at.is_(None),
-            Product.is_active.is_(True),
-            Product.stock_tracking_enabled.is_(True),
-        )
-        simple = (*live, Product.has_variants.is_(False))
-        variants = (
-            sa.select(sa.func.count(ProductVariant.id))
-            .join(Product, Product.id == ProductVariant.product_id)
-            .where(*live, ProductVariant.is_active.is_(True))
-        )
-        tracked, units, simple_low, simple_out, variant_low, variant_out = await together(
-            self._db,
-            sa.select(sa.func.count(Product.id)).where(*live),
-            sa.select(sa.func.sum(Product.stock_on_hand)).where(*live),
-            sa.select(sa.func.count(Product.id)).where(
-                *simple,
-                Product.low_stock_threshold.is_not(None),
-                Product.stock_on_hand <= Product.low_stock_threshold,
-            ),
-            sa.select(sa.func.count(Product.id)).where(*simple, Product.stock_on_hand <= 0),
-            variants.where(
-                ProductVariant.low_stock_threshold.is_not(None),
-                ProductVariant.stock_on_hand <= ProductVariant.low_stock_threshold,
-            ),
-            variants.where(ProductVariant.stock_on_hand <= 0),
-        )
-        return StockSummary(
-            tracked_products=int(tracked or 0),
-            total_units=int(units or 0),
-            low_stock_items=int(simple_low or 0) + int(variant_low or 0),
-            out_of_stock_items=int(simple_out or 0) + int(variant_out or 0),
-        )
+        return StockSummary.of(await together(self._db, *stock_counts()))
 
     async def _assert_sku_available(
         self,

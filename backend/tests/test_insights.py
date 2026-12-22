@@ -356,6 +356,12 @@ class TestCashAndReconciliation:
         overview = await shop.get(f"{BASE}/overview", days=30)
         assert overview["money"]["discrepancy_count"] == courier["count"]
         assert overview["money"]["discrepancy_paisa"] == courier["amount_paisa"]
+        assert overview["money"]["open_case_count"] == body["open_case_count"]
+        assert overview["money"]["open_case_paisa"] == body["open_case_paisa"]
+        # Overview sums the ledger itself; Cash asks the ledger service.
+        cash = await shop.get(f"{BASE}/cash", days=30)
+        assert overview["money"]["received"] == cash["received"]
+        assert cash["received"]["current"] > 0
 
 
 # --------------------------------------------------------------------------- #

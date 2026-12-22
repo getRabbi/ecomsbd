@@ -307,9 +307,11 @@ async def explore(
     *,
     exclude_test: bool = False,
 ) -> list[Row]:
-    rows = [r for r in await load(db, exclude_test=exclude_test) if matches(r, filters)]
+    everyone = await load(db, exclude_test=exclude_test)
     niches = await shop_niches(db, seller_tenant_id)
-    await _signals(db, rows)
+    # Of everyone, not of the filtered: the same answer then serves every filter.
+    await _signals(db, everyone)
+    rows = [r for r in everyone if matches(r, filters)]
     shop = mean([fallback_sketch(n) for n in sorted(niches)])
     for row in rows:
         row.score, row.reasons = recommend(row, niches, filters.platform)

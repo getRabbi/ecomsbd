@@ -55,14 +55,13 @@ from app.core.errors import ValidationError
 from app.customers.models import Customer
 from app.db.reads import together
 from app.db.types import TZDateTime
-from app.ledger.models import LedgerBucket
-from app.ledger.service import LedgerService
+from app.ledger.models import LedgerBucket, LedgerDirection, LedgerEntry
 from app.money.cashflow import Cashflow, CashflowService, CourierBalance
 from app.money.service import AGING_BUCKETS
 from app.notifications.smart import stuck_parcel_clause
 from app.orders.models import Order
 from app.products.models import Product, ProductVariant, StockMovement, StockMovementReason
-from app.products.service import ProductService, StockSummary, low_stock_clause
+from app.products.service import ProductService, StockSummary, low_stock_clause, stock_counts
 from app.products.service import out_of_stock_clause as product_out_clause
 from app.profit.models import ProfitQuality
 from app.profit.service import ProfitService
@@ -544,7 +543,6 @@ class InsightsService:
         self._profit = ProfitService(session)
         self._rto = RtoService(session)
         self._cashflow = CashflowService(session)
-        self._ledger = LedgerService(session)
         self._reconciliation = ReconciliationService(session)
         self._products = ProductService(session)
 
@@ -559,11 +557,18 @@ class InsightsService:
         slow_days: int = SLOW_MOVING_DAYS,
     ) -> Overview:
         previous = window.previous()
-        orders_now, orders_before = await together(
-            self._db,
+        # Every plain number in one round trip: the API is ~180 ms from its database.
+        asked = [
             order_count(window.since, window.until),
             order_count(previous.since, previous.until),
-        )
+        ]
+        if money:
+            asked += [_received(window), _received(previous)]
+            asked += [_of_open_cases(value) for value in (_COUNT_CASES, _SUM_CASES)]
+            asked += [_of_discrepancies(window, value) for value in (_COUNT_ITEMS, _SUM_ITEMS)]
+        if stock:
+            asked += stock_counts()
+        orders_now, orders_before, *rest = await together(self._db, *asked)
         orders = compare(int(orders_now), int(orders_before), floor=MIN_COMPARISON_COUNT)
         rto_now, rto_before = await self._rto.window_and_before(
             days=window.days, ending=window.until
@@ -581,9 +586,10 @@ class InsightsService:
             now_totals, before_totals, quality = await self._profit.totals_and_before(
                 since=window.since, until=window.until, before=previous.since
             )
-            balances = await self._cashflow.courier_balances()
-            discrepancies = await self._discrepancies_by_provider(window)
-            open_count, open_paisa = await self._open_cases()
+            balances = await self._cashflow.courier_balances(history=False)
+            received, received_before, open_count, open_paisa, count, amount, *rest = (
+                value if value is None else int(value) for value in rest
+            )
             money_part = MoneyOverview(
                 revenue=compare(
                     now_totals["realized_revenue_paisa"],
@@ -596,21 +602,21 @@ class InsightsService:
                     floor=MIN_COMPARISON_PAISA,
                 ),
                 quality={str(key): count for key, count in quality.items()},
-                received=await self._received(window, previous),
+                received=compare(received or 0, received_before or 0, floor=MIN_COMPARISON_PAISA),
                 receivable_paisa=sum(row.outstanding_paisa for row in balances),
                 overdue_paisa=sum(row.overdue_paisa for row in balances),
                 in_transit_paisa=sum(row.in_transit_paisa for row in balances),
-                open_case_count=open_count,
-                open_case_paisa=open_paisa,
-                discrepancy_count=sum(count for count, _ in discrepancies.values()),
-                discrepancy_paisa=sum(amount for _, amount in discrepancies.values()),
+                open_case_count=open_count or 0,
+                open_case_paisa=open_paisa or 0,
+                discrepancy_count=count or 0,
+                discrepancy_paisa=amount or 0,
             )
 
         stock_part: StockOverview | None = None
         if stock:
             items = await self._stock_items(window, slow_days)
             stock_part = StockOverview(
-                summary=await self._products.stock_summary(),
+                summary=StockSummary.of(rest),
                 slow_moving_items=sum(1 for item in items if item.slow_moving),
                 slow_moving_days=slow_days,
             )
@@ -872,8 +878,9 @@ class InsightsService:
     async def cash(self, window: Window) -> CashInsights:
         """Module 2's cashflow, arranged: facts first, the forecast labelled."""
         previous = window.previous()
-        flow = await self._cashflow.cashflow(since=window.since, until=window.until)
-        balances = await self._cashflow.courier_balances()
+        held = await self._cashflow.held()
+        flow = await self._cashflow.cashflow(since=window.since, until=window.until, held=held)
+        balances = await self._cashflow.courier_balances(held=held)
         totals = {bucket.label: [0, 0] for bucket in AGING_BUCKETS}
         for balance in balances:
             for bucket, count, amount in balance.aging:
@@ -891,7 +898,7 @@ class InsightsService:
         ]
         received = compare(
             flow.received_paisa,
-            await self._received_total(previous),
+            int(await self._db.scalar(_received(previous)) or 0),
             floor=MIN_COMPARISON_PAISA,
         )
 
@@ -1014,9 +1021,6 @@ class InsightsService:
     async def customers(self, window: Window) -> CustomerInsights:
         """This shop's own customers, as counts. No names, no phones, no scores."""
         previous = window.previous()
-        total = await self._db.scalar(
-            sa.select(sa.func.count(Customer.id)).where(Customer.deleted_at.is_(None))
-        )
         active, new, orders, _ = await self._customer_window(window)
         active_before, new_before, _, _ = await self._customer_window(previous)
 
@@ -1038,6 +1042,13 @@ class InsightsService:
             .having(sa.func.count(Order.id) >= REPEAT_MIN_ORDERS)
             .subquery()
         )
+        total, repeating, delivered, returned = await together(
+            self._db,
+            sa.select(sa.func.count(Customer.id)).where(Customer.deleted_at.is_(None)),
+            sa.select(sa.func.count()).select_from(repeat),
+            having(_DELIVERED_STATUSES),
+            having(RTO_STATUSES),
+        )
         insights = CustomerInsights(
             window=window,
             total_customers=int(total or 0),
@@ -1048,11 +1059,9 @@ class InsightsService:
             # Every order in the window is either one new customer's first order
             # or a repeat, so this is exact rather than estimated.
             repeat_orders=max(0, orders - new),
-            repeat_customers=int(
-                await self._db.scalar(sa.select(sa.func.count()).select_from(repeat)) or 0
-            ),
-            multi_delivery_customers=int(await self._db.scalar(having(_DELIVERED_STATUSES)) or 0),
-            repeat_rto_customers=int(await self._db.scalar(having(RTO_STATUSES)) or 0),
+            repeat_customers=int(repeating or 0),
+            multi_delivery_customers=int(delivered or 0),
+            repeat_rto_customers=int(returned or 0),
             explanations=[],
         )
         if new:
@@ -1212,8 +1221,8 @@ class InsightsService:
             Product.is_active.is_(True),
             Product.stock_tracking_enabled.is_(True),
         )
-        items: list[StockItem] = []
-        simple = await self._db.execute(
+        # A product with its live variants, if any. A simple product is an item itself.
+        rows = await self._db.execute(
             sa.select(
                 Product.id,
                 Product.name,
@@ -1221,57 +1230,50 @@ class InsightsService:
                 Product.stock_on_hand,
                 Product.low_stock_threshold,
                 Product.created_at,
-            ).where(*live, Product.has_variants.is_(False))
+                Product.has_variants,
+                ProductVariant.id.label("variant_id"),
+                ProductVariant.name.label("variant_name"),
+                ProductVariant.sku.label("variant_sku"),
+                ProductVariant.stock_on_hand.label("variant_on_hand"),
+                ProductVariant.low_stock_threshold.label("variant_threshold"),
+                ProductVariant.created_at.label("variant_created_at"),
+            )
+            .outerjoin(
+                ProductVariant,
+                sa.and_(
+                    ProductVariant.product_id == Product.id, ProductVariant.is_active.is_(True)
+                ),
+            )
+            .where(*live)
         )
-        for product_id, name, sku, on_hand, threshold, created_at in simple:
-            items.append(
-                StockItem(
-                    product_id=product_id,
+        simple: dict[uuid.UUID, StockItem] = {}
+        variants: list[StockItem] = []
+        for row in rows:
+            if not row.has_variants and row.id not in simple:
+                simple[row.id] = StockItem(
+                    product_id=row.id,
                     variant_id=None,
-                    name=name,
+                    name=row.name,
                     variant_name=None,
-                    sku=sku,
-                    stock_on_hand=int(on_hand),
-                    low_stock_threshold=threshold,
-                    created_at=created_at,
+                    sku=row.sku,
+                    stock_on_hand=int(row.stock_on_hand),
+                    low_stock_threshold=row.low_stock_threshold,
+                    created_at=row.created_at,
                 )
-            )
-        variants = await self._db.execute(
-            sa.select(
-                Product.id,
-                ProductVariant.id,
-                Product.name,
-                ProductVariant.name,
-                ProductVariant.sku,
-                ProductVariant.stock_on_hand,
-                ProductVariant.low_stock_threshold,
-                ProductVariant.created_at,
-            )
-            .join(Product, Product.id == ProductVariant.product_id)
-            .where(*live, ProductVariant.is_active.is_(True))
-        )
-        for (
-            product_id,
-            variant_id,
-            name,
-            variant_name,
-            sku,
-            on_hand,
-            threshold,
-            created,
-        ) in variants:
-            items.append(
-                StockItem(
-                    product_id=product_id,
-                    variant_id=variant_id,
-                    name=name,
-                    variant_name=variant_name,
-                    sku=sku,
-                    stock_on_hand=int(on_hand),
-                    low_stock_threshold=threshold,
-                    created_at=created,
+            if row.variant_id is not None:
+                variants.append(
+                    StockItem(
+                        product_id=row.id,
+                        variant_id=row.variant_id,
+                        name=row.name,
+                        variant_name=row.variant_name,
+                        sku=row.variant_sku,
+                        stock_on_hand=int(row.variant_on_hand),
+                        low_stock_threshold=row.variant_threshold,
+                        created_at=row.variant_created_at,
+                    )
                 )
-            )
+        items = [*simple.values(), *variants]
 
         movement = await self._movement(window, slow_days, by_variant=True)
         slow_start = _slow_start(slow_days)
@@ -1328,29 +1330,6 @@ class InsightsService:
 
     # -------------------------------------------------------- internals --
 
-    async def _received(self, window: Window, previous: Window) -> Comparison:
-        return compare(
-            await self._received_total(window),
-            await self._received_total(previous),
-            floor=MIN_COMPARISON_PAISA,
-        )
-
-    async def _received_total(self, window: Window) -> int:
-        """COD that arrived, from the ledger — the same bucket cashflow reads."""
-        balances = await self._ledger.balances(since=window.since, until=window.until)
-        return balances[LedgerBucket.COD_SETTLED].net_paisa
-
-    async def _open_cases(self) -> tuple[int, int]:
-        count, amount = (
-            await self._db.execute(
-                sa.select(
-                    sa.func.count(ReconciliationCase.id),
-                    sa.func.coalesce(sa.func.sum(ReconciliationCase.amount_paisa), 0),
-                ).where(ReconciliationCase.status.in_(_OPEN_CASES))
-            )
-        ).one()
-        return int(count), int(amount or 0)
-
     async def _discrepancies_by_provider(self, window: Window) -> dict[str, tuple[int, int]]:
         """Items in reconciliation's own discrepancy statuses, per courier.
 
@@ -1358,22 +1337,9 @@ class InsightsService:
         underpayment of ৳500 add to ৳1,000 of disagreement rather than cancel.
         """
         rows = await self._db.execute(
-            sa.select(
-                ReconciliationItem.provider,
-                sa.func.count(ReconciliationItem.id),
-                sa.func.coalesce(
-                    sa.func.sum(
-                        sa.func.abs(sa.func.coalesce(ReconciliationItem.difference_paisa, 0))
-                    ),
-                    0,
-                ),
-            )
-            .where(
-                ReconciliationItem.status.in_([str(status) for status in DISCREPANCY_STATUSES]),
-                ReconciliationItem.settlement_date >= window.since,
-                ReconciliationItem.settlement_date <= window.until,
-            )
-            .group_by(ReconciliationItem.provider)
+            _of_discrepancies(
+                window, ReconciliationItem.provider, _COUNT_ITEMS, _SUM_ITEMS
+            ).group_by(ReconciliationItem.provider)
         )
         return {str(provider): (int(count), int(amount or 0)) for provider, count, amount in rows}
 
@@ -1416,6 +1382,41 @@ def _is_slow(
     if created_at is not None and created_at > slow_start:
         return False
     return last_sale is None or last_sale < slow_start
+
+
+_COUNT_CASES: Final = sa.func.count(ReconciliationCase.id)
+_SUM_CASES: Final = sa.func.coalesce(sa.func.sum(ReconciliationCase.amount_paisa), 0)
+_COUNT_ITEMS: Final = sa.func.count(ReconciliationItem.id)
+#: The size of each difference: +৳500 and -৳500 are ৳1,000 of disagreement, not none.
+_SUM_ITEMS: Final = sa.func.coalesce(
+    sa.func.sum(sa.func.abs(sa.func.coalesce(ReconciliationItem.difference_paisa, 0))), 0
+)
+
+
+def _received(window: Window) -> sa.Select[Any]:
+    """COD that arrived, from the ledger: the net of the bucket cashflow reads."""
+    signed = sa.case(
+        (LedgerEntry.direction == str(LedgerDirection.CREDIT), LedgerEntry.amount_paisa),
+        else_=-LedgerEntry.amount_paisa,
+    )
+    return sa.select(sa.func.coalesce(sa.func.sum(signed), 0)).where(
+        LedgerEntry.bucket == str(LedgerBucket.COD_SETTLED),
+        LedgerEntry.business_date >= window.since,
+        LedgerEntry.business_date <= window.until,
+    )
+
+
+def _of_open_cases(*values: Any) -> sa.Select[Any]:
+    return sa.select(*values).where(ReconciliationCase.status.in_(_OPEN_CASES))
+
+
+def _of_discrepancies(window: Window, *values: Any) -> sa.Select[Any]:
+    """Of the items in reconciliation's own discrepancy statuses."""
+    return sa.select(*values).where(
+        ReconciliationItem.status.in_([str(status) for status in DISCREPANCY_STATUSES]),
+        ReconciliationItem.settlement_date >= window.since,
+        ReconciliationItem.settlement_date <= window.until,
+    )
 
 
 def _overdue_concentration(balances: list[CourierBalance]) -> Explanation | None:
