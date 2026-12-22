@@ -88,13 +88,16 @@ test('the banner shows the first offer that still saves something on a deal', ()
   assert.equal(bannerOffer(mine([{ ...item, use_at: 'PACK' }, { ...item, id: 'b', left_paisa: null }])).id, 'b');
 });
 
-test('an SMS or call limit opens the Workstation page', () => {
+test('an SMS or call limit opens Top up on the Workstation page', () => {
   assert.equal(creditLimit({ entitlement: 'sms_segments_monthly' }), true);
   assert.equal(creditLimit({ entitlement: 'voice_calls_monthly' }), true);
   assert.equal(creditLimit({ entitlement: 'courier_accounts' }), false);
   assert.equal(creditLimit(null), false);
   assert.ok(creditCopy.en && creditCopy.bn);
-  assert.match(read('components/ui.tsx'), /creditLimit\(error\.details\) \? \(\s*<Link href="\/workstation"/);
+  // Plans (Q3): every limit error carries `top_up: true`; its button goes to the packs.
+  assert.equal(creditLimit({ top_up: true }), true);
+  assert.match(read('components/ui.tsx'), /creditLimit\(error\.details\) \? \(\s*<Link href=\{CREDIT_HREF\}/);
+  assert.match(read('lib/credit-limit.ts'), /CREDIT_HREF = '\/workstation#top-up'/);
 });
 
 test('Bangla and English say the same things with the same placeholders', () => {
@@ -140,7 +143,11 @@ function userText(source) {
   return [...quoted, ...jsx];
 }
 
-test('nobody is asked to buy a plan: no Starter, Pro or upgrade in user copy', () => {
+// Plans program (2026-12-22): plans are back, optional. Plan words live only where plans are
+// explained or sold; nowhere else is a shop asked to upgrade.
+const PLAN_FILES = new Set(['lib/plans.ts', 'components/fees/PlansCard.tsx', 'components/fees/PlanCalc.tsx', 'components/site/FeesPage.tsx']);
+
+test('plan words only where plans are explained: no Starter, Pro or upgrade elsewhere', () => {
   const files = [];
   const walk = (dir) => {
     for (const entry of readdirSync(join(WEB, dir), { withFileTypes: true })) {
@@ -154,11 +161,44 @@ test('nobody is asked to buy a plan: no Starter, Pro or upgrade in user copy', (
   for (const file of files) {
     // The legal pages are the operator's, the admin panel is not for shops, and "Pro" is also a trust level.
     if (/^app\/(admin|terms|privacy-policy)\//.test(file) || file.startsWith('components/admin/') || file === 'lib/market-trust.ts') continue;
+    if (PLAN_FILES.has(file)) continue;
     for (const text of userText(read(file))) {
+      // The /fees page's plans block in the site copy names the plans by their fees.
+      if (file === 'lib/site-copy.ts' && text.includes('{pro}')) continue;
       if (/\bStarter\b|\bPro plan\b|\bPro\b(?= |$)|\b[Uu]pgrade (?:your|to|now|the plan)\b|paid plan|your plan\b|প্ল্যানে আছে|প্ল্যান নিন|প্ল্যান কিন/.test(text)) {
         found.push(`${file}: ${text.trim().slice(0, 80)}`);
       }
     }
   }
   assert.deepEqual(found, []);
+});
+
+// Plans program Q4 (2026-12-22): Free's fee is 15 % from its date. No site copy, page or JSON-LD
+// may still say "10 %" for it; every fee shown comes from site-config. A buyer discount ("10%
+// off", "১০% ছাড়") is not the fee, nor is the Terms' "10% until the date we announce".
+test('no copy says 10 % where it means the Free fee', () => {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(join(WEB, dir), { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(path);
+      else if (/\.tsx?$/.test(entry.name)) files.push(path);
+    }
+  };
+  for (const dir of ['app', 'components', 'lib']) walk(dir);
+  const found = [];
+  for (const file of files) {
+    if (/^app\/admin\//.test(file) || file.startsWith('components/admin/')) continue;
+    for (const text of userText(read(file))) {
+      for (const match of text.matchAll(/(?:\b10|১০)\s?(?:%|percent|শতাংশ)/g)) {
+        const near = text.slice(Math.max(0, match.index - 40), match.index + 40);
+        if (/\boff\b|ছাড়|discount|until|পর্যন্ত/.test(near)) continue;
+        found.push(`${file}: ${near.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(found, []);
+  const terms = read('app/terms/content.ts');
+  assert.match(terms, /15% on Free/);
+  assert.match(terms, /ফ্রি প্ল্যানে ১৫%/);
 });

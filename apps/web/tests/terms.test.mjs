@@ -25,7 +25,9 @@ test('every section reads in English and Bangla', () => {
 test('the terms say what the operator asked them to say', () => {
   const en = termsSections.map((section) => [section.en.title, ...section.en.paragraphs].join(' ')).join(' ');
   assert.doesNotMatch(en, /Free Launch|paid plan/i);
-  assert.match(en, /ecomsbd 10% of that amount on top\. VAT is included/);
+  // Plans program Q4 (2026-12-22): Free 15 %, Growth 7 %, Pro 5 %, VAT inside.
+  assert.match(en, /15% on Free \(10% until the date we announce in the app at least 7 days before\), 7% on Growth and 5% on Pro\. VAT is included in the fee/);
+  assert.match(en, /a plan does not renew by itself/);
   assert.match(en, /Creators pay us no fee/);
   assert.match(en, /belong to you/);
   assert.match(en, /Courier accounts are yours/);

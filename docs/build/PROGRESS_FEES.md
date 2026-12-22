@@ -131,6 +131,7 @@ Operator, 2026-12-18. These are final.
 - **D6 — Fee pickers.** `market/advisor.py` and `hire_campaigns/swarm.py` join P2's callers that switch to `app/fees/rates.py` and `quote.py`. The grep test for fee literals covers both.
 - **D7 — No settled deals yet.** The promotion math uses each promotion's cap as C. The admin shows "estimate — no deals yet" until there are 30 settled deals.
 - **D8 — No refund of unused packs (operator, 2026-12-21).** A pack lasts 90 days; SMS and calls left unused are not paid back. Said in the Terms (section 3, both languages, dated 21 December 2026), on the web packs page and in the phone strings. FEE_HOLIDAY stays off (DRAFT).
+- **D9 — Free 15 %, Growth 7 %, Pro 5 %, plans and credit top-up (2026-12-22), see PROGRESS_PLANS.md.** Optional Growth (`starter`, ৳499 a month) and Pro (৳1,499) only lower the ad fee and add SMS, calls and AI; the workstation stays free. Free's fee goes to 15 % on a date published with the 7-day notice. SMS 1,000 and Calls 500 packs cost ৳450. This replaces the "no plans" line of P6.
 
 Working notes:
 - 2026-12-19 (P8): the seller routes of `/v1/promotions` were mounted without `SELLER_ONLY`; a creator workspace could call them. Fixed. Main had not moved, so no rebase.

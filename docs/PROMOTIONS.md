@@ -13,11 +13,15 @@ Review. The first three offers are written by a migration as drafts; an admin sw
 | `REFERRAL` | one deal at a lower fee for both shops (seeded: up to ৳300 each) | after the invited shop settles a ৳1,000 deal; see `runbooks/REFERRALS.md` |
 | `COUPON` | a lower fee, SMS and calls, or a cheaper pack | who types the code, once per shop |
 | `AD_BONUS` | SMS and calls for last month's creator deals | every shop; set in the Pricing Book, not here |
+| `PLAN_TRIAL` | Growth free for 7 days (its fee, SMS and calls), seeded ACTIVE by migration a77001 | a shop on Free, once per person, after a phone check; deals over ৳50,000 during the trial are flagged for review, never refused |
 
 - The welcome offer and the holiday need a phone proved by text first ("Verify your phone to
   unlock"). Without `PROMO_PHONE_PEPPER` nobody can prove one, and those offers are not shown. We
   keep a keyed hash and the last 2 digits, never the number.
 - A pack discount works on the web only: Google Play sets its own prices.
+- `FEE_HOLIDAY` is still a DRAFT: nobody gets it until an admin switches it on.
+- The trial's days and plan come from the Pricing Book (`plans.starter.trial_days`). Its numbers
+  (started, running, converted, flagged) are on Promotions and on Plans in the admin.
 - An offer runs at most 180 days. Once it has started, only its dates, budget and words can
   change. For anything else, end it and make a new one.
 
@@ -54,11 +58,13 @@ Amounts are for one use. The admin shows all of it while you write the offer.
 - **X = C / τ**, the extra deal value one shop must bring before the offer has paid for itself.
 - **Worst case** = the smaller of the budget and uses × C.
 
-Worked example, the seeded welcome offer: f = 10 %, v = 15 %, c = 1.5 %.
+Worked example, the seeded welcome offer at Free's fee: f = 15 %, v = 15 %, c = 1.5 %.
 
-- τ = 0.10 × (1 − 0.15 / 1.15) − 0.10 × 0.015 = 0.08546. We keep about ৳8.55 of every ৳100.
-- C = ৳500, so X = 500 / 0.08546 = **৳5,851** of later deals per shop.
-- With a typical deal of ৳2,000 the waived fee is ৳200, so C = ৳200 and X = **৳2,340**.
+- τ = 0.15 × (1 − 0.15 / 1.15) − 0.15 × 0.015 = **0.1282**. We keep about ৳12.82 of every ৳100.
+- C = ৳500, so X = 500 / 0.1282 = **৳3,901** of later deals per shop.
+- With a typical deal of ৳2,000 the waived fee is ৳300, so C = ৳300 and X = **৳2,340**.
+- On Growth (7 %) τ = 0.0598 and on Pro (5 %) τ = 0.0427: an offer to a shop on a plan costs
+  less and takes longer to pay back. Until the Free 15 % date, Free is 10 % (τ = 0.0855).
 - Worst case: 1,000 uses × ৳500 is ৳500,000, but the budget stops it at **৳50,000**.
 
 After the start the panel shows what really happened: the cost so far, the fees those shops
