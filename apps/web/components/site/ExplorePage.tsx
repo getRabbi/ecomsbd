@@ -15,7 +15,6 @@ import { Glyph } from './glyphs';
 import { PageHead } from './parts';
 import { SELLER_SIGNUP, SiteShell } from './SiteChrome';
 import { CreatorCard } from './Specimens';
-import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
 /**
@@ -55,7 +54,8 @@ export async function ExplorePage({
         <div className={s.wrap}>
           {page === null ? (
             <div className={s.closedPanel}>
-              <StatusBadge value="EARLY_ACCESS" locale={locale} feature="commission" />
+              {/* No status badge: this panel is the closed state, and a badge that follows the
+                  live config said "Live" above "opening in stages" (E4). */}
               <h2 className={s.h3}>{t.closedTitle}</h2>
               <p className={s.body}>{t.closedBody}</p>
               <div className={s.pageCtas}>

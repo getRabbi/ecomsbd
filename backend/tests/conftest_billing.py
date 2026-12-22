@@ -157,6 +157,8 @@ class FakePlayProducts:
         self.consumed: list[str] = []
         self.calls = 0
         self.consume_raises: Exception | None = None
+        #: What the Voided Purchases API lists.
+        self.voided: list[dict[str, Any]] = []
 
     async def get_product(
         self, *, package_name: str, product_id: str, token: str
@@ -168,6 +170,10 @@ class FakePlayProducts:
         if self.consume_raises is not None:
             raise self.consume_raises
         self.consumed.append(token)
+
+    async def list_voided(self, *, package_name: str, since_ms: int) -> list[dict[str, Any]]:
+        assert package_name == PLAY_PACKAGE
+        return self.voided
 
 
 def meter(

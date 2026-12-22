@@ -594,6 +594,55 @@ class TestBillingWebhooks:
         assert subscription is not None
         assert subscription.status == str(SubscriptionStatus.ACTIVE)
 
+    async def test_a_refunded_subscription_ends_and_is_told_twice_in_vain(
+        self, system_db: AsyncSession, settings
+    ) -> None:
+        """E6: Play sends REVOKED (12) and a voided purchase for one refund."""
+        tenant_id = await _tenant(system_db)
+        _scoped(system_db, tenant_id)
+        configured = billing_settings(settings)
+        service = BillingService(
+            system_db,
+            settings=configured,
+            registry=build_registry(configured, play_api=FakePlayApi()),
+        )
+        await service.verify_play_purchase(
+            tenant_id=tenant_id,
+            user_id=None,
+            purchase_token="token-refund",
+            product_id=PLAY_PRODUCT_STARTER,
+        )
+        inner = {
+            "voidedPurchaseNotification": {
+                "purchaseToken": "token-refund",
+                "orderId": "GPA.FIXTURE-token-refund",
+                "productType": 1,
+                "refundType": 1,
+            }
+        }
+        for body in (
+            json.dumps(inner).encode(),
+            _rtdn(12, "token-refund", message_id="msg-refund"),
+        ):
+            result = await service.handle_webhook(
+                provider_kind=BillingProviderKind.PLAY,
+                headers=_signed(body, "fixture-rtdn-secret"),
+                body=body,
+            )
+            assert result["applied"] == 1
+        refunds = (
+            await system_db.scalars(
+                sa.select(BillingTransaction).where(
+                    BillingTransaction.tenant_id == tenant_id, BillingTransaction.kind == "REFUND"
+                )
+            )
+        ).all()
+        assert len(refunds) == 1
+        row = await system_db.scalar(
+            sa.select(Subscription).where(Subscription.tenant_id == tenant_id)
+        )
+        assert row is not None and row.status == str(SubscriptionStatus.REFUNDED)
+
     async def test_a_replayed_webhook_does_not_apply_twice(
         self, system_db: AsyncSession, settings
     ) -> None:

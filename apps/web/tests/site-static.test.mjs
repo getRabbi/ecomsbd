@@ -302,3 +302,23 @@ test('S6: every segment prefetch file is also at the flat name the router asks f
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test('E4: the closed directory carries no status badge', () => {
+  assert.doesNotMatch(read('components/site/ExplorePage.tsx'), /<StatusBadge/);
+});
+
+test('E9: /deals is for search only while a deal is live, in every place at once', () => {
+  const hidden = headersFile();
+  const listed = headersFile(true);
+  for (const path of ['/deals', '/bn/deals']) {
+    assert.ok(hidden.includes(`${path}\n  X-Robots-Tag: noindex, nofollow`), path);
+    assert.ok(!listed.includes(`${path}\n  X-Robots-Tag`), path);
+    // One deal's shell stays out of search either way.
+    assert.ok(listed.includes(`${path}/*\n  X-Robots-Tag: noindex, nofollow`), path);
+  }
+  assert.match(read('app/sitemap.ts'), /DEALS_LISTED \? \[deals\.en, deals\.bn\]/);
+  for (const page of ['app/(network)/deals/page.site.tsx', 'app/(network)/bn/deals/page.site.tsx']) {
+    assert.match(read(page), /DEALS_LISTED \? about : \{ \.\.\.about, robots: \{ index: false, follow: false \} \}/);
+  }
+  assert.match(read('scripts/site-build.mjs'), /SITE_LIVE_DEALS: dealsListed \? '1' : '0'/);
+});

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import { creatorActs, gateFor, navPath, personaLinks, rememberInvite, forgetInvite } from '../lib/personas.ts';
@@ -64,4 +65,10 @@ test('Studio sub-pages light their sidebar entry', () => {
   assert.equal(navPath('/creators/reviews'), '/creators/shop-profile');
   assert.equal(navPath('/creators/settings'), '/creators/account');
   assert.equal(navPath('/creators/overlays'), '/creators/hires');
+});
+
+test('E2: Analytics of an unverified shop says "Verify your account", never a role error', async () => {
+  const page = await readFile(new URL('../app/(app)/(seller)/analytics/page.tsx', import.meta.url), 'utf8');
+  // The gate calls the API only once the feature is open for the shop (as on Deals).
+  assert.match(page, /<NetworkGate feature="deals" screen="analytics">\s*<SellerAnalytics \/>/);
 });

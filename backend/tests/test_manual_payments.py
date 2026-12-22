@@ -294,6 +294,39 @@ async def test_nothing_is_sold_while_everything_is_free_or_no_number_can_receive
     assert refused.status_code == 403 and refused.json()["details"]["reason"] == "FREE_NOW"
 
 
+async def test_packs_are_sold_ahead_of_a_scheduled_day_and_last_from_it(
+    client: AsyncClient, unique_phone: str, payments_on: Any, monkeypatch: pytest.MonkeyPatch
+):
+    """E8: SMS and calls are free until the day the next version counts them."""
+    import time
+
+    from app.core.clock import utc_now
+    from app.pricing import service as pricing
+    from app.pricing.schema import PriceBody
+    from app.pricing.seed import V1_EFFECTIVE_FROM, V2_BODY, V2_ID
+
+    day = utc_now().replace(microsecond=0) + timedelta(days=9)
+    later = {**V2_BODY, "benefits": {**V2_BODY["benefits"], "metered": True}}
+    book = (
+        pricing.Version(V2_ID, 2, V1_EFFECTIVE_FROM, PriceBody.model_validate(V2_BODY)),
+        pricing.Version(uuid.uuid4(), 3, day, PriceBody.model_validate(later)),
+    )
+    monkeypatch.setattr(pricing, "_cache", (time.monotonic() + 1e6, book))
+    shop = await signed_in_shop(client, unique_phone)
+    body = await _packs(client, shop)
+    assert (body["available"], body["unavailable_reason"]) == (True, None)
+    assert datetime.fromisoformat(body["free_until"]) == day
+    assert body["credit"][0]["metered"] is False
+    sent = await _submit(client, shop, _trx())
+    assert sent.status_code == 201, sent.text
+    approved = await client.post(
+        f"/v1/admin/payments/{sent.json()['id']}/approve", json={}, headers=admin_header()
+    )
+    assert approved.status_code == 200, approved.text
+    pack = (await _packs(client, shop))["credit"][0]["packs"][0]
+    assert datetime.fromisoformat(pack["expires_at"]) == day + timedelta(days=90)
+
+
 async def test_the_old_plan_form_stays_closed_for_installed_apps(
     client: AsyncClient, unique_phone: str, payments_on: Any
 ):

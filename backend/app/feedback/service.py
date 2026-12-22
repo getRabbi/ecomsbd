@@ -110,7 +110,7 @@ async def _sent_today(db: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
     return sum(1 for meta in rows if (meta or {}).get("user_id") == str(user_id))
 
 
-async def _next_reference(db: AsyncSession) -> str:
+async def next_case_reference(db: AsyncSession) -> str:
     """``SC-YYYYMMDD-NNNN``, the console's own numbering."""
     today = business_date()
     prefix = f"SC-{today:%Y%m%d}-"
@@ -169,7 +169,7 @@ async def submit_feedback(
         )
     case = SupportCase(
         id=case_id,
-        reference=await _next_reference(db),
+        reference=await next_case_reference(db),
         tenant_id=tenant_id,
         case_type=CASE_TYPE,
         severity=str(SupportCaseSeverity.NORMAL),

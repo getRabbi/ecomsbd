@@ -28,7 +28,16 @@ from app.credits.models import PACK_TTL_DAYS, PackSource, SmsCreditPack
 from app.pricing.schema import PackKind
 from app.voice.models import VoiceCreditPack
 
-__all__ = ["PACK_MODELS", "CreditPack", "give_back", "grant", "open_packs", "spend"]
+__all__ = [
+    "PACK_MODELS",
+    "CreditPack",
+    "bought_until",
+    "give_back",
+    "grant",
+    "open_packs",
+    "spend",
+    "take_back",
+]
 
 type CreditPack = SmsCreditPack | VoiceCreditPack
 type _Model = type[SmsCreditPack] | type[VoiceCreditPack]
@@ -114,6 +123,43 @@ async def give_back(
         .values(remaining=model.remaining + units, updated_at=utc_now())
         .execution_options(synchronize_session=False)
     )
+
+
+async def bought_until(db: AsyncSession) -> datetime | None:
+    """The end of a pack bought today. Bought ahead, while SMS and calls are still free, its
+    90 days start on the day they are first counted (E8)."""
+    from app.pricing.service import metered_from
+
+    starts = await metered_from(db)
+    return starts + timedelta(days=PACK_TTL_DAYS) if starts is not None else None
+
+
+async def take_back(
+    db: AsyncSession,
+    model: _Model,
+    tenant_id: uuid.UUID,
+    pack_id: uuid.UUID,
+    *,
+    units: int | None,
+) -> tuple[int, int]:
+    """A refunded pack's units, taken back: all of them (None) or ``units``. Returns (taken,
+    already used). Never below zero. A pack refunded whole also ends now, so units that a
+    failed SMS gives back later are not spent."""
+    pack: CreditPack = (
+        await db.execute(
+            sa.select(model)
+            .where(model.id == pack_id, model.tenant_id == tenant_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    wanted = pack.units if units is None else min(units, pack.units)
+    taken = min(wanted, pack.remaining)
+    pack.remaining -= taken
+    if units is None:
+        pack.expires_at = min(pack.expires_at, utc_now())
+    await db.flush()
+    return taken, wanted - taken
 
 
 async def grant(

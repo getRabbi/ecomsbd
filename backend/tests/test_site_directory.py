@@ -6,6 +6,8 @@ badges only while the creator's hires are on; niche and platform filters.
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
@@ -13,6 +15,7 @@ from httpx import AsyncClient
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.db.session import system_session
 from app.social.fakes import FakePlatform
+from app.tenants.models import Tenant
 from tests.hire_support import hire_fakes_fixture  # noqa: F401
 from tests.test_channel_profile import _project, _ready
 from tests.test_market_supply import market_flags  # noqa: F401
@@ -61,6 +64,30 @@ async def test_a_published_creator_is_listed_without_private_fields(
     assert await _find(client, handle, niche="kids") is not None
     assert await _find(client, handle, niche="no-such-niche") is None
     assert await _find(client, handle, platform="youtube", sort="rising") is not None
+
+
+async def test_a_test_creator_has_no_public_page(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform]
+) -> None:
+    """E5: not in the directory, and the link answers 404 like an unknown handle."""
+    creator, handle, _tail = await _ready(client, hire_fakes)
+    await _project(creator)
+    pages = [
+        f"/v1/public/market/creators/{handle}",
+        f"/v1/public/creators/{handle}",
+        f"/v1/public/creators/{handle}/videos",
+    ]
+    open_pages = [page for page in pages if (await client.get(page)).status_code == 200]
+    assert pages[0] in open_pages and len(open_pages) > 1
+    async with system_session("test: a test account") as db:
+        await db.execute(
+            sa.update(Tenant)
+            .where(Tenant.id == uuid.UUID(str(creator["tenant_id"])))
+            .values(is_test=True)
+        )
+    assert await _find(client, handle, sort="rising") is None
+    for page in pages:
+        assert (await client.get(page)).status_code == 404, page
 
 
 async def test_numbers_disappear_when_hires_are_off(

@@ -371,6 +371,27 @@ void main() {
     expect(find.byKey(const ValueKey<String>('packs')), findsNothing);
   });
 
+  testWidgets('still free, with a day set: the packs can be bought ahead', (
+    tester,
+  ) async {
+    await pumpCommerceScreen(
+      tester,
+      const WorkstationScreen(topUp: true),
+      harness: _harness(
+        shelf: <String, dynamic>{
+          ..._shelf(),
+          'free_until': '2026-12-31T18:00:00Z',
+        },
+      ),
+      size: _phone,
+    );
+    final ahead = find.byKey(const ValueKey<String>('packs-ahead'));
+    await scrollTo(tester, ahead);
+    expect(ahead, findsOneWidget);
+    expect(find.textContaining('you can buy ahead'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('packs')), findsOneWidget);
+  });
+
   testWidgets('a member who cannot manage billing is told who can', (
     tester,
   ) async {

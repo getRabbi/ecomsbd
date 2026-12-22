@@ -223,6 +223,8 @@ class ManualPaymentReviewResponse(BaseModel):
 
     id: uuid.UUID
     tenant_id: uuid.UUID
+    #: In the list only.
+    shop_name: str | None = None
     plan_code: str
     #: ``CREDIT_PACK`` (approving grants ``pack``), ``MARKET_FEE`` (pays a fee invoice) or
     #: an old ``PLAN``.

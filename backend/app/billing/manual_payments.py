@@ -63,7 +63,7 @@ from app.credits import packs
 from app.credits.models import PackSource
 from app.entitlements.catalog import PlanCode
 from app.pricing.schema import PackKind
-from app.pricing.service import active
+from app.pricing.service import active, metered_from
 from app.promotions.engine import PACK, Promotions
 from app.promotions.offers import OfferService
 from app.promotions.people import person_key
@@ -314,10 +314,7 @@ class ManualPaymentService:
             return Availability(False, Unavailable.FREE_LAUNCH)
         if not channel.allows_external_payment_cta:
             return Availability(False, Unavailable.CHANNEL)
-        if (
-            purpose is PaymentPurpose.CREDIT_PACK
-            and not (await active(self._db)).body.benefits.metered
-        ):
+        if purpose is PaymentPurpose.CREDIT_PACK and await metered_from(self._db) is None:
             return Availability(False, Unavailable.FREE_NOW)
         accounts, _by_admin = await shown_accounts(self._db, self._settings)
         if not accounts:
@@ -692,6 +689,7 @@ class ManualPaymentReview:
                 grant_key=f"payment:{row.id}",
                 reason=f"{row.method} TrxID {row.trx_id}: {row.pack['code']}",
                 granted_by=self._admin_label,
+                expires_at=await packs.bought_until(self._db),
                 payment_submission_id=row.id,
             )
             row.period_end = pack.expires_at

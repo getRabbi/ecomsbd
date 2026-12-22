@@ -59,7 +59,7 @@ from app.market.images import image_urls
 from app.market.links import ip_hash, resolve_go, verify_signature
 from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
 from app.market.taxonomy import fold, get_taxonomy
-from app.market.visibility import hidden_listing_ids
+from app.market.visibility import hidden_listing_ids, test_creator_ids, test_seller_ids
 
 router = APIRouter(prefix="/public/market", tags=["market-public"])
 
@@ -304,6 +304,7 @@ async def creators(
     rows = (
         await db.scalars(
             sa.select(MarketPublicCreator)
+            .where(MarketPublicCreator.id.not_in(await test_creator_ids(db)))
             .order_by(*order, MarketPublicCreator.handle)
             .limit(MAX_OFFSET + PAGE_SIZE)
         )
@@ -385,6 +386,7 @@ async def creator(
                 )
             if current:
                 return {"redirect_to": current}
+    if row is None or row.id in await test_creator_ids(db):
         raise NotFoundError("Creator not found")
     return await creator_answer(row, db, settings, public=True)
 
@@ -435,7 +437,7 @@ async def seller(
     slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     row = await db.scalar(sa.select(MarketPublicSeller).where(MarketPublicSeller.slug == slug))
-    if row is None:
+    if row is None or row.id in await test_seller_ids(db):
         raise NotFoundError("Seller not found")
     deals_rows = (
         await db.scalars(

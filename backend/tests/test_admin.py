@@ -32,6 +32,8 @@ from app.admin.models import (
 )
 from app.admin.repair import REPAIR_ACTIONS
 from app.common.audit import AuditAction, AuditLog
+from app.common.feature_flags import FeatureFlag
+from app.common.outbox import OutboxEvent
 from app.common.provider_health import (
     BreakerState,
     HealthState,
@@ -349,6 +351,69 @@ class TestAdminConsole:
         by_key = {row["key"]: row for row in rows}
         assert by_key["steadfast_enabled"]["enabled"] is False
         assert by_key["play_billing_enabled"]["gates_billing_provider"] is True
+
+    async def test_a_flag_turned_off_is_off_for_everyone_and_says_who_did_it(
+        self, client: AsyncClient, admin_client, system_db: AsyncSession
+    ) -> None:
+        key = "sms_call_line_enabled"
+
+        async def flag() -> dict[str, Any]:
+            rows = (await client.get("/v1/admin/flags", headers=admin_header())).json()
+            return next(row for row in rows if row["key"] == key)
+
+        async def turn(enabled: bool) -> None:
+            done = await client.post(
+                "/v1/admin/repairs/disable_provider_capability",
+                json={
+                    "reason": "the admin page's switch",
+                    "params": {"flag": key, "enabled": enabled},
+                    "idempotency_key": uuid.uuid4().hex,
+                },
+                headers=admin_header(),
+            )
+            assert done.json()["outcome"] == "SUCCEEDED", done.text
+
+        assert (await flag())["enabled"] is False
+        await turn(True)
+        on = await flag()
+        assert (on["enabled"], on["shops"], on["own_row"]) == (True, 0, False)
+        assert "the admin page's switch" in on["note"]
+        await system_db.execute(
+            sa.update(FeatureFlag).where(FeatureFlag.key == key).values(rollout_percentage=50)
+        )
+        await system_db.commit()
+        await turn(False)
+        off = await flag()
+        assert (off["enabled"], off["rollout_percentage"]) == (False, 0)
+        await system_db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == key))
+        await system_db.commit()
+
+    async def test_a_job_that_gave_up_is_listed_and_goes_back_on_the_queue(
+        self, client: AsyncClient, admin_client, admin_settings, system_db: AsyncSession
+    ) -> None:
+        dead = OutboxEvent(
+            topic="tenant.created",
+            payload={"phone": "01711111111"},
+            status="DEAD",
+            attempts=12,
+            last_error="TimeoutError: 01711111111 did not answer",
+        )
+        system_db.add(dead)
+        await system_db.commit()
+        rows = (await client.get("/v1/admin/ops/jobs", headers=admin_header())).json()
+        row = next(item for item in rows if item["id"] == str(dead.id))
+        assert (row["topic"], row["attempts"]) == ("tenant.created", 12)
+        assert "payload" not in row and "01711111111" not in str(row)
+        done = await client.post(
+            "/v1/admin/repairs/retry_outbox_event",
+            json={"reason": "the provider is back", "target_id": str(dead.id)},
+            headers=admin_header(),
+        )
+        assert done.json()["outcome"] == "SUCCEEDED", done.text
+        left = (await client.get("/v1/admin/ops/jobs", headers=admin_header())).json()
+        assert str(dead.id) not in {item["id"] for item in left}
+        await system_db.execute(sa.delete(OutboxEvent).where(OutboxEvent.id == dead.id))
+        await system_db.commit()
 
     async def test_a_support_admin_cannot_read_the_audit_trail(
         self, client: AsyncClient, admin_client, admin_settings

@@ -106,9 +106,23 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
       {mine ? (
         <span className="chip chip--good">{c.yours}</span>
       ) : plan.code === 'free' ? null : options.pay_with === 'TRX_ID' ? (
-        <button type="button" className="btn btn--primary btn--sm" disabled={!options.available} onClick={onPay} data-testid={`plan-pay-${plan.code}`}>
-          {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            disabled={!options.available}
+            aria-describedby={options.available ? undefined : `plan-off-${plan.code}`}
+            onClick={onPay}
+            data-testid={`plan-pay-${plan.code}`}
+          >
+            {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
+          </button>
+          {options.available ? null : (
+            <span className="card__hint" id={`plan-off-${plan.code}`} data-testid="plan-pay-off">
+              {c.payOff}
+            </span>
+          )}
+        </>
       ) : (
         // The Play build: no link, no outside payment (Google Play policy).
         <span className="card__hint" data-testid="plan-web-only">

@@ -290,6 +290,24 @@ void main() {
     }
   });
 
+  testWidgets('a grey Choose says why, in both languages', (tester) async {
+    for (final (locale, strings) in <(AppLocale, Map<String, String>)>[
+      (AppLocale.en, feesEn),
+      (AppLocale.bn, feesBn),
+    ]) {
+      await pumpCommerceScreen(
+        tester,
+        _in(locale, const SingleChildScrollView(child: PlansCard())),
+        harness: _harness(
+          options: <String, dynamic>{..._options(), 'available': false},
+        ),
+        size: _phone,
+      );
+      expect(find.text(strings['plan.payOff']!), findsNWidgets(2));
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   test('credit bars follow the meter order and warn when low', () {
     final credits = Credits.fromJson(_credits);
     final sms = credits.rows.first;

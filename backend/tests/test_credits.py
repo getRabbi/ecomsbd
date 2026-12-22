@@ -13,8 +13,13 @@ What must hold:
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,8 +30,16 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.notifications.delivery as delivery
-from app.billing.models import BillingProviderKind, BillingTransaction, PlayPurchaseToken
+from app.admin.models import SupportCase
+from app.billing.models import (
+    BillingProviderKind,
+    BillingTransaction,
+    BillingWebhookEvent,
+    PlayPurchaseToken,
+)
 from app.billing.providers.play_products import GooglePlayProducts
+from app.billing.providers.registry import build_registry
+from app.billing.service import BillingService
 from app.common.feature_flags import FlagKey
 from app.core.clock import business_date, utc_now
 from app.core.errors import EntitlementRequiredError
@@ -53,6 +66,7 @@ from app.voice.models import VoiceCreditPack
 from tests.conftest import _global_flag_on
 from tests.conftest_billing import (
     PLAY_PACKAGE,
+    PLAY_RTDN_SECRET,
     FakePlayProducts,
     billing_settings,
     install_registry,
@@ -369,6 +383,8 @@ async def play(settings: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
     install_registry(monkeypatch, billing_settings(settings), play_products=api)
     async for _ in _global_flag_on(settings, str(FlagKey.PLAY_BILLING_ENABLED)):
         yield api
+    async with system_session("test: webhooks are counted by other files") as db:
+        await db.execute(sa.delete(BillingWebhookEvent))
 
 
 def _bought(api: FakePlayProducts, **more: Any) -> str:
@@ -478,6 +494,175 @@ async def test_nothing_is_given_for_anything_but_a_finished_purchase(
     headers = {**auth_header(shop), "X-Distribution-Channel": "PLAY"}
     credit = (await client.get("/v1/billing/packs", headers=headers)).json()["credit"]
     assert [view["packs"] for view in credit] == [[], []]
+
+
+def _void_notice(token: str, order: str, *, refund_type: int = 1) -> bytes:
+    inner = {
+        "eventTimeMillis": "1798000000000",
+        "voidedPurchaseNotification": {
+            "purchaseToken": token,
+            "orderId": order,
+            "productType": 2,
+            "refundType": refund_type,
+        },
+    }
+    data = base64.b64encode(json.dumps(inner).encode()).decode()
+    return json.dumps({"message": {"messageId": uuid.uuid4().hex, "data": data}}).encode()
+
+
+@asynccontextmanager
+async def _billing(settings: Any, play: FakePlayProducts) -> AsyncIterator[BillingService]:
+    configured = billing_settings(settings)
+    registry = build_registry(configured, play_products=play)
+    async with system_session("test: play refunds") as db:
+        yield BillingService(db, settings=configured, registry=registry)
+
+
+async def _notify(service: BillingService, body: bytes) -> dict[str, Any]:
+    signature = hmac.new(PLAY_RTDN_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    return await service.handle_webhook(
+        provider_kind=BillingProviderKind.PLAY,
+        headers={"x-ecomsbd-signature": signature},
+        body=body,
+    )
+
+
+async def _calls_pack(tenant: uuid.UUID) -> VoiceCreditPack:
+    async with system_session("test: the pack") as db:
+        pack = await db.scalar(
+            sa.select(VoiceCreditPack).where(VoiceCreditPack.tenant_id == tenant)
+        )
+        assert pack is not None
+        return pack
+
+
+async def _refund_rows(tenant: uuid.UUID) -> tuple[list[int], list[str]]:
+    async with system_session("test: refund rows") as db:
+        refunds = await db.scalars(
+            sa.select(BillingTransaction.amount_paisa).where(
+                BillingTransaction.tenant_id == tenant, BillingTransaction.kind == "REFUND"
+            )
+        )
+        cases = await db.scalars(
+            sa.select(SupportCase.detail).where(SupportCase.tenant_id == tenant)
+        )
+        return list(refunds), [str(detail) for detail in cases]
+
+
+async def test_a_refunded_play_pack_is_taken_back_once(
+    client: AsyncClient, unique_phone: str, settings: Any, play: FakePlayProducts
+) -> None:
+    shop = await signed_in_shop(client, unique_phone)
+    tenant = uuid.UUID(shop["tenant_id"])
+    token = _bought(play)
+    order = play.purchases[token]["orderId"]
+    assert (await _verify(client, shop, token)).status_code == 200
+
+    async with _billing(settings, play) as service:
+        assert (await _notify(service, _void_notice(token, order)))["applied"] == 1
+    pack = await _calls_pack(tenant)
+    assert (pack.units, pack.remaining) == (100, 0)
+    assert pack.expires_at <= utc_now()
+    price = V2_BODY["packs"][2]["price_paisa"]
+    assert await _refund_rows(tenant) == ([price], [])
+
+    # The same refund again, from Google's list: nothing more happens.
+    play.voided = [{"purchaseToken": token, "orderId": order, "voidedTimeMillis": "1798000000000"}]
+    async with _billing(settings, play) as service:
+        assert await service.apply_voided_purchases() == 0
+        again = await _notify(service, _void_notice(token, order))
+        assert (again["applied"], again["duplicates"]) == (0, 1)
+    assert await _refund_rows(tenant) == ([price], [])
+    # Presenting the refunded purchase again gives nothing back.
+    replay = (await _verify(client, shop, token)).json()
+    assert (replay["replayed"], replay["credit"]["remaining"]) == (True, 0)
+
+
+async def test_used_units_never_go_below_zero_and_a_person_looks(
+    client: AsyncClient, unique_phone: str, settings: Any, play: FakePlayProducts
+) -> None:
+    shop = await signed_in_shop(client, unique_phone)
+    tenant = uuid.UUID(shop["tenant_id"])
+    token = _bought(play)
+    order = play.purchases[token]["orderId"]
+    await _verify(client, shop, token)
+    async with system_session("test: 30 calls used") as db:
+        await db.execute(
+            sa.update(VoiceCreditPack)
+            .where(VoiceCreditPack.tenant_id == tenant)
+            .values(remaining=70)
+        )
+    # No notification came: Google's list has it.
+    play.voided = [{"purchaseToken": token, "orderId": order, "voidedTimeMillis": "1798000000000"}]
+    async with _billing(settings, play) as service:
+        assert await service.apply_voided_purchases() == 1
+    assert (await _calls_pack(tenant)).remaining == 0
+    _refunds, cases = await _refund_rows(tenant)
+    assert cases == ["30 units were used before the refund. 70 were taken back."]
+
+
+async def test_a_part_refund_takes_back_only_its_packs(
+    client: AsyncClient, unique_phone: str, settings: Any, play: FakePlayProducts
+) -> None:
+    shop = await signed_in_shop(client, unique_phone)
+    tenant = uuid.UUID(shop["tenant_id"])
+    token = _bought(play, quantity=3)
+    order = play.purchases[token]["orderId"]
+    await _verify(client, shop, token)
+    row = {"purchaseToken": token, "orderId": order, "voidedTimeMillis": "1", "voidedQuantity": 1}
+    play.voided = [row]
+    async with _billing(settings, play) as service:
+        # The notification of a part refund does not say how many: it waits for the list.
+        waits = await _notify(service, _void_notice(token, order, refund_type=2))
+        assert waits["events"] == 0
+        assert await service.apply_voided_purchases() == 1
+        assert await service.apply_voided_purchases() == 0
+    pack = await _calls_pack(tenant)
+    assert (pack.units, pack.remaining, pack.expires_at > utc_now()) == (300, 200, True)
+    assert await _refund_rows(tenant) == ([V2_BODY["packs"][2]["price_paisa"]], [])
+
+
+async def test_a_refund_of_something_else_changes_nothing(
+    settings: Any, play: FakePlayProducts
+) -> None:
+    async with _billing(settings, play) as service:
+        done = await _notify(service, _void_notice(uuid.uuid4().hex, "GPA.unknown"))
+    assert done["applied"] == 1  # kept for support: "no subscription matched this event"
+
+
+async def test_the_play_client_reads_every_page_of_voided_purchases() -> None:
+    class Answer:
+        def __init__(self, body: dict[str, Any]) -> None:
+            self.body = body
+
+        def raise_for_status(self) -> None: ...
+
+        def json(self) -> dict[str, Any]:
+            return self.body
+
+    class Session:
+        def __init__(self) -> None:
+            self.seen: list[str] = []
+
+        def request(self, method: str, url: str, timeout: int) -> Answer:
+            assert method == "GET"
+            self.seen.append(url)
+            if "token=" in url:
+                return Answer({"voidedPurchases": [{"orderId": "2"}]})
+            return Answer(
+                {"voidedPurchases": [{"orderId": "1"}], "tokenPagination": {"nextPageToken": "n/2"}}
+            )
+
+    session = Session()
+    api = GooglePlayProducts("", session=session)
+    rows = await api.list_voided(package_name="bd.shop", since_ms=1798000000000)
+    assert [row["orderId"] for row in rows] == ["1", "2"]
+    first = (
+        "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/bd.shop"
+        "/purchases/voidedpurchases?startTime=1798000000000&type=1"
+        "&includeQuantityBasedPartialRefund=true&maxResults=100"
+    )
+    assert session.seen == [first, f"{first}&token=n%2F2"]
 
 
 async def test_the_play_client_calls_googles_two_endpoints() -> None:

@@ -101,7 +101,7 @@ export default function WorkstationPage() {
           ) : null}
         </Card>
 
-        {owner && credit.data && credit.data.unavailable_reason !== 'FREE_NOW' ? (
+        {owner && credit.data ? (
           <div id="top-up">
             <PackShop data={credit.data} onChanged={credit.reload} />
           </div>

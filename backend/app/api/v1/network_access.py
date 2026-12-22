@@ -232,20 +232,9 @@ async def _public_rows(
 ) -> sa.Select[tuple[MarketPublicCreator]]:
     stmt = sa.select(MarketPublicCreator)
     if not await viewer_is_test(db, principal.tenant_id):
-        from app.creators.models import CreatorProfile
-        from app.tenants.models import test_tenant_ids
+        from app.market.visibility import test_creator_ids
 
-        with allow_cross_tenant("network: test creators are left out for a real shop"):
-            test_ids = list(
-                (
-                    await db.scalars(
-                        sa.select(CreatorProfile.id).where(
-                            CreatorProfile.tenant_id.in_(test_tenant_ids())
-                        )
-                    )
-                ).all()
-            )
-        if test_ids:
+        if test_ids := await test_creator_ids(db):
             stmt = stmt.where(MarketPublicCreator.id.not_in(test_ids))
     return stmt
 

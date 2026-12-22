@@ -3,10 +3,11 @@
 import { useState } from 'react';
 
 import { Field, Problem, problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
+import { TrxPayments } from '@/components/admin/TrxPayments';
 import { LogoLoader } from '@/components/Loader';
 
 /**
- * The bKash and Nagad numbers sellers send money to. Saving replaces the whole list and
+ * The TrxID payments to check, then the bKash and Nagad numbers sellers send money to. Saving replaces the whole list and
  * sellers see it at once, so it takes a tick that the numbers were checked, and a reason.
  */
 
@@ -23,6 +24,7 @@ export default function PaymentsPage() {
       <header className="admin__head">
         <h1>Payments</h1>
       </header>
+      <TrxPayments />
       {data ? <Accounts key={JSON.stringify(data)} saved={data} onSaved={reload} /> : error ? <Problem text={error} /> : <LogoLoader label="Loading…" />}
     </>
   );

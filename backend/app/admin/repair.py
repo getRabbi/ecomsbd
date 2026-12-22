@@ -310,6 +310,8 @@ async def _disable_provider_capability(ctx: RepairContext) -> RepairResult:
         ctx.db.add(existing)
     else:
         existing.enabled = enabled
+        if not enabled:
+            existing.rollout_percentage = 0  # off is off for everyone, not for most
         existing.description = f"Set by {ctx.admin.label}: {ctx.request.reason}"[:400]
 
     await record_audit(

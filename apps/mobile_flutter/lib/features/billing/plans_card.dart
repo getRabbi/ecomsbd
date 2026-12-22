@@ -269,7 +269,7 @@ class _PlanTile extends StatelessWidget {
               context.tr('plan.mine'),
               style: EcomsbdType.caption.copyWith(color: Tone.good.ink),
             )
-          else if (!plan.free && options.payWith == 'TRX_ID')
+          else if (!plan.free && options.payWith == 'TRX_ID') ...<Widget>[
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton(
@@ -277,8 +277,10 @@ class _PlanTile extends StatelessWidget {
                 onPressed: options.available ? onChoose : null,
                 child: Text(context.tr('plan.choose')),
               ),
-            )
-          else if (!plan.free)
+            ),
+            if (!options.available)
+              Text(context.tr('plan.payOff'), style: EcomsbdType.caption),
+          ] else if (!plan.free)
             // PLAY or WEB_ONLY: words only, no link (Google Play policy).
             Text(
               context.tr('plan.webOnly'),

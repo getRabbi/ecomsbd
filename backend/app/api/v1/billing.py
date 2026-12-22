@@ -103,7 +103,7 @@ from app.credits.state import credit_state
 from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import CREATOR_ENTITLEMENTS, plan_catalog
 from app.entitlements.models import Subscription
-from app.pricing.service import active
+from app.pricing.service import active, metered_from
 from app.promotions.offers import OfferService
 from app.tenants.models import TenantKind
 from app.tenants.roles import Permission
@@ -540,11 +540,13 @@ async def list_packs(
     TrxID on the web, Google Play in the Play build."""
     tenant_id = principal.require_tenant()
     body = (await active(db)).body
+    # E8: while SMS and calls are free, packs may be bought ahead of a scheduled day.
+    starts = await metered_from(db)
     reason: str | None = None
     accounts: list[ManualPaymentAccountResponse] = []
     if channel is DistributionChannel.PLAY:
         play = registry.get(BillingProviderKind.PLAY)
-        if not body.benefits.metered:
+        if starts is None:
             reason = str(Unavailable.FREE_NOW)
         elif not await flags.is_enabled(
             PROVIDER_FLAGS[BillingProviderKind.PLAY], tenant_id=tenant_id
@@ -565,6 +567,7 @@ async def list_packs(
     return PacksResponse(
         available=reason is None,
         unavailable_reason=reason,
+        free_until=None if body.benefits.metered else starts,
         pay_with="PLAY" if channel is DistributionChannel.PLAY else "TRX_ID",
         accounts=accounts,
         packs=[

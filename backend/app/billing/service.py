@@ -83,6 +83,9 @@ __all__ = ["BillingService", "PackOutcome", "PurchaseOutcome"]
 
 log = get_logger(__name__)
 
+#: How far back one look for Google Play refunds goes; it runs twice a day.
+VOIDED_LOOKBACK = timedelta(days=7)
+
 
 @dataclass(frozen=True, slots=True)
 class PurchaseOutcome:
@@ -1040,21 +1043,7 @@ class BillingService:
             )
             return {"accepted": True, "events": 0}
 
-        applied, duplicates = 0, 0
-        for event in events:
-            record, is_duplicate = await self._claim_webhook(event, body)
-            if is_duplicate:
-                duplicates += 1
-                continue
-            try:
-                await self._apply_event(event, record)
-                record.state = str(WebhookProcessingState.PROCESSED)
-                record.processed_at = utc_now()
-                applied += 1
-            except Exception as exc:
-                record.state = str(WebhookProcessingState.FAILED)
-                record.error = f"{type(exc).__name__}: {exc}"[:400]
-                log.exception("billing webhook processing failed")
+        applied, duplicates = await self._ingest(events, body)
 
         await record_audit(
             self._db,
@@ -1073,6 +1062,34 @@ class BillingService:
             "applied": applied,
             "duplicates": duplicates,
         }
+
+    async def apply_voided_purchases(self) -> int:
+        """E6: ask Google Play for the refunds of the last week and apply the new ones. The
+        notification is faster; this catches one that was lost, and part refunds."""
+        provider = self._registry.get(BillingProviderKind.PLAY)
+        assert isinstance(provider, GooglePlayBillingProvider)  # noqa: S101 - the registry's kind
+        events = await provider.voided_since(utc_now() - VOIDED_LOOKBACK)
+        applied, _again = await self._ingest(events, b"")
+        return applied
+
+    async def _ingest(self, events: list[BillingEvent], body: bytes) -> tuple[int, int]:
+        """Apply each event once. Returns (applied, seen before)."""
+        applied, duplicates = 0, 0
+        for event in events:
+            record, is_duplicate = await self._claim_webhook(event, body)
+            if is_duplicate:
+                duplicates += 1
+                continue
+            try:
+                await self._apply_event(event, record)
+                record.state = str(WebhookProcessingState.PROCESSED)
+                record.processed_at = utc_now()
+                applied += 1
+            except Exception as exc:
+                record.state = str(WebhookProcessingState.FAILED)
+                record.error = f"{type(exc).__name__}: {exc}"[:400]
+                log.exception("billing webhook processing failed")
+        return applied, duplicates
 
     async def _claim_webhook(
         self, event: BillingEvent, body: bytes
@@ -1142,6 +1159,8 @@ class BillingService:
 
     async def _apply_event(self, event: BillingEvent, record: BillingWebhookEvent) -> None:
         """Route one provider-neutral event into the state machine."""
+        if event.event_type is BillingEventType.REFUNDED and await self._refund_pack(event, record):
+            return
         subscription = await self._subscription_for_event(event)
         if subscription is None:
             # Unattributable. Kept for support rather than discarded: a webhook
@@ -1188,6 +1207,10 @@ class BillingService:
                     provider=event.provider,
                 )
             case BillingEventType.SUBSCRIPTION_REVOKED | BillingEventType.REFUNDED:
+                if subscription.status == SubscriptionStatus.REFUNDED:
+                    # Play tells a refund twice: as REVOKED and as a voided purchase.
+                    record.error = "this subscription was already refunded"
+                    return
                 await self.refund_subscription(
                     subscription=subscription,
                     provider=event.provider,
@@ -1210,6 +1233,96 @@ class BillingService:
                 record.error = f"event type {event.event_type} carries no state change"
 
         subscription.last_synced_at = utc_now()
+
+    async def _refund_pack(self, event: BillingEvent, record: BillingWebhookEvent) -> bool:
+        """A refunded one-time purchase: take the units back. False when the purchase is not
+        a credit pack of ours. Units already used stay used (never below zero) and open a
+        support case, so a person decides about the shop."""
+        token = (
+            await self._find_play_token(event.purchase_token_hash)
+            if event.purchase_token_hash
+            else None
+        )
+        if token is None or token.plan_code != PACK_PLAN_CODE:
+            return False
+        record.tenant_id = token.tenant_id
+        with allow_cross_tenant("billing: a refund names a purchase, not a tenant"):
+            paid = await self._db.scalar(
+                sa.select(BillingTransaction).where(
+                    BillingTransaction.tenant_id == token.tenant_id,
+                    BillingTransaction.provider == str(BillingProviderKind.PLAY),
+                    BillingTransaction.provider_reference == token.token_hash,
+                    BillingTransaction.kind == str(TransactionKind.PURCHASE),
+                )
+            )
+            pack: packs.CreditPack | None = None
+            for model in packs.PACK_MODELS.values():
+                pack = await self._db.scalar(
+                    sa.select(model).where(
+                        model.tenant_id == token.tenant_id, model.grant_key == f"play:{token.id}"
+                    )
+                )
+                if pack is not None:
+                    break
+            if pack is None:
+                record.error = "the refunded purchase has no credit pack"
+                return True
+            bought = max(
+                1, int(((paid.metadata_json if paid else None) or {}).get("quantity") or 1)
+            )
+            part = event.payload.get("voided_quantity")
+            units = None if part is None else pack.units * min(int(part), bought) // bought
+            taken, used = await packs.take_back(
+                self._db, model, token.tenant_id, pack.id, units=units
+            )
+        if part is None:
+            token.revoked_at = utc_now()
+        amount = paid.amount_paisa if paid is not None else 0
+        await self._record_transaction(
+            tenant_id=token.tenant_id,
+            subscription=None,
+            provider=BillingProviderKind.PLAY,
+            plan=PACK_PLAN_CODE,
+            kind=TransactionKind.REFUND,
+            state=TransactionState.REFUNDED,
+            result=VerificationResult.VERIFIED,
+            detail=f"Google Play refund: {taken} units taken back, {used} already used",
+            provider_product_id=token.product_id,
+            provider_reference=token.token_hash,
+            provider_event_id=event.provider_event_id,
+            amount_paisa=amount if part is None else amount * min(int(part), bought) // bought,
+        )
+        await record_audit(
+            self._db,
+            AuditAction.BILLING_PACK_REFUNDED,
+            entity_type="credit_pack",
+            entity_id=pack.id,
+            context={"product": token.product_id, "taken_back": taken, "already_used": used},
+            tenant_id=token.tenant_id,
+        )
+        if used:
+            await self._review_used_refund(token, taken=taken, used=used)
+        return True
+
+    async def _review_used_refund(self, token: PlayPurchaseToken, *, taken: int, used: int) -> None:
+        from app.admin.models import SupportCase, SupportCaseSeverity, SupportCaseType
+        from app.feedback.service import next_case_reference
+
+        log.warning(
+            "a refunded play pack was already used",
+            extra={"tenant_id": str(token.tenant_id), "used": used},
+        )
+        self._db.add(
+            SupportCase(
+                reference=await next_case_reference(self._db),
+                tenant_id=token.tenant_id,
+                case_type=str(SupportCaseType.BILLING),
+                severity=str(SupportCaseSeverity.HIGH),
+                subject=f"Google Play refunded a pack that was used: {token.product_id}",
+                detail=f"{used} units were used before the refund. {taken} were taken back.",
+            )
+        )
+        await self._db.flush()
 
     async def _subscription_for_event(self, event: BillingEvent) -> Subscription | None:
         """Find the subscription an event belongs to, across tenants.

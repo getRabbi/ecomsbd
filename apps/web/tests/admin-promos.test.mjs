@@ -131,7 +131,7 @@ test('a held use says why in words', () => {
 });
 
 test('every page uses the shared sign-in and asks with no browser dialog', async () => {
-  const pages = ['pricing', 'subscriptions', 'payments', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests'];
+  const pages = ['pricing', 'subscriptions', 'payments', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests', 'flags', 'jobs', 'support'];
   const menu = await read('../components/admin/AdminConsole.tsx');
   for (const name of pages) {
     const page = await read(`../app/admin/${name}/page.tsx`);
@@ -147,4 +147,20 @@ test('every page uses the shared sign-in and asks with no browser dialog', async
   // An edited number loses the "I checked it" tick, and nothing is saved without one.
   assert.match(payments, /setRows\(next\);\s+setChecked\(false\);/);
   assert.match(payments, /disabled=\{busy \|\| !checked/);
+  // F9: a switch, a retry and a payment decision are offered only to a token that may, and
+  // approving takes the tick that the money was found.
+  assert.match(await read('../app/admin/flags/page.tsx'), /can\('admin\.feature_flag_write'\)/);
+  assert.match(await read('../app/admin/jobs/page.tsx'), /can\('admin\.repair_run'\)/);
+  const list = await read('../components/admin/TrxPayments.tsx');
+  assert.match(list, /can\('admin\.billing_grant'\)/);
+  assert.match(list, /tick=\{`I found this TrxID and/);
+  assert.doesNotMatch(await read('../components/admin/ReasonAction.tsx'), /window\.(prompt|confirm|alert)\(/);
+});
+
+test('E10: the admin token is not a sign-in a browser saves, and never goes into the address', async () => {
+  const gate = await read('../components/admin/AdminConsole.tsx');
+  assert.match(gate, /<form className="form" method="post" autoComplete="off"/);
+  assert.match(gate, /name="ops-access-key"\s+autoComplete="off"\s+data-1p-ignore=""\s+data-lpignore="true"/);
+  // The shop's own sign-in names its email field, so the browser pairs the password with it.
+  assert.match(await read('../app/sign-in/page.tsx'), /type="email"\s+autoComplete=\{mode === 'signUp' \? 'email' : 'username'\}/);
 });

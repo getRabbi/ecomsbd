@@ -140,6 +140,8 @@ class AuditAction(StrEnum):
     BILLING_PURCHASE_VERIFIED = "billing.purchase_verified"
     BILLING_PURCHASE_REFUSED = "billing.purchase_refused"
     BILLING_REPLAY_BLOCKED = "billing.replay_blocked"
+    #: Google Play refunded a credit pack; the context says what was taken back.
+    BILLING_PACK_REFUNDED = "billing.pack_refunded"
     BILLING_CHECKOUT_STARTED = "billing.checkout_started"
     BILLING_WEBHOOK_RECEIVED = "billing.webhook_received"
     BILLING_WEBHOOK_REJECTED = "billing.webhook_rejected"

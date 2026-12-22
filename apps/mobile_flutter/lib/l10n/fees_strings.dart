@@ -65,6 +65,8 @@ const feesEn = <String, String>{
   'fee.packsPlay':
       'A pack lasts 90 days and is not refunded, even if some of it is left unused. You pay with Google Play.',
   'fee.packsOff': 'Packs are not on sale right now.',
+  'fee.packsAhead':
+      'Free until {date} — you can buy ahead. The 90 days of a pack you buy now start that day.',
   'fee.sendTo': 'Send {amount} to',
   'fee.pay': 'Send the TrxID',
   'fee.paid': 'Sent. We check the TrxID and tell you when the credit is in.',
@@ -102,6 +104,7 @@ const feesEn = <String, String>{
   'plan.priority': 'Priority support',
   'plan.mine': 'Current',
   'plan.choose': 'Choose',
+  'plan.payOff': "Payments open soon — we're adding our bKash/Nagad number",
   'plan.ends': 'Paid to {date}',
   'plan.trialEnds': 'Free trial to {date}',
   'plan.grace': 'Pay by {date} to keep it',
@@ -117,7 +120,6 @@ const feesEn = <String, String>{
   'plan.pay': 'Pay for {name}, {period}',
   'plan.sendTo': 'Send {amount} to',
   'plan.paid': 'Thank you. We check the TrxID, then the plan starts.',
-  'plan.payOff': 'Paying for a plan is not open right now.',
   'plan.calcTitle': 'Which plan is cheapest for you?',
   'plan.calcLabel': 'Creator deals a month (৳)',
   'plan.calcExample': 'An example: you have no deal in the last 30 days.',
@@ -201,6 +203,8 @@ const feesBn = <String, String>{
   'fee.packsPlay':
       'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না। টাকা দেবেন Google Play দিয়ে।',
   'fee.packsOff': 'এখন প্যাক বিক্রি হচ্ছে না।',
+  'fee.packsAhead':
+      '{date} পর্যন্ত ফ্রি — চাইলে আগেই কিনে রাখুন। এখন কেনা প্যাকের ৯০ দিন সেদিন থেকে শুরু হবে।',
   'fee.sendTo': '{amount} পাঠান এই নম্বরে',
   'fee.pay': 'TrxID পাঠান',
   'fee.paid': 'পাঠানো হয়েছে। TrxID যাচাই করে ক্রেডিট যোগ হলে আপনাকে জানাব।',
@@ -238,6 +242,8 @@ const feesBn = <String, String>{
   'plan.priority': 'অগ্রাধিকার সাপোর্ট',
   'plan.mine': 'চালু আছে',
   'plan.choose': 'বেছে নিন',
+  'plan.payOff':
+      'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি',
   'plan.ends': '{date} পর্যন্ত পরিশোধিত',
   'plan.trialEnds': '{date} পর্যন্ত ফ্রি ট্রায়াল',
   'plan.grace': 'রাখতে {date}-এর মধ্যে পরিশোধ করুন',
@@ -253,7 +259,6 @@ const feesBn = <String, String>{
   'plan.pay': '{name}-এর জন্য পরিশোধ, {period}',
   'plan.sendTo': '{amount} পাঠান এই নম্বরে',
   'plan.paid': 'ধন্যবাদ। আমরা TrxID যাচাই করব, তারপর প্ল্যান শুরু হবে।',
-  'plan.payOff': 'এখন প্ল্যানের পরিশোধ বন্ধ আছে।',
   'plan.calcTitle': 'আপনার জন্য কোন প্ল্যান সবচেয়ে সস্তা?',
   'plan.calcLabel': 'মাসে ক্রিয়েটর ডিল (৳)',
   'plan.calcExample': 'একটি উদাহরণ: গত ৩০ দিনে আপনার কোনো ডিল নেই।',

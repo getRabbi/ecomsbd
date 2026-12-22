@@ -45,7 +45,7 @@ from app.common.provider_health import ProviderHealthService
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.clock import business_date, utc_now
 from app.core.errors import NotFoundError, ValidationError
-from app.core.redaction import redact_value
+from app.core.redaction import redact_text, redact_value
 from app.customers.models import Customer
 from app.customers.service import CUSTOMER_PHONE_CONTEXT
 from app.entitlements.models import Subscription
@@ -448,6 +448,29 @@ class AdminService:
                 "error": row.error,
                 "tenant_id": str(row.tenant_id) if row.tenant_id else None,
                 "received_at": row.received_at.isoformat(),
+            }
+            for row in rows
+        ]
+
+    async def failed_jobs(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        """F9: background work that gave up after its last try, newest first. The
+        ``retry_outbox_event`` repair puts one back. Its payload stays out: it can hold
+        a customer's details."""
+        self._admin.require(AdminPermission.OPS_READ)
+        rows = await self._db.scalars(
+            sa.select(OutboxEvent)
+            .where(OutboxEvent.status == str(OutboxStatus.DEAD))
+            .order_by(OutboxEvent.created_at.desc())
+            .limit(limit)
+        )
+        return [
+            {
+                "id": str(row.id),
+                "topic": row.topic,
+                "tenant_id": str(row.tenant_id) if row.tenant_id else None,
+                "attempts": row.attempts,
+                "error": redact_text(row.last_error or ""),
+                "created_at": row.created_at.isoformat(),
             }
             for row in rows
         ]

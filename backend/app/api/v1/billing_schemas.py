@@ -307,6 +307,8 @@ class PacksResponse(BaseModel):
     available: bool
     #: FREE_NOW (nothing is metered yet), FEATURE_OFF, NO_ACCOUNTS or NOT_CONFIGURED.
     unavailable_reason: str | None = None
+    #: SMS and calls are free until this day; a pack bought before it lasts from it.
+    free_until: datetime | None = None
     #: ``TRX_ID`` or ``PLAY``.
     pay_with: str
     accounts: list[ManualPaymentAccountResponse] = Field(default_factory=list)

@@ -100,6 +100,8 @@ export interface Credit {
 export interface Packs {
   available: boolean;
   unavailable_reason: string | null;
+  /** SMS and calls are free until this day; a pack bought before it lasts from it. */
+  free_until?: string | null;
   pay_with: 'TRX_ID' | 'PLAY';
   accounts: { method: 'BKASH' | 'NAGAD'; number: string; label: string }[];
   packs: Pack[];
@@ -225,6 +227,9 @@ export const feesCopy = {
     packsTitle: 'Buy more SMS or calls',
     packsIntro: 'A pack lasts 90 days and is not refunded, even if some of it is left unused. Send the money first, then write the TrxID here. We check it, usually within a day.',
     packsOff: 'Packs are not on sale right now.',
+    packsNoNumber: "Payments open soon — we're adding our bKash/Nagad number.",
+    packsFree: 'SMS and calls are free now, so there is nothing to buy.',
+    packsAhead: 'Free until {date} — you can buy ahead. The 90 days of a pack you buy now start that day.',
     choose: 'Choose a pack',
     sendTo: 'Send {amount} to',
     pay: 'Send the TrxID',
@@ -301,6 +306,9 @@ export const feesCopy = {
     packsTitle: 'আরও এসএমএস বা কল কিনুন',
     packsIntro: 'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না। আগে টাকা পাঠান, তারপর এখানে TrxID লিখুন। আমরা সাধারণত এক দিনের মধ্যে যাচাই করি।',
     packsOff: 'এখন প্যাক বিক্রি হচ্ছে না।',
+    packsNoNumber: 'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি।',
+    packsFree: 'এসএমএস আর কল এখন ফ্রি, তাই কেনার কিছু নেই।',
+    packsAhead: '{date} পর্যন্ত ফ্রি — চাইলে আগেই কিনে রাখুন। এখন কেনা প্যাকের ৯০ দিন সেদিন থেকে শুরু হবে।',
     choose: 'প্যাক বেছে নিন',
     sendTo: '{amount} পাঠান এই নম্বরে',
     pay: 'TrxID পাঠান',

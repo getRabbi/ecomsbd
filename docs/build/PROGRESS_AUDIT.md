@@ -6,14 +6,14 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 
 ## Now
 
-**R1 done. Next: R2** (bugs and unfinished bits). The operator asked on 22 December for R1 to R4 in one go: no stop between phases, one commit a phase, then the merge and deploy of R4. R4 must be live before 1 January 2027, 00:00 BDT.
+**R1 and R2 done. Next: R3** (speed, polish, docs). The operator asked on 22 December for R1 to R4 in one go: no stop between phases, one commit a phase, then the merge and deploy of R4. R4 must be live before 1 January 2027, 00:00 BDT.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | R0 | Pre-flight: production facts, PR #187 merged into this branch | done | "audit: R0 pre-flight" |
 | R1 | 1 January safety and security: B1, C2, C3, C4, C5 | done | "audit: R1 ..." |
-| R2 | Bugs and unfinished bits: E2–E10, F9, the TrxID list | next | |
-| R3 | Speed (E1), polish (G1–G12), docs (H1–H10) | | |
+| R2 | Bugs and unfinished bits: E2–E10, F9, the TrxID list | done | "audit: R2 ..." |
+| R3 | Speed (E1), polish (G1–G12), docs (H1–H10) | next | |
 | R4 | Rebase, full suites, the one merge, production checks, the rest of the audit (section J) | | |
 
 ## Process
@@ -74,6 +74,12 @@ The brief's decisions are final. Added while building:
 - **R-D6 (C2):** `pricing.notice` is no longer claimed by the outbox dispatcher. Its own cron job (`send_pricing_notices`, every second minute) claims 50 at a time: one session a batch, claim + notices + DONE in one transaction, 1 second between batches, stop at the outbox time budget. A crash loses at most the open batch, which is then sent once.
 - **R-D7 (C5):** `GET /billing/plan-options` answers `features: {auto_calls, ai_parse}` for this shop. An older API without it is not read as "off".
 
+- **R-D8 (E5):** the flag is `tenants.is_test`. The public creators list, creator pages, videos, media kits and shop pages answer 404 for a test account, like an unknown name. Signed-in test shops still see test creators.
+- **R-D9 (E6):** a refund reaches us twice (Google's notification and the Voided Purchases API, read twice a day), with one key, so it is applied once. Unused units are taken back, never below 0, and a pack refunded whole ends at once. Units already used open a support case for a person. A part refund waits for the API, because the notification does not say how many packs.
+- **R-D10 (E8):** a pack bought while SMS and calls are free lasts 90 days from the day they start to be counted, not from the day it is bought. With no such day scheduled, packs stay off sale.
+- **R-D11 (E9):** the site build asks the public API if there is a live deal. With none, `/deals` is out of the sitemap and noindex; with one, both change by themselves at the next site build.
+- **R-D12 (F9):** the flag switch and the retry use the existing repairs (reason, own key, audit). Turning a flag off also ends a percentage rollout. Failed billing messages are read only: the stored copy has no purchase token, so there is nothing to run again, and the sender repeats by itself.
+
 ## Operator actions
 
 | # | What | Needed by |
@@ -88,3 +94,4 @@ The brief's decisions are final. Added while building:
 - 2026-12-22, R0: production facts read, PR #187 merged into the branch (its 3 tests pass), ledger written, draft PR opened. No code of our own yet.
 - 2026-12-22, C1 (operator's request): Admin > Payments. `GET` / `PUT /v1/admin/payments/accounts`, the page, runbook. Tests: manual payments 34, market money 12, plans 23, web 26, all pass; walked in Chrome against a local API (bad number refused, saved list kept, no sideways scroll at 360).
 - 2026-12-22, R1: B1, C2, C3, C4, C5. Tests: 500 shops told once each on one connection, through two crashes, while another job claims in between; every redirect of both hosts followed (no loop, at most one hop for shop pages); start-up refused without the code secret; plan lines. Backend 219 (pricing 44, plans 27, config and primitives 148), web 48, phone 18 pass.
+- 2026-12-22, R2: E2 to E10, F9, and Approve / Reject for TrxID payments on Admin > Payments. New pages: Flags, Failed jobs, Support cases. The files touched pass: backend credits and billing, admin, manual payments, network access, site directory; web 127; phone 40.
