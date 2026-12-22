@@ -455,10 +455,13 @@ class ManualCallService:
                 details={"code": "CONFIRMATION_CALL_LIMIT", "limit": CALLS_PER_CUSTOMER_PER_DAY},
             )
         if not await has_voice_credit(self._db, order.tenant_id):
+            from app.credits.balance import top_up
+            from app.pricing.schema import PackKind
+
             raise ConflictError(
-                "No call credit left for today",
-                message_bn="আজকের কল ক্রেডিট শেষ",
-                details={"code": "NO_VOICE_CREDIT"},
+                "No call credit left. Top up to call.",
+                message_bn="কল ক্রেডিট শেষ। কল করতে টপ-আপ করুন।",
+                details={"code": "NO_VOICE_CREDIT", **(await top_up(self._db, PackKind.CALLS))},
             )
         quiet = QuietHours.from_rules(await DeliveryRulesService(self._db).get(order.tenant_id))
         quiet_until = quiet.ends_at(now)

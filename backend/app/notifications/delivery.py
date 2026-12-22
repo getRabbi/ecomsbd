@@ -670,11 +670,17 @@ class NotificationDispatcher:
         segments = count_sms_segments(body)
         paid = await sms.reserve(self._db, tenant_id, segments)
         if paid is None:
+            from app.credits.balance import top_up
+            from app.pricing.schema import PackKind
+
             raise EntitlementRequiredError(
                 str(Entitlement.SMS_SEGMENTS_MONTHLY),
-                "No SMS left this month. You can buy a pack on the Workstation page.",
-                message_bn="এই মাসের এসএমএস শেষ। ওয়ার্কস্টেশন পেজে প্যাক কিনতে পারবেন।",
-                details={"reason": "quota_exhausted"},
+                "No SMS left this month. Top up to send more.",
+                message_bn="এই মাসের এসএমএস শেষ। আরও পাঠাতে টপ-আপ করুন।",
+                details={
+                    "reason": "quota_exhausted",
+                    **(await top_up(self._db, PackKind.SMS)),
+                },
             )
 
         from app.billing.models import hash_provider_token

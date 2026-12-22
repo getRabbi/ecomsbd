@@ -155,6 +155,8 @@ class MarketContract(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     #: (``app.fees.rates.contract_fee_bps``; empty only on rows of the build before).
     pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
     seller_fee_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    #: The shop's plan when the contract was made (its rate is ``seller_fee_bps``).
+    seller_plan_code: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     creator_fee_bps: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     pending_terms_version: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     pending_terms_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)

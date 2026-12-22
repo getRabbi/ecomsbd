@@ -7,6 +7,7 @@ import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_busy_logo.dart';
 import '../../widgets/brand/ecoms_refresh.dart';
+import '../billing/plans_card.dart';
 import '../shared/network_status.dart';
 
 /// Campaign monitoring on the phone: status, results and an emergency stop.
@@ -96,6 +97,7 @@ class _CampaignsScreenState extends ConsumerState<CampaignsScreen>
         'SCHEDULED': ['Scheduled', 'নির্ধারিত'],
         'SENDING': ['Sending', 'পাঠানো চলছে'],
         'PAUSED': ['Paused', 'থামানো'],
+        'PAUSED_NO_CREDIT': ['Out of SMS', 'এসএমএস শেষ'],
         'COMPLETED': ['Completed', 'সম্পন্ন'],
         'CANCELLED': ['Cancelled', 'বাতিল'],
         'ACTIVE': ['Active', 'চালু'],
@@ -130,6 +132,8 @@ class _CampaignsScreenState extends ConsumerState<CampaignsScreen>
               'ওয়েবে ক্যাম্পেইন তৈরি করুন। এখানে দেখুন, যেকোনো সময় থামাতে পারবেন।',
             ),
           ),
+          const SizedBox(height: 12),
+          const CreditBars(kinds: <String>['SMS']),
           if (_overview != null)
             Card(
               child: Padding(
@@ -285,6 +289,13 @@ class _CampaignDetailScreenState extends ConsumerState<CampaignDetailScreen> {
               '$status · ${campaign['channel']}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (status == 'PAUSED_NO_CREDIT') ...[
+              Text(
+                context.tr('plan.outOfSms'),
+                key: const ValueKey('campaign-out-of-sms'),
+              ),
+              const TopUpButton(),
+            ],
             _Fact(
               tx('Recipients', 'প্রাপক'),
               '${(analytics['recipients'] as Map)['total']}',
@@ -317,7 +328,8 @@ class _CampaignDetailScreenState extends ConsumerState<CampaignDetailScreen> {
                     onPressed: _busy ? null : () => _act('pause'),
                     child: Text(tx('Pause', 'থামান')),
                   ),
-                if (widget.canManage && status == 'PAUSED')
+                if (widget.canManage &&
+                    (status == 'PAUSED' || status == 'PAUSED_NO_CREDIT'))
                   OutlinedButton(
                     onPressed: _busy ? null : () => _act('resume'),
                     child: Text(tx('Resume', 'আবার চালু')),

@@ -384,7 +384,7 @@ async def pause(campaign_id: uuid.UUID, db: DbSession, _: Operator) -> dict[str,
 async def resume(campaign_id: uuid.UUID, db: DbSession, _: Manager) -> dict[str, Any]:
     await lock_shop(db)
     row = await _get(db, campaign_id, lock=True)
-    if row.status != "PAUSED":
+    if row.status not in engine.PAUSED_STATES:
         raise ConflictError("Only a paused campaign resumes", details={"code": "CAMPAIGN_LOCKED"})
     await engine.require_ready(db, row)
     if row.kind == "FLOW":

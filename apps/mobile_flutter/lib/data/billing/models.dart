@@ -6,6 +6,8 @@ library;
 
 import 'package:meta/meta.dart';
 
+import 'plans.dart';
+
 int _int(Object? value) => (value as num?)?.toInt() ?? 0;
 
 List<T> _list<T>(Object? rows, T Function(Map<String, dynamic>) read) => <T>[
@@ -383,6 +385,8 @@ class PublicPricing {
     required this.bonusCalls,
     required this.bonusSmsCap,
     required this.bonusCallsCap,
+    this.plans = const <Plan>[],
+    this.next,
   });
 
   static PublicPricing? fromConfig(Map<String, dynamic> config) {
@@ -398,6 +402,8 @@ class PublicPricing {
       bonusCalls: _int(bonus['calls_per_1000']),
       bonusSmsCap: _int(bonus['sms_cap']),
       bonusCallsCap: _int(bonus['calls_cap']),
+      plans: Plan.list(pricing['plans']),
+      next: PlanNext.maybe(pricing['next']),
     );
   }
 
@@ -408,6 +414,16 @@ class PublicPricing {
   final int bonusCalls;
   final int bonusSmsCap;
   final int bonusCallsCap;
+
+  /// Plans (Q3): Free and the plans on sale; empty from an older API.
+  final List<Plan> plans;
+
+  /// The version that waits for its day, for the "From {date}" banner.
+  final PlanNext? next;
+
+  /// Free's fee today: its plan's, or the top-level one.
+  int get freeFeeBps =>
+      plans.where((plan) => plan.free).firstOrNull?.feeBps ?? sellerFeeBps;
 }
 
 /// `1000` → `10%`, `1250` → `12.5%`.

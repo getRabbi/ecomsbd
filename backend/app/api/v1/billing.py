@@ -34,10 +34,11 @@ Three rules are visible in the routing itself:
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Path, Request, Response, status
+from pydantic import BaseModel, Field
 
 from app.api.deps import (
     BillingServiceDep,
@@ -99,6 +100,7 @@ from app.billing.service import PurchaseOutcome
 from app.core.clock import utc_now
 from app.core.errors import ValidationError
 from app.credits.state import credit_state
+from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import CREATOR_ENTITLEMENTS, plan_catalog
 from app.entitlements.models import Subscription
 from app.pricing.service import active
@@ -157,7 +159,7 @@ async def get_entitlements(
 
 @router.get("/plans", response_model=list[PlanResponse], summary="Available plans")
 async def list_plans(principal: TenantPrincipal, db: DbSession) -> list[PlanResponse]:
-    """Kept for installed apps: the three codes, all free and all the same."""
+    """The three codes with their monthly price and their own SMS, calls and AI use."""
     return [
         PlanResponse(
             code=str(plan.code),
@@ -785,3 +787,156 @@ def _purchase_response(outcome: PurchaseOutcome, *, in_grace: bool) -> PurchaseR
 
 
 __all__ = ["entitlements_router", "router"]
+
+
+# --------------------------------------------------------------------------- #
+# Plans: Growth and Pro, the trial, credits (PLANS_PROMPT.md)
+# --------------------------------------------------------------------------- #
+
+
+class PlanPayPayload(BaseModel):
+    plan_code: str = Field(pattern=r"^(starter|pro)$")
+    #: ``MONTHLY`` or ``YEARLY``.
+    period: str = Field(pattern=r"^(MONTHLY|YEARLY)$")
+    method: str = Field(min_length=1, max_length=16)
+    #: The number the money was sent from. Stored masked, and as a keyed hash.
+    payer_number: str = Field(min_length=6, max_length=20)
+    trx_id: str = Field(min_length=1, max_length=40)
+
+
+@router.get("/plan-options", summary="The plans, this shop's plan, the trial and how to pay")
+async def plan_options(
+    principal: TenantPrincipal,
+    _: BillingManager,
+    db: DbSession,
+    service: ManualPaymentsDep,
+    registry: ProviderRegistryDep,
+    flags: FeatureFlagsDep,
+    channel: DistributionChannelDep,
+) -> dict[str, Any]:
+    """Everything the Plans screen shows. ``pay_with``: ``TRX_ID`` on the web, ``PLAY`` in
+    the Play build when Google Play subscriptions work, else ``WEB_ONLY`` ("Subscribe on
+    web"; the Play build never links to an outside payment)."""
+    from datetime import timedelta
+
+    from app.billing.plans import trial_state
+    from app.billing.providers.google_play import PLAN_PRODUCTS
+    from app.entitlements.models import SubscriptionStatus
+    from app.fees.settled import settled_deals
+    from app.pricing.service import upcoming
+
+    tenant_id = principal.require_tenant()
+    now = utc_now()
+    version = await active(db, now)
+    subscription = await db.scalar(
+        sa.select(Subscription)
+        .where(Subscription.tenant_id == tenant_id)
+        .order_by(Subscription.created_at.desc())
+        .limit(1)
+    )
+    current_plan = "free"
+    current: dict[str, Any] = {"plan": "free", "status": "none"}
+    if subscription is not None:
+        on = subscription.is_current(at=now)
+        current_plan = subscription.plan_code if on else "free"
+        current = {
+            "plan": current_plan,
+            "status": subscription.status if on else str(SubscriptionStatus.EXPIRED),
+            "source": subscription.source,
+            "trial": subscription.status == SubscriptionStatus.TRIAL and on,
+            "period_end": subscription.trial_end
+            if subscription.status == SubscriptionStatus.TRIAL
+            else subscription.current_period_end,
+            "grace_until": subscription.grace_until,
+            "cancel_at_period_end": subscription.cancel_at_period_end,
+        }
+    accounts: list[dict[str, Any]] = []
+    reason: str | None = None
+    if channel is DistributionChannel.PLAY:
+        play = registry.get(BillingProviderKind.PLAY)
+        on_play = await flags.is_enabled(
+            PROVIDER_FLAGS[BillingProviderKind.PLAY], tenant_id=tenant_id
+        )
+        pay_with = "PLAY" if on_play and play.availability().available else "WEB_ONLY"
+    else:
+        found = await service.availability(tenant_id, channel, purpose=PaymentPurpose.PLAN)
+        pay_with = "TRX_ID"
+        reason = str(found.reason) if found.reason else None
+        accounts = [a.as_dict() for a in found.accounts]
+    with allow_cross_tenant("plans: this shop's last 30 days of deals"):
+        deals = await settled_deals(db, now - timedelta(days=30), now)
+    later = await upcoming(db, now)
+    return {
+        "plans": [plan.model_dump(mode="json") for plan in version.body.all_plans()],
+        "current": current,
+        "trial": await trial_state(db, tenant_id, now=now),
+        "pay_with": pay_with,
+        "available": reason is None,
+        "unavailable_reason": reason,
+        "accounts": accounts,
+        "play_products": {
+            product: {"plan": plan, "months": months}
+            for product, (plan, months) in PLAN_PRODUCTS.items()
+        },
+        "deal_value_30d_paisa": deals.get(tenant_id, (0, 0))[0],
+        "next": None
+        if later is None
+        else {
+            "effective_from": later.effective_from,
+            "seller_fee_bps": later.body.seller_fee_bps,
+            "plans": [plan.model_dump(mode="json") for plan in later.body.all_plans()],
+        },
+    }
+
+
+@router.post(
+    "/plans/pay",
+    response_model=ManualPaymentSubmissionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Submit a bKash / Nagad TrxID for Growth or Pro, monthly or yearly",
+)
+async def pay_for_plan(
+    payload: PlanPayPayload,
+    response: Response,
+    principal: TenantPrincipal,
+    _: BillingManager,
+    service: ManualPaymentsDep,
+    channel: DistributionChannelDep,
+) -> ManualPaymentSubmissionResponse:
+    """Nothing is granted here: an operator checks the TrxID, then the plan runs to the paid
+    end, with 3 days of grace."""
+    row, created = await service.submit_plan(
+        tenant_id=principal.require_tenant(),
+        actor_id=principal.user_id,
+        channel=channel,
+        plan_code=payload.plan_code,
+        period=payload.period,
+        method=payload.method,
+        payer_number=payload.payer_number,
+        trx_id=payload.trx_id,
+    )
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return manual_payment_response(row)
+
+
+@router.post("/plans/trial", summary="Start the free Growth trial (phone proved first)")
+async def start_plan_trial(
+    principal: TenantPrincipal, _: BillingManager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    from app.billing.plans import start_trial
+
+    row = await start_trial(db, settings, principal.require_tenant(), actor_id=principal.user_id)
+    return {"plan": row.plan_code, "status": row.status, "trial_end": row.trial_end}
+
+
+@router.get("/credits", summary="SMS and calls left, by source, and about how many days")
+async def credits_balance(
+    principal: TenantPrincipal, _: BillingManager, db: DbSession
+) -> dict[str, Any]:
+    from app.credits.balance import balances
+
+    tenant_id = principal.require_tenant()
+    rows = await balances(db, tenant_id, now=utc_now())
+    low = (await active(db)).body.alerts.low_balance_pct
+    return {"low_balance_pct": low, "credits": [row.as_dict() for row in rows]}

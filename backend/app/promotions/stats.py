@@ -31,7 +31,7 @@ from app.promotions.models import (
     PromotionType,
     RedemptionState,
 )
-from app.promotions.schema import CreditGrant, PackPercentOff, PromotionBody
+from app.promotions.schema import CreditGrant, PackPercentOff, PlanTrial, PromotionBody
 
 __all__ = ["credit_cost", "economics", "lift", "simulate", "stats", "wilson"]
 
@@ -56,7 +56,11 @@ def economics(
     benefit = body.benefit
     take = tau(prices)
     estimate = False
-    if isinstance(benefit, CreditGrant):
+    if isinstance(benefit, PlanTrial):
+        # The plan's price for the trial days, not charged: what one trial gives away.
+        terms = prices.plan_terms(benefit.plan)
+        cost = terms.price_monthly_paisa * terms.trial_days // 30
+    elif isinstance(benefit, CreditGrant):
         cost = credit_cost(prices, benefit)
     elif isinstance(benefit, PackPercentOff):
         dearest = max((pack.price_paisa for pack in prices.packs), default=0)

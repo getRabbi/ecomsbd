@@ -2,6 +2,7 @@ import '../../core/api/api_client.dart';
 import '../../core/money.dart';
 import 'manual_payment.dart';
 import 'models.dart';
+import 'plans.dart';
 
 /// Fees, offers, codes and SMS / call packs, over the API.
 ///
@@ -77,6 +78,35 @@ class BillingRepository {
     '/billing/packs/pay',
     body: <String, dynamic>{
       'pack_code': packCode,
+      'method': method,
+      'payer_number': normalizeDigits(payerNumber.trim()),
+      'trx_id': cleanTrxId(trxId),
+    },
+  );
+
+  /// Plans (Q3): the plans, this shop's plan, the trial and how it may pay.
+  Future<PlanOptions> planOptions() async =>
+      PlanOptions.fromJson(await _api.get('/billing/plan-options'));
+
+  /// SMS and calls left, by source, and about how many days.
+  Future<Credits> credits() async =>
+      Credits.fromJson(await _api.get('/billing/credits'));
+
+  /// Starts the free trial; the phone must be proved first.
+  Future<void> startTrial() => _api.post('/billing/plans/trial');
+
+  /// Records the TrxID for a plan; an operator checks it before the plan starts.
+  Future<void> payPlan({
+    required String planCode,
+    required String period,
+    required String method,
+    required String payerNumber,
+    required String trxId,
+  }) => _api.post(
+    '/billing/plans/pay',
+    body: <String, dynamic>{
+      'plan_code': planCode,
+      'period': period,
       'method': method,
       'payer_number': normalizeDigits(payerNumber.trim()),
       'trx_id': cleanTrxId(trxId),

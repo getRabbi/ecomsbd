@@ -15,6 +15,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../shared/data_state.dart';
+import 'plans_card.dart';
 import 'workstation_screen.dart';
 
 bool isBangla(BuildContext context) => context.strings.locale == AppLocale.bn;
@@ -89,6 +90,8 @@ class _DealFeeState extends ConsumerState<DealFee> {
         children: <Widget>[
           if (widget.note != null)
             Text(widget.note!, style: EcomsbdType.caption),
+          PlanSaveLine(view: quote.view),
+          const FeeChangeBanner(),
           if (widget.type == 'COMMISSION' && offer != null)
             Text(
               context.tr('fee.upTo', <String, Object?>{

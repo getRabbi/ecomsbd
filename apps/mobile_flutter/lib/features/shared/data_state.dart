@@ -128,7 +128,7 @@ class ErrorStateCard extends StatelessWidget {
         title: context.tr('fee.creditTitle'),
         message: error.displayMessage,
         actionLabel: context.tr('fee.open'),
-        onAction: () => openWorkstation(context),
+        onAction: () => openTopUp(context),
       );
     }
     return EmptyState(

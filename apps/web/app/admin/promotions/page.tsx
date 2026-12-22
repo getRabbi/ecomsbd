@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
 import { PromotionForm } from '@/components/admin/PromotionForm';
 import { Budget, Moves, StatusChip } from '@/components/admin/PromotionParts';
+import { TrialStats } from '@/components/admin/TrialStats';
 import { LogoLoader } from '@/components/Loader';
 import { runwayDays, when, type PromotionRow, type PromotionStats } from '@/lib/admin-promos';
 
@@ -45,6 +46,7 @@ export default function PromotionsPage() {
         ) : null}
       </header>
       <Problem text={error} />
+      <TrialStats />
       {!data ? (
         error ? null : <LogoLoader label="Loading…" />
       ) : (

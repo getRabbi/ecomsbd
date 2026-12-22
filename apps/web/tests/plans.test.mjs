@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+import { bestPlan, breakEven, choosable, creditBars, creditLevel, feeChange, planSaving, plansCopy } from '../lib/plans.ts';
+import { creditLimit } from '../lib/credit-limit.ts';
+import { parseSiteConfig } from '../lib/site-config.ts';
+
+/** Plans, Free 15 % and SMS / call credit on the web (PLANS_PROMPT.md Q3). */
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+// The seeded book after the change (backend/tests/test_plans.py keeps it in sync).
+const BOOK = JSON.parse(await read('./fixtures/price-body-plans.json'));
+const PLANS = BOOK.plans;
+
+test('the calculator picks Free, Growth and Pro at ৳5k, ৳20k and ৳60k', () => {
+  assert.deepEqual(
+    [500_000, 2_000_000, 6_000_000].map((g) => bestPlan(PLANS, g).code),
+    ['free', 'starter', 'pro'],
+  );
+  // Break-evens ৳6,238 and ৳50,000; a tie goes to the cheaper plan.
+  const [free, growth, pro] = choosable(PLANS);
+  assert.equal(breakEven(free, growth), 623_750);
+  assert.equal(breakEven(growth, pro), 5_000_000);
+  assert.equal(bestPlan(PLANS, 0).code, 'free');
+  // A plan off sale is never offered.
+  assert.equal(bestPlan(PLANS.map((p) => (p.code === 'pro' ? { ...p, on_sale: false } : p)), 6_000_000).code, 'starter');
+});
+
+test('the save line appears only when a plan makes this deal cheaper', () => {
+  const save = planSaving(PLANS, 'free', 300_000);
+  assert.equal(save.plan.code, 'starter');
+  assert.deepEqual([save.feePaisa, save.savePaisa], [21_000, 24_000]);
+  // An offer that already made the fee 0: nothing to save.
+  assert.equal(planSaving(PLANS, 'free', 300_000, 0), null);
+  // On Pro there is no cheaper fee.
+  assert.equal(planSaving(PLANS, 'pro', 300_000), null);
+  assert.equal(planSaving(PLANS, 'free', 0), null);
+});
+
+test('the 15 % banner shows only before its day, and only when Free goes up', () => {
+  const next = { effective_from: '2026-12-31T18:00:00+00:00', seller_fee_bps: 1500, plans: PLANS };
+  const before = feeChange(next, 1000, new Date('2026-12-25T00:00:00Z'));
+  assert.deepEqual([before.freeBps, before.plan.code, before.plan.seller_fee_bps], [1500, 'starter', 700]);
+  assert.equal(feeChange(next, 1000, new Date('2027-01-01T00:00:00Z')), null);
+  assert.equal(feeChange(next, 1500, new Date('2026-12-25T00:00:00Z')), null);
+  assert.equal(feeChange(null, 1000, new Date()), null);
+  assert.match(plansCopy.en.banner, /From \{date\} the Free fee is \{free\} — \{name\} keeps it at \{rate\}/);
+});
+
+test('credit bars by source and the low / empty levels', () => {
+  const row = {
+    kind: 'SMS',
+    metered: true,
+    sources: { plan: { included: 50, used: 40, left: 10 }, ad_bonus: 0, grants: 5, bought: 0 },
+    total_left: 15,
+    total_month: 75,
+    per_day: 5,
+    days_left: 3,
+  };
+  assert.deepEqual(creditBars(row), [
+    { source: 'plan', units: 10, pct: 13 },
+    { source: 'grants', units: 5, pct: 7 },
+  ]);
+  assert.equal(creditLevel(row, 20), 'low');
+  assert.equal(creditLevel({ ...row, total_left: 0 }, 20), 'empty');
+  assert.equal(creditLevel({ ...row, total_left: 60 }, 20), 'ok');
+  assert.equal(creditLevel({ ...row, metered: false }, 20), 'free');
+});
+
+test('every limit error, the low-balance notification and the composers lead to Top up', async () => {
+  assert.equal(creditLimit({ top_up: true, packs: [] }), true);
+  assert.equal(creditLimit({ code: 'SOMETHING' }), false);
+  const routes = await read('../lib/notifications.ts');
+  assert.match(routes, /route === 'billing' && notification\.payload\?\.target\?\.action === 'top_up'\) return '\/workstation#top-up'/);
+  assert.match(routes, /billing: '\/workstation#plans'/);
+  for (const [file, pattern] of [
+    ['../components/ui.tsx', /CREDIT_HREF/],
+    ['../components/OrderPanel.tsx', /<TopUpLink \/>/],
+    ['../app/(app)/(workstation)/campaigns/new/page.tsx', /<CreditBars kinds=\{\['SMS'\]\}/],
+    ['../app/(app)/(workstation)/campaigns/[id]/page.tsx', /NO_SMS_CREDIT' \? <TopUpLink/],
+    ['../app/(app)/(workstation)/settings/features/page.tsx', /<CreditBars kinds=\{\['CALLS'\]\}/],
+    ['../app/(app)/(shared)/workstation/page.tsx', /id="top-up"/],
+  ]) {
+    assert.match(await read(file), pattern, file);
+  }
+  const strings = await read('../lib/campaign-strings.ts');
+  assert.match(strings, /'cmp.blocker.NO_SMS_CREDIT': 'Out of SMS — top up to continue/);
+  assert.match(strings, /'cmp.blocker.NO_SMS_CREDIT': 'এসএমএস শেষ — চালিয়ে যেতে টপ আপ করুন/);
+});
+
+test('the Play build is never sent to an outside payment for a plan', async () => {
+  const card = await read('../components/fees/PlansCard.tsx');
+  // WEB_ONLY / PLAY show words, no link and no form.
+  const webOnly = card.slice(card.indexOf('data-testid="plan-web-only"') - 200, card.indexOf('data-testid="plan-web-only"') + 200);
+  assert.doesNotMatch(webOnly, /href=|<Link|window\.open/);
+  assert.match(card, /options\.pay_with === 'TRX_ID' \?/);
+});
+
+test('the site config gives plans, packs and the next version, or nothing half-read', () => {
+  const pricing = {
+    seller_fee_bps: 1000,
+    creator_fee_bps: 0,
+    vat_bps: 1500,
+    benefits: { metered: false, sms_segments: 50, auto_calls: 20 },
+    ad_bonus: { sms_per_1000: 50, calls_per_1000: 10, sms_cap: 500, calls_cap: 100 },
+    plans: PLANS,
+    packs: BOOK.packs,
+    next: { version: 4, effective_from: '2026-12-31T18:00:00+00:00', seller_fee_bps: 1500, metered: true, plans: PLANS },
+  };
+  const got = parseSiteConfig({ pricing }).pricing;
+  assert.deepEqual(got.plans.map((p) => p.code), ['free', 'starter', 'pro']);
+  assert.equal(got.packs.length, BOOK.packs.length);
+  assert.equal(got.next.seller_fee_bps, 1500);
+  const broken = parseSiteConfig({ pricing: { ...pricing, plans: [{ ...PLANS[1], seller_fee_bps: '7' }], next: null } }).pricing;
+  assert.deepEqual([broken.plans, broken.next], [[], null]);
+  // An older API: no plans, still a price.
+  const old = parseSiteConfig({ pricing: { ...pricing, plans: undefined, packs: undefined, next: undefined } }).pricing;
+  assert.deepEqual([old.seller_fee_bps, old.plans, old.packs, old.next], [1000, [], [], null]);
+});

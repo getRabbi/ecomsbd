@@ -1,5 +1,7 @@
 # ecomsbd — Ad placements · one clear fee · free workstation · Pricing Book + promotions (v2)
 
+> **Superseded in part by PLANS_PROMPT.md (2026-12-22): Free 15 %, plans, credits.** The Part 1 numbers below are updated to it: Free 15 % (from the scheduled date; 10 % until then), optional Growth (code `starter`, ৳499 a month, 7 %) and Pro (৳1,499, 5 %), SMS 1,000 and Calls 500 packs at ৳450, credit top-up. The workstation stays free on every plan. The ledger is `docs/build/PROGRESS_PLANS.md`.
+
 Checked on main `c3edbf3` (2026-12-18).
 
 Put this file in the repo as `docs/build/FEES_PLACEMENTS_PROMPT.md`. Then paste **Prompt A** into Claude Code. After every "Checkpoint saved", start a new session and paste **Prompt B**.
@@ -25,13 +27,15 @@ All money rules live in one versioned **Pricing Book**, stored in the database a
 
 | Key | Default (v1) | Admin bounds |
 | --- | --- | --- |
-| `seller_fee_bps` (on top of the creator price, VAT included) | **1000** (10 %) | 0–2500 |
+| `seller_fee_bps` (on top of the creator price, VAT included) — Free's fee | **1500** (15 %, scheduled with 7 days' notice; 1000 until then) | 0–2500 |
+| `plans` (Free / Growth `starter` / Pro): price a month / a year, fee, SMS / calls, AI | Free ৳0, 15 %, 50 / 20, 1,000 · Growth ৳499 / ৳4,990, **7 %**, 200 / 50, 3,000, priority, 7-day trial · Pro ৳1,499 / ৳14,990, **5 %**, 600 / 200, 10,000, priority | fee 0–2500; yearly ≤ 12 × monthly |
 | `creator_fee_bps` | **0** | 0–2000; rejected while settlement is DIRECT (it cannot be collected) |
 | `vat_bps` (inside the fee, shown, never added) | 1500 | 0–2500 |
 | Monthly benefit: SMS segments / auto-calls | **50 / 20** | 0–10,000 |
 | Ad bonus per ৳1,000 settled last month: SMS / calls | **+50 / +10** | 0–1,000 |
 | Ad bonus caps: SMS / calls | **1,000 / 200** | 0–100,000 |
-| Packs (name, units, price in paisa) | SMS 200 = ৳100 · SMS 1,000 = ৳500 · Calls 100 = ৳100 · Calls 500 = ৳500 | 1–20 packs; a price of 0 is rejected |
+| Packs (name, units, price in paisa) | SMS 200 = ৳100 · SMS 1,000 = **৳450** · Calls 100 = ৳100 · Calls 500 = **৳450**; credits last 90 days, no refunds | 1–20 packs; a price of 0 is rejected |
+| Alerts: low balance / trial review | 20 % of the month · deals over ৳50,000 on a trial are flagged, never refused | 1–90 % |
 | Fair use: risk checks a day / AI parse a month / AI helpers a month | 500 / 1,000 / 1,000 | 1–100,000 |
 | Cost basis, used for reports only: SMS / call / collection | ৳0.35 / ৳0.55 / 1.5 % of the fee | — |
 
@@ -55,23 +59,24 @@ Rules for the Pricing Book:
 
   τ = f·(1 − v/(1+v)) − f·c, where f = seller fee, v = VAT, c = collection cost
 
-At v1 this is 0.10 × (1 − 0.15/1.15) − 0.10 × 0.015 ≈ **0.0855**. So ecomsbd keeps about ৳85.5 of every ৳1,000 of deals.
+At Free 15 % this is 0.15 × (1 − 0.15/1.15) − 0.15 × 0.015 ≈ **0.1282**. So ecomsbd keeps about ৳128 of every ৳1,000 of a Free shop's deals. Growth (7 %): τ ≈ 0.0598; Pro (5 %): τ ≈ 0.0427, plus the plan price. A plan pays for itself for the seller from ৳6,238 of deals a month (Free → Growth) and ৳50,000 (Growth → Pro). (v1 at 10 %: τ ≈ 0.0855.)
 
-### 1.3 Free workstation (no seller plans)
+### 1.3 Free workstation (plans only lower the ad fee)
 
-Plan *codes* stay in the database because old rows use them, and every code gets the same entitlements. The Pricing Book decides the numbers.
+The workstation is free for everyone. Since PLANS_PROMPT.md, the optional Growth and Pro plans only lower the ad fee and add SMS, calls and AI readings; every other entitlement is the same on every plan. The Pricing Book decides the numbers.
 
 **Unlimited:** orders, courier accounts, team, reconciliation, profit history, CSV, web dashboard, bulk booking, Autopilot, listings, contracts, campaigns, Swarm and the Explore filters.
 
 **Metered** (only when ecomsbd's own provider sends), in this order:
-1. the monthly benefit;
+1. the plan's monthly SMS / calls;
 2. the ad bonus;
-3. the oldest pack.
+3. admin grants and promotion credit;
+4. bought packs, oldest first.
 
 A shop that connects its own SMS or voice provider is never metered.
 
 How packs are paid:
-- **Android:** Google Play one-time (consumable) products, because SMS and call credits are digital and used inside the app.
+- **Android:** Google Play one-time (consumable) products, because SMS and call credits are digital and used inside the app. Plans are Play subscriptions; until they are live Android says "Subscribe on web" with no link.
 - **Web:** the existing bKash / manual TrxID flow.
 - The ad-fee invoice pays for creators' real-world services. It keeps the manual flow everywhere.
 
@@ -145,9 +150,10 @@ How packs are paid:
   - for a fee promotion: C = min(cap, f × typical deal), where the typical deal is the median of the last 90 days;
   - for a credit promotion: C = n × SMS cost + m × call cost.
 - **Break-even future GMV per redeemer:** X = C / τ.
-  - Welcome at the defaults: C ≈ min(500, 0.10 × median deal). With a median deal of ৳2,000, C = ৳200 and X = 200 / 0.0855 ≈ **৳2,340**. The offer pays back if a new seller does about one more such deal within 90 days.
-  - Fee holiday cap ৳1,000: X ≈ ৳11,700.
-  - Referral (two × ৳300): X ≈ ৳7,020.
+  - Welcome at the defaults (Free 15 %): C ≈ min(500, 0.15 × median deal). With a median deal of ৳2,000, C = ৳300 and X = 300 / 0.1282 ≈ **৳2,340**. The offer pays back if a new seller does about one more such deal within 90 days.
+  - Fee holiday cap ৳1,000: X ≈ ৳7,800.
+  - Referral (two × ৳300): X ≈ ৳4,680.
+  - Growth trial (`PLAN_TRIAL`, 7 days at 7 % instead of 15 %): C = 0.08 × the trial's deals; flagged for review over ৳50,000.
 - Worst-case total cost = min(budget cap, max redemptions × C).
 - **ROI after launch,** one row per promotion:
   - redemptions, waived ৳, credit cost ৳;

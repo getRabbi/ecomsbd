@@ -146,12 +146,20 @@ class VoiceCredits:
         period = await EntitlementService(self._db, settings=self._settings).try_consume(
             tenant_id, _PLAN, at=now
         )
+        from app.credits import balance
+        from app.pricing.schema import PackKind
+
         if period is not None:
+            await balance.after_spend(self._db, tenant_id, PackKind.CALLS, 1, now=now)
             return Reservation(tenant_id, ChargeSource.PLAN_ALLOWANCE, day, period_key=period)
         taken = await packs.spend(self._db, VoiceCreditPack, tenant_id, 1, now=now)
         if taken:
+            await balance.after_spend(self._db, tenant_id, PackKind.CALLS, 1, now=now)
             return Reservation(tenant_id, ChargeSource.PACK, day, pack_id=taken[0][0])
         await self._give_day(tenant_id, day)
+        # Out of calls: the call goes to the manual queue (the caller's path) and the shop
+        # hears it once this month.
+        await balance.after_spend(self._db, tenant_id, PackKind.CALLS, 0, now=now)
         return None
 
     async def undo(self, reservation: Reservation) -> None:
@@ -167,6 +175,10 @@ class VoiceCredits:
             )
         elif reservation.source is ChargeSource.PACK and reservation.pack_id is not None:
             await packs.give_back(self._db, VoiceCreditPack, tenant_id, reservation.pack_id, 1)
+        from app.credits import balance
+        from app.pricing.schema import PackKind
+
+        await balance.undo_day(self._db, tenant_id, PackKind.CALLS, 1, utc_now())
         await self._give_day(tenant_id, reservation.day)
 
     async def _take_day(self, tenant_id: uuid.UUID, day: str) -> bool:

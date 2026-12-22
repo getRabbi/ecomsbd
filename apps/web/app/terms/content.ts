@@ -2,7 +2,7 @@
 // Status: draft, pending legal review (docs/launch/LAUNCH_STATUS.md).
 import type { PolicyLocale } from '../privacy-policy/content';
 
-export const termsUpdated = '2026-12-21';
+export const termsUpdated = '2026-12-22';
 
 export const termsSections: {
   id: string;
@@ -34,20 +34,20 @@ export const termsSections: {
   {
     id: 'price',
     en: { title: '3. What is free and what costs money', paragraphs: [
-      'The workstation is free: orders, customers, products, courier accounts, team members, reports and exports. There is no monthly plan. Some tools have a daily or monthly limit for fair use.',
-      'We charge one fee. When a creator earns from a deal with your shop (the commission on a delivered order, a sponsored post or a hire), your shop pays ecomsbd 10% of that amount on top. VAT is included in the 10%. Creators pay us no fee. You see the fee and your total before you agree.',
+      'The workstation is free: orders, customers, products, courier accounts, team members, reports and exports. Optional Growth and Pro plans, paid monthly or yearly, only lower the fee and add SMS, calls and AI order readings; a plan does not renew by itself. Some tools have a daily or monthly limit for fair use.',
+      'We charge one fee. When a creator earns from a deal with your shop (the commission on a delivered order, a sponsored post or a hire), your shop pays ecomsbd a fee on top of that amount: 15% on Free (10% until the date we announce in the app at least 7 days before), 7% on Growth and 5% on Pro. VAT is included in the fee. Creators pay us no fee. You see the fee and your total before you agree.',
       'If an order is returned or cancelled before its commission is paid, there is no commission and no fee. If it happens later, the next statement corrects it.',
-      'SMS and automatic calls are free today, within a daily limit. Later, each month may include a free amount, and you may buy a pack if you need more. A pack lasts 90 days and never renews by itself. A pack is not refunded: SMS and calls left unused when it ends are not paid back. Nothing is charged unless you buy one.',
-      'We tell you in the app at least 7 days before the fee goes up or a free amount goes down. A deal you already made keeps the fee it was made with.',
+      'SMS and automatic calls are free today, within a daily limit. Later, each month includes an amount that depends on your plan, and you may buy a pack (top up) if you need more. A pack lasts 90 days and never renews by itself. A pack is not refunded: SMS and calls left unused when it ends are not paid back. Nothing is charged unless you buy one.',
+      'We tell you in the app at least 7 days before the fee goes up or a free amount goes down. A deal you already made keeps the fee it was made with; later orders of a commission deal pay the lower of that fee and your plan’s fee on the day.',
       'An offer or code can lower the fee or add SMS and calls. One offer applies to one deal, and every offer has a limit and an end date. Some are one per person and need a mobile number proved by text. If a shop and a creator look like the same people, or an offer looks used twice, we check it first. Until then the normal fee applies; if all is fine, you get the discount back.',
       'Costs charged by other companies, such as your courier’s delivery and COD charges, are between you and them. Features may be added, changed, limited or switched off, for example while a feature waits for a provider’s approval or is tested with a few shops first.'
     ] },
     bn: { title: '৩. কী ফ্রি, কীসে টাকা লাগে', paragraphs: [
-      'ওয়ার্কস্টেশন ফ্রি: অর্ডার, ক্রেতা, পণ্য, কুরিয়ার অ্যাকাউন্ট, দলের সদস্য, রিপোর্ট ও এক্সপোর্ট। কোনো মাসিক প্ল্যান নেই। ন্যায্য ব্যবহারের জন্য কিছু টুলে দৈনিক বা মাসিক সীমা আছে।',
-      'আমাদের ফি একটাই। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে (ডেলিভারি হওয়া অর্ডারের কমিশন, স্পন্সরড পোস্ট বা হায়ার), আপনার দোকান সেই টাকার উপর ১০% ecomsbd-কে দেয়। ১০%-এর ভেতরেই ভ্যাট ধরা আছে। ক্রিয়েটরদের কোনো ফি নেই। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।',
+      'ওয়ার্কস্টেশন ফ্রি: অর্ডার, ক্রেতা, পণ্য, কুরিয়ার অ্যাকাউন্ট, দলের সদস্য, রিপোর্ট ও এক্সপোর্ট। ঐচ্ছিক গ্রোথ ও প্রো প্ল্যান (মাসিক বা বাৎসরিক) শুধু ফি কমায় আর এসএমএস, কল ও এআই অর্ডার পড়া যোগ করে; প্ল্যান নিজে থেকে নবায়ন হয় না। ন্যায্য ব্যবহারের জন্য কিছু টুলে দৈনিক বা মাসিক সীমা আছে।',
+      'আমাদের ফি একটাই। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে (ডেলিভারি হওয়া অর্ডারের কমিশন, স্পন্সরড পোস্ট বা হায়ার), আপনার দোকান সেই টাকার উপর ecomsbd-কে ফি দেয়: ফ্রি প্ল্যানে ১৫% (অ্যাপে অন্তত ৭ দিন আগে জানানো তারিখ পর্যন্ত ১০%), গ্রোথে ৭% আর প্রো-তে ৫%। ফি-এর ভেতরেই ভ্যাট ধরা আছে। ক্রিয়েটরদের কোনো ফি নেই। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।',
       'কমিশন দেওয়ার আগে অর্ডার ফেরত বা বাতিল হলে কমিশনও নেই, ফিও নেই। পরে হলে পরের স্টেটমেন্টে ঠিক করে দেওয়া হয়।',
-      'SMS ও অটো কল এখন ফ্রি, দৈনিক সীমার মধ্যে। পরে প্রতি মাসে একটা পরিমাণ ফ্রি থাকতে পারে, আর বেশি লাগলে প্যাক কিনতে পারবেন। একটা প্যাক ৯০ দিন চলে, নিজে থেকে কখনো রিনিউ হয় না। প্যাকের টাকা ফেরত হয় না: মেয়াদ শেষে না-খরচ হওয়া SMS ও কলের টাকা ফেরত দেওয়া হয় না। আপনি না কিনলে কোনো টাকা কাটা হবে না।',
-      'ফি বাড়ার বা ফ্রি পরিমাণ কমার অন্তত ৭ দিন আগে আমরা অ্যাপে জানাব। আগে করা ডিল তার আগের ফিতেই চলবে।',
+      'SMS ও অটো কল এখন ফ্রি, দৈনিক সীমার মধ্যে। পরে প্রতি মাসে আপনার প্ল্যান অনুযায়ী একটা পরিমাণ থাকবে, আর বেশি লাগলে প্যাক কিনে টপ আপ করতে পারবেন। একটা প্যাক ৯০ দিন চলে, নিজে থেকে কখনো রিনিউ হয় না। প্যাকের টাকা ফেরত হয় না: মেয়াদ শেষে না-খরচ হওয়া SMS ও কলের টাকা ফেরত দেওয়া হয় না। আপনি না কিনলে কোনো টাকা কাটা হবে না।',
+      'ফি বাড়ার বা ফ্রি পরিমাণ কমার অন্তত ৭ দিন আগে আমরা অ্যাপে জানাব। আগে করা ডিল তার আগের ফিতেই চলবে; কমিশন ডিলের পরের অর্ডারে সেই ফি আর সেদিনের প্ল্যানের ফি-এর মধ্যে যেটা কম সেটাই লাগবে।',
       'অফার বা কোডে ফি কমতে পারে, অথবা বাড়তি SMS ও কল পাওয়া যেতে পারে। এক ডিলে একটাই অফার চলে, আর প্রতিটা অফারের সীমা ও শেষ তারিখ আছে। কিছু অফার একজনের জন্য একবার, আর তার জন্য SMS কোড দিয়ে মোবাইল নম্বর যাচাই করতে হয়। দোকান আর ক্রিয়েটর একই মানুষ মনে হলে, বা একই অফার দুবার নেওয়া হয়েছে মনে হলে, আমরা আগে দেখে নিই। ততক্ষণ সাধারণ ফি চলবে; সব ঠিক থাকলে ছাড়টা ফেরত পাবেন।',
       'অন্য প্রতিষ্ঠানের চার্জ, যেমন আপনার কুরিয়ারের ডেলিভারি ও COD চার্জ, আপনার ও তাদের মধ্যকার বিষয়। ফিচার যোগ, পরিবর্তন, সীমিত বা বন্ধ হতে পারে, যেমন কোনো প্রোভাইডারের অনুমোদনের অপেক্ষায় থাকলে বা প্রথমে কয়েকটি দোকানে পরীক্ষা চলাকালে।'
     ] }
@@ -174,6 +174,6 @@ export const termsSections: {
 ];
 
 export const termsHeading: Record<PolicyLocale, { title: string; lead: string; date: string; eyebrow: string }> = {
-  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '21 December 2026', eyebrow: 'TERMS' },
-  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '২১ ডিসেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
+  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '22 December 2026', eyebrow: 'TERMS' },
+  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '২২ ডিসেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
 };

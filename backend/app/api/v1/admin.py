@@ -750,6 +750,13 @@ async def grant_voice_pack(
         granted_by=admin.label,
         payment_submission_id=payload.payment_submission_id,
     )
+    if created and payload.payment_submission_id is None:
+        from app.credits import packs as credit_packs
+        from app.pricing.schema import PackKind as _Kind
+
+        await credit_packs.ledger_admin_grant(
+            db, _Kind.CALLS, tenant_id, pack, reason=payload.reason, admin=admin.label
+        )
     if created:
         await record_audit(
             db,
@@ -792,6 +799,9 @@ async def grant_sms_pack(
         granted_by=admin.label,
     )
     if created:
+        await packs.ledger_admin_grant(
+            db, PackKind.SMS, tenant_id, pack, reason=payload.reason, admin=admin.label
+        )
         await record_audit(
             db,
             AuditAction.ADMIN_SMS_PACK_GRANTED,

@@ -142,7 +142,7 @@ class SwarmService:
         brief = Brief.model_validate(campaign.brief)
         if brief.slots is None:
             raise ValidationError("A swarm needs slots", details={"field": "slots"})
-        rates = await fee_rates.current(self.db)
+        rates = await fee_rates.current(self.db, campaign.tenant_id)
         price = slot_price(campaign)
         return brief.slots * (price + fee_paisa(price, rates.seller_fee_bps)), rates
 

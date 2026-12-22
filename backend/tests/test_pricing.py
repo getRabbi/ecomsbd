@@ -110,7 +110,14 @@ def test_bounds(settings: Any, bad: dict[str, Any]) -> None:
 
 def test_both_seeded_bodies_are_valid_and_the_launch_price_needs_no_notice(settings: Any) -> None:
     v1, v2 = (parse_body(raw, settings) for raw in (V1_BODY, V2_BODY))
-    assert v2.dump() == V2_BODY
+    # Plans added fields with defaults (plans, alerts, cost_basis.play_fee_bps): every old
+    # key keeps its value.
+    dumped = v2.dump()
+    assert {k: dumped[k] for k in V2_BODY if k != "cost_basis"} == {
+        k: v for k, v in V2_BODY.items() if k != "cost_basis"
+    }
+    assert dumped["cost_basis"].items() >= V2_BODY["cost_basis"].items()
+    assert dumped["plans"] == [] and v2.plan_terms("pro").code == "free"
     assert [(c.key, c.old, c.new, c.worse) for c in changes(v1, v2)] == [
         ("seller_fee_bps", 2000, 1000, False)
     ]
@@ -223,20 +230,31 @@ def test_no_price_number_lives_outside_the_seed() -> None:
         r"""(?x) \b (?:\w+_)? fee_bps (?:_\w+)? ["']? \s* (?::\s*int\s*)? [=:] \s*
             (?:Field\(\s*default\s*=\s*)? [1-9]"""
     )
+    # Plans: a plan's or a pack's price is a number of the book too.
+    prices = re.compile(
+        r"""(?x) \b price (?:_monthly|_yearly)? _paisa ["']? \s* (?::\s*int\s*)? [=:] \s*
+            (?:Field\(\s*default\s*=\s*)? [1-9]"""
+    )
     old_names = re.compile(
         r"market_fee_bps_|market_promo_fee|hire_fee_(seller|creator)_bps|fee_bps_for"
     )
     #: The creator's pay for a rejected draft: not ecomsbd's fee.
-    allowed = {("core/config.py", "hire_kill_fee_bps")}
+    allowed = {
+        ("core/config.py", "hire_kill_fee_bps"),
+        # What Google keeps of a Play subscription: a cost, never charged (reports only).
+        ("pricing/schema.py", "play_fee_bps"),
+        # Synthetic load-test deals (a creator's price, not ecomsbd's).
+        ("capacity/bench.py", '"price_paisa"'),
+        ("capacity/hires.py", '"price_paisa"'),
+    }
     found = []
     for path in APP.rglob("*.py"):
         name = path.relative_to(APP).as_posix()
         if name == "pricing/seed.py":
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            if (literal.search(line) or old_names.search(line)) and not any(
-                name == where and what in line for where, what in allowed
-            ):
+            hit = literal.search(line) or prices.search(line) or old_names.search(line)
+            if hit and not any(name == where and what in line for where, what in allowed):
                 found.append(f"{name}:{number}: {line.strip()}")
     assert found == []
 
@@ -417,10 +435,12 @@ async def test_a_deal_keeps_the_rate_it_was_made_under(
     order = (await _order(client, deal, code=code)).json()["order"]
     await _ship_and_finish(db, settings, deal, order["id"], ConsignmentStatus.DELIVERED)
     (commission,) = await _commissions(order["id"])
+    # Plans (§1.5 rule 2): each delivered order pays the lower of the stored rate and the
+    # shop's plan rate that day; the contract keeps what it stored.
     assert (commission.commission_paisa, commission.fee_bps, commission.fee_paisa) == (
         10_000,
-        1000,
-        1_000,
+        500,
+        500,
     )
     assert (await contract()).seller_fee_bps == 1000
 
@@ -429,9 +449,10 @@ async def test_a_deal_keeps_the_rate_it_was_made_under(
         row = await sdb.get(MarketContract, contract_id)
         assert row is not None
         row.seller_fee_bps = None
-        assert await fee_rates.contract_fee_bps(sdb, row) == 1000
+        assert await fee_rates.contract_fee_bps(sdb, row) == 500
         row.started_at = utc_now() - timedelta(days=400)
-        assert await fee_rates.contract_fee_bps(sdb, row) == 2000
+        # The old book's 20 % is higher than today's 5 %: the lower one.
+        assert await fee_rates.contract_fee_bps(sdb, row) == 500
         await sdb.rollback()
 
 
@@ -466,7 +487,8 @@ async def test_the_admin_drafts_previews_publishes(
     assert (await client.post(f"{base}/draft/preview", headers=head)).status_code == 404  # no draft
 
     made = await client.post(f"{base}/draft", json={}, headers=head)
-    assert made.status_code == 201 and made.json()["body"] == V2_BODY
+    assert made.status_code == 201
+    assert PriceBody.model_validate(made.json()["body"]) == PriceBody.model_validate(V2_BODY)
     bad = await client.put(f"{base}/draft", json={"body": body(seller_fee_bps=9999)}, headers=head)
     assert bad.status_code == 422
     edited = await client.put(

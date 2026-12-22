@@ -235,6 +235,24 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="billing",
         ),
+        NotificationKind.CREDITS_LOW: AlertRule(
+            category=NotificationCategory.MONEY,
+            severity=Severity.ACTION,
+            # Once per level a month (app.credits.balance).
+            cooldown=timedelta(days=3650),
+            audience=Permission.BILLING_MANAGE,
+            worsen_min_delta=10**9,
+            route="billing",
+        ),
+        NotificationKind.PLAN_UPDATE: AlertRule(
+            category=NotificationCategory.MONEY,
+            severity=Severity.ACTION,
+            # One per period end (app.billing.plans).
+            cooldown=timedelta(days=3650),
+            audience=Permission.BILLING_MANAGE,
+            worsen_min_delta=10**9,
+            route="billing",
+        ),
         NotificationKind.PROMOTION_UPDATE: AlertRule(
             category=NotificationCategory.MONEY,
             severity=Severity.ACTION,

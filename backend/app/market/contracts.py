@@ -466,10 +466,11 @@ class ContractService:
         await self._require_no_contract(listing.id, creator_tenant_id)
         await self._require_capacity(listing)
         await self._require_plan_room(listing.tenant_id, actor)
-        rates = await fee_rates.current(self._db)
+        rates = await fee_rates.current(self._db, listing.tenant_id)
         contract = MarketContract(
             pricing_version_id=rates.version_id,
             seller_fee_bps=rates.seller_fee_bps,
+            seller_plan_code=rates.plan_code,
             creator_fee_bps=rates.creator_fee_bps,
             seller_tenant_id=listing.tenant_id,
             creator_tenant_id=creator_tenant_id,

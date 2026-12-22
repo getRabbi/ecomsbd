@@ -103,6 +103,8 @@ class MarketSponsorship(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     platform_fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     pricing_version_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: The shop's plan when the offer was made; its rate is ``fee_bps``.
+    seller_plan_code: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
     #: What a promotion took off the platform fee (already subtracted above).
     fee_discount_paisa: Mapped[int] = mapped_column(
         Paisa, nullable=False, default=0, server_default="0"

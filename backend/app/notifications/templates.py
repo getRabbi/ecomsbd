@@ -585,6 +585,53 @@ def _ad_bonus(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _credits_low(p: Params, locale: str) -> tuple[str, str]:
+    """``kind`` SMS or CALLS; ``level`` 0 (used up) or the warning share (20)."""
+    sms, gone, bn = str(p["kind"]) == "SMS", int(p["level"]) == 0, locale == "bn"
+    if bn:
+        what = "এসএমএস" if sms else "কল"
+        if gone:
+            then = (
+                "ক্যাম্পেইন থেমে আছে, টপ-আপ করলে আবার চলবে।"
+                if sms
+                else "অটো-কল এখন হাতে কনফার্ম করার তালিকায় যাবে।"
+            )
+            return f"এই মাসের {what} শেষ", f"{then} টপ-আপ করুন।"
+        return f"{what} প্রায় শেষ", f"এই মাসের {p['level']}% বা তার কম বাকি। টপ-আপ করুন।"
+    what = "SMS" if sms else "calls"
+    if gone:
+        then = (
+            "Campaigns are paused until you top up."
+            if sms
+            else "Auto-calls now go to your manual confirmation list."
+        )
+        return f"Out of {what} this month", f"{then} Top up to continue."
+    return f"{what.capitalize() if not sms else what} running low", (
+        f"{p['level']}% or less of this month's {what} is left. Top up to keep going."
+    )
+
+
+def _plan_update(p: Params, locale: str) -> tuple[str, str]:
+    """``event`` RENEW_DUE (ends in 3 days) or ENDED (back on Free); ``name_en``/``name_bn``."""
+    bn, event = locale == "bn", str(p["event"])
+    name = str(p["name_bn" if bn else "name_en"])
+    day = _day(str(p["date"]), "bn" if bn else "en") if p.get("date") else ""
+    if event == "RENEW_DUE":
+        if bn:
+            return f"{name} প্ল্যান {day} শেষ হবে", "চালু রাখতে আবার পেমেন্ট করুন। ৩ দিন বাড়তি সময় থাকবে।"
+        return (
+            f"Your {name} plan ends on {day}",
+            "Pay again to keep it. You have 3 extra days after that.",
+        )
+    if event == "TRIAL_ENDED":
+        if bn:
+            return f"{name} ট্রায়াল শেষ", "আপনি এখন ফ্রি প্ল্যানে। চালিয়ে যেতে প্ল্যান নিন।"
+        return f"Your {name} trial ended", "You are on Free now. Subscribe to keep the lower fee."
+    if bn:
+        return f"{name} প্ল্যান শেষ", "আপনি এখন ফ্রি প্ল্যানে। আপনার সব তথ্য আগের মতোই আছে।"
+    return f"Your {name} plan ended", "You are on Free now. All your data stays as it was."
+
+
 def _promotion_update(p: Params, locale: str) -> tuple[str, str]:
     """``REWARD`` for a seller; ``EXHAUSTED`` and ``HELD`` for the operator."""
     event, bn = str(p["event"]), locale == "bn"
@@ -640,6 +687,16 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             text.append(
                 f"প্রতি মাসে {p['sms']}টি এসএমএস আর {p['calls']}টি কল ফ্রি। ক্রিয়েটর ডিল করলে আরও পাবেন।"
             )
+        if p.get("plans") and not creator:
+            parts = [
+                f"{x['name_bn']} (৳{x['price_paisa'] // 100:,}) নিলে {x['fee_bps'] / 100:g}%"
+                for x in p["plans"]
+            ]
+            text.append(
+                ("; ".join(parts) + "। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।").translate(
+                    str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+                )
+            )
         return title, " ".join(text) or "ফ্রি সীমা বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
     title = f"New prices from {day}" if day else "ecomsbd prices have changed"
     if old != new:
@@ -654,6 +711,12 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             f"Every month has {p['sms']} free SMS and {p['calls']} free calls. "
             "Creator deals give you more."
         )
+    if p.get("plans") and not creator:
+        parts = [
+            f"{x['name_en']} (৳{x['price_paisa'] // 100:,}) brings it to {x['fee_bps'] / 100:g}%"
+            for x in p["plans"]
+        ]
+        text.append(", ".join(parts) + ". The workstation stays free.")
     return title, " ".join(text) or "Free limits or pack prices changed. Open to see them."
 
 
@@ -1098,6 +1161,8 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.PRICING_CHANGED: _pricing_changed,
     NotificationKind.AD_BONUS: _ad_bonus,
     NotificationKind.PROMOTION_UPDATE: _promotion_update,
+    NotificationKind.CREDITS_LOW: _credits_low,
+    NotificationKind.PLAN_UPDATE: _plan_update,
     NotificationKind.FOLLOW_UP_DUE: _follow_up_due,
     NotificationKind.PAYOUT_OVERDUE: _payout_overdue,
     NotificationKind.RECONCILIATION_DISCREPANCY: _reconciliation,

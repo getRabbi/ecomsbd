@@ -7,6 +7,7 @@ import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../autopilot/autopilot_screen.dart';
+import '../billing/plans_card.dart';
 
 /// One shop switch from `GET /shop/switches` (launch run 19).
 typedef ShopSwitchView = ({
@@ -154,6 +155,7 @@ class _ShopSwitchesScreenState extends ConsumerState<ShopSwitchesScreen> {
             children: [
               Text(context.tr('sw.intro')),
               const SizedBox(height: 12),
+              const CreditBars(kinds: <String>['CALLS']),
               for (final key in switchOrder)
                 if (byKey[key] case final ShopSwitchView item)
                   _SwitchCard(

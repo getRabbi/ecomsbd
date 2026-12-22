@@ -1,8 +1,11 @@
 'use client';
 
 import { CodeField } from '@/components/fees/CodeField';
+import { CreditBars } from '@/components/fees/CreditBars';
+import { FeeChangeBanner } from '@/components/fees/FeeChangeBanner';
 import { PackShop } from '@/components/fees/PackShop';
 import { PhoneUnlock } from '@/components/fees/PhoneUnlock';
+import { PlansCard } from '@/components/fees/PlansCard';
 import { Referral } from '@/components/Referral';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingBlock } from '@/components/ui';
@@ -30,7 +33,7 @@ import { useApi } from '@/lib/useApi';
 /** Days before a change that costs more may start (the Pricing Book's notice rule). */
 const NOTICE_DAYS = 7;
 
-/** Fees program P6: what is free, this month's SMS and calls, packs, offers and codes. */
+/** Fees program P6 and plans (Q3): what is free, plans, SMS and calls left, packs, offers and codes. */
 export default function WorkstationPage() {
   const { locale } = useSession();
   const { can, current, permissions } = useShop();
@@ -58,6 +61,7 @@ export default function WorkstationPage() {
     <>
       <PageHeader title={c.title} subtitle={c.subtitle} />
       <div className="content">
+        <FeeChangeBanner />
         <Card title={c.included}>
           <ul className="grid2" style={{ margin: 0, paddingInlineStart: 18, gap: '4px 24px' }}>
             {c.includedList.map((item) => (
@@ -67,8 +71,11 @@ export default function WorkstationPage() {
           {pricing ? <p className="card__hint" style={{ marginTop: 12 }}>{fillFee(c.feeLine, { rate: pct(pricing.seller_fee_bps, locale) })}</p> : null}
         </Card>
 
+        {owner ? <PlansCard onChanged={credit.reload} /> : null}
+
         {owner ? (
           <Card title={c.creditTitle}>
+            <CreditBars />
             {credit.error ? <ErrorState error={credit.error} onRetry={credit.reload} /> : null}
             {!credit.data && !credit.error ? <LoadingBlock rows={2} columns={2} /> : null}
             {credit.data ? <CreditNow credit={credit.data.credit} pricing={pricing} c={c} /> : null}
@@ -94,7 +101,11 @@ export default function WorkstationPage() {
           ) : null}
         </Card>
 
-        {owner && credit.data && credit.data.unavailable_reason !== 'FREE_NOW' ? <PackShop data={credit.data} onChanged={credit.reload} /> : null}
+        {owner && credit.data && credit.data.unavailable_reason !== 'FREE_NOW' ? (
+          <div id="top-up">
+            <PackShop data={credit.data} onChanged={credit.reload} />
+          </div>
+        ) : null}
         {/* Renders nothing unless the server offers it. */}
         <Referral />
       </div>

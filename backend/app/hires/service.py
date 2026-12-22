@@ -320,8 +320,11 @@ class HireService:
         if direct and not accept_unprotected:
             raise _consent()
         now = utc_now()
-        rates = await fee_rates.current(self.db)
+        rates = await fee_rates.current(self.db, seller_tenant_id)
         hire_id = new_id()
+        from app.billing.plans import flag_trial_deal
+
+        await flag_trial_deal(self.db, seller_tenant_id, "HIRE", hire_id, funding)
         promo = None
         # A swarm's slots were priced and reserved at publish: no offers on them. A hire
         # paid only by commission gets its offer on the contract (``_open_contract``).
@@ -350,6 +353,7 @@ class HireService:
             funding_paisa=funding,
             pricing_version_id=rates.version_id,
             seller_fee_bps=rates.seller_fee_bps,
+            seller_plan_code=rates.plan_code,
             seller_fee_paisa=fee_paisa(funding, rates.seller_fee_bps) - discount,
             fee_discount_paisa=discount,
             promotion_id=promo.promotion_id if promo is not None else None,

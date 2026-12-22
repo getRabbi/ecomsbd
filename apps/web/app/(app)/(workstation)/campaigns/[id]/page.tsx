@@ -7,6 +7,7 @@ import { confirmAction } from '@/components/glass/Confirm';
 import { CampaignBuilder, useCampaignLabels } from '@/components/CampaignBuilder';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, Row, Tile } from '@/components/ui';
+import { TopUpLink } from '@/components/fees/TopUp';
 import { api } from '@/lib/api';
 import { statusTone, type Catalog, type Detail, type Estimate, type Recipient } from '@/lib/campaigns';
 import type { StringKey } from '@/lib/i18n';
@@ -108,7 +109,7 @@ function CampaignDetail({ id }: { id: string }) {
                 {t('cmp.pause')}
               </button>
             ) : null}
-            {manage && campaign.status === 'PAUSED' ? (
+            {manage && (campaign.status === 'PAUSED' || campaign.status === 'PAUSED_NO_CREDIT') ? (
               <button type="button" className="btn" disabled={busy} onClick={() => void act(() => api.post(`/campaigns/${id}/resume`))}>
                 {t('cmp.resume')}
               </button>
@@ -136,7 +137,11 @@ function CampaignDetail({ id }: { id: string }) {
         {data.blocker && !['COMPLETED', 'CANCELLED'].includes(campaign.status) ? (
           <Card title={t('cmp.blocked')} hint={labels.blocker(data.blocker)} />
         ) : null}
-        {campaign.last_error ? <Card title={labels.status('PAUSED')} hint={labels.blocker(campaign.last_error)} /> : null}
+        {campaign.last_error ? (
+          <Card title={labels.status(campaign.status === 'PAUSED_NO_CREDIT' ? 'PAUSED_NO_CREDIT' : 'PAUSED')} hint={labels.blocker(campaign.last_error)}>
+            {campaign.last_error === 'NO_SMS_CREDIT' ? <TopUpLink /> : null}
+          </Card>
+        ) : null}
 
         {manage && ['DRAFT', 'SCHEDULED'].includes(campaign.status) && !editing ? (
           <Card title={campaign.kind === 'FLOW' ? t('cmp.activate') : t('cmp.launch')}>

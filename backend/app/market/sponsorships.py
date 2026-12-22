@@ -311,10 +311,13 @@ class SponsorshipService:
         if not await threads.unmasked(thread):
             result = mask_contacts(text)
             text, masked = result.text, result.masked
-        rates = await fee_rates.current(self._db)
+        rates = await fee_rates.current(self._db, seller)
         platform_fee, tds = split(fee, rates.seller_fee_bps, self._settings.market_creator_tds_bps)
         await self._supersede(thread)
         row_id = new_id()
+        from app.billing.plans import flag_trial_deal
+
+        await flag_trial_deal(self._db, seller, "SPONSOR", row_id, fee)
         promo = await Promotions(self._db, self._settings).reserve(
             seller,
             Deal(DealType.SPONSOR, fee, creator_tenant_id=thread.creator_tenant_id, id=row_id),
@@ -354,6 +357,7 @@ class SponsorshipService:
             fee_discount_paisa=discount,
             promotion_id=promo.promotion_id if promo is not None else None,
             pricing_version_id=rates.version_id,
+            seller_plan_code=rates.plan_code,
             tds_paisa=tds,
             reserved_paisa=0,
             released_paisa=0,

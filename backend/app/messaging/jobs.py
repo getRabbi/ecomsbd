@@ -15,6 +15,7 @@ from app.core.context import ActorType, RequestContext, clear_context, set_conte
 from app.credits import sms
 from app.db.session import session_scope, system_session
 from app.messaging import providers
+from app.messaging.campaigns import PAUSED_STATES, pause_for_credit
 from app.messaging.models import (
     MARKETING,
     Campaign,
@@ -54,7 +55,7 @@ async def deliver_message(tenant_id: uuid.UUID, message_id: uuid.UUID) -> None:
                 if campaign is not None and campaign.status == "CANCELLED":
                     row.status, row.last_error = "CANCELLED", "CAMPAIGN_CANCELLED"
                     return
-                if campaign is not None and campaign.status == "PAUSED":
+                if campaign is not None and campaign.status in PAUSED_STATES:
                     # Held, not spent: no attempt and no provider window started.
                     row.next_attempt_at = utc_now() + timedelta(minutes=5)
                     return
@@ -70,6 +71,12 @@ async def deliver_message(tenant_id: uuid.UUID, message_id: uuid.UUID) -> None:
                 # Paid with the attempt, before the network: a crash after this keeps
                 # the charge, as the message may have left (it becomes UNKNOWN).
                 paid = await sms.reserve(db, tenant_id, count_sms_segments(row.body))
+                if paid is None and row.campaign_id:
+                    # Out of SMS: the campaign waits for a top-up instead of failing
+                    # every recipient (PLANS_PROMPT.md §1.3). Held, not spent.
+                    await pause_for_credit(db, row.campaign_id)
+                    row.next_attempt_at = utc_now() + timedelta(minutes=5)
+                    return
                 if paid is None:
                     row.status, row.last_error = "FAILED", "NO_SMS_CREDIT"
                     row.failed_at = utc_now()

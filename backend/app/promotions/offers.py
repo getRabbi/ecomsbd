@@ -276,10 +276,14 @@ class OfferService:
             reason = await self.engine.refusal(promotion, shop, deal, now)
         if reason is not None:
             return no(reason)
-        return await self._value(promotion, context, view)
+        return await self._value(promotion, context, view, tenant_id)
 
     async def _value(
-        self, promotion: Promotion, context: CodeContext, view: dict[str, Any]
+        self,
+        promotion: Promotion,
+        context: CodeContext,
+        view: dict[str, Any],
+        tenant_id: uuid.UUID,
     ) -> CodeResult:
         """What a good code is worth here."""
         benefit = promotion.benefit
@@ -307,7 +311,7 @@ class OfferService:
             what = ("this pack", "এই প্যাকে")
         else:
             what = ("this deal", "এই ডিলে")
-            bps = (await fee_rates.current(self.db)).seller_fee_bps
+            bps = (await fee_rates.current(self.db, tenant_id)).seller_fee_bps
             rate = to_bps(benefit, bps)
             if context.amount_paisa is not None and rate is not None:
                 saved = discount_of(context.amount_paisa, bps, rate, cap)
@@ -457,7 +461,7 @@ class OfferService:
 
     async def quote(self, tenant_id: uuid.UUID, deal: Deal) -> dict[str, Any]:
         """The seller's total for a creator price, with the shop's best offer."""
-        rates = await fee_rates.current(self.db)
+        rates = await fee_rates.current(self.db, tenant_id)
         best, locked = await self.engine.preview(tenant_id, deal, bps=rates.seller_fee_bps)
         amount = deal.amount_paisa or 0
         promotion = None

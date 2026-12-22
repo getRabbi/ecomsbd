@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { creditCopy, creditLimit } from '@/lib/credit-limit';
+import { CREDIT_HREF, creditCopy, creditLimit } from '@/lib/credit-limit';
 import { toBnDigits } from '@/lib/digits';
 import { Icon, type IconName } from '@/components/icons';
 import { LoadingMark, LogoLoader } from '@/components/Loader';
@@ -207,7 +207,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       hint={hint}
       action={
         error instanceof ApiError && creditLimit(error.details) ? (
-          <Link href="/workstation" className="btn">
+          <Link href={CREDIT_HREF} className="btn" data-testid="top-up">
             {creditCopy[locale]}
           </Link>
         ) : onRetry ? (

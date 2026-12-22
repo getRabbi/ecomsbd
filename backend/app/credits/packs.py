@@ -1,7 +1,7 @@
 """Spending, giving back and granting credit packs; SMS and calls share this code.
 
-After the monthly benefit a shop's packs are spent in this order: the ad bonus, promotion
-grants, then the oldest pack. Every spend is one conditional ``UPDATE`` whose ``WHERE``
+After the plan's monthly benefit a shop's packs are spent in this order: the ad bonus,
+grants (a coupon or an admin), then bought packs, oldest first (PLANS_PROMPT.md §1.3). Every spend is one conditional ``UPDATE`` whose ``WHERE``
 holds the check, so two workers can never both take the last unit.
 """
 
@@ -49,7 +49,7 @@ async def open_packs(
         .order_by(
             sa.case(
                 (model.source == str(PackSource.AD_BONUS), 0),
-                (model.source == str(PackSource.PROMO), 1),
+                (model.source.in_([str(PackSource.PROMO), str(PackSource.ADMIN_GRANT)]), 1),
                 else_=2,
             ),
             model.created_at,
@@ -178,6 +178,17 @@ async def grant(
         if winner is None:
             raise _payment_invalid("ALREADY_USED") from None
         return winner, False
+    if kind is PackKind.SMS and source is not PackSource.AD_BONUS:
+        # A top-up: campaigns paused for want of SMS go on (PLANS_PROMPT.md §1.3).
+        from app.core.context import current_context
+        from app.db.tenancy import allow_cross_tenant
+        from app.messaging.campaigns import resume_paused_for_credit
+
+        if current_context().tenant_id == tenant_id:
+            await resume_paused_for_credit(db, tenant_id)
+        else:
+            with allow_cross_tenant("credits: a top-up resumes the shop's campaigns"):
+                await resume_paused_for_credit(db, tenant_id)
     return pack, True
 
 
@@ -205,3 +216,37 @@ def _payment_invalid(reason: str) -> AppError:
     return AppError(
         messages[reason], code=ErrorCode.VOICE_PACK_PAYMENT_INVALID, details={"reason": reason}
     )
+
+
+async def ledger_admin_grant(
+    db: AsyncSession,
+    kind: PackKind,
+    tenant_id: uuid.UUID,
+    pack: CreditPack,
+    *,
+    reason: str,
+    admin: str,
+) -> None:
+    """An admin's gift of SMS or calls is a GRANT in ``promotion_ledger`` (PLANS_PROMPT §1.3):
+    valued at the cost basis, like the ad bonus."""
+    from app.pricing.service import active
+    from app.promotions.models import LedgerKind, PromotionLedger, PromotionType
+
+    version = await active(db)
+    units = pack.units
+    cost = version.body.cost_basis
+    sms, calls = (units, 0) if kind is PackKind.SMS else (0, units)
+    db.add(
+        PromotionLedger(
+            tenant_id=tenant_id,
+            kind=LedgerKind.GRANT,
+            type=PromotionType.ADMIN_GRANT,
+            amount_paisa=sms * cost.sms_paisa + calls * cost.call_paisa,
+            sms_segments=sms,
+            calls=calls,
+            pricing_version_id=version.id,
+            dedupe_key=f"admin_grant:{kind}:{pack.id}",
+            context={"reason": reason[:300], "admin": admin[:120], "pack_id": str(pack.id)},
+        )
+    )
+    await db.flush()

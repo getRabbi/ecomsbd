@@ -1,4 +1,5 @@
 import { studioHref } from './market-growth.ts';
+import type { Plan, PlanNext } from './plans.ts';
 
 /**
  * WP-S1: what the public site may say is live, from `GET /v1/public/site-config`.
@@ -19,6 +20,12 @@ export interface SitePricing {
   vat_bps: number;
   benefits: { metered: boolean; sms_segments: number; auto_calls: number };
   ad_bonus: { sms_per_1000: number; calls_per_1000: number; sms_cap: number; calls_cap: number };
+  /** Plans (PLANS_PROMPT.md): Free and the plans on sale, cheapest first; [] from an older API. */
+  plans: Plan[];
+  /** SMS and call packs on sale: code, kind, units, price. */
+  packs: { code: string; kind: 'SMS' | 'CALLS'; name_en: string; name_bn: string; units: number; price_paisa: number }[];
+  /** The version that waits for its day, for the "From {date}" banner. */
+  next: PlanNext | null;
 }
 
 /** An offer that runs now and is advertised (`offers`). */
@@ -240,7 +247,44 @@ function parsePricing(value: unknown): SitePricing | null {
   const benefits = numbers(given.benefits, ['sms_segments', 'auto_calls'] as const);
   const bonus = numbers(given.ad_bonus, ['sms_per_1000', 'calls_per_1000', 'sms_cap', 'calls_cap'] as const);
   if (!rates || !benefits || !bonus || Math.max(rates.seller_fee_bps, rates.creator_fee_bps) > 10_000) return null;
-  return { ...rates, benefits: { ...benefits, metered: given.benefits?.metered === true }, ad_bonus: bonus };
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const next = raw.next as Record<string, unknown> | null | undefined;
+  return {
+    ...rates,
+    benefits: { ...benefits, metered: given.benefits?.metered === true },
+    ad_bonus: bonus,
+    plans: parsePlans(raw.plans),
+    packs: Array.isArray(raw.packs) ? raw.packs.filter(isPack) : [],
+    next:
+      next && typeof next.effective_from === 'string' && whole(next.seller_fee_bps) !== null
+        ? { effective_from: next.effective_from, seller_fee_bps: next.seller_fee_bps as number, plans: parsePlans(next.plans) }
+        : null,
+  };
+}
+
+const PLAN_NUMBERS = ['price_monthly_paisa', 'price_yearly_paisa', 'seller_fee_bps', 'sms_segments', 'auto_calls', 'ai_parse_monthly', 'ai_helpers_monthly', 'trial_days'] as const;
+
+/** Whole plans only: a plan with a missing number is left out rather than shown wrong. */
+function parsePlans(value: unknown): Plan[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is Plan => {
+    if (!item || typeof item !== 'object') return false;
+    const plan = item as Record<string, unknown>;
+    return (
+      ['free', 'starter', 'pro'].includes(plan.code as string) &&
+      typeof plan.name_en === 'string' &&
+      typeof plan.name_bn === 'string' &&
+      typeof plan.on_sale === 'boolean' &&
+      typeof plan.priority_support === 'boolean' &&
+      PLAN_NUMBERS.every((key) => whole(plan[key]) !== null)
+    );
+  });
+}
+
+function isPack(value: unknown): value is SitePricing['packs'][number] {
+  if (!value || typeof value !== 'object') return false;
+  const pack = value as Record<string, unknown>;
+  return (pack.kind === 'SMS' || pack.kind === 'CALLS') && typeof pack.code === 'string' && typeof pack.name_en === 'string' && typeof pack.name_bn === 'string' && whole(pack.units) !== null && whole(pack.price_paisa) !== null;
 }
 
 function isOffer(value: unknown): value is SiteOffer {

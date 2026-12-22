@@ -203,6 +203,12 @@ class OutboxTopic(StrEnum):
     PRICING_PUBLISHED = "pricing.published"
     #: Fees P2: the same news for one workspace. Handled in app.pricing.jobs.
     PRICING_NOTICE = "pricing.notice"
+    #: Plans: what is left of a shop's month of SMS or calls fell to 20 % or to 0
+    #: (payload ``kind``, ``level``). Once each a month. Handled in app.credits.jobs.
+    CREDITS_LOW = "credits.low"
+    #: Plans: a paid web plan ends in 3 days (payload ``plan``, ``ends_at``). Handled in
+    #: app.billing.plans.
+    PLAN_RENEWAL_DUE = "plan.renewal_due"
 
 
 class OutboxEvent(Base):

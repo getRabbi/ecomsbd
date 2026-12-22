@@ -1,12 +1,10 @@
 """Entitlement keys, and the one set of values every workspace has.
 
-Features ask for a named entitlement (master spec section 43), never for a plan. Since the
-fees program every seller gets the whole workstation free, so the plan codes (``free``,
-``starter``, ``pro``) all map to the same set: they live on only because subscriptions,
-usage counters and installed apps still carry them.
-
-What is left of the numbers is a monthly benefit (SMS segments, automatic calls) and the
-fair-use ceilings, both from the active Pricing Book. Section 51 still holds: a seller's own
+Features ask for a named entitlement (master spec section 43), never for a plan. Every
+seller gets the whole workstation free and unlimited on every plan. Since the plans program
+(PLANS_PROMPT.md) a plan (``free``, ``starter`` shown as Growth, ``pro``) changes only the
+monthly SMS and calls and the AI fair use, from the plan's terms in the active Pricing Book;
+the ad fee it lowers lives in :mod:`app.fees.rates`. Section 51 still holds: a seller's own
 history is never locked.
 """
 
@@ -133,8 +131,8 @@ _SWITCHES: frozenset[Entitlement] = frozenset(
 )
 
 
-def workstation(body: PriceBody) -> dict[Entitlement, int | bool]:
-    """What every workspace may use under this Pricing Book version.
+def workstation(body: PriceBody, plan: PlanCode | str = "free") -> dict[Entitlement, int | bool]:
+    """What a workspace on ``plan`` may use under this Pricing Book version.
 
     SMS and calls are unlimited until the book meters them (decision D1); the voice daily
     caps are outside this set and always apply.
@@ -142,26 +140,29 @@ def workstation(body: PriceBody) -> dict[Entitlement, int | bool]:
     values: dict[Entitlement, int | bool] = {
         key: True if key in _SWITCHES else UNLIMITED for key in Entitlement
     }
-    fair = body.fair_use
-    values[Entitlement.RISK_CHECKS_DAILY] = fair.risk_checks_daily
-    values[Entitlement.AI_PARSE_MONTHLY] = fair.ai_parse_monthly
-    values[Entitlement.MARKET_AI_MONTHLY] = fair.ai_helpers_monthly
-    values[Entitlement.HIRE_AI_MONTHLY] = fair.ai_helpers_monthly
+    terms = body.plan_terms(str(plan))
+    values[Entitlement.RISK_CHECKS_DAILY] = body.fair_use.risk_checks_daily
+    values[Entitlement.AI_PARSE_MONTHLY] = terms.ai_parse_monthly
+    values[Entitlement.MARKET_AI_MONTHLY] = terms.ai_helpers_monthly
+    values[Entitlement.HIRE_AI_MONTHLY] = terms.ai_helpers_monthly
     if body.benefits.metered:
-        values[Entitlement.SMS_SEGMENTS_MONTHLY] = body.benefits.sms_segments
-        values[Entitlement.VOICE_CALLS_MONTHLY] = body.benefits.auto_calls
+        values[Entitlement.SMS_SEGMENTS_MONTHLY] = terms.sms_segments
+        values[Entitlement.VOICE_CALLS_MONTHLY] = terms.auto_calls
     return values
 
 
 def plan_catalog(body: PriceBody) -> dict[PlanCode, PlanDefinition]:
-    """The three codes, all free and all the same."""
-    values = workstation(body)
-    return {
-        code: PlanDefinition(
-            code=code, name=str(code).title(), price_paisa=0, entitlements=dict(values)
+    """The three codes with their monthly price and their own SMS, calls and AI use."""
+    out = {}
+    for code in PlanCode:
+        terms = body.plan_terms(str(code))
+        out[code] = PlanDefinition(
+            code=code,
+            name=terms.name_en if terms.code == str(code) else str(code).title(),
+            price_paisa=terms.price_monthly_paisa if terms.code == str(code) else 0,
+            entitlements=workstation(body, code),
         )
-        for code in PlanCode
-    }
+    return out
 
 
 def plan_code(raw: str) -> PlanCode:

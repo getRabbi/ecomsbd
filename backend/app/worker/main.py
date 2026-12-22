@@ -29,6 +29,7 @@ from app import __version__
 from app.analytics.network import build_network_benchmarks
 from app.auth.link_signals import link_signals_prune
 from app.automation.jobs import dispatch_automation, scan_segment_entries
+from app.billing.plans import plans_hourly
 from app.chat_orders.jobs import chat_order_housekeeping, process_chat_messages
 from app.commissions.hold import market_hold_estimator
 from app.commissions.integrity import market_integrity_scan
@@ -344,6 +345,8 @@ class WorkerSettings:
         cron(pricing_activate, minute=set(range(4, 60, 5)), timeout=120),
         # Fees P4: ended offers, contracts whose offer ended, referral rewards: hourly.
         cron(promotions_hourly, minute={16}, timeout=600),
+        # Plans: renewal reminders, trials and web plans that ended: hourly.
+        cron(plans_hourly, minute={22}, timeout=600),
         # 00:10 Asia/Dhaka; acts on the first three days of a month.
         cron(ad_bonus_monthly, hour={18}, minute=10, timeout=600),
         # Fees D4: network and device hashes unseen for 90 days: 03:20 Dhaka.

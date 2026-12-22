@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { CodeField } from '@/components/fees/CodeField';
+import { FeeChangeBanner } from '@/components/fees/FeeChangeBanner';
 import { PhoneUnlock } from '@/components/fees/PhoneUnlock';
 import { Row } from '@/components/ui';
 import {
@@ -19,13 +20,21 @@ import {
   type MyOffers,
   type Offer,
 } from '@/lib/fees';
+import { planName, planSaving, plansCopy } from '@/lib/plans';
 import { useSession } from '@/lib/session';
+import { parseSiteConfig } from '@/lib/site-config';
 import { useApi } from '@/lib/useApi';
 
 /** Fees program P6: what the creator gets, the ecomsbd fee, the offer and what the seller pays. */
 export function FeeBreakdown({ view, held = false, children }: { view: FeeView; held?: boolean; children?: ReactNode }) {
   const { locale } = useSession();
   const c = feesCopy[locale];
+  // Plans (Q3): a deal being written knows its rate; the shop's plan is the one with that rate.
+  const quoted = view.feeBps != null;
+  const site = useApi<unknown>(quoted ? '/public/site-config' : null);
+  const plans = site.data ? (parseSiteConfig(site.data).pricing?.plans ?? []) : [];
+  const current = plans.find((plan) => plan.seller_fee_bps === view.feeBps)?.code ?? 'free';
+  const saving = quoted ? planSaving(plans, current, view.creatorPaisa, view.feePaisa) : null;
   return (
     <div data-testid="fee-breakdown">
       {feeLines(view, locale).map((line) => (
@@ -39,6 +48,12 @@ export function FeeBreakdown({ view, held = false, children }: { view: FeeView; 
           }
         />
       ))}
+      {saving ? (
+        <p className="card__hint" data-testid="fee-plan-save">
+          {fillFee(plansCopy[locale].saveLine, { name: planName(saving.plan, locale), fee: taka(saving.feePaisa, locale), save: taka(saving.savePaisa, locale) })}
+        </p>
+      ) : null}
+      {quoted ? <FeeChangeBanner inline /> : null}
       {held ? <p className="notice notice--warn">{c.review}</p> : null}
       <p className="card__hint">{c.creatorsFree}</p>
       {children}

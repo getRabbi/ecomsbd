@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
-from app.credits import packs
+from app.credits import balance, packs
 from app.credits.models import SmsCreditPack
 from app.entitlements.catalog import UNLIMITED, Entitlement
 from app.entitlements.service import EntitlementService
@@ -33,6 +33,7 @@ from app.entitlements.usage import (
     period_key_for,
 )
 from app.notifications.transport import DeliveryOutcome
+from app.pricing.schema import PackKind
 
 __all__ = ["PACK_USE_KEY", "SmsSpend", "may_have_left", "reserve", "undo"]
 
@@ -66,6 +67,7 @@ async def reserve(
     period = period_key_for(_BENEFIT, at=now)
     service = EntitlementService(db)
     if await service.try_consume(tenant_id, _BENEFIT, amount=segments, at=now):
+        await balance.after_spend(db, tenant_id, PackKind.SMS, segments, now=now)
         return SmsSpend(tenant_id, period, segments)
     benefit = await _rest_of_benefit(db, service, tenant_id, period, segments, now)
     taken = await packs.spend(db, SmsCreditPack, tenant_id, segments - benefit, now=now)
@@ -90,8 +92,10 @@ async def reserve(
         )
     spent = SmsSpend(tenant_id, period, benefit, tuple(taken))
     if benefit + from_packs < segments:
-        await undo(db, spent)
+        await undo(db, spent, counted=False)
+        await balance.after_spend(db, tenant_id, PackKind.SMS, 0, now=now)
         return None
+    await balance.after_spend(db, tenant_id, PackKind.SMS, segments, now=now)
     return spent
 
 
@@ -119,8 +123,11 @@ async def _rest_of_benefit(
     return 0
 
 
-async def undo(db: AsyncSession, spent: SmsSpend) -> None:
+async def undo(db: AsyncSession, spent: SmsSpend, *, counted: bool = True) -> None:
     """The message was certainly not sent: everything goes back where it came from."""
+    units = spent.benefit + sum(n for _id, n in spent.packs)
+    if units and counted:
+        await balance.undo_day(db, spent.tenant_id, PackKind.SMS, units, utc_now())
     if spent.benefit:
         await decrement_atomically(
             db,

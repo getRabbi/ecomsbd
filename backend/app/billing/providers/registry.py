@@ -13,7 +13,11 @@ from app.billing.providers.base import BillingProvider, ProviderAvailability
 from app.billing.providers.bkash_web import BkashApiClient, BkashWebBillingProvider
 from app.billing.providers.google_play import GooglePlayBillingProvider, PlayApiClient
 from app.billing.providers.manual import AdminManualBillingProvider
-from app.billing.providers.play_products import GooglePlayProducts, PlayProductsApi
+from app.billing.providers.play_products import (
+    GooglePlayProducts,
+    GooglePlaySubscriptions,
+    PlayProductsApi,
+)
 from app.common.feature_flags import FlagKey
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
@@ -102,6 +106,17 @@ def _live_products(settings: Settings) -> PlayProductsApi | None:
         return None
 
 
+def _live_subscriptions(settings: Settings) -> PlayApiClient | None:
+    """Plans in Google Play: live as soon as the package and a service account exist."""
+    if settings.play_service_account_json is None or not settings.play_package_name:
+        return None
+    try:
+        return GooglePlaySubscriptions(settings.play_service_account_json.get_secret_value())
+    except (ValueError, AttributeError):
+        log.error("PLAY_SERVICE_ACCOUNT_JSON is not a usable service account")
+        return None
+
+
 def build_registry(
     settings: Settings,
     *,
@@ -119,7 +134,9 @@ def build_registry(
     return BillingProviderRegistry(
         {
             BillingProviderKind.PLAY: GooglePlayBillingProvider(
-                settings, api=play_api, products=play_products or _live_products(settings)
+                settings,
+                api=play_api or _live_subscriptions(settings),
+                products=play_products or _live_products(settings),
             ),
             BillingProviderKind.BKASH_WEB: BkashWebBillingProvider(settings, api=bkash_api),
             BillingProviderKind.MANUAL_ADMIN: AdminManualBillingProvider(),
