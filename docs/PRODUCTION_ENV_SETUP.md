@@ -318,6 +318,13 @@ Supabase Dashboard actions:
    final account-deletion operation. Ordinary login/JWT verification needs no
    admin key. Deletion preserves the existing grace period and other shops.
 
+`SUPABASE_SERVICE_ROLE_KEY` takes a `sb_secret_...` key or a legacy `service_role` JWT.
+
+`SUPABASE_LEGACY_URL`, `SUPABASE_LEGACY_ANON_KEY` and `SUPABASE_LEGACY_SERVICE_ROLE_KEY` are
+optional: the previous project, while phone apps installed before a move still sign in there. URL
+and anon key are both set or both empty, and the URL differs from `SUPABASE_URL`; empty means off.
+See [SUPABASE_MOVE.md](runbooks/SUPABASE_MOVE.md).
+
 The legacy FastAPI auth issuer endpoints return 410 in deployed environments.
 Shop selection and logout retain business routing/revocation endpoints; neither
 issues credentials. Supabase owns refresh, logout and auth email workflows.

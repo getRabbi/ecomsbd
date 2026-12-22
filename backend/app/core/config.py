@@ -108,6 +108,18 @@ IMPLEMENTED_AUTH_METHODS = frozenset({"phone_otp", "email_password", "google", "
 _LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "::1", "10.0.2.2")  # noqa: S104
 
 
+def _is_https_origin(url: str) -> bool:
+    """An https host and nothing else: no user, path, query or fragment."""
+    parts = urlsplit(url)
+    return (
+        parts.scheme == "https"
+        and bool(parts.hostname)
+        and not (parts.username or parts.password or parts.query or parts.fragment)
+        and parts.path in ("", "/")
+        and not _is_loopback(url)
+    )
+
+
 def _is_loopback(url: str) -> bool:
     """Whether a URL or origin points at the machine running it.
 
@@ -260,6 +272,11 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_anon_key: SecretStr | None = None
     supabase_service_role_key: SecretStr | None = None
+    # The previous project, for phone apps that were installed before the move and
+    # still sign in there. All empty = no bridge. docs/runbooks/SUPABASE_MOVE.md
+    supabase_legacy_url: str | None = None
+    supabase_legacy_anon_key: SecretStr | None = None
+    supabase_legacy_service_role_key: SecretStr | None = None
 
     @property
     def supabase_auth_active(self) -> bool:
@@ -869,6 +886,9 @@ class Settings(BaseSettings):
         "supabase_url",
         "supabase_anon_key",
         "supabase_service_role_key",
+        "supabase_legacy_url",
+        "supabase_legacy_anon_key",
+        "supabase_legacy_service_role_key",
         "redis_url",
         "public_web_url",
         "support_email",
@@ -1437,6 +1457,21 @@ class Settings(BaseSettings):
         )
         return problems
 
+    def _legacy_supabase_problems(self) -> list[str]:
+        """The bridge is all there or not there: half of it locks old apps out."""
+        url, key = self.supabase_legacy_url, self.supabase_legacy_anon_key
+        if not url and not key:
+            if self.supabase_legacy_service_role_key:
+                return ["SUPABASE_LEGACY_SERVICE_ROLE_KEY is set without SUPABASE_LEGACY_URL"]
+            return []
+        if not url or not key:
+            return ["SUPABASE_LEGACY_URL and SUPABASE_LEGACY_ANON_KEY go together"]
+        if not _is_https_origin(url):
+            return ["SUPABASE_LEGACY_URL must be the HTTPS project origin"]
+        if url.rstrip("/").lower() == (self.supabase_url or "").rstrip("/").lower():
+            return ["SUPABASE_LEGACY_URL must differ from SUPABASE_URL"]
+        return []
+
     def _auth_method_problems(self) -> list[str]:
         """Sign-in must be both configured and reachable.
 
@@ -1446,22 +1481,11 @@ class Settings(BaseSettings):
         problems: list[str] = []
 
         if self.supabase_auth_active:
-            from urllib.parse import urlsplit
-
-            url = urlsplit(self.supabase_url or "")
-            if (
-                url.scheme != "https"
-                or not url.hostname
-                or url.username
-                or url.password
-                or url.query
-                or url.fragment
-                or url.path not in ("", "/")
-                or _is_loopback(self.supabase_url or "")
-            ):
+            if not _is_https_origin(self.supabase_url or ""):
                 problems.append("SUPABASE_URL must be the HTTPS project origin")
             if not self.supabase_anon_key or not self.supabase_anon_key.get_secret_value():
                 problems.append("SUPABASE_ANON_KEY is required")
+            problems.extend(self._legacy_supabase_problems())
             if self.phone_otp_login_enabled:
                 problems.append("PHONE_OTP_LOGIN_ENABLED must be false")
             return problems

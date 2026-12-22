@@ -147,11 +147,18 @@ def _check_crypto(settings: Settings) -> CheckResult:
 
 def _check_auth(settings: Settings) -> CheckResult:
     if settings.supabase_auth_active:
-        return CheckResult(
-            "SIGN-IN",
-            Status.OK,
-            "Supabase Auth only; Android email/password + Google; Apple deferred",
-        )
+        detail = "Supabase Auth only; Android email/password + Google; Apple deferred"
+        if not settings.supabase_legacy_url:
+            return CheckResult("SIGN-IN", Status.OK, detail)
+        detail += "; bridge to the previous project is on"
+        if not settings.supabase_legacy_service_role_key:
+            return CheckResult(
+                "SIGN-IN",
+                Status.PARTIAL,
+                f"{detail}, but SUPABASE_LEGACY_SERVICE_ROLE_KEY is missing: "
+                "final account deletion will fail",
+            )
+        return CheckResult("SIGN-IN", Status.OK, detail)
     enabled = sorted(settings.enabled_auth_methods)
     available = sorted(settings.available_auth_methods)
     if not enabled:

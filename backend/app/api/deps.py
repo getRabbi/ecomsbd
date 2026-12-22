@@ -35,6 +35,7 @@ from app.auth.service import AuthService, TenantSummary, auto_tenant
 from app.auth.supabase import (
     SupabaseVerifier,
     known_caller,
+    note_legacy_sign_in,
     resolve_session,
     resolve_user,
     touch_session,
@@ -286,6 +287,8 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
             known = await known_caller(db, claims)
             loaded_user = known[0] if known else await resolve_user(db, verifier, token, claims)
             row = await resolve_session(db, claims, loaded_user, known[1] if known else None)
+            if claims.legacy:
+                note_legacy_sign_in(claims, accepted=True)
             auth = await get_auth_service(db, settings, await get_rate_limiter())
             listed = await auth.list_memberships(loaded_user.id)
             changed = False

@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from dataclasses import dataclass
-from datetime import UTC, datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, date, datetime
 from typing import Any
 
 import httpx
@@ -21,8 +21,14 @@ from app.auth.identities import AuthIdentity, AuthProvider, normalize_email
 from app.auth.models import AuthSession
 from app.core.clock import utc_now
 from app.core.config import Settings
+from app.core.context import current_context
 from app.core.errors import AuthenticationError, ConflictError, ErrorCode
+from app.core.logging import get_logger
 from app.users.models import User
+
+log = get_logger(__name__)
+
+MAX_TOKEN_LENGTH = 16384
 
 
 def invalid_token() -> AuthenticationError:
@@ -38,19 +44,47 @@ def provider_unavailable() -> AuthenticationError:
     )
 
 
+def update_the_app() -> AuthenticationError:
+    """The caller signed in on the previous project and has no account with us yet."""
+    return AuthenticationError(
+        "This app version signs in on the previous project",
+        code=ErrorCode.UNSUPPORTED_APP_VERSION,
+    )
+
+
 @dataclass(frozen=True)
 class SupabaseClaims:
     subject: uuid.UUID
     session_id: uuid.UUID
     expires_at: datetime
+    #: Issued by ``SUPABASE_LEGACY_URL``: opens an existing account, never a new one.
+    legacy: bool = False
+
+
+def _claimed_issuer(token: str) -> object:
+    """The ``iss`` a token claims. It only picks which keys the token is checked with."""
+    if len(token) > MAX_TOKEN_LENGTH:
+        return None
+    try:
+        return jwt.decode(token, options={"verify_signature": False}).get("iss")
+    except (jwt.PyJWTError, ValueError, TypeError):
+        return None
 
 
 class SupabaseVerifier:
-    """Bounded JWKS cache, single-flight refresh, rotation, and no stale-on-error use."""
+    """Bounded JWKS cache, single-flight refresh, rotation, and no stale-on-error use.
 
-    def __init__(self, settings: Settings) -> None:
+    ``legacy`` is a second verifier with its own issuer and key cache, for phone apps
+    that still sign in on the previous project (docs/runbooks/SUPABASE_MOVE.md). It is
+    read when such a token arrives, never at start-up, so its outage stays its own.
+    """
+
+    def __init__(self, settings: Settings, *, url: str | None = None) -> None:
         self.settings = settings
-        self.issuer = (settings.supabase_url or "").rstrip("/") + "/auth/v1"
+        self.issuer = (url or settings.supabase_url or "").rstrip("/") + "/auth/v1"
+        self.legacy: SupabaseVerifier | None = None
+        if url is None and settings.supabase_legacy_url:
+            self.legacy = SupabaseVerifier(settings, url=settings.supabase_legacy_url)
         self._keys: list[dict[str, Any]] = []
         self._fetched = -float("inf")
         self._attempted = -float("inf")
@@ -86,8 +120,10 @@ class SupabaseVerifier:
         await self._fetch_keys()
 
     async def verify(self, token: str) -> SupabaseClaims:
+        if self.legacy is not None and _claimed_issuer(token) == self.legacy.issuer:
+            return replace(await self.legacy.verify(token), legacy=True)
         try:
-            if len(token) > 16384:
+            if len(token) > MAX_TOKEN_LENGTH:
                 raise ValueError("Oversize token")
             header = jwt.get_unverified_header(token)
             algorithm, kid = header.get("alg"), header.get("kid")
@@ -170,6 +206,9 @@ async def resolve_user(
         AuthIdentity.provider_subject == str(claims.subject),
     )
     identity = (await db.execute(query)).scalar_one_or_none()
+    if identity is None and claims.legacy:
+        note_legacy_sign_in(claims, accepted=False)
+        raise update_the_app()
     if identity is None:
         email = await verifier.verified_email(token, claims)
         try:
@@ -235,6 +274,35 @@ async def resolve_user(
     if resolved_user is None or not resolved_user.is_active:
         raise AuthenticationError("Account is not active", code=ErrorCode.SESSION_REVOKED)
     return resolved_user
+
+
+#: Legacy sessions already counted today by this process, and the day they belong to.
+_legacy_counted: set[uuid.UUID] = set()
+_legacy_day: date | None = None
+
+
+def note_legacy_sign_in(claims: SupabaseClaims, *, accepted: bool) -> None:
+    """One line per legacy session a day: when these stop, the bridge can go.
+
+    Carries the app version and nothing about the person.
+    """
+    global _legacy_day
+    today = utc_now().date()
+    if today != _legacy_day:
+        _legacy_counted.clear()
+        _legacy_day = today
+    if claims.session_id in _legacy_counted:
+        return
+    _legacy_counted.add(claims.session_id)
+    log.info(
+        "legacy sign-in",
+        extra={
+            "metric": "legacy_sign_in",
+            "count": 1,
+            "accepted": accepted,
+            "app_version": current_context().app_version or "unknown",
+        },
+    )
 
 
 async def known_caller(
@@ -314,16 +382,32 @@ async def touch_session(db: AsyncSession, row: AuthSession, claims: SupabaseClai
 
 
 async def delete_auth_identity(subject: str, settings: Settings) -> None:
-    """Called by the retryable business deletion job, only for a user's final shop."""
-    if not settings.supabase_service_role_key:
-        raise RuntimeError("SUPABASE_SERVICE_ROLE_KEY is required for account deletion")
-    secret = settings.supabase_service_role_key.get_secret_value()
+    """Called by the retryable business deletion job, only for a user's final shop.
+
+    While the bridge is on, the account goes from both projects: the copy left in the
+    previous one could still sign in. 404 = already gone, so a retry is safe.
+    """
+    projects = [("SUPABASE", settings.supabase_url, settings.supabase_service_role_key)]
+    if settings.supabase_legacy_url:
+        legacy_key = settings.supabase_legacy_service_role_key
+        projects.append(("SUPABASE_LEGACY", settings.supabase_legacy_url, legacy_key))
+    targets = []
+    for name, url, key in projects:
+        if not key or not key.get_secret_value():
+            raise RuntimeError(f"{name}_SERVICE_ROLE_KEY is required for account deletion")
+        path = f"/auth/v1/admin/users/{uuid.UUID(subject)}"
+        targets.append(((url or "").rstrip("/") + path, _admin_headers(key.get_secret_value())))
     async with httpx.AsyncClient(timeout=10) as client:
-        response = await client.delete(
-            (settings.supabase_url or "").rstrip("/")
-            + f"/auth/v1/admin/users/{uuid.UUID(subject)}",
-            headers={"apikey": secret, "Authorization": f"Bearer {secret}"},
-        )
-    if response.status_code not in (200, 204, 404):
-        # Do not retain provider response bodies or secrets in job errors.
-        raise RuntimeError("Supabase account deletion failed; retry required")
+        for address, headers in targets:
+            response = await client.delete(address, headers=headers)
+            if response.status_code not in (200, 204, 404):
+                # Do not retain provider response bodies or secrets in job errors.
+                raise RuntimeError("Supabase account deletion failed; retry required")
+
+
+def _admin_headers(secret: str) -> dict[str, str]:
+    """``sb_secret_...`` keys are not JWTs: Supabase refuses them as a Bearer token."""
+    headers = {"apikey": secret}
+    if secret.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {secret}"
+    return headers
