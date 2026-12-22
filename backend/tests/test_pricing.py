@@ -224,6 +224,34 @@ def test_the_notice_names_the_fee_and_the_day(locale: str) -> None:
     assert other is not None and "50" not in other[1]
 
 
+_PLANS = [
+    {"name_en": "Growth", "name_bn": "গ্রোথ", "price_paisa": 49_900, "fee_bps": 700},
+    {"name_en": "Pro", "name_bn": "প্রো", "price_paisa": 149_900, "fee_bps": 500},
+]
+
+
+@pytest.mark.parametrize("locale", ["en", "bn"])
+def test_the_plans_line_names_the_fee(locale: str) -> None:
+    """The plans line never starts with "it": the fee is named, with or without a fee change."""
+    same = {"old_fee_bps": 1000, "new_fee_bps": 1000, "date": "", "creator": False, "plans": _PLANS}
+    _, text = render(NotificationKind.PRICING_CHANGED, same, locale) or ("", "")
+    want = {
+        "en": "Plans lower the ecomsbd fee from 10%: Growth (৳499) to 7%, Pro (৳1,499) to 5%. "
+        "The workstation stays free.",
+        "bn": "প্ল্যানে ecomsbd ফি ১০% থেকে কমে: গ্রোথ (৳৪৯৯) নিলে ৭%, প্রো (৳১,৪৯৯) নিলে ৫%। "
+        "ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।",
+    }
+    assert text == want[locale]
+    later = {**same, "new_fee_bps": 1500, "date": "2027-01-01", "sms": 50, "calls": 20}
+    _, text = render(NotificationKind.PRICING_CHANGED, later, locale) or ("", "")
+    want = {
+        "en": "Growth (৳499) brings the fee to 7%, Pro (৳1,499) to 5%. The workstation stays free.",
+        "bn": "গ্রোথ (৳৪৯৯) নিলে ফি ৭%, প্রো (৳১,৪৯৯) নিলে ৫%। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।",
+    }
+    assert text.endswith(want[locale]) and "brings it" not in text
+    assert {"en": "from 10% to 15%", "bn": "10% থেকে 15%"}[locale] in text
+
+
 def test_no_price_number_lives_outside_the_seed() -> None:
     """Every fee comes from the book or a deal's snapshot (working rules, D6)."""
     literal = re.compile(
