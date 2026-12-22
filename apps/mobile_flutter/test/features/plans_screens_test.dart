@@ -257,7 +257,10 @@ void main() {
     expect(<bool>[open.callsOpen, open.aiOpen], <bool>[true, true]);
     final shut = PlanOptions.fromJson(<String, dynamic>{
       ..._options(),
-      'features': <String, dynamic>{'auto_calls': false, 'ai_parse': true},
+      'features': const <String, dynamic>{
+        'auto_calls': false,
+        'ai_parse': true,
+      },
     });
     expect(<bool>[shut.callsOpen, shut.aiOpen], <bool>[false, true]);
   });

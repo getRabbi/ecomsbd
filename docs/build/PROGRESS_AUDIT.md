@@ -101,7 +101,7 @@ Reads per request, without sign-in, held by `backend/tests/test_perf_r3.py`. Liv
 | packs | 14 | 7 | 3621 / 6175 |
 | credits | 8 | 5 | 1783 / 4261 |
 | app start | | | 1402 / 6245 |
-| cold sign-in, on every request | 5 | 2 | |
+| sign-in, added to a request when it is not cached | 5 | 2 | |
 
 ## Operator actions
 
