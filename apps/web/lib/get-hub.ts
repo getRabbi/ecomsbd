@@ -149,7 +149,8 @@ interface Queued {
 
 export interface GetHub {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => Promise<T>;
-  startBoot: (app: AppName) => void;
+  /** `who`: the signed-in user. The same start again does nothing while its answers are fresh. */
+  startBoot: (app: AppName, who?: string) => void;
   forget: () => void;
 }
 
@@ -158,6 +159,7 @@ export function createGetHub(deps: HubDeps): GetHub {
   const keepMs = deps.keepMs ?? BOOT_KEEP_MS;
   const now = deps.now ?? (() => Date.now());
   const booted = new Map<string, { answer: Deferred; landedAt: number | null }>();
+  let started: string | null = null;
   let queue: Queued[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -219,7 +221,11 @@ export function createGetHub(deps: HubDeps): GetHub {
     return abortable(enqueue(path, query, part) as Promise<T>, signal);
   };
 
-  const startBoot = (app: AppName) => {
+  const startBoot = (app: AppName, who = '') => {
+    // React may run the first render twice before it shows it: one app start, not two.
+    const me = booted.get(canonicalKey('/me'));
+    if (started === `${app}|${who}` && me && (me.landedAt === null || now() - me.landedAt < keepMs)) return;
+    started = `${app}|${who}`;
     const byKey = new Map<string, { path: string; query: Query; answer: Deferred }>();
     for (const [key, [path, query]] of Object.entries(bootKeys(app))) {
       const answer = deferred();

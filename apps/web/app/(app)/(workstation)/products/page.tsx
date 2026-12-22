@@ -419,7 +419,7 @@ function ProductDrawer({
           <Row label={t('prod.sku')} value={data.sku ?? '—'} />
           <Row label={t('prod.price')} value={formatPaisa(data.default_selling_price_paisa, { locale })} />
           <Row label={t('prod.cost')} value={formatPaisa(data.cost_paisa, { locale })} />
-          <Row label={t('prod.stock')} value={data.stock_tracking_enabled ? String(data.stock_on_hand) : t('pe.notTracked')} />
+          <Row label={t('prod.stock')} value={data.stock_tracking_enabled ? data.stock_on_hand : t('pe.notTracked')} />
           <Row label={t('inv.threshold')} value={data.has_variants ? t('inv.perVariant') : (data.low_stock_threshold ?? '—')} />
           {data.description ? <p className="card__hint">{data.description}</p> : null}
           {data.has_variants ? (

@@ -79,7 +79,7 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
             <h3 className="card__title" style={{ marginTop: 16 }}>
               {c.calcTitle}
             </h3>
-            <PlanCalc plans={data.plans} locale={locale} startPaisa={data.deal_value_30d_paisa || CALC_DEFAULT_PAISA} example={!data.deal_value_30d_paisa} />
+            <PlanCalc plans={data.plans} locale={locale} startPaisa={data.deal_value_30d_paisa || CALC_DEFAULT_PAISA} note={data.deal_value_30d_paisa ? c.calcYours : c.calcExample} />
           </>
         ) : null}
       </div>

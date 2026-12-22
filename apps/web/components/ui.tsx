@@ -263,10 +263,12 @@ export function Drawer({
 }
 
 export function Row({ label, value }: { label: ReactNode; value: ReactNode }) {
+  const { locale } = useSession();
   return (
     <div className="row">
       <span className="row__label">{label}</span>
-      <span className="row__value">{value}</span>
+      {/* A count reads in the page's own digits; text (a phone, a code) stays as it is. */}
+      <span className="row__value">{typeof value === 'number' && locale === 'bn' ? toBnDigits(String(value)) : value}</span>
     </div>
   );
 }

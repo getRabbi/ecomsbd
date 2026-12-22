@@ -14,13 +14,14 @@ export function PlanCalc({
   plans,
   locale,
   startPaisa,
-  example,
+  note,
   ui = { label: 'field', input: 'input', best: 'chip chip--good' },
 }: {
   plans: Plan[];
   locale: FeeLocale;
   startPaisa: number;
-  example: boolean;
+  /** What the number it starts with is: the shop's own month, or an example. */
+  note: string;
   /** Class names: the app's by default; the public site passes its own (it has no app CSS). */
   ui?: { label: string; input: string; best: string };
 }) {
@@ -35,7 +36,7 @@ export function PlanCalc({
       <label className={ui.label} style={{ maxWidth: 260, display: 'grid', gap: 4 }}>
         <span>{c.calcLabel}</span>
         <input className={ui.input} inputMode="numeric" value={text} onChange={(event) => setText(event.target.value)} data-testid="plan-calc-input" />
-        <small style={{ opacity: 0.75 }}>{example ? c.calcExample : c.calcYours}</small>
+        <small style={{ opacity: 0.75 }}>{note}</small>
       </label>
       <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0', display: 'grid', gap: 6 }}>
         {list.map((plan) => {

@@ -6,15 +6,15 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 
 ## Now
 
-**R1 and R2 done. Next: R3** (speed, polish, docs). The operator asked on 22 December for R1 to R4 in one go: no stop between phases, one commit a phase, then the merge and deploy of R4. R4 must be live before 1 January 2027, 00:00 BDT.
+**R1, R2 and R3 done. Next: R4** (the one merge, the release, production checks, section J). The operator asked on 22 December for R1 to R4 in one go: no stop between phases, one commit a phase, then the merge and deploy of R4. R4 must be live before 1 January 2027, 00:00 BDT.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | R0 | Pre-flight: production facts, PR #187 merged into this branch | done | "audit: R0 pre-flight" |
 | R1 | 1 January safety and security: B1, C2, C3, C4, C5 | done | "audit: R1 ..." |
 | R2 | Bugs and unfinished bits: E2–E10, F9, the TrxID list | done | "audit: R2 ..." |
-| R3 | Speed (E1), polish (G1–G12), docs (H1–H10) | next | |
-| R4 | Rebase, full suites, the one merge, production checks, the rest of the audit (section J) | | |
+| R3 | Speed (E1), polish (G1–G12), docs (H1–H10) | done | "audit: R3 ..." |
+| R4 | Rebase, full suites, the one merge, production checks, the rest of the audit (section J) | next | |
 
 ## Process
 
@@ -80,6 +80,29 @@ The brief's decisions are final. Added while building:
 - **R-D11 (E9):** the site build asks the public API if there is a live deal. With none, `/deals` is out of the sitemap and noindex; with one, both change by themselves at the next site build.
 - **R-D12 (F9):** the flag switch and the retry use the existing repairs (reason, own key, audit). Turning a flag off also ends a percentage rollout. Failed billing messages are read only: the stored copy has no purchase token, so there is nothing to run again, and the sender repeats by itself.
 
+- **R-D13 (E1, the 42 s):** it was not the database. FastAPI builds the dependencies of all 655 routes when a path is first matched: about 2.4 s of CPU on a PC, 20 to 40 s on the API's 0.2 vCPU, during which nothing else answers. The API now does it at start-up, before it reports ready (`warm_up` in `app/main.py`), and reads the sign-in keys then too.
+- **R-D14 (E1, the rest):** the API and the database are 180 ms apart, so a page's time is its number of reads one after another. Reads were joined (`app/db/reads.py`), not run in parallel: the pool has 5 connections. No index was missing, so there is no migration.
+- **R-D15 (E1):** the shell starts `/app/bootstrap` once for a page and a person, also when React renders twice.
+- **R-D16 (G7):** a price notice with the same title and day as a newer one is not listed or counted. Nothing is deleted.
+- **R-D17 (G8):** Bangla notices are worded when read, so their numbers turn into Bangla digits there. Order numbers, phones and dates keep the digits they were written with.
+- **R-D18 (E6, left from R2):** a pack bought in Google Play also lasts 90 days from the day SMS and calls are counted (R-D10).
+
+## R3 results: speed
+
+Reads per request, without sign-in, held by `backend/tests/test_perf_r3.py`. Live times are p50 / p95 over 48 hours before the release; the "after" times are read in R4.
+
+| Endpoint | Reads before | Reads after | Live before (ms) |
+| --- | --- | --- | --- |
+| plan options | 7 | 4 | 3312 / 42120 |
+| my promotions | 17 | 5 | 5174 / 9003 |
+| analytics home | 11 | 5 | 3981 / 4264 |
+| explore creators | 8 | 4 (8 with creators to show) | 2774 / 4521 |
+| insights overview | 26 | 16 | 8405 / 10687 |
+| packs | 14 | 7 | 3621 / 6175 |
+| credits | 8 | 5 | 1783 / 4261 |
+| app start | | | 1402 / 6245 |
+| cold sign-in, on every request | 5 | 2 | |
+
 ## Operator actions
 
 | # | What | Needed by |
@@ -95,3 +118,4 @@ The brief's decisions are final. Added while building:
 - 2026-12-22, C1 (operator's request): Admin > Payments. `GET` / `PUT /v1/admin/payments/accounts`, the page, runbook. Tests: manual payments 34, market money 12, plans 23, web 26, all pass; walked in Chrome against a local API (bad number refused, saved list kept, no sideways scroll at 360).
 - 2026-12-22, R1: B1, C2, C3, C4, C5. Tests: 500 shops told once each on one connection, through two crashes, while another job claims in between; every redirect of both hosts followed (no loop, at most one hop for shop pages); start-up refused without the code secret; plan lines. Backend 219 (pricing 44, plans 27, config and primitives 148), web 48, phone 18 pass.
 - 2026-12-22, R2: E2 to E10, F9, and Approve / Reject for TrxID payments on Admin > Payments. New pages: Flags, Failed jobs, Support cases. The files touched pass: backend credits and billing, admin, manual payments, network access, site directory; web 127; phone 40.
+- 2026-12-22, R3: E1, G1 to G12, H1 to H10; PRs #144, #120, #115, #102 and #80 closed. Tests of the files touched pass: backend about 700, web 526, phone 32. Walked locally in Bangla at 320, 330 and 340 px: 14 Workstation and Network pages, no sideways scroll, one app start a page.

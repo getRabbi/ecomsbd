@@ -580,6 +580,30 @@ class RtoService:
             counts.add(status, int(count or 0))
         return counts
 
+    async def window_and_before(
+        self, *, days: int, ending: date
+    ) -> tuple[OutcomeCounts, OutcomeCounts]:
+        """:meth:`window_counts` of these ``days`` and of the ``days`` before, in one read."""
+        middle = _day_start(ending - timedelta(days=days - 1))
+        first = _day_start(ending - timedelta(days=2 * days - 1))
+        end = business_day_bounds(ending)[1]
+        settled = _settled_at()
+        now = sa.case((settled >= middle, 1), else_=0)
+        rows = await self._db.execute(
+            sa.select(
+                Consignment.status,
+                sa.func.sum(now),
+                sa.func.count(),
+            )
+            .where(Consignment.status.in_(COMPLETED_STATUSES), settled >= first, settled < end)
+            .group_by(Consignment.status)
+        )
+        counts, before = OutcomeCounts(), OutcomeCounts()
+        for status, inside, both in rows:
+            counts.add(status, int(inside or 0))
+            before.add(status, int(both or 0) - int(inside or 0))
+        return counts, before
+
     async def _cancelled_before_dispatch(self, start: datetime) -> int:
         dispatched = sa.exists().where(
             Consignment.order_id == Order.id,

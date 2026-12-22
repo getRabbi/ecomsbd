@@ -239,7 +239,7 @@ export function PrivacyData() {
           </>
         ) : null}
         <p className="card__hint" style={{ marginTop: 8 }}>
-          <Link href={bn ? '/privacy-policy/bn' : '/privacy-policy'}>{t('legal.privacy')}</Link> · <Link href={bn ? '/account-deletion/bn' : '/account-deletion'}>{t('legal.deletion')}</Link> · <Link href="/ecomsbd-support">{t('acct.support')}</Link>
+          <Link href={bn ? '/privacy-policy/bn' : '/privacy-policy'}>{t('legal.privacy')}</Link> · <Link href={bn ? '/account-deletion/bn' : '/account-deletion'}>{t('legal.deletion')}</Link> · <Link href={bn ? '/ecomsbd-support/bn' : '/ecomsbd-support'}>{t('acct.support')}</Link>
         </p>
       </div>
     </Card>

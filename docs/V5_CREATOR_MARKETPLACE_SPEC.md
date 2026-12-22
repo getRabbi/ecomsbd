@@ -1729,7 +1729,7 @@ Defaults are already in config, so coding never waits; confirm or change them:
       (PDPO 2025: what creators/sellers see, tracking cookie on public pages).
 - [ ] Meta official path (App Review) for Messenger `ref` attribution.
 - [ ] Pilot: 10 sellers from current shops (fashion + beauty first) and 50 creators.
-- [ ] Generate `MARKET_LINK_HMAC_KEY` and `MARKET_IP_HASH_KEY` (32 random bytes each)
+- [x] Generate `MARKET_LINK_HMAC_KEY` and `MARKET_IP_HASH_KEY` (32 random bytes each) **DONE (checked 2026-12-22).**
       in the Northflank secret group; put `MARKET_LINK_HMAC_KEY` also in the web
       Worker with `wrangler secret put`; never in `NEXT_PUBLIC_*`.
 - [ ] Flag flips, in the order of WP-M7.3, by you only.

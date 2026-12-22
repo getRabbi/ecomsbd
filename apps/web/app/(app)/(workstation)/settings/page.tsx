@@ -92,7 +92,7 @@ export default function SettingsPage() {
               {tenant.data ? (
                 <>
                   <Row label={t('set.orderPrefix')} value={tenant.data.order_number_prefix} />
-                  <Row label={t('set.timezone')} value={tenant.data.timezone} />
+                  <Row label={t('set.timezone')} value={tenant.data.timezone === 'Asia/Dhaka' ? t('set.timezoneDhaka') : tenant.data.timezone} />
                   <Row label={t('set.currency')} value={tenant.data.currency} />
                   <Row label={t('set.status')} value={codeText(tenant.data.status, locale)} />
                 </>

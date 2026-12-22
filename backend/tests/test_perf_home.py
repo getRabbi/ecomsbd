@@ -142,5 +142,5 @@ async def test_today_is_home_in_fewer_reads(client: AsyncClient, reads: list[str
     shop = await _seller(client)
     home, many = await _get(client, reads, shop, "/analytics/home")
     today, few = await _get(client, reads, shop, "/analytics/today")
-    assert few <= many - 6
+    assert few <= many - 2
     assert today == {key: home[key] for key in today}

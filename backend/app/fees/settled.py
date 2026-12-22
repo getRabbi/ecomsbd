@@ -18,10 +18,11 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import ensure_utc
+from app.db.reads import together
 from app.db.tenancy import allow_cross_tenant
 from app.fees.quote import DealType
 
-__all__ = ["SettledDeal", "settled_deals", "settled_events"]
+__all__ = ["SettledDeal", "settled_deals", "settled_events", "settled_paisa"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +114,43 @@ async def settled_events(
                     )
                 )
     return sorted(out, key=lambda deal: deal.at)
+
+
+async def settled_paisa(
+    db: AsyncSession, tenant_id: uuid.UUID, start: datetime, end: datetime
+) -> int:
+    """One shop's part of :func:`settled_deals` (the paisa), in one read. The two are kept
+    the same by ``test_settled_deals_count_the_creators_price_less_what_came_back``."""
+    from app.hires.models import HireSettlement
+    from app.market.sponsor_models import MarketSponsorship
+    from app.market_ledger.models import MarketStatement, StatementState
+
+    def total(model: Any, column: Any, amount: Any, *also: Any) -> sa.Select[Any]:
+        return sa.select(sa.func.coalesce(sa.func.sum(amount), 0)).where(
+            model.seller_tenant_id == tenant_id, column >= start, column < end, *also
+        )
+
+    fee_back = HireSettlement.recheck["fee_seller_refund_paisa"].as_integer()
+    parts = await together(
+        db,
+        total(
+            MarketStatement,
+            MarketStatement.confirmed_at,
+            MarketStatement.gross_paisa
+            + MarketStatement.tds_paisa
+            - MarketStatement.clawback_paisa,
+            MarketStatement.state == StatementState.SETTLED,
+        ),
+        total(MarketSponsorship, MarketSponsorship.ended_at, MarketSponsorship.released_paisa),
+        total(HireSettlement, HireSettlement.settled_at, HireSettlement.gross_paisa),
+        total(
+            HireSettlement,
+            HireSettlement.rechecked_at,
+            sa.func.coalesce(fee_back, 0) - HireSettlement.holdback_refund_paisa,
+            HireSettlement.holdback_refund_paisa > 0,
+        ),
+    )
+    return max(0, sum(int(part or 0) for part in parts))
 
 
 async def settled_deals(

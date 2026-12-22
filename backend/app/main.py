@@ -48,6 +48,26 @@ is ambiguous.
 """.strip()
 
 
+async def warm_up(app: FastAPI, settings: Settings) -> None:
+    """Do before the first request what it would wait for.
+
+    FastAPI builds a route's dependencies the first time a path is matched against its
+    router: 2.4 s of CPU for all of them, so 20 to 40 s on the server's fifth of a core,
+    during which every request waits (audit E1). Then the sign-in keys, as a sign-in
+    needs them; without the network this is skipped.
+    """
+    nowhere = {"type": "http", "method": "GET", "path": "/-", "root_path": "", "headers": []}
+    for route in app.router.routes:
+        route.matches(dict(nowhere))
+    if settings.supabase_auth_active and settings.app_env is not AppEnv.TEST:
+        from app.api.deps import get_supabase_verifier
+
+        try:
+            await get_supabase_verifier(settings).warm_up()
+        except Exception:
+            log.warning("sign-in keys were not read at start", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
@@ -56,6 +76,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_engine(settings)
     # Q-9: before the first request, not during it (seconds on a small CPU).
     configure_mappers()
+    await warm_up(app, settings)
     if "free_launch_mode" in settings.model_fields_set:
         log.info("FREE_LAUNCH_MODE is ignored: limits come from the Pricing Book")
     sampler = None

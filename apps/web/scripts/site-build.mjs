@@ -141,15 +141,13 @@ export function flattenSegmentFiles(dir) {
 
 /**
  * P2 #7: the root layout is shared by both languages and says `lang="en"`; every
- * Bangla page (`bn.html`, `bn/**.html`) gets `lang="bn"` on its `<html>`, so a
+ * Bangla page (`bn.html`, `bn/**.html`, and the legal ones, `terms/bn.html`) gets `lang="bn"` on its `<html>`, so a
  * screen reader picks the right voice before any script runs.
  */
 export function setBanglaLang(dir) {
   let changed = 0;
-  const folder = join(dir, 'bn');
-  const bangla = [join(dir, 'bn.html'), ...(existsSync(folder) ? files(folder).map((file) => file.path) : [])];
-  for (const path of bangla) {
-    if (!path.endsWith('.html')) continue;
+  for (const { path } of files(dir)) {
+    if (!path.endsWith('.html') || !relative(dir, path).slice(0, -5).split(sep).includes('bn')) continue;
     let html;
     try {
       html = readFileSync(path, 'utf8');

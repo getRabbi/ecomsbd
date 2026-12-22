@@ -12,6 +12,7 @@ comparable across runs.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import time
 import uuid
@@ -34,6 +35,8 @@ __all__ = ["FeatureFlag", "FeatureFlagService", "FlagKey", "FlagScope", "flag_ro
 FlagRow = tuple["uuid.UUID | None", bool, int]
 #: P1: key -> (generation, monotonic time, rows). See ``flag_rows``.
 _ROWS: dict[str, tuple[int, float, tuple[FlagRow, ...]]] = {}
+#: The read of the whole table going on now, so a page's dozen calls make one.
+_READING: asyncio.Future[None] | None = None
 
 
 async def flag_rows(session: AsyncSession, key: str) -> tuple[FlagRow, ...]:
@@ -51,13 +54,30 @@ async def flag_rows(session: AsyncSession, key: str) -> tuple[FlagRow, ...]:
     from app.core.config import get_settings
     from app.core.perf import generation
 
+    global _READING
     ttl = get_settings().read_cache_ttl
-    now = time.monotonic()
-    if ttl:
+    for _ in range(2 if ttl else 0):
         cached = _ROWS.get(key)
-        if cached is not None and cached[0] == generation() and now - cached[1] < ttl:
+        if cached is not None and cached[0] == generation() and time.monotonic() - cached[1] < ttl:
             return cached[2]
-    seen = generation()
+        if _READING is None or _READING.done():
+            break
+        # Another call is reading them now: use its answer. Not for long: this session may
+        # hold the very connection that call is waiting for.
+        await asyncio.wait({_READING}, timeout=1)
+    if not ttl:
+        return await _read_flags(session, key, 0)
+    reading = _READING = asyncio.get_running_loop().create_future()
+    try:
+        return await _read_flags(session, key, ttl)
+    finally:
+        reading.set_result(None)
+
+
+async def _read_flags(session: AsyncSession, key: str, ttl: int) -> tuple[FlagRow, ...]:
+    from app.core.perf import generation
+
+    now, seen = time.monotonic(), generation()
     stmt = sa.select(
         FeatureFlag.key, FeatureFlag.tenant_id, FeatureFlag.enabled, FeatureFlag.rollout_percentage
     )

@@ -47,6 +47,12 @@
   font-size: 14px;
 }
 
+/* The site frame's link colour lands on links after `.button`'s own: ink on orange was 4.06. */
+a.button:link,
+a.button:visited {
+  color: #fff;
+}
+
 /* U8: a full rule, not `composes: chip` — in the built CSS `.chip`'s colour could
    land after this one and paint the text ink on ink (an empty black pill). */
 .chipActive,

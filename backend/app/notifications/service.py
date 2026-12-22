@@ -21,6 +21,7 @@ from typing import Any, cast
 import sqlalchemy as sa
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.common.audit import AuditAction, record_audit
 from app.common.pagination import Cursor, apply_cursor
@@ -53,6 +54,29 @@ NETWORK_CATEGORIES: tuple[str, ...] = (str(NotificationCategory.MARKET),)
 #: plans and credits (the Workstation), so each app's bell shows it.
 EVERY_APP_KINDS: tuple[str, ...] = (str(NotificationKind.PRICING_CHANGED),)
 APPS = ("network", "studio", "workstation")
+
+
+def _latest_price_notice() -> Any:
+    """One price notice for one title and day: a corrected notice stands for the one before it.
+
+    The title names the day the prices start; the notice of a change in force has no day in
+    its title, so there the day it was sent counts.
+    """
+    newer = aliased(Notification)
+    pricing = str(NotificationKind.PRICING_CHANGED)
+    return sa.or_(
+        Notification.kind != pricing,
+        ~sa.exists().where(
+            newer.tenant_id == Notification.tenant_id,
+            newer.kind == pricing,
+            newer.title == Notification.title,
+            newer.created_at > Notification.created_at,
+            sa.or_(
+                newer.title.like("New prices from %"),
+                sa.func.date(newer.created_at) == sa.func.date(Notification.created_at),
+            ),
+        ),
+    )
 
 
 def app_clauses(app: str | None, column: Any = None, kind: Any = None) -> list[Any]:
@@ -319,7 +343,7 @@ class NotificationService:
         viewer: Viewer | None = None,
         app: str | None = None,
     ) -> list[Notification]:
-        stmt = sa.select(Notification).where(*app_clauses(app))
+        stmt = sa.select(Notification).where(*app_clauses(app), _latest_price_notice())
         if viewer is not None:
             stmt = stmt.where(*viewer.clauses())
         if category is not None:
@@ -341,6 +365,7 @@ class NotificationService:
             .where(
                 Notification.read_at.is_(None),
                 *app_clauses(app),
+                _latest_price_notice(),
                 *(viewer.clauses() if viewer is not None else ()),
             )
         )

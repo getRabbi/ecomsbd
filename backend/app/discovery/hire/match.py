@@ -732,6 +732,8 @@ class Signals:
 
 
 async def explore_signals(db: AsyncSession, rows: Sequence[explore.Row]) -> Signals:
+    if not rows:
+        return Signals()
     handles = {r.handle: r for r in rows}
     with allow_cross_tenant("explore: the creators behind public handles"):
         found = await db.execute(

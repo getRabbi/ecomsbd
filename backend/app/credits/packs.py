@@ -145,14 +145,17 @@ async def take_back(
     """A refunded pack's units, taken back: all of them (None) or ``units``. Returns (taken,
     already used). Never below zero. A pack refunded whole also ends now, so units that a
     failed SMS gives back later are not spent."""
-    pack: CreditPack = (
-        await db.execute(
-            sa.select(model)
-            .where(model.id == pack_id, model.tenant_id == tenant_id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
-    ).scalar_one()
+    pack = cast(
+        "CreditPack",
+        (
+            await db.execute(
+                sa.select(model)
+                .where(model.id == pack_id, model.tenant_id == tenant_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one(),
+    )
     wanted = pack.units if units is None else min(units, pack.units)
     taken = min(wanted, pack.remaining)
     pack.remaining -= taken

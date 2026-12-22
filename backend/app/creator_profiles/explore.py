@@ -142,6 +142,8 @@ async def load(
 
     ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
     which only a test shop sees: no sample creator reaches a real seller."""
+    from app.db.tenancy import allow_cross_tenant
+
     m = MarketPublicCreator
     stmt = (
         sa.select(
@@ -167,21 +169,15 @@ async def load(
         stmt = stmt.where(m.handle.in_([normalize_handle(h) for h in handles]))
     if exclude_test:
         from app.creators.models import CreatorProfile
-        from app.db.tenancy import allow_cross_tenant
         from app.tenants.models import test_tenant_ids
 
-        with allow_cross_tenant("explore: test creators are left out for a real shop"):
-            test_ids = set(
-                (
-                    await db.scalars(
-                        sa.select(CreatorProfile.id).where(
-                            CreatorProfile.tenant_id.in_(test_tenant_ids())
-                        )
-                    )
-                ).all()
+        stmt = stmt.where(
+            m.id.not_in(
+                sa.select(CreatorProfile.id).where(CreatorProfile.tenant_id.in_(test_tenant_ids()))
             )
-        if test_ids:
-            stmt = stmt.where(m.id.not_in(test_ids))
+        )
+    with allow_cross_tenant("explore: public rows; test creators are left out for a real shop"):
+        found = (await db.execute(stmt)).all()
     return [
         Row(
             handle=r.handle,
@@ -199,7 +195,7 @@ async def load(
             created_at=r.created_at,
             badges=list(r.badges or []),
         )
-        for r in (await db.execute(stmt)).all()
+        for r in found
         if r.availability
     ]
 

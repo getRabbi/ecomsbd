@@ -176,11 +176,26 @@ test('a first load picks the bootstrap of the app it lands in', () => {
 
 test('wiring: the shell starts the bootstrap in render, every GET goes through the hub, writes forget', () => {
   const shop = read('lib/shop.tsx');
-  assert.match(shop, /useState\(startShellBootstrap\)/);
+  assert.match(shop, /useState\(\(\) => startShellBootstrap\(userId\)\)/);
   assert.match(shop, /forgetBootstrap\(\);\s*reload\(\);/);
   const api = read('lib/api.ts');
   assert.match(api, /get: <T>\(path: string, query\?: Query, signal\?: AbortSignal\) => hub\.get<T>/);
   assert.match(api, /if \(method !== 'GET'\) \{\s*\/\/[^\n]*\n\s*hub\.forget\(\);/);
   assert.match(api, /streamCall\('\/app\/batch'/);
   assert.match(api, /streamCall\('\/app\/bootstrap'/);
+});
+
+test('E1: the app starts once per page, and again for another person', async () => {
+  let at = 0;
+  const { hub, calls } = harness({ now: () => at });
+  hub.startBoot('network', 'ayesha');
+  hub.startBoot('network', 'ayesha');
+  assert.deepEqual(calls.boot, ['network']);
+  await tick(5);
+  hub.startBoot('network', 'karim'); // Never the first person's answers.
+  assert.equal(calls.boot.length, 2);
+  await tick(5);
+  at = 5000; // A later start (another page load in the same tab) asks again.
+  hub.startBoot('network', 'karim');
+  assert.equal(calls.boot.length, 3);
 });

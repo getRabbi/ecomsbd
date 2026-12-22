@@ -709,7 +709,7 @@ class TestPushAndWording:
         [en] = await _list(client, shop, lang="en")
         [bn] = await _list(client, shop, lang="bn")
         assert en["title"] == "Steadfast: ৳8,950 overdue"
-        assert bn["title"] == "Steadfast: ৳8,950 বকেয়া"
+        assert bn["title"] == "Steadfast: ৳৮,৯৫০ বকেয়া"
         assert en["category"] == "MONEY"
         assert en["payload"]["target"] == {
             "route": "receivables",

@@ -22,7 +22,7 @@ import 'quick_order_form.dart';
 /// The seller's tap (or share) is the consent (rule L4): the screen sends the
 /// chat through `POST /v1/intake/captures/manual` as soon as it opens, then
 /// shows the draft as an order form ([QuickOrderForm]): Create order, Save
-/// draft (it stays in Chat orders), or "Aro message lagbe" to paste more of
+/// draft (it stays in Chat orders), or "Need more messages" to paste more of
 /// the chat into the same draft.
 ///
 /// [standalone] is the translucent sheet on its own engine; otherwise the
@@ -51,7 +51,7 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
   ApiError? _error;
   String? _sentFor;
 
-  /// "Aro message lagbe" pastes sent from this sheet (part of their key).
+  /// "Need more messages" pastes sent from this sheet (part of their key).
   int _more = 0;
   StreamSubscription<IntakeEvent>? _events;
 
@@ -144,7 +144,7 @@ class _QuickOrderScreenState extends ConsumerState<QuickOrderScreen> {
     _phase = _Phase.ordered;
   });
 
-  /// "Aro message lagbe": the seller pastes more of the chat (never read from
+  /// "Need more messages": the seller pastes more of the chat (never read from
   /// the clipboard behind their back) and it joins the same draft.
   Future<void> _moreMessages() async {
     final capture = _capture;

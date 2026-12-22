@@ -212,7 +212,7 @@ class Tenant(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     settings: Mapped[dict] = mapped_column(JSONColumn, nullable=False, default=dict)
 
     members: Mapped[list[TenantUser]] = relationship(
-        back_populates="tenant", cascade="all, delete-orphan", lazy="selectin"
+        back_populates="tenant", cascade="all, delete-orphan"
     )
 
     @property

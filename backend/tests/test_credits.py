@@ -48,7 +48,7 @@ from app.credits.models import PackSource, SmsCreditPack
 from app.db.session import system_session
 from app.entitlements.catalog import Entitlement
 from app.entitlements.usage import UsageCounter
-from app.fees.settled import settled_deals
+from app.fees.settled import settled_deals, settled_paisa
 from app.market_ledger.models import MarketStatement, StatementState
 from app.notifications.models import Notification, NotificationKind
 from app.notifications.transport import (
@@ -297,6 +297,7 @@ async def test_settled_deals_count_the_creators_price_less_what_came_back(
     )
     await system_db.flush()
     assert await settled_deals(system_db, start, end) == {seller: (75_000, 2)}
+    assert await settled_paisa(system_db, seller, start, end) == 75_000
 
 
 async def _shop_with_deals(at: datetime, paisa: int) -> uuid.UUID:
@@ -404,6 +405,20 @@ async def _verify(client: AsyncClient, shop: dict[str, Any], token: str, **more:
         },
         headers={**auth_header(shop), "X-Distribution-Channel": "PLAY"},
     )
+
+
+async def test_a_play_pack_bought_ahead_starts_when_packs_are_counted(
+    client: AsyncClient, unique_phone: str, play: FakePlayProducts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counted_from = utc_now() + timedelta(days=9)
+
+    async def metered_from(_: Any) -> datetime:
+        return counted_from
+
+    monkeypatch.setattr("app.pricing.service.metered_from", metered_from)
+    shop = await signed_in_shop(client, unique_phone)
+    credit = (await _verify(client, shop, _bought(play))).json()["credit"]
+    assert datetime.fromisoformat(credit["expires_at"]) == counted_from + timedelta(days=90)
 
 
 async def test_a_play_purchase_gives_one_pack_to_one_shop(

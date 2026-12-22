@@ -74,7 +74,8 @@ test('the App Store is shown as coming soon and never linked', async () => {
 
 test('support and legal pages name ecomsbd.com as canonical', async () => {
   const pages = {
-    'ecomsbd-support/page.tsx': ['https://ecomsbd.com/ecomsbd-support'],
+    'ecomsbd-support/page.tsx': ['https://ecomsbd.com/ecomsbd-support', 'https://ecomsbd.com/ecomsbd-support/bn'],
+    'ecomsbd-support/bn/page.tsx': ['https://ecomsbd.com/ecomsbd-support/bn', 'https://ecomsbd.com/ecomsbd-support'],
     'privacy-policy/page.tsx': ['https://ecomsbd.com/privacy-policy', 'https://ecomsbd.com/privacy-policy/bn'],
     'privacy-policy/bn/page.tsx': ['https://ecomsbd.com/privacy-policy/bn', 'https://ecomsbd.com/privacy-policy'],
     'account-deletion/page.tsx': ['https://ecomsbd.com/account-deletion', 'https://ecomsbd.com/account-deletion/bn'],
@@ -87,6 +88,8 @@ test('support and legal pages name ecomsbd.com as canonical', async () => {
     assert.match(source, new RegExp(`canonical: '${urls[0]}'`), file);
     for (const url of urls) assert.ok(source.includes(`'${url}'`), `${file} links ${url}`);
     assert.doesNotMatch(source, /scalemyprints\.com/, file);
+    // G2: a shared link shows a picture, in the page's language.
+    assert.ok(source.includes(`...shareCard('${file.includes('/bn/') ? 'bn' : 'en'}', '${urls[0]}', text)`), `${file} has a share card`);
   }
   // scalemyprints.com web pages are gone (402); the policy names the live hosts.
   const policy = await readFile(new URL('../app/privacy-policy/content.ts', import.meta.url), 'utf8');

@@ -339,7 +339,7 @@ const bn = {
     returnRule: 'রিটার্ন হওয়া পার্সেলে সেলারের কোনো কমিশন লাগে না। শেয়ার করার আগেই ক্রিয়েটর এই নিয়ম দেখেন।',
     railSeller: { eyebrow: 'যাচাই করা ক্রিয়েটর', title: 'আপনার পণ্য বিক্রিতে তৈরি', all: 'সব ক্রিয়েটর' },
     railCreator: { eyebrow: 'চালু ডিল', title: 'এখনই খোলা', all: 'সব ডিল' },
-    railNote: 'নেটওয়ার্কের আসল ডিল আর ক্রিয়েটর। যথেষ্ট চালু না হওয়া পর্যন্ত এখানে ফাউন্ডিং প্রোগ্রাম দেখায়।',
+    railNote: 'নেটওয়ার্কের আসল ডিল আর ক্রিয়েটর, চালু হলেই এখানে দেখা যায়।',
     founding: {
       eyebrow: 'ফাউন্ডিং প্রোগ্রাম',
       sellerTitle: 'প্রথম দিকের শপ হোন',
@@ -947,7 +947,7 @@ const en: SiteCopy = {
     returnRule: 'A returned parcel never costs the seller a commission. Creators see this rule before they share.',
     railSeller: { eyebrow: 'Verified creators', title: 'Ready to sell for you', all: 'See all creators' },
     railCreator: { eyebrow: 'Live deals', title: 'Open right now', all: 'See all deals' },
-    railNote: 'Real deals and creators from the network. Until enough are live, this shows the founding programme instead.',
+    railNote: 'Real deals and creators from the network, shown here as they go live.',
     founding: {
       eyebrow: 'Founding programme',
       sellerTitle: 'Be one of the first shops',
@@ -1117,7 +1117,7 @@ const en: SiteCopy = {
     meta: {
       title: 'For sellers — ecomsbd',
       description:
-        'Let creators sell your products: pay commission only on delivered orders, or a fixed price for a video segment, an overlay, a Reel or a live. Orders and courier in the same app.',
+        'Let creators sell your products: pay commission only on delivered orders, or a fixed price for a video, a Reel or a live. Orders and courier in one app.',
     },
     eyebrow: 'For sellers',
     title: 'Let creators sell for you',
@@ -1129,7 +1129,7 @@ const en: SiteCopy = {
     meta: {
       title: 'For creators — earn with ecomsbd',
       description:
-        'Earn a commission on every delivered order from your link or code, with no fee for creators. Or get a fixed price for a video segment, an overlay, a Reel or a live.',
+        'Earn a commission on every delivered order from your link or code, with no fee for creators. Or get a fixed price for a video, a Reel or a live.',
     },
     eyebrow: 'For creators',
     title: 'Earn from the products you talk about',
@@ -1239,7 +1239,7 @@ export const LEGAL = {
   terms: { en: '/terms', bn: '/terms/bn' },
   privacy: { en: '/privacy-policy', bn: '/privacy-policy/bn' },
   deletion: { en: '/account-deletion', bn: '/account-deletion/bn' },
-  support: { en: '/ecomsbd-support', bn: '/ecomsbd-support' },
+  support: { en: '/ecomsbd-support', bn: '/ecomsbd-support/bn' },
 } as const;
 
 export const PLATFORM_NAMES: Record<string, string> = {

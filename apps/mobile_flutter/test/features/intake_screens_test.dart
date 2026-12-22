@@ -406,7 +406,10 @@ void main() {
         final messages = body['messages'] as List;
         expect(messages.first['sent_at'], startsWith('2027-01-15T08:00:00'));
         expect(messages.last['sent_at'], isNull);
-        expect(find.text('Rina — order mone hocche'), findsOneWidget);
+        expect(
+          find.text(_t(language, 'qo.title').replaceAll('{sender}', 'Rina')),
+          findsOneWidget,
+        );
         expect(find.text('01700•••40 · Dhaka'), findsOneWidget);
         expect(find.byKey(const ValueKey('qo.create')), findsOneWidget);
         expect(find.text(_t(language, 'qo.duplicate')), findsOneWidget);
@@ -866,7 +869,7 @@ void main() {
       expect(payload['confirmation'], 'REQUEST');
     });
 
-    testWidgets('Aro message lagbe adds a pasted message to the same chat', (
+    testWidgets('Need more messages adds a pasted message to the same chat', (
       tester,
     ) async {
       final setup = await open(tester, 'en', reply(draft()));
@@ -915,7 +918,7 @@ void main() {
           .jsonBody;
       expect(body['source'], 'SHARE');
       expect(body['package'], isNull);
-      // Its own conversation, so "Aro message lagbe" joins the same draft.
+      // Its own conversation, so "Need more messages" joins the same draft.
       expect(body['conversation_key'], 'share:s1');
       expect(find.byKey(const ValueKey('qo.create')), findsOneWidget);
     });

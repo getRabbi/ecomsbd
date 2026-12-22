@@ -187,7 +187,7 @@ Working notes:
 4. Say go for the one merge and deploy.
 
 **Part 2, after the deploy:**
-1. Google Play: create one-time products (consumable) `sms_200` ৳100, `sms_1000` ৳500, `calls_100` ৳100, `calls_500` ৳500 (lower case: Play allows no capitals). Deactivate the old subscriptions. Set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled`. Nothing is sold before SMS and calls are metered (D1).
+1. Google Play: create one-time products (consumable) `sms_200` ৳100, `sms_1000` ৳450, `calls_100` ৳100, `calls_500` ৳450 (lower case: Play allows no capitals). Deactivate the old subscriptions. Set `PLAY_SERVICE_ACCOUNT_JSON` for an account that may read and consume orders, then turn on `play_billing_enabled`. Nothing is sold before SMS and calls are metered (D1).
 2. Build and publish the Android release. The fee lines, offers and the Workstation page reach phones only with it. `in_app_purchase` is new: make one real test purchase before packs go on sale.
 3. Remove `FREE_LAUNCH_MODE` and the five retired settings from production.
 4. Decide on FEE_HOLIDAY. **Operator 2026-12-21: stays off (DRAFT) for now.**

@@ -258,8 +258,8 @@ const hub = createGetHub({
 });
 
 /** The app shell's first reads in one call; GETs for them share its answer. */
-export function startBootstrap(app: AppName): void {
-  hub.startBoot(app);
+export function startBootstrap(app: AppName, who: string): void {
+  hub.startBoot(app, who);
 }
 
 /** Forget the bootstrap answers and the last screens (another tab switched the shop). */

@@ -81,6 +81,10 @@ class SupabaseVerifier:
             self._keys, self._fetched = keys, now
             return keys
 
+    async def warm_up(self) -> None:
+        """Read the signing keys before the first token asks for them."""
+        await self._fetch_keys()
+
     async def verify(self, token: str) -> SupabaseClaims:
         try:
             if len(token) > 16384:
@@ -233,9 +237,30 @@ async def resolve_user(
     return resolved_user
 
 
-async def resolve_session(db: AsyncSession, claims: SupabaseClaims, user: User) -> AuthSession:
+async def known_caller(
+    db: AsyncSession, claims: SupabaseClaims
+) -> tuple[User, AuthSession | None] | None:
+    """A returning person's user and session rows in one read; ``None`` = first sign-in,
+    or an account that may not sign in (``resolve_user`` says why)."""
+    found = (
+        await db.execute(
+            sa.select(User, AuthSession)
+            .join(AuthIdentity, AuthIdentity.user_id == User.id)
+            .outerjoin(AuthSession, AuthSession.id == claims.session_id)
+            .where(
+                AuthIdentity.provider == AuthProvider.SUPABASE,
+                AuthIdentity.provider_subject == str(claims.subject),
+            )
+        )
+    ).first()
+    return (found[0], found[1]) if found is not None and found[0].is_active else None
+
+
+async def resolve_session(
+    db: AsyncSession, claims: SupabaseClaims, user: User, row: AuthSession | None = None
+) -> AuthSession:
     """Only routing/revocation metadata; this row never issues or stores a credential."""
-    row = await db.get(AuthSession, claims.session_id)
+    row = row or await db.get(AuthSession, claims.session_id)
     if row is None:
         try:
             async with db.begin_nested():

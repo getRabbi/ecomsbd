@@ -925,7 +925,7 @@ async def list_manual_payments(
     shops = await db.execute(
         sa.select(Tenant.id, Tenant.name).where(Tenant.id.in_({row.tenant_id for row in rows}))
     )
-    names = {shop_id: name for shop_id, name in shops}
+    names = dict(shops.tuples().all())
     return [
         ManualPaymentReviewResponse.model_validate(row).model_copy(
             update={"shop_name": names.get(row.tenant_id)}

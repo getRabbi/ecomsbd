@@ -35,6 +35,7 @@ from app.common.pagination import Cursor, apply_cursor
 from app.core.clock import utc_now
 from app.core.context import current_context
 from app.core.errors import ConflictError, ErrorCode, NotFoundError, ValidationError
+from app.db.reads import together
 from app.db.tenancy import TENANT_CHECKED
 from app.products.models import (
     MOVEMENT_SIGN,
@@ -1115,37 +1116,28 @@ class ProductService:
             Product.is_active.is_(True),
             Product.stock_tracking_enabled.is_(True),
         )
-        tracked, units = (
-            await self._db.execute(
-                sa.select(
-                    sa.func.count(Product.id),
-                    sa.func.coalesce(sa.func.sum(Product.stock_on_hand), 0),
-                ).where(*live)
-            )
-        ).one()
         simple = (*live, Product.has_variants.is_(False))
-        simple_low = await self._db.scalar(
-            sa.select(sa.func.count(Product.id)).where(
-                *simple,
-                Product.low_stock_threshold.is_not(None),
-                Product.stock_on_hand <= Product.low_stock_threshold,
-            )
-        )
-        simple_out = await self._db.scalar(
-            sa.select(sa.func.count(Product.id)).where(*simple, Product.stock_on_hand <= 0)
-        )
         variants = (
             sa.select(sa.func.count(ProductVariant.id))
             .join(Product, Product.id == ProductVariant.product_id)
             .where(*live, ProductVariant.is_active.is_(True))
         )
-        variant_low = await self._db.scalar(
+        tracked, units, simple_low, simple_out, variant_low, variant_out = await together(
+            self._db,
+            sa.select(sa.func.count(Product.id)).where(*live),
+            sa.select(sa.func.sum(Product.stock_on_hand)).where(*live),
+            sa.select(sa.func.count(Product.id)).where(
+                *simple,
+                Product.low_stock_threshold.is_not(None),
+                Product.stock_on_hand <= Product.low_stock_threshold,
+            ),
+            sa.select(sa.func.count(Product.id)).where(*simple, Product.stock_on_hand <= 0),
             variants.where(
                 ProductVariant.low_stock_threshold.is_not(None),
                 ProductVariant.stock_on_hand <= ProductVariant.low_stock_threshold,
-            )
+            ),
+            variants.where(ProductVariant.stock_on_hand <= 0),
         )
-        variant_out = await self._db.scalar(variants.where(ProductVariant.stock_on_hand <= 0))
         return StockSummary(
             tracked_products=int(tracked or 0),
             total_units=int(units or 0),

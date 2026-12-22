@@ -389,6 +389,7 @@ class BillingService:
             grant_key=f"play:{token_row.id}",
             reason=f"Google Play: {pack.code} x {verified.quantity}",
             granted_by="PLAY",
+            expires_at=await packs.bought_until(self._db),
         )
         await self._record_transaction(
             tenant_id=tenant_id,

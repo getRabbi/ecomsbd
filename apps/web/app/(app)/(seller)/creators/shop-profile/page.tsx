@@ -131,7 +131,7 @@ export default function ShopProfilePage() {
         {settings.error ? <ErrorState error={settings.error} onRetry={settings.reload} /> : null}
         {!shown && !settings.error ? <LoadingBlock rows={4} columns={2} /> : null}
         {shown ? (
-          <Card title={t('sp.meter', { n: String(meter.percent) })}>
+          <Card title={t('sp.meter', { n: meter.percent })}>
             <div className="card__body stack" data-testid="shop-profile-meter">
               <div className="meter" role="progressbar" aria-label={t('nav.shopProfile')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
                 <span className="meter__fill" style={{ width: `${meter.percent}%` }} />

@@ -139,14 +139,8 @@ class AlertService:
 
     # --------------------------------------------------------------- alerts --
 
-    async def current_alerts(self) -> list[AlertSummary]:
-        """Section 23's four lines, counted from the open cases.
-
-        Derived from the cases the reconciliation engine opens rather than
-        recomputed here. Two places deciding independently what "delivered but
-        unpaid" means is two places that will eventually disagree, and the
-        seller would have no way to tell which was right.
-        """
+    async def open_cases(self) -> dict[str, tuple[int, int]]:
+        """``{kind: (cases, paisa)}`` of the open cases."""
         rows = await self._db.execute(
             sa.select(
                 ReconciliationCase.kind,
@@ -158,7 +152,20 @@ class AlertService:
             )
             .group_by(ReconciliationCase.kind)
         )
-        by_kind = {kind: (int(count), int(total or 0)) for kind, count, total in rows}
+        return {kind: (int(count), int(total or 0)) for kind, count, total in rows}
+
+    async def current_alerts(
+        self, by_kind: dict[str, tuple[int, int]] | None = None
+    ) -> list[AlertSummary]:
+        """Section 23's four lines, counted from the open cases.
+
+        Derived from the cases the reconciliation engine opens rather than
+        recomputed here. Two places deciding independently what "delivered but
+        unpaid" means is two places that will eventually disagree, and the
+        seller would have no way to tell which was right.
+        """
+        if by_kind is None:
+            by_kind = await self.open_cases()
 
         mapping: list[tuple[CaseKind, NotificationKind, Severity]] = [
             (

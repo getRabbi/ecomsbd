@@ -39,11 +39,16 @@ function Hero({ locale }: { locale: SiteLocale }) {
       <div className={`${s.wrap} ${s.hero2Grid}`}>
         <div className={s.hero2Text}>
           <RoleSwitch label={h.roleLabel} seller={h.roleSeller} creator={h.roleCreator} />
+          {/* One heading for the page: the role switch shows one of its two texts. */}
+          <h1 className={s.h1} id="hero-title">
+            {sides.map((side) => (
+              <span key={side.role} className={side.cls}>
+                {keepLastWords(side.copy.h1)}
+              </span>
+            ))}
+          </h1>
           {sides.map((side) => (
             <div key={side.role} className={side.cls} data-hero-side={side.role}>
-              <h1 className={s.h1} id={side.role === 'seller' ? 'hero-title' : undefined}>
-                {keepLastWords(side.copy.h1)}
-              </h1>
               <p className={s.heroSub}>{keepLastWords(side.copy.sub)}</p>
               <div className={s.heroCtas}>
                 <a className={side.role === 'seller' ? s.btn : s.btnDark} href={side.href} data-cta={side.role} data-cta-pos="hero">

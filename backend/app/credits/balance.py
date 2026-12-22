@@ -25,6 +25,7 @@ from app.common.outbox import OutboxEvent, OutboxTopic, enqueue
 from app.core.clock import business_date
 from app.credits import packs
 from app.credits.models import PackSource
+from app.db.reads import together
 from app.entitlements.catalog import UNLIMITED, Entitlement
 from app.entitlements.service import EntitlementService
 from app.entitlements.usage import (
@@ -92,48 +93,44 @@ class Balance:
         }
 
 
-async def _used(db: AsyncSession, tenant_id: uuid.UUID, key: str, period: str) -> int:
-    return int(
-        await db.scalar(
-            sa.select(UsageCounter.used)
-            .where(
-                UsageCounter.tenant_id == tenant_id,
-                UsageCounter.entitlement_key == key,
-                UsageCounter.period_key == period,
-            )
-            .execution_options(populate_existing=True)
-        )
-        or 0
-    )
-
-
-async def _per_day(db: AsyncSession, tenant_id: uuid.UUID, kind: PackKind, now: datetime) -> float:
-    today = business_date(at=now)
+async def _used(
+    db: AsyncSession, tenant_id: uuid.UUID, kind: PackKind, now: datetime
+) -> tuple[int, float]:
+    """Used this month, and a day over the last week."""
+    benefit, today = _BENEFITS[kind], business_date(at=now)
     days = [(today - timedelta(days=n)).isoformat() for n in range(AVERAGE_DAYS)]
-    total = await db.scalar(
-        sa.select(sa.func.coalesce(sa.func.sum(UsageCounter.used), 0)).where(
-            UsageCounter.tenant_id == tenant_id,
-            UsageCounter.entitlement_key == _DAY_KEYS[kind],
-            UsageCounter.period_key.in_(days),
-        )
+    used = sa.select(sa.func.sum(UsageCounter.used)).where(UsageCounter.tenant_id == tenant_id)
+    month, week = await together(
+        db,
+        used.where(
+            UsageCounter.entitlement_key == str(benefit),
+            UsageCounter.period_key == period_key_for(benefit, at=now),
+        ),
+        used.where(
+            UsageCounter.entitlement_key == _DAY_KEYS[kind], UsageCounter.period_key.in_(days)
+        ),
     )
-    return int(total or 0) / AVERAGE_DAYS
+    return int(month or 0), int(week or 0) / AVERAGE_DAYS
 
 
 async def balance(
-    db: AsyncSession, tenant_id: uuid.UUID, kind: PackKind, *, now: datetime
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    kind: PackKind,
+    *,
+    now: datetime,
+    plan: EntitlementService | None = None,
 ) -> Balance:
     benefit = _BENEFITS[kind]
-    limit = await EntitlementService(db).limit(tenant_id, benefit)
+    limit = await (plan or EntitlementService(db)).limit(tenant_id, benefit)
     metered = limit != UNLIMITED
-    used = await _used(db, tenant_id, str(benefit), period_key_for(benefit, at=now))
+    used, per_day = await _used(db, tenant_id, kind, now)
     by_source = {"ad_bonus": 0, "grants": 0, "bought": 0}
     whole = 0
     for pack in await packs.open_packs(db, packs.PACK_MODELS[kind], tenant_id, now=now):
         by_source[_SOURCE_OF.get(pack.source, "bought")] += pack.remaining
         whole += pack.units
     plan_left = max(0, limit - used) if metered else None
-    per_day = await _per_day(db, tenant_id, kind, now)
     total = (plan_left or 0) + sum(by_source.values()) if metered else None
     days = None
     if total is not None and per_day > 0:
@@ -155,7 +152,8 @@ async def balance(
 
 
 async def balances(db: AsyncSession, tenant_id: uuid.UUID, *, now: datetime) -> list[Balance]:
-    return [await balance(db, tenant_id, kind, now=now) for kind in _BENEFITS]
+    plan = EntitlementService(db)
+    return [await balance(db, tenant_id, kind, now=now, plan=plan) for kind in _BENEFITS]
 
 
 def low_level(state: Balance, low_pct: int) -> int | None:

@@ -18,7 +18,13 @@
  * that surfaces months later as an unexplainable reconciliation difference.
  */
 
+import { toBnDigits } from './digits.ts';
+
 const TAKA = '৳'; // ৳
+
+function toLocal(text: string, locale: string | undefined): string {
+  return locale === 'bn' ? toBnDigits(text) : text;
+}
 
 /**
  * Format integer paisa as taka.
@@ -46,7 +52,7 @@ export function formatPaisa(
 
   const grouped = new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en-BD').format(whole);
   const fractionText = withDecimals
-    ? `.${fraction.toString().padStart(2, '0')}`
+    ? toLocal(`.${fraction.toString().padStart(2, '0')}`, locale)
     : '';
 
   const sign = negative ? '-' : '';
@@ -73,13 +79,13 @@ export function formatPaisaCompact(
   // Lakh and crore, because that is how a Bangladeshi seller reads a large
   // number — not "120K".
   if (taka >= 10_000_000) {
-    return `${sign}${TAKA}${(taka / 10_000_000).toFixed(1)}Cr`;
+    return toLocal(`${sign}${TAKA}${(taka / 10_000_000).toFixed(1)}Cr`, options.locale);
   }
   if (taka >= 100_000) {
-    return `${sign}${TAKA}${(taka / 100_000).toFixed(1)}L`;
+    return toLocal(`${sign}${TAKA}${(taka / 100_000).toFixed(1)}L`, options.locale);
   }
   if (taka >= 1_000) {
-    return `${sign}${TAKA}${(taka / 1_000).toFixed(1)}K`;
+    return toLocal(`${sign}${TAKA}${(taka / 1_000).toFixed(1)}K`, options.locale);
   }
   return formatPaisa(paisa, { ...options, showDecimals: false });
 }

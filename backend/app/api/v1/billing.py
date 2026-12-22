@@ -100,7 +100,6 @@ from app.billing.service import PurchaseOutcome
 from app.core.clock import utc_now
 from app.core.errors import ValidationError
 from app.credits.state import credit_state
-from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import CREATOR_ENTITLEMENTS, plan_catalog
 from app.entitlements.models import Subscription
 from app.pricing.service import active, metered_from
@@ -561,8 +560,8 @@ async def list_packs(
     offers = OfferService(db, settings)
     discounts = {}
     if channel is not DistributionChannel.PLAY:
-        for pack in body.packs:
-            offer = await offers.pack_offer(tenant_id, pack.price_paisa)
+        best = await offers.pack_offers(tenant_id, [pack.price_paisa for pack in body.packs])
+        for pack, offer in zip(body.packs, best, strict=True):
             discounts[pack.code] = offer.discount_paisa if offer is not None else 0
     return PacksResponse(
         available=reason is None,
@@ -825,7 +824,7 @@ async def plan_options(
     from app.billing.plans import trial_state
     from app.billing.providers.google_play import PLAN_PRODUCTS
     from app.entitlements.models import SubscriptionStatus
-    from app.fees.settled import settled_deals
+    from app.fees.settled import settled_paisa
     from app.pricing.service import upcoming
     from app.tenants.switches import ShopSwitch, runs_for_shop
 
@@ -867,13 +866,11 @@ async def plan_options(
         pay_with = "TRX_ID"
         reason = str(found.reason) if found.reason else None
         accounts = [a.as_dict() for a in found.accounts]
-    with allow_cross_tenant("plans: this shop's last 30 days of deals"):
-        deals = await settled_deals(db, now - timedelta(days=30), now)
     later = await upcoming(db, now)
     return {
         "plans": [plan.model_dump(mode="json") for plan in version.body.all_plans()],
         "current": current,
-        "trial": await trial_state(db, tenant_id, now=now),
+        "trial": await trial_state(db, tenant_id, now=now, current=subscription),
         "pay_with": pay_with,
         "available": reason is None,
         "unavailable_reason": reason,
@@ -882,7 +879,7 @@ async def plan_options(
             product: {"plan": plan, "months": months}
             for product, (plan, months) in PLAN_PRODUCTS.items()
         },
-        "deal_value_30d_paisa": deals.get(tenant_id, (0, 0))[0],
+        "deal_value_30d_paisa": await settled_paisa(db, tenant_id, now - timedelta(days=30), now),
         # What a plan's line may promise this shop: false is shown as "Soon".
         "features": {
             "auto_calls": await runs_for_shop(db, tenant_id, ShopSwitch.VOICE_CALLS),
