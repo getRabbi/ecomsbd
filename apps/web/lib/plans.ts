@@ -54,6 +54,8 @@ export interface PlanOptions {
   unavailable_reason: string | null;
   accounts: { method: 'BKASH' | 'NAGAD'; number: string; label: string }[];
   deal_value_30d_paisa: number;
+  /** What runs for this shop today; missing (an older API) says nothing against it. */
+  features?: { auto_calls: boolean; ai_parse: boolean };
   next: PlanNext | null;
 }
 
@@ -178,8 +180,12 @@ export const plansCopy = {
     perYear: '{price} a year',
     freePrice: 'Free',
     fee: '{rate} fee on creator deals',
-    smsCalls: '{sms} SMS and {calls} calls a month',
+    sms: '{n} SMS a month',
+    calls: '{n} automatic calls a month',
     ai: '{n} AI order readings a month',
+    soon: 'Soon',
+    callsSoon: 'Automatic calls are not open for your shop yet.',
+    aiSoon: 'AI order reading is not open for your shop yet.',
     priority: 'Priority support',
     upgrade: 'Upgrade',
     change: 'Change to this',
@@ -227,8 +233,12 @@ export const plansCopy = {
     perYear: 'বছরে {price}',
     freePrice: 'ফ্রি',
     fee: 'ক্রিয়েটর ডিলে {rate} ফি',
-    smsCalls: 'মাসে {sms}টি এসএমএস ও {calls}টি কল',
+    sms: 'মাসে {n}টি এসএমএস',
+    calls: 'মাসে {n}টি অটোমেটিক কল',
     ai: 'মাসে {n}টি এআই অর্ডার পড়া',
+    soon: 'শিগগির',
+    callsSoon: 'অটোমেটিক কল আপনার শপে এখনো চালু হয়নি।',
+    aiSoon: 'এআই অর্ডার পড়া আপনার শপে এখনো চালু হয়নি।',
     priority: 'অগ্রাধিকার সাপোর্ট',
     upgrade: 'আপগ্রেড',
     change: 'এটিতে বদলান',

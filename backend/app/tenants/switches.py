@@ -143,6 +143,11 @@ async def _platform_blocker(
     return None
 
 
+async def runs_for_shop(db: AsyncSession, tenant_id: uuid.UUID, switch: ShopSwitch) -> bool:
+    """Whether the platform can run this for the shop today, whatever the shop chose."""
+    return await _platform_blocker(db, switch, tenant_id) is None
+
+
 async def _state(db: AsyncSession, tenant_id: uuid.UUID, switch: ShopSwitch) -> SwitchState:
     blocker = await _platform_blocker(db, switch, tenant_id)
     available = blocker is None

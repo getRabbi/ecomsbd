@@ -251,6 +251,45 @@ void main() {
     expect(feeChange(null, 1000, now), isNull);
   });
 
+  test('a plan promises calls and AI reading only where they run', () {
+    final open = PlanOptions.fromJson(_options());
+    // An older API says nothing about them: that is not a no.
+    expect(<bool>[open.callsOpen, open.aiOpen], <bool>[true, true]);
+    final shut = PlanOptions.fromJson(<String, dynamic>{
+      ..._options(),
+      'features': <String, dynamic>{'auto_calls': false, 'ai_parse': true},
+    });
+    expect(<bool>[shut.callsOpen, shut.aiOpen], <bool>[false, true]);
+  });
+
+  testWidgets('a line that does not run yet says Soon, and why', (
+    tester,
+  ) async {
+    for (final (locale, strings) in <(AppLocale, Map<String, String>)>[
+      (AppLocale.en, feesEn),
+      (AppLocale.bn, feesBn),
+    ]) {
+      await pumpCommerceScreen(
+        tester,
+        _in(locale, const SingleChildScrollView(child: PlansCard())),
+        harness: _harness(
+          options: <String, dynamic>{
+            ..._options(),
+            'features': <String, dynamic>{
+              'auto_calls': false,
+              'ai_parse': true,
+            },
+          },
+        ),
+        size: _phone,
+      );
+      expect(find.textContaining(strings['plan.callsSoon']!), findsNWidgets(3));
+      expect(find.textContaining(strings['plan.aiSoon']!), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   test('credit bars follow the meter order and warn when low', () {
     final credits = Credits.fromJson(_credits);
     final sms = credits.rows.first;

@@ -6,13 +6,13 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 
 ## Now
 
-**R0 done, and the payment numbers can be set in the admin (C1). Next: R1** (1 January safety and security). R4 must be live before 1 January 2027, 00:00 BDT.
+**R1 done. Next: R2** (bugs and unfinished bits). The operator asked on 22 December for R1 to R4 in one go: no stop between phases, one commit a phase, then the merge and deploy of R4. R4 must be live before 1 January 2027, 00:00 BDT.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | R0 | Pre-flight: production facts, PR #187 merged into this branch | done | "audit: R0 pre-flight" |
-| R1 | 1 January safety and security: B1, C2, C3, C4, C5 | next | |
-| R2 | Bugs and unfinished bits: E2–E10, F9 | | |
+| R1 | 1 January safety and security: B1, C2, C3, C4, C5 | done | "audit: R1 ..." |
+| R2 | Bugs and unfinished bits: E2–E10, F9, the TrxID list | next | |
 | R3 | Speed (E1), polish (G1–G12), docs (H1–H10) | | |
 | R4 | Rebase, full suites, the one merge, production checks, the rest of the audit (section J) | | |
 
@@ -70,6 +70,10 @@ The brief's decisions are final. Added while building:
 - **R-D3 (C1, operator):** the bKash / Nagad numbers are set on Admin > Payments (`/admin/payments`), not in Northflank. They live in the `manual_payments_enabled` flag's global payload (no migration), super admin only, audited with masked numbers. Sellers see a change at once. `MANUAL_PAYMENT_ACCOUNTS` stays as the fallback until a list is saved there once; an empty saved list means no payments.
 - **R-D4 (E10, R2):** the admin sign-in form has no field name today, so a click before the page is ready sends nothing. When E10 adds a name, the form must not be able to submit by GET (token in the address bar): add `method="post"` or keep the button off until the page is ready.
 
+- **R-D5 (B1):** neither side rendered shop pages any more (the app's page went when the public pages moved to the site), so each sent the visitor to the other. The site owns them now, as a static shell like deal, order and creator pages (`/shop/{slug}` served by `/shell/shop`, noindex). The app keeps its one 301 to the site.
+- **R-D6 (C2):** `pricing.notice` is no longer claimed by the outbox dispatcher. Its own cron job (`send_pricing_notices`, every second minute) claims 50 at a time: one session a batch, claim + notices + DONE in one transaction, 1 second between batches, stop at the outbox time budget. A crash loses at most the open batch, which is then sent once.
+- **R-D7 (C5):** `GET /billing/plan-options` answers `features: {auto_calls, ai_parse}` for this shop. An older API without it is not read as "off".
+
 ## Operator actions
 
 | # | What | Needed by |
@@ -83,3 +87,4 @@ The brief's decisions are final. Added while building:
 
 - 2026-12-22, R0: production facts read, PR #187 merged into the branch (its 3 tests pass), ledger written, draft PR opened. No code of our own yet.
 - 2026-12-22, C1 (operator's request): Admin > Payments. `GET` / `PUT /v1/admin/payments/accounts`, the page, runbook. Tests: manual payments 34, market money 12, plans 23, web 26, all pass; walked in Chrome against a local API (bad number refused, saved list kept, no sideways scroll at 360).
+- 2026-12-22, R1: B1, C2, C3, C4, C5. Tests: 500 shops told once each on one connection, through two crashes, while another job claims in between; every redirect of both hosts followed (no loop, at most one hop for shop pages); start-up refused without the code secret; plan lines. Backend 219 (pricing 44, plans 27, config and primitives 148), web 48, phone 18 pass.

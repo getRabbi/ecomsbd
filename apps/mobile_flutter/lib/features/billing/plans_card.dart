@@ -248,15 +248,18 @@ class _PlanTile extends StatelessWidget {
             }),
           ),
           Text(
-            context.tr('plan.smsCalls', <String, Object?>{
-              'sms': plan.sms,
-              'calls': plan.calls,
-            }),
+            context.tr('plan.sms', <String, Object?>{'n': plan.sms}),
             style: EcomsbdType.caption,
           ),
-          Text(
-            context.tr('plan.ai', <String, Object?>{'n': plan.aiParse}),
-            style: EcomsbdType.caption,
+          _Perk(
+            text: context.tr('plan.calls', <String, Object?>{'n': plan.calls}),
+            open: options.callsOpen,
+            why: 'plan.callsSoon',
+          ),
+          _Perk(
+            text: context.tr('plan.ai', <String, Object?>{'n': plan.aiParse}),
+            open: options.aiOpen,
+            why: 'plan.aiSoon',
           ),
           if (plan.prioritySupport)
             Text(context.tr('plan.priority'), style: EcomsbdType.caption),
@@ -284,6 +287,26 @@ class _PlanTile extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// One line of a plan. What does not run for this shop yet is grey, "Soon", with why.
+class _Perk extends StatelessWidget {
+  const _Perk({required this.text, required this.open, required this.why});
+
+  final String text;
+  final bool open;
+  final String why;
+
+  @override
+  Widget build(BuildContext context) {
+    if (open) return Text(text, style: EcomsbdType.caption);
+    final grey = EcomsbdType.caption.copyWith(color: EcomsbdColors.neutralInk);
+    return Text(
+      '$text · ${context.tr('plan.soon')}\n${context.tr(why)}',
+      key: ValueKey<String>(why),
+      style: grey,
     );
   }
 }

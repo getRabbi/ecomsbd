@@ -22,6 +22,7 @@ import {
   type DealDetail,
   type DealPage,
   type NetLocale,
+  type SellerPage,
   type Storefront,
 } from '@/lib/network';
 
@@ -35,8 +36,8 @@ import styles from './network.module.css';
  * public market is off, so these are shells (noindex) that read the public API
  * in the browser; server-rendered, indexable versions come back with the
  * market's launch (a paid-plan trigger, `docs/build/PROGRESS_SITE.md`).
- * `/deals/{slug}`, `/@{handle}` and `/o/{slug}` are one shell each, which the
- * site's `_redirects` serves for every slug or handle.
+ * `/deals/{slug}`, `/@{handle}`, `/shop/{slug}` and `/o/{slug}` are one shell
+ * each, which the site's `_redirects` serves for every slug or handle.
  */
 
 const API = `${process.env.NEXT_PUBLIC_API_BASE_URL ?? ''}/public/market`;
@@ -316,6 +317,35 @@ export function StorefrontShell({ locale }: { locale: NetLocale }) {
       ) : (
         <p className={styles.muted}>{c.storefrontEmpty}</p>
       )}
+    </Room>
+  );
+}
+
+// ------------------------------------------------------------ /shop/[slug] ---
+
+/** A shop's public page (opt-in): its name, badges and live deals. */
+export function ShopShell({ locale }: { locale: NetLocale }) {
+  const c = copy[locale];
+  const where = usePath();
+  const slug = where?.segments[1] ?? null;
+  const load = useMarket<SellerPage>(slug ? `/sellers/${encodeURIComponent(decodeURIComponent(slug))}` : null);
+  if (where && !slug) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} /></Room>;
+  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} /></Room>;
+  const seller = load.data;
+  return (
+    <Room>
+      <section className={styles.hero}>
+        <h1>{seller.name}</h1>
+        <p>
+          {seller.badges.map((badge) => (
+            <span key={badge} className={styles.badge}>
+              {badge}
+            </span>
+          ))}
+        </p>
+      </section>
+      <h2>{c.sellerDeals}</h2>
+      {seller.deals.length ? <Grid deals={seller.deals} locale={locale} /> : <p className={styles.muted}>{c.empty}</p>}
     </Room>
   );
 }

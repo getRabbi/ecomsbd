@@ -36,9 +36,6 @@ const APP_ONLY = [
   '/c/*',
   // The WhatsApp embedded sign-up page and the old home path's children.
   '/ecomsbd/*',
-  // Seller pages of the public market and media kits: server-rendered there.
-  '/shop/*',
-  '/bn/shop/*',
 ];
 
 /**
@@ -69,6 +66,8 @@ export function redirectsFile(routes = workspaceRoutes()) {
     '/bn/o/:slug /bn/shell/order 200',
     '/u/:handle /shell/store 200',
     '/bn/u/:handle /bn/shell/store 200',
+    '/shop/:slug /shell/shop 200',
+    '/bn/shop/:slug /bn/shell/shop 200',
     '/bn/@* /bn/shell/store 200',
     '/@* /shell/store 200',
   );
@@ -91,7 +90,7 @@ const SECURITY = [
 
 /** `_headers`: the Next worker's security headers on every path, long caching for versioned files. */
 /** Every address the market shells answer (see the rewrites in `redirectsFile`). */
-const SHELL_PATHS = ['/deals', '/deals/*', '/o/*', '/u/*', '/@*', '/shell/*'].flatMap((path) => [path, `/bn${path}`]);
+const SHELL_PATHS = ['/deals', '/deals/*', '/o/*', '/u/*', '/@*', '/shop/*', '/shell/*'].flatMap((path) => [path, `/bn${path}`]);
 
 export function headersFile() {
   const block = (path, headers) => [path, ...headers.map((header) => `  ${header}`)].join('\n');

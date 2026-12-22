@@ -19,6 +19,7 @@ import json
 
 import httpx
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from app.check_production_config import Status, main, run_checks
 from app.core.config import AppEnv, OtpProvider, Settings
@@ -116,6 +117,12 @@ class TestExitCode:
         shared = "s" * 48
         settings = production_settings(jwt_signing_key=shared, phone_search_hmac_key=shared)
         assert status_for("CRYPTO", settings) is Status.BLOCKING
+
+    @pytest.mark.parametrize("value", ["", "x" * 31, "INSECURE_DEV_otp_hash_secret_do_not_use"])
+    def test_a_deployment_without_its_own_code_secret_does_not_start(self, value: str) -> None:
+        # The API and the worker both build Settings first, so neither starts.
+        with pytest.raises(PydanticValidationError, match="OTP_HASH_SECRET"):
+            production_settings(otp_hash_secret=value)
 
     def test_an_unsigned_placeholder_play_package_blocks(self) -> None:
         settings = production_settings(

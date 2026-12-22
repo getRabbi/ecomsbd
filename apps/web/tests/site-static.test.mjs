@@ -126,7 +126,7 @@ test('_redirects keeps every workspace path on the app origin, query and all', (
     assert.ok(headers.includes(`/*\n`) && headers.includes(header), header);
   }
   // `_headers` matches the address asked for, so every address a shell answers says noindex.
-  for (const path of ['/deals', '/deals/*', '/bn/deals/*', '/@*', '/bn/@*', '/o/*', '/u/*', '/shell/*']) {
+  for (const path of ['/deals', '/deals/*', '/bn/deals/*', '/@*', '/bn/@*', '/o/*', '/u/*', '/shop/*', '/bn/shop/*', '/shell/*']) {
     assert.ok(headers.includes(`${path}\n  X-Robots-Tag: noindex, nofollow`), path);
   }
 });

@@ -194,11 +194,14 @@ class PlanOptions {
     required this.accounts,
     required this.dealValue30dPaisa,
     required this.next,
+    this.callsOpen = true,
+    this.aiOpen = true,
   });
 
   factory PlanOptions.fromJson(Map<String, dynamic> json) {
     final current = json['current'] as Map<String, dynamic>? ?? const {};
     final trial = json['trial'] as Map<String, dynamic>? ?? const {};
+    final features = json['features'] as Map<String, dynamic>? ?? const {};
     return PlanOptions(
       plans: Plan.list(json['plans']),
       current: current['plan'] as String? ?? 'free',
@@ -228,6 +231,8 @@ class PlanOptions {
       ],
       dealValue30dPaisa: _int(json['deal_value_30d_paisa']),
       next: PlanNext.maybe(json['next']),
+      callsOpen: features['auto_calls'] != false,
+      aiOpen: features['ai_parse'] != false,
     );
   }
 
@@ -251,6 +256,11 @@ class PlanOptions {
   final List<({String method, String number, String label})> accounts;
   final int dealValue30dPaisa;
   final PlanNext? next;
+
+  /// Whether automatic calls and AI order reading run for this shop today; if not, a
+  /// plan's line says "Soon". An older API says nothing, which is not a no.
+  final bool callsOpen;
+  final bool aiOpen;
 }
 
 /// One row of `GET /billing/credits`.

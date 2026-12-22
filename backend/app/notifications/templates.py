@@ -540,12 +540,18 @@ def _tts_quota_exceeded(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
-_PLAN_NAMES_BN = {"starter": "স্টার্টার", "pro": "প্রো"}
+def _plan_name(p: Params, locale: str) -> str:
+    """The Pricing Book's name for the plan. Notices stored before the names were kept
+    carry only the code, so they take the seeded name; a code is never shown."""
+    from app.pricing.seed import PLANS
+
+    named = PLANS.get(str(p.get("plan") or ""), {})
+    return str(p.get(f"plan_{locale}") or p.get("plan_en") or named.get(f"name_{locale}") or "")
 
 
 def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     """No TrxID, number or rejection text: a push is shown on a lock screen."""
-    plan = str(p.get("plan") or "")
+    plan = _plan_name(p, locale)
     until = str(p.get("valid_until") or "")
     pack = p.get(f"pack_{locale}") or p.get("pack_en")
     if pack and str(p.get("state")) == "APPROVED":
@@ -556,9 +562,9 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return (
                 "পেমেন্ট গ্রহণ করা হয়েছে",
-                f"আপনার {_PLAN_NAMES_BN.get(plan, plan)} প্ল্যান চালু হয়েছে, মেয়াদ {until} পর্যন্ত।",
+                f"আপনার {plan} প্ল্যান চালু হয়েছে, মেয়াদ {until} পর্যন্ত।",
             )
-        return "Payment approved", f"Your {plan.title()} plan is active until {until}."
+        return "Payment approved", f"Your {plan} plan is active until {until}."
     if locale == "bn":
         return (
             "পেমেন্ট যাচাই করা যায়নি",

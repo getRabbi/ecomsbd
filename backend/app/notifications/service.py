@@ -27,6 +27,7 @@ from app.common.pagination import Cursor, apply_cursor
 from app.core.clock import business_date, utc_now
 from app.core.context import require_tenant_id
 from app.core.errors import NotFoundError
+from app.core.ids import new_id
 from app.db.tenancy import TENANT_CHECKED
 from app.notifications.models import (
     Notification,
@@ -106,6 +107,18 @@ def localized(notification: Notification, locale: str | None) -> tuple[str, str]
     return rendered or (notification.title, notification.body)
 
 
+@dataclass(frozen=True, slots=True)
+class NewNotice:
+    """One shop's copy of a notice sent to many (:meth:`NotificationService.notify_many`)."""
+
+    tenant_id: uuid.UUID
+    title: str
+    body: str
+    dedupe_key: str
+    audience: Permission
+    payload: dict[str, Any]
+
+
 class NotificationService:
     """The only writer of notifications."""
 
@@ -180,6 +193,67 @@ class NotificationService:
             },
         )
         return notification
+
+    async def notify_many(
+        self,
+        notices: Collection[NewNotice],
+        *,
+        kind: NotificationKind,
+        severity: Severity,
+        entity_type: str | None = None,
+    ) -> int:
+        """The same news for many shops, in a system session: one read and one write for all
+        of them, where :meth:`notify` needs several round trips a shop. A shop that already
+        has the notice (same kind and dedupe key) is passed over. Returns how many are new."""
+        from app.notifications.rules import category_for
+
+        if not notices:
+            return 0
+        found = await self._db.execute(
+            sa.select(Notification.tenant_id, Notification.dedupe_key).where(
+                Notification.kind == str(kind),
+                Notification.tenant_id.in_({notice.tenant_id for notice in notices}),
+                Notification.dedupe_key.in_({notice.dedupe_key for notice in notices}),
+            )
+        )
+        have = {(row.tenant_id, row.dedupe_key) for row in found}
+        now = utc_now()
+        new = 0
+        for notice in notices:
+            key = (notice.tenant_id, notice.dedupe_key)
+            if key in have:
+                continue
+            have.add(key)
+            row = Notification(
+                id=new_id(),
+                tenant_id=notice.tenant_id,
+                kind=str(kind),
+                severity=str(severity),
+                category=str(category_for(kind)),
+                audience=str(notice.audience),
+                subject_key="",
+                title=notice.title,
+                body=notice.body,
+                dedupe_key=notice.dedupe_key,
+                entity_type=entity_type,
+                amount_paisa=0,
+                item_count=1,
+                business_date=business_date(at=now),
+                payload=notice.payload,
+                created_at=now,
+            )
+            self._db.add(row)
+            await record_audit(
+                self._db,
+                action=AuditAction.NOTIFICATION_SENT,
+                entity_type="notification",
+                entity_id=row.id,
+                context={"kind": str(kind), "severity": str(severity), "amount_paisa": 0},
+                tenant_id=notice.tenant_id,
+            )
+            new += 1
+        await self._db.flush()
+        return new
 
     async def exists(self, kind: NotificationKind, dedupe_key: str) -> bool:
         """Whether this exact notification has already been written.

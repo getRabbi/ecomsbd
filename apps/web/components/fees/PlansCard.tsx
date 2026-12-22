@@ -99,8 +99,9 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
       <strong>{planName(plan, locale)}</strong>
       <span className="stat__value">{price ? fillFee(period === 'YEARLY' ? c.perYear : c.perMonth, { price: taka(price, locale) }) : c.freePrice}</span>
       <span>{fillFee(c.fee, { rate: pct(plan.seller_fee_bps, locale) })}</span>
-      <span className="card__hint">{fillFee(c.smsCalls, { sms: n(plan.sms_segments), calls: n(plan.auto_calls) })}</span>
-      <span className="card__hint">{fillFee(c.ai, { n: n(plan.ai_parse_monthly) })}</span>
+      <span className="card__hint">{fillFee(c.sms, { n: n(plan.sms_segments) })}</span>
+      <Perk text={fillFee(c.calls, { n: n(plan.auto_calls) })} on={options.features?.auto_calls !== false} why={c.callsSoon} soon={c.soon} />
+      <Perk text={fillFee(c.ai, { n: n(plan.ai_parse_monthly) })} on={options.features?.ai_parse !== false} why={c.aiSoon} soon={c.soon} />
       {plan.priority_support ? <span className="card__hint">{c.priority}</span> : null}
       {mine ? (
         <span className="chip chip--good">{c.yours}</span>
@@ -115,6 +116,18 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
         </span>
       )}
     </article>
+  );
+}
+
+/** One line of a plan; one that does not run for this shop yet is grey, "Soon", and says why. */
+function Perk({ text, on, why, soon }: { text: string; on: boolean; why: string; soon: string }) {
+  if (on) return <span className="card__hint">{text}</span>;
+  return (
+    <span className="card__hint" data-testid="plan-soon">
+      {text} <span className="chip chip--neutral">{soon}</span>
+      <br />
+      <small>{why}</small>
+    </span>
   );
 }
 

@@ -19,7 +19,7 @@ const _top = 10;
 
 /// "Discover creators" on the phone (V5 §4.9, WP-M5.8): for one live deal,
 /// the creators most likely to sell it with the reasons, one-tap invites and
-/// "Invite top 10" (Starter and above, a daily cap per deal); below, creators
+/// "Invite top 10" (Growth and above, a daily cap per deal); below, creators
 /// like the shop's best creator so far.
 class DiscoverCreatorsScreen extends ConsumerStatefulWidget {
   const DiscoverCreatorsScreen({super.key});

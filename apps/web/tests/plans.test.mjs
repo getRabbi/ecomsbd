@@ -118,3 +118,13 @@ test('the site config gives plans, packs and the next version, or nothing half-r
   const old = parseSiteConfig({ pricing: { ...pricing, plans: undefined, packs: undefined, next: undefined } }).pricing;
   assert.deepEqual([old.seller_fee_bps, old.plans, old.packs, old.next], [1000, [], [], null]);
 });
+
+test('C5: a plan promises calls and AI reading only where they run', async () => {
+  const card = await read('../components/fees/PlansCard.tsx');
+  assert.match(card, /on=\{options\.features\?\.auto_calls !== false\} why=\{c\.callsSoon\}/);
+  assert.match(card, /on=\{options\.features\?\.ai_parse !== false\} why=\{c\.aiSoon\}/);
+  assert.deepEqual([plansCopy.en.soon, plansCopy.bn.soon], ['Soon', 'শিগগির']);
+  const site = await read('../lib/site-copy.ts');
+  assert.equal(site.match(/(calls|ai): '[^']*, where available'/g).length, 3);
+  assert.equal(site.match(/(calls|ai): '[^']*\(যেখানে চালু আছে\)'/g).length, 3);
+});

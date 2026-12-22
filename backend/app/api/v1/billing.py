@@ -824,6 +824,7 @@ async def plan_options(
     from app.entitlements.models import SubscriptionStatus
     from app.fees.settled import settled_deals
     from app.pricing.service import upcoming
+    from app.tenants.switches import ShopSwitch, runs_for_shop
 
     tenant_id = principal.require_tenant()
     now = utc_now()
@@ -879,6 +880,11 @@ async def plan_options(
             for product, (plan, months) in PLAN_PRODUCTS.items()
         },
         "deal_value_30d_paisa": deals.get(tenant_id, (0, 0))[0],
+        # What a plan's line may promise this shop: false is shown as "Soon".
+        "features": {
+            "auto_calls": await runs_for_shop(db, tenant_id, ShopSwitch.VOICE_CALLS),
+            "ai_parse": await runs_for_shop(db, tenant_id, ShopSwitch.AI_PARSE),
+        },
         "next": None
         if later is None
         else {

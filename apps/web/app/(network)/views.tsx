@@ -25,7 +25,6 @@ import {
   type DealDetail,
   type DealPage,
   type NetLocale,
-  type SellerPage,
   type Storefront,
 } from '@/lib/network';
 
@@ -406,49 +405,6 @@ export async function MediaKitView({ handle, locale }: { handle: string; locale:
         ))}
       </ul>
       {read ? <p className={styles.muted}>{word('generated', locale, { date: dateLine(read, locale) })}</p> : null}
-    </Shell>
-  );
-}
-
-// ----------------------------------------------------------- /shop/[slug] ---
-
-async function loadSeller(slug: string) {
-  return publicGet<SellerPage>(`/sellers/${encodeURIComponent(slug)}`);
-}
-
-export async function sellerMetadata(slug: string, locale: NetLocale): Promise<Metadata> {
-  const result = await loadSeller(slug);
-  if (!result.ok) {
-    return { title: copy[locale].network, robots: { index: false, follow: false } };
-  }
-  return {
-    title: `${result.data.name} | ${copy[locale].network}`,
-    alternates: alternates(`/shop/${result.data.slug}`, locale),
-    robots: { index: true, follow: true },
-  };
-}
-
-export async function SellerView({ slug, locale }: { slug: string; locale: NetLocale }) {
-  const c = copy[locale];
-  const result = await loadSeller(slug);
-  if (!result.ok) {
-    notFound();
-  }
-  const seller = result.data;
-  return (
-    <Shell locale={locale} path={`/shop/${seller.slug}`}>
-      <section className={styles.hero}>
-        <h1>{seller.name}</h1>
-        <p>
-          {seller.badges.map((badge) => (
-            <span key={badge} className={styles.badge}>
-              {badge}
-            </span>
-          ))}
-        </p>
-      </section>
-      <h2>{c.sellerDeals}</h2>
-      {seller.deals.length ? <Grid deals={seller.deals} locale={locale} /> : <p className={styles.muted}>{c.empty}</p>}
     </Shell>
   );
 }

@@ -377,12 +377,11 @@ async def test_a_scheduled_version_begins_and_tells_the_shops(
         await service.publish(effective_from=utc_now() + timedelta(days=1), reason="cheaper")
         assert await activate_due(db) is None
 
-    async def run(topic: OutboxTopic, tenant_id: uuid.UUID | None = None) -> int:
+    async def run(topic: OutboxTopic) -> int:
         async with system_session("test: handlers") as db:
-            query = sa.select(OutboxEvent).where(OutboxEvent.topic == str(topic))
-            if tenant_id is not None:
-                query = query.where(OutboxEvent.tenant_id == tenant_id)
-            events = list(await db.scalars(query))
+            events = list(
+                await db.scalars(sa.select(OutboxEvent).where(OutboxEvent.topic == str(topic)))
+            )
             # A handler opens its own session: SQLite wants this one closed first.
             await db.execute(
                 sa.delete(OutboxEvent).where(OutboxEvent.id.in_([event.id for event in events]))
@@ -406,7 +405,7 @@ async def test_a_scheduled_version_begins_and_tells_the_shops(
                 return [row.title for row in rows]
 
     assert await run(OutboxTopic.PRICING_PUBLISHED) == 1
-    assert await run(OutboxTopic.PRICING_NOTICE, shop_id) == 1
+    assert await jobs.send_pricing_notices() >= 1
     (first,) = await notices(shop_id)
     assert first.startswith("New prices from ")
 
@@ -421,7 +420,7 @@ async def test_a_scheduled_version_begins_and_tells_the_shops(
     async with system_session("test: read") as db:
         assert (await fee_rates.current(db)).number == 3
     await run(OutboxTopic.PRICING_PUBLISHED)
-    await run(OutboxTopic.PRICING_NOTICE, shop_id)
+    await jobs.send_pricing_notices()
     assert await notices(shop_id) == [first, "ecomsbd prices have changed"]
     # The creator fee did not change, so creators heard nothing.
     async with system_session("test: creators") as db:
@@ -433,6 +432,118 @@ async def test_a_scheduled_version_begins_and_tells_the_shops(
         )
         assert told == 0
         await db.execute(sa.delete(OutboxEvent).where(OutboxEvent.topic == "pricing.notice"))
+
+
+@pytest.mark.usefixtures("clean_book")
+async def test_the_first_of_january_notice_never_starves_the_other_jobs(
+    settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C2. 1 January, 00:04 in Dhaka: the scheduled version begins and 500 shops are told,
+    on one connection, with room for the other jobs, once each, even after a crash."""
+    from app.common.outbox import claim_batch
+    from app.db.session import get_engine
+    from app.pricing.seed import plans_later, plans_now
+
+    shops = [uuid.uuid4() for _ in range(500)]
+    other = uuid.uuid4()
+    async with system_session("test: 500 shops") as db:
+        # Shops of other tests in this database would be told too.
+        await db.execute(sa.delete(OutboxEvent).where(OutboxEvent.topic == "pricing.notice"))
+        db.add_all(Tenant(id=shop, name=f"Shop {n}") for n, shop in enumerate(shops))
+        service = await _service(db, settings)
+        await service.create_draft(plans_later(plans_now(body())))
+        await service.publish(effective_from=utc_now() + timedelta(days=8), reason="D1")
+        await db.flush()
+        await db.execute(sa.delete(OutboxEvent).where(OutboxEvent.topic == "pricing.published"))
+        await db.execute(
+            sa.update(PricingVersion)
+            .where(PricingVersion.number == 3)
+            .values(effective_from=utc_now() - timedelta(minutes=4))
+        )
+    assert await jobs.pricing_activate() == 3
+
+    out = {"now": 0, "most": 0}
+
+    def taken(*_: Any) -> None:
+        out["now"] += 1
+        out["most"] = max(out["most"], out["now"])
+
+    def returned(*_: Any) -> None:
+        out["now"] -= 1
+
+    pool = get_engine(settings).sync_engine.pool
+    pauses: list[int] = []
+
+    async def pause(seconds: float) -> None:
+        """Between two batches nothing is held, and another job can claim its work."""
+        assert seconds == jobs.NOTICE_PAUSE_SECONDS
+        pauses.append(out["now"])
+        if len(pauses) == 1:
+            async with system_session("test: another job") as db:
+                (claimed,) = await claim_batch(db, worker_id="another", batch_size=1)
+                assert claimed.id == other
+                claimed.status = "DONE"
+        if len(pauses) == 4:
+            raise RuntimeError("the worker is killed")
+
+    sa.event.listen(pool, "checkout", taken)
+    sa.event.listen(pool, "checkin", returned)
+    try:
+        # The fan-out runs in the dispatcher's own session.
+        async with system_session("test: dispatch") as db:
+            event = await db.scalar(
+                sa.select(OutboxEvent).where(OutboxEvent.topic == "pricing.published")
+            )
+            assert event is not None
+            await HANDLERS[event.topic](db, event)
+            event.status = "DONE"
+            # Due before anything another test left behind.
+            due = utc_now() - timedelta(days=9000)
+            db.add(OutboxEvent(id=other, topic="tenant.created", payload={}, available_at=due))
+        monkeypatch.setattr(jobs.asyncio, "sleep", pause)
+        with pytest.raises(RuntimeError, match="killed"):
+            await jobs.send_pricing_notices()
+        # And once more in the middle of a batch: nothing of that batch is kept.
+        written = jobs._write_notices
+
+        async def cut_off(*args: Any, **kwargs: Any) -> None:
+            await written(*args, **kwargs)
+            raise RuntimeError("the worker is killed")
+
+        monkeypatch.setattr(jobs, "_write_notices", cut_off)
+        with pytest.raises(RuntimeError, match="killed"):
+            await jobs.send_pricing_notices()
+        monkeypatch.setattr(jobs, "_write_notices", written)
+        pauses.extend([0] * 10)  # past the scripted kill
+        await jobs.send_pricing_notices()
+        assert await jobs.send_pricing_notices() == 0
+    finally:
+        sa.event.remove(pool, "checkout", taken)
+        sa.event.remove(pool, "checkin", returned)
+    assert out["most"] == 1
+    assert set(pauses) == {0}
+
+    async with system_session("test: read") as db:
+        told = (
+            await db.execute(
+                sa.select(Notification.tenant_id, sa.func.count(), sa.func.max(Notification.title))
+                .where(Notification.kind == "PRICING_CHANGED", Notification.tenant_id.in_(shops))
+                .group_by(Notification.tenant_id)
+            )
+        ).all()
+        assert len(told) == len(shops)
+        assert {(count, title) for _shop, count, title in told} == {
+            (1, "ecomsbd prices have changed")
+        }
+        left = await db.scalar(
+            sa.select(sa.func.count())
+            .select_from(OutboxEvent)
+            .where(OutboxEvent.topic == "pricing.notice", OutboxEvent.status != "DONE")
+        )
+        assert left == 0
+        for model in (Notification, OutboxEvent):
+            await db.execute(sa.delete(model).where(model.tenant_id.in_(shops)))
+        await db.execute(sa.delete(Tenant).where(Tenant.id.in_(shops)))
 
 
 # --------------------------------------------------------------------- deals ---
