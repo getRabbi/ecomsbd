@@ -25,6 +25,29 @@ unless the target is NEW and is not OLD.
 
 Then `DATABASE_URL=... python infra/backup/verify_restore.py` on NEW.
 
+## The move of 22 December 2026
+
+Seoul to Singapore, 8 minutes of downtime. The order that worked:
+
+1. Settings of NEW first, SMTP before the templates: the free plan refuses template changes without custom
+   SMTP. Compare all fields of `config/auth` of both projects. The Google client secret and the SMTP password
+   cannot be read back from OLD. Add the NEW callback address to the Google web client and test it.
+2. Rehearsal into NEW, then `reset`. Build web and site with the NEW values and upload them, not live.
+3. Northflank: CI off, API and worker pinned to the running build. New sign-ups off in OLD.
+4. Pause the API, then the worker once the outbox is empty. `pg_stat_activity` on OLD: nothing in use.
+5. `dump restore revoke auth verify`, then `verify_restore.py`. Everything has to match exactly.
+6. Secret group: `DATABASE_URL` and three `SUPABASE_*` = NEW, three `SUPABASE_LEGACY_*` = OLD. Read it back.
+7. Resume the API alone, check that it is connected to NEW and nothing to OLD, sign in through both projects.
+   Only then the worker, the web app and the site.
+
+People sign in once more on the web, because sessions do not move. Phones notice nothing.
+
+### Going back
+
+Until step 7 passed: put the saved values back, resume API and worker, sign-ups on in OLD. Nothing is lost.
+Later than that, NEW holds rows that OLD does not have. Fix forward. Going back would lose them, unless the
+same script is run in the other direction first, and that is the operator's decision.
+
 ## The bridge for installed phone apps
 
 A phone app has the project address built in, so an app installed before the move keeps signing in on
