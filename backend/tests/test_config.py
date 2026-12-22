@@ -205,6 +205,34 @@ class TestAuthMethods:
         with pytest.raises(ValueError, match="SUPABASE_URL must be the HTTPS project origin"):
             production_settings(supabase_url="http://project-ref.supabase.co")
 
+    def test_the_bridge_to_the_previous_project_is_whole_or_absent(self) -> None:
+        old = "https://old-ref.supabase.co"
+        whole = production_settings(supabase_legacy_url=old, supabase_legacy_anon_key="public")
+        assert whole.supabase_legacy_url == old
+        empty = production_settings(supabase_legacy_url="", supabase_legacy_anon_key="")
+        assert empty.supabase_legacy_url is None
+        for broken, message in (
+            ({"supabase_legacy_url": old}, "go together"),
+            ({"supabase_legacy_anon_key": "public"}, "go together"),
+            ({"supabase_legacy_service_role_key": "s"}, "without SUPABASE_LEGACY_URL"),
+            (
+                {
+                    "supabase_legacy_url": "http://old-ref.supabase.co",
+                    "supabase_legacy_anon_key": "public",
+                },
+                "HTTPS project origin",
+            ),
+            (
+                {
+                    "supabase_legacy_url": "https://Project-Ref.supabase.co/",
+                    "supabase_legacy_anon_key": "public",
+                },
+                "must differ",
+            ),
+        ):
+            with pytest.raises(ValueError, match=message):
+                production_settings(**broken)
+
     def test_local_is_not_subject_to_the_sign_in_check(self) -> None:
         # A developer working on something unrelated may turn every method off.
         settings = Settings(app_env=AppEnv.LOCAL, phone_otp_login_enabled=False)
