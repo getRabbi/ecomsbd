@@ -81,7 +81,7 @@ from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
-from app.pricing.jobs import pricing_activate
+from app.pricing.jobs import pricing_activate, send_pricing_notices
 from app.promotions.jobs import promotions_hourly
 from app.public_api.webhooks import dispatch_webhooks
 from app.risk_providers.service import prune_external_risk_lookups
@@ -343,6 +343,9 @@ class WorkerSettings:
         cron(metrics_retention, hour={21}, minute=15, timeout=600),
         # Fees P2: a scheduled Pricing Book version that has begun: every 5 minutes.
         cron(pricing_activate, minute=set(range(4, 60, 5)), timeout=120),
+        # A price notice to every shop, 50 at a time on one connection. Two minutes apart, so
+        # a run (at most the outbox time budget) is over before the next one starts.
+        cron(send_pricing_notices, minute=set(range(1, 60, 2)), second=50, timeout=110),
         # Fees P4: ended offers, contracts whose offer ended, referral rewards: hourly.
         cron(promotions_hourly, minute={16}, timeout=600),
         # Plans: renewal reminders, trials and web plans that ended: hourly.

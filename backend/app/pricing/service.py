@@ -104,6 +104,20 @@ async def upcoming(db: AsyncSession, at: datetime | None = None) -> Version | No
     return min(later, key=lambda v: (v.effective_from, v.number)) if later else None
 
 
+async def metered_from(db: AsyncSession, at: datetime | None = None) -> datetime | None:
+    """When SMS and calls start to be counted: ``at`` itself once they are, a scheduled
+    day while they are still free, or None when no published version counts them."""
+    moment = ensure_utc(at) if at is not None else utc_now()
+    if (await active(db, moment)).body.benefits.metered:
+        return moment
+    days = [
+        v.effective_from
+        for v in await _book(db)
+        if v.effective_from > moment and v.body.benefits.metered
+    ]
+    return min(days, default=None)
+
+
 async def play_pack(db: AsyncSession, product_id: str) -> tuple[Version, Pack] | None:
     """The pack a Play product stands for: today's book first, then the newest older one,
     as a buyer may have paid just before the pack was taken out."""

@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.billing.models import ManualPaymentMethod
 from app.intake.rules_schema import IntakeRulesV1
 
 __all__ = [
@@ -26,6 +27,9 @@ __all__ = [
     "ManualPaymentReviewResponse",
     "OpsCountsResponse",
     "ProviderHealthResponse",
+    "ReceivingAccountPayload",
+    "ReceivingAccountsPayload",
+    "ReceivingAccountsResponse",
     "RepairActionResponse",
     "RepairRequestPayload",
     "RepairResultResponse",
@@ -219,6 +223,8 @@ class ManualPaymentReviewResponse(BaseModel):
 
     id: uuid.UUID
     tenant_id: uuid.UUID
+    #: In the list only.
+    shop_name: str | None = None
     plan_code: str
     #: ``CREDIT_PACK`` (approving grants ``pack``), ``MARKET_FEE`` (pays a fee invoice) or
     #: an old ``PLAN``.
@@ -268,6 +274,28 @@ class ManualPaymentRejectPayload(BaseModel):
     """Shown to the seller, so write it for them."""
 
     reason: str = Field(min_length=3, max_length=400)
+
+
+class ReceivingAccountPayload(BaseModel):
+    method: ManualPaymentMethod
+    number: str = Field(min_length=1, max_length=20)
+    #: What the seller reads next to the number: "Personal", "Merchant".
+    label: str = Field(default="", max_length=40)
+
+
+class ReceivingAccountsPayload(BaseModel):
+    """The whole list. Empty means sellers cannot pay by bKash or Nagad."""
+
+    accounts: list[ReceivingAccountPayload] = Field(max_length=6)
+    reason: str = Field(min_length=8, max_length=400)
+
+
+class ReceivingAccountsResponse(BaseModel):
+    accounts: list[ReceivingAccountPayload]
+    #: ADMIN (saved on the Payments page) or SERVER (``MANUAL_PAYMENT_ACCOUNTS``).
+    source: Literal["ADMIN", "SERVER"]
+    #: The ``manual_payments_enabled`` switch, for every shop.
+    enabled: bool
 
 
 class VoiceProviderConnectionView(BaseModel):

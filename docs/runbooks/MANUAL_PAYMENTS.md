@@ -15,7 +15,7 @@ Table: `billing_payment_submissions` (migration `a42001`).
 | What | Where | Default |
 |---|---|---|
 | Feature | flag `manual_payments_enabled` (global or per shop) | off |
-| Receiving numbers | `MANUAL_PAYMENT_ACCOUNTS` (JSON list, see `.env.production.example`) | empty |
+| Receiving numbers | Admin > Payments (`/admin/payments`, super admin only, audited); sellers see a change at once, no restart. Until a list is saved there once, `MANUAL_PAYMENT_ACCOUNTS` (JSON list, see `.env.production.example`) counts | empty |
 | Packs | on sale only while the Pricing Book meters SMS and calls (`benefits.metered`) | off |
 | Hidden anyway | any Play build (`X-Distribution-Channel: PLAY` or `DISTRIBUTION_CHANNEL=PLAY`, master spec §27.1) | — |
 | Mobile builds | Every Flutter build sends `X-Distribution-Channel: PLAY` (Play, App Store) unless built with `--dart-define=ECOMSBD_DIRECT_BUILD=true` (a directly distributed APK) | store build |
@@ -63,8 +63,9 @@ The seller pays with `POST /v1/billing/packs/pay`. The older
 - Stop new submissions: turn `manual_payments_enabled` off (repair
   `disable_provider_capability`, global or per shop). Existing rows can still
   be reviewed.
-- Wrong receiving number published: fix `MANUAL_PAYMENT_ACCOUNTS` and restart;
-  an invalid entry is ignored (hides that account) rather than stopping the API.
+- Wrong receiving number published: correct or remove it on Admin > Payments. An empty list
+  saved there stops payments even when `MANUAL_PAYMENT_ACCOUNTS` is set. Every change is in the
+  audit as `admin.payment_accounts_set` (numbers masked).
 
 ## Recovery
 
@@ -78,7 +79,7 @@ The seller pays with `POST /v1/billing/packs/pay`. The older
 
 ## Verification (staging, gate G2)
 
-1. Set `MANUAL_PAYMENT_ACCOUNTS`, publish a metered Pricing Book version, flag on for a test shop.
+1. Set a number on Admin > Payments, publish a metered Pricing Book version, flag on for a test shop.
 2. From the web Billing page (or a non-Play Android build) send a small real
    payment, submit the TrxID; the row appears in `state=SUBMITTED`.
 3. Approve it; `GET /v1/billing/packs` shows the pack under `credit`, and the notification

@@ -32,7 +32,13 @@ from app.auth.oidc import IdTokenVerifier, build_apple_verifier, build_google_ve
 from app.auth.otp_providers import OtpSender, build_otp_provider
 from app.auth.passwords import PasswordHasher
 from app.auth.service import AuthService, TenantSummary, auto_tenant
-from app.auth.supabase import SupabaseVerifier, resolve_session, resolve_user, touch_session
+from app.auth.supabase import (
+    SupabaseVerifier,
+    known_caller,
+    resolve_session,
+    resolve_user,
+    touch_session,
+)
 from app.billing.models import DistributionChannel
 from app.billing.providers.registry import BillingProviderRegistry, build_registry, resolve_channel
 from app.billing.service import BillingService
@@ -277,8 +283,9 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
         claims = await verifier.verify(token)
 
         async def load() -> tuple[User, AuthSession, list[TenantSummary], bool]:
-            loaded_user = await resolve_user(db, verifier, token, claims)
-            row = await resolve_session(db, claims, loaded_user)
+            known = await known_caller(db, claims)
+            loaded_user = known[0] if known else await resolve_user(db, verifier, token, claims)
+            row = await resolve_session(db, claims, loaded_user, known[1] if known else None)
             auth = await get_auth_service(db, settings, await get_rate_limiter())
             listed = await auth.list_memberships(loaded_user.id)
             changed = False

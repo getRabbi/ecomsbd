@@ -150,7 +150,7 @@ function Cohorts() {
 }
 
 function Couriers() {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const result = useApi<{ own_shop: { window_days: number; stuck_after_days: number; overdue_after_days: number; couriers: CourierFacts[] }; network: Release }>('/network-intelligence/couriers');
   if (result.error) return <ErrorState error={result.error} onRetry={result.reload} />;
   const own = result.data?.own_shop;
@@ -191,10 +191,10 @@ function Couriers() {
                   <td>{c.median_delivery_hours === null ? t('net.small') : t('net.unit.hours', { n: c.median_delivery_hours })}</td>
                   <td>{c.stuck_parcels} / {c.in_transit_parcels}</td>
                   <td>{c.median_payout_delay_days === null ? t('net.small') : t('net.unit.days', { n: c.median_payout_delay_days })}</td>
-                  <td>{formatPaisa(c.outstanding_cod_paisa)}</td>
-                  <td>{formatPaisa(c.overdue_cod_paisa)}</td>
+                  <td>{formatPaisa(c.outstanding_cod_paisa, { locale })}</td>
+                  <td>{formatPaisa(c.overdue_cod_paisa, { locale })}</td>
                   <td>{c.reconciliation_mismatches} / {c.reconciliation_items}</td>
-                  <td>{c.median_delivery_charge_paisa === null ? t('net.small') : formatPaisa(c.median_delivery_charge_paisa)}</td>
+                  <td>{c.median_delivery_charge_paisa === null ? t('net.small') : formatPaisa(c.median_delivery_charge_paisa, { locale })}</td>
                 </tr>
               ))}
             </tbody>

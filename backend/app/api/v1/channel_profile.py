@@ -268,11 +268,12 @@ async def patch_portfolio(
 
 async def _public_row(db: DbSession, handle: str) -> MarketPublicCreator | None:
     from app.creators.handles import normalize_handle
+    from app.market.visibility import test_creator_ids
 
     row: MarketPublicCreator | None = await db.scalar(
         sa.select(MarketPublicCreator).where(MarketPublicCreator.handle == normalize_handle(handle))
     )
-    return row
+    return None if row is not None and row.id in await test_creator_ids(db) else row
 
 
 @public_router.get("/{handle}", summary="A creator's channel profile")

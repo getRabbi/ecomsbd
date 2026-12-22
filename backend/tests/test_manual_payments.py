@@ -207,6 +207,64 @@ async def test_the_packs_on_sale_come_from_the_book_with_the_receiving_numbers(
     assert (calls["kind"], calls["included"], calls["packs"]) == ("CALLS", 20, [])
 
 
+ACCOUNTS_URL = "/v1/admin/payments/accounts"
+
+
+async def _set(client: AsyncClient, accounts: list[dict[str, str]], token: str) -> Any:
+    body = {"accounts": accounts, "reason": "the shop's own numbers"}
+    return await client.put(ACCOUNTS_URL, json=body, headers=admin_header(token))
+
+
+async def test_the_numbers_an_admin_saves_are_the_ones_sellers_see(
+    client: AsyncClient, unique_phone: str, payments_on: Any
+):
+    shop = await signed_in_shop(client, unique_phone)
+    first = (await client.get(ACCOUNTS_URL, headers=admin_header())).json()
+    assert (first["source"], first["enabled"], len(first["accounts"])) == ("SERVER", True, 2)
+
+    new = [
+        {"method": "NAGAD", "number": "+880 1800-000009", "label": " Merchant "},
+        {"method": "BKASH", "number": "01700000009", "label": ""},
+    ]
+    saved = await _set(client, new, BOOTSTRAP_TOKEN)
+    assert saved.status_code == 200, saved.text
+    want = [
+        {"method": "NAGAD", "number": "01800000009", "label": "Merchant"},
+        {"method": "BKASH", "number": "01700000009", "label": ""},
+    ]
+    assert saved.json() == {"accounts": want, "source": "ADMIN", "enabled": True}
+    assert (await _packs(client, shop))["accounts"] == want
+
+    entry = (await _rows(AuditLog, AuditLog.action == AuditAction.ADMIN_PAYMENT_ACCOUNTS_SET))[-1]
+    assert entry.reason == "the shop's own numbers"
+    assert [a["method"] for a in entry.context["before"]] == ["BKASH", "NAGAD"]
+    assert "01800000009" not in json.dumps(entry.context)
+
+    # An empty list stops payments; it does not bring the server's numbers back.
+    assert (await _set(client, [], BOOTSTRAP_TOKEN)).json()["accounts"] == []
+    assert (await _packs(client, shop))["unavailable_reason"] == "NO_ACCOUNTS"
+
+
+async def test_a_wrong_number_or_a_lesser_admin_changes_nothing(
+    client: AsyncClient, payments_on: Any
+):
+    good = {"method": "BKASH", "number": "01700000009", "label": "Personal"}
+    for bad, field in (
+        ({**good, "number": "0170000000"}, "accounts.1.number"),
+        ({**good, "number": "8801700000009"}, "accounts.1.number"),  # the same one again
+    ):
+        refused = await _set(client, [good, bad], BOOTSTRAP_TOKEN)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["details"]["field"] == field
+    assert (await _set(client, [{**good, "method": "ROCKET"}], BOOTSTRAP_TOKEN)).status_code == 422
+    for role in (PlatformAdminRole.OPS, PlatformAdminRole.SUPPORT):
+        token = f"accounts-{role.lower()}-{uuid.uuid4().hex}"
+        await _provision_admin(role, token, payments_on)
+        assert (await client.get(ACCOUNTS_URL, headers=admin_header(token))).status_code == 200
+        assert (await _set(client, [good], token)).status_code == 403
+    assert (await client.get(ACCOUNTS_URL, headers=admin_header())).json()["source"] == "SERVER"
+
+
 async def test_a_play_build_never_gets_the_form(
     client: AsyncClient, unique_phone: str, payments_on: Any
 ):
@@ -234,6 +292,39 @@ async def test_nothing_is_sold_while_everything_is_free_or_no_number_can_receive
     assert (sms["metered"], sms["included"], sms["remaining"]) == (False, None, None)
     refused = await _submit(client, shop, _trx())
     assert refused.status_code == 403 and refused.json()["details"]["reason"] == "FREE_NOW"
+
+
+async def test_packs_are_sold_ahead_of_a_scheduled_day_and_last_from_it(
+    client: AsyncClient, unique_phone: str, payments_on: Any, monkeypatch: pytest.MonkeyPatch
+):
+    """E8: SMS and calls are free until the day the next version counts them."""
+    import time
+
+    from app.core.clock import utc_now
+    from app.pricing import service as pricing
+    from app.pricing.schema import PriceBody
+    from app.pricing.seed import V1_EFFECTIVE_FROM, V2_BODY, V2_ID
+
+    day = utc_now().replace(microsecond=0) + timedelta(days=9)
+    later = {**V2_BODY, "benefits": {**V2_BODY["benefits"], "metered": True}}
+    book = (
+        pricing.Version(V2_ID, 2, V1_EFFECTIVE_FROM, PriceBody.model_validate(V2_BODY)),
+        pricing.Version(uuid.uuid4(), 3, day, PriceBody.model_validate(later)),
+    )
+    monkeypatch.setattr(pricing, "_cache", (time.monotonic() + 1e6, book))
+    shop = await signed_in_shop(client, unique_phone)
+    body = await _packs(client, shop)
+    assert (body["available"], body["unavailable_reason"]) == (True, None)
+    assert datetime.fromisoformat(body["free_until"]) == day
+    assert body["credit"][0]["metered"] is False
+    sent = await _submit(client, shop, _trx())
+    assert sent.status_code == 201, sent.text
+    approved = await client.post(
+        f"/v1/admin/payments/{sent.json()['id']}/approve", json={}, headers=admin_header()
+    )
+    assert approved.status_code == 200, approved.text
+    pack = (await _packs(client, shop))["credit"][0]["packs"][0]
+    assert datetime.fromisoformat(pack["expires_at"]) == day + timedelta(days=90)
 
 
 async def test_the_old_plan_form_stays_closed_for_installed_apps(

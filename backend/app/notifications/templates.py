@@ -13,6 +13,7 @@ both languages, as they do on the mobile app and the web dashboard.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -32,6 +33,19 @@ def normalize_locale(locale: str | None) -> str:
     return "en"
 
 
+_BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+#: An amount after ৳, or a number before the word it counts. An order number, a phone and a
+#: date keep the digits they are written with.
+_COUNTED = re.compile(
+    r"৳[\d,.]*\d"
+    r"|(?<![A-Za-z0-9#.,-])\d[\d,.]*(?=\s?(?:টি|টা|জন|দিন|বার|ঘণ্টা|মিনিট|%|-এ|এসএমএস|কল))"
+)
+
+
+def _bangla_numbers(text: str) -> str:
+    return _COUNTED.sub(lambda found: found[0].translate(_BN_DIGITS), text)
+
+
 def render(
     kind: NotificationKind | str, params: Params, locale: str | None
 ) -> tuple[str, str] | None:
@@ -44,12 +58,16 @@ def render(
     renderer = _RENDERERS.get(kind)
     if renderer is None or not params:
         return None
+    language = normalize_locale(locale)
     try:
-        return renderer(params, normalize_locale(locale))
+        title, body = renderer(params, language)
     except (KeyError, TypeError, ValueError):
         # A row written by a newer build with parameters this one does not
         # know. Its stored English is still correct.
         return None
+    if language == "bn":
+        return _bangla_numbers(title), _bangla_numbers(body)
+    return title, body
 
 
 # --------------------------------------------------------------------------- #
@@ -540,12 +558,18 @@ def _tts_quota_exceeded(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
-_PLAN_NAMES_BN = {"starter": "স্টার্টার", "pro": "প্রো"}
+def _plan_name(p: Params, locale: str) -> str:
+    """The Pricing Book's name for the plan. Notices stored before the names were kept
+    carry only the code, so they take the seeded name; a code is never shown."""
+    from app.pricing.seed import PLANS
+
+    named = PLANS.get(str(p.get("plan") or ""), {})
+    return str(p.get(f"plan_{locale}") or p.get("plan_en") or named.get(f"name_{locale}") or "")
 
 
 def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     """No TrxID, number or rejection text: a push is shown on a lock screen."""
-    plan = str(p.get("plan") or "")
+    plan = _plan_name(p, locale)
     until = str(p.get("valid_until") or "")
     pack = p.get(f"pack_{locale}") or p.get("pack_en")
     if pack and str(p.get("state")) == "APPROVED":
@@ -556,9 +580,9 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return (
                 "পেমেন্ট গ্রহণ করা হয়েছে",
-                f"আপনার {_PLAN_NAMES_BN.get(plan, plan)} প্ল্যান চালু হয়েছে, মেয়াদ {until} পর্যন্ত।",
+                f"আপনার {plan} প্ল্যান চালু হয়েছে, মেয়াদ {until} পর্যন্ত।",
             )
-        return "Payment approved", f"Your {plan.title()} plan is active until {until}."
+        return "Payment approved", f"Your {plan} plan is active until {until}."
     if locale == "bn":
         return (
             "পেমেন্ট যাচাই করা যায়নি",
@@ -666,7 +690,7 @@ def _day(iso: str, locale: str) -> str:
     """``2027-02-01`` as ``1 February 2027``."""
     year, month, day = (int(part) for part in iso.split("-"))
     text = f"{day} {_MONTHS[locale].split()[month - 1]} {year}"
-    return text.translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")) if locale == "bn" else text
+    return text.translate(_BN_DIGITS) if locale == "bn" else text
 
 
 def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
@@ -697,7 +721,7 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             lead = "" if old != new else f"প্ল্যানে ecomsbd ফি {old} থেকে কমে: "
             text.append(lead + ", ".join(parts) + "। ওয়ার্কস্টেশন সবার জন্য ফ্রি থাকবে।")
         # Bangla digits all through, not only in the plans line.
-        body = " ".join(text).translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"))
+        body = " ".join(text).translate(_BN_DIGITS)
         return title, body or "ফ্রি সীমা বা প্যাকের দাম বদলেছে। বিস্তারিত দেখতে খুলুন।"
     title = f"New prices from {day}" if day else "ecomsbd prices have changed"
     if old != new:

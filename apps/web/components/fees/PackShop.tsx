@@ -6,6 +6,7 @@ import { CodeField } from '@/components/fees/CodeField';
 import { Card, Chip, ErrorState, type Tone } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { feesCopy, fillFee, taka, type Packs } from '@/lib/fees';
+import { formatDate } from '@/lib/money';
 import { isBdMobile, isTrx, cleanTrx, methodKey, refusalKey, stateKey, type ManualPaymentSubmission, type SubmissionState } from '@/lib/manual-payment';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -55,16 +56,30 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
     }
   }
 
+  // E8: while SMS and calls are free, the day that ends is said first.
+  const ahead = data.free_until ? <p data-testid="packs-ahead">{fillFee(c.packsAhead, { date: formatDate(data.free_until, { locale }) })}</p> : null;
   if (!data.available || !pack) {
+    const why = data.unavailable_reason;
     return (
       <Card title={c.packsTitle}>
-        <p className="card__hint">{c.packsOff}</p>
+        {ahead}
+        {why === 'FREE_NOW' ? null : (
+          <ul className="linklist" data-testid="packs-list">
+            {data.packs.map((item) => (
+              <li key={item.code}>
+                {locale === 'bn' ? item.name_bn : item.name_en} · <strong>{taka(item.price.amount_paisa - item.discount_paisa, locale)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="card__hint">{why === 'FREE_NOW' ? c.packsFree : why === 'NO_ACCOUNTS' ? c.packsNoNumber : c.packsOff}</p>
       </Card>
     );
   }
   const payments = (history.data ?? []).filter((row) => row.pack_code);
   return (
     <Card title={c.packsTitle} hint={c.packsIntro}>
+      {ahead}
       <fieldset style={{ border: 0, padding: 0, margin: 0 }} data-testid="packs">
         <legend className="field__label">{c.choose}</legend>
         {data.packs.map((item) => (

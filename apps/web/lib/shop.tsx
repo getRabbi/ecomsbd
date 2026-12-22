@@ -69,19 +69,19 @@ export function rememberedShop(): string | null {
 /** sessionStorage key of the app a shared page sits in (`APP_KEY` in components/shell). */
 const SHARED_APP_KEY = 'ecomsbd.app';
 
-function startShellBootstrap(): null {
+function startShellBootstrap(userId: string): null {
   // Speed run 2: in render, before any child's effect asks for /me or the badge.
   let stored: string | null = null;
   try {
     stored = window.sessionStorage.getItem(SHARED_APP_KEY);
   } catch {}
-  startBootstrap(bootApp(window.location.pathname, readKind(), stored));
+  startBootstrap(bootApp(window.location.pathname, readKind(), stored), userId);
   return null;
 }
 
 export function ShopProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const router = useRouter();
-  useState(startShellBootstrap);
+  useState(() => startShellBootstrap(userId));
   const { data, loading, error, reload } = useApi<Me>('/me');
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   const [remembered] = useState(() => readPref(readyKey(userId)));

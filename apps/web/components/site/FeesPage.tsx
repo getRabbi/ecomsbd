@@ -2,7 +2,7 @@
 import { PlanCalc } from '@/components/fees/PlanCalc';
 import { feeSum } from '@/lib/fees';
 import { money, number, percent, toBangla } from '@/lib/network';
-import { CALC_DEFAULT_PAISA, choosable, planName } from '@/lib/plans';
+import { CALC_DEFAULT_PAISA, choosable, planName, plansCopy } from '@/lib/plans';
 import { getSiteConfig, perRequest } from '@/lib/site-api';
 import { paidWorkLive, type SiteConfig } from '@/lib/site-config';
 import { fillCopy, siteCopy, type SiteLocale } from '@/lib/site-copy';
@@ -219,7 +219,7 @@ function Plans({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
         ) : null}
         <h3 className={s.h3}>{t.calcTitle}</h3>
         <p className={s.body}>{t.calcLead}</p>
-        <PlanCalc plans={pricing.plans} locale={locale} startPaisa={CALC_DEFAULT_PAISA} example ui={{ label: s.planCalcLabel!, input: s.planCalcInput!, best: s.chip ?? s.eyebrow! }} />
+        <PlanCalc plans={pricing.plans} locale={locale} startPaisa={CALC_DEFAULT_PAISA} note={plansCopy[locale].calcSample} ui={{ label: s.planCalcLabel!, input: s.planCalcInput!, best: s.chip ?? s.eyebrow! }} />
       </div>
     </section>
   );

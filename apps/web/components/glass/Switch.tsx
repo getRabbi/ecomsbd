@@ -7,8 +7,8 @@ export function Switch({ checked, onChange, label, description, disabled, testId
   const kit = useKit();
   if (kit) {
     return (
-      <div data-glass-host="" data-testid={testId}>
-        <kit.Switch checked={checked} onChange={onChange} label={label} description={description} disabled={disabled} />
+      <div className="switchkit" data-glass-host="" data-testid={testId}>
+        <kit.Switch labelSide="left" checked={checked} onChange={onChange} label={label} description={description} disabled={disabled} />
       </div>
     );
   }

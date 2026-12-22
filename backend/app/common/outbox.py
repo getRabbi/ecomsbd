@@ -201,7 +201,8 @@ class OutboxTopic(StrEnum):
     #: Fees P2: a Pricing Book version was published, or a scheduled one began
     #: (payload ``number``, ``from_number``, ``keys``). Handled in app.pricing.jobs.
     PRICING_PUBLISHED = "pricing.published"
-    #: Fees P2: the same news for one workspace. Handled in app.pricing.jobs.
+    #: Fees P2: the same news for one workspace. Sent in small batches by its own job
+    #: (``app.pricing.jobs.send_pricing_notices``), never by the dispatcher.
     PRICING_NOTICE = "pricing.notice"
     #: Plans: what is left of a shop's month of SMS or calls fell to 20 % or to 0
     #: (payload ``kind``, ``level``). Once each a month. Handled in app.credits.jobs.
@@ -209,6 +210,11 @@ class OutboxTopic(StrEnum):
     #: Plans: a paid web plan ends in 3 days (payload ``plan``, ``ends_at``). Handled in
     #: app.billing.plans.
     PLAN_RENEWAL_DUE = "plan.renewal_due"
+
+
+#: Sent to every shop at once, so a job of their own drains them politely: the dispatcher
+#: holds a connection while it works, and hundreds of these kept every other job waiting.
+OWN_JOB_TOPICS = frozenset({str(OutboxTopic.PRICING_NOTICE)})
 
 
 class OutboxEvent(Base):
@@ -302,8 +308,10 @@ async def claim_batch(
     worker_id: str,
     batch_size: int,
     stale_lock_seconds: int = 300,
+    topic: OutboxTopic | None = None,
 ) -> list[OutboxEvent]:
-    """Atomically claim up to ``batch_size`` due events.
+    """Atomically claim up to ``batch_size`` due events: of one ``topic``, or of every topic
+    that has no job of its own (``OWN_JOB_TOPICS``).
 
     On PostgreSQL this uses ``FOR UPDATE SKIP LOCKED`` so concurrent workers
     never contend for the same row. SQLite has no such clause; the fallback
@@ -330,7 +338,12 @@ async def claim_batch(
 
     select_stmt = (
         sa.select(OutboxEvent)
-        .where(claimable)
+        .where(
+            claimable,
+            OutboxEvent.topic.not_in(OWN_JOB_TOPICS)
+            if topic is None
+            else OutboxEvent.topic == str(topic),
+        )
         .order_by(OutboxEvent.available_at, OutboxEvent.created_at)
         .limit(batch_size)
     )

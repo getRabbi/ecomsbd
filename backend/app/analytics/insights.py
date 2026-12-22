@@ -48,11 +48,12 @@ from app.analytics.rto import (
     statuses_for,
     trend_of,
 )
-from app.analytics.service import AnalyticsService, DayPoint
+from app.analytics.service import AnalyticsService, DayPoint, order_count
 from app.consignments.models import Consignment
 from app.core.clock import business_date, business_day_bounds, utc_now
 from app.core.errors import ValidationError
 from app.customers.models import Customer
+from app.db.reads import together
 from app.db.types import TZDateTime
 from app.ledger.models import LedgerBucket
 from app.ledger.service import LedgerService
@@ -558,13 +559,15 @@ class InsightsService:
         slow_days: int = SLOW_MOVING_DAYS,
     ) -> Overview:
         previous = window.previous()
-        orders = compare(
-            await self._analytics.order_count(window.since, window.until),
-            await self._analytics.order_count(previous.since, previous.until),
-            floor=MIN_COMPARISON_COUNT,
+        orders_now, orders_before = await together(
+            self._db,
+            order_count(window.since, window.until),
+            order_count(previous.since, previous.until),
         )
-        rto_now = await self._rto.window_counts(days=window.days, ending=window.until)
-        rto_before = await self._rto.window_counts(days=previous.days, ending=previous.until)
+        orders = compare(int(orders_now), int(orders_before), floor=MIN_COMPARISON_COUNT)
+        rto_now, rto_before = await self._rto.window_and_before(
+            days=window.days, ending=window.until
+        )
         delivered = compare(
             rto_now.delivered + rto_now.partial,
             rto_before.delivered + rto_before.partial,
@@ -575,9 +578,9 @@ class InsightsService:
         money_part: MoneyOverview | None = None
         balances: list[CourierBalance] = []
         if money:
-            now_totals = await self._profit.totals(since=window.since, until=window.until)
-            before_totals = await self._profit.totals(since=previous.since, until=previous.until)
-            quality = await self._profit.quality_breakdown(since=window.since, until=window.until)
+            now_totals, before_totals, quality = await self._profit.totals_and_before(
+                since=window.since, until=window.until, before=previous.since
+            )
             balances = await self._cashflow.courier_balances()
             discrepancies = await self._discrepancies_by_provider(window)
             open_count, open_paisa = await self._open_cases()
@@ -652,7 +655,7 @@ class InsightsService:
             concentrated = _overdue_concentration(balances)
             if concentrated is not None:
                 explanations.append(concentrated)
-        returned_value = await self._return_value_concentration(window)
+        returned_value = await self._return_value_concentration(window, rto_now.rto)
         if returned_value is not None:
             explanations.append(returned_value)
         if money_part is not None:
@@ -1374,13 +1377,16 @@ class InsightsService:
         )
         return {str(provider): (int(count), int(amount or 0)) for provider, count, amount in rows}
 
-    async def _return_value_concentration(self, window: Window) -> Explanation | None:
-        products = await self._rto.products(days=window.days, today=window.until)
+    async def _return_value_concentration(
+        self, window: Window, returned: int
+    ) -> Explanation | None:
         # One parcel can contain many products; sample size is parcels, not lines.
-        returned = (await self._rto.window_counts(days=window.days, ending=window.until)).rto
+        if returned < MIN_RATE_SAMPLE:
+            return None
+        products = await self._rto.products(days=window.days, today=window.until)
         total_value = sum(product.rto_value_paisa for product in products)
         # A share of returned value over a handful of returns is not a pattern.
-        if total_value <= 0 or returned < MIN_RATE_SAMPLE:
+        if total_value <= 0:
             return None
         top = max(products, key=lambda p: (p.rto_value_paisa, p.product_name))
         share = _share(top.rto_value_paisa, total_value)

@@ -110,7 +110,7 @@ test('the public network pages live on the static site; the app keeps only the m
     }
   }
   // The static shells and pages that replaced them.
-  for (const page of ['deals/page.site.tsx', 'earn/page.site.tsx', 'shell/deal/page.site.tsx', 'shell/store/page.site.tsx', 'shell/order/page.site.tsx']) {
+  for (const page of ['deals/page.site.tsx', 'earn/page.site.tsx', 'shell/deal/page.site.tsx', 'shell/store/page.site.tsx', 'shell/order/page.site.tsx', 'shell/shop/page.site.tsx']) {
     for (const prefix of ['', 'bn/']) {
       assert.ok(readFileSync(new URL(`${prefix}${page}`, base), 'utf8').includes("from '"), `${prefix}${page}`);
     }

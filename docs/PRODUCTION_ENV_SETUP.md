@@ -286,7 +286,8 @@ Preserve independent `CREDENTIAL_ENCRYPTION_KEY` (32 random bytes, base64) and
 and CRM/customer lookup. Preserve `JWT_SIGNING_KEY` as well: its legacy name is
 retained because existing platform-admin token hashes depend on it. It remains
 a backend-only admin requirement and cannot issue production seller sessions.
-`OTP_HASH_SECRET` is no longer required for deployed seller auth.
+`OTP_HASH_SECRET` (at least 32 characters, its own value) keys the texted codes that prove a
+phone for an offer or the plan trial. A deployed API or worker does not start without it.
 
 ## 5. Supabase Auth
 

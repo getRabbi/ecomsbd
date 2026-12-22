@@ -42,11 +42,15 @@ export function useAdmin(): Admin {
 const PAGES = [
   ['/admin/pricing', 'Pricing Book'],
   ['/admin/subscriptions', 'Plans'],
+  ['/admin/payments', 'Payments'],
   ['/admin/promotions', 'Promotions'],
   ['/admin/coupons', 'Codes and credit'],
   ['/admin/promotions/review', 'Review queue'],
   ['/admin/access-requests', 'Verification'],
   ['/admin/early-access', 'Early access'],
+  ['/admin/support', 'Support cases'],
+  ['/admin/flags', 'Flags'],
+  ['/admin/jobs', 'Failed jobs'],
 ] as const;
 
 export function problem(caught: unknown): string {
@@ -97,13 +101,20 @@ export function AdminConsole({ children }: { children: ReactNode }) {
         <section className="card card__body">
           <h1>ecomsbd admin</h1>
           <p className="card__hint">Sign in with your admin token. It stays in this tab only.</p>
-          <form className="form" onSubmit={(event) => void signIn(event)}>
+          {/* POST: if it is sent before this page is ready, the token is not put in the address. */}
+          <form className="form" method="post" autoComplete="off" onSubmit={(event) => void signIn(event)}>
             <label className="field">
               <span className="field__label">Admin token</span>
               <input
                 className="input"
                 type="password"
+                // E10: no name a browser or a password manager pairs with a shop's sign-in.
+                name="ops-access-key"
                 autoComplete="off"
+                data-1p-ignore=""
+                data-lpignore="true"
+                data-bwignore=""
+                data-form-type="other"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 data-testid="admin-token"

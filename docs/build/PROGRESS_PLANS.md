@@ -101,7 +101,7 @@ From the brief (Part 1 is final). Defaults chosen in Q0, open to the operator:
    - EN ¶5 adds "; later orders of a commission deal pay the lower of that fee and your plan’s fee on the day."
    - BN: the same four lines (¶1 "কোনো মাসিক প্ল্যান নেই।" → the optional plans sentence; ¶2 "১০%" → "ফ্রি প্ল্যানে ১৫% (… তারিখ পর্যন্ত ১০%), গ্রোথে ৭% আর প্রো-তে ৫%"; ¶4 the plan amount and top-up; ¶5 the lower-fee clause).
 4. (Q5) Done: the notice went with version 5's publish on 2026-12-22, so Q-D1 holds (1 January 2027).
-5. (after Q5) Plans cannot be bought on web yet: the flag `MANUAL_PAYMENTS_ENABLED` is off and `MANUAL_PAYMENT_ACCOUNTS` (the bKash/Nagad numbers that receive money) is not set on production. Shops see the plans with Upgrade greyed out. The same two settings open the ৳450 packs once SMS/calls are counted (1 January).
+5. (after Q5) Manual payments are **on** for every shop since 2026-12-22 (checked on production). Buying a plan on the web waits only for the receiving bKash / Nagad numbers: enter them on **Admin > Payments** (PROGRESS_AUDIT.md, C1). Until then Upgrade says so. The same numbers open the ৳450 packs.
 6. (after Q5) The Growth trial needs a phone proved by SMS code; try it once with a real phone on a test shop (start, then end after 7 days or by the admin list).
 
 ## Log

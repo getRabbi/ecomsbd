@@ -57,7 +57,7 @@ Seller = Annotated[Principal, Depends(seller_browse)]
 
 async def _hide_test(db: DbSession, principal: Principal) -> bool:
     """A real shop never sees a test workspace's creators."""
-    return not await viewer_is_test(db, principal.tenant_id)
+    return not await viewer_is_test(db, principal)
 
 
 class ExploreQuery(BaseModel):

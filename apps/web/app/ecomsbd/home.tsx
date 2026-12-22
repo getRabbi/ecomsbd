@@ -9,6 +9,7 @@ import {
   COURIERS,
   copy,
   deletionPath,
+  supportPath,
   termsPath,
   fill,
   homeUrl,
@@ -600,7 +601,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                 </li>
               ))}
               <li>
-                <Link href={links.support}>{t.nav.support}</Link>
+                <Link href={supportPath[locale]}>{t.nav.support}</Link>
               </li>
             </ul>
           </nav>
@@ -621,7 +622,7 @@ export function HomePage({ locale }: { locale: Locale }) {
                     </li>
                   ))}
                   <li>
-                    <Link href={links.support}>{t.nav.support}</Link>
+                    <Link href={supportPath[locale]}>{t.nav.support}</Link>
                   </li>
                 </ul>
                 <div className={s.menuActions}>
@@ -951,7 +952,7 @@ export function HomePage({ locale }: { locale: Locale }) {
           <div className={cx(s.container, s.faqLayout)}>
             <div>
               <SectionHead id="faq-title" eyebrow={t.faq.eyebrow} title={t.faq.title} />
-              <Link className={s.faqSupport} href={links.support}>
+              <Link className={s.faqSupport} href={supportPath[locale]}>
                 {t.faq.support}
                 <Icon name="arrowRight" size={16} />
               </Link>
@@ -1030,7 +1031,7 @@ export function HomePage({ locale }: { locale: Locale }) {
             <p>{t.footer.resources}</p>
             <ul>
               <li>
-                <Link href={links.support}>{t.nav.support}</Link>
+                <Link href={supportPath[locale]}>{t.nav.support}</Link>
               </li>
               <li>
                 <a href={`#${sectionIds.faq}`}>{t.nav.faq}</a>

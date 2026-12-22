@@ -466,7 +466,7 @@ export function ProfileAndEarly() {
   return (
     <section className="card card__body homeblock" data-testid="home-profile">
       <div className="homeblock__head">
-        <h2 className="card__title">{settings.data ? t('sp.meter', { n: String(meter.percent) }) : t('nav.shopProfile')}</h2>
+        <h2 className="card__title">{settings.data ? t('sp.meter', { n: meter.percent }) : t('nav.shopProfile')}</h2>
         <Link href="/creators/shop-profile" className="btn btn--sm">
           {t('acct.open')}
         </Link>

@@ -282,6 +282,7 @@ def test_production_auth_requires_supabase_only():
         r2_endpoint_url="https://test.r2.cloudflarestorage.com",
         phone_search_hmac_key="p" * 40,
         jwt_signing_key="a" * 40,
+        otp_hash_secret="o" * 40,
         credential_encryption_key=base64.b64encode(b"x" * 32).decode(),
         phone_otp_login_enabled=False,
         allow_dev_otp=False,

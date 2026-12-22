@@ -67,10 +67,13 @@ PROFILES_PER_MINUTE = 60
 BRANDS_LIMIT = 60
 
 
-async def viewer_is_test(db: DbSession, tenant_id: uuid.UUID | None) -> bool:
-    if tenant_id is None:
+async def viewer_is_test(db: DbSession, principal: Principal) -> bool:
+    if principal.tenant_id is None:
         return False
-    return bool(await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == tenant_id)))
+    mine = next((m for m in principal.memberships if m.id == principal.tenant_id), None)
+    if mine is not None:
+        return mine.is_test
+    return bool(await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == principal.tenant_id)))
 
 
 def _can_view(principal: Principal) -> bool:
@@ -231,21 +234,10 @@ async def _public_rows(
     db: DbSession, principal: Principal
 ) -> sa.Select[tuple[MarketPublicCreator]]:
     stmt = sa.select(MarketPublicCreator)
-    if not await viewer_is_test(db, principal.tenant_id):
-        from app.creators.models import CreatorProfile
-        from app.tenants.models import test_tenant_ids
+    if not await viewer_is_test(db, principal):
+        from app.market.visibility import test_creator_ids
 
-        with allow_cross_tenant("network: test creators are left out for a real shop"):
-            test_ids = list(
-                (
-                    await db.scalars(
-                        sa.select(CreatorProfile.id).where(
-                            CreatorProfile.tenant_id.in_(test_tenant_ids())
-                        )
-                    )
-                ).all()
-            )
-        if test_ids:
+        if test_ids := await test_creator_ids(db):
             stmt = stmt.where(MarketPublicCreator.id.not_in(test_ids))
     return stmt
 
@@ -301,7 +293,7 @@ async def _brand_rows(db: DbSession, principal: Principal, shop_id: uuid.UUID | 
         Tenant.network_status == str(NetworkStatus.APPROVED),
         Tenant.deleted_at.is_(None),
     )
-    if not await viewer_is_test(db, principal.tenant_id):
+    if not await viewer_is_test(db, principal):
         stmt = stmt.where(Tenant.is_test.is_(False))
     if shop_id is not None:
         stmt = stmt.where(Tenant.id == shop_id)

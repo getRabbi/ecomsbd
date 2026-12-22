@@ -16,7 +16,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "ecomsbd-web",
-  "main": ".open-next/worker.js",
+  // The generated .open-next/worker.js, wrapped so browsers revalidate
+  // prerendered pages (app-worker/index.ts, lib/browser-cache.ts).
+  "main": "app-worker/index.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {

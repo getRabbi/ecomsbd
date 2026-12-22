@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from typing import Any, Protocol
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
@@ -20,6 +20,8 @@ __all__ = ["GooglePlayProducts", "GooglePlaySubscriptions", "PlayProductsApi"]
 _BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 _SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 _TIMEOUT_SECONDS = 15
+#: The most pages of voided purchases one look reads.
+_VOIDED_PAGES = 20
 #: Google does not know this purchase: an invalid, foreign or long-expired token.
 _UNKNOWN_PURCHASE = frozenset({400, 404, 410})
 
@@ -32,6 +34,10 @@ class PlayProductsApi(Protocol):
         ...
 
     async def consume(self, *, package_name: str, product_id: str, token: str) -> None: ...
+
+    async def list_voided(self, *, package_name: str, since_ms: int) -> list[dict[str, Any]]:
+        """Purchases refunded, cancelled or charged back since then (30 days at most)."""
+        ...
 
 
 class GooglePlayProducts:
@@ -61,6 +67,28 @@ class GooglePlayProducts:
         url = _url(package_name, product_id, token) + ":consume"
         response = await asyncio.to_thread(self._send, "POST", url)
         response.raise_for_status()
+
+    async def list_voided(self, *, package_name: str, since_ms: int) -> list[dict[str, Any]]:
+        """``purchases.voidedpurchases.list`` (reference read on 2026-12-22): packs and
+        subscriptions (``type=1``), and part refunds of a purchase of several packs."""
+        found: list[dict[str, Any]] = []
+        query = {
+            "startTime": str(since_ms),
+            "type": "1",
+            "includeQuantityBasedPartialRefund": "true",
+            "maxResults": "100",
+        }
+        base = f"{_BASE}/{quote(package_name, safe='')}/purchases/voidedpurchases"
+        for _page in range(_VOIDED_PAGES):
+            response = await asyncio.to_thread(self._send, "GET", f"{base}?{urlencode(query)}")
+            response.raise_for_status()
+            body: dict[str, Any] = response.json()
+            found += body.get("voidedPurchases") or []
+            after = (body.get("tokenPagination") or {}).get("nextPageToken")
+            if not after:
+                break
+            query["token"] = str(after)
+        return found
 
     def _send(self, method: str, url: str, body: dict[str, Any] | None = None) -> Any:
         # One session a call: requests sessions are not made to be shared by threads.

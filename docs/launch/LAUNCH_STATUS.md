@@ -1,9 +1,30 @@
-# Launch status — what is live (written 2026-11-25, launch run 12; updated 2026-11-29, run 18)
+# Launch status: what is live (22 December 2026)
 
-Production: API `https://api.ecomsbd.com` (alias `https://api.scalemyprints.com`), web
-`https://app.ecomsbd.com` + `https://ecomsbd.com`, database migration `a48001`. Free Launch Mode:
-every feature free, billing off. Exact flag changes, times and rollbacks: `docs/build/PROGRESS.md`
-→ "Launch log".
+Production: API `https://api.ecomsbd.com`, workspace `https://app.ecomsbd.com`, public site
+`https://ecomsbd.com` (static, its own Worker), database migration `a77001`. A merge to `main`
+builds and deploys the API and the worker (Northflank); the two Workers go out by hand.
+
+## Now
+
+| Part | State |
+|---|---|
+| Creator network (sellers, creators, deals, links, codes, statements) | live; a shop or creator starts deals after verification |
+| Our fee | Free 10 % until 31 December 2026, **15 % from 1 January 2027**; Growth 7 %, Pro 5 %. Creators pay nothing |
+| Workstation (orders, couriers, money, stock) | free on every plan |
+| SMS and automatic calls | free until 31 December 2026; from 1 January each plan has a monthly amount, then packs (৳450 for 1,000 SMS or 500 calls) |
+| Paying for a plan or a pack | bKash / Nagad with a TrxID, approved on Admin > Payments. On for every shop; opens when the receiving numbers are entered there |
+| Google Play payments | built, not switched on |
+| Campaigns and paid hires | built, "Early access" |
+| Protected (escrow) payments, Shopify / WooCommerce / own website, Messenger and WhatsApp inbox, iPhone app | not live |
+| Android app | 3.1.0+314 |
+
+Ledgers: `docs/build/PROGRESS_PLANS.md` (plans), `PROGRESS_FEES.md` (fees), `PROGRESS_AUDIT.md` (fixes of 22 December).
+
+# The workstation launch of November 2026 (kept as written, runs 12 to 18)
+
+Free Launch Mode of that time: every feature free, billing off. Exact flag changes, times and
+rollbacks: `docs/build/PROGRESS.md` → "Launch log". Where a line below differs from the table
+above, the table is right.
 
 ## Legal pages
 
@@ -48,7 +69,7 @@ every feature free, billing off. Exact flag changes, times and rollbacks: `docs/
 | Meta official path (Messenger / WhatsApp API) | Meta App Review | G6 |
 | BD Courier risk lookup | BD Courier's written OK + policy text | email support@bdcourier.com |
 | Carrybee | no live credentials checked | sandbox → production check (runbook `COURIER_CARRYBEE.md`) |
-| Manual payments, referrals | billing is off in Free Launch Mode | after Free Launch |
+| Referrals | off in Free Launch Mode | after Free Launch |
 | Shopify / WooCommerce / website | launch gate | later |
 | Reconciliation auto-match | shadow mode only; no real statements yet | real payout statements |
 | iPhone app | skipped for now (operator) | — |

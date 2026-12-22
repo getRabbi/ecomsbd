@@ -20,8 +20,10 @@ discipline.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,7 +39,7 @@ from app.notifications.alerts import MIN_RANKING_SAMPLE, AlertService, AlertSumm
 from app.orders.models import Order, OrderItem
 from app.profit.models import ProfitQuality, ProfitSnapshot
 from app.profit.service import ProfitService
-from app.reconciliation.models import CaseKind, CaseStatus, ReconciliationCase
+from app.reconciliation.models import CaseKind
 
 __all__ = [
     "AnalyticsService",
@@ -48,7 +50,27 @@ __all__ = [
     "ProfitReport",
     "RateLine",
     "ReturnReport",
+    "order_count",
 ]
+
+
+#: What was ordered, before anybody delivered anything. Distinct from realized revenue on
+#: purpose (section 1.1 lists both): a seller who confuses the two thinks a day of orders is
+#: a day of money.
+_GROSS_SALES = sa.func.coalesce(
+    sa.func.sum(Order.subtotal_paisa - Order.discount_paisa + Order.delivery_fee_paisa), 0
+)
+#: Open cases about an amount: under- and overpayments.
+_MISMATCHES = (CaseKind.UNDERPAID, CaseKind.OVERPAID, CaseKind.UNKNOWN_DEDUCTION)
+
+
+def order_count(since: date, until: date) -> sa.Select[tuple[int]]:
+    return sa.select(sa.func.count(Order.id)).where(
+        Order.business_date >= since,
+        Order.business_date <= until,
+        # A creator's free sample is not an order the shop took.
+        Order.channel != "SEEDING",
+    )
 
 
 @dataclass(slots=True)
@@ -295,34 +317,69 @@ class AnalyticsService:
         """The daily money control screen (section 1.1)."""
         day = as_of or business_date(at=utc_now())
 
-        totals = await self._profit.totals(since=day, until=day)
-        quality = await self._profit.quality_breakdown(since=day, until=day)
-        outcomes = await self._outcome_counts(day, day)
-        aging = await self._receivables.aging()
-        mismatch_count, mismatch_paisa = await self._mismatch(day)
-        expected_today, unforecast = await self._expected_today(day)
+        # Five reads (R3): each one serves several of the figures below.
+        outcomes: dict[str, int] = {}
+        quality: dict[str, int] = {}
+        realized = contribution = return_loss = 0
+        for outcome, how_known, count, revenue, profit, loss in await self._parcels(day):
+            outcomes[outcome] = outcomes.get(outcome, 0) + int(count)
+            quality[how_known] = quality.get(how_known, 0) + int(count)
+            realized += int(revenue or 0)
+            contribution += int(profit or 0)
+            return_loss += int(loss or 0) if is_rto_status(outcome) else 0
+        open_rows = await self._receivables.open_rows()
+        aging = await self._receivables.aging(rows=open_rows)
+        expected_today, unforecast = await self._expected_today(day, open_rows)
+        cases = await self._alerts.open_cases()
+        mismatches = [cases.get(str(kind), (0, 0)) for kind in _MISMATCHES]
+        orders, gross_sales = (
+            await self._db.execute(
+                sa.select(
+                    # A creator's free sample is not an order the shop took.
+                    sa.func.count(sa.case((Order.channel != "SEEDING", Order.id))),
+                    _GROSS_SALES,
+                ).where(Order.business_date == day)
+            )
+        ).one()
 
         return HomeMetrics(
             as_of=day,
-            orders_today=await self.order_count(day, day),
+            orders_today=int(orders),
             delivered_today=_delivered(outcomes),
             returned_today=sum(
                 count for outcome, count in outcomes.items() if is_rto_status(outcome)
             ),
-            gross_sales_paisa=await self._gross_sales(day, day),
-            realized_revenue_paisa=totals["realized_revenue_paisa"],
-            contribution_profit_paisa=totals["contribution_profit_paisa"],
+            gross_sales_paisa=int(gross_sales or 0),
+            realized_revenue_paisa=realized,
+            contribution_profit_paisa=contribution,
             cod_outstanding_paisa=sum(amount for _, _, amount in aging),
             cod_expected_today_paisa=expected_today,
             cod_unforecast_paisa=unforecast,
             cod_overdue_paisa=sum(amount for bucket, _, amount in aging if bucket.min_days >= 8),
-            mismatch_paisa=mismatch_paisa,
-            mismatch_count=mismatch_count,
-            return_loss_paisa=await self._direct_return_loss(day, day),
+            mismatch_paisa=sum(amount for _, amount in mismatches),
+            mismatch_count=sum(count for count, _ in mismatches),
+            return_loss_paisa=return_loss,
             estimated_parcels=quality.get(ProfitQuality.ESTIMATED, 0),
             incomplete_parcels=quality.get(ProfitQuality.MISSING, 0),
-            alerts=[a for a in await self._alerts.current_alerts() if not a.is_empty],
+            alerts=[a for a in await self._alerts.current_alerts(cases) if not a.is_empty],
         )
+
+    async def _parcels(self, day: date) -> Sequence[sa.Row[Any]]:
+        """The day's settled parcels by outcome and by how well their profit is known."""
+        profit = ProfitSnapshot.contribution_profit_paisa
+        rows = await self._db.execute(
+            sa.select(
+                ProfitSnapshot.outcome,
+                ProfitSnapshot.quality,
+                sa.func.count(),
+                sa.func.sum(ProfitSnapshot.realized_revenue_paisa),
+                sa.func.sum(profit),
+                sa.func.sum(sa.case((profit < 0, -profit), else_=0)),
+            )
+            .where(*self._window(day, day))
+            .group_by(ProfitSnapshot.outcome, ProfitSnapshot.quality)
+        )
+        return rows.all()
 
     # ----------------------------------------------------------- profit --
 
@@ -601,17 +658,7 @@ class AnalyticsService:
 
     async def order_count(self, since: date, until: date) -> int:
         """Orders taken on these business dates, whatever became of them."""
-        result = await self._db.execute(
-            sa.select(sa.func.count())
-            .select_from(Order)
-            .where(
-                Order.business_date >= since,
-                Order.business_date <= until,
-                # A creator's free sample is not an order the shop took.
-                Order.channel != "SEEDING",
-            )
-        )
-        return int(result.scalar_one())
+        return int(await self._db.scalar(order_count(since, until)) or 0)
 
     async def orders_by_day(self, since: date, until: date) -> dict[date, int]:
         """:meth:`order_count` per business date, days with no order omitted."""
@@ -626,25 +673,9 @@ class AnalyticsService:
         )
         return {day: int(count) for day, count in rows}
 
-    async def _gross_sales(self, since: date, until: date) -> int:
-        """What was ordered, before anybody delivered anything.
-
-        Distinct from realized revenue on purpose (section 1.1 lists both): a
-        seller who confuses the two thinks a day of orders is a day of money.
-        """
-        result = await self._db.execute(
-            sa.select(
-                sa.func.coalesce(
-                    sa.func.sum(
-                        Order.subtotal_paisa - Order.discount_paisa + Order.delivery_fee_paisa
-                    ),
-                    0,
-                )
-            ).where(Order.business_date >= since, Order.business_date <= until)
-        )
-        return int(result.scalar_one() or 0)
-
-    async def _expected_today(self, day: date) -> tuple[int, int]:
+    async def _expected_today(
+        self, day: date, open_rows: Sequence[CodReceivable]
+    ) -> tuple[int, int]:
         """COD due today, and COD nobody can yet put a date on.
 
         The arrival date is ``became collectible + this shop's own median lag
@@ -659,14 +690,10 @@ class AnalyticsService:
         the courier about money that was never late.
         """
         lags = await self._observed_settlement_lags()
-        receivables = await self._db.execute(
-            sa.select(CodReceivable).where(
-                CodReceivable.status == str(ReceivableStatus.ELIGIBLE),
-            )
-        )
-
         expected = unforecast = 0
-        for receivable in receivables.scalars().all():
+        for receivable in open_rows:
+            if receivable.status != ReceivableStatus.ELIGIBLE:
+                continue
             outstanding = receivable.outstanding_paisa
             if outstanding <= 0:
                 continue
@@ -711,38 +738,6 @@ class AnalyticsService:
             samples.sort()
             medians[provider] = samples[len(samples) // 2]
         return medians
-
-    async def _mismatch(self, day: date) -> tuple[int, int]:
-        """Open under- and overpayments: how many, and how much is disputed."""
-        result = await self._db.execute(
-            sa.select(
-                sa.func.count(),
-                sa.func.coalesce(sa.func.sum(ReconciliationCase.amount_paisa), 0),
-            ).where(
-                ReconciliationCase.status.in_([str(CaseStatus.OPEN), str(CaseStatus.IN_PROGRESS)]),
-                ReconciliationCase.kind.in_(
-                    [
-                        str(CaseKind.UNDERPAID),
-                        str(CaseKind.OVERPAID),
-                        str(CaseKind.UNKNOWN_DEDUCTION),
-                    ]
-                ),
-            )
-        )
-        count, total = result.one()
-        return int(count), int(total or 0)
-
-    async def _direct_return_loss(self, since: date, until: date) -> int:
-        result = await self._db.execute(
-            sa.select(
-                sa.func.coalesce(sa.func.sum(-ProfitSnapshot.contribution_profit_paisa), 0)
-            ).where(
-                *self._window(since, until),
-                ProfitSnapshot.outcome.in_(RTO_STATUSES),
-                ProfitSnapshot.contribution_profit_paisa < 0,
-            )
-        )
-        return int(result.scalar_one() or 0)
 
     async def _return_reasons(self, since: date, until: date) -> tuple[dict[str, int], int]:
         rows = await self._db.execute(

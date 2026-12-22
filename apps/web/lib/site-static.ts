@@ -18,6 +18,13 @@ import { FEATURE_KEYS, parseSiteConfig, type FeatureKey, type FeatureState, type
 /** True while `next build` runs as the static site export. */
 export const STATIC_SITE = process.env.SITE_BUILD === 'static';
 
+/**
+ * E9: `/deals` is for search only while there is a live deal to show. The build script counts
+ * them (`SITE_LIVE_DEALS`), so the sitemap, the page's robots tag and its header change together,
+ * by themselves, with the next build.
+ */
+export const DEALS_LISTED = STATIC_SITE && process.env.SITE_LIVE_DEALS === '1';
+
 /** The most the HTML may claim, whatever the API says at build time. */
 export function conservative(config: SiteConfig): SiteConfig {
   const status = {} as Record<FeatureKey, FeatureState>;

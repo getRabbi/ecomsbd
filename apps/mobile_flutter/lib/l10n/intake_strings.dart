@@ -1,7 +1,6 @@
 /// Copy for Auto order detect and the quick-order sheet (V4 WP1.4).
 ///
-/// The heads-up and sheet title keep the spec's Banglish ("order mone
-/// hocche") in both languages: it is what sellers say.
+/// The heads-up on Android has the same title (`res/values*/strings.xml`).
 library;
 
 const intakeEn = <String, String>{
@@ -83,7 +82,7 @@ const intakeEn = <String, String>{
   'intake.openAppSettings': 'Open app settings',
   'intake.unlink': 'Unlink this phone',
   'intake.unlinked': 'Phone unlinked.',
-  'qo.title': '{sender} — order mone hocche',
+  'qo.title': '{sender} — looks like an order',
   'qo.sending': 'Making a draft…',
   'qo.duplicate': 'This looks like an order you already have.',
   'qo.attention':
@@ -139,7 +138,7 @@ const intakeEn = <String, String>{
   'qo.saveDraft': 'Save draft',
   'qo.saveDraftNote':
       'The draft stays in Chat orders. Changes made here are not kept.',
-  'qo.more': 'Aro message lagbe',
+  'qo.more': 'Need more messages',
   'qo.moreTitle': 'Add more messages',
   'qo.moreHint': 'Copy the messages in the chat, then paste them here.',
   'qo.moreAdd': 'Add',
@@ -233,7 +232,7 @@ const intakeBn = <String, String>{
   'intake.openAppSettings': 'অ্যাপ সেটিংস খুলুন',
   'intake.unlink': 'এই ফোন আনলিংক করুন',
   'intake.unlinked': 'ফোন আনলিংক হয়েছে।',
-  'qo.title': '{sender} — order mone hocche',
+  'qo.title': '{sender} — অর্ডার মনে হচ্ছে',
   'qo.sending': 'ড্রাফট বানানো হচ্ছে…',
   'qo.duplicate': 'মনে হচ্ছে এই অর্ডার আগেই আছে।',
   'qo.attention': 'এই কাস্টমারের আগের অর্ডার আছে; মেসেজটা Chat orders-এ আছে।',
@@ -286,7 +285,7 @@ const intakeBn = <String, String>{
   'qo.saveDraft': 'ড্রাফট সেভ করুন',
   'qo.saveDraftNote':
       'ড্রাফটটা Chat orders-এ থাকবে। এখানে করা বদলগুলো রাখা হয় না।',
-  'qo.more': 'Aro message lagbe',
+  'qo.more': 'আরও মেসেজ লাগবে',
   'qo.moreTitle': 'আরও মেসেজ যোগ করুন',
   'qo.moreHint': 'চ্যাট থেকে মেসেজগুলো কপি করে এখানে পেস্ট করুন।',
   'qo.moreAdd': 'যোগ করুন',

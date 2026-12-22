@@ -18,9 +18,11 @@ What must hold:
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -481,6 +483,8 @@ async def test_a_web_plan_has_three_days_of_grace_then_free(
         "free",
     )
     assert [p["code"] for p in seen["plans"]] == ["free", "starter", "pro"]
+    # C5: both are off for a shop until support opens them, so the cards say "Soon".
+    assert seen["features"] == {"auto_calls": False, "ai_parse": False}
     paid = await client.post(
         "/v1/billing/plans/pay",
         json={
@@ -528,6 +532,58 @@ async def test_a_web_plan_has_three_days_of_grace_then_free(
         sub = await db.scalar(sa.select(Subscription).where(Subscription.tenant_id == tenant))
         assert sub is not None and sub.status in ("EXPIRED", "CANCELLED")
         assert (await fee_rates.current(db, tenant)).plan_code == "free"
+
+
+async def test_a_plan_line_is_open_once_the_feature_runs_for_the_shop(
+    client: AsyncClient, unique_phone: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.tenants import switches
+
+    shop = await signed_in_shop(client, unique_phone)
+    blocked = switches._platform_blocker
+
+    async def calls_run(db: Any, switch: Any, tenant: Any) -> str | None:
+        return None if switch == "voice_calls" else await blocked(db, switch, tenant)
+
+    monkeypatch.setattr(switches, "_platform_blocker", calls_run)
+    seen = await client.get("/v1/billing/plan-options", headers=auth_header(shop))
+    assert seen.json()["features"] == {"auto_calls": True, "ai_parse": False}
+
+
+def test_no_user_copy_calls_growth_starter() -> None:
+    """C3: ``starter`` is a code. People read the Pricing Book's name, Growth."""
+    root = Path(__file__).resolve().parents[2]
+    seen = []
+    for folder, suffixes in (
+        ("backend/app", {".py"}),
+        ("apps/web/app", {".ts", ".tsx"}),
+        ("apps/web/components", {".ts", ".tsx"}),
+        ("apps/web/lib", {".ts", ".tsx"}),
+        ("apps/mobile_flutter/lib", {".dart"}),
+    ):
+        for path in (root / folder).rglob("*"):
+            if path.suffix in suffixes and re.search(
+                r"\bStarter\b|স্টার্টার", path.read_text(encoding="utf-8")
+            ):
+                seen.append(str(path.relative_to(root)))
+    assert seen == []
+
+
+@pytest.mark.parametrize(
+    ("plan", "en", "bn"), [("starter", "Growth", "গ্রোথ"), ("pro", "Pro", "প্রো")]
+)
+def test_the_approval_notice_names_the_plan(plan: str, en: str, bn: str) -> None:
+    from app.notifications.models import NotificationKind
+    from app.notifications.templates import render
+
+    # As stored before the names were kept, and as stored now (the book's name wins).
+    old = {"state": "APPROVED", "plan": plan, "valid_until": "2027-02-17"}
+    kind = NotificationKind.BILLING_PAYMENT_REVIEWED
+    for locale, name in (("en", en), ("bn", bn)):
+        shown = render(kind, old, locale)
+        assert shown and name in shown[1] and plan not in shown[1]
+        renamed = render(kind, {**old, "plan_en": "Gold", "plan_bn": "গোল্ড"}, locale)
+        assert renamed and {"en": "Gold", "bn": "গোল্ড"}[locale] in renamed[1]
 
 
 async def test_play_maps_its_four_products_with_a_fake_client(settings: Any) -> None:

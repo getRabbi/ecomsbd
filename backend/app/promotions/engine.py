@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -42,12 +43,13 @@ from app.promotions.models import (
     Promotion,
     PromotionClaim,
     PromotionLedger,
+    PromotionPhone,
     PromotionRedemption,
     PromotionStatus,
     PromotionType,
     RedemptionState,
 )
-from app.promotions.people import links, proved_phone, same_person_shops
+from app.promotions.people import links, proved_phones, same_person_shops
 from app.promotions.schema import AudienceKind, Conditions, PromotionBody, needs_phone
 from app.tenants.models import Tenant
 
@@ -120,6 +122,10 @@ class Shop:
     #: Every shop of the same person, this one included.
     shops: set[uuid.UUID]
     deals: int
+    phone: PromotionPhone | None = None
+    #: ``{promotion: [(shop, person, paisa set aside)]}`` once read for a list of offers
+    #: (:meth:`Promotions.read_uses`). ``None`` = ask each time, as a reservation must.
+    uses: dict[uuid.UUID, list[tuple[uuid.UUID, str | None, int]]] | None = None
 
 
 def body_of(row: Promotion) -> PromotionBody:
@@ -161,26 +167,43 @@ class Promotions:
     # ------------------------------------------------------------- who and what ---
 
     async def shop(self, tenant_id: uuid.UUID, now: datetime, deal: Deal | None = None) -> Shop:
-        tenant = await self.db.get(Tenant, tenant_id)
-        if tenant is None:
+        """Two reads. Runs under ``allow_cross_tenant``: every part names its shop."""
+        made = [stmt.scalar_subquery() for stmt in self._deals_made(tenant_id, deal)]
+        last = (
+            proved_phones(tenant_id)
+            .with_only_columns(PromotionPhone.id)
+            .limit(1)
+            .correlate(None)
+            .scalar_subquery()
+        )
+        found = (
+            await self.db.execute(
+                sa.select(Tenant, PromotionPhone, *made)
+                .outerjoin(PromotionPhone, PromotionPhone.id == last)
+                .where(Tenant.id == tenant_id)
+            )
+        ).first()
+        if found is None:
             raise LookupError(f"shop {tenant_id}")
-        phone = await proved_phone(self.db, tenant_id)
+        tenant, phone, *deals = found
         key = phone.person_key if phone is not None else None
         return Shop(
             tenant=tenant,
             person_key=key,
             shops=await same_person_shops(self.db, tenant_id, key, now=now),
-            deals=await self.deals_made(tenant_id, deal),
+            deals=sum(int(n or 0) for n in deals),
+            phone=phone,
         )
 
-    async def deals_made(self, tenant_id: uuid.UUID, now_making: Deal | None = None) -> int:
+    @staticmethod
+    def _deals_made(tenant_id: uuid.UUID, now_making: Deal | None) -> list[sa.Select[Any]]:
         """Creator deals this shop really made: accepted, not only offered."""
         from app.hires.models import Hire
         from app.market.deal_models import ContractSource, MarketContract
         from app.market.sponsor_models import MarketSponsorship
 
         this = [i for i in (now_making.id, now_making.besides) if i] if now_making else []
-        total = 0
+        counts: list[sa.Select[Any]] = []
         for model, seller, made in (
             (
                 MarketContract,
@@ -195,13 +218,47 @@ class Promotions:
             ),
             (Hire, Hire.seller_tenant_id, Hire.accepted_at.is_not(None)),
         ):
-            stmt = (
-                sa.select(sa.func.count())
-                .select_from(model)
-                .where(seller == tenant_id, made, model.id.not_in(this))
+            counts.append(
+                sa.select(sa.func.count(model.id)).where(
+                    seller == tenant_id, made, model.id.not_in(this)
+                )
             )
-            total += int(await self.db.scalar(stmt) or 0)
-        return total
+        return counts
+
+    async def read_uses(self, shop: Shop, promotions: Iterable[Promotion]) -> None:
+        """The person's open uses of these promotions, in one read instead of two for each.
+        Only to show or to choose offers: a reservation counts again under its lock."""
+        found: dict[uuid.UUID, list[tuple[uuid.UUID, str | None, int]]]
+        found = {promotion.id: [] for promotion in promotions}
+        if found:
+            theirs: sa.ColumnElement[bool] = PromotionRedemption.tenant_id.in_(shop.shops)
+            if shop.person_key is not None:
+                theirs = sa.or_(theirs, PromotionRedemption.person_key == shop.person_key)
+            rows = await self.db.execute(
+                sa.select(
+                    PromotionRedemption.promotion_id,
+                    PromotionRedemption.tenant_id,
+                    PromotionRedemption.person_key,
+                    PromotionRedemption.reserved_paisa,
+                ).where(
+                    PromotionRedemption.promotion_id.in_(found),
+                    theirs,
+                    PromotionRedemption.state.in_(OPEN_STATES),
+                )
+            )
+            for promotion_id, tenant_id, person, paisa in rows.tuples():
+                found[promotion_id].append((tenant_id, person, int(paisa)))
+        shop.uses = found
+
+    async def _used(self, promotion: Promotion, shop: Shop, *, person: bool) -> tuple[int, int]:
+        """``(uses, paisa set aside)`` by the person, or only by this shop."""
+        if shop.uses is None or promotion.id not in shop.uses:
+            if person:
+                return await self.used(promotion, shop.shops, shop.person_key)
+            return await self.used(promotion, {shop.tenant.id})
+        rows = shop.uses[promotion.id]
+        paisa = [amount for tenant, _, amount in rows if person or tenant == shop.tenant.id]
+        return len(paisa), sum(paisa)
 
     async def used(
         self, promotion: Promotion, shops: set[uuid.UUID], person_key: str | None = None
@@ -227,9 +284,7 @@ class Promotions:
 
     async def uses(self, promotion: Promotion, shop: Shop) -> int:
         """What counts against ``per_shop_limit``: the person's uses, or only the shop's."""
-        if needs_phone(promotion.type):
-            return (await self.used(promotion, shop.shops, shop.person_key))[0]
-        return (await self.used(promotion, {shop.tenant.id}))[0]
+        return (await self._used(promotion, shop, person=needs_phone(promotion.type)))[0]
 
     @staticmethod
     def window_end(promotion: Promotion, tenant: Tenant) -> datetime:
@@ -305,7 +360,7 @@ class Promotions:
         cap = promotion.conditions.get("shop_cap_paisa")
         if cap is None:
             return None
-        _, spent = await self.used(promotion, shop.shops, shop.person_key)
+        _, spent = await self._used(promotion, shop, person=True)
         return max(0, int(cap) - spent)
 
     # -------------------------------------------------------------- candidates ---
@@ -314,27 +369,35 @@ class Promotions:
         self, tenant_id: uuid.UUID, now: datetime
     ) -> list[tuple[Promotion, PromotionClaim | None]]:
         """The running automatic offers, then what the shop holds."""
-        automatic = await self.db.scalars(
-            sa.select(Promotion)
-            .where(
-                Promotion.type.in_([str(kind) for kind in _AUTOMATIC]),
-                Promotion.status == PromotionStatus.ACTIVE,
-            )
-            .order_by(Promotion.created_at, Promotion.id)
-        )
-        found: list[tuple[Promotion, PromotionClaim | None]] = [(row, None) for row in automatic]
-        held = await self.db.execute(
+        kinds = [str(kind) for kind in _AUTOMATIC]
+        rows = await self.db.execute(
             sa.select(Promotion, PromotionClaim)
-            .join(PromotionClaim, PromotionClaim.promotion_id == Promotion.id)
-            .where(
-                PromotionClaim.tenant_id == tenant_id,
-                PromotionClaim.used_at.is_(None),
-                PromotionClaim.expires_at > now,
+            .outerjoin(
+                PromotionClaim,
+                sa.and_(
+                    PromotionClaim.promotion_id == Promotion.id,
+                    PromotionClaim.tenant_id == tenant_id,
+                    PromotionClaim.used_at.is_(None),
+                    PromotionClaim.expires_at > now,
+                ),
             )
-            .order_by(PromotionClaim.expires_at, PromotionClaim.id)
+            .where(
+                sa.or_(
+                    PromotionClaim.id.is_not(None),
+                    sa.and_(Promotion.type.in_(kinds), Promotion.status == PromotionStatus.ACTIVE),
+                )
+            )
         )
-        found.extend((promotion, claim) for promotion, claim in held.tuples())
-        return found
+        automatic: dict[uuid.UUID, Promotion] = {}
+        held: list[tuple[Promotion, PromotionClaim]] = []
+        for promotion, claim in rows.tuples():
+            if promotion.type in kinds and promotion.status == PromotionStatus.ACTIVE:
+                automatic[promotion.id] = promotion
+            if claim is not None:
+                held.append((promotion, claim))
+        held.sort(key=lambda pair: (ensure_utc(pair[1].expires_at), pair[1].id))
+        first = sorted(automatic.values(), key=lambda row: (ensure_utc(row.created_at), row.id))
+        return [*((row, None) for row in first), *held]
 
     async def candidates(
         self, tenant_id: uuid.UUID, deal: Deal, *, bps: int, now: datetime
@@ -347,6 +410,7 @@ class Promotions:
             if not offers:
                 return found, refused
             shop = await self.shop(tenant_id, now, deal)
+            await self.read_uses(shop, (promotion for promotion, _ in offers))
             for promotion, claim in offers:
                 rate = to_bps(promotion.benefit, bps)
                 if rate is None:

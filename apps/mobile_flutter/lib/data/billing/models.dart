@@ -348,11 +348,15 @@ class PackShelf {
     required this.packs,
     required this.credit,
     this.unavailableReason,
+    this.freeUntil,
   });
 
   factory PackShelf.fromJson(Map<String, dynamic> json) => PackShelf(
     available: json['available'] == true,
     unavailableReason: json['unavailable_reason'] as String?,
+    freeUntil: DateTime.tryParse(
+      json['free_until'] as String? ?? '',
+    )?.toLocal(),
     payWithPlay: json['pay_with'] == 'PLAY',
     accounts: _list(json['accounts'], ReceivingAccount.fromJson),
     packs: _list(json['packs'], CreditPack.fromJson),
@@ -361,6 +365,9 @@ class PackShelf {
 
   final bool available;
   final String? unavailableReason;
+
+  /// SMS and calls are free until this day; a pack bought before it lasts from it.
+  final DateTime? freeUntil;
 
   /// The server decides how this build may take money (master spec §27.1).
   final bool payWithPlay;

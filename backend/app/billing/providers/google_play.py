@@ -387,6 +387,51 @@ class GooglePlayBillingProvider:
             package_name=self._settings.play_package_name, product_id=product_id, token=token
         )
 
+    async def voided_since(self, since: datetime) -> list[BillingEvent]:
+        """The Voided Purchases API: refunds whose notification never reached us, and part
+        refunds, whose quantity a notification does not carry. Nothing until Play is set up."""
+        package = self._settings.play_package_name
+        if not self.sells_packs or self._products is None or package is None:
+            return []
+        try:
+            rows = await self._products.list_voided(
+                package_name=package, since_ms=int(since.timestamp() * 1000)
+            )
+        except Exception as exc:
+            # The next look covers the same days again.
+            log.warning("play refunds not read", extra={"error": type(exc).__name__})
+            return []
+        return [event for row in rows if (event := self._voided(row, row.get("voidedTimeMillis")))]
+
+    def _voided(self, row: dict[str, Any], at: Any) -> BillingEvent | None:
+        """One voided purchase, from a notification or the API: the same refund has the same
+        key from both, so it is applied once."""
+        token, order = str(row.get("purchaseToken") or ""), str(row.get("orderId") or "")
+        if not token:
+            return None
+        token_hash = hash_provider_token(token)
+        # Present only for a part refund, which may come more than once for one order.
+        part = row.get("voidedQuantity")
+        key = f"voided:{order or token_hash}" + (f":{at}" if part is not None else "")
+        return BillingEvent(
+            provider=self.kind,
+            event_type=BillingEventType.REFUNDED,
+            dedupe_key=key,
+            dedupe_source="reference",
+            occurred_at=_parse_instant(at),
+            provider_event_id=key,
+            provider_reference=token_hash,
+            purchase_token_hash=token_hash,
+            payload=redact_value(
+                {
+                    "order_id": order,
+                    "voided_quantity": int(part) if part is not None else None,
+                    "voided_reason": row.get("voidedReason"),
+                    "voided_source": row.get("voidedSource"),
+                }
+            ),
+        )
+
     async def acknowledge(self, token: str) -> None:
         """Acknowledge a purchase, where the current flow requires it.
 
@@ -496,6 +541,15 @@ class GooglePlayBillingProvider:
                 inner = json.loads(base64.b64decode(data).decode("utf-8"))
             except Exception:
                 return []
+
+        voided = inner.get("voidedPurchaseNotification")
+        if isinstance(voided, dict) and voided:
+            # 2 is a part refund. The notification does not say how many packs, so it waits
+            # for the Voided Purchases API (``voided_since``), which does.
+            if int(voided.get("refundType") or 1) == 2:
+                return []
+            event = self._voided(voided, inner.get("eventTimeMillis"))
+            return [event] if event is not None else []
 
         notification = inner.get("subscriptionNotification") or {}
         if not isinstance(notification, dict) or not notification:

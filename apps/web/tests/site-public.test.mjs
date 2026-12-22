@@ -322,7 +322,7 @@ test('a role button says where it sits, from the list the API stores (WP-S2)', a
 test('the share card is the new hero, in the page language (WP-S2)', async () => {
   const { stat } = await import('node:fs/promises');
   const metadata = await read('../components/site/metadata.ts');
-  assert.match(metadata, /images: \[\{ url: ogImage\(locale\), width: 1200, height: 630/);
+  assert.match(metadata, /ogImage\(locale\)[\s\S]*images: \[\{ url: image, width: 1200, height: 630/);
   assert.doesNotMatch(metadata, /og-image\.jpg/);
   for (const locale of ['en', 'bn']) {
     const file = new URL(`../public/brand/og-${locale}.v2.jpg`, import.meta.url);

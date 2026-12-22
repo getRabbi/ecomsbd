@@ -339,7 +339,7 @@ const bn = {
     returnRule: 'রিটার্ন হওয়া পার্সেলে সেলারের কোনো কমিশন লাগে না। শেয়ার করার আগেই ক্রিয়েটর এই নিয়ম দেখেন।',
     railSeller: { eyebrow: 'যাচাই করা ক্রিয়েটর', title: 'আপনার পণ্য বিক্রিতে তৈরি', all: 'সব ক্রিয়েটর' },
     railCreator: { eyebrow: 'চালু ডিল', title: 'এখনই খোলা', all: 'সব ডিল' },
-    railNote: 'নেটওয়ার্কের আসল ডিল আর ক্রিয়েটর। যথেষ্ট চালু না হওয়া পর্যন্ত এখানে ফাউন্ডিং প্রোগ্রাম দেখায়।',
+    railNote: 'নেটওয়ার্কের আসল ডিল আর ক্রিয়েটর, চালু হলেই এখানে দেখা যায়।',
     founding: {
       eyebrow: 'ফাউন্ডিং প্রোগ্রাম',
       sellerTitle: 'প্রথম দিকের শপ হোন',
@@ -418,7 +418,7 @@ const bn = {
       team: 'টিম মেম্বার',
       reports: 'লাভের হিসাব, রিপোর্ট আর এক্সপোর্ট',
       sms: 'এসএমএস',
-      calls: 'অটোমেটিক কল',
+      calls: 'অটোমেটিক কল (যেখানে চালু আছে)',
       freeNow: 'এখন ফ্রি, শুধু নিরাপত্তার জন্য দৈনিক সীমা আছে',
       monthly: 'প্রতি মাসে {n}টি ফ্রি',
       bonus: 'এক মাসে ক্রিয়েটর ডিলে প্রতি ৳{step} খরচে পরের মাসে {sms}টি এসএমএস আর {calls}টি কল যোগ হয়।',
@@ -432,8 +432,8 @@ const bn = {
       year: 'বছরে',
       fee: 'ক্রিয়েটর ডিলে ফি (ভ্যাট সহ)',
       sms: 'মাসে এসএমএস',
-      calls: 'মাসে কল',
-      ai: 'মাসে এআই অর্ডার পড়া',
+      calls: 'মাসে অটোমেটিক কল (যেখানে চালু আছে)',
+      ai: 'মাসে এআই অর্ডার পড়া (যেখানে চালু আছে)',
       priority: 'অগ্রাধিকার সাপোর্ট',
       trial: '{n} দিনের ফ্রি ট্রায়াল, প্রতি জনে একবার',
       free: 'ফ্রি',
@@ -947,7 +947,7 @@ const en: SiteCopy = {
     returnRule: 'A returned parcel never costs the seller a commission. Creators see this rule before they share.',
     railSeller: { eyebrow: 'Verified creators', title: 'Ready to sell for you', all: 'See all creators' },
     railCreator: { eyebrow: 'Live deals', title: 'Open right now', all: 'See all deals' },
-    railNote: 'Real deals and creators from the network. Until enough are live, this shows the founding programme instead.',
+    railNote: 'Real deals and creators from the network, shown here as they go live.',
     founding: {
       eyebrow: 'Founding programme',
       sellerTitle: 'Be one of the first shops',
@@ -1026,7 +1026,7 @@ const en: SiteCopy = {
       team: 'Team members',
       reports: 'Profit, reports and exports',
       sms: 'SMS',
-      calls: 'Automatic calls',
+      calls: 'Automatic calls, where available',
       freeNow: 'Free now, with a daily safety limit',
       monthly: '{n} free each month',
       bonus: 'Every ৳{step} you spend on creator deals in a month adds {sms} SMS and {calls} calls the next month.',
@@ -1040,8 +1040,8 @@ const en: SiteCopy = {
       year: 'A year',
       fee: 'Fee on creator deals (VAT included)',
       sms: 'SMS a month',
-      calls: 'Calls a month',
-      ai: 'AI order readings a month',
+      calls: 'Automatic calls a month, where available',
+      ai: 'AI order readings a month, where available',
       priority: 'Priority support',
       trial: '{n}-day free trial, once per person',
       free: 'Free',
@@ -1117,7 +1117,7 @@ const en: SiteCopy = {
     meta: {
       title: 'For sellers — ecomsbd',
       description:
-        'Let creators sell your products: pay commission only on delivered orders, or a fixed price for a video segment, an overlay, a Reel or a live. Orders and courier in the same app.',
+        'Let creators sell your products: pay commission only on delivered orders, or a fixed price for a video, a Reel or a live. Orders and courier in one app.',
     },
     eyebrow: 'For sellers',
     title: 'Let creators sell for you',
@@ -1129,7 +1129,7 @@ const en: SiteCopy = {
     meta: {
       title: 'For creators — earn with ecomsbd',
       description:
-        'Earn a commission on every delivered order from your link or code, with no fee for creators. Or get a fixed price for a video segment, an overlay, a Reel or a live.',
+        'Earn a commission on every delivered order from your link or code, with no fee for creators. Or get a fixed price for a video, a Reel or a live.',
     },
     eyebrow: 'For creators',
     title: 'Earn from the products you talk about',
@@ -1239,7 +1239,7 @@ export const LEGAL = {
   terms: { en: '/terms', bn: '/terms/bn' },
   privacy: { en: '/privacy-policy', bn: '/privacy-policy/bn' },
   deletion: { en: '/account-deletion', bn: '/account-deletion/bn' },
-  support: { en: '/ecomsbd-support', bn: '/ecomsbd-support' },
+  support: { en: '/ecomsbd-support', bn: '/ecomsbd-support/bn' },
 } as const;
 
 export const PLATFORM_NAMES: Record<string, string> = {

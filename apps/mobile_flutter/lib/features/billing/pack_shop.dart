@@ -13,6 +13,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../shared/data_state.dart';
 import 'fee_widgets.dart';
 
 /// SMS and call packs (fees program P6): Google Play in a store build, a bKash / Nagad
@@ -140,12 +141,30 @@ class _PackShopState extends ConsumerState<PackShop>
   Widget build(BuildContext context) {
     super.build(context);
     final pack = _pack;
+    final freeUntil = _shelf.freeUntil;
+    final ahead = freeUntil == null
+        ? null
+        : Text(
+            context.tr('fee.packsAhead', <String, Object?>{
+              'date': formatDay(freeUntil),
+            }),
+            key: const ValueKey<String>('packs-ahead'),
+          );
     if (!_shelf.available || pack == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           SectionHeader(title: context.tr('fee.packsTitle')),
-          GlassCard(child: Text(context.tr('fee.packsOff'))),
+          ?ahead,
+          GlassCard(
+            child: Text(
+              context.tr(
+                _shelf.unavailableReason == 'NO_ACCOUNTS'
+                    ? 'plan.payOff'
+                    : 'fee.packsOff',
+              ),
+            ),
+          ),
         ],
       );
     }
@@ -159,6 +178,7 @@ class _PackShopState extends ConsumerState<PackShop>
           title: context.tr('fee.packsTitle'),
           subtitle: context.tr(play ? 'fee.packsPlay' : 'fee.packsTrx'),
         ),
+        ?ahead,
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

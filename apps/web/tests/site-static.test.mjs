@@ -10,7 +10,8 @@ import { parseSiteConfig } from '../lib/site-config.ts';
 import { liveStatus, percentText } from '../lib/site-live.ts';
 import { buildSiteConfig, conservative } from '../lib/site-static.ts';
 import { keepLastWords } from '../lib/site-text.ts';
-import { APP_ORIGIN, flattenSegmentFiles, headersFile, redirectsFile } from '../scripts/site-build.mjs';
+import { siteCopy } from '../lib/site-copy.ts';
+import { APP_ORIGIN, flattenSegmentFiles, headersFile, redirectsFile, setBanglaLang } from '../scripts/site-build.mjs';
 import worker from '../site-worker/index.ts';
 import { workspaceRoutes } from '../workspace-routes.mjs';
 
@@ -126,7 +127,7 @@ test('_redirects keeps every workspace path on the app origin, query and all', (
     assert.ok(headers.includes(`/*\n`) && headers.includes(header), header);
   }
   // `_headers` matches the address asked for, so every address a shell answers says noindex.
-  for (const path of ['/deals', '/deals/*', '/bn/deals/*', '/@*', '/bn/@*', '/o/*', '/u/*', '/shell/*']) {
+  for (const path of ['/deals', '/deals/*', '/bn/deals/*', '/@*', '/bn/@*', '/o/*', '/u/*', '/shop/*', '/bn/shop/*', '/shell/*']) {
     assert.ok(headers.includes(`${path}\n  X-Robots-Tag: noindex, nofollow`), path);
   }
 });
@@ -257,7 +258,7 @@ test('no static page has a Next Link to an address that leaves for the app (its 
   const appBound = new Set([...workspaceRoutes(new URL('.', WEB).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'ecomsbd', 'c', 'shop']);
   const files = [
     ...readdirSync(new URL('components/site/', WEB)).filter((name) => name.endsWith('.tsx')).map((name) => `components/site/${name}`),
-    'app/ecomsbd-support/page.tsx',
+    'app/ecomsbd-support/support.tsx',
     'app/terms/page.tsx',
     'app/privacy-policy/page.tsx',
     'app/account-deletion/page.tsx',
@@ -301,4 +302,55 @@ test('S6: every segment prefetch file is also at the flat name the router asks f
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+test('E4: the closed directory carries no status badge', () => {
+  assert.doesNotMatch(read('components/site/ExplorePage.tsx'), /<StatusBadge/);
+});
+
+test('E9: /deals is for search only while a deal is live, in every place at once', () => {
+  const hidden = headersFile();
+  const listed = headersFile(true);
+  for (const path of ['/deals', '/bn/deals']) {
+    assert.ok(hidden.includes(`${path}\n  X-Robots-Tag: noindex, nofollow`), path);
+    assert.ok(!listed.includes(`${path}\n  X-Robots-Tag`), path);
+    // One deal's shell stays out of search either way.
+    assert.ok(listed.includes(`${path}/*\n  X-Robots-Tag: noindex, nofollow`), path);
+  }
+  assert.match(read('app/sitemap.ts'), /DEALS_LISTED \? \[deals\.en, deals\.bn\]/);
+  for (const page of ['app/(network)/deals/page.site.tsx', 'app/(network)/bn/deals/page.site.tsx']) {
+    assert.match(read(page), /DEALS_LISTED \? about : \{ \.\.\.about, robots: \{ index: false, follow: false \} \}/);
+  }
+  assert.match(read('scripts/site-build.mjs'), /SITE_LIVE_DEALS: dealsListed \? '1' : '0'/);
+});
+
+test('G1: every Bangla page of the static site says lang="bn", the legal ones too', () => {
+  const out = mkdtempSync(join(tmpdir(), 'site-'));
+  try {
+    for (const folder of ['bn', 'terms', '_next']) mkdirSync(join(out, folder));
+    const html = '<!DOCTYPE html><html lang="en"><body></body></html>';
+    const pages = { 'bn.html': 'bn', 'bn/sell.html': 'bn', 'terms/bn.html': 'bn', 'terms.html': 'en', 'index.html': 'en' };
+    for (const page of Object.keys(pages)) writeFileSync(join(out, page), html);
+    writeFileSync(join(out, '_next', 'bn.js'), 'lang="en"');
+    assert.equal(setBanglaLang(out), 3);
+    for (const [page, lang] of Object.entries(pages)) {
+      assert.ok(readFileSync(join(out, page), 'utf8').includes(`<html lang="${lang}"`), page);
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test('G3-G5: descriptions fit a search result, one heading on the home page, no note to ourselves', () => {
+  for (const [locale, copy] of Object.entries(siteCopy)) {
+    for (const [name, part] of Object.entries(copy)) {
+      const description = part?.meta?.description ?? (name === 'meta' ? part.description : null);
+      if (description) assert.ok(description.length <= 160, `${locale} ${name}: ${description.length}`);
+    }
+    assert.doesNotMatch(copy.home2.railNote, /until|instead|না হওয়া পর্যন্ত/i);
+  }
+  assert.equal(read('components/site/SiteHome.tsx').match(/<h1/g).length, 1);
+  assert.equal(read('components/listings/ListingWizard.tsx').match(/<h1/g), null);
+  // The public fees page has no shop to speak of.
+  assert.match(read('components/site/FeesPage.tsx'), /note=\{plansCopy\[locale\]\.calcSample\}/);
 });

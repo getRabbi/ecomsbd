@@ -154,6 +154,8 @@ class TenantSummary:
     workspace_mode: str = "FULL"
     #: ``NetworkStatus`` (WP "Two personas"): may this workspace act in the network.
     network_status: str = "NONE"
+    #: Pilot prep: a test workspace (it sees test creators, real ones do not).
+    is_test: bool = False
 
 
 def auto_tenant(
@@ -573,6 +575,7 @@ class AuthService:
                 kind=tenant.kind,
                 workspace_mode=tenant.workspace_mode,
                 network_status=tenant.network_status,
+                is_test=tenant.is_test,
             )
             for membership, tenant in rows
         ]

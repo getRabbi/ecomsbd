@@ -99,7 +99,7 @@ Decisions touched (hard rule 1):
 - L-1: L5 (WEBSITE destination + `/go`), L6 (brief), L4/B3 (requirements in `auto_approve`; OPEN take only on a match; APPROVAL shows match/no match), L8/B4–B5 (seller page data), L9 (`/listings/{id}/me` adds brief, qualify list, hold and notice days), L2/B1 (product + photos + listing in one transaction, stock tracking off), D7 (all routes keep the market flag), D16. Choices inside the file: a rule with only the old keys (`min_level`, `districts`) keeps its old auto-approve meaning; one with any new key never auto-approves (L4 "I approve each creator"). "N creators on it" (L10) uses the existing k-anonymous band (`5+`, hidden below 5): no new API. Before verification the market routes stay closed (flag), so the L7 draft of an unverified seller is the web's autosaved draft.
 
 Listings gaps (not built; operator decides):
-- L10 "new shops" filter: discovery items carry no shop age or first-published date; needs a field on `MarketPublicListing` (not in B1–B6). Not built.
+- L10 "new shops" filter: discovery items carry no shop age or first-published date; needs a field on `MarketPublicListing` (not in B1–B6). **Built in Q-1** (2026-12-17), with the shop rating on deals (L9).
 - L9 trust line rating (★ 4.8 (6)): `/market/deals/{slug}` carries badges, not the review average; not in B1–B6. Not shown.
 
 ## Round 2 (fixes after the production walk)

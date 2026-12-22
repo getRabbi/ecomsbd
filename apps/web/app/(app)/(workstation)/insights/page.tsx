@@ -211,7 +211,7 @@ export default function InsightsPage() {
           <Facts items={data.explanations} />
         </>}</Result>
       </Card>
-      <Card title={t('ins.inventoryTile')} hint={t('ins.inventoryDescription')} actions={link('/products')}>
+      <Card title={t('ins.inventoryTile')} hint={inventory.data ? t('ins.inventoryDescription', { days: inventory.data.slow_moving_days }) : undefined} actions={link('/products')}>
         <Result state={inventory}>{(data) => <>
           <div className="tiles">
             <Tile label={t('ins.units')} value={String(data.total_units)} />

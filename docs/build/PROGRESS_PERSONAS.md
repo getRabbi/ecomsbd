@@ -7,7 +7,7 @@ Operator rules for this WP: decisions in the brief are final; deviations are log
 - **Released 2026-12-12 20:27–20:33 UTC** (see "B7 release"): Part B (#116) + step 2.5 (#117), main `1ae9e62`, alembic `a69001`.
 - **"sita fashion" APPROVED 2026-12-12 20:46 UTC** on the operator's word, through the audited admin flow (see "Network approval: sita fashion").
 - **Follow-up PR #119** (`app/network-followups`): the Studio's `/billing/entitlements` and `POST /hire/events` before approval no longer answer 403 (Decisions 22–23). Released at night with this ledger PR (see "Follow-up release").
-- Still open: commit before every response (one WP for all routes, see Decision 19). Creators that migration `a69001` approved from a waitlist row have no flag rows of their own (Decision 24).
+- Commit before every response: done for all routes in Q-7 (2026-12-18). Still open: creators that migration `a69001` approved from a waitlist row have no flag rows of their own (Decision 24).
 
 ## Plan
 1. **B2 gating (backend)**: migration `a69001` adds `tenants.network_status` NONE → REQUESTED → APPROVED / DECLINED (+ requested/decided times, who, reason, note, `network_invited_by`) and moves today's state into it (sellers with a tenant `market_enabled` row → APPROVED; sellers with early-access rows → REQUESTED; creators approved on the waitlist or with a tenant `hire_enabled` row → APPROVED; declined → DECLINED; other creators → REQUESTED; projections of non-approved creators removed). Approval writes the workspace's own flag rows (sellers: `market_enabled`, `hire_enabled`, `creator_explore_enabled`; creators: `hire_enabled`, `creator_explore_enabled`), so every V5/V6 route keeps its check; global flags stay kill switches.

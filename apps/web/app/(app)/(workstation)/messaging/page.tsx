@@ -35,6 +35,8 @@ export default function MessagingPage() {
   const [channel, setChannel] = useState<MessagingChannel>('EMAIL');
   const [useCustomerPhone, setUseCustomerPhone] = useState(true);
   const [template, setTemplate] = useState('order_update');
+  // Ours has a name; a shop's own template shows the key the shop gave it.
+  const templateName = (key: string) => (key === 'order_update' ? tx('Order update', 'অর্ডারের আপডেট') : key);
   const [order, setOrder] = useState('');
   const [newPurpose, setNewPurpose] = useState<'TRANSACTIONAL' | 'MARKETING'>('MARKETING');
   const [newChannel, setNewChannel] = useState<MessagingChannel>('EMAIL');
@@ -118,7 +120,7 @@ export default function MessagingPage() {
           </form>
           <details><summary>{tx('Consent history', 'সম্মতির ইতিহাস')}</summary>{history.data?.items.map(h => <p key={h.id}>{new Date(h.created_at).toLocaleString(locale)} · {h.scope === 'MARKETING' ? tx('Offers', 'অফার') : tx('Order updates', 'অর্ডার আপডেট')} · {h.consent ? tx('Allowed', 'অনুমতি') : tx('Stopped', 'বন্ধ')} · {h.source} · {h.evidence}</p>)}</details>
           <label className="field">{tx('Order', 'অর্ডার')}<select className="select" value={order} onChange={e => { setOrder(e.target.value); key.current = null; }}><option value="">{tx('Select order', 'অর্ডার বাছুন')}</option>{orders.data?.items.map(o => <option key={o.id} value={o.id}>{o.order_number}</option>)}</select></label>
-          <label className="field">{tx('Order-update template', 'অর্ডার আপডেট টেমপ্লেট')}<select className="select" value={template} onChange={e => { setTemplate(e.target.value); key.current = null; }}>{orderTemplates.map(t => <option key={t.key}>{t.key}</option>)}</select></label>
+          <label className="field">{tx('Order-update template', 'অর্ডার আপডেট টেমপ্লেট')}<select className="select" value={template} onChange={e => { setTemplate(e.target.value); key.current = null; }}>{orderTemplates.map(t => <option key={t.key} value={t.key}>{templateName(t.key)}</option>)}</select></label>
           <p>{selectedTemplate?.[bn ? 'body_bn' : 'body_en']}</p>
           <button className="btn btn--primary" disabled={busy || !order || !selectedTemplate || !contact.consent || !channels.data?.items.some(c => c.kind === contact.channel && c.available && c.enabled)} onClick={() => void run(async () => { key.current ??= crypto.randomUUID(); await api.post('/messaging/messages', { conversation_id: contact.id, order_id: order, template_key: template, locale, idempotency_key: key.current }); key.current = null; })}>{tx('Send order update', 'অর্ডারের আপডেট পাঠান')}</button>
           <button className="btn" onClick={messages.reload}>{tx('Refresh history', 'ইতিহাস হালনাগাদ')}</button>
@@ -128,7 +130,7 @@ export default function MessagingPage() {
       </section>
       <section className="card" style={{ padding: 20 }}>
         <h2>{tx('Templates', 'টেমপ্লেট')}</h2>
-        {templates.data?.items.map(t => <p key={t.key}><strong>{t.key}</strong> · {t.purpose === 'MARKETING' ? tx('Offer', 'অফার') : tx('Order update', 'অর্ডার আপডেট')} · {t.channel}{t.channel === 'WHATSAPP' ? ` · Meta: ${t.provider_status ?? '—'}` : ''}{!t.builtin ? <> {' '}<button className="btn btn--sm" disabled={busy} onClick={() => void run(() => api.patch(`/messaging/templates/${t.key}`, { archived: true }))}>{tx('Archive', 'আর্কাইভ')}</button></> : null}</p>)}
+        {templates.data?.items.map(t => <p key={t.key}><strong>{templateName(t.key)}</strong> · {t.purpose === 'MARKETING' ? tx('Offer', 'অফার') : tx('Order update', 'অর্ডার আপডেট')} · {t.channel}{t.channel === 'WHATSAPP' ? ` · Meta: ${t.provider_status ?? '—'}` : ''}{!t.builtin ? <> {' '}<button className="btn btn--sm" disabled={busy} onClick={() => void run(() => api.patch(`/messaging/templates/${t.key}`, { archived: true }))}>{tx('Archive', 'আর্কাইভ')}</button></> : null}</p>)}
         <details><summary>{tx('Create template', 'টেমপ্লেট তৈরি')}</summary>
           <p className="card__hint">{newPurpose === 'MARKETING' ? tx('Offers may use {customer_name} and {shop_name}. Emails get an unsubscribe line automatically.', 'অফারে {customer_name} ও {shop_name} ব্যবহার করা যায়। ইমেইলে আনসাবস্ক্রাইব লাইন নিজে থেকেই যুক্ত হয়।') : tx('Order updates may use {customer_name}, {order_number} and {shop_name}.', 'অর্ডার আপডেটে {customer_name}, {order_number} ও {shop_name} ব্যবহার করা যায়।')}</p>
           {newChannel === 'SMS' ? <p className="card__hint">{smsText(locale, 'sms.templateHint')}</p> : null}

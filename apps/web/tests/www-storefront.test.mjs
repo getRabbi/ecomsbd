@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import nextConfig from '../next.config.ts';
+import { redirectsFile } from '../scripts/site-build.mjs';
 import worker, { apexLocation } from '../www-worker/index.ts';
 
 /**
@@ -123,4 +124,46 @@ test('step 2.5: the app answers the removed public pages with a 301 to the same 
   assert.doesNotMatch(config, /'www\.ecomsbd\.com'|PUBLIC_HOST|WWW_HOST/);
   const rewrites = await nextConfig.rewrites();
   assert.deepEqual(rewrites.beforeFiles, []);
+});
+
+/** Follows an address over both Workers: the site's `_redirects`, the app's config redirects. */
+async function follow(start) {
+  const site = redirectsFile().split('\n').filter((line) => line && !line.startsWith('#')).map((line) => line.split(' '));
+  const app = await nextConfig.redirects();
+  const pattern = (source) => new RegExp(`^${source.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '(?<splat>.*)').replace(/:([a-z]+)/g, '(?<$1>[^/]+)')}$`);
+  const fill = (to, groups) => to.replace(/:([a-z]+)/g, (whole, name) => groups?.[name] ?? whole);
+  let url = new URL(start);
+  const hops = [];
+  for (;;) {
+    const onApp = url.host === 'app.ecomsbd.com';
+    const rules = onApp ? app.map((r) => [r.source, r.destination, r.statusCode ?? 307]) : site.map(([from, to, code]) => [from, to, Number(code)]);
+    const rule = rules.find(([from]) => pattern(from).test(url.pathname));
+    if (!rule) return { hops, file: null, url };
+    const to = fill(rule[1], url.pathname.match(pattern(rule[0])).groups);
+    if (rule[2] === 200) return { hops, file: to, url };
+    url = new URL(to, url);
+    hops.push(url.href);
+    assert.ok(hops.length < 5, `a loop: ${start} -> ${hops.join(' -> ')}`);
+  }
+}
+
+test('B1: a shop page opens on the site, at most one hop away, and never loops', async () => {
+  for (const prefix of ['', '/bn']) {
+    // Served by the site itself (the shell says "not found" for an unknown shop).
+    assert.deepEqual((await follow(`https://ecomsbd.com${prefix}/shop/x`)).hops, []);
+    const old = await follow(`https://app.ecomsbd.com${prefix}/shop/x`);
+    assert.deepEqual(old.hops, [`https://ecomsbd.com${prefix}/shop/x`]);
+    assert.equal(old.file, `${prefix}/shell/shop`);
+    assert.match(read(`app/(network)${prefix}/shell/shop/page.site.tsx`), /<ShopShell locale=/);
+  }
+  assert.match(read('app/(network)/shells.tsx'), /\/sellers\/\$\{encodeURIComponent/);
+});
+
+test('no public address is sent back and forth between the site and the app', async () => {
+  const app = await nextConfig.redirects();
+  const sources = [...app.map((r) => r.source), ...redirectsFile().split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(' ')[0])];
+  for (const source of new Set(sources)) {
+    const path = source.replace(/\*/g, 'x').replace(/:[a-z]+/g, 'x');
+    for (const host of ['https://ecomsbd.com', 'https://app.ecomsbd.com']) await follow(`${host}${path}`);
+  }
 });

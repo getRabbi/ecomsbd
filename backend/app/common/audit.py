@@ -140,6 +140,8 @@ class AuditAction(StrEnum):
     BILLING_PURCHASE_VERIFIED = "billing.purchase_verified"
     BILLING_PURCHASE_REFUSED = "billing.purchase_refused"
     BILLING_REPLAY_BLOCKED = "billing.replay_blocked"
+    #: Google Play refunded a credit pack; the context says what was taken back.
+    BILLING_PACK_REFUNDED = "billing.pack_refunded"
     BILLING_CHECKOUT_STARTED = "billing.checkout_started"
     BILLING_WEBHOOK_RECEIVED = "billing.webhook_received"
     BILLING_WEBHOOK_REJECTED = "billing.webhook_rejected"
@@ -231,6 +233,8 @@ class AuditAction(StrEnum):
     #: Fees P2: the Pricing Book's draft was started or edited; a version published.
     ADMIN_PRICING_DRAFTED = "admin.pricing_drafted"
     ADMIN_PRICING_PUBLISHED = "admin.pricing_published"
+    #: The bKash / Nagad numbers sellers send money to were changed (numbers masked).
+    ADMIN_PAYMENT_ACCOUNTS_SET = "admin.payment_accounts_set"
     #: Fees P4: a promotion was written, started or stopped; its codes were made; a held
     #: use was cleared or refused.
     ADMIN_SMS_PACK_GRANTED = "admin.sms_pack_granted"

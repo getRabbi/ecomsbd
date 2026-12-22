@@ -16,7 +16,7 @@ import com.ecomsbd.app.R
  * The heads-up for an order-like chat (rule L6: no overlay, a notification).
  * One per conversation, updated in place; it times out when the buffer closes.
  *
- * On the lock screen only a public version shows ("order mone hocche"), never
+ * On the lock screen only a public version shows ("looks like an order"), never
  * the customer's name or number.
  */
 object OrderDetectNotifier {

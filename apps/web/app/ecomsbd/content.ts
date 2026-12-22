@@ -22,7 +22,6 @@ export const links = {
   app: APP_URL,
   dashboard: `${APP_URL}/dashboard`,
   play: 'https://play.google.com/store/apps/details?id=com.ecomsbd.app',
-  support: '/ecomsbd-support',
 } as const;
 
 /** Absolute so the language switch always lands on the canonical site. */
@@ -30,6 +29,7 @@ export const homeUrl: Record<Locale, string> = { en: `${SITE_URL}/`, bn: `${SITE
 export const privacyPath: Record<Locale, string> = { en: '/privacy-policy', bn: '/privacy-policy/bn' };
 export const deletionPath: Record<Locale, string> = { en: '/account-deletion', bn: '/account-deletion/bn' };
 export const termsPath: Record<Locale, string> = { en: '/terms', bn: '/terms/bn' };
+export const supportPath: Record<Locale, string> = { en: '/ecomsbd-support', bn: '/ecomsbd-support/bn' };
 
 /** In-page sections the header links to; each must exist as an element id. */
 export const sectionIds = {

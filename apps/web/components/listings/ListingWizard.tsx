@@ -496,7 +496,7 @@ function Step({ title, sub, children }: { title: StringKey; sub: StringKey; chil
   return (
     <section className="lw__stepbody">
       <div>
-        <h1 className="lw__h">{t(title)}</h1>
+        <h2 className="lw__h">{t(title)}</h2>
         <p className="card__hint">{t(sub)}</p>
       </div>
       {children}

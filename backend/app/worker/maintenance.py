@@ -120,6 +120,10 @@ async def reconcile_billing(ctx: dict[str, Any] | None = None) -> dict[str, int]
                 counts["checked"] += 1
                 if outcome in counts:
                     counts[outcome] += 1
+        set_context(_job_context("reconcile_billing"))
+        async with system_session("worker: refunded Play purchases") as session:
+            service = BillingService(session, settings=settings, registry=build_registry(settings))
+            counts["refunded"] = await service.apply_voided_purchases()
     finally:
         clear_context(token)
 

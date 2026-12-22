@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Card, Chip, ErrorState, LoadingNote } from '@/components/ui';
 import { api } from '@/lib/api';
 import { homeCard, homeCardPath, reasonKey, type AutopilotStatus, type AutopilotToday } from '@/lib/autopilot';
+import { toBnDigits } from '@/lib/digits';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
@@ -104,10 +105,11 @@ export function AutopilotCard() {
 }
 
 function Tile({ label, value }: { label: string; value: number }) {
+  const { locale } = useSession();
   return (
     <div className="mini">
       <span className="tile__label">{label}</span>
-      <span className="mini__value">{value}</span>
+      <span className="mini__value">{locale === 'bn' ? toBnDigits(String(value)) : value}</span>
     </div>
   );
 }

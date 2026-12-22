@@ -1419,6 +1419,8 @@ class Settings(BaseSettings):
             # TokenService refuses seller issuance/verification in production.
             "JWT_SIGNING_KEY": self.jwt_signing_key.get_secret_value(),
             "PHONE_SEARCH_HMAC_KEY": self.phone_search_hmac_key.get_secret_value(),
+            # The codes that prove a phone for an offer (app.promotions.phones).
+            "OTP_HASH_SECRET": self.otp_hash_secret.get_secret_value(),
         }
         unset = "is not set, or still holds the development placeholder value"
         problems = [

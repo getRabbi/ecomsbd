@@ -44,9 +44,16 @@ async def _on_manual_payment_reviewed(_session: AsyncSession, event: OutboxEvent
         if row.purpose == "MARKET_FEE" and row.state == ManualPaymentState.APPROVED:
             # V5 WP-M4.2: the fee invoice's own FEE_PAID notice tells the seller.
             return
+        from app.pricing.service import active
+
+        named = {plan.code: plan for plan in (await active(db)).body.all_plans()}
+        plan = named.get(row.plan_code)
         params = {
             "state": row.state,
             "plan": row.plan_code,
+            # The Pricing Book's names: the code of Growth is not a name.
+            "plan_en": plan.name_en if plan else None,
+            "plan_bn": plan.name_bn if plan else None,
             "months": row.months,
             "pack_en": (row.pack or {}).get("name_en"),
             "pack_bn": (row.pack or {}).get("name_bn"),

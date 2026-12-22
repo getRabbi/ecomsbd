@@ -118,3 +118,26 @@ test('the site config gives plans, packs and the next version, or nothing half-r
   const old = parseSiteConfig({ pricing: { ...pricing, plans: undefined, packs: undefined, next: undefined } }).pricing;
   assert.deepEqual([old.seller_fee_bps, old.plans, old.packs, old.next], [1000, [], [], null]);
 });
+
+test('C5: a plan promises calls and AI reading only where they run', async () => {
+  const card = await read('../components/fees/PlansCard.tsx');
+  assert.match(card, /on=\{options\.features\?\.auto_calls !== false\} why=\{c\.callsSoon\}/);
+  assert.match(card, /on=\{options\.features\?\.ai_parse !== false\} why=\{c\.aiSoon\}/);
+  assert.deepEqual([plansCopy.en.soon, plansCopy.bn.soon], ['Soon', 'শিগগির']);
+  const site = await read('../lib/site-copy.ts');
+  assert.equal(site.match(/(calls|ai): '[^']*, where available'/g).length, 3);
+  assert.equal(site.match(/(calls|ai): '[^']*\(যেখানে চালু আছে\)'/g).length, 3);
+});
+
+test('E3, E8: a greyed Upgrade says why, and Top up always opens the packs', async () => {
+  const card = await read('../components/fees/PlansCard.tsx');
+  assert.match(card, /options\.available \? null : \(\s*<span className="card__hint" id=/);
+  assert.equal(plansCopy.en.payOff, "Payments open soon — we're adding our bKash/Nagad number");
+  assert.match(plansCopy.bn.payOff, /বিকাশ\/নগদ/);
+  // The section the links go to is there even while SMS and calls are free.
+  const page = await read('../app/(app)/(shared)/workstation/page.tsx');
+  assert.match(page, /\{owner && credit\.data \? \(\s*<div id="top-up">/);
+  const { feesCopy } = await import('../lib/fees.ts');
+  assert.match(feesCopy.en.packsAhead, /^Free until \{date\} — you can buy ahead/);
+  assert.match(feesCopy.bn.packsAhead, /^\{date\} পর্যন্ত ফ্রি/);
+});

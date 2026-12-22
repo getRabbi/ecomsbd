@@ -77,7 +77,7 @@ class User(Base, PrimaryKeyMixin, TimestampMixin, SoftDeleteMixin):
     last_tenant_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
 
     memberships: Mapped[list[TenantUser]] = relationship(
-        back_populates="user", cascade="all, delete-orphan", lazy="selectin"
+        back_populates="user", cascade="all, delete-orphan"
     )
 
     @property

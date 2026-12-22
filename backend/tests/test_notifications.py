@@ -31,6 +31,7 @@ from app.notifications.alerts import MIN_RANKING_SAMPLE, AlertService
 from app.notifications.jobs import SUMMARY_HOUR
 from app.notifications.models import Notification, NotificationKind, Severity
 from app.notifications.service import NotificationService
+from app.notifications.templates import _bangla_numbers, render
 from app.profit.service import ProfitService
 from app.reconciliation.models import CaseKind, CaseStatus
 from app.reconciliation.service import ReconciliationService
@@ -736,3 +737,46 @@ class TestTenantIsolation:
 
         set_context(RequestContext(trace_id="test", tenant_id=uuid.UUID(shop["tenant_id"])))
         assert await NotificationService(db).unread_count() == 1
+
+    async def test_a_corrected_price_notice_stands_for_the_one_before(
+        self, client: AsyncClient, shop: dict, db: AsyncSession
+    ) -> None:
+        # Audit G7: the bell showed the same title twice, once per version of the prices.
+        service = NotificationService(db)
+        for number, (title, body) in enumerate(
+            (
+                ("New prices from 1 January 2027", "The first text."),
+                ("New prices from 1 January 2027", "The corrected text."),
+                ("New prices from 1 March 2027", "Another day."),
+            )
+        ):
+            await service.notify(
+                kind=NotificationKind.PRICING_CHANGED,
+                severity=Severity.ACTION,
+                title=title,
+                body=body,
+                dedupe_key=f"pricing:{number}:scheduled",
+            )
+            await db.commit()
+        headers = auth_header(shop)
+        got = (await client.get("/v1/notifications?app=network", headers=headers)).json()["items"]
+        assert [n["body"] for n in got] == ["Another day.", "The corrected text."]
+        badge = await client.get("/v1/notifications/unread-count?app=network", headers=headers)
+        assert badge.json()["unread"] == 2
+
+
+def test_bangla_notices_count_in_bangla_digits() -> None:
+    summary = {
+        "contribution_profit_paisa": 0,
+        "delivered_count": 0,
+        "return_count": 12,
+        "cod_outstanding_paisa": 1_250_000,
+    }
+    assert _bangla_numbers("0টি ডেলিভারি, 12টি ফেরত, ৳12,500 বাকি, 7.5%") == (
+        "০টি ডেলিভারি, ১২টি ফেরত, ৳১২,৫০০ বাকি, ৭.৫%"
+    )
+    # What people copy stays as it is written: an order, a phone, a date.
+    for text in ("EC-1024 পাঠানো হয়েছে", "#1024টি", "01712345678", "2027-01-01 পর্যন্ত"):
+        assert _bangla_numbers(text) == text
+    title, body = render(NotificationKind.WEEKLY_SUMMARY, summary, "bn") or ("", "")
+    assert not set("0123456789") & set(title + body), (title, body)

@@ -566,18 +566,8 @@ class ReceivableService:
         result = await self._db.execute(stmt)
         return list(result.scalars().all())
 
-    async def aging(
-        self, *, as_of: datetime | None = None, provider: str | None = None
-    ) -> list[tuple[AgingBucket, int, int]]:
-        """Outstanding money grouped by how long it has been waiting.
-
-        Returns ``(bucket, parcel_count, outstanding_paisa)``. Computed in
-        Python rather than SQL because the outstanding amount depends on
-        ``expected − settled − deductions``, and expressing that as a portable
-        SQL expression across PostgreSQL and SQLite buys nothing at these row
-        counts.
-        """
-        moment = as_of or utc_now()
+    async def open_rows(self, *, provider: str | None = None) -> list[CodReceivable]:
+        """Every receivable that may still bring money."""
         stmt = sa.select(CodReceivable).where(
             CodReceivable.status.in_(
                 [str(value) for value in ReceivableStatus if value.is_collectible]
@@ -585,8 +575,26 @@ class ReceivableService:
         )
         if provider is not None:
             stmt = stmt.where(CodReceivable.provider == provider)
+        return list((await self._db.execute(stmt)).scalars().all())
 
-        rows = list((await self._db.execute(stmt)).scalars().all())
+    async def aging(
+        self,
+        *,
+        as_of: datetime | None = None,
+        provider: str | None = None,
+        rows: list[CodReceivable] | None = None,
+    ) -> list[tuple[AgingBucket, int, int]]:
+        """Outstanding money grouped by how long it has been waiting.
+
+        Returns ``(bucket, parcel_count, outstanding_paisa)``. Computed in
+        Python rather than SQL because the outstanding amount depends on
+        ``expected − settled − deductions``, and expressing that as a portable
+        SQL expression across PostgreSQL and SQLite buys nothing at these row
+        counts. ``rows``: :meth:`open_rows`, when the caller has them.
+        """
+        moment = as_of or utc_now()
+        if rows is None:
+            rows = await self.open_rows(provider=provider)
         totals: dict[str, tuple[int, int]] = {bucket.label: (0, 0) for bucket in AGING_BUCKETS}
 
         for receivable in rows:

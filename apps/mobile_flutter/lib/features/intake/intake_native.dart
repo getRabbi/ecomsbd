@@ -150,7 +150,7 @@ class QuickOrderCapture {
   final List<QuickOrderMessage> messages;
 
   /// The conversation on the server. A share has none of its own; its id
-  /// keeps later "Aro message lagbe" pastes on the same draft.
+  /// keeps later "Need more messages" pastes on the same draft.
   String get _conversation => conversationKey ?? 'share:$conversationId';
 
   /// `POST /v1/intake/captures/manual` body for this tap.
@@ -162,7 +162,7 @@ class QuickOrderCapture {
       },
   ]);
 
-  /// More messages the seller pasted into the open sheet ("Aro message
+  /// More messages the seller pasted into the open sheet ("Need more
   /// lagbe"), for the same conversation and so the same draft.
   Map<String, Object?> moreMessagesBody(String text, DateTime now) => _body(
     <Map<String, Object?>>[

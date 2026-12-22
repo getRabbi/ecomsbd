@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingNote, type Tone } from '@/components/ui';
 import type { Page } from '@/lib/api';
 import { courierName, createNotPermitted, type CourierAccount } from '@/lib/couriers';
+import { toBnDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
 import type { Overview, Trend } from '@/lib/insights';
 import { formatDate, formatPaisa } from '@/lib/money';
@@ -101,6 +102,7 @@ const QUICK: { href: string; labelKey: StringKey; icon: IconName; permission: st
  */
 export default function DashboardPage() {
   const { t, locale } = useSession();
+  const count = (n: number | null | undefined) => (n == null ? '…' : locale === 'bn' ? toBnDigits(String(n)) : String(n));
   const { can, current, permissions } = useShop();
   const router = useRouter();
   // V5: a creator workspace has no shop dashboard; its home is the Studio.
@@ -189,11 +191,11 @@ export default function DashboardPage() {
             ) : null}
             <div className="hero__metric">
               <span className="hero__label">{t('dash.ordersToday')}</span>
-              <span className="hero__value">{ordersToday ?? '…'}</span>
+              <span className="hero__value">{count(ordersToday)}</span>
             </div>
             <div className="hero__metric">
               <span className="hero__label">{t('dash.deliveredToday')}</span>
-              <span className="hero__value">{deliveredToday ?? '…'}</span>
+              <span className="hero__value">{count(deliveredToday)}</span>
             </div>
             {money ? (
               <>
@@ -336,10 +338,11 @@ export default function DashboardPage() {
 }
 
 function Mini({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  const { locale } = useSession();
   return (
     <div className="mini">
       <span className="tile__label">{label}</span>
-      <span className="mini__value">{value}</span>
+      <span className="mini__value">{locale === 'bn' ? toBnDigits(value) : value}</span>
       {hint ? <span className="tile__hint">{hint}</span> : null}
     </div>
   );
@@ -361,7 +364,7 @@ function Pulse({ buckets, peak }: { buckets: Trend['buckets']; peak: number }) {
           const h = Math.max(2, (bucket.orders / peak) * (height - 6));
           return (
             <rect key={bucket.start} x={index * bar + 1} y={height - h} width={Math.max(1, bar - 2)} height={h} rx={2} fill="var(--brand)" opacity={0.85}>
-              <title>{`${formatDate(bucket.start, { locale })}: ${bucket.orders}`}</title>
+              <title>{`${formatDate(bucket.start, { locale })}: ${locale === 'bn' ? toBnDigits(String(bucket.orders)) : bucket.orders}`}</title>
             </rect>
           );
         })}

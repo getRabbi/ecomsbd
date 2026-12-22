@@ -15,6 +15,7 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.auth.identities import AuthIdentity
 from app.auth.link_signals import COMPARE_DAYS
@@ -27,7 +28,7 @@ from app.tenants.models import TenantUser
 from app.tenants.roles import TenantRole
 from app.users.models import User
 
-__all__ = ["links", "person_key", "proved_phone", "same_person_shops"]
+__all__ = ["links", "person_key", "proved_phone", "proved_phones", "same_person_shops"]
 
 
 def person_key(settings: Settings, phone: str | None) -> str | None:
@@ -39,25 +40,25 @@ def person_key(settings: Settings, phone: str | None) -> str | None:
     return hmac.new(pepper.get_secret_value().encode(), message, hashlib.sha256).hexdigest()
 
 
-async def proved_phone(db: AsyncSession, tenant_id: uuid.UUID) -> PromotionPhone | None:
-    """The phone this shop proved last."""
-    row: PromotionPhone | None = await db.scalar(
+def proved_phones(tenant_id: uuid.UUID) -> sa.Select[tuple[PromotionPhone]]:
+    """The phones this shop proved, the last one first."""
+    return (
         sa.select(PromotionPhone)
         .where(PromotionPhone.tenant_id == tenant_id, PromotionPhone.verified_at.is_not(None))
         .order_by(PromotionPhone.verified_at.desc())
-        .limit(1)
     )
+
+
+async def proved_phone(db: AsyncSession, tenant_id: uuid.UUID) -> PromotionPhone | None:
+    """The phone this shop proved last."""
+    row: PromotionPhone | None = await db.scalar(proved_phones(tenant_id).limit(1))
     return row
 
 
-async def _members(
-    db: AsyncSession, tenant_id: uuid.UUID, *, owners: bool = False
-) -> set[uuid.UUID]:
+async def _members(db: AsyncSession, tenant_id: uuid.UUID) -> set[uuid.UUID]:
     stmt = sa.select(TenantUser.user_id).where(
         TenantUser.tenant_id == tenant_id, TenantUser.is_active.is_(True)
     )
-    if owners:
-        stmt = stmt.where(TenantUser.role == str(TenantRole.OWNER))
     return set((await db.scalars(stmt)).all())
 
 
@@ -152,27 +153,27 @@ async def same_person_shops(
 ) -> set[uuid.UUID]:
     """This shop and every other one the same person runs: the same proved phone, the same
     owner, or an owner on the same phone app."""
-    shops = {tenant_id}
-    if key is not None:
-        proved = await db.scalars(
-            sa.select(PromotionPhone.tenant_id).where(
-                PromotionPhone.person_key == key, PromotionPhone.verified_at.is_not(None)
-            )
-        )
-        shops |= set(proved.all())
-    owners = await _members(db, tenant_id, owners=True)
-    device = str(LinkSignalKind.DEVICE)
-    hashes = {value for _, value in await _signals(db, owners, (device,), now)}
-    if hashes:
-        users = await db.scalars(
-            sa.select(LinkSignal.user_id).where(
-                LinkSignal.kind == device, LinkSignal.value_hash.in_(hashes)
-            )
-        )
-        owners |= set(users.all())
-    owned = await db.scalars(
-        sa.select(TenantUser.tenant_id).where(
-            TenantUser.user_id.in_(owners), TenantUser.role == str(TenantRole.OWNER)
-        )
+    device, owner = str(LinkSignalKind.DEVICE), str(TenantRole.OWNER)
+    me, theirs = aliased(TenantUser), aliased(LinkSignal)
+    owners = sa.select(me.user_id).where(
+        me.tenant_id == tenant_id, me.is_active.is_(True), me.role == owner
     )
-    return shops | set(owned.all())
+    phones = sa.select(theirs.value_hash).where(
+        theirs.user_id.in_(owners),
+        theirs.kind == device,
+        theirs.last_seen_at >= now - timedelta(days=COMPARE_DAYS),
+    )
+    same_app = sa.select(LinkSignal.user_id).where(
+        LinkSignal.kind == device, LinkSignal.value_hash.in_(phones)
+    )
+    found = sa.select(TenantUser.tenant_id).where(
+        TenantUser.role == owner,
+        sa.or_(TenantUser.user_id.in_(owners), TenantUser.user_id.in_(same_app)),
+    )
+    if key is None:
+        return {tenant_id, *await db.scalars(found)}
+    # One read. Under ``allow_cross_tenant``, as a union gets no shop filter of its own.
+    proved = sa.select(PromotionPhone.tenant_id).where(
+        PromotionPhone.person_key == key, PromotionPhone.verified_at.is_not(None)
+    )
+    return {tenant_id, *await db.scalars(found.union(proved))}

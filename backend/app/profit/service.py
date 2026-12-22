@@ -47,6 +47,26 @@ from app.profit.models import (
 __all__ = ["ProfitService"]
 
 
+#: What :meth:`ProfitService.totals` answers, in the order of ``count(*), *_SUMS``.
+_TOTALS = (
+    "parcel_count",
+    "realized_revenue_paisa",
+    "item_cost_paisa",
+    "delivery_charge_paisa",
+    "cod_fee_paisa",
+    "return_charge_paisa",
+    "packaging_paisa",
+    "ad_cost_paisa",
+    "write_off_cost_paisa",
+    "contribution_profit_paisa",
+    "creator_commission_paisa",
+    "market_fee_paisa",
+)
+_SUMS = tuple(
+    sa.func.coalesce(sa.func.sum(getattr(ProfitSnapshot, name)), 0) for name in _TOTALS[1:]
+)
+
+
 class ProfitService:
     """The only writer of charges and profit snapshots."""
 
@@ -407,20 +427,7 @@ class ProfitService:
         once. Summing every revision would double-count exactly the orders that
         were corrected.
         """
-        stmt = sa.select(
-            sa.func.count(),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.realized_revenue_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.item_cost_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.delivery_charge_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.cod_fee_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.return_charge_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.packaging_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.ad_cost_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.write_off_cost_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.contribution_profit_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.creator_commission_paisa), 0),
-            sa.func.coalesce(sa.func.sum(ProfitSnapshot.market_fee_paisa), 0),
-        ).where(ProfitSnapshot.is_current.is_(True))
+        stmt = sa.select(sa.func.count(), *_SUMS).where(ProfitSnapshot.is_current.is_(True))
 
         if since is not None:
             stmt = stmt.where(ProfitSnapshot.business_date >= since)
@@ -428,20 +435,32 @@ class ProfitService:
             stmt = stmt.where(ProfitSnapshot.business_date <= until)
 
         row = (await self._db.execute(stmt)).one()
-        return {
-            "parcel_count": int(row[0]),
-            "realized_revenue_paisa": int(row[1]),
-            "item_cost_paisa": int(row[2]),
-            "delivery_charge_paisa": int(row[3]),
-            "cod_fee_paisa": int(row[4]),
-            "return_charge_paisa": int(row[5]),
-            "packaging_paisa": int(row[6]),
-            "ad_cost_paisa": int(row[7]),
-            "write_off_cost_paisa": int(row[8]),
-            "contribution_profit_paisa": int(row[9]),
-            "creator_commission_paisa": int(row[10]),
-            "market_fee_paisa": int(row[11]),
-        }
+        return dict(zip(_TOTALS, map(int, row), strict=True))
+
+    async def totals_and_before(
+        self, *, since: date, until: date, before: date
+    ) -> tuple[dict[str, int], dict[str, int], dict[ProfitQuality, int]]:
+        """``(totals, totals of the period before, quality)`` in one read: ``since``–``until``
+        with its :meth:`quality_breakdown`, and ``before`` up to the day before ``since``."""
+        inside = sa.case((ProfitSnapshot.business_date >= since, 1), else_=0)
+        rows = await self._db.execute(
+            sa.select(inside, ProfitSnapshot.quality, sa.func.count(), *_SUMS)
+            .where(
+                ProfitSnapshot.is_current.is_(True),
+                ProfitSnapshot.business_date >= before,
+                ProfitSnapshot.business_date <= until,
+            )
+            .group_by(inside, ProfitSnapshot.quality)
+        )
+        now, earlier = dict.fromkeys(_TOTALS, 0), dict.fromkeys(_TOTALS, 0)
+        quality = dict.fromkeys(ProfitQuality, 0)
+        for is_inside, how_known, *numbers in rows:
+            into = now if is_inside else earlier
+            for name, number in zip(_TOTALS, numbers, strict=True):
+                into[name] += int(number)
+            if is_inside:
+                quality[ProfitQuality(how_known)] = int(numbers[0])
+        return now, earlier, quality
 
     async def quality_breakdown(
         self, *, since: date | None = None, until: date | None = None

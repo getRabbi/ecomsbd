@@ -79,7 +79,7 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
             <h3 className="card__title" style={{ marginTop: 16 }}>
               {c.calcTitle}
             </h3>
-            <PlanCalc plans={data.plans} locale={locale} startPaisa={data.deal_value_30d_paisa || CALC_DEFAULT_PAISA} example={!data.deal_value_30d_paisa} />
+            <PlanCalc plans={data.plans} locale={locale} startPaisa={data.deal_value_30d_paisa || CALC_DEFAULT_PAISA} note={data.deal_value_30d_paisa ? c.calcYours : c.calcExample} />
           </>
         ) : null}
       </div>
@@ -99,15 +99,30 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
       <strong>{planName(plan, locale)}</strong>
       <span className="stat__value">{price ? fillFee(period === 'YEARLY' ? c.perYear : c.perMonth, { price: taka(price, locale) }) : c.freePrice}</span>
       <span>{fillFee(c.fee, { rate: pct(plan.seller_fee_bps, locale) })}</span>
-      <span className="card__hint">{fillFee(c.smsCalls, { sms: n(plan.sms_segments), calls: n(plan.auto_calls) })}</span>
-      <span className="card__hint">{fillFee(c.ai, { n: n(plan.ai_parse_monthly) })}</span>
+      <span className="card__hint">{fillFee(c.sms, { n: n(plan.sms_segments) })}</span>
+      <Perk text={fillFee(c.calls, { n: n(plan.auto_calls) })} on={options.features?.auto_calls !== false} why={c.callsSoon} soon={c.soon} />
+      <Perk text={fillFee(c.ai, { n: n(plan.ai_parse_monthly) })} on={options.features?.ai_parse !== false} why={c.aiSoon} soon={c.soon} />
       {plan.priority_support ? <span className="card__hint">{c.priority}</span> : null}
       {mine ? (
         <span className="chip chip--good">{c.yours}</span>
       ) : plan.code === 'free' ? null : options.pay_with === 'TRX_ID' ? (
-        <button type="button" className="btn btn--primary btn--sm" disabled={!options.available} onClick={onPay} data-testid={`plan-pay-${plan.code}`}>
-          {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
-        </button>
+        <>
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            disabled={!options.available}
+            aria-describedby={options.available ? undefined : `plan-off-${plan.code}`}
+            onClick={onPay}
+            data-testid={`plan-pay-${plan.code}`}
+          >
+            {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
+          </button>
+          {options.available ? null : (
+            <span className="card__hint" id={`plan-off-${plan.code}`} data-testid="plan-pay-off">
+              {c.payOff}
+            </span>
+          )}
+        </>
       ) : (
         // The Play build: no link, no outside payment (Google Play policy).
         <span className="card__hint" data-testid="plan-web-only">
@@ -115,6 +130,18 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
         </span>
       )}
     </article>
+  );
+}
+
+/** One line of a plan; one that does not run for this shop yet is grey, "Soon", and says why. */
+function Perk({ text, on, why, soon }: { text: string; on: boolean; why: string; soon: string }) {
+  if (on) return <span className="card__hint">{text}</span>;
+  return (
+    <span className="card__hint" data-testid="plan-soon">
+      {text} <span className="chip chip--neutral">{soon}</span>
+      <br />
+      <small>{why}</small>
+    </span>
   );
 }
 

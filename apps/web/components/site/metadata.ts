@@ -8,6 +8,25 @@ export function ogImage(locale: SiteLocale): string {
   return `/brand/og-${locale}.v2.jpg`;
 }
 
+/** Open Graph and Twitter cards for one page in one language. */
+export function shareCard(locale: SiteLocale, url: string, text: { title: string; description: string }): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const alt = siteCopy[locale].meta.ogAlt;
+  const image = `${SITE_ORIGIN}${ogImage(locale)}`;
+  return {
+    openGraph: {
+      type: 'website',
+      url,
+      siteName: 'ecomsbd',
+      title: text.title,
+      description: text.description,
+      locale: locale === 'bn' ? 'bn_BD' : 'en_US',
+      alternateLocale: locale === 'bn' ? ['en_US'] : ['bn_BD'],
+      images: [{ url: image, width: 1200, height: 630, alt }],
+    },
+    twitter: { card: 'summary_large_image', title: text.title, description: text.description, images: [{ url: image, alt }] },
+  };
+}
+
 /**
  * Search and share metadata for one public page in one language: canonical on
  * ecomsbd.com, hreflang for both languages, Open Graph and Twitter cards.
@@ -28,21 +47,6 @@ export function siteMetadata(
       languages: { en: url('en'), bn: url('bn'), 'x-default': url('en') },
     },
     robots: { index: true, follow: true },
-    openGraph: {
-      type: 'website',
-      url: url(locale),
-      siteName: 'ecomsbd',
-      title: text.title,
-      description: text.description,
-      locale: locale === 'bn' ? 'bn_BD' : 'en_US',
-      alternateLocale: locale === 'bn' ? ['en_US'] : ['bn_BD'],
-      images: [{ url: ogImage(locale), width: 1200, height: 630, alt: siteCopy[locale].meta.ogAlt }],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: text.title,
-      description: text.description,
-      images: [{ url: ogImage(locale), alt: siteCopy[locale].meta.ogAlt }],
-    },
+    ...shareCard(locale, url(locale), text),
   };
 }

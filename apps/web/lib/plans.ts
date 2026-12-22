@@ -54,6 +54,8 @@ export interface PlanOptions {
   unavailable_reason: string | null;
   accounts: { method: 'BKASH' | 'NAGAD'; number: string; label: string }[];
   deal_value_30d_paisa: number;
+  /** What runs for this shop today; missing (an older API) says nothing against it. */
+  features?: { auto_calls: boolean; ai_parse: boolean };
   next: PlanNext | null;
 }
 
@@ -178,10 +180,15 @@ export const plansCopy = {
     perYear: '{price} a year',
     freePrice: 'Free',
     fee: '{rate} fee on creator deals',
-    smsCalls: '{sms} SMS and {calls} calls a month',
+    sms: '{n} SMS a month',
+    calls: '{n} automatic calls a month',
     ai: '{n} AI order readings a month',
+    soon: 'Soon',
+    callsSoon: 'Automatic calls are not open for your shop yet.',
+    aiSoon: 'AI order reading is not open for your shop yet.',
     priority: 'Priority support',
     upgrade: 'Upgrade',
+    payOff: "Payments open soon — we're adding our bKash/Nagad number",
     change: 'Change to this',
     yours: 'Your plan',
     ends: 'Paid to {date}',
@@ -197,10 +204,10 @@ export const plansCopy = {
     payTitle: 'Pay for {name}, {period}',
     sendTo: 'Send {amount} to',
     paid: 'Thank you. We check the TrxID, then your plan starts.',
-    payOff: 'Paying for a plan is not open right now.',
     calcTitle: 'Which plan is cheapest for you?',
     calcLabel: 'Creator deals a month (৳)',
     calcExample: 'An example: you have no deal in the last 30 days.',
+    calcSample: 'An example: ৳10,000 of creator deals in a month.',
     calcYours: 'Your last 30 days.',
     calcBest: 'Cheapest',
     calcMonth: '{price} + {fee} fee = {total} a month',
@@ -227,10 +234,15 @@ export const plansCopy = {
     perYear: 'বছরে {price}',
     freePrice: 'ফ্রি',
     fee: 'ক্রিয়েটর ডিলে {rate} ফি',
-    smsCalls: 'মাসে {sms}টি এসএমএস ও {calls}টি কল',
+    sms: 'মাসে {n}টি এসএমএস',
+    calls: 'মাসে {n}টি অটোমেটিক কল',
     ai: 'মাসে {n}টি এআই অর্ডার পড়া',
+    soon: 'শিগগির',
+    callsSoon: 'অটোমেটিক কল আপনার শপে এখনো চালু হয়নি।',
+    aiSoon: 'এআই অর্ডার পড়া আপনার শপে এখনো চালু হয়নি।',
     priority: 'অগ্রাধিকার সাপোর্ট',
     upgrade: 'আপগ্রেড',
+    payOff: 'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি',
     change: 'এটিতে বদলান',
     yours: 'আপনার প্ল্যান',
     ends: '{date} পর্যন্ত পরিশোধিত',
@@ -246,10 +258,10 @@ export const plansCopy = {
     payTitle: '{name}-এর জন্য পরিশোধ, {period}',
     sendTo: '{amount} পাঠান এই নম্বরে',
     paid: 'ধন্যবাদ। আমরা TrxID যাচাই করব, তারপর আপনার প্ল্যান শুরু হবে।',
-    payOff: 'এখন প্ল্যানের পরিশোধ বন্ধ আছে।',
     calcTitle: 'আপনার জন্য কোন প্ল্যান সবচেয়ে সস্তা?',
     calcLabel: 'মাসে ক্রিয়েটর ডিল (৳)',
     calcExample: 'একটি উদাহরণ: গত ৩০ দিনে আপনার কোনো ডিল নেই।',
+    calcSample: 'একটি উদাহরণ: মাসে ৳১০,০০০-এর ক্রিয়েটর ডিল।',
     calcYours: 'আপনার গত ৩০ দিন।',
     calcBest: 'সবচেয়ে সস্তা',
     calcMonth: '{price} + {fee} ফি = মাসে {total}',

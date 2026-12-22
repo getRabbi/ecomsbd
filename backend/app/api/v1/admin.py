@@ -18,6 +18,7 @@ client-facing schema invites people to try it.
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import date, datetime
 from typing import Annotated, Any
@@ -50,6 +51,9 @@ from app.api.v1.admin_schemas import (
     ManualPaymentReviewResponse,
     OpsCountsResponse,
     ProviderHealthResponse,
+    ReceivingAccountPayload,
+    ReceivingAccountsPayload,
+    ReceivingAccountsResponse,
     ReferralAdminResponse,
     RepairActionResponse,
     RepairRequestPayload,
@@ -76,11 +80,15 @@ from app.api.v1.admin_schemas import (
     VoiceReportResponse,
     VoiceReportRow,
 )
-from app.billing.manual_payments import ManualPaymentReview
+from app.billing.manual_payments import (
+    ManualPaymentReview,
+    save_receiving_accounts,
+    shown_accounts,
+)
 from app.billing.models import ManualPaymentState
 from app.billing.providers.registry import PROVIDER_FLAGS
 from app.common.audit import AuditAction, record_audit
-from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.common.feature_flags import FeatureFlag, FeatureFlagService, FlagKey
 from app.common.provider_health import ProviderHealthService, ProviderKind
 from app.core.clock import utc_now
 from app.core.errors import ValidationError
@@ -273,6 +281,14 @@ async def failed_webhooks(
     return await service.failed_webhooks(limit=limit)
 
 
+@router.get("/ops/jobs", response_model=list[dict], summary="Background jobs that gave up")
+async def failed_jobs(
+    service: AdminServiceDep,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[dict[str, Any]]:
+    return await service.failed_jobs(limit=limit)
+
+
 @router.get(
     "/ops/provider-health",
     response_model=list[ProviderHealthResponse],
@@ -376,19 +392,41 @@ async def list_flags(
 
     Resolved rather than raw: what an operator needs during an incident is
     "is this on for this shop right now?", which a percentage rollout makes
-    different from what the global row says.
+    different from what the global row says. ``shops``: how many shops have a
+    row of their own, which wins over the global one.
     """
     admin.require(AdminPermission.OPS_READ)
     flags = FeatureFlagService(db)
-    return [
-        {
-            "key": str(key),
-            "enabled": await flags.is_enabled(key, tenant_id=tenant_id),
-            "payload": await flags.payload(key, tenant_id=tenant_id),
-            "gates_billing_provider": key in set(PROVIDER_FLAGS.values()),
-        }
-        for key in FlagKey
-    ]
+    # Every row at once: one read a flag took a minute from this far away.
+    own: dict[str, FeatureFlag] = {}
+    everyone: dict[str, FeatureFlag] = {}
+    shops: Counter[str] = Counter()
+    for row in await db.scalars(sa.select(FeatureFlag)):
+        if row.tenant_id is None:
+            everyone[row.key] = row
+        else:
+            shops[row.key] += 1
+            if row.tenant_id == tenant_id:
+                own[row.key] = row
+    answer = []
+    for key in FlagKey:
+        row_used = own.get(str(key)) or everyone.get(str(key))
+        answer.append(
+            {
+                "key": str(key),
+                "enabled": await flags.is_enabled(key, tenant_id=tenant_id),
+                "payload": dict(row_used.payload) if row_used else {},
+                "gates_billing_provider": key in set(PROVIDER_FLAGS.values()),
+                "own_row": str(key) in own,
+                "rollout_percentage": everyone[str(key)].rollout_percentage
+                if str(key) in everyone
+                else 0,
+                "shops": shops[str(key)],
+                "note": row_used.description if row_used else None,
+                "updated_at": row_used.updated_at if row_used else None,
+            }
+        )
+    return answer
 
 
 # --------------------------------------------------------------------------- #
@@ -882,7 +920,59 @@ async def list_manual_payments(
     rows = await _payment_review(admin, db, settings, registry).list(
         state=payment_state, tenant_id=tenant_id, limit=limit
     )
-    return [ManualPaymentReviewResponse.model_validate(row) for row in rows]
+    from app.tenants.models import Tenant
+
+    shops = await db.execute(
+        sa.select(Tenant.id, Tenant.name).where(Tenant.id.in_({row.tenant_id for row in rows}))
+    )
+    names = dict(shops.tuples().all())
+    return [
+        ManualPaymentReviewResponse.model_validate(row).model_copy(
+            update={"shop_name": names.get(row.tenant_id)}
+        )
+        for row in rows
+    ]
+
+
+async def _receiving_accounts(db: AsyncSession, settings: Any) -> ReceivingAccountsResponse:
+    accounts, by_admin = await shown_accounts(db, settings)
+    return ReceivingAccountsResponse(
+        accounts=[ReceivingAccountPayload.model_validate(a.as_dict()) for a in accounts],
+        source="ADMIN" if by_admin else "SERVER",
+        enabled=await FeatureFlagService(db).is_enabled(FlagKey.MANUAL_PAYMENTS_ENABLED),
+    )
+
+
+@router.get(
+    "/payments/accounts",
+    response_model=ReceivingAccountsResponse,
+    summary="The bKash / Nagad numbers sellers send money to",
+)
+async def get_receiving_accounts(
+    admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> ReceivingAccountsResponse:
+    admin.require(AdminPermission.BILLING_READ)
+    return await _receiving_accounts(db, settings)
+
+
+@router.put(
+    "/payments/accounts",
+    response_model=ReceivingAccountsResponse,
+    summary="Set the bKash / Nagad numbers sellers send money to",
+)
+async def put_receiving_accounts(
+    payload: ReceivingAccountsPayload, admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> ReceivingAccountsResponse:
+    """Every seller's money goes to these numbers, so SUPERADMIN only."""
+    admin.require(AdminPermission.PROVIDER_CREDENTIALS_WRITE)
+    await save_receiving_accounts(
+        db,
+        settings,
+        [account.model_dump(mode="json") for account in payload.accounts],
+        admin=admin.label,
+        reason=payload.reason,
+    )
+    return await _receiving_accounts(db, settings)
 
 
 @router.post(

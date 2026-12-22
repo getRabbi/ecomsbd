@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
+from types import EllipsisType
 from typing import Any
 
 import sqlalchemy as sa
@@ -27,6 +28,7 @@ from app.core.clock import business_date, utc_now
 from app.core.config import Settings
 from app.core.errors import ValidationError
 from app.core.logging import get_logger
+from app.db.reads import together
 from app.db.tenancy import allow_cross_tenant
 from app.entitlements.catalog import PlanCode
 from app.entitlements.models import Subscription, SubscriptionStatus
@@ -35,12 +37,13 @@ from app.promotions.models import (
     LedgerKind,
     Promotion,
     PromotionLedger,
+    PromotionPhone,
     PromotionRedemption,
     PromotionStatus,
     PromotionType,
     RedemptionState,
 )
-from app.promotions.people import proved_phone
+from app.promotions.people import proved_phone, proved_phones
 
 __all__ = [
     "GRACE_DAYS",
@@ -95,9 +98,14 @@ async def _current(db: AsyncSession, tenant_id: uuid.UUID) -> Subscription | Non
 
 
 async def trial_state(
-    db: AsyncSession, tenant_id: uuid.UUID, *, now: datetime | None = None
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    *,
+    now: datetime | None = None,
+    current: Subscription | EllipsisType | None = ...,
 ) -> dict[str, Any]:
-    """Whether this shop may start the trial now, and if not, why.
+    """Whether this shop may start the trial now, and if not, why. ``current``: its newest
+    subscription, when the caller has read it.
 
     ``reason``: NO_TRIAL (none running, or the plan is not on sale), ON_PLAN (a paid plan
     or a trial now), USED (this shop or this person had one), PHONE (prove a phone first).
@@ -115,27 +123,26 @@ async def trial_state(
     }
     if promotion is None or terms.code != plan or not terms.on_sale or not terms.trial_days:
         return {**out, "reason": "NO_TRIAL"}
-    current = await _current(db, tenant_id)
+    if current is ...:
+        current = await _current(db, tenant_id)
     if current is not None and current.is_current(at=now) and current.plan_code != PlanCode.FREE:
         return {**out, "reason": "ON_PLAN"}
-    if await db.scalar(
-        sa.select(PromotionRedemption.id).where(
-            PromotionRedemption.tenant_id == tenant_id,
-            PromotionRedemption.promotion_id == promotion.id,
-        )
-    ):
-        return {**out, "reason": "USED"}
-    phone = await proved_phone(db, tenant_id)
-    if phone is None:
-        return {**out, "reason": "PHONE"}
+    uses = sa.select(sa.func.count(PromotionRedemption.id)).where(
+        PromotionRedemption.promotion_id == promotion.id
+    )
+    person = proved_phones(tenant_id).with_only_columns(PromotionPhone.person_key).limit(1)
     with allow_cross_tenant("plans: one trial per person"):
-        used = await db.scalar(
-            sa.select(PromotionRedemption.id).where(
-                PromotionRedemption.promotion_id == promotion.id,
-                PromotionRedemption.person_key == phone.person_key,
-            )
+        by_shop, person_key, by_person = await together(
+            db,
+            uses.where(PromotionRedemption.tenant_id == tenant_id),
+            person,
+            uses.where(PromotionRedemption.person_key == person.scalar_subquery()),
         )
-    if used:
+    if by_shop:
+        return {**out, "reason": "USED"}
+    if person_key is None:
+        return {**out, "reason": "PHONE"}
+    if by_person:
         return {**out, "reason": "USED"}
     return {**out, "available": True}
 

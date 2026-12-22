@@ -8,6 +8,7 @@ languages, so the web and the phone app show the same words.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -41,7 +42,6 @@ from app.promotions.models import (
     PromotionType,
     RedemptionState,
 )
-from app.promotions.people import proved_phone
 from app.promotions.schema import CreditGrant
 from app.promotions.stats import credit_cost
 
@@ -426,8 +426,14 @@ class OfferService:
 
     async def pack_offer(self, tenant_id: uuid.UUID, price_paisa: int) -> Candidate | None:
         """The saved code that makes a pack cheapest."""
+        return (await self.pack_offers(tenant_id, [price_paisa]))[0]
+
+    async def pack_offers(
+        self, tenant_id: uuid.UUID, prices_paisa: Sequence[int]
+    ) -> list[Candidate | None]:
+        """:meth:`pack_offer` for each of these prices; the codes are read once."""
         now = utc_now()
-        best: Candidate | None = None
+        best: list[Candidate | None] = [None] * len(prices_paisa)
         with allow_cross_tenant("promotions: one shop's pack codes"):
             shop = None
             for promotion, claim in await self.engine.offers(tenant_id, now):
@@ -436,12 +442,14 @@ class OfferService:
                 shop = shop or await self.engine.shop(tenant_id, now)
                 if await self.engine.refusal(promotion, shop, None, now, claim=claim):
                     continue
-                off = min(
-                    int(promotion.benefit["cap_paisa"]),
-                    fee_of(price_paisa, int(promotion.benefit["percent"]) * 100),
-                )
-                if off and (best is None or off > best.discount_paisa):
-                    best = Candidate(promotion, 0, off, claim)
+                for i, price_paisa in enumerate(prices_paisa):
+                    off = min(
+                        int(promotion.benefit["cap_paisa"]),
+                        fee_of(price_paisa, int(promotion.benefit["percent"]) * 100),
+                    )
+                    so_far = best[i]
+                    if off and (so_far is None or off > so_far.discount_paisa):
+                        best[i] = Candidate(promotion, 0, off, claim)
         return best
 
     async def reserve_pack(
@@ -493,7 +501,9 @@ class OfferService:
         items = []
         with allow_cross_tenant("promotions: one shop's offers, per person"):
             shop = await self.engine.shop(tenant_id, now)
-            for promotion, claim in await self.engine.offers(tenant_id, now):
+            offers = await self.engine.offers(tenant_id, now)
+            await self.engine.read_uses(shop, (promotion for promotion, _ in offers))
+            for promotion, claim in offers:
                 if claim is None and in_holdout(promotion.id, tenant_id, promotion.holdout_bps):
                     continue
                 reason = await self.engine.refusal(promotion, shop, None, now, claim=claim)
@@ -519,41 +529,33 @@ class OfferService:
                         "left_paisa": await self.engine.room(promotion, shop),
                     }
                 )
-            phone = await proved_phone(self.db, tenant_id)
-            saved = await self.db.scalar(
+            past = await self.db.execute(
                 sa.select(
-                    sa.func.coalesce(sa.func.sum(PromotionRedemption.consumed_paisa), 0)
-                ).where(
+                    Promotion,
+                    PromotionRedemption.state,
+                    PromotionRedemption.deal_type,
+                    PromotionRedemption.deal_id,
+                    PromotionRedemption.consumed_paisa,
+                )
+                .join(PromotionRedemption, PromotionRedemption.promotion_id == Promotion.id)
+                .where(
                     PromotionRedemption.tenant_id == tenant_id,
-                    PromotionRedemption.deal_type != CREDIT,
                     PromotionRedemption.state.in_(OPEN_STATES),
                 )
             )
-            used = await self.db.scalars(
-                sa.select(Promotion).where(
-                    Promotion.id.in_(
-                        sa.select(PromotionRedemption.promotion_id).where(
-                            PromotionRedemption.tenant_id == tenant_id,
-                            PromotionRedemption.state.in_(OPEN_STATES),
-                        )
-                    )
-                )
-            )
-            names = [brief(row) for row in used]
-            held = await self.db.scalars(
-                sa.select(PromotionRedemption.deal_id).where(
-                    PromotionRedemption.tenant_id == tenant_id,
-                    PromotionRedemption.state == RedemptionState.HELD,
-                )
-            )
-            waiting = [str(deal_id) for deal_id in held if deal_id]
+        phone, saved, used, waiting = shop.phone, 0, {}, []
+        for promotion, state, deal_type, deal_id, paisa in past.tuples():
+            used[promotion.id] = promotion
+            saved += int(paisa) if deal_type != CREDIT else 0
+            if state == RedemptionState.HELD and deal_id:
+                waiting.append(str(deal_id))
         return {
             "items": items,
             #: What the ``promotion_id`` on a deal, statement or order refers to.
-            "used": names,
+            "used": [brief(row) for row in used.values()],
             #: Deals that paid the normal fee while an admin checks their discount.
             "held": waiting,
-            "saved_paisa": int(saved or 0),
+            "saved_paisa": saved,
             "phone": {
                 "available": self.settings.promo_phone_pepper is not None,
                 "verified": phone is not None,
