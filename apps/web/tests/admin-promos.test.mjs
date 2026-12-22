@@ -131,7 +131,7 @@ test('a held use says why in words', () => {
 });
 
 test('every page uses the shared sign-in and asks with no browser dialog', async () => {
-  const pages = ['pricing', 'subscriptions', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests'];
+  const pages = ['pricing', 'subscriptions', 'payments', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests'];
   const menu = await read('../components/admin/AdminConsole.tsx');
   for (const name of pages) {
     const page = await read(`../app/admin/${name}/page.tsx`);
@@ -142,4 +142,9 @@ test('every page uses the shared sign-in and asks with no browser dialog', async
   // Writing is offered only to a token that may write.
   assert.match(await read('../app/admin/pricing/page.tsx'), /can\('admin\.pricing_write'\)/);
   assert.match(await read('../app/admin/promotions/page.tsx'), /can\('admin\.promo_write'\)/);
+  const payments = await read('../app/admin/payments/page.tsx');
+  assert.match(payments, /can\('admin\.provider_credentials_write'\)/);
+  // An edited number loses the "I checked it" tick, and nothing is saved without one.
+  assert.match(payments, /setRows\(next\);\s+setChecked\(false\);/);
+  assert.match(payments, /disabled=\{busy \|\| !checked/);
 });

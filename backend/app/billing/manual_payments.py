@@ -19,8 +19,9 @@ What never happens:
 
 The form is offered only when ``manual_payments_enabled`` is on, the calling build may show
 an external payment option (never a Play build, master spec section 27.1) and at least one
-receiving account is configured in ``MANUAL_PAYMENT_ACCOUNTS``; packs only while the Pricing
-Book meters SMS and calls.
+receiving account is set; packs only while the Pricing Book meters SMS and calls. The accounts
+are set on the admin's Payments page and live in that flag's global payload; until they are
+saved there once, ``MANUAL_PAYMENT_ACCOUNTS`` counts.
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ from app.billing.models import (
 )
 from app.common.audit import AuditAction, record_audit
 from app.common.cache import RateLimiter
-from app.common.feature_flags import FeatureFlagService, FlagKey
+from app.common.feature_flags import FeatureFlag, FeatureFlagService, FlagKey, FlagScope
 from app.common.outbox import OutboxTopic, enqueue
 from app.common.phone import normalize_digits, try_normalize_bd_phone
 from app.core.clock import ensure_utc, utc_now
@@ -83,7 +84,12 @@ __all__ = [
     "payment_unavailable",
     "period_end_for",
     "receiving_accounts",
+    "save_receiving_accounts",
+    "shown_accounts",
 ]
+
+#: Where the admin's list sits in the ``manual_payments_enabled`` flag's global payload.
+_ACCOUNTS = "accounts"
 
 MIN_MONTHS = 1
 #: ``plan_code`` of a marketplace fee payment (purpose ``MARKET_FEE``).
@@ -137,8 +143,12 @@ class ReceivingAccount:
 
 def receiving_accounts(settings: Settings) -> list[ReceivingAccount]:
     """``MANUAL_PAYMENT_ACCOUNTS``, keeping only entries that make sense."""
+    return _sensible(settings.manual_payment_accounts or [])
+
+
+def _sensible(entries: list[Any]) -> list[ReceivingAccount]:
     accounts: list[ReceivingAccount] = []
-    for entry in settings.manual_payment_accounts or []:
+    for entry in entries:
         if not isinstance(entry, dict):
             continue
         try:
@@ -151,6 +161,71 @@ def receiving_accounts(settings: Settings) -> list[ReceivingAccount]:
         label = str(entry.get("label") or "").strip()[:40]
         accounts.append(ReceivingAccount(method=method, number=phone.national, label=label))
     return accounts
+
+
+async def shown_accounts(
+    db: AsyncSession, settings: Settings
+) -> tuple[list[ReceivingAccount], bool]:
+    """The accounts a seller is shown, and whether the admin page set them.
+
+    Read from the database each time, never from the flag cache: money goes to these numbers.
+    An empty list saved by the admin means "take no payments", not "use the server's list".
+    """
+    saved = (await FeatureFlagService(db).payload(FlagKey.MANUAL_PAYMENTS_ENABLED)).get(_ACCOUNTS)
+    if isinstance(saved, list):
+        return _sensible(saved), True
+    return receiving_accounts(settings), False
+
+
+async def save_receiving_accounts(
+    db: AsyncSession, settings: Settings, entries: list[dict[str, str]], *, admin: str, reason: str
+) -> None:
+    """Replace the whole list. A bad entry refuses all of it: here a typo must not pass."""
+    accounts: list[ReceivingAccount] = []
+    for index, entry in enumerate(entries):
+        found = _sensible([entry])
+        if not found:
+            raise ValidationError(
+                f"Account {index + 1}: not a valid Bangladeshi mobile number",
+                code=ErrorCode.INVALID_PHONE_NUMBER,
+                details={"field": f"accounts.{index}.number"},
+            )
+        if any((a.method, a.number) == (found[0].method, found[0].number) for a in accounts):
+            raise ValidationError(
+                f"Account {index + 1} is in the list twice",
+                details={"code": "ACCOUNT_REPEATED", "field": f"accounts.{index}.number"},
+            )
+        accounts += found
+    before, _by_admin = await shown_accounts(db, settings)
+    row = await db.scalar(
+        sa.select(FeatureFlag)
+        .where(
+            FeatureFlag.key == str(FlagKey.MANUAL_PAYMENTS_ENABLED),
+            FeatureFlag.tenant_id.is_(None),
+        )
+        .with_for_update()
+    )
+    if row is None:
+        # Setting a number does not start selling: the switch keeps its default, off.
+        row = FeatureFlag(
+            key=str(FlagKey.MANUAL_PAYMENTS_ENABLED), scope=str(FlagScope.GLOBAL), enabled=False
+        )
+        db.add(row)
+    row.payload = {**(row.payload or {}), _ACCOUNTS: [account.as_dict() for account in accounts]}
+    # The audit masks the numbers; the full ones are on the page and in the payload.
+    await record_audit(
+        db,
+        AuditAction.ADMIN_PAYMENT_ACCOUNTS_SET,
+        entity_type="feature_flag",
+        entity_id=str(FlagKey.MANUAL_PAYMENTS_ENABLED),
+        reason=reason,
+        context={
+            "admin": admin,
+            "before": [account.as_dict() for account in before],
+            "after": [account.as_dict() for account in accounts],
+        },
+    )
+    await db.flush()
 
 
 def normalise_trx_id(raw: str | None) -> str:
@@ -244,10 +319,10 @@ class ManualPaymentService:
             and not (await active(self._db)).body.benefits.metered
         ):
             return Availability(False, Unavailable.FREE_NOW)
-        accounts = tuple(receiving_accounts(self._settings))
+        accounts, _by_admin = await shown_accounts(self._db, self._settings)
         if not accounts:
             return Availability(False, Unavailable.NO_ACCOUNTS)
-        return Availability(True, None, accounts)
+        return Availability(True, None, tuple(accounts))
 
     async def _claim(
         self,

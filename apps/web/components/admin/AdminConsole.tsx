@@ -42,6 +42,7 @@ export function useAdmin(): Admin {
 const PAGES = [
   ['/admin/pricing', 'Pricing Book'],
   ['/admin/subscriptions', 'Plans'],
+  ['/admin/payments', 'Payments'],
   ['/admin/promotions', 'Promotions'],
   ['/admin/coupons', 'Codes and credit'],
   ['/admin/promotions/review', 'Review queue'],

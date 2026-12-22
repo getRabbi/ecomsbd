@@ -50,6 +50,9 @@ from app.api.v1.admin_schemas import (
     ManualPaymentReviewResponse,
     OpsCountsResponse,
     ProviderHealthResponse,
+    ReceivingAccountPayload,
+    ReceivingAccountsPayload,
+    ReceivingAccountsResponse,
     ReferralAdminResponse,
     RepairActionResponse,
     RepairRequestPayload,
@@ -76,7 +79,11 @@ from app.api.v1.admin_schemas import (
     VoiceReportResponse,
     VoiceReportRow,
 )
-from app.billing.manual_payments import ManualPaymentReview
+from app.billing.manual_payments import (
+    ManualPaymentReview,
+    save_receiving_accounts,
+    shown_accounts,
+)
 from app.billing.models import ManualPaymentState
 from app.billing.providers.registry import PROVIDER_FLAGS
 from app.common.audit import AuditAction, record_audit
@@ -883,6 +890,47 @@ async def list_manual_payments(
         state=payment_state, tenant_id=tenant_id, limit=limit
     )
     return [ManualPaymentReviewResponse.model_validate(row) for row in rows]
+
+
+async def _receiving_accounts(db: AsyncSession, settings: Any) -> ReceivingAccountsResponse:
+    accounts, by_admin = await shown_accounts(db, settings)
+    return ReceivingAccountsResponse(
+        accounts=[ReceivingAccountPayload.model_validate(a.as_dict()) for a in accounts],
+        source="ADMIN" if by_admin else "SERVER",
+        enabled=await FeatureFlagService(db).is_enabled(FlagKey.MANUAL_PAYMENTS_ENABLED),
+    )
+
+
+@router.get(
+    "/payments/accounts",
+    response_model=ReceivingAccountsResponse,
+    summary="The bKash / Nagad numbers sellers send money to",
+)
+async def get_receiving_accounts(
+    admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> ReceivingAccountsResponse:
+    admin.require(AdminPermission.BILLING_READ)
+    return await _receiving_accounts(db, settings)
+
+
+@router.put(
+    "/payments/accounts",
+    response_model=ReceivingAccountsResponse,
+    summary="Set the bKash / Nagad numbers sellers send money to",
+)
+async def put_receiving_accounts(
+    payload: ReceivingAccountsPayload, admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> ReceivingAccountsResponse:
+    """Every seller's money goes to these numbers, so SUPERADMIN only."""
+    admin.require(AdminPermission.PROVIDER_CREDENTIALS_WRITE)
+    await save_receiving_accounts(
+        db,
+        settings,
+        [account.model_dump(mode="json") for account in payload.accounts],
+        admin=admin.label,
+        reason=payload.reason,
+    )
+    return await _receiving_accounts(db, settings)
 
 
 @router.post(

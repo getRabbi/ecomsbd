@@ -6,7 +6,7 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 
 ## Now
 
-**R0 done. Next: R1** (1 January safety and security). R4 must be live before 1 January 2027, 00:00 BDT.
+**R0 done, and the payment numbers can be set in the admin (C1). Next: R1** (1 January safety and security). R4 must be live before 1 January 2027, 00:00 BDT.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ The audit report and the brief stay out of this public repo. Only item IDs and s
 
 | ID | Short title | Phase |
 | --- | --- | --- |
+| C1 | Payment numbers set on Admin > Payments | done after R0 |
 | B1 | Public shop pages: one redirect owner | R1 |
 | C2 | The price notice goes out in small batches | R1 |
 | C3 | Plan display name in notices, never the plan code | R1 |
@@ -66,15 +67,19 @@ The brief's decisions are final. Added while building:
 
 - **R-D1 (C4):** no stored verification exists, so R1 builds no re-verification state. R4 counts again just before the merge; if the count is not 0, stop and add it first.
 - **R-D2 (PR #187):** not merged by itself. GitHub closes it when this branch merges. It changes the app Worker's entry file, so the R4 web release needs `upload-app`.
+- **R-D3 (C1, operator):** the bKash / Nagad numbers are set on Admin > Payments (`/admin/payments`), not in Northflank. They live in the `manual_payments_enabled` flag's global payload (no migration), super admin only, audited with masked numbers. Sellers see a change at once. `MANUAL_PAYMENT_ACCOUNTS` stays as the fallback until a list is saved there once; an empty saved list means no payments.
+- **R-D4 (E10, R2):** the admin sign-in form has no field name today, so a click before the page is ready sends nothing. When E10 adds a name, the form must not be able to submit by GET (token in the address bar): add `method="post"` or keep the button off until the page is ready.
 
 ## Operator actions
 
 | # | What | Needed by |
 | --- | --- | --- |
-| 1 | The two Northflank values named in chat (R0) | Before the R4 merge: **R4 stops without the first one** |
+| 1 | ~~The Northflank value R4 needs~~ | Done 2026-12-22 |
+| 1b | Enter the bKash / Nagad numbers on Admin > Payments | Right after the R4 release, before 1 January |
 | 2 | Say whether a verified test shop exists | R4 (section J) |
 | 3 | Sign in as the test creator, then with the admin token, in a fresh browser profile with no saved passwords | R4 (section J) |
 
 ## Log
 
 - 2026-12-22, R0: production facts read, PR #187 merged into the branch (its 3 tests pass), ledger written, draft PR opened. No code of our own yet.
+- 2026-12-22, C1 (operator's request): Admin > Payments. `GET` / `PUT /v1/admin/payments/accounts`, the page, runbook. Tests: manual payments 34, market money 12, plans 23, web 26, all pass; walked in Chrome against a local API (bad number refused, saved list kept, no sideways scroll at 360).

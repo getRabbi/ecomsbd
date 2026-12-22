@@ -207,6 +207,64 @@ async def test_the_packs_on_sale_come_from_the_book_with_the_receiving_numbers(
     assert (calls["kind"], calls["included"], calls["packs"]) == ("CALLS", 20, [])
 
 
+ACCOUNTS_URL = "/v1/admin/payments/accounts"
+
+
+async def _set(client: AsyncClient, accounts: list[dict[str, str]], token: str) -> Any:
+    body = {"accounts": accounts, "reason": "the shop's own numbers"}
+    return await client.put(ACCOUNTS_URL, json=body, headers=admin_header(token))
+
+
+async def test_the_numbers_an_admin_saves_are_the_ones_sellers_see(
+    client: AsyncClient, unique_phone: str, payments_on: Any
+):
+    shop = await signed_in_shop(client, unique_phone)
+    first = (await client.get(ACCOUNTS_URL, headers=admin_header())).json()
+    assert (first["source"], first["enabled"], len(first["accounts"])) == ("SERVER", True, 2)
+
+    new = [
+        {"method": "NAGAD", "number": "+880 1800-000009", "label": " Merchant "},
+        {"method": "BKASH", "number": "01700000009", "label": ""},
+    ]
+    saved = await _set(client, new, BOOTSTRAP_TOKEN)
+    assert saved.status_code == 200, saved.text
+    want = [
+        {"method": "NAGAD", "number": "01800000009", "label": "Merchant"},
+        {"method": "BKASH", "number": "01700000009", "label": ""},
+    ]
+    assert saved.json() == {"accounts": want, "source": "ADMIN", "enabled": True}
+    assert (await _packs(client, shop))["accounts"] == want
+
+    entry = (await _rows(AuditLog, AuditLog.action == AuditAction.ADMIN_PAYMENT_ACCOUNTS_SET))[-1]
+    assert entry.reason == "the shop's own numbers"
+    assert [a["method"] for a in entry.context["before"]] == ["BKASH", "NAGAD"]
+    assert "01800000009" not in json.dumps(entry.context)
+
+    # An empty list stops payments; it does not bring the server's numbers back.
+    assert (await _set(client, [], BOOTSTRAP_TOKEN)).json()["accounts"] == []
+    assert (await _packs(client, shop))["unavailable_reason"] == "NO_ACCOUNTS"
+
+
+async def test_a_wrong_number_or_a_lesser_admin_changes_nothing(
+    client: AsyncClient, payments_on: Any
+):
+    good = {"method": "BKASH", "number": "01700000009", "label": "Personal"}
+    for bad, field in (
+        ({**good, "number": "0170000000"}, "accounts.1.number"),
+        ({**good, "number": "8801700000009"}, "accounts.1.number"),  # the same one again
+    ):
+        refused = await _set(client, [good, bad], BOOTSTRAP_TOKEN)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["details"]["field"] == field
+    assert (await _set(client, [{**good, "method": "ROCKET"}], BOOTSTRAP_TOKEN)).status_code == 422
+    for role in (PlatformAdminRole.OPS, PlatformAdminRole.SUPPORT):
+        token = f"accounts-{role.lower()}-{uuid.uuid4().hex}"
+        await _provision_admin(role, token, payments_on)
+        assert (await client.get(ACCOUNTS_URL, headers=admin_header(token))).status_code == 200
+        assert (await _set(client, [good], token)).status_code == 403
+    assert (await client.get(ACCOUNTS_URL, headers=admin_header())).json()["source"] == "SERVER"
+
+
 async def test_a_play_build_never_gets_the_form(
     client: AsyncClient, unique_phone: str, payments_on: Any
 ):

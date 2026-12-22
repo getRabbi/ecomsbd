@@ -231,6 +231,8 @@ class AuditAction(StrEnum):
     #: Fees P2: the Pricing Book's draft was started or edited; a version published.
     ADMIN_PRICING_DRAFTED = "admin.pricing_drafted"
     ADMIN_PRICING_PUBLISHED = "admin.pricing_published"
+    #: The bKash / Nagad numbers sellers send money to were changed (numbers masked).
+    ADMIN_PAYMENT_ACCOUNTS_SET = "admin.payment_accounts_set"
     #: Fees P4: a promotion was written, started or stopped; its codes were made; a held
     #: use was cleared or refused.
     ADMIN_SMS_PACK_GRANTED = "admin.sms_pack_granted"

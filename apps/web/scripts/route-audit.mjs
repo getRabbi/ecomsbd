@@ -84,6 +84,7 @@ const PURPOSE = {
   '/admin/access-requests': 'Staff queue: network access requests',
   '/admin/early-access': 'Staff: early access switches',
   '/admin/pricing': 'Staff: the Pricing Book',
+  '/admin/payments': 'Staff: the bKash and Nagad numbers sellers pay to',
   '/admin/promotions': 'Staff: promotions',
   '/admin/promotions/[id]': 'Staff: one promotion and its numbers',
   '/admin/promotions/review': 'Staff: offers held for a check',
