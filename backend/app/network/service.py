@@ -27,6 +27,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.feature_flags import FeatureFlag, FlagKey, FlagScope, flag_rows
+from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import ValidationError
@@ -146,6 +147,14 @@ async def request_access(
         tenant.network_note = cleaned
     await db.flush()
     if changed:
+        if not tenant.is_test:
+            await enqueue(
+                db,
+                OutboxTopic.STAFF_ALERT,
+                {"kind": "VERIFICATION", "id": str(tenant.id)},
+                tenant_id=tenant.id,
+                dedupe_key=f"staff.alert:verify:{tenant.id}:{tenant.network_requested_at}",
+            )
         await ProductEventService(db).record(
             ProductEventName.NETWORK_ACCESS_REQUESTED,
             tenant_id=tenant.id or platform_tenant_id,

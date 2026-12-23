@@ -21,8 +21,9 @@ from __future__ import annotations
 
 import contextlib
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -37,15 +38,16 @@ from app.admin.models import (
     SupportCaseStatus,
     SupportCaseType,
 )
+from app.auth.identities import AuthIdentity, normalize_email
 from app.auth.models import Device
 from app.billing.models import BillingTransaction, BillingWebhookEvent, WebhookProcessingState
 from app.common.audit import AuditAction, AuditLog, record_audit
 from app.common.outbox import OutboxEvent, OutboxStatus
 from app.common.provider_health import ProviderHealthService
 from app.consignments.models import Consignment, ConsignmentStatus
-from app.core.clock import business_date, utc_now
+from app.core.clock import business_date, business_day_bounds, utc_now
 from app.core.errors import NotFoundError, ValidationError
-from app.core.redaction import redact_text, redact_value
+from app.core.redaction import mask_email, redact_text, redact_value
 from app.customers.models import Customer
 from app.customers.service import CUSTOMER_PHONE_CONTEXT
 from app.entitlements.models import Subscription
@@ -55,10 +57,10 @@ from app.orders.models import Order
 from app.payouts.models import Payout, PayoutSourceFile
 from app.reconciliation.models import CaseStatus, ReconciliationCase
 from app.sync.models import MutationStatus, SyncMutation
-from app.tenants.models import Tenant, TenantKind, TenantUser
+from app.tenants.models import Tenant, TenantKind, TenantStatus, TenantUser
 from app.users.models import User
 
-__all__ = ["AdminService", "OpsCounts", "TenantSummary"]
+__all__ = ["AdminService", "OpsCounts", "TenantSummary", "shop_names"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,73 +139,67 @@ class AdminService:
     # ===================================================================== #
 
     async def search_tenants(
-        self, query: str | None, *, kind: TenantKind = TenantKind.SELLER, limit: int = 25
+        self,
+        query: str | None,
+        *,
+        kind: TenantKind | None = TenantKind.SELLER,
+        status: TenantStatus | None = None,
+        test: bool | None = None,
+        offset: int = 0,
+        limit: int = 25,
     ) -> list[TenantSummary]:
-        """Find shops by name, id, or the last digits of the owner's phone.
+        """Find shops by name, id, the last digits of the owner's phone, or a member's
+        exact e-mail address. Newest first, in one statement.
 
         Searching by *full* phone number is deliberately not offered: it would
         turn the console into a lookup tool for "does this person use ecomsbd?",
-        which is not a support need. Last-four is enough to confirm a caller.
+        which is not a support need. Last-four is enough to confirm a caller. An e-mail
+        search answers the same question, so each one is in the audit trail.
 
-        One workspace kind per list (ADR 0006); shops unless asked otherwise.
+        One workspace kind per list (ADR 0006), shops unless asked otherwise; ``None`` is
+        shops and creators together, never the platform's own row.
         """
-        statement = (
-            sa.select(Tenant)
-            .where(Tenant.kind == str(kind))
-            .order_by(Tenant.created_at.desc())
-            .limit(limit)
-        )
+        statement = _summaries().order_by(Tenant.created_at.desc(), Tenant.id)
+        if kind is not None:
+            statement = statement.where(Tenant.kind == str(kind))
+        else:
+            statement = statement.where(Tenant.kind != str(TenantKind.PLATFORM))
+        if status is not None:
+            statement = statement.where(Tenant.status == str(status))
+        if test is not None:
+            statement = statement.where(Tenant.is_test.is_(test))
         term = (query or "").strip()
 
-        if term:
-            filters: list[Any] = [Tenant.name.ilike(f"%{term}%")]
+        if "@" in term:
+            email = normalize_email(term)
+            statement = statement.where(
+                Tenant.id.in_(
+                    sa.select(TenantUser.tenant_id)
+                    .join(AuthIdentity, AuthIdentity.user_id == TenantUser.user_id)
+                    .where(AuthIdentity.normalized_email == email)
+                )
+            )
+            await record_audit(
+                self._db,
+                AuditAction.ADMIN_SEARCHED_BY_EMAIL,
+                context={"admin": self._admin.label, "email": mask_email(email)},
+            )
+        elif term:
+            filters: list[Any] = [Tenant.name.icontains(term, autoescape=True)]
             with contextlib.suppress(ValueError):
                 filters.append(Tenant.id == uuid.UUID(term))
             if term.isdigit() and len(term) >= 4:
-                last4 = term[-4:]
                 filters.append(
                     Tenant.id.in_(
                         sa.select(TenantUser.tenant_id)
                         .join(User, User.id == TenantUser.user_id)
-                        .where(User.phone_last4 == last4)
+                        .where(User.phone_last4 == term[-4:])
                     )
                 )
             statement = statement.where(sa.or_(*filters))
 
-        tenants = list((await self._db.execute(statement)).scalars().all())
-        return [await self._summarise(tenant) for tenant in tenants]
-
-    async def _summarise(self, tenant: Tenant) -> TenantSummary:
-        subscription = await self._subscription(tenant.id)
-        resolved = EntitlementResolver.resolve(subscription, at=utc_now())
-        owner = (
-            await self._db.execute(
-                sa.select(User)
-                .join(TenantUser, TenantUser.user_id == User.id)
-                .where(TenantUser.tenant_id == tenant.id, TenantUser.role == "OWNER")
-                .limit(1)
-            )
-        ).scalar_one_or_none()
-
-        order_count = (
-            await self._db.execute(
-                sa.select(sa.func.count()).select_from(Order).where(Order.tenant_id == tenant.id)
-            )
-        ).scalar_one()
-
-        return TenantSummary(
-            tenant_id=tenant.id,
-            name=tenant.name,
-            status=tenant.status,
-            kind=tenant.kind,
-            business_category=tenant.business_category,
-            created_at=tenant.created_at,
-            plan=str(resolved.plan),
-            subscription_status=resolved.status,
-            owner_masked_phone=owner.masked_phone if owner else None,
-            order_count=int(order_count),
-            is_test=bool(tenant.is_test),
-        )
+        rows = (await self._db.execute(statement.offset(offset).limit(limit))).tuples().all()
+        return [_summary(*row) for row in rows]
 
     async def tenant_detail(self, tenant_id: uuid.UUID) -> dict[str, Any]:
         """One shop's operational picture, masked.
@@ -212,12 +208,13 @@ class AdminService:
         as a sensitive action, because it is.
         """
         self._admin.require(AdminPermission.TENANT_READ)
-        tenant = await self._db.get(Tenant, tenant_id)
-        if tenant is None:
+        found = (
+            (await self._db.execute(_summaries().where(Tenant.id == tenant_id))).tuples().first()
+        )
+        if found is None:
             raise NotFoundError("No such shop")
-
-        summary = await self._summarise(tenant)
-        subscription = await self._subscription(tenant_id)
+        tenant, subscription = found[0], found[1]
+        summary = _summary(*found)
         health = await ProviderHealthService(self._db).snapshot(tenant_id=tenant_id)
 
         members = (
@@ -226,11 +223,24 @@ class AdminService:
                     sa.select(TenantUser, User)
                     .join(User, User.id == TenantUser.user_id)
                     .where(TenantUser.tenant_id == tenant_id)
+                    .order_by(TenantUser.joined_at)
                 )
             )
             .tuples()
             .all()
         )
+        emails: dict[uuid.UUID, str] = {}
+        for user_id, email in (
+            await self._db.execute(
+                sa.select(AuthIdentity.user_id, AuthIdentity.normalized_email)
+                .where(
+                    AuthIdentity.user_id.in_([user.id for _, user in members]),
+                    AuthIdentity.normalized_email.is_not(None),
+                )
+                .order_by(AuthIdentity.email_verified.desc())
+            )
+        ).tuples():
+            emails.setdefault(user_id, mask_email(email) or "")
 
         await record_audit(
             self._db,
@@ -238,20 +248,29 @@ class AdminService:
             entity_type="tenant",
             entity_id=tenant_id,
             context={"admin": self._admin.label},
+            tenant_id=tenant_id,
         )
 
         return {
-            "tenant": summary.as_dict(),
+            "tenant": {
+                **summary.as_dict(),
+                "workspace_mode": tenant.workspace_mode,
+                "network_status": tenant.network_status,
+                "network_reason": tenant.network_reason,
+            },
             "subscription": _subscription_view(subscription),
             "entitlements": (await EntitlementService(self._db).snapshot(tenant_id)).entitlements,
             "members": [
                 {
                     "user_id": str(user.id),
+                    "name": user.display_name,
                     "role": membership.role,
                     "is_active": membership.is_active,
+                    "user_status": user.status,
                     # Masked. The console never shows a dialable number without
                     # an explicit, audited reveal.
                     "masked_phone": user.masked_phone,
+                    "masked_email": emails.get(user.id),
                     "joined_at": membership.joined_at.isoformat(),
                 }
                 for membership, user in members
@@ -260,26 +279,35 @@ class AdminService:
             "counts": await self._tenant_counts(tenant_id),
         }
 
-    async def _tenant_counts(self, tenant_id: uuid.UUID) -> dict[str, int]:
-        async def count(model: Any, *conditions: Any) -> int:
-            statement = sa.select(sa.func.count()).select_from(model).where(*conditions)
-            return int((await self._db.execute(statement)).scalar_one())
+    async def _count(self, **queues: tuple[Any, tuple[Any, ...]]) -> dict[str, int]:
+        """Several counts in one statement: every round trip to the database is slow."""
+        columns = [
+            sa.select(sa.func.count()).select_from(model).where(*where).scalar_subquery()
+            for model, where in queues.values()
+        ]
+        row = (await self._db.execute(sa.select(*columns))).one()
+        return {name: int(value or 0) for name, value in zip(queues, row, strict=True)}
 
-        return {
-            "orders": await count(Order, Order.tenant_id == tenant_id),
-            "customers": await count(Customer, Customer.tenant_id == tenant_id),
-            "payouts": await count(Payout, Payout.tenant_id == tenant_id),
-            "open_cases": await count(
+    async def _tenant_counts(self, tenant_id: uuid.UUID) -> dict[str, int]:
+        return await self._count(
+            orders=(Order, (Order.tenant_id == tenant_id,)),
+            customers=(Customer, (Customer.tenant_id == tenant_id,)),
+            payouts=(Payout, (Payout.tenant_id == tenant_id,)),
+            open_cases=(
                 ReconciliationCase,
-                ReconciliationCase.tenant_id == tenant_id,
-                ReconciliationCase.status == str(CaseStatus.OPEN),
+                (
+                    ReconciliationCase.tenant_id == tenant_id,
+                    ReconciliationCase.status == str(CaseStatus.OPEN),
+                ),
             ),
-            "booking_unknown": await count(
+            booking_unknown=(
                 Consignment,
-                Consignment.tenant_id == tenant_id,
-                Consignment.status == str(ConsignmentStatus.BOOKING_UNKNOWN),
+                (
+                    Consignment.tenant_id == tenant_id,
+                    Consignment.status == str(ConsignmentStatus.BOOKING_UNKNOWN),
+                ),
             ),
-        }
+        )
 
     async def _subscription(self, tenant_id: uuid.UUID) -> Subscription | None:
         return (
@@ -376,51 +404,59 @@ class AdminService:
         """The console's front page (section 44)."""
         self._admin.require(AdminPermission.OPS_READ)
 
-        async def count(model: Any, *conditions: Any) -> int:
-            statement = sa.select(sa.func.count()).select_from(model).where(*conditions)
-            return int((await self._db.execute(statement)).scalar_one())
-
         today_start, _ = _today_bounds()
-        return OpsCounts(
-            booking_unknown=await count(
-                Consignment, Consignment.status == str(ConsignmentStatus.BOOKING_UNKNOWN)
-            ),
-            reconciliation_cases_open=await count(
-                ReconciliationCase, ReconciliationCase.status == str(CaseStatus.OPEN)
-            ),
-            # A statement that was stored but produced no payout lines is
-            # the parser failure worth surfacing; the file itself always saves.
-            payout_imports_unparsed=await count(
-                PayoutSourceFile,
-                sa.not_(sa.exists().where(Payout.source_file_id == PayoutSourceFile.id)),
-            ),
-            billing_webhook_failures=await count(
-                BillingWebhookEvent,
-                BillingWebhookEvent.state.in_(
-                    [str(WebhookProcessingState.FAILED), str(WebhookProcessingState.REJECTED)]
+        counts: dict[str, Any] = {
+            **await self._count(
+                booking_unknown=(
+                    Consignment,
+                    (Consignment.status == str(ConsignmentStatus.BOOKING_UNKNOWN),),
                 ),
-            ),
-            billing_verification_failures=await count(
-                BillingTransaction, BillingTransaction.state == "FAILED"
-            ),
-            outbox_dead_letters=await count(
-                OutboxEvent, OutboxEvent.status == str(OutboxStatus.DEAD)
-            ),
-            sync_conflicts=await count(
-                SyncMutation, SyncMutation.status == str(MutationStatus.CONFLICT)
-            ),
-            notifications_unsent=await count(Notification, Notification.read_at.is_(None)),
-            admin_repairs_today=await count(
-                RepairActionRecord, RepairActionRecord.created_at >= today_start
-            ),
-        )
+                reconciliation_cases_open=(
+                    ReconciliationCase,
+                    (ReconciliationCase.status == str(CaseStatus.OPEN),),
+                ),
+                # A statement that was stored but produced no payout lines is
+                # the parser failure worth surfacing; the file itself always saves.
+                payout_imports_unparsed=(
+                    PayoutSourceFile,
+                    (sa.not_(sa.exists().where(Payout.source_file_id == PayoutSourceFile.id)),),
+                ),
+                billing_webhook_failures=(
+                    BillingWebhookEvent,
+                    (
+                        BillingWebhookEvent.state.in_(
+                            [
+                                str(WebhookProcessingState.FAILED),
+                                str(WebhookProcessingState.REJECTED),
+                            ]
+                        ),
+                    ),
+                ),
+                billing_verification_failures=(
+                    BillingTransaction,
+                    (BillingTransaction.state == "FAILED",),
+                ),
+                outbox_dead_letters=(OutboxEvent, (OutboxEvent.status == str(OutboxStatus.DEAD),)),
+                sync_conflicts=(
+                    SyncMutation,
+                    (SyncMutation.status == str(MutationStatus.CONFLICT),),
+                ),
+                notifications_unsent=(Notification, (Notification.read_at.is_(None),)),
+                admin_repairs_today=(
+                    RepairActionRecord,
+                    (RepairActionRecord.created_at >= today_start,),
+                ),
+            )
+        }
+        return OpsCounts(**counts)
 
     async def failed_webhooks(self, *, limit: int = 50) -> list[dict[str, Any]]:
         self._admin.require(AdminPermission.OPS_READ)
         rows = (
             (
                 await self._db.execute(
-                    sa.select(BillingWebhookEvent)
+                    sa.select(BillingWebhookEvent, Tenant.name)
+                    .outerjoin(Tenant, Tenant.id == BillingWebhookEvent.tenant_id)
                     .where(
                         BillingWebhookEvent.state.in_(
                             [
@@ -433,7 +469,7 @@ class AdminService:
                     .limit(limit)
                 )
             )
-            .scalars()
+            .tuples()
             .all()
         )
         return [
@@ -447,9 +483,10 @@ class AdminService:
                 "delivery_count": row.delivery_count,
                 "error": row.error,
                 "tenant_id": str(row.tenant_id) if row.tenant_id else None,
+                "shop_name": shop_name,
                 "received_at": row.received_at.isoformat(),
             }
-            for row in rows
+            for row, shop_name in rows
         ]
 
     async def failed_jobs(self, *, limit: int = 50) -> list[dict[str, Any]]:
@@ -457,8 +494,9 @@ class AdminService:
         ``retry_outbox_event`` repair puts one back. Its payload stays out: it can hold
         a customer's details."""
         self._admin.require(AdminPermission.OPS_READ)
-        rows = await self._db.scalars(
-            sa.select(OutboxEvent)
+        rows = await self._db.execute(
+            sa.select(OutboxEvent, Tenant.name)
+            .outerjoin(Tenant, Tenant.id == OutboxEvent.tenant_id)
             .where(OutboxEvent.status == str(OutboxStatus.DEAD))
             .order_by(OutboxEvent.created_at.desc())
             .limit(limit)
@@ -468,11 +506,12 @@ class AdminService:
                 "id": str(row.id),
                 "topic": row.topic,
                 "tenant_id": str(row.tenant_id) if row.tenant_id else None,
+                "shop_name": shop_name,
                 "attempts": row.attempts,
                 "error": redact_text(row.last_error or ""),
                 "created_at": row.created_at.isoformat(),
             }
-            for row in rows
+            for row, shop_name in rows.tuples()
         ]
 
     async def audit_trail(
@@ -480,16 +519,37 @@ class AdminService:
         *,
         tenant_id: uuid.UUID | None = None,
         action: str | None = None,
+        who: str | None = None,
+        staff: bool = False,
+        start: date | None = None,
+        end: date | None = None,
         limit: int = 100,
+        offset: int = 0,
     ) -> list[dict[str, Any]]:
         self._admin.require(AdminPermission.AUDIT_READ)
-        statement = sa.select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
+        statement = (
+            sa.select(AuditLog, Tenant.name)
+            .outerjoin(Tenant, Tenant.id == AuditLog.tenant_id)
+            .order_by(AuditLog.created_at.desc(), AuditLog.id)
+            .offset(offset)
+            .limit(limit)
+        )
         if tenant_id is not None:
             statement = statement.where(AuditLog.tenant_id == tenant_id)
         if action:
-            statement = statement.where(AuditLog.action == action)
+            statement = statement.where(AuditLog.action.startswith(action, autoescape=True))
+        # Whoever acts from the panel is named in the row's context, not in an actor column.
+        admin_name = AuditLog.context["admin"].as_string()
+        if staff:
+            statement = statement.where(admin_name.is_not(None))
+        if who and who.strip():
+            statement = statement.where(admin_name.icontains(who.strip(), autoescape=True))
+        if start is not None:
+            statement = statement.where(AuditLog.created_at >= business_day_bounds(start, None)[0])
+        if end is not None:
+            statement = statement.where(AuditLog.created_at < business_day_bounds(end, None)[1])
 
-        rows = (await self._db.execute(statement)).scalars().all()
+        rows = (await self._db.execute(statement)).tuples().all()
         return [
             {
                 "id": str(row.id),
@@ -502,10 +562,12 @@ class AdminService:
                 # Already redacted on write; redacted again on read so a row
                 # written before a redaction rule existed cannot leak now.
                 "context": redact_value(row.context),
+                "admin": (row.context or {}).get("admin"),
                 "tenant_id": str(row.tenant_id) if row.tenant_id else None,
+                "shop_name": shop_name,
                 "created_at": row.created_at.isoformat(),
             }
-            for row in rows
+            for row, shop_name in rows
         ]
 
     # ===================================================================== #
@@ -587,8 +649,7 @@ class AdminService:
             if status.is_terminal and not (resolution or case.resolution):
                 raise ValidationError("Closing a support case requires a resolution")
             case.status = str(status)
-            if status.is_terminal:
-                case.resolved_at = utc_now()
+            case.resolved_at = utc_now() if status.is_terminal else None
         if severity is not None:
             case.severity = str(severity)
         if assigned_to is not None:
@@ -611,15 +672,33 @@ class AdminService:
         *,
         tenant_id: uuid.UUID | None = None,
         status: SupportCaseStatus | None = None,
+        unsolved: bool = False,
+        feedback: bool | None = None,
         limit: int = 50,
-    ) -> list[SupportCase]:
+        offset: int = 0,
+    ) -> list[tuple[SupportCase, str | None]]:
+        """Newest first, with the shop's name."""
         self._admin.require(AdminPermission.SUPPORT_CASE_WRITE)
-        statement = sa.select(SupportCase).order_by(SupportCase.created_at.desc()).limit(limit)
+        statement = (
+            sa.select(SupportCase, Tenant.name)
+            .outerjoin(Tenant, Tenant.id == SupportCase.tenant_id)
+            .order_by(SupportCase.created_at.desc(), SupportCase.id)
+            .offset(offset)
+            .limit(limit)
+        )
+        if unsolved:
+            statement = statement.where(
+                SupportCase.status.in_([str(s) for s in SupportCaseStatus if not s.is_terminal])
+            )
+        if feedback is not None:
+            # The type the app's "Feedback pathan" writes (app.feedback.service.CASE_TYPE).
+            of_type = SupportCase.case_type == "FEEDBACK"
+            statement = statement.where(of_type if feedback else sa.not_(of_type))
         if tenant_id is not None:
             statement = statement.where(SupportCase.tenant_id == tenant_id)
         if status is not None:
             statement = statement.where(SupportCase.status == str(status))
-        return list((await self._db.execute(statement)).scalars().all())
+        return [(case, name) for case, name in (await self._db.execute(statement)).tuples()]
 
     async def _next_case_reference(self) -> str:
         today = business_date()
@@ -752,6 +831,69 @@ class AdminService:
             tenant_id=tenant_id,
         )
         return redact_value(bundle)
+
+
+async def shop_names(
+    session: AsyncSession, ids: Iterable[uuid.UUID | None]
+) -> dict[uuid.UUID, str]:
+    """The names behind ids: the panel shows a name wherever a row holds only the id."""
+    wanted = {tenant_id for tenant_id in ids if tenant_id is not None}
+    if not wanted:
+        return {}
+    rows = await session.execute(sa.select(Tenant.id, Tenant.name).where(Tenant.id.in_(wanted)))
+    return dict(rows.tuples().all())
+
+
+def _summaries() -> Any:
+    """Shops with their newest subscription, one owner and the number of orders: one
+    statement for a whole list."""
+    newest = (
+        sa.select(Subscription.id)
+        .where(Subscription.tenant_id == Tenant.id)
+        .order_by(Subscription.created_at.desc())
+        .limit(1)
+        .correlate(Tenant)
+        .scalar_subquery()
+    )
+    owner = (
+        sa.select(TenantUser.user_id)
+        .where(TenantUser.tenant_id == Tenant.id, TenantUser.role == "OWNER")
+        .order_by(TenantUser.joined_at)
+        .limit(1)
+        .correlate(Tenant)
+        .scalar_subquery()
+    )
+    orders = (
+        sa.select(sa.func.count())
+        .select_from(Order)
+        .where(Order.tenant_id == Tenant.id)
+        .correlate(Tenant)
+        .scalar_subquery()
+    )
+    return (
+        sa.select(Tenant, Subscription, User, orders)
+        .outerjoin(Subscription, Subscription.id == newest)
+        .outerjoin(User, User.id == owner)
+    )
+
+
+def _summary(
+    tenant: Tenant, subscription: Subscription | None, owner: User | None, orders: int
+) -> TenantSummary:
+    resolved = EntitlementResolver.resolve(subscription, at=utc_now())
+    return TenantSummary(
+        tenant_id=tenant.id,
+        name=tenant.name,
+        status=tenant.status,
+        kind=tenant.kind,
+        business_category=tenant.business_category,
+        created_at=tenant.created_at,
+        plan=str(resolved.plan),
+        subscription_status=resolved.status,
+        owner_masked_phone=owner.masked_phone if owner else None,
+        order_count=int(orders or 0),
+        is_test=bool(tenant.is_test),
+    )
 
 
 def _subscription_view(subscription: Subscription | None) -> dict[str, Any] | None:

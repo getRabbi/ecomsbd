@@ -38,7 +38,8 @@ from app.market.models import (
     ModerationState,
     SellerMarketSettings,
 )
-from app.market.moderation import moderate
+from app.market.moderation import ModerationResult, moderate
+from app.market.projections import sync_listing
 from app.market.taxonomy import fold, get_taxonomy
 from app.market.terms import TermsChange, TermsV1, check_bounds, classify
 from app.products.models import Product, ProductVariant
@@ -47,6 +48,7 @@ __all__ = [
     "MAX_IMAGES",
     "MAX_IMAGE_BYTES",
     "SELLER_TERMS_VERSION",
+    "TAKEN_DOWN",
     "ListingService",
     "guess_category",
     "image_type",
@@ -54,6 +56,8 @@ __all__ = [
     "store_image",
 ]
 
+#: Why a deal waits (``moderation_reason``) and the event's name after staff took it down.
+TAKEN_DOWN = "taken_down"
 #: The seller marketplace terms the app shows; bump when the text changes.
 SELLER_TERMS_VERSION = "2026-12-seller-v1"
 MAX_IMAGES = 6
@@ -703,7 +707,11 @@ class ListingService:
         )
 
     async def _moderate(self, listing: MarketListing) -> None:
-        result = await moderate(listing, tenant_id=listing.tenant_id, ai=self._ai)
+        if listing.moderation_state == ModerationState.TAKEN_DOWN:
+            # The rules let it through once already, so a person looks this time.
+            result = ModerationResult(ModerationState.FLAGGED, TAKEN_DOWN)
+        else:
+            result = await moderate(listing, tenant_id=listing.tenant_id, ai=self._ai)
         listing.moderation_state = str(result.state)
         listing.moderation_reason = result.reason
         if result.state is ModerationState.PASSED:
@@ -771,11 +779,39 @@ class ListingService:
         else:
             if not (reason or "").strip():
                 raise _invalid("reason", "required", "Give the seller a reason", "বিক্রেতাকে কারণ জানান")
-            listing.moderation_state = ModerationState.REJECTED
+            # Taken down before: the next try waits for a person too.
+            listing.moderation_state = (
+                ModerationState.TAKEN_DOWN
+                if listing.moderation_reason == TAKEN_DOWN
+                else ModerationState.REJECTED
+            )
             listing.moderation_reason = (reason or "").strip()[:300]
             listing.status = ListingStatus.REJECTED
         await self._db.flush()
         await self._changed(listing)
+        return listing
+
+    async def take_down(self, listing_id: uuid.UUID, *, reason: str) -> MarketListing:
+        """Staff stop a deal the public sees or could see again (system session).
+
+        It leaves the public pages at once and its links stop leading to it. The shop is
+        told and reads the reason on its deals page; publishing it again waits for staff.
+        Orders and commissions already made stay as they are.
+        """
+        listing = await self._db.scalar(
+            sa.select(MarketListing).where(MarketListing.id == listing_id).with_for_update()
+        )
+        if listing is None:
+            raise NotFoundError("Listing not found")
+        if listing.status not in {ListingStatus.ACTIVE, ListingStatus.PAUSED}:
+            raise ConflictError("Only a live or paused deal can be taken down")
+        listing.status = ListingStatus.REJECTED
+        listing.moderation_state = ModerationState.TAKEN_DOWN
+        listing.moderation_reason = reason.strip()[:300]
+        listing.pause_reason = None
+        await self._db.flush()
+        await sync_listing(self._db, listing.id)
+        await self._changed(listing, event=TAKEN_DOWN)
         return listing
 
     # --------------------------------------------------------------- images ---
@@ -848,11 +884,11 @@ class ListingService:
 
     # -------------------------------------------------------------- helpers ---
 
-    async def _changed(self, listing: MarketListing) -> None:
+    async def _changed(self, listing: MarketListing, *, event: str | None = None) -> None:
         await enqueue(
             self._db,
             OutboxTopic.MARKET_LISTING_CHANGED,
-            {"listing_id": str(listing.id)},
+            {"listing_id": str(listing.id)} | ({"event": event} if event else {}),
             tenant_id=listing.tenant_id,
         )
 

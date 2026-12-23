@@ -7,6 +7,7 @@ what happens around the end of a paid period.
   unless it paid. Deals made during the trial keep the plan's rate (they store it).
 * A trial deal over the book's review line (৳50,000) is flagged for review: checked, never
   refused. The flag is a ``promotion_ledger`` HOLD row of type ``PLAN_TRIAL``.
+* Staff can move a shop to a cheaper plan or stop its plan (:func:`lower_plan`).
 * A web plan runs to its paid end, then 3 days of grace, then Free; a reminder goes 3 days
   before the end. Cancelling stops the reminder; nothing is refunded (D8).
 """
@@ -26,7 +27,7 @@ from app.common.audit import AuditAction, record_audit
 from app.common.outbox import OutboxEvent, OutboxTopic, enqueue
 from app.core.clock import business_date, utc_now
 from app.core.config import Settings
-from app.core.errors import ValidationError
+from app.core.errors import ConflictError, ValidationError
 from app.core.logging import get_logger
 from app.db.reads import together
 from app.db.tenancy import allow_cross_tenant
@@ -51,6 +52,7 @@ __all__ = [
     "REMIND_DAYS",
     "TRIAL_DEAL",
     "flag_trial_deal",
+    "lower_plan",
     "plans_hourly",
     "start_trial",
     "trial_promotion",
@@ -237,6 +239,86 @@ async def start_trial(
         tenant_id=tenant_id,
     )
     return subscription
+
+
+async def lower_plan(
+    db: AsyncSession,
+    settings: Settings,
+    tenant_id: uuid.UUID,
+    *,
+    to: PlanCode,
+    reason: str,
+    actor: str,
+) -> Subscription:
+    """Staff move a shop to a cheaper plan, or to Free, from now on.
+
+    A cheaper plan keeps its end date. No money moves here: what is given back is sent by
+    hand. A plan another service charges for is refused, because that service would go on
+    charging and its next answer would bring the plan back. The shop is told; ``reason``
+    stays in the panel.
+    """
+    now = utc_now()
+    row = await db.scalar(
+        sa.select(Subscription)
+        .where(Subscription.tenant_id == tenant_id)
+        .order_by(Subscription.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if row is None or row.plan_code == PlanCode.FREE or not row.is_current(at=now):
+        raise ConflictError("This shop is on Free already")
+    if row.source != BillingProviderKind.MANUAL_ADMIN:
+        raise ConflictError(
+            "Google Play or bKash charges for this plan, so the shop has to stop it there"
+        )
+    ranks = [str(code) for code in PlanCode]
+    if ranks.index(to) >= ranks.index(row.plan_code):
+        raise ConflictError("Pick a cheaper plan than the one the shop has now")
+    status, plan = row.status, row.plan_code
+    stop = to == PlanCode.FREE
+    if stop:
+        # The row keeps the name of the plan that ended, as it does when a plan runs out.
+        row.status = str(SubscriptionStatus.CANCELLED)
+        row.cancelled_at = row.current_period_end = now
+        row.trial_end = now if row.trial_end else None
+        row.grace_until = None
+    else:
+        row.plan_code = str(to)
+    row.status_reason = "Changed by ecomsbd support"
+    from app.billing.providers.registry import build_registry
+    from app.billing.service import BillingService
+
+    billing = BillingService(db, settings=settings, registry=build_registry(settings))
+    event = await billing._record_event(
+        row,
+        event_type=BillingEventType.SUBSCRIPTION_CANCELLED
+        if stop
+        else BillingEventType.PLAN_CHANGED,
+        from_status=status,
+        from_plan=plan,
+        provider=BillingProviderKind.MANUAL_ADMIN,
+        reason=reason,
+    )
+    await record_audit(
+        db,
+        AuditAction.ADMIN_PLAN_LOWERED,
+        entity_type="subscription",
+        entity_id=row.id,
+        reason=reason,
+        context={"from": plan, "to": str(to), "was": status, "admin": actor},
+        tenant_id=tenant_id,
+    )
+    await db.flush()
+    names = {p.code: (p.name_en, p.name_bn) for p in (await active(db, now)).body.all_plans()}
+    shown = plan if stop else str(to)
+    en, bn = names.get(shown, (shown, shown))
+    await _notify(
+        db,
+        tenant_id,
+        {"event": "ENDED" if stop else "LOWERED", "name_en": en, "name_bn": bn, "date": None},
+        f"plan:staff:{event.id}",
+    )
+    return row
 
 
 async def flag_trial_deal(

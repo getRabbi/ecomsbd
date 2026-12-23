@@ -76,7 +76,7 @@ test('R3: no "Request access" anywhere; the card sits on both Homes and Settings
 
 test('R3: staff verify or ask for changes on the "Verification" page, with the test marker', async () => {
   const admin = await read('../app/admin/access-requests/page.tsx');
-  assert.match(admin, /<h1[^>]*>Verification<\/h1>/);
+  assert.match(admin, /<PageHead title=\"Verification\"/);
   assert.match(admin, /approve \? 'verify' : 'request-changes'/);
   assert.match(admin, /data-testid="access-test-marker"/);
   assert.match(admin, /query\.set\('test', next\.test\)/);

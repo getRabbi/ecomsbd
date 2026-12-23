@@ -78,7 +78,7 @@ export default function PromotionPage() {
     <>
       <header className="admin__head">
         <div>
-          <Link href="/admin/promotions" className="card__hint">
+          <Link href={admin.href('/promotions')} className="card__hint">
             ← Promotions
           </Link>
           <h1>
@@ -89,7 +89,7 @@ export default function PromotionPage() {
           </p>
         </div>
         {data.type === 'COUPON' ? (
-          <Link className="btn btn--ghost" href={`/admin/coupons?promotion=${id}`}>
+          <Link className="btn btn--ghost" href={admin.href(`/coupons?promotion=${id}`)}>
             Codes
           </Link>
         ) : null}

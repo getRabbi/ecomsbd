@@ -163,6 +163,10 @@ class AuditAction(StrEnum):
     #: A per-operator platform_admins token created (``python -m app.admin.issue_token``).
     #: Carries the label and role, never the token.
     ADMIN_TOKEN_ISSUED = "admin.token_issued"
+    #: Someone was let into the staff panel, changed there, or put out.
+    ADMIN_PERSON_ADDED = "admin.person_added"
+    ADMIN_PERSON_CHANGED = "admin.person_changed"
+    ADMIN_PERSON_REVOKED = "admin.person_revoked"
     SUPPORT_CASE_OPENED = "support.case_opened"
     SUPPORT_CASE_UPDATED = "support.case_updated"
 
@@ -219,6 +223,8 @@ class AuditAction(StrEnum):
     ADMIN_VOICE_PACK_GRANTED = "admin.voice_pack_granted"
     #: V5 WP-M1.2: a held marketplace listing approved or rejected.
     ADMIN_MARKET_LISTING_DECIDED = "admin.market_listing_decided"
+    #: Staff took a live or paused listing down.
+    ADMIN_MARKET_LISTING_TAKEN_DOWN = "admin.market_listing_taken_down"
     ADMIN_HIRE_CAMPAIGN_DECIDED = "admin.hire_campaign_decided"
     #: V6 WP-H3.3: support decided a view-integrity flag on a hire's post.
     ADMIN_METRIC_FLAG_DECIDED = "admin.metric_flag_decided"
@@ -250,6 +256,17 @@ class AuditAction(StrEnum):
     ADMIN_EARLY_ACCESS_DECIDED = "admin.early_access_decided"
     #: Pilot prep: support marked a workspace as a test account (or unmarked it).
     ADMIN_TENANT_TEST_MARKED = "admin.tenant_test_marked"
+    #: Staff panel: a shop or a person was blocked, or let back in; a shop was looked up by
+    #: a member's e-mail address; a case got an answer or a note.
+    ADMIN_TENANT_BLOCKED = "admin.tenant_blocked"
+    #: Staff moved a shop to a cheaper plan, or to Free.
+    ADMIN_PLAN_LOWERED = "admin.plan_lowered"
+    ADMIN_TENANT_UNBLOCKED = "admin.tenant_unblocked"
+    ADMIN_USER_BLOCKED = "admin.user_blocked"
+    ADMIN_USER_UNBLOCKED = "admin.user_unblocked"
+    ADMIN_SEARCHED_BY_EMAIL = "admin.searched_by_email"
+    SUPPORT_CASE_REPLIED = "support.case_replied"
+    SUPPORT_CASE_NOTED = "support.case_noted"
     #: WP "Two personas": support approved or declined a workspace's network access.
     ADMIN_NETWORK_ACCESS_DECIDED = "admin.network_access_decided"
     #: V5 WP-M5.6: support created, started or stopped a discovery experiment.

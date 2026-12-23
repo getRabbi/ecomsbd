@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Field, Problem, problem } from './AdminConsole';
 
@@ -12,6 +12,7 @@ export function ReasonAction({
   label,
   reasonLabel = 'Reason, 8 letters or more (audited)',
   least = 8,
+  most = 400,
   warn,
   tick,
   primary = false,
@@ -22,7 +23,10 @@ export function ReasonAction({
   reasonLabel?: string;
   /** The fewest letters; 0 makes the text optional. */
   least?: number;
-  warn?: string;
+  /** The most letters the API takes. */
+  most?: number;
+  /** What happens when it is done, before it is done. */
+  warn?: ReactNode;
   /** Something the person must confirm they checked. */
   tick?: string;
   primary?: boolean;
@@ -58,10 +62,10 @@ export function ReasonAction({
     );
   }
   return (
-    <div style={{ minWidth: 240 }}>
-      {warn ? <p className="card__hint">{warn}</p> : null}
+    <div className="admin__ask">
+      {warn ? <p className="admin__effect">{warn}</p> : null}
       <Field label={reasonLabel}>
-        <input className="input" value={reason} maxLength={400} autoComplete="off" onChange={(event) => setReason(event.target.value)} data-testid={`${testId}-reason`} />
+        <input className="input" autoFocus value={reason} maxLength={most} autoComplete="off" onChange={(event) => setReason(event.target.value)} data-testid={`${testId}-reason`} />
       </Field>
       {tick ? (
         <label className="choice">

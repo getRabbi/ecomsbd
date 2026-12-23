@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { Problem, problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
+import { PageHead, ShopLink } from '@/components/admin/parts';
 import { LogoLoader } from '@/components/Loader';
 import { flagText, LINK_TEXT, taka, when, type PromotionUse } from '@/lib/admin-promos';
 
@@ -12,18 +13,18 @@ export default function ReviewPage() {
   const { data, error, reload } = useAdminData<{ items: PromotionUse[] }>('/promotions/review');
   return (
     <>
-      <header className="admin__head">
-        <h1>Review queue</h1>
+      <PageHead title="Held discounts" hint="They look like one person paying themselves. These deals went on at the normal fee. Clear pays the discount back to the shop. Keep charged frees the money for others.">
         <button type="button" className="btn btn--ghost" onClick={reload}>
           Refresh
         </button>
-      </header>
-      <p className="card__hint">These deals went on at the normal fee. Clear pays the discount back to the shop. Keep charged frees the money for others.</p>
+      </PageHead>
       <Problem text={error} />
       {!data ? (
         error ? null : <LogoLoader label="Loading…" />
       ) : data.items.length === 0 ? (
-        <p data-testid="review-empty">Nothing waits for you.</p>
+        <p className="admin__empty" data-testid="review-empty">
+          Nothing waits for you.
+        </p>
       ) : (
         data.items.map((row) => <Held key={row.id} row={row} onDone={reload} />)
       )}
@@ -54,7 +55,7 @@ function Held({ row, onDone }: { row: PromotionUse; onDone: () => void }) {
     <section className="card card__body" data-testid="review-row">
       <div className="admin__head">
         <h2>
-          {row.shop_name ?? row.tenant_id} with {row.creator_name ?? 'no creator'}
+          <ShopLink id={row.tenant_id} name={row.shop_name} /> with {row.creator_name ?? 'no creator'}
         </h2>
         <span className="card__hint">
           {row.deal_type.toLowerCase()} · {when(row.created_at)} · up to {taka(row.reserved_paisa)}

@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 
-import { Problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
+import { useAdmin } from '@/components/admin/AdminConsole';
+import { List, Loaded, Pager, Panel, ShopLink, Tabs, usePages } from '@/components/admin/parts';
 import { ReasonAction } from '@/components/admin/ReasonAction';
-import { LogoLoader } from '@/components/Loader';
 import { PLAN_NAMES, taka, when } from '@/lib/admin-promos';
 
 /**
@@ -42,89 +42,75 @@ export function bought(row: Pick<Payment, 'purpose' | 'pack' | 'plan_code' | 'mo
   return `${name}, ${row.months === 12 ? '1 year' : `${row.months} month${row.months === 1 ? '' : 's'}`}`;
 }
 
-export function TrxPayments() {
+export function TrxPayments({ shop }: { shop?: string }) {
   const admin = useAdmin();
   const [state, setState] = useState<State>('SUBMITTED');
-  const { data, error, reload } = useAdminData<Payment[]>(`/payments?state=${state}&limit=100`);
+  const list = usePages<Payment>(`/payments?state=${state}${shop ? `&tenant_id=${shop}` : ''}`);
   const canDecide = admin.can('admin.billing_grant');
 
   const decide = async (row: Payment, verb: 'approve' | 'reject', body: Record<string, unknown>) => {
     await admin.call(`/payments/${row.id}/${verb}`, { method: 'POST', body });
-    reload();
+    list.reload();
   };
 
   return (
-    <section className="card card__body">
-      <h2>Payments by TrxID</h2>
-      <div className="admin__row" role="radiogroup" aria-label="Payments to show">
-        {(Object.keys(TABS) as State[]).map((code) => (
-          <label className="choice" key={code}>
-            <input type="radio" name="payment-state" checked={state === code} onChange={() => setState(code)} data-testid={`trx-tab-${code}`} /> {TABS[code]}
-          </label>
-        ))}
-      </div>
-      {!data ? (
-        error ? <Problem text={error} /> : <LogoLoader label="Loading…" />
-      ) : data.length === 0 ? (
-        <p className="card__hint">{state === 'SUBMITTED' ? 'No payment is waiting.' : 'Nothing here yet.'}</p>
-      ) : (
-        <div className="tablewrap">
-          <table className="table" data-testid="trx-payments">
-            <thead>
-              <tr>
-                <th>Shop</th>
-                <th>Bought</th>
-                <th>Amount</th>
-                <th>TrxID</th>
-                <th>Sent</th>
-                <th>{state === 'SUBMITTED' ? '' : 'Decision'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((row) => (
-                <tr key={row.id}>
-                  <td className="admin__wrap">
-                    {row.shop_name ?? '—'}
-                    <div className="table__sub">{row.tenant_id}</div>
-                  </td>
-                  <td>{bought(row)}</td>
-                  <td>{taka(row.amount_paisa)}</td>
-                  <td>
+    <Panel title="Payments by TrxID">
+      <Tabs label="Payments to show" value={state} onChange={setState} tabs={TABS} testId="trx-tab" />
+      <Loaded from={list}>
+        {(rows) => (
+          <List
+            rows={rows}
+            rowKey={(row) => row.id}
+            empty={state === 'SUBMITTED' ? 'No payment is waiting.' : 'Nothing here yet.'}
+            testId="trx-payments"
+            columns={[
+              ...(shop ? [] : [{ head: 'Shop', wide: true, cell: (row: Payment) => <ShopLink id={row.tenant_id} name={row.shop_name} /> }]),
+              { head: 'Bought', cell: bought },
+              { head: 'Amount', num: true, cell: (row) => <strong>{taka(row.amount_paisa)}</strong> },
+              {
+                head: 'TrxID',
+                cell: (row) => (
+                  <>
                     <strong>{row.trx_id}</strong>
                     <div className="table__sub">
                       {row.method === 'NAGAD' ? 'Nagad' : 'bKash'} from {row.payer_number_masked}
                     </div>
-                  </td>
-                  <td>{when(row.created_at)}</td>
-                  <td className="admin__wrap">
-                    {state !== 'SUBMITTED' ? (
-                      <>
-                        {row.reviewed_by ?? '—'}, {when(row.reviewed_at)}
-                        {row.reason ? <div className="table__sub">{row.reason}</div> : null}
-                      </>
-                    ) : canDecide ? (
-                      <div className="admin__row">
-                        <ReasonAction
-                          label="Approve"
-                          primary
-                          testId="trx-approve"
-                          reasonLabel="Note (optional)"
-                          least={0}
-                          tick={`I found this TrxID and ${taka(row.amount_paisa)} in our wallet`}
-                          run={(note) => decide(row, 'approve', note ? { note } : {})}
-                        />
-                        <ReasonAction label="Reject" testId="trx-reject" reasonLabel="Reason (the seller reads it)" least={3} run={(reason) => decide(row, 'reject', { reason })} />
-                      </div>
-                    ) : (
-                      <span className="card__hint">Only a super admin decides.</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+                  </>
+                ),
+              },
+              { head: 'Sent', cell: (row) => when(row.created_at) },
+              {
+                head: state === 'SUBMITTED' ? '' : 'Decision',
+                wide: true,
+                cell: (row) =>
+                  state !== 'SUBMITTED' ? (
+                    <>
+                      {row.reviewed_by ?? '—'}, {when(row.reviewed_at)}
+                      {row.reason ? <div className="table__sub">{row.reason}</div> : null}
+                    </>
+                  ) : canDecide ? (
+                    <div className="admin__row">
+                      <ReasonAction
+                        label="Approve"
+                        primary
+                        testId="trx-approve"
+                        reasonLabel="Note (optional)"
+                        least={0}
+                        warn={`${bought(row)} starts for this shop at once.`}
+                        tick={`I found this TrxID and ${taka(row.amount_paisa)} in our wallet`}
+                        run={(note) => decide(row, 'approve', note ? { note } : {})}
+                      />
+                      <ReasonAction label="Reject" testId="trx-reject" reasonLabel="Reason (the seller reads it)" least={3} run={(reason) => decide(row, 'reject', { reason })} />
+                    </div>
+                  ) : (
+                    <span className="card__hint">Only a super admin decides.</span>
+                  ),
+              },
+            ]}
+          />
+        )}
+      </Loaded>
+      <Pager {...list} />
+    </Panel>
   );
 }

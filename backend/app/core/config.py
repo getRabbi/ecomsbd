@@ -534,6 +534,20 @@ class Settings(BaseSettings):
     admin_api_tokens: Annotated[list[str], NoDecode] = Field(default_factory=list)
     #: How long a support "reveal PII" grant lasts before it must be re-asked.
     admin_reveal_ttl_seconds: int = 300
+    #: The login in front of the staff panel (Cloudflare Access): the Zero Trust team
+    #: (``name`` of ``name.cloudflareaccess.com``) and the application's audience tag.
+    #: Both set = a request that passed that login is known by its e-mail address.
+    cf_access_team: str | None = None
+    cf_access_aud: str | None = None
+    #: On: every admin request must have passed that login, an admin token alone opens
+    #: nothing. Off: the token works by itself, which is the way back in when the login is down.
+    admin_access_required: bool = False
+    #: The Access group the login lets in, and a token that may write it: the panel keeps
+    #: the group equal to its own people. Unset = somebody adds the address in the
+    #: Cloudflare dashboard as well.
+    cf_access_account_id: str | None = None
+    cf_access_group_id: str | None = None
+    cf_access_api_token: SecretStr | None = None
 
     # ------------------------------------------------------------ exports ---
     export_max_sync_rows: int = 2_000
@@ -945,6 +959,11 @@ class Settings(BaseSettings):
         "cloudflare_account_id",
         "cloudflare_ai_api_token",
         "cloudflare_analytics_token",
+        "cf_access_team",
+        "cf_access_aud",
+        "cf_access_account_id",
+        "cf_access_group_id",
+        "cf_access_api_token",
         "cloudflare_analytics_account_id",
         "ai_market_model",
         "youtube_api_key",
@@ -1357,6 +1376,11 @@ class Settings(BaseSettings):
                 f"{len(weak_admin_tokens)} ADMIN_API_TOKENS entries are shorter than 32 "
                 "characters or hold a development placeholder"
             )
+
+        if self.cf_access_team and not re.fullmatch(r"[a-z0-9-]+", self.cf_access_team):
+            problems.append("CF_ACCESS_TEAM is the team name only, without a domain")
+        if self.admin_access_required and not (self.cf_access_team and self.cf_access_aud):
+            problems.append("ADMIN_ACCESS_REQUIRED needs CF_ACCESS_TEAM and CF_ACCESS_AUD")
 
         if self.billing_grace_period_days < 0:
             problems.append("BILLING_GRACE_PERIOD_DAYS cannot be negative")

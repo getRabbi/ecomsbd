@@ -845,6 +845,10 @@ class TestProviderHealth:
         )
         assert await health.allows("steadfast", tenant_id=tenant_id) is False
         assert await health.allows("steadfast") is True
+        # The panel closes the right breaker: the shop's own, not the platform's.
+        assert [v.own for v in await health.snapshot(tenant_id=tenant_id) if v.error_count] == [
+            True
+        ]
 
     async def test_a_state_change_is_audited(self, system_db: AsyncSession) -> None:
         health = ProviderHealthService(system_db)

@@ -46,6 +46,8 @@ class AdminIdentityResponse(BaseModel):
     label: str
     role: str
     is_bootstrap: bool
+    #: Came in by e-mail through the login in front of the panel, not with a token.
+    by_email: bool = False
     permissions: list[str]
 
 
@@ -102,6 +104,8 @@ class ProviderHealthResponse(BaseModel):
     last_success_at: datetime | None
     last_error_at: datetime | None
     last_error_code: str | None
+    #: Of the shop's own account; otherwise the platform's.
+    own: bool = False
 
 
 class RevealPhonePayload(BaseModel):
@@ -143,6 +147,7 @@ class SupportCaseResponse(BaseModel):
     id: uuid.UUID
     reference: str
     tenant_id: uuid.UUID | None
+    shop_name: str | None = None
     case_type: str
     severity: str
     status: str
@@ -255,6 +260,8 @@ class ReferralAdminResponse(BaseModel):
     #: The referrer (the code's shop).
     tenant_id: uuid.UUID
     referred_tenant_id: uuid.UUID
+    shop_name: str | None = None
+    referred_shop_name: str | None = None
     state: str
     void_reason: str | None = None
     referred_credit_state: str

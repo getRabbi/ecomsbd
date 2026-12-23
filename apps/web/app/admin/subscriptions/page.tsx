@@ -2,15 +2,15 @@
 
 import { useState } from 'react';
 
-import { Problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
-import { GiveCredit } from '@/components/admin/GiveCredit';
+import { Problem, useAdminData } from '@/components/admin/AdminConsole';
+import { Chip, List, Loaded, PageHead, Panel, ShopLink, Tabs, words, type Tone } from '@/components/admin/parts';
 import { TrialStats } from '@/components/admin/TrialStats';
 import { LogoLoader } from '@/components/Loader';
 import { PLAN_NAMES, taka, when, type PlanCode } from '@/lib/admin-promos';
 
 /**
  * Plans (PLANS_PROMPT.md Q2): the three numbers to watch, the Growth trial, and every shop on
- * Growth or Pro with its channel, period end and state. A row can give that shop SMS or calls.
+ * Growth or Pro with its channel, period end and state.
  */
 
 type Row = {
@@ -35,80 +35,53 @@ type Numbers = {
   ad_value: { shops: number; before_paisa: number | null; after_paisa: number | null; change_pct: number | null; target_pct: number };
 };
 
-const STATE = { TRIAL: 'chip chip--warn', ACTIVE: 'chip chip--good', GRACE: 'chip chip--warn', CANCEL_AT_PERIOD_END: 'chip chip--neutral' } as Record<string, string>;
+const STATE: Record<string, Tone> = { TRIAL: 'warn', ACTIVE: 'good', GRACE: 'warn' };
 const pct = (value: number | null) => (value === null ? '—' : `${value} %`);
 
 export default function SubscriptionsPage() {
-  const admin = useAdmin();
   const [plan, setPlan] = useState<'' | 'starter' | 'pro'>('');
-  const { data, error } = useAdminData<{ items: Row[] }>(`/plans/subscriptions${plan ? `?plan=${plan}` : ''}`);
-  const [giving, setGiving] = useState<Row | null>(null);
-  const canGive = admin.can('admin.billing_grant');
+  const list = useAdminData<{ items: Row[] }>(`/plans/subscriptions${plan ? `?plan=${plan}` : ''}`);
   return (
     <>
-      <header className="admin__head">
-        <h1>Plans</h1>
-      </header>
+      <PageHead title="Plans" hint="Open a shop to give it SMS or calls." />
       <CeoNumbers />
       <TrialStats />
-      <section className="card card__body">
-        <h2>Shops on a plan</h2>
-        <div className="admin__row" role="radiogroup" aria-label="Plan">
-          {(['', 'starter', 'pro'] as const).map((code) => (
-            <label className="choice" key={code || 'all'}>
-              <input type="radio" name="plan" checked={plan === code} onChange={() => setPlan(code)} /> {code ? PLAN_NAMES[code] : 'Growth and Pro'}
-            </label>
-          ))}
-        </div>
-        {!data ? (
-          error ? <Problem text={error} /> : <LogoLoader label="Loading…" />
-        ) : data.items.length === 0 ? (
-          <p className="card__hint">No shop is on a plan yet.</p>
-        ) : (
-          <div className="tablewrap">
-            <table className="table" data-testid="subscriptions">
-              <thead>
-                <tr>
-                  <th>Shop</th>
-                  <th>Plan</th>
-                  <th>Paid on</th>
-                  <th>Ends</th>
-                  <th>State</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((row) => (
-                  <tr key={row.id}>
-                    <td className="admin__wrap">
-                      {row.shop_name ?? '—'}
-                      <div className="table__sub">{row.tenant_id}</div>
-                    </td>
-                    <td>{PLAN_NAMES[row.plan]}</td>
-                    <td>{row.channel === 'PLAY' ? 'Google Play' : 'Web'}</td>
-                    <td>
+      <Panel title="Shops on a plan">
+        <Tabs label="Plan" value={plan} onChange={setPlan} tabs={{ '': 'Growth and Pro', starter: PLAN_NAMES.starter, pro: PLAN_NAMES.pro }} />
+        <Loaded from={list}>
+          {({ items }) => (
+            <List
+              rows={items}
+              rowKey={(row) => row.id}
+              empty="No shop is on a plan yet."
+              testId="subscriptions"
+              columns={[
+                { head: 'Shop', wide: true, cell: (row) => <ShopLink id={row.tenant_id} name={row.shop_name} /> },
+                { head: 'Plan', cell: (row) => PLAN_NAMES[row.plan] },
+                { head: 'Paid on', cell: (row) => (row.channel === 'PLAY' ? 'Google Play' : 'Web') },
+                {
+                  head: 'Ends',
+                  cell: (row) => (
+                    <>
                       {when(row.period_end)}
                       {row.grace_until ? <div className="table__sub">grace to {when(row.grace_until)}</div> : null}
-                    </td>
-                    <td>
-                      <span className={STATE[row.status] ?? 'chip chip--neutral'}>{row.status.toLowerCase().replace(/_/g, ' ')}</span>
+                    </>
+                  ),
+                },
+                {
+                  head: 'State',
+                  cell: (row) => (
+                    <>
+                      <Chip tone={STATE[row.status]}>{words(row.status)}</Chip>
                       {row.current ? null : <div className="table__sub">ended</div>}
-                    </td>
-                    <td>
-                      {canGive ? (
-                        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setGiving(row)} data-testid="subscription-give">
-                          Give SMS or calls
-                        </button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-      {giving ? <GiveCredit key={giving.tenant_id} shop={giving.tenant_id} name={giving.shop_name} /> : null}
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </Loaded>
+      </Panel>
     </>
   );
 }

@@ -71,20 +71,11 @@ def _claimed_issuer(token: str) -> object:
         return None
 
 
-class SupabaseVerifier:
-    """Bounded JWKS cache, single-flight refresh, rotation, and no stale-on-error use.
+class SigningKeys:
+    """Bounded JWKS cache, single-flight refresh, rotation, and no stale-on-error use."""
 
-    ``legacy`` is a second verifier with its own issuer and key cache, for phone apps
-    that still sign in on the previous project (docs/runbooks/SUPABASE_MOVE.md). It is
-    read when such a token arrives, never at start-up, so its outage stays its own.
-    """
-
-    def __init__(self, settings: Settings, *, url: str | None = None) -> None:
-        self.settings = settings
-        self.issuer = (url or settings.supabase_url or "").rstrip("/") + "/auth/v1"
-        self.legacy: SupabaseVerifier | None = None
-        if url is None and settings.supabase_legacy_url:
-            self.legacy = SupabaseVerifier(settings, url=settings.supabase_legacy_url)
+    def __init__(self, keys_url: str) -> None:
+        self._keys_url = keys_url
         self._keys: list[dict[str, Any]] = []
         self._fetched = -float("inf")
         self._attempted = -float("inf")
@@ -105,7 +96,7 @@ class SupabaseVerifier:
             self._attempted = now
             try:
                 async with httpx.AsyncClient(timeout=5) as client:
-                    response = await client.get(self.issuer + "/.well-known/jwks.json")
+                    response = await client.get(self._keys_url)
                     response.raise_for_status()
                     keys = response.json()["keys"]
                     if not isinstance(keys, list) or len(keys) > 20:
@@ -115,6 +106,41 @@ class SupabaseVerifier:
             self._keys, self._fetched = keys, now
             return keys
 
+    async def signing_key(self, token: str, algorithms: tuple[str, ...]) -> tuple[str, Any]:
+        """The algorithm and public key a token says it is signed with, or ``ValueError``."""
+        if len(token) > MAX_TOKEN_LENGTH:
+            raise ValueError("Oversize token")
+        header = jwt.get_unverified_header(token)
+        algorithm, kid = header.get("alg"), header.get("kid")
+        if algorithm not in algorithms or not isinstance(kid, str) or not kid:
+            raise ValueError("Unsupported signing key")
+        entry = None
+        for force in (False, True):
+            keys = await self._fetch_keys(force=force)
+            entry = next((k for k in keys if k.get("kid") == kid), None)
+            if entry is not None:
+                break
+        if entry is None or entry.get("alg") != algorithm or entry.get("use", "sig") != "sig":
+            raise ValueError("Unknown signing key")
+        return algorithm, jwt.PyJWK(entry).key
+
+
+class SupabaseVerifier(SigningKeys):
+    """The seller's session token.
+
+    ``legacy`` is a second verifier with its own issuer and key cache, for phone apps
+    that still sign in on the previous project (docs/runbooks/SUPABASE_MOVE.md). It is
+    read when such a token arrives, never at start-up, so its outage stays its own.
+    """
+
+    def __init__(self, settings: Settings, *, url: str | None = None) -> None:
+        self.settings = settings
+        self.issuer = (url or settings.supabase_url or "").rstrip("/") + "/auth/v1"
+        super().__init__(self.issuer + "/.well-known/jwks.json")
+        self.legacy: SupabaseVerifier | None = None
+        if url is None and settings.supabase_legacy_url:
+            self.legacy = SupabaseVerifier(settings, url=settings.supabase_legacy_url)
+
     async def warm_up(self) -> None:
         """Read the signing keys before the first token asks for them."""
         await self._fetch_keys()
@@ -123,23 +149,10 @@ class SupabaseVerifier:
         if self.legacy is not None and _claimed_issuer(token) == self.legacy.issuer:
             return replace(await self.legacy.verify(token), legacy=True)
         try:
-            if len(token) > MAX_TOKEN_LENGTH:
-                raise ValueError("Oversize token")
-            header = jwt.get_unverified_header(token)
-            algorithm, kid = header.get("alg"), header.get("kid")
-            if algorithm not in ("ES256", "RS256") or not isinstance(kid, str) or not kid:
-                raise ValueError("Unsupported signing key")
-            entry = None
-            for force in (False, True):
-                keys = await self._fetch_keys(force=force)
-                entry = next((k for k in keys if k.get("kid") == kid), None)
-                if entry is not None:
-                    break
-            if entry is None or entry.get("alg") != algorithm or entry.get("use", "sig") != "sig":
-                raise ValueError("Unknown signing key")
+            algorithm, key = await self.signing_key(token, ("ES256", "RS256"))
             claims = jwt.decode(
                 token,
-                jwt.PyJWK(entry).key,
+                key,
                 algorithms=[algorithm],
                 issuer=self.issuer,
                 audience="authenticated",

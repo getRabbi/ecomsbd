@@ -44,6 +44,7 @@ from app.market.terms import TermsChange, TermsV1, check_bounds, classify
 from app.realtime.topics import SILENT_TABLES, TABLE_TOPICS
 from app.worker.jobs import HANDLERS
 from tests.conftest_commerce import create_product, signed_in_shop
+from tests.test_admin import admin_client, admin_header  # noqa: F401  (a fixture)
 from tests.test_auth_flow import auth_header, sign_in
 
 
@@ -642,6 +643,82 @@ async def test_prohibited_words_hold_a_listing_for_review(client: AsyncClient, s
             uuid.UUID(listing["id"]), approve=False, reason="Replica goods are not allowed"
         )
         assert rejected.status == "REJECTED"
+
+
+@pytest.mark.usefixtures("admin_client", "market_flags")
+async def test_staff_take_a_live_listing_down_and_only_staff_let_it_back(
+    client: AsyncClient,
+) -> None:
+    from app.common.audit import AuditAction, AuditLog
+    from app.notifications.models import Notification, NotificationKind
+
+    shop = await _seller(client)
+    tenant = uuid.UUID(str(shop["tenant_id"]))
+    listing = await _listing(client, shop)
+    listing_id, mine = uuid.UUID(listing["id"]), auth_header(shop)
+    url, admin = f"/v1/market/listings/{listing_id}", f"/v1/admin/market/listings/{listing_id}"
+    reason = {"reason": "The pictures belong to another shop"}
+
+    draft = await client.post(f"{admin}/take-down", json=reason, headers=admin_header())
+    assert draft.status_code == 409
+    assert (await client.post(f"{url}/publish", headers=mine)).json()["status"] == "ACTIVE"
+    await _project(listing["id"])
+
+    short = await client.post(f"{admin}/take-down", json={"reason": "no"}, headers=admin_header())
+    assert short.status_code == 422
+    down = await client.post(f"{admin}/take-down", json=reason, headers=admin_header())
+    assert down.status_code == 200, down.text
+    assert (down.json()["status"], down.json()["moderation_state"]) == ("REJECTED", "TAKEN_DOWN")
+    seen = (await client.get(url, headers=mine)).json()
+    assert (seen["status"], seen["moderation_reason"]) == ("REJECTED", reason["reason"])
+    assert (await client.post(f"{url}/resume", headers=mine)).status_code == 409
+
+    async with system_session("test: gone, written down and told") as db:
+        # Gone without waiting for the worker.
+        assert await db.get(MarketPublicListing, listing_id) is None
+        written = await db.scalar(
+            sa.select(AuditLog).where(
+                AuditLog.tenant_id == tenant,
+                AuditLog.action == str(AuditAction.ADMIN_MARKET_LISTING_TAKEN_DOWN),
+            )
+        )
+        assert written is not None and written.reason == reason["reason"]
+        events = (
+            await db.scalars(
+                sa.select(OutboxEvent).where(
+                    OutboxEvent.tenant_id == tenant,
+                    OutboxEvent.topic == str(OutboxTopic.MARKET_LISTING_CHANGED),
+                )
+            )
+        ).all()
+        told = [e for e in events if (e.payload or {}).get("event") == "taken_down"]
+        assert len(told) == 1
+        for _ in range(2):  # a replay tells nobody twice
+            await HANDLERS[told[0].topic](db, told[0])
+    async with system_session("test: the notice") as db:
+        notices = (
+            await db.scalars(
+                sa.select(Notification).where(
+                    Notification.tenant_id == tenant,
+                    Notification.kind == str(NotificationKind.MARKET_DEAL_UPDATE),
+                )
+            )
+        ).all()
+        assert [n.title for n in notices] == ["Your deal was taken down"]
+
+    # The words pass the rules, and still a person looks: now, and after a second no.
+    for _ in range(2):
+        again = (await client.post(f"{url}/publish", headers=mine)).json()
+        assert (again["status"], again["moderation_reason"]) == ("PENDING_REVIEW", "taken_down")
+        no = await client.post(f"{admin}/reject", json=reason, headers=admin_header())
+        assert no.json()["status"] == "REJECTED"
+    await client.post(f"{url}/publish", headers=mine)
+    yes = await client.post(f"{admin}/approve", json={}, headers=admin_header())
+    assert yes.json()["status"] == "ACTIVE"
+    shown = await client.get(f"/v1/admin/tenants/{tenant}/market", headers=admin_header())
+    assert [(row["id"], row["status"]) for row in shown.json()["listings"]] == [
+        (str(listing_id), "ACTIVE")
+    ]
 
 
 @pytest.mark.usefixtures("market_flags")

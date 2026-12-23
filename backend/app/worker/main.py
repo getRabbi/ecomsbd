@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from arq import cron
 from arq.connections import RedisSettings
 
+import app.admin.jobs  # registers the staff alert handler
 import app.billing.jobs  # registers the billing outbox handlers
 import app.confirmations.jobs  # registers the confirmation outbox handlers
 import app.discovery.jobs  # registers the discovery embed handler (V5 M5)

@@ -45,6 +45,11 @@ Worker. Move such a variable out (for example the `VERCEL_OIDC_TOKEN` that
 custom domains, the preview presents every request as `ecomsbd.com`, so host
 rules can only be checked against a preview without `routes`.
 
+## The staff panel
+
+`npx wrangler secret put ADMIN_PATH` sets the panel's address, once; a deploy keeps it. The
+address is in no file of this repository (`docs/runbooks/STAFF_PANEL.md`).
+
 ## Outside this repository
 
 - Supabase → Authentication → URL Configuration → Redirect URLs:

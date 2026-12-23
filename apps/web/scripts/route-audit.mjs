@@ -81,6 +81,8 @@ const PURPOSE = {
   '/bn/u/[handle]/media-kit': 'A creator media kit (public, Bangla)',
   '/account-deletion': 'How to delete an account (public)',
   '/account-deletion/bn': 'How to delete an account (public, Bangla)',
+  '/admin': 'Staff: goes to the first page the role may see',
+  '/admin/people': 'Staff: who may open the panel, and as what',
   '/admin/access-requests': 'Staff queue: network access requests',
   '/admin/early-access': 'Staff: early access switches',
   '/admin/pricing': 'Staff: the Pricing Book',
@@ -277,9 +279,12 @@ function lineOf(text, index) {
 /** Every link in one source file: { path, raw, line, via }. */
 function linksIn(file, text) {
   const links = [];
+  // The staff panel's pages name each other without their address: `href('/payments')`.
+  const panel = /^(app|components)\/admin\//.test(rel(file)) ? '/admin' : '';
   const add = (expr, index, via) => {
-    for (const raw of pathsIn(expr)) {
-      if (raw.startsWith('//')) continue;
+    for (const found of pathsIn(expr)) {
+      if (found.startsWith('//')) continue;
+      const raw = panel + found;
       links.push({ path: clean(raw), raw, line: lineOf(text, index), via });
     }
   };

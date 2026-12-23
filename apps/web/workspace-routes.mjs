@@ -18,8 +18,6 @@ export function workspaceRoutes(root = process.cwd()) {
     'reset-password',
     // WP-S4: the public site's role-based sign-up link.
     'signup',
-    // Pilot prep: the admin console's pages (an X-Admin-Token, never a seller session).
-    'admin',
   ];
 }
 

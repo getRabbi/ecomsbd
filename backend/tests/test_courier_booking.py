@@ -30,6 +30,7 @@ from app.couriers.booking import CourierBookingService, merchant_reference_for
 from app.couriers.metrics import CourierMetric, metrics_snapshot
 from app.couriers.models import (
     BookingAttemptState,
+    CourierAccount,
     CourierBookingAttempt,
     CourierEvent,
 )
@@ -39,6 +40,7 @@ from app.couriers.steadfast.adapter import SteadfastAdapter
 from app.couriers.steadfast.client import SteadfastClient, SteadfastConfig
 from app.couriers.steadfast.errors import SteadfastAmbiguousError
 from app.couriers.steadfast.transport import FakeSteadfastTransport
+from app.db.session import system_session
 from app.money.models import CodReceivable
 from app.money.service import ReceivableService
 from app.products.models import Product, StockMovement
@@ -1235,6 +1237,21 @@ async def test_support_finds_the_account_and_the_order_says_why(
         "/v1/admin/courier-accounts", params={"reason": "NOPE"}, headers=admin_header(token)
     )
     assert [r for r in other.json() if r["tenant_id"] == shop["tenant_id"]] == []
+
+    # A key the courier refused waits for the seller too, without a reason of its own.
+    async with system_session("test: refused key") as session:
+        account = await session.get(CourierAccount, uuid.UUID(row["account_id"]))
+        assert account is not None
+        kept, account.metadata_json = account.metadata_json, {}
+        account.status = "NEEDS_RECONNECT"
+    waiting = await client.get("/v1/admin/courier-accounts", headers=admin_header(token))
+    assert [r["reason"] for r in waiting.json() if r["tenant_id"] == shop["tenant_id"]] == [
+        "NEEDS_RECONNECT"
+    ]
+    async with system_session("test: the key works again") as session:
+        account = await session.get(CourierAccount, uuid.UUID(row["account_id"]))
+        assert account is not None
+        account.metadata_json, account.status = kept, "CONNECTED"
 
     detail = await client.get(f"/v1/orders/{order['id']}", headers=auth_header(shop))
     assert detail.status_code == 200, detail.text
