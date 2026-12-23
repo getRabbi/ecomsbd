@@ -26,6 +26,7 @@ from app.messaging.models import (
 )
 from app.messaging.service import capability, marketing_block, unsubscribe_url
 from app.notifications.transport import count_sms_segments
+from app.tenants.models import Tenant, TenantStatus
 
 #: Statuses the dispatcher still owns. Everything else is final or provider-driven.
 LIVE = ("QUEUED", "RETRY", "SENDING")
@@ -178,6 +179,10 @@ async def dispatch_messages(ctx: dict[str, Any] | None = None) -> dict[str, int]
                 .where(
                     Message.status.in_(LIVE),
                     Message.next_attempt_at <= utc_now(),
+                    # A blocked shop's messages wait: they go out if it is let back in.
+                    Message.tenant_id.not_in(
+                        sa.select(Tenant.id).where(Tenant.status == str(TenantStatus.SUSPENDED))
+                    ),
                 )
                 .order_by(Message.next_attempt_at)
                 .limit(50)

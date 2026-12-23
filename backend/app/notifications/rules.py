@@ -134,6 +134,23 @@ ALERT_RULES: Final = MappingProxyType(
             worsen_min_delta=10**9,
             route="notifications",
         ),
+        NotificationKind.SUPPORT_REPLY: AlertRule(
+            category=NotificationCategory.SUMMARY,
+            severity=Severity.ACTION,
+            # One per answer (app.admin.support).
+            cooldown=timedelta(days=3650),
+            worsen_min_delta=10**9,
+            route="notifications",
+        ),
+        NotificationKind.STAFF_ALERT: AlertRule(
+            category=NotificationCategory.ORDERS,
+            severity=Severity.ACTION,
+            # One per payment or request (app.admin.alerts), in the operator's shop.
+            cooldown=timedelta(days=3650),
+            audience=Permission.SETTINGS_MANAGE,
+            worsen_min_delta=10**9,
+            route="notifications",
+        ),
         NotificationKind.VOICE_PROVIDER_BALANCE_LOW: AlertRule(
             category=NotificationCategory.ORDERS,
             severity=Severity.ACTION,

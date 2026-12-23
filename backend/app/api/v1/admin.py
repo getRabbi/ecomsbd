@@ -21,7 +21,7 @@ import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, File, Header, Query, Response, UploadFile, status
@@ -37,7 +37,7 @@ from app.admin.models import (
     SupportCaseType,
 )
 from app.admin.repair import REPAIR_ACTIONS, RepairRequest, RepairRunner
-from app.admin.service import AdminService
+from app.admin.service import AdminService, shop_names
 from app.api.deps import ProviderRegistryDep, SettingsDep, get_hasher, get_vault
 from app.api.v1.admin_schemas import (
     AdminIdentityResponse,
@@ -97,7 +97,7 @@ from app.intake import rules as intake_rules
 from app.product_events.service import ProductEventService
 from app.referrals.models import ReferralCreditState, ReferralState
 from app.referrals.service import list_referrals
-from app.tenants.models import TenantKind
+from app.tenants.models import TenantKind, TenantStatus
 from app.voice.manifest import available_voice_manifests
 from app.voice.service import VoiceConnectionService, VoiceConnectionUpdate, connection_view
 
@@ -178,11 +178,21 @@ async def search_tenants(
     admin: CurrentAdmin,
     service: AdminServiceDep,
     q: Annotated[str | None, Query(max_length=120)] = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 25,
-    kind: TenantKind = TenantKind.SELLER,
+    limit: Annotated[int, Query(ge=1, le=101)] = 25,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+    kind: Literal["SELLER", "CREATOR", "ALL"] = "SELLER",
+    tenant_status: Annotated[TenantStatus | None, Query(alias="status")] = None,
+    test: bool | None = None,
 ) -> list[TenantSummaryResponse]:
     admin.require(AdminPermission.TENANT_READ)
-    summaries = await service.search_tenants(q, kind=kind, limit=limit)
+    summaries = await service.search_tenants(
+        q,
+        kind=None if kind == "ALL" else TenantKind(kind),
+        status=tenant_status,
+        test=test,
+        offset=offset,
+        limit=limit,
+    )
     return [TenantSummaryResponse.model_validate(s.as_dict()) for s in summaries]
 
 
@@ -331,7 +341,8 @@ async def courier_accounts_by_reason(
     reason: Annotated[str | None, Query(max_length=40)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
 ) -> list[dict[str, Any]]:
-    """Connected accounts carrying a reason, e.g. ``CREATE_NOT_PERMITTED``.
+    """Accounts carrying a reason, e.g. ``CREATE_NOT_PERMITTED``, or waiting to be connected
+    again (``NEEDS_RECONNECT``).
 
     For support (SUPPORT_PLAYBOOK, "courier refuses creates"): which shop, which
     courier, since when, and whether the seller has pressed Check again. Never a
@@ -353,7 +364,9 @@ async def courier_accounts_by_reason(
     wanted = (reason or "").strip().upper() or None
     found: list[dict[str, Any]] = []
     for account, shop_name in rows:
-        account_reason = create_refused.reason_of(account)
+        account_reason = create_refused.reason_of(account) or (
+            account.status if account.status == CourierAccountStatus.NEEDS_RECONNECT else None
+        )
         if account_reason is None or (wanted is not None and account_reason != wanted):
             continue
         meta = account.metadata_json or {}
@@ -383,9 +396,25 @@ async def audit_trail(
     service: AdminServiceDep,
     tenant_id: Annotated[uuid.UUID | None, Query()] = None,
     action: Annotated[str | None, Query(max_length=80)] = None,
-    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    who: Annotated[str | None, Query(max_length=120)] = None,
+    staff: bool = False,
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    limit: Annotated[int, Query(ge=1, le=501)] = 100,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
 ) -> list[dict[str, Any]]:
-    return await service.audit_trail(tenant_id=tenant_id, action=action, limit=limit)
+    """Newest first. ``action`` is a whole action or its start (``admin.``), ``who`` a part of
+    a panel name, ``staff`` only what people of the panel did, the days Asia/Dhaka."""
+    return await service.audit_trail(
+        tenant_id=tenant_id,
+        action=action,
+        who=who,
+        staff=staff,
+        start=from_date,
+        end=to_date,
+        limit=limit,
+        offset=offset,
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -924,19 +953,15 @@ async def list_manual_payments(
     registry: ProviderRegistryDep,
     payment_state: Annotated[ManualPaymentState | None, Query(alias="state")] = None,
     tenant_id: Annotated[uuid.UUID | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, Query(ge=1, le=201)] = 50,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
 ) -> list[ManualPaymentReviewResponse]:
     """``?state=SUBMITTED`` is the work queue, oldest first."""
     admin.require(AdminPermission.BILLING_READ)
     rows = await _payment_review(admin, db, settings, registry).list(
-        state=payment_state, tenant_id=tenant_id, limit=limit
+        state=payment_state, tenant_id=tenant_id, limit=limit, offset=offset
     )
-    from app.tenants.models import Tenant
-
-    shops = await db.execute(
-        sa.select(Tenant.id, Tenant.name).where(Tenant.id.in_({row.tenant_id for row in rows}))
-    )
-    names = dict(shops.tuples().all())
+    names = await shop_names(db, (row.tenant_id for row in rows))
     return [
         ManualPaymentReviewResponse.model_validate(row).model_copy(
             update={"shop_name": names.get(row.tenant_id)}
@@ -1059,7 +1084,18 @@ async def list_shop_referrals(
         tenant_id=tenant_id,
         limit=limit,
     )
-    return [ReferralAdminResponse.model_validate(row) for row in rows]
+    names = await shop_names(
+        db, (shop for row in rows for shop in (row.tenant_id, row.referred_tenant_id))
+    )
+    return [
+        ReferralAdminResponse.model_validate(row).model_copy(
+            update={
+                "shop_name": names.get(row.tenant_id),
+                "referred_shop_name": names.get(row.referred_tenant_id),
+            }
+        )
+        for row in rows
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -1169,10 +1205,27 @@ async def list_support_cases(
     service: AdminServiceDep,
     tenant_id: Annotated[uuid.UUID | None, Query()] = None,
     case_status: Annotated[SupportCaseStatus | None, Query(alias="status")] = None,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    unsolved: bool = False,
+    feedback: bool | None = None,
+    limit: Annotated[int, Query(ge=1, le=201)] = 50,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
 ) -> list[SupportCaseResponse]:
-    cases = await service.list_cases(tenant_id=tenant_id, status=case_status, limit=limit)
-    return [SupportCaseResponse.model_validate(case, from_attributes=True) for case in cases]
+    """``unsolved``: every state before RESOLVED. ``feedback``: only what sellers sent from the
+    app, or only the rest."""
+    cases = await service.list_cases(
+        tenant_id=tenant_id,
+        status=case_status,
+        unsolved=unsolved,
+        feedback=feedback,
+        limit=limit,
+        offset=offset,
+    )
+    return [
+        SupportCaseResponse.model_validate(case, from_attributes=True).model_copy(
+            update={"shop_name": shop_name}
+        )
+        for case, shop_name in cases
+    ]
 
 
 @router.post(

@@ -32,7 +32,7 @@ from app.market.models import (
 )
 from app.market.taxonomy import fold, get_taxonomy
 from app.market.terms import TermsV1, commission_at_price
-from app.tenants.models import Tenant, TenantKind
+from app.tenants.models import Tenant, TenantKind, TenantStatus
 
 __all__ = [
     "CHUNK",
@@ -60,6 +60,12 @@ def band(count: int | None) -> str | None:
         if count >= floor:
             return f"{floor}+"
     return f"{K_MIN}+"
+
+
+async def _blocked(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Staff blocked this workspace: nothing of it is public (``app.admin.blocking``)."""
+    status = await db.scalar(sa.select(Tenant.status).where(Tenant.id == tenant_id))
+    return status == TenantStatus.SUSPENDED
 
 
 async def _seller_face(db: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, str | None]:
@@ -159,7 +165,11 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
     """Write or remove one listing's projection. Returns whether it is public."""
     listing = await db.get(MarketListing, listing_id)
     public = await db.get(MarketPublicListing, listing_id)
-    if listing is None or listing.status != ListingStatus.ACTIVE:
+    if (
+        listing is None
+        or listing.status != ListingStatus.ACTIVE
+        or await _blocked(db, listing.tenant_id)
+    ):
         if public is not None:
             await db.delete(public)
             await db.flush()
@@ -235,7 +245,11 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
     )
     public = await db.get(MarketPublicCreator, profile.id) if profile is not None else None
     # WP "Two personas": a creator support has not approved is never public.
-    status = await db.scalar(sa.select(Tenant.network_status).where(Tenant.id == tenant_id))
+    status = await db.scalar(
+        sa.select(Tenant.network_status).where(
+            Tenant.id == tenant_id, Tenant.status != str(TenantStatus.SUSPENDED)
+        )
+    )
     visible = (
         profile is not None
         and profile.handle is not None
@@ -300,7 +314,12 @@ async def sync_seller(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
         sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
     )
     public = await db.get(MarketPublicSeller, settings.id) if settings is not None else None
-    if settings is None or not settings.public_page_enabled or not settings.public_slug:
+    if (
+        settings is None
+        or not settings.public_page_enabled
+        or not settings.public_slug
+        or await _blocked(db, tenant_id)
+    ):
         if public is not None:
             await db.delete(public)
             await db.flush()

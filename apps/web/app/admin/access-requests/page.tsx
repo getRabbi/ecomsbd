@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useAdmin } from '@/components/admin/AdminConsole';
+import { Chip, List, PageHead, ShopLink, type Tone } from '@/components/admin/parts';
 import { LogoLoader } from '@/components/Loader';
 import { type AccessDecision, type AccessRow } from '@/lib/admin-api';
 import { safeHref } from '@/lib/admin-links';
+import { when } from '@/lib/admin-promos';
 
 /**
  * R2 R3 "Verification" (was "Access requests"): the one queue of shops and
@@ -40,20 +42,7 @@ const STATE: Record<Status, string> = {
   ALL: 'all submitted',
 };
 
-function when(value: string | null | undefined): string {
-  if (!value) return '';
-  return new Date(value).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
-}
-
-function chip(status: AccessRow['status']): string {
-  return status === 'APPROVED'
-    ? 'chip chip--good'
-    : status === 'DECLINED'
-      ? 'chip chip--bad'
-      : status === 'NONE'
-        ? 'chip'
-        : 'chip chip--warn';
-}
+const TONE: Record<AccessRow['status'], Tone> = { APPROVED: 'good', DECLINED: 'bad', REQUESTED: 'warn', NONE: 'neutral' };
 
 function emailNotice(outcome: string): string {
   switch (outcome) {
@@ -137,11 +126,10 @@ export default function AccessRequestsPage() {
 
   const canDecide = can('admin.pilot_manage');
   return (
-    <section>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0 }}>Verification</h1>
-      </header>
-      <div className="toolbar" style={{ margin: '16px 0', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
+    <>
+      <PageHead title="Verification" hint="Shops and creators that sent their account in. A verified account can use the creator network." />
+      <section className="card card__body">
+      <div className="admin__row">
         <label className="field">
           <span className="field__label">Kind</span>
           <select className="input" value={filters.kind} onChange={(event) => change({ kind: event.target.value as Kind })} data-testid="access-kind">
@@ -202,139 +190,140 @@ export default function AccessRequestsPage() {
         </p>
       ) : null}
       {notice ? (
-        <p className="card__hint" role="status" data-testid="admin-notice">
+        <p className="admin__done" role="status" data-testid="admin-notice">
           {notice}
         </p>
       ) : null}
       {rows === null || loading ? (
         <LogoLoader label="Loading…" />
-      ) : rows.length === 0 ? (
-        <p className="card__hint" data-testid="admin-empty">
-          No requests here.
-        </p>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className="table" data-testid="access-table">
-            <thead>
-              <tr>
-                <th>Workspace</th>
-                <th>Owner</th>
-                <th>Note / links</th>
-                <th>Checklist</th>
-                <th>Invited by</th>
-                <th>Submitted</th>
-                <th>Status</th>
-                <th>Decide</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const key = row.tenant_id ?? row.request_id ?? '';
-                return (
-                  <tr key={key} data-testid="access-row" data-name={row.name ?? ''} data-kind={row.kind}>
-                    <td>
-                      <strong>{row.name ?? '—'}</strong>
-                      <div className="card__hint">
-                        {row.kind === 'CREATOR' ? 'creator' : 'shop'}
-                        {row.is_test ? (
-                          <>
-                            {' '}
-                            <span className="chip chip--warn" data-testid="access-test-marker">
-                              TEST
-                            </span>
-                          </>
-                        ) : null}
-                        {row.source === 'waitlist' ? ' · waitlist (no Studio yet)' : ''}
+        <List
+          rows={rows}
+          rowKey={(row) => row.tenant_id ?? row.request_id ?? ''}
+          rowTestId={() => 'access-row'}
+          empty="No requests here."
+          testId="access-table"
+          columns={[
+            {
+              head: 'Workspace',
+              wide: true,
+              cell: (row) => (
+                <ShopLink
+                  id={row.tenant_id}
+                  name={row.name ?? '—'}
+                  sub={
+                    <>
+                      {row.kind === 'CREATOR' ? 'creator' : 'shop'}
+                      {row.is_test ? (
+                        <>
+                          {' '}
+                          <span className="chip chip--warn" data-testid="access-test-marker">
+                            TEST
+                          </span>
+                        </>
+                      ) : null}
+                      {row.source === 'waitlist' ? ' · waitlist (no Studio yet)' : ''}
+                    </>
+                  }
+                />
+              ),
+            },
+            {
+              head: 'Owner',
+              cell: (row) => (
+                <>
+                  {row.owner.name ?? '—'}
+                  {row.owner.email ? <div className="card__hint">{row.owner.email}</div> : null}
+                </>
+              ),
+            },
+            {
+              head: 'Note and links',
+              wide: true,
+              cell: (row) => (
+                <>
+                  {row.note ? <div>{row.note}</div> : null}
+                  {(row.channel_links ?? []).map((link) => {
+                    const href = safeHref(link);
+                    return (
+                      <div key={link}>
+                        {href ? (
+                          <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+                            {link}
+                          </a>
+                        ) : (
+                          link
+                        )}
                       </div>
-                    </td>
-                    <td>
-                      {row.owner.name ?? '—'}
-                      {row.owner.email ? <div className="card__hint">{row.owner.email}</div> : null}
-                    </td>
-                    <td style={{ maxWidth: 260 }}>
-                      {row.note ? <div>{row.note}</div> : null}
-                      {(row.channel_links ?? []).map((link) => {
-                        const href = safeHref(link);
-                        return (
-                          <div key={link}>
-                            {href ? (
-                              <a href={href} target="_blank" rel="noopener noreferrer nofollow">
-                                {link}
-                              </a>
-                            ) : (
-                              link
-                            )}
-                          </div>
-                        );
-                      })}
-                      {!row.note && !(row.channel_links ?? []).length ? '—' : null}
-                    </td>
-                    <td>
-                      {row.missing ? (
-                        <div className="card__hint" data-testid="access-missing">
-                          {row.missing.length ? `missing: ${row.missing.join(', ')}` : 'checklist done ✓'}
-                          {row.kind === 'CREATOR' ? ` · ${row.channels} channel(s)` : ''}
-                        </div>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td>{row.invited_by?.name ?? '—'}</td>
-                    <td>{when(row.requested_at)}</td>
-                    <td>
-                      <span className={chip(row.status)}>{STATE[row.status]}</span>
-                      {row.decided_by ? (
-                        <div className="card__hint">
-                          {row.decided_by}, {when(row.decided_at)}
-                        </div>
-                      ) : null}
-                      {row.reason ? <div className="card__hint">{row.reason}</div> : null}
-                    </td>
-                    <td>
-                      {row.source === 'workspace' && row.tenant_id && canDecide ? (
-                        <div style={{ display: 'grid', gap: 6, minWidth: 220 }}>
-                          <input
-                            className="input"
-                            placeholder="What to change (needed to ask for changes)"
-                            maxLength={300}
-                            value={reasons[row.tenant_id] ?? ''}
-                            onChange={(event) => setReasons({ ...reasons, [row.tenant_id!]: event.target.value })}
-                            data-testid="access-reason"
-                          />
-                          <div style={{ display: 'flex', gap: 8 }}>
-                            <button
-                              type="button"
-                              className="btn btn--primary btn--sm"
-                              disabled={busy !== null || row.status === 'APPROVED'}
-                              onClick={() => void decide(row, true)}
-                              data-testid="access-approve"
-                            >
-                              Verify
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--ghost btn--sm"
-                              disabled={busy !== null || row.status === 'DECLINED'}
-                              onClick={() => void decide(row, false)}
-                              data-testid="access-decline"
-                            >
-                              Ask for changes
-                            </button>
-                          </div>
-                        </div>
-                      ) : row.source === 'waitlist' ? (
-                        <Link className="linkbtn" href={href('/early-access')}>
-                          Decide on Early access
-                        </Link>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    );
+                  })}
+                  {!row.note && !(row.channel_links ?? []).length ? '—' : null}
+                </>
+              ),
+            },
+            {
+              head: 'Checklist',
+              wide: true,
+              cell: (row) =>
+                row.missing ? (
+                  <span data-testid="access-missing">
+                    {row.missing.length ? `missing: ${row.missing.join(', ')}` : 'done'}
+                    {row.kind === 'CREATOR' ? ` · ${row.channels} channel(s)` : ''}
+                  </span>
+                ) : (
+                  '—'
+                ),
+            },
+            { head: 'Invited by', cell: (row) => (row.invited_by ? <ShopLink id={row.invited_by.tenant_id} name={row.invited_by.name} /> : '—') },
+            { head: 'Submitted', cell: (row) => when(row.requested_at) },
+            {
+              head: 'State',
+              wide: true,
+              cell: (row) => (
+                <>
+                  <Chip tone={TONE[row.status]}>{STATE[row.status]}</Chip>
+                  {row.decided_by ? (
+                    <div className="card__hint">
+                      {row.decided_by}, {when(row.decided_at)}
+                    </div>
+                  ) : null}
+                  {row.reason ? <div className="card__hint">{row.reason}</div> : null}
+                </>
+              ),
+            },
+            {
+              head: '',
+              cell: (row) =>
+                row.source === 'workspace' && row.tenant_id && canDecide ? (
+                  <div className="admin__ask">
+                    <input
+                      className="input"
+                      placeholder="What to change (needed to ask for changes)"
+                      aria-label={`What ${row.name ?? 'they'} must change`}
+                      maxLength={300}
+                      value={reasons[row.tenant_id] ?? ''}
+                      onChange={(event) => setReasons({ ...reasons, [row.tenant_id!]: event.target.value })}
+                      data-testid="access-reason"
+                    />
+                    <div className="admin__row">
+                      <button type="button" className="btn btn--primary btn--sm" disabled={busy !== null || row.status === 'APPROVED'} onClick={() => void decide(row, true)} data-testid="access-approve">
+                        Verify
+                      </button>
+                      <button type="button" className="btn btn--ghost btn--sm" disabled={busy !== null || row.status === 'DECLINED'} onClick={() => void decide(row, false)} data-testid="access-decline">
+                        Ask for changes
+                      </button>
+                    </div>
+                  </div>
+                ) : row.source === 'waitlist' ? (
+                  <Link className="linkbtn" href={href('/early-access')}>
+                    Decide on Early access
+                  </Link>
+                ) : null,
+            },
+          ]}
+        />
       )}
-    </section>
+      </section>
+    </>
   );
 }

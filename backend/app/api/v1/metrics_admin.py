@@ -15,6 +15,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.admin.models import AdminPermission
+from app.admin.service import shop_names
 from app.api.deps import SettingsDep
 from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.common.audit import AuditAction, record_audit
@@ -52,7 +53,12 @@ async def flags(
 ) -> dict[str, Any]:
     admin.require(AdminPermission.MARKET_MODERATE)
     rows = await FlagService(db, settings).open_flags(state)
-    return {"items": [_flag_view(r) for r in rows]}
+    return {
+        "items": [_flag_view(r) for r in rows],
+        "shops": await shop_names(
+            db, (side for r in rows for side in (r.seller_tenant_id, r.creator_tenant_id))
+        ),
+    }
 
 
 class FlagDecision(BaseModel):
@@ -113,6 +119,9 @@ async def hire_disputes(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep)
             {
                 "id": row.id,
                 "hire_id": row.hire_id,
+                "seller_tenant_id": row.seller_tenant_id,
+                "creator_tenant_id": row.creator_tenant_id,
+                "created_at": row.created_at,
                 "kind": row.kind,
                 "state": row.state,
                 "opened_by_side": row.opened_by_side,
@@ -124,7 +133,12 @@ async def hire_disputes(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep)
                 "suggestion": await service.suggestion(hire, row),
             }
         )
-    return {"items": items}
+    return {
+        "items": items,
+        "shops": await shop_names(
+            db, (side for row in rows for side in (row.seller_tenant_id, row.creator_tenant_id))
+        ),
+    }
 
 
 class HireDecision(BaseModel):

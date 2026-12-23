@@ -172,6 +172,11 @@ async def test_an_unfixed_post_opens_a_dispute_and_support_refunds_the_seller(
     listed = (await client.get("/v1/admin/hire-disputes", headers=ADMIN)).json()["items"]
     mine = next(i for i in listed if i["hire_id"] == hire["id"])
     assert mine["suggestion"]["release_paisa"] == 0 and mine["reserved_paisa"] == 440_000
+    # It is decided with the hire's money, so the list of deal disputes leaves it out.
+    deals = await client.get(
+        "/v1/admin/market/disputes", params={"state": mine["state"]}, headers=ADMIN
+    )
+    assert mine["id"] not in [row["id"] for row in deals.json()["items"]]
     seller_before = await _balances(_id(shop))
     decided = await client.post(
         f"/v1/admin/hire-disputes/{mine['id']}/resolve",

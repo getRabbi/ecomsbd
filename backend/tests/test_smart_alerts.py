@@ -824,6 +824,15 @@ class TestPushAndWording:
                 "reason_bn": "আপনার অডিয়েন্স: ফ্যাশন",
             },
             NotificationKind.MARKET_DIGEST: {"side": "CREATOR", "count": 3, "first": "Panjabi"},
+            NotificationKind.SUPPORT_REPLY: {
+                "reference": "SC-20261130-0001",
+                "text": "It is fixed now.",
+            },
+            NotificationKind.STAFF_ALERT: {
+                "kind": "PAYMENT",
+                "shop": "Rupa",
+                "what": "৳499 · bKash",
+            },
         }
         assert set(samples) == set(rules.ALERT_RULES)
         for kind, params in samples.items():

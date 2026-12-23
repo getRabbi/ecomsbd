@@ -34,6 +34,7 @@ from app.api.v1 import (
     crm,
     customers,
     delivery_rules,
+    desk_admin,
     developers,
     devices,
     discovery,
@@ -229,6 +230,8 @@ api_router.include_router(site_account.router)
 # Platform administration. Authenticated by X-Admin-Token, never by a
 # seller session, and excluded from the public schema.
 api_router.include_router(admin.router)
+# Staff panel: its first page, answers on cases, blocking.
+api_router.include_router(desk_admin.router)
 api_router.include_router(market_admin.router)
 # Who may enter the staff panel (SUPERADMIN).
 api_router.include_router(people_admin.router)

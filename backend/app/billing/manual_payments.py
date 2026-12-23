@@ -417,6 +417,13 @@ class ManualPaymentService:
             },
             tenant_id=tenant_id,
         )
+        await enqueue(
+            self._db,
+            OutboxTopic.STAFF_ALERT,
+            {"kind": "PAYMENT", "id": str(row.id)},
+            tenant_id=tenant_id,
+            dedupe_key=f"staff.alert:payment:{row.id}",
+        )
         return row
 
     async def submit_pack(
@@ -616,6 +623,7 @@ class ManualPaymentReview:
         state: ManualPaymentState | None = None,
         tenant_id: uuid.UUID | None = None,
         limit: int = 50,
+        offset: int = 0,
     ) -> list[BillingPaymentSubmission]:
         stmt = sa.select(BillingPaymentSubmission)
         if state is not None:
@@ -628,7 +636,9 @@ class ManualPaymentReview:
             if state is ManualPaymentState.SUBMITTED
             else BillingPaymentSubmission.created_at.desc()
         )
-        return list((await self._db.scalars(stmt.order_by(order).limit(limit))).all())
+        return list(
+            (await self._db.scalars(stmt.order_by(order).offset(offset).limit(limit))).all()
+        )
 
     async def _locked(self, submission_id: uuid.UUID) -> BillingPaymentSubmission:
         row = (

@@ -98,6 +98,8 @@ class AdminPermission(StrEnum):
     PROMO_WRITE = "admin.promo_write"
     #: Let people into the panel, change their role, put them out. SUPERADMIN only.
     PEOPLE_MANAGE = "admin.people_manage"
+    #: Block a shop, a creator or a person, and let them back in. SUPERADMIN only.
+    TENANT_BLOCK = "admin.tenant_block"
 
 
 _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
@@ -279,6 +281,31 @@ class SupportCase(Base, PrimaryKeyMixin, TimestampMixin):
     resolved_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
 
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False, default=dict)
+
+
+class SupportMessageKind(StrEnum):
+    #: Written to the shop: an in-app notice and an e-mail.
+    REPLY = "REPLY"
+    #: For the people of the panel only.
+    NOTE = "NOTE"
+
+
+class SupportCaseMessage(Base, PrimaryKeyMixin):
+    """What was answered or noted on a case. Never changed after it is written."""
+
+    __tablename__ = "support_case_messages"
+    __table_args__ = (sa.Index("ix_support_case_messages_case", "case_id", "created_at"),)
+
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("support_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(sa.String(8), nullable=False)
+    body: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    #: The panel's name for the person who wrote it.
+    author: Mapped[str] = mapped_column(sa.String(120), nullable=False)
+    #: How a reply went out: ``{"in_app": bool, "email": outcome}``.
+    delivery: Mapped[dict[str, Any]] = mapped_column(JSONColumn, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False, default=utc_now)
 
 
 # --------------------------------------------------------------------------- #

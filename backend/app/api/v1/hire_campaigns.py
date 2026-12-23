@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, HttpUrl
 
 from app.admin.models import AdminPermission
+from app.admin.service import shop_names
 from app.api.deps import DbSession, EntitlementsDep, Principal, SettingsDep
 from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.api.v1.hire_access import hire_access
@@ -865,17 +866,25 @@ async def benchmarks(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
 @admin_router.get("/moderation", summary="Briefs waiting for review")
 async def moderation(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
     admin.require(AdminPermission.MARKET_MODERATE)
-    rows = await db.scalars(
+    found = await db.scalars(
         sa.select(HireCampaign)
         .where(HireCampaign.state == HireCampaignState.PENDING_REVIEW)
         .order_by(HireCampaign.updated_at)
         .limit(100)
     )
+    rows = found.all()
     return {
         "items": [
-            {"id": r.id, "tenant_id": r.tenant_id, "held_by": r.moderation_reason, "brief": r.brief}
-            for r in rows.all()
-        ]
+            {
+                "id": r.id,
+                "tenant_id": r.tenant_id,
+                "held_by": r.moderation_reason,
+                "brief": r.brief,
+                "updated_at": r.updated_at,
+            }
+            for r in rows
+        ],
+        "shops": await shop_names(db, (r.tenant_id for r in rows)),
     }
 
 

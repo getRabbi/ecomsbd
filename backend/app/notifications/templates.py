@@ -531,6 +531,28 @@ def _seller_feedback(p: Params, locale: str) -> tuple[str, str]:
     return (f"New feedback: {shop}", f"{reference} · {excerpt}")
 
 
+def _support_reply(p: Params, locale: str) -> tuple[str, str]:
+    """The answer itself, as support wrote it."""
+    reference = str(p.get("reference") or "").strip()
+    text = str(p.get("text") or "").strip()
+    if locale == "bn":
+        return (f"ecomsbd সাপোর্টের উত্তর ({reference})", text)
+    return (f"ecomsbd support answered ({reference})", text)
+
+
+def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
+    """Only the operator's own shop gets it."""
+    shop = str(p.get("shop") or "").strip() or "?"
+    what = str(p.get("what") or "").strip()
+    if str(p.get("kind")) == "PAYMENT":
+        if locale == "bn":
+            return (f"নতুন পেমেন্ট যাচাই করুন: {shop}", what)
+        return (f"New payment to check: {shop}", what)
+    if locale == "bn":
+        return (f"ভেরিফিকেশনের নতুন অনুরোধ: {shop}", "অ্যাডমিন প্যানেল খুলে দেখুন।")
+    return (f"New account to verify: {shop}", "Open the staff panel.")
+
+
 def _voice_provider_balance_low(p: Params, locale: str) -> tuple[str, str]:
     """Only the operator's own shop gets it."""
     provider = str(p.get("provider") or "").strip() or "AwajDigital"
@@ -1185,6 +1207,8 @@ _RENDERERS: dict[NotificationKind, Callable[[Params, str], tuple[str, str]]] = {
     NotificationKind.CHAT_CALLBACK_REQUESTED: _chat_callback_requested,
     NotificationKind.INBOUND_CALL_ROUTED: _inbound_call_routed,
     NotificationKind.SELLER_FEEDBACK: _seller_feedback,
+    NotificationKind.SUPPORT_REPLY: _support_reply,
+    NotificationKind.STAFF_ALERT: _staff_alert,
     NotificationKind.VOICE_PROVIDER_BALANCE_LOW: _voice_provider_balance_low,
     NotificationKind.TTS_QUOTA_EXCEEDED: _tts_quota_exceeded,
     NotificationKind.BILLING_PAYMENT_REVIEWED: _billing_payment_reviewed,

@@ -3,8 +3,8 @@
 import { useState } from 'react';
 
 import { Field, Problem, problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
+import { Loaded, PageHead } from '@/components/admin/parts';
 import { TrxPayments } from '@/components/admin/TrxPayments';
-import { LogoLoader } from '@/components/Loader';
 
 /**
  * The TrxID payments to check, then the bKash and Nagad numbers sellers send money to. Saving replaces the whole list and
@@ -21,11 +21,9 @@ export default function PaymentsPage() {
   const { data, error, reload } = useAdminData<Saved>('/payments/accounts');
   return (
     <>
-      <header className="admin__head">
-        <h1>Payments</h1>
-      </header>
+      <PageHead title="Payments" />
       <TrxPayments />
-      {data ? <Accounts key={JSON.stringify(data)} saved={data} onSaved={reload} /> : error ? <Problem text={error} /> : <LogoLoader label="Loading…" />}
+      <Loaded from={{ data, error }}>{(saved) => <Accounts key={JSON.stringify(saved)} saved={saved} onSaved={reload} />}</Loaded>
     </>
   );
 }
@@ -88,7 +86,7 @@ function Accounts({ saved, onSaved }: { saved: Saved; onSaved: () => void }) {
             <input className="input" autoComplete="off" placeholder="Personal" maxLength={40} value={row.label} disabled={!canSet} onChange={(event) => set(index, { label: event.target.value })} />
           </Field>
           {canSet ? (
-            <button type="button" className="btn btn--ghost btn--sm" style={{ marginBottom: 12 }} onClick={() => edit(rows.filter((_, at) => at !== index))}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => edit(rows.filter((_, at) => at !== index))}>
               Remove
             </button>
           ) : null}
@@ -109,7 +107,7 @@ function Accounts({ saved, onSaved }: { saved: Saved; onSaved: () => void }) {
                 <Field label="Reason, 8 letters or more (audited)">
                   <input className="input" value={reason} maxLength={400} onChange={(event) => setReason(event.target.value)} style={{ minWidth: 260 }} />
                 </Field>
-                <button type="button" className="btn btn--primary" style={{ marginBottom: 12 }} disabled={busy || !checked || reason.trim().length < 8 || rows.some((row) => !row.number.trim())} onClick={() => void save()} data-testid="payment-save">
+                <button type="button" className="btn btn--primary" disabled={busy || !checked || reason.trim().length < 8 || rows.some((row) => !row.number.trim())} onClick={() => void save()} data-testid="payment-save">
                   Save
                 </button>
               </div>

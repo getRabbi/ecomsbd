@@ -6,6 +6,7 @@ import { Suspense, useState } from 'react';
 
 import { Field, Problem, problem, save, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
 import { GiveCredit } from '@/components/admin/GiveCredit';
+import { List, Loaded, PageHead } from '@/components/admin/parts';
 import { StatusChip, Uses } from '@/components/admin/PromotionParts';
 import { LogoLoader } from '@/components/Loader';
 import { count, toCsv, when, type CodeRow, type PromotionRow, type PromotionUse } from '@/lib/admin-promos';
@@ -29,9 +30,7 @@ function Coupons() {
   const codes = useAdminData<{ items: CodeRow[] }>(`/promotions/coupons?q=${encodeURIComponent(asked)}`);
   return (
     <>
-      <header className="admin__head">
-        <h1>Codes and credit</h1>
-      </header>
+      <PageHead title="Codes and credit" />
       {admin.can('admin.promo_write') ? <NewCodes onMade={codes.reload} /> : null}
       <section className="card card__body">
         <form
@@ -50,43 +49,40 @@ function Coupons() {
             Export (CSV)
           </button>
         </form>
-        <Problem text={codes.error} />
-        {codes.data ? (
-          <div className="tablewrap">
-            <table className="table" data-testid="code-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Promotion</th>
-                  <th>For</th>
-                  <th className="num">Used</th>
-                  <th>Channel</th>
-                  <th>Made</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {codes.data.items.map((row) => (
-                  <tr key={row.id}>
-                    <td className="table__primary">{row.code}</td>
-                    <td>
+        <Loaded from={codes}>
+          {({ items }) => (
+            <List
+              rows={items}
+              rowKey={(row) => row.id}
+              empty={asked ? 'No code starts with that.' : 'No code yet.'}
+              testId="code-table"
+              columns={[
+                { head: 'Code', cell: (row) => <strong>{row.code}</strong> },
+                {
+                  head: 'Promotion',
+                  wide: true,
+                  cell: (row) => (
+                    <>
                       <Link href={admin.href(`/promotions/${row.promotion_id}`)}>{row.promotion_name}</Link> <StatusChip status={row.promotion_status} />
-                    </td>
-                    <td>{row.single_use ? 'one shop' : 'many shops'}</td>
-                    <td className="num">{row.used_count}</td>
-                    <td>{row.channel ?? '—'}</td>
-                    <td>{when(row.created_at)}</td>
-                    <td>
-                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(open?.id === row.id ? null : row)}>
-                        Who used it
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+                    </>
+                  ),
+                },
+                { head: 'For', cell: (row) => (row.single_use ? 'one shop' : 'many shops') },
+                { head: 'Used', num: true, cell: (row) => row.used_count },
+                { head: 'Channel', cell: (row) => row.channel ?? '—' },
+                { head: 'Made', cell: (row) => when(row.created_at) },
+                {
+                  head: '',
+                  cell: (row) => (
+                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(open?.id === row.id ? null : row)}>
+                      Who used it
+                    </button>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </Loaded>
         {open ? <UsesOf code={open} /> : null}
       </section>
       {admin.can('admin.billing_grant') ? <GiveCredit /> : null}
@@ -178,7 +174,7 @@ function NewCodes({ onMade }: { onMade: () => void }) {
           <Field label="Channel (optional)">
             <input className="input" value={channel} maxLength={40} onChange={(event) => setChannel(event.target.value)} />
           </Field>
-          <button type="button" className="btn btn--primary" style={{ marginBottom: 12 }} disabled={!id || (!bulk && !text.trim())} onClick={() => void make()} data-testid="code-make">
+          <button type="button" className="btn btn--primary" disabled={!id || (!bulk && !text.trim())} onClick={() => void make()} data-testid="code-make">
             Make
           </button>
         </div>

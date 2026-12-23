@@ -178,6 +178,8 @@ class HealthView:
     last_success_at: datetime | None
     last_error_at: datetime | None
     last_error_code: str | None
+    #: Of one shop's own account; otherwise the platform's.
+    own: bool = False
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -193,6 +195,7 @@ class HealthView:
             "last_success_at": self.last_success_at.isoformat() if self.last_success_at else None,
             "last_error_at": self.last_error_at.isoformat() if self.last_error_at else None,
             "last_error_code": self.last_error_code,
+            "own": self.own,
         }
 
 
@@ -444,6 +447,7 @@ class ProviderHealthService:
                     last_success_at=row.last_success_at,
                     last_error_at=row.last_error_at,
                     last_error_code=row.last_error_code,
+                    own=row.scope_key != scope_key_for(None),
                 )
             )
         return views

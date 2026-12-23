@@ -7,6 +7,7 @@ X-Admin-Token like the rest of the console, every decision audited.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 import sqlalchemy as sa
@@ -14,6 +15,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.admin.models import AdminPermission
+from app.admin.service import shop_names
 from app.api.deps import SettingsDep
 from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.common.audit import AuditAction, record_audit
@@ -25,8 +27,19 @@ from app.market.projections import rebuild_all
 router = APIRouter(prefix="/admin/market", tags=["admin"], include_in_schema=False)
 
 
+async def _both_names(db: Any, rows: Iterable[Any]) -> dict[uuid.UUID, str]:
+    """The names of both sides of deals, by workspace id."""
+    return await shop_names(
+        db, (side for row in rows for side in (row.seller_tenant_id, row.creator_tenant_id))
+    )
+
+
 @router.get("/moderation", summary="Listings waiting for review")
-async def moderation_queue(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
+async def moderation_queue(
+    admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> dict[str, Any]:
+    from app.market.images import image_urls
+
     admin.require(AdminPermission.MARKET_MODERATE)
     rows = (
         await db.scalars(
@@ -47,11 +60,14 @@ async def moderation_queue(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
                 "description_bn": row.description_bn,
                 "category": row.category,
                 "tags": row.tags,
+                "price_paisa": row.display_price_paisa,
+                "images": await image_urls(settings, row.images, limit=4),
                 "moderation_reason": row.moderation_reason,
                 "updated_at": row.updated_at,
             }
             for row in rows
-        ]
+        ],
+        "shops": await shop_names(db, (row.tenant_id for row in rows)),
     }
 
 
@@ -135,6 +151,8 @@ async def verify_channel(
 class RevokePayload(BaseModel):
     reason: str = Field(min_length=3, max_length=40)
     reattribute_contract_id: uuid.UUID | None = None
+    #: In whole words, for the audit log. ``reason`` is the short code on the row.
+    note: str | None = Field(default=None, max_length=400)
 
 
 @router.post("/attributions/{attribution_id}/revoke", summary="Revoke an attribution (support)")
@@ -162,7 +180,7 @@ async def revoke_attribution(
         AuditAction.ADMIN_MARKET_ATTRIBUTION_REVOKED,
         entity_type="market_order_attributions",
         entity_id=revoked.id,
-        reason=payload.reason,
+        reason=payload.note or payload.reason,
         context={
             "admin": admin.label,
             "replacement": str(replacement.id) if replacement else None,
@@ -198,6 +216,7 @@ async def integrity_queue(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
                 "seller_tenant_id": row.seller_tenant_id,
                 "creator_tenant_id": row.creator_tenant_id,
                 "order_id": row.order_id,
+                "attribution_id": row.attribution_id,
                 "state": row.state,
                 "reason": row.integrity_reason,
                 "review_score": (row.review_score_bp or 0) / 10_000,
@@ -205,13 +224,16 @@ async def integrity_queue(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
                 "created_at": row.created_at,
             }
             for row in rows
-        ]
+        ],
+        "shops": await _both_names(db, rows),
     }
 
 
 class IntegrityDecision(BaseModel):
     decision: str = Field(pattern="^(CLEAR|VOID)$")
     reason: str = Field(default="INTEGRITY_SUPPORT", min_length=3, max_length=40)
+    #: In whole words, for the audit log. ``reason`` is the short code on the row.
+    note: str | None = Field(default=None, max_length=400)
 
 
 @router.post("/commissions/{commission_id}/integrity", summary="Clear or void a held commission")
@@ -235,7 +257,7 @@ async def decide_integrity(
         AuditAction.ADMIN_MARKET_INTEGRITY_DECIDED,
         entity_type="market_commissions",
         entity_id=row.id,
-        reason=payload.reason,
+        reason=payload.note or payload.reason,
         context={"decision": payload.decision, "admin": admin.label},
         tenant_id=row.seller_tenant_id,
     )
@@ -277,28 +299,57 @@ async def dispute_queue(
     from app.disputes.models import DisputeState, MarketDispute
 
     admin.require(AdminPermission.MARKET_MODERATE)
-    stmt = sa.select(MarketDispute)
+    # A hire's dispute is decided with the hire's money (``/admin/hire-disputes``).
+    stmt = sa.select(MarketDispute).where(MarketDispute.hire_id.is_(None))
     stmt = stmt.where(MarketDispute.state == (state or DisputeState.IN_MEDIATION).upper())
     rows = (
         await db.scalars(
             stmt.order_by(MarketDispute.escalated_at, MarketDispute.created_at).limit(100)
         )
     ).all()
-    return {"items": [_dispute_admin_view(r) for r in rows]}
+    return {
+        "items": [_dispute_admin_view(r) for r in rows],
+        "shops": await _both_names(db, rows),
+    }
 
 
 @router.get("/disputes/{dispute_id}", summary="One dispute with every event")
 async def dispute_detail(
     dispute_id: uuid.UUID, admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
 ) -> dict[str, Any]:
+    from app.commissions.models import MarketCommission
     from app.disputes.service import DisputeService
     from app.market.images import image_urls
+    from app.market_ledger.models import MarketStatement
 
     admin.require(AdminPermission.MARKET_MODERATE)
     service = DisputeService(db, settings)
     row = await service.get(dispute_id)
+    commission = (
+        await db.get(MarketCommission, row.commission_id) if row.commission_id is not None else None
+    )
+    statement = (
+        await db.get(MarketStatement, row.statement_id) if row.statement_id is not None else None
+    )
     return {
         **_dispute_admin_view(row),
+        "hire_id": row.hire_id,
+        # The money it is about: a decision may change it.
+        "commission": None
+        if commission is None
+        else {
+            "state": commission.state,
+            "commission_paisa": commission.commission_paisa,
+            "order_id": commission.order_id,
+        },
+        "statement": None
+        if statement is None
+        else {
+            "state": statement.state,
+            "amount_paisa": statement.amount_paisa,
+            "due_at": statement.due_at,
+        },
+        "shops": await _both_names(db, [row]),
         "events": [
             {
                 "kind": e.kind,
@@ -431,7 +482,8 @@ async def statements_overview(
                 "period_end": r.period_end,
             }
             for r in rows
-        ]
+        ],
+        "shops": await _both_names(db, rows),
     }
 
 
@@ -462,7 +514,8 @@ async def fee_invoices_overview(
                 "payment_submission_id": r.payment_submission_id,
             }
             for r in rows
-        ]
+        ],
+        "shops": await shop_names(db, (r.tenant_id for r in rows)),
     }
 
 

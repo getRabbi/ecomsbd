@@ -52,7 +52,12 @@ import app.site.models
 import app.sms_providers.models
 import app.social.models
 import app.voice.models  # noqa: F401
-from app.admin.models import PlatformAdmin, RepairActionRecord, SupportCase
+from app.admin.models import (
+    PlatformAdmin,
+    RepairActionRecord,
+    SupportCase,
+    SupportCaseMessage,
+)
 from app.auth.identities import AuthIdentity, AuthToken
 from app.auth.models import AuthSession, Device, OtpChallenge, RefreshToken
 from app.billing.models import (
@@ -174,6 +179,7 @@ __all__ = [
     "Subscription",
     "SubscriptionEvent",
     "SupportCase",
+    "SupportCaseMessage",
     "SyncMutation",
     "Tenant",
     "TenantUser",

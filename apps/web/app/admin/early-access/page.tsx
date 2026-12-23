@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 
 import { useAdmin } from '@/components/admin/AdminConsole';
+import { Chip, List, PageHead, ShopLink } from '@/components/admin/parts';
 import { LogoLoader } from '@/components/Loader';
 import { type Decision, type EarlyAccessRow } from '@/lib/admin-api';
 import { safeHref } from '@/lib/admin-links';
+import { when } from '@/lib/admin-promos';
 
 /**
  * Pilot prep: the creator waitlist and early-access requests, for support.
@@ -21,17 +23,6 @@ const FEATURES: { value: string; label: string }[] = [
   { value: 'creator', label: 'Creator waitlist' },
   { value: '', label: 'Every feature' },
 ];
-
-function when(value: string | null): string {
-  if (!value) {
-    return '';
-  }
-  return new Date(value).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka', dateStyle: 'medium', timeStyle: 'short' });
-}
-
-function chip(status: EarlyAccessRow['status']): string {
-  return status === 'APPROVED' ? 'chip chip--good' : status === 'DECLINED' ? 'chip chip--bad' : 'chip chip--warn';
-}
 
 function emailNotice(outcome: string): string {
   switch (outcome) {
@@ -140,11 +131,10 @@ export default function EarlyAccessAdminPage() {
 
   const canDecide = can('admin.pilot_manage');
   return (
-    <section>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0 }}>Early access</h1>
-      </header>
-      <div className="toolbar" style={{ margin: '16px 0', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
+    <>
+      <PageHead title="Early access" hint="People who asked to try a part that is not open to everyone." />
+      <section className="card card__body">
+      <div className="admin__row">
         <label className="field">
           <span className="field__label">Status</span>
           <select className="input" value={status} onChange={(event) => filter(event.target.value as Status, feature)} data-testid="admin-status">
@@ -180,118 +170,102 @@ export default function EarlyAccessAdminPage() {
         </p>
       ) : null}
       {notice ? (
-        <p className="card__hint" role="status" data-testid="admin-notice">
+        <p className="admin__done" role="status" data-testid="admin-notice">
           {notice}
         </p>
       ) : null}
       {rows === null || loading ? (
         <LogoLoader label="Loading…" />
-      ) : rows.length === 0 ? (
-        <p className="card__hint" data-testid="admin-empty">
-          No requests here.
-        </p>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table className="table" data-testid="early-access-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Feature</th>
-                <th>Channel links</th>
-                <th>Requested</th>
-                <th>Status</th>
-                <th>Actions</th>
-                <th>Workspaces</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} data-testid="early-access-row" data-email={row.email ?? ''}>
-                  <td>{row.name ?? '—'}</td>
-                  <td>{row.email ?? '—'}</td>
-                  <td>{row.feature}</td>
-                  <td>
-                    {row.channel_links.length === 0
-                      ? '—'
-                      : row.channel_links.map((link) => {
-                          const href = safeHref(link);
-                          return (
-                            <div key={link}>
-                              {href ? (
-                                <a href={href} target="_blank" rel="noopener noreferrer nofollow">
-                                  {link}
-                                </a>
-                              ) : (
-                                link
-                              )}
-                            </div>
-                          );
-                        })}
-                  </td>
-                  <td>{when(row.requested_at)}</td>
-                  <td>
-                    <span className={chip(row.status)}>{row.status.toLowerCase()}</span>
-                    {row.decided_by ? (
-                      <div className="card__hint">
-                        {row.decided_by}, {when(row.decided_at)}
+        <List
+          rows={rows}
+          rowKey={(row) => row.id}
+          rowTestId={() => 'early-access-row'}
+          empty="No requests here."
+          testId="early-access-table"
+          columns={[
+            {
+              head: 'Person',
+              wide: true,
+              cell: (row) => (
+                <>
+                  <strong>{row.name ?? 'No name'}</strong>
+                  <div className="card__hint">{row.email ?? 'no e-mail'}</div>
+                </>
+              ),
+            },
+            { head: 'Asks for', cell: (row) => (row.feature === 'creator' ? 'a creator Studio' : row.feature) },
+            {
+              head: 'Channels',
+              wide: true,
+              cell: (row) =>
+                row.channel_links.length === 0
+                  ? '—'
+                  : row.channel_links.map((link) => {
+                      const href = safeHref(link);
+                      return (
+                        <div key={link}>
+                          {href ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+                              {link}
+                            </a>
+                          ) : (
+                            link
+                          )}
+                        </div>
+                      );
+                    }),
+            },
+            { head: 'Requested', cell: (row) => when(row.requested_at) },
+            {
+              head: 'State',
+              cell: (row) => (
+                <>
+                  <Chip tone={row.status === 'APPROVED' ? 'good' : row.status === 'DECLINED' ? 'bad' : 'warn'}>{row.status.toLowerCase()}</Chip>
+                  {row.decided_by ? (
+                    <div className="card__hint">
+                      {row.decided_by}, {when(row.decided_at)}
+                    </div>
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              head: 'Has',
+              cell: (row) =>
+                row.workspaces.length === 0
+                  ? '—'
+                  : row.workspaces.map((space) => (
+                      <div key={space.tenant_id}>
+                        <ShopLink id={space.tenant_id} name={space.name} sub={`${space.kind.toLowerCase()}${space.is_test ? ', test account' : ''}`} />
+                        {canDecide ? (
+                          <button type="button" className="linkbtn" disabled={busy !== null || reason.trim().length < 3} onClick={() => void markTest(row, space.tenant_id, !space.is_test)} data-testid="early-access-mark-test">
+                            {space.is_test ? 'Not a test account' : 'Mark as test'}
+                          </button>
+                        ) : null}
                       </div>
-                    ) : null}
-                  </td>
-                  <td>
-                    {row.decidable && canDecide ? (
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button
-                          type="button"
-                          className="btn btn--primary btn--sm"
-                          disabled={busy !== null || row.status === 'APPROVED'}
-                          onClick={() => void decide(row, true)}
-                          data-testid="early-access-approve"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--sm"
-                          disabled={busy !== null || row.status === 'DECLINED'}
-                          onClick={() => void decide(row, false)}
-                          data-testid="early-access-decline"
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="card__hint">{row.decidable ? '' : 'Opens per shop (flags)'}</span>
-                    )}
-                  </td>
-                  <td>
-                    {row.workspaces.length === 0
-                      ? '—'
-                      : row.workspaces.map((space) => (
-                          <div key={space.tenant_id} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                            <span>
-                              {space.name} ({space.kind.toLowerCase()})
-                            </span>
-                            {canDecide ? (
-                              <button
-                                type="button"
-                                className="linkbtn"
-                                disabled={busy !== null || reason.trim().length < 3}
-                                onClick={() => void markTest(row, space.tenant_id, !space.is_test)}
-                                data-testid="early-access-mark-test"
-                              >
-                                {space.is_test ? 'Test account: unmark' : 'Mark as test'}
-                              </button>
-                            ) : null}
-                          </div>
-                        ))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    )),
+            },
+            {
+              head: '',
+              cell: (row) =>
+                row.decidable && canDecide ? (
+                  <div className="admin__row">
+                    <button type="button" className="btn btn--primary btn--sm" disabled={busy !== null || row.status === 'APPROVED'} onClick={() => void decide(row, true)} data-testid="early-access-approve">
+                      Approve
+                    </button>
+                    <button type="button" className="btn btn--ghost btn--sm" disabled={busy !== null || row.status === 'DECLINED'} onClick={() => void decide(row, false)} data-testid="early-access-decline">
+                      Decline
+                    </button>
+                  </div>
+                ) : (
+                  <span className="card__hint">{row.decidable ? '' : 'Opens per shop (flags)'}</span>
+                ),
+            },
+          ]}
+        />
       )}
-    </section>
+      </section>
+    </>
   );
 }

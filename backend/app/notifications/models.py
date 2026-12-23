@@ -146,6 +146,11 @@ class NotificationKind(StrEnum):
     #: Launch run 19: a seller sent feedback ("Feedback pathan"). Raised only
     #: in the operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``), one per feedback.
     SELLER_FEEDBACK = "SELLER_FEEDBACK"
+    #: Staff panel: support answered this workspace's case or feedback.
+    SUPPORT_REPLY = "SUPPORT_REPLY"
+    #: Staff panel: a payment to check or an account to verify. Raised only in the
+    #: operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``), one per payment or request.
+    STAFF_ALERT = "STAFF_ALERT"
     #: Launch run 19: the voice provider refused a call for its balance (402).
     #: Raised only in the operator's own shop (``FEEDBACK_NOTIFY_TENANT_ID``),
     #: one a day.

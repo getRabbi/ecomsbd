@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -13,10 +13,14 @@ import {
   type ReactNode,
 } from 'react';
 
+import HoverLink from '@/components/HoverLink';
+import { Icon } from '@/components/icons';
 import { LogoLoader } from '@/components/Loader';
-import { AdminApiError, adminRequest } from '@/lib/admin-api';
+import { AdminApiError, adminRequest, type AdminInit } from '@/lib/admin-api';
 import { panelBase } from '@/lib/admin-links';
+import { currentPage, menuFor, type QueueKey } from '@/lib/admin-menu';
 
+import { ShopSearch } from './parts';
 import { useQuietSignOut } from './useQuietSignOut';
 
 /**
@@ -28,17 +32,22 @@ import { useQuietSignOut } from './useQuietSignOut';
  */
 
 type Identity = { label: string; role: string; by_email: boolean; permissions: string[] };
-type Init = Parameters<typeof adminRequest>[2];
+type Waiting = { key: QueueKey; count: number; oldest_at: string | null };
+export type HomeAnswer = { waiting: Waiting[]; numbers: Record<string, number>; at: string };
 
 export interface Admin {
   identity: Identity;
   can: (permission: string) => boolean;
-  call: <T>(path: string, init?: Init) => Promise<T>;
+  call: <T>(path: string, init?: AdminInit) => Promise<T>;
   /** A page of the panel, `/payments`, at the address the panel has in this browser. */
   href: (page: string) => string;
   /** The panel's own address: an invitation needs it, and only the browser knows it. */
   base: string;
   signOut: () => void;
+  /** What waits, for the menu and the first page. `null` until it is read. */
+  home: HomeAnswer | null;
+  homeError: string | null;
+  refreshHome: () => void;
 }
 
 const Context = createContext<Admin | null>(null);
@@ -48,22 +57,6 @@ export function useAdmin(): Admin {
   if (!admin) throw new Error('useAdmin outside the admin console');
   return admin;
 }
-
-/** Page, name, and what a person needs to see it. */
-const PAGES = [
-  ['/pricing', 'Pricing Book', 'admin.billing_read'],
-  ['/subscriptions', 'Plans', 'admin.billing_read'],
-  ['/payments', 'Payments', 'admin.billing_read'],
-  ['/promotions', 'Promotions', 'admin.billing_read'],
-  ['/coupons', 'Codes and credit', 'admin.billing_read'],
-  ['/promotions/review', 'Review queue', 'admin.billing_read'],
-  ['/access-requests', 'Verification', 'admin.pilot_manage'],
-  ['/early-access', 'Early access', 'admin.pilot_manage'],
-  ['/support', 'Support cases', 'admin.tenant_read'],
-  ['/flags', 'Flags', 'admin.ops_read'],
-  ['/jobs', 'Failed jobs', 'admin.ops_read'],
-  ['/people', 'People', 'admin.people_manage'],
-] as const;
 
 export function problem(caught: unknown): string {
   return caught instanceof Error ? caught.message : String(caught);
@@ -84,6 +77,10 @@ export function AdminConsole({ children }: { children: ReactNode }) {
   /** Nobody yet: `null` while the API is asked, then why it said no. */
   const [closed, setClosed] = useState<{ stranger: boolean; error: string | null } | null>(null);
   const [ended, setEnded] = useState(false);
+  const [home, setHome] = useState<HomeAnswer | null>(null);
+  const [homeError, setHomeError] = useState<string | null>(null);
+  const [homeRound, setHomeRound] = useState(0);
+  const refreshHome = useCallback(() => setHomeRound((n) => n + 1), []);
 
   useEffect(() => {
     let live = true;
@@ -110,28 +107,62 @@ export function AdminConsole({ children }: { children: ReactNode }) {
   }, [identity, base]);
   useQuietSignOut(identity !== null, signOut);
 
+  // Read again after every change that was saved, and when the tab comes back after a while.
+  useEffect(() => {
+    if (!identity) return undefined;
+    let live = true;
+    adminRequest<HomeAnswer>(token, '/home').then(
+      (answer) => {
+        if (!live) return;
+        setHome(answer);
+        setHomeError(null);
+      },
+      (caught: unknown) => live && setHomeError(problem(caught)),
+    );
+    const read = Date.now();
+    const back = () => {
+      if (document.visibilityState === 'visible' && Date.now() - read > 120_000) refreshHome();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, [identity, token, homeRound, refreshHome]);
+
+
+  // Its own callback: pages read again when `call` changes, and `home` changes often.
+  const call = useCallback(
+    async <T,>(to: string, init?: AdminInit): Promise<T> => {
+      try {
+        const answer = await adminRequest<T>(token, to, init);
+        setEnded(false);
+        if (init?.method) refreshHome();
+        return answer;
+      } catch (caught) {
+        if (caught instanceof AdminApiError && caught.status === 401) setEnded(true);
+        throw caught;
+      }
+    },
+    [token, refreshHome],
+  );
+
   const admin = useMemo<Admin | null>(
     () =>
       identity
         ? {
             identity,
             can: (permission) => identity.permissions.includes(permission),
-            call: async (to, init) => {
-              try {
-                const answer = await adminRequest<never>(token, to, init);
-                setEnded(false);
-                return answer;
-              } catch (caught) {
-                if (caught instanceof AdminApiError && caught.status === 401) setEnded(true);
-                throw caught;
-              }
-            },
-            href: (page) => `${base}${page}`,
+            call,
+            href: (page) => (page === '/' ? base : `${base}${page}`),
             base,
             signOut,
+            home,
+            homeError,
+            refreshHome,
           }
         : null,
-    [token, identity, base, signOut],
+    [call, identity, base, signOut, home, homeError, refreshHome],
   );
 
   if (!admin) {
@@ -155,29 +186,10 @@ export function AdminConsole({ children }: { children: ReactNode }) {
     );
   }
 
-  const pages = PAGES.filter(([, , needs]) => admin.can(needs));
-  // The longest match wins, so the review queue does not also light up "Promotions".
-  const here = pages
-    .map(([page]) => admin.href(page))
-    .filter((href) => path === href || path.startsWith(`${href}/`))
-    .sort((a, b) => b.length - a.length)[0];
   return (
     <Context.Provider value={admin}>
       <div className="admin">
-        <nav className="admin__nav" aria-label="Admin">
-          <strong>ecomsbd admin</strong>
-          {pages.map(([page, label]) => (
-            <Link key={page} href={admin.href(page)} aria-current={admin.href(page) === here ? 'page' : undefined}>
-              {label}
-            </Link>
-          ))}
-          <span className="card__hint">
-            {admin.identity.label} · {admin.identity.role}
-          </span>
-          <button type="button" className="btn btn--ghost btn--sm" onClick={admin.signOut}>
-            Sign out
-          </button>
-        </nav>
+        <Menu key={path} path={path.slice(base.length)} />
         <main className="admin__main">
           {ended ? (
             // What is written on the page stays: the login is shared by the tabs of this browser.
@@ -189,10 +201,64 @@ export function AdminConsole({ children }: { children: ReactNode }) {
               , then go on here.
             </p>
           ) : null}
-          {children}
+          <Suspense fallback={<LogoLoader label="Loading…" />}>{children}</Suspense>
         </main>
       </div>
     </Context.Provider>
+  );
+}
+
+/** The menu and the bar over the page. On a phone the menu is a drawer; a new page closes it (`key`). */
+function Menu({ path }: { path: string }) {
+  const { can, href, home, identity, signOut } = useAdmin();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const here = currentPage(path);
+  const count = (keys: readonly QueueKey[] = []) => (home?.waiting ?? []).reduce((sum, row) => (keys.includes(row.key) ? sum + row.count : sum), 0);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [open]);
+  return (
+    <>
+      <header className="admin__bar">
+        <button type="button" className="btn btn--ghost btn--sm admin__menubutton" aria-expanded={open} aria-controls="admin-menu" aria-label="Menu" onClick={() => setOpen(!open)} data-testid="admin-menu-button">
+          <Icon name={open ? 'close' : 'menu'} />
+        </button>
+        {can('admin.tenant_read') ? <ShopSearch compact label="Find a shop or creator" onPick={(shop) => router.push(`${href('/shops/one')}?id=${shop.tenant_id}`)} /> : null}
+        <span className="admin__who">
+          {identity.label} · {identity.role}
+        </span>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={signOut}>
+          <Icon name="signOut" size={16} /> <span>Sign out</span>
+        </button>
+      </header>
+      {open ? <button type="button" className="admin__shade" aria-label="Close the menu" onClick={() => setOpen(false)} /> : null}
+      <nav className="admin__nav" id="admin-menu" aria-label="Admin" data-open={open || undefined}>
+        <strong className="admin__brand">ecomsbd admin</strong>
+        {menuFor(can).map((group) => (
+          <div key={group.name} className="admin__group">
+            {group.name !== 'Home' ? <span className="admin__grouphead">{group.name}</span> : null}
+            {group.pages.map(({ page, label, waits }, at) => {
+              const waiting = count(waits);
+              return (
+                <HoverLink key={page} href={href(page)} aria-current={page === here ? 'page' : undefined}>
+                  {at === 0 ? <Icon name={group.icon} size={16} /> : <span className="admin__noicon" />}
+                  <span>{label}</span>
+                  {waiting > 0 ? (
+                    <span className="admin__count" data-testid={`waiting-${page.slice(1)}`} title={`${waiting} waiting`}>
+                      {waiting > 99 ? '99+' : waiting}
+                    </span>
+                  ) : null}
+                </HoverLink>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+    </>
   );
 }
 
@@ -307,9 +373,9 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   );
 }
 
-export function save(name: string, text: string) {
+export function save(name: string, text: string, type: 'text/csv' | 'application/json' = 'text/csv') {
   // The mark at the start makes Excel read Bangla as UTF-8.
-  const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob(type === 'text/csv' ? ['\uFEFF', text] : [text], { type: `${type};charset=utf-8` }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;

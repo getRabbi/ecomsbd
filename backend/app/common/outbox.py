@@ -147,6 +147,9 @@ class OutboxTopic(StrEnum):
     # Launch run 19: a seller sent feedback; one push to the operator.
     # Handled in app.feedback.jobs.
     FEEDBACK_RECEIVED = "feedback.received"
+    #: Staff panel: a payment to check or an account to verify arrived (payload ``kind``,
+    #: ``id``). Handled in app.admin.jobs: the people who may decide it hear of it.
+    STAFF_ALERT = "staff.alert"
 
     # V5 Creator Marketplace. A topic is declared in the WP that consumes it
     # (spec §7): the rest of the market topics arrive with their handlers.

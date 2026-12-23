@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from 'react';
 
 import { Field, Problem, problem, useAdmin, useAdminData } from '@/components/admin/AdminConsole';
+import { Chip, List, Loaded, PageHead } from '@/components/admin/parts';
 import { ReasonAction } from '@/components/admin/ReasonAction';
-import { LogoLoader } from '@/components/Loader';
 import { when } from '@/lib/admin-promos';
 
 /** Who may open this panel, and as what. A person signs in with their e-mail address. */
@@ -55,9 +55,7 @@ export default function PeoplePage() {
 
   return (
     <>
-      <header className="admin__head">
-        <h1>People</h1>
-      </header>
+      <PageHead title="People" hint="They sign in with their e-mail address." />
       {notice ? (
         <p className="card card__body" role="status" data-testid="people-notice">
           {notice}
@@ -74,33 +72,31 @@ export default function PeoplePage() {
       />
       <section className="card card__body">
         <h2>Who has access</h2>
-        {!data ? (
-          error ? <Problem text={error} /> : <LogoLoader label="Loading…" />
-        ) : data.items.length === 0 ? (
-          <p className="card__hint">Nobody yet: only the emergency key opens this panel. Add yourself as SUPERADMIN first.</p>
-        ) : (
-          <div className="tablewrap">
-            <table className="table" data-testid="people">
-              <thead>
-                <tr>
-                  <th>Person</th>
-                  <th>Role</th>
-                  <th>Last seen</th>
-                  <th>Access</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((person) => (
-                  <tr key={person.id}>
-                    <td>
-                      <strong>{person.name}</strong> {person.is_me ? <span className="chip chip--neutral">You</span> : null}
+        <Loaded from={{ data, error }}>
+          {({ items }) => (
+            <List
+              rows={items}
+              rowKey={(person) => person.id}
+              empty="Nobody yet: only the emergency key opens this panel. Add yourself as SUPERADMIN first."
+              testId="people"
+              columns={[
+                {
+                  head: 'Person',
+                  cell: (person) => (
+                    <>
+                      <strong>{person.name}</strong> {person.is_me ? <Chip>You</Chip> : null}
                       <div className="table__sub">{person.email ?? 'A key, no e-mail'}</div>
-                    </td>
-                    <td>{person.role}</td>
-                    <td>{person.last_seen_at ? when(person.last_seen_at) : 'Never'}</td>
-                    <td className="admin__wrap">
-                      <span className={person.live ? 'chip chip--good' : 'chip chip--neutral'}>{person.live ? 'Has access' : person.revoked_at ? 'Put out' : 'Ended'}</span>
+                    </>
+                  ),
+                },
+                { head: 'Role', cell: (person) => person.role },
+                { head: 'Last seen', cell: (person) => (person.last_seen_at ? when(person.last_seen_at) : 'Never') },
+                {
+                  head: 'Access',
+                  wide: true,
+                  cell: (person) => (
+                    <>
+                      <Chip tone={person.live ? 'good' : 'neutral'}>{person.live ? 'Has access' : person.revoked_at ? 'Put out' : 'Ended'}</Chip>
                       <div className="table__sub">
                         {person.revoked_at
                           ? `${when(person.revoked_at)}: ${person.revoked_reason ?? ''}`
@@ -108,43 +104,45 @@ export default function PeoplePage() {
                             ? `${person.live ? 'Until' : 'Since'} ${when(person.ends_at)}`
                             : 'No end date'}
                       </div>
-                    </td>
-                    <td>
-                      {person.revoked_at ? null : editing === person.id ? (
-                        <PersonForm
-                          person={person}
-                          button="Save"
-                          onCancel={() => setEditing(null)}
-                          onSave={async (values) => {
-                            await admin.call(`/people/${person.id}`, { method: 'PUT', body: values });
-                            setEditing(null);
-                            setNotice(`${values.name} is changed.`);
-                            reload();
-                          }}
+                    </>
+                  ),
+                },
+                {
+                  head: '',
+                  cell: (person) =>
+                    person.revoked_at ? null : editing === person.id ? (
+                      <PersonForm
+                        person={person}
+                        button="Save"
+                        onCancel={() => setEditing(null)}
+                        onSave={async (values) => {
+                          await admin.call(`/people/${person.id}`, { method: 'PUT', body: values });
+                          setEditing(null);
+                          setNotice(`${values.name} is changed.`);
+                          reload();
+                        }}
+                      />
+                    ) : (
+                      <div className="admin__row">
+                        <button type="button" className="btn btn--sm" onClick={() => setEditing(person.id)} data-testid="person-change">
+                          Change
+                        </button>
+                        {person.live && person.email ? <InviteAgain run={() => post(person, 'invite', { panel: admin.base })} /> : null}
+                        <ReasonAction
+                          label="Remove access"
+                          least={3}
+                          reasonLabel="Reason (audited)"
+                          warn={person.is_me ? 'This is you: you will be signed out of the panel.' : undefined}
+                          testId="person-revoke"
+                          run={(reason) => post(person, 'revoke', { reason })}
                         />
-                      ) : (
-                        <div className="admin__row">
-                          <button type="button" className="btn btn--sm" onClick={() => setEditing(person.id)} data-testid="person-change">
-                            Change
-                          </button>
-                          {person.live && person.email ? <InviteAgain run={() => post(person, 'invite', { panel: admin.base })} /> : null}
-                          <ReasonAction
-                            label="Remove access"
-                            least={3}
-                            reasonLabel="Reason (audited)"
-                            warn={person.is_me ? 'This is you: you will be signed out of the panel.' : undefined}
-                            testId="person-revoke"
-                            run={(reason) => post(person, 'revoke', { reason })}
-                          />
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                      </div>
+                    ),
+                },
+              ]}
+            />
+          )}
+        </Loaded>
       </section>
     </>
   );

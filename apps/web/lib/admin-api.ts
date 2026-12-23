@@ -72,23 +72,28 @@ export class AdminApiError extends Error {
   }
 }
 
-export async function adminRequest<T>(
-  token: string | null,
-  path: string,
-  init: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown } = {},
-): Promise<T> {
+export type AdminInit = {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
+  /** Sent as JSON; a `FormData` goes as a form with its file. */
+  body?: unknown;
+  /** `blob` for a picture. */
+  as?: 'json' | 'blob';
+};
+
+export async function adminRequest<T>(token: string | null, path: string, init: AdminInit = {}): Promise<T> {
   const { root, direct } = apiRoot(window.location.pathname, config.apiBaseUrl);
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: init.as === 'blob' ? 'image/*' : 'application/json' };
   if (token) headers['X-Admin-Token'] = token;
   // With this the login answers an ended session with a 401 instead of its own page.
   if (!direct) headers['X-Requested-With'] = 'XMLHttpRequest';
-  if (init.body !== undefined) {
+  const form = init.body instanceof FormData ? init.body : null;
+  if (init.body !== undefined && !form) {
     headers['Content-Type'] = 'application/json';
   }
   const response = await fetch(`${root}${path}`, {
     method: init.method ?? 'GET',
     headers,
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    body: form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     // The login's cookie belongs to the panel's address and never leaves it.
     credentials: direct ? 'omit' : 'same-origin',
     redirect: 'manual',
@@ -114,5 +119,5 @@ export async function adminRequest<T>(
     }
     throw new AdminApiError(response.status, message);
   }
-  return (await response.json()) as T;
+  return (await (init.as === 'blob' ? response.blob() : response.json())) as T;
 }

@@ -44,6 +44,7 @@ from app.notifications.delivery import DeliveryState, NotificationDelivery, Noti
 from app.notifications.models import Notification
 from app.notifications.transport import build_push_transport, build_sms_transport
 from app.privacy.service import PrivacyService
+from app.tenants.models import Tenant, TenantStatus
 
 log = get_logger("app.worker.maintenance")
 
@@ -185,6 +186,11 @@ async def dispatch_notifications(ctx: dict[str, Any] | None = None) -> dict[str,
                             # out is not worth interrupting anyone about.
                             Notification.resolved_at.is_(None),
                             Notification.created_at >= utc_now() - timedelta(days=2),
+                            Notification.tenant_id.not_in(
+                                sa.select(Tenant.id).where(
+                                    Tenant.status == str(TenantStatus.SUSPENDED)
+                                )
+                            ),
                             sa.not_(
                                 sa.exists().where(
                                     NotificationDelivery.notification_id == Notification.id
