@@ -658,7 +658,8 @@ def _credits_low(p: Params, locale: str) -> tuple[str, str]:
 
 
 def _plan_update(p: Params, locale: str) -> tuple[str, str]:
-    """``event`` RENEW_DUE (ends in 3 days) or ENDED (back on Free); ``name_en``/``name_bn``."""
+    """``event`` RENEW_DUE (ends in 3 days), LOWERED (staff moved the shop to the plan named) or
+    ENDED (back on Free); ``name_en``/``name_bn``."""
     bn, event = locale == "bn", str(p["event"])
     name = str(p["name_bn" if bn else "name_en"])
     day = _day(str(p["date"]), "bn" if bn else "en") if p.get("date") else ""
@@ -668,6 +669,16 @@ def _plan_update(p: Params, locale: str) -> tuple[str, str]:
         return (
             f"Your {name} plan ends on {day}",
             "Pay again to keep it. You have 3 extra days after that.",
+        )
+    if event == "LOWERED":
+        if bn:
+            return (
+                f"আপনি এখন {name} প্ল্যানে",
+                "ecomsbd সাপোর্ট আপনার প্ল্যান বদলেছে। শেষ হওয়ার তারিখ আগেরটাই আছে।",
+            )
+        return (
+            f"You are on the {name} plan now",
+            "ecomsbd support changed your plan. The end date is the same.",
         )
     if event == "TRIAL_ENDED":
         if bn:
@@ -788,6 +799,10 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
     "PAUSED": ("Deal paused", "{who} paused {deal}."),
     "RESUMED": ("Deal resumed", "{who} resumed {deal}."),
     "ENDED": ("Deal ended", "{who} ended {deal}."),
+    "TAKEN_DOWN": (
+        "Your deal was taken down",
+        "{who} took {deal} down. Open your deals to read why.",
+    ),
     "TERMS_UPDATED": ("Better terms", "The terms of {deal} changed in your favour."),
     "TERMS_PENDING": (
         "Terms change coming",
@@ -953,6 +968,10 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
     "PAUSED": ("ডিল থামানো হয়েছে", "{who} {deal} থামিয়েছেন।"),
     "RESUMED": ("ডিল আবার চালু", "{who} {deal} আবার চালু করেছেন।"),
     "ENDED": ("ডিল শেষ", "{who} {deal} শেষ করেছেন।"),
+    "TAKEN_DOWN": (
+        "আপনার ডিল নামানো হয়েছে",
+        "{who} {deal} নামিয়ে দিয়েছে। কারণ দেখতে আপনার ডিলগুলো খুলুন।",
+    ),
     "TERMS_UPDATED": ("আরও ভালো শর্ত", "{deal}-এর শর্ত আপনার পক্ষে বদলেছে।"),
     "TERMS_PENDING": ("শর্ত বদলাচ্ছে", "কয়েক দিনের মধ্যে {deal}-এর শর্ত বদলাবে। ডিল খুলে দেখুন।"),
     "TERMS_ACCEPTED": ("নতুন শর্ত মেনে নিয়েছেন", "{who} {deal}-এর নতুন শর্ত মেনে নিয়েছেন।"),

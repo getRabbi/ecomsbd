@@ -90,6 +90,7 @@ def _id(value: object) -> uuid.UUID | None:
 @register_handler(OutboxTopic.MARKET_LISTING_CHANGED)
 async def on_listing_changed(session: AsyncSession, event: OutboxEvent) -> None:
     """Rewrite one listing's public projection (the dispatcher's system session)."""
+    from app.market.listings import TAKEN_DOWN
     from app.market.projections import sync_listing
 
     listing_id = _id((event.payload or {}).get("listing_id"))
@@ -97,6 +98,10 @@ async def on_listing_changed(session: AsyncSession, event: OutboxEvent) -> None:
         await sync_listing(session, listing_id)
         await _discovery_listing_changed(session, listing_id)
         await _first_listing(session, listing_id)
+        if (event.payload or {}).get("event") == TAKEN_DOWN:
+            from app.market.notify import on_listing_taken_down
+
+            await on_listing_taken_down(session, event, listing_id)
 
 
 async def _first_listing(session: AsyncSession, listing_id: uuid.UUID) -> None:

@@ -223,6 +223,8 @@ class AuditAction(StrEnum):
     ADMIN_VOICE_PACK_GRANTED = "admin.voice_pack_granted"
     #: V5 WP-M1.2: a held marketplace listing approved or rejected.
     ADMIN_MARKET_LISTING_DECIDED = "admin.market_listing_decided"
+    #: Staff took a live or paused listing down.
+    ADMIN_MARKET_LISTING_TAKEN_DOWN = "admin.market_listing_taken_down"
     ADMIN_HIRE_CAMPAIGN_DECIDED = "admin.hire_campaign_decided"
     #: V6 WP-H3.3: support decided a view-integrity flag on a hire's post.
     ADMIN_METRIC_FLAG_DECIDED = "admin.metric_flag_decided"
@@ -257,6 +259,8 @@ class AuditAction(StrEnum):
     #: Staff panel: a shop or a person was blocked, or let back in; a shop was looked up by
     #: a member's e-mail address; a case got an answer or a note.
     ADMIN_TENANT_BLOCKED = "admin.tenant_blocked"
+    #: Staff moved a shop to a cheaper plan, or to Free.
+    ADMIN_PLAN_LOWERED = "admin.plan_lowered"
     ADMIN_TENANT_UNBLOCKED = "admin.tenant_unblocked"
     ADMIN_USER_BLOCKED = "admin.user_blocked"
     ADMIN_USER_UNBLOCKED = "admin.user_unblocked"

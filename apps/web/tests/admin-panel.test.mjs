@@ -72,3 +72,13 @@ test('a stored key is never shown again, and every decision says what it does fi
     assert.equal((text.match(/\bwarn=/g) ?? []).length, asks, page);
   }
 });
+
+test('a live deal can be taken down and a plan lowered or stopped, each saying what it does first', () => {
+  const shop = read('../app/admin/shops/one/page.tsx');
+  for (const id of ['listing-take-down', 'plan-lower', 'plan-stop']) {
+    const action = shop.split('<ReasonAction').find((part) => part.includes(`testId="${id}"`));
+    assert.ok(action?.includes('warn='), id);
+  }
+  // What Google Play or bKash charges for has no button here.
+  assert.match(shop, /provider !== 'manual_admin'/);
+});

@@ -3,7 +3,7 @@
 ``GET /admin/home``
     What waits for this person and how long, and the main numbers. Also the menu's counts.
 ``GET /admin/tenants/{id}/market``
-    A seller's settlement mode, a creator's channels.
+    A seller's settlement mode and deals, a creator's channels.
 ``GET /admin/support-cases/{id}``
     One case with its answers and notes.
 ``POST /admin/support-cases/{id}/messages``
@@ -30,7 +30,7 @@ from app.api.v1.admin import AdminDb, CurrentAdmin
 from app.api.v1.admin_schemas import SupportCaseResponse
 from app.core.errors import NotFoundError
 from app.creators.models import CreatorChannel
-from app.market.models import SellerMarketSettings
+from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
 from app.tenants.models import Tenant
 
 __all__ = ["router"]
@@ -45,7 +45,7 @@ async def staff_home(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
 
 @router.get("/tenants/{tenant_id}/market", summary="A shop's or creator's marketplace side")
 async def tenant_market(tenant_id: uuid.UUID, admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
-    """The seller's settlement mode, and the creator's channels with their follower counts."""
+    """The seller's settlement mode and deals, the creator's channels and follower counts."""
     admin.require(AdminPermission.TENANT_READ)
     seller = await db.scalar(
         sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
@@ -54,6 +54,16 @@ async def tenant_market(tenant_id: uuid.UUID, admin: CurrentAdmin, db: AdminDb) 
         sa.select(CreatorChannel)
         .where(CreatorChannel.tenant_id == tenant_id)
         .order_by(CreatorChannel.created_at)
+    )
+    # Live ones first; a draft was never shown to anybody.
+    listings = await db.scalars(
+        sa.select(MarketListing)
+        .where(MarketListing.tenant_id == tenant_id, MarketListing.status != ListingStatus.DRAFT)
+        .order_by(
+            sa.case((MarketListing.status == ListingStatus.ACTIVE, 0), else_=1),
+            MarketListing.updated_at.desc(),
+        )
+        .limit(200)
     )
     return {
         "seller": None if seller is None else {"settlement_mode": seller.settlement_mode},
@@ -68,6 +78,18 @@ async def tenant_market(tenant_id: uuid.UUID, admin: CurrentAdmin, db: AdminDb) 
                 "verified_by": row.verified_by,
             }
             for row in channels.all()
+        ],
+        "listings": [
+            {
+                "id": row.id,
+                "title": row.title_en or row.title_bn,
+                "slug": row.slug,
+                "status": row.status,
+                "price_paisa": row.display_price_paisa,
+                "published_at": row.published_at,
+                "moderation_reason": row.moderation_reason,
+            }
+            for row in listings.all()
         ],
     }
 

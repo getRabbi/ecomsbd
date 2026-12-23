@@ -16,6 +16,7 @@ import { ShopCalls } from '@/components/admin/ShopCalls';
 import { TrxPayments } from '@/components/admin/TrxPayments';
 import { safeHref } from '@/lib/admin-links';
 import { PLAN_NAMES, taka, when } from '@/lib/admin-promos';
+import { SITE } from '@/lib/network';
 
 /** One shop or creator: everything staff need to know and do, without pasting an id. */
 
@@ -105,7 +106,7 @@ function Shop({ data, reload }: { data: Detail; reload: () => void }) {
       </PageHead>
       <Tabs label="Parts of this page" value={tab} onChange={setTab} tabs={tabs} testId="shop-tab" />
       {tab === 'about' ? <About data={data} reload={reload} /> : null}
-      {tab === 'money' ? <Money data={data} /> : null}
+      {tab === 'money' ? <Money data={data} onChanged={reload} /> : null}
       {tab === 'cases' ? (
         <>
           <NewCase shop={tenant} />
@@ -273,17 +274,26 @@ function Bundle({ id }: { id: string }) {
 type MarketSide = {
   seller: { settlement_mode: 'DIRECT' | 'ESCROW' | null } | null;
   channels: { id: string; platform: string; url: string; followers_declared: number; followers_verified: number | null; verified_at: string | null; verified_by: string | null }[];
+  listings: { id: string; title: string; slug: string; status: string; price_paisa: number; published_at: string | null; moderation_reason: string | null }[];
+};
+
+const DEAL: Record<string, [Tone, string]> = {
+  ACTIVE: ['good', 'Live'],
+  PAUSED: ['warn', 'Paused by the shop'],
+  PENDING_REVIEW: ['warn', 'Waits for staff'],
+  REJECTED: ['bad', 'Refused or taken down'],
+  ENDED: ['neutral', 'Ended'],
 };
 
 function Market({ id, kind }: { id: string; kind: string }) {
   const admin = useAdmin();
   const market = useAdminData<MarketSide>(`/tenants/${id}/market`);
   const [mode, setMode] = useState<string | null>(null);
-  if (market.data && !market.data.seller && market.data.channels.length === 0) return null;
+  if (market.data && !market.data.seller && market.data.channels.length + market.data.listings.length === 0) return null;
   return (
     <Panel title={kind === 'CREATOR' ? 'Channels' : 'Creator network'}>
       <Loaded from={market}>
-        {({ seller, channels }) => (
+        {({ seller, channels, listings }) => (
           <>
             {channels.length ? (
               <List
@@ -360,6 +370,57 @@ function Market({ id, kind }: { id: string; kind: string }) {
                 ) : null}
               </>
             ) : null}
+            {listings.length ? (
+              <List
+                rows={listings}
+                rowKey={(row) => row.id}
+                empty=""
+                testId="shop-listings"
+                columns={[
+                  {
+                    head: 'Deal',
+                    wide: true,
+                    cell: (row) => (
+                      <>
+                        {row.status === 'ACTIVE' ? (
+                          <a href={`${SITE}/deals/${row.slug}`} target="_blank" rel="noopener noreferrer">
+                            <strong>{row.title}</strong>
+                          </a>
+                        ) : (
+                          <strong>{row.title}</strong>
+                        )}
+                        {row.status === 'REJECTED' && row.moderation_reason ? <div className="table__sub">{row.moderation_reason}</div> : null}
+                      </>
+                    ),
+                  },
+                  { head: 'State', cell: (row) => <Chip tone={DEAL[row.status]?.[0] ?? 'neutral'}>{DEAL[row.status]?.[1] ?? words(row.status)}</Chip> },
+                  { head: 'Price', num: true, cell: (row) => taka(row.price_paisa) },
+                  { head: 'First shown', cell: (row) => (row.published_at ? when(row.published_at) : '—') },
+                  {
+                    head: '',
+                    cell: (row) =>
+                      admin.can('admin.market_moderate') && (row.status === 'ACTIVE' || row.status === 'PAUSED') ? (
+                        <ReasonAction
+                          label="Take down"
+                          reasonLabel="Why (the shop reads it), 8 letters or more"
+                          most={300}
+                          warn={
+                            <>
+                              <strong>Stops at once:</strong> nobody can find this deal, and creators&apos; links stop leading to it.{' '}
+                              <strong>Goes on:</strong> orders already made and the commission on them. The shop is told. If it publishes the deal again, it waits for staff under Listings and briefs.
+                            </>
+                          }
+                          testId="listing-take-down"
+                          run={async (reason) => {
+                            await admin.call(`/market/listings/${row.id}/take-down`, { method: 'POST', body: { reason } });
+                            market.reload();
+                          }}
+                        />
+                      ) : null,
+                  },
+                ]}
+              />
+            ) : null}
           </>
         )}
       </Loaded>
@@ -434,7 +495,37 @@ function Reveal({ id }: { id: string }) {
 
 type Bill = { id: string; provider: string; plan: string | null; kind: string; state: string; amount_paisa: number; detail: string | null; occurred_at: string };
 
-function Money({ data }: { data: Detail }) {
+/** A cheaper plan or none, from now on. Money is given back by hand. */
+function LowerPlan({ id, plan, provider, onDone }: { id: string; plan: string; provider: string; onDone: () => void }) {
+  const { call } = useAdmin();
+  if (provider !== 'manual_admin') {
+    return <p className="admin__empty">{provider === 'play' ? 'Google Play' : 'bKash'} charges for this plan, so the shop has to stop it there. The panel follows by itself.</p>;
+  }
+  const lower = (to: 'free' | 'starter') => async (reason: string) => {
+    await call(`/plans/${id}/lower`, { method: 'POST', body: { plan: to, reason } });
+    onDone();
+  };
+  return (
+    <div className="admin__row">
+      {plan === 'pro' ? (
+        <ReasonAction
+          label={`Move to ${PLAN_NAMES.starter}`}
+          warn={`From now on this shop has the fee, SMS and calls of ${PLAN_NAMES.starter}. The end date stays. The shop is told. No money goes back by itself: send it by hand and write it in the reason.`}
+          testId="plan-lower"
+          run={lower('starter')}
+        />
+      ) : null}
+      <ReasonAction
+        label="Stop the plan"
+        warn="This shop is on Free from now on, with no extra days. Its data, bought SMS and bought calls stay. The shop is told. No money goes back by itself: send it by hand and write it in the reason."
+        testId="plan-stop"
+        run={lower('free')}
+      />
+    </div>
+  );
+}
+
+function Money({ data, onChanged }: { data: Detail; onChanged: () => void }) {
   const admin = useAdmin();
   const { tenant, subscription } = data;
   const id = tenant.tenant_id;
@@ -453,6 +544,7 @@ function Money({ data }: { data: Detail }) {
             ['Stops at the end', subscription?.cancel_at_period_end ? 'Yes' : null],
           ]}
         />
+        {subscription && tenant.plan !== 'free' && admin.can('admin.billing_grant') ? <LowerPlan id={id} plan={tenant.plan} provider={subscription.provider} onDone={onChanged} /> : null}
       </Panel>
       {tenant.kind === 'SELLER' ? <TrxPayments shop={id} /> : null}
       {tenant.kind === 'SELLER' && admin.can('admin.billing_grant') ? <GiveCredit shop={tenant} /> : null}

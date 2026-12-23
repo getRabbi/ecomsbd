@@ -38,6 +38,7 @@ __all__ = [
     "on_contract_changed",
     "on_dispute_changed",
     "on_level_changed",
+    "on_listing_taken_down",
     "on_message_created",
     "on_money_changed",
     "recipients_for",
@@ -159,6 +160,29 @@ async def _notify(
                 audience=audience or Permission.MARKET_VIEW,
                 payload={"params": params, "target": target},
             )
+
+
+async def on_listing_taken_down(
+    session: AsyncSession, event: OutboxEvent, listing_id: uuid.UUID
+) -> None:
+    """Staff took a live deal down: tell the shop. The reason is on its deals page."""
+    listing = await session.get(MarketListing, listing_id)
+    if listing is None:
+        return
+    await _notify(
+        listing.tenant_id,
+        kind="MARKET_DEAL_UPDATE",
+        params={
+            "event": "TAKEN_DOWN",
+            "who": "ecomsbd",
+            "deal": listing.title_en,
+            "deal_bn": listing.title_bn or listing.title_en,
+        },
+        dedupe_key=f"mkt:{event.id}:SELLER",
+        entity_type="market_listing",
+        entity_id=listing.id,
+        target={"route": "market_seller", "event": "TAKEN_DOWN", "listing_id": str(listing.id)},
+    )
 
 
 async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None:

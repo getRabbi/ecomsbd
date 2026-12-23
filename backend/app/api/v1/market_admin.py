@@ -125,6 +125,36 @@ async def reject(
     return await _decide(listing_id, False, payload, admin, db, settings)
 
 
+class TakeDownPayload(BaseModel):
+    reason: str = Field(min_length=8, max_length=300)
+
+
+@router.post("/listings/{listing_id}/take-down", summary="Take a live listing down, with a reason")
+async def take_down(
+    listing_id: uuid.UUID,
+    payload: TakeDownPayload,
+    admin: CurrentAdmin,
+    db: AdminDb,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    admin.require(AdminPermission.MARKET_MODERATE)
+    listing = await ListingService(db, settings).take_down(listing_id, reason=payload.reason)
+    await record_audit(
+        db,
+        AuditAction.ADMIN_MARKET_LISTING_TAKEN_DOWN,
+        entity_type="market_listings",
+        entity_id=listing.id,
+        reason=payload.reason,
+        context={"admin": admin.label},
+        tenant_id=listing.tenant_id,
+    )
+    return {
+        "id": listing.id,
+        "status": listing.status,
+        "moderation_state": listing.moderation_state,
+    }
+
+
 class VerifyPayload(BaseModel):
     followers_verified: int = Field(ge=0, le=100_000_000)
 

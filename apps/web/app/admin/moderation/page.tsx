@@ -37,6 +37,7 @@ function held(reason: string | null): string {
   const text = rest.join(':');
   if (kind === 'keywords' || kind === 'keyword') return `words that are not allowed: ${text}`;
   if (kind === 'category') return `a category that is not allowed: ${text}`;
+  if (kind === 'taken_down') return 'staff took it down before; look at what the shop changed';
   if (kind === 'assist') return `the AI was not sure: ${text}`;
   return reason;
 }
@@ -46,7 +47,7 @@ export default function ModerationPage() {
   const briefs = useAdminData<{ items: Brief[]; shops: Names }>('/hire-campaigns/moderation');
   return (
     <>
-      <PageHead title="Listings and briefs" hint="Held back by the word filter or the AI. Nobody sees them until you decide." />
+      <PageHead title="Listings and briefs" hint="Held back by the word filter or the AI, or taken down before. Nobody sees them until you decide." />
       <h2>Listings</h2>
       <Loaded from={listings}>
         {({ items, shops }) =>

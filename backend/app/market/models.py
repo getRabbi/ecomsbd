@@ -66,6 +66,8 @@ class ModerationState(StrEnum):
     FLAGGED = "FLAGGED"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
+    #: Staff took a live deal down: only a person can let it back in.
+    TAKEN_DOWN = "TAKEN_DOWN"
 
 
 class MarketListing(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):

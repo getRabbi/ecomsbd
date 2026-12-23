@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -17,6 +18,9 @@ from app.common.audit import AuditAction, AuditLog
 from app.common.outbox import OutboxEvent, OutboxTopic
 from app.core.clock import utc_now
 from app.db.session import system_session
+from app.entitlements.catalog import PlanCode
+from app.entitlements.models import Subscription
+from app.entitlements.service import EntitlementResolver
 from app.market.models import MarketPublicSeller, SellerMarketSettings
 from app.network.service import request_access
 from app.notifications.models import Notification, NotificationKind
@@ -419,3 +423,105 @@ class TestAlerts:
                 )
             )
             assert [e.payload["kind"] for e in events.all()] == ["VERIFICATION"]
+
+
+class TestPlans:
+    async def _plan(self, tenant_id: uuid.UUID) -> tuple[str, Subscription]:
+        async with system_session("test: the plan") as db:
+            row = await db.scalar(
+                sa.select(Subscription).where(Subscription.tenant_id == tenant_id)
+            )
+            assert row is not None
+            return str(EntitlementResolver.resolve(row, at=utc_now()).plan), row
+
+    async def _paid(self, client: AsyncClient, plan: PlanCode, **values: Any) -> uuid.UUID:
+        shop = await signed_in_shop(client, _phone())
+        tenant_id = uuid.UUID(shop["tenant_id"])
+        row = {
+            "plan_code": str(plan),
+            "status": "ACTIVE",
+            "source": "manual_admin",
+            "current_period_end": utc_now() + timedelta(days=20),
+            "grace_until": utc_now() + timedelta(days=23),
+        } | values
+        async with system_session("test: a plan") as db:
+            # A new shop has its row already, on Free.
+            await db.execute(
+                sa.update(Subscription).where(Subscription.tenant_id == tenant_id).values(**row)
+            )
+        return tenant_id
+
+    async def test_a_cheaper_plan_keeps_the_end_and_free_ends_it_now(
+        self, client: AsyncClient
+    ) -> None:
+        tenant_id = await self._paid(client, PlanCode.PRO)
+        _, before = await self._plan(tenant_id)
+        url = f"/v1/admin/plans/{tenant_id}/lower"
+
+        lower = await client.post(url, json=REASON | {"plan": "starter"}, headers=admin_header())
+        assert lower.status_code == 200, lower.text
+        plan, row = await self._plan(tenant_id)
+        assert (plan, row.current_period_end) == ("starter", before.current_period_end)
+        same = await client.post(url, json=REASON | {"plan": "starter"}, headers=admin_header())
+        assert same.status_code == 409
+
+        stop = await client.post(url, json=REASON | {"plan": "free"}, headers=admin_header())
+        assert stop.json()["status"] == "CANCELLED"
+        plan, row = await self._plan(tenant_id)
+        # The grace does not keep it alive, and what the shop can read holds no staff words.
+        assert (plan, row.grace_until) == ("free", None)
+        assert row.status_reason == "Changed by ecomsbd support"
+        again = await client.post(url, json=REASON | {"plan": "free"}, headers=admin_header())
+        assert again.status_code == 409
+
+        async with system_session("test: written down and told") as db:
+            written = await db.scalars(
+                sa.select(AuditLog)
+                .where(
+                    AuditLog.tenant_id == tenant_id,
+                    AuditLog.action == str(AuditAction.ADMIN_PLAN_LOWERED),
+                )
+                .order_by(AuditLog.created_at)
+            )
+            assert [(r.reason, r.context["from"], r.context["to"]) for r in written] == [
+                (REASON["reason"], "pro", "starter"),
+                (REASON["reason"], "starter", "free"),
+            ]
+            told = await db.scalars(
+                sa.select(OutboxEvent.payload).where(
+                    OutboxEvent.tenant_id == tenant_id,
+                    OutboxEvent.topic == str(OutboxTopic.PLAN_RENEWAL_DUE),
+                )
+            )
+            assert sorted(p["event"] for p in told) == ["ENDED", "LOWERED"]
+
+    async def test_a_trial_can_be_stopped(self, client: AsyncClient) -> None:
+        tenant_id = await self._paid(
+            client,
+            PlanCode.STARTER,
+            status="TRIAL",
+            trial_end=utc_now() + timedelta(days=5),
+            current_period_end=None,
+            grace_until=None,
+        )
+        assert (await self._plan(tenant_id))[0] == "starter"
+        stop = await client.post(
+            f"/v1/admin/plans/{tenant_id}/lower",
+            json=REASON | {"plan": "free"},
+            headers=admin_header(),
+        )
+        assert stop.status_code == 200, stop.text
+        assert (await self._plan(tenant_id))[0] == "free"
+
+    async def test_what_play_charges_for_stays_and_only_a_superadmin_may(
+        self, client: AsyncClient, settings: Any
+    ) -> None:
+        tenant_id = await self._paid(client, PlanCode.PRO, source="play")
+        url, body = f"/v1/admin/plans/{tenant_id}/lower", REASON | {"plan": "free"}
+        assert (await client.post(url, json=body, headers=admin_header())).status_code == 409
+        for role in (PlatformAdminRole.SUPPORT, PlatformAdminRole.OPS):
+            helper = await _helper(role, settings)
+            assert (await client.post(url, json=body, headers=helper)).status_code == 403
+        no_reason = await client.post(url, json={"plan": "free"}, headers=admin_header())
+        assert no_reason.status_code == 422
+        assert (await self._plan(tenant_id))[0] == "pro"
