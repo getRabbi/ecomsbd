@@ -85,6 +85,22 @@ async def test_the_signup_role_is_kept_and_counted_once(client: AsyncClient) -> 
     assert bad.status_code == 422
 
 
+async def test_site_events_are_counted_with_a_shop_open(client: AsyncClient) -> None:
+    """They sit in the platform's workspace, whichever shop the session has open."""
+    session = await signed_in_shop(client, _phone())
+    headers = auth_header(session)
+    me = await _me(client, session)
+    assert me["tenant_id"] is not None and me["signup_intent"] is None
+    response = await client.put("/v1/me/signup-intent", json={"role": "seller"}, headers=headers)
+    assert response.status_code == 200, response.text
+    response = await client.post("/v1/early-access", json={"feature": "creator"}, headers=headers)
+    assert response.status_code == 200, response.text
+    for name in ("signup_completed", "creator_waitlist_joined"):
+        events = await _events(name, tenant_id=PLATFORM_TENANT_ID, user_id=me["user_id"])
+        assert len(events) == 1, name
+        assert not await _events(name, tenant_id=me["tenant_id"])
+
+
 async def test_a_seller_from_the_site_starts_on_the_network(client: AsyncClient) -> None:
     session = await sign_in(client, _phone())
     headers = auth_header(session)
