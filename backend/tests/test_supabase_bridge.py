@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import logging
 import time
@@ -19,6 +20,7 @@ from app.api import deps
 from app.auth import supabase as module
 from app.auth.identities import AuthIdentity, AuthProvider
 from app.auth.supabase import SupabaseVerifier, delete_auth_identity, resolve_user
+from app.core.config import get_settings
 from app.core.errors import AuthenticationError, ErrorCode
 from app.users.models import User
 
@@ -247,6 +249,51 @@ async def test_deletion_covers_both_projects_and_can_be_repeated(settings, monke
     with pytest.raises(RuntimeError, match="SUPABASE_LEGACY_SERVICE_ROLE_KEY"):
         await delete_auth_identity(subject, settings)
     assert seen == []  # nothing is half deleted for want of a key
+
+
+async def test_the_previous_project_is_kept_awake(settings, monkeypatch, caplog):
+    monkeypatch.setattr(module, "get_settings", lambda: settings)
+    seen: list[httpx.Request] = []
+    answers = [httpx.Response(200, json={"users": [{"email": "someone@example.com"}]})]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if not answers:
+            raise httpx.ConnectError("no such host")
+        return answers.pop()
+
+    fake_http(monkeypatch, answer)
+    monkeypatch.setattr(settings, "supabase_url", NEW)
+    assert await module.legacy_keep_awake() == {"state": "NOT_CONFIGURED"}
+    assert seen == []
+
+    monkeypatch.setattr(settings, "supabase_legacy_url", OLD)
+    monkeypatch.setattr(settings, "supabase_legacy_service_role_key", SecretStr(LEGACY_JWT_KEY))
+    caplog.set_level(logging.INFO, logger=module.log.name)
+    assert await module.legacy_keep_awake() == {"state": "OK"}
+    assert [(r.method, str(r.url)) for r in seen] == [
+        ("GET", f"{OLD}/auth/v1/admin/users?page=1&per_page=1")
+    ]
+    assert seen[0].headers["authorization"] == f"Bearer {LEGACY_JWT_KEY}"
+
+    # Paused, or gone: an error line for the operator, never a crash of the worker.
+    answers.append(httpx.Response(540))
+    assert await module.legacy_keep_awake() == {"state": "FAILED", "failure": "http 540"}
+    assert await module.legacy_keep_awake() == {"state": "FAILED", "failure": "ConnectError"}
+    assert [r.levelname for r in caplog.records if r.name == module.log.name] == [
+        "INFO",
+        "ERROR",
+        "ERROR",
+    ]
+    assert "someone@example.com" not in caplog.text and LEGACY_JWT_KEY not in caplog.text
+
+
+def test_the_worker_runs_the_ping_every_hour(monkeypatch):
+    # The worker module validates its Redis settings at import.
+    monkeypatch.setattr(get_settings(), "redis_url", "redis://localhost:6379/0")
+    worker = importlib.import_module("app.worker.main")
+    jobs = [j for j in worker.WorkerSettings.cron_jobs if j.coroutine is module.legacy_keep_awake]
+    assert [(j.hour, j.minute) for j in jobs] == [(None, {36})]
 
 
 async def test_without_legacy_settings_nothing_changes(settings, monkeypatch):

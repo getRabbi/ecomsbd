@@ -67,6 +67,13 @@ OLD until it is updated. While these are set, the API accepts both:
 - Passwords are separate from the move on. A password changed on the web does not change on OLD, so an
   old app still wants the old password, and a reset asked for in an old app changes only OLD.
 
+### Keeping OLD awake
+
+OLD is on the Free plan, which pauses a project after about a week with too little database traffic.
+The worker job `legacy_keep_awake` reads one account there every hour (`metric: legacy_keep_awake`).
+The error line `previous Supabase project did not answer` means: open OLD in the Supabase dashboard
+and resume it. The job stops by itself when the bridge ends.
+
 ### Ending the bridge
 
 Each legacy session writes one log line a day and process: `metric: legacy_sign_in`, with

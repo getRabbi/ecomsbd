@@ -28,6 +28,7 @@ import app.voice.jobs  # noqa: F401  (registers the voice outbox handlers)
 from app import __version__
 from app.analytics.network import build_network_benchmarks
 from app.auth.link_signals import link_signals_prune
+from app.auth.supabase import legacy_keep_awake
 from app.automation.jobs import dispatch_automation, scan_segment_entries
 from app.billing.plans import plans_hourly
 from app.chat_orders.jobs import chat_order_housekeeping, process_chat_messages
@@ -323,6 +324,8 @@ class WorkerSettings:
         cron(market_db_size_guard, minute={17}, timeout=120),
         # STEP 4: the Workers Free plan budget, read-only, 09:25 BDT (after the UTC day).
         cron(workers_budget_check, hour={3}, minute={25}, timeout=120),
+        # Supabase bridge: keeps the previous (Free plan) project from being paused: hourly.
+        cron(legacy_keep_awake, minute={36}, timeout=60),
         # Creator digest and seller to-dos: 10:00 Dhaka.
         cron(market_digest, hour={4}, minute=0, timeout=1200),
         # V6: hire offers, payments, counters and drafts that run out: every 15 minutes.

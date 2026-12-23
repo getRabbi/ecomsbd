@@ -20,7 +20,7 @@ from app.auth import link_signals
 from app.auth.identities import AuthIdentity, AuthProvider, normalize_email
 from app.auth.models import AuthSession
 from app.core.clock import utc_now
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.context import current_context
 from app.core.errors import AuthenticationError, ConflictError, ErrorCode
 from app.core.logging import get_logger
@@ -403,6 +403,35 @@ async def delete_auth_identity(subject: str, settings: Settings) -> None:
             if response.status_code not in (200, 204, 404):
                 # Do not retain provider response bodies or secrets in job errors.
                 raise RuntimeError("Supabase account deletion failed; retry required")
+
+
+async def legacy_keep_awake(ctx: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Hourly (worker cron): one small read in the previous project while the bridge is on.
+
+    A Free plan project with almost no database traffic is paused after about a week, and
+    installed phone apps could then not sign in. The health and key addresses never reach
+    its database; listing one account does. The answer is dropped, never logged. Stops by
+    itself when the ``SUPABASE_LEGACY_*`` values are emptied.
+    """
+    settings = get_settings()
+    url, key = settings.supabase_legacy_url, settings.supabase_legacy_service_role_key
+    if not url or not key or not key.get_secret_value():
+        return {"state": "NOT_CONFIGURED"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.get(
+                url.rstrip("/") + "/auth/v1/admin/users",
+                params={"page": 1, "per_page": 1},
+                headers=_admin_headers(key.get_secret_value()),
+            )
+        failure = None if response.status_code == 200 else f"http {response.status_code}"
+    except httpx.HTTPError as exc:
+        failure = type(exc).__name__
+    if failure:
+        log.error("previous Supabase project did not answer", extra={"failure": failure})
+        return {"state": "FAILED", "failure": failure}
+    log.info("previous Supabase project is awake", extra={"metric": "legacy_keep_awake"})
+    return {"state": "OK"}
 
 
 def _admin_headers(secret: str) -> dict[str, str]:
