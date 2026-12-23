@@ -7,7 +7,8 @@ import { ContractCard } from '@/components/market/ContractCard';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
-import { rateLabel, type ApplicationView, type ContractView, type InviteView } from '@/lib/market-deals';
+import { inviteLine, type ApplicationView, type ContractView, type InviteView } from '@/lib/market-deals';
+import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -52,15 +53,20 @@ export default function StudioDealsPage() {
           </Card>
         ) : null}
         {(invites.data?.items ?? []).map((invite) => (
-          <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={`${invite.counterpart.name ?? ''} · ${rateLabel(invite.terms)}`}>
+          <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={inviteLine(invite, t, (paisa) => formatPaisa(paisa, { locale }))}>
             {invite.note ? <p>{invite.note}</p> : null}
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn--primary btn--sm" onClick={() => void act(`/market/invites/${invite.id}/accept`)}>
                 {t('deal.invite.accept')}
               </button>
               <button type="button" className="btn btn--sm" onClick={() => void act(`/market/invites/${invite.id}/decline`)}>
                 {t('deal.invite.decline')}
               </button>
+              {invite.listing.slug && invite.listing.status === 'ACTIVE' ? (
+                <Link className="btn btn--ghost btn--sm" href={`/studio/deals/${encodeURIComponent(invite.listing.slug)}`}>
+                  {t('deal.open')}
+                </Link>
+              ) : null}
             </div>
           </Card>
         ))}

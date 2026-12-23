@@ -55,6 +55,7 @@ from app.market.deal_models import (
 )
 from app.market.images import image_urls
 from app.market.listing_extras import is_requirement_rule, unmet
+from app.market.listings import ListingService
 from app.market.masking import NOTICE_BN, NOTICE_EN
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.samples import SampleService
@@ -572,22 +573,40 @@ async def _application_views(
 async def _invite_views(
     db: DbSession, settings: Settings, side: Party, rows: list[MarketInvite]
 ) -> list[dict[str, Any]]:
+    """``terms``: the invite's own, else what accepting it gives now (the deal's terms)."""
     listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
     others = await _counterparts(db, side, rows)
-    return [
-        {
-            "id": row.id,
-            "listing": listings.get(row.listing_id, {}),
-            "counterpart": others.get(_other(side, row), {}),
-            "terms": row.terms,
-            "note": row.note,
-            "state": row.state,
-            "expires_at": row.expires_at,
-            "contract_id": row.contract_id,
-            "created_at": row.created_at,
-        }
-        for row in rows
-    ]
+    open_ids = {r.listing_id for r in rows if r.state == InviteState.PENDING and not r.terms}
+    current: dict[uuid.UUID, TermsV1] = {}
+    if open_ids:
+        with allow_cross_tenant("market invites: the terms an open invite offers"):
+            deals = await db.scalars(sa.select(MarketListing).where(MarketListing.id.in_(open_ids)))
+            current = await ListingService(db, settings).terms_of(deals.all())
+    views = []
+    for row in rows:
+        listing = listings.get(row.listing_id, {})
+        terms = TermsV1.model_validate(row.terms) if row.terms else None
+        if terms is None and row.state == InviteState.PENDING:
+            terms = current.get(row.listing_id)
+        views.append(
+            {
+                "id": row.id,
+                "listing": listing,
+                "counterpart": others.get(_other(side, row), {}),
+                "terms": terms.dump() if terms else None,
+                "per_delivered_paisa": (
+                    commission_at_price(terms, int(listing.get("display_price_paisa") or 0))
+                    if terms
+                    else None
+                ),
+                "note": row.note,
+                "state": row.state,
+                "expires_at": row.expires_at,
+                "contract_id": row.contract_id,
+                "created_at": row.created_at,
+            }
+        )
+    return views
 
 
 @shared_router.get("/applications", summary="Applications (received, or yours)")

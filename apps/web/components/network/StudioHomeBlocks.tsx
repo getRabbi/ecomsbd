@@ -11,7 +11,7 @@ import { api, type Page } from '@/lib/api';
 import { count } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
-import type { ContractView, EarningsSummary } from '@/lib/market-deals';
+import { offAir, type ContractView, type EarningsSummary } from '@/lib/market-deals';
 import type { CreatorTrust } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
@@ -118,7 +118,7 @@ export function LevelCard() {
 export function ShareKit() {
   const { t, locale } = useSession();
   const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
-  const active = (contracts.data?.items ?? []).filter((item) => item.status === 'ACTIVE');
+  const active = (contracts.data?.items ?? []).filter((item) => item.status === 'ACTIVE' && !offAir(item));
   const [tab, setTab] = useState(0);
   if (!active.length) return null;
   const at = Math.min(tab, active.length - 1);

@@ -8,6 +8,8 @@ import {
   dealsEn,
   explainLine,
   facebookShare,
+  inviteLine,
+  offAir,
   percentOffer,
   rateLabel,
   shareCaption,
@@ -80,4 +82,30 @@ test('the hold countdown and the commission "why?" read the engine steps (M3.5)'
   for (const key of Object.keys(dealsEn).filter((k) => k.startsWith('earn.'))) {
     assert.ok(dealsBn[key], key);
   }
+});
+
+test('a running deal whose listing is not live says so, and is not offered for sharing', () => {
+  const contract = (status, listing) => ({ status, listing: { status: listing } });
+  assert.equal(offAir(contract('ACTIVE', 'ACTIVE')), false);
+  assert.equal(offAir(contract('ACTIVE', 'PAUSED')), true);
+  assert.equal(offAir(contract('ACTIVE', 'REJECTED')), true);
+  assert.equal(offAir(contract('ENDED', 'PAUSED')), false);
+  assert.equal(offAir({ status: 'ACTIVE', listing: {} }), false);
+  for (const side of ['CREATOR', 'SELLER']) assert.ok(dealsEn[`deal.offAir.${side}`] && dealsBn[`deal.offAir.${side}`]);
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const card = read('../components/market/ContractCard.tsx');
+  assert.match(card, /side === 'CREATOR' && shown === 'ACTIVE'/);
+  assert.match(card, /sharing && !stopped/);
+  assert.match(read('../components/network/StudioHomeBlocks.tsx'), /item\.status === 'ACTIVE' && !offAir\(item\)/);
+  assert.match(read('../app/(app)/(studio)/studio/deals/[slug]/page.tsx'), /current\.status === 'ACTIVE' && !offAir\(current\)/);
+});
+
+test('an invite says what it pays, and opens the deal', () => {
+  const t = (key, vars) => dealsEn[key].replace('{amount}', vars.amount);
+  const money = (paisa) => `৳${paisa / 100}`;
+  const invite = { counterpart: { name: 'Noor' }, terms: { basis: 'PERCENT', rate_bps: 1000 }, per_delivered_paisa: 10000 };
+  assert.equal(inviteLine(invite, t, money), 'Noor · 10% · ৳100 per delivered order');
+  assert.equal(inviteLine({ counterpart: { name: 'Noor' }, terms: null }, t, money), 'Noor');
+  const page = readFileSync(new URL('../app/(app)/(studio)/studio/deals/page.tsx', import.meta.url), 'utf8');
+  assert.match(page, /href=\{`\/studio\/deals\/\$\{encodeURIComponent\(invite\.listing\.slug\)\}`\}/);
 });

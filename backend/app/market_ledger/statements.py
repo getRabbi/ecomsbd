@@ -59,6 +59,7 @@ __all__ = [
     "market_statements_daily",
     "market_statements_weekly",
     "overdue_clause",
+    "paid_ref",
     "period_end_for",
     "seller_overdue",
 ]
@@ -69,6 +70,8 @@ WEEK = timedelta(days=7)
 AUTO_CONFIRM_DAYS = 7
 _BDT = timedelta(hours=6)
 _TRX = re.compile(r"[^A-Za-z0-9\-]")
+#: How a seller paid. The web sends it before the reference: "bKash 8N7A2X".
+_PAID_BY = {name.lower(): name for name in ("bKash", "Nagad", "Rocket", "Bank", "Cash")}
 #: Pairs handled per weekly run (each in its own transaction).
 PAIRS_PER_RUN = 5000
 
@@ -82,6 +85,14 @@ def period_end_for(now: datetime) -> datetime:
     if friday > local:
         friday -= WEEK
     return friday - _BDT
+
+
+def paid_ref(raw: str | None) -> str | None:
+    """What the creator checks against the bKash SMS: how it was paid, then the TrxID."""
+    words = (raw or "").split()
+    how = _PAID_BY.get(words[0].lower()) if words else None
+    ref = _TRX.sub("", "".join(words[1:] if how else words)).upper()
+    return " ".join(part for part in (how, ref) if part)[:40] or None
 
 
 def _conflict(state: str, reason: str) -> AppError:
@@ -344,7 +355,7 @@ class StatementService:
         row = await self._locked(statement_id)
         if row.seller_tenant_id != seller_tenant_id:
             raise ForbiddenError("Only the seller marks a statement paid")
-        ref = _TRX.sub("", (trx_ref or "").strip())[:40].upper() or None
+        ref = paid_ref(trx_ref)
         if row.state == StatementState.PAID_MARKED:
             return row
         if row.state not in (StatementState.OPEN, StatementState.OVERDUE):

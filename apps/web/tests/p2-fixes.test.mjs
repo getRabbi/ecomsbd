@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -66,4 +66,18 @@ test('P2 #8: Workstation settings pages draw a skeleton, not "Loading…"', () =
     assert.doesNotMatch(page, /<p className="card__hint">\{t\('common\.loading'\)\}<\/p>/, name);
     assert.match(page, /<LoadingBlock rows=\{3\} \/>/, name);
   }
+});
+
+test('a refused action says so and comes into view; a page part that did not load can be retried', () => {
+  const ui = read('components/ui.tsx');
+  assert.match(ui, /const refused = !onRetry;/);
+  assert.match(ui, /t\(refused \? 'common\.notDone' : 'common\.couldNotLoad'\)/);
+  assert.match(ui, /scrollIntoView\(\{ block: 'center' \}\)/);
+  // A load error without onRetry would claim that something the person did failed.
+  const bare = [];
+  for (const file of readdirSync(new URL('../app/', import.meta.url), { recursive: true })) {
+    if (!file.endsWith('.tsx')) continue;
+    for (const [tag] of read(`app/${file}`).matchAll(/<ErrorState error=\{[^}]*\w\.error\b[^}]*\} \/>/g)) bare.push(`${file}: ${tag}`);
+  }
+  assert.deepEqual(bare, []);
 });

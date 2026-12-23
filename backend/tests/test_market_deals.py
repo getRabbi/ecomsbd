@@ -202,6 +202,8 @@ def test_deal_events_reach_the_side_that_did_not_act() -> None:
     assert recipients_for("APPLICATION_RECEIVED", "CREATOR") == ["SELLER"]
     assert recipients_for("INVITE_RECEIVED", "SELLER") == ["CREATOR"]
     assert recipients_for("FIRST_CLICK", "SYSTEM") == ["CREATOR"]
+    assert recipients_for("LISTING_PAUSED", "SELLER") == ["CREATOR"]
+    assert recipients_for("LISTING_LIVE", "SELLER") == ["CREATOR"]
 
 
 def test_every_deal_table_is_mapped_for_realtime() -> None:
@@ -300,6 +302,46 @@ async def test_capacity_eligibility_paused_listing_and_self_deal(client: AsyncCl
     assert refused.status_code == 409 and refused.json()["code"] == "MARKET_SELF_DEAL"
 
 
+async def test_a_paused_deal_tells_its_creators_and_a_live_one_again(client: AsyncClient) -> None:
+    """The contract stays ACTIVE while the link stops counting, so the creator must hear it."""
+    shop = await _seller(client)
+    listing = await _live(client, shop)
+    creator, gone = await _ready(client, "Still In"), await _ready(client, "Left")
+    contract = (await _take(client, creator, listing)).json()
+    left = (await _take(client, gone, listing)).json()
+    await client.post(
+        f"/v1/market/contracts/{left['id']}/end", json={"reason": "Done"}, headers=auth_header(gone)
+    )
+    url, mine = f"/v1/market/listings/{listing['id']}", auth_header(shop)
+
+    async def moves() -> list[OutboxEvent]:
+        events = await _events(shop["tenant_id"], OutboxTopic.MARKET_CONTRACT_CHANGED)
+        return [e for e in events if e.payload["event"].startswith("LISTING_")]
+
+    assert await moves() == []  # going live the first time is not news to anyone
+    assert (await client.post(f"{url}/pause", headers=mine)).status_code == 200
+    (stopped,) = await moves()  # one: the ended contract hears nothing
+    assert stopped.payload["event"] == "LISTING_PAUSED"
+    assert stopped.payload["contract_id"] == contract["id"]
+    card = (
+        await client.get(f"/v1/market/contracts/{contract['id']}", headers=auth_header(creator))
+    ).json()
+    assert (card["status"], card["listing"]["status"]) == ("ACTIVE", "PAUSED")
+
+    # An edit while it is paused changes nothing for the creator.
+    edited = await client.patch(url, json={"description_en": "Soft cotton"}, headers=mine)
+    assert edited.status_code == 200 and len(await moves()) == 1
+    assert (await client.post(f"{url}/resume", headers=mine)).status_code == 200
+    assert [e.payload["event"] for e in await moves()] == ["LISTING_PAUSED", "LISTING_LIVE"]
+
+    for event in await moves():
+        await _handle(event)
+        await _handle(event)  # a replay adds nothing
+    told = await _notifications(creator["tenant_id"])
+    assert sorted(n.payload["params"]["event"] for n in told) == ["LISTING_LIVE", "LISTING_PAUSED"]
+    assert all(n.payload["target"]["route"] == "market_studio" for n in told)
+
+
 async def test_applications_manual_and_automatic_approval(client: AsyncClient) -> None:
     shop = await _seller(client)
     listing = await _live(client, shop, deal_mode="APPROVAL")
@@ -373,6 +415,25 @@ async def test_invites_with_private_terms_and_lifecycle(client: AsyncClient) -> 
     assert again.json()["details"]["reason"] == "already_invited"
     received = await client.get("/v1/market/invites", headers=auth_header(creator))
     assert received.json()["items"][0]["counterpart"]["name"] == "Noor Fashion"
+    assert received.json()["items"][0]["terms"]["rate_bps"] == 1500
+    assert received.json()["items"][0]["per_delivered_paisa"] == 15_000
+
+    # No rate of its own: an open invite shows what accepting gives, the deal's terms.
+    other = await _ready(client, "Plain")
+    plain = await client.post(
+        "/v1/market/invites",
+        json={"listing_id": listing["id"], "handle": other["handle"]},
+        headers=auth_header(shop),
+    )
+    assert plain.status_code == 201, plain.text
+    (seen,) = (await client.get("/v1/market/invites", headers=auth_header(other))).json()["items"]
+    assert seen["terms"]["rate_bps"] == 1000 and seen["per_delivered_paisa"] == 10_000
+    assert seen["listing"]["slug"] == listing["slug"]
+    declined = await client.post(
+        f"/v1/market/invites/{seen['id']}/decline", headers=auth_header(other)
+    )
+    # An answered one shows its own terms only: the deal's may have changed since.
+    assert declined.status_code == 200 and declined.json()["terms"] is None
 
     accepted = await client.post(
         f"/v1/market/invites/{invite.json()['id']}/accept", headers=auth_header(creator)

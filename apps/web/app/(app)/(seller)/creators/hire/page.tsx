@@ -85,7 +85,7 @@ function DirectHire() {
       <PageHeader title={t('hire.w.action.hire')} subtitle={profile.data?.display_name ?? (handle ? `@${handle}` : '')} />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
-        {profile.error ? <ErrorState error={profile.error} /> : null}
+        {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
         {!profile.data && !profile.error ? <LoadingBlock rows={3} columns={2} /> : null}
         {packages.length ? (
           <Card title={t('hire.ex.packages')}>
