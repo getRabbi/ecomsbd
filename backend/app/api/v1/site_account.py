@@ -22,15 +22,17 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentPrincipal, DbSession, Principal, SettingsDep, require_permission
 from app.common.cache import RateLimiter
+from app.core.context import use_context
 from app.core.errors import (
     ErrorCode,
     ForbiddenError,
@@ -51,6 +53,27 @@ from app.tenants.models import Tenant, TenantKind, WorkspaceMode
 from app.tenants.roles import Permission
 
 router = APIRouter(tags=["site-account"])
+
+
+async def _count(
+    db: AsyncSession,
+    name: ProductEventName,
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    dedupe_key: str,
+    props: dict[str, Any] | None = None,
+) -> None:
+    """Count a funnel step in the workspace it belongs to.
+
+    That is often the platform's own, while the session has a shop open: without
+    this scope the tenancy guard takes it for a write to someone else's shop.
+    """
+    with use_context(tenant_id=tenant_id):
+        await ProductEventService(db).record(
+            name, tenant_id=tenant_id, user_id=user_id, props=props, dedupe_key=dedupe_key
+        )
+
 
 #: Early-access requests per user per hour.
 EARLY_ACCESS_PER_HOUR = 20
@@ -80,7 +103,8 @@ async def put_signup_intent(
     user.signup_intent = payload.role.upper()
     await db.flush()
     if first:
-        await ProductEventService(db).record(
+        await _count(
+            db,
             ProductEventName.SIGNUP_COMPLETED,
             # Before a workspace exists the funnel lives in the platform's own.
             tenant_id=settings.market_platform_tenant_id,
@@ -205,16 +229,17 @@ async def request_early_access(
                     channel_links=links,
                 )
             )
-        events = ProductEventService(db)
         if feature == CREATOR_WAITLIST:
-            await events.record(
+            await _count(
+                db,
                 ProductEventName.CREATOR_WAITLIST_JOINED,
                 tenant_id=settings.market_platform_tenant_id,
                 user_id=principal.user_id,
                 dedupe_key=f"user:{principal.user_id}",
             )
         else:
-            await events.record(
+            await _count(
+                db,
                 ProductEventName.EARLY_ACCESS_REQUESTED,
                 tenant_id=seller or settings.market_platform_tenant_id,
                 user_id=principal.user_id,
