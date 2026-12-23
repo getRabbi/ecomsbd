@@ -1,9 +1,11 @@
+import { apiRoot } from './admin-links';
 import { config } from './config';
 
 /**
- * Pilot prep: the admin console's client. It talks to `/v1/admin/*` with an
- * `X-Admin-Token` and nothing else: no Supabase session, no cookie. The token
- * lives only in the console's memory, so closing or reloading the tab forgets it.
+ * The staff panel's client. It talks to the API's `/admin/*` through the panel's own
+ * address (`lib/panel-route.ts`), where the login in front of the panel adds who is asking.
+ * No Supabase session. The emergency key, when one is typed in, lives only in the console's
+ * memory, so closing or reloading the tab forgets it.
  */
 
 export type AdminWorkspace = { tenant_id: string; name: string; kind: string; is_test: boolean };
@@ -71,21 +73,28 @@ export class AdminApiError extends Error {
 }
 
 export async function adminRequest<T>(
-  token: string,
+  token: string | null,
   path: string,
   init: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', 'X-Admin-Token': token };
+  const { root, direct } = apiRoot(window.location.pathname, config.apiBaseUrl);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) headers['X-Admin-Token'] = token;
+  // With this the login answers an ended session with a 401 instead of its own page.
+  if (!direct) headers['X-Requested-With'] = 'XMLHttpRequest';
   if (init.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
-  const response = await fetch(`${config.apiBaseUrl}/admin${path}`, {
+  const response = await fetch(`${root}${path}`, {
     method: init.method ?? 'GET',
     headers,
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    credentials: 'omit',
+    // The login's cookie belongs to the panel's address and never leaves it.
+    credentials: direct ? 'omit' : 'same-origin',
+    redirect: 'manual',
     cache: 'no-store',
   });
+  if (response.type === 'opaqueredirect') throw new AdminApiError(401, 'Your sign-in has ended.');
   if (!response.ok) {
     let message = `${response.status} ${response.statusText}`;
     try {

@@ -13,21 +13,31 @@ import {
   type ReactNode,
 } from 'react';
 
+import { LogoLoader } from '@/components/Loader';
 import { AdminApiError, adminRequest } from '@/lib/admin-api';
+import { panelBase } from '@/lib/admin-links';
+
+import { useQuietSignOut } from './useQuietSignOut';
 
 /**
- * The admin console's frame: one sign-in for every page and the menu. The token lives in
- * this component's memory only, so it survives a click in the menu and is gone with the tab.
+ * The staff panel's frame: who is here, the menu, and one `call` for every page.
+ *
+ * The login in front of the panel proves an e-mail address and the API knows its role, so the
+ * panel opens by itself and a reload stays signed in. The emergency key is for the day that
+ * does not work: it stays in this component's memory only, and is gone with the tab.
  */
 
-type Identity = { label: string; role: string; permissions: string[] };
+type Identity = { label: string; role: string; by_email: boolean; permissions: string[] };
 type Init = Parameters<typeof adminRequest>[2];
 
 export interface Admin {
-  token: string;
   identity: Identity;
   can: (permission: string) => boolean;
   call: <T>(path: string, init?: Init) => Promise<T>;
+  /** A page of the panel, `/payments`, at the address the panel has in this browser. */
+  href: (page: string) => string;
+  /** The panel's own address: an invitation needs it, and only the browser knows it. */
+  base: string;
   signOut: () => void;
 }
 
@@ -39,103 +49,116 @@ export function useAdmin(): Admin {
   return admin;
 }
 
+/** Page, name, and what a person needs to see it. */
 const PAGES = [
-  ['/admin/pricing', 'Pricing Book'],
-  ['/admin/subscriptions', 'Plans'],
-  ['/admin/payments', 'Payments'],
-  ['/admin/promotions', 'Promotions'],
-  ['/admin/coupons', 'Codes and credit'],
-  ['/admin/promotions/review', 'Review queue'],
-  ['/admin/access-requests', 'Verification'],
-  ['/admin/early-access', 'Early access'],
-  ['/admin/support', 'Support cases'],
-  ['/admin/flags', 'Flags'],
-  ['/admin/jobs', 'Failed jobs'],
+  ['/pricing', 'Pricing Book', 'admin.billing_read'],
+  ['/subscriptions', 'Plans', 'admin.billing_read'],
+  ['/payments', 'Payments', 'admin.billing_read'],
+  ['/promotions', 'Promotions', 'admin.billing_read'],
+  ['/coupons', 'Codes and credit', 'admin.billing_read'],
+  ['/promotions/review', 'Review queue', 'admin.billing_read'],
+  ['/access-requests', 'Verification', 'admin.pilot_manage'],
+  ['/early-access', 'Early access', 'admin.pilot_manage'],
+  ['/support', 'Support cases', 'admin.tenant_read'],
+  ['/flags', 'Flags', 'admin.ops_read'],
+  ['/jobs', 'Failed jobs', 'admin.ops_read'],
+  ['/people', 'People', 'admin.people_manage'],
 ] as const;
 
 export function problem(caught: unknown): string {
   return caught instanceof Error ? caught.message : String(caught);
 }
 
+/** Ends the login itself, for every tab, and comes back to it. */
+function endLogin(base: string) {
+  // Cloudflare's own address on this host, not a page of this app.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign(`/cdn-cgi/access/logout?returnTo=${encodeURIComponent(window.location.origin + base)}`);
+}
+
 export function AdminConsole({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const base = panelBase(path);
   const [token, setToken] = useState<string | null>(null);
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [input, setInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  /** Nobody yet: `null` while the API is asked, then why it said no. */
+  const [closed, setClosed] = useState<{ stranger: boolean; error: string | null } | null>(null);
+  const [ended, setEnded] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    adminRequest<Identity>(null, '/me').then(
+      (who) => live && setIdentity(who),
+      (caught: unknown) => {
+        const status = caught instanceof AdminApiError ? caught.status : 0;
+        if (live) setClosed({ stranger: status === 403, error: status === 401 || status === 403 ? null : problem(caught) });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const signOut = useCallback(() => {
+    if (identity?.by_email) {
+      endLogin(base);
+      return;
+    }
+    setToken(null);
+    setIdentity(null);
+    setClosed({ stranger: false, error: null });
+  }, [identity, base]);
+  useQuietSignOut(identity !== null, signOut);
 
   const admin = useMemo<Admin | null>(
     () =>
-      token && identity
+      identity
         ? {
-            token,
             identity,
             can: (permission) => identity.permissions.includes(permission),
-            call: (to, init) => adminRequest(token, to, init),
-            signOut: () => {
-              setToken(null);
-              setIdentity(null);
+            call: async (to, init) => {
+              try {
+                const answer = await adminRequest<never>(token, to, init);
+                setEnded(false);
+                return answer;
+              } catch (caught) {
+                if (caught instanceof AdminApiError && caught.status === 401) setEnded(true);
+                throw caught;
+              }
             },
+            href: (page) => `${base}${page}`,
+            base,
+            signOut,
           }
         : null,
-    [token, identity],
+    [token, identity, base, signOut],
   );
 
-  async function signIn(event: FormEvent) {
-    event.preventDefault();
-    const candidate = input.trim();
-    if (!candidate) return;
-    setError(null);
-    try {
-      setIdentity(await adminRequest<Identity>(candidate, '/me'));
-      setToken(candidate);
-      setInput('');
-    } catch (caught) {
-      setError(caught instanceof AdminApiError && caught.status === 401 ? 'That admin token was not accepted.' : problem(caught));
-    }
-  }
-
   if (!admin) {
+    if (!closed) {
+      return (
+        <main className="admin-gate">
+          <LogoLoader label="Opening the panel…" />
+        </main>
+      );
+    }
     return (
-      <main className="admin-gate">
-        <section className="card card__body">
-          <h1>ecomsbd admin</h1>
-          <p className="card__hint">Sign in with your admin token. It stays in this tab only.</p>
-          {/* POST: if it is sent before this page is ready, the token is not put in the address. */}
-          <form className="form" method="post" autoComplete="off" onSubmit={(event) => void signIn(event)}>
-            <label className="field">
-              <span className="field__label">Admin token</span>
-              <input
-                className="input"
-                type="password"
-                // E10: no name a browser or a password manager pairs with a shop's sign-in.
-                name="ops-access-key"
-                autoComplete="off"
-                data-1p-ignore=""
-                data-lpignore="true"
-                data-bwignore=""
-                data-form-type="other"
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                data-testid="admin-token"
-              />
-            </label>
-            <button className="btn btn--primary" type="submit" data-testid="admin-sign-in">
-              Sign in
-            </button>
-          </form>
-          {error ? (
-            <p className="formerror" role="alert">
-              {error}
-            </p>
-          ) : null}
-        </section>
-      </main>
+      <Gate
+        stranger={closed.stranger}
+        failed={closed.error}
+        otherEmail={() => endLogin(base)}
+        onKey={async (candidate) => {
+          setIdentity(await adminRequest<Identity>(candidate, '/me'));
+          setToken(candidate);
+        }}
+      />
     );
   }
 
+  const pages = PAGES.filter(([, , needs]) => admin.can(needs));
   // The longest match wins, so the review queue does not also light up "Promotions".
-  const here = PAGES.map(([href]) => href)
+  const here = pages
+    .map(([page]) => admin.href(page))
     .filter((href) => path === href || path.startsWith(`${href}/`))
     .sort((a, b) => b.length - a.length)[0];
   return (
@@ -143,8 +166,8 @@ export function AdminConsole({ children }: { children: ReactNode }) {
       <div className="admin">
         <nav className="admin__nav" aria-label="Admin">
           <strong>ecomsbd admin</strong>
-          {PAGES.map(([href, label]) => (
-            <Link key={href} href={href} aria-current={href === here ? 'page' : undefined}>
+          {pages.map(([page, label]) => (
+            <Link key={page} href={admin.href(page)} aria-current={admin.href(page) === here ? 'page' : undefined}>
               {label}
             </Link>
           ))}
@@ -155,9 +178,93 @@ export function AdminConsole({ children }: { children: ReactNode }) {
             Sign out
           </button>
         </nav>
-        <main className="admin__main">{children}</main>
+        <main className="admin__main">
+          {ended ? (
+            // What is written on the page stays: the login is shared by the tabs of this browser.
+            <p className="formerror" role="alert" data-testid="admin-ended">
+              Your sign-in has ended.{' '}
+              <a href={base} target="_blank" rel="noopener" style={{ textDecoration: 'underline' }}>
+                Sign in again in a new tab
+              </a>
+              , then go on here.
+            </p>
+          ) : null}
+          {children}
+        </main>
       </div>
     </Context.Provider>
+  );
+}
+
+function Gate({
+  stranger,
+  failed,
+  otherEmail,
+  onKey,
+}: {
+  stranger: boolean;
+  failed: string | null;
+  otherEmail: () => void;
+  onKey: (candidate: string) => Promise<void>;
+}) {
+  const [input, setInput] = useState('');
+  const [error, setError] = useState(failed);
+
+  async function signIn(event: FormEvent) {
+    event.preventDefault();
+    const candidate = input.trim();
+    if (!candidate) return;
+    setError(null);
+    try {
+      await onKey(candidate);
+    } catch (caught) {
+      setError(caught instanceof AdminApiError && caught.status === 401 ? 'That key was not accepted.' : problem(caught));
+    }
+  }
+
+  return (
+    <main className="admin-gate">
+      <section className="card card__body">
+        <h1>ecomsbd admin</h1>
+        {stranger ? (
+          <>
+            <p data-testid="admin-stranger">This e-mail address has no access here. Ask a SUPERADMIN to add it, then reload.</p>
+            <button type="button" className="btn" onClick={otherEmail}>
+              Use another e-mail address
+            </button>
+          </>
+        ) : null}
+        <p className="card__hint">Emergency key: only for when the sign-in by e-mail does not work. It stays in this tab.</p>
+        {/* POST: if it is sent before this page is ready, the key is not put in the address. */}
+        <form className="form" method="post" autoComplete="off" onSubmit={(event) => void signIn(event)}>
+          <label className="field">
+            <span className="field__label">Emergency key</span>
+            <input
+              className="input"
+              type="password"
+              // E10: no name a browser or a password manager pairs with a shop's sign-in.
+              name="ops-access-key"
+              autoComplete="off"
+              data-1p-ignore=""
+              data-lpignore="true"
+              data-bwignore=""
+              data-form-type="other"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              data-testid="admin-token"
+            />
+          </label>
+          <button className="btn btn--primary" type="submit" data-testid="admin-sign-in">
+            Sign in
+          </button>
+        </form>
+        {error ? (
+          <p className="formerror" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </section>
+    </main>
   );
 }
 

@@ -39,6 +39,9 @@ const SITE_PAGES = ['', '/bn'].flatMap((prefix) => [
  */
 const STATIC_SITE = process.env.SITE_BUILD === 'static';
 
+/** Only our own Worker knows the staff panel's address: a build on another host has no panel. */
+const NO_PANEL = process.env.VERCEL ? [{ source: '/admin/:path*', destination: '/_no-such-page' }] : [];
+
 /** R2 F1: old path → where its job lives now (docs/build/ROUTES.md). */
 const LEGACY_ROUTES: [string, string][] = [
   // D9: Creators is one screen (Search · Recommended for your deals · Shortlists).
@@ -99,7 +102,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       // `/` sends visitors to the dashboard or sign-in (app/page.tsx).
-      beforeFiles: [],
+      beforeFiles: NO_PANEL,
       // STEP 3: workspace detail pages are one prerendered shell each (shell-routes.mjs).
       afterFiles: shellRewrites(),
       fallback: [],
@@ -123,7 +126,8 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      // Pilot prep: admin pages are never cached, indexed or referred from.
+      // The staff panel (`lib/panel-route.ts` maps its address here): never cached, indexed
+      // or referred from.
       {
         source: '/admin/:path*',
         headers: [

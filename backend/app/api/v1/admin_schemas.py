@@ -46,6 +46,8 @@ class AdminIdentityResponse(BaseModel):
     label: str
     role: str
     is_bootstrap: bool
+    #: Came in by e-mail through the login in front of the panel, not with a token.
+    by_email: bool = False
     permissions: list[str]
 
 

@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import { safeHref } from '../lib/admin-links.ts';
 
 /**
- * Pilot prep: the admin Early access page. An admin token (never a seller
- * session), kept in the tab's memory only; links a creator typed open only
- * as http(s); the page lives on the app origin and is never cached or indexed.
+ * The staff panel's frame and its Early access page. The login in front of the panel or an
+ * emergency key (never a seller session), the key kept in the tab's memory only; links a creator
+ * typed open only as http(s); the pages are never cached or indexed and `/admin` is no address.
  */
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -20,7 +20,7 @@ test('only http(s) channel links become anchors', () => {
   }
 });
 
-test('the admin page uses the admin token and keeps it in memory only', async () => {
+test('the panel opens by the login, and keeps an emergency key in memory only', async () => {
   const page = await read('../app/admin/early-access/page.tsx');
   const client = await read('../lib/admin-api.ts');
   const frame = await read('../components/admin/AdminConsole.tsx');
@@ -28,7 +28,8 @@ test('the admin page uses the admin token and keeps it in memory only', async ()
     assert.doesNotMatch(source, /localStorage|sessionStorage|document\.cookie/);
     assert.doesNotMatch(source, /@\/lib\/session|@\/lib\/api'|getAccessToken/);
   }
-  assert.match(client, /'X-Admin-Token': token/);
+  assert.match(client, /if \(token\) headers\['X-Admin-Token'\] = token/);
+  assert.match(frame, /adminRequest<Identity>\(null, '\/me'\)/);
   assert.match(frame, /type="password"/);
   // Approve / Decline only where the API says the row can be decided.
   assert.match(page, /row\.decidable && canDecide \? \(/);
@@ -40,14 +41,17 @@ test('the admin page uses the admin token and keeps it in memory only', async ()
   assert.match(page, /rel="noopener noreferrer nofollow"/);
 });
 
-test('admin pages live on the app origin and are never cached or indexed', async () => {
+test('panel pages are never cached or indexed, and no link names /admin', async () => {
   const config = await read('../next.config.ts');
-  // The workspace route list lives in workspace-routes.mjs (shared with the static site's _redirects).
-  const routes = await read('../workspace-routes.mjs');
-  assert.match(routes, /'signup',\s*\/\/ Pilot prep[^\n]*\n\s*'admin',/);
+  // The workspace route list (the static site's _redirects): it must not say where the panel was.
+  assert.doesNotMatch(await read('../workspace-routes.mjs'), /admin/);
   assert.match(config, /source: '\/admin\/:path\*',\s*headers: \[\s*\{ key: 'Cache-Control', value: 'no-store' \}/);
   assert.match(config, /\{ key: 'X-Robots-Tag', value: 'noindex, nofollow' \}/);
   const layout = await read('../app/admin/layout.tsx');
   assert.match(layout, /robots: \{ index: false, follow: false \}/);
   assert.doesNotMatch(layout, /SessionProvider/);
+  for (const page of ['coupons', 'promotions', 'promotions/[id]', 'access-requests', 'people']) {
+    assert.doesNotMatch(await read(`../app/admin/${page}/page.tsx`), /href=[{"'`]+\/admin/, page);
+  }
+  assert.doesNotMatch(await read('../components/admin/AdminConsole.tsx'), /'\/admin/);
 });

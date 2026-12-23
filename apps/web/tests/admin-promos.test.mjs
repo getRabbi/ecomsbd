@@ -131,13 +131,13 @@ test('a held use says why in words', () => {
 });
 
 test('every page uses the shared sign-in and asks with no browser dialog', async () => {
-  const pages = ['pricing', 'subscriptions', 'payments', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests', 'flags', 'jobs', 'support'];
+  const pages = ['pricing', 'subscriptions', 'payments', 'promotions', 'promotions/[id]', 'promotions/review', 'coupons', 'early-access', 'access-requests', 'flags', 'jobs', 'support', 'people'];
   const menu = await read('../components/admin/AdminConsole.tsx');
   for (const name of pages) {
     const page = await read(`../app/admin/${name}/page.tsx`);
     assert.match(page, /useAdmin\(\)|useAdminData</, name);
     assert.doesNotMatch(page, /type="password"|localStorage|window\.(prompt|confirm|alert)\(/, name);
-    if (!name.includes('[')) assert.ok(menu.includes(`'/admin/${name}'`), name);
+    if (!name.includes('[')) assert.ok(menu.includes(`['/${name}', `), name);
   }
   // Writing is offered only to a token that may write.
   assert.match(await read('../app/admin/pricing/page.tsx'), /can\('admin\.pricing_write'\)/);

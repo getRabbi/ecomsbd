@@ -1,10 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { useAdmin } from '@/components/admin/AdminConsole';
 import { LogoLoader } from '@/components/Loader';
-import { adminRequest, type AccessDecision, type AccessRow } from '@/lib/admin-api';
+import { type AccessDecision, type AccessRow } from '@/lib/admin-api';
 import { safeHref } from '@/lib/admin-links';
 
 /**
@@ -68,7 +69,7 @@ function emailNotice(outcome: string): string {
 }
 
 export default function AccessRequestsPage() {
-  const { token, can } = useAdmin();
+  const { call, can, href } = useAdmin();
   const [filters, setFilters] = useState<Filters>(START);
   const [rows, setRows] = useState<AccessRow[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -77,7 +78,7 @@ export default function AccessRequestsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
-  async function load(useToken: string, next: Filters) {
+  async function load(next: Filters) {
     setLoading(true);
     setError(null);
     try {
@@ -85,7 +86,7 @@ export default function AccessRequestsPage() {
       if (next.complete) query.set('complete', next.complete);
       if (next.invited) query.set('invited', next.invited);
       if (next.test) query.set('test', next.test);
-      const result = await adminRequest<{ items: AccessRow[] }>(useToken, `/access-requests?${query}`);
+      const result = await call<{ items: AccessRow[] }>(`/access-requests?${query}`);
       setRows(result.items);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -95,19 +96,19 @@ export default function AccessRequestsPage() {
   }
 
   useEffect(() => {
-    void Promise.resolve().then(() => load(token, filters));
+    void Promise.resolve().then(() => load(filters));
     // Once, when the page opens; every filter loads for itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [call]);
 
   function change(next: Partial<Filters>) {
     const merged = { ...filters, ...next };
     setFilters(merged);
-    if (token) void load(token, merged);
+    void load(merged);
   }
 
   async function decide(row: AccessRow, approve: boolean) {
-    if (!token || !row.tenant_id) return;
+    if (!row.tenant_id) return;
     const reason = (reasons[row.tenant_id] ?? '').trim();
     if (!approve && reason.length < 3) {
       setError('Write what needs to change (it is sent to them).');
@@ -117,7 +118,7 @@ export default function AccessRequestsPage() {
     setError(null);
     setNotice(null);
     try {
-      const result = await adminRequest<AccessDecision>(token, `/access-requests/${row.tenant_id}/${approve ? 'verify' : 'request-changes'}`, {
+      const result = await call<AccessDecision>(`/access-requests/${row.tenant_id}/${approve ? 'verify' : 'request-changes'}`, {
         method: 'POST',
         body: reason ? { reason } : {},
       });
@@ -190,11 +191,11 @@ export default function AccessRequestsPage() {
           <input type="checkbox" checked={filters.invited === 'true'} onChange={(event) => change({ invited: event.target.checked ? 'true' : '' })} /> invited by
           a shop
         </label>
-        <button type="button" className="btn btn--ghost" disabled={loading} onClick={() => void load(token, filters)}>
+        <button type="button" className="btn btn--ghost" disabled={loading} onClick={() => void load(filters)}>
           Refresh
         </button>
       </div>
-      {!canDecide ? <p className="formerror">This token cannot decide requests (needs admin.pilot_manage).</p> : null}
+      {!canDecide ? <p className="formerror">Your role cannot decide requests (needs admin.pilot_manage).</p> : null}
       {error ? (
         <p className="formerror" role="alert">
           {error}
@@ -322,9 +323,9 @@ export default function AccessRequestsPage() {
                           </div>
                         </div>
                       ) : row.source === 'waitlist' ? (
-                        <a className="linkbtn" href="/admin/early-access">
+                        <Link className="linkbtn" href={href('/early-access')}>
                           Decide on Early access
-                        </a>
+                        </Link>
                       ) : null}
                     </td>
                   </tr>

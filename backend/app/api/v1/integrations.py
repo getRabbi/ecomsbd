@@ -355,7 +355,11 @@ async def whatsapp_number(
     settings = get_settings()
     if not (settings.meta_whatsapp_manual_enabled and not settings.app_env.is_deployed):
         admin = await authenticate_admin(
-            request.headers.get("x-admin-token"), session=db, settings=settings, hasher=get_hasher()
+            request.headers.get("x-admin-token"),
+            access_token=request.headers.get("cf-access-jwt-assertion"),
+            session=db,
+            settings=settings,
+            hasher=get_hasher(),
         )
         admin.require(AdminPermission.REPAIR_RUN)
     conn = await service.get(db, connection_id, lock=True)

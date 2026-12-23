@@ -28,7 +28,7 @@ from fastapi import APIRouter, Depends, File, Header, Query, Response, UploadFil
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.admin.auth import AdminPrincipal, authenticate_admin
+from app.admin.auth import AdminPrincipal, authenticate_admin, record_sign_in
 from app.admin.models import (
     AdminPermission,
     PlatformAdminRole,
@@ -126,9 +126,14 @@ async def get_admin(
     db: AdminDb,
     settings: SettingsDep,
     x_admin_token: Annotated[str | None, Header()] = None,
+    cf_access_jwt_assertion: Annotated[str | None, Header()] = None,
 ) -> AdminPrincipal:
     return await authenticate_admin(
-        x_admin_token, session=db, settings=settings, hasher=get_hasher(settings)
+        x_admin_token,
+        access_token=cf_access_jwt_assertion,
+        session=db,
+        settings=settings,
+        hasher=get_hasher(settings),
     )
 
 
@@ -148,11 +153,17 @@ AdminServiceDep = Annotated[AdminService, Depends(get_admin_service)]
 
 
 @router.get("/me", response_model=AdminIdentityResponse, summary="Who this token is")
-async def admin_identity(admin: CurrentAdmin) -> AdminIdentityResponse:
+async def admin_identity(
+    admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
+) -> AdminIdentityResponse:
+    if not admin.by_email:
+        # The console asks this once, when a token is typed in: that is its sign-in.
+        await record_sign_in(db, admin, get_hasher(settings))
     return AdminIdentityResponse(
         label=admin.label,
         role=str(admin.role),
         is_bootstrap=admin.is_bootstrap,
+        by_email=admin.by_email,
         permissions=sorted(str(p) for p in admin.permissions),
     )
 

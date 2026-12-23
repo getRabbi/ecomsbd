@@ -96,6 +96,8 @@ class AdminPermission(StrEnum):
     PRICING_WRITE = "admin.pricing_write"
     #: Fees P4: write and run promotions, make codes, decide held uses.
     PROMO_WRITE = "admin.promo_write"
+    #: Let people into the panel, change their role, put them out. SUPERADMIN only.
+    PEOPLE_MANAGE = "admin.people_manage"
 
 
 _MATRIX: dict[PlatformAdminRole, frozenset[AdminPermission]] = {
@@ -140,7 +142,10 @@ def admin_permissions_for(role: PlatformAdminRole | str) -> frozenset[AdminPermi
 
 
 class PlatformAdmin(Base, PrimaryKeyMixin, TimestampMixin):
-    """An operator credential.
+    """An operator: a person known by e-mail, or the holder of a token.
+
+    A person (``email`` set, no token) comes in through the login in front of the
+    panel, which proves the address (``app.admin.access``). A token row has no address.
 
     Deliberately **not** tenant-owned and deliberately not a role on
     ``tenant_users``: platform administration is a different authority from shop
@@ -155,6 +160,14 @@ class PlatformAdmin(Base, PrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         sa.UniqueConstraint("token_hash", name="uq_platform_admins_token_hash"),
         sa.Index("ix_platform_admins_active", "is_active"),
+        # One live row per address; a person who was put out can be let in again.
+        sa.Index(
+            "uq_platform_admins_live_email",
+            "email",
+            unique=True,
+            postgresql_where=sa.text("revoked_at IS NULL"),
+            sqlite_where=sa.text("revoked_at IS NULL"),
+        ),
     )
 
     label: Mapped[str] = mapped_column(sa.String(120), nullable=False)
@@ -162,8 +175,10 @@ class PlatformAdmin(Base, PrimaryKeyMixin, TimestampMixin):
         sa.String(20), nullable=False, default=PlatformAdminRole.SUPPORT
     )
 
+    #: Lower case. The login in front of the panel proves it, so it needs no password here.
+    email: Mapped[str | None] = mapped_column(sa.String(320), nullable=True)
     #: Keyed hash. The token itself is shown once, at creation, and never stored.
-    token_hash: Mapped[str] = mapped_column(sa.String(64), nullable=False)
+    token_hash: Mapped[str | None] = mapped_column(sa.String(64), nullable=True)
     user_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
 
     is_active: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=True)

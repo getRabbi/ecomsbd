@@ -69,7 +69,7 @@ export default function PromotionsPage() {
                 return (
                   <tr key={row.id}>
                     <td className="admin__wrap">
-                      <Link className="table__primary" href={`/admin/promotions/${row.id}`}>
+                      <Link className="table__primary" href={admin.href(`/promotions/${row.id}`)}>
                         {row.name_en}
                       </Link>
                       <div className="table__sub">{row.rule_en}</div>

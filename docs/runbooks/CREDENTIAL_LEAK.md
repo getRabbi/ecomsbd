@@ -18,6 +18,7 @@ out how it leaked is a minute the credential still works.
 | `OTP_HASH_SECRET` | Lets an attacker verify OTP guesses offline, given the challenge rows. | Rotate. In-flight challenges become unusable, which is acceptable. |
 | A seller's courier API key | That one shop's courier account. | The seller re-issues it at the courier and reconnects. |
 | `ADMIN_API_TOKENS` entry | The ops console, at `SUPERADMIN`. | Remove from configuration and redeploy; provision per-operator rows instead. |
+| A staff member's e-mail account | The staff panel at that person's role. | Panel → People → Remove access. Takes effect on the next request (`STAFF_PANEL.md`). |
 | A `platform_admins` token | The ops console at that row's role. | Set `revoked_at`. Takes effect on the next request. |
 | Play service account / bKash merchant secret | Billing verification. | Rotate in the provider console. |
 

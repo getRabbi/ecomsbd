@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { useAdmin } from '@/components/admin/AdminConsole';
 import { LogoLoader } from '@/components/Loader';
-import { adminRequest, type Decision, type EarlyAccessRow } from '@/lib/admin-api';
+import { type Decision, type EarlyAccessRow } from '@/lib/admin-api';
 import { safeHref } from '@/lib/admin-links';
 
 /**
@@ -49,7 +49,7 @@ function emailNotice(outcome: string): string {
 }
 
 export default function EarlyAccessAdminPage() {
-  const { token, can } = useAdmin();
+  const { call, can } = useAdmin();
   const [status, setStatus] = useState<Status>('PENDING');
   const [feature, setFeature] = useState('creator');
   const [rows, setRows] = useState<EarlyAccessRow[] | null>(null);
@@ -59,7 +59,7 @@ export default function EarlyAccessAdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [reason, setReason] = useState('Release or pilot test account');
 
-  async function load(useToken: string, nextStatus: Status, nextFeature: string) {
+  async function load(nextStatus: Status, nextFeature: string) {
     setLoading(true);
     setError(null);
     try {
@@ -67,7 +67,7 @@ export default function EarlyAccessAdminPage() {
       if (nextFeature) {
         query.set('feature', nextFeature);
       }
-      const result = await adminRequest<{ items: EarlyAccessRow[] }>(useToken, `/early-access?${query}`);
+      const result = await call<{ items: EarlyAccessRow[] }>(`/early-access?${query}`);
       setRows(result.items);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -77,17 +77,15 @@ export default function EarlyAccessAdminPage() {
   }
 
   useEffect(() => {
-    void Promise.resolve().then(() => load(token, status, feature));
+    void Promise.resolve().then(() => load(status, feature));
     // Once, when the page opens; every filter loads for itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+  }, [call]);
 
   function filter(nextStatus: Status, nextFeature: string) {
     setStatus(nextStatus);
     setFeature(nextFeature);
-    if (token) {
-      void load(token, nextStatus, nextFeature);
-    }
+    void load(nextStatus, nextFeature);
   }
 
   function replace(row: EarlyAccessRow) {
@@ -95,14 +93,11 @@ export default function EarlyAccessAdminPage() {
   }
 
   async function decide(row: EarlyAccessRow, approve: boolean) {
-    if (!token) {
-      return;
-    }
     setBusy(row.id);
     setError(null);
     setNotice(null);
     try {
-      const result = await adminRequest<Decision>(token, `/early-access/${row.id}/${approve ? 'approve' : 'decline'}`, {
+      const result = await call<Decision>(`/early-access/${row.id}/${approve ? 'approve' : 'decline'}`, {
         method: 'POST',
         body: {},
       });
@@ -123,14 +118,11 @@ export default function EarlyAccessAdminPage() {
   }
 
   async function markTest(row: EarlyAccessRow, tenantId: string, isTest: boolean) {
-    if (!token) {
-      return;
-    }
     setBusy(tenantId);
     setError(null);
     setNotice(null);
     try {
-      const result = await adminRequest<{ name: string; is_test: boolean }>(token, `/tenants/${tenantId}/test`, {
+      const result = await call<{ name: string; is_test: boolean }>(`/tenants/${tenantId}/test`, {
         method: 'PUT',
         body: { is_test: isTest, reason },
       });
@@ -177,11 +169,11 @@ export default function EarlyAccessAdminPage() {
           <span className="field__label">Reason for test marks (audited)</span>
           <input className="input" value={reason} maxLength={200} onChange={(event) => setReason(event.target.value)} />
         </label>
-        <button type="button" className="btn btn--ghost" disabled={loading} onClick={() => void load(token, status, feature)}>
+        <button type="button" className="btn btn--ghost" disabled={loading} onClick={() => void load(status, feature)}>
           Refresh
         </button>
       </div>
-      {!canDecide ? <p className="formerror">This token cannot decide requests (needs admin.pilot_manage).</p> : null}
+      {!canDecide ? <p className="formerror">Your role cannot decide requests (needs admin.pilot_manage).</p> : null}
       {error ? (
         <p className="formerror" role="alert">
           {error}

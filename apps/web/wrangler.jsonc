@@ -37,6 +37,12 @@
   ],
   // app.ecomsbd.com is an origin Supabase and the API's CORS list know about;
   // a workers.dev URL would be another that silently fails sign-in.
+  // The staff panel's API calls go to `/admin/*` under this base (lib/panel-route.ts).
+  // Where the panel itself is: the secret ADMIN_PATH, set once by hand
+  // (`npx wrangler secret put ADMIN_PATH`) and written in no file. Without it there is no panel.
+  "vars": {
+    "API_BASE_URL": "https://api.ecomsbd.com/v1"
+  },
   "workers_dev": false,
   "preview_urls": false,
   "observability": {

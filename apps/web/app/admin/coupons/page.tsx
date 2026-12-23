@@ -70,7 +70,7 @@ function Coupons() {
                   <tr key={row.id}>
                     <td className="table__primary">{row.code}</td>
                     <td>
-                      <Link href={`/admin/promotions/${row.promotion_id}`}>{row.promotion_name}</Link> <StatusChip status={row.promotion_status} />
+                      <Link href={admin.href(`/promotions/${row.promotion_id}`)}>{row.promotion_name}</Link> <StatusChip status={row.promotion_status} />
                     </td>
                     <td>{row.single_use ? 'one shop' : 'many shops'}</td>
                     <td className="num">{row.used_count}</td>
@@ -106,7 +106,7 @@ function UsesOf({ code }: { code: CodeRow }) {
 }
 
 function NewCodes({ onMade }: { onMade: () => void }) {
-  const { call } = useAdmin();
+  const { call, href } = useAdmin();
   const asked = useSearchParams().get('promotion');
   const promotions = useAdminData<{ items: PromotionRow[] }>('/promotions');
   const coupons = (promotions.data?.items ?? []).filter((row) => row.type === 'COUPON' && row.status !== 'ENDED');
@@ -148,7 +148,7 @@ function NewCodes({ onMade }: { onMade: () => void }) {
       <Problem text={promotions.error} />
       {promotions.data && coupons.length === 0 ? (
         <p className="card__hint">
-          Make a coupon on the <Link href="/admin/promotions">Promotions</Link> page first.
+          Make a coupon on the <Link href={href('/promotions')}>Promotions</Link> page first.
         </p>
       ) : (
         <div className="admin__row">

@@ -163,6 +163,10 @@ class AuditAction(StrEnum):
     #: A per-operator platform_admins token created (``python -m app.admin.issue_token``).
     #: Carries the label and role, never the token.
     ADMIN_TOKEN_ISSUED = "admin.token_issued"
+    #: Someone was let into the staff panel, changed there, or put out.
+    ADMIN_PERSON_ADDED = "admin.person_added"
+    ADMIN_PERSON_CHANGED = "admin.person_changed"
+    ADMIN_PERSON_REVOKED = "admin.person_revoked"
     SUPPORT_CASE_OPENED = "support.case_opened"
     SUPPORT_CASE_UPDATED = "support.case_updated"
 

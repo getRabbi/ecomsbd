@@ -725,7 +725,13 @@ With nothing configured there is **no admin access at all**. That is the
 correct posture, not an omission — an ops console reachable before anyone has
 provisioned access is a vulnerability.
 
-### Two sources, in order
+### By e-mail
+
+The normal way in: Cloudflare Access in front of the staff panel proves an e-mail
+address, and the `platform_admins` row with that address carries the role. Settings,
+people and the way back in when Access is down: `docs/runbooks/STAFF_PANEL.md`.
+
+### With a token: two sources, in order
 
 1. **A `platform_admins` row**, matched by keyed hash. The normal path: tokens
    are issued individually, carry a role, and can be revoked. Every audit entry

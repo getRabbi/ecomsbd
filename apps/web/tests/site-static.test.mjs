@@ -100,7 +100,7 @@ test('_redirects keeps every workspace path on the app origin, query and all', (
   const file = redirectsFile();
   const rules = file.split('\n').filter((line) => line && !line.startsWith('#'));
   const routes = workspaceRoutes(new URL('.', WEB).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
-  assert.ok(routes.includes('dashboard') && routes.includes('signup') && routes.includes('admin'));
+  assert.ok(routes.includes('dashboard') && routes.includes('signup') && !routes.includes('admin'));
   for (const route of routes) {
     assert.ok(rules.includes(`/${route} ${APP_ORIGIN}/${route} 302`), route);
     assert.ok(rules.includes(`/${route}/* ${APP_ORIGIN}/${route}/:splat 302`), route);

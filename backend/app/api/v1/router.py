@@ -74,6 +74,7 @@ from app.api.v1 import (
     overlays,
     payment_rail_webhooks,
     payouts,
+    people_admin,
     plans_admin,
     pricing,
     procurement,
@@ -229,6 +230,8 @@ api_router.include_router(site_account.router)
 # seller session, and excluded from the public schema.
 api_router.include_router(admin.router)
 api_router.include_router(market_admin.router)
+# Who may enter the staff panel (SUPERADMIN).
+api_router.include_router(people_admin.router)
 # Pilot prep: the early-access queue and test workspaces (X-Admin-Token).
 api_router.include_router(early_access_admin.router)
 # WP "Two personas": network access for shops and creators, and support's queue.
