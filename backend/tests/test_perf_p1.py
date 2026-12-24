@@ -7,6 +7,7 @@ write in this process is seen by the very next request.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import timedelta
 
@@ -16,6 +17,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.api import deps
 from app.auth import principal_cache
+from app.auth import supabase as supabase_auth
 from app.auth.models import AuthSession
 from app.common.feature_flags import FeatureFlag, FeatureFlagService, FlagKey
 from app.core.clock import utc_now
@@ -127,7 +129,13 @@ async def test_revoked_session_refused_on_next_request(settings, supabase, cache
         assert (await client.get("/v1/me", headers=headers)).status_code == 401
 
 
-async def test_session_touch_is_throttled(settings, supabase, statements):  # noqa: F811
+async def _touches_written() -> None:
+    while supabase_auth._touches:
+        await asyncio.gather(*supabase_auth._touches)
+
+
+async def test_session_touch_is_throttled(settings, supabase, statements, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(supabase_auth, "TOUCH_DELAY_SECONDS", 0)
     _verifier, token = supabase
     headers = {"Authorization": f"Bearer {token()}"}
     async with await _client(settings) as client:
@@ -153,6 +161,7 @@ async def test_session_touch_is_throttled(settings, supabase, statements):  # no
             await db.close()
         statements.clear()
         await client.get("/v1/me", headers=headers)
+        await _touches_written()
         assert [s for s in statements if s.lstrip().upper().startswith("UPDATE AUTH_SESSIONS")]
         db = await _system(settings)
         try:
@@ -160,6 +169,50 @@ async def test_session_touch_is_throttled(settings, supabase, statements):  # no
             assert utc_now() - fresh.last_seen_at < timedelta(minutes=1)
         finally:
             await db.close()
+
+
+async def test_a_page_load_after_a_pause_writes_the_session_once(
+    settings,
+    supabase,  # noqa: F811
+    caches_on,
+    statements,
+    monkeypatch,
+):
+    """Its reads arrive together, with a new token and a stale row. Each reading and updating
+    it made them wait in line for the row: the first page after a pause took ~6 s longer."""
+    monkeypatch.setattr(supabase_auth, "TOUCH_DELAY_SECONDS", 0.05)
+    _verifier, token = supabase
+    headers = {"Authorization": f"Bearer {token()}"}
+    async with await _client(settings) as client:
+        me = await client.get("/v1/me", headers=headers)
+        db = await _system(settings)
+        try:
+            await db.execute(
+                sa.update(AuthSession)
+                .where(AuthSession.user_id == uuid.UUID(me.json()["user_id"]))
+                .values(
+                    last_seen_at=utc_now() - timedelta(minutes=6),
+                    expires_at=utc_now() - timedelta(minutes=1),
+                )
+            )
+            await db.commit()
+        finally:
+            await db.close()
+        await _touches_written()
+        principal_cache.clear()
+        statements.clear()
+        page = await asyncio.gather(*(client.get("/v1/me", headers=headers) for _ in range(5)))
+        assert {r.status_code for r in page} == {200}
+
+        def writes() -> int:
+            return len(
+                [s for s in statements if s.lstrip().upper().startswith("UPDATE AUTH_SESSI")]
+            )
+
+        assert writes() == 0, "no read of the page waits for the write"
+        assert len([s for s in statements if "auth_sessions" in s]) == 1, "read once, for all"
+        await _touches_written()
+        assert writes() == 1
 
 
 async def test_flag_change_seen_at_once_with_cache(settings, caches_on, statements):

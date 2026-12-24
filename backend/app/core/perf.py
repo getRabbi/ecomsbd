@@ -1,6 +1,6 @@
 """Request timings and the read-cache generation (P1 speed work, 2026-12-15).
 
-Four things live here because they all hang off the same SQLAlchemy events:
+Five things live here because they all hang off the same SQLAlchemy events:
 
 *   **Timings.** Each HTTP request gets a :class:`Timings` in a ``ContextVar``;
     the engine hooks add every statement's time and count, the pool adds the
@@ -15,6 +15,8 @@ Four things live here because they all hang off the same SQLAlchemy events:
     worker, another pod, a manual SQL change) is seen within the cache's TTL.
 *   **Lazy transactions.** BEGIN is sent with the first statement that needs
     it, see :func:`_begin` (Q-9).
+*   **Warm connections.** The open ones are used every few seconds, so the first
+    visitor after a quiet spell does not wait for them, see :func:`warm_pool`.
 *   **The runtime sampler.** Once a minute: process CPU share, the worst
     event-loop lag and the container's CPU throttling, so a slow minute can be
     told apart as "waiting for the database" or "waiting for the CPU".
@@ -35,6 +37,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql.asyncpg import AsyncAdapt_asyncpg_connection
 from sqlalchemy.engine import Engine
+from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from app.core.logging import get_logger
@@ -47,8 +50,10 @@ __all__ = [
     "generation",
     "install_perf_hooks",
     "is_plain_read",
+    "start_pool_keeper",
     "start_runtime_sampler",
     "use_timings",
+    "warm_pool",
 ]
 
 log = get_logger("app.perf")
@@ -263,6 +268,45 @@ def _checkout(dbapi_connection: Any, record: Any, proxy: Any) -> None:
         dbapi_connection.ping()
     except Exception as exc:  # any failure: let the pool open a fresh connection
         raise sa.exc.DisconnectionError() from exc
+
+
+#: Well under :data:`PING_AFTER_IDLE_SECONDS`, so a request never finds one to ping.
+KEEP_WARM_SECONDS = 20.0
+#: A connection the network dropped silently answers nothing; give up on it here.
+WARM_TIMEOUT_SECONDS = 10.0
+
+
+async def warm_pool(engine: AsyncEngine) -> int:
+    """Use every open, idle connection once; how many did not answer.
+
+    A connection left alone for 30 s costs the next request a ping (~0.4 s from the API),
+    and one the network closed meanwhile a new connection (~1.3 s) without its prepared
+    statements. Here nobody waits for either. It opens no connection that was not open
+    already: the database allows only a few, and a release runs two APIs at once.
+    """
+
+    async def use() -> None:
+        async with asyncio.timeout(WARM_TIMEOUT_SECONDS), engine.connect() as conn:
+            await conn.execute(sa.text("SELECT 1"))
+
+    pool = engine.pool
+    idle = pool.checkedin() if isinstance(pool, TimedPool) else 0
+    # Together, not in turn: the pool hands out the last used one first.
+    done = await asyncio.gather(*(use() for _ in range(idle)), return_exceptions=True)
+    failed = sum(1 for result in done if isinstance(result, Exception))
+    if failed:
+        log.warning("idle database connections were replaced", extra={"count": failed})
+    return failed
+
+
+async def _keep_warm(engine: AsyncEngine) -> None:
+    while True:
+        await asyncio.sleep(KEEP_WARM_SECONDS)
+        await warm_pool(engine)
+
+
+def start_pool_keeper(engine: AsyncEngine) -> asyncio.Task[None]:
+    return asyncio.get_running_loop().create_task(_keep_warm(engine), name="perf-pool-keeper")
 
 
 # --------------------------------------------------------------- sampler ---

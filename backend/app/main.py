@@ -73,18 +73,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
 
     install_tenancy_guards()
-    get_engine(settings)
+    engine = get_engine(settings)
     # Q-9: before the first request, not during it (seconds on a small CPU).
     configure_mappers()
     await warm_up(app, settings)
     if "free_launch_mode" in settings.model_fields_set:
         log.info("FREE_LAUNCH_MODE is ignored: limits come from the Pricing Book")
-    sampler = None
+    background = []
     if settings.app_env is not AppEnv.TEST:
         # P1: one "runtime sample" line a minute (CPU share, loop lag, throttling).
-        from app.core.perf import start_runtime_sampler
+        from app.core.perf import start_pool_keeper, start_runtime_sampler
 
-        sampler = start_runtime_sampler()
+        background = [start_runtime_sampler(), start_pool_keeper(engine)]
     if settings.push_transport == "fcm":
         from app.notifications.transport import FcmPushTransport
 
@@ -119,8 +119,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
-        if sampler is not None:
-            sampler.cancel()
+        for task in background:
+            task.cancel()
         from app.common.cache import close_cache
         from app.realtime.broker import close_broker
         from app.realtime.hub import close_hub

@@ -310,7 +310,7 @@ async def authenticate_access_token(db: AsyncSession, settings: Settings, token:
             load=load,
         )
         user, session_row, memberships = resolved.user, resolved.session, resolved.memberships
-        await touch_session(db, session_row, claims)
+        touch_session(session_row, claims)
         if timings is not None:
             timings.auth_cache = "hit" if resolved.hit else "miss"
         tenant_id = session_row.tenant_id
