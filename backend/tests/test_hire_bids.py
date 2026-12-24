@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -18,8 +19,8 @@ from httpx import AsyncClient
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
 from app.hire_campaigns.bids import bid_band
-from app.hire_campaigns.brief import Requirements
-from app.hire_campaigns.eligibility import REASONS, CreatorFacts, eligible
+from app.hire_campaigns.brief import Brief, Requirements
+from app.hire_campaigns.eligibility import REASONS, CreatorFacts, eligible, needs_funding
 from app.hire_campaigns.models import HIRE_CAMPAIGN_TABLES, HireCampaignCounter
 from app.realtime.topics import TABLE_TOPICS
 from app.social.fakes import FakePlatform
@@ -27,6 +28,7 @@ from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import _ready
 from tests.test_hire_campaigns import FIXED, _post, brief
+from tests.test_market_money import escrow_on  # noqa: F401
 from tests.test_market_supply import _creator, _onboard, _seller, market_flags  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("market_flags", "hire_fakes")
@@ -69,13 +71,24 @@ def test_paid_work_needs_a_ready_adult_available_creator() -> None:
     assert len(set(REASONS)) == len(REASONS)
 
 
+def test_a_shop_that_pays_directly_needs_level_two() -> None:
+    new = replace(GOOD, level=1)
+    assert eligible(new, Requirements(), {"youtube"}) == []  # protected payment
+    assert eligible(new, Requirements(), {"youtube"}, direct=True) == ["PROTECTED_ONLY"]
+    assert eligible(GOOD, Requirements(), {"youtube"}, direct=True) == []
+    assert needs_funding(Brief.model_validate(brief()))
+    assert needs_funding(Brief.model_validate(brief(**FIXED)))
+    assert not needs_funding(Brief.model_validate(brief(pricing_models=["FLAT", "CPA"])))
+
+
 def test_bid_counts_are_banded_and_tables_mapped() -> None:
     assert [bid_band(n) for n in (0, 4, 5, 24, 50, 900)] == ["<5", "<5", "<10", "<25", "50+", "50+"]
     assert set(HIRE_CAMPAIGN_TABLES) <= set(TABLE_TOPICS)
 
 
-async def ready_creator(client: AsyncClient, name: str = "Rima") -> dict[str, Any]:
-    """Onboarded and 18+, without a proven channel."""
+async def ready_creator(client: AsyncClient, name: str = "Rima", level: int = 2) -> dict[str, Any]:
+    """Onboarded and 18+, without a proven channel. Level 2: shops without protected
+    payment may hire them."""
     creator = await _creator(client, name)
     handle = f"bid{uuid.uuid4().hex[:8]}"
     await _onboard(client, creator, handle)
@@ -83,7 +96,17 @@ async def ready_creator(client: AsyncClient, name: str = "Rima") -> dict[str, An
         "/v1/hire-settings", json={"adult_attested": True}, headers=auth_header(creator)
     )
     assert ok.status_code == 200, ok.text
+    await set_level(creator, level)
     return {**creator, "handle": handle}
+
+
+async def set_level(creator: dict[str, Any], level: int) -> None:
+    async with system_session("test: creator level") as db:
+        await db.execute(
+            sa.update(CreatorProfile)
+            .where(CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"])))
+            .values(level=level)
+        )
 
 
 async def open_campaign(
@@ -210,6 +233,7 @@ async def test_a_proven_channel_can_bid_cpm(
     shop = await _seller(client)
     campaign = await open_campaign(client, shop)
     creator, _, _ = await _ready(client, hire_fakes)
+    await set_level(creator, 2)
     cpm = {"model": "CPM", "rate_per_1000_paisa": 15_000, "cap_paisa": 800_000}
     blocked = await submit(client, creator, campaign, terms=cpm)
     assert blocked.json()["details"]["reasons"] == ["ADULT_ATTESTATION"]
@@ -292,20 +316,49 @@ async def test_an_expired_counter_cannot_be_accepted(client: AsyncClient) -> Non
     assert late.status_code == 409 and late.json()["details"]["state"] == "counter_expired"
 
 
+@pytest.mark.usefixtures("escrow_on")
 async def test_open_bids_are_capped_by_level(client: AsyncClient) -> None:
-    creator = await ready_creator(client)
+    creator = await ready_creator(client, level=1)
     campaigns = [await open_campaign(client, await _seller(client)) for _ in range(6)]
     for campaign in campaigns[:5]:
         assert (await submit(client, creator, campaign)).status_code == 201
     over = await submit(client, creator, campaigns[5])
     assert over.status_code == 409 and over.json()["details"] == {"reason": "bid_cap", "cap": 5}
-    async with system_session("test: level two") as db:
-        await db.execute(
-            sa.update(CreatorProfile)
-            .where(CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"])))
-            .values(level=2)
-        )
+    await set_level(creator, 2)
     assert (await submit(client, creator, campaigns[5])).status_code == 201
+
+
+async def test_a_new_creator_hears_before_bidding_that_the_shop_cannot_hire_them(
+    client: AsyncClient,
+) -> None:
+    """Without protected payment a hire needs level 2 (§2.10.8). They used to bid, wait,
+    and only the shop saw the refusal, when it accepted."""
+    shop, creator = await _seller(client), await ready_creator(client, level=1)
+    studio, shop_h = auth_header(creator), auth_header(shop)
+    campaign = await open_campaign(client, shop)
+    feed = (await client.get("/v1/opportunities", headers=studio)).json()["items"]
+    assert [i["reasons"] for i in feed if i["id"] == campaign["id"]] == [["PROTECTED_ONLY"]]
+    page = (await client.get(f"/v1/opportunities/{campaign['id']}", headers=studio)).json()
+    assert page["reasons"] == ["PROTECTED_ONLY"]
+    refused = await submit(client, creator, campaign)
+    assert refused.json()["code"] == "MARKET_NOT_ELIGIBLE", refused.text
+    assert refused.json()["details"]["reasons"] == ["PROTECTED_ONLY"]
+    asked = await client.post(
+        f"/v1/hire/campaigns/{campaign['id']}/invites",
+        json={"handles": [creator["handle"]]},
+        headers=shop_h,
+    )
+    assert asked.json()["skipped"] == [{"handle": creator["handle"], "reason": "creator_level"}]
+
+    # Commission only costs the shop nothing, so it is open to everyone; a price is not.
+    both = await open_campaign(client, shop, pricing_models=["FLAT", "CPA"])
+    page = (await client.get(f"/v1/opportunities/{both['id']}", headers=studio)).json()
+    assert page["reasons"] == []
+    priced = await submit(client, creator, both)
+    assert priced.json()["details"]["reasons"] == ["PROTECTED_ONLY"], priced.text
+
+    await set_level(creator, 2)
+    assert (await submit(client, creator, campaign)).status_code == 201
 
 
 async def test_invites_open_a_private_brief_and_report_skips(client: AsyncClient) -> None:

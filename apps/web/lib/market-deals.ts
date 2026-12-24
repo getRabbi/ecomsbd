@@ -326,6 +326,8 @@ export interface EarningsSummary {
   open_clawbacks_paisa: number;
   months: { month: string; earned_paisa: number }[];
   next_releases: { commission_id: string; hold_until: string; amount_paisa: number }[];
+  /** Received straight from shops for hires, less what was given back. */
+  hires_paid?: { count: number; amount_paisa: number };
   settlement_mode: string;
 }
 
@@ -572,6 +574,7 @@ export const dealsEn = {
   'earn.bucketHint.paid': 'Settled',
   'earn.estimate': 'estimate',
   'earn.count': '{n} orders',
+  'earn.hires': '{n} hires',
   'earn.clawbacks': '{amount} from returned sales comes off your next money.',
   'earn.nextReleases': 'Next releases',
   'earn.releaseIn': 'released in {n} days',
@@ -790,6 +793,7 @@ export const dealsBn: Record<DealsKey, string> = {
   'earn.bucketHint.paid': 'পরিশোধ হয়েছে',
   'earn.estimate': 'আনুমানিক',
   'earn.count': '{n}টি অর্ডার',
+  'earn.hires': '{n}টি হায়ার',
   'earn.clawbacks': 'ফেরত আসা বিক্রির {amount} আপনার পরের টাকা থেকে কাটা হবে।',
   'earn.nextReleases': 'পরের release',
   'earn.releaseIn': '{n} দিন পর release',

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { profileCompleteness, PROFILE_ITEMS } from '../lib/shop-profile.ts';
-import { pipeline } from '../lib/studio-home.ts';
+import { currentStep, pipeline } from '../lib/studio-home.ts';
 
 const src = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -29,6 +29,15 @@ test('P5: Studio money pipeline from the earnings buckets', () => {
   assert.deepEqual(steps.map((s) => [s.key, s.amount_paisa]), [['way', 1500], ['hold', 4000], ['due', 3200], ['paid', 9000]]);
   assert.equal(steps[1].safeInDays, 3);
   assert.deepEqual(pipeline(null, now).map((s) => s.amount_paisa), [0, 0, 0, 0]);
+});
+
+test('money paid straight for hires is paid money too', () => {
+  const now = new Date('2026-12-24T00:00:00Z');
+  const base = { open_clawbacks_paisa: 0, months: [], next_releases: [], settlement_mode: 'DIRECT' };
+  const both = pipeline({ ...base, buckets: { paid: { count: 3, amount_paisa: 9000 } }, hires_paid: { count: 1, amount_paisa: 400_000 } }, now);
+  assert.deepEqual([both[3].amount_paisa, both[3].count, both[3].hires], [409_000, 3, 1]);
+  const only = pipeline({ ...base, buckets: {}, hires_paid: { count: 1, amount_paisa: 400_000 } }, now);
+  assert.equal(currentStep(only), 'paid');
 });
 
 test('P5: shop profile completeness names what is missing', () => {

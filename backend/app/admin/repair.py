@@ -27,6 +27,7 @@ import json
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -39,12 +40,13 @@ from app.billing.providers.registry import BillingProviderRegistry
 from app.billing.service import BillingService
 from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlag, FlagKey, FlagScope
-from app.common.outbox import OutboxEvent, OutboxStatus
+from app.common.outbox import OutboxEvent, OutboxStatus, OutboxTopic, enqueue
 from app.common.provider_health import ProviderHealthService
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import NotFoundError, ValidationError
 from app.core.redaction import redact_value
+from app.creators.models import CreatorProfile
 from app.db.tenancy import TENANT_CHECKED
 from app.entitlements.catalog import PlanCode
 from app.ledger.models import LedgerBucket, LedgerEntry
@@ -313,6 +315,8 @@ async def _disable_provider_capability(ctx: RepairContext) -> RepairResult:
         if not enabled:
             existing.rollout_percentage = 0  # off is off for everyone, not for most
         existing.description = f"Set by {ctx.admin.label}: {ctx.request.reason}"[:400]
+    if flag is FlagKey.HIRE_ENABLED:
+        await _refresh_creator_pages(ctx.db, scope_tenant)
 
     await record_audit(
         ctx.db,
@@ -329,6 +333,22 @@ async def _disable_provider_capability(ctx: RepairContext) -> RepairResult:
         + (" for this shop." if scope_tenant else " globally."),
         {"flag": str(flag), "enabled": enabled},
     )
+
+
+async def _refresh_creator_pages(db: AsyncSession, tenant_id: uuid.UUID | None) -> None:
+    """A creator's public packages follow the hire switch: write those pages again now,
+    not at the nightly rebuild. A little later, so no process still holds the old flag."""
+    creators = sa.select(CreatorProfile.tenant_id)
+    if tenant_id is not None:
+        creators = creators.where(CreatorProfile.tenant_id == tenant_id)
+    for creator in (await db.scalars(creators)).all():
+        await enqueue(
+            db,
+            OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED,
+            {"kind": "CREATOR", "tenant_id": str(creator)},
+            tenant_id=creator,
+            available_at=utc_now() + timedelta(minutes=2),
+        )
 
 
 async def _grant_support_credit(ctx: RepairContext) -> RepairResult:

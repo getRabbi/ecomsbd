@@ -234,7 +234,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
           {d.step === 1 ? (
             <Step title="ls.s1.title" sub="ls.s1.sub">
               <Option on={d.goal === 'sell'} onClick={() => set({ goal: 'sell' })} title="ls.s1.sell" tag="ls.live" body="ls.s1.sellBody" />
-              <Option on={d.goal === 'content'} onClick={() => set({ goal: 'content' })} title="ls.s1.content" tag="ls.early" body="ls.s1.contentBody" />
+              <Option on={d.goal === 'content'} onClick={() => set({ goal: 'content' })} title="ls.s1.content" tag={goal === 'OPEN' ? 'ls.live' : 'ls.early'} body="ls.s1.contentBody" />
               {d.goal === 'content' ? (
                 goal === 'OPEN' ? (
                   <div className="notice notice--good" role="status">

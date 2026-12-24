@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 
+import { BriefLines } from '@/components/hire/BriefLines';
 import { SwarmJoin } from '@/components/hire/Growth';
 import { FairRange } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
@@ -13,7 +15,7 @@ import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine, type HireTerms } from '@/lib/channel';
 import { buildTerms, paisaToTaka, splitList, TERM_FIELDS } from '@/lib/hire';
 import { BRIEF_EVENTS } from '@/lib/hire-signals';
-import { myBidActions, type BidView, type MyBidAction, type OpportunityView } from '@/lib/hire-work';
+import { briefText, myBidActions, type BidView, type MyBidAction, type OpportunityView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -59,7 +61,6 @@ function Opportunity({ id }: { id: string }) {
     pricing_mode?: string;
     pricing_models?: string[];
     fixed_terms?: HireTerms | null;
-    key_messages?: string[];
     timeline?: Record<string, string>;
   };
   const fixed = brief.pricing_mode === 'FIXED';
@@ -137,6 +138,7 @@ function Opportunity({ id }: { id: string }) {
   }
 
   const mine = o.my_bids ?? [];
+  const asked = briefText(brief);
   const canBid = !swarm && o.accepting && o.reasons.length === 0;
   return (
     <>
@@ -144,9 +146,7 @@ function Opportunity({ id }: { id: string }) {
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
         <Card>
-          {(brief.key_messages ?? []).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
+          {asked ? <BriefLines brief={asked} /> : null}
           {fixed && brief.fixed_terms ? <Row label={t('hire.w.fixedAt', { terms: termsLine(brief.fixed_terms, locale) })} value="" /> : null}
           {brief.timeline?.draft_due ? (
             <Row label={t('hire.w.draftDue')} value={dateLine(brief.timeline.draft_due, locale)} />
@@ -157,6 +157,13 @@ function Opportunity({ id }: { id: string }) {
               <Chip key={r} label={t(`hire.w.reason.${r}` as StringKey)} tone="warn" />
             ))}
           </div>
+          {o.reasons.includes('PROTECTED_ONLY') && !mine.length ? (
+            <p className="notice notice--warn">
+              <span>
+                {t('hire.w.protectedOnly')} <Link href="/studio/level">{t('hire.w.seeLevel')}</Link>
+              </span>
+            </p>
+          ) : null}
         </Card>
 
         {swarm ? (

@@ -214,7 +214,7 @@ async def test_a_bid_becomes_a_funded_hire_and_a_cancel_returns_everything(
 async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advance(
     client: AsyncClient, unprotected_on: None
 ) -> None:
-    shop, creator = await _seller(client), await ready_creator(client)
+    shop, creator = await _seller(client), await ready_creator(client, level=1)
     shop_h, studio = auth_header(shop), auth_header(creator)
 
     async def offer(**changes: Any) -> Any:
@@ -269,10 +269,26 @@ async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advan
     paid = f"{path}/milestones/{advance['id']}/paid"
     received = f"{path}/milestones/{advance['id']}/received"
     assert (await client.post(paid, json={}, headers=studio)).status_code == 409
-    await client.post(paid, json={"trx_ref": "TRX123"}, headers=shop_h)
+    # The shop reads where to send it, only while it owes money; nobody else does.
+    assert (await client.get(path, headers=shop_h)).json()["pay_to"] is None  # not set yet
+    number = {"kind": "BKASH", "number": "01711223344"}
+    saved = await client.put("/v1/market/creator/receive-method", json=number, headers=studio)
+    assert saved.status_code == 200, saved.text
+    owed = (await client.get(path, headers=shop_h)).json()
+    assert (owed["pay_to"]["kind"], owed["pay_to"]["number"]) == ("BKASH", "01711223344")
+    assert "pay_to" not in (await client.get(path, headers=studio)).json()
+    listed = (await client.get("/v1/hires", headers=shop_h)).json()["items"]
+    assert all("pay_to" not in row for row in listed)
+    marked = await client.post(paid, json={"trx_ref": "TRX123"}, headers=shop_h)
+    assert "pay_to" not in marked.json()
     refused = await client.post(received, json={"received": False}, headers=studio)
     assert refused.json()["milestones"][0]["state"] == "DUE"
-    await client.post(paid, json={"trx_ref": "TRX124"}, headers=shop_h)
+    await client.post(paid, json={"trx_ref": "bkash trx124"}, headers=shop_h)
+    told = (await client.get(path, headers=studio)).json()["milestones"][0]
+    assert told["trx_ref"] == "bKash TRX124"  # what the creator checks against the SMS
+    home = "/v1/market/earnings/summary"
+    before = (await client.get(home, headers=studio)).json()["hires_paid"]
+    assert before == {"count": 0, "amount_paisa": 0}  # marked is not received
     assert (await client.post(received, json={"received": True}, headers=shop_h)).status_code == 409
     started = (await client.post(received, json={"received": True}, headers=studio)).json()
     assert started["state"] == "CONFIRMED" and started["link_code"] and started["promo_code"]
@@ -287,6 +303,9 @@ async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advan
     chats = (await client.get("/v1/market/threads", headers=shop_h)).json()["items"]
     assert [(t["hire_id"], t["subject"]) for t in chats] == [(hire["id"], hire["title"])]
 
+    arrived = (await client.get(home, headers=studio)).json()["hires_paid"]
+    assert arrived == {"count": 1, "amount_paisa": 100_000}
+
     cancelled = (await client.post(f"{path}/cancel", json={}, headers=shop_h)).json()
     assert cancelled["state"] == "CANCELLED"
     mine = (await client.get(path, headers=studio)).json()["milestones"]
@@ -294,6 +313,12 @@ async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advan
         ("ADVANCE", "CONFIRMED", False),
         ("RETURN", "DUE", True),
     ]
+    assert "pay_to" not in (await client.get(path, headers=shop_h)).json()  # it owes nothing
+    back = f"{path}/milestones/{mine[1]['id']}"
+    await client.post(f"{back}/paid", json={"trx_ref": "Nagad R1"}, headers=studio)
+    await client.post(f"{back}/received", json={"received": True}, headers=shop_h)
+    returned = (await client.get(home, headers=studio)).json()["hires_paid"]
+    assert returned == {"count": 1, "amount_paisa": 0}
 
 
 @pytest.mark.usefixtures("escrow_on")

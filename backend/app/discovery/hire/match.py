@@ -82,7 +82,12 @@ from app.discovery.scoring import (
 from app.discovery.vectors import fallback_sketch, mean
 from app.hire_campaigns.bids import BidService, Opening
 from app.hire_campaigns.brief import Brief
-from app.hire_campaigns.eligibility import CreatorFacts, eligible, wanted_platforms
+from app.hire_campaigns.eligibility import (
+    CreatorFacts,
+    eligible,
+    needs_funding,
+    wanted_platforms,
+)
 from app.hire_campaigns.models import (
     BidState,
     HireCampaign,
@@ -91,6 +96,7 @@ from app.hire_campaigns.models import (
     HireCampaignItem,
 )
 from app.hires.terms import FlatTerms, funding_paisa, parse_terms
+from app.market_ledger.modes import escrow_sellers
 
 __all__ = [
     "FIT",
@@ -466,7 +472,9 @@ async def _invite_record(
     return {c: (int(n), int(a), int(r), int(t)) for c, n, a, r, t in rows.all()}
 
 
-async def _candidates(db: AsyncSession, campaign: HireCampaign, brief: Brief) -> list[Suggestion]:
+async def _candidates(
+    db: AsyncSession, settings: Settings, campaign: HireCampaign, brief: Brief
+) -> list[Suggestion]:
     """Everyone public who meets every requirement and is not on the brief yet."""
     rows = {r.handle: r for r in await explore.load(db)}
     exclude = {uuid.UUID(t) for t in await _seller_exclusions(db, campaign.tenant_id, None)}
@@ -493,6 +501,7 @@ async def _candidates(db: AsyncSession, campaign: HireCampaign, brief: Brief) ->
             )
         ).all()
     platforms = wanted_platforms(brief)
+    direct = needs_funding(brief) and not await escrow_sellers(db, settings, [campaign.tenant_id])
     out = []
     for profile in profiles:
         row = rows.get(str(profile.handle))
@@ -500,7 +509,7 @@ async def _candidates(db: AsyncSession, campaign: HireCampaign, brief: Brief) ->
             continue
         if platforms and not any(row.on(p) for p in platforms):
             continue
-        if eligible(facts_of(row, profile), brief.requirements, platforms):
+        if eligible(facts_of(row, profile), brief.requirements, platforms, direct=direct):
             continue
         out.append(Suggestion(profile.tenant_id, row, list(profile.audience_districts or [])))
     return out
@@ -562,7 +571,7 @@ async def recommended(
     limit: int = RECOMMEND_LIMIT,
 ) -> list[Suggestion]:
     brief = Brief.model_validate(campaign.brief)
-    people = await _candidates(db, campaign, brief)
+    people = await _candidates(db, settings, campaign, brief)
     if not people:
         return []
     item = Item(

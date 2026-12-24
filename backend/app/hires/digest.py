@@ -25,13 +25,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date, utc_now
+from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
 from app.discovery.budget import JobBudget
 from app.discovery.notify import DIGEST_OFF_KEY, _tenant_settings
 from app.hire_campaigns.brief import Brief
-from app.hire_campaigns.eligibility import eligible, facts_for, wanted_platforms
+from app.hire_campaigns.eligibility import eligible, facts_for, needs_funding, wanted_platforms
 from app.hire_campaigns.models import (
     BidState,
     HireCampaign,
@@ -41,6 +42,7 @@ from app.hire_campaigns.models import (
     Visibility,
 )
 from app.market.notify import _notify
+from app.market_ledger.modes import escrow_sellers
 from app.tenants.roles import Permission
 
 __all__ = ["campaign_digest", "creators_told", "new_campaigns", "sellers_told"]
@@ -100,6 +102,7 @@ async def creators_told(
     answered = await _answered(db, [c.id for c in fresh], [*wanted])
     settings = await _tenant_settings(db, [str(t) for t in wanted])
     flags = FeatureFlagService(db)
+    held = await escrow_sellers(db, get_settings(), {c.tenant_id for c in fresh})
     today, sent = business_date().isoformat(), 0
     for tenant_id, profile in wanted.items():
         if settings.get(str(tenant_id), {}).get(DIGEST_OFF_KEY):
@@ -114,7 +117,8 @@ async def creators_told(
             if (tenant_id, campaign.id) in answered:
                 continue
             brief = Brief.model_validate(campaign.brief)
-            if not eligible(facts, brief.requirements, wanted_platforms(brief)):
+            direct = campaign.tenant_id not in held and needs_funding(brief)
+            if not eligible(facts, brief.requirements, wanted_platforms(brief), direct=direct):
                 suits.append(campaign)
         if not suits:
             continue

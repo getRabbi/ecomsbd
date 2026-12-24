@@ -187,6 +187,7 @@ async def _hireable(
     adult: bool = True,
 ) -> dict[str, Any]:
     creator, handle, _tail = await _ready(client, fakes)
+    await _set(creator, level=2)  # the shop pays directly, without protected payment
     headers = auth_header(creator)
     if adult:
         await client.patch("/v1/hire-settings", json={"adult_attested": True}, headers=headers)

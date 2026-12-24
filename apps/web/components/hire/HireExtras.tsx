@@ -26,7 +26,7 @@ export function HireExtras({
 }: {
   hire: HireWithWork;
   busy: boolean;
-  run: (path: string, body?: unknown) => Promise<void>;
+  run: (path: string, body?: unknown) => Promise<boolean>;
   onError: (error: unknown) => void;
 }) {
   const { t, locale } = useSession();
@@ -60,7 +60,7 @@ export function HireExtras({
       {dispute || kinds.length ? (
         <Card
           title={t('hire.d.dispute')}
-          hint={kinds.length ? t('hire.d.disputeHint') : undefined}
+          hint={kinds.length ? t(hire.protection === 'ESCROW' ? 'hire.d.disputeHint' : 'hire.d.disputeHintDirect') : undefined}
           actions={dispute ? <Chip label={t(`dispute.state.${dispute.state}` as StringKey)} tone={open ? 'warn' : 'neutral'} /> : null}
         >
           {dispute ? (

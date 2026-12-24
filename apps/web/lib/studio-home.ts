@@ -3,7 +3,8 @@ import type { EarningsSummary } from './market-deals.ts';
 /**
  * Network-first P5: Studio Home's "Money on its way to you", from the earnings
  * buckets the API already sends: on the way (TRACKED/PENDING), on hold (EARNED),
- * due (RELEASABLE/STATEMENTED: `due` + `available`), paid to you (SETTLED).
+ * due (RELEASABLE/STATEMENTED: `due` + `available`), paid to you (SETTLED, and what
+ * shops paid straight for hires).
  */
 export type PipelineKey = 'way' | 'hold' | 'due' | 'paid';
 
@@ -12,6 +13,8 @@ export interface PipelineStep {
   amount_paisa: number;
   /** Orders at this step. */
   count: number;
+  /** Hires at this step (paid only). */
+  hires: number;
   /** For "on hold": days until the next amount is safe from returns. */
   safeInDays: number | null;
 }
@@ -40,7 +43,7 @@ export function stepParam(raw: string | null): PipelineKey | null {
 /** The step to open first: the money nearest to the creator; null while there is none. */
 export function currentStep(steps: PipelineStep[]): PipelineKey | null {
   const order: PipelineKey[] = ['due', 'hold', 'way', 'paid'];
-  return order.find((key) => steps.some((step) => step.key === key && step.count > 0)) ?? null;
+  return order.find((key) => steps.some((step) => step.key === key && step.count + step.hires > 0)) ?? null;
 }
 
 export function pipeline(earnings: EarningsSummary | null, now: Date): PipelineStep[] {
@@ -53,9 +56,15 @@ export function pipeline(earnings: EarningsSummary | null, now: Date): PipelineS
     .sort((a, c) => a - c)[0];
   const safeInDays = next === undefined ? null : Math.max(1, Math.ceil((next - now.getTime()) / 86_400_000));
   return [
-    { key: 'way', amount_paisa: amount('tracked', 'pending'), count: orders('tracked', 'pending'), safeInDays: null },
-    { key: 'hold', amount_paisa: amount('on_hold'), count: orders('on_hold'), safeInDays },
-    { key: 'due', amount_paisa: amount('due', 'available'), count: orders('due', 'available'), safeInDays: null },
-    { key: 'paid', amount_paisa: amount('paid'), count: orders('paid'), safeInDays: null },
+    { key: 'way', amount_paisa: amount('tracked', 'pending'), count: orders('tracked', 'pending'), hires: 0, safeInDays: null },
+    { key: 'hold', amount_paisa: amount('on_hold'), count: orders('on_hold'), hires: 0, safeInDays },
+    { key: 'due', amount_paisa: amount('due', 'available'), count: orders('due', 'available'), hires: 0, safeInDays: null },
+    {
+      key: 'paid',
+      amount_paisa: amount('paid') + (earnings?.hires_paid?.amount_paisa ?? 0),
+      count: orders('paid'),
+      hires: earnings?.hires_paid?.count ?? 0,
+      safeInDays: null,
+    },
   ];
 }

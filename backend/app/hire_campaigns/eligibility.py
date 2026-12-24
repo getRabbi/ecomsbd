@@ -2,7 +2,8 @@
 
 ``eligible()`` is pure over :class:`CreatorFacts`; numbers count only when an API
 read them on a channel the creator proved. Paid work also needs the 18+
-attestation and the creator's own availability.
+attestation and the creator's own availability; a shop without protected payment
+may hire from level 2 only (§2.10.8), so a creator below it hears that before a bid.
 """
 
 from __future__ import annotations
@@ -19,15 +20,25 @@ from app.creator_profiles.models import PortfolioItem
 from app.creator_profiles.stats import Reading, median_views
 from app.creators.models import CreatorProfile
 from app.hire_campaigns.brief import Brief, Requirements
+from app.hires.access import DIRECT_MIN_CREATOR_LEVEL
+from app.hires.terms import funding_paisa, parse_terms
 from app.social.models import ChannelStatus, SocialChannel
 
-__all__ = ["REASONS", "CreatorFacts", "eligible", "facts_for", "wanted_platforms"]
+__all__ = [
+    "REASONS",
+    "CreatorFacts",
+    "eligible",
+    "facts_for",
+    "needs_funding",
+    "wanted_platforms",
+]
 
 REASONS = (
     "ONBOARDING",
     "ADULT_ATTESTATION",
     "NOT_AVAILABLE",
     "LEVEL",
+    "PROTECTED_ONLY",
     "NICHE",
     "DISTRICT",
     "LANGUAGE",
@@ -54,12 +65,23 @@ def wanted_platforms(brief: Brief) -> set[str]:
     return {p for item in brief.items for p in item.platforms}
 
 
+def needs_funding(brief: Brief) -> bool:
+    """Every way this brief pays costs the shop money. Commission only (CPA) costs
+    nothing up front, so any creator may take it."""
+    if brief.fixed_terms is not None:
+        return funding_paisa(parse_terms(brief.fixed_terms)) > 0
+    return "CPA" not in brief.pricing_models
+
+
 def _best(values: dict[str, int], platforms: set[str]) -> int:
     return max((v for p, v in values.items() if not platforms or p in platforms), default=0)
 
 
-def eligible(facts: CreatorFacts, wants: Requirements, platforms: set[str]) -> list[str]:
-    """Reason codes why not; empty when the creator may apply."""
+def eligible(
+    facts: CreatorFacts, wants: Requirements, platforms: set[str], *, direct: bool = False
+) -> list[str]:
+    """Reason codes why not; empty when the creator may apply. ``direct``: the shop would
+    pay this work itself, without protected payment."""
     out: list[str] = []
     if not facts.onboarded:
         out.append("ONBOARDING")
@@ -69,6 +91,8 @@ def eligible(facts: CreatorFacts, wants: Requirements, platforms: set[str]) -> l
         out.append("NOT_AVAILABLE")
     if facts.level < wants.min_level:
         out.append("LEVEL")
+    if direct and facts.level < DIRECT_MIN_CREATOR_LEVEL:
+        out.append("PROTECTED_ONLY")
     for wanted, have, code in (
         (wants.niches, facts.niches, "NICHE"),
         (wants.districts, facts.districts, "DISTRICT"),
