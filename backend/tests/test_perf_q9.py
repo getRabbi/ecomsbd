@@ -11,7 +11,8 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, create_async_engine
 
-from app.core.perf import TimedPool, install_perf_hooks, is_plain_read
+from app.core import perf
+from app.core.perf import TimedPool, install_perf_hooks, is_plain_read, warm_pool
 
 PG = os.environ.get("TEST_DATABASE_URL", "")
 needs_postgres = pytest.mark.skipif(not PG.startswith("postgresql"), reason="needs PostgreSQL")
@@ -117,3 +118,42 @@ async def test_a_savepoint_after_reads_undoes_only_its_own_part(engine) -> None:
         await db.execute(sa.text("INSERT INTO q9_probe (id) VALUES (2)"))
         await db.commit()
     assert await _rows(engine) == [2]
+
+
+async def _hold(engine, count: int) -> list[int]:  # type: ignore[no-untyped-def]
+    """``count`` connections open at once; each one's own number at the server."""
+    held = [await engine.connect() for _ in range(count)]
+    pids = [int(await c.scalar(sa.text("SELECT pg_backend_pid()"))) for c in held]
+    for conn in held:
+        await conn.close()
+    return sorted(pids)
+
+
+@needs_postgres
+async def test_idle_connections_are_kept_ready_and_a_dead_one_is_replaced(  # type: ignore[no-untyped-def]
+    engine, monkeypatch
+) -> None:
+    before = await _hold(engine, 2)
+    pings: list[int] = []
+    monkeypatch.setattr(perf, "PING_AFTER_IDLE_SECONDS", -1.0)
+    monkeypatch.setattr(perf.AsyncAdapt_asyncpg_connection, "ping", lambda self: pings.append(1))
+    assert await warm_pool(engine) == 0
+    assert len(pings) == 2, "both were used, not the last one twice"
+    monkeypatch.undo()
+    assert await _hold(engine, 2) == before
+
+    async with engine.connect() as conn:  # the network, or the server, closes the other one
+        mine = int(await conn.scalar(sa.text("SELECT pg_backend_pid()")))
+        other = next(pid for pid in before if pid != mine)
+        await conn.execute(sa.text("SELECT pg_terminate_backend(:pid)"), {"pid": other})
+    assert await warm_pool(engine) == 1
+    await warm_pool(engine)
+    after = await _hold(engine, 2)
+    assert other not in after and len(set(after)) == 2
+
+
+@needs_postgres
+async def test_warming_opens_no_connection_of_its_own(engine) -> None:  # type: ignore[no-untyped-def]
+    await engine.dispose()
+    assert await warm_pool(engine) == 0
+    assert engine.pool.checkedin() == 0

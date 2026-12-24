@@ -93,3 +93,11 @@ test('P4: pages show a skeleton, not a blank screen, before /me answers', () => 
   assert.match(ui, /export function LoadingBlock/);
   assert.match(ui, /export function PageSkeleton/);
 });
+
+test('a signed-in page opens its connections before its scripts have loaded', () => {
+  const provider = read('lib/session.tsx').split('export function SessionProvider')[1].split('useState')[0];
+  for (const url of ['supabaseUrl', 'apiBaseUrl']) {
+    // The calls send no cookies: a connection opened with them would not be used.
+    assert.ok(provider.includes(`preconnect(new URL(config.${url}).origin, { crossOrigin: 'anonymous' })`), url);
+  }
+});

@@ -11,7 +11,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { preconnect } from 'react-dom';
 
+import { config } from './config';
 import { type Locale, translate, type StringKey } from './i18n';
 import { answersBelongTo } from './last-answers';
 import { getSupabase, signOutHere } from './supabase';
@@ -83,6 +85,10 @@ function subscribeToLocale(onChange: () => void): () => void {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  // Sent with the page itself: both connections (~0.6 s to the API) open while the scripts load.
+  preconnect(new URL(config.supabaseUrl).origin, { crossOrigin: 'anonymous' });
+  preconnect(new URL(config.apiBaseUrl).origin, { crossOrigin: 'anonymous' });
+
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [recovery, setRecovery] = useState(false);

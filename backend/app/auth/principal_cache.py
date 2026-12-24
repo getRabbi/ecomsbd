@@ -107,7 +107,8 @@ def _usable(entry: _Entry, subject: uuid.UUID, expires_at: Any, ttl: int) -> boo
 
 
 def note_touch(session_id: uuid.UUID, values: dict[str, Any]) -> None:
-    """The quiet ``last_seen_at``/``expires_at`` write landed: keep the entry in step."""
+    """The quiet ``last_seen_at``/``expires_at`` write is on its way: no other request sends
+    it again, and one with the same new token finds the entry usable instead of reading."""
     entry = _CACHE.get(session_id)
     if entry is not None:
         entry.session.update(values)

@@ -361,9 +361,13 @@ async def resolve_session(
 #: P1: ``last_seen_at`` is written at most this often per session. It feeds the
 #: "signed-in devices" list, which never needed per-request precision.
 TOUCH_EVERY_SECONDS = 300
+#: The write waits this long, so it never takes a connection the page is waiting for.
+TOUCH_DELAY_SECONDS = 3.0
+
+_touches: set[asyncio.Task[None]] = set()
 
 
-async def touch_session(db: AsyncSession, row: AuthSession, claims: SupabaseClaims) -> None:
+def touch_session(row: AuthSession, claims: SupabaseClaims) -> None:
     """Keep ``expires_at``/``last_seen_at`` current without a write per request.
 
     Before P1 every request flushed an UPDATE of the session row, so the dozen
@@ -371,9 +375,14 @@ async def touch_session(db: AsyncSession, row: AuthSession, claims: SupabaseClai
     Now: one quiet UPDATE when the token outlives the row or the last touch is
     older than five minutes. Quiet = it does not clear the read caches
     (``app.core.perf``), since nothing cached depends on these two columns.
+
+    The write is not part of the request. The reads of one page load arrive together
+    with the same stale row; each used to update it inside its own transaction, and the
+    database lets one transaction at a time change a row, so the first page after a
+    pause ran them one after the other (~6 s). Now the first one notes it in the cache,
+    where the others see it, and one short write follows.
     """
     from app.auth import principal_cache
-    from app.core.perf import QUIET
 
     now = utc_now()
     expires = max(row.expires_at, claims.expires_at)
@@ -383,15 +392,30 @@ async def touch_session(db: AsyncSession, row: AuthSession, claims: SupabaseClai
     if expires == row.expires_at and not stale:
         return
     values = {"expires_at": expires, "last_seen_at": now}
-    await db.execute(
-        sa.update(AuthSession)
-        .where(AuthSession.id == row.id)
-        .values(**values)
-        .execution_options(**{QUIET: True, "synchronize_session": False})
-    )
     for key, value in values.items():
         set_committed_value(row, key, value)
     principal_cache.note_touch(row.id, values)
+    task = asyncio.get_running_loop().create_task(_write_touch(row.id, values))
+    _touches.add(task)
+    task.add_done_callback(_touches.discard)
+
+
+async def _write_touch(session_id: uuid.UUID, values: dict[str, datetime]) -> None:
+    from app.core.perf import QUIET
+    from app.db.session import system_session
+
+    await asyncio.sleep(TOUCH_DELAY_SECONDS)
+    try:
+        async with system_session("sign-in: session last seen") as db:
+            await db.execute(
+                sa.update(AuthSession)
+                .where(AuthSession.id == session_id)
+                .values(**values)
+                .execution_options(**{QUIET: True, "synchronize_session": False})
+            )
+    except Exception as exc:
+        # Nothing is lost: the row is still stale, so a later request writes it.
+        log.warning("session last seen was not saved", extra={"error_type": type(exc).__name__})
 
 
 async def delete_auth_identity(subject: str, settings: Settings) -> None:
