@@ -9,18 +9,26 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
-from app.db.session import get_engine
+from app.chat_orders.models import ChatIdentity, ChatOrderDraft
+from app.consignments.models import Consignment, ConsignmentStatus
+from app.core.clock import utc_now
+from app.db.session import get_engine, system_session
 from app.discovery import recommend
+from app.integrations.models import IntegrationConnection
+from app.orders.models import Order
+from app.tenants.models import TenantUser
 from tests.test_auth_flow import auth_header
 from tests.test_discovery_api import _deal
 from tests.test_market_analytics import _days_ago, _seed
 from tests.test_market_attribution import _deal as _deal_with_creator
+from tests.test_market_attribution import _order
 from tests.test_market_deals import _live, _ready, _take
 from tests.test_market_supply import _seller, market_flags  # noqa: F401  (fixture)
 
@@ -144,3 +152,136 @@ async def test_today_is_home_in_fewer_reads(client: AsyncClient, reads: list[str
     today, few = await _get(client, reads, shop, "/analytics/today")
     assert few <= many - 2
     assert today == {key: home[key] for key in today}
+
+
+async def _as_lists_count(client: AsyncClient, shop: Any) -> dict[str, int]:
+    """Home's numbers the way the page used to make them, from the lists themselves."""
+
+    async def items(path: str) -> list[dict[str, Any]]:
+        answer = await client.get(f"/v1{path}", headers=auth_header(shop))
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+        return body if isinstance(body, list) else body["items"]
+
+    orders = await items("/orders?via_creator=true&status=CONFIRMED&limit=50")
+    contracts = await items("/market/contracts")
+    chats = (await client.get("/v1/chat-orders/summary", headers=auth_header(shop))).json()
+    return {
+        "to_ship": sum(o["fulfillment_state"] == "NOT_BOOKED" for o in orders),
+        "to_check": chats["ready"] + chats["needs_info"],
+        "requests": len(await items("/market/applications?state=PENDING")),
+        "unread": sum(t["unread"] for t in await items("/market/threads")),
+        "couriers": len(await items("/couriers/accounts")),
+        "contracts": len(contracts),
+        "creators": len({c["counterpart"]["handle"] for c in contracts if c["status"] != "ENDED"}),
+        "hires": 0,
+    }
+
+
+async def test_home_counts_are_the_lists_counted_in_one_read(
+    client: AsyncClient, reads: list[str]
+) -> None:
+    deal = await _deal_with_creator(client)
+    shop, creator = deal["shop"], deal["creator"]
+    tenant = uuid.UUID(str(shop["tenant_id"]))
+    code = deal["contract"]["promo_code"]["code"]
+    made = [await _order(client, deal, code=code, phone=f"0170000004{i}") for i in range(4)]
+    ids = [uuid.UUID(r.json()["order"]["id"]) for r in made]
+
+    # The same creator on a second deal, one who left, and one who asks to join a third.
+    assert (await _take(client, creator, await _live(client, shop))).status_code < 300
+    left = await _ready(client)
+    taken = (await _take(client, left, await _live(client, shop))).json()
+    ended = await client.post(
+        f"/v1/market/contracts/{taken['id']}/end",
+        json={"reason": "No time"},
+        headers=auth_header(left),
+    )
+    assert ended.status_code == 200, ended.text
+    asks = await _live(client, shop, deal_mode="APPROVAL")
+    applied = await client.post(
+        f"/v1/market/listings/{asks['id']}/apply",
+        json={},
+        headers=auth_header(await _ready(client)),
+    )
+    assert applied.status_code == 201, applied.text
+    chat = await client.post(
+        "/v1/market/threads",
+        json={"listing_id": deal["listing"]["id"]},
+        headers=auth_header(creator),
+    )
+    for text in ("Kobe pathaben?", "Ar koyta ache?"):
+        sent = await client.post(
+            f"/v1/market/threads/{chat.json()['id']}/messages",
+            json={"body": text},
+            headers=auth_header(creator),
+        )
+        assert sent.status_code == 201, sent.text
+
+    async with system_session("test: home counts") as db:
+        old, new = utc_now() - timedelta(hours=2), utc_now() - timedelta(hours=1)
+        await db.execute(sa.update(Order).where(Order.id.in_(ids)).values(status="CONFIRMED"))
+        for order, status, at in [
+            (ids[1], ConsignmentStatus.CANCELLED, old),  # booked again after a cancelled parcel
+            (ids[1], ConsignmentStatus.BOOKED, new),
+            (ids[2], ConsignmentStatus.CANCELLED, new),  # cancelled: can go out again
+            (ids[3], ConsignmentStatus.BOOKED, new),
+        ]:
+            ref = uuid.uuid4().hex
+            row = Consignment(tenant_id=tenant, order_id=order, merchant_reference=ref)
+            row.status, row.created_at = str(status), at
+            db.add(row)
+        source = IntegrationConnection(
+            tenant_id=tenant, provider="MESSENGER", name="Page", created_by=uuid.uuid4()
+        )
+        db.add(source)
+        await db.flush()
+        buyer = ChatIdentity(
+            tenant_id=tenant,
+            connection_id=source.id,
+            provider="MESSENGER",
+            external_key=uuid.uuid4().hex,
+            external_id_enc="x",
+            account_ref="page",
+        )
+        db.add(buyer)
+        await db.flush()
+        for state in ("READY_FOR_REVIEW", "NEEDS_INFO", "NEEDS_INFO", "IGNORED"):
+            db.add(
+                ChatOrderDraft(
+                    tenant_id=tenant,
+                    connection_id=source.id,
+                    identity_id=buyer.id,
+                    provider="MESSENGER",
+                    status=state,
+                    first_message_at=new,
+                    last_message_at=new,
+                )
+            )
+
+    _, base = await _get(client, reads, shop, "/early-access")  # sign-in and one read
+    counts, n = await _get(client, reads, shop, "/market/seller/counts")
+    assert n == base
+    assert counts == await _as_lists_count(client, shop)
+    assert counts == {
+        "to_ship": 2,
+        "to_check": 3,
+        "requests": 1,
+        "unread": 2,
+        "couriers": 0,
+        "contracts": 3,
+        "creators": 1,
+        "hires": 0,
+    }
+
+    # Another shop sees none of it, a creator may not ask, and a role gets only its own numbers.
+    other = (await _get(client, reads, await _seller(client), "/market/seller/counts"))[0]
+    assert set(other.values()) == {0}
+    refused = await client.get("/v1/market/seller/counts", headers=auth_header(creator))
+    assert refused.status_code == 403
+    async with system_session("test: home counts, a viewer") as db:
+        await db.execute(
+            sa.update(TenantUser).where(TenantUser.tenant_id == tenant).values(role="VIEWER")
+        )
+    seen = (await _get(client, reads, shop, "/market/seller/counts"))[0]
+    assert (seen["to_check"], seen["couriers"], seen["requests"]) == (0, 0, 1)

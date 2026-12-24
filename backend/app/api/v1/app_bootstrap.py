@@ -29,6 +29,7 @@ import json
 from collections.abc import AsyncIterator
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
+from weakref import WeakValueDictionary
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -149,16 +150,32 @@ def _require_bearer(request: Request) -> None:
         raise AuthenticationError("Please sign in again.")
 
 
+#: One less than the API's database connections: a page never takes them all.
+PARTS_AT_ONCE = 4
+_slots: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
+
+
+def _slots_of(request: Request) -> asyncio.Semaphore:
+    """One caller's parts run in the order they were asked for, a few at a time, over all
+    their open calls: a page sends its first screen and the cards below it together, and
+    the first screen still goes first."""
+    return _slots.setdefault(
+        hash(request.headers.get("authorization")), asyncio.Semaphore(PARTS_AT_ONCE)
+    )
+
+
 def _line(part: dict[str, Any]) -> bytes:
     return json.dumps(part, separators=(",", ":"), default=str).encode() + b"\n"
 
 
 async def _stream(request: Request, parts: list[tuple[str, str]]) -> Response:
     checked = [(key, *_check_path(path)) for key, path in parts]
+    slots = _slots_of(request)
 
     async def one(i: int, key: str, path: str, query: str) -> dict[str, Any]:
         try:
-            status, body = await _call(request, path, query)
+            async with slots:
+                status, body = await _call(request, path, query)
         except Exception:  # pragma: no cover - the stack's own handler answers 500
             status, body = 500, None
         return {"i": i, "key": key, "status": status, "body": body}

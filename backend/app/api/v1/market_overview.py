@@ -6,6 +6,9 @@ the previous period (for the change), a series per day (7 days) or per week (30 
 in Dhaka days with the Analytics A2 definitions (delivery rate = delivered / finished),
 the best creator of the period and the top 4 of the team by commission. Read only;
 real rows only (attributions and commissions the seller is a party to).
+
+``GET /v1/market/seller/counts``: the numbers of Home's "Needs you today", its setup
+checklist and "What creators did for you", in one statement.
 """
 
 from __future__ import annotations
@@ -22,11 +25,23 @@ from pydantic import BaseModel
 from app.api.deps import DbSession, Principal
 from app.api.v1.market import market_access
 from app.attribution.models import MarketOrderAttribution
+from app.chat_orders.models import NEEDS_INFO, READY_FOR_REVIEW, ChatOrderDraft
 from app.commissions.models import CommissionState, MarketCommission
+from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.errors import ValidationError
+from app.couriers.models import CourierAccount
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.hires.models import Hire
 from app.market import analytics as an
+from app.market.deal_models import (
+    ApplicationState,
+    ContractStatus,
+    MarketApplication,
+    MarketContract,
+    MarketThread,
+)
+from app.orders.models import Order, OrderStatus
 from app.tenants.roles import Permission
 
 seller_router = APIRouter(prefix="/market/seller", tags=["market-overview"])
@@ -176,3 +191,74 @@ async def seller_overview(
         team=team[:4],
         team_size=len(team),
     )
+
+
+class Counts(BaseModel):
+    """0 where the caller's role may not open the list itself."""
+
+    to_ship: int
+    to_check: int
+    requests: int
+    unread: int
+    couriers: int
+    contracts: int
+    #: Different creators with a contract that has not ended.
+    creators: int
+    hires: int
+
+
+def _count(*where: sa.ColumnElement[bool]) -> sa.Select[tuple[int]]:
+    return sa.select(sa.func.count()).where(*where)
+
+
+@seller_router.get("/counts", response_model=Counts, summary="Seller Home's numbers, in one read")
+async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
+    """Home used to fetch the orders, chats, requests, contracts and hires themselves and
+    count them: over 20 statements, each a long round trip to the database."""
+    tenant = principal.require_tenant()
+    # The newest parcel decides, as in the orders list; a cancelled one is history.
+    parcel = (
+        sa.select(Consignment.status)
+        .where(Consignment.order_id == Order.id, Consignment.tenant_id == tenant)
+        .order_by(Consignment.created_at.desc())
+        .limit(1)
+        .correlate(Order)
+        .scalar_subquery()
+    )
+    unbooked = [str(ConsignmentStatus.NOT_BOOKED), str(ConsignmentStatus.CANCELLED)]
+    numbers: dict[str, sa.Select[tuple[int]]] = {
+        "requests": _count(
+            MarketApplication.seller_tenant_id == tenant,
+            MarketApplication.state == str(ApplicationState.PENDING),
+        ),
+        "unread": sa.select(sa.func.coalesce(sa.func.sum(MarketThread.seller_unread), 0)).where(
+            MarketThread.seller_tenant_id == tenant
+        ),
+        "contracts": _count(MarketContract.seller_tenant_id == tenant),
+        "creators": sa.select(sa.func.count(sa.distinct(MarketContract.creator_tenant_id))).where(
+            MarketContract.seller_tenant_id == tenant,
+            MarketContract.status != str(ContractStatus.ENDED),
+        ),
+    }
+    if principal.can(Permission.ORDER_VIEW):
+        numbers["to_ship"] = _count(
+            Order.tenant_id == tenant,
+            Order.deleted_at.is_(None),
+            Order.status == str(OrderStatus.CONFIRMED),
+            sa.exists().where(MarketOrderAttribution.active_order_id == Order.id),
+            sa.func.coalesce(parcel, unbooked[0]).in_(unbooked),
+        )
+    if principal.can(Permission.ORDER_WRITE):
+        numbers["to_check"] = _count(
+            ChatOrderDraft.tenant_id == tenant,
+            ChatOrderDraft.status.in_([READY_FOR_REVIEW, NEEDS_INFO]),
+        )
+    if principal.can(Permission.COURIER_CREDENTIAL_MANAGE):
+        numbers["couriers"] = _count(CourierAccount.tenant_id == tenant)
+    if principal.can(Permission.HIRE_MANAGE) or principal.can(Permission.HIRE_MONEY):
+        numbers["hires"] = _count(Hire.seller_tenant_id == tenant)
+
+    row = (
+        await db.execute(sa.select(*(q.scalar_subquery().label(key) for key, q in numbers.items())))
+    ).one()
+    return Counts(**{key: int(row._mapping.get(key) or 0) for key in Counts.model_fields})

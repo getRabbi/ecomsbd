@@ -31,22 +31,16 @@ test('the checklist: courier, first deal, first creator; deals are early access 
 });
 
 test('creator results count who works with the shop and what it owes', () => {
-  const contracts = [
-    { status: 'ACTIVE', counterpart: { handle: 'rima' } },
-    { status: 'PAUSED', counterpart: { handle: 'rima' } },
-    { status: 'ACTIVE', counterpart: { handle: 'tanvir' } },
-    { status: 'ENDED', counterpart: { handle: 'old' } },
-  ];
   const statements = {
     OPEN: { count: 1, amount_paisa: 10_000 },
     OVERDUE: { count: 1, amount_paisa: 2_500 },
     SETTLED: { count: 2, amount_paisa: 40_000 },
     PAID_MARKED: { count: 1, amount_paisa: 5_000 },
   };
-  const results = creatorResults(statements, contracts, 1);
+  const results = creatorResults(statements, 2, 1);
   assert.deepEqual(results, { creators: 2, payablePaisa: 12_500, paidPaisa: 45_000, hires: 1 });
   assert.equal(hasResults(results), true);
-  assert.equal(hasResults(creatorResults(undefined, [], 0)), false);
+  assert.equal(hasResults(creatorResults(undefined, 0, 0)), false);
 });
 
 test('?access= takes only a seller feature the API accepts', () => {
@@ -89,20 +83,26 @@ test('Seller Home and the Workstation home are wired to the API, with no mode re
   assert.match(gate, /<ShopForm mode="create" shop=\{null\} trimmed onDone/);
 });
 
-test('Q-8: the first screen reads first, the cards below wait until they are near', async () => {
+test('Q-8: the first screen reads first and little, the cards below when they are near', async () => {
   const home = await read('../app/(app)/(seller)/home/page.tsx');
   const page = home.slice(home.indexOf('export default'), home.indexOf('function SetupAndResults'));
-  // The page itself reads only the money and overview; listings wait for a lower card.
+  // The page itself reads its counts, the money and the overview; listings wait for a lower card.
   assert.deepEqual(page.match(/useApi<[^;]*?'(\/[^']+)'/g)?.map((call) => call.match(/'(\/[^']+)'/)[1]), [
+    '/market/seller/counts',
     '/market/money/summary',
     '/market/listings',
   ]);
   assert.match(page, /marketView && lower \? '\/market\/listings'/);
-  const gates = page.match(/<WhenNear ready=\{topReady\}/g) ?? [];
+  const gates = page.match(/<WhenNear /g) ?? [];
   assert.equal(gates.length, 4);
   for (const card of ['FeaturedCreators', 'SellerFeedTop', 'DealActivity', 'SetupAndResults']) {
     const at = page.indexOf(`<${card}`);
     assert.ok(page.lastIndexOf('<WhenNear', at) > page.lastIndexOf('</WhenNear>', at), `${card} waits`);
   }
   assert.ok(!home.includes("useApi<{ items: { feature: string }[] }>"), 'the unused early-access read is gone');
+  // A number on Home comes from the one read of numbers, not from a list fetched to be counted.
+  const blocks = await read('../components/network/SellerHomeBlocks.tsx');
+  const needs = blocks.slice(blocks.indexOf('export function NeedsToday'), blocks.indexOf('function reasonText'));
+  assert.ok(!needs.includes('useApi'), 'Needs you today reads nothing itself');
+  for (const list of ['/market/contracts', '/hires', '/orders']) assert.ok(!home.includes(`'${list}'`), list);
 });

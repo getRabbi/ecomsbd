@@ -67,18 +67,12 @@ type StatementTotals = Partial<Record<string, { count: number; amount_paisa: num
 /** What creators have done for the shop: who works with it, what it owes and has paid. */
 export function creatorResults(
   statements: StatementTotals | undefined,
-  contracts: { status: string; counterpart: { handle?: string | null; name?: string } }[],
+  creators: number,
   hires: number,
 ): CreatorResults {
   const amount = (...states: string[]) => states.reduce((sum, state) => sum + (statements?.[state]?.amount_paisa ?? 0), 0);
-  const working = new Set(
-    contracts
-      .filter((contract) => contract.status !== 'ENDED')
-      .map((contract) => contract.counterpart.handle ?? contract.counterpart.name ?? ''),
-  );
-  working.delete('');
   return {
-    creators: working.size,
+    creators,
     payablePaisa: amount('OPEN', 'OVERDUE', 'DISPUTED'),
     paidPaisa: amount('PAID_MARKED', 'SETTLED'),
     hires,
