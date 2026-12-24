@@ -4,16 +4,17 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { AdPlacement, PositionField } from '@/components/hire/AdPlacement';
+import { HiringNotice } from '@/components/hire/HiringNotice';
 import { BudgetAdviceCard } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
-import { count, formatName, platformName } from '@/lib/channel';
+import { count, dateLine, formatName, platformName } from '@/lib/channel';
 import { buildTerms, type HireFormat } from '@/lib/hire';
 import {
-  briefOf, dhakaToday, emptyWizard, fromTemplate, OBJECTIVES, SETTLE_DAYS, stepProblems, WIZARD_STEPS,
-  type CampaignTemplate, type CampaignView, type WizardState,
+  briefOf, commissionOnly, dhakaToday, draftTooEarly, emptyWizard, fromTemplate, OBJECTIVES, SETTLE_DAYS, stepProblems,
+  WIZARD_STEPS, type CampaignTemplate, type CampaignView, type HiringState, type WizardState,
 } from '@/lib/hire-work';
 import type { BudgetAdvice } from '@/lib/hire-intel';
 import type { StringKey } from '@/lib/i18n';
@@ -50,6 +51,7 @@ export default function NewHireCampaignPage() {
     '/hire/campaigns/formats',
   );
   const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
+  const hiring = useApi<HiringState>('/hire/campaigns/hiring').data;
   const products = useApi<{ items: { id: string; name: string }[] }>('/products', { limit: 50 });
 
   const set = (changes: Partial<WizardState>) => setState((s) => ({ ...s, ...changes }));
@@ -57,6 +59,8 @@ export default function NewHireCampaignPage() {
   const withFixed: WizardState = { ...state, fixedTerms: buildTerms(fixed.model, fixed.amounts, null) };
   const problems = stepProblems(withFixed, step, today, (format?.platforms.length ?? 1) > 0);
   const last = step === WIZARD_STEPS.length - 1;
+  // Commission only costs nothing up front: a shop that cannot pay for a hire yet may still use it.
+  const free = commissionOnly(state.pricingMode === 'BIDDING' ? state.pricingModels : [withFixed.fixedTerms?.model]);
   const exposure = exposureShare(state.format);
   const views =
     advice?.format === state.format && advice.platforms.join() === state.platforms.join() ? advice.views : null;
@@ -114,6 +118,7 @@ export default function NewHireCampaignPage() {
           ))}
         </div>
         {error ? <ErrorState error={error} /> : null}
+        {free ? null : <HiringNotice hiring={hiring} />}
         <Card title={t(`hire.w.step.${WIZARD_STEPS[step]}` as StringKey)}>
           {step === 0 ? (
             <div className="grid2">
@@ -300,6 +305,11 @@ export default function NewHireCampaignPage() {
                 </label>
               </div>
             </div>
+          ) : null}
+          {last && !free && hiring?.hire_from && draftTooEarly(state.draftDue, hiring) ? (
+            <p className="notice notice--warn">
+              {t('hire.w.draftTooEarly', { date: dateLine(hiring.hire_from, locale) })}
+            </p>
           ) : null}
           {problems.map((p) => (
             <p key={p} className="notice notice--warn">{t(`hire.w.problem.${p}` as StringKey)}</p>

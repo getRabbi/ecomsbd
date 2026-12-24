@@ -109,6 +109,42 @@ class HireCampaignsScreen extends ConsumerWidget {
   }
 }
 
+/// Said before a brief goes out: this shop cannot hire for paid work yet, why, and
+/// from when it can (as on the web).
+class HiringNotice extends ConsumerWidget {
+  const HiringNotice({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hiring = ref.watch(hiringProvider).valueOrNull;
+    final problem = hiring?['problem'] as String?;
+    if (problem == null) return const SizedBox.shrink();
+    final from = hiring?['hire_from'] as String?;
+    return GlassCard(
+      key: const ValueKey<String>('hiring-notice'),
+      child: Text(
+        <String>[
+          context.tr('hire.w.notYet'),
+          context.tr('hire.w.problem.$problem'),
+          if (from != null)
+            context.tr('hire.w.notYetFrom', <String, Object?>{
+              'date': dhakaDay(from),
+            }),
+          context.tr('hire.w.notYetCommission'),
+        ].join(' '),
+      ),
+    );
+  }
+}
+
+const _liveStates = <String>[
+  'DRAFT',
+  'PENDING_REVIEW',
+  'OPEN',
+  'REVIEWING',
+  'RUNNING',
+];
+
 const _steps = <String>['product', 'objective', 'formats', 'budget', 'brief'];
 const _objectives = <String>['AWARENESS', 'TRAFFIC', 'SALES'];
 
@@ -517,6 +553,7 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
           '${_step + 1}/${_steps.length} · ${context.tr('hire.w.step.${_steps[_step]}')}',
       children: <Widget>[
         if (_error != null) GlassCard(child: Text(errorText(_error!))),
+        const HiringNotice(),
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -782,6 +819,7 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
                 '${context.tr('hire.w.bidsUntil', <String, Object?>{'date': dhakaDay(campaign['apply_until'] as String)})}',
       children: <Widget>[
         if (_error != null) GlassCard(child: Text(errorText(_error!))),
+        if (_liveStates.contains(campaign?['state'])) const HiringNotice(),
         if (campaign != null && campaign['state'] == 'DRAFT')
           FilledButton(
             onPressed: _busy

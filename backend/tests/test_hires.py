@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -211,6 +211,22 @@ async def test_a_bid_becomes_a_funded_hire_and_a_cancel_returns_everything(
     assert {"SHORT_VIDEO", "UGC_ASSET"} <= {f["code"] for f in formats.json()["items"]}
 
 
+async def test_a_shop_hears_that_it_cannot_hire_before_it_posts(client: AsyncClient) -> None:
+    shop = await _seller(client)
+    path = "/v1/hire/campaigns/hiring"
+    off = await client.get(path, headers=auth_header(shop))
+    assert off.json() == {"problem": "direct_off", "hire_from": None}
+    creator = await ready_creator(client)
+    assert (await client.get(path, headers=auth_header(creator))).status_code == 403
+
+
+@pytest.mark.usefixtures("escrow_on")
+async def test_protected_payment_lets_a_new_shop_hire(client: AsyncClient) -> None:
+    shop = await _seller(client)
+    answer = await client.get("/v1/hire/campaigns/hiring", headers=auth_header(shop))
+    assert answer.json() == {"problem": None, "hire_from": None}
+
+
 async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advance(
     client: AsyncClient, unprotected_on: None
 ) -> None:
@@ -226,9 +242,21 @@ async def test_an_unprotected_direct_hire_needs_both_yeses_and_a_confirmed_advan
         assert response.status_code == 409, response.text
         return str(response.json()["details"]["reason"])
 
+    async def hiring() -> dict[str, Any]:
+        response = await client.get("/v1/hire/campaigns/hiring", headers=shop_h)
+        assert response.status_code == 200, response.text
+        return dict(response.json())
+
     assert await reason() == "seller_new"
+    joined = utc_now() - timedelta(days=12)
+    await _system(sa.update(Tenant).where(Tenant.id == _id(shop)).values(created_at=joined))
+    # The shop hears it, with the day, before it writes a brief; the brief may go out.
+    early = await hiring()
+    assert early["problem"] == "seller_new"
+    assert datetime.fromisoformat(early["hire_from"]) == joined + timedelta(days=30)
     long_ago = utc_now() - timedelta(days=40)
     await _system(sa.update(Tenant).where(Tenant.id == _id(shop)).values(created_at=long_ago))
+    assert await hiring() == {"problem": None, "hire_from": None}
     assert await reason() == "creator_level"
     await _system(
         sa.update(CreatorProfile).where(CreatorProfile.tenant_id == _id(creator)).values(level=2)

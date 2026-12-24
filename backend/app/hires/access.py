@@ -8,7 +8,7 @@ here changes a row.
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,6 +30,7 @@ __all__ = [
     "DIRECT_MIN_SELLER_DAYS",
     "active_hires",
     "creator_problem",
+    "hiring_problem",
     "protection_for",
     "require_creator",
 ]
@@ -141,6 +142,35 @@ async def require_creator(
         raise ConflictError(text, details={"reason": reason}, message_bn=text_bn)
 
 
+async def _shop_problem(
+    db: AsyncSession, seller_tenant_id: uuid.UUID
+) -> tuple[str, datetime | None] | None:
+    """Why this shop may not pay any hire itself (§2.10.8), whoever the creator is, with
+    the time that ends by itself; ``None`` when it may."""
+    if not await FeatureFlagService(db).is_enabled(FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED):
+        return "direct_off", None
+    with allow_cross_tenant("hire: how long the seller has been on ecomsbd"):
+        since = await db.scalar(sa.select(Tenant.created_at).where(Tenant.id == seller_tenant_id))
+    if since is None:
+        return "seller_new", None
+    opens = since + timedelta(days=DIRECT_MIN_SELLER_DAYS)
+    if opens > utc_now():
+        return "seller_new", opens
+    if await seller_overdue(db, seller_tenant_id):
+        return "seller_overdue", None
+    return None
+
+
+async def hiring_problem(
+    db: AsyncSession, settings: Settings, seller_tenant_id: uuid.UUID
+) -> tuple[str, datetime | None] | None:
+    """What a shop should know before it asks for bids: why it cannot hire for paid work
+    now, and from when it can. Protected payment has no such limit."""
+    if await settlement_mode_for(db, settings, seller_tenant_id) is SettlementMode.ESCROW:
+        return None
+    return await _shop_problem(db, seller_tenant_id)
+
+
 async def direct_problem(
     db: AsyncSession,
     settings: Settings,
@@ -149,16 +179,11 @@ async def direct_problem(
     funding_paisa: int,
 ) -> str | None:
     """Why a hire may not run as DIRECT-Unprotected (§2.10.8), or ``None``."""
-    if not await FeatureFlagService(db).is_enabled(FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED):
-        return "direct_off"
+    shop = await _shop_problem(db, seller_tenant_id)
+    if shop is not None:
+        return shop[0]
     if funding_paisa > settings.hire_direct_max_paisa:
         return "above_direct_max"
-    with allow_cross_tenant("hire: how long the seller has been on ecomsbd"):
-        since = await db.scalar(sa.select(Tenant.created_at).where(Tenant.id == seller_tenant_id))
-    if since is None or since > utc_now() - timedelta(days=DIRECT_MIN_SELLER_DAYS):
-        return "seller_new"
-    if await seller_overdue(db, seller_tenant_id):
-        return "seller_overdue"
     profile = await _profile(db, creator_tenant_id, lock=False)
     if profile.level < DIRECT_MIN_CREATOR_LEVEL:
         return "creator_level"

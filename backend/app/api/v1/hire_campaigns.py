@@ -50,6 +50,7 @@ from app.hire_campaigns.models import (
 )
 from app.hire_campaigns.service import HireCampaignService, accepting, creator_view
 from app.hire_campaigns.swarm import SwarmService, slot_price, swarm_view
+from app.hires.access import hiring_problem
 from app.hires.formats import get_formats
 from app.hires.service import MAX_ADVANCE_BPS, HireService
 from app.hires.terms import parse_terms
@@ -141,6 +142,15 @@ async def list_templates(principal: Seller) -> dict[str, Any]:
 async def list_formats(principal: Seller) -> dict[str, Any]:
     """The catalogue the brief wizard offers (the creator's copy is ``/v1/hire-formats``)."""
     return {"items": [f.as_dict() for f in get_formats().formats]}
+
+
+@seller_router.get("/hiring", summary="May this shop hire now", dependencies=[CampaignsOn])
+async def hiring(principal: Seller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    """Asked before a brief is written: without protected payment a new shop may post and
+    take bids, but hire for paid work only from ``hire_from``."""
+    found = await hiring_problem(db, settings, principal.require_tenant())
+    problem, hire_from = found or (None, None)
+    return {"problem": problem, "hire_from": hire_from}
 
 
 @seller_router.get("", summary="My campaigns", dependencies=[CampaignsOn])
