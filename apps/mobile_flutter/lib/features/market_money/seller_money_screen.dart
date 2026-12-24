@@ -13,6 +13,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import 'paid_fields.dart';
 import 'statement_tile.dart';
 
 /// Seller "Creators → Money" on the phone (V5 §5.4.7, WP-M4.5): the weekly
@@ -149,6 +150,7 @@ class _MarkPaidSheet extends ConsumerStatefulWidget {
 
 class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
   final _trx = TextEditingController();
+  String? _method;
   String? _message;
   bool _busy = false;
 
@@ -164,10 +166,9 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
       _message = null;
     });
     try {
-      final trx = _trx.text.trim();
       await ref
           .read(moneyRepositoryProvider)
-          .markPaid(widget.statementId, trxRef: trx.isEmpty ? null : trx);
+          .markPaid(widget.statementId, trxRef: paidRef(_method, _trx.text));
       ref
         ..invalidate(statementsProvider)
         ..invalidate(moneySummaryProvider);
@@ -211,17 +212,16 @@ class _MarkPaidSheetState extends ConsumerState<_MarkPaidSheet> {
               Text(statement.orders.join(', '), style: EcomsbdType.caption),
           ] else
             const Center(child: EcomsLogoLoader(size: 48)),
-          TextField(
-            controller: _trx,
-            maxLength: 40,
-            decoration: InputDecoration(
-              labelText: context.tr('money.trxRef'),
-              counterText: '',
-            ),
+          PaidFields(
+            method: _method,
+            onMethod: (value) => setState(() => _method = value),
+            reference: _trx,
           ),
           if (_message != null) Text(_message!, style: EcomsbdType.caption),
           FilledButton(
-            onPressed: _busy ? null : () => unawaited(_mark()),
+            onPressed: _busy || _method == null
+                ? null
+                : () => unawaited(_mark()),
             child: Text(context.tr('money.markPaid')),
           ),
         ],

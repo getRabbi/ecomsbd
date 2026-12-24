@@ -25,8 +25,13 @@ const dealEn = <String, String>{
   'deal.share.copied': 'Copied',
   'deal.message': 'Message the seller',
   'deal.invite.title': 'You are invited',
+  'deal.open': 'Open deal',
   'deal.invite.accept': 'Accept invite',
   'deal.invite.decline': 'Decline',
+  'deal.offAir.CREATOR':
+      "The shop's deal is not live now. New clicks on your link do not count until it is back.",
+  'deal.offAir.SELLER':
+      "This deal is not live now. New clicks on this creator's link do not count until it is back.",
   'deal.status.ACTIVE': 'Active',
   'deal.status.PAUSED': 'Paused',
   'deal.status.ENDED': 'Ended',
@@ -130,6 +135,7 @@ const dealEn = <String, String>{
   'earn.bucket.on_hold': 'On hold',
   'earn.bucket.due': 'Due from seller',
   'earn.bucket.paid': 'Paid',
+  'earn.hires': '{n} hires',
   'earn.estimate': 'estimate',
   'earn.clawbacks': '{amount} from returned sales comes off your next money.',
   'earn.nextReleases': 'Next releases',
@@ -180,8 +186,13 @@ const dealBn = <String, String>{
   'deal.share.copied': 'কপি হয়েছে',
   'deal.message': 'বিক্রেতাকে মেসেজ দিন',
   'deal.invite.title': 'আপনাকে আমন্ত্রণ জানানো হয়েছে',
+  'deal.open': 'ডিল দেখুন',
   'deal.invite.accept': 'আমন্ত্রণ গ্রহণ',
   'deal.invite.decline': 'না',
+  'deal.offAir.CREATOR':
+      'দোকানের এই ডিল এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত আপনার লিংকের নতুন ক্লিক গোনা হবে না।',
+  'deal.offAir.SELLER':
+      'এই ডিল এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত এই ক্রিয়েটরের লিংকের নতুন ক্লিক গোনা হবে না।',
   'deal.status.ACTIVE': 'চালু',
   'deal.status.PAUSED': 'থামানো',
   'deal.status.ENDED': 'শেষ',
@@ -286,6 +297,7 @@ const dealBn = <String, String>{
   'earn.bucket.on_hold': 'হোল্ডে',
   'earn.bucket.due': 'বিক্রেতার কাছে পাওনা',
   'earn.bucket.paid': 'পরিশোধিত',
+  'earn.hires': '{n}টি হায়ার',
   'earn.estimate': 'আনুমানিক',
   'earn.clawbacks': 'ফেরত আসা বিক্রির {amount} আপনার পরের টাকা থেকে কাটা হবে।',
   'earn.nextReleases': 'পরের release',

@@ -21,6 +21,7 @@ import '../network/network_widgets.dart';
 import 'creator_onboarding.dart';
 import 'discovery_feed.dart';
 import 'earnings_view.dart';
+import 'profile_card.dart';
 import 'studio_deals.dart';
 import 'studio_phone_home.dart';
 
@@ -146,7 +147,11 @@ class StudioTab extends ConsumerWidget {
     } else if (destination == MarketDestination.profile) {
       content = const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[CreatorTrustView(), KomEffectSwitch()],
+        children: <Widget>[
+          CreatorProfileCard(),
+          CreatorTrustView(),
+          KomEffectSwitch(),
+        ],
       );
     } else {
       content = GlassCard(

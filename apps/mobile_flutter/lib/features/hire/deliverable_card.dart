@@ -25,8 +25,9 @@ class DeliverableCard extends StatefulWidget {
   final HireRow hire;
   final bool busy;
 
-  /// Posts one step (`/v1/hires/{id}/{path}`) and shows the answer.
-  final Future<void> Function(String path, Json body) onStep;
+  /// Posts one step (`/v1/hires/{id}/{path}`) and shows the answer. Whether it
+  /// was saved: a refused form keeps what was typed.
+  final Future<bool> Function(String path, Json body) onStep;
 
   @override
   State<DeliverableCard> createState() => _DeliverableCardState();
@@ -122,11 +123,11 @@ class _DeliverableCardState extends State<DeliverableCard> {
       'reject' => <String, dynamic>{'reason': note.isEmpty ? null : note},
       _ => const <String, dynamic>{},
     };
-    await widget.onStep(
+    final saved = await widget.onStep(
       deliverPath(action, hire.deliverable?['id'] as String?),
       body,
     );
-    if (mounted) {
+    if (mounted && saved) {
       _url.clear();
       _note.clear();
     }
@@ -176,10 +177,12 @@ class _DeliverableCardState extends State<DeliverableCard> {
         HireLine(context.tr('hire.d.gross'), taka(paisa('gross_paisa'))),
       if (paisa('holdback_paisa') > 0)
         HireLine(context.tr('hire.d.held'), taka(paisa('holdback_paisa'))),
-      if (row['net_now_paisa'] != null)
+      // Paid directly, nothing goes through ecomsbd: the payments between the
+      // two say what is paid.
+      if (widget.hire.held && row['net_now_paisa'] != null)
         HireLine(context.tr('hire.d.paidNow'), taka(paisa('net_now_paisa'))),
       HireLine(context.tr('hire.d.fee'), taka(paisa('fee_paisa'))),
-      if (paisa('refund_paisa') > 0)
+      if (widget.hire.held && paisa('refund_paisa') > 0)
         HireLine(context.tr('hire.d.refund'), taka(paisa('refund_paisa'))),
       if (recheck != null)
         HireLine(
@@ -247,11 +250,24 @@ class _DeliverableCardState extends State<DeliverableCard> {
               }),
               style: text.bodySmall,
             ),
+          if (state == 'APPROVED' && hire.publishFrom != null)
+            Text(
+              context.tr('hire.d.publishFrom', <String, Object?>{
+                'date': dhakaDay(hire.publishFrom!),
+              }),
+            ),
           if (state == 'APPROVED' && date('publish_due_at') != null)
             Text(
               context.tr('hire.d.publishBy', <String, Object?>{
                 'date': date('publish_due_at'),
               }),
+            ),
+          if (state == 'APPROVED' && date('late_cancel_from') != null)
+            Text(
+              context.tr('hire.d.lateFrom', <String, Object?>{
+                'date': date('late_cancel_from'),
+              }),
+              style: text.bodySmall,
             ),
           if (work?['files_url'] != null)
             HireLine(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:ecomsbd/data/billing/billing_providers.dart';
+import 'package:ecomsbd/data/hire/placements.dart';
 import 'package:ecomsbd/data/hire/work.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
@@ -185,6 +186,34 @@ void main() {
       'received',
       'notReceived',
     ]);
+  });
+
+  test('a brief reads the same from an offer and from a campaign', () {
+    final offer = briefText(<String, dynamic>{
+      'instructions':
+          'Ad placement: Short vertical video\n\nShow the collar closely',
+    });
+    expect(offer!.lines, hasLength(2));
+    final campaign = briefText(<String, dynamic>{
+      'key_messages': <String>['Free delivery in Dhaka', ' '],
+      'dos': <String>['Film in daylight'],
+      'donts': <String>['No other brand'],
+      'references': <String>['https://youtu.be/abc', 'ask me'],
+    })!;
+    expect(campaign.lines, <String>['Free delivery in Dhaka']);
+    expect(campaign.dos, <String>['Film in daylight']);
+    expect(campaign.donts, <String>['No other brand']);
+    expect(campaign.references, <String>['https://youtu.be/abc']);
+    expect(briefText(null), isNull);
+    expect(briefText(<String, dynamic>{'dos': <String>[]}), isNull);
+    // The page draws the placement: its line is not written a second time.
+    final line = placementLine('SHORT_VIDEO', null, bangla: false)!;
+    expect(
+      briefText(<String, dynamic>{
+        'key_messages': <String>[line, 'Say the price'],
+      }, placed: true)!.lines,
+      <String>['Say the price'],
+    );
   });
 
   for (final locale in AppLocale.values) {
@@ -441,6 +470,114 @@ void main() {
         'price_paisa': 300000,
       });
       expect(sent.jsonBody['item_id'], 'i1');
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('a shop sees where to pay and says how (${locale.name})', (
+      tester,
+    ) async {
+      Map<String, dynamic> owed({bool sent = false}) => <String, dynamic>{
+        ..._hire(state: 'MEASURING', side: 'SELLER'),
+        'publish_from': '2099-01-02T00:00:00+06:00',
+        'publish_by': '2099-01-09T00:00:00+06:00',
+        'brief': <String, dynamic>{
+          'key_messages': <String>['Free delivery in Dhaka'],
+          'dos': <String>['Film in daylight'],
+          'donts': <String>['No other brand'],
+          'references': <String>[
+            'https://www.youtube.com/watch?v=abcdefghijklmnopqrstuvwxyz0123456789',
+          ],
+        },
+        'milestones': <Map<String, dynamic>>[
+          for (final (id, kind) in <(String, String)>[
+            ('m1', 'ADVANCE'),
+            ('m2', 'FINAL'),
+          ])
+            <String, dynamic>{
+              'id': id,
+              'kind': kind,
+              'amount_paisa': 150000,
+              'state': sent && id == 'm1' ? 'MARKED' : 'DUE',
+              'due_at': _future,
+              'trx_ref': sent && id == 'm1' ? 'bKash 8N7A2X' : null,
+              'refused_at': id == 'm1' ? _future : null,
+              'i_pay': true,
+            },
+        ],
+        'pay_to': <String, dynamic>{'kind': 'BKASH', 'number': '01700000099'},
+      };
+      final auth = await _pump(tester, locale, const HireScreen(hireId: 'h1'), (
+        auth,
+      ) {
+        auth.adapter
+          ..onJson('GET', '/hires/h1', owed())
+          ..onJson('POST', '/hires/h1/milestones/m1/paid', owed(sent: true));
+      });
+      final words = locale == AppLocale.bn ? hireWorkBn : hireWorkEn;
+      expectNoOverflow(tester);
+      await scrollTo(tester, find.text(words['hire.w.brief']!));
+      expect(find.text('Free delivery in Dhaka'), findsOneWidget);
+      expect(find.text('• Film in daylight'), findsOneWidget);
+      expect(find.text('• No other brand'), findsOneWidget);
+      expect(find.textContaining('2099-01-09'), findsOneWidget);
+      expectNoOverflow(tester);
+
+      final buttons = find.byKey(const ValueKey<String>('milestone-paid'));
+      await scrollTo(tester, buttons);
+      final paid = buttons.first;
+      await tester.ensureVisible(paid);
+      await settle(tester);
+      expect(find.textContaining('bKash 01700000099'), findsWidgets);
+      expect(find.text(words['hire.w.notArrived']!), findsOneWidget);
+      // Nothing is sent before the way it was paid is picked.
+      expect(tester.widget<OutlinedButton>(paid).onPressed, isNull);
+      final method = find.byKey(const ValueKey<String>('paid-method')).first;
+      await tester.ensureVisible(method);
+      await tester.tap(method);
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+      await tester.tap(
+        find.text(locale == AppLocale.bn ? 'বিকাশ' : 'bKash').last,
+      );
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('paid-trx')).first,
+        ' 8N7A2X ',
+      );
+      await _tap(tester, paid);
+      expect(
+        auth.adapter.to('POST', '/hires/h1/milestones/m1/paid').single.jsonBody,
+        <String, dynamic>{'trx_ref': 'bKash 8N7A2X'},
+      );
+      expect(find.text('bKash · TrxID: 8N7A2X'), findsOneWidget);
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('a level 1 creator hears why a shop is closed to them '
+        '(${locale.name})', (tester) async {
+      await _pump(tester, locale, const OpportunityScreen(campaignId: 'c1'), (
+        auth,
+      ) {
+        auth.adapter.onJson('GET', '/opportunities/c1', <String, dynamic>{
+          'id': 'c1',
+          'accepting': true,
+          'brief': <String, dynamic>{
+            'title': 'Eid panjabi review',
+            'pricing_mode': 'BIDDING',
+            'key_messages': <String>['Say the price'],
+            'dos': <String>['Film in daylight'],
+            'timeline': <String, dynamic>{'draft_due': _future},
+          },
+          'items': <dynamic>[],
+          'reasons': <String>['PROTECTED_ONLY'],
+          'my_bids': <dynamic>[],
+        });
+      }, creator: true);
+      final words = locale == AppLocale.bn ? hireWorkBn : hireWorkEn;
+      expect(find.text('• Film in daylight'), findsOneWidget);
+      expect(find.text(words['hire.w.draftDue']!), findsOneWidget);
+      expect(find.text(words['hire.w.protectedOnly']!), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('see-level')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('bid-submit')), findsNothing);
       expectNoOverflow(tester);
     });
 

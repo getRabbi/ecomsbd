@@ -155,6 +155,17 @@ void main() {
     );
   });
 
+  test('how a payment was sent, as the web writes and reads it', () {
+    expect(paidRef('BKASH', ' 8N7A2X '), 'bKash 8N7A2X');
+    expect(paidRef('CASH', ''), 'Cash');
+    expect(paidRef(null, ''), isNull);
+    expect(paidRef('BANK', 'x' * 60), hasLength(40));
+    expect(paidLine('bKash 8N7A2X'), 'bKash · TrxID: 8N7A2X');
+    expect(paidLine('Cash'), 'Cash');
+    expect(paidLine('8N7A2X'), 'TrxID: 8N7A2X');
+    expect(paidLine('Banker 12'), 'TrxID: Banker 12');
+  });
+
   for (final locale in AppLocale.values) {
     testWidgets('seller money fits 360×800 (${locale.name})', (tester) async {
       await _pump(
@@ -228,11 +239,18 @@ void main() {
     expect(find.textContaining('bKash 01700000099'), findsOneWidget);
     expect(find.textContaining('NF-0042'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, 'AB123');
+    await tester.tap(find.byKey(const ValueKey<String>('paid-method')));
+    await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+    await tester.tap(find.text(moneyEn['money.payMethod.NAGAD']!).last);
+    await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
     await tester.tap(find.text(moneyEn['money.markPaid']!));
     await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
     expect(
-      auth.adapter.to('POST', '/market/statements/st-1/mark-paid'),
-      hasLength(1),
+      auth.adapter
+          .to('POST', '/market/statements/st-1/mark-paid')
+          .single
+          .jsonBody,
+      <String, dynamic>{'trx_ref': 'Nagad AB123'},
     );
     expect(tester.takeException(), isNull);
   });
@@ -278,6 +296,7 @@ void main() {
           find.textContaining(strings['money.state.PAID_MARKED']!),
         );
         await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(find.text('TrxID: AB123'), findsOneWidget);
         await tester.tap(find.text(strings['money.received']!));
         await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
         expect(

@@ -356,7 +356,7 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
         );
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) showNotDone(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -655,7 +655,7 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
       await work();
       await _load();
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) showNotDone(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -717,7 +717,7 @@ class _CampaignBidsScreenState extends ConsumerState<CampaignBidsScreen> {
     try {
       quote = await repo.quote(bid['id'] as String);
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) showNotDone(context, error);
       return;
     }
     if (!mounted) return;

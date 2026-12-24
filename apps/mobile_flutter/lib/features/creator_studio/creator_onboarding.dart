@@ -36,8 +36,8 @@ class _CreatorOnboardingState extends ConsumerState<CreatorOnboarding> {
   final TextEditingController _handle = TextEditingController();
   final TextEditingController _url = TextEditingController();
   final TextEditingController _followers = TextEditingController();
-  late final Set<String> _niches = widget.profile.niches.toSet();
-  late final Set<String> _districts = widget.profile.districts.toSet();
+  late Set<String> _niches = widget.profile.niches.toSet();
+  late Set<String> _districts = widget.profile.districts.toSet();
   String _platform = channelPlatforms.first;
   bool _busy = false;
   String? _error;
@@ -104,22 +104,6 @@ class _CreatorOnboardingState extends ConsumerState<CreatorOnboarding> {
     CreatorStep.done => false,
   };
 
-  Widget _chips(Iterable<(String, String)> options, Set<String> picked) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
-        for (final (value, label) in options)
-          FilterChip(
-            label: Text(label),
-            selected: picked.contains(value),
-            onSelected: (on) =>
-                setState(() => on ? picked.add(value) : picked.remove(value)),
-          ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final step = widget.profile.nextStep;
@@ -143,9 +127,12 @@ class _CreatorOnboardingState extends ConsumerState<CreatorOnboarding> {
           ref
               .watch(creatorNichesProvider)
               .when(
-                data: (niches) => _chips(
-                  niches.map((n) => (n.slug, bangla ? n.nameBn : n.nameEn)),
-                  _niches,
+                data: (niches) => ChipPicker(
+                  options: niches.map(
+                    (n) => (n.slug, bangla ? n.nameBn : n.nameEn),
+                  ),
+                  picked: _niches,
+                  onChanged: (value) => setState(() => _niches = value),
                 ),
                 loading: () => const Center(child: EcomsLogoLoader(size: 48)),
                 error: (_, _) => Text(context.tr('mkt.loadFailed')),
@@ -193,7 +180,11 @@ class _CreatorOnboardingState extends ConsumerState<CreatorOnboarding> {
         children: <Widget>[
           Text(context.tr('mkt.onb.districts'), style: EcomsbdType.body),
           const SizedBox(height: 8),
-          _chips(popularDistricts.map((d) => (d, d)), _districts),
+          ChipPicker(
+            options: popularDistricts.map((d) => (d, d)),
+            picked: _districts,
+            onChanged: (value) => setState(() => _districts = value),
+          ),
         ],
       ),
       CreatorStep.terms => Text(
@@ -237,4 +228,36 @@ class _CreatorOnboardingState extends ConsumerState<CreatorOnboarding> {
       ),
     );
   }
+}
+
+/// Pick any number from a list of (value, label).
+class ChipPicker extends StatelessWidget {
+  const ChipPicker({
+    required this.options,
+    required this.picked,
+    required this.onChanged,
+    super.key,
+  });
+
+  final Iterable<(String, String)> options;
+  final Set<String> picked;
+  final ValueChanged<Set<String>> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: <Widget>[
+      for (final (value, label) in options)
+        FilterChip(
+          label: Text(label),
+          selected: picked.contains(value),
+          onSelected: (on) => onChanged(
+            on
+                ? <String>{...picked, value}
+                : picked.difference(<String>{value}),
+          ),
+        ),
+    ],
+  );
 }

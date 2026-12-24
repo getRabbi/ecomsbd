@@ -1,4 +1,5 @@
 import 'package:ecomsbd/app/providers.dart';
+import 'package:ecomsbd/core/money.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/market/deals.dart';
@@ -8,11 +9,13 @@ import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/earnings_view.dart';
 import 'package:ecomsbd/features/creator_studio/studio_deals.dart';
+import 'package:ecomsbd/features/market_deals/contract_tile.dart';
 import 'package:ecomsbd/features/market_deals/deal_inbox.dart';
 import 'package:ecomsbd/features/market_deals/order_creator_line.dart';
 import 'package:ecomsbd/features/market_seller/seller_deals_screens.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:ecomsbd/l10n/deal_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,10 +132,13 @@ const _listing = <String, dynamic>{
   'deal_mode': 'OPEN',
 };
 
-Map<String, dynamic> _contract({String status = 'ACTIVE'}) => <String, dynamic>{
+Map<String, dynamic> _contract({
+  String status = 'ACTIVE',
+  String listingStatus = 'ACTIVE',
+}) => <String, dynamic>{
   'id': 'contract-1',
   'listing_id': 'listing-1',
-  'listing': _listing,
+  'listing': <String, dynamic>{..._listing, 'status': listingStatus},
   'counterpart': <String, dynamic>{
     'name': 'Noor Fashion House',
     'handle': 'rimastyles',
@@ -283,6 +289,18 @@ void main() {
     final contract = Contract.fromJson(_contract());
     expect(contract.linkCode, 'AB12CD3');
     expect(contract.humanClicks, 12);
+    // The shop paused its deal: the contract still runs, its link does not.
+    expect(contract.offAir, isFalse);
+    expect(
+      Contract.fromJson(_contract(listingStatus: 'PAUSED')).offAir,
+      isTrue,
+    );
+    expect(
+      Contract.fromJson(
+        _contract(status: 'ENDED', listingStatus: 'PAUSED'),
+      ).offAir,
+      isFalse,
+    );
   });
 
   for (final locale in AppLocale.values) {
@@ -346,17 +364,86 @@ void main() {
                     'basis': 'PERCENT',
                     'rate_bps': 1500,
                   },
+                  'per_delivered_paisa': 15000,
                 },
               ],
             });
-            auth.adapter.onJson('GET', '/market/contracts', <String, dynamic>{
-              'items': <Map<String, dynamic>>[_contract()],
-            });
+            auth.adapter
+              ..onJson('GET', '/market/contracts', <String, dynamic>{
+                'items': <Map<String, dynamic>>[_contract()],
+              })
+              ..on(
+                'POST',
+                '/market/invites/invite-1/accept',
+                (_) => const FakeReply(<String, dynamic>{
+                  'code': 'conflict',
+                  'message_en': 'This deal is full',
+                  'message_bn': 'এই ডিল পূর্ণ',
+                }, statusCode: 409),
+              )
+              ..onJson(
+                'GET',
+                '/market/listings/listing-1/me',
+                <String, dynamic>{
+                  'deal_mode': 'INVITE',
+                  'ready': true,
+                  'invite': <String, dynamic>{'id': 'invite-1'},
+                },
+              );
           },
         );
         expect(tester.takeException(), isNull);
         expect(find.textContaining('AB12CD3'), findsOneWidget);
         expect(find.textContaining('RIMASTYLES'), findsOneWidget);
+        // The invite says what one delivered order pays, and a refused yes
+        // is not silent.
+        final invite = find.textContaining('15% · ');
+        expect(invite, findsOneWidget);
+        expect(tester.widget<Text>(invite).data, contains('৳150'));
+        final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        await tester.tap(find.text(strings['deal.invite.accept']!));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          find.textContaining(
+            locale == AppLocale.bn ? 'এই ডিল পূর্ণ' : 'This deal is full',
+          ),
+          findsOneWidget,
+        );
+        // The deal can be read before the answer.
+        await tester.tap(find.text(strings['deal.open']!));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(find.byType(DealDetailScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
+      });
+
+      testWidgets('a paused deal says so and offers no link', (tester) async {
+        for (final side in <String>['CREATOR', 'SELLER']) {
+          await _pump(
+            tester,
+            Scaffold(
+              body: SingleChildScrollView(
+                child: ContractTile(
+                  contract: Contract.fromJson(
+                    _contract(listingStatus: 'PAUSED'),
+                  ),
+                  side: side,
+                  onChanged: () {},
+                ),
+              ),
+            ),
+            locale: locale,
+          );
+          final strings = locale == AppLocale.bn ? dealBn : dealEn;
+          expect(find.text(strings['deal.offAir.$side']!), findsOneWidget);
+          expect(
+            find.textContaining(strings['deal.status.PAUSED']!),
+            findsOneWidget,
+          );
+          expect(find.byType(SharePanel), findsNothing);
+          expect(tester.takeException(), isNull);
+        }
       });
 
       testWidgets('the chat shows the masking notice and answers an offer', (
@@ -700,7 +787,9 @@ void main() {
       'tracked': <String, dynamic>{'count': 2, 'amount_paisa': 20000},
       'on_hold': <String, dynamic>{'count': 1, 'amount_paisa': 10000},
       'due': <String, dynamic>{'count': 3, 'amount_paisa': 1234567},
+      'paid': <String, dynamic>{'count': 1, 'amount_paisa': 100000},
     },
+    'hires_paid': <String, dynamic>{'count': 2, 'amount_paisa': 300000},
     'open_clawbacks_paisa': 5000,
     'months': <Map<String, dynamic>>[
       <String, dynamic>{'month': '2026-07', 'earned_paisa': 0},
@@ -762,6 +851,13 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(CustomPaint), findsWidgets);
         expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
+        // What shops paid straight for hires is money received too.
+        expect(find.text(const Money(400000).format()), findsOneWidget);
+        final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(
+          find.text(strings['earn.hires']!.replaceAll('{n}', '2')),
+          findsOneWidget,
+        );
       },
     );
   }

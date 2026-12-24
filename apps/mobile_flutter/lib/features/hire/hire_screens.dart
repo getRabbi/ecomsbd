@@ -5,13 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/hire/placements.dart';
 import '../../data/hire/work.dart';
+import '../../data/market/money.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../billing/fee_widgets.dart';
+import '../market_money/paid_fields.dart';
 import 'ad_placement.dart';
+import 'brief_lines.dart';
 import 'deliverable_card.dart';
 import 'growth_widgets.dart';
 import 'hire_extras.dart';
@@ -136,7 +139,8 @@ class _HireScreenState extends ConsumerState<HireScreen> {
     }
   }
 
-  Future<void> _run(Future<HireRow> Function() work) async {
+  /// Whether it was saved.
+  Future<bool> _run(Future<HireRow> Function() work) async {
     setState(() {
       _busy = true;
       _error = null;
@@ -145,8 +149,10 @@ class _HireScreenState extends ConsumerState<HireScreen> {
       final hire = await work();
       ref.invalidate(hireListProvider);
       if (mounted) setState(() => _hire = hire);
+      return true;
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) showNotDone(context, error);
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -165,16 +171,6 @@ class _HireScreenState extends ConsumerState<HireScreen> {
       'fund' => _run(() => repo.hireStep(id, 'fund')),
       _ => _run(() => repo.hireStep(id, 'cancel')),
     };
-  }
-
-  Future<void> _milestone(String milestoneId, String action) {
-    final repo = ref.read(hireWorkRepositoryProvider);
-    final path =
-        'milestones/$milestoneId/${action == 'paid' ? 'paid' : 'received'}';
-    final body = action == 'paid'
-        ? const <String, dynamic>{}
-        : <String, dynamic>{'received': action == 'received'};
-    return _run(() => repo.hireStep(widget.hireId, path, body));
   }
 
   @override
@@ -196,6 +192,7 @@ class _HireScreenState extends ConsumerState<HireScreen> {
       hire.json['format'] as String?,
       hire.json['brief'],
     );
+    final brief = briefText(hire.json['brief'], placed: placement != null);
     return HirePage(
       title: hire.title,
       description: context.tr('hire.w.with', <String, Object?>{
@@ -242,6 +239,14 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                 }),
                 timeLeft(context, hire.draftDueAt),
               ),
+              if (hire.publishFrom != null && hire.publishBy != null)
+                Text(
+                  context.tr('hire.w.publishWindow', <String, Object?>{
+                    'from': dhakaDay(hire.publishFrom!),
+                    'to': dhakaDay(hire.publishBy!),
+                  }),
+                  style: text.bodySmall,
+                ),
               const SizedBox(height: EcomsbdSpacing.sm),
               Text(
                 context.tr('hire.w.protection.${hire.protection}'),
@@ -251,6 +256,8 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                       : null,
                 ),
               ),
+              if (hire.endReason case final String reason)
+                Text(reason, style: text.bodySmall),
               if (placement != null) ...<Widget>[
                 const SizedBox(height: EcomsbdSpacing.md),
                 AdPlacement(
@@ -261,6 +268,17 @@ class _HireScreenState extends ConsumerState<HireScreen> {
             ],
           ),
         ),
+        if (brief != null)
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(context.tr('hire.w.brief'), style: text.titleMedium),
+                const SizedBox(height: EcomsbdSpacing.sm),
+                BriefLines(brief: brief),
+              ],
+            ),
+          ),
         if (hire.actions.isNotEmpty)
           GlassCard(
             child: Column(
@@ -343,30 +361,18 @@ class _HireScreenState extends ConsumerState<HireScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(context.tr('hire.w.milestones'), style: text.titleMedium),
-                for (final m in hire.milestones) ...<Widget>[
-                  HireLine(
-                    '${context.tr('hire.w.milestone.${m['kind']}')} · ${taka((m['amount_paisa'] as num).toInt())}',
-                    context.tr('hire.w.mState.${m['state']}'),
+                for (final m in hire.milestones)
+                  _Payment(
+                    key: ValueKey<Object?>(m['id']),
+                    hire: hire,
+                    milestone: m,
+                    busy: _busy,
+                    onStep: (path, body) => _run(
+                      () => ref
+                          .read(hireWorkRepositoryProvider)
+                          .hireStep(widget.hireId, path, body),
+                    ),
                   ),
-                  Wrap(
-                    spacing: EcomsbdSpacing.sm,
-                    children: <Widget>[
-                      for (final action in milestoneActions(
-                        m['state'] as String,
-                        iPay: m['i_pay'] == true,
-                      ))
-                        OutlinedButton(
-                          key: ValueKey<String>('milestone-$action'),
-                          onPressed: _busy
-                              ? null
-                              : () => unawaited(
-                                  _milestone(m['id'] as String, action),
-                                ),
-                          child: Text(context.tr('hire.w.action.$action')),
-                        ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -417,6 +423,114 @@ class _HireScreenState extends ConsumerState<HireScreen> {
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// One payment between the two: its state, where to send it, what was sent.
+class _Payment extends StatefulWidget {
+  const _Payment({
+    required this.hire,
+    required this.milestone,
+    required this.busy,
+    required this.onStep,
+    super.key,
+  });
+
+  final HireRow hire;
+  final Json milestone;
+  final bool busy;
+  final Future<bool> Function(String path, Json body) onStep;
+
+  @override
+  State<_Payment> createState() => _PaymentState();
+}
+
+class _PaymentState extends State<_Payment> {
+  final _trx = TextEditingController();
+  String? _method;
+
+  @override
+  void dispose() {
+    _trx.dispose();
+    super.dispose();
+  }
+
+  Future<void> _act(String action) async {
+    final path = 'milestones/${widget.milestone['id']}';
+    if (action != 'paid') {
+      await widget.onStep('$path/received', <String, dynamic>{
+        'received': action == 'received',
+      });
+      return;
+    }
+    final saved = await widget.onStep('$path/paid', <String, dynamic>{
+      'trx_ref': paidRef(_method, _trx.text),
+    });
+    if (!saved || !mounted) return;
+    setState(() => _method = null);
+    _trx.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hire = widget.hire;
+    final m = widget.milestone;
+    final text = Theme.of(context).textTheme;
+    final actions = milestoneActions(
+      m['state'] as String,
+      iPay: m['i_pay'] == true,
+    );
+    final trx = m['trx_ref'] as String?;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        HireLine(
+          '${context.tr('hire.w.milestone.${m['kind']}')} · ${taka((m['amount_paisa'] as num).toInt())}',
+          context.tr('hire.w.mState.${m['state']}'),
+        ),
+        if (trx != null && trx.isNotEmpty)
+          Text(paidLine(trx), style: text.bodySmall),
+        if (actions.contains('paid')) ...<Widget>[
+          if (m['refused_at'] != null)
+            Text(
+              context.tr('hire.w.notArrived'),
+              style: text.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          if (hire.seller && hire.asksToPay)
+            Text(
+              hire.payTo == null
+                  ? context.tr('money.payToMissing')
+                  : context.tr('money.payTo', <String, Object?>{
+                      'to': payToLine(hire.payTo),
+                    }),
+              style: text.bodyLarge,
+            ),
+          if (!hire.seller)
+            Text(context.tr('hire.w.returnTo'), style: text.bodySmall),
+          PaidFields(
+            method: _method,
+            onMethod: (value) => setState(() => _method = value),
+            reference: _trx,
+          ),
+          const SizedBox(height: EcomsbdSpacing.sm),
+        ],
+        Wrap(
+          spacing: EcomsbdSpacing.sm,
+          children: <Widget>[
+            for (final action in actions)
+              OutlinedButton(
+                key: ValueKey<String>('milestone-$action'),
+                onPressed: widget.busy || (action == 'paid' && _method == null)
+                    ? null
+                    : () => unawaited(_act(action)),
+                child: Text(context.tr('hire.w.action.$action')),
+              ),
+          ],
+        ),
       ],
     );
   }

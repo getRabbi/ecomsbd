@@ -10,6 +10,8 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../market_trust/trust_views.dart';
+import 'brief_lines.dart';
 import 'growth_widgets.dart';
 import 'hire_page.dart';
 import 'hire_seen.dart';
@@ -208,7 +210,7 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
       ref.invalidate(opportunitiesProvider);
       await _load();
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) showNotDone(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -236,10 +238,10 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
       if (answer['available'] == true && draft != null && mounted) {
         setState(() => _pitch.text = draft['pitch'] as String);
       } else if (mounted) {
-        setState(() => _error = context.tr('hire.w.aiOff'));
+        showNotDone(context, context.tr('hire.w.aiOff'));
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) showNotDone(context, error);
     }
   }
 
@@ -288,6 +290,8 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
       );
     }
     final brief = page['brief'] as Json? ?? const <String, dynamic>{};
+    final asked = briefText(brief);
+    final draftDue = (brief['timeline'] as Json?)?['draft_due'] as String?;
     final reasons = (page['reasons'] as List<dynamic>? ?? const <dynamic>[])
         .cast<String>();
     final mine = (page['my_bids'] as List<dynamic>? ?? const <dynamic>[])
@@ -313,23 +317,46 @@ class _OpportunityScreenState extends ConsumerState<OpportunityScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              for (final line
-                  in (brief['key_messages'] as List<dynamic>? ??
-                          const <dynamic>[])
-                      .cast<String>())
-                Text(line),
+              if (asked != null) ...<Widget>[
+                BriefLines(brief: asked),
+                const SizedBox(height: EcomsbdSpacing.sm),
+              ],
               if (_fixed && brief['fixed_terms'] is Json)
                 Text(
                   context.tr('hire.w.fixedAt', <String, Object?>{
                     'terms': termsLine(brief['fixed_terms'] as Json, taka),
                   }),
                 ),
+              if (draftDue != null)
+                HireLine(context.tr('hire.w.draftDue'), dhakaDay(draftDue)),
               Text(context.tr('hire.w.disclosure'), style: text.bodySmall),
               for (final r in reasons)
                 Text(
                   context.tr('hire.w.reason.$r'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
+              if (reasons.contains('PROTECTED_ONLY') &&
+                  mine.isEmpty) ...<Widget>[
+                const SizedBox(height: EcomsbdSpacing.sm),
+                Text(context.tr('hire.w.protectedOnly')),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    key: const ValueKey<String>('see-level'),
+                    onPressed: () => unawaited(
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) => HirePage(
+                            title: context.tr('mkt.tab.profile'),
+                            children: const <Widget>[CreatorTrustView()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: Text(context.tr('hire.w.seeLevel')),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

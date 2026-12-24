@@ -67,7 +67,7 @@ class _EarningsCard extends ConsumerWidget {
     final summary = ref.watch(earningsSummaryProvider).asData?.value;
     int sum(List<String> keys) => keys.fold<int>(
       0,
-      (total, key) => total + (summary?.bucket(key).amountPaisa ?? 0),
+      (total, key) => total + (summary?.amountOf(key) ?? 0),
     );
     final rows = <(String, int)>[
       ('nst.hold', sum(const <String>['on_hold'])),

@@ -401,6 +401,115 @@ void main() {
       },
     );
 
+    testWidgets('a refused draft says so and keeps the link (${locale.name})', (
+      tester,
+    ) async {
+      await _pump(tester, locale, (auth) {
+        auth.adapter
+          ..onJson('GET', '/hires/h1', _hire(format: 'SHORT_VIDEO'))
+          ..on(
+            'POST',
+            '/hires/h1/drafts',
+            (_) => const FakeReply(<String, dynamic>{
+              'code': 'validation_failed',
+              'message_en': 'The link does not open',
+              'message_bn': 'লিংকটি খোলে না',
+            }, statusCode: 422),
+          );
+      });
+      await _type(tester, 'deliver-url', 'https://drive.google.com/d/x');
+      await _tap(tester, find.byKey(const ValueKey<String>('deliver-draft')));
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(
+            '${context(tester).tr('common.notDone')} '
+            '${locale == AppLocale.bn ? 'লিংকটি খোলে না' : 'The link does not open'}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey<String>('deliver-url')),
+            )
+            .controller!
+            .text,
+        'https://drive.google.com/d/x',
+      );
+      expectNoOverflow(tester);
+    });
+
+    testWidgets('paid directly: no money is said to be held (${locale.name})', (
+      tester,
+    ) async {
+      Map<String, dynamic> settled(String protection) => <String, dynamic>{
+        ..._hire(state: 'SETTLED', side: 'SELLER', deliverable: _work('LIVE')),
+        'protection': protection,
+        'settlement': <String, dynamic>{
+          'kind': 'FULL',
+          'gross_paisa': 300000,
+          'net_now_paisa': 285000,
+          'fee_paisa': 30000,
+          'refund_paisa': 5000,
+        },
+      };
+      for (final (protection, held) in <(String, bool)>[
+        ('DIRECT_UNPROTECTED', false),
+        ('ESCROW', true),
+      ]) {
+        await _pump(
+          tester,
+          locale,
+          (auth) =>
+              auth.adapter.onJson('GET', '/hires/h1', settled(protection)),
+        );
+        final strings = context(tester);
+        await scrollTo(tester, find.text(strings.tr('hire.d.settled')));
+        final shown = held ? findsOneWidget : findsNothing;
+        expect(find.text(strings.tr('hire.d.paidNow')), shown);
+        expect(find.text(strings.tr('hire.d.refund')), shown);
+        final hint = find.text(
+          strings.tr(held ? 'hire.d.disputeHint' : 'hire.d.disputeHintDirect'),
+        );
+        await scrollTo(tester, hint);
+        expect(hint, findsOneWidget);
+        expectNoOverflow(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('approved work says from when to publish (${locale.name})', (
+      tester,
+    ) async {
+      await _pump(tester, locale, (auth) {
+        auth.adapter.onJson('GET', '/hires/h1', <String, dynamic>{
+          ..._hire(
+            state: 'DRAFT_APPROVED',
+            deliverable: _work(
+              'APPROVED',
+              more: <String, dynamic>{
+                'late_cancel_from': '2099-02-03T00:00:00+06:00',
+              },
+            ),
+          ),
+          'publish_from': '2099-01-02T00:00:00+06:00',
+          'publish_by': '2099-01-09T00:00:00+06:00',
+        });
+      });
+      final strings = context(tester);
+      final from = find.text(
+        strings.tr('hire.d.publishFrom', <String, Object?>{
+          'date': '2099-01-02',
+        }),
+      );
+      await scrollTo(tester, from);
+      expect(from, findsOneWidget);
+      expect(find.textContaining('2099-02-03'), findsOneWidget);
+      expectNoOverflow(tester);
+    });
+
     testWidgets('a seller opens a dispute about the post (${locale.name})', (
       tester,
     ) async {

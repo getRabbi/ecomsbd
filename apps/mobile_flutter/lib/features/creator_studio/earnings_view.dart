@@ -89,7 +89,7 @@ class EarningsView extends ConsumerWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            Money(data.bucket(name).amountPaisa).format(),
+                            Money(data.amountOf(name)).format(),
                             style: EcomsbdType.sectionTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -97,6 +97,15 @@ class EarningsView extends ConsumerWidget {
                           if (name == 'tracked' || name == 'pending')
                             Text(
                               context.tr('earn.estimate'),
+                              style: EcomsbdType.caption.copyWith(
+                                color: EcomsbdColors.muted,
+                              ),
+                            ),
+                          if (name == 'paid' && data.hiresPaid.count > 0)
+                            Text(
+                              context.tr('earn.hires', <String, Object?>{
+                                'n': data.hiresPaid.count,
+                              }),
                               style: EcomsbdType.caption.copyWith(
                                 color: EcomsbdColors.muted,
                               ),

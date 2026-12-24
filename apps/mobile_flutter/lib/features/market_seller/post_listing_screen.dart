@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
+import '../../data/hire/explore.dart';
 import '../../data/market/listings.dart';
 import '../../data/market/market.dart';
 import '../../design/components/badges.dart';
@@ -14,6 +15,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../billing/fee_widgets.dart';
+import '../hire/campaign_screens.dart';
 import 'listing_screen.dart';
 
 /// "Post a listing" on the phone (Listings L1–L7, L-4): seven steps, one per
@@ -236,28 +238,49 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     return slug;
   }
 
-  Widget _goal(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
-      _choice(
-        key: const ValueKey<String>('ls-goal-sell'),
-        title: context.tr('ls.goal.sell'),
-        hint: context.tr('ls.goal.sellHint'),
-        selected: _d.goal == 'sell',
-        onTap: () => setState(() => _d.goal = 'sell'),
-        trailing: StatusChip(label: context.tr('ls.live'), tone: Tone.good),
-      ),
-      _choice(
-        title: context.tr('ls.goal.content'),
-        hint: context.tr('ls.goal.contentHint'),
-        selected: _d.goal == 'content',
-        onTap: () => setState(() => _d.goal = 'content'),
-        trailing: StatusChip(label: context.tr('ls.early'), tone: Tone.info),
-      ),
-      if (_d.goal == 'content')
-        Text(context.tr('ls.earlyNote'), style: EcomsbdType.body),
-    ],
-  );
+  Widget _goal(BuildContext context) {
+    final hiring = ref.watch(hireAvailableProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _choice(
+          key: const ValueKey<String>('ls-goal-sell'),
+          title: context.tr('ls.goal.sell'),
+          hint: context.tr('ls.goal.sellHint'),
+          selected: _d.goal == 'sell',
+          onTap: () => setState(() => _d.goal = 'sell'),
+          trailing: StatusChip(label: context.tr('ls.live'), tone: Tone.good),
+        ),
+        _choice(
+          key: const ValueKey<String>('ls-goal-content'),
+          title: context.tr('ls.goal.content'),
+          hint: context.tr('ls.goal.contentHint'),
+          selected: _d.goal == 'content',
+          onTap: () => setState(() => _d.goal = 'content'),
+          trailing: hiring
+              ? StatusChip(label: context.tr('ls.live'), tone: Tone.good)
+              : StatusChip(label: context.tr('ls.early'), tone: Tone.info),
+        ),
+        if (_d.goal == 'content' && !hiring)
+          Text(context.tr('ls.earlyNote'), style: EcomsbdType.body),
+        if (_d.goal == 'content' && hiring) ...<Widget>[
+          Text(context.tr('ls.contentOpen'), style: EcomsbdType.body),
+          const SizedBox(height: 8),
+          FilledButton(
+            key: const ValueKey<String>('ls-content-go'),
+            onPressed: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const NewHireCampaignScreen(),
+                ),
+              ),
+            ),
+            child: Text(context.tr('ls.contentGo')),
+          ),
+        ],
+      ],
+    );
+  }
 
   Widget _product(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

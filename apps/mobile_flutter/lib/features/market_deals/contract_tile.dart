@@ -93,7 +93,7 @@ class _ContractTileState extends ConsumerState<ContractTile> {
             const SizedBox(height: 4),
             Text(
               '${contract.counterpart.label} · ${rateLabel(contract.terms)} · '
-              '${context.tr('deal.status.${contract.status}')}',
+              '${context.tr('deal.status.${contract.offAir ? 'PAUSED' : contract.status}')}',
               style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
             ),
             Text(
@@ -101,6 +101,13 @@ class _ContractTileState extends ConsumerState<ContractTile> {
               '${context.tr('deal.clicks', <String, Object?>{'human': contract.humanClicks})}',
               style: EcomsbdType.caption,
             ),
+            if (contract.offAir) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(
+                context.tr('deal.offAir.${widget.side}'),
+                style: EcomsbdType.body.copyWith(color: EcomsbdColors.red),
+              ),
+            ],
             if (_error != null)
               Text(
                 _error!,
@@ -122,6 +129,7 @@ class _ContractTileState extends ConsumerState<ContractTile> {
             ],
             if (widget.side == 'CREATOR' &&
                 contract.status == 'ACTIVE' &&
+                !contract.offAir &&
                 contract.linkCode != null) ...<Widget>[
               const SizedBox(height: 8),
               SharePanel(
