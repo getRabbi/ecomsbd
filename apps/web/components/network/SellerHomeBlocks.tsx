@@ -15,18 +15,16 @@ import { count } from '@/lib/channel';
 import { featureOpen } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import type { ListingView, MarketSettings } from '@/lib/market';
-import type { ApplicationView, ThreadView } from '@/lib/market-deals';
 import type { MoneySummary } from '@/lib/market-money';
 import { formatPaisa } from '@/lib/money';
 import { percent, type NetLocale } from '@/lib/network';
 import type { AppNotification } from '@/lib/notifications';
 import { activityItems, hrefFor } from '@/lib/notifications';
-import { barHeights, change, needsToday, type NeedKey, type SellerOverview } from '@/lib/seller-overview';
+import { barHeights, change, needsToday, type HomeCounts, type NeedKey, type SellerOverview } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { profileCompleteness } from '@/lib/shop-profile';
 import { useShop } from '@/lib/shop';
-import type { OrderSummary } from '@/lib/types';
-import { SHOWN, useApi } from '@/lib/useApi';
+import { type AsyncState, SHOWN, useApi } from '@/lib/useApi';
 
 interface Pick {
   handle: string;
@@ -159,27 +157,27 @@ const NEED_LABEL: Record<NeedKey, { label: StringKey; action: StringKey }> = {
 };
 
 /** "Needs you today": one row per open job with its action. */
-export function NeedsToday({ money }: { money: MoneySummary | undefined }) {
+export function NeedsToday({ money, counts }: { money: MoneySummary | undefined; counts: AsyncState<HomeCounts> }) {
   const { t, locale } = useSession();
   const loc = locale as NetLocale;
-  const toShip = useApi<Page<OrderSummary>>('/orders', { via_creator: true, status: 'CONFIRMED', limit: 50 });
-  const drafts = useApi<{ ready: number; needs_info: number }>('/chat-orders/summary');
-  const requests = useApi<{ items: ApplicationView[] }>('/market/applications', { state: 'PENDING' });
-  const threads = useApi<{ items: ThreadView[] }>('/market/threads');
-  const ship = (toShip.data?.items ?? []).filter((order) => (order.fulfillment_state ?? 'NOT_BOOKED') === 'NOT_BOOKED').length;
   const due = (money?.statements.OPEN?.count ?? 0) + (money?.statements.OVERDUE?.count ?? 0);
-  const unread = (threads.data?.items ?? []).reduce((sum, thread) => sum + (thread.unread ?? 0), 0);
-  const check = (drafts.data?.ready ?? 0) + (drafts.data?.needs_info ?? 0);
-  const rows = needsToday({ toCheck: check, toShip: ship, requests: requests.data?.items.length ?? 0, statementsDue: due, unread });
-  const loading = !toShip.data && !toShip.error;
+  const n = counts.data;
+  const rows = needsToday({
+    toCheck: n?.to_check,
+    toShip: n?.to_ship ?? 0,
+    requests: n?.requests ?? 0,
+    statementsDue: due,
+    unread: n?.unread ?? 0,
+  });
+  const failed = !n && counts.error;
   return (
     <section className="card card__body homeblock" data-testid="home-needs">
       <div className="homeblock__head">
         <h2 className="card__title">{t('sh.needsTitle')}</h2>
         {rows.length ? <span className="statuschip">{t('sh.left', { n: count(rows.length, loc) })}</span> : null}
       </div>
-      {toShip.error ? <ErrorState error={toShip.error} onRetry={toShip.reload} /> : null}
-      {loading ? <LoadingBlock rows={3} columns={2} /> : toShip.error ? null : rows.length === 0 ? (
+      {failed ? <ErrorState error={counts.error} onRetry={counts.reload} /> : null}
+      {failed ? null : !n ? <LoadingBlock rows={3} columns={2} /> : rows.length === 0 ? (
         <EmptyState title={t('sh.caughtUp')} hint={t('sh.caughtUpHint')} />
       ) : (
         <ul className="linklist">

@@ -20,9 +20,7 @@ import { FeeChangeBanner } from '@/components/fees/FeeChangeBanner';
 import { OfferBanner } from '@/components/fees/OfferBanner';
 import { api } from '@/lib/api';
 import type { CourierAccount } from '@/lib/couriers';
-import type { HireView } from '@/lib/hire-work';
 import type { ListingView } from '@/lib/market';
-import type { ContractView } from '@/lib/market-deals';
 import type { MoneySummary } from '@/lib/market-money';
 import { shownShop, workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
@@ -34,7 +32,7 @@ import {
   setupSteps,
   type StepKey,
 } from '@/lib/seller-home';
-import { greetingKey } from '@/lib/seller-overview';
+import { greetingKey, type HomeCounts } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { type AsyncState, SHOWN, useApi } from '@/lib/useApi';
@@ -78,8 +76,9 @@ export default function SellerHomePage() {
   const hire = featureOpen(me, 'direct_hire') || featureOpen(me, 'campaigns');
   const marketView = known && market && can('market.view');
 
-  // Q-8: the first screen's reads go first; the cards below read when they come near.
+  // Q-8: the first screen's reads are sent first; the cards below read when they come near.
   const [lower, setLower] = useState(false);
+  const counts = useApi<HomeCounts>(marketView ? '/market/seller/counts' : null);
   const money = useApi<MoneySummary>(marketView && can('money.view') ? '/market/money/summary' : null);
   const listings = useApi<{ items: ListingView[] }>(marketView && lower ? '/market/listings' : null);
   const gate = gateOfState(featureState(me, 'deals'));
@@ -103,8 +102,6 @@ export default function SellerHomePage() {
       .catch(setRequestError)
       .finally(() => router.replace('/home'));
   }, [known, router]);
-
-  const topReady = !marketView || (answered(overview, true) && answered(money, can('money.view')));
 
   if (creator) {
     return null;
@@ -153,16 +150,16 @@ export default function SellerHomePage() {
         {marketView ? (
           <div className="grid2">
             <OverviewCard days={days} onDays={setDays} overview={overview} />
-            <NeedsToday money={money.data ?? undefined} />
+            <NeedsToday money={money.data ?? undefined} counts={counts} />
           </div>
         ) : null}
         {marketView ? (
-          <WhenNear ready={topReady} onShow={setLower}>
+          <WhenNear onShow={setLower}>
             <FeaturedCreators listings={listings.data?.items ?? null} shop={shopName} />
           </WhenNear>
         ) : null}
         {marketView ? (
-          <WhenNear ready={topReady} fallback={<Waiting />}>
+          <WhenNear fallback={<Waiting />}>
             <div className="grid2">
               <SellerFeedTop />
               <CreatorTeam overview={overview.data ?? undefined} failed={Boolean(overview.error)} />
@@ -170,7 +167,7 @@ export default function SellerHomePage() {
           </WhenNear>
         ) : null}
         {marketView ? (
-          <WhenNear ready={topReady} fallback={<Waiting />}>
+          <WhenNear fallback={<Waiting />}>
             <div className="grid2">
               <DealActivity />
               <ProfileAndEarly />
@@ -178,8 +175,8 @@ export default function SellerHomePage() {
           </WhenNear>
         ) : null}
 
-        <WhenNear ready={topReady} onShow={setLower} fallback={<Waiting />}>
-          <SetupAndResults marketView={marketView} market={market} hire={hire} money={money} listings={listings} />
+        <WhenNear onShow={setLower} fallback={<Waiting />}>
+          <SetupAndResults marketView={marketView} market={market} hire={hire} counts={counts} money={money} listings={listings} />
         </WhenNear>
 
         <FoundingRail />
@@ -206,33 +203,34 @@ function SetupAndResults({
   marketView,
   market,
   hire,
+  counts,
   money,
   listings,
 }: {
   marketView: boolean;
   market: boolean;
   hire: boolean;
+  counts: AsyncState<HomeCounts>;
   money: AsyncState<MoneySummary>;
   listings: AsyncState<{ items: ListingView[] }>;
 }) {
   const { t, locale } = useSession();
   const { me, can } = useShop();
-  const accounts = useApi<CourierAccount[]>('/couriers/accounts', undefined, SHOWN);
-  const contracts = useApi<{ items: ContractView[] }>(marketView ? '/market/contracts' : null);
-  const hires = useApi<{ items: HireView[] }>(marketView && hire ? '/hires' : null);
+  // Before creator deals are open to the shop there is only the courier to count.
+  const accounts = useApi<CourierAccount[]>(marketView ? null : '/couriers/accounts', undefined, SHOWN);
+  const hires = hire ? (counts.data?.hires ?? 0) : 0;
   const steps = setupSteps({
-    couriers: accounts.data?.length ?? 0,
+    couriers: counts.data?.couriers ?? accounts.data?.length ?? 0,
     market,
     listings: listings.data?.items.length ?? 0,
-    contracts: contracts.data?.items.length ?? 0,
-    hires: hires.data?.items.length ?? 0,
+    contracts: counts.data?.contracts ?? 0,
+    hires,
   });
   const done = steps.filter((step) => step.state === 'done').length;
   // S3: a count is shown only once everything it counts has answered (no "0 of 3" that flips).
-  const setupReady =
-    answered(accounts, true) && answered(listings, marketView) && answered(contracts, marketView) && answered(hires, marketView && hire);
-  const resultsReady = answered(money, marketView && can('money.view')) && answered(contracts, marketView) && answered(hires, marketView && hire);
-  const results = creatorResults(money.data?.statements, contracts.data?.items ?? [], hires.data?.items.length ?? 0);
+  const setupReady = answered(accounts, !marketView) && answered(listings, marketView) && answered(counts, marketView);
+  const resultsReady = answered(money, marketView && can('money.view')) && answered(counts, marketView);
+  const results = creatorResults(money.data?.statements, counts.data?.creators ?? 0, hires);
 
   return (
     <>

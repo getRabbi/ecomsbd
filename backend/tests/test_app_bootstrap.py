@@ -7,12 +7,14 @@ GETs may be reached through it.
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.api import deps
+from app.api.v1 import app_bootstrap
 from app.api.v1.app_bootstrap import MAX_PARTS, bootstrap_parts
 from app.main import create_app
 from tests.test_supabase_auth import supabase  # noqa: F401
@@ -127,3 +129,47 @@ async def test_batch_limits_and_needs_a_session(settings, supabase):  # noqa: F8
             "/v1/app/bootstrap?app=network", headers={"Authorization": "Bearer nope"}
         )
         assert bad.status_code == 401
+
+
+async def test_one_callers_parts_run_in_order_a_few_at_a_time(  # type: ignore[no-untyped-def]
+    settings, monkeypatch
+):
+    """Home sends its first screen and the cards below it together: the first screen's
+    reads all start before any other, and somebody else's page does not wait for them."""
+    began: list[str] = []
+    running = most = 0
+    go = asyncio.Event()
+
+    async def slow(request, path, query):  # type: ignore[no-untyped-def]
+        nonlocal running, most
+        began.append(path)
+        running += 1
+        most = max(most, running)
+        await go.wait()
+        running -= 1
+        return 200, {}
+
+    monkeypatch.setattr(app_bootstrap, "_call", slow)
+
+    async def ask(client, who, names):  # type: ignore[no-untyped-def]
+        call = client.post(
+            "/v1/app/batch",
+            headers={"Authorization": f"Bearer {who}"},
+            json={"requests": [f"/v1/{name}" for name in names]},
+        )
+        task = asyncio.create_task(call)
+        for _ in range(200):
+            await asyncio.sleep(0)
+        return task
+
+    async with await _client(settings) as client:
+        top = await ask(client, "a", ["t1", "t2", "t3"])
+        below = await ask(client, "a", ["b1", "b2", "b3", "b4"])
+        assert began == ["/v1/t1", "/v1/t2", "/v1/t3", "/v1/b1"]
+        other = await ask(client, "b", ["o1"])
+        assert began[-1] == "/v1/o1"
+        go.set()
+        answers = await asyncio.gather(top, below, other)
+    assert [len(_lines(r)) for r in answers] == [3, 4, 1]
+    assert began[5:] == ["/v1/b2", "/v1/b3", "/v1/b4"]
+    assert most == app_bootstrap.PARTS_AT_ONCE + 1

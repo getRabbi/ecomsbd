@@ -30,6 +30,19 @@ export interface SellerOverview {
   team_size: number;
 }
 
+/** `GET /market/seller/counts`: Home's numbers in one read (0 where the role may not open the list). */
+export interface HomeCounts {
+  to_ship: number;
+  to_check: number;
+  requests: number;
+  unread: number;
+  couriers: number;
+  contracts: number;
+  /** Different creators with a contract that has not ended. */
+  creators: number;
+  hires: number;
+}
+
 /** Change against the previous period, in whole percent; null when there is nothing to compare with. */
 export function change(now: number, before: number): number | null {
   if (before <= 0) return null;
