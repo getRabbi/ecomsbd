@@ -153,6 +153,8 @@ def _require_bearer(request: Request) -> None:
 #: One less than the API's database connections: a page never takes them all.
 PARTS_AT_ONCE = 4
 _slots: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
+#: Parts still running for a page that is gone (the event loop keeps no task alive itself).
+_finishing: set[asyncio.Task[Any]] = set()
 
 
 def _slots_of(request: Request) -> asyncio.Semaphore:
@@ -171,24 +173,37 @@ def _line(part: dict[str, Any]) -> bytes:
 async def _stream(request: Request, parts: list[tuple[str, str]]) -> Response:
     checked = [(key, *_check_path(path)) for key, path in parts]
     slots = _slots_of(request)
+    began: set[int] = set()
 
     async def one(i: int, key: str, path: str, query: str) -> dict[str, Any]:
         try:
             async with slots:
+                began.add(i)
                 status, body = await _call(request, path, query)
         except Exception:  # pragma: no cover - the stack's own handler answers 500
             status, body = 500, None
         return {"i": i, "key": key, "status": status, "body": body}
 
     tasks = [asyncio.create_task(one(i, *part)) for i, part in enumerate(checked)]
+
+    def leave() -> None:
+        """Nobody reads the rest. A part that has begun still ends by itself, as a direct
+        call does: stopped in the middle of a statement it would lose its database
+        connection, and the next page waits seconds for new ones."""
+        for i, task in enumerate(tasks):
+            if i not in began:
+                task.cancel()
+            elif not task.done():
+                _finishing.add(task)
+                task.add_done_callback(_finishing.discard)
+
     pending = asyncio.as_completed(tasks)
     # Every part carries the same credentials: when the first one to finish is
     # refused, they all are, and the whole call answers that 401 itself (a
     # device's ingest key, an expired token) instead of a 200 full of refusals.
     first = await next(pending)
     if first["status"] == 401:
-        for task in tasks:
-            task.cancel()
+        leave()
         return JSONResponse(first["body"] or {"code": "UNAUTHENTICATED"}, status_code=401)
 
     async def lines() -> AsyncIterator[bytes]:
@@ -197,8 +212,7 @@ async def _stream(request: Request, parts: list[tuple[str, str]]) -> Response:
             for done in pending:
                 yield _line(await done)
         finally:
-            for task in tasks:
-                task.cancel()
+            leave()
 
     return StreamingResponse(lines(), media_type=NDJSON, headers={"cache-control": "no-store"})
 

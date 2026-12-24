@@ -11,6 +11,7 @@ hooks are not attached yet.
 
 from __future__ import annotations
 
+import gc
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -85,6 +86,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         from app.core.perf import start_pool_keeper, start_runtime_sampler
 
         background = [start_runtime_sampler(), start_pool_keeper(engine)]
+        # What start-up built stays for good. Going through all of it again in every full
+        # garbage collection stops the process for 0.2 s of CPU: a second here.
+        gc.collect()
+        gc.freeze()
     if settings.push_transport == "fcm":
         from app.notifications.transport import FcmPushTransport
 
