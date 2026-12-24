@@ -76,6 +76,19 @@ String timeLeft(BuildContext context, String iso, {DateTime? now}) {
 String errorText(Object error) =>
     error is ApiError ? error.displayMessage : '$error';
 
+/// A refused action, said over the page: the button is often far below the top,
+/// and what was typed stays where it is.
+void showNotDone(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text('${context.tr('common.notDone')} ${errorText(error)}'),
+      ),
+    );
+}
+
 /// A label and its value on one line that wraps on a narrow phone.
 class HireLine extends StatelessWidget {
   const HireLine(this.label, this.value, {super.key});

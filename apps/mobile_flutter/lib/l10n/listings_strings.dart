@@ -20,6 +20,8 @@ const listingsEn = <String, String>{
   'ls.goal.contentHint': 'Pay creators for videos and posts.',
   'ls.live': 'Live',
   'ls.early': 'Early access',
+  'ls.contentOpen': 'Paid content is open for your shop.',
+  'ls.contentGo': 'Write a content brief',
   'ls.earlyNote':
       'Paid content briefs are in early access. Sell through creators is open now.',
   'ls.pick': 'Pick a shop product',
@@ -128,6 +130,8 @@ const listingsBn = <String, String>{
   'ls.goal.contentHint': 'ভিডিও ও পোস্টের জন্য ক্রিয়েটরকে টাকা দিন।',
   'ls.live': 'চালু',
   'ls.early': 'আর্লি অ্যাক্সেস',
+  'ls.contentOpen': 'আপনার শপের জন্য পেইড কনটেন্ট চালু আছে।',
+  'ls.contentGo': 'কনটেন্ট ব্রিফ লিখুন',
   'ls.earlyNote':
       'পেইড কনটেন্ট ব্রিফ আর্লি অ্যাক্সেসে আছে। ক্রিয়েটরের মাধ্যমে বিক্রি এখনই চালু।',
   'ls.pick': 'শপের পণ্য বাছুন',

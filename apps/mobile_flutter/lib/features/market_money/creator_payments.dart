@@ -137,7 +137,7 @@ class _AnswerSheetState extends ConsumerState<_AnswerSheet> {
             style: EcomsbdType.sectionTitle,
           ),
           if (statement.trxRef != null)
-            Text('TrxID ${statement.trxRef}', style: EcomsbdType.caption),
+            Text(paidLine(statement.trxRef!), style: EcomsbdType.caption),
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _busy

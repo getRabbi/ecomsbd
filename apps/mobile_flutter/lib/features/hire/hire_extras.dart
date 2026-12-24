@@ -22,7 +22,7 @@ class HireDisputeCard extends StatefulWidget {
 
   final HireRow hire;
   final bool busy;
-  final Future<void> Function(String path, Json body) onStep;
+  final Future<bool> Function(String path, Json body) onStep;
 
   @override
   State<HireDisputeCard> createState() => _HireDisputeCardState();
@@ -73,7 +73,12 @@ class _HireDisputeCardState extends State<HireDisputeCard> {
               ),
           ],
           if (kinds.isNotEmpty) ...<Widget>[
-            Text(context.tr('hire.d.disputeHint'), style: text.bodySmall),
+            Text(
+              context.tr(
+                hire.held ? 'hire.d.disputeHint' : 'hire.d.disputeHintDirect',
+              ),
+              style: text.bodySmall,
+            ),
             const SizedBox(height: EcomsbdSpacing.sm),
             Wrap(
               spacing: EcomsbdSpacing.sm,

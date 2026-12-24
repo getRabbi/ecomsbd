@@ -459,7 +459,6 @@ class MyDealsView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bangla = activeAppLocale == AppLocale.bn;
     final invites =
         ref.watch(dealRequestsProvider('invites')).asData?.value ??
         const <DealRequest>[];
@@ -469,32 +468,7 @@ class MyDealsView extends ConsumerWidget {
       children: <Widget>[
         if (pending.isNotEmpty) ...<Widget>[
           GroupTitle(context.tr('deal.invites')),
-          ListCard(
-            children: <Widget>[
-              for (final invite in pending)
-                ListCardRow(
-                  icon: Icons.mail_outline_rounded,
-                  title: invite.title(bangla: bangla),
-                  subtitle:
-                      '${invite.counterpart.name} · ${rateLabel(invite.terms)}',
-                  trailing: TextButton(
-                    onPressed: () async {
-                      try {
-                        await ref
-                            .read(dealsRepositoryProvider)
-                            .acceptInvite(invite.id);
-                      } on ApiError {
-                        // The row stays; the deal page explains why.
-                      }
-                      ref
-                        ..invalidate(dealRequestsProvider('invites'))
-                        ..invalidate(contractsProvider);
-                    },
-                    child: Text(context.tr('deal.invite.accept')),
-                  ),
-                ),
-            ],
-          ),
+          for (final invite in pending) _InviteCard(invite: invite),
           const SizedBox(height: EcomsbdSpacing.md),
         ],
         ref
@@ -531,6 +505,93 @@ class MyDealsView extends ConsumerWidget {
               ),
             ),
       ],
+    );
+  }
+}
+
+/// One invite: what it pays, the deal itself to read first, and the yes.
+class _InviteCard extends ConsumerStatefulWidget {
+  const _InviteCard({required this.invite});
+
+  final DealRequest invite;
+
+  @override
+  ConsumerState<_InviteCard> createState() => _InviteCardState();
+}
+
+class _InviteCardState extends ConsumerState<_InviteCard> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _accept() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(dealsRepositoryProvider).acceptInvite(widget.invite.id);
+      ref
+        ..invalidate(dealRequestsProvider('invites'))
+        ..invalidate(contractsProvider);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _error = error.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final invite = widget.invite;
+    return GlassCard(
+      margin: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            invite.title(bangla: activeAppLocale == AppLocale.bn),
+            style: EcomsbdType.sectionTitle,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            <String>[
+              if (invite.counterpart.name.isNotEmpty) invite.counterpart.name,
+              if (invite.terms != null) rateLabel(invite.terms),
+              if (invite.perDeliveredPaisa case final int paisa)
+                context.tr('deal.perDelivered', <String, Object?>{
+                  'amount': Money(paisa).format(),
+                }),
+            ].join(' · '),
+            style: EcomsbdType.caption,
+          ),
+          if (_error != null)
+            Text(
+              '${context.tr('common.notDone')} $_error',
+              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              FilledButton(
+                onPressed: _busy ? null : () => unawaited(_accept()),
+                child: Text(context.tr('deal.invite.accept')),
+              ),
+              if (invite.deal case final FeedDeal deal)
+                TextButton(
+                  onPressed: () => unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DealDetailScreen(deal: deal),
+                      ),
+                    ),
+                  ),
+                  child: Text(context.tr('deal.open')),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

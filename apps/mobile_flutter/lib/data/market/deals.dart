@@ -164,6 +164,12 @@ class Contract {
   final String? pausedBy;
   final Map<String, dynamic>? pendingTerms;
 
+  /// Running, but the shop's deal is not live now: new clicks do not count.
+  bool get offAir =>
+      status == 'ACTIVE' &&
+      listing['status'] != null &&
+      listing['status'] != 'ACTIVE';
+
   String title({required bool bangla}) => _title(listing, bangla: bangla);
 }
 
@@ -177,6 +183,7 @@ class DealRequest {
     required this.state,
     this.note,
     this.terms,
+    this.perDeliveredPaisa,
     this.district,
     this.orderNumber,
   });
@@ -191,6 +198,7 @@ class DealRequest {
     state: json['state'] as String? ?? 'PENDING',
     note: json['note'] as String?,
     terms: json['terms'] as Map<String, dynamic>?,
+    perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt(),
     district: json['district'] as String?,
     orderNumber: json['order_number'] as String?,
   );
@@ -201,10 +209,22 @@ class DealRequest {
   final String state;
   final String? note;
   final Map<String, dynamic>? terms;
+
+  /// Invites: what one delivered order pays under the offered terms.
+  final int? perDeliveredPaisa;
   final String? district;
   final String? orderNumber;
 
   String title({required bool bangla}) => _title(listing, bangla: bangla);
+
+  /// The deal this is about, to open its page; `null` while it is not live.
+  FeedDeal? get deal => listing['status'] == 'ACTIVE' && listing['id'] is String
+      ? FeedDeal.fromJson(<String, dynamic>{
+          ...listing,
+          'seller_name': counterpart.name,
+          'per_delivered_paisa': perDeliveredPaisa,
+        })
+      : null;
 }
 
 @immutable
@@ -722,6 +742,7 @@ class EarningsSummary {
     required this.months,
     required this.nextReleases,
     this.openClawbacksPaisa = 0,
+    this.hiresPaid = const EarningsBucket(count: 0, amountPaisa: 0),
   });
 
   factory EarningsSummary.fromJson(Map<String, dynamic> json) {
@@ -752,6 +773,9 @@ class EarningsSummary {
           ),
       ],
       openClawbacksPaisa: (json['open_clawbacks_paisa'] as num?)?.toInt() ?? 0,
+      hiresPaid: EarningsBucket.fromJson(
+        json['hires_paid'] as Map<String, dynamic>?,
+      ),
     );
   }
 
@@ -760,8 +784,15 @@ class EarningsSummary {
   final List<(DateTime, int)> nextReleases;
   final int openClawbacksPaisa;
 
+  /// Received straight from shops for hires, less what was given back.
+  final EarningsBucket hiresPaid;
+
   EarningsBucket bucket(String name) =>
       buckets[name] ?? const EarningsBucket(count: 0, amountPaisa: 0);
+
+  /// A bucket's money; "paid" counts the hires too.
+  int amountOf(String name) =>
+      bucket(name).amountPaisa + (name == 'paid' ? hiresPaid.amountPaisa : 0);
 }
 
 @immutable

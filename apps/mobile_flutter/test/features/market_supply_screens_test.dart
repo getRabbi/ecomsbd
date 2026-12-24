@@ -6,11 +6,13 @@ import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/become_creator_screen.dart';
 import 'package:ecomsbd/features/creator_studio/creator_onboarding.dart';
+import 'package:ecomsbd/features/creator_studio/profile_card.dart';
 import 'package:ecomsbd/features/market_seller/creators_tab.dart';
 import 'package:ecomsbd/features/market_seller/post_listing_screen.dart';
 import 'package:ecomsbd/features/menu/more_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
+import 'package:ecomsbd/l10n/listings_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +33,7 @@ import 'commerce_harness.dart';
 AccountProfile _profile({
   List<String> permissions = const <String>['settings.manage'],
   bool creatorSignup = true,
+  bool hire = false,
 }) => AccountProfile.fromJson(<String, dynamic>{
   'user_id': 'user-1',
   'session_id': 'session-1',
@@ -43,6 +46,7 @@ AccountProfile _profile({
   'needs_onboarding': false,
   'market_available': true,
   'market_creator_signup': creatorSignup,
+  'hire_available': hire,
   'tenants': const <Map<String, dynamic>>[
     <String, dynamic>{
       'id': 'shop-1',
@@ -203,6 +207,89 @@ void main() {
           expect(find.byType(FilledButton), findsOneWidget);
         });
       }
+    }
+
+    test('only what the creator changed is sent', () {
+      const saved = CreatorProfile(
+        displayName: 'Rima',
+        nextStep: CreatorStep.done,
+        termsVersion: 'v1',
+        handle: 'rima',
+        niches: <String>['kids'],
+        districts: <String>['Dhaka'],
+      );
+      Map<String, dynamic> changes({
+        String handle = 'rima',
+        Set<String> niches = const <String>{'kids'},
+        Set<String> districts = const <String>{'Dhaka'},
+      }) => profileChanges(
+        saved,
+        handle: handle,
+        niches: niches,
+        districts: districts,
+      );
+      expect(changes(), isEmpty);
+      expect(changes(handle: ' @Rima '), isEmpty);
+      expect(changes(handle: 'rima.styles'), <String, dynamic>{
+        'handle': 'rima.styles',
+      });
+      expect(changes(districts: <String>{'Dhaka', 'Sylhet'}), <String, dynamic>{
+        'audience_districts': <String>['Dhaka', 'Sylhet'],
+      });
+    });
+
+    for (final locale in AppLocale.values) {
+      testWidgets('a creator changes the niches later (${locale.name})', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          Scaffold(
+            body: ListView(children: const <Widget>[CreatorProfileCard()]),
+          ),
+          locale: locale,
+          routes: (auth) => auth.adapter
+            ..onJson('GET', '/market/creator/profile', <String, dynamic>{
+              'handle': 'rima',
+              'display_name': 'Rima Styles and Everyday Fashion',
+              'niches': <String>['kids'],
+              // Picked on the web, where all 64 districts are listed.
+              'audience_districts': <String>['Dhaka', 'Bhola'],
+              'next_step': 'DONE',
+              'terms_version': 'v1',
+            })
+            ..onJson('GET', '/market/creator/onboarding', _niches)
+            ..onJson('PATCH', '/market/creator/profile', <String, dynamic>{
+              'handle': 'rima',
+              'display_name': 'Rima',
+              'next_step': 'DONE',
+            }),
+        );
+        expect(find.text('@rima'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey<String>('profile-edit')));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        expect(find.text('Bhola'), findsOneWidget);
+        await tester.tap(
+          find.text(
+            locale == AppLocale.bn ? 'ছেলেদের ফ্যাশন' : "Men's fashion",
+          ),
+        );
+        await settle(tester);
+        final save = find.byKey(const ValueKey<String>('profile-save'));
+        await scrollTo(tester, save);
+        await tester.ensureVisible(save);
+        await settle(tester);
+        await tester.tap(save);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('PATCH', '/market/creator/profile').single.jsonBody,
+          <String, dynamic>{
+            'niches': <String>['kids', 'mens-fashion'],
+          },
+        );
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('the handle step saves and moves on', (tester) async {
@@ -406,6 +493,35 @@ void main() {
           expect(find.text('Cotton Panjabi'), findsOneWidget);
         },
       );
+
+      for (final open in <bool>[true, false]) {
+        testWidgets('Get content made is ${open ? 'open' : 'early access'} '
+            '(${locale.name})', (tester) async {
+          await _pump(
+            tester,
+            const PostListingScreen(),
+            locale: locale,
+            profile: _profile(
+              permissions: const <String>['hire.manage'],
+              hire: open,
+            ),
+          );
+          await tester.tap(
+            find.byKey(const ValueKey<String>('ls-goal-content')),
+          );
+          await settle(tester);
+          final strings = locale == AppLocale.bn ? listingsBn : listingsEn;
+          expect(
+            find.text(strings['ls.early']!),
+            open ? findsNothing : findsOneWidget,
+          );
+          expect(
+            find.byKey(const ValueKey<String>('ls-content-go')),
+            open ? findsOneWidget : findsNothing,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
 
       testWidgets('Become a creator fits (${locale.name})', (tester) async {
         await _pump(tester, const BecomeCreatorScreen(), locale: locale);

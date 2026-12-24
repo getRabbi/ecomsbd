@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../auth/auth_models.dart';
+import 'placements.dart';
 
 /// V6 WP-H2.5 on the phone: campaigns, bids and hires (spec §7). Mirrors
 /// `/v1/hire/campaigns`, `/v1/opportunities` and `/v1/hires`; the rules match
@@ -122,6 +123,48 @@ String termsLine(Json terms, String Function(int) money) {
   }
 }
 
+/// What the shop asked for, from either kind of hire.
+typedef BriefText = ({
+  List<String> lines,
+  List<String> dos,
+  List<String> donts,
+  List<String> references,
+});
+
+/// A direct offer's brief is one text (`instructions`), a campaign's is lists.
+/// [placed]: the page draws the placement already, so its line is left out.
+/// `null`: nothing written.
+BriefText? briefText(Object? brief, {bool placed = false}) {
+  final row = brief is Map ? brief : const <String, dynamic>{};
+  List<String> list(Object? value) => <String>[
+    for (final item in value is List ? value : const <dynamic>[])
+      if ('$item'.trim().isNotEmpty) '$item'.trim(),
+  ];
+  final written = row['instructions'];
+  final out = (
+    lines:
+        <String>[
+              if (written is String) ...list(written.split('\n')),
+              ...list(row['key_messages']),
+            ]
+            .where((line) => !placed || readPlacement(<String>[line]) == null)
+            .toList(),
+    dos: list(row['dos']),
+    donts: list(row['donts']),
+    references: list(row['references'])
+        .where(
+          (url) => RegExp('^https?://', caseSensitive: false).hasMatch(url),
+        )
+        .toList(),
+  );
+  return out.lines.isEmpty &&
+          out.dos.isEmpty &&
+          out.donts.isEmpty &&
+          out.references.isEmpty
+      ? null
+      : out;
+}
+
 @immutable
 class HireRow {
   const HireRow(this.json);
@@ -158,6 +201,19 @@ class HireRow {
   String? get respondBy => json['respond_by'] as String?;
   String? get fundBy => json['fund_by'] as String?;
   String get draftDueAt => json['draft_due_at'] as String? ?? '';
+
+  /// The brief's publishing days; none on a direct offer.
+  String? get publishFrom => json['publish_from'] as String?;
+  String? get publishBy => json['publish_by'] as String?;
+  String? get endReason => json['end_reason'] as String?;
+
+  /// The money waits at ecomsbd; otherwise the two sides pay each other.
+  bool get held => protection == 'ESCROW';
+
+  /// A shop that owes money now, and may pay: [payTo] says where (`null`: the
+  /// creator has no number yet).
+  bool get asksToPay => json.containsKey('pay_to');
+  Json? get payTo => json['pay_to'] as Json?;
   String? get linkCode => json['link_code'] as String?;
   String? get promoCode => json['promo_code'] as String?;
   String get counterpart {

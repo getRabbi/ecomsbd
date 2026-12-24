@@ -85,6 +85,10 @@ const marketEn = <String, String>{
   'mkt.onb.next': 'Next',
   'mkt.onb.done': 'Your profile is ready. Deals for you will appear here.',
   'mkt.onb.step': 'Step {n} of 5',
+  'mkt.profile.edit': 'Edit handle, niches and audience',
+  'mkt.profile.handleHint':
+      '3–24 letters, numbers, _ or . — you can change it once in 30 days. Your old page address keeps working for 90 days.',
+  'mkt.profile.niches': 'Niches (3 to 8)',
   'mkt.loadFailed': 'Could not load. Try again.',
 };
 
@@ -170,5 +174,9 @@ const marketBn = <String, String>{
   'mkt.onb.next': 'পরের ধাপ',
   'mkt.onb.done': 'আপনার প্রোফাইল তৈরি। আপনার জন্য ডিল এখানে আসবে।',
   'mkt.onb.step': '৫ ধাপের {n} নম্বর',
+  'mkt.profile.edit': 'হ্যান্ডেল, বিষয় ও অডিয়েন্স বদলান',
+  'mkt.profile.handleHint':
+      '৩–২৪টি অক্ষর, সংখ্যা, _ বা . — ৩০ দিনে একবার বদলানো যায়। আপনার পুরোনো পেজের ঠিকানা ৯০ দিন কাজ করবে।',
+  'mkt.profile.niches': 'বিষয় (৩ থেকে ৮টি)',
   'mkt.loadFailed': 'লোড করা যায়নি। আবার চেষ্টা করুন।',
 };

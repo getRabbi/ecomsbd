@@ -43,6 +43,33 @@ String payToLine(Map<String, dynamic>? payTo) {
   return '$label ${payTo['number'] ?? ''}'.trim();
 }
 
+/// How a payment was sent, and the name written before its reference (the
+/// same names on the web, `lib/market-money.ts`).
+const payMethods = <String, String>{
+  'BKASH': 'bKash',
+  'NAGAD': 'Nagad',
+  'ROCKET': 'Rocket',
+  'BANK': 'Bank',
+  'CASH': 'Cash',
+};
+
+/// What the payee checks later: "bKash 8N7A2X". The column holds 40 characters.
+String? paidRef(String? method, String reference) {
+  final ref = reference.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final text = <String>[?payMethods[method], if (ref.isNotEmpty) ref].join(' ');
+  if (text.isEmpty) return null;
+  return text.length > 40 ? text.substring(0, 40) : text;
+}
+
+/// "bKash · TrxID: 8N7A2X"; a bare reference reads "TrxID: 8N7A2X".
+String paidLine(String trxRef) {
+  final how = payMethods.values
+      .where((label) => trxRef == label || trxRef.startsWith('$label '))
+      .firstOrNull;
+  final ref = how == null ? trxRef : trxRef.substring(how.length).trim();
+  return <String>[?how, if (ref.isNotEmpty) 'TrxID: $ref'].join(' · ');
+}
+
 @immutable
 class Statement {
   const Statement({

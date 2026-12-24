@@ -248,6 +248,24 @@ class CreatorProfile {
   final String termsVersion;
 }
 
+/// Only what the creator changed: a handle changes once in 30 days, and an old
+/// profile may have fewer niches than the rule asks today, so an untouched
+/// field is never sent (the web's `profileChanges`).
+Map<String, dynamic> profileChanges(
+  CreatorProfile saved, {
+  required String handle,
+  required Set<String> niches,
+  required Set<String> districts,
+}) {
+  final name = handle.trim().replaceFirst('@', '').toLowerCase();
+  return <String, dynamic>{
+    if (name.isNotEmpty && name != (saved.handle ?? '')) 'handle': name,
+    if (!setEquals(niches, saved.niches.toSet())) 'niches': niches.toList(),
+    if (!setEquals(districts, saved.districts.toSet()))
+      'audience_districts': districts.toList(),
+  };
+}
+
 /// Channel platforms the API accepts.
 const List<String> channelPlatforms = <String>[
   'FACEBOOK_PAGE',
