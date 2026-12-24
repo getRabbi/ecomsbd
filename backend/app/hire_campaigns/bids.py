@@ -31,7 +31,7 @@ from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hire_campaigns.brief import Brief
-from app.hire_campaigns.eligibility import eligible, facts_for, wanted_platforms
+from app.hire_campaigns.eligibility import eligible, facts_for, needs_funding, wanted_platforms
 from app.hire_campaigns.models import (
     OPEN_BIDS,
     BidKind,
@@ -46,13 +46,14 @@ from app.hire_campaigns.models import (
     Visibility,
 )
 from app.hire_campaigns.service import accepting
-from app.hires.access import creator_problem
+from app.hires.access import DIRECT_MIN_CREATOR_LEVEL, creator_problem
 from app.hires.events import bid_event, invite_event
 from app.hires.formats import CPM_MODELS
 from app.hires.terms import AnyTerms, funding_paisa, pricing_models
 from app.market.contracts import ContractService
 from app.market.deal_models import Party
 from app.market.masking import mask_contacts
+from app.market_ledger.modes import escrow_sellers
 
 __all__ = ["BID_CAPS", "BidService", "bid_band"]
 
@@ -128,7 +129,11 @@ class BidService:
     async def reasons(self, campaign: HireCampaign, creator_tenant_id: uuid.UUID) -> list[str]:
         brief = Brief.model_validate(campaign.brief)
         facts = await facts_for(self.db, creator_tenant_id)
-        return eligible(facts, brief.requirements, wanted_platforms(brief))
+        direct = needs_funding(brief) and await self._pays_directly(campaign)
+        return eligible(facts, brief.requirements, wanted_platforms(brief), direct=direct)
+
+    async def _pays_directly(self, campaign: HireCampaign) -> bool:
+        return not await escrow_sellers(self.db, self.settings, [campaign.tenant_id])
 
     async def submit(
         self,
@@ -274,6 +279,15 @@ class BidService:
                 "Above the brief's maximum per creator",
                 details={"field": "terms", "reason": "above_per_creator_max"},
             )
+        if funding_paisa(terms) and not needs_funding(brief):
+            # The brief also takes commission only, so its own reasons left this out.
+            level = await self.db.scalar(
+                sa.select(CreatorProfile.level).where(CreatorProfile.tenant_id == creator_tenant_id)
+            )
+            if int(level or 1) < DIRECT_MIN_CREATOR_LEVEL and await self._pays_directly(campaign):
+                raise AppError(
+                    code=ErrorCode.MARKET_NOT_ELIGIBLE, details={"reasons": ["PROTECTED_ONLY"]}
+                )
         if CPM_MODELS & set(models):
             with allow_cross_tenant("bid: does the creator have verified views on the platform"):
                 allowed = await cpm_allowed(self.db, creator_tenant_id, platform)
@@ -473,15 +487,18 @@ class BidService:
         self, campaign: HireCampaign, handle: str, note: str | None
     ) -> str | None:
         with allow_cross_tenant("campaign invite: the creator behind a public handle"):
-            creator = await self.db.scalar(
-                sa.select(CreatorProfile.tenant_id).where(
-                    CreatorProfile.handle == handle,
-                    CreatorProfile.onboarding_completed_at.is_not(None),
-                    CreatorProfile.storefront_enabled,
+            found = (
+                await self.db.execute(
+                    sa.select(CreatorProfile.tenant_id, CreatorProfile.level).where(
+                        CreatorProfile.handle == handle,
+                        CreatorProfile.onboarding_completed_at.is_not(None),
+                        CreatorProfile.storefront_enabled,
+                    )
                 )
-            )
-        if creator is None:
+            ).first()
+        if found is None:
             return "not_found"
+        creator, level = found
         exists = await self.db.scalar(
             sa.select(HireCampaignInvite.id).where(
                 HireCampaignInvite.campaign_id == campaign.id,
@@ -510,6 +527,12 @@ class BidService:
         if problem is not None:
             # No 18+ attestation yet: commission deals only (§2.10.4).
             return "not_ready" if problem == "adult_attestation" else problem
+        if (
+            level < DIRECT_MIN_CREATOR_LEVEL
+            and needs_funding(Brief.model_validate(campaign.brief))
+            and await self._pays_directly(campaign)
+        ):
+            return "creator_level"
         if int(received or 0) >= self.settings.market_invites_per_creator_daily:
             return "creator_invite_cap"
         self.db.add(
@@ -572,15 +595,19 @@ class BidService:
                     )
                 ).all()
             }
+        held = await escrow_sellers(self.db, self.settings, {r.tenant_id for r in rows})
         out = []
         for row in rows:
             brief = Brief.model_validate(row.brief)
+            direct = row.tenant_id not in held and needs_funding(brief)
             total, own = counts.get(row.id, (0, 0))
             out.append(
                 Opening(
                     campaign=row,
                     brief=brief,
-                    reasons=eligible(facts, brief.requirements, wanted_platforms(brief)),
+                    reasons=eligible(
+                        facts, brief.requirements, wanted_platforms(brief), direct=direct
+                    ),
                     bids=total,
                     invited=row.id in invited,
                     answered=own > 0,

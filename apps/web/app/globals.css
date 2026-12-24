@@ -1487,6 +1487,11 @@ kbd {
   text-align: right;
 }
 
+/* A link or an account line breaks anywhere, so it never makes a phone page wider. */
+.breakall {
+  overflow-wrap: anywhere;
+}
+
 /* Import wizard ----------------------------------------------------------- */
 
 .stepper {

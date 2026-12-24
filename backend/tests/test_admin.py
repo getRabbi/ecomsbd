@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -33,7 +34,7 @@ from app.admin.models import (
 from app.admin.repair import REPAIR_ACTIONS
 from app.common.audit import AuditAction, AuditLog
 from app.common.feature_flags import FeatureFlag
-from app.common.outbox import OutboxEvent
+from app.common.outbox import OutboxEvent, OutboxTopic
 from app.common.provider_health import (
     BreakerState,
     HealthState,
@@ -775,6 +776,35 @@ class TestRepairs:
         )
         assert response.status_code == 200, response.text
         assert response.json()["outcome"] == "SUCCEEDED"
+
+    async def test_switching_hire_on_writes_creator_pages_again(
+        self, client: AsyncClient, admin_client
+    ) -> None:
+        """Packages used to stay hidden until the nightly rebuild."""
+        from app.core.clock import utc_now
+        from app.db.session import system_session
+        from tests.test_market_supply import _creator  # imports this module's fixtures
+
+        await _creator(client)
+        since = utc_now()
+        for flag, queued in (("pathao_enabled", False), ("hire_enabled", True)):
+            response = await client.post(
+                "/v1/admin/repairs/disable_provider_capability",
+                json={
+                    "reason": f"opening {flag} for everyone",
+                    "params": {"flag": flag, "enabled": True},
+                },
+                headers=admin_header(),
+            )
+            assert response.json()["outcome"] == "SUCCEEDED", response.text
+            async with system_session("test: pages queued") as db:
+                rows = await db.scalars(
+                    sa.select(OutboxEvent).where(
+                        OutboxEvent.topic == str(OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED),
+                        OutboxEvent.available_at > since + timedelta(minutes=1),
+                    )
+                )
+                assert bool(rows.all()) is queued, flag
 
     async def test_an_unknown_flag_is_refused_with_the_known_list(
         self, client: AsyncClient, admin_client

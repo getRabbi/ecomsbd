@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from typing import Any
 
 import sqlalchemy as sa
@@ -13,7 +14,7 @@ from app.core.config import Settings
 from app.db.tenancy import allow_cross_tenant
 from app.market_ledger.models import SettlementMode
 
-__all__ = ["adjustment_parts", "money_event", "settlement_mode_for"]
+__all__ = ["adjustment_parts", "escrow_sellers", "money_event", "settlement_mode_for"]
 
 
 async def settlement_mode_for(
@@ -21,22 +22,35 @@ async def settlement_mode_for(
 ) -> SettlementMode:
     """``ESCROW`` only when the global flag is on, a rail is configured and the
     seller's override (or ``MARKET_SETTLEMENT_MODE``) says so; else ``DIRECT``."""
+    held = await escrow_sellers(db, settings, [seller_tenant_id])
+    return SettlementMode.ESCROW if held else SettlementMode.DIRECT
+
+
+async def escrow_sellers(
+    db: AsyncSession, settings: Settings, seller_tenant_ids: Collection[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Which of these sellers pay through ``ESCROW`` (one read for a whole list)."""
     from app.common.feature_flags import FeatureFlagService, FlagKey
     from app.market.models import SellerMarketSettings
     from app.payment_rails.registry import rail_for
 
+    if not seller_tenant_ids or rail_for(settings) is None:
+        return set()
     if not await FeatureFlagService(db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED):
-        return SettlementMode.DIRECT
-    if rail_for(settings) is None:
-        return SettlementMode.DIRECT
-    with allow_cross_tenant("market settlement: the seller's mode"):
-        override = await db.scalar(
-            sa.select(SellerMarketSettings.settlement_mode).where(
-                SellerMarketSettings.tenant_id == seller_tenant_id
+        return set()
+    with allow_cross_tenant("market settlement: the sellers' mode"):
+        rows = await db.execute(
+            sa.select(SellerMarketSettings.tenant_id, SellerMarketSettings.settlement_mode).where(
+                SellerMarketSettings.tenant_id.in_(seller_tenant_ids)
             )
         )
-    mode = (override or settings.market_settlement_mode or "DIRECT").upper()
-    return SettlementMode.ESCROW if mode == SettlementMode.ESCROW else SettlementMode.DIRECT
+        own = dict(rows.tuples().all())
+    usual = settings.market_settlement_mode or "DIRECT"
+    return {
+        seller
+        for seller in seller_tenant_ids
+        if (own.get(seller) or usual).upper() == SettlementMode.ESCROW
+    }
 
 
 def adjustment_parts(adjustment: Any, commission: Any) -> tuple[int, int, int]:

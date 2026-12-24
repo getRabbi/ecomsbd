@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
@@ -11,6 +12,7 @@ import pytest_asyncio
 import sqlalchemy as sa
 
 from app.common.feature_flags import FeatureFlag, FlagKey
+from app.creators.models import CreatorProfile
 from app.db.session import system_session
 from app.fees import rates as fee_rates
 from app.social import registry
@@ -24,6 +26,27 @@ HIRE_GLOBAL = [
     str(FlagKey.HIRE_CPM_ENABLED),
     str(FlagKey.CREATOR_EXPLORE_ENABLED),
 ]
+
+
+#: Creators :func:`set_level` raised in this test.
+_RAISED: set[uuid.UUID] = set()
+
+
+async def set_level(creator: dict[str, Any], level: int) -> None:
+    """Until the test ends: the suite shares one database, and a creator left at a higher
+    level ranks above the new ones that other files look for."""
+    tenant_id = uuid.UUID(str(creator["tenant_id"]))
+    await _levels({tenant_id}, level)
+    _RAISED.add(tenant_id)
+
+
+async def _levels(creators: set[uuid.UUID], level: int) -> None:
+    async with system_session("test fixture: creator level") as db:
+        await db.execute(
+            sa.update(CreatorProfile)
+            .where(CreatorProfile.tenant_id.in_(creators))
+            .values(level=level)
+        )
 
 
 async def set_flags(keys: list[str], *, enabled: bool = True) -> None:
@@ -61,3 +84,5 @@ async def hire_fakes_fixture() -> AsyncIterator[dict[str, FakePlatform]]:
         registry.clear_overrides()
         async with system_session("test cleanup: hire flags") as db:
             await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key.in_(HIRE_GLOBAL)))
+        await _levels(_RAISED, 1)
+        _RAISED.clear()

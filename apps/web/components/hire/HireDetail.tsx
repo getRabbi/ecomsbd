@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { MadeDealFee } from '@/components/fees/FeeBreakdown';
 import { AdPlacement } from '@/components/hire/AdPlacement';
+import { BriefLines } from '@/components/hire/BriefLines';
 import { DeliverableCard } from '@/components/hire/DeliverableCard';
 import { ResultCard } from '@/components/hire/Growth';
 import { HireExtras } from '@/components/hire/HireExtras';
@@ -14,9 +15,10 @@ import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import type { HireWithWork } from '@/lib/hire-deliver';
 import {
-  goLink, hireActions, milestoneActions, timeLeft, type HireAction, type MilestoneAction,
+  briefText, goLink, hireActions, milestoneActions, timeLeft, type HireAction, type MilestoneAction,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
+import { PAY_METHODS, paidLine, paidRef, payToLine, type PayMethod } from '@/lib/market-money';
 import { money, SITE } from '@/lib/network';
 import { hirePlacement } from '@/lib/placements';
 import { useSession } from '@/lib/session';
@@ -36,6 +38,7 @@ export function HireDetail({ id }: { id: string }) {
   const [consent, setConsent] = useState(false);
   const [reason, setReason] = useState('');
   const [trx, setTrx] = useState('');
+  const [method, setMethod] = useState<PayMethod | ''>('');
 
   if (hire.error) return <ErrorState error={hire.error} onRetry={hire.reload} />;
   if (!hire.data) return <LoadingBlock rows={4} columns={2} />;
@@ -46,14 +49,17 @@ export function HireDetail({ id }: { id: string }) {
     return t(key, { n });
   };
 
-  async function run(path: string, body: unknown = {}) {
+  /** Whether it was saved. */
+  async function run(path: string, body: unknown = {}): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
       await api.post(path, body);
       hire.reload();
+      return true;
     } catch (caught) {
       setError(caught);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -66,15 +72,19 @@ export function HireDetail({ id }: { id: string }) {
     if (action === 'fund') return run(`${path}/fund`);
     return run(`${path}/cancel`, { reason: reason || null });
   };
-  const doMilestone = (milestone: string, action: MilestoneAction) => {
+  const doMilestone = async (milestone: string, action: MilestoneAction) => {
     const path = `/hires/${h.id}/milestones/${milestone}`;
-    if (action === 'paid') return run(`${path}/paid`, { trx_ref: trx || null });
-    return run(`${path}/received`, { received: action === 'received' });
+    if (action !== 'paid') return void (await run(`${path}/received`, { received: action === 'received' }));
+    if (await run(`${path}/paid`, { trx_ref: paidRef(method, trx) })) {
+      setTrx('');
+      setMethod('');
+    }
   };
 
   const actions = hireActions(h);
   const link = goLink(SITE, h.link_code);
   const placement = hirePlacement(h.format, h.brief);
+  const brief = briefText(h.brief, placement !== null);
   const name = h.counterpart.display_name ?? h.counterpart.name ?? '';
   return (
     <div className="content">
@@ -104,10 +114,19 @@ export function HireDetail({ id }: { id: string }) {
           <Row label={t('hire.w.fundBy', { date: dateLine(h.fund_by, locale) })} value={left(h.fund_by)} />
         ) : null}
         <Row label={t('hire.w.draftDueAt', { date: dateLine(h.draft_due_at, locale) })} value={left(h.draft_due_at)} />
+        {h.publish_from && h.publish_by ? (
+          <Row label={t('hire.w.publishWindow', { from: dateLine(h.publish_from, locale), to: dateLine(h.publish_by, locale) })} value="" />
+        ) : null}
         <p className={h.unprotected ? 'notice notice--warn' : 'muted'}>{t(`hire.w.protection.${h.protection}` as StringKey)}</p>
         {h.end_reason ? <p className="muted">{h.end_reason}</p> : null}
         {placement ? <AdPlacement {...placement} /> : null}
       </Card>
+
+      {brief ? (
+        <Card title={t('hire.w.brief')}>
+          <BriefLines brief={brief} />
+        </Card>
+      ) : null}
 
       {actions.length ? (
         <Card>
@@ -152,15 +171,36 @@ export function HireDetail({ id }: { id: string }) {
                 label={`${t(`hire.w.milestone.${m.kind}` as StringKey)} · ${money(m.amount_paisa, locale)}`}
                 value={t(`hire.w.mState.${m.state}` as StringKey)}
               />
+              {m.trx_ref ? <p className="muted">{paidLine(m.trx_ref)}</p> : null}
               {milestoneActions(m).includes('paid') ? (
-                <label className="field">
-                  <span className="field__label">{t('hire.w.trx')}</span>
-                  <input value={trx} maxLength={40} onChange={(e) => setTrx(e.target.value)} />
-                </label>
+                <>
+                  {m.refused_at ? <p className="notice notice--warn">{t('hire.w.notArrived')}</p> : null}
+                  {seller && h.pay_to !== undefined ? (
+                    <p data-testid="hire-pay-to">
+                      {t('money.payTo')}: <strong className="breakall">{h.pay_to ? payToLine(h.pay_to) : t('money.payToMissing')}</strong>
+                    </p>
+                  ) : null}
+                  {seller ? null : <p className="muted">{t('hire.w.returnTo')}</p>}
+                  <div className="grid2">
+                    <label className="field">
+                      <span className="field__label">{t('money.payMethod')}</span>
+                      <select value={method} onChange={(e) => setMethod(e.target.value as PayMethod | '')}>
+                        <option value="" />
+                        {PAY_METHODS.map((value) => (
+                          <option key={value} value={value}>{t(`money.payMethod.${value}` as StringKey)}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span className="field__label">{t('money.trxRef')}</span>
+                      <input value={trx} maxLength={30} onChange={(e) => setTrx(e.target.value)} />
+                    </label>
+                  </div>
+                </>
               ) : null}
               <div className="toolbar">
                 {milestoneActions(m).map((action) => (
-                  <button key={action} type="button" className="btn" disabled={busy} onClick={() => void doMilestone(m.id, action)}>
+                  <button key={action} type="button" className="btn" disabled={busy || (action === 'paid' && !method)} onClick={() => void doMilestone(m.id, action)}>
                     {t(`hire.w.action.${action}` as StringKey)}
                   </button>
                 ))}
@@ -172,7 +212,7 @@ export function HireDetail({ id }: { id: string }) {
 
       {link || h.promo_code || h.thread_id ? (
         <Card>
-          {link ? <Row label={t('hire.w.link')} value={link} /> : null}
+          {link ? <Row label={t('hire.w.link')} value={<span className="breakall">{link}</span>} /> : null}
           {h.promo_code ? <Row label={t('hire.w.code')} value={h.promo_code} /> : null}
           {h.thread_id ? (
             <Link className="btn" href={`${seller ? '/creators/inbox' : '/studio/inbox'}?thread=${h.thread_id}`}>

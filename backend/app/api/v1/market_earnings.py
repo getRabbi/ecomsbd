@@ -43,7 +43,7 @@ from app.core.clock import utc_now
 from app.core.errors import NotFoundError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
-from app.hires.models import Hire
+from app.hires.models import Hire, HireMilestone, MilestoneKind, MilestoneState
 from app.hires.tracking import hire_codes
 from app.market.deal_models import MarketContract
 from app.market.models import MarketListing
@@ -233,8 +233,28 @@ async def earnings_summary(
         "open_clawbacks_paisa": clawbacks,
         "months": [{"month": key, "earned_paisa": value} for key, value in months.items()],
         "next_releases": upcoming,
+        "hires_paid": await _hires_paid(db, principal.require_tenant()),
         **await _money_side(db, settings, principal.require_tenant()),
     }
+
+
+async def _hires_paid(db: DbSession, creator: uuid.UUID) -> dict[str, int]:
+    """Paid for hires straight from shops, less what the creator gave back. Money that
+    ecomsbd held is in ``balance`` instead."""
+    amount = HireMilestone.amount_paisa
+    back = HireMilestone.kind == MilestoneKind.RETURN
+    count, total = (
+        await db.execute(
+            sa.select(
+                sa.func.count(sa.distinct(HireMilestone.hire_id)).filter(sa.not_(back)),
+                sa.func.coalesce(sa.func.sum(sa.case((back, -amount), else_=amount)), 0),
+            ).where(
+                HireMilestone.creator_tenant_id == creator,
+                HireMilestone.state == MilestoneState.CONFIRMED,
+            )
+        )
+    ).one()
+    return {"count": int(count), "amount_paisa": int(total)}
 
 
 async def _money_side(db: DbSession, settings: SettingsDep, creator: uuid.UUID) -> dict[str, Any]:

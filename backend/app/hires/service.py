@@ -91,6 +91,7 @@ from app.market_ledger.book import reserve_lines, unreserve_lines
 from app.market_ledger.escrow import EscrowService
 from app.market_ledger.models import AccountKind, EntryKind
 from app.market_ledger.service import LedgerService
+from app.market_ledger.statements import paid_ref
 from app.payment_rails.port import PaymentRail
 from app.products.models import Product
 from app.promotions.engine import Deal, Promotions
@@ -798,7 +799,7 @@ class HireService:
             raise _state_error(row.state, milestone=row.kind)
         row.state = MilestoneState.MARKED
         row.marked_at = utc_now()
-        row.trx_ref = " ".join((trx_ref or "").split())[:40] or None
+        row.trx_ref = paid_ref(trx_ref)
         await self._note(hire, f"{row.kind}_MARKED", side)
         return row
 

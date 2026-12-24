@@ -49,7 +49,7 @@ export function MoneyPipeline({ earnings }: { earnings: AsyncState<EarningsSumma
               <li key={step.key}>
                 <button
                   type="button"
-                  className={`pipeline__step${step.count ? ' pipeline__step--has' : ''}`}
+                  className={`pipeline__step${step.count + step.hires ? ' pipeline__step--has' : ''}`}
                   aria-pressed={step.key === open.key}
                   aria-controls="pipeline-about"
                   onClick={() => setChosen(step.key)}
@@ -59,7 +59,10 @@ export function MoneyPipeline({ earnings }: { earnings: AsyncState<EarningsSumma
                   </span>
                   <span className="tile__label">{t(`st.step.${step.key}`)}</span>
                   <strong className="stat__value">{formatPaisa(step.amount_paisa, { locale })}</strong>
-                  <span className="delta">{t('earn.count', { n: count(step.count, loc) })}</span>
+                  <span className="delta">
+                    {t('earn.count', { n: count(step.count, loc) })}
+                    {step.hires ? ` · ${t('earn.hires', { n: count(step.hires, loc) })}` : ''}
+                  </span>
                 </button>
               </li>
             ))}
@@ -75,9 +78,14 @@ export function MoneyPipeline({ earnings }: { earnings: AsyncState<EarningsSumma
               <Link href={`/studio/earnings?step=${open.key}`} className="btn btn--sm btn--primary">
                 {t('st.seeOrders')}
               </Link>
-            ) : (
+            ) : open.hires ? null : (
               <p className="card__hint">{t('st.ordersNone')}</p>
             )}
+            {open.hires ? (
+              <Link href="/studio/hires" className="btn btn--sm">
+                {t('st.seeHires')}
+              </Link>
+            ) : null}
           </div>
           <p className="card__hint">{t(escrow ? 'st.escrowLine' : 'st.directLine')}</p>
         </>

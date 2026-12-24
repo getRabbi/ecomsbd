@@ -33,6 +33,7 @@ const hireDeliverEn = <String, String>{
       'The seller answers by {date}; if not, the draft is approved.',
   'hire.d.askChanges': 'What should change?',
   'hire.d.changesAsked': 'The seller asked:',
+  'hire.d.publishFrom': 'Publish from {date}',
   'hire.d.publishBy': 'Publish by {date}',
   'hire.d.lateFrom': 'From {date} the seller may cancel with a full refund.',
   'hire.d.liveLink': 'Link to the live post',
@@ -92,6 +93,8 @@ const hireDeliverEn = <String, String>{
   'hire.d.dispute': 'Dispute',
   'hire.d.disputeOpen': 'Open a dispute',
   'hire.d.disputeHint': 'The hire’s money stays held until support decides.',
+  'hire.d.disputeHintDirect':
+      'ecomsbd does not hold this money. Support decides what is owed, and you settle it between you.',
   'hire.d.disputeWhat': 'What went wrong?',
   'hire.d.disputeSend': 'Send to support',
   'hire.d.disputeBy': 'The other side answers by {date}.',
@@ -155,6 +158,7 @@ const hireDeliverBn = <String, String>{
   'hire.d.reviewBy': 'সেলার {date}-এর মধ্যে জানাবেন; না জানালে অনুমোদিত হবে।',
   'hire.d.askChanges': 'কী বদলাতে হবে?',
   'hire.d.changesAsked': 'সেলার চেয়েছেন:',
+  'hire.d.publishFrom': '{date} থেকে পোস্ট করুন',
   'hire.d.publishBy': '{date}-এর মধ্যে পোস্ট করুন',
   'hire.d.lateFrom':
       '{date} থেকে সেলার পুরো টাকা ফেরত নিয়ে বাতিল করতে পারবেন।',
@@ -214,6 +218,8 @@ const hireDeliverBn = <String, String>{
   'hire.d.dispute': 'অভিযোগ',
   'hire.d.disputeOpen': 'অভিযোগ করুন',
   'hire.d.disputeHint': 'সাপোর্টের সিদ্ধান্ত পর্যন্ত হায়ারের টাকা আটকে থাকবে।',
+  'hire.d.disputeHintDirect':
+      'এই টাকা ecomsbd-এর কাছে নেই। কার কত পাওনা সাপোর্ট ঠিক করে দেবে, লেনদেন আপনারা নিজেরা করবেন।',
   'hire.d.disputeWhat': 'কী সমস্যা হয়েছে?',
   'hire.d.disputeSend': 'সাপোর্টে পাঠান',
   'hire.d.disputeBy': 'অন্য পক্ষ {date}-এর মধ্যে উত্তর দেবেন।',

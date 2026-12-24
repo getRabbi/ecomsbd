@@ -61,7 +61,8 @@ export function DeliverableCard({
 }: {
   hire: HireWithWork;
   busy: boolean;
-  run: (path: string, body?: unknown) => Promise<void>;
+  /** Whether it was saved: a refused form keeps what was typed. */
+  run: (path: string, body?: unknown) => Promise<boolean>;
   onError: (error: unknown) => void;
 }) {
   const { t, locale } = useSession();
@@ -77,6 +78,7 @@ export function DeliverableCard({
   const timed = TIMED_FORMATS.includes(hire.format);
   const noApi = !hire.platform || !API_PLATFORMS.includes(hire.platform);
   const files = FILE_FORMATS.includes(hire.format);
+  const held = hire.protection === 'ESCROW';
   const path = `/hires/${hire.id}`;
 
   if (!work && !actions.length) return null;
@@ -120,31 +122,33 @@ export function DeliverableCard({
   }
 
   async function act(action: DeliverAction) {
+    let saved: boolean;
     if (action === 'draft') {
       const stamps = timed ? stampsOrError() : [];
       if (stamps === undefined) return;
-      await run(`${path}/drafts`, { url: url.trim() || null, images: images.map((i) => i.key), note: note.trim() || null, timestamps: stamps });
+      saved = await run(`${path}/drafts`, { url: url.trim() || null, images: images.map((i) => i.key), note: note.trim() || null, timestamps: stamps });
     } else if (action === 'files') {
-      await run(`${path}/files`, { url: url.trim() });
+      saved = await run(`${path}/files`, { url: url.trim() });
     } else if (action === 'publish') {
       const stamps = timed ? stampsOrError() : undefined;
       if (timed && stamps === undefined) return;
-      await run(`${path}/publish`, {
+      saved = await run(`${path}/publish`, {
         url: url.trim(), disclosure, timestamps: timed ? stamps : null, evidence: images.map((i) => i.key),
       });
     } else if (action === 'approve' && work) {
-      await run(`${path}/drafts/${work.id}/approve`);
+      saved = await run(`${path}/drafts/${work.id}/approve`);
     } else if (action === 'reject' && work) {
-      await run(`${path}/drafts/${work.id}/reject`, { reason: note.trim() || null });
+      saved = await run(`${path}/drafts/${work.id}/reject`, { reason: note.trim() || null });
     } else if (action === 'revise' && work) {
-      await run(`${path}/drafts/${work.id}/request-revision`, { note: note.trim() });
+      saved = await run(`${path}/drafts/${work.id}/request-revision`, { note: note.trim() });
     } else if (action === 'confirm' && work) {
-      await run(`${path}/deliverables/${work.id}/confirm`);
+      saved = await run(`${path}/deliverables/${work.id}/confirm`);
     } else if (action === 'lateCancel') {
-      await run(`${path}/cancel`, { reason: null });
+      saved = await run(`${path}/cancel`, { reason: null });
     } else {
       return;
     }
+    if (!saved) return;
     setUrl('');
     setNote('');
     setImages([]);
@@ -157,7 +161,7 @@ export function DeliverableCard({
       title={t('hire.d.title')}
       actions={work ? <Chip label={t(`hire.d.dState.${work.state}` as StringKey)} tone={actions.length ? 'warn' : 'neutral'} /> : null}
     >
-      {work?.draft_url ? <Row label={t('hire.d.round', { n: work.revision_count + 1 })} value={<a href={work.draft_url} target="_blank" rel="noreferrer">{work.draft_url}</a>} /> : null}
+      {work?.draft_url ? <Row label={t('hire.d.round', { n: work.revision_count + 1 })} value={<a className="breakall" href={work.draft_url} target="_blank" rel="noreferrer">{work.draft_url}</a>} /> : null}
       <Thumbs images={work?.draft_images ?? []} />
       {work?.draft_note ? <p className="muted">{work.draft_note}</p> : null}
       {work?.timestamps.length ? (
@@ -166,11 +170,12 @@ export function DeliverableCard({
       {work?.state === 'IN_REVIEW' && work.review_due_at ? <p className="muted">{t('hire.d.reviewBy', { date: dateLine(work.review_due_at, locale) })}</p> : null}
       {work && work.state !== 'DRAFTING' ? <Row label={t('hire.d.revisionsLeft', { n: work.revisions_left })} value="" /> : null}
       {work?.revision_note && work.state === 'CHANGES_REQUESTED' ? <p className="notice notice--warn">{t('hire.d.changesAsked')} {work.revision_note}</p> : null}
+      {work?.state === 'APPROVED' && hire.publish_from ? <Row label={t('hire.d.publishFrom', { date: dateLine(hire.publish_from, locale) })} value="" /> : null}
       {work?.state === 'APPROVED' && work.publish_due_at ? <Row label={t('hire.d.publishBy', { date: dateLine(work.publish_due_at, locale) })} value="" /> : null}
       {work?.state === 'APPROVED' && work.late_cancel_from ? <p className="muted">{t('hire.d.lateFrom', { date: dateLine(work.late_cancel_from, locale) })}</p> : null}
-      {work?.files_url ? <Row label={t('hire.d.filesLink')} value={<a href={work.files_url} target="_blank" rel="noreferrer">{work.files_url}</a>} /> : null}
+      {work?.files_url ? <Row label={t('hire.d.filesLink')} value={<a className="breakall" href={work.files_url} target="_blank" rel="noreferrer">{work.files_url}</a>} /> : null}
       {work?.published_url ? (
-        <Row label={t('hire.d.liveLink')} value={<a href={work.published_url} target="_blank" rel="noreferrer">{work.published_url}</a>} />
+        <Row label={t('hire.d.liveLink')} value={<a className="breakall" href={work.published_url} target="_blank" rel="noreferrer">{work.published_url}</a>} />
       ) : null}
       {work?.published_late ? <Chip label={t('hire.d.late')} tone="warn" /> : null}
       {work?.state === 'PUBLISHED' && work.live_check === 'API' ? <p className="muted">{t('hire.d.checkApi')}</p> : null}
@@ -194,9 +199,10 @@ export function DeliverableCard({
             <Row label={t('hire.d.gross')} value={money(hire.settlement.gross_paisa, locale)} />
           )}
           {hire.settlement.holdback_paisa > 0 ? <Row label={t('hire.d.held')} value={money(hire.settlement.holdback_paisa, locale)} /> : null}
-          {hire.settlement.net_now_paisa !== undefined ? <Row label={t('hire.d.paidNow')} value={money(hire.settlement.net_now_paisa, locale)} /> : null}
+          {/* Paid directly, nothing goes through ecomsbd: the payments between the two say what is paid. */}
+          {held && hire.settlement.net_now_paisa !== undefined ? <Row label={t('hire.d.paidNow')} value={money(hire.settlement.net_now_paisa, locale)} /> : null}
           <Row label={t('hire.d.fee')} value={money(hire.settlement.fee_paisa, locale)} />
-          {hire.settlement.refund_paisa ? <Row label={t('hire.d.refund')} value={money(hire.settlement.refund_paisa, locale)} /> : null}
+          {held && hire.settlement.refund_paisa ? <Row label={t('hire.d.refund')} value={money(hire.settlement.refund_paisa, locale)} /> : null}
           {hire.settlement.recheck_state ? (
             <Row label={t(`hire.d.recheck.${hire.settlement.recheck_state}` as StringKey)} value={hire.settlement.released_holdback_paisa ? money(hire.settlement.released_holdback_paisa, locale) : ''} />
           ) : hire.settlement.recheck_due_at ? (

@@ -2,7 +2,7 @@ import type { Offer } from './fees.ts';
 import type { HireTerms } from './channel.ts';
 import { swarmProblems, swarmShape, type SlotView, type SwarmMoney, type SwarmView } from './hire-growth.ts';
 import type { FIT_CHIPS, PredictionView, ValueView } from './hire-intel.ts';
-import { placementLine } from './placements.ts';
+import { placementLine, readPlacement } from './placements.ts';
 
 /**
  * V6 WP-H2.5: campaigns, bids and hires on the web (spec §7). Types mirror
@@ -116,7 +116,10 @@ export interface MilestoneView {
   amount_paisa: number;
   state: 'DUE' | 'MARKED' | 'CONFIRMED' | 'VOID';
   due_at: string;
+  /** How it was sent and the TrxID (`paidRef`), for the payee to check. */
   trx_ref: string | null;
+  /** The payee said it had not arrived. */
+  refused_at?: string | null;
   i_pay: boolean;
 }
 
@@ -140,6 +143,9 @@ export interface HireView {
   respond_by: string | null;
   fund_by: string | null;
   draft_due_at: string;
+  /** The brief's publishing days; none on a direct offer. */
+  publish_from?: string | null;
+  publish_by?: string | null;
   ended_by: string | null;
   end_reason: string | null;
   link_code: string | null;
@@ -156,6 +162,8 @@ export interface HireView {
   net_max_paisa?: number;
   timeline?: { event: string; actor: string; to: string; at: string }[];
   milestones?: MilestoneView[];
+  /** A shop that owes money now, and may pay: where to send it (`null`: no number yet). */
+  pay_to?: Record<string, string> | null;
 }
 
 export interface QuoteView {
@@ -322,6 +330,30 @@ export function briefOf(state: WizardState, locale: 'en' | 'bn' = 'bn'): Record<
       ? swarmShape(Number(state.slots), Number(state.fixedTerms.price_paisa), state.settleDays)
       : {}),
   };
+}
+
+/** What the shop asked for, from either kind of hire. */
+export interface BriefText {
+  lines: string[];
+  dos: string[];
+  donts: string[];
+  references: string[];
+}
+
+/**
+ * A direct offer's brief is one text (`instructions`), a campaign's is lists. `placed`:
+ * the page draws the placement already, so its line is left out. `null`: nothing written.
+ */
+export function briefText(brief: Record<string, unknown> | null | undefined, placed = false): BriefText | null {
+  const list = (value: unknown) => (Array.isArray(value) ? value : []).map((v) => String(v).trim()).filter(Boolean);
+  const written = typeof brief?.instructions === 'string' ? list(brief.instructions.split('\n')) : [];
+  const out: BriefText = {
+    lines: [...written, ...list(brief?.key_messages)].filter((line) => !(placed && readPlacement([line]))),
+    dos: list(brief?.dos),
+    donts: list(brief?.donts),
+    references: list(brief?.references).filter((url) => /^https?:\/\//i.test(url)),
+  };
+  return Object.values(out).some((part) => part.length) ? out : null;
 }
 
 // ----------------------------------------------------------------- bids ---
@@ -552,7 +584,6 @@ export const workEn = {
   'hire.w.mState.MARKED': 'Sent, waiting for confirmation',
   'hire.w.mState.CONFIRMED': 'Received',
   'hire.w.mState.VOID': 'Not needed',
-  'hire.w.trx': 'Transaction ID (optional)',
   'hire.w.action.accept': 'Accept',
   'hire.w.action.fund': 'Pay from wallet',
   'hire.w.action.cancel': 'Cancel the hire',
@@ -570,6 +601,9 @@ export const workEn = {
   'hire.w.reason.ADULT_ATTESTATION': 'Confirm you are 18+',
   'hire.w.reason.NOT_AVAILABLE': 'You are not taking work',
   'hire.w.reason.LEVEL': 'Level too low',
+  'hire.w.reason.PROTECTED_ONLY': 'From level 2 at this shop',
+  'hire.w.protectedOnly': 'This shop pays creators directly, without protected payment. ecomsbd allows that from level 2, so you cannot be hired here yet. Commission deals take you to level 2.',
+  'hire.w.seeLevel': 'See my level',
   'hire.w.reason.NICHE': 'Other niche',
   'hire.w.reason.DISTRICT': 'Other district',
   'hire.w.reason.LANGUAGE': 'Other language',
@@ -594,6 +628,13 @@ export const workEn = {
   'hire.w.myHiresHint': 'Offers to answer, work to deliver, money to confirm.',
   'hire.w.rush': 'Rush delivery',
   'hire.w.instructions': 'What you want made',
+  'hire.w.brief': 'What to make',
+  'hire.w.briefDo': 'Do',
+  'hire.w.briefDont': 'Do not',
+  'hire.w.briefRefs': 'Examples to look at',
+  'hire.w.publishWindow': 'Publish between {from} and {to}',
+  'hire.w.notArrived': 'The other side says this has not arrived. Check the number and the TrxID with them before you pay again.',
+  'hire.w.returnTo': 'Ask the shop in the chat which number to send it to.',
   'hire.w.perCreatorMax': 'Up to {amount} per creator',
   'hire.w.fixedAt': 'Fixed price: {terms}',
 };
@@ -752,7 +793,6 @@ export const workBn: typeof workEn = {
   'hire.w.mState.MARKED': 'পাঠানো হয়েছে, নিশ্চিতের অপেক্ষা',
   'hire.w.mState.CONFIRMED': 'পৌঁছেছে',
   'hire.w.mState.VOID': 'লাগবে না',
-  'hire.w.trx': 'ট্রানজেকশন আইডি (ঐচ্ছিক)',
   'hire.w.action.accept': 'রাজি',
   'hire.w.action.fund': 'ওয়ালেট থেকে দিন',
   'hire.w.action.cancel': 'হায়ার বাতিল করুন',
@@ -770,6 +810,9 @@ export const workBn: typeof workEn = {
   'hire.w.reason.ADULT_ATTESTATION': 'বয়স ১৮+ নিশ্চিত করুন',
   'hire.w.reason.NOT_AVAILABLE': 'আপনি কাজ নিচ্ছেন না',
   'hire.w.reason.LEVEL': 'লেভেল কম',
+  'hire.w.reason.PROTECTED_ONLY': 'এই শপে লেভেল ২ থেকে',
+  'hire.w.protectedOnly': 'এই শপ সরাসরি টাকা দেয়, সুরক্ষিত পেমেন্ট নেই। ecomsbd-এ এমন কাজ লেভেল ২ থেকে নেওয়া যায়, তাই এখনই এখানে আপনাকে হায়ার করা যাবে না। কমিশন ডিল করলে লেভেল ২-এ পৌঁছাবেন।',
+  'hire.w.seeLevel': 'আমার লেভেল দেখুন',
   'hire.w.reason.NICHE': 'অন্য বিষয়',
   'hire.w.reason.DISTRICT': 'অন্য জেলা',
   'hire.w.reason.LANGUAGE': 'অন্য ভাষা',
@@ -794,6 +837,13 @@ export const workBn: typeof workEn = {
   'hire.w.myHiresHint': 'উত্তর দেওয়ার অফার, জমা দেওয়ার কাজ, নিশ্চিত করার টাকা।',
   'hire.w.rush': 'দ্রুত ডেলিভারি',
   'hire.w.instructions': 'কী বানাতে চান',
+  'hire.w.brief': 'কী বানাতে হবে',
+  'hire.w.briefDo': 'যা করবেন',
+  'hire.w.briefDont': 'যা করবেন না',
+  'hire.w.briefRefs': 'যেগুলো দেখে নেবেন',
+  'hire.w.publishWindow': '{from} থেকে {to}-এর মধ্যে পোস্ট করুন',
+  'hire.w.notArrived': 'অপর পক্ষ বলেছেন টাকা পৌঁছায়নি। আবার টাকা দেওয়ার আগে নম্বর ও TrxID মিলিয়ে নিন।',
+  'hire.w.returnTo': 'কোন নম্বরে পাঠাবেন, চ্যাটে শপকে জিজ্ঞেস করুন।',
   'hire.w.perCreatorMax': 'প্রতি ক্রিয়েটর সর্বোচ্চ {amount}',
   'hire.w.fixedAt': 'নির্দিষ্ট দাম: {terms}',
 };

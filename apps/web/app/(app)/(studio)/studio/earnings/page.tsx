@@ -87,15 +87,19 @@ function Earnings() {
           <div className="grid2 earnbuckets">
             {BUCKETS.map((bucket) => {
               const entry = summary.data?.buckets[bucket];
+              const hires = bucket === 'paid' ? summary.data?.hires_paid : undefined;
               return (
                 <Card key={bucket} title={t(`earn.bucket.${bucket}`)} hint={t(`earn.bucketHint.${bucket}`)}>
                   <p style={{ fontSize: 22, margin: 0 }}>
-                    {money(entry?.amount_paisa ?? 0)}
+                    {money((entry?.amount_paisa ?? 0) + (hires?.amount_paisa ?? 0))}
                     {bucket === 'tracked' || bucket === 'pending' ? (
                       <span className="card__hint"> · {t('earn.estimate')}</span>
                     ) : null}
                   </p>
-                  <p className="card__hint">{t('earn.count', { n: entry?.count ?? 0 })}</p>
+                  <p className="card__hint">
+                    {t('earn.count', { n: entry?.count ?? 0 })}
+                    {hires?.count ? ` · ${t('earn.hires', { n: hires.count })}` : ''}
+                  </p>
                 </Card>
               );
             })}

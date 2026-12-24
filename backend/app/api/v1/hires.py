@@ -28,6 +28,7 @@ from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError, ValidationError
+from app.creators.receive import read_receive_method
 from app.disputes.models import MarketDispute
 from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
 from app.hires.disputes import HireDisputes
@@ -38,6 +39,7 @@ from app.hires.models import (
     HireEvent,
     HireMilestone,
     HireState,
+    MilestoneState,
     Protection,
 )
 from app.hires.money import HireMoney, hire_settlement, settlement_view
@@ -166,6 +168,10 @@ def _milestone_view(row: HireMilestone, side: Party) -> dict[str, Any]:
     }
 
 
+def _owed(rows: list[HireMilestone], side: Party) -> bool:
+    return any(m.state == MilestoneState.DUE and payer_of(m.kind) is side for m in rows)
+
+
 def _event_view(row: HireEvent) -> dict[str, Any]:
     return {
         "event": row.event,
@@ -243,8 +249,10 @@ async def hire_view(
     rows: list[Hire],
     *,
     detail: bool = False,
+    money: bool = False,
 ) -> list[dict[str, Any]]:
-    """Both sides read the hire; each sees its own money (the creator: the net)."""
+    """Both sides read the hire; each sees its own money (the creator: the net).
+    ``money``: the reader may pay, so an unpaid part says where to send it."""
     if not rows:
         return []
     side = side_of(rows[0], tenant_id)
@@ -342,9 +350,13 @@ async def hire_view(
             }
         if detail:
             view["timeline"] = [_event_view(e) for e in await service.events(row.id)]
-            view["milestones"] = [
-                _milestone_view(m, mine) for m in await service.milestones(row.id)
-            ]
+            milestones = await service.milestones(row.id)
+            view["milestones"] = [_milestone_view(m, mine) for m in milestones]
+            if money and mine is Party.SELLER and _owed(milestones, mine):
+                # §3.13, as on a statement: the number, only while this shop owes money.
+                view["pay_to"] = await read_receive_method(
+                    db, service.settings, row.creator_tenant_id
+                )
             view["deliverable"] = await deliverable_view(service.settings, row, work)
             view["metrics"] = await metrics_view(db, work)
             view["settlement"] = settlement_view(
@@ -368,7 +380,9 @@ async def _reviews_on(db: DbSession) -> bool:
 async def _one(
     db: DbSession, service: HireService, principal: Principal, row: Hire
 ) -> dict[str, Any]:
-    return (await hire_view(db, service, principal.require_tenant(), [row], detail=True))[0]
+    money = principal.can(Permission.HIRE_MONEY)
+    tenant_id = principal.require_tenant()
+    return (await hire_view(db, service, tenant_id, [row], detail=True, money=money))[0]
 
 
 # ---------------------------------------------------------------- seller ---

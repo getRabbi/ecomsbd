@@ -3,9 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  addDays, bidActions, briefOf, emptyWizard, fromTemplate, HIRE_GROUPS, HIRE_STATES, hireActions, hireGroup,
+  addDays, bidActions, briefOf, briefText, emptyWizard, fromTemplate, HIRE_GROUPS, HIRE_STATES, hireActions, hireGroup,
   milestoneActions, myBidActions, stepProblems, timeLeft, workBn, workEn,
 } from '../lib/hire-work.ts';
+import { placementLine } from '../lib/placements.ts';
 
 /** V6 WP-H2.5: campaigns, bids and hires on the web. */
 
@@ -29,6 +30,28 @@ test('states, reasons and labels mirror the API', () => {
   const reasons = /REASONS = \(([\s\S]*?)\)/.exec(backend('hire_campaigns/eligibility.py'))[1];
   for (const [, reason] of reasons.matchAll(/"(\w+)"/g)) assert.ok(workEn[`hire.w.reason.${reason}`], reason);
   for (const state of HIRE_STATES) assert.ok(HIRE_GROUPS.includes(hireGroup(state)));
+});
+
+test('both sides read what the shop asked for, from either kind of hire', () => {
+  const direct = { instructions: `${placementLine('MIDROLL_SEGMENT', 'END', 'en')}\nShow it in daylight\n\nSay the price`, references: ['https://youtu.be/x'] };
+  assert.deepEqual(briefText(direct, true), {
+    lines: ['Show it in daylight', 'Say the price'], dos: [], donts: [], references: ['https://youtu.be/x'],
+  });
+  const campaign = { key_messages: ['Soft cotton'], dos: ['Wear it'], donts: ['No price'], references: ['javascript:alert(1)'], samples_offered: false };
+  assert.deepEqual(briefText(campaign), { lines: ['Soft cotton'], dos: ['Wear it'], donts: ['No price'], references: [] });
+  assert.equal(briefText({ instructions: ' ', references: [] }), null);
+  assert.equal(briefText(null), null);
+});
+
+test('the hire page: where to pay, what was sent, and what a refusal keeps', () => {
+  const page = readFileSync(new URL('../components/hire/HireDetail.tsx', import.meta.url), 'utf8');
+  assert.match(page, /payToLine\(h\.pay_to\)/); // the shop: the creator's number
+  assert.match(page, /paidLine\(m\.trx_ref\)/); // the creator: how it was sent and the TrxID
+  assert.match(page, /<BriefLines brief=\{brief\}/);
+  const card = readFileSync(new URL('../components/hire/DeliverableCard.tsx', import.meta.url), 'utf8');
+  assert.match(card, /if \(!saved\) return;\s+setUrl\(''\)/);
+  const extras = readFileSync(new URL('../components/hire/HireExtras.tsx', import.meta.url), 'utf8');
+  assert.match(extras, /protection === 'ESCROW' \? 'hire\.d\.disputeHint' : 'hire\.d\.disputeHintDirect'/);
 });
 
 test('the wizard builds the brief the API validates, in Dhaka time', () => {
