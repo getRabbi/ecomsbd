@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/hire/placements.dart';
 import '../../data/hire/work.dart';
+import '../../data/market/deals.dart' show shareLink;
 import '../../data/market/money.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
@@ -382,9 +383,12 @@ class _HireScreenState extends ConsumerState<HireScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 if (hire.linkCode != null)
-                  HireLine(
+                  // Opening it would count as a click: a tap copies it, ready
+                  // to paste under the post.
+                  HireLink(
                     context.tr('hire.w.link'),
-                    'ecomsbd.com/go/${hire.linkCode}',
+                    shareLink(hire.linkCode!),
+                    copy: true,
                   ),
                 if (hire.promoCode != null)
                   HireLine(context.tr('hire.w.code'), hire.promoCode!),

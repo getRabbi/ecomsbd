@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/hire/deliver.dart';
 import '../../data/hire/work.dart';
@@ -230,7 +229,7 @@ class _DeliverableCardState extends State<DeliverableCard> {
           Text(context.tr('hire.d.title'), style: text.titleMedium),
           if (state != null) Text(context.tr('hire.d.dState.$state')),
           if (work?['draft_url'] != null)
-            HireLine(
+            HireLink(
               context.tr('hire.d.round', <String, Object?>{
                 'n': ((work!['revision_count'] as num?) ?? 0).toInt() + 1,
               }),
@@ -270,12 +269,12 @@ class _DeliverableCardState extends State<DeliverableCard> {
               style: text.bodySmall,
             ),
           if (work?['files_url'] != null)
-            HireLine(
+            HireLink(
               context.tr('hire.d.filesLink'),
               work!['files_url'] as String,
             ),
           if (work?['published_url'] != null)
-            HireLine(
+            HireLink(
               context.tr('hire.d.liveLink'),
               work!['published_url'] as String,
             ),
@@ -414,12 +413,7 @@ class _DeliverableCardState extends State<DeliverableCard> {
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton(
                     key: const ValueKey<String>('deliver-disclosure-help'),
-                    onPressed: () => unawaited(
-                      launchUrl(
-                        Uri.parse(help),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                    ),
+                    onPressed: () => unawaited(openLink(context, help)),
                     child: Text(context.tr('hire.d.disclosureHelp')),
                   ),
                 ),

@@ -9,6 +9,7 @@ import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/hire_deliver_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -120,6 +121,16 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await settle(tester);
   await tester.tap(finder);
+  await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+}
+
+/// Taps an address in the middle of the screen, clear of the bar on top.
+Future<void> _tapLink(WidgetTester tester, String url) async {
+  final link = find.text(url);
+  await scrollTo(tester, link);
+  await Scrollable.ensureVisible(tester.element(link), alignment: 0.5);
+  await settle(tester);
+  await tester.tap(link);
   await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
 }
 
@@ -322,6 +333,119 @@ void main() {
       });
       expectNoOverflow(tester);
     });
+
+    testWidgets('a tap opens the draft, the files and the post, and copies the '
+        'link to share (${locale.name})', (tester) async {
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final opened = <String>[];
+      final copied = <String>[];
+      var browser = true;
+      messenger
+        ..setMockMethodCallHandler(launcher, (call) async {
+          if (!browser) throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+          final args = call.arguments as Map<Object?, Object?>;
+          expect(args['useWebView'], isFalse);
+          opened.add(args['url']! as String);
+          return true;
+        })
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add(
+              (call.arguments as Map<Object?, Object?>)['text']! as String,
+            );
+          }
+          return null;
+        });
+      addTearDown(() {
+        messenger
+          ..setMockMethodCallHandler(launcher, null)
+          ..setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      const draft = 'https://drive.google.com/file/d/abc/view';
+      const files = 'https://drive.google.com/drive/folders/final-files';
+      const post = 'https://www.youtube.com/watch?v=abcdefghijk';
+      await _pump(tester, locale, (auth) {
+        auth.adapter.onJson('GET', '/hires/h1', <String, dynamic>{
+          ..._hire(
+            state: 'MEASURING',
+            side: 'SELLER',
+            deliverable: _work(
+              'LIVE',
+              more: <String, dynamic>{
+                'files_url': files,
+                'published_url': post,
+              },
+            ),
+          ),
+          'link_code': 'AB12CD3',
+        });
+      });
+      for (final url in <String>[draft, files, post]) {
+        await _tapLink(tester, url);
+      }
+      expect(opened, <String>[draft, files, post]);
+      expectNoOverflow(tester);
+
+      // Opening the tracked link would count as a click.
+      await _tapLink(tester, 'https://ecomsbd.com/go/AB12CD3');
+      expect(find.byIcon(Icons.copy), findsOneWidget);
+      expect(copied, <String>['https://ecomsbd.com/go/AB12CD3']);
+      expect(opened, hasLength(3));
+      expect(
+        find.text(locale == AppLocale.bn ? 'লিংক কপি হয়েছে' : 'Link copied'),
+        findsOneWidget,
+      );
+
+      // Nothing on the phone opens it: the address is said.
+      browser = false;
+      await tester.scrollUntilVisible(
+        find.text(draft),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tapLink(tester, draft);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining(draft),
+        ),
+        findsOneWidget,
+      );
+      expectNoOverflow(tester);
+    });
+
+    testWidgets(
+      'an address that is no web page stays closed (${locale.name})',
+      (tester) async {
+        const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final opened = <Object?>[];
+        messenger.setMockMethodCallHandler(launcher, (call) async {
+          opened.add(call.arguments);
+          return true;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+        await _pump(tester, locale, (auth) {
+          auth.adapter.onJson(
+            'GET',
+            '/hires/h1',
+            _hire(
+              state: 'DRAFT_SUBMITTED',
+              side: 'SELLER',
+              deliverable: _work(
+                'IN_REVIEW',
+                more: <String, dynamic>{'draft_url': 'tel:01700000099'},
+              ),
+            ),
+          );
+        });
+        await _tapLink(tester, 'tel:01700000099');
+        expect(opened, isEmpty);
+        expect(find.byType(SnackBar), findsOneWidget);
+      },
+    );
 
     testWidgets('publishing needs the disclosure tick (${locale.name})', (
       tester,
