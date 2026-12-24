@@ -16,7 +16,6 @@ import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
-from app.creators.models import CreatorProfile
 from app.db.session import system_session
 from app.hire_campaigns.bids import bid_band
 from app.hire_campaigns.brief import Brief, Requirements
@@ -24,7 +23,7 @@ from app.hire_campaigns.eligibility import REASONS, CreatorFacts, eligible, need
 from app.hire_campaigns.models import HIRE_CAMPAIGN_TABLES, HireCampaignCounter
 from app.realtime.topics import TABLE_TOPICS
 from app.social.fakes import FakePlatform
-from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import hire_fakes_fixture, set_flags, set_level  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import _ready
 from tests.test_hire_campaigns import FIXED, _post, brief
@@ -98,15 +97,6 @@ async def ready_creator(client: AsyncClient, name: str = "Rima", level: int = 2)
     assert ok.status_code == 200, ok.text
     await set_level(creator, level)
     return {**creator, "handle": handle}
-
-
-async def set_level(creator: dict[str, Any], level: int) -> None:
-    async with system_session("test: creator level") as db:
-        await db.execute(
-            sa.update(CreatorProfile)
-            .where(CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"])))
-            .values(level=level)
-        )
 
 
 async def open_campaign(

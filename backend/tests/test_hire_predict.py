@@ -46,7 +46,7 @@ from app.discovery.hire.viewmodels import (
 )
 from app.hires.formats import get_formats
 from app.social.fakes import FakePlatform
-from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import hire_fakes_fixture, set_flags, set_level  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import _ready
 from tests.test_hire_bids import open_campaign, submit
@@ -232,6 +232,7 @@ async def test_nightly_models_fill_the_bid_table(
     client: AsyncClient, hire_fakes: dict[str, FakePlatform]
 ) -> None:
     creator, _handle, tail = await _ready(client, hire_fakes, videos=0)
+    await set_level(creator, 2)  # the shop pays directly, without protected payment
     yt = hire_fakes["youtube"]
     for n, views in enumerate(A2):
         yt.add_video(

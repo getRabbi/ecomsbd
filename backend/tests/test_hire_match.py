@@ -25,7 +25,7 @@ from app.discovery.vectors import fallback_sketch, pack_f16
 from app.hire_campaigns.bids import Opening
 from app.hire_campaigns.models import HireCampaign, HireCampaignItem
 from app.social.fakes import FakePlatform
-from tests.hire_support import hire_fakes_fixture  # noqa: F401
+from tests.hire_support import hire_fakes_fixture, set_level  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import FLAT, _project, _ready
 from tests.test_creator_explore import _row, _stat
@@ -187,7 +187,7 @@ async def _hireable(
     adult: bool = True,
 ) -> dict[str, Any]:
     creator, handle, _tail = await _ready(client, fakes)
-    await _set(creator, level=2)  # the shop pays directly, without protected payment
+    await set_level(creator, 2)  # the shop pays directly, without protected payment
     headers = auth_header(creator)
     if adult:
         await client.patch("/v1/hire-settings", json={"adult_attested": True}, headers=headers)
