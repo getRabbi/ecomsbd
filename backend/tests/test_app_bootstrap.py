@@ -173,3 +173,63 @@ async def test_one_callers_parts_run_in_order_a_few_at_a_time(  # type: ignore[n
     assert [len(_lines(r)) for r in answers] == [3, 4, 1]
     assert began[5:] == ["/v1/b2", "/v1/b3", "/v1/b4"]
     assert most == app_bootstrap.PARTS_AT_ONCE + 1
+
+
+async def test_a_page_that_is_left_stops_no_read_halfway(settings, monkeypatch):  # type: ignore[no-untyped-def]
+    """Reload or a closed tab: a read stopped in the middle of a statement loses its
+    database connection, and the next page then waits for new ones."""
+    began: list[str] = []
+    ended: list[str] = []
+    go = asyncio.Event()
+    left = asyncio.Event()
+
+    async def read(request, path, query):  # type: ignore[no-untyped-def]
+        began.append(path)
+        if path != "/v1/p0":
+            await go.wait()
+        ended.append(path)
+        return 200, {}
+
+    monkeypatch.setattr(app_bootstrap, "_call", read)
+    body = json.dumps({"requests": [f"/v1/p{i}" for i in range(8)]}).encode()
+    messages = [{"type": "http.request", "body": body, "more_body": False}]
+
+    async def receive():  # type: ignore[no-untyped-def]
+        if messages:
+            return messages.pop()
+        await left.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):  # type: ignore[no-untyped-def]
+        if message.get("body"):
+            left.set()  # the first line has arrived: the person goes
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/v1/app/batch",
+        "raw_path": b"/v1/app/batch",
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"host", b"testserver"),
+            (b"authorization", b"Bearer a"),
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+        ],
+        "client": ("127.0.0.1", 1),
+        "server": ("testserver", 80),
+    }
+    await asyncio.wait_for(create_app(settings)(scope, receive, send), timeout=20)
+    running = list(began)
+    assert ended == ["/v1/p0"]
+    assert 1 < len(running) < 8
+    go.set()
+    for _ in range(200):
+        await asyncio.sleep(0)
+    assert sorted(ended) == sorted(running)  # what had begun came to its end
+    assert began == running  # what had not begun never does
+    assert not app_bootstrap._finishing

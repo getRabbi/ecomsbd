@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import timedelta
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
@@ -284,3 +285,42 @@ def test_a_rollback_on_a_lost_connection_raises_nothing_and_drops_the_caches() -
             assert conn.execute(sa.text("SELECT 1")).scalar() == 1
     finally:
         engine.dispose()
+
+
+async def test_a_page_reads_the_sign_in_again_once_not_once_per_part(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A write while the first part reads the sign-in makes that answer too old. The next
+    part reads it again, and all the others use what that one found."""
+    from app.core import perf
+
+    soon = utc_now() + timedelta(hours=1)
+    monkeypatch.setattr(principal_cache, "_columns", lambda _row: {"expires_at": soon})
+    monkeypatch.setattr(principal_cache, "_rebuild", lambda _db, _model, values: values)
+    who, subject, loads = uuid.uuid4(), uuid.uuid4(), 0
+
+    async def load() -> Any:
+        nonlocal loads
+        loads += 1
+        if loads == 1:
+            perf.bump()
+        await asyncio.sleep(0.01)
+        return object(), object(), [], False
+
+    def ask() -> Any:
+        return principal_cache.resolve(
+            None,  # type: ignore[arg-type]
+            session_id=who,
+            subject=subject,
+            expires_at=soon,
+            ttl=30,
+            load=load,
+        )
+
+    principal_cache.clear()
+    try:
+        answers = await asyncio.gather(*(ask() for _ in range(6)))
+    finally:
+        principal_cache.clear()
+    assert loads == 2
+    assert [a.hit for a in answers].count(True) == 4

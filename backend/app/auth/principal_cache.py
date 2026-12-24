@@ -129,7 +129,7 @@ async def resolve(
         user, row, memberships, _changed = await load()
         return Resolved(user, row, tuple(memberships), hit=False)
 
-    for _ in range(2):
+    for waited in range(3):
         entry = _CACHE.get(session_id)
         if entry is not None and _usable(entry, subject, expires_at, ttl):
             return Resolved(
@@ -139,9 +139,10 @@ async def resolve(
                 hit=True,
             )
         waiting = _INFLIGHT.get(session_id)
-        if waiting is None:
+        if waiting is None or waited == 2:
             break
-        # Another request with this session is reading it now: use its answer.
+        # Another request with this session is reading it now: use its answer. A write
+        # meanwhile makes that answer too old, so there may be a second one to wait for.
         await asyncio.shield(waiting)
 
     future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
