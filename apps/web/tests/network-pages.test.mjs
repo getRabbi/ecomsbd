@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { DUE_STATES, HISTORY_STATES, PAY_METHODS, paidRef } from '../lib/market-money.ts';
+import { DUE_STATES, HISTORY_STATES, PAY_METHODS, paidLine, paidRef } from '../lib/market-money.ts';
 
 /** Round 2 F4: the Network pages that did not work yet (D6–D10, SPEC.md). */
 
@@ -25,6 +25,11 @@ test('"Mark as paid" asks how and the reference, and both fit the 40-character T
   assert.equal(paidRef('CASH', ''), 'Cash');
   assert.equal(paidRef('', ''), null);
   assert.equal(paidRef('BANK', 'x'.repeat(80)).length, 40);
+  // The creator checks the TrxID against the SMS, so how it was paid stands apart from it.
+  assert.equal(paidLine('bKash 8N7A2X'), 'bKash · TrxID: 8N7A2X');
+  assert.equal(paidLine('Cash'), 'Cash');
+  assert.equal(paidLine('8N7A2X'), 'TrxID: 8N7A2X');
+  assert.equal(paidLine('BKASH8N7A2X'), 'TrxID: BKASH8N7A2X');
   const views = await read('../components/market/MoneyViews.tsx');
   assert.match(views, /data-testid="statement-pay-method"/);
   assert.match(views, /disabled=\{busy \|\| !method\}/);

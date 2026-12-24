@@ -76,7 +76,7 @@ from app.market_ledger.models import (
     MarketReconRun,
 )
 from app.market_ledger.service import LedgerService
-from app.market_ledger.statements import StatementService, seller_overdue
+from app.market_ledger.statements import StatementService, paid_ref, seller_overdue
 from tests.conftest import _global_flag_on
 from tests.test_admin import admin_client, admin_header  # noqa: F401  (fixture)
 from tests.test_auth_flow import auth_header
@@ -131,6 +131,26 @@ def test_entries_balance_and_a_key_replays_only_with_the_same_lines() -> None:
     )
     validate(lines)
     assert sum(x.amount_paisa for x in lines if x.kind == A.SELLER_WALLET) == 4_000
+
+
+@pytest.mark.parametrize(
+    ("sent", "kept"),
+    [
+        ("bKash 8n7a2x", "bKash 8N7A2X"),
+        ("BKASH  8N7 A2X", "bKash 8N7A2X"),
+        ("Cash", "Cash"),
+        ("8n7a2x", "8N7A2X"),
+        ("ab-12 3", "AB-123"),
+        ("Bank " + "x" * 80, "Bank " + "X" * 35),
+        (" <b> ", "B"),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_a_payment_reference_keeps_how_it_was_paid_apart(
+    sent: str | None, kept: str | None
+) -> None:
+    assert paid_ref(sent) == kept
 
 
 def test_property_random_money_sequences_keep_the_books_balanced() -> None:
@@ -430,11 +450,11 @@ async def test_direct_statement_mark_paid_received_and_a_clawback(
 
     paid = await client.post(
         f"/v1/market/statements/{statement_id}/mark-paid",
-        json={"trx_ref": "ab-12 3"},
+        json={"trx_ref": "bKash ab-12 3"},
         headers=auth_header(deal["shop"]),
     )
     assert paid.status_code == 200, paid.text
-    assert (paid.json()["state"], paid.json()["trx_ref"]) == ("PAID_MARKED", "AB-123")
+    assert (paid.json()["state"], paid.json()["trx_ref"]) == ("PAID_MARKED", "bKash AB-123")
     received = await client.post(
         f"/v1/market/statements/{statement_id}/received", headers=auth_header(deal["creator"])
     )
@@ -649,6 +669,14 @@ async def test_escrow_reserve_release_payout_clawback_and_refund(
         await client.get(f"/v1/market/listings/{deal['listing']['id']}", headers=shop)
     ).json()
     assert listing["status"] == "ACTIVE"
+    async with system_session("test: the creator hears both") as sdb:
+        events = await sdb.scalars(
+            sa.select(OutboxEvent)
+            .where(OutboxEvent.topic == str(OutboxTopic.MARKET_CONTRACT_CHANGED))
+            .order_by(OutboxEvent.created_at)
+        )
+        names = [e.payload["event"] for e in events]
+    assert [n for n in names if n.startswith("LISTING_")] == ["LISTING_PAUSED", "LISTING_LIVE"]
 
     async with system_session("test: escrow release") as sdb:
         await CommissionService(sdb, settings).release_due(utc_now() + timedelta(days=30))

@@ -7,7 +7,7 @@ import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { platformName } from '@/lib/channel';
 import { CHANNEL_PLATFORMS } from '@/lib/market';
-import { rateLabel, type ContractView } from '@/lib/market-deals';
+import { offAir, rateLabel, type ContractView } from '@/lib/market-deals';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 
@@ -60,6 +60,9 @@ export function ContractCard({
     void run(() => api.post(`${path}/${action}`, { reason: reason.trim() }));
   }
 
+  // The contract runs, but the shop paused the deal itself: say so, and hide "Share and earn".
+  const stopped = offAir(contract);
+  const shown = stopped ? 'PAUSED' : contract.status;
   const canResume = contract.status === 'PAUSED' && (!contract.paused_by || contract.paused_by === side);
   return (
     <Card
@@ -67,10 +70,11 @@ export function ContractCard({
       hint={`${who} · ${rateLabel(contract.terms)} · ${t('deal.perDelivered', {
         amount: formatPaisa(contract.per_delivered_paisa, { locale }),
       })}`}
-      actions={<Chip label={t(`deal.status.${contract.status}`)} tone={TONE[contract.status]} />}
+      actions={<Chip label={t(`deal.status.${shown}`)} tone={TONE[shown]} />}
     >
       {error ? <ErrorState error={error} /> : null}
       {hint ? <p className="card__hint">{hint}</p> : null}
+      {stopped ? <p className="notice" data-testid="deal-off-air">{t(`deal.offAir.${side}`)}</p> : null}
       <p className="card__hint">
         {t('deal.clicks', { human: contract.clicks.human })}
         {contract.promo_code ? ` · ${t('deal.share.code')}: ${contract.promo_code.code}` : ''}
@@ -113,14 +117,14 @@ export function ContractCard({
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => withReason('end')}>
             {t('deal.end')}
           </button>
-          {side === 'CREATOR' && contract.status === 'ACTIVE' ? (
+          {side === 'CREATOR' && shown === 'ACTIVE' ? (
             <button type="button" className="btn btn--primary btn--sm" onClick={() => setSharing((open) => !open)}>
               {t('deal.share.title')}
             </button>
           ) : null}
         </div>
       ) : null}
-      {sharing ? <DealShare contract={contract} /> : null}
+      {sharing && !stopped ? <DealShare contract={contract} /> : null}
       {side === 'CREATOR' && contract.promo_code?.editable ? (
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <input

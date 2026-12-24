@@ -110,6 +110,9 @@ export const marketEn = {
   'mkt.onb.next': 'Next',
   'mkt.onb.done': 'Your profile is ready. Deals for you will appear here.',
   'mkt.profile.title': 'Profile',
+  'mkt.profile.handle': 'Handle',
+  'mkt.profile.handleHint': '3–24 letters, numbers, _ or . — you can change it once in 30 days. Your old page address keeps working for 90 days.',
+  'mkt.profile.niches': 'Niches (3 to 8)',
   'mkt.profile.bioEn': 'Bio (English)',
   'mkt.profile.bioBn': 'Bio (Bangla)',
   'mkt.profile.photo': 'Profile photo',
@@ -214,6 +217,9 @@ export const marketBn: Record<MarketKey, string> = {
   'mkt.onb.next': 'পরের ধাপ',
   'mkt.onb.done': 'আপনার প্রোফাইল তৈরি। আপনার জন্য ডিল এখানে আসবে।',
   'mkt.profile.title': 'প্রোফাইল',
+  'mkt.profile.handle': 'হ্যান্ডেল',
+  'mkt.profile.handleHint': '৩–২৪টি অক্ষর, সংখ্যা, _ বা . — ৩০ দিনে একবার বদলানো যায়। আপনার পুরোনো পেজের ঠিকানা ৯০ দিন কাজ করবে।',
+  'mkt.profile.niches': 'বিষয় (৩ থেকে ৮টি)',
   'mkt.profile.bioEn': 'বায়ো (ইংরেজি)',
   'mkt.profile.bioBn': 'বায়ো (বাংলা)',
   'mkt.profile.photo': 'প্রোফাইল ছবি',
@@ -315,6 +321,40 @@ export interface CreatorProfileView {
   terms_version: string;
 }
 
+export interface Niche {
+  slug: string;
+  name_en: string;
+  name_bn: string;
+}
+
+export const nicheOptions = (niches: readonly Niche[] | undefined, locale: string) =>
+  (niches ?? []).map((niche) => ({ value: niche.slug, label: locale === 'bn' ? niche.name_bn : niche.name_en }));
+
+/** What the profile form may change (the API's own names). */
+export type ProfileDraft = Pick<CreatorProfileView, 'display_name' | 'niches' | 'audience_districts'> & {
+  handle: string;
+  bio_en: string;
+  bio_bn: string;
+};
+
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));
+
+/**
+ * Only what the creator changed: a handle can change once in 30 days, and an old profile
+ * may have fewer niches than the rule asks today, so an untouched field is never sent.
+ */
+export function profileChanges(saved: CreatorProfileView, draft: ProfileDraft): Partial<ProfileDraft> {
+  const changes: Partial<ProfileDraft> = {};
+  const handle = draft.handle.trim().replace(/^@/, '');
+  if (handle && handle !== (saved.handle ?? '')) changes.handle = handle;
+  if (draft.display_name !== saved.display_name) changes.display_name = draft.display_name;
+  if (draft.bio_en !== (saved.bio_en ?? '')) changes.bio_en = draft.bio_en;
+  if (draft.bio_bn !== (saved.bio_bn ?? '')) changes.bio_bn = draft.bio_bn;
+  if (!sameList(draft.niches, saved.niches)) changes.niches = draft.niches;
+  if (!sameList(draft.audience_districts, saved.audience_districts)) changes.audience_districts = draft.audience_districts;
+  return changes;
+}
+
 export interface ChannelView {
   id: string;
   platform: string;
@@ -344,6 +384,8 @@ export const DISTRICTS = [
   'Thakurgaon', 'Jamalpur', 'Mymensingh', 'Netrokona', 'Sherpur', 'Habiganj', 'Moulvibazar', 'Sunamganj',
   'Sylhet', 'Barguna', 'Barishal', 'Bhola', 'Jhalokati', 'Patuakhali', 'Pirojpur',
 ] as const;
+
+export const DISTRICT_OPTIONS = DISTRICTS.map((name) => ({ value: name, label: name }));
 
 /** Seller margin per delivered order at `rateBps` (spec Appendix A.1, same as the API). */
 export function profitAt(inputs: AdviceInputs, rateBps: number): number {

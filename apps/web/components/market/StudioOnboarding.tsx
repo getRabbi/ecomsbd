@@ -2,18 +2,13 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { ChipPicker } from '@/components/market/ChipPicker';
 import { Card, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { platformName } from '@/lib/channel';
-import { CHANNEL_PLATFORMS, DISTRICTS, type CreatorProfileView } from '@/lib/market';
+import { CHANNEL_PLATFORMS, DISTRICT_OPTIONS, nicheOptions, type CreatorProfileView, type Niche } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
-
-interface Niche {
-  slug: string;
-  name_en: string;
-  name_bn: string;
-}
 
 /**
  * Creator onboarding (WP-M1.1, ≤ 60 s): one card per missing step, in the
@@ -70,10 +65,6 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
     }
   }
 
-  const toggle = (list: string[], value: string) =>
-    list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
-  const chip = (on: boolean) => `btn btn--sm${on ? ' btn--primary' : ''}`;
-
   return (
     <Card title={t('mkt.onb.title')}>
       {error ? <ErrorState error={error} /> : null}
@@ -86,20 +77,7 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
           </label>
         ) : null}
         {profile.next_step === 'NICHES' ? (
-          <fieldset style={{ border: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <legend style={{ marginBottom: 8 }}>{t('mkt.onb.niches')}</legend>
-            {(niches.data?.niches ?? []).map((niche) => (
-              <button
-                key={niche.slug}
-                type="button"
-                className={chip(picked.includes(niche.slug))}
-                aria-pressed={picked.includes(niche.slug)}
-                onClick={() => setPicked(toggle(picked, niche.slug))}
-              >
-                {locale === 'bn' ? niche.name_bn : niche.name_en}
-              </button>
-            ))}
-          </fieldset>
+          <ChipPicker legend={t('mkt.onb.niches')} options={nicheOptions(niches.data?.niches, locale)} picked={picked} onChange={setPicked} />
         ) : null}
         {profile.next_step === 'CHANNELS' ? (
           <>
@@ -125,20 +103,7 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
           </>
         ) : null}
         {profile.next_step === 'DISTRICTS' ? (
-          <fieldset style={{ border: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <legend style={{ marginBottom: 8 }}>{t('mkt.onb.districts')}</legend>
-            {DISTRICTS.map((district) => (
-              <button
-                key={district}
-                type="button"
-                className={chip(districts.includes(district))}
-                aria-pressed={districts.includes(district)}
-                onClick={() => setDistricts(toggle(districts, district))}
-              >
-                {district}
-              </button>
-            ))}
-          </fieldset>
+          <ChipPicker legend={t('mkt.onb.districts')} options={DISTRICT_OPTIONS} picked={districts} onChange={setDistricts} />
         ) : null}
         {profile.next_step === 'TERMS' ? <p>{t('mkt.onb.terms')}</p> : null}
         <div>

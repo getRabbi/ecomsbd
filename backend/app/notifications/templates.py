@@ -799,6 +799,14 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
     "PAUSED": ("Deal paused", "{who} paused {deal}."),
     "RESUMED": ("Deal resumed", "{who} resumed {deal}."),
     "ENDED": ("Deal ended", "{who} ended {deal}."),
+    "LISTING_PAUSED": (
+        "Deal paused for now",
+        "New clicks on your link do not count until {deal} from {who} is back.",
+    ),
+    "LISTING_LIVE": (
+        "Deal is live again",
+        "Clicks on your link count again: {deal} from {who}.",
+    ),
     "TAKEN_DOWN": (
         "Your deal was taken down",
         "{who} took {deal} down. Open your deals to read why.",
@@ -968,6 +976,14 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
     "PAUSED": ("ডিল থামানো হয়েছে", "{who} {deal} থামিয়েছেন।"),
     "RESUMED": ("ডিল আবার চালু", "{who} {deal} আবার চালু করেছেন।"),
     "ENDED": ("ডিল শেষ", "{who} {deal} শেষ করেছেন।"),
+    "LISTING_PAUSED": (
+        "ডিল আপাতত থামানো",
+        "আপনার লিংকের নতুন ক্লিক এখন গোনা হবে না: {who}-এর {deal} থামানো আছে।",
+    ),
+    "LISTING_LIVE": (
+        "ডিল আবার চালু",
+        "আপনার লিংকের ক্লিক আবার গোনা হচ্ছে: {who}-এর {deal}।",
+    ),
     "TAKEN_DOWN": (
         "আপনার ডিল নামানো হয়েছে",
         "{who} {deal} নামিয়ে দিয়েছে। কারণ দেখতে আপনার ডিলগুলো খুলুন।",

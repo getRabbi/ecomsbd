@@ -544,6 +544,7 @@ class ListingService:
             raise ConflictError(
                 "An ended listing cannot change", message_bn="শেষ হওয়া ডিল বদলানো যায় না"
             )
+        was = listing.status
         content_changed = False
         for field, limit in (("title_en", 120), ("title_bn", 120)):
             if field in changes:
@@ -599,7 +600,7 @@ class ListingService:
         if content_changed and listing.status == ListingStatus.ACTIVE:
             # New words on a live deal are checked again before the public sees them.
             await self._moderate(listing)
-        await self._changed(listing)
+        await self._changed(listing, was=was)
         return listing
 
     async def set_terms(
@@ -671,8 +672,9 @@ class ListingService:
             raise _invalid("terms", "required", "Set the deal terms first", "আগে ডিলের শর্ত দিন")
         await self._require_room(tenant_id, exclude=listing.id)
         await self._require_wallet(tenant_id)
+        was = listing.status
         await self._moderate(listing)
-        await self._changed(listing)
+        await self._changed(listing, was=was)
         return listing
 
     async def _require_wallet(self, tenant_id: uuid.UUID) -> None:
@@ -731,7 +733,7 @@ class ListingService:
         listing.status = ListingStatus.PAUSED
         listing.pause_reason = (reason or "").strip()[:120] or None
         await self._db.flush()
-        await self._changed(listing)
+        await self._changed(listing, was=ListingStatus.ACTIVE)
         return listing
 
     async def resume(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
@@ -744,7 +746,7 @@ class ListingService:
         listing.status = ListingStatus.ACTIVE
         listing.pause_reason = None
         await self._db.flush()
-        await self._changed(listing)
+        await self._changed(listing, was=ListingStatus.PAUSED)
         return listing
 
     async def end(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
@@ -788,7 +790,7 @@ class ListingService:
             listing.moderation_reason = (reason or "").strip()[:300]
             listing.status = ListingStatus.REJECTED
         await self._db.flush()
-        await self._changed(listing)
+        await self._changed(listing, was=ListingStatus.PENDING_REVIEW)
         return listing
 
     async def take_down(self, listing_id: uuid.UUID, *, reason: str) -> MarketListing:
@@ -805,13 +807,14 @@ class ListingService:
             raise NotFoundError("Listing not found")
         if listing.status not in {ListingStatus.ACTIVE, ListingStatus.PAUSED}:
             raise ConflictError("Only a live or paused deal can be taken down")
+        was = listing.status
         listing.status = ListingStatus.REJECTED
         listing.moderation_state = ModerationState.TAKEN_DOWN
         listing.moderation_reason = reason.strip()[:300]
         listing.pause_reason = None
         await self._db.flush()
         await sync_listing(self._db, listing.id)
-        await self._changed(listing, event=TAKEN_DOWN)
+        await self._changed(listing, event=TAKEN_DOWN, was=was)
         return listing
 
     # --------------------------------------------------------------- images ---
@@ -884,13 +887,20 @@ class ListingService:
 
     # -------------------------------------------------------------- helpers ---
 
-    async def _changed(self, listing: MarketListing, *, event: str | None = None) -> None:
+    async def _changed(
+        self, listing: MarketListing, *, event: str | None = None, was: str | None = None
+    ) -> None:
+        """``was``: the status before, where the change may stop or restart the deal."""
         await enqueue(
             self._db,
             OutboxTopic.MARKET_LISTING_CHANGED,
             {"listing_id": str(listing.id)} | ({"event": event} if event else {}),
             tenant_id=listing.tenant_id,
         )
+        if was is not None:
+            from app.market.contracts import ContractService
+
+            await ContractService(self._db, self._settings).listing_moved(listing, was)
 
     async def _resync_active(self, tenant_id: uuid.UUID) -> None:
         """The seller's name or slug is on every public listing of the shop."""

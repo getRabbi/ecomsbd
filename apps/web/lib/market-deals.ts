@@ -84,7 +84,9 @@ export interface InviteView {
   id: string;
   listing: Partial<ListingCard>;
   counterpart: Counterpart;
+  /** The invite's own terms, or while it is open the deal's: what accepting gives. */
   terms: Terms | null;
+  per_delivered_paisa?: number | null;
   note: string | null;
   state: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
   expires_at: string;
@@ -274,6 +276,26 @@ export function rateLabel(terms: Terms | null | undefined): string {
   return `${((terms.rate_bps ?? 0) / 100).toFixed((terms.rate_bps ?? 0) % 100 ? 1 : 0)}%`;
 }
 
+/** An invite's line: the shop, the rate, and what one delivered order pays. */
+export function inviteLine(
+  invite: Pick<InviteView, 'counterpart' | 'terms' | 'per_delivered_paisa'>,
+  t: (key: 'deal.perDelivered', vars: { amount: string }) => string,
+  money: (paisa: number) => string,
+): string {
+  return [
+    invite.counterpart.name,
+    invite.terms ? rateLabel(invite.terms) : null,
+    invite.per_delivered_paisa ? t('deal.perDelivered', { amount: money(invite.per_delivered_paisa) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Running, but the shop's deal is not live now: the link's new clicks do not count. */
+export function offAir(contract: Pick<ContractView, 'status' | 'listing'>): boolean {
+  return contract.status === 'ACTIVE' && Boolean(contract.listing.status) && contract.listing.status !== 'ACTIVE';
+}
+
 /** A percent offer as TermsV1 from a "12" or "12.5" typed by a person. */
 export function percentOffer(text: string): Terms | null {
   const value = Number.parseFloat(text.replace(',', '.'));
@@ -423,6 +445,8 @@ export const dealsEn = {
   'deal.invite.decline': 'Decline',
   'deal.status.ACTIVE': 'Active',
   'deal.status.PAUSED': 'Paused',
+  'deal.offAir.CREATOR': 'The shop\'s deal is not live now. New clicks on your link do not count until it is back.',
+  'deal.offAir.SELLER': 'This deal is not live now. New clicks on this creator\'s link do not count until it is back.',
   'deal.status.ENDED': 'Ended',
   'deal.state.PENDING': 'Waiting',
   'deal.state.APPROVED': 'Approved',
@@ -639,6 +663,8 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.invite.decline': 'না',
   'deal.status.ACTIVE': 'চালু',
   'deal.status.PAUSED': 'থামানো',
+  'deal.offAir.CREATOR': 'দোকানের এই ডিল এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত আপনার লিংকের নতুন ক্লিক গোনা হবে না।',
+  'deal.offAir.SELLER': 'এই ডিল এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত এই ক্রিয়েটরের লিংকের নতুন ক্লিক গোনা হবে না।',
   'deal.status.ENDED': 'শেষ',
   'deal.state.PENDING': 'অপেক্ষায়',
   'deal.state.APPROVED': 'অনুমোদিত',

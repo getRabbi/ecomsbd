@@ -12,7 +12,7 @@ import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/u
 import { api, ApiError } from '@/lib/api';
 import { dwellBucket, eventId, feedPositionFrom, type DiscoveryPage } from '@/lib/discovery';
 import { DISTRICTS } from '@/lib/market';
-import { rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
+import { offAir, rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
 import type { Terms } from '@/lib/market';
 import type { StringKey } from '@/lib/i18n';
 import { earnFromTerms, followersLabel, toBnDigits } from '@/lib/listings';
@@ -272,8 +272,8 @@ function Deal({ slug }: { slug: string }) {
 
               {current ? (
                 <>
-                  <p className="notice notice--good">{t('ld.in')}</p>
-                  {current.status === 'ACTIVE' ? <DealShare contract={current} /> : null}
+                  {offAir(current) ? null : <p className="notice notice--good">{t('ld.in')}</p>}
+                  {current.status === 'ACTIVE' && !offAir(current) ? <DealShare contract={current} /> : null}
                   {/* Change the code once, add your post (ContractCard, creator side). */}
                   <ContractCard contract={current} side="CREATOR" onChanged={() => standing.reload()} />
                 </>

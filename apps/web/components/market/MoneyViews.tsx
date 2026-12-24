@@ -10,6 +10,7 @@ import {
   canConfirm,
   canMarkPaid,
   disputeOpen,
+  paidLine,
   paidRef,
   PAY_METHODS,
   needsAnswer,
@@ -220,7 +221,7 @@ function StatementDetailView({
           </div>
         </div>
       ) : null}
-      {data.trx_ref ? <span>TrxID: {data.trx_ref}</span> : null}
+      {data.trx_ref ? <span>{paidLine(data.trx_ref)}</span> : null}
     </div>
   );
 }

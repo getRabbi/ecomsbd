@@ -71,6 +71,8 @@ _TO_CREATOR = frozenset(
         "SAMPLE_DECLINED",
         "TERMS_UPDATED",
         "TERMS_PENDING",
+        "LISTING_PAUSED",
+        "LISTING_LIVE",
         "FIRST_CLICK",
         "CLAIM_APPROVED",
         "CLAIM_DECLINED",
@@ -81,6 +83,8 @@ _TO_CREATOR = frozenset(
 )
 #: Events where the side that did not act hears about it (both for SYSTEM).
 _OTHER_SIDE = frozenset({"STARTED", "PAUSED", "RESUMED", "ENDED"})
+#: The deal itself stopped or came back: the creator's page lists live deals only.
+_LISTING_MOVED = frozenset({"LISTING_PAUSED", "LISTING_LIVE"})
 #: Both parties hear it, and no projection moves (WP-M6.4).
 _BOTH = frozenset({"SPONSOR_REFUNDED"})
 CONTRACT_EVENTS = _TO_SELLER | _TO_CREATOR | _OTHER_SIDE | _BOTH
@@ -242,6 +246,8 @@ async def on_contract_changed(session: AsyncSession, event: OutboxEvent) -> None
         )
     if name in _OTHER_SIDE and listing_id is not None:
         await sync_listing(session, listing_id)
+        await sync_creator(session, creator_tenant_id)
+    elif name in _LISTING_MOVED:
         await sync_creator(session, creator_tenant_id)
     topic = _WEBHOOK_TOPICS.get(name)
     if topic is not None and contract_id is not None:

@@ -146,6 +146,7 @@ export function canMarkPaid(state: StatementState): boolean {
 /** R2 F4: how the seller paid a statement (asked by "Mark as paid"). */
 export const PAY_METHODS = ['BKASH', 'NAGAD', 'ROCKET', 'BANK', 'CASH'] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];
+const PAY_LABEL: Record<PayMethod, string> = { BKASH: 'bKash', NAGAD: 'Nagad', ROCKET: 'Rocket', BANK: 'Bank', CASH: 'Cash' };
 
 /** Payments' tabs: what the seller still pays, and what is done or waiting on the creator. */
 export const DUE_STATES: readonly StatementState[] = ['OPEN', 'OVERDUE'];
@@ -156,10 +157,17 @@ export const HISTORY_STATES: readonly StatementState[] = ['PAID_MARKED', 'SETTLE
  * The column holds 40 characters, so the reference is cut to fit.
  */
 export function paidRef(method: PayMethod | '', reference: string): string | null {
-  const label = { BKASH: 'bKash', NAGAD: 'Nagad', ROCKET: 'Rocket', BANK: 'Bank', CASH: 'Cash' }[method as PayMethod];
+  const label = PAY_LABEL[method as PayMethod];
   const ref = reference.trim().replace(/\s+/g, ' ');
   const text = [label, ref].filter(Boolean).join(' ').slice(0, 40);
   return text || null;
+}
+
+/** What the creator reads and checks: "bKash · TrxID: 8N7A2X" (a bare reference: "TrxID: 8N7A2X"). */
+export function paidLine(trxRef: string): string {
+  const how = Object.values(PAY_LABEL).find((label) => trxRef === label || trxRef.startsWith(`${label} `));
+  const ref = how ? trxRef.slice(how.length + 1) : trxRef;
+  return [how, ref ? `TrxID: ${ref}` : null].filter(Boolean).join(' · ');
 }
 
 /** The creator can say Received / Not received. */

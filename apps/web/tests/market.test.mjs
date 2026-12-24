@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { MARKET_PUBLIC_ROUTES, marketBn, marketEn, STUDIO_SECTIONS, studioSection } from '../lib/market.ts';
+import { MARKET_PUBLIC_ROUTES, marketBn, marketEn, profileChanges, STUDIO_SECTIONS, studioSection } from '../lib/market.ts';
 import { SITE_PUBLIC_ROUTES } from '../lib/site-config.ts';
 import { workspaceRoutes as workspaceRoutesOf } from '../workspace-routes.mjs';
 import { homeHref, NAV, NETWORK_NAV, navFor, STUDIO_NAV } from '../lib/nav.ts';
@@ -119,4 +119,20 @@ test('every market string is in English and Bangla', () => {
   for (const key of ['nav.creators', 'nav.studioFeed', 'mkt.soonTitle']) {
     assert.match(marketBn[key], /[ঀ-৿]/, key);
   }
+});
+
+test('the profile form sends only what the creator changed', () => {
+  const saved = {
+    handle: 'rima', display_name: 'Rima', bio_en: null, bio_bn: 'বায়ো', niches: ['a', 'b'], audience_districts: ['Dhaka'],
+  };
+  const draft = { handle: 'rima', display_name: 'Rima', bio_en: '', bio_bn: 'বায়ো', niches: ['b', 'a'], audience_districts: ['Dhaka'] };
+  // An untouched handle would use up the one change in 30 days; two old niches would be refused.
+  assert.deepEqual(profileChanges(saved, draft), {});
+  assert.deepEqual(profileChanges(saved, { ...draft, handle: ' @rima.new ' }), { handle: 'rima.new' });
+  assert.deepEqual(profileChanges(saved, { ...draft, handle: '' }), {});
+  assert.deepEqual(profileChanges(saved, { ...draft, display_name: 'R', niches: ['a', 'b', 'c'], audience_districts: ['Dhaka', 'Feni'] }), {
+    display_name: 'R', niches: ['a', 'b', 'c'], audience_districts: ['Dhaka', 'Feni'],
+  });
+  const page = readFileSync(new URL('../app/(app)/(studio)/studio/profile/page.tsx', import.meta.url), 'utf8');
+  for (const part of [/data-testid="profile-handle"/, /picked=\{niches\}/, /picked=\{districts\}/]) assert.match(page, part);
 });

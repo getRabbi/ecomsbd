@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -186,11 +186,24 @@ export function EmptyState({
  * different things about, so they are not flattened into "something went
  * wrong". The API's own message is shown, because it is already written for a
  * seller and already localised by the request's language header.
+ *
+ * With ``onRetry`` a page part did not load. Without it the person's own action was
+ * refused: the box says that, and comes into view, because the button they pressed is
+ * often far below it. So a load error always passes ``onRetry``.
  */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { t, locale } = useSession();
 
-  let title = t('common.couldNotLoad');
+  const box = useRef<HTMLDivElement>(null);
+  const refused = !onRetry;
+  useEffect(() => {
+    if (!refused || !box.current) return;
+    const { top, bottom } = box.current.getBoundingClientRect();
+    // 64: the sticky top bar and a drawer's own header.
+    if (top < 64 || bottom > window.innerHeight) box.current.scrollIntoView({ block: 'center' });
+  }, [error, refused]);
+
+  let title = t(refused ? 'common.notDone' : 'common.couldNotLoad');
   let hint = t('err.offline');
 
   if (error instanceof ApiError) {
@@ -201,22 +214,24 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   }
 
   return (
-    <EmptyState
-      icon="globe"
-      title={title}
-      hint={hint}
-      action={
-        error instanceof ApiError && creditLimit(error.details) ? (
-          <Link href={CREDIT_HREF} className="btn" data-testid="top-up">
-            {creditCopy[locale]}
-          </Link>
-        ) : onRetry ? (
-          <button type="button" className="btn" onClick={onRetry}>
-            {t('common.retry')}
-          </button>
-        ) : null
-      }
-    />
+    <div ref={box} role={refused ? 'alert' : undefined}>
+      <EmptyState
+        icon="globe"
+        title={title}
+        hint={hint}
+        action={
+          error instanceof ApiError && creditLimit(error.details) ? (
+            <Link href={CREDIT_HREF} className="btn" data-testid="top-up">
+              {creditCopy[locale]}
+            </Link>
+          ) : onRetry ? (
+            <button type="button" className="btn" onClick={onRetry}>
+              {t('common.retry')}
+            </button>
+          ) : null
+        }
+      />
+    </div>
   );
 }
 

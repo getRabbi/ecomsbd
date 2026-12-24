@@ -642,6 +642,7 @@ class EscrowService:
 
     async def _funding_short(self, seller: uuid.UUID, commission: MarketCommission) -> None:
         from app.common.outbox import OutboxTopic, enqueue
+        from app.market.contracts import ContractService
         from app.market.models import ListingStatus, MarketListing
 
         with allow_cross_tenant("market escrow: pause the seller's listings"):
@@ -662,6 +663,9 @@ class EscrowService:
                     {"listing_id": str(listing.id)},
                     tenant_id=seller,
                 )
+                await ContractService(self._db, self._settings).listing_moved(
+                    listing, ListingStatus.ACTIVE
+                )
             await self._db.flush()
         await money_event(
             self._db,
@@ -673,6 +677,7 @@ class EscrowService:
 
     async def _resume_listings(self, seller: uuid.UUID) -> None:
         from app.common.outbox import OutboxTopic, enqueue
+        from app.market.contracts import ContractService
         from app.market.models import ListingStatus, MarketListing
 
         with allow_cross_tenant("market escrow: resume the seller's listings"):
@@ -693,6 +698,9 @@ class EscrowService:
                     OutboxTopic.MARKET_LISTING_CHANGED,
                     {"listing_id": str(listing.id)},
                     tenant_id=seller,
+                )
+                await ContractService(self._db, self._settings).listing_moved(
+                    listing, ListingStatus.PAUSED
                 )
             await self._db.flush()
 

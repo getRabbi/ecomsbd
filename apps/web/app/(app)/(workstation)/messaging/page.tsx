@@ -71,7 +71,8 @@ export default function MessagingPage() {
   return <>
     <PageHeader title={tx('Customer messaging', 'গ্রাহককে মেসেজ')} subtitle={tx('Order updates and offers, each with its own recorded consent.', 'অর্ডারের আপডেট ও অফার — প্রতিটির আলাদা সম্মতি সংরক্ষিত।')} />
     <div className="page-content">
-      {error || channels.error || contacts.error ? <ErrorState error={error || channels.error || contacts.error} /> : null}
+      {error ? <ErrorState error={error} /> : null}
+      {channels.error || contacts.error ? <ErrorState error={channels.error || contacts.error} onRetry={() => { channels.reload(); contacts.reload(); }} /> : null}
       <section className="card" style={{ padding: 20 }}>
         <h2>{tx('Channels', 'মাধ্যম')}</h2>
         {channels.data?.items.map(c => isComingSoon(c.kind) ? <p key={c.kind}>
@@ -124,7 +125,7 @@ export default function MessagingPage() {
           <p>{selectedTemplate?.[bn ? 'body_bn' : 'body_en']}</p>
           <button className="btn btn--primary" disabled={busy || !order || !selectedTemplate || !contact.consent || !channels.data?.items.some(c => c.kind === contact.channel && c.available && c.enabled)} onClick={() => void run(async () => { key.current ??= crypto.randomUUID(); await api.post('/messaging/messages', { conversation_id: contact.id, order_id: order, template_key: template, locale, idempotency_key: key.current }); key.current = null; })}>{tx('Send order update', 'অর্ডারের আপডেট পাঠান')}</button>
           <button className="btn" onClick={messages.reload}>{tx('Refresh history', 'ইতিহাস হালনাগাদ')}</button>
-          {messages.error ? <ErrorState error={messages.error} /> : null}
+          {messages.error ? <ErrorState error={messages.error} onRetry={messages.reload} /> : null}
           {messages.data?.items.map(m => <article key={m.id}><h4>{m.subject || (m.purpose === 'MARKETING' ? tx('Offer', 'অফার') : tx('Order update', 'অর্ডার আপডেট'))}</h4><p>{m.body}</p><p>{tx('Status / attempts', 'অবস্থা / প্রচেষ্টা')}: {statusText(m.status)} / {m.attempts}{m.last_error ? ` (${m.last_error})` : ''}</p>{m.status === 'FAILED' && m.purpose === 'TRANSACTIONAL' ? <button className="btn" disabled={busy} onClick={() => void run(() => api.post(`/messaging/messages/${m.id}/retry`))}>{tx('Retry', 'আবার চেষ্টা')}</button> : null}</article>)}
         </> : null}
       </section>

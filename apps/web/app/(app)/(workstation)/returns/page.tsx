@@ -489,7 +489,7 @@ export default function ReturnsPage() {
 
           <Card title={t('rto.patternsTitle')} hint={t('rto.patternsHint')} padded={false}>
             {patterns.error ? (
-              <ErrorState error={patterns.error} />
+              <ErrorState error={patterns.error} onRetry={patterns.reload} />
             ) : (patterns.data?.items ?? []).length === 0 ? (
               <EmptyState title={t('rto.noPatterns')} />
             ) : (

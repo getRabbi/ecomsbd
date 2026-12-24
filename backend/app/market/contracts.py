@@ -1040,6 +1040,29 @@ class ContractService:
             await self._changed(contract, "ENDED", Party.SELLER)
         return len(rows)
 
+    async def listing_moved(self, listing: MarketListing, was: str) -> int:
+        """The listing left ``ACTIVE``, or came back to it.
+
+        A link counts clicks only while its listing is live (:mod:`app.market.links`),
+        though the contract itself stays ``ACTIVE``: so its creators are told both times.
+        """
+        live = listing.status == ListingStatus.ACTIVE
+        if live == (was == ListingStatus.ACTIVE):
+            return 0
+        rows = (
+            await self._db.scalars(
+                sa.select(MarketContract).where(
+                    MarketContract.listing_id == listing.id,
+                    MarketContract.status == ContractStatus.ACTIVE,
+                )
+            )
+        ).all()
+        for contract in rows:
+            await self._changed(
+                contract, "LISTING_LIVE" if live else "LISTING_PAUSED", Party.SELLER
+            )
+        return len(rows)
+
     async def _changed(self, contract: MarketContract, event: str, actor: Party) -> None:
         await contract_event(
             self._db,

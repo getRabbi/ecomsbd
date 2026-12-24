@@ -101,7 +101,8 @@ function Keys({ onSecret, locked }: { onSecret: (s: string) => void; locked: boo
   return (
     <>
       <Card title={t('dev.key.create')} hint={t('dev.key.scopesHint')}>
-        {error || keys.error ? <ErrorState error={error || keys.error} /> : null}
+        {error ? <ErrorState error={error} /> : null}
+        {keys.error ? <ErrorState error={keys.error} onRetry={keys.reload} /> : null}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -162,7 +163,8 @@ function Webhooks({ onSecret, locked }: { onSecret: (s: string) => void; locked:
   return (
     <>
       <Card title={t('dev.hook.create')}>
-        {error || hooks.error ? <ErrorState error={error || hooks.error} /> : null}
+        {error ? <ErrorState error={error} /> : null}
+        {hooks.error ? <ErrorState error={hooks.error} onRetry={hooks.reload} /> : null}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -216,7 +218,8 @@ function Deliveries() {
           {['FAILED', 'RETRY', 'PENDING', 'DELIVERED', 'DISABLED'].map((s) => <option key={s} value={s}>{t(`dev.del.status.${s}` as StringKey)}</option>)}
         </select></label>
       </div>
-      {error || deliveries.error ? <ErrorState error={error || deliveries.error} /> : null}
+      {error ? <ErrorState error={error} /> : null}
+      {deliveries.error ? <ErrorState error={deliveries.error} onRetry={deliveries.reload} /> : null}
       {deliveries.data && deliveries.data.items.length === 0 ? <EmptyState title={t('dev.del.empty')} /> : (
         <table className="table">
           <tbody>
@@ -245,7 +248,7 @@ function Requests() {
   const requests = useApi<{ items: { id: string; endpoint: string; idempotency_key: string; created_at: string }[] }>('/developers/requests');
   return (
     <Card hint={t('dev.req.hint')} title={t('dev.tab.requests')} padded={false}>
-      {requests.error ? <ErrorState error={requests.error} /> : null}
+      {requests.error ? <ErrorState error={requests.error} onRetry={requests.reload} /> : null}
       {requests.data && requests.data.items.length === 0 ? <EmptyState title={t('dev.req.empty')} /> : (
         <table className="table">
           <thead><tr><th>{t('dev.req.endpoint')}</th><th>{t('dev.req.key')}</th><th>{t('dev.req.when')}</th></tr></thead>
@@ -329,7 +332,7 @@ function Tools() {
         {check ? <p>{check.valid ? t('dev.tools.valid', { name: check.name ?? '', scopes: (check.scopes ?? []).join(', ') }) : t('dev.tools.invalid', { state: check.state })}</p> : null}
       </Card>
       <Card title={t('dev.tools.samples')} hint={t('dev.tools.samplesHint')}>
-        {samples.error ? <ErrorState error={samples.error} /> : null}
+        {samples.error ? <ErrorState error={samples.error} onRetry={samples.reload} /> : null}
         <h3 className="card__title">{t('dev.tools.sampleOrder')} — <code>POST /public/v1/sources/&#123;source_id&#125;/orders</code></h3>
         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{samples.data ? JSON.stringify(samples.data.order, null, 2) : '…'}</pre>
         <h3 className="card__title">{t('dev.tools.sampleEvent')}</h3>
