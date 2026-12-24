@@ -186,6 +186,9 @@ class HireWorkRepository {
   Future<List<Json>> campaigns() async =>
       _items(await _api.get('/hire/campaigns'));
   Future<Json> campaign(String id) => _api.get('/hire/campaigns/$id');
+
+  /// Whether this shop may hire for paid work now, and from when.
+  Future<Json> hiring() => _api.get('/hire/campaigns/hiring');
   Future<List<Json>> templates() async =>
       _items(await _api.get('/hire/campaigns/templates'));
   Future<List<Json>> formats() async =>
@@ -248,6 +251,10 @@ final hireWorkRepositoryProvider = Provider<HireWorkRepository>((ref) {
 
 final hireCampaignsProvider = FutureProvider.autoDispose<List<Json>>((ref) {
   return ref.watch(hireWorkRepositoryProvider).campaigns();
+});
+
+final hiringProvider = FutureProvider.autoDispose<Json>((ref) {
+  return ref.watch(hireWorkRepositoryProvider).hiring();
 });
 
 final hireListProvider = FutureProvider.autoDispose<List<HireRow>>((ref) {

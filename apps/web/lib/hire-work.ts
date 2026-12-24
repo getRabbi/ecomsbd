@@ -46,6 +46,19 @@ export interface CampaignView {
   items?: { id: string; format: string; platforms: string[] }[];
 }
 
+/** `GET /hire/campaigns/hiring`: whether this shop may hire for paid work now. */
+export interface HiringState {
+  /** A `hire.w.problem.*` key, or null when it may. */
+  problem: string | null;
+  /** When the problem ends by itself (a new shop). */
+  hire_from: string | null;
+}
+
+/** Commission only: the shop pays nothing up front, so no hiring limit applies. */
+export function commissionOnly(models: readonly unknown[]): boolean {
+  return models.length > 0 && models.every((model) => model === 'CPA');
+}
+
 export interface CampaignTemplate {
   key: string;
   name_en: string;
@@ -294,6 +307,11 @@ export function stepProblems(state: WizardState, step: number, today: string, pl
     if (!ordered) out.push('timeline');
   }
   return out;
+}
+
+/** The draft would be due before this shop may hire for paid work: every bid would run out. */
+export function draftTooEarly(draftDue: string, hiring: HiringState | null): boolean {
+  return Boolean(hiring?.hire_from) && draftDue <= dhakaToday(new Date(hiring!.hire_from!));
 }
 
 /** The brief `POST /v1/hire/campaigns` takes (`backend/app/hire_campaigns/brief.py`). */
@@ -602,6 +620,10 @@ export const workEn = {
   'hire.w.reason.NOT_AVAILABLE': 'You are not taking work',
   'hire.w.reason.LEVEL': 'Level too low',
   'hire.w.reason.PROTECTED_ONLY': 'From level 2 at this shop',
+  'hire.w.notYet': 'You can post a campaign now, but you cannot hire for paid work yet.',
+  'hire.w.notYetFrom': 'You can hire after {date}. Creators can send bids before then.',
+  'hire.w.notYetCommission': 'Commission-only work is open now.',
+  'hire.w.draftTooEarly': 'The draft is due before you can hire for paid work. Pick a draft date after {date}.',
   'hire.w.protectedOnly': 'This shop pays creators directly, without protected payment. ecomsbd allows that from level 2, so you cannot be hired here yet. Commission deals take you to level 2.',
   'hire.w.seeLevel': 'See my level',
   'hire.w.reason.NICHE': 'Other niche',
@@ -811,6 +833,10 @@ export const workBn: typeof workEn = {
   'hire.w.reason.NOT_AVAILABLE': 'আপনি কাজ নিচ্ছেন না',
   'hire.w.reason.LEVEL': 'লেভেল কম',
   'hire.w.reason.PROTECTED_ONLY': 'এই শপে লেভেল ২ থেকে',
+  'hire.w.notYet': 'এখন ক্যাম্পেইন দিতে পারবেন, কিন্তু পেইড কাজে এখনো হায়ার করতে পারবেন না।',
+  'hire.w.notYetFrom': '{date}-এর পরে হায়ার করতে পারবেন। ক্রিয়েটররা তার আগেও বিড দিতে পারবেন।',
+  'hire.w.notYetCommission': 'শুধু কমিশনের কাজ এখনই করানো যায়।',
+  'hire.w.draftTooEarly': 'পেইড কাজে হায়ার করার আগেই ড্রাফটের দিন শেষ হয়ে যাবে। {date}-এর পরের একটি তারিখ বেছে নিন।',
   'hire.w.protectedOnly': 'এই শপ সরাসরি টাকা দেয়, সুরক্ষিত পেমেন্ট নেই। ecomsbd-এ এমন কাজ লেভেল ২ থেকে নেওয়া যায়, তাই এখনই এখানে আপনাকে হায়ার করা যাবে না। কমিশন ডিল করলে লেভেল ২-এ পৌঁছাবেন।',
   'hire.w.seeLevel': 'আমার লেভেল দেখুন',
   'hire.w.reason.NICHE': 'অন্য বিষয়',

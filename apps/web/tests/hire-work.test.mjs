@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  addDays, bidActions, briefOf, briefText, emptyWizard, fromTemplate, HIRE_GROUPS, HIRE_STATES, hireActions, hireGroup,
+  addDays, bidActions, briefOf, briefText, commissionOnly, draftTooEarly, emptyWizard, fromTemplate, HIRE_GROUPS, HIRE_STATES, hireActions, hireGroup,
   milestoneActions, myBidActions, stepProblems, timeLeft, workBn, workEn,
 } from '../lib/hire-work.ts';
 import { placementLine } from '../lib/placements.ts';
@@ -15,6 +15,22 @@ const members = (source, name) => {
   const body = new RegExp(`class ${name}\\(StrEnum\\):([\\s\\S]*?)\\n\\n\\n`).exec(source)[1];
   return [...body.matchAll(/^ {4}([A-Z_]+) = "/gm)].map((m) => m[1]);
 };
+
+test('a shop that cannot hire yet hears it before the brief goes out', () => {
+  const access = backend('hires/access.py');
+  for (const problem of ['direct_off', 'seller_new', 'seller_overdue']) {
+    assert.ok(access.includes(`return "${problem}"`), problem);
+    assert.ok(workEn[`hire.w.problem.${problem}`] && workBn[`hire.w.problem.${problem}`], problem);
+  }
+  // 18:30 UTC on 14 March is already the 15th in Dhaka.
+  const hiring = { problem: 'seller_new', hire_from: '2027-03-14T18:30:00Z' };
+  assert.equal(draftTooEarly('2027-03-15', hiring), true);
+  assert.equal(draftTooEarly('2027-03-16', hiring), false);
+  assert.equal(draftTooEarly('2027-03-01', { problem: 'direct_off', hire_from: null }), false);
+  assert.equal(draftTooEarly('2027-03-01', null), false);
+  assert.equal(commissionOnly(['CPA']), true);
+  for (const paid of [[], ['FLAT'], ['CPA', 'FLAT'], [undefined]]) assert.equal(commissionOnly(paid), false);
+});
 
 test('every string has English and Bangla', () => {
   assert.deepEqual(Object.keys(workBn).sort(), Object.keys(workEn).sort());

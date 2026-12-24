@@ -195,6 +195,10 @@ void main() {
         auth,
       ) {
         auth.adapter
+          ..onJson('GET', '/hire/campaigns/hiring', <String, dynamic>{
+            'problem': 'seller_new',
+            'hire_from': '2027-01-12T19:00:00Z',
+          })
           ..onJson('GET', '/hire/campaigns/templates', <String, dynamic>{
             'items': <dynamic>[],
           })
@@ -233,6 +237,12 @@ void main() {
           });
       });
       expectNoOverflow(tester);
+      // A new shop hears the day (in Dhaka) before it writes the brief.
+      expect(
+        find.byKey(const ValueKey<String>('hiring-notice')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('2027-01-13'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey<String>('campaign-title')),
         'Eid panjabi videos',

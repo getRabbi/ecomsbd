@@ -5,6 +5,7 @@ import { use, useState } from 'react';
 
 import { CampaignResults } from '@/components/hire/CampaignResults';
 import { SwarmSlots } from '@/components/hire/Growth';
+import { HiringNotice } from '@/components/hire/HiringNotice';
 import { PredictionLine, RecommendedCreators, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
@@ -14,7 +15,8 @@ import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import { buildTerms, splitList } from '@/lib/hire';
 import { BID_SORTS, type BidSort } from '@/lib/hire-intel';
 import {
-  bidActions, OPEN_BIDS, type BidAction, type BidView, type CampaignView, type HireView, type QuoteView,
+  bidActions, commissionOnly, OPEN_BIDS, type BidAction, type BidView, type CampaignView, type HireView,
+  type HiringState, type QuoteView,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { withLoader } from '@/lib/logo-loader';
@@ -37,6 +39,9 @@ function HireCampaign({ id }: { id: string }) {
   const [sort, setSort] = useState<BidSort>('value');
   const bids = useApi<{ items: BidView[] }>(`/hire/campaigns/${id}/bids`, { sort });
   const listings = useApi<{ items: { id: string; title_en: string }[] }>('/market/listings');
+  const live = ['DRAFT', 'PENDING_REVIEW', 'OPEN', 'REVIEWING', 'RUNNING'].includes(campaign.data?.state ?? '');
+  const free = commissionOnly((campaign.data?.brief?.pricing_models as unknown[] | undefined) ?? []);
+  const hiring = useApi<HiringState>(live && !free ? '/hire/campaigns/hiring' : null).data;
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [handles, setHandles] = useState('');
@@ -156,6 +161,7 @@ function HireCampaign({ id }: { id: string }) {
       />
       <div className="content">
         {error ? <ErrorState error={error} /> : null}
+        {live && !free ? <HiringNotice hiring={hiring} /> : null}
         {c?.accepting ? (
           <Card title={t('hire.w.invite')}>
             <label className="field">
