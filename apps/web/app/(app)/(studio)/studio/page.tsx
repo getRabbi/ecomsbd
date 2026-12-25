@@ -7,7 +7,7 @@ import { StudioFeedTop } from '@/components/market/StudioFeed';
 import { StrengthMeter, useNetworkAccess } from '@/components/network/Access';
 import { VerificationCard } from '@/components/network/Verification';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
-import { BrandsRail, LevelCard, MoneyPipeline, PaidBriefsCard, ShareKit, StudioActivity } from '@/components/network/StudioHomeBlocks';
+import { BrandsRail, LevelCard, MoneyPipeline, PaidBriefsCard, ReviewsToWrite, ShareKit, StudioActivity } from '@/components/network/StudioHomeBlocks';
 import { PageHeader } from '@/components/shell';
 import { Card, EmptyState, ErrorState, PageSkeleton } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -75,6 +75,7 @@ function CreatorHome() {
   return (
     <>
       <VerificationCard hideWhenVerified />
+      <ReviewsToWrite />
       <div className="grid2">
         <MoneyPipeline earnings={earnings} />
         <div className="stack">

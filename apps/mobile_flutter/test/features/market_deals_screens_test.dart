@@ -5,6 +5,7 @@ import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/market/deals.dart';
 import 'package:ecomsbd/data/market/discovery.dart';
 import 'package:ecomsbd/data/market/market.dart';
+import 'package:ecomsbd/data/market/trust.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/earnings_view.dart';
@@ -102,6 +103,9 @@ Future<AuthHarness> _pump(
         ),
         earningsRepositoryProvider.overrideWithValue(
           EarningsRepository(auth.repository.api),
+        ),
+        trustRepositoryProvider.overrideWithValue(
+          TrustRepository(auth.repository.api),
         ),
       ],
       child: MaterialApp(
@@ -712,6 +716,64 @@ void main() {
         expect(offered.single.jsonBody['post_due_days'], 7);
         expect(tester.takeException(), isNull);
       });
+      testWidgets('the deal that waits for a review comes first, open', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const SellerContractsScreen(),
+          locale: locale,
+          kind: 'SELLER',
+          routes: (auth) => auth.adapter
+            ..onJson('GET', '/market/contracts', <String, dynamic>{
+              'items': <Map<String, dynamic>>[
+                <String, dynamic>{..._contract(), 'id': 'running'},
+                <String, dynamic>{..._contract(status: 'ENDED'), 'id': 'done'},
+              ],
+            })
+            ..onJson('GET', '/market/reviews/pending', <String, dynamic>{
+              'enabled': true,
+              'items': <Map<String, dynamic>>[
+                <String, dynamic>{'contract_id': 'done'},
+              ],
+            })
+            ..onJson('GET', '/market/contracts/done/review', <String, dynamic>{
+              'enabled': true,
+              'state': 'OPEN',
+              'opens_at': '2026-12-01T00:00:00Z',
+              'closes_at': '2099-01-01T00:00:00Z',
+              'can_write': true,
+              'tags': <String>[],
+              'mine': null,
+              'theirs': null,
+              'theirs_submitted': false,
+            }),
+        );
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey<String>('hire-review-write')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .getTopLeft(find.byKey(const ValueKey<String>('contract-done')))
+              .dy,
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.byKey(const ValueKey<String>('contract-running')),
+                )
+                .dy,
+          ),
+        );
+        // The other deal's reviews are read only when somebody asks.
+        expect(
+          auth.adapter.to('GET', '/market/contracts/running/review'),
+          isEmpty,
+        );
+      });
+
       testWidgets('contracts fit 360×800', (tester) async {
         await _pump(
           tester,

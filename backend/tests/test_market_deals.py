@@ -359,7 +359,9 @@ async def test_applications_manual_and_automatic_approval(client: AsyncClient) -
     assert application["state"] == "PENDING"
     inbox = await client.get("/v1/market/applications", headers=auth_header(shop))
     assert [a["id"] for a in inbox.json()["items"]] == [application["id"]]
-    assert inbox.json()["items"][0]["counterpart"]["handle"] == creator["handle"]
+    card = inbox.json()["items"][0]["counterpart"]
+    assert card["handle"] == creator["handle"]
+    assert (card["rating_avg"], card["reviews"]) == (None, 0)  # its reviews, once there are any
 
     approved = await client.post(
         f"/v1/market/applications/{application['id']}/approve", headers=auth_header(shop)

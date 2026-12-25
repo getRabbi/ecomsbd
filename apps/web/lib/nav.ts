@@ -108,6 +108,7 @@ export const NETWORK_NAV: NavGroup[] = [
     items: [
       { href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
       { href: '/creators/shop-profile', labelKey: 'nav.shopProfile', icon: 'store' },
+      { href: '/creators/reviews', labelKey: 'nav.reviews', icon: 'star' },
       { href: '/creators/account', labelKey: 'nav.settings', icon: 'settings' },
     ],
   },

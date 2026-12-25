@@ -193,6 +193,12 @@ class _HireScreenState extends ConsumerState<HireScreen> {
       hire.json['brief'],
     );
     final brief = briefText(hire.json['brief'], placed: placement != null);
+    final reviews = HireReviewCard(
+      hireId: widget.hireId,
+      side: hire.json['side'] as String? ?? 'CREATOR',
+      review: hire.json['review'] as Json?,
+      onChanged: () => unawaited(_load()),
+    );
     return HirePage(
       title: hire.title,
       description: context.tr('hire.w.with', <String, Object?>{
@@ -200,6 +206,7 @@ class _HireScreenState extends ConsumerState<HireScreen> {
       }),
       children: <Widget>[
         if (_error != null) GlassCard(child: Text(errorText(_error!))),
+        if (HireReviewCard.waits(hire.json['review'] as Json?)) reviews,
         GlassCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,12 +346,7 @@ class _HireScreenState extends ConsumerState<HireScreen> {
           hire: hire,
           onChanged: () => unawaited(_load()),
         ),
-        HireReviewCard(
-          hireId: widget.hireId,
-          side: hire.json['side'] as String? ?? 'CREATOR',
-          review: hire.json['review'] as Json?,
-          onChanged: () => unawaited(_load()),
-        ),
+        if (!HireReviewCard.waits(hire.json['review'] as Json?)) reviews,
         HireDisputeCard(
           key: ValueKey<String>('dispute-${hire.json['version']}'),
           hire: hire,

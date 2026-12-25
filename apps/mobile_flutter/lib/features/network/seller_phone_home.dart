@@ -18,6 +18,7 @@ import '../hire/hire_page.dart';
 import '../market_money/seller_money_screen.dart';
 import '../market_seller/post_listing_screen.dart';
 import '../market_seller/seller_deals_screens.dart';
+import '../market_trust/trust_views.dart';
 import '../billing/fee_widgets.dart';
 import '../billing/plans_card.dart';
 import 'network_widgets.dart';
@@ -174,9 +175,10 @@ class _TodayCard extends ConsumerWidget {
                       TodayJob.requests => Icons.how_to_reg_outlined,
                       TodayJob.statement => Icons.receipt_long_outlined,
                       TodayJob.messages => Icons.forum_outlined,
+                      TodayJob.reviews => Icons.rate_review_outlined,
                     },
                     title: context.tr('np.${_key(job)}', <String, Object?>{
-                      'n': count,
+                      'n': localDigits(count),
                     }),
                     trailing: Text(
                       context.tr('np.${_key(job)}Action'),
@@ -195,6 +197,10 @@ class _TodayCard extends ConsumerWidget {
                         const SellerMoneyScreen(),
                       ),
                       TodayJob.messages => onNavigate('messages'),
+                      TodayJob.reviews => _push(
+                        context,
+                        const SellerTrustScreen(),
+                      ),
                     },
                   ),
               ],
@@ -209,6 +215,7 @@ class _TodayCard extends ConsumerWidget {
     TodayJob.requests => 'requests',
     TodayJob.statement => 'statement',
     TodayJob.messages => 'messages',
+    TodayJob.reviews => 'reviews',
   };
 }
 

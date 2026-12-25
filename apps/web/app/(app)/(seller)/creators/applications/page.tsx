@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { RatingBadge } from '@/components/market/TrustViews';
 import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
@@ -85,7 +86,7 @@ export default function CreatorRequestsPage() {
           {(applications.data?.items ?? []).map((item) => (
             <div key={item.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}>
               <span style={{ flex: 1, minWidth: 200 }}>
-                <strong>{who(item)}</strong> · {title(item)}
+                <strong>{who(item)}</strong> <RatingBadge rating_avg={item.counterpart.rating_avg} reviews={item.counterpart.reviews} /> · {title(item)}
                 {item.counterpart.niches?.length ? ` · ${item.counterpart.niches.join(', ')}` : ''}
                 {item.note ? <span className="card__hint"> — {item.note}</span> : null}
               </span>

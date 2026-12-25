@@ -92,6 +92,8 @@ async def _card(row: engine.Row, settings: SettingsDep) -> dict[str, Any]:
         "niches": row.niches,
         "level": row.level,
         "rating": row.rating,
+        "rating_avg": row.rating_avg,
+        "reviews": row.reviews,
         "delivered_band": row.delivered_band,
         "stats": row.stats,
         "rate_from_paisa": row.rate_from_paisa,

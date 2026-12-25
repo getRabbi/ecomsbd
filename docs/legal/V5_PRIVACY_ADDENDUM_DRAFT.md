@@ -13,8 +13,8 @@
 you write (handle, name, bio, photo, niches, audience districts, languages),
 the channels you link and their declared followers, the payout method you set
 (stored encrypted; shown to you masked), your deals, messages with sellers,
-reviews, and how you use the deal feed (what was shown, opened, saved, hidden
-or shared).
+reviews, your replies to reviews and the reviews you report, and how you use
+the deal feed (what was shown, opened, saved, hidden or shared).
 
 **What we collect when someone clicks a creator's link.** A hash of the
 visitor's network address with a salt that changes every day, the browser
@@ -30,6 +30,13 @@ to the **seller**, as with any order from that shop.
 - Creators never see a customer's name, phone number or address.
 - Public pages never show product cost or margin, customer data, exact seller
   revenue (bands only) or any count below 5.
+- Signed-in members read the reviews about you, and your replies, with the kind
+  of person who wrote them and the month, never a name or the deal. The two
+  sides of the deal see each other's name. Public pages show, from 5 reviews,
+  only stars, tags and the month. Phone numbers and other contacts written in a
+  review or a reply are hidden.
+- Our staff read a reported review, its reply and the report. They may keep the
+  review, hide its text or remove it, and record the reason.
 - Before a contract, chat hides phone numbers, wallet numbers, emails and chat
   links.
 
@@ -51,8 +58,8 @@ marketplace ledger, disputes) are kept as long as the law requires.
 **Deletion.** When you delete a creator workspace, after the grace period we:
 end your open contracts (your links and codes stop counting); erase your handle,
 name, bio, photo, audience and payout method; delete your channel links, follows
-and storefront; delete your feed history; and erase the text of messages and
-reviews you wrote. We keep the records of money (commissions, statements,
+and storefront; delete your feed history; and erase the text of messages,
+reviews, replies and reports you wrote. We keep the records of money (commissions, statements,
 ledger, disputes, review stars), which then point at "Deleted creator", not at
 you. A seller's deletion also ends its listings and removes its public pages.
 
@@ -63,7 +70,7 @@ you. A seller's deletion also ends its listings and removes its public pages.
 **ক্রিয়েটরের কাছ থেকে যা সংগ্রহ করি।** আপনার ফোন নম্বর (সাইন ইনের জন্য), আপনার লেখা
 প্রোফাইল (হ্যান্ডেল, নাম, পরিচিতি, ছবি, বিষয়, দর্শকের জেলা, ভাষা), যুক্ত করা চ্যানেল ও
 ঘোষিত ফলোয়ার, আপনার দেওয়া পেমেন্ট মাধ্যম (এনক্রিপ্ট করে রাখা; আপনাকে আংশিক লুকিয়ে
-দেখানো হয়), আপনার ডিল, বিক্রেতার সাথে মেসেজ, রিভিউ, এবং ডিল ফিড কীভাবে ব্যবহার করেন
+দেখানো হয়), আপনার ডিল, বিক্রেতার সাথে মেসেজ, রিভিউ, রিভিউয়ের উত্তর ও আপনার করা রিপোর্ট, এবং ডিল ফিড কীভাবে ব্যবহার করেন
 (কী দেখানো হলো, খোলা, সেভ, লুকানো বা শেয়ার হলো)।
 
 **কেউ ক্রিয়েটরের লিংকে ক্লিক করলে যা সংগ্রহ করি।** ভিজিটরের নেটওয়ার্ক ঠিকানার একটি
@@ -79,6 +86,12 @@ you. A seller's deletion also ends its listings and removes its public pages.
 - ক্রিয়েটর কখনো ক্রেতার নাম, ফোন নম্বর বা ঠিকানা দেখেন না।
 - পাবলিক পেজে কখনো পণ্যের খরচ বা লাভ, ক্রেতার তথ্য, বিক্রেতার সঠিক আয় (শুধু পরিসর)
   বা ৫-এর কম কোনো সংখ্যা দেখানো হয় না।
+- সাইন ইন করা সদস্যরা আপনাকে নিয়ে লেখা রিভিউ ও আপনার উত্তর পড়েন; কে লিখেছেন তা শুধু ধরন
+  (শপ বা ক্রিয়েটর) ও মাস দিয়ে বোঝানো হয়, নাম বা ডিল কখনো নয়। ডিলের দুই পক্ষ একে অপরের নাম
+  দেখেন। পাবলিক পেজে ৫টি রিভিউ হলে শুধু তারা, ট্যাগ ও মাস দেখায়। রিভিউ বা উত্তরে লেখা ফোন
+  নম্বর ও অন্য যোগাযোগের তথ্য লুকানো থাকে।
+- রিপোর্ট করা রিভিউ, তার উত্তর ও রিপোর্ট আমাদের কর্মীরা পড়েন। তাঁরা রিভিউ রাখতে, লেখা লুকাতে বা
+  রিভিউ সরাতে পারেন, এবং কারণ লিখে রাখেন।
 - চুক্তির আগে চ্যাটে ফোন নম্বর, ওয়ালেট নম্বর, ইমেইল ও চ্যাট লিংক লুকানো থাকে।
 
 **স্বয়ংক্রিয় সিদ্ধান্ত।** ডিল ফিড একটি মডেল সাজায়। সাজানো কখনো টাকা বদলায় না: কমিশন
@@ -97,6 +110,6 @@ you. A seller's deletion also ends its listings and removes its public pages.
 **ডিলিট।** ক্রিয়েটর ওয়ার্কস্পেস ডিলিট করলে নির্ধারিত অপেক্ষার পর আমরা: চলমান চুক্তি শেষ
 করি (আপনার লিংক ও কোড আর গণ্য হয় না); আপনার হ্যান্ডেল, নাম, পরিচিতি, ছবি, দর্শক ও
 পেমেন্ট মাধ্যম মুছে ফেলি; চ্যানেল লিংক, ফলো ও স্টোরফ্রন্ট মুছে ফেলি; ফিডের ইতিহাস মুছে
-ফেলি; এবং আপনার লেখা মেসেজ ও রিভিউয়ের লেখা মুছে ফেলি। টাকার রেকর্ড (কমিশন, স্টেটমেন্ট,
+ফেলি; এবং আপনার লেখা মেসেজ, রিভিউ, উত্তর ও রিপোর্টের লেখা মুছে ফেলি। টাকার রেকর্ড (কমিশন, স্টেটমেন্ট,
 লেজার, বিরোধ, রিভিউয়ের তারকা) রাখা হয়, যা তখন আপনার দিকে নয়, "Deleted creator"-এর দিকে
 নির্দেশ করে। বিক্রেতা ডিলিট করলে তাঁর লিস্টিংও শেষ হয় এবং পাবলিক পেজ সরানো হয়।

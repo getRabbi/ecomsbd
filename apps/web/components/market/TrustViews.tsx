@@ -2,28 +2,41 @@
 
 import { useState, type FormEvent } from 'react';
 
-import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
+import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
+import { count } from '@/lib/channel';
+import { HIRE_REVIEW_TAGS } from '@/lib/hire-review';
 import type { StringKey } from '@/lib/i18n';
 import {
   BADGES,
   MAX_TAGS,
   REVIEW_TAGS,
+  REPLY_MAX,
+  REPORT_REASONS,
+  SETTLED_REVIEWS,
   TEXT_MAX,
   canSubmitReview,
   daysLeft,
   levelPercent,
+  monthText,
+  pendingJobs,
+  ratingText,
   starLine,
   toggleTag,
+  type CardRating,
   type CreatorTrust,
   type Leaderboard,
-  type PendingReview,
+  type PendingReviewsAnswer,
+  type ReaderPage,
+  type ReaderReview,
+  type ReviewSummary,
   type ReviewView,
   type SellerTrust,
   type Side,
 } from '@/lib/market-trust';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 /**
  * V5 WP-M6.1 pieces shared by the Studio's "Level & reviews" page and the
@@ -46,13 +59,245 @@ function who(counterpart?: { name?: string; handle?: string | null }): string {
   return counterpart.handle ? `${counterpart.name ?? ''} (@${counterpart.handle})` : (counterpart.name ?? '');
 }
 
-export function RatingLine({ rating, reviews }: { rating: string | null; reviews: number }) {
-  const { t } = useSession();
+export function RatingLine({ rating, reviews }: { rating: string | null | undefined; reviews: number }) {
+  const { t, locale } = useSession();
   return (
     <p>
       <strong>{t('trust.rating')}: </strong>
-      {rating ? t('trust.rating.value', { rating, count: reviews }) : t('trust.rating.none')}
+      {rating ? t('trust.rating.value', { rating: ratingText(rating, locale), count: count(reviews, locale) }) : t('trust.rating.none')}
     </p>
+  );
+}
+
+function Stars({ stars }: { stars: number }) {
+  const { t, locale } = useSession();
+  return (
+    <span role="img" aria-label={t('trust.stars.say', { n: count(stars, locale) })}>
+      {starLine(stars)}
+    </span>
+  );
+}
+
+function Tags({ tags }: { tags: readonly string[] }) {
+  const { t } = useSession();
+  if (!tags.length) return null;
+  return (
+    <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      {tags.map((tag) => (
+        <Chip key={tag} label={t(`trust.tag.${tag}` as StringKey)} />
+      ))}
+    </span>
+  );
+}
+
+/** "★ 4.8 (12)", with "New" below five reviews; nothing without a review. */
+export function RatingBadge({ rating_avg, reviews }: CardRating) {
+  const { t, locale } = useSession();
+  if (!rating_avg || !reviews) return null;
+  const rating = ratingText(rating_avg, locale);
+  const n = count(reviews, locale);
+  return (
+    <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }} data-testid="rating-badge">
+      <span role="img" aria-label={t('trust.rating.say', { rating, count: n })}>
+        ★ {rating} ({n})
+      </span>
+      {reviews < SETTLED_REVIEWS ? <Chip label={t('trust.new')} /> : null}
+    </span>
+  );
+}
+
+// ------------------------------------------------- what others wrote, to read ---
+
+function RatingSummary({ summary }: { summary: ReviewSummary }) {
+  const { t, locale } = useSession();
+  return (
+    <div style={{ display: 'grid', gap: 10 }} data-testid="review-summary">
+      <strong style={{ fontSize: 20 }}>
+        <RatingBadge rating_avg={summary.rating_avg} reviews={summary.count} />
+      </strong>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6, maxWidth: 360 }}>
+        {[5, 4, 3, 2, 1].map((stars) => {
+          const n = summary.bars[stars] ?? 0;
+          return (
+            <li key={stars} style={{ display: 'grid', gridTemplateColumns: '36px 1fr 36px', gap: 8, alignItems: 'center' }}>
+              <span role="img" aria-label={t('trust.stars.say', { n: count(stars, locale) })}>
+                {count(stars, locale)} ★
+              </span>
+              <span className="meter" aria-hidden="true">
+                <span className="meter__fill" style={{ width: `${Math.round((n / summary.count) * 100)}%` }} />
+              </span>
+              <span>{count(n, locale)}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {summary.top_tags.length ? (
+        <div>
+          <p className="card__hint">{t('trust.mostSaid')}</p>
+          <Tags tags={summary.top_tags.map(({ tag }) => tag)} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ReaderItem({ review }: { review: ReaderReview }) {
+  const { t, locale } = useSession();
+  const { side, category } = review.author_kind;
+  const shop = side === 'SELLER';
+  const kind = category && (shop ? t(`onb.category.${category}` as StringKey) : codeText(category, locale));
+  const by = kind
+    ? t(shop ? 'trust.by.shopOf' : 'trust.by.creatorOf', { category: kind })
+    : t(shop ? 'trust.by.shop' : 'trust.by.creator');
+  return (
+    <li style={{ display: 'grid', gap: 4 }}>
+      <span>
+        <Stars stars={review.stars} /> · {by} · {monthText(review.month, locale)}
+      </span>
+      <Tags tags={review.tags} />
+      {review.text ? <span className="breakall">“{review.text}”</span> : null}
+      {review.text_hidden ? <span className="card__hint">{t('trust.textHidden')}</span> : null}
+      {review.reply ? <Reply text={review.reply} /> : null}
+    </li>
+  );
+}
+
+/** What counts about one creator or shop: the average, the bars, then ten reviews at a time.
+ * Give it a `key` of the path: another one starts at its first page. */
+export function ReviewsBlock({ path }: { path: string }) {
+  const { t } = useSession();
+  const first = useApi<ReaderPage>(path);
+  const [later, setLater] = useState<ReaderPage[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (!first.data) {
+    return first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : <LoadingBlock rows={3} columns={1} />;
+  }
+  if (!first.data.summary.count) return <EmptyState title={t('trust.rating.none')} />;
+  const pages = [first.data, ...later];
+  const cursor = pages[pages.length - 1]?.next_cursor;
+
+  async function more() {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await api.get<ReaderPage>(path, { cursor });
+      setLater((rows) => [...rows, next]);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 16 }} data-testid="reviews-block">
+      <RatingSummary summary={first.data.summary} />
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 14 }}>
+        {pages.flatMap(({ items }, page) => items.map((review, at) => <ReaderItem key={`${page}-${at}`} review={review} />))}
+      </ul>
+      {error ? <ErrorState error={error} /> : null}
+      {cursor ? (
+        <div>
+          <button type="button" className="btn" disabled={busy} onClick={() => void more()}>
+            {t('trust.more')}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------- a reply, and a report ---
+
+function Reply({ text }: { text: string }) {
+  const { t } = useSession();
+  return (
+    <span className="breakall" style={{ paddingLeft: 12, borderLeft: '3px solid var(--stroke)' }}>
+      <span className="card__hint">{t('trust.reply.theirs')}:</span> “{text}”
+    </span>
+  );
+}
+
+/** Reply once or report once, for the reviewed side. */
+function AnswerReview({ review, onChanged }: { review: ReviewView; onChanged: () => void }) {
+  const { t } = useSession();
+  const [open, setOpen] = useState<'reply' | 'report' | null>(null);
+  const [text, setText] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (!review.can_reply && !review.can_report) return null;
+
+  function show(next: 'reply' | 'report') {
+    setOpen(next);
+    setText('');
+    setError(null);
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(
+        `/market/reviews/${review.id}/${open}`,
+        open === 'reply' ? { text: text.trim() } : { reason, note: text.trim() || null },
+      );
+      setOpen(null);
+      onChanged();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {review.can_reply ? (
+          <button type="button" className="btn btn--sm" onClick={() => show('reply')}>
+            {t('trust.reply')}
+          </button>
+        ) : null}
+        {review.can_report ? (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => show('report')}>
+            {t('trust.report')}
+          </button>
+        ) : null}
+      </span>
+    );
+  }
+  const reply = open === 'reply';
+  return (
+    <form onSubmit={(event) => void send(event)} style={{ display: 'grid', gap: 10 }} data-testid={`review-${open}`}>
+      {error ? <ErrorState error={error} /> : null}
+      {reply ? null : (
+        <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+          <legend>{t('trust.report.why')}</legend>
+          {REPORT_REASONS.map((code) => (
+            <label key={code} className="choice">
+              <input type="radio" name={`report-${review.id}`} checked={reason === code} onChange={() => setReason(code)} />{' '}
+              {t(`trust.report.${code}`)}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label style={{ display: 'grid', gap: 6 }}>
+        <span>{t(reply ? 'trust.reply.text' : 'trust.report.note')}</span>
+        <textarea rows={2} maxLength={REPLY_MAX} value={text} onChange={(event) => setText(event.target.value)} />
+      </label>
+      <p className="card__hint">{t(reply ? 'trust.reply.final' : 'trust.report.hint')}</p>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="submit" className="btn btn--primary btn--sm" disabled={busy || (reply ? !text.trim() : !reason)}>
+          {t(reply ? 'trust.reply.send' : 'trust.report.send')}
+        </button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(null)}>
+          {t('trust.form.cancel')}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -71,7 +316,7 @@ export function ReviewForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const [stars, setStars] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [text, setText] = useState('');
@@ -108,9 +353,9 @@ export function ReviewForm({
             type="button"
             role="radio"
             aria-checked={stars === value}
-            aria-label={`${value}`}
+            aria-label={t('trust.stars.say', { n: count(value, locale) })}
             className="btn btn--ghost btn--sm"
-            style={{ fontSize: 20, lineHeight: 1 }}
+            style={{ fontSize: 24, lineHeight: 1, minWidth: 44, minHeight: 44 }}
             onClick={() => setStars(value)}
           >
             {value <= stars ? '★' : '☆'}
@@ -153,10 +398,10 @@ export function ReviewForm({
 
 // ----------------------------------------------------------------- reviews ---
 
-/** Deals open for this workspace's review, each with its form. */
+/** Deals and hires open for this workspace's review, each with its form. */
 export function PendingReviews({ side, onWritten }: { side: Side; onWritten: () => void }) {
   const { t, locale } = useSession();
-  const pending = useApi<{ enabled: boolean; items: PendingReview[] }>('/market/reviews/pending');
+  const pending = useApi<PendingReviewsAnswer>('/market/reviews/pending');
   const [open, setOpen] = useState<string | null>(null);
   if (pending.error) return <ErrorState error={pending.error} onRetry={pending.reload} />;
   if (!pending.data) return null;
@@ -167,31 +412,32 @@ export function PendingReviews({ side, onWritten }: { side: Side; onWritten: () 
       </Card>
     );
   }
+  const jobs = pendingJobs(pending.data);
   return (
     <Card title={t('trust.reviews.pending')}>
-      {pending.data.items.length === 0 ? (
+      {jobs.length === 0 ? (
         <EmptyState title={t('trust.reviews.pendingEmpty')} />
       ) : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
-          {pending.data.items.map((item) => (
-            <li key={item.contract_id}>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }} data-testid="reviews-pending">
+          {jobs.map((job) => (
+            <li key={job.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                 <span>
-                  <strong>{dealTitle(locale, item.deal)}</strong> · {who(item.counterpart)}
+                  <strong>{job.kind === 'HIRE' ? job.title : dealTitle(locale, job.deal)}</strong> · {who(job.counterpart)}
                   {' · '}
-                  {t('trust.reviews.closes', { days: daysLeft(item.closes_at) })}
+                  {t('trust.reviews.closes', { days: count(daysLeft(job.closes_at), locale) })}
                 </span>
-                {open === item.contract_id ? null : (
-                  <button className="btn btn--sm" type="button" onClick={() => setOpen(item.contract_id)}>
+                {open === job.id ? null : (
+                  <button className="btn btn--sm" type="button" onClick={() => setOpen(job.id)}>
                     {t('trust.reviews.write')}
                   </button>
                 )}
               </div>
-              {open === item.contract_id ? (
+              {open === job.id ? (
                 <ReviewForm
-                  tags={REVIEW_TAGS[side]}
-                  path="/market/reviews"
-                  subject={{ contract_id: item.contract_id }}
+                  tags={(job.kind === 'HIRE' ? HIRE_REVIEW_TAGS : REVIEW_TAGS)[side]}
+                  path={job.kind === 'HIRE' ? `/hires/${job.id}/review` : '/market/reviews'}
+                  subject={job.kind === 'HIRE' ? undefined : { contract_id: job.id }}
                   onCancel={() => setOpen(null)}
                   onDone={() => {
                     setOpen(null);
@@ -208,27 +454,26 @@ export function PendingReviews({ side, onWritten }: { side: Side; onWritten: () 
   );
 }
 
-export function ReviewItem({ review }: { review: ReviewView }) {
+/** One review for its two sides; the reviewed one can answer it (`onChanged` reads again). */
+export function ReviewItem({ review, onChanged }: { review: ReviewView; onChanged: () => void }) {
   const { t, locale } = useSession();
   const date = useDate();
   return (
     <li style={{ display: 'grid', gap: 4 }}>
       <span>
-        <span aria-label={`${review.stars}/5`}>{starLine(review.stars)}</span>
-        {' · '}
-        {dealTitle(locale, review.deal)}
+        <Stars stars={review.stars} />
+        {review.deal ? ` · ${dealTitle(locale, review.deal)}` : ''}
         {review.counterpart ? ` · ${who(review.counterpart)}` : ''} · {date(review.submitted_at)}
       </span>
-      {review.tags.length ? (
-        <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {review.tags.map((tag) => (
-            <Chip key={tag} label={t(`trust.tag.${tag}` as StringKey)} />
-          ))}
-        </span>
-      ) : null}
-      {review.text ? <span>“{review.text}”</span> : null}
-      {review.text_masked ? <span className="card__hint">{t('trust.reviews.masked')}</span> : null}
+      <Tags tags={review.tags} />
+      {review.text ? <span className="breakall">“{review.text}”</span> : null}
+      {review.moderation === 'TEXT_HIDDEN' ? <span className="card__hint">{t('trust.textHidden')}</span> : null}
+      {review.moderation === 'REMOVED' ? <span className="card__hint">{t('trust.removed')}</span> : null}
+      {review.text_masked || review.reply?.text_masked ? <span className="card__hint">{t('trust.reviews.masked')}</span> : null}
       {review.revealed ? null : <span className="card__hint">{t('trust.reviews.blind')}</span>}
+      {review.reply ? <Reply text={review.reply.text} /> : null}
+      {review.reported ? <span className="card__hint">{t('trust.reported')}</span> : null}
+      <AnswerReview review={review} onChanged={onChanged} />
     </li>
   );
 }
@@ -246,7 +491,7 @@ export function ReviewList({ scope }: { scope: 'given' | 'received' }) {
       {reviews.data?.items.length ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
           {reviews.data.items.map((review) => (
-            <ReviewItem key={review.id} review={review} />
+            <ReviewItem key={review.id} review={review} onChanged={reviews.reload} />
           ))}
         </ul>
       ) : null}
@@ -301,7 +546,7 @@ export function CreatorLevelCard({ trust }: { trust: CreatorTrust }) {
           upheld: trust.progress.upheld_disputes,
         })}
       </p>
-      <RatingLine rating={trust.rating} reviews={trust.reviews} />
+      <RatingLine rating={trust.rating_avg ?? trust.rating} reviews={trust.reviews} />
       {trust.history.length ? (
         <>
           <p>
@@ -361,7 +606,7 @@ export function SellerBadgesCard({ trust }: { trust: SellerTrust }) {
         ))}
       </ul>
       {trust.delivered_rate_band ? <p>{t('trust.deliveredBand', { band: trust.delivered_rate_band })}</p> : null}
-      <RatingLine rating={trust.rating} reviews={trust.reviews} />
+      <RatingLine rating={trust.rating_avg ?? trust.rating} reviews={trust.reviews} />
     </Card>
   );
 }

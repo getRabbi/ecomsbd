@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { DealReview } from '@/components/hire/Review';
 import { DealShare } from '@/components/market/DealShare';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -21,10 +22,13 @@ const TONE = { ACTIVE: 'good', PAUSED: 'warn', ENDED: 'neutral' } as const;
 export function ContractCard({
   contract,
   side,
+  reviewsOpen = false,
   onChanged,
 }: {
   contract: ContractView;
   side: 'SELLER' | 'CREATOR';
+  /** Show the reviews at once: one is waiting to be written, or a notice led here. */
+  reviewsOpen?: boolean;
   onChanged: () => void;
 }) {
   const { t, locale } = useSession();
@@ -35,6 +39,7 @@ export function ContractCard({
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
   const path = `/market/contracts/${contract.id}`;
   const title = (locale === 'bn' ? contract.listing.title_bn : null) ?? contract.listing.title_en ?? '';
   const who = contract.counterpart.handle
@@ -74,6 +79,13 @@ export function ContractCard({
     >
       {error ? <ErrorState error={error} /> : null}
       {hint ? <p className="card__hint">{hint}</p> : null}
+      {reviewsOpen || asked ? (
+        <DealReview contractId={contract.id} side={side} />
+      ) : (
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAsked(true)}>
+          {t('trust.deal.show')}
+        </button>
+      )}
       {stopped ? <p className="notice" data-testid="deal-off-air">{t(`deal.offAir.${side}`)}</p> : null}
       <p className="card__hint">
         {t('deal.clicks', { human: contract.clicks.human })}

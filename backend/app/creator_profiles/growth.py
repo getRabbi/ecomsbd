@@ -39,7 +39,7 @@ from app.creators.models import CreatorLevelHistory, CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire, HireDeliverable, HireSettlement
 from app.market.models import MarketPublicCreator
-from app.reviews.models import MarketReview
+from app.reviews.counted import counted
 from app.reviews.nightly import hire_ratings
 from app.reviews.trust import PUBLIC_MIN_REVIEWS
 from app.tenants.models import test_tenant_ids
@@ -122,15 +122,10 @@ async def _counts(db: AsyncSession, stmt: Any) -> dict[uuid.UUID, int]:
 
 
 async def _said_late(db: AsyncSession, now: datetime) -> dict[uuid.UUID, int]:
-    """Revealed hire reviews with the "slow to post" tag, per creator."""
+    """Hire reviews that count and carry the "slow to post" tag, per creator."""
     out: dict[uuid.UUID, int] = defaultdict(int)
-    rows = await db.execute(
-        sa.select(MarketReview.creator_tenant_id, MarketReview.tags).where(
-            MarketReview.hire_id.is_not(None),
-            MarketReview.author_side == "SELLER",
-            sa.or_(MarketReview.revealed_at.is_not(None), MarketReview.reveal_due_at <= now),
-        )
-    )
+    c = counted(now, about="CREATOR").c
+    rows = await db.execute(sa.select(c.creator_tenant_id, c.tags).where(c.hire_id.is_not(None)))
     for creator, tags in rows.all():
         out[creator] += "SLOW_TO_POST" in (tags or [])
     return out

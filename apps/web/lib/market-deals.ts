@@ -30,6 +30,8 @@ export interface Counterpart {
   level?: number;
   niches?: string[];
   audience_districts?: string[];
+  rating_avg?: string | null;
+  reviews?: number;
 }
 
 export interface LinkView {

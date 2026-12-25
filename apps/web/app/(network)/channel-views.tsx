@@ -68,7 +68,7 @@ export function HireRecordLine({ record, locale }: { record?: HireRecord | null;
     <p>
       {record.rating && record.reviews ? (
         <span className={styles.badge}>
-          {word('rating', locale, { rating: record.rating, n: count(record.reviews, locale) })}
+          {word('rating', locale, { rating: record.rating_avg ?? record.rating, n: count(record.reviews, locale) })}
         </span>
       ) : null}
       {record.finished_band ? (

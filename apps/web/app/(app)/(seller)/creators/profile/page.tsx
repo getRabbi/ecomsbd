@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 
 import { Badges } from '@/components/hire/Growth';
+import { RatingBadge, ReviewsBlock } from '@/components/market/TrustViews';
 import { GatedAction } from '@/components/network/Access';
 import { NetAvatar, PlatformChips } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
@@ -38,6 +39,8 @@ interface CreatorAnswer {
   level: number;
   delivered_band: string | null;
   rating: string | null;
+  rating_avg?: string | null;
+  reviews?: number;
   channel: ChannelProfile | null;
 }
 
@@ -122,6 +125,7 @@ function Profile() {
                     {verified ? ` · ${word('L1', locale)}` : ''}
                   </span>
                   <div className="netcard__meta">
+                    <RatingBadge rating_avg={creator.rating_avg} reviews={creator.reviews} />
                     {channel?.badges?.length ? <Badges codes={channel.badges} /> : null}
                     {creator.niches.map((niche) => (
                       <Chip key={niche} label={niche} />
@@ -249,20 +253,7 @@ function Profile() {
                   <p className="card__hint">{t('net.p.noRates')}</p>
                 )
               ) : null}
-              {tab === 'reviews' ? (
-                channel?.hire_record?.reviews ? (
-                  <div className="stack">
-                    <p>{word('rating', locale, { rating: channel.hire_record.rating ?? '—', n: String(channel.hire_record.reviews) })}</p>
-                    {(channel.hire_record.recent ?? []).map((review, index) => (
-                      <p key={index} className="table__sub">
-                        {'★'.repeat(review.stars)} · {review.month} {review.tags.length ? `· ${review.tags.join(', ')}` : ''}
-                      </p>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="card__hint">{t('net.p.noReviews')}</p>
-                )
-              ) : null}
+              {tab === 'reviews' ? <ReviewsBlock key={handle} path={`/network/creators/${encodeURIComponent(handle)}/reviews`} /> : null}
               {tab === 'results' ? (
                 channel?.hire_record?.finished_band || creator.delivered_band ? (
                   <div className="statstrip">

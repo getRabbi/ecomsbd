@@ -1,10 +1,13 @@
 import 'package:ecomsbd/app/providers.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_models.dart';
+import 'package:ecomsbd/data/hire/review.dart';
 import 'package:ecomsbd/data/market/trust.dart';
+import 'package:ecomsbd/data/network/network_access.dart';
 import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/market_trust/trust_views.dart';
+import 'package:ecomsbd/features/network/network_widgets.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/growth_strings.dart';
@@ -86,6 +89,12 @@ Future<AuthHarness> _pump(
         trustRepositoryProvider.overrideWithValue(
           TrustRepository(auth.repository.api),
         ),
+        hireReviewRepositoryProvider.overrideWithValue(
+          HireReviewRepository(auth.repository.api),
+        ),
+        networkRepositoryProvider.overrideWithValue(
+          NetworkRepository(auth.repository.api),
+        ),
       ],
       child: MaterialApp(
         theme: buildEcomsbdTheme(),
@@ -126,6 +135,49 @@ final _pending = <String, dynamic>{
       'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
     },
   ],
+  'hire_items': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'hire_id': 'hire-1',
+      'title': 'Eid short',
+      'deal': null,
+      'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+      'opens_at': '2026-12-01T00:00:00Z',
+      'closes_at': DateTime.now()
+          .add(const Duration(days: 2))
+          .toUtc()
+          .toIso8601String(),
+      'tags': hireReviewTags['CREATOR'],
+    },
+  ],
+};
+
+/// What others read about one creator: two pages.
+Map<String, dynamic> _reader({required bool second}) => <String, dynamic>{
+  'summary': <String, dynamic>{
+    'rating_avg': '4.7',
+    'count': 12,
+    'bars': <String, int>{'5': 9, '4': 2, '3': 1, '2': 0, '1': 0},
+    'top_tags': <Map<String, dynamic>>[
+      <String, dynamic>{'tag': 'GREAT_CONTENT', 'count': 8},
+    ],
+    'is_new': false,
+  },
+  'items': <Map<String, dynamic>>[
+    <String, dynamic>{
+      'stars': second ? 3 : 5,
+      'tags': <String>['ON_BRIEF', 'POSTED_ON_TIME', 'REAL_BUYERS'],
+      'text': second ? null : 'Great posts, real buyers',
+      'text_hidden': second,
+      'month': '2026-12',
+      'author_kind': <String, dynamic>{
+        'side': second ? 'CREATOR' : 'SELLER',
+        'category': second ? 'home-kitchen' : 'CLOTHING',
+      },
+      'work': 'DEAL',
+      'reply': second ? null : 'Thank you',
+    },
+  ],
+  'next_cursor': second ? null : 'page-2',
 };
 
 final _received = <String, dynamic>{
@@ -140,6 +192,11 @@ final _received = <String, dynamic>{
       'text_masked': true,
       'submitted_at': '2026-12-02T10:00:00Z',
       'revealed': true,
+      'moderation': 'VISIBLE',
+      'reply': null,
+      'can_reply': true,
+      'can_report': true,
+      'reported': false,
       'deal': <String, dynamic>{'title_en': 'Silk saree'},
       'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
     },
@@ -235,6 +292,9 @@ void _creatorRoutes(AuthHarness auth) {
       'me': null,
     })
     ..onJson('POST', '/market/reviews', <String, dynamic>{})
+    ..onJson('POST', '/hires/hire-1/review', <String, dynamic>{})
+    ..onJson('POST', '/market/reviews/review-1/reply', <String, dynamic>{})
+    ..onJson('POST', '/market/reviews/review-1/report', <String, dynamic>{})
     ..onJson('PATCH', '/market/creator/profile', <String, dynamic>{});
 }
 
@@ -256,6 +316,26 @@ void main() {
     expect(daysLeft(DateTime.utc(2026, 12, 6, 12), now: now), 2);
     expect(daysLeft(DateTime.utc(2026, 12, 4), now: now), 0);
     expect(daysLeft(null, now: now), 0);
+  });
+
+  test('both kinds wait, soonest first; an older API still reads', () {
+    final both = PendingReviews.fromJson(_pending);
+    expect(both.items.map((i) => i.id), <String>['hire-1', 'contract-1']);
+    expect(both.items.map((i) => i.title).first, 'Eid short');
+    final old = PendingReviews.fromJson(
+      <String, dynamic>{..._pending}..remove('hire_items'),
+    );
+    expect(old.items.single.hire, isFalse);
+    final review = TrustReview.fromJson(const <String, dynamic>{
+      'id': 'r',
+      'author_side': 'SELLER',
+      'stars': 4,
+      'tags': <String>[],
+      'text': 'ok',
+    });
+    expect(review.moderation, 'VISIBLE');
+    expect(review.reply, isNull);
+    expect(review.canReply || review.canReport || review.reported, isFalse);
   });
 
   test('WP-M6.3: every growth string is in English and Bangla', () {
@@ -289,6 +369,164 @@ void main() {
   );
 
   for (final locale in AppLocale.values) {
+    group('reviews (${locale.name})', () {
+      testWidgets('a hire is reviewed from the list, on its own address', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const Scaffold(
+            body: SingleChildScrollView(
+              child: PendingReviewsCard(side: 'CREATOR'),
+            ),
+          ),
+          locale: locale,
+          kind: 'CREATOR',
+          routes: _creatorRoutes,
+        );
+        await tester.tap(find.text('Eid short'));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        // A screen reader hears "4 of 5", not five loose stars.
+        expect(
+          find.byTooltip(
+            locale == AppLocale.bn ? '৫ তারার মধ্যে ৪' : '4 of 5 stars',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('review-star-4')));
+        await tester.pump();
+        final send = find.text(_tr(locale, 'trust.form.send'));
+        await tester.ensureVisible(send);
+        await tester.tap(send);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/hires/hire-1/review').single.jsonBody,
+          containsPair('stars', 4),
+        );
+        expect(auth.adapter.to('POST', '/market/reviews'), isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a received review is answered once and reported', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const Scaffold(
+            body: SingleChildScrollView(child: ReceivedReviewsCard()),
+          ),
+          locale: locale,
+          kind: 'CREATOR',
+          routes: _creatorRoutes,
+        );
+        final send = find.byKey(const ValueKey<String>('review-answer-send'));
+        await tester.tap(find.byKey(const ValueKey<String>('reply-review-1')));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(tester.widget<FilledButton>(send).onPressed, isNull);
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('review-answer')),
+          ' Thank you ',
+        );
+        await tester.pump();
+        await tester.tap(send);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter
+              .to('POST', '/market/reviews/review-1/reply')
+              .single
+              .jsonBody,
+          <String, dynamic>{'text': 'Thank you'},
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('report-review-1')));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(tester.widget<FilledButton>(send).onPressed, isNull);
+        await tester.tap(find.text(_tr(locale, 'trust.report.FAKE')));
+        await tester.pump();
+        await tester.tap(send);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter
+              .to('POST', '/market/reviews/review-1/report')
+              .single
+              .jsonBody,
+          <String, dynamic>{'reason': 'FAKE', 'note': null},
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('the shop card opens its reviews, page by page', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const BrandsScreen(),
+          locale: locale,
+          kind: 'CREATOR',
+          routes: (auth) => auth.adapter
+            ..onJson('GET', '/network/brands', <String, dynamic>{
+              'items': <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'id': 'shop-1',
+                  'name': 'Noor Fashion',
+                  'rating_avg': '4.7',
+                  'reviews': 12,
+                },
+                <String, dynamic>{'id': 'shop-2', 'name': 'No reviews yet'},
+              ],
+            })
+            ..on(
+              'GET',
+              '/network/brands/shop-1/reviews',
+              (request) =>
+                  FakeReply(_reader(second: request.query['cursor'] != null)),
+            ),
+        );
+        expectNoOverflow(tester);
+        final bangla = locale == AppLocale.bn;
+        // Only the shop with reviews shows a rating.
+        final badge = find.byKey(const ValueKey<String>('open-reviews'));
+        expect(badge, findsOneWidget);
+        expect(find.text(bangla ? '★ ৪.৭ (১২)' : '★ 4.7 (12)'), findsOneWidget);
+        await tester.tap(badge);
+        await settle(
+          tester,
+          frames: 10,
+          step: const Duration(milliseconds: 50),
+        );
+        expectNoOverflow(tester);
+        expect(find.byType(LinearProgressIndicator), findsNWidgets(5));
+        expect(find.textContaining('Great posts'), findsOneWidget);
+        expect(find.textContaining('Thank you'), findsOneWidget);
+        if (bangla) {
+          expect(find.textContaining('২০২৬'), findsOneWidget);
+          expect(find.textContaining('কাপড় / ফ্যাশন'), findsOneWidget);
+        }
+        final more = find.byKey(const ValueKey<String>('reviews-more'));
+        await scrollTo(tester, more);
+        await tester.ensureVisible(more);
+        await settle(tester);
+        await tester.tap(more);
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        final hidden = find.text(_tr(locale, 'trust.textHidden'));
+        await scrollTo(tester, hidden);
+        expect(hidden, findsOneWidget);
+        expect(find.textContaining('home-kitchen'), findsNothing);
+        expect(
+          find.textContaining(bangla ? 'ঘর ও রান্নাঘর' : 'Home & kitchen'),
+          findsOneWidget,
+        );
+        expect(more, findsNothing);
+        expect(
+          auth.adapter
+              .to('GET', '/network/brands/shop-1/reviews')
+              .last
+              .query['cursor'],
+          'page-2',
+        );
+        expectNoOverflow(tester);
+      });
+    });
+
     group('creator (${locale.name})', () {
       testWidgets('the level card, a review written, the leaderboard opt-in', (
         tester,

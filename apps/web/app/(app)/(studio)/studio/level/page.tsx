@@ -1,13 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 
-import {
-  CreatorLevelCard,
-  LeaderboardCard,
-  PendingReviews,
-  ReviewList,
-} from '@/components/market/TrustViews';
+import { CreatorLevelCard, LeaderboardCard } from '@/components/market/TrustViews';
 import { Leaderboard } from '@/components/hire/Growth';
 import { ReferralCard } from '@/components/market/ReferralCard';
 import { PageHeader } from '@/components/shell';
@@ -16,16 +11,22 @@ import type { CreatorTrust } from '@/lib/market-trust';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** Studio "Level & reviews" (V5 §5.3 item 10, WP-M6.1): level and what it
- * unlocks, reviews to write, reviews received and written, the leaderboard;
- * the invite link and its boost (WP-M6.3). */
+/** Studio "Level" (V5 §5.3 item 10, WP-M6.1): level and what it unlocks, the leaderboard,
+ * the invite link and its boost (WP-M6.3). The reviews are on their own page. */
 export default function StudioLevelPage() {
   const { t } = useSession();
   const trust = useApi<CreatorTrust>('/market/trust');
-  const [written, setWritten] = useState(0);
   return (
     <>
-      <PageHeader title={t('trust.studio.title')} subtitle={t('trust.studio.subtitle')} />
+      <PageHeader
+        title={t('trust.studio.title')}
+        subtitle={t('trust.studio.subtitle')}
+        actions={
+          <Link className="btn" href="/studio/reviews">
+            {t('trust.studio.toReviews')}
+          </Link>
+        }
+      />
       <div className="content">
         {trust.error ? <ErrorState error={trust.error} onRetry={trust.reload} /> : null}
         <div className="grid2">
@@ -35,11 +36,6 @@ export default function StudioLevelPage() {
           <Leaderboard />
         </div>
         <ReferralCard />
-        <PendingReviews side="CREATOR" onWritten={() => setWritten((n) => n + 1)} />
-        <div className="grid2">
-          <ReviewList key={`received-${written}`} scope="received" />
-          <ReviewList key={`given-${written}`} scope="given" />
-        </div>
       </div>
     </>
   );

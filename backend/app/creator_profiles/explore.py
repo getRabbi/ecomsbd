@@ -113,6 +113,9 @@ class Row:
     #: H5 signals, for the order only: never in an answer.
     sketch: Any = None
     p25: dict[str, int] = field(default_factory=dict)
+    #: The plain average and its count, from the first review (signed-in readers only).
+    rating_avg: str | None = None
+    reviews: int = 0
 
     def on(self, platform: str | None) -> list[dict[str, Any]]:
         return [s for s in self.stats if platform is None or s.get("platform") == platform]
@@ -142,10 +145,12 @@ async def load(
 
     ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
     which only a test shop sees: no sample creator reaches a real seller."""
+    from app.creators.models import CreatorProfile
     from app.db.tenancy import allow_cross_tenant
+    from app.reviews.summary import with_numbers
 
     m = MarketPublicCreator
-    stmt = (
+    stmt = with_numbers(
         sa.select(
             m.handle,
             m.display_name,
@@ -168,12 +173,12 @@ async def load(
     if handles is not None:
         stmt = stmt.where(m.handle.in_([normalize_handle(h) for h in handles]))
     if exclude_test:
-        from app.creators.models import CreatorProfile
         from app.tenants.models import test_tenant_ids
 
         stmt = stmt.where(
-            m.id.not_in(
-                sa.select(CreatorProfile.id).where(CreatorProfile.tenant_id.in_(test_tenant_ids()))
+            sa.or_(
+                CreatorProfile.tenant_id.is_(None),
+                CreatorProfile.tenant_id.not_in(test_tenant_ids()),
             )
         )
     with allow_cross_tenant("explore: public rows; test creators are left out for a real shop"):
@@ -194,6 +199,8 @@ async def load(
             about=dict(r.about or {}),
             created_at=r.created_at,
             badges=list(r.badges or []),
+            rating_avg=r.rating_avg,
+            reviews=r.reviews,
         )
         for r in found
         if r.availability

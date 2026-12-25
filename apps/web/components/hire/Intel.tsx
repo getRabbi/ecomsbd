@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { RatingBadge } from '@/components/market/TrustViews';
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { Card, Chip, EmptyState, ErrorState, Row } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -403,6 +404,7 @@ export function RecommendedCreators({ campaignId }: { campaignId: string }) {
           />
           {p.prediction ? <PredictionLine prediction={p.prediction} /> : null}
           <span className="toolbar">
+            <RatingBadge rating_avg={p.rating_avg} reviews={p.reviews} />
             {p.why.map((w) => <Chip key={w} label={t(`hire.i.why.${w}` as StringKey)} />)}
             {open ? (
               <button

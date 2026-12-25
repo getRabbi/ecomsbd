@@ -79,6 +79,8 @@ export default function SellerHomePage() {
   // Q-8: the first screen's reads are sent first; the cards below read when they come near.
   const [lower, setLower] = useState(false);
   const counts = useApi<HomeCounts>(marketView ? '/market/seller/counts' : null);
+  // Only a shop with a deal or a hire can have a review to write, so nobody else asks.
+  const toReview = useApi<{ pending: number }>(counts.data?.contracts || counts.data?.hires ? '/market/reviews/count' : null);
   const money = useApi<MoneySummary>(marketView && can('money.view') ? '/market/money/summary' : null);
   const listings = useApi<{ items: ListingView[] }>(marketView && lower ? '/market/listings' : null);
   const gate = gateOfState(featureState(me, 'deals'));
@@ -150,7 +152,7 @@ export default function SellerHomePage() {
         {marketView ? (
           <div className="grid2">
             <OverviewCard days={days} onDays={setDays} overview={overview} />
-            <NeedsToday money={money.data ?? undefined} counts={counts} />
+            <NeedsToday money={money.data ?? undefined} counts={counts} toReview={toReview.data?.pending} />
           </div>
         ) : null}
         {marketView ? (

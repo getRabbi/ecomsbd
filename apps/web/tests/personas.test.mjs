@@ -62,7 +62,8 @@ test('Studio sub-pages light their sidebar entry', () => {
   assert.equal(navPath('/creators/applications'), '/creators/deals');
   assert.equal(navPath('/creators/contracts'), '/creators/deals');
   assert.equal(navPath('/creators/disputes'), '/creators/money');
-  assert.equal(navPath('/creators/reviews'), '/creators/shop-profile');
+  assert.equal(navPath('/creators/reviews'), '/creators/reviews'); // on the menu itself
+  assert.equal(navPath('/studio/reviews'), '/studio/profile');
   assert.equal(navPath('/creators/settings'), '/creators/account');
   assert.equal(navPath('/creators/overlays'), '/creators/hires');
 });

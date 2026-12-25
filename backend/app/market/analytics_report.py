@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attribution.models import AttributionStatus, MarketOrderAttribution
-from app.core.clock import DHAKA
+from app.core.clock import DHAKA, utc_now
 from app.core.config import Settings
 from app.db.tenancy import allow_cross_tenant
 from app.market import analytics as an
@@ -428,7 +428,11 @@ async def _feedback(db: AsyncSession, seller: uuid.UUID, now: datetime) -> dict[
     ).one()
     stats = dict(params or {})
     if int(stats.get("reviews") or 0) > 0 and stats.get("rating") is not None:
-        out["rating"] = {"rating": stats.get("rating"), "reviews": int(stats["reviews"])}
+        out["rating"] = {
+            "rating": stats.get("rating"),
+            "rating_avg": stats.get("rating_avg"),
+            "reviews": int(stats["reviews"]),
+        }
     if int(stats.get("reply_threads") or 0) > 0 and stats.get("reply_median_minutes") is not None:
         out["reply_median_minutes"] = stats.get("reply_median_minutes")
     if made:
@@ -762,7 +766,7 @@ async def creator_panel(
     """B3: one creator's orders per day (with the days they posted), a story line,
     their top districts, how their orders came and your rating of them."""
     from app.market.deal_models import MarketContract
-    from app.reviews.models import MarketReview
+    from app.reviews.counted import counted
 
     now = now or datetime.now(UTC)
     w = an.window(days, now)
@@ -847,15 +851,12 @@ async def creator_panel(
         db, seller, w.start, w.end, [MarketOrderAttribution.method], creator_id=creator_id
     ):
         methods.setdefault(method_group(method), an.Totals()).add(t)
-    ratings = (
-        await db.execute(
-            sa.select(sa.func.avg(MarketReview.stars), sa.func.count()).where(
-                MarketReview.seller_tenant_id == seller,
-                MarketReview.creator_tenant_id == creator_id,
-                MarketReview.author_side == "SELLER",
-            )
-        )
-    ).first()
+    # The same rule as everywhere: not before both can read it, not once it is removed.
+    given = counted(utc_now(), about="CREATOR", tenants=[creator_id], author=seller).c
+    with allow_cross_tenant("seller analytics: this shop's own reviews (author = the shop)"):
+        ratings = (
+            await db.execute(sa.select(sa.func.avg(given.stars), sa.func.count(given.id)))
+        ).first()
     meta = (await creator_meta(db, settings, seller, [creator_id]))[creator_id]
     return {
         "creator_tenant_id": str(creator_id),

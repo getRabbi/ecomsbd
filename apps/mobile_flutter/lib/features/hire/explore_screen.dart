@@ -12,6 +12,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../market_trust/trust_views.dart';
 import 'growth_widgets.dart';
 import 'hire_seen.dart';
 
@@ -274,6 +275,13 @@ class CreatorCard extends StatelessWidget {
         children: <Widget>[
           Text(creator.displayName, style: text.titleMedium),
           Text('@${creator.handle}', style: text.bodySmall),
+          RatingBadge(
+            average: creator.ratingAvg,
+            reviews: creator.reviews,
+            title: creator.displayName,
+            path:
+                '/network/creators/${Uri.encodeComponent(creator.handle)}/reviews',
+          ),
           if (lead != null) ...<Widget>[
             const SizedBox(height: EcomsbdSpacing.xs),
             Text(

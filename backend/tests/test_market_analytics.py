@@ -22,6 +22,8 @@ from app.db.session import system_session
 from app.market import analytics as an
 from app.market.analytics_report import platform_of_host, weekday_sat_first
 from app.orders.models import Order
+from tests.review_support import change, review
+from tests.review_support import shop as other_shop
 from tests.test_auth_flow import auth_header
 from tests.test_market_attribution import _deal, _order, _ship_and_finish
 from tests.test_market_supply import market_flags  # noqa: F401  (fixture)
@@ -541,6 +543,22 @@ async def test_creator_panel(client: AsyncClient) -> None:
     assert p["story"] is None  # no post: never a made-up story
     assert p["your_rating"] is None
     assert p["totals"]["delivered"] == 3 and p["totals"]["returned"] == 1
+
+    # Your own reviews, by the one rule: shown and not removed, whoever else wrote.
+    pair = (uuid.UUID(str(deal["shop"]["tenant_id"])), uuid.UUID(str(creator)))
+    await review(*pair, stars=5)
+    gone = await review(*pair, stars=2)
+    await review(*pair, stars=1, shown=False)
+    await review(await other_shop(), pair[1], stars=1)
+
+    async def your_rating() -> Any:
+        path = f"{URL}/creators/{creator}?days=30"
+        panel = await client.get(path, headers=auth_header(deal["shop"]))
+        return panel.json()["your_rating"]
+
+    assert await your_rating() == {"stars": 3.5, "count": 2}
+    await change(gone, moderation_state="REMOVED")
+    assert await your_rating() == {"stars": 5.0, "count": 1}
 
 
 @pytest.mark.usefixtures("market_flags")

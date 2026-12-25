@@ -185,6 +185,10 @@ class OutboxTopic(StrEnum):
     #: ``from``, ``to``). The level-up notice and the storefront follow.
     #: Handled in app.market.jobs.
     MARKET_CREATOR_LEVEL_CHANGED = "market.creator.level_changed"
+    #: A deal's or hire's review was written, answered, or shown because its window closed
+    #: (payload ``event`` WRITTEN | REPLIED | REVEALED, ``review_id``). Handled in
+    #: app.market.jobs.
+    MARKET_REVIEW_CHANGED = "market.review.changed"
     #: WP-M5.2: a listing, creator profile or category needs its embedding
     #: (payload ``entity_type``, ``entity_id``). Queued for the batched
     #: ``discovery_embed`` job. Handled in app.discovery.jobs.

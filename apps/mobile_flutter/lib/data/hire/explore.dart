@@ -42,6 +42,8 @@ class ExploreCreator {
     required this.availability,
     this.rateFromPaisa,
     this.rating,
+    this.ratingAvg,
+    this.reviews = 0,
     this.badges = const <String>[],
   });
 
@@ -61,6 +63,8 @@ class ExploreCreator {
         'OPEN',
     rateFromPaisa: json['rate_from_paisa'] as int?,
     rating: json['rating'] as String?,
+    ratingAvg: json['rating_avg'] as String?,
+    reviews: (json['reviews'] as num?)?.toInt() ?? 0,
     badges: <String>[
       for (final b in json['badges'] as List<dynamic>? ?? const <dynamic>[])
         b as String,
@@ -74,6 +78,10 @@ class ExploreCreator {
   final String availability;
   final int? rateFromPaisa;
   final String? rating;
+
+  /// The plain average and its count: what the card shows.
+  final String? ratingAvg;
+  final int reviews;
 
   /// H4: earned badges (`creator_profiles/growth.py`).
   final List<String> badges;

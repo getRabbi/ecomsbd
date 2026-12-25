@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import { ContractCard } from '@/components/market/ContractCard';
 import { PageHeader } from '@/components/shell';
@@ -11,12 +11,21 @@ import { inviteLine, type ApplicationView, type ContractView, type InviteView } 
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { useReviewDeals } from '@/lib/use-review-deals';
 
 /**
  * "My deals" (V5 §5.3.6): invites waiting for an answer, applications, then
  * every contract with its clicks, code, links and posts.
  */
 export default function StudioDealsPage() {
+  return (
+    <Suspense fallback={null}>
+      <MyDeals />
+    </Suspense>
+  );
+}
+
+function MyDeals() {
   const { t, locale } = useSession();
   const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
   const invites = useApi<{ items: InviteView[] }>('/market/invites', { state: 'PENDING' });
@@ -38,7 +47,7 @@ export default function StudioDealsPage() {
   const title = (item: { listing: { title_en?: string; title_bn?: string | null } }) =>
     (locale === 'bn' ? item.listing.title_bn : null) ?? item.listing.title_en ?? '';
   const pending = (applications.data?.items ?? []).filter((item) => item.state === 'PENDING');
-  const items = contracts.data?.items ?? [];
+  const { items, opens } = useReviewDeals(contracts.data?.items ?? []);
 
   return (
     <>
@@ -90,7 +99,7 @@ export default function StudioDealsPage() {
           </Card>
         ) : null}
         {items.map((contract) => (
-          <ContractCard key={contract.id} contract={contract} side="CREATOR" onChanged={contracts.reload} />
+          <ContractCard key={contract.id} contract={contract} side="CREATOR" reviewsOpen={opens(contract)} onChanged={contracts.reload} />
         ))}
       </div>
     </>

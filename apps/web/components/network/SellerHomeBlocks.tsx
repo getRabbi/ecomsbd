@@ -154,10 +154,11 @@ const NEED_LABEL: Record<NeedKey, { label: StringKey; action: StringKey }> = {
   requests: { label: 'sh.need.requests', action: 'sh.need.requestsCta' },
   statement: { label: 'sh.need.statement', action: 'sh.need.statementCta' },
   messages: { label: 'sh.need.messages', action: 'sh.need.messagesCta' },
+  reviews: { label: 'trust.toWrite', action: 'trust.toWriteCta' },
 };
 
 /** "Needs you today": one row per open job with its action. */
-export function NeedsToday({ money, counts }: { money: MoneySummary | undefined; counts: AsyncState<HomeCounts> }) {
+export function NeedsToday({ money, counts, toReview }: { money: MoneySummary | undefined; counts: AsyncState<HomeCounts>; toReview: number | undefined }) {
   const { t, locale } = useSession();
   const loc = locale as NetLocale;
   const due = (money?.statements.OPEN?.count ?? 0) + (money?.statements.OVERDUE?.count ?? 0);
@@ -168,6 +169,7 @@ export function NeedsToday({ money, counts }: { money: MoneySummary | undefined;
     requests: n?.requests ?? 0,
     statementsDue: due,
     unread: n?.unread ?? 0,
+    toReview,
   });
   const failed = !n && counts.error;
   return (

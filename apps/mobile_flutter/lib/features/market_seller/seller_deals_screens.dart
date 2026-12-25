@@ -53,7 +53,10 @@ class _Page extends StatelessWidget {
 }
 
 class SellerContractsScreen extends ConsumerWidget {
-  const SellerContractsScreen({super.key});
+  const SellerContractsScreen({super.key, this.reviewsFor});
+
+  /// The deal a review notice is about.
+  final String? reviewsFor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,16 +73,10 @@ class SellerContractsScreen extends ConsumerWidget {
                       message: context.tr('mkt.creators.description'),
                     ),
                   )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      for (final contract in contracts)
-                        ContractTile(
-                          contract: contract,
-                          side: 'SELLER',
-                          onChanged: () => ref.invalidate(contractsProvider),
-                        ),
-                    ],
+                : ContractTiles(
+                    contracts: contracts,
+                    side: 'SELLER',
+                    reviewsFor: reviewsFor,
                   ),
             loading: () => const Center(child: EcomsLogoLoader(size: 72)),
             error: (_, _) => GlassCard(

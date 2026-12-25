@@ -17,6 +17,9 @@
 ``/network/brands/{shop_id}/follow``
     A creator browses approved shops: cards and a shop profile (active deals and
     campaigns, delivered-rate band from k = 5, pays-on-time badge, rating).
+``GET /network/creators/{handle}/reviews``, ``GET /network/brands/{shop_id}/reviews``
+    The review summary and the reviews that count, ten a page: what kind of shop or
+    creator wrote and in which month, never who.
 ``PUT /network/public-stats``
     A creator chooses which channel numbers the public pages show.
 
@@ -31,15 +34,16 @@ import uuid
 from typing import Annotated, Any
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
 from app.common.cache import RateLimiter
-from app.core.clock import business_date
+from app.core.clock import business_date, utc_now
 from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, RateLimitedError
 from app.creators.handles import normalize_handle
 from app.db.tenancy import allow_cross_tenant
+from app.market.deal_models import Party
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
 from app.network.service import (
@@ -52,6 +56,7 @@ from app.network.service import (
 )
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
+from app.reviews.summary import numbers_of, page, summary, with_numbers
 from app.tenants.models import NetworkStatus, Tenant, TenantKind
 from app.tenants.roles import Permission
 
@@ -119,6 +124,7 @@ SellerBrowse = Annotated[Principal, Depends(seller_browse)]
 CreatorBrowse = Annotated[Principal, Depends(creator_browse)]
 NetworkViewer = Annotated[Principal, Depends(network_viewer)]
 Member = Annotated[Principal, Depends(get_tenant_principal)]
+Cursor = Annotated[str | None, Query(pattern=r"^[0-9a-f]{24}$")]
 
 
 async def _tenant(db: DbSession, principal: Principal) -> Tenant:
@@ -254,14 +260,20 @@ async def creator_profile(
     )
     if not limited.allowed:
         raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
-    stmt = await _public_rows(db, principal)
-    row = await db.scalar(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
-    if row is None:
+    stmt = with_numbers(await _public_rows(db, principal))
+    with allow_cross_tenant("network: a public creator row and its review numbers"):
+        found = (
+            await db.execute(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
+        ).first()
+    if found is None:
         raise NotFoundError("Creator not found")
+    row, rating_avg, reviews = found
     answer = await market_public.creator_answer(row, db, settings)
     # Signed-in shops see the rate card's packages and the availability.
     answer["channel"] = channel_card(row) if await hires_on(db, row.id) else None
     answer["videos"] = list(row.videos or [])
+    # From the first review, for signed-in shops; the public page waits for 5.
+    answer |= {"rating_avg": rating_avg, "reviews": reviews}
     await ProductEventService(db).record(
         ProductEventName.EXPLORE_PROFILE_VIEWED,
         tenant_id=principal.require_tenant(),
@@ -272,15 +284,62 @@ async def creator_profile(
     return answer
 
 
+async def _reviews_page(
+    db: DbSession, principal: Principal, about: Party, tenant_id: uuid.UUID, cursor: str | None
+) -> dict[str, Any]:
+    """The numbers and ten reviews. A test reader also counts reviews of test workspaces."""
+    now, include_test = utc_now(), await viewer_is_test(db, principal)
+    items, following = await page(
+        db, now, about, tenant_id, cursor=cursor, include_test=include_test
+    )
+    return {
+        "summary": await summary(db, now, about, tenant_id, include_test=include_test),
+        "items": items,
+        "next_cursor": following,
+    }
+
+
+async def _reviews_limit(principal: Principal) -> None:
+    limited = await RateLimiter().hit(
+        "network_reviews", str(principal.tenant_id), limit=PROFILES_PER_MINUTE, window_seconds=60
+    )
+    if not limited.allowed:
+        raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
+
+
+@router.get("/creators/{handle}/reviews", summary="What shops say about a creator")
+async def creator_reviews(
+    handle: str, principal: SellerBrowse, db: DbSession, cursor: Cursor = None
+) -> dict[str, Any]:
+    from app.creators.models import CreatorProfile
+
+    await _reviews_limit(principal)
+    stmt = await _public_rows(db, principal)
+    row = await db.scalar(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
+    if row is None:
+        raise NotFoundError("Creator not found")
+    with allow_cross_tenant("network: whose public creator row this is"):
+        tenant_id = await db.scalar(
+            sa.select(CreatorProfile.tenant_id).where(CreatorProfile.id == row.id)
+        )
+    if tenant_id is None:
+        raise NotFoundError("Creator not found")
+    return await _reviews_page(db, principal, Party.CREATOR, tenant_id, cursor)
+
+
 @router.get("/founding", summary="Founding creators and the approved count")
 async def founding(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    stmt = await _public_rows(db, principal)
-    rows = (await db.scalars(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
-    shown = [r for r in rows if r.availability]
+    stmt = with_numbers(await _public_rows(db, principal))
+    with allow_cross_tenant("network: public creator rows and their review numbers"):
+        rows = (await db.execute(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
+    shown = [r for r in rows if r[0].availability]
     return {
         "approved_creators": len(shown),
         "invite_panel": len(shown) < INVITE_PANEL_BELOW,
-        "items": [await _card(r, settings) for r in shown[:8]],
+        "items": [
+            {**(await _card(row, settings)), "rating_avg": rating_avg, "reviews": reviews}
+            for row, rating_avg, reviews in shown[:8]
+        ],
     }
 
 
@@ -300,10 +359,22 @@ async def _brand_rows(db: DbSession, principal: Principal, shop_id: uuid.UUID | 
     return list((await db.scalars(stmt.order_by(Tenant.created_at).limit(BRANDS_LIMIT))).all())
 
 
-async def _brand_card(
-    db: DbSession, tenant: Tenant, mine: set[uuid.UUID], settings: Any
-) -> dict[str, Any]:
+async def _brand_trust(db: DbSession, rows: list[Tenant]) -> dict[str, dict[str, Any]]:
+    """The nightly numbers of a page of shops, in one read."""
     from app.discovery.models import DiscoveryEntityStats
+
+    found = await db.execute(
+        sa.select(DiscoveryEntityStats.entity_id, DiscoveryEntityStats.params).where(
+            DiscoveryEntityStats.entity_type == "SELLER",
+            DiscoveryEntityStats.entity_id.in_([str(row.id) for row in rows]),
+        )
+    )
+    return {key: dict(params or {}) for key, params in found.tuples()}
+
+
+async def _brand_card(
+    db: DbSession, tenant: Tenant, mine: set[uuid.UUID], settings: Any, trust: dict[str, Any]
+) -> dict[str, Any]:
     from app.hire_campaigns.models import ACTIVE_STATES, HireCampaign, Visibility
     from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
     from app.reviews.trust import PUBLIC_MIN_REVIEWS
@@ -329,16 +400,7 @@ async def _brand_card(
                 HireCampaign.visibility == str(Visibility.PUBLIC),
             )
         )
-    trust = dict(
-        await db.scalar(
-            sa.select(DiscoveryEntityStats.params).where(
-                DiscoveryEntityStats.entity_type == "SELLER",
-                DiscoveryEntityStats.entity_id == str(tenant.id),
-            )
-        )
-        or {}
-    )
-    reviews = int(trust.get("reviews") or 0)
+    numbers = numbers_of(trust)
     return {
         "id": tenant.id,
         "name": public_name or tenant.name,
@@ -350,8 +412,9 @@ async def _brand_card(
         "delivered_band": trust.get("delivered_rate_band"),
         "pays_on_time": "PAYS_ON_TIME" in (trust.get("badges") or []),
         "rating": str(trust.get("rating"))
-        if reviews >= PUBLIC_MIN_REVIEWS and trust.get("rating")
+        if numbers["reviews"] >= PUBLIC_MIN_REVIEWS and trust.get("rating")
         else None,
+        **numbers,
         "following": tenant.id in mine,
         # Network-first P5: the shop profile (a70001).
         "about_en": profile.about_en if profile else None,
@@ -389,7 +452,20 @@ async def _following(db: DbSession, principal: Principal) -> set[uuid.UUID]:
 async def brands(principal: CreatorBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     mine = await _following(db, principal)
     rows = await _brand_rows(db, principal, None)
-    return {"items": [await _brand_card(db, t, mine, settings) for t in rows]}
+    trust = await _brand_trust(db, rows)
+    return {
+        "items": [await _brand_card(db, t, mine, settings, trust.get(str(t.id), {})) for t in rows]
+    }
+
+
+@router.get("/brands/{shop_id}/reviews", summary="What creators say about a shop")
+async def brand_reviews(
+    shop_id: uuid.UUID, principal: CreatorBrowse, db: DbSession, cursor: Cursor = None
+) -> dict[str, Any]:
+    await _reviews_limit(principal)
+    if not await _brand_rows(db, principal, shop_id):
+        raise NotFoundError("Shop not found")
+    return await _reviews_page(db, principal, Party.SELLER, shop_id, cursor)
 
 
 @router.get("/brands/{shop_id}", summary="A shop's profile (creators)")
@@ -402,7 +478,8 @@ async def brand(
     rows = await _brand_rows(db, principal, shop_id)
     if not rows:
         raise NotFoundError("Shop not found")
-    card = await _brand_card(db, rows[0], await _following(db, principal), settings)
+    trust = (await _brand_trust(db, rows)).get(str(shop_id), {})
+    card = await _brand_card(db, rows[0], await _following(db, principal), settings, trust)
     with allow_cross_tenant("brands: a shop's open deals and campaigns"):
         deals = (
             await db.scalars(

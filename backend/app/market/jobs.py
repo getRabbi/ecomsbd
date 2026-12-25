@@ -40,6 +40,7 @@ __all__ = [
     "on_message_created",
     "on_order_outcome",
     "on_public_profile_changed",
+    "on_review_changed",
     "on_statement_changed",
     "set_outcome_consumer",
 ]
@@ -207,6 +208,14 @@ async def on_statement_changed(session: AsyncSession, event: OutboxEvent) -> Non
 async def on_dispute_changed(session: AsyncSession, event: OutboxEvent) -> None:
     """Tell the other side (both for mediation and outcomes) (WP-M4.4)."""
     from app.market.notify import on_dispute_changed as handle
+
+    await handle(session, event)
+
+
+@register_handler(OutboxTopic.MARKET_REVIEW_CHANGED)
+async def on_review_changed(session: AsyncSession, event: OutboxEvent) -> None:
+    """A review of a deal or hire was written, answered or shown (never its stars)."""
+    from app.reviews.notify import on_review_changed as handle
 
     await handle(session, event)
 

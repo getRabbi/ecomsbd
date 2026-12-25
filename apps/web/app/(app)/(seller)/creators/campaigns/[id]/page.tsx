@@ -8,6 +8,7 @@ import { SwarmSlots } from '@/components/hire/Growth';
 import { HiringNotice } from '@/components/hire/HiringNotice';
 import { PredictionLine, RecommendedCreators, TeamSuggestion, ValueLine } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
+import { RatingBadge } from '@/components/market/TrustViews';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -209,6 +210,7 @@ function HireCampaign({ id }: { id: string }) {
             hint={bid.creator?.handle ? `@${bid.creator.handle}` : undefined}
             actions={<Chip label={t(`hire.w.bidState.${bid.state}` as StringKey)} />}
           >
+            <RatingBadge rating_avg={bid.creator?.rating_avg} reviews={bid.creator?.reviews} />
             <Row label={t('hire.rc.format')} value={`${formatName(bid.format, locale)}${bid.platform ? ` · ${platformName(bid.platform)}` : ''}`} />
             <Row label={t('hire.rc.model')} value={termsLine(bid.terms, locale)} />
             <Row label={t('hire.w.quote')} value={money(bid.funding_paisa, locale)} />

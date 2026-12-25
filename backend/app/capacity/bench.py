@@ -68,6 +68,7 @@ JOBS: dict[str, str] = {
     "discovery_eval": "app.discovery.train:discovery_eval",
     "market_db_size_guard": "app.discovery.budget:market_db_size_guard",
     "market_digest": "app.discovery.notify:market_digest",
+    "reviews_due": "app.reviews.notify:reviews_due",
     # V6 (WP-H6.5).
     "hires_sla": "app.hires.jobs:hires_sla",
     "hires_settle": "app.hires.jobs:hires_settle",

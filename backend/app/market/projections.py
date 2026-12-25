@@ -92,13 +92,14 @@ async def _trust(db: AsyncSession, entity_type: str, tenant_id: uuid.UUID) -> di
     return dict(params or {})
 
 
-def _public_rating(trust: dict[str, Any]) -> str | None:
-    """A rating appears on public pages only from k = 5 reviews."""
+def _public_rating(trust: dict[str, Any], key: str = "rating") -> str | None:
+    """A rating (or, with ``rating_avg``, the plain average) appears on public pages only
+    from k = 5 reviews."""
     from app.reviews.trust import PUBLIC_MIN_REVIEWS
 
     if int(trust.get("reviews") or 0) < PUBLIC_MIN_REVIEWS:
         return None
-    rating = trust.get("rating")
+    rating = trust.get(key)
     return str(rating) if rating else None
 
 
@@ -290,6 +291,7 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
         # WP-M6.1: delivered orders as a band (k = 5); the rating from 5 reviews.
         "delivered_band": band(int(trust.get("delivered_all") or 0)),
         "rating": _public_rating(trust),
+        "rating_avg": _public_rating(trust, "rating_avg"),
         "storefront_items": await _storefront(db, tenant_id),
     }
     # V6 (§3.1): the channel profile, only where hires are on for the creator.

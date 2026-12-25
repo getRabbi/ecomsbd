@@ -74,6 +74,7 @@ export interface HireRecord {
   finished_band?: string;
   on_time_bps?: number;
   rating?: string;
+  rating_avg?: string;
   reviews?: number;
   tags?: string[];
   recent?: { stars: number; tags: string[]; month: string }[];

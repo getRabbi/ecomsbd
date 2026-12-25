@@ -37,6 +37,13 @@ const reviewTags = <String, List<String>>{
 const sellerBadges = <String>['PAYS_ON_TIME', 'HIGH_DELIVERY', 'FAST_REPLY'];
 const maxReviewTags = 5;
 const reviewTextMax = 500;
+const replyMax = 300;
+
+/// From this many reviews a rating is no longer "New" (`PUBLIC_MIN_REVIEWS`).
+const settledReviews = 5;
+
+/// `ReportReason` in `backend/app/reviews/models.py`.
+const reportReasons = <String>['ABUSE', 'PRIVATE_INFO', 'FAKE', 'WRONG_DEAL'];
 
 /// `★★★★☆` for 4 of 5.
 String starLine(int stars) {
@@ -109,6 +116,12 @@ class TrustReview {
     this.submittedAt,
     this.deal = '',
     this.counterpart = '',
+    this.moderation = 'VISIBLE',
+    this.reply,
+    this.replyMasked = false,
+    this.canReply = false,
+    this.canReport = false,
+    this.reported = false,
   });
 
   factory TrustReview.fromJson(Map<String, dynamic> json) => TrustReview(
@@ -125,6 +138,15 @@ class TrustReview {
     submittedAt: _at(json['submitted_at']),
     deal: _deal(json['deal']),
     counterpart: _counterpart(json['counterpart']),
+    // Absent from an API older than this build.
+    moderation: json['moderation'] as String? ?? 'VISIBLE',
+    reply: (json['reply'] as Map<String, dynamic>?)?['text'] as String?,
+    replyMasked:
+        (json['reply'] as Map<String, dynamic>?)?['text_masked'] as bool? ??
+        false,
+    canReply: json['can_reply'] as bool? ?? false,
+    canReport: json['can_report'] as bool? ?? false,
+    reported: json['reported'] as bool? ?? false,
   );
 
   final String id;
@@ -137,26 +159,46 @@ class TrustReview {
   final DateTime? submittedAt;
   final String deal;
   final String counterpart;
+
+  /// VISIBLE, TEXT_HIDDEN or REMOVED (staff); [text] is null unless VISIBLE.
+  final String moderation;
+  final String? reply;
+  final bool replyMasked;
+  final bool canReply;
+  final bool canReport;
+  final bool reported;
 }
 
 @immutable
 class PendingReview {
   const PendingReview({
-    required this.contractId,
-    required this.deal,
+    required this.id,
+    required this.hire,
+    required this.title,
     required this.counterpart,
     this.closesAt,
   });
 
-  factory PendingReview.fromJson(Map<String, dynamic> json) => PendingReview(
-    contractId: json['contract_id'] as String,
-    deal: _deal(json['deal']),
+  factory PendingReview.deal(Map<String, dynamic> json) => PendingReview(
+    id: json['contract_id'] as String,
+    hire: false,
+    title: _deal(json['deal']),
     counterpart: _counterpart(json['counterpart']),
     closesAt: _at(json['closes_at']),
   );
 
-  final String contractId;
-  final String deal;
+  factory PendingReview.hire(Map<String, dynamic> json) => PendingReview(
+    id: json['hire_id'] as String,
+    hire: true,
+    title: json['title'] as String? ?? '',
+    counterpart: _counterpart(json['counterpart']),
+    closesAt: _at(json['closes_at']),
+  );
+
+  /// The deal's contract, or the hire.
+  final String id;
+  final bool hire;
+  final String title;
   final String counterpart;
   final DateTime? closesAt;
 }
@@ -165,8 +207,104 @@ class PendingReview {
 class PendingReviews {
   const PendingReviews({required this.enabled, required this.items});
 
+  /// Deals (`items`) and hires (`hire_items`, absent from an older API), the
+  /// soonest to close first.
+  factory PendingReviews.fromJson(Map<String, dynamic> json) => PendingReviews(
+    enabled: json['enabled'] as bool? ?? false,
+    items: <PendingReview>[
+      for (final row in _items(json)) PendingReview.deal(row),
+      for (final row in _items(<String, dynamic>{'items': json['hire_items']}))
+        PendingReview.hire(row),
+    ]..sort((a, b) => (a.closesAt ?? _never).compareTo(b.closesAt ?? _never)),
+  );
+
+  static final _never = DateTime.utc(9999);
+
   final bool enabled;
   final List<PendingReview> items;
+}
+
+/// One review as other people read it: no name, job, id or day.
+@immutable
+class ReaderReview {
+  const ReaderReview({
+    required this.stars,
+    required this.tags,
+    required this.month,
+    required this.byShop,
+    this.category,
+    this.text,
+    this.textHidden = false,
+    this.reply,
+  });
+
+  factory ReaderReview.fromJson(Map<String, dynamic> json) {
+    final author = json['author_kind'] as Map<String, dynamic>? ?? const {};
+    return ReaderReview(
+      stars: _int(json['stars']),
+      tags: <String>[
+        for (final tag in json['tags'] as List<dynamic>? ?? const <dynamic>[])
+          tag as String,
+      ],
+      month: DateTime.parse('${json['month']}-15'),
+      byShop: author['side'] == 'SELLER',
+      category: author['category'] as String?,
+      text: json['text'] as String?,
+      textHidden: json['text_hidden'] as bool? ?? false,
+      reply: json['reply'] as String?,
+    );
+  }
+
+  final int stars;
+  final List<String> tags;
+  final DateTime month;
+  final bool byShop;
+  final String? category;
+  final String? text;
+  final bool textHidden;
+  final String? reply;
+}
+
+/// Ten reviews about one creator or shop, and the numbers of all that count.
+@immutable
+class ReaderPage {
+  const ReaderPage({
+    required this.count,
+    required this.bars,
+    required this.topTags,
+    required this.items,
+    this.average,
+    this.next,
+  });
+
+  factory ReaderPage.fromJson(Map<String, dynamic> json) {
+    final summary = json['summary'] as Map<String, dynamic>? ?? const {};
+    final bars = summary['bars'] as Map<String, dynamic>? ?? const {};
+    return ReaderPage(
+      average: summary['rating_avg'] as String?,
+      count: _int(summary['count']),
+      bars: <int, int>{
+        for (var stars = 5; stars >= 1; stars -= 1) stars: _int(bars['$stars']),
+      },
+      topTags: <String>[
+        for (final row in _items(<String, dynamic>{
+          'items': summary['top_tags'],
+        }))
+          row['tag'] as String,
+      ],
+      items: <ReaderReview>[
+        for (final row in _items(json)) ReaderReview.fromJson(row),
+      ],
+      next: json['next_cursor'] as String?,
+    );
+  }
+
+  final String? average;
+  final int count;
+  final Map<int, int> bars;
+  final List<String> topTags;
+  final List<ReaderReview> items;
+  final String? next;
 }
 
 /// `/market/trust` for either kind. Creator fields are empty for a seller and
@@ -201,7 +339,8 @@ class Trust {
     final creator = json['kind'] == 'CREATOR';
     return Trust(
       kind: json['kind'] as String? ?? 'SELLER',
-      rating: json['rating'] as String?,
+      // The plain average; an older API has only the other one.
+      rating: (json['rating_avg'] ?? json['rating']) as String?,
       reviews: _int(json['reviews']),
       computed: json['computed'] as bool? ?? false,
       reviewsEnabled: json['reviews_enabled'] as bool? ?? false,
@@ -322,13 +461,41 @@ class TrustRepository {
   Future<Trust> trust() async =>
       Trust.fromJson(await _api.get('/market/trust'));
 
-  Future<PendingReviews> pending() async {
-    final json = await _api.get('/market/reviews/pending');
-    return PendingReviews(
-      enabled: json['enabled'] as bool? ?? false,
-      items: <PendingReview>[
-        for (final row in _items(json)) PendingReview.fromJson(row),
-      ],
+  Future<PendingReviews> pending() async =>
+      PendingReviews.fromJson(await _api.get('/market/reviews/pending'));
+
+  /// How many reviews this workspace still has to write.
+  Future<int> pendingCount() async =>
+      _int((await _api.get('/market/reviews/count'))['pending']);
+
+  /// What others wrote: `/network/creators/{handle}/reviews` or
+  /// `/network/brands/{shop}/reviews`.
+  Future<ReaderPage> about(String path, {String? cursor}) async =>
+      ReaderPage.fromJson(
+        await _api.get(
+          path,
+          query: <String, dynamic>{if (cursor != null) 'cursor': cursor},
+        ),
+      );
+
+  /// Where a deal's two reviews stand; the same shape as a hire's `review`.
+  Future<Map<String, dynamic>> dealReview(String contractId) =>
+      _api.get('/market/contracts/$contractId/review');
+
+  Future<void> reply(String reviewId, String text) async {
+    await _api.post(
+      '/market/reviews/$reviewId/reply',
+      body: <String, dynamic>{'text': text.trim()},
+    );
+  }
+
+  Future<void> report(String reviewId, String reason, String note) async {
+    await _api.post(
+      '/market/reviews/$reviewId/report',
+      body: <String, dynamic>{
+        'reason': reason,
+        'note': note.trim().isEmpty ? null : note.trim(),
+      },
     );
   }
 
@@ -387,6 +554,15 @@ final pendingReviewsProvider = FutureProvider.autoDispose<PendingReviews>((
 ) {
   return ref.watch(trustRepositoryProvider).pending();
 });
+
+final reviewCountProvider = FutureProvider.autoDispose<int>((ref) {
+  return ref.watch(trustRepositoryProvider).pendingCount();
+});
+
+final dealReviewProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, String>((ref, contractId) {
+      return ref.watch(trustRepositoryProvider).dealReview(contractId);
+    });
 
 final reviewsProvider = FutureProvider.autoDispose
     .family<List<TrustReview>, String>((ref, scope) {

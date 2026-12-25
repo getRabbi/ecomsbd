@@ -8,10 +8,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../data/market/deals.dart';
+import '../../data/market/trust.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../hire/review_card.dart';
 
 /// One contract from either side (V5 §5.3.6, §5.4.5): terms, clicks, the code,
 /// and pause / resume / end with a reason. A creator also gets the share panel
@@ -21,10 +23,14 @@ class ContractTile extends ConsumerStatefulWidget {
     required this.contract,
     required this.side,
     required this.onChanged,
+    this.reviewsOpen = false,
     super.key,
   });
 
   final Contract contract;
+
+  /// Show the reviews at once: one waits to be written, or a notice led here.
+  final bool reviewsOpen;
 
   /// `SELLER` or `CREATOR`: the side the active workspace is on.
   final String side;
@@ -101,6 +107,11 @@ class _ContractTileState extends ConsumerState<ContractTile> {
               '${context.tr('deal.clicks', <String, Object?>{'human': contract.humanClicks})}',
               style: EcomsbdType.caption,
             ),
+            DealReview(
+              contractId: contract.id,
+              side: widget.side,
+              open: widget.reviewsOpen,
+            ),
             if (contract.offAir) ...<Widget>[
               const SizedBox(height: 6),
               Text(
@@ -176,6 +187,46 @@ class _ContractTileState extends ConsumerState<ContractTile> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One side's deals: first the ones that wait for its review and the one a
+/// review notice named ([reviewsFor]), both with their reviews open.
+class ContractTiles extends ConsumerWidget {
+  const ContractTiles({
+    required this.contracts,
+    required this.side,
+    this.reviewsFor,
+    super.key,
+  });
+
+  final List<Contract> contracts;
+  final String side;
+  final String? reviewsFor;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pending = ref.watch(pendingReviewsProvider).asData?.value;
+    final ids = <String?>{
+      reviewsFor,
+      for (final item in pending?.items ?? const <PendingReview>[])
+        if (!item.hire) item.id,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        for (final open in const <bool>[true, false])
+          for (final contract in contracts)
+            if (ids.contains(contract.id) == open)
+              ContractTile(
+                key: ValueKey<String>('contract-${contract.id}'),
+                contract: contract,
+                side: side,
+                reviewsOpen: open,
+                onChanged: () => ref.invalidate(contractsProvider),
+              ),
+      ],
     );
   }
 }

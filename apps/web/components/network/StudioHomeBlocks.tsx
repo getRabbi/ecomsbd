@@ -94,6 +94,23 @@ export function MoneyPipeline({ earnings }: { earnings: AsyncState<EarningsSumma
   );
 }
 
+/** "Reviews to write (n)", only while there is one. */
+export function ReviewsToWrite() {
+  const { t, locale } = useSession();
+  const pending = useApi<{ pending: number }>('/market/reviews/count').data?.pending ?? 0;
+  if (!pending) return null;
+  return (
+    <section className="card card__body homeblock" data-testid="studio-reviews">
+      <div className="homeblock__head">
+        <h2 className="card__title">{t('trust.toWrite', { n: count(pending, locale as NetLocale) })}</h2>
+        <Link href="/studio/reviews" className="btn btn--sm btn--primary">
+          {t('trust.toWriteCta')}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 /** "Level N": progress to the next level and what is left. */
 export function LevelCard() {
   const { t, locale } = useSession();

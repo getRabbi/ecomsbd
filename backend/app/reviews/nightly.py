@@ -3,9 +3,11 @@
 Runs inside the nightly job's system session, every read bounded (keyset
 chunks of ≤ 5,000 rows, creators and sellers 500 at a time, §1.7):
 
-* :func:`reveal_due`: reviews whose window closed are revealed;
-* :func:`ratings`: Bayesian ratings of creators and sellers from revealed
-  reviews (``C = 5``, ``m`` = the platform mean of that side);
+* :func:`reveal_due`: reviews whose window closed are revealed, and the
+  reviewed side is told;
+* :func:`ratings`: the plain and the Bayesian average (``C = 5``, ``m`` = the
+  platform mean of that side) of creators and sellers, from the reviews that
+  count (:mod:`app.reviews.counted`);
 * :func:`creator_levels`: every creator's level from delivered and failed
   commissions and upheld disputes against it; a change writes
   ``creator_level_history`` and a ``market.creator.level_changed`` event
@@ -32,6 +34,8 @@ from app.core.clock import DHAKA, business_date
 from app.core.logging import get_logger
 from app.creators.models import CreatorLevelHistory, CreatorProfile
 from app.discovery.budget import CHUNK_ROWS
+from app.discovery.models import DiscoveryEntityStats
+from app.reviews.counted import counted, reviewed
 from app.reviews.models import MarketReview
 from app.reviews.trust import (
     FAST_REPLY_MINUTES,
@@ -57,6 +61,7 @@ __all__ = [
     "leaderboard",
     "month_start",
     "ratings",
+    "refresh_numbers",
     "reveal_due",
     "seller_trust",
 ]
@@ -70,6 +75,9 @@ PROFILE_CHUNK = 500
 TRUST_DAYS = 180
 REPLY_DAYS = 90
 POST_DELIVERY_RETURN = "POST_DELIVERY_RETURN"
+#: A review shown longer ago than this is not announced any more.
+TELL_WITHIN = timedelta(days=2)
+_NUMBER_KEYS = frozenset({"rating", "rating_avg", "reviews", "rating_mean"})
 
 
 def delivered_clause() -> Any:
@@ -99,86 +107,148 @@ def failed_clause() -> Any:
 # ------------------------------------------------------------------ reviews ---
 
 
+def _morning(now: datetime) -> datetime:
+    """The end of this night's quiet hours, or ``now`` once they are over."""
+    local = now.astimezone(DHAKA)
+    return max(now, local.replace(hour=9, minute=5, second=0, microsecond=0))
+
+
 async def reveal_due(db: AsyncSession, now: datetime) -> int:
-    result = await db.execute(
-        sa.update(MarketReview)
-        .where(MarketReview.revealed_at.is_(None), MarketReview.reveal_due_at <= now)
-        .values(revealed_at=MarketReview.reveal_due_at)
-        .execution_options(synchronize_session=False)
-    )
-    return int(getattr(result, "rowcount", 0) or 0)
+    """Reviews whose window closed are shown, and the reviewed side hears it once, in the
+    morning. Not about one that has been readable for days (a job that stood still)."""
+    from app.common.outbox import OutboxTopic, enqueue
+
+    shown = 0
+    while True:
+        rows = (
+            await db.execute(
+                sa.select(
+                    MarketReview.id, MarketReview.seller_tenant_id, MarketReview.reveal_due_at
+                )
+                .where(MarketReview.revealed_at.is_(None), MarketReview.reveal_due_at <= now)
+                .order_by(MarketReview.id)
+                .limit(CHUNK_ROWS)
+            )
+        ).all()
+        if not rows:
+            return shown
+        await db.execute(
+            sa.update(MarketReview)
+            .where(MarketReview.id.in_([row[0] for row in rows]))
+            .values(revealed_at=MarketReview.reveal_due_at)
+            .execution_options(synchronize_session=False)
+        )
+        for review_id, seller, due in rows:
+            if now - due < TELL_WITHIN:
+                await enqueue(
+                    db,
+                    OutboxTopic.MARKET_REVIEW_CHANGED,
+                    {"event": "REVEALED", "review_id": str(review_id)},
+                    tenant_id=seller,
+                    available_at=_morning(now),
+                )
+        shown += len(rows)
+
+
+def _numbers(stars: int, count: int, mean: float) -> dict[str, Any]:
+    """What is stored per workspace: the Bayesian ``rating`` sorts, filters and gives
+    badges; ``rating_avg``, the plain mean, is what people read."""
+    return {
+        "rating": rating_text(bayesian_rating(stars, count, mean)),
+        "rating_avg": rating_text(stars / count),
+        "reviews": count,
+        "rating_mean": round(mean, 3),
+    }
 
 
 async def ratings(db: AsyncSession, now: datetime) -> dict[str, dict[str, dict[str, Any]]]:
-    """``{"CREATOR": {tenant: {...}}, "SELLER": {...}}`` from revealed reviews.
+    """``{"CREATOR": {tenant: {...}}, "SELLER": {...}}`` from the reviews that count.
     A seller's review rates the creator; a creator's rates the seller."""
     out: dict[str, dict[str, dict[str, Any]]] = {"CREATOR": {}, "SELLER": {}}
-    totals: dict[str, dict[str, tuple[int, int]]] = {"CREATOR": {}, "SELLER": {}}
-    revealed = sa.or_(MarketReview.revealed_at.is_not(None), MarketReview.reveal_due_at <= now)
-    for kind, target, author in (
-        ("CREATOR", MarketReview.creator_tenant_id, "SELLER"),
-        ("SELLER", MarketReview.seller_tenant_id, "CREATOR"),
-    ):
+    for kind in out:
+        c = counted(now, about=kind).c
+        target = reviewed(kind, c)
+        totals: dict[str, tuple[int, int]] = {}
         last = uuid.UUID(int=0)
         while True:
             rows = (
                 await db.execute(
-                    sa.select(target, sa.func.count(), sa.func.sum(MarketReview.stars))
-                    .where(MarketReview.author_side == author, revealed, target > last)
+                    sa.select(target, sa.func.count(), sa.func.sum(c.stars))
+                    .where(target > last)
                     .group_by(target)
                     .order_by(target)
                     .limit(CHUNK_ROWS)
                 )
             ).all()
             for tenant_id, count, stars in rows:
-                totals[kind][str(tenant_id)] = (int(count or 0), int(stars or 0))
+                totals[str(tenant_id)] = (int(count or 0), int(stars or 0))
             if len(rows) < CHUNK_ROWS:
                 break
             last = rows[-1][0]
-    for kind, by_tenant in totals.items():
-        n_all = sum(n for n, _ in by_tenant.values())
-        mean = (sum(s for _, s in by_tenant.values()) / n_all) if n_all else DEFAULT_MEAN
-        for tenant_id, (count, stars) in by_tenant.items():
-            value = bayesian_rating(stars, count, mean)
-            out[kind][tenant_id] = {
-                "rating": rating_text(value),
-                "reviews": count,
-                "rating_mean": round(mean, 3),
-            }
+        n_all = sum(n for n, _ in totals.values())
+        mean = (sum(s for _, s in totals.values()) / n_all) if n_all else DEFAULT_MEAN
+        out[kind] = {key: _numbers(stars, count, mean) for key, (count, stars) in totals.items()}
     return out
+
+
+async def refresh_numbers(
+    db: AsyncSession, now: datetime, about: str, tenant_id: uuid.UUID
+) -> None:
+    """One workspace's stored numbers again, after staff decided about a review of it."""
+    c = counted(now, about=about).c
+    mine = reviewed(about, c) == tenant_id
+    count, stars, n_all, s_all = (
+        await db.execute(
+            sa.select(
+                sa.func.count(c.id).filter(mine),
+                sa.func.sum(c.stars).filter(mine),
+                sa.func.count(c.id),
+                sa.func.sum(c.stars),
+            )
+        )
+    ).one()
+    row = await db.scalar(
+        sa.select(DiscoveryEntityStats).where(
+            DiscoveryEntityStats.entity_type == str(about),
+            DiscoveryEntityStats.entity_id == str(tenant_id),
+        )
+    )
+    numbers = _numbers(int(stars), int(count), int(s_all) / int(n_all)) if count else {}
+    if row is None:
+        if not numbers:
+            return
+        row = DiscoveryEntityStats(
+            entity_type=str(about), entity_id=str(tenant_id), params={}, windows={}
+        )
+        db.add(row)
+    kept = {key: value for key, value in (row.params or {}).items() if key not in _NUMBER_KEYS}
+    row.params = kept | numbers
+    await db.flush()
 
 
 async def hire_ratings(
     db: AsyncSession, now: datetime, creators: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, dict[str, Any]]:
-    """The same Bayesian rating from revealed reviews of **hires** only, against the mean
-    of all of them (V6 §2.10.9: the "Top rated" badge and the public hire record)."""
-    written = sa.and_(
-        MarketReview.hire_id.is_not(None),
-        MarketReview.author_side == "SELLER",
-        sa.or_(MarketReview.revealed_at.is_not(None), MarketReview.reveal_due_at <= now),
-    )
+    """The same numbers from reviews of **hires** only, against the mean of all of them
+    (V6 §2.10.9: the "Top rated" badge and the public hire record)."""
+    c = counted(now, about="CREATOR").c
+    of_hires = c.hire_id.is_not(None)
     total, stars_all = (
-        await db.execute(sa.select(sa.func.count(), sa.func.sum(MarketReview.stars)).where(written))
+        await db.execute(sa.select(sa.func.count(c.id), sa.func.sum(c.stars)).where(of_hires))
     ).one()
     if not total:
         return {}
     mean = int(stars_all or 0) / int(total)
     out: dict[uuid.UUID, dict[str, Any]] = {}
     for start in range(0, len(creators), PROFILE_CHUNK):
+        chunk = creators[start : start + PROFILE_CHUNK]
         rows = await db.execute(
-            sa.select(
-                MarketReview.creator_tenant_id, sa.func.count(), sa.func.sum(MarketReview.stars)
-            )
-            .where(
-                written,
-                MarketReview.creator_tenant_id.in_(creators[start : start + PROFILE_CHUNK]),
-            )
-            .group_by(MarketReview.creator_tenant_id)
+            sa.select(c.creator_tenant_id, sa.func.count(c.id), sa.func.sum(c.stars))
+            .where(of_hires, c.creator_tenant_id.in_(chunk))
+            .group_by(c.creator_tenant_id)
         )
         for creator, count, stars in rows.all():
-            value = bayesian_rating(int(stars or 0), int(count), mean)
-            out[creator] = {"rating": rating_text(value), "reviews": int(count)}
+            out[creator] = _numbers(int(stars or 0), int(count), mean)
     return out
 
 

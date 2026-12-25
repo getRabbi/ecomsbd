@@ -6,10 +6,17 @@ import { STUDIO_SECTIONS } from '../lib/market.ts';
 import {
   BADGES,
   MAX_TAGS,
+  REPLY_MAX,
+  REPORT_REASONS,
   REVIEW_TAGS,
+  SETTLED_REVIEWS,
   canSubmitReview,
   daysLeft,
+  dealReviewHref,
   levelPercent,
+  monthText,
+  pendingJobs,
+  ratingText,
   starLine,
   toggleTag,
   trustBn,
@@ -73,11 +80,55 @@ test('the level page is a Studio section and the level-up notice opens it', () =
   assert.ok(STUDIO_SECTIONS.includes('level'));
   const routes = readFileSync(new URL('../lib/notifications.ts', import.meta.url), 'utf8');
   assert.match(routes, /market_studio_level: '\/studio\/level'/);
-  for (const page of ['../app/(app)/(studio)/studio/level/page.tsx', '../app/(app)/(seller)/creators/reviews/page.tsx']) {
+  for (const page of ['../app/(app)/(studio)/studio/reviews/page.tsx', '../app/(app)/(seller)/creators/reviews/page.tsx']) {
     const source = readFileSync(new URL(page, import.meta.url), 'utf8');
     assert.match(source, /PendingReviews/, page);
   }
   // The leaderboard never renders an amount.
   const views = readFileSync(new URL('../components/market/TrustViews.tsx', import.meta.url), 'utf8');
   assert.ok(!/formatPaisa|_paisa/.test(views));
+});
+
+const backend = (file) => readFileSync(new URL(`../../../backend/app/${file}`, import.meta.url), 'utf8');
+const view = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+
+test('deals and hires waiting for a review are one list, the soonest to close first; an older API has deals only', () => {
+  const deal = { contract_id: 'd', closes_at: '2026-12-20T00:00:00Z' };
+  const hire = { hire_id: 'h', title: 'A video', closes_at: '2026-12-18T00:00:00Z' };
+  assert.deepEqual(pendingJobs({ enabled: true, items: [deal], hire_items: [hire] }).map((job) => [job.kind, job.id]), [['HIRE', 'h'], ['DEAL', 'd']]);
+  assert.deepEqual(pendingJobs({ enabled: true, items: [deal] }).map((job) => job.id), ['d']);
+});
+
+test('ratings and months are in the reader’s digits, always with one decimal', () => {
+  assert.equal(ratingText('4.8', 'en'), '4.8');
+  assert.equal(ratingText('5', 'en'), '5.0');
+  assert.equal(ratingText('4.8', 'bn'), '৪.৮');
+  assert.equal(monthText('2026-12', 'en'), 'Dec 2026');
+  assert.match(monthText('2026-12', 'bn'), /২০২৬/);
+});
+
+test('the reply, report and "New" rules mirror the API', () => {
+  assert.match(backend('reviews/trust.py'), new RegExp(`^REPLY_MAX = ${REPLY_MAX}$`, 'm'));
+  assert.match(backend('reviews/trust.py'), new RegExp(`^PUBLIC_MIN_REVIEWS = ${SETTLED_REVIEWS}$`, 'm'));
+  const reasons = /class ReportReason\(StrEnum\):([\s\S]*?)\n\n/.exec(backend('reviews/models.py'))[1];
+  assert.deepEqual([...REPORT_REASONS], [...reasons.matchAll(/= "(\w+)"/g)].map((m) => m[1]));
+  for (const reason of REPORT_REASONS) assert.ok(trustEn[`trust.report.${reason}`] && trustBn[`trust.report.${reason}`], reason);
+});
+
+test('stars are read out as words and big enough to tap; tags never show their code', () => {
+  const source = view('components/market/TrustViews.tsx');
+  assert.match(source, /minWidth: 44, minHeight: 44/);
+  assert.ok(!source.includes('/5`'), 'no "4/5" labels');
+  for (const page of ['app/(app)/(seller)/creators/profile/page.tsx', 'app/(app)/(studio)/studio/brands/page.tsx']) {
+    assert.match(view(page), /<ReviewsBlock key=/, page);
+  }
+});
+
+test('a deal’s review notice opens that deal with its reviews; any other notice goes where it did', () => {
+  const target = { contract_id: 'c1', event: 'REVIEW_OPEN' };
+  assert.equal(dealReviewHref('/studio/deals', target), '/studio/deals?reviews=c1');
+  assert.equal(dealReviewHref('/studio/deals', { ...target, event: 'ENDED' }), null);
+  assert.equal(dealReviewHref('/studio/deals', { event: 'REVIEW_OPEN' }), null);
+  assert.equal(dealReviewHref(undefined, target), null);
+  assert.match(view('lib/notifications.ts'), /if \(review\) return review;/);
 });

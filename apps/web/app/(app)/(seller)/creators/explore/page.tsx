@@ -29,6 +29,7 @@ import {
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { StringKey } from '@/lib/i18n';
 import { placementCopy } from '@/lib/placements';
+import { ratingText } from '@/lib/market-trust';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -292,7 +293,7 @@ function Compare({ items, onClose }: { items: CompareCard[]; onClose: () => void
       const stat = leadStat(c.stats);
       return stat?.followers ? `${count(stat.followers, locale)} (${word(stat.source, locale)})` : '—';
     }],
-    ['hire.ex.rating', (c) => c.rating ?? '—'],
+    ['hire.ex.rating', (c) => (c.rating_avg && c.reviews ? `★ ${ratingText(c.rating_avg, locale)} (${count(c.reviews, locale)})` : '—')],
   ];
   return (
     <Card title={t('hire.ex.comparing')}>

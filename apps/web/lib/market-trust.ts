@@ -38,6 +38,11 @@ export const REVIEW_TAGS: Record<Side, readonly string[]> = {
 };
 export const MAX_TAGS = 5;
 export const TEXT_MAX = 500;
+export const REPLY_MAX = 300;
+/** From this many reviews a rating is no longer "New" (mirrors PUBLIC_MIN_REVIEWS). */
+export const SETTLED_REVIEWS = 5;
+/** Mirrors `ReportReason` in `backend/app/reviews/models.py`. */
+export const REPORT_REASONS = ['ABUSE', 'PRIVATE_INFO', 'FAKE', 'WRONG_DEAL'] as const;
 
 export interface ReviewView {
   id: string;
@@ -51,8 +56,48 @@ export interface ReviewView {
   text_masked: boolean;
   submitted_at: string;
   revealed: boolean;
+  /** What staff decided; the text is `null` unless VISIBLE. */
+  moderation?: 'VISIBLE' | 'TEXT_HIDDEN' | 'REMOVED';
+  reply?: { text: string; text_masked: boolean; at: string } | null;
+  /** What the reviewed side may still do. */
+  can_reply?: boolean;
+  can_report?: boolean;
+  reported?: boolean;
   deal?: { title_en?: string | null; title_bn?: string | null };
   counterpart?: { name?: string; handle?: string | null };
+}
+
+/** The plain average and its count, as cards carry them (absent from an older API). */
+export interface CardRating {
+  rating_avg?: string | null;
+  reviews?: number;
+}
+
+/** One review as other people read it: no name, job, id or day. */
+export interface ReaderReview {
+  stars: number;
+  tags: string[];
+  text: string | null;
+  text_hidden: boolean;
+  /** `2026-12` */
+  month: string;
+  author_kind: { side: Side; category: string | null };
+  work: 'HIRE' | 'DEAL';
+  reply: string | null;
+}
+
+export interface ReviewSummary {
+  rating_avg: string | null;
+  count: number;
+  bars: Record<string, number>;
+  top_tags: { tag: string; count: number }[];
+  is_new: boolean;
+}
+
+export interface ReaderPage {
+  summary: ReviewSummary;
+  items: ReaderReview[];
+  next_cursor: string | null;
 }
 
 export interface ContractReview {
@@ -78,6 +123,21 @@ export interface PendingReview {
   counterpart: { name?: string; handle?: string | null };
 }
 
+export interface PendingHire {
+  hire_id: string;
+  title: string;
+  opens_at: string;
+  closes_at: string;
+  tags: string[];
+  counterpart?: { name?: string; handle?: string | null };
+}
+
+export interface PendingReviewsAnswer {
+  enabled: boolean;
+  items: PendingReview[];
+  hire_items?: PendingHire[];
+}
+
 export interface LevelProgress {
   delivered: number;
   failed: number;
@@ -101,6 +161,7 @@ export interface CreatorTrust {
   progress: LevelProgress;
   history: { from: number; to: number; changed_at: string }[];
   rating: string | null;
+  rating_avg?: string | null;
   reviews: number;
   leaderboard_opt_in: boolean;
   leaderboard: { month: string; rank: number; of: number } | null;
@@ -118,6 +179,7 @@ export interface SellerTrust {
   };
   delivered_rate_band: string | null;
   rating: string | null;
+  rating_avg?: string | null;
   reviews: number;
   computed: boolean;
   reviews_enabled: boolean;
@@ -167,6 +229,34 @@ export function levelPercent(progress: Pick<LevelProgress, 'delivered' | 'next'>
   return Math.max(0, Math.min(100, Math.floor((progress.delivered / progress.next.min_delivered) * 100)));
 }
 
+/** `4.8`, in the reader's digits. */
+export function ratingText(average: string | number, locale: string): string {
+  return new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en-BD', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(average));
+}
+
+/** `2026-12` → "Dec 2026". */
+export function monthText(month: string, locale: string): string {
+  return new Date(`${month}-15T00:00:00Z`).toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
+/** Where a deal's review notice leads: that deal among `list`, its reviews open. `null` for any other notice. */
+export function dealReviewHref(list: string | undefined, target?: { event?: string; contract_id?: string }): string | null {
+  if (!list || !target?.contract_id || !target.event?.startsWith('REVIEW')) return null;
+  return `${list}?reviews=${encodeURIComponent(target.contract_id)}`;
+}
+
+export type PendingJob =
+  | ({ kind: 'DEAL'; id: string } & PendingReview)
+  | ({ kind: 'HIRE'; id: string } & PendingHire);
+
+/** Deals and hires waiting for a review in one list, the soonest to close first. */
+export function pendingJobs(answer: PendingReviewsAnswer): PendingJob[] {
+  return [
+    ...answer.items.map((item): PendingJob => ({ kind: 'DEAL', id: item.contract_id, ...item })),
+    ...(answer.hire_items ?? []).map((item): PendingJob => ({ kind: 'HIRE', id: item.hire_id, ...item })),
+  ].sort((a, b) => Date.parse(a.closes_at) - Date.parse(b.closes_at));
+}
+
 /** Days left (rounded up) before a review window closes; 0 once closed. */
 export function daysLeft(closesAt: string | null, now: Date = new Date()): number {
   if (!closesAt) return 0;
@@ -175,9 +265,12 @@ export function daysLeft(closesAt: string | null, now: Date = new Date()): numbe
 }
 
 export const trustEn = {
-  'nav.studioLevel': 'Level & reviews',
-  'trust.studio.title': 'Level & reviews',
-  'trust.studio.subtitle': 'Your level grows with delivered orders. Reviews from sellers appear once both sides wrote one, or after 14 days.',
+  'nav.reviews': 'Reviews',
+  'nav.studioLevel': 'Level',
+  'trust.studio.title': 'Level',
+  'trust.studio.subtitle': 'Your level grows with delivered orders.',
+  'trust.studio.reviews': 'What shops say about your work. A review can be read once both sides wrote one, or after 14 days.',
+  'trust.studio.toReviews': 'See your reviews',
   'trust.seller.title': 'Reviews & badges',
   'trust.seller.subtitle': 'Creators review your deals; badges come from how you pay, deliver and reply.',
   'trust.seller.link': 'Reviews & badges',
@@ -203,6 +296,36 @@ export const trustEn = {
   'trust.rating': 'Rating',
   'trust.rating.value': '{rating} from {count} reviews',
   'trust.rating.none': 'No reviews yet',
+  'trust.rating.say': '{rating} of 5 stars, {count} reviews',
+  'trust.stars.say': '{n} of 5 stars',
+  'trust.new': 'New',
+  'trust.by.shop': 'A shop',
+  'trust.by.shopOf': 'A shop: {category}',
+  'trust.by.creator': 'A creator',
+  'trust.by.creatorOf': 'A creator: {category}',
+  'trust.more': 'Show more',
+  'trust.mostSaid': 'Most said',
+  'trust.textHidden': 'Our staff hid the text. The stars still count.',
+  'trust.removed': 'Our staff removed this review. It counts nowhere.',
+  'trust.reply': 'Reply',
+  'trust.reply.theirs': 'Reply from the reviewed side',
+  'trust.reply.text': 'Your reply',
+  'trust.reply.final': 'One reply, and it is final. Everyone who reads the review reads it too.',
+  'trust.reply.send': 'Send reply',
+  'trust.report': 'Report',
+  'trust.report.why': 'What is wrong with it?',
+  'trust.report.ABUSE': 'It is abusive',
+  'trust.report.PRIVATE_INFO': 'It shows private information',
+  'trust.report.FAKE': 'It is fake',
+  'trust.report.WRONG_DEAL': 'It is about another job',
+  'trust.report.note': 'Tell our staff more (optional)',
+  'trust.report.hint': 'Our staff read it and decide. A low rating is not a reason to remove a review.',
+  'trust.report.send': 'Send report',
+  'trust.reported': 'You reported this review. Our staff will decide.',
+  'trust.deal.show': 'Reviews',
+  'trust.deal.notYet': 'You can review this deal when it ends, or 14 days after its first payment.',
+  'trust.toWrite': 'Reviews to write ({n})',
+  'trust.toWriteCta': 'Write',
   'trust.badges': 'Badges',
   'trust.badges.none': 'No badges yet.',
   'trust.badge.PAYS_ON_TIME': 'Pays on time',
@@ -216,7 +339,7 @@ export const trustEn = {
   'trust.badge.noReply': '—',
   'trust.deliveredBand': 'Delivered rate: {band}',
   'trust.reviews.pending': 'Waiting for your review',
-  'trust.reviews.pendingEmpty': 'Nothing to review. A deal opens for reviews when it ends, or 14 days after its first payment.',
+  'trust.reviews.pendingEmpty': 'Nothing to review. A hire opens for reviews when it is paid. A deal opens when it ends, or 14 days after its first payment.',
   'trust.reviews.closes': '{days} days left',
   'trust.reviews.write': 'Write review',
   'trust.reviews.received': 'Reviews you received',
@@ -259,9 +382,12 @@ export const trustEn = {
 };
 
 export const trustBn: Record<keyof typeof trustEn, string> = {
-  'nav.studioLevel': 'লেভেল ও রিভিউ',
-  'trust.studio.title': 'লেভেল ও রিভিউ',
-  'trust.studio.subtitle': 'ডেলিভারি হওয়া অর্ডারে আপনার লেভেল বাড়ে। দুই পক্ষ রিভিউ দিলে, বা ১৪ দিন পর সেলারদের রিভিউ দেখা যায়।',
+  'nav.reviews': 'রিভিউ',
+  'nav.studioLevel': 'লেভেল',
+  'trust.studio.title': 'লেভেল',
+  'trust.studio.subtitle': 'ডেলিভারি হওয়া অর্ডারে আপনার লেভেল বাড়ে।',
+  'trust.studio.reviews': 'আপনার কাজ নিয়ে শপগুলো যা বলে। দুই পক্ষ রিভিউ দিলে, বা ১৪ দিন পর রিভিউ পড়া যায়।',
+  'trust.studio.toReviews': 'আপনার রিভিউ দেখুন',
   'trust.seller.title': 'রিভিউ ও ব্যাজ',
   'trust.seller.subtitle': 'ক্রিয়েটররা আপনার ডিলের রিভিউ দেন; পেমেন্ট, ডেলিভারি ও উত্তরের গতি থেকে ব্যাজ আসে।',
   'trust.seller.link': 'রিভিউ ও ব্যাজ',
@@ -287,6 +413,36 @@ export const trustBn: Record<keyof typeof trustEn, string> = {
   'trust.rating': 'রেটিং',
   'trust.rating.value': '{count}টি রিভিউ থেকে {rating}',
   'trust.rating.none': 'এখনো কোনো রিভিউ নেই',
+  'trust.rating.say': '৫ তারার মধ্যে {rating}, {count}টি রিভিউ',
+  'trust.stars.say': '৫ তারার মধ্যে {n}',
+  'trust.new': 'নতুন',
+  'trust.by.shop': 'একটি শপ',
+  'trust.by.shopOf': 'একটি শপ: {category}',
+  'trust.by.creator': 'একজন ক্রিয়েটর',
+  'trust.by.creatorOf': 'একজন ক্রিয়েটর: {category}',
+  'trust.more': 'আরও দেখুন',
+  'trust.mostSaid': 'বেশি বলা হয়েছে',
+  'trust.textHidden': 'আমাদের কর্মীরা লেখাটি লুকিয়েছেন। তারাগুলো গণনায় আছে।',
+  'trust.removed': 'আমাদের কর্মীরা রিভিউটি সরিয়েছেন। এটি কোথাও গণনা হয় না।',
+  'trust.reply': 'উত্তর দিন',
+  'trust.reply.theirs': 'যাঁর রিভিউ, তাঁর উত্তর',
+  'trust.reply.text': 'আপনার উত্তর',
+  'trust.reply.final': 'একবারই উত্তর দেওয়া যায়, পরে বদলানো যায় না। যাঁরা রিভিউ পড়েন, তাঁরা উত্তরও পড়েন।',
+  'trust.reply.send': 'উত্তর পাঠান',
+  'trust.report': 'রিপোর্ট করুন',
+  'trust.report.why': 'এতে কী সমস্যা?',
+  'trust.report.ABUSE': 'এটি অপমানজনক',
+  'trust.report.PRIVATE_INFO': 'এতে ব্যক্তিগত তথ্য আছে',
+  'trust.report.FAKE': 'এটি ভুয়া',
+  'trust.report.WRONG_DEAL': 'এটি অন্য কাজের রিভিউ',
+  'trust.report.note': 'আমাদের কর্মীদের আরও জানান (ঐচ্ছিক)',
+  'trust.report.hint': 'আমাদের কর্মীরা পড়ে সিদ্ধান্ত নেন। কম রেটিং রিভিউ সরানোর কারণ নয়।',
+  'trust.report.send': 'রিপোর্ট পাঠান',
+  'trust.reported': 'আপনি রিভিউটি রিপোর্ট করেছেন। আমাদের কর্মীরা সিদ্ধান্ত নেবেন।',
+  'trust.deal.show': 'রিভিউ',
+  'trust.deal.notYet': 'ডিল শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর রিভিউ দেওয়া যায়।',
+  'trust.toWrite': '{n}টি রিভিউ লেখা বাকি',
+  'trust.toWriteCta': 'লিখুন',
   'trust.badges': 'ব্যাজ',
   'trust.badges.none': 'এখনো কোনো ব্যাজ নেই।',
   'trust.badge.PAYS_ON_TIME': 'সময়মতো পেমেন্ট',
@@ -300,7 +456,7 @@ export const trustBn: Record<keyof typeof trustEn, string> = {
   'trust.badge.noReply': '—',
   'trust.deliveredBand': 'ডেলিভারি হার: {band}',
   'trust.reviews.pending': 'আপনার রিভিউর অপেক্ষায়',
-  'trust.reviews.pendingEmpty': 'রিভিউ দেওয়ার কিছু নেই। ডিল শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর রিভিউ দেওয়া যায়।',
+  'trust.reviews.pendingEmpty': 'রিভিউ দেওয়ার কিছু নেই। হায়ারের টাকা মিটে গেলে রিভিউ দেওয়া যায়। ডিল শেষ হলে, বা প্রথম পেমেন্টের ১৪ দিন পর।',
   'trust.reviews.closes': 'আর {days} দিন বাকি',
   'trust.reviews.write': 'রিভিউ লিখুন',
   'trust.reviews.received': 'আপনি যে রিভিউ পেয়েছেন',
