@@ -14,7 +14,8 @@ const networkEn = <String, String>{
   'net.brandsHint': 'Shops on ecomsbd that work with creators.',
   'net.brandsEmpty':
       'Shops show here once support approves them for the network.',
-  'net.brandDeals': '{n} active deals · {m} active campaigns',
+  'net.brandDeals':
+      '{n} active {n|deal|deals} · {m} active {m|campaign|campaigns}',
   'net.paysOnTime': 'Pays on time',
   'net.follow': 'Follow',
   'net.following': 'Following',

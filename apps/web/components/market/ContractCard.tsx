@@ -89,7 +89,7 @@ export function ContractCard({
       {stopped ? <p className="notice" data-testid="deal-off-air">{t(`deal.offAir.${side}`)}</p> : null}
       <p className="card__hint">
         {t('deal.clicks', { human: contract.clicks.human })}
-        {contract.promo_code ? ` · ${t('deal.share.code')}: ${contract.promo_code.code}` : ''}
+        {contract.promo_code ? ` · ${t(side === 'SELLER' ? 'deal.sellerCode' : 'deal.share.code')}: ${contract.promo_code.code}` : ''}
         {contract.links[0] ? ` · /go/${contract.links[0].code}` : ''}
         {contract.pause_reason && contract.status === 'PAUSED' ? ` · ${contract.pause_reason}` : ''}
         {contract.end_reason && contract.status === 'ENDED' ? ` · ${contract.end_reason}` : ''}

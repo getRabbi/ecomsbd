@@ -17,6 +17,7 @@ import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { profileCompleteness, type ProfileItem } from '@/lib/shop-profile';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 const ITEM_LABEL: Record<ProfileItem, StringKey> = {
   logo: 'sp.logo',
@@ -69,6 +70,11 @@ export default function ShopProfilePage() {
   // The form starts from the saved profile; edits live in `draft` until saved.
   const form = draft ?? (shown ? draftOf(shown) : null);
 
+  const kinds = categories.data?.items ?? [];
+  // The field was free text with the names as suggestions: a saved name is its category.
+  const typed = form?.shop_category ?? '';
+  const category = kinds.find((item) => [item.slug, item.name_en, item.name_bn].includes(typed))?.slug ?? typed;
+
   const meter = profileCompleteness(shown);
 
   async function save(event: FormEvent) {
@@ -80,7 +86,7 @@ export default function ShopProfilePage() {
     try {
       const next = await api.patch<MarketSettings>(
         '/market/settings',
-        phone.trim() ? { ...form, whatsapp_number: phone.trim() } : form,
+        { ...form, shop_category: category, ...(phone.trim() ? { whatsapp_number: phone.trim() } : {}) },
       );
       setLatest({ ...next, logo_url: shown?.logo_url ?? null, cover_url: shown?.cover_url ?? null });
       setDraft(draftOf(next));
@@ -186,13 +192,18 @@ export default function ShopProfilePage() {
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.category')}</span>
-                  <input className="input" value={form.shop_category} onChange={set('shop_category')} maxLength={60} list="shop-categories" />
-                  {/* R2 F4: the network's categories as suggestions (free text still allowed). */}
-                  <datalist id="shop-categories">
-                    {(categories.data?.items ?? []).map((item) => (
-                      <option key={item.slug} value={locale === 'bn' ? item.name_bn : item.name_en} />
+                  {/* The network's categories by name; what a shop typed before stays until it picks one. */}
+                  <select className="select" value={category} onChange={set('shop_category')}>
+                    <option value="">{t('sp.categoryPick')}</option>
+                    {category && !kinds.some((item) => item.slug === category) ? (
+                      <option value={category}>{categoryText(category, locale)}</option>
+                    ) : null}
+                    {kinds.map((item) => (
+                      <option key={item.slug} value={item.slug}>
+                        {locale === 'bn' ? item.name_bn : item.name_en}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </label>
                 <label className="field">
                   <span className="field__label">{t('sp.aboutEn')}</span>

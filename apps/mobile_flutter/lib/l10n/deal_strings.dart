@@ -28,6 +28,8 @@ const dealEn = <String, String>{
   'deal.open': 'Open deal',
   'deal.invite.accept': 'Accept invite',
   'deal.invite.decline': 'Decline',
+  'deal.invite.full': 'This deal is full. If a place opens, you can accept.',
+  'deal.invite.dismiss': 'Dismiss',
   'deal.offAir.CREATOR':
       "The shop's deal is not live now. New clicks on your link do not count until it is back.",
   'deal.offAir.SELLER':
@@ -42,7 +44,7 @@ const dealEn = <String, String>{
   'deal.state.EXPIRED': 'Expired',
   'deal.state.ACCEPTED': 'Accepted',
   'deal.mine.empty': 'No deals yet. Take one from your feed.',
-  'deal.clicks': '{human} clicks',
+  'deal.clicks': '{human} {human|click|clicks}',
   'deal.pause': 'Pause',
   'deal.resume': 'Resume',
   'deal.end': 'End',
@@ -135,11 +137,11 @@ const dealEn = <String, String>{
   'earn.bucket.on_hold': 'On hold',
   'earn.bucket.due': 'Due from seller',
   'earn.bucket.paid': 'Paid',
-  'earn.hires': '{n} hires',
+  'earn.hires': '{n} {n|hire|hires}',
   'earn.estimate': 'estimate',
   'earn.clawbacks': '{amount} from returned sales comes off your next money.',
   'earn.nextReleases': 'Next releases',
-  'earn.releaseIn': 'released in {n} days',
+  'earn.releaseIn': 'released in {n} {n|day|days}',
   'earn.monthly': 'Delivered earnings by month',
   'earn.orders': 'Orders that count for you',
   'earn.ordersEmpty': 'No orders yet. Share your link and code.',
@@ -189,6 +191,9 @@ const dealBn = <String, String>{
   'deal.open': 'ডিল দেখুন',
   'deal.invite.accept': 'আমন্ত্রণ গ্রহণ',
   'deal.invite.decline': 'না',
+  'deal.invite.full':
+      'এই ডিলে আর জায়গা নেই। জায়গা খালি হলে গ্রহণ করতে পারবেন।',
+  'deal.invite.dismiss': 'সরিয়ে দিন',
   'deal.offAir.CREATOR':
       'দোকানের এই ডিল এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত আপনার লিংকের নতুন ক্লিক গোনা হবে না।',
   'deal.offAir.SELLER':

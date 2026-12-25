@@ -29,11 +29,16 @@ from app.metrics.models import FlagCode, MetricFlag
 from app.metrics.snapshots import SnapshotService
 from app.social.fakes import FakePlatform, FakeVideo
 from app.tenants.models import Tenant
-from tests.hire_support import creator_fee_fixture, hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import (  # noqa: F401
+    creator_fee_fixture,
+    hire_fakes_fixture,
+    set_flags,
+    unprotected_on_fixture,
+)
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import ready_creator
 from tests.test_hire_deliverables import _due, _funded, _prove, _video_id
-from tests.test_hires import _deliver, _id, _notices, _offer_body, _system, unprotected_on  # noqa: F401
+from tests.test_hires import _deliver, _id, _notices, _offer_body, _system
 from tests.test_market_money import escrow_on  # noqa: F401
 from tests.test_market_sponsored import _balances, _invariants_ok
 from tests.test_market_supply import _seller, market_flags  # noqa: F401

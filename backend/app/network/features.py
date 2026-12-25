@@ -8,8 +8,9 @@ feature (the "Campaigns: HIRE_DISABLED" bug: approval turned the shop's own
 States, decided in this order:
 
 * ``COMING_SOON``: not built, or waiting on a partner (``site.config.NOT_BUILT``);
-* ``EARLY_ACCESS``: built, but the global switch is off: the same global values the
-  public site reads and the feature's endpoints check;
+* ``EARLY_ACCESS``: built, but the global switch is off. ``hire_enabled`` counts as on for
+  a workspace when its own row or the global row says so: the rule of the hire routes
+  (``api/v1/hire_access.py``), so a pilot shop is not told "opening in stages";
 * ``DECLINED`` / ``PENDING``: support declined, or has not yet decided, this
   workspace's network request;
 * ``OPEN``: the global and the workspace switches are on (an approved workspace,
@@ -23,7 +24,9 @@ whenever its global switch is.
 
 from __future__ import annotations
 
+import time
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Final
 
 import sqlalchemy as sa
@@ -41,6 +44,7 @@ __all__ = [
     "NEEDS_APPROVAL",
     "OPEN",
     "PENDING",
+    "hires_open",
     "network_features",
     "resolve",
     "workstation_used",
@@ -114,15 +118,16 @@ async def network_features(
         )
         hire_ws = market_ws and await on(FlagKey.HIRE_ENABLED, tenant_id)
         overlays_ws = await on(FlagKey.OVERLAY_STUDIO_ENABLED, tenant_id)
+    hire_on = hire_global or hire_ws
 
     globals_: dict[str, bool] = {
         "deals": await on(FlagKey.MARKET_PUBLIC_ENABLED),
-        "campaigns": hire_global and await on(FlagKey.HIRE_CAMPAIGNS_ENABLED),
-        "direct_hire": hire_global and await on(FlagKey.HIRE_DIRECT_ENABLED),
-        "swarm": hire_global
+        "campaigns": hire_on and await on(FlagKey.HIRE_CAMPAIGNS_ENABLED),
+        "direct_hire": hire_on and await on(FlagKey.HIRE_DIRECT_ENABLED),
+        "swarm": hire_on
         and await on(FlagKey.HIRE_CAMPAIGNS_ENABLED)
         and await on(FlagKey.HIRE_SWARM_ENABLED),
-        "cpm": hire_global and await on(FlagKey.HIRE_CPM_ENABLED),
+        "cpm": hire_on and await on(FlagKey.HIRE_CPM_ENABLED),
         "explore": await browse_open(db),
         "overlays": await on(FlagKey.OVERLAY_STUDIO_ENABLED),
     }
@@ -146,6 +151,44 @@ async def network_features(
     }
 
 
+async def hires_open(
+    db: AsyncSession, tenant_id: uuid.UUID | None, features: dict[str, str]
+) -> bool:
+    """The hires list has something to show: hiring is open, or there already is a hire
+    (work and money may be under way after a switch goes off)."""
+    if OPEN in (features["direct_hire"], features["campaigns"]):
+        return True
+    if tenant_id is None:
+        return False
+    from app.hires.access import has_hires
+
+    return await _kept(_HAS_HIRES, tenant_id, lambda: has_hires(db, tenant_id), slow=True)
+
+
+async def _kept(
+    store: dict[uuid.UUID, tuple[float, bool]],
+    tenant_id: uuid.UUID,
+    read: Callable[[], Awaitable[bool]],
+    *,
+    slow: bool = False,
+) -> bool:
+    """P1: read on every /me, so the answer is kept: a yes ten minutes (it almost never
+    goes back), a no for the read-cache TTL (off in tests) or, ``slow``, as long as a yes."""
+    from app.core.config import get_settings
+
+    ttl = get_settings().read_cache_ttl
+    now = time.monotonic()
+    cached = store.get(tenant_id)
+    if ttl and cached is not None and now - cached[0] < (600 if cached[1] or slow else ttl):
+        return cached[1]
+    value = await read()
+    if ttl:
+        if len(store) > 5000:
+            store.clear()
+        store[tenant_id] = (now, value)
+    return value
+
+
 async def workstation_used(db: AsyncSession, tenant_id: uuid.UUID | None, kind: str | None) -> bool:
     """D2: the shop has used the Workstation: an order no creator brought, a courier
     account or a product. A Studio never has one."""
@@ -162,24 +205,13 @@ async def workstation_used(db: AsyncSession, tenant_id: uuid.UUID | None, kind: 
     )
     courier = sa.exists().where(CourierAccount.tenant_id == tenant_id)
     product = sa.exists().where(Product.tenant_id == tenant_id)
-    # P1: read on every /me. "Used" almost never goes back, so a yes is kept ten
-    # minutes and a no for the read-cache TTL (off in tests).
-    import time
 
-    from app.core.config import get_settings
+    async def read() -> bool:
+        return bool(await db.scalar(sa.select(sa.or_(own_order, courier, product))))
 
-    ttl = get_settings().read_cache_ttl
-    now = time.monotonic()
-    cached = _WS_USED.get(tenant_id)
-    if ttl and cached is not None and now - cached[0] < (600 if cached[1] else ttl):
-        return cached[1]
-    used = bool(await db.scalar(sa.select(sa.or_(own_order, courier, product))))
-    if ttl:
-        if len(_WS_USED) > 5000:
-            _WS_USED.clear()
-        _WS_USED[tenant_id] = (now, used)
-    return used
+    return await _kept(_WS_USED, tenant_id, read)
 
 
-#: P1: tenant -> (monotonic time, used). See ``workstation_used``.
+#: Tenant -> (monotonic time, answer). See ``_kept``.
 _WS_USED: dict[uuid.UUID, tuple[float, bool]] = {}
+_HAS_HIRES: dict[uuid.UUID, tuple[float, bool]] = {}

@@ -72,6 +72,8 @@ export interface Me {
   network_browse?: boolean;
   /** Network-first D7: one state per network feature (see `lib/features.ts`). */
   network_features?: Record<string, string>;
+  /** The hires list answers: paid hires are open here, or the workspace already has one. */
+  hires_open?: boolean;
   /** D2: the shop has used the Workstation (an own order, a courier account or a product). */
   workstation_used?: boolean;
 }

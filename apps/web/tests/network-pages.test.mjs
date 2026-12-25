@@ -77,7 +77,7 @@ test('Deals header: "Add an order with a creator code" + "Post a deal"; the link
 
 test('Shop profile suggests the network categories; the Studio Brands page shows the profile', async () => {
   const profile = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(profile, /list="shop-categories"/);
+  assert.match(profile, /<option key=\{item\.slug\} value=\{item\.slug\}>/);
   assert.match(profile, /useApi<[^>]+>\('\/market\/categories'\)/);
   const brands = await read('../app/(app)/(studio)/studio/brands/page.tsx');
   assert.match(brands, /brand\.logo_url/);

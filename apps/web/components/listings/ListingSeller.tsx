@@ -5,12 +5,13 @@ import '@/lib/network-screen-register';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { toast } from '@/components/glass/toast';
 import { Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { bestWindow, conversion, earnFromTerms, hourLabel, toBnDigits } from '@/lib/listings';
 import type { ListingView } from '@/lib/market';
-import { NETWORK_ORIGIN, shareLink } from '@/lib/market-deals';
+import { NETWORK_ORIGIN, shareLink, type InviteView } from '@/lib/market-deals';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -77,7 +78,7 @@ export function ListingSeller({ id }: { id: string }) {
   const [tab, setTab] = useState<Tab>('creators');
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const [invited, setInvited] = useState<Record<string, true>>({});
+  const invites = useApi<{ items: InviteView[] }>('/market/invites');
   const percent = (text: string) => (locale === 'bn' ? toBnDigits(text) : text);
   const num = (n: number) => (locale === 'bn' ? toBnDigits(n.toLocaleString('en-IN')) : n.toLocaleString('en-IN'));
   const money = (paisa: number) => formatPaisa(paisa, { locale });
@@ -109,6 +110,8 @@ export function ListingSeller({ id }: { id: string }) {
   const discount = Number(terms.customer_discount_bps ?? 0) / 100;
   const rows = creators.data?.items ?? [];
   const requests = (apps.data?.items ?? []).filter((a) => a.listing.id === id);
+  const sent = (invites.data?.items ?? []).filter((i) => i.listing.id === id);
+  const asked = new Set(sent.filter((i) => i.state === 'PENDING').map((i) => i.counterpart.handle));
   const clicksAll = rows.reduce((sum, row) => sum + row.clicks.human, 0);
   const totals = perf.data?.totals;
   const best = perf.data ? bestWindow(perf.data.order_hours, perf.data.orders_counted) : null;
@@ -362,14 +365,15 @@ export function ListingSeller({ id }: { id: string }) {
                 <button
                   type="button"
                   className="btn btn--sm"
-                  disabled={Boolean(invited[pick.handle]) || pick.invite_capped}
+                  disabled={asked.has(pick.handle) || pick.invite_capped}
                   onClick={() =>
-                    void act(() => api.post('/market/invites', { listing_id: id, handle: pick.handle }), () =>
-                      setInvited((v) => ({ ...v, [pick.handle]: true })),
-                    )
+                    void act(() => api.post('/market/invites', { listing_id: id, handle: pick.handle }), () => {
+                      toast(t('deal.invite.sent', { handle: pick.handle }));
+                      invites.reload();
+                    })
                   }
                 >
-                  {invited[pick.handle] ? t('sh.invited') : t('sh.invite')}
+                  {asked.has(pick.handle) ? t('sh.invited') : t('sh.invite')}
                 </button>
               </div>
             ))}
@@ -377,6 +381,34 @@ export function ListingSeller({ id }: { id: string }) {
               {t('lp.inviteGo')}
             </Link>
           </section>
+          {invites.error || sent.length ? (
+            <section className="card card__body" data-testid="listing-invited">
+              <h2 className="card__title">{t('lp.invited')}</h2>
+              {invites.error ? <ErrorState error={invites.error} onRetry={invites.reload} /> : null}
+              {sent.map((invite) => (
+                <div key={invite.id} className="lp__pick">
+                  <span>
+                    <b>{invite.counterpart.name || invite.counterpart.handle}</b>
+                    <br />
+                    <span className="table__sub">@{invite.counterpart.handle}</span>
+                  </span>
+                  <Chip
+                    label={t(`deal.state.${invite.state}`)}
+                    tone={invite.state === 'ACCEPTED' ? 'good' : invite.state === 'PENDING' ? 'warn' : 'neutral'}
+                  />
+                  {invite.state === 'PENDING' ? (
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--sm"
+                      onClick={() => void act(() => api.post(`/market/invites/${invite.id}/withdraw`), invites.reload)}
+                    >
+                      {t('deal.withdraw')}
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </section>
+          ) : null}
           <section className="card card__body">
             <h2 className="card__title">{t('lp.pageTitle')}</h2>
             {item.status === 'ACTIVE' ? (

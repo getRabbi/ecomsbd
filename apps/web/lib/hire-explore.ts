@@ -124,7 +124,7 @@ export const exploreEn = {
   'hire.ex.minViews': 'Typical views at least',
   'hire.ex.maxPrice': 'Price at most (৳)',
   'hire.ex.empty': 'No creator matches these filters.',
-  'hire.ex.found': '{n} creators',
+  'hire.ex.found': '{n} {n|creator|creators}',
   'hire.ex.more': 'Next page',
   'hire.ex.first': 'First page',
   'hire.ex.profile': 'Open profile',

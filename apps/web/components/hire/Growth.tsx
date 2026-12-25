@@ -24,6 +24,7 @@ import type { StringKey } from '@/lib/i18n';
 import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 /** V6 WP-H4: swarm slots, badges, leaderboards and result cards on the web. */
 
@@ -145,7 +146,7 @@ export function Leaderboard({ niches: offered }: { niches?: string[] }) {
           </button>
         ))}
         <select aria-label={t('hire.g.niche')} value={niche} onChange={(e) => setNiche(e.target.value)}>
-          {niches.map((n) => <option key={n} value={n}>{n === BOARD_ALL ? t('hire.g.nicheAll') : n}</option>)}
+          {niches.map((n) => <option key={n} value={n}>{n === BOARD_ALL ? t('hire.g.nicheAll') : categoryText(n, locale)}</option>)}
         </select>
       </div>
       {board.error ? <ErrorState error={board.error} onRetry={board.reload} /> : null}

@@ -18,6 +18,7 @@ import {
 } from '@/lib/market-deals';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 /**
  * Applications, invites and sample requests (V5 §5.4.4): approve or decline in
@@ -87,7 +88,7 @@ export default function CreatorRequestsPage() {
             <div key={item.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }}>
               <span style={{ flex: 1, minWidth: 200 }}>
                 <strong>{who(item)}</strong> <RatingBadge rating_avg={item.counterpart.rating_avg} reviews={item.counterpart.reviews} /> · {title(item)}
-                {item.counterpart.niches?.length ? ` · ${item.counterpart.niches.join(', ')}` : ''}
+                {item.counterpart.niches?.length ? ` · ${item.counterpart.niches.map((niche) => categoryText(niche, locale)).join(', ')}` : ''}
                 {item.note ? <span className="card__hint"> — {item.note}</span> : null}
               </span>
               <button type="button" className="btn btn--primary btn--sm" onClick={() => void act(`/market/applications/${item.id}/approve`)}>

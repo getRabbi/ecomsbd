@@ -21,7 +21,7 @@ from app.common.money import format_bdt
 from app.notifications import hire_templates, review_templates
 from app.notifications.models import NotificationKind
 
-__all__ = ["normalize_locale", "render"]
+__all__ = ["day_text", "normalize_locale", "render"]
 
 Params = Mapping[str, Any]
 
@@ -662,7 +662,7 @@ def _plan_update(p: Params, locale: str) -> tuple[str, str]:
     ENDED (back on Free); ``name_en``/``name_bn``."""
     bn, event = locale == "bn", str(p["event"])
     name = str(p["name_bn" if bn else "name_en"])
-    day = _day(str(p["date"]), "bn" if bn else "en") if p.get("date") else ""
+    day = day_text(str(p["date"]), "bn" if bn else "en") if p.get("date") else ""
     if event == "RENEW_DUE":
         if bn:
             return f"{name} প্ল্যান {day} শেষ হবে", "চালু রাখতে আবার পেমেন্ট করুন। ৩ দিন বাড়তি সময় থাকবে।"
@@ -719,7 +719,7 @@ _MONTHS = {
 }
 
 
-def _day(iso: str, locale: str) -> str:
+def day_text(iso: str, locale: str) -> str:
     """``2027-02-01`` as ``1 February 2027``."""
     year, month, day = (int(part) for part in iso.split("-"))
     text = f"{day} {_MONTHS[locale].split()[month - 1]} {year}"
@@ -731,7 +731,7 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
     month, sent only when that is what changes."""
     old, new = (f"{int(p[key]) / 100:g}%" for key in ("old_fee_bps", "new_fee_bps"))
     bn = locale == "bn"
-    day = _day(str(p["date"]), "bn" if bn else "en") if p.get("date") else None
+    day = day_text(str(p["date"]), "bn" if bn else "en") if p.get("date") else None
     creator = bool(p.get("creator"))
     text = []
     if bn:

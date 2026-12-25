@@ -3,13 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
+import { toast } from '@/components/glass/toast';
 import { AdPlacement, PositionField } from '@/components/hire/AdPlacement';
 import { HiringNotice } from '@/components/hire/HiringNotice';
 import { BudgetAdviceCard } from '@/components/hire/Intel';
 import { TermsFields, type TermsDraft } from '@/components/hire/TermsFields';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState } from '@/components/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { count, dateLine, formatName, platformName } from '@/lib/channel';
 import { buildTerms, type HireFormat } from '@/lib/hire';
 import {
@@ -97,7 +98,14 @@ export default function NewHireCampaignPage() {
     setError(null);
     try {
       const made = await api.post<CampaignView>('/hire/campaigns', briefOf(withFixed, locale));
-      if (publish) await api.post(`/hire/campaigns/${made.id}/publish`);
+      if (publish) {
+        try {
+          await api.post(`/hire/campaigns/${made.id}/publish`);
+        } catch (refused) {
+          // The draft is saved: say why it is not out, and open that draft.
+          toast(refused instanceof ApiError ? refused.message : t('err.offline'));
+        }
+      }
       router.push(`/creators/campaigns/${made.id}`);
     } catch (caught) {
       setError(caught);

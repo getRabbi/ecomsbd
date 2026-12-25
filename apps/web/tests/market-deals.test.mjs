@@ -9,6 +9,7 @@ import {
   explainLine,
   facebookShare,
   inviteLine,
+  lastLine,
   offAir,
   percentOffer,
   rateLabel,
@@ -17,6 +18,7 @@ import {
   SYSTEM_MESSAGES,
   whatsappShare,
 } from '../lib/market-deals.ts';
+import { plural } from '../lib/plural.ts';
 
 /**
  * V5 Phase M2 in the workstation: the deal strings, the share sheet and the
@@ -108,4 +110,24 @@ test('an invite says what it pays, and opens the deal', () => {
   assert.equal(inviteLine({ counterpart: { name: 'Noor' }, terms: null }, t, money), 'Noor');
   const page = readFileSync(new URL('../app/(app)/(studio)/studio/deals/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /href=\{`\/studio\/deals\/\$\{encodeURIComponent\(invite\.listing\.slug\)\}`\}/);
+});
+
+test('the inbox list words codes and offers like the open chat', () => {
+  const t = (key, vars = {}) => plural(dealsEn[key], vars).replace(/\{(\w+)\}/g, (_, name) => vars[name]);
+  assert.equal(lastLine(null, t), null);
+  assert.equal(lastLine({ kind: 'TEXT', body: 'Hello' }, t), 'Hello');
+  assert.equal(lastLine({ kind: 'SYSTEM', body: 'OFFER_ACCEPTED' }, t), 'Offer accepted.');
+  assert.equal(lastLine({ kind: 'SYSTEM', body: 'A_CODE_FROM_LATER' }, t), null);
+  assert.equal(lastLine({ kind: 'OFFER', body: 'OFFER PERCENT 1500' }, t), 'Offer: 15% per delivered order');
+  assert.equal(lastLine({ kind: 'OFFER', body: 'OFFER FIXED 5000' }, t), 'Offer: ৳50 per delivered order');
+  assert.equal(lastLine({ kind: 'SPONSORED', body: 'SPONSORED 500000' }, t), 'Sponsored post');
+  for (const code of SYSTEM_MESSAGES) assert.doesNotMatch(lastLine({ kind: 'SYSTEM', body: code }, t), /_/);
+});
+
+test('one click is "1 click"', () => {
+  assert.equal(plural(dealsEn['deal.clicks'], { human: 1 }), '{human} click');
+  assert.equal(plural(dealsEn['deal.clicks'], { human: '1' }), '{human} click');
+  assert.equal(plural(dealsEn['deal.clicks'], { human: 0 }), '{human} clicks');
+  assert.equal(plural(dealsEn['deal.clicks'], { human: 12 }), '{human} clicks');
+  assert.equal(plural(dealsBn['deal.clicks'], { human: 1 }), dealsBn['deal.clicks']);
 });

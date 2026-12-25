@@ -3,11 +3,11 @@
 
 const Map<String, String> hireReviewEn = <String, String>{
   'hire.rv.title': 'Reviews',
-  'hire.rv.open': 'How was it? You have {n} days to write a review.',
+  'hire.rv.open': 'How was it? You have {n} {n|day|days} to write a review.',
   'hire.rv.theirs':
-      'They wrote a review. Write yours to read it; {n} days left.',
+      'They wrote a review. Write yours to read it; {n} {n|day|days} left.',
   'hire.rv.waiting':
-      'You will see their review when they write one, or in {n} days.',
+      'You will see their review when they write one, or in {n} {n|day|days}.',
   'hire.rv.both': 'Both sides wrote a review.',
   'hire.rv.closed': 'The 14 days for reviews are over.',
   'hire.rv.mine': 'Your review',

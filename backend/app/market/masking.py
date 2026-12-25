@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-__all__ = ["MASK", "NOTICE_BN", "NOTICE_EN", "MaskResult", "mask_contacts"]
+__all__ = ["MASK", "NOTICE_BN", "NOTICE_EN", "MaskResult", "mask_contacts", "masked_note"]
 
 MASK = "••••"
 NOTICE_BN = "ডিল শুরু হওয়ার পর নম্বর শেয়ার করা যাবে — এতে আপনার পেমেন্ট সুরক্ষিত থাকে"
@@ -81,3 +81,11 @@ def mask_contacts(text: str) -> MaskResult:
         cursor = end
     parts.append(text[cursor:])
     return MaskResult("".join(parts), True)
+
+
+def masked_note(raw: str | None, limit: int) -> str | None:
+    """A note one side writes to the other before a deal: one line, contacts masked.
+
+    Used on write, and again on read for rows from before notes were masked."""
+    text = mask_contacts(" ".join((raw or "").split())).text
+    return text[:limit] or None

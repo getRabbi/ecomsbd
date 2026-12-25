@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 
 import { PageHeader, useShellApp } from '@/components/shell';
@@ -34,7 +34,6 @@ function toneFor(notification: AppNotification): Tone {
  * alert here either.
  */
 export default function NotificationsPage() {
-  const router = useRouter();
   const { t, locale } = useSession();
   // R2 F3 (R4): the centre lists the notices of the app whose frame it is in.
   const app = useShellApp();
@@ -78,16 +77,11 @@ export default function NotificationsPage() {
     }
   }
 
-  async function markRead(notification: AppNotification) {
+  /** Pressed: the notice counts as read; its link does the rest. */
+  async function read(notification: AppNotification) {
     if (notification.read_at) return;
     await api.post(`/notifications/${notification.id}/read`, undefined, { lang: locale });
-  }
-
-  async function open(notification: AppNotification) {
-    await markRead(notification);
     changed();
-    const href = hrefFor(notification, app);
-    if (href) router.push(href);
   }
 
   async function markAll() {
@@ -176,56 +170,52 @@ export default function NotificationsPage() {
           ) : items.length === 0 ? (
             <EmptyState title={t('notif.empty')} hint={t('notif.emptyHint')} />
           ) : (
-            <div className="tablewrap" tabIndex={0}>
-              <table className="table">
-                <tbody>
-                  {items.map((notification) => (
-                    <tr
-                      key={notification.id}
-                      className="table__row--clickable"
-                      onClick={() => void open(notification)}
-                    >
-                      <td style={{ width: 150 }}>
-                        <Chip
-                          label={
-                            notification.state === 'RESOLVED'
-                              ? t('notif.resolved')
-                              : t(notification.read_at ? 'notif.read' : 'notif.new')
-                          }
-                          tone={toneFor(notification)}
-                        />
-                        <div className="table__sub" style={{ marginTop: 6 }}>
-                          {t(`notif.cat.${notification.category}` as StringKey)}
-                        </div>
-                      </td>
-                      {/* Notices are sentences: they wrap here, so a long one never pushes the date off. */}
-                      <td style={{ whiteSpace: 'normal', minWidth: 220 }}>
-                        <div
-                          className="table__primary"
-                          style={{ fontWeight: notification.read_at ? 500 : 700 }}
-                        >
-                          {notification.title}
-                        </div>
-                        <div className="table__sub">{notification.body}</div>
-                      </td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        {notification.amount_paisa ? (
-                          <div className="table__primary">
-                            {formatPaisa(notification.amount_paisa, { locale })}
-                          </div>
-                        ) : null}
-                        <div className="table__sub">
-                          {formatDate(notification.created_at, { locale, withTime: true })}
-                        </div>
-                        {hrefFor(notification, app) ? (
-                          <span className="table__sub">{t('notif.open')} →</span>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="notices">
+              {items.map((notification) => {
+                const href = hrefFor(notification, app);
+                const row = (
+                  <>
+                    <span className="notices__state">
+                      <Chip
+                        label={
+                          notification.state === 'RESOLVED'
+                            ? t('notif.resolved')
+                            : t(notification.read_at ? 'notif.read' : 'notif.new')
+                        }
+                        tone={toneFor(notification)}
+                      />
+                      <span className="table__sub">{t(`notif.cat.${notification.category}` as StringKey)}</span>
+                    </span>
+                    <span className="notices__text">
+                      <span className="table__primary" style={{ fontWeight: notification.read_at ? 500 : 700 }}>
+                        {notification.title}
+                      </span>
+                      <span className="table__sub">{notification.body}</span>
+                    </span>
+                    <span className="notices__when">
+                      {notification.amount_paisa ? (
+                        <span className="table__primary">{formatPaisa(notification.amount_paisa, { locale })}</span>
+                      ) : null}
+                      <span className="table__sub">{formatDate(notification.created_at, { locale, withTime: true })}</span>
+                      {href ? <span className="table__sub">{t('notif.open')} →</span> : null}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={notification.id}>
+                    {href ? (
+                      <Link href={href} className="notices__item" onClick={() => void read(notification)}>
+                        {row}
+                      </Link>
+                    ) : (
+                      <button type="button" className="notices__item" onClick={() => void read(notification)}>
+                        {row}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
           {nextCursor ? (
             <div className="pagination">

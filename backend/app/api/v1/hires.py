@@ -60,9 +60,16 @@ shared_router = APIRouter(prefix="/hires", tags=["hires"])
 
 Manager = Annotated[Principal, Depends(hire_access(Permission.HIRE_MANAGE))]
 Money = Annotated[Principal, Depends(hire_access(Permission.HIRE_MONEY, Permission.MARKET_MONEY))]
+#: Reading: also with paid hires switched off, for a workspace that already has one.
 Viewer = Annotated[
     Principal,
-    Depends(hire_access((Permission.HIRE_MANAGE, Permission.HIRE_MONEY), Permission.MARKET_VIEW)),
+    Depends(
+        hire_access(
+            (Permission.HIRE_MANAGE, Permission.HIRE_MONEY),
+            Permission.MARKET_VIEW,
+            own_hires=True,
+        )
+    ),
 ]
 
 

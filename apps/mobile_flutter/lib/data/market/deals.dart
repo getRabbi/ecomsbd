@@ -184,6 +184,7 @@ class DealRequest {
     this.note,
     this.terms,
     this.perDeliveredPaisa,
+    this.dealFull = false,
     this.district,
     this.orderNumber,
   });
@@ -199,6 +200,7 @@ class DealRequest {
     note: json['note'] as String?,
     terms: json['terms'] as Map<String, dynamic>?,
     perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt(),
+    dealFull: json['deal_full'] as bool? ?? false,
     district: json['district'] as String?,
     orderNumber: json['order_number'] as String?,
   );
@@ -212,6 +214,9 @@ class DealRequest {
 
   /// Invites: what one delivered order pays under the offered terms.
   final int? perDeliveredPaisa;
+
+  /// Invites: no place left now; the invite works again when one opens.
+  final bool dealFull;
   final String? district;
   final String? orderNumber;
 
@@ -443,6 +448,7 @@ class Standing {
     this.contract,
     this.applicationState,
     this.inviteId,
+    this.inviteFull = false,
     this.terms,
     this.qualify = const <QualifyCheck>[],
     this.holdDays = 10,
@@ -459,6 +465,9 @@ class Standing {
       applicationState:
           (json['application'] as Map<String, dynamic>?)?['state'] as String?,
       inviteId: (json['invite'] as Map<String, dynamic>?)?['id'] as String?,
+      inviteFull:
+          (json['invite'] as Map<String, dynamic>?)?['deal_full'] as bool? ??
+          false,
       terms: json['terms'] as Map<String, dynamic>?,
       qualify: <QualifyCheck>[
         for (final row in (json['qualify'] as List<dynamic>? ?? const []))
@@ -490,6 +499,7 @@ class Standing {
   final Contract? contract;
   final String? applicationState;
   final String? inviteId;
+  final bool inviteFull;
 
   /// A contract that still counts (ACTIVE or PAUSED).
   Contract? get live =>

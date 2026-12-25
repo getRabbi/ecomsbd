@@ -25,6 +25,7 @@ import { useSession } from '@/lib/session';
 import { profileCompleteness } from '@/lib/shop-profile';
 import { useShop } from '@/lib/shop';
 import { type AsyncState, SHOWN, useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 interface Pick {
   handle: string;
@@ -289,7 +290,7 @@ export function FeaturedCreators({ listings, shop }: { listings: ListingView[] |
             <strong>{pick.name}</strong>
             <span className="table__sub">
               @{pick.handle}
-              {pick.niches.length ? ` · ${pick.niches.slice(0, 2).join(', ')}` : ''}
+              {pick.niches.length ? ` · ${pick.niches.slice(0, 2).map((niche) => categoryText(niche, locale)).join(', ')}` : ''}
               {pick.audience_districts.length ? ` · ${pick.audience_districts[0]}` : ''}
             </span>
           </div>

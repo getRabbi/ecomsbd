@@ -31,7 +31,13 @@ from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hire_campaigns.brief import Brief
-from app.hire_campaigns.eligibility import eligible, facts_for, needs_funding, wanted_platforms
+from app.hire_campaigns.eligibility import (
+    eligible,
+    facts_for,
+    needs_funding,
+    not_eligible,
+    wanted_platforms,
+)
 from app.hire_campaigns.models import (
     OPEN_BIDS,
     BidKind,
@@ -163,7 +169,7 @@ class BidService:
         )
         problems = await self.reasons(campaign, creator_tenant_id)
         if problems:
-            raise AppError(code=ErrorCode.MARKET_NOT_ELIGIBLE, details={"reasons": problems})
+            raise not_eligible(problems)
         await self._cap(creator_tenant_id)
         item = next((i for i in items if i.id == item_id), None)
         if item is None:
@@ -285,9 +291,7 @@ class BidService:
                 sa.select(CreatorProfile.level).where(CreatorProfile.tenant_id == creator_tenant_id)
             )
             if int(level or 1) < DIRECT_MIN_CREATOR_LEVEL and await self._pays_directly(campaign):
-                raise AppError(
-                    code=ErrorCode.MARKET_NOT_ELIGIBLE, details={"reasons": ["PROTECTED_ONLY"]}
-                )
+                raise not_eligible(["PROTECTED_ONLY"])
         if CPM_MODELS & set(models):
             with allow_cross_tenant("bid: does the creator have verified views on the platform"):
                 allowed = await cpm_allowed(self.db, creator_tenant_id, platform)

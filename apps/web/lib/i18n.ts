@@ -47,6 +47,7 @@ import { hireReviewEn, hireReviewBn } from './hire-review';
 import { growthEn, growthBn } from './market-growth';
 import { networkEn, networkBn } from './network-strings';
 import type { NetworkScreenKey } from './network-screen-strings';
+import { plural } from './plural';
 
 /**
  * English and Bangla for the dashboard.
@@ -1426,6 +1427,7 @@ export function translate(
   // string should read as English, not as `orders.title`.
   let value: string = (table as Record<string, string>)[key] ?? (strings.en as Record<string, string>)[key] ?? key;
   if (vars) {
+    value = plural(value, vars);
     for (const [name, replacement] of Object.entries(vars)) {
       // A count reads in the page's own digits; text (a phone, a code) stays as it is.
       const text = locale === 'bn' && typeof replacement === 'number' ? toBnDigits(String(replacement)) : String(replacement);

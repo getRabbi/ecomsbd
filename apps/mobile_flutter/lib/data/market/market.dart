@@ -188,6 +188,20 @@ class MarketCategory {
   final String slug;
   final String nameEn;
   final String nameBn;
+
+  String name({required bool bangla}) => bangla ? nameBn : nameEn;
+}
+
+/// A category or niche by its name; words a shop typed itself stay as typed.
+String categoryText(
+  String value,
+  List<MarketCategory> categories, {
+  required bool bangla,
+}) {
+  for (final category in categories) {
+    if (category.slug == value) return category.name(bangla: bangla);
+  }
+  return value;
 }
 
 // -------------------------------------------------------------- creator ---
@@ -456,6 +470,11 @@ final marketListingsProvider = FutureProvider.autoDispose<List<MarketListing>>((
 ) {
   return ref.watch(marketRepositoryProvider).listings();
 });
+
+final marketCategoriesProvider =
+    FutureProvider.autoDispose<List<MarketCategory>>((ref) {
+      return ref.watch(marketRepositoryProvider).categories();
+    });
 
 final creatorProfileProvider = FutureProvider.autoDispose<CreatorProfile>((
   ref,

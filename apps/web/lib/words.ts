@@ -76,3 +76,9 @@ export function codeText(code: string | null | undefined, locale: string): strin
   const plain = code.replace(/[_-]/g, ' ');
   return code === code.toUpperCase() ? plain.toLowerCase() : plain;
 }
+
+/** A deal category or creator niche by its name; words a shop typed itself stay as typed. */
+export function categoryText(value: string | null | undefined, locale: string): string {
+  if (!value) return '';
+  return WORDS[value]?.[locale === 'bn' ? 1 : 0] ?? value;
+}

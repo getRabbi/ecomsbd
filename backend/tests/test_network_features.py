@@ -8,6 +8,7 @@ global ``hire_campaigns_enabled`` is off must see EARLY_ACCESS, not OPEN.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -29,9 +30,11 @@ from app.network.features import (
     resolve,
 )
 from tests.conftest_commerce import signed_in_shop
-from tests.hire_support import set_flags
+from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
 from tests.test_auth_flow import auth_header
-from tests.test_market_supply import _phone
+from tests.test_hires import _offer_body, ready_creator
+from tests.test_market_money import escrow_on  # noqa: F401
+from tests.test_market_supply import _phone, _seller, market_flags  # noqa: F401
 
 STATES = {OPEN, EARLY_ACCESS, NEEDS_APPROVAL, PENDING, DECLINED, COMING_SOON}
 
@@ -130,3 +133,48 @@ async def test_me_keeps_old_fields_and_says_campaigns_are_early_access(client: A
     assert features["direct_hire"] == OPEN
     # A new shop has no orders, couriers or products.
     assert me["workstation_used"] is False
+
+
+@pytest.mark.usefixtures("market_flags", "hire_fakes", "escrow_on")
+async def test_hires_follow_the_rule_of_the_hire_routes(client: AsyncClient) -> None:
+    """The routes accept the workspace's own ``hire_enabled`` row; the features also asked
+    for the global one, so a creator with real hires read "opening in stages"."""
+    shop, creator, other = (
+        await _seller(client),
+        await ready_creator(client),
+        await ready_creator(client),
+    )
+    offered = await client.post(
+        "/v1/hires", json=await _offer_body(creator), headers=auth_header(shop)
+    )
+    assert offered.status_code == 201, offered.text
+
+    async def me(who: dict[str, Any]) -> dict[str, Any]:
+        answer: dict[str, Any] = (await client.get("/v1/me", headers=auth_header(who))).json()
+        return answer
+
+    async def hires(who: dict[str, Any]) -> Any:
+        return await client.get("/v1/hires", headers=auth_header(who))
+
+    key = str(FlagKey.HIRE_ENABLED)
+    await set_flags([key], enabled=False)
+    async with system_session("test: a pilot shop") as db:
+        db.add(FeatureFlag(key=key, tenant_id=uuid.UUID(shop["tenant_id"]), enabled=True))
+    pilot = await me(shop)
+    assert pilot["hire_available"] is True
+    assert pilot["network_features"]["direct_hire"] == OPEN
+    assert pilot["network_features"]["campaigns"] == OPEN
+    assert (await hires(shop)).status_code == 200
+
+    # Switched off for this creator, but the work is under way: the list still answers.
+    mine = await me(creator)
+    assert mine["network_features"]["direct_hire"] == EARLY_ACCESS
+    assert mine["hires_open"] is True
+    assert len((await hires(creator)).json()["items"]) == 1
+    offer = f"/v1/hires/{offered.json()['id']}"
+    assert (await client.get(offer, headers=auth_header(creator))).status_code == 200
+    refused = await client.post(f"{offer}/accept", json={}, headers=auth_header(creator))
+    assert refused.status_code == 403, "reading stays, acting follows the switch"
+
+    assert (await me(other))["hires_open"] is False
+    assert (await hires(other)).json()["code"] == "HIRE_DISABLED"

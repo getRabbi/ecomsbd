@@ -308,6 +308,8 @@ class MeResponse(BaseModel):
     #: D2: the shop has used the Workstation (an order no creator brought, a
     #: courier account or a product): its top-bar button and Home strip follow it.
     workstation_used: bool = False
+    #: The hires list answers: paid hires are open here, or the workspace already has one.
+    hires_open: bool = False
 
 
 # --------------------------------------------------------------------------- #

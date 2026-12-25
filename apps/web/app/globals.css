@@ -1175,6 +1175,34 @@ kbd {
   cursor: pointer;
 }
 
+/* The notification centre: one link per notice; a row on a wide screen, a card on a phone. */
+.notices { list-style: none; margin: 0; padding: 0; }
+.notices li + li { border-top: 1px solid var(--stroke); }
+.notices__item {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.notices__item:hover { background: var(--surface-2); }
+.notices__item > span { display: grid; gap: 4px; align-content: start; justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.notices__item > .notices__when { justify-items: end; text-align: end; }
+@media (max-width: 639px) {
+  .notices { display: grid; gap: 10px; padding: 10px; }
+  .notices li + li { border-top: 0; }
+  .notices__item { grid-template-columns: minmax(0, 1fr); gap: 8px; border: 1px solid var(--stroke); border-radius: 12px; }
+  .notices__item > .notices__state,
+  .notices__item > .notices__when { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; width: 100%; text-align: start; }
+}
+
 .table__row--clickable:hover {
   background: var(--stroke);
 }

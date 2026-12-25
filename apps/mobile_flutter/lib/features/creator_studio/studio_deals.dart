@@ -332,21 +332,28 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
       children.addAll(<Widget>[
         Text(context.tr('deal.invite.title'), style: EcomsbdType.sectionTitle),
         const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : () => unawaited(
-                  _run((repo) => repo.acceptInvite(value.inviteId!)),
-                ),
-          child: Text(context.tr('deal.invite.accept')),
-        ),
+        if (value.inviteFull)
+          Text(context.tr('deal.invite.full'), style: EcomsbdType.body)
+        else
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => unawaited(
+                    _run((repo) => repo.acceptInvite(value.inviteId!)),
+                  ),
+            child: Text(context.tr('deal.invite.accept')),
+          ),
         TextButton(
           onPressed: _busy
               ? null
               : () => unawaited(
                   _run((repo) => repo.declineInvite(value.inviteId!)),
                 ),
-          child: Text(context.tr('deal.invite.decline')),
+          child: Text(
+            context.tr(
+              value.inviteFull ? 'deal.invite.dismiss' : 'deal.invite.decline',
+            ),
+          ),
         ),
       ]);
     } else if (value.eligibilityProblem != null) {
@@ -534,13 +541,13 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _accept() async {
+  Future<void> _answer(Future<void> Function(DealsRepository repo) send) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(dealsRepositoryProvider).acceptInvite(widget.invite.id);
+      await send(ref.read(dealsRepositoryProvider));
       ref
         ..invalidate(dealRequestsProvider('invites'))
         ..invalidate(contractsProvider);
@@ -580,14 +587,30 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
               '${context.tr('common.notDone')} $_error',
               style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
             ),
+          if (invite.dealFull)
+            Text(context.tr('deal.invite.full'), style: EcomsbdType.body),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             children: <Widget>[
-              FilledButton(
-                onPressed: _busy ? null : () => unawaited(_accept()),
-                child: Text(context.tr('deal.invite.accept')),
-              ),
+              if (invite.dealFull)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(
+                          _answer((repo) => repo.declineInvite(invite.id)),
+                        ),
+                  child: Text(context.tr('deal.invite.dismiss')),
+                )
+              else
+                FilledButton(
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(
+                          _answer((repo) => repo.acceptInvite(invite.id)),
+                        ),
+                  child: Text(context.tr('deal.invite.accept')),
+                ),
               if (invite.deal case final FeedDeal deal)
                 TextButton(
                   onPressed: () => unawaited(

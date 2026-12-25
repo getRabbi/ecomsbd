@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/market/market.dart';
 import '../../data/network/seller_home.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
+import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
@@ -77,9 +79,40 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
     }
   }
 
+  /// The network's categories by name. The field was free text with the names
+  /// as suggestions: a saved name is its category, other words stay as they are.
+  Widget _categoryField(String label, List<MarketCategory> kinds) {
+    final bangla = activeAppLocale == AppLocale.bn;
+    final controller = _controllers['shop_category']!;
+    var value = controller.text.trim();
+    for (final kind in kinds) {
+      if (value == kind.nameEn || value == kind.nameBn) value = kind.slug;
+    }
+    final known = kinds.any((kind) => kind.slug == value);
+    return DropdownButtonFormField<String>(
+      key: const ValueKey<String>('sp-shop_category'),
+      initialValue: value.isEmpty ? null : value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: <DropdownMenuItem<String>>[
+        if (value.isNotEmpty && !known)
+          DropdownMenuItem<String>(value: value, child: Text(value)),
+        for (final kind in kinds)
+          DropdownMenuItem<String>(
+            value: kind.slug,
+            child: Text(kind.name(bangla: bangla)),
+          ),
+      ],
+      onChanged: (picked) => controller.text = picked ?? '',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(shopProfileProvider);
+    final kinds =
+        ref.watch(marketCategoriesProvider).valueOrNull ??
+        const <MarketCategory>[];
     return HirePage(
       key: const ValueKey<String>('shop-profile'),
       title: context.tr('np.shopProfile'),
@@ -95,19 +128,22 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
                   for (final (key, label, max) in ShopProfileScreen.fields)
                     Padding(
                       padding: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
-                      child: TextField(
-                        key: ValueKey<String>('sp-$key'),
-                        controller: _controllers[key],
-                        maxLength: max,
-                        minLines: key.startsWith('about') ? 3 : 1,
-                        maxLines: key.startsWith('about') ? 6 : 1,
-                        keyboardType: key == 'website' || key == 'facebook_page'
-                            ? TextInputType.url
-                            : TextInputType.text,
-                        decoration: InputDecoration(
-                          labelText: context.tr(label),
-                        ),
-                      ),
+                      child: key == 'shop_category' && kinds.isNotEmpty
+                          ? _categoryField(context.tr(label), kinds)
+                          : TextField(
+                              key: ValueKey<String>('sp-$key'),
+                              controller: _controllers[key],
+                              maxLength: max,
+                              minLines: key.startsWith('about') ? 3 : 1,
+                              maxLines: key.startsWith('about') ? 6 : 1,
+                              keyboardType:
+                                  key == 'website' || key == 'facebook_page'
+                                  ? TextInputType.url
+                                  : TextInputType.text,
+                              decoration: InputDecoration(
+                                labelText: context.tr(label),
+                              ),
+                            ),
                     ),
                   Text(context.tr('np.sp.photos'), style: EcomsbdType.caption),
                   const SizedBox(height: EcomsbdSpacing.sm),

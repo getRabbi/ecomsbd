@@ -1,7 +1,7 @@
 """Campaign lifecycle (V6 WP-H2.1, spec §2.5, §2.10.5).
 
 ``DRAFT → OPEN → REVIEWING → RUNNING → CLOSED``; ``CANCELLED`` only while no hire
-is funded. Publishing checks the brief, the plan's ``hire_active_campaigns`` and
+is funded. Publishing checks the brief, that the shop can hire for paid work, the plan's ``hire_active_campaigns`` and
 moderation (V5 rules: prohibited category or words, the optional classifier can
 only hold back); a held brief waits in ``PENDING_REVIEW`` for support. A published
 brief is fixed: creators price what they read. Only ``apply_until`` may move, later.
@@ -33,6 +33,7 @@ from app.core.errors import (
 from app.entitlements.catalog import Entitlement
 from app.entitlements.service import EntitlementService
 from app.hire_campaigns.brief import Brief, brief_text, problems
+from app.hire_campaigns.eligibility import pays_creators
 from app.hire_campaigns.models import (
     ACTIVE_STATES,
     OPEN_BIDS,
@@ -51,6 +52,7 @@ from app.hire_campaigns.swarm import (
     refund_pool,
     swarm_view,
 )
+from app.hires.access import require_hiring
 from app.hires.events import bid_event, campaign_event
 from app.hires.models import STARTED, Hire, HireState
 from app.market.ai import MarketAi
@@ -220,6 +222,8 @@ class HireCampaignService:
             if self.entitlements is not None:
                 await self.entitlements.require(row.tenant_id, Entitlement.HIRE_SWARM)
             await swarm.check_wallet(row)
+        elif pays_creators(brief):
+            await require_hiring(self.db, self.settings, row.tenant_id)
         if self.entitlements is not None:
             active = await self.db.scalar(
                 sa.select(sa.func.count())

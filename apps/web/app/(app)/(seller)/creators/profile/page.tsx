@@ -20,6 +20,7 @@ import { SITE } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 /**
  * WP "Two personas" (B3): a creator's profile in the app, as a shop sees it.
@@ -128,7 +129,7 @@ function Profile() {
                     <RatingBadge rating_avg={creator.rating_avg} reviews={creator.reviews} />
                     {channel?.badges?.length ? <Badges codes={channel.badges} /> : null}
                     {creator.niches.map((niche) => (
-                      <Chip key={niche} label={niche} />
+                      <Chip key={niche} label={categoryText(niche, locale)} />
                     ))}
                     {channel?.about?.districts.length ? (
                       <span>

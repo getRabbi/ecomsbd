@@ -244,7 +244,9 @@ class _HireScreenState extends ConsumerState<HireScreen> {
                 context.tr('hire.w.draftDueAt', <String, Object?>{
                   'date': dhakaDay(hire.draftDueAt),
                 }),
-                timeLeft(context, hire.draftDueAt),
+                const <String>['live', 'ended'].contains(hireGroup(hire.state))
+                    ? ''
+                    : timeLeft(context, hire.draftDueAt),
               ),
               if (hire.publishFrom != null && hire.publishBy != null)
                 Text(

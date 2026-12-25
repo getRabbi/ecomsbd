@@ -13,6 +13,7 @@ from fastapi import Depends
 from app.api.deps import DbSession, Principal, get_tenant_principal
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import AppError, ErrorCode, ForbiddenError
+from app.hires.access import has_hires
 from app.social.port import (
     ContentNotFoundError,
     PlatformUnavailableError,
@@ -36,13 +37,17 @@ def hire_access(
     creator: Permission = Permission.MARKET_MANAGE,
     *,
     building: bool = False,
+    own_hires: bool = False,
 ) -> Callable[..., Coroutine[Any, Any, Principal]]:
     """``seller`` may name several permissions: any one of them lets a shop in.
 
     ``building`` (WP "Two personas"): a creator's own profile work (channels, rate
     card, media kit, portfolio, hire settings) needs no approval, so a creator
     waiting for support can get ready; everything that reaches a shop or the
-    public keeps the ``hire_enabled`` check an approval turns on."""
+    public keeps the ``hire_enabled`` check an approval turns on.
+
+    ``own_hires``: reading. A workspace that already has a hire reads its hires whatever
+    the switches say now: work and money may be under way."""
     wanted = seller if isinstance(seller, tuple) else (seller,)
 
     async def _dependency(
@@ -52,22 +57,32 @@ def hire_access(
         needed = (creator,) if is_creator else wanted
         if not any(principal.can(p) for p in needed):
             raise ForbiddenError(f"Your role does not allow {needed[0]}")
+        refusal = await _refusal(db, principal, is_creator=is_creator)
+        if refusal is not None and not (
+            own_hires and await has_hires(db, principal.require_tenant())
+        ):
+            raise refusal
+        return principal
+
+    async def _refusal(
+        db: DbSession, principal: Principal, *, is_creator: bool
+    ) -> ForbiddenError | None:
         flags = FeatureFlagService(db)
         if not is_creator and not await flags.is_enabled(
             FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id
         ):
-            raise ForbiddenError(code=ErrorCode.MARKET_DISABLED)
+            return ForbiddenError(code=ErrorCode.MARKET_DISABLED)
         if building and is_creator:
-            return principal
+            return None
         from app.network.service import creator_waiting
 
         if await creator_waiting(db, principal.tenant_kind, principal.tenant_id):
-            raise ForbiddenError(
+            return ForbiddenError(
                 "Support has not approved this Studio yet", code=ErrorCode.HIRE_DISABLED
             )
         if not await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id):
-            raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
-        return principal
+            return ForbiddenError(code=ErrorCode.HIRE_DISABLED)
+        return None
 
     return _dependency
 

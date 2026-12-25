@@ -422,6 +422,50 @@ void main() {
         await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
       });
 
+      testWidgets('an invite to a full deal says so and offers only Dismiss', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          const Scaffold(body: SingleChildScrollView(child: MyDealsView())),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter
+              ..onJson('GET', '/market/invites', <String, dynamic>{
+                'items': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'invite-1',
+                    'listing': _listing,
+                    'counterpart': <String, dynamic>{'name': 'Noor Fashion'},
+                    'state': 'PENDING',
+                    'deal_full': true,
+                  },
+                ],
+              })
+              ..onJson('GET', '/market/contracts', <String, dynamic>{
+                'items': <Map<String, dynamic>>[],
+              })
+              ..onJson(
+                'POST',
+                '/market/invites/invite-1/decline',
+                <String, dynamic>{},
+              );
+          },
+        );
+        final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(find.text(strings['deal.invite.full']!), findsOneWidget);
+        expect(find.text(strings['deal.invite.accept']!), findsNothing);
+        await tester.tap(find.text(strings['deal.invite.dismiss']!));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('POST', '/market/invites/invite-1/decline'),
+          hasLength(1),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
+      });
+
       testWidgets('a paused deal says so and offers no link', (tester) async {
         for (final side in <String>['CREATOR', 'SELLER']) {
           await _pump(
@@ -915,9 +959,10 @@ void main() {
         expect(find.textContaining('NF-20261210-0001'), findsOneWidget);
         // What shops paid straight for hires is money received too.
         expect(find.text(const Money(400000).format()), findsOneWidget);
-        final strings = locale == AppLocale.bn ? dealBn : dealEn;
         expect(
-          find.text(strings['earn.hires']!.replaceAll('{n}', '2')),
+          find.text(
+            AppStrings(locale).t('earn.hires', <String, Object?>{'n': 2}),
+          ),
           findsOneWidget,
         );
       },

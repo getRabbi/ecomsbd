@@ -283,19 +283,22 @@ function Deal({ slug }: { slug: string }) {
               {!current && s?.invite && id ? (
                 <Card title={t('deal.invite.title')} hint={s.invite.terms ? rateLabel(s.invite.terms) : undefined}>
                   {s.invite.note ? <p>{s.invite.note}</p> : null}
+                  {s.invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
                   <div className="toolbar">
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => setContract(await api.post<ContractView>(`/market/invites/${s.invite?.id}/accept`)))
-                      }
-                    >
-                      {t('deal.invite.accept')}
-                    </button>
+                    {s.invite.deal_full ? null : (
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => setContract(await api.post<ContractView>(`/market/invites/${s.invite?.id}/accept`)))
+                        }
+                      >
+                        {t('deal.invite.accept')}
+                      </button>
+                    )}
                     <button type="button" className="btn" disabled={busy} onClick={() => void run(() => api.post(`/market/invites/${s.invite?.id}/decline`))}>
-                      {t('deal.invite.decline')}
+                      {t(s.invite.deal_full ? 'deal.invite.dismiss' : 'deal.invite.decline')}
                     </button>
                   </div>
                 </Card>

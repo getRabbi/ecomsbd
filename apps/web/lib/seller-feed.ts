@@ -166,7 +166,7 @@ export const sellerFeedEn = {
   'sf.why.NEW': 'Joined in the last two weeks',
   'sf.whyThis': 'Why this?',
   'sf.level': 'Level {n}',
-  'sf.followers': '{n} followers',
+  'sf.followers': '{n} {n|follower|followers}',
   'sf.inviteTo': 'Invite to {listing}',
   'sf.invite': 'Invite',
   'sf.invited': 'Invited',
@@ -226,7 +226,7 @@ export const sellerFeedEn = {
   'cf.paidThanks': 'Noted. We will tell you first.',
   'cf.paidOpen': 'Open briefs that fit you',
   'cf.hidden': 'Hidden for 90 days.',
-  'cf.followers': '{n} shops follow you',
+  'cf.followers': '{n} {n|shop follows|shops follow} you',
   'cf.followersOne': '1 shop follows you',
 } as const;
 
