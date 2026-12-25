@@ -4,7 +4,7 @@ Brief: `docs/build/REVIEWS_PROMPT.md` (Parts 1-3 = the decisions, final) · Base
 
 ## Now
 
-**S0-S3 done. S4: checked, walked, documented; waiting for the operator's yes to merge and release.**
+**Done and released on 2026-12-25; `market_reviews_enabled` is on for everyone.**
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -13,8 +13,8 @@ Brief: `docs/build/REVIEWS_PROMPT.md` (Parts 1-3 = the decisions, final) · Base
 | S2 | Web | done | "reviews: S2 web" |
 | S3 | Phone | done | "reviews: S3 phone" |
 | S4 | Full suites, walk, docs | done | "reviews: S4 …" |
-| S4 | The one merge, release, live check | waits for the operator's yes | |
-| S4 | The switch `market_reviews_enabled` | waits for a second, separate yes | |
+| S4 | The one merge and release (PR #208) | done; no review was written on production as a test, see the log | `0f8b092` |
+| S4 | The switch `market_reviews_enabled` | on for everyone, set by the operator in the staff panel | |
 
 **Release order:** `a80001` by hand first (the image runs no migration; it only adds columns, so today's API keeps working), then the new web (the admin home on today's web does not know the queue `reviews`), then the merge, which deploys API + worker. Rollback: the previous web version; the API can go back with the new columns in place.
 
@@ -130,6 +130,9 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 
 ## Log
 
+- 2026-12-25 S4, release (UTC). `a80001` 10:46, web 10:48, merge 10:49, API + worker 10:51, public site 11:09; 10 minutes watched with no failed request and no error in the logs. The switch: on at about 11:06, after its own yes. At 11:14 the host replaced the API container and the API answered 503 for about 3 to 4 minutes; the log shows no app error, and the same replacement had happened at 10:43, before the release.
+- 2026-12-25 S4, live check. Done on production: a test shop's deal stays out of the public list, the sitemap, its direct link and a non-test creator's app. **Not done: writing a review there.** The shop and the creator at hand had the same owner, which the app refuses, and no other test sign-in was used. In its place, on a local stack with the released code: 10 shops, 10 creators, 100 deals and 171 reviews made through the API, about 1,270 checks (sealing, reveal, replies, reports, staff decisions, averages, bars, cards, the 3 newest per writer, the 14 days), no product fault. Hires were not part of that run.
+- **Operator actions:** the new Android build; the lawyer's look at the terms and the two privacy drafts; a look at the first real review.
 - 2026-12-25 S4, checks. Main had not moved: no rebase, one head (`a80001`). The full suites ran once each in CI: backend on SQLite and PostgreSQL with the migrations from empty, web, phone. CI caught two things the targeted runs had missed, both fixed in the code, not in the guards: the founding list read the ratings in two extra statements (now in the list's own read: `with_numbers`, also used by Explore and the creator profile), and Home's "Needs you today" sent its own request (now Home asks for the count only once its numbers name a deal or a hire; that guard names the new read). Production build and OpenNext dry run: fine, 2,589 KiB compressed.
 - 2026-12-25 S4, walk on a local stack with an older database moved up to `a80001`: a hire and a deal reviewed by both, sealed until both wrote, a reply, a report, hide / remove / restore / remove by staff (average, bars, count and cards changed each time), a hire cancelled after its start with one review (sealed, then readable after its 14 days, a late one refused), requests once per side. EN and BN, 1366 and 360: no sideways scroll, no console error. Found and fixed: a reader saw a creator's niche as a code (web and phone), "1 reviews to write".
 - Left as it was: the niche chips on creator cards and profiles show the code (`womens-fashion`); a hire's timeline repeats its state when something else happens on it. Both are older than this work.
