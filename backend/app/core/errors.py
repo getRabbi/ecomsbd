@@ -207,6 +207,14 @@ class ErrorCode(StrEnum):
     #: WP-M6.1: the other side's review was revealed after 14 days; the
     #: double-blind window is closed.
     MARKET_REVIEW_CLOSED = "MARKET_REVIEW_CLOSED"
+    #: Only the reviewed side answers or reports a review, not the one who wrote it.
+    MARKET_REVIEW_NOT_ABOUT_YOU = "MARKET_REVIEW_NOT_ABOUT_YOU"
+    #: One reply per review, and it is final.
+    MARKET_REVIEW_REPLY_EXISTS = "MARKET_REVIEW_REPLY_EXISTS"
+    #: 30 days after the review was shown, or once staff removed it.
+    MARKET_REVIEW_REPLY_CLOSED = "MARKET_REVIEW_REPLY_CLOSED"
+    #: One report per review.
+    MARKET_REVIEW_REPORTED = "MARKET_REVIEW_REPORTED"
     #: The discovery engine cannot answer right now; safe to retry.
     DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
     #: V6: Hires are off for this workspace (``hire_enabled``).
@@ -684,6 +692,30 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         409,
         "রিভিউর সময় শেষ: অন্য পক্ষের রিভিউ ১৪ দিন পর প্রকাশ হয়ে গেছে।",
         "The review window closed: the other side's review was published after 14 days.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_NOT_ABOUT_YOU: (
+        403,
+        "যাঁকে নিয়ে রিভিউ, শুধু তিনিই উত্তর দিতে বা অভিযোগ করতে পারেন।",
+        "Only the side the review is about can reply to it or report it.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_REPLY_EXISTS: (
+        409,
+        "আপনি এই রিভিউর উত্তর আগেই দিয়েছেন।",
+        "You already replied to this review.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_REPLY_CLOSED: (
+        409,
+        "এই রিভিউর উত্তর দেওয়ার সময় শেষ।",
+        "It is too late to reply to this review.",
+        False,
+    ),
+    ErrorCode.MARKET_REVIEW_REPORTED: (
+        409,
+        "আপনি এই রিভিউ নিয়ে আগেই অভিযোগ করেছেন।",
+        "You already reported this review.",
         False,
     ),
     ErrorCode.DISCOVERY_UNAVAILABLE: (

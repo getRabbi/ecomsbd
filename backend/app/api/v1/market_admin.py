@@ -259,6 +259,74 @@ async def integrity_queue(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
     }
 
 
+# --------------------------------------------------------------- reviews ---
+
+
+def _reported_view(row: Any) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "work": "HIRE" if row.hire_id else "DEAL",
+        "contract_id": row.contract_id,
+        "hire_id": row.hire_id,
+        "author_side": row.author_side,
+        "seller_tenant_id": row.seller_tenant_id,
+        "creator_tenant_id": row.creator_tenant_id,
+        "stars": row.stars,
+        "tags": list(row.tags or []),
+        "text": row.text,
+        "reply": row.reply_text,
+        "submitted_at": row.submitted_at,
+        "report_reason": row.report_reason,
+        "report_note": row.report_note,
+        "reported_at": row.reported_at,
+        "moderation": row.moderation_state,
+        "moderated_at": row.moderated_at,
+        "moderated_by": row.moderated_by,
+        "moderation_note": row.moderation_note,
+    }
+
+
+@router.get("/reviews/reported", summary="Reported reviews, and the last decisions")
+async def reported_reviews(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
+    from app.reviews.moderation import reported
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    waiting, decided = await reported(db)
+    return {
+        "items": [_reported_view(row) for row in waiting],
+        "decided": [_reported_view(row) for row in decided],
+        "shops": await _both_names(db, [*waiting, *decided]),
+    }
+
+
+class ReviewDecision(BaseModel):
+    decision: str = Field(pattern="^(KEEP|HIDE_TEXT|REMOVE|RESTORE)$")
+    reason: str = Field(min_length=8, max_length=400)
+
+
+@router.post("/reviews/{review_id}/decide", summary="Keep, hide the text of, remove or restore")
+async def decide_review(
+    review_id: uuid.UUID, payload: ReviewDecision, admin: CurrentAdmin, db: AdminDb
+) -> dict[str, Any]:
+    from app.core.clock import utc_now
+    from app.reviews.moderation import decide
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    row = await decide(
+        db, review_id, payload.decision, reason=payload.reason, by=admin.label, now=utc_now()
+    )
+    await record_audit(
+        db,
+        AuditAction.ADMIN_MARKET_REVIEW_DECIDED,
+        entity_type="market_reviews",
+        entity_id=row.id,
+        reason=payload.reason,
+        context={"decision": payload.decision, "admin": admin.label},
+        tenant_id=row.creator_tenant_id if row.author_side == "SELLER" else row.seller_tenant_id,
+    )
+    return _reported_view(row)
+
+
 class IntegrityDecision(BaseModel):
     decision: str = Field(pattern="^(CLEAR|VOID)$")
     reason: str = Field(default="INTEGRITY_SUPPORT", min_length=3, max_length=40)

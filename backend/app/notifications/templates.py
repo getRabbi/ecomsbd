@@ -18,7 +18,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from app.common.money import format_bdt
-from app.notifications import hire_templates
+from app.notifications import hire_templates, review_templates
 from app.notifications.models import NotificationKind
 
 __all__ = ["normalize_locale", "render"]
@@ -1125,6 +1125,21 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
 }
 
 
+def _review_update(p: Params, locale: str, job: str) -> tuple[str, str] | None:
+    """The review events of a deal or a hire (``app.reviews.notify``)."""
+    table = review_templates.BN if locale == "bn" else review_templates.EN
+    words = table.get(str(p.get("event") or ""))
+    if words is None:
+        return None
+    days = str(p.get("days") or "")
+    values = {
+        "who": str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone"),
+        "job": job,
+        "days": days.translate(_BN_DIGITS) if locale == "bn" else days,
+    }
+    return words[0].format(**values), words[1].format(**values)
+
+
 def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
     """Names of the deal and the other workspace only: no amounts, no customers."""
     table = _MARKET_BN if locale == "bn" else _MARKET_EN
@@ -1133,6 +1148,8 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
     who = str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone")
     deal = str((p.get("deal_bn") if locale == "bn" else None) or p.get("deal") or "").strip()
     deal = deal or ("ডিলটি" if locale == "bn" else "the deal")
+    if (review := _review_update(p, locale, deal)) is not None:
+        return review
     amount = format_bdt(int(p.get("amount_paisa") or 0)) if p.get("amount_paisa") else ""
     values = {
         "who": who,
@@ -1147,10 +1164,16 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
 def _hire_update(p: Params, locale: str) -> tuple[str, str]:
     """The other side's name and the job's title only."""
     table = hire_templates.BN if locale == "bn" else hire_templates.EN
-    title, body = table[str(p.get("event") or "HIRE_OFFERED")]
+    job = str(p.get("job") or "").strip() or ("কাজটি" if locale == "bn" else "The job")
+    if (review := _review_update(p, locale, job)) is not None:
+        return review
+    event = str(p.get("event") or "HIRE_OFFERED")
+    title, body = table[event]
+    if event == "HIRE_SETTLED" and p.get("review"):
+        body = review_templates.HIRE_SETTLED["bn" if locale == "bn" else "en"]
     values = {
         "who": str(p.get("who") or "").strip() or ("একজন" if locale == "bn" else "Someone"),
-        "job": str(p.get("job") or "").strip() or ("কাজটি" if locale == "bn" else "The job"),
+        "job": job,
     }
     return title.format(**values), body.format(**values)
 

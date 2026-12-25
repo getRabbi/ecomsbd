@@ -86,6 +86,7 @@ from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.pricing.jobs import pricing_activate, send_pricing_notices
 from app.promotions.jobs import promotions_hourly
 from app.public_api.webhooks import dispatch_webhooks
+from app.reviews.notify import reviews_due
 from app.risk_providers.service import prune_external_risk_lookups
 from app.site.workers_budget import workers_budget_check
 from app.social.connections import social_token_refresh
@@ -335,6 +336,8 @@ class WorkerSettings:
         cron(hires_settle, minute={7, 37}, timeout=600),
         # V6: new campaigns for creators, bids waiting for sellers: 10:00 Dhaka, after V5's.
         cron(campaign_digest, hour={4}, minute=10, timeout=1200),
+        # Requests for the reviews of finished deals and hires: 11:00 Dhaka.
+        cron(reviews_due, hour={5}, minute=0, timeout=1200),
         # V6: refresh or expire creators' social connections: hourly.
         cron(social_token_refresh, minute={41}, timeout=300),
         # V6: recent items and stats of proven channels: 01:30 Dhaka.

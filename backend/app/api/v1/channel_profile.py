@@ -310,6 +310,7 @@ async def public_media_kit(
         "level": row.level,
         "delivered_band": row.delivered_band,
         "rating": row.rating,
+        "rating_avg": row.rating_avg,
         # B4: no packages or availability without a session; hidden numbers stay hidden.
         **(await public_channel_view(db, row) or {}),
         "videos": top,

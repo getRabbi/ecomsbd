@@ -399,6 +399,8 @@ class Suggestion:
             "display_name": self.row.display_name,
             "level": self.row.level,
             "rating": self.row.rating,
+            "rating_avg": self.row.rating_avg,
+            "reviews": self.row.reviews,
             "niches": self.row.niches,
             "platform": self.platform,
             "format": self.format,

@@ -225,6 +225,8 @@ class AuditAction(StrEnum):
     ADMIN_MARKET_LISTING_DECIDED = "admin.market_listing_decided"
     #: Staff took a live or paused listing down.
     ADMIN_MARKET_LISTING_TAKEN_DOWN = "admin.market_listing_taken_down"
+    #: Staff kept, hid the text of, removed or restored a review.
+    ADMIN_MARKET_REVIEW_DECIDED = "admin.market_review_decided"
     ADMIN_HIRE_CAMPAIGN_DECIDED = "admin.hire_campaign_decided"
     #: V6 WP-H3.3: support decided a view-integrity flag on a hire's post.
     ADMIN_METRIC_FLAG_DECIDED = "admin.metric_flag_decided"

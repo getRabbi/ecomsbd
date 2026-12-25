@@ -32,6 +32,7 @@ from app.market.models import ListingStatus, MarketListing
 from app.metrics.models import FlagState, MetricFlag
 from app.orders.models import Order
 from app.promotions.models import PromotionRedemption, RedemptionState
+from app.reviews.models import MarketReview
 from app.site.models import CREATOR_WAITLIST, EarlyAccessRequest, EarlyAccessStatus
 from app.tenants.models import NetworkStatus, Tenant, TenantKind, TenantStatus
 
@@ -95,6 +96,12 @@ _QUEUES: tuple[tuple[str, AdminPermission, Any, tuple[Any, ...]], ...] = (
         AdminPermission.MARKET_MODERATE,
         MarketListing.updated_at,
         (MarketListing.status == ListingStatus.PENDING_REVIEW,),
+    ),
+    (
+        "reviews",
+        AdminPermission.MARKET_MODERATE,
+        MarketReview.reported_at,
+        (MarketReview.reported_at.is_not(None), MarketReview.moderated_at.is_(None)),
     ),
     (
         "briefs",

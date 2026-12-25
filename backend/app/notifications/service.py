@@ -145,6 +145,7 @@ class NewNotice:
     dedupe_key: str
     audience: Permission
     payload: dict[str, Any]
+    entity_id: uuid.UUID | None = None
 
 
 class NotificationService:
@@ -264,6 +265,7 @@ class NotificationService:
                 body=notice.body,
                 dedupe_key=notice.dedupe_key,
                 entity_type=entity_type,
+                entity_id=notice.entity_id,
                 amount_paisa=0,
                 item_count=1,
                 business_date=business_date(at=now),

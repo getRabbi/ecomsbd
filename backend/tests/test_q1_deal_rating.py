@@ -34,7 +34,7 @@ async def _stats(tenant_id: str, reviews: int) -> None:
             DiscoveryEntityStats(
                 entity_type="SELLER",
                 entity_id=str(uuid.UUID(str(tenant_id))),
-                params={"rating": "4.6", "reviews": reviews},
+                params={"rating": "4.6", "rating_avg": "4.8", "reviews": reviews},
             )
         )
         await db.commit()
@@ -52,4 +52,8 @@ async def test_deal_view_shows_the_shop_rating_only_from_five_reviews(client: As
     await _stats(many["tenant_id"], 5)
     response = await client.get(f"/v1/public/market/deals/{listing['slug']}")
     assert response.status_code == 200, response.text
-    assert response.json()["seller_rating"] == {"rating": "4.6", "reviews": 5}
+    assert response.json()["seller_rating"] == {
+        "rating": "4.6",
+        "rating_avg": "4.8",
+        "reviews": 5,
+    }

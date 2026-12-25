@@ -28,6 +28,8 @@ __all__ = [
     "MAX_TAGS",
     "PUBLIC_MIN_REVIEWS",
     "RATING_PRIOR_WEIGHT",
+    "REPLY_DAYS",
+    "REPLY_MAX",
     "REVIEW_WINDOW_DAYS",
     "TAGS",
     "LevelRule",
@@ -51,6 +53,9 @@ REVIEW_WINDOW_DAYS = 14
 OPEN_AFTER_RELEASE_DAYS = 14
 MAX_TAGS = 5
 TEXT_MAX = 500
+#: The reviewed side's one answer: its length, and how long after the review is shown.
+REPLY_MAX = 300
+REPLY_DAYS = 30
 
 #: Tag codes by the author's side (the review is about the other side).
 TAGS: dict[str, tuple[str, ...]] = {

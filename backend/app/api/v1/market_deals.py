@@ -65,6 +65,7 @@ from app.market.terms import TermsV1, commission_at_price
 from app.market.threads import MAX_ATTACHMENT_BYTES, ThreadService
 from app.market.visibility import hidden_listing_ids
 from app.orders.models import Order
+from app.reviews.summary import card_numbers
 from app.tenants.models import Tenant, TenantKind
 from app.tenants.roles import Permission
 
@@ -802,7 +803,16 @@ async def deal_by_slug(
     row = await db.scalar(sa.select(MarketPublicListing).where(MarketPublicListing.slug == slug))
     if row is None or row.id in await hidden_listing_ids(db, principal.tenant_id):
         raise NotFoundError("Deal not found")
-    return await _public_view(row, settings)
+    with allow_cross_tenant("market deals: whose deal this is"):
+        seller = await db.scalar(
+            sa.select(MarketListing.tenant_id).where(MarketListing.id == row.id)
+        )
+    numbers = await card_numbers(db, Party.SELLER, [seller])
+    # From the first review, for signed-in creators; the public page waits for 5.
+    return {
+        **(await _public_view(row, settings)),
+        "seller_rating": next((n for n in numbers.values() if n["reviews"]), None),
+    }
 
 
 @creator_router.get("/listings/{listing_id}/me", summary="Where you stand on a deal")

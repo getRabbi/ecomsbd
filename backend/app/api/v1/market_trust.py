@@ -1,9 +1,9 @@
 """Trust routes (V5 §3.12, §5.3 item 10, §5.4 item 8, WP-M6.1): reviews,
 levels, badges and the monthly leaderboard.
 
-* ``shared_router`` (both kinds): write a review (``market_reviews_enabled``,
-  ``market.manage``), the reviews waiting for you, given and received, one
-  contract's review state, and ``/market/trust`` (your level or your badges,
+* ``shared_router`` (both kinds): write a review, reply to one or report one
+  (``market_reviews_enabled``, ``market.manage``), the reviews waiting for you
+  and how many, given and received, one contract's review state, and ``/market/trust`` (your level or your badges,
   your rating, what the next step needs).
 * ``creator_router``: the leaderboard (opt in on the profile) and the
   creator's referral link with the creators it brought (WP-M6.3).
@@ -26,15 +26,18 @@ from pydantic import BaseModel, Field
 from app.api.deps import DbSession, Principal
 from app.api.v1.market import market_access
 from app.api.v1.market_deals import _creator_cards, _seller_names
+from app.api.v1.network_access import viewer_is_test
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
 from app.creators.models import CreatorLevelHistory, CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.discovery.models import DiscoveryEntityStats
+from app.hires.reviews import pending_hires
 from app.market.deal_models import MarketContract, Party
 from app.market.models import MarketListing
 from app.reviews.service import ReviewService, review_view
+from app.reviews.summary import numbers_of
 from app.reviews.trust import (
     BADGES,
     FAST_REPLY_MINUTES,
@@ -160,8 +163,7 @@ class ReviewPayload(BaseModel):
 
 @shared_router.post("/reviews", status_code=201, summary="Review the other side of a deal")
 async def write_review(payload: ReviewPayload, principal: Manager, db: DbSession) -> dict[str, Any]:
-    if not await _reviews_on(db):
-        raise ForbiddenError(code=ErrorCode.FEATURE_DISABLED, details={"feature": "market_reviews"})
+    await _writing_on(db)
     tenant_id = principal.require_tenant()
     service = ReviewService(db)
     await service.submit(
@@ -178,16 +180,73 @@ async def write_review(payload: ReviewPayload, principal: Manager, db: DbSession
     return await service.contract_view(tenant_id, contract)
 
 
-@shared_router.get("/reviews/pending", summary="Deals waiting for your review")
+async def _pending(
+    db: DbSession, principal: Principal
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    tenant_id, side, service = principal.require_tenant(), _side(principal), ReviewService(db)
+    return (
+        await service.pending(tenant_id, side),
+        await pending_hires(db, service.now(), tenant_id, side),
+    )
+
+
+@shared_router.get("/reviews/pending", summary="Deals and hires waiting for your review")
 async def pending_reviews(principal: Viewer, db: DbSession) -> dict[str, Any]:
+    """``items`` are deals only: installed phone apps read each one's ``contract_id``."""
     side = _side(principal)
     enabled = await _reviews_on(db)
-    items = await ReviewService(db).pending(principal.require_tenant(), side) if enabled else []
+    deals, hires = await _pending(db, principal) if enabled else ([], [])
+    rows = await _decorate(db, side, [*deals, *hires])
     return {
         "enabled": enabled,
         "tags": list(TAGS[str(side)]),
-        "items": await _decorate(db, side, items),
+        "items": [row for row in rows if "contract_id" in row],
+        "hire_items": [row for row in rows if "hire_id" in row],
     }
+
+
+@shared_router.get("/reviews/count", summary="How many reviews you still have to write")
+async def pending_count(principal: Viewer, db: DbSession) -> dict[str, int]:
+    deals, hires = await _pending(db, principal) if await _reviews_on(db) else ([], [])
+    return {"pending": len(deals) + len(hires)}
+
+
+class ReplyPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+class ReportPayload(BaseModel):
+    reason: str = Field(max_length=16)
+    note: str | None = Field(default=None, max_length=1000)
+
+
+async def _writing_on(db: DbSession) -> None:
+    if not await _reviews_on(db):
+        raise ForbiddenError(code=ErrorCode.FEATURE_DISABLED, details={"feature": "market_reviews"})
+
+
+@shared_router.post("/reviews/{review_id}/reply", status_code=201, summary="Reply once")
+async def reply_to_review(
+    review_id: uuid.UUID, payload: ReplyPayload, principal: Manager, db: DbSession
+) -> dict[str, Any]:
+    await _writing_on(db)
+    service = ReviewService(db)
+    row = await service.reply(
+        principal.require_tenant(), review_id, text=payload.text, user_id=principal.user_id
+    )
+    return review_view(row, service.now(), _side(principal))
+
+
+@shared_router.post("/reviews/{review_id}/report", status_code=201, summary="Report a review")
+async def report_review(
+    review_id: uuid.UUID, payload: ReportPayload, principal: Manager, db: DbSession
+) -> dict[str, Any]:
+    await _writing_on(db)
+    service = ReviewService(db)
+    row = await service.report(
+        principal.require_tenant(), review_id, reason=payload.reason, note=payload.note
+    )
+    return review_view(row, service.now(), _side(principal))
 
 
 @shared_router.get("/reviews", summary="Reviews you wrote, or received (revealed only)")
@@ -200,7 +259,7 @@ async def list_reviews(
     service = ReviewService(db)
     rows = await service.listed(principal.require_tenant(), side, scope)
     now = service.now()
-    return {"items": await _decorate(db, side, [review_view(row, now) for row in rows])}
+    return {"items": await _decorate(db, side, [review_view(row, now, side) for row in rows])}
 
 
 @shared_router.get("/contracts/{contract_id}/review", summary="Where a deal's reviews stand")
@@ -218,7 +277,7 @@ async def contract_review(
 
 
 def _rating(stats: dict[str, Any]) -> dict[str, Any]:
-    return {"rating": stats.get("rating"), "reviews": int(stats.get("reviews") or 0)}
+    return {"rating": stats.get("rating"), **numbers_of(stats)}
 
 
 async def _creator_trust(db: DbSession, tenant_id: uuid.UUID) -> dict[str, Any]:
@@ -352,7 +411,9 @@ async def creator_reviews(handle: str, principal: Viewer, db: DbSession) -> dict
         "handle": profile.handle,
         "level": profile.level,
         **_rating(stats),
-        "items": await ReviewService(db).about_creator(profile.tenant_id),
+        "items": await ReviewService(db).about_creator(
+            profile.tenant_id, include_test=await viewer_is_test(db, principal)
+        ),
     }
 
 

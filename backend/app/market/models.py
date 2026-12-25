@@ -240,7 +240,10 @@ class MarketPublicCreator(Base, TimestampMixin):
     links: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, nullable=False, default=list)
     level: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
     delivered_band: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)
+    #: The Bayesian rating (sorting, filters, badges) and the plain mean people read;
+    #: both only from 5 reviews.
     rating: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
+    rating_avg: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
     #: ``[{slug, code}]``: the creator's live deals and their link codes (M2).
     storefront_items: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONColumn, nullable=False, default=list

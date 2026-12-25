@@ -4,13 +4,13 @@ Brief: `docs/build/REVIEWS_PROMPT.md` (Parts 1-3 = the decisions, final) · Base
 
 ## Now
 
-**S0 done. Next: S1 (backend).** Read "Decisions", "Findings checked" and "Seams" first; where they differ from the brief, they win.
+**S0 and S1 done. Next: S2 (web).** Read "Decisions", "What S1 gives" and "For S2 and S3" first; where they differ from the brief, they win.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map (no code) | done (the production reading is an operator action) | "reviews: S0 map" |
-| S1 | Backend: migration, the counted rule, summary, reading, reply, report, admin, notices | next | |
-| S2 | Web | | |
+| S1 | Backend: migration, the counted rule, summary, reading, reply, report, admin, notices | done | "reviews: S1 backend" |
+| S2 | Web | next | |
 | S3 | Phone | | |
 | S4 | Rebase, full suites, walk, docs, the one merge, release | | |
 
@@ -29,6 +29,30 @@ The brief's D1-D9 are final. Working decisions, made where the brief leaves a ga
 - **R-D2 One rank over deals and hires together**, then `hire_record` and `hire_ratings` keep the hire rows. So the hire numbers are never larger than the overall ones.
 - **R-D3 Test readers.** D3 leaves test workspaces out of every number, while S1.6 and S4.7 need a test user to see test reviews. The counted subquery takes `include_test` (default off). Only a live `summary()` or list asked for by a test reader turns it on. Nightly stats, projections, badges and analytics never do.
 - **R-D4 `rating` keeps its present gate** (5 reviews on cards and public pages). The new `rating_avg` + `reviews` carry the signed-in number from the first review.
+
+- **R-D5 "The other side reviewed" is the second request.** Today's hire notice of that kind is a fourth request next to D8's three. It now uses day 3's key: whichever comes first is sent, the other is not. So at most three, always.
+- **R-D6 The steps are Dhaka calendar days** (day 0, 3, 11), sent on that day or the day after, only the newest. One missed run is made up for; turning the switch on starts no backlog. "3 days left" is then true, and says 2 after a missed run.
+- **R-D7 A settled hire gets no separate first request**, also when a dispute opens its window again: its settled notice was the first. Kill fees, called-off hires and disputes decided without a settlement get the job's first request.
+- **R-D8 Staff can decide about any review that is shown**, reported or not (support may hear of one by mail). A review its two sides cannot read yet answers 404 to staff too.
+- **R-D9 No ids in what others read.** Our ids carry the moment they were made, so an item has none and the cursor is a hash.
+- **R-D10 Explore's numbers come in the list's own statement**, not in one more read per page: `test_perf_r3` guards the number of reads, and the API is far from its database.
+
+## What S1 gives
+
+| Route | Answer |
+| --- | --- |
+| `GET /market/reviews/pending` | as before + `hire_items` [{hire_id, title, deal, counterpart, opens_at, closes_at, tags}]; `items` stay deals only |
+| `GET /market/reviews/count` | `{pending}`; 0 while the switch is off |
+| `GET /network/creators/{handle}/reviews`, `GET /network/brands/{shop_id}/reviews` (`?cursor=`) | `{summary: {rating_avg, count, bars {"5".."1"}, top_tags [{tag, count}], is_new}, items, next_cursor}`; an item: `stars, tags, text, text_hidden, month, author_kind {side, category}, work, reply` |
+| `POST /market/reviews/{id}/reply` `{text}`, `/report` `{reason, note?}` | the review, 201; deals and hires alike |
+| every review of the two sides (`/market/reviews`, contract and hire views) | + `moderation`, `reply {text, text_masked, at}`, `can_reply`, `can_report`, `reported` (the reviewed side only); `text` is null when hidden or removed |
+| cards: Explore, compare, similar, spotlight, shortlists, bids, matches, founding, creator profile, brands, `/market/trust` | + `rating_avg`, `reviews`, from the first review; "New" = 1 to 4 |
+| `GET /market/deals/{slug}` (signed in) | + `seller_rating {rating_avg, reviews}`, null without a review |
+| public creator, media kit, public deal, hire record | + `rating_avg`, only from 5 |
+| `GET /admin/market/reviews/reported`, `POST /admin/market/reviews/{id}/decide` `{decision, reason}` (8 to 400 characters) | `{items, decided, shops}`; the review |
+
+Error codes: `MARKET_REVIEW_NOT_ABOUT_YOU` 403, `MARKET_REVIEW_REPLY_EXISTS`, `MARKET_REVIEW_REPLY_CLOSED`, `MARKET_REVIEW_REPORTED` 409.
+Code: the rule `app/reviews/counted.py`, readers `summary.py`, staff `moderation.py`, notices and job `notify.py`, words `app/notifications/review_templates.py`. Migration `a80001`, only adds.
 
 ## Findings checked (S0)
 
@@ -86,6 +110,9 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 - **Admin:** queues in `admin/home.py` `_QUEUES`; decisions like `api/v1/market_admin.py`; page `apps/web/app/admin/moderation/page.tsx`.
 
 ### For S2 and S3
+- **Admin home:** the API now sends a queue `reviews`. `QUEUES[key]` in `app/admin/page.tsx` has no entry for it, and an unknown key breaks that page. S2 adds it to `QueueKey` and `QUEUES` (`lib/admin-menu.ts`). **S4: the web goes live before the API, or right with it.** So the new web must bear an API without the new routes and fields for a few minutes.
+- **Deal notices** carry `target.contract_id` (routes `market_seller`, `market_studio`); hire notices `target.id`, as before.
+- V5 applications have no rating on their card (`market_deals.py` `_creator_cards`). If S2.3 wants the badge there, add it with `card_numbers` (one read a page).
 - Web review card: `components/hire/HireDetail.tsx:164` (after the result card). Phone: `features/hire/hire_screens.dart:342`.
 - Home rows: `needsToday` in `lib/seller-overview.ts:67` (test `tests/seller-screens.test.mjs`).
 - A new `hire.w.*` / `hire.d.*` text on the web also goes into the phone's `l10n/hire_*_strings.dart`: a Flutter test compares the keys.
@@ -98,4 +125,5 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 
 ## Log
 
+- 2026-12-25 S1: backend. New tests `test_reviews_counted.py` (13) and `test_reviews_flow.py` (13), and 26 touched or nearby files, all green on SQLite, the migration round trip included. **Not run: PostgreSQL (no server on this machine; CI has it, read in S4).** Changed on purpose: `test_hire_reviews.py` (F4; five reviews now come from five shops), `test_q1_deal_rating.py` (+ `rating_avg`), `test_perf_r3.py` (the numbers may come with the list). ruff clean; mypy clean in every changed line (9 old messages in `features.py`, `rewards.py`, `bench.py:718`). Production not read. Checkpoint saved, start a new session with Prompt B.
 - 2026-12-25 S0: map of the code, no code changed. Baseline `test_hire_reviews.py` + `test_market_trust.py`: 19 passed. Production not read (no credentials used without the operator's yes). Checkpoint saved, start a new session with Prompt B.

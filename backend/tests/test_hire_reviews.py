@@ -24,12 +24,15 @@ from app.db.session import system_session
 from app.hires.models import Hire, HireDeliverable, HireSettlement, HireState
 from app.hires.reviews import hire_record, review_window
 from app.market.deal_models import ContractSource, MarketContract
+from app.notifications.models import Notification
 from app.reviews.models import MarketReview
 from app.reviews.nightly import hire_ratings, ratings, reveal_due
 from app.reviews.service import window_of
 from app.reviews.trust import HIRE_TAGS, TAGS
 from app.social.fakes import FakePlatform
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.review_support import deliver_reviews, events_of, told
+from tests.review_support import shop as a_shop
 from tests.test_auth_flow import auth_header
 from tests.test_hire_settle import CPM, _published, _published_at, _read, _settle
 from tests.test_hires import _deliver, _id, _notices, _system
@@ -185,8 +188,24 @@ async def test_both_sides_review_a_settled_hire_double_blind(
     outsider = await _seller(client)
     assert (await _write(client, outsider, hire["id"])).status_code == 404
     await _deliver(shop)
-    assert "HIRE_REVIEWED" in await _notices(_id(creator))
-    assert "HIRE_REVIEWED" in await _notices(_id(shop))
+    await deliver_reviews(_id(shop))
+    # Told late, after both had written: only the first writer has news (F4).
+    assert events_of(await told(_id(shop))) == ["REVIEWS_IN"]
+    assert events_of(await told(_id(creator))) == []
+    for side in (shop, creator):
+        events = await _notices(_id(side))
+        assert "HIRE_REVIEWED" not in events and "HIRE_SETTLED" in events
+    async with system_session("test: the settled notice asks for the rating") as db:
+        settled = [
+            row
+            for row in (
+                await db.scalars(
+                    sa.select(Notification).where(Notification.tenant_id == _id(creator))
+                )
+            ).all()
+            if row.payload["params"].get("event") == "HIRE_SETTLED"
+        ]
+    assert settled[0].payload["params"]["review"] is True and "then rate" in settled[0].body
 
 
 @pytest.mark.usefixtures("market_flags", "hire_fakes", "escrow_on")
@@ -233,12 +252,14 @@ async def _add(hire: Hire, number: int, **values: Any) -> None:
     now = utc_now()
     skip = {"id", "bid_id", "created_at", "updated_at"}
     copied = {c.key: getattr(hire, c.key) for c in Hire.__mapper__.columns if c.key not in skip}
+    # A shop of its own each time: only three reviews of one shop count.
+    copied["seller_tenant_id"] = await a_shop()
     async with system_session("test: reviewed hires") as db:
         row = Hire(**copied)
         db.add(row)
         await db.flush()
         parties = {
-            "seller_tenant_id": hire.seller_tenant_id,
+            "seller_tenant_id": row.seller_tenant_id,
             "creator_tenant_id": hire.creator_tenant_id,
             "hire_id": row.id,
         }
@@ -259,6 +280,7 @@ async def _add(hire: Hire, number: int, **values: Any) -> None:
                     stars=values["stars"],
                     tags=values.get("tags", []),
                     text="private words",
+                    reply_text="private reply",
                     submitted_at=now - timedelta(days=number),
                     reveal_due_at=now,
                     revealed_at=now - timedelta(days=number),
@@ -289,6 +311,7 @@ async def test_hire_reviews_feed_the_rating_and_the_public_record_from_five(
         both = await ratings(db, utc_now())
     assert record is not None
     assert record["reviews"] == 5 and record["rating"] == rated[tenant]["rating"]
+    assert record["rating_avg"] == "4.8"  # (4 x 5 + 4) / 5, the plain mean
     assert record["on_time_bps"] == 8333  # 5 of 6
     assert record["tags"] == ["GREAT_CONTENT", "POSTED_ON_TIME"]  # one shop said "slow"
     assert len(record["recent"]) == 5 and set(record["recent"][0]) == {"stars", "tags", "month"}
@@ -309,4 +332,4 @@ async def test_hire_reviews_feed_the_rating_and_the_public_record_from_five(
     channel = public.json()["channel"]
     assert channel["hire_record"]["reviews"] == 5
     assert "ON_TIME_PRO" not in channel["badges"]  # one review in five says "slow"
-    assert "private words" not in public.text
+    assert "private words" not in public.text and "private reply" not in public.text

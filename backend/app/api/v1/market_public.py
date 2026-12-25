@@ -245,7 +245,13 @@ async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep)
         "description_bn": row.description_bn,
         "order_on": {"kind": "WEBSITE", "url": where[1]} if website and where else None,
         "seller_rating": (
-            {"rating": rating, "reviews": int(trust.get("reviews") or 0)} if rating else None
+            {
+                "rating": rating,
+                "rating_avg": _public_rating(trust, "rating_avg"),
+                "reviews": int(trust.get("reviews") or 0),
+            }
+            if rating
+            else None
         ),
         "similar": [await _card(item, settings) for item in similar],
     }
@@ -426,6 +432,7 @@ async def creator_answer(
         "level": row.level,
         "delivered_band": row.delivered_band,
         "rating": row.rating,
+        "rating_avg": row.rating_avg,
         "items": items,
         # V6 (§3.1): the channel profile, or null while hires are off for the creator.
         "channel": await (public_channel_view if public else channel_view)(db, row),

@@ -385,6 +385,8 @@ async def bid_table(
             "display_name": card.display_name if card else None,
             "level": card.level if card else None,
             "rating": card.rating if card else None,
+            "rating_avg": card.rating_avg if card else None,
+            "reviews": card.reviews if card else 0,
             "median_views": card.median_views(row.platform) if card else None,
             "verified": card.proven(row.platform) if card else False,
         }

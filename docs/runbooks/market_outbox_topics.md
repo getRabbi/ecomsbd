@@ -15,6 +15,7 @@ attempt; nothing is acknowledged unprocessed.
 | `market.commission.changed` | every commission transition | `on_commission_changed`: earning notices, webhooks `market.order.attributed` / `market.commission.*`, discovery server events, funnel | Notices and webhooks late; balances are right (they read the commission rows) |
 | `market.statement.changed` | DIRECT statements, fee invoices, ESCROW wallet/payout | `on_statement_changed`: notices | Notices late |
 | `market.dispute.changed` | disputes | `on_dispute_changed`: tells the other side | The other side misses the 72 h window: extend it in the admin console |
+| `market.review.changed` | a review of a deal or hire written, answered, or shown by the nightly job because its window closed | `on_review_changed`: tells the other side (never the stars or the text); one key per piece of news | Notices late or missing; the reviews themselves are readable |
 | `market.creator.level_changed` | nightly stats | `on_level_changed`: level-up notice | Notice missing; the level itself is stored |
 | `discovery.embed_requested` | listing/profile change | queues the embedding (`discovery_embed`) | Feeds use category vectors (degraded, not broken) |
 

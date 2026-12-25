@@ -7,9 +7,11 @@ session; the V5 dispatcher applies the market quiet hours and daily push cap.
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.common.outbox import OutboxEvent
 from app.core.logging import get_logger
 from app.hire_campaigns.models import HireCampaign
@@ -94,7 +96,7 @@ RECIPIENTS: dict[str, tuple[Party, ...]] = {
     # H3.5 disputes.
     "HIRE_DISPUTE_OPENED": (),
     "HIRE_DISPUTE_RESOLVED": _BOTH,
-    # H6: a review waits (double-blind: the notice never carries its stars).
+    # H6: only old rows carry it; app.reviews.notify tells about reviews now.
     "HIRE_REVIEWED": (),
     # H6: the 10:00 digest (app.hires.digest), ``{who}`` is how many.
     "DIGEST_CAMPAIGNS": _CREATOR,
@@ -110,6 +112,8 @@ _PLATFORM_NAMES = {"facebook_page": "Facebook", "instagram": "Instagram", "tikto
 def recipients(event: str, actor: str) -> tuple[Party, ...]:
     if event == "HIRE_CONFIRMED" and actor == Party.SYSTEM:
         return ()  # nothing to pay: the acceptance already said it
+    if event == "HIRE_REVIEWED":
+        return ()  # ``market.review.changed`` knows who wrote first and who still has to
     sides = RECIPIENTS.get(event)
     if sides is None:
         # Told nobody rather than retried forever; the timeline still has it.
@@ -139,6 +143,11 @@ async def _tell(
 ) -> None:
     actor = str((event.payload or {}).get("actor") or Party.SYSTEM)
     kind, record_id = record
+    params: dict[str, Any] = {"event": name, "job": job}
+    if name == "HIRE_SETTLED" and await FeatureFlagService(session).is_enabled(
+        FlagKey.MARKET_REVIEWS_ENABLED
+    ):
+        params["review"] = True  # the first request for a review is this notice's ending
     for side in recipients(name, actor):
         to_seller = side is Party.SELLER
         tenant_id = seller if to_seller else creator
@@ -151,7 +160,7 @@ async def _tell(
         await _notify(
             tenant_id,
             kind="HIRE_UPDATE",
-            params={"event": name, "who": who, "job": job},
+            params={**params, "who": who},
             dedupe_key=f"hire-n:{event.id}:{side}",
             entity_type="hire" if kind == "hire" else "hire_campaign",
             entity_id=record_id,

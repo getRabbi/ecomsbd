@@ -174,6 +174,29 @@ async def close_marketplace(
         for review in reviews:
             review.text = None
         steps["review_text_erased"] = len(reviews)
+        # What it answered to the reviews it received, and what it told staff about them.
+        received = (
+            await db.scalars(
+                sa.select(MarketReview).where(
+                    sa.or_(
+                        sa.and_(
+                            MarketReview.seller_tenant_id == tenant_id,
+                            MarketReview.author_side == str(Party.CREATOR),
+                        ),
+                        sa.and_(
+                            MarketReview.creator_tenant_id == tenant_id,
+                            MarketReview.author_side == str(Party.SELLER),
+                        ),
+                    ),
+                    sa.or_(
+                        MarketReview.reply_text.is_not(None), MarketReview.report_note.is_not(None)
+                    ),
+                )
+            )
+        ).all()
+        for review in received:
+            review.reply_text = review.report_note = None
+        steps["review_replies_erased"] = len(received)
 
         # 5. Behaviour in the deal feed (pseudonymous, still the person's).
         entity_ids = [str(tenant_id)] + ([str(profile.id)] if profile is not None else [])

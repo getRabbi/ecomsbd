@@ -128,7 +128,9 @@ async def test_the_signals_of_explore_are_read_once_for_every_shop_and_filter(
     statements.clear()
     assert handle in await explore(two)
     assert await explore(one, f"q={handle}") == [handle]
-    assert not [s for s in statements if "creator_metric_models" in s or "discovery_" in s]
+    # The review numbers come with the list itself, not in a read of their own.
+    apart = [s for s in statements if "market_public_creators" not in s]
+    assert not [s for s in apart if "creator_metric_models" in s or "discovery_" in s]
 
     await client.patch(
         "/v1/market/creator/profile",
