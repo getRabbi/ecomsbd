@@ -324,7 +324,7 @@ export const trustEn = {
   'trust.reported': 'You reported this review. Our staff will decide.',
   'trust.deal.show': 'Reviews',
   'trust.deal.notYet': 'You can review this deal when it ends, or 14 days after its first payment.',
-  'trust.toWrite': '{n} reviews to write',
+  'trust.toWrite': 'Reviews to write ({n})',
   'trust.toWriteCta': 'Write',
   'trust.badges': 'Badges',
   'trust.badges.none': 'No badges yet.',

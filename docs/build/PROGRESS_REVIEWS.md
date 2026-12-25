@@ -4,7 +4,19 @@ Brief: `docs/build/REVIEWS_PROMPT.md` (Parts 1-3 = the decisions, final) · Base
 
 ## Now
 
-S0-S3 done. S4 (full suites, walk, docs, release) is running. The operator asked on 25 Dec to do the remaining phases in one go; the two yeses of S4 (the release, then the switch) are still asked in chat.
+**S0-S3 done. S4: checked, walked, documented; waiting for the operator's yes to merge and release.**
+
+| Phase | What | State | Commit |
+| --- | --- | --- | --- |
+| S0 | Map (no code) | done (the production reading is an operator action) | "reviews: S0 map" |
+| S1 | Backend: migration, the counted rule, summary, reading, reply, report, admin, notices | done | "reviews: S1 backend" |
+| S2 | Web | done | "reviews: S2 web" |
+| S3 | Phone | done | "reviews: S3 phone" |
+| S4 | Full suites, walk, docs | done | "reviews: S4 …" |
+| S4 | The one merge, release, live check | waits for the operator's yes | |
+| S4 | The switch `market_reviews_enabled` | waits for a second, separate yes | |
+
+**Release order:** `a80001` by hand first (the image runs no migration; it only adds columns, so today's API keeps working), then the new web (the admin home on today's web does not know the queue `reviews`), then the merge, which deploys API + worker. Rollback: the previous web version; the API can go back with the new columns in place.
 
 ## Process (from the brief's WORKING RULES)
 
@@ -118,6 +130,9 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 
 ## Log
 
+- 2026-12-25 S4, checks. Main had not moved: no rebase, one head (`a80001`). The full suites ran once each in CI: backend on SQLite and PostgreSQL with the migrations from empty, web, phone. CI caught two things the targeted runs had missed, both fixed in the code, not in the guards: the founding list read the ratings in two extra statements (now in the list's own read: `with_numbers`, also used by Explore and the creator profile), and Home's "Needs you today" sent its own request (now Home asks for the count only once its numbers name a deal or a hire; that guard names the new read). Production build and OpenNext dry run: fine, 2,589 KiB compressed.
+- 2026-12-25 S4, walk on a local stack with an older database moved up to `a80001`: a hire and a deal reviewed by both, sealed until both wrote, a reply, a report, hide / remove / restore / remove by staff (average, bars, count and cards changed each time), a hire cancelled after its start with one review (sealed, then readable after its 14 days, a late one refused), requests once per side. EN and BN, 1366 and 360: no sideways scroll, no console error. Found and fixed: a reader saw a creator's niche as a code (web and phone), "1 reviews to write".
+- Left as it was: the niche chips on creator cards and profiles show the code (`womens-fashion`); a hire's timeline repeats its state when something else happens on it. Both are older than this work.
 - 2026-12-25 S3: phone, all steps. `flutter analyze` clean; 9 touched or nearby test files green, each new screen and card at 360x800 in EN and BN. The shop card and Explore's creator card open `ReviewsScreen`; a deal's reviews sit in its card, read when asked, open at once for a deal that waits for a review or that a notice named. A tapped **push** still only opens the app, as every push but the Inbox's does: it carries no workspace, so the exact screen could be the wrong workspace's. The notice in the app opens the exact hire or deal.
 - 2026-12-25 S2: web, all seven steps. 19 node test files (122 tests), typecheck and lint green; `test_market_deals.py` 29 green after the applications fields. Changed on purpose: the menu, section and Level tests. New guard: every queue the API's admin home sends must have a page. Not looked at in a browser yet: that is the walk in S4.
 - 2026-12-25 S1: backend. New tests `test_reviews_counted.py` (13) and `test_reviews_flow.py` (13), and 26 touched or nearby files, all green on SQLite, the migration round trip included. **Not run: PostgreSQL (no server on this machine; CI has it, read in S4).** Changed on purpose: `test_hire_reviews.py` (F4; five reviews now come from five shops), `test_q1_deal_rating.py` (+ `rating_avg`), `test_perf_r3.py` (the numbers may come with the list). ruff clean; mypy clean in every changed line (9 old messages in `features.py`, `rewards.py`, `bench.py:718`). Production not read. Checkpoint saved, start a new session with Prompt B.

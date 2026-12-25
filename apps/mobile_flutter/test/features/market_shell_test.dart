@@ -362,7 +362,7 @@ void main() {
               find.descendant(
                 of: row,
                 matching: find.textContaining(
-                  locale == AppLocale.bn ? '৩টি রিভিউ' : '3 reviews',
+                  locale == AppLocale.bn ? '৩টি রিভিউ' : 'Reviews to write (3)',
                 ),
               ),
               findsOneWidget,

@@ -52,9 +52,14 @@ hold has a stated reason and a person decides.
 the app. The other side has 72 hours to answer; then ecomsbd mediates. Money
 under dispute is frozen until it is resolved.
 
-**9. Reviews and levels.** After a contract ends, you and the seller can review
-each other; neither sees the other's review until both have written one or the
-window closes. Your level comes from delivered results and reviews.
+**9. Reviews and levels.** After a contract ends, or a hire is finished or
+cancelled after work started, you and the seller can review each other for 14
+days; neither sees the other's review until both have written one or the window
+closes. A review is final. Signed-in members read it without your name. The
+reviewed side can reply once and can report a review that is abusive, shows
+private information, is fake or is about another deal. Our staff may then hide
+its text or remove it, with a recorded reason; a low rating is not a reason.
+Your level comes from delivered results and reviews.
 
 **10. Your content and profile.** You keep the rights to your content. You let
 ecomsbd show your public profile, storefront and deals on the ecomsbd Network.
@@ -109,9 +114,12 @@ days before they apply.
 **৮. বিরোধ।** অ্যাট্রিবিউশন বা স্টেটমেন্ট নিয়ে অ্যাপে বিরোধ খুলতে পারেন। অন্য পক্ষ ৭২
 ঘণ্টায় উত্তর দেবে; তারপর ecomsbd মধ্যস্থতা করে। নিষ্পত্তি পর্যন্ত বিরোধের টাকা আটকে থাকে।
 
-**৯. রিভিউ ও লেভেল।** চুক্তি শেষ হলে আপনি ও বিক্রেতা একে অপরকে রিভিউ দিতে পারেন; দুজনে
-লেখা শেষ না করা পর্যন্ত (বা সময় শেষ না হওয়া পর্যন্ত) কেউ অন্যের রিভিউ দেখে না। আপনার
-লেভেল আসে ডেলিভারি হওয়া ফলাফল ও রিভিউ থেকে।
+**৯. রিভিউ ও লেভেল।** চুক্তি শেষ হলে, বা হায়ারের কাজ শেষ হলে বা শুরুর পর বাতিল হলে, আপনি ও
+বিক্রেতা ১৪ দিন একে অপরকে রিভিউ দিতে পারেন; দুজনে লেখা শেষ না করা পর্যন্ত (বা সময় শেষ না হওয়া
+পর্যন্ত) কেউ অন্যের রিভিউ দেখে না। রিভিউ পরে বদলানো যায় না। সাইন ইন করা সদস্যরা আপনার নাম ছাড়া তা
+পড়েন। যাঁর রিভিউ, তিনি একবার উত্তর দিতে পারেন, আর রিভিউ অপমানজনক হলে, ব্যক্তিগত তথ্য থাকলে, ভুয়া হলে
+বা অন্য কাজের হলে রিপোর্ট করতে পারেন। তখন আমাদের কর্মীরা কারণ লিখে রেখে লেখাটি লুকাতে বা রিভিউ সরাতে
+পারেন; কম রেটিং কোনো কারণ নয়। আপনার লেভেল আসে ডেলিভারি হওয়া ফলাফল ও রিভিউ থেকে।
 
 **১০. আপনার কনটেন্ট ও প্রোফাইল।** আপনার কনটেন্টের অধিকার আপনারই। ecomsbd Network-এ
 আপনার পাবলিক প্রোফাইল, স্টোরফ্রন্ট ও ডিল দেখানোর অনুমতি আপনি ecomsbd-কে দেন। যেকোনো সময়

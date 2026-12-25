@@ -170,8 +170,8 @@ Map<String, dynamic> _reader({required bool second}) => <String, dynamic>{
       'text_hidden': second,
       'month': '2026-12',
       'author_kind': <String, dynamic>{
-        'side': 'SELLER',
-        'category': second ? null : 'CLOTHING',
+        'side': second ? 'CREATOR' : 'SELLER',
+        'category': second ? 'home-kitchen' : 'CLOTHING',
       },
       'work': 'DEAL',
       'reply': second ? null : 'Thank you',
@@ -510,6 +510,11 @@ void main() {
         final hidden = find.text(_tr(locale, 'trust.textHidden'));
         await scrollTo(tester, hidden);
         expect(hidden, findsOneWidget);
+        expect(find.textContaining('home-kitchen'), findsNothing);
+        expect(
+          find.textContaining(bangla ? 'ঘর ও রান্নাঘর' : 'Home & kitchen'),
+          findsOneWidget,
+        );
         expect(more, findsNothing);
         expect(
           auth.adapter

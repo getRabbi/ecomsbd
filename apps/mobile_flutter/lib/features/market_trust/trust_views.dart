@@ -242,10 +242,11 @@ class _ReaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = review.byShop ? 'shop' : 'creator';
-    final word = 'onboarding.category.${review.category}';
-    final category = englishStrings.containsKey(word)
-        ? context.tr(word)
-        : review.category;
+    // A shop's category or a creator's niche; one this build does not know
+    // is left out: a reader never sees a code.
+    final word =
+        '${review.byShop ? 'onboarding.category' : 'trust.niche'}.${review.category}';
+    final category = englishStrings.containsKey(word) ? context.tr(word) : null;
     final by = category == null
         ? context.tr('trust.by.$side')
         : context.tr('trust.by.${side}Of', <String, Object?>{

@@ -36,6 +36,7 @@ import {
 } from '@/lib/market-trust';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { codeText } from '@/lib/words';
 
 /**
  * V5 WP-M6.1 pieces shared by the Studio's "Level & reviews" page and the
@@ -144,7 +145,7 @@ function ReaderItem({ review }: { review: ReaderReview }) {
   const { t, locale } = useSession();
   const { side, category } = review.author_kind;
   const shop = side === 'SELLER';
-  const kind = category && shop ? t(`onb.category.${category}` as StringKey) : category;
+  const kind = category && (shop ? t(`onb.category.${category}` as StringKey) : codeText(category, locale));
   const by = kind
     ? t(shop ? 'trust.by.shopOf' : 'trust.by.creatorOf', { category: kind })
     : t(shop ? 'trust.by.shop' : 'trust.by.creator');

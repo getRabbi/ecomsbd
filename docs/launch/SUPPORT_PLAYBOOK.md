@@ -46,6 +46,27 @@ Message for row 11 (replace `<Courier>`):
 > তৈরির অনুমতি আছে কিনা। তারপর ecomsbd-এর কুরিয়ার পেজে **আবার যাচাই করুন** চেপে অর্ডারটি আবার বুক করুন।
 > নতুন key লাগবে না।
 
+## Someone wants a review removed
+
+1. **Staff never remove a review because the rating is low or the two sides disagree.** Tell the person
+   they can answer it once: open the review and press **Reply** (300 characters, final, 30 days).
+2. If it is abusive, shows private information, is fake or is about another deal, the **reviewed side**
+   presses **Report** on the review. Nobody else can, and only once. Support does not report for them.
+3. Staff panel → **Listings, briefs, reviews** → "Reviews reported":
+   - **Keep it**: nothing changes for readers; the report is closed.
+   - **Hide the text**: the words are the problem, the experience is real. Stars and tags still count.
+   - **Remove it**: fake, or about another deal. It counts nowhere: the average, the bars and the count
+     change at once, and both sides see that it was removed.
+   - Every decision needs a written reason and is audited. **Show it again** undoes it.
+4. The author cannot edit or delete a review, and support cannot do it for them.
+
+> EN: We read your report and decided. We remove a review only when it is abusive, shows private
+> information, is fake or is about another deal; a low rating is not a reason. You can still reply once,
+> and everyone who reads the review reads your reply.
+>
+> BN: আপনার রিপোর্ট পড়ে আমরা সিদ্ধান্ত নিয়েছি। রিভিউ অপমানজনক হলে, ব্যক্তিগত তথ্য থাকলে, ভুয়া হলে বা অন্য কাজের হলেই
+> শুধু আমরা তা সরাই; কম রেটিং রিভিউ সরানোর কারণ নয়। আপনি একবার উত্তর দিতে পারেন, যাঁরা রিভিউ পড়েন, তাঁরা উত্তরও পড়েন।
+
 Queues to look at daily: `GET /v1/admin/ops/counts` (outbox / notification / webhook failures),
 `GET /v1/admin/ops/webhooks`, `GET /v1/admin/support-cases`. Repairs list: `GET /v1/admin/repairs`
 (`retry_outbox_event`, `retry_notification`, `refresh_provider_health`, `revoke_courier_credential`, …).

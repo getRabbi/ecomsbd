@@ -23,7 +23,7 @@ const networkPhoneEn = <String, String>{
   'np.statementAction': 'Open',
   'np.messages': '{n} unread messages',
   'np.messagesAction': 'Reply',
-  'np.reviews': '{n} reviews to write',
+  'np.reviews': 'Reviews to write ({n})',
   'np.reviewsAction': 'Write',
   'np.caughtUp': 'You\'re all caught up.',
   'np.caughtUpHint':

@@ -527,6 +527,29 @@ per 30 days without a support override.
   commission. 1–5 stars + tags. **Double-blind**: both revealed when both submit or
   after 14 days. Displayed rating = Bayesian average `(C·m + Σr)/(C + n)`, `C=5`,
   `m` = platform mean.
+
+  > **2026-12-25, ratings and reviews (deals and V6 hires; where it differs from the
+  > bullet above, this wins).**
+  > - **Opens:** a deal as above. A hire when it is settled or decided, and when it is
+  >   cancelled after work started (14 days from `ended_at`). Never for an offer that
+  >   was declined, expired, withdrawn or cancelled before work started.
+  > - **Counts** (one rule, `app/reviews/counted.py`, for every rating, list, bar, badge
+  >   and report): revealed, not removed by staff, no test workspace on either side, and
+  >   among the 3 newest from that author about that workspace.
+  > - **Shown:** the plain mean, one decimal, always with the count (`rating_avg`,
+  >   `reviews`). The Bayesian `rating` stays for sorting, `min_rating` and `TOP_RATED`.
+  >   Signed-in people see the average from the first review, with "New" below 5; public
+  >   pages stay at 5 or more, with stars, tags and month and no text (§1.2).
+  > - **Author:** readers see the kind of author and the month, never a name or a job.
+  >   The two sides see each other's name.
+  > - **Reply:** the reviewed side, once, at most 300 characters, contacts masked, final,
+  >   within 30 days of the reveal.
+  > - **Report:** the reviewed side, once: `ABUSE`, `PRIVATE_INFO`, `FAKE`, `WRONG_DEAL`.
+  >   Staff keep it, hide the text (the stars still count) or remove it (nothing counts),
+  >   with a written, audited reason, and can undo it. A low rating is not a reason.
+  > - **Requests:** at most 3 per side and job (when it opens, day 3, day 11), only while
+  >   that side has not written; then one notice when a review can be read and one for a
+  >   reply. No notice carries the stars or the text.
 - **Creator levels** (recomputed nightly; visibility multipliers deliberately small):
 
 | Level | Rule | Visibility × | Access |
