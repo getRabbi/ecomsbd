@@ -9,7 +9,7 @@ Base: main `0d19688` · **One branch (`market/test-run`), one draft PR, one merg
 | A | Fixes from the 20-account run (A1-A10) | done |
 | B | One video per listing | done; the bucket needs its CORS rule first (below) |
 | C | Preview of a test shop's deal and order page | done |
-| D | Full suites, release, test accounts, report | next |
+| D | Full suites, release, test accounts, report | suites run; the rest waits for the operator |
 
 ## Process
 
@@ -41,6 +41,8 @@ Base: main `0d19688` · **One branch (`market/test-run`), one draft PR, one merg
 - **T-D17 Test shops and real people.** Two gaps closed before the test accounts are made: a new deal of a test shop is announced to test creators only, and a real shop is never recommended a test creator (recommended, lookalike, paid-job matches, the weekly spotlight).
 - **T-D18 A deal that is not live** says "This deal is not available now".
 
+- **T-D19 The seed script** (`backend/tools/seed_test_market.py`) ran against a local stack of this branch: 10 shops, 10 creators, 20 live listings; a second run added nothing; `check` agrees, and the public lists stay empty. Two changes: it also takes the staff sign-in (`ADMIN_ACCESS_JWT`) where a token alone is refused, and it prints no e-mail address.
+
 ## Bucket CORS rule (asked for in chat before it is set)
 
 `PUT` from `https://app.ecomsbd.com`, allowed header `content-type`, max age 3600. Reading needs no rule: photos and videos are shown with plain `img` and `video` elements.
@@ -51,6 +53,8 @@ Base: main `0d19688` · **One branch (`market/test-run`), one draft PR, one merg
 
 ## Log
 
+- Part D, full run in CI (SQLite and PostgreSQL, web, Flutter): one finding, twice: the new nightly job `market_video_cleanup` had no runbook and was missing from the capacity bench. Both added.
+- Part D, browser walk on a local stack: the seller adds a video with only the CORS rule below in place, a file that is no video is refused; `/go` opens a test shop's order page, the order becomes a draft; without a token the page says the deal is not available (EN, BN); video plays on the order, deal and studio pages; nothing overflows at 390 px. The two filters above the notices now share the width on a phone.
 - Part C: targeted backend tests pass (test shops, discovery, prices, promotions, statement counts); web tests, types and lint clean.
 - Part B: targeted backend, web and Flutter tests pass, and the header check reads a real MP4 file. Migration `a81001` (`video_key`, `video_seconds` on the listing and its public projection).
 - Part A: targeted backend, web and Flutter tests pass; web types and lint clean, `flutter analyze` clean.

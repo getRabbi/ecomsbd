@@ -134,7 +134,7 @@ export default function NotificationsPage() {
               {t(value ? 'notif.unread' : 'notif.all')}
             </button>
           ))}
-          <label className="field" style={{ margin: 0, marginLeft: 'auto' }}>
+          <label className="field notices__filter">
             <span className="field__label">{t('notif.severity')}</span>
             <select className="select" value={severity} onChange={(event) => setSeverity(event.target.value)}>
               <option value="">{t('notif.sev.all')}</option>
@@ -145,7 +145,7 @@ export default function NotificationsPage() {
               ))}
             </select>
           </label>
-          <label className="field" style={{ margin: 0 }}>
+          <label className="field notices__filter">
             <span className="field__label">{t('notif.category')}</span>
             <select
               className="select"
