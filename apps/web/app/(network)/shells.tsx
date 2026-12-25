@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { LogoLoader } from '@/components/Loader';
+import { DealVideo } from '@/components/market/DealVideo';
 import { channelTab, type ChannelVideo } from '@/lib/channel';
 import {
   APP,
@@ -183,6 +184,9 @@ export function DealShell({ locale }: { locale: NetLocale }) {
     <Room>
       <div className={styles.detail}>
         <div className={styles.gallery}>
+          {deal.video_url ? (
+            <DealVideo src={deal.video_url} poster={deal.image_urls[0]} className={styles.video} label={title(deal, locale)} />
+          ) : null}
           {deal.image_urls.length ? (
             deal.image_urls.map((url) => (
               // eslint-disable-next-line @next/next/no-img-element
@@ -367,7 +371,9 @@ export function OrderShell({ locale }: { locale: NetLocale }) {
         <p className={styles.muted}>
           {c.price}: {money(deal.display_price_paisa, locale)} · {fill(c.by, { seller: deal.seller_name })}
         </p>
-        {deal.image_urls[0] ? (
+        {deal.video_url ? (
+          <DealVideo src={deal.video_url} poster={deal.image_urls[0]} className={styles.orderVideo} label={title(deal, locale)} />
+        ) : deal.image_urls[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className={styles.thumb} src={deal.image_urls[0]} alt="" style={{ maxWidth: 320 }} />
         ) : null}

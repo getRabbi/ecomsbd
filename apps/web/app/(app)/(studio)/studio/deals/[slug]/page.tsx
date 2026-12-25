@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, use, useEffect, useState, type FormEvent } from 'react';
 
 import { ContractCard } from '@/components/market/ContractCard';
+import { DealVideo } from '@/components/market/DealVideo';
 import { DealShare } from '@/components/market/DealShare';
 import { DealCard } from '@/components/market/StudioFeed';
 import { RatingBadge } from '@/components/market/TrustViews';
@@ -34,6 +35,7 @@ interface DealView {
   per_delivered_paisa: number;
   commission: Terms;
   image_urls: string[];
+  video_url?: string | null;
   deal_mode: 'OPEN' | 'APPROVAL';
   badges?: string[];
   creators_earning_band?: string | null;
@@ -166,11 +168,14 @@ function Deal({ slug }: { slug: string }) {
         {d ? (
           <div className="dc__grid">
             <div className="dc__main">
-              {d.image_urls.length ? (
+              {d.image_urls.length || d.video_url ? (
                 <div className="dc__gallery">
+                  {d.video_url ? (
+                    <DealVideo src={d.video_url} poster={d.image_urls[0]} className="dc__video" label={title} />
+                  ) : null}
                   {/* Presigned storage links; no image optimiser on this plan. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="dc__photo" src={d.image_urls[photo] ?? d.image_urls[0]} alt="" />
+                  {d.image_urls.length ? <img className="dc__photo" src={d.image_urls[photo] ?? d.image_urls[0]} alt="" /> : null}
                   {d.image_urls.length > 1 ? (
                     <div className="dc__thumbs">
                       {d.image_urls.map((url, index) => (

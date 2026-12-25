@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from contextlib import closing
+from datetime import datetime
 from typing import Any
 
 import boto3  # type: ignore[import-untyped]
@@ -77,10 +78,87 @@ class ObjectStorage:
     async def delete(self, key: str) -> None:
         await self._request("delete_object", key)
 
-    async def presigned_get_url(self, key: str, *, expires_seconds: int = 600) -> str:
+    async def head(self, key: str) -> tuple[int, str] | None:
+        """An object's size and ETag; ``None`` when it is not there."""
+
+        def run() -> tuple[int, str] | None:
+            with closing(self._client()) as client:
+                try:
+                    found = client.head_object(Bucket=self._settings.r2_bucket, Key=key)
+                except ClientError as exc:
+                    if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 404:
+                        return None
+                    raise
+                return int(found["ContentLength"]), str(found["ETag"])
+
+        try:
+            return await asyncio.to_thread(run)
+        except (BotoCoreError, ClientError):
+            raise RuntimeError("R2 object operation failed") from None
+
+    async def get_range(self, key: str, start: int, length: int, *, etag: str) -> bytes:
+        """A part of the object, only while it is still the one with ``etag``."""
+        return bytes(
+            await self._request(
+                "get_object", key, Range=f"bytes={start}-{start + length - 1}", IfMatch=etag
+            )
+        )
+
+    async def copy(self, source: str, key: str, *, etag: str, content_type: str) -> None:
+        """Copy inside the bucket, only while ``source`` is still the one with ``etag``."""
+        await self._request(
+            "copy_object",
+            key,
+            CopySource={"Bucket": self._settings.r2_bucket, "Key": source},
+            CopySourceIfMatch=etag,
+            ContentType=content_type,
+            MetadataDirective="REPLACE",
+        )
+
+    async def keys_before(self, prefix: str, before: datetime) -> list[str]:
+        """The objects under ``prefix`` last written before ``before``."""
+
+        def run() -> list[str]:
+            with closing(self._client()) as client:
+                pages = client.get_paginator("list_objects_v2").paginate(
+                    Bucket=self._settings.r2_bucket, Prefix=prefix
+                )
+                return [
+                    item["Key"]
+                    for page in pages
+                    for item in page.get("Contents", [])
+                    if item["LastModified"] < before
+                ]
+
+        try:
+            return await asyncio.to_thread(run)
+        except (BotoCoreError, ClientError):
+            raise RuntimeError("R2 object operation failed") from None
+
+    async def presigned_put_url(
+        self, key: str, *, content_type: str, size: int, expires_seconds: int
+    ) -> str:
+        """A short-lived PUT link for one object of exactly this type and size: both are
+        signed, so the bucket refuses anything else."""
+        return await self._signed(
+            "put_object",
+            {"Key": key, "ContentType": content_type, "ContentLength": size},
+            expires_seconds,
+        )
+
+    async def presigned_get_url(
+        self, key: str, *, expires_seconds: int = 600, download_as: str | None = None
+    ) -> str:
         """A short-lived GET link to one object (SigV4 query signature; no
         request is made). Launch run 19: Twilio's ``<Play>`` fetches a shop's
-        intro with it, so the bucket itself stays private."""
+        intro with it, so the bucket itself stays private. ``download_as``: the
+        browser saves the file under this name instead of showing it."""
+        params = {"Key": key}
+        if download_as:
+            params["ResponseContentDisposition"] = f'attachment; filename="{download_as}"'
+        return await self._signed("get_object", params, expires_seconds)
+
+    async def _signed(self, method: str, params: dict[str, Any], expires_seconds: int) -> str:
         if not 1 <= expires_seconds <= 3600:
             raise ValueError("a presigned link lives 1 s to 1 hour")
 
@@ -88,8 +166,8 @@ class ObjectStorage:
             with closing(self._client()) as client:
                 return str(
                     client.generate_presigned_url(
-                        "get_object",
-                        Params={"Bucket": self._settings.r2_bucket, "Key": key},
+                        method,
+                        Params={"Bucket": self._settings.r2_bucket, **params},
                         ExpiresIn=expires_seconds,
                     )
                 )

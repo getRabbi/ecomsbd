@@ -94,6 +94,9 @@ class MarketListing(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     display_price_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
     #: Object-storage keys, at most six.
     images: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    #: a81001: one optional MP4 (object-storage key) and its length; the first photo is its poster.
+    video_key: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
+    video_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     deal_mode: Mapped[str] = mapped_column(sa.String(16), nullable=False, default=DealMode.OPEN)
     current_terms_version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(
@@ -212,6 +215,8 @@ class MarketPublicListing(Base, TimestampMixin):
     #: Per-delivered-order commission at the display price, for sorting.
     per_delivered_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0)
     images: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+    video_key: Mapped[str | None] = mapped_column(sa.String(200), nullable=True)
+    video_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     badges: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
     #: "5+" style band, ``None`` below k = 5.
     creators_earning_band: Mapped[str | None] = mapped_column(sa.String(16), nullable=True)

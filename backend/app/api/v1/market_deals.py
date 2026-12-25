@@ -104,6 +104,7 @@ async def _listing_cards(
             "status": row.status,
             "deal_mode": row.deal_mode,
             "image_urls": await image_urls(settings, row.images, limit=1),
+            "video_seconds": row.video_seconds,
         }
         for row in rows
     }
@@ -446,6 +447,41 @@ async def get_contract(
     return (
         await _contract_views(db, settings, service, _side(principal), [contract], detail=True)
     )[0]
+
+
+@shared_router.get(
+    "/contracts/{contract_id}/media", summary="The deal's photos and video, to save and post"
+)
+async def contract_media(
+    contract_id: uuid.UUID,
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    """Asked for when somebody wants the files: a list of contracts signs no such links."""
+    from app.market.images import download_urls
+
+    contract = await service.get(contract_id)
+    with allow_cross_tenant("market deals: the files of the deal both parties share"):
+        row = (
+            await db.execute(
+                sa.select(MarketListing.slug, MarketListing.images, MarketListing.video_key).where(
+                    MarketListing.id == contract.listing_id
+                )
+            )
+        ).one()
+    return {
+        "photos": await download_urls(settings, list(row.images or []), name=row.slug),
+        "video": next(
+            iter(
+                await download_urls(
+                    settings, [row.video_key] if row.video_key else [], name=f"{row.slug}-video"
+                )
+            ),
+            None,
+        ),
+    }
 
 
 async def _one(
@@ -825,7 +861,7 @@ async def deal_by_slug(
     numbers = await card_numbers(db, Party.SELLER, [seller])
     # From the first review, for signed-in creators; the public page waits for 5.
     return {
-        **(await _public_view(row, settings)),
+        **(await _public_view(row, settings, detail=True)),
         "seller_rating": next((n for n in numbers.values() if n["reviews"]), None),
     }
 

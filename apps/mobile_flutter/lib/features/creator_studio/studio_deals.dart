@@ -19,6 +19,7 @@ import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
 import '../market_deals/contract_tile.dart';
+import '../market_deals/deal_video.dart';
 import '../market_deals/deal_inbox.dart';
 
 /// A deal as the creator sees it (V5 §5.3.3-4): what it pays, then the one
@@ -155,6 +156,7 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
                 // step stays in the first screen, the details follow.
                 _next(context, value, amount, bangla),
                 const SizedBox(height: EcomsbdSpacing.md),
+                if (deal.videoSeconds != null) DealVideoCard(deal: deal),
                 _about(context, value),
               ],
             ),

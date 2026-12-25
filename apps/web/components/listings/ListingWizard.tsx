@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { DealFee } from '@/components/fees/FeeBreakdown';
+import { DealVideo } from '@/components/market/DealVideo';
 import { JoinTerms } from '@/components/market/JoinTerms';
 import { EarlyAccess } from '@/components/network/EarlyAccess';
 import { VerificationCard } from '@/components/network/Verification';
@@ -15,6 +16,7 @@ import { featureOpen, featureState } from '@/lib/features';
 import { feesCopy } from '@/lib/fees';
 import type { StringKey } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
+import { sendVideo, videoProblem, VideoUploadError, type VideoProblem } from '@/lib/video';
 import {
   DESTINATIONS,
   EXAMPLE_MONTHLY_SALES,
@@ -74,6 +76,11 @@ export function ListingWizard({ editId }: { editId: string | null }) {
   const [d, setD] = useState<ListingDraft>(emptyDraft);
   const [loaded, setLoaded] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [video, setVideo] = useState<File | null>(null);
+  /** The listing's saved video, when it has one. */
+  const [savedVideo, setSavedVideo] = useState<string | null>(null);
+  const [dropVideo, setDropVideo] = useState(false);
+  const [sending, setSending] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [problem, setProblem] = useState<StringKey | null>(null);
@@ -93,6 +100,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
       original.current = edit.data;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved draft lives in this browser's storage
       setD(readDraft(window.localStorage.getItem(key)) ?? draftFromListing(edit.data));
+      setSavedVideo(edit.data.video_url ?? null);
     } else {
       const saved = readDraft(window.localStorage.getItem(key));
       fresh.current = saved === null;
@@ -174,6 +182,16 @@ export function ListingWizard({ editId }: { editId: string | null }) {
       }
       await api.patch(`/market/listings/${id}`, listingPatch(d));
       await api.put(`/market/listings/${id}/terms`, termsPayload(d));
+      if (video) {
+        setSending(0);
+        const out = await sendVideo<SavedListing>(id, video, setSending);
+        setSavedVideo(out.video_url ?? null);
+        setVideo(null);
+      } else if (dropVideo) {
+        await api.delete(`/market/listings/${id}/video`);
+        setSavedVideo(null);
+      }
+      setDropVideo(false);
       if (live) {
         window.localStorage.removeItem(key);
         setDone('updated');
@@ -185,9 +203,13 @@ export function ListingWizard({ editId }: { editId: string | null }) {
       }
       await publish(id);
     } catch (caught) {
-      setError(caught);
+      if (caught instanceof VideoUploadError) {
+        setProblem('ls.video.err.upload');
+        go(2);
+      } else setError(caught);
     } finally {
       setBusy(false);
+      setSending(null);
     }
   }
 
@@ -247,7 +269,26 @@ export function ListingWizard({ editId }: { editId: string | null }) {
               ) : null}
             </Step>
           ) : null}
-          {d.step === 2 ? <ProductStep d={d} set={set} photos={photos} setPhotos={setPhotos} verified={verified} locked={Boolean(d.listingId)} /> : null}
+          {d.step === 2 ? (
+            <>
+              <ProductStep d={d} set={set} photos={photos} setPhotos={setPhotos} verified={verified} locked={Boolean(d.listingId)} />
+              {verified ? (
+                <VideoField
+                  file={video}
+                  saved={dropVideo ? null : savedVideo}
+                  onPick={(file) => {
+                    set({});
+                    setVideo(file);
+                  }}
+                  onRemove={() => {
+                    set({});
+                    if (video) setVideo(null);
+                    else setDropVideo(true);
+                  }}
+                />
+              ) : null}
+            </>
+          ) : null}
           {d.step === 3 ? (
             <Step title="ls.s3.title" sub="ls.s3.sub">
               <div className="seg" role="group" aria-label={t('ls.s3.title')}>
@@ -410,6 +451,12 @@ export function ListingWizard({ editId }: { editId: string | null }) {
               )}
             </Step>
           ) : null}
+          {sending !== null ? (
+            <p className="notice" role="status" data-testid="video-progress">
+              {sending < 100 ? t('ls.video.sending', { n: sending }) : t('ls.video.checking')}{' '}
+              <progress max={100} value={sending} />
+            </p>
+          ) : null}
           {problem ? (
             <div className="notice notice--warn" role="alert">
               {t(problem)}
@@ -568,6 +615,65 @@ function Num({ label, value, onChange }: { label: StringKey; value: number; onCh
         onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
       />
     </label>
+  );
+}
+
+/** "Add a video (optional)": checked here first, so a refusal does not cost an upload. */
+function VideoField({
+  file,
+  saved,
+  onPick,
+  onRemove,
+}: {
+  file: File | null;
+  saved: string | null;
+  onPick: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const { t } = useSession();
+  const [problem, setProblem] = useState<VideoProblem | null>(null);
+  const [checking, setChecking] = useState(false);
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const shown = preview ?? saved;
+  return (
+    <div className="lw__video" data-testid="listing-video">
+      <b>{t('ls.video.title')}</b>
+      <small className="card__hint">{t('ls.video.hint')}</small>
+      {shown ? <DealVideo src={shown} label={t('ls.video.title')} /> : null}
+      <div className="toolbar">
+        <label className="btn btn--sm">
+          {t(checking ? 'ls.video.checking' : shown ? 'ls.video.replace' : 'ls.video.pick')}
+          <input
+            type="file"
+            accept="video/mp4"
+            hidden
+            disabled={checking}
+            onChange={async (e) => {
+              const picked = e.target.files?.[0];
+              e.target.value = '';
+              if (!picked) return;
+              setChecking(true);
+              const found = await videoProblem(picked);
+              setChecking(false);
+              setProblem(found);
+              if (!found) onPick(picked);
+            }}
+          />
+        </label>
+        {shown ? (
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onRemove}>
+            {t('ls.video.remove')}
+          </button>
+        ) : null}
+      </div>
+      {problem ? (
+        <p className="notice notice--warn" role="alert">
+          {t(`ls.video.err.${problem}`)}
+        </p>
+      ) : null}
+      {file ? <small className="card__hint">{t('ls.video.later')}</small> : null}
+    </div>
   );
 }
 

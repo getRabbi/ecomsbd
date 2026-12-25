@@ -42,6 +42,15 @@ from app.market.moderation import ModerationResult, moderate
 from app.market.projections import sync_listing
 from app.market.taxonomy import fold, get_taxonomy
 from app.market.terms import TermsChange, TermsV1, check_bounds, classify
+from app.market.video import (
+    UPLOAD_LINK_SECONDS,
+    VIDEO_TYPE,
+    check_size,
+    mp4_seconds,
+    upload_key,
+    video_invalid,
+    video_key,
+)
 from app.products.models import Product, ProductVariant
 
 __all__ = [
@@ -593,6 +602,8 @@ class ListingService:
             keep = [str(k) for k in changes["images"]]
             if not set(keep) <= set(listing.images or []):
                 raise _invalid("images", "unknown", "Unknown image", "অজানা ছবি")
+            if listing.video_key and not keep:
+                raise video_invalid("photo_first")  # the first photo is the video's poster
             listing.images = keep[:MAX_IMAGES]
         if "ends_at" in changes:
             listing.ends_at = changes["ends_at"]
@@ -885,16 +896,101 @@ class ListingService:
         await self._changed(listing)
         return listing
 
+    # ---------------------------------------------------------------- video ---
+
+    async def _for_video(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if listing.status == ListingStatus.ENDED:
+            raise ConflictError(
+                "An ended listing cannot change", message_bn="শেষ হওয়া ডিল বদলানো যায় না"
+            )
+        if not self._settings.r2_configured:
+            raise AppError(
+                "Videos cannot be stored right now", code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED
+            )
+        return listing
+
+    async def start_video(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, *, size: int, content_type: str
+    ) -> dict[str, Any]:
+        """A link the browser PUTs one video to; nothing is attached yet."""
+        from app.common.object_storage import ObjectStorage
+
+        listing = await self._for_video(tenant_id, listing_id)
+        if not listing.images:
+            raise video_invalid("photo_first")
+        if content_type != VIDEO_TYPE:
+            raise video_invalid("type")
+        check_size(size)
+        upload_id = uuid.uuid4()
+        return {
+            "upload_id": upload_id,
+            "url": await ObjectStorage(self._settings).presigned_put_url(
+                upload_key(tenant_id, listing.id, upload_id),
+                content_type=VIDEO_TYPE,
+                size=size,
+                expires_seconds=UPLOAD_LINK_SECONDS,
+            ),
+            "headers": {"Content-Type": VIDEO_TYPE},
+        }
+
+    async def confirm_video(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, upload_id: uuid.UUID
+    ) -> MarketListing:
+        """Check the uploaded file and make it the listing's video."""
+        from app.common.object_storage import ObjectStorage
+
+        listing = await self._for_video(tenant_id, listing_id)
+        source = upload_key(tenant_id, listing.id, upload_id)
+        key = video_key(tenant_id, listing.id, upload_id)
+        if listing.video_key == key:
+            return listing  # the answer to the first try was lost
+        if not listing.images:
+            raise video_invalid("photo_first")
+        storage = ObjectStorage(self._settings)
+        found = await storage.head(source)
+        if found is None:
+            raise video_invalid("missing")
+        size, etag = found
+        check_size(size)
+
+        async def read(start: int, length: int) -> bytes:
+            return await storage.get_range(source, start, length, etag=etag)
+
+        seconds = await mp4_seconds(read, size)
+        await storage.copy(source, key, etag=etag, content_type=VIDEO_TYPE)
+        old = listing.video_key
+        listing.video_key, listing.video_seconds = key, max(1, round(seconds))
+        await self._db.flush()
+        await self._changed(listing, drop=[source, *([old] if old else [])])
+        return listing
+
+    async def remove_video(self, tenant_id: uuid.UUID, listing_id: uuid.UUID) -> MarketListing:
+        listing = await self.get(tenant_id, listing_id)
+        if old := listing.video_key:
+            listing.video_key = listing.video_seconds = None
+            await self._db.flush()
+            await self._changed(listing, drop=[old])
+        return listing
+
     # -------------------------------------------------------------- helpers ---
 
     async def _changed(
-        self, listing: MarketListing, *, event: str | None = None, was: str | None = None
+        self,
+        listing: MarketListing,
+        *,
+        event: str | None = None,
+        was: str | None = None,
+        drop: Sequence[str] = (),
     ) -> None:
-        """``was``: the status before, where the change may stop or restart the deal."""
+        """``was``: the status before, where the change may stop or restart the deal.
+        ``drop``: files the listing no longer uses, deleted once the change is saved."""
         await enqueue(
             self._db,
             OutboxTopic.MARKET_LISTING_CHANGED,
-            {"listing_id": str(listing.id)} | ({"event": event} if event else {}),
+            {"listing_id": str(listing.id)}
+            | ({"event": event} if event else {})
+            | ({"drop": list(drop)} if drop else {}),
             tenant_id=listing.tenant_id,
         )
         if was is not None:

@@ -442,7 +442,7 @@ export function DealCard({
         {item.image_urls[0] ? (
           // Presigned storage links; no image optimiser on this plan.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.image_urls[0]} alt="" loading="lazy" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 8 }} />
+          <span className={item.video_seconds ? 'playmark' : undefined}><img src={item.image_urls[0]} alt="" loading="lazy" style={{ width: '100%', maxHeight: 180, objectFit: 'cover', borderRadius: 8 }} /></span>
         ) : null}
         <p className="dealcard__earn">
           {/* L10: what the creator earns (an estimate, "~"), the buyer discount, shop trust and how many are on it. */}

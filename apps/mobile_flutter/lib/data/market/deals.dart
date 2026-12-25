@@ -80,6 +80,8 @@ class FeedDeal {
     required this.dealMode,
     this.titleBn,
     this.myStatus,
+    this.posterUrl,
+    this.videoSeconds,
   });
 
   factory FeedDeal.fromJson(Map<String, dynamic> json) => FeedDeal(
@@ -92,6 +94,10 @@ class FeedDeal {
     perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt() ?? 0,
     dealMode: json['deal_mode'] as String? ?? 'OPEN',
     myStatus: json['my_contract_status'] as String?,
+    posterUrl:
+        (json['image_urls'] as List<dynamic>? ?? const <dynamic>[]).firstOrNull
+            as String?,
+    videoSeconds: (json['video_seconds'] as num?)?.toInt(),
   );
 
   final String id;
@@ -103,6 +109,12 @@ class FeedDeal {
   final int perDeliveredPaisa;
   final String dealMode;
   final String? myStatus;
+
+  /// The first photo; it stands for the video until somebody plays it.
+  final String? posterUrl;
+
+  /// Set when the deal has a video ([DealsRepository.videoUrl]).
+  final int? videoSeconds;
 
   String title({required bool bangla}) =>
       (bangla && titleBn != null && titleBn!.isNotEmpty) ? titleBn! : titleEn;
@@ -552,6 +564,24 @@ class DealsRepository {
     ))
       FeedDeal.fromJson(row),
   ];
+
+  /// A deal's video, as a link that works for an hour.
+  Future<String?> videoUrl(String slug) async =>
+      (await _api.get('/market/deals/$slug'))['video_url'] as String?;
+
+  /// The deal's files to save and post: photos, and the video if it has one.
+  Future<({List<String> photos, String? video})> files(
+    String contractId,
+  ) async {
+    final json = await _api.get('/market/contracts/$contractId/media');
+    return (
+      photos: <String>[
+        for (final url in json['photos'] as List<dynamic>? ?? const <dynamic>[])
+          '$url',
+      ],
+      video: json['video'] as String?,
+    );
+  }
 
   Future<Standing> standing(String listingId) async =>
       Standing.fromJson(await _api.get('/market/listings/$listingId/me'));

@@ -27,7 +27,7 @@ export function Card({ deal, locale, orderCode }: { deal: DealCard; locale: NetL
   if (orderCode) {
     return (
       <article className={styles.card}>
-        <a href={href} tabIndex={-1} aria-hidden="true">
+        <a href={href} tabIndex={-1} aria-hidden="true" className={deal.video_seconds ? styles.play : undefined}>
           {deal.image_urls[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img className={styles.thumb} src={deal.image_urls[0]} alt="" loading="lazy" />
@@ -51,7 +51,7 @@ export function Card({ deal, locale, orderCode }: { deal: DealCard; locale: NetL
   }
   return (
     <article className={styles.card}>
-      <Link prefetch={false} href={href} tabIndex={-1} aria-hidden="true">
+      <Link prefetch={false} href={href} tabIndex={-1} aria-hidden="true" className={deal.video_seconds ? styles.play : undefined}>
         {deal.image_urls[0] ? (
           // Presigned storage links; no image optimiser on this plan.
           // eslint-disable-next-line @next/next/no-img-element

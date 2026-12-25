@@ -422,6 +422,87 @@ void main() {
         await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
       });
 
+      testWidgets('a deal with a video plays it on a tap, from a fresh link', (
+        tester,
+      ) async {
+        final auth = await _pump(
+          tester,
+          DealDetailScreen(
+            deal: FeedDeal.fromJson(const <String, dynamic>{
+              ..._listing,
+              'video_seconds': 24,
+            }),
+          ),
+          locale: locale,
+          routes: (auth) {
+            auth.adapter
+              ..onJson(
+                'GET',
+                '/market/listings/listing-1/me',
+                <String, dynamic>{'deal_mode': 'OPEN', 'ready': true},
+              )
+              ..onJson(
+                'GET',
+                '/market/deals/cotton-panjabi-abc123',
+                <String, dynamic>{
+                  'video_url': 'https://bucket.example.test/v.mp4',
+                },
+              );
+          },
+        );
+        expect(
+          auth.adapter.to('GET', '/market/deals/cotton-panjabi-abc123'),
+          isEmpty,
+        );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('deal-video')),
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('deal-video')));
+        await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
+        expect(
+          auth.adapter.to('GET', '/market/deals/cotton-panjabi-abc123'),
+          hasLength(1),
+        );
+        // No player on a test machine: the person is told, and can try again.
+        final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(find.text(strings['deal.video.failed']!), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settle(tester, frames: 4, step: const Duration(milliseconds: 50));
+      });
+
+      testWidgets('the share panel hands out the photos and the video', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          const Scaffold(
+            body: SharePanel(
+              title: 'Panjabi',
+              code: 'AB12CD3',
+              contractId: 'c1',
+            ),
+          ),
+          locale: locale,
+          routes: (auth) => auth.adapter.onJson(
+            'GET',
+            '/market/contracts/c1/media',
+            <String, dynamic>{
+              'photos': <String>['https://bucket.example.test/1.jpg'],
+              'video': 'https://bucket.example.test/v.mp4',
+            },
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey<String>('deal-files')));
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+        final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(find.text(strings['deal.share.video']!), findsOneWidget);
+        expect(
+          find.text(strings['deal.share.photo']!.replaceAll('{n}', '1')),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('an invite to a full deal says so and offers only Dismiss', (
         tester,
       ) async {

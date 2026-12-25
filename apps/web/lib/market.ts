@@ -254,6 +254,9 @@ export interface ListingView {
   tags: string[];
   display_price_paisa: number;
   image_urls: string[];
+  /** One optional video; the link comes with a single listing. */
+  video_seconds?: number | null;
+  video_url?: string | null;
   status: 'DRAFT' | 'PENDING_REVIEW' | 'ACTIVE' | 'PAUSED' | 'ENDED' | 'REJECTED';
   moderation_state: string;
   moderation_reason: string | null;

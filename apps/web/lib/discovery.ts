@@ -31,6 +31,7 @@ export interface DiscoveryItem {
   display_price_paisa: number;
   per_delivered_paisa: number;
   image_urls: string[];
+  video_seconds?: number | null;
   seller_name: string;
   seller_slug: string | null;
   badges: string[];

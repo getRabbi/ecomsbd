@@ -59,6 +59,7 @@ from app.market.images import image_urls
 from app.market.links import ip_hash, resolve_go, verify_signature
 from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
 from app.market.taxonomy import fold, get_taxonomy
+from app.market.video import video_url
 from app.market.visibility import hidden_listing_ids, test_creator_ids, test_seller_ids
 
 router = APIRouter(prefix="/public/market", tags=["market-public"])
@@ -146,6 +147,7 @@ async def _card(row: MarketPublicListing, settings: Settings, *, images: int = 1
         "per_delivered_paisa": row.per_delivered_paisa,
         "commission": row.commission_display or {},
         "image_urls": await image_urls(settings, row.images, limit=images),
+        "video_seconds": row.video_seconds,
         "seller_name": row.seller_name,
         "seller_slug": row.seller_slug,
         "badges": list(row.badges or []),
@@ -241,6 +243,7 @@ async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep)
     rating = _public_rating(trust)
     return {
         **(await _card(row, settings, images=6)),
+        "video_url": await video_url(settings, row.video_key),
         "description_en": row.description_en,
         "description_bn": row.description_bn,
         "order_on": {"kind": "WEBSITE", "url": where[1]} if website and where else None,

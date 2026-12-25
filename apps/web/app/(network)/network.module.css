@@ -185,8 +185,43 @@ a.chipActive:visited {
   gap: 8px;
 }
 
-.gallery img:first-child {
+.gallery img:first-child,
+.gallery video {
   grid-column: 1 / -1;
+}
+
+.video,
+.orderVideo {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #0f172a;
+}
+
+.orderVideo {
+  max-width: 320px;
+}
+
+/* A card's first photo stands for a video: the mark says so. */
+.play {
+  position: relative;
+  display: block;
+}
+
+.play::after {
+  content: '▶';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding-left: 3px;
+  border-radius: 50%;
+  background: rgb(15 23 42 / 72%);
+  color: #fff;
+  pointer-events: none;
 }
 
 .panel {

@@ -147,6 +147,7 @@ class _ContractTileState extends ConsumerState<ContractTile> {
                 title: contract.title(bangla: bangla),
                 code: contract.linkCode!,
                 promo: contract.promoCode,
+                contractId: contract.id,
               ),
             ],
             if (contract.status != 'ENDED') ...<Widget>[
@@ -232,24 +233,42 @@ class ContractTiles extends ConsumerWidget {
 }
 
 /// The share sheet (V5 §5.3.4): link, code, copy, WhatsApp and Facebook.
-class SharePanel extends StatefulWidget {
+class SharePanel extends ConsumerStatefulWidget {
   const SharePanel({
     required this.title,
     required this.code,
+    required this.contractId,
     this.promo,
     super.key,
   });
 
   final String title;
   final String code;
+  final String contractId;
   final String? promo;
 
   @override
-  State<SharePanel> createState() => _SharePanelState();
+  ConsumerState<SharePanel> createState() => _SharePanelState();
 }
 
-class _SharePanelState extends State<SharePanel> {
+class _SharePanelState extends ConsumerState<SharePanel> {
   bool _copied = false;
+  ({List<String> photos, String? video})? _files;
+
+  /// The links are made when somebody asks: they work for an hour.
+  Future<void> _getFiles() async {
+    try {
+      final files = await ref
+          .read(dealsRepositoryProvider)
+          .files(widget.contractId);
+      if (mounted) setState(() => _files = files);
+    } on ApiError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.displayMessage)));
+    }
+  }
 
   String get _caption {
     final link = shareLink(widget.code);
@@ -311,6 +330,32 @@ class _SharePanelState extends State<SharePanel> {
               ),
               child: const Text('Facebook'),
             ),
+            if (_files case final files?) ...<Widget>[
+              if (files.video case final String video)
+                OutlinedButton(
+                  onPressed: () => unawaited(_open(video)),
+                  child: Text(context.tr('deal.share.video')),
+                ),
+              for (final (index, photo) in files.photos.indexed)
+                OutlinedButton(
+                  onPressed: () => unawaited(_open(photo)),
+                  child: Text(
+                    context.tr('deal.share.photo', <String, Object?>{
+                      'n': index + 1,
+                    }),
+                  ),
+                ),
+              if (files.photos.isEmpty && files.video == null)
+                Text(
+                  context.tr('deal.share.noFiles'),
+                  style: EcomsbdType.caption,
+                ),
+            ] else
+              OutlinedButton(
+                key: const ValueKey<String>('deal-files'),
+                onPressed: () => unawaited(_getFiles()),
+                child: Text(context.tr('deal.share.files')),
+              ),
           ],
         ),
       ],

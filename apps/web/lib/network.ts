@@ -33,6 +33,8 @@ export interface DealCard {
   per_delivered_paisa: number;
   commission: Commission;
   image_urls: string[];
+  /** Set when the deal has a video; its link comes with the one deal. */
+  video_seconds?: number | null;
   seller_name: string;
   seller_slug: string | null;
   badges: string[];
@@ -42,6 +44,7 @@ export interface DealCard {
 }
 
 export interface DealDetail extends DealCard {
+  video_url?: string | null;
   description_en: string | null;
   description_bn: string | null;
   similar: DealCard[];
