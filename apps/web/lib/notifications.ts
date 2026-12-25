@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from './api';
+import { dealReviewHref } from './market-trust';
 import { subscribeToRevalidation } from './revalidate';
 import { useSession } from './session';
 
@@ -39,7 +40,7 @@ export interface AppNotification {
   amount_paisa: number;
   read_at: string | null;
   resolved_at: string | null;
-  payload: { target?: { route?: string; id?: string; action?: string } };
+  payload: { target?: { route?: string; id?: string; action?: string; event?: string; contract_id?: string } };
   created_at: string;
 }
 
@@ -145,6 +146,8 @@ export function hrefFor(notification: Pick<AppNotification, 'payload'>, app?: No
   // The low-balance notification's button: straight to the packs.
   if (route === 'billing' && notification.payload?.target?.action === 'top_up') return '/workstation#top-up';
   const id = notification.payload?.target?.id;
+  const review = route ? dealReviewHref(WEB_ROUTES[route], notification.payload?.target) : null;
+  if (review) return review;
   const inApp = route && app ? APP_ROUTES[app][route] : undefined;
   if (inApp) {
     return inApp;

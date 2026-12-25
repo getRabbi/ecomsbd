@@ -191,6 +191,8 @@ export interface RecommendedCreator {
   display_name: string;
   level: number;
   rating: string | null;
+  rating_avg?: string | null;
+  reviews?: number;
   niches: string[];
   platform: string | null;
   format: string | null;

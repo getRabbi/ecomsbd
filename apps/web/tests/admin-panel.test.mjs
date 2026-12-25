@@ -26,6 +26,10 @@ test('every queue opens a page of the menu, and that page counts it', () => {
   for (const [key, { page }] of Object.entries(QUEUES)) {
     assert.ok(pages.find((one) => one.page === page)?.waits?.includes(key), key);
   }
+  // The first page breaks on a queue it does not know: every one the API sends is here.
+  const sent = [...read('../../../backend/app/admin/home.py').matchAll(/^ {4}\(\r?\n {8}"(\w+)",\r?\n {8}AdminPermission/gm)].map((m) => m[1]);
+  assert.ok(sent.length >= 10 && sent.includes('reviews'), sent.join());
+  for (const key of sent) assert.ok(QUEUES[key], key);
 });
 
 test('the menu asks for permissions the API knows, and hides what a person may not open', () => {

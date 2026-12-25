@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 
 import { toast } from '@/components/glass/toast';
 import { Badges } from '@/components/hire/Growth';
+import { RatingBadge } from '@/components/market/TrustViews';
 import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { availabilityLine, count, money, platformName, word } from '@/lib/channel';
@@ -88,7 +89,7 @@ export function ChannelCard({
             {count(lead.median_views, locale)} {word('median', locale)}
           </span>
         ) : null}
-        {card.rating ? <span>★ {card.rating}</span> : null}
+        <RatingBadge rating_avg={card.rating_avg} reviews={card.reviews} />
         {card.rate_from_paisa !== null ? (
           <strong>{t('net.card.from', { price: money(card.rate_from_paisa, locale) })}</strong>
         ) : null}

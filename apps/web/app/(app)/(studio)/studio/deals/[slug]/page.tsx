@@ -7,6 +7,7 @@ import { Suspense, use, useEffect, useState, type FormEvent } from 'react';
 import { ContractCard } from '@/components/market/ContractCard';
 import { DealShare } from '@/components/market/DealShare';
 import { DealCard } from '@/components/market/StudioFeed';
+import { RatingBadge } from '@/components/market/TrustViews';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
@@ -36,8 +37,8 @@ interface DealView {
   deal_mode: 'OPEN' | 'APPROVAL';
   badges?: string[];
   creators_earning_band?: string | null;
-  /** L9 (Q-1 item 6): the shop's review average, only from 5 reviews. */
-  seller_rating?: { rating: string; reviews: number } | null;
+  /** L9 (Q-1 item 6): the shop's review average, from the first review. */
+  seller_rating?: { rating?: string | null; rating_avg?: string | null; reviews: number } | null;
 }
 
 interface Kit {
@@ -187,7 +188,7 @@ function Deal({ slug }: { slug: string }) {
                   <span>{t('ld.verifiedShop')}</span>
                   {d.seller_rating ? (
                     <span data-testid="deal-rating">
-                      · ★ {d.seller_rating.rating} ({d.seller_rating.reviews})
+                      · <RatingBadge rating_avg={d.seller_rating.rating_avg ?? d.seller_rating.rating} reviews={d.seller_rating.reviews} />
                     </span>
                   ) : null}
                   {(d.badges ?? []).map((badge) => (

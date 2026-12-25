@@ -95,6 +95,8 @@ export interface BidView {
     display_name: string | null;
     level: number | null;
     rating: string | null;
+    rating_avg?: string | null;
+    reviews?: number;
     median_views: number | null;
     verified: boolean;
   };

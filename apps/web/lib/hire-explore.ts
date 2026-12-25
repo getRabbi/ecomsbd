@@ -9,6 +9,8 @@ export interface ExploreCard {
   niches: string[];
   level: number;
   rating: string | null;
+  rating_avg?: string | null;
+  reviews?: number;
   delivered_band: string | null;
   stats: ChannelStat[];
   rate_from_paisa: number | null;

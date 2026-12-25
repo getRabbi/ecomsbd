@@ -65,7 +65,7 @@ from app.market.terms import TermsV1, commission_at_price
 from app.market.threads import MAX_ATTACHMENT_BYTES, ThreadService
 from app.market.visibility import hidden_listing_ids
 from app.orders.models import Order
-from app.reviews.summary import card_numbers
+from app.reviews.summary import NO_NUMBERS, card_numbers
 from app.tenants.models import Tenant, TenantKind
 from app.tenants.roles import Permission
 
@@ -139,6 +139,7 @@ async def _creator_cards(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, 
         rows = (
             await db.scalars(sa.select(CreatorProfile).where(CreatorProfile.tenant_id.in_(ids)))
         ).all()
+        numbers = await card_numbers(db, Party.CREATOR, ids)
     return {
         row.tenant_id: {
             "name": row.display_name,
@@ -146,6 +147,7 @@ async def _creator_cards(db: DbSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, 
             "level": row.level,
             "niches": list(row.niches or []),
             "audience_districts": list(row.audience_districts or []),
+            **numbers.get(row.tenant_id, NO_NUMBERS),
         }
         for row in rows
     }

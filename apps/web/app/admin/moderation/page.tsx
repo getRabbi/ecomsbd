@@ -1,12 +1,13 @@
 'use client';
 
 import { useAdmin, useAdminData } from '@/components/admin/AdminConsole';
-import type { Names } from '@/components/admin/market-parts';
-import { Facts, Loaded, PageHead, Panel, ShopLink, words } from '@/components/admin/parts';
+import { Both, type Names, type Sides } from '@/components/admin/market-parts';
+import { Chip, Facts, Loaded, PageHead, Panel, ShopLink, words } from '@/components/admin/parts';
 import { ReasonAction } from '@/components/admin/ReasonAction';
 import { taka, when } from '@/lib/admin-promos';
 
-/** Listings and hire briefs the word filter or the AI held back. Nobody sees them until staff decide. */
+/** Listings and hire briefs the word filter or the AI held back (nobody sees them until staff
+ * decide), and the reviews their reviewed side reported (people read those until staff decide). */
 
 type Listing = {
   id: string;
@@ -30,6 +31,24 @@ type Brief = {
   brief: { title?: string; category?: string; objective?: string; budget_paisa?: number; per_creator_max_paisa?: number; key_messages?: string[]; dos?: string[]; donts?: string[]; references?: string[] };
 };
 
+type Review = Sides & {
+  id: string;
+  work: 'HIRE' | 'DEAL';
+  author_side: 'SELLER' | 'CREATOR';
+  stars: number;
+  tags: string[];
+  text: string | null;
+  reply: string | null;
+  submitted_at: string;
+  report_reason: string | null;
+  report_note: string | null;
+  reported_at: string | null;
+  moderation: 'VISIBLE' | 'TEXT_HIDDEN' | 'REMOVED' | null;
+  moderated_at: string | null;
+  moderated_by: string | null;
+  moderation_note: string | null;
+};
+
 /** `keywords:pistol,knife` in words. */
 function held(reason: string | null): string {
   if (!reason) return 'not said';
@@ -45,9 +64,10 @@ function held(reason: string | null): string {
 export default function ModerationPage() {
   const listings = useAdminData<{ items: Listing[]; shops: Names }>('/market/moderation');
   const briefs = useAdminData<{ items: Brief[]; shops: Names }>('/hire-campaigns/moderation');
+  const reviews = useAdminData<{ items: Review[]; decided: Review[]; shops: Names }>('/market/reviews/reported');
   return (
     <>
-      <PageHead title="Listings and briefs" hint="Held back by the word filter or the AI, or taken down before. Nobody sees them until you decide." />
+      <PageHead title="Listings, briefs and reviews" hint="Listings and briefs are held back until you decide. A reported review stays open until you decide." />
       <h2>Listings</h2>
       <Loaded from={listings}>
         {({ items, shops }) =>
@@ -57,6 +77,23 @@ export default function ModerationPage() {
       <h2>Hire briefs</h2>
       <Loaded from={briefs}>
         {({ items, shops }) => (items.length === 0 ? <p className="admin__empty">No brief waits.</p> : items.map((row) => <OneBrief key={row.id} row={row} shop={shops[row.tenant_id]} onDone={briefs.reload} />))}
+      </Loaded>
+      <h2>Reviews reported</h2>
+      <p className="card__hint">A low rating is not a reason to remove a review.</p>
+      <Loaded from={reviews}>
+        {({ items, decided, shops }) => (
+          <>
+            {items.length === 0 ? <p className="admin__empty">No reported review waits.</p> : items.map((row) => <OneReview key={row.id} row={row} shops={shops} onDone={reviews.reload} />)}
+            {decided.length ? (
+              <details>
+                <summary>Decided lately ({decided.length})</summary>
+                {decided.map((row) => (
+                  <OneReview key={row.id} row={row} shops={shops} onDone={reviews.reload} />
+                ))}
+              </details>
+            ) : null}
+          </>
+        )}
       </Loaded>
     </>
   );
@@ -118,6 +155,41 @@ function OneBrief({ row, shop, onDone }: { row: Brief; shop?: string; onDone: ()
         ]}
       />
       <Decision path={`/hire-campaigns/${row.id}`} what="brief" onDone={onDone} />
+    </Panel>
+  );
+}
+
+const REVIEW_STATE = { VISIBLE: 'Shown', TEXT_HIDDEN: 'Text hidden', REMOVED: 'Removed' } as const;
+
+function OneReview({ row, shops, onDone }: { row: Review; shops: Names; onDone: () => void }) {
+  const { call } = useAdmin();
+  const state = row.moderation ?? 'VISIBLE';
+  const decide = (decision: 'KEEP' | 'HIDE_TEXT' | 'REMOVE' | 'RESTORE') => async (reason: string) => {
+    await call(`/market/reviews/${row.id}/decide`, { method: 'POST', body: { decision, reason } });
+    onDone();
+  };
+  return (
+    <Panel title={`${row.stars} of 5 stars, written by the ${row.author_side === 'SELLER' ? 'shop' : 'creator'}`} actions={<Chip tone={state === 'VISIBLE' ? 'neutral' : 'warn'}>{REVIEW_STATE[state]}</Chip>} testId="review-reported">
+      <Facts
+        items={[
+          ['Between', <Both key="both" row={row} shops={shops} />],
+          ['About', row.work === 'HIRE' ? 'a hire' : 'a deal'],
+          ['Reported as', row.report_reason ? words(row.report_reason) : null],
+          ['They say', row.report_note],
+          ['Tags', row.tags.map(words).join(', ')],
+          ['Reply', row.reply],
+          ['Written', when(row.submitted_at)],
+          ['Waits since', row.moderated_at ? null : when(row.reported_at)],
+          ['Decided', row.moderated_at ? `${when(row.moderated_at)}, ${row.moderated_by ?? 'not said'}: ${row.moderation_note ?? ''}` : null],
+        ]}
+      />
+      {row.text ? <p className="admin__text">{row.text}</p> : <p className="card__hint">No text.</p>}
+      <div className="admin__row">
+        {row.moderated_at ? null : <ReasonAction label="Keep it" primary reasonLabel="Why it stays, 8 letters or more (audited)" warn="Nothing changes for readers. The report is closed." testId="review-keep" run={decide('KEEP')} />}
+        {state === 'VISIBLE' ? <ReasonAction label="Hide the text" warn="Nobody reads the text. The stars and tags still count." testId="review-hide" run={decide('HIDE_TEXT')} /> : null}
+        {state === 'REMOVED' ? null : <ReasonAction label="Remove it" warn="It counts nowhere: the average, the bars and the count change at once. A low rating is not a reason." testId="review-remove" run={decide('REMOVE')} />}
+        {state === 'VISIBLE' ? null : <ReasonAction label="Show it again" warn="The text is open again and the review counts." testId="review-restore" run={decide('RESTORE')} />}
+      </div>
     </Panel>
   );
 }

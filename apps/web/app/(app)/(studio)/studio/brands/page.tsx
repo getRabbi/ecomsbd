@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 
+import { RatingBadge, ReviewsBlock } from '@/components/market/TrustViews';
 import { GatedAction } from '@/components/network/Access';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
@@ -35,6 +36,8 @@ interface Brand {
   delivered_band: string | null;
   pays_on_time: boolean;
   rating: string | null;
+  rating_avg?: string | null;
+  reviews?: number;
   following: boolean;
   /** Network-first P5: the shop profile (a70001). */
   about_en?: string | null;
@@ -78,7 +81,7 @@ function BrandFacts({ brand }: { brand: Brand }) {
       <span>{t('net.brands.campaigns', { n: brand.active_campaigns })}</span>
       {brand.delivered_band ? <span>{t('net.brands.delivered', { band: brand.delivered_band })}</span> : null}
       {brand.pays_on_time ? <Chip label={t('net.brands.paysOnTime')} tone="good" /> : null}
-      {brand.rating ? <span>{t('net.brands.rating', { rating: brand.rating })}</span> : null}
+      <RatingBadge rating_avg={brand.rating_avg} reviews={brand.reviews} />
     </div>
   );
 }
@@ -198,6 +201,9 @@ function BrandProfile({ id }: { id: string }) {
         <FollowButton brand={data} onChanged={brand.reload} />
         <GatedAction available={acts} label={t('net.brands.message')} href="/studio/inbox" testId="brand-message" />
       </div>
+      <Card title={t('nav.reviews')}>
+        <ReviewsBlock key={id} path={`/network/brands/${encodeURIComponent(id)}/reviews`} />
+      </Card>
       <Card title={t('nav.opportunities')}>
         {open ? (
           <ul className="linklist">

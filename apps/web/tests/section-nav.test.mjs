@@ -34,7 +34,7 @@ test('Q-7: every Studio and Seller page is on the menu or says where it belongs'
 
 test('Q-7: a parent exists, and the menu highlights it or its own parent', () => {
   const menu = [...STUDIO_NAV, ...NETWORK_NAV].flatMap((group) => group.items.map((item) => item.href));
-  for (const path of ['/studio/level', '/studio/channels', '/studio/rate-card', '/studio/disputes', '/studio/deals', '/studio/hires/1', '/creators/reviews', '/creators/hires/1']) {
+  for (const path of ['/studio/level', '/studio/channels', '/studio/rate-card', '/studio/disputes', '/studio/deals', '/studio/hires/1', '/studio/reviews', '/creators/hires/1']) {
     const parent = parentOf(path);
     assert.ok(parent, path);
     assert.equal(activeHref(navPath(path), menu), activeHref(navPath(parent.href), menu), path);

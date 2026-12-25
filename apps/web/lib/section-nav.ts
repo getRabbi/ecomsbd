@@ -21,6 +21,7 @@ const PARENTS: [string, Place][] = [
   ['/studio/overlays', { href: '/studio/work', label: 'nav.myWork' }],
   ['/studio/disputes', { href: '/studio/earnings', label: 'nav.earnings' }],
   ['/studio/level', { href: '/studio/profile', label: 'nav.profile' }],
+  ['/studio/reviews', { href: '/studio/profile', label: 'nav.profile' }],
   ['/studio/channels', { href: '/studio/profile', label: 'nav.profile' }],
   ['/studio/rate-card', { href: '/studio/profile', label: 'nav.profile' }],
   ['/studio/open-shop', { href: '/studio', label: 'nav.home' }],
@@ -31,7 +32,6 @@ const PARENTS: [string, Place][] = [
   ['/creators/profile', { href: '/creators/explore', label: 'nav.creators' }],
   ['/creators/overlays', { href: '/creators/hires', label: 'nav.creatorHires' }],
   ['/creators/disputes', { href: '/creators/money', label: 'nav.payments' }],
-  ['/creators/reviews', { href: '/creators/shop-profile', label: 'nav.shopProfile' }],
   ['/creators/settings', { href: '/creators/account', label: 'nav.settings' }],
 ];
 
@@ -48,6 +48,7 @@ export const SECTION_TABS: Record<SectionName, Place[]> = {
   profile: [
     { href: '/studio/profile', label: 'nav.profile' },
     { href: '/studio/level', label: 'net.sect.level' },
+    { href: '/studio/reviews', label: 'nav.reviews' },
     { href: '/studio/channels', label: 'net.sect.channels' },
     { href: '/studio/rate-card', label: 'net.sect.rateCard' },
   ],

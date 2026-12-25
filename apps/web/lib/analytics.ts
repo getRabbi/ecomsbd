@@ -85,7 +85,7 @@ export interface ListingRow extends Totals {
 }
 
 export interface Feedback {
-  rating?: { rating: number; reviews: number };
+  rating?: { rating: number | string; rating_avg?: string | null; reviews: number };
   reply_median_minutes?: number;
   statements?: { on_time: number; total: number };
   disputes?: { total: number; solved: number };

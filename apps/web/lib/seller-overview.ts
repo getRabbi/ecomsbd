@@ -55,7 +55,7 @@ export function barHeights(series: { orders: number }[]): number[] {
   return series.map((p) => (top ? Math.round((p.orders / top) * 100) : 0));
 }
 
-export type NeedKey = 'check' | 'ship' | 'requests' | 'statement' | 'messages';
+export type NeedKey = 'check' | 'ship' | 'requests' | 'statement' | 'messages' | 'reviews';
 
 export interface Need {
   key: NeedKey;
@@ -64,7 +64,7 @@ export interface Need {
 }
 
 /** One row per open job, in the order a seller should do them; empty when all caught up. */
-export function needsToday(facts: { toCheck?: number; toShip: number; requests: number; statementsDue: number; unread: number }): Need[] {
+export function needsToday(facts: { toCheck?: number; toShip: number; requests: number; statementsDue: number; unread: number; toReview?: number }): Need[] {
   const rows: Need[] = [
     // Orders buyers placed on the deal's order page wait in the Inbox until the shop confirms them.
     { key: 'check', count: facts.toCheck ?? 0, href: '/inbox' },
@@ -72,6 +72,7 @@ export function needsToday(facts: { toCheck?: number; toShip: number; requests: 
     { key: 'requests', count: facts.requests, href: '/creators/applications' },
     { key: 'statement', count: facts.statementsDue, href: '/creators/money' },
     { key: 'messages', count: facts.unread, href: '/creators/inbox' },
+    { key: 'reviews', count: facts.toReview ?? 0, href: '/creators/reviews' },
   ];
   return rows.filter((row) => row.count > 0);
 }

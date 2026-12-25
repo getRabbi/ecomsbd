@@ -86,9 +86,11 @@ export function HireDetail({ id }: { id: string }) {
   const placement = hirePlacement(h.format, h.brief);
   const brief = briefText(h.brief, placement !== null);
   const name = h.counterpart.display_name ?? h.counterpart.name ?? '';
+  const canReview = Boolean(h.review?.enabled && h.review.can_write);
   return (
     <div className="content">
       {error ? <ErrorState error={error} /> : null}
+      {canReview ? <HireReviewCard hire={h} onChanged={hire.reload} /> : null}
       <Card
         title={h.title}
         hint={t('hire.w.with', { name })}
@@ -161,7 +163,7 @@ export function HireDetail({ id }: { id: string }) {
       <DeliverableCard hire={h} busy={busy} run={run} onError={setError} />
       <HireExtras hire={h} busy={busy} run={run} onError={setError} />
       <ResultCard hire={h} onChanged={hire.reload} />
-      <HireReviewCard hire={h} onChanged={hire.reload} />
+      {canReview ? null : <HireReviewCard hire={h} onChanged={hire.reload} />}
 
       {h.milestones?.length ? (
         <Card title={t('hire.w.milestones')}>

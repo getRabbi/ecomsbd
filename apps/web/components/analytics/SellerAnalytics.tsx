@@ -42,6 +42,7 @@ import {
 import { count, dateLine } from '@/lib/channel';
 import type { StringKey } from '@/lib/i18n';
 import type { ListingView } from '@/lib/market';
+import { ratingText } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -617,7 +618,7 @@ function Feedback({ data, loc }: { data: AnalyticsReport; loc: Loc }) {
   const f = data.feedback;
   const reply = f.reply_median_minutes;
   const lines = [
-    f.rating ? t('an.say.rating', { rating: f.rating.rating, n: count(f.rating.reviews, loc) }) : null,
+    f.rating ? t('an.say.rating', { rating: ratingText(f.rating.rating_avg ?? f.rating.rating, loc), n: count(f.rating.reviews, loc) }) : null,
     f.statements ? t('an.say.statements', { on: count(f.statements.on_time, loc), total: count(f.statements.total, loc) }) : null,
     reply != null
       ? t('an.say.reply', { time: reply < 120 ? t('an.say.minutes', { n: count(Math.round(reply), loc) }) : t('an.say.hours', { n: count(Math.round(reply / 60), loc) }) })

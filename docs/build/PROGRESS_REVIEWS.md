@@ -4,13 +4,13 @@ Brief: `docs/build/REVIEWS_PROMPT.md` (Parts 1-3 = the decisions, final) · Base
 
 ## Now
 
-**S0 and S1 done. Next: S2 (web).** Read "Decisions", "What S1 gives" and "For S2 and S3" first; where they differ from the brief, they win.
+**S0, S1 and S2 done. Next: S3 (phone).** Read "Decisions", "What S1 gives" and "For S2 and S3" first; where they differ from the brief, they win.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map (no code) | done (the production reading is an operator action) | "reviews: S0 map" |
 | S1 | Backend: migration, the counted rule, summary, reading, reply, report, admin, notices | done | "reviews: S1 backend" |
-| S2 | Web | next | |
+| S2 | Web | done | "reviews: S2 web" |
 | S3 | Phone | | |
 | S4 | Rebase, full suites, walk, docs, the one merge, release | | |
 
@@ -112,7 +112,8 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 ### For S2 and S3
 - **Admin home:** the API now sends a queue `reviews`. `QUEUES[key]` in `app/admin/page.tsx` has no entry for it, and an unknown key breaks that page. S2 adds it to `QueueKey` and `QUEUES` (`lib/admin-menu.ts`). **S4: the web goes live before the API, or right with it.** So the new web must bear an API without the new routes and fields for a few minutes.
 - **Deal notices** carry `target.contract_id` (routes `market_seller`, `market_studio`); hire notices `target.id`, as before.
-- V5 applications have no rating on their card (`market_deals.py` `_creator_cards`). If S2.3 wants the badge there, add it with `card_numbers` (one read a page).
+- V5 applications: `counterpart` now has `rating_avg` and `reviews` (S2, one more read a page).
+- **What the web has (S2):** a deal's reviews sit in its card (`ContractCard`), read when opened; they are open at once for a deal that waits for a review and for `?reviews=<contract_id>`, where a deal's review notice leads. The Studio's reviews moved from Level to `/studio/reviews`; `/creators/reviews` is in the seller's menu.
 - Web review card: `components/hire/HireDetail.tsx:164` (after the result card). Phone: `features/hire/hire_screens.dart:342`.
 - Home rows: `needsToday` in `lib/seller-overview.ts:67` (test `tests/seller-screens.test.mjs`).
 - A new `hire.w.*` / `hire.d.*` text on the web also goes into the phone's `l10n/hire_*_strings.dart`: a Flutter test compares the keys.
@@ -125,5 +126,6 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 
 ## Log
 
+- 2026-12-25 S2: web, all seven steps. 19 node test files (122 tests), typecheck and lint green; `test_market_deals.py` 29 green after the applications fields. Changed on purpose: the menu, section and Level tests. New guard: every queue the API's admin home sends must have a page. Not looked at in a browser yet: that is the walk in S4.
 - 2026-12-25 S1: backend. New tests `test_reviews_counted.py` (13) and `test_reviews_flow.py` (13), and 26 touched or nearby files, all green on SQLite, the migration round trip included. **Not run: PostgreSQL (no server on this machine; CI has it, read in S4).** Changed on purpose: `test_hire_reviews.py` (F4; five reviews now come from five shops), `test_q1_deal_rating.py` (+ `rating_avg`), `test_perf_r3.py` (the numbers may come with the list). ruff clean; mypy clean in every changed line (9 old messages in `features.py`, `rewards.py`, `bench.py:718`). Production not read. Checkpoint saved, start a new session with Prompt B.
 - 2026-12-25 S0: map of the code, no code changed. Baseline `test_hire_reviews.py` + `test_market_trust.py`: 19 passed. Production not read (no credentials used without the operator's yes). Checkpoint saved, start a new session with Prompt B.
