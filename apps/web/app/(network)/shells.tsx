@@ -92,10 +92,11 @@ function Room({ children }: { children: ReactNode }) {
   return <div style={{ minHeight: '100vh' }}>{children}</div>;
 }
 
-function Status({ load, locale }: { load: Load<unknown>; locale: NetLocale }) {
+/** `gone`: what a missing page says (a deal that is not live, not an empty list). */
+function Status({ load, locale, gone }: { load: Load<unknown>; locale: NetLocale; gone?: string }) {
   const c = copy[locale];
   if (load.state === 'loading') return <LogoLoader label={locale === 'bn' ? 'লোড হচ্ছে…' : 'Loading…'} screen />;
-  return <p className={styles.muted}>{load.state === 'failed' && load.status === 404 ? c.empty : c.unavailable}</p>;
+  return <p className={styles.muted}>{load.state === 'failed' && load.status === 404 ? (gone ?? c.empty) : c.unavailable}</p>;
 }
 
 // ------------------------------------------------------------------ /deals ---
@@ -172,16 +173,33 @@ export function DealsShell({ locale }: { locale: NetLocale }) {
 
 // ----------------------------------------------------------- /deals/[slug] ---
 
+/** The API path of the deal in the address bar; a test shop's link brings `preview` along. */
+function dealPath(where: ReturnType<typeof usePath>): string | null {
+  const slug = where?.segments[1];
+  if (!slug) return null;
+  const preview = where.search.get('preview');
+  return `/deals/${encodeURIComponent(slug)}${preview ? `?preview=${encodeURIComponent(preview)}` : ''}`;
+}
+
+function TestShopBar({ deal, locale }: { deal: DealDetail; locale: NetLocale }) {
+  if (!deal.test_shop) return null;
+  return (
+    <p className={styles.testBar} role="note" data-testid="test-shop">
+      {copy[locale].testShop}
+    </p>
+  );
+}
+
 export function DealShell({ locale }: { locale: NetLocale }) {
   const c = copy[locale];
   const where = usePath();
-  const slug = where?.segments[1] ?? null;
-  const load = useMarket<DealDetail>(slug ? `/deals/${encodeURIComponent(slug)}` : null);
-  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} /></Room>;
+  const load = useMarket<DealDetail>(dealPath(where));
+  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} gone={c.gone} /></Room>;
   const deal = load.data;
   const description = locale === 'bn' ? deal.description_bn ?? deal.description_en : deal.description_en;
   return (
     <Room>
+      <TestShopBar deal={deal} locale={locale} />
       <div className={styles.detail}>
         <div className={styles.gallery}>
           {deal.video_url ? (
@@ -360,12 +378,12 @@ export function ShopShell({ locale }: { locale: NetLocale }) {
 export function OrderShell({ locale }: { locale: NetLocale }) {
   const c = copy[locale];
   const where = usePath();
-  const slug = where?.segments[1] ?? null;
-  const load = useMarket<DealDetail>(slug ? `/deals/${encodeURIComponent(slug)}` : null);
-  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} /></Room>;
+  const load = useMarket<DealDetail>(dealPath(where));
+  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} gone={c.gone} /></Room>;
   const deal = load.data;
   return (
     <Room>
+      <TestShopBar deal={deal} locale={locale} />
       <section className={styles.hero}>
         <h1>{title(deal, locale)}</h1>
         <p className={styles.muted}>

@@ -39,6 +39,7 @@ from app.creators.service import CREATOR_TERMS_VERSION, CreatorService
 from app.market.advisor import commission_advice
 from app.market.ai import MarketAi
 from app.market.images import image_urls
+from app.market.links import preview_token
 from app.market.listings import (
     MAX_IMAGE_BYTES,
     MAX_IMAGES,
@@ -850,7 +851,12 @@ async def get_listing(
             raise NotFoundError("Deal not found")
         return await _public_view(row, settings, detail=True)
     listing = await listings.get(principal.require_tenant(), listing_id)
-    return await _listing_view(listing, listings, settings, detail=True)
+    view = await _listing_view(listing, listings, settings, detail=True)
+    # "Open it as a buyer": a test shop's page is hidden and needs its key.
+    mine = next((m for m in principal.memberships if m.id == principal.tenant_id), None)
+    if mine is not None and mine.is_test:
+        view["preview"] = preview_token(settings, listing.slug)
+    return view
 
 
 @shared_router.get("/listings/{listing_id}/content-kit", summary="Captions, hooks and a script")

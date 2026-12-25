@@ -224,6 +224,15 @@ a.chipActive:visited {
   pointer-events: none;
 }
 
+.testBar {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff4d6;
+  color: #6b4700;
+  font-weight: 600;
+}
+
 .panel {
   background: #fff;
   border: 1px solid var(--line);

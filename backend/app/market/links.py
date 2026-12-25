@@ -44,6 +44,7 @@ __all__ = [
     "CLICK_FLOOD_PER_HOUR",
     "CROCKFORD",
     "MAX_LINKS_PER_CONTRACT",
+    "PREVIEW_SECONDS",
     "SIGNATURE_MAX_SKEW_SECONDS",
     "GoResult",
     "classify_user_agent",
@@ -54,6 +55,8 @@ __all__ = [
     "new_link_code",
     "normalize_link_code",
     "normalize_promo_code",
+    "preview_ok",
+    "preview_token",
     "promo_code_problem",
     "resolve_go",
     "sign",
@@ -237,6 +240,35 @@ def verify_signature(
     return hmac.compare_digest(expected, parts.get("v1", ""))
 
 
+#: How long the operator can look at a test shop's page from one link.
+PREVIEW_SECONDS = 3600
+
+
+def preview_token(settings: Settings, slug: str, *, now: float | None = None) -> str | None:
+    """``<expires>.<hex>``: opens one test shop's deal on the public site for an hour. Test
+    shops stay hidden from everybody who has no such link."""
+    key = settings.market_link_hmac_key
+    if key is None:
+        return None
+    expires = int(now if now is not None else time.time()) + PREVIEW_SECONDS
+    return f"{expires}.{sign(key.get_secret_value(), expires, f'preview.{slug}')}"
+
+
+def preview_ok(
+    settings: Settings, token: str | None, slug: str, *, now: float | None = None
+) -> bool:
+    key = settings.market_link_hmac_key
+    if key is None or not token:
+        return False
+    expires, _, given = token.partition(".")
+    if not (expires.isascii() and expires.isdigit() and given.isascii()):
+        return False
+    left = int(expires) - (now if now is not None else time.time())
+    return 0 < left <= PREVIEW_SECONDS and hmac.compare_digest(
+        sign(key.get_secret_value(), int(expires), f"preview.{slug}"), given
+    )
+
+
 # --------------------------------------------------------------- resolving ---
 
 
@@ -276,11 +308,18 @@ async def _destination(
     website_url: str | None = None,
 ) -> str | None:
     from app.market.models import Destination, SellerMarketSettings
+    from app.tenants.models import Tenant
 
     flags = FeatureFlagService(db)
-    seller = await db.scalar(
-        sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == seller_tenant_id)
-    )
+    found = (
+        await db.execute(
+            sa.select(SellerMarketSettings, Tenant.is_test)
+            .select_from(Tenant)
+            .outerjoin(SellerMarketSettings, SellerMarketSettings.tenant_id == Tenant.id)
+            .where(Tenant.id == seller_tenant_id)
+        )
+    ).first()
+    seller, is_test = found if found is not None else (None, False)
     order = [preferred, *[d for d in Destination if d != preferred]]
     for destination in order:
         if destination == Destination.WEBSITE:
@@ -290,7 +329,9 @@ async def _destination(
                 return website_url
         elif destination == Destination.FORM:
             if slug and await flags.is_enabled(FlagKey.MARKET_LANDING_ORDERS_ENABLED):
-                return f"/o/{slug}?r={code}"
+                # A test shop's page is hidden: its link brings the key to it.
+                token = preview_token(settings, slug) if is_test else None
+                return f"/o/{slug}?r={code}" + (f"&preview={token}" if token else "")
         elif destination == Destination.WHATSAPP:
             if seller is not None and seller.whatsapp_number_enc:
                 from app.core.security import CredentialVault

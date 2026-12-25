@@ -344,7 +344,7 @@ async def spotlight(
     from app.creator_profiles import explore
 
     now = now or utc_now()
-    rows = await explore.load(db)
+    rows = await explore.load(db, exclude_test=True)
     candidates = {
         r.handle: r
         for r in rows

@@ -195,6 +195,7 @@ async def _match_listing(db: AsyncSession, listing_id: uuid.UUID) -> dict[str, i
     from app.discovery.vectors import fallback_sketch, mean
     from app.market.models import MarketListing, MarketPublicListing
     from app.market.notify import _notify
+    from app.tenants.models import test_tenant_ids
 
     counts = {"push": 0, "digest": 0, "drop": 0}
     public = await db.scalar(
@@ -212,10 +213,14 @@ async def _match_listing(db: AsyncSession, listing_id: uuid.UUID) -> dict[str, i
         return counts
     item = item_from_record(records[str(listing_id)])
     exclude = await _seller_exclusions(db, listing.tenant_id, listing_id)
+    # A test shop's deal is hidden from real creators: only test creators hear of it.
+    tests = {str(tenant_id) for tenant_id in await db.scalars(test_tenant_ids())}
+    only = tests if str(listing.tenant_id) in tests else None
     creators = [
         c
         for c in await _creators(db, exclude)
-        if c.level >= item.min_level
+        if (only is None or c.tenant_id in only)
+        and c.level >= item.min_level
         and (not item.districts or set(item.districts) & set(c.districts))
     ]
     if not creators:

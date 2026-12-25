@@ -32,6 +32,7 @@ from app.promotions.models import (
     RedemptionState,
 )
 from app.promotions.schema import CreditGrant, PackPercentOff, PlanTrial, PromotionBody
+from app.tenants.models import test_tenant_ids
 
 __all__ = ["credit_cost", "economics", "lift", "simulate", "stats", "wilson"]
 
@@ -152,6 +153,7 @@ async def stats(db: AsyncSession, promotion: Promotion, now: datetime) -> dict[s
                     .where(
                         PromotionRedemption.promotion_id == promotion.id,
                         PromotionRedemption.state.in_([*OPEN_STATES, RedemptionState.HOLDOUT]),
+                        PromotionRedemption.tenant_id.not_in(test_tenant_ids()),
                     )
                     .order_by(PromotionRedemption.created_at)
                 )

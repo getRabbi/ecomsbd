@@ -71,12 +71,15 @@ def gini(values: Sequence[float]) -> float:
     return (2 * weighted) / (n * total) - (n + 1) / n
 
 
-def trending_scores(values: dict[str, float]) -> dict[str, float]:
+def trending_scores(
+    values: dict[str, float], *, apart: frozenset[str] = frozenset()
+) -> dict[str, float]:
     """§4.9: ``z = (x − μ)/σ`` with ``x = takes_24h + 3·delivered_7d/7`` across live
-    listings, Bayesian-smoothed by one pseudo-observation of variance (σ² + 1)."""
-    if not values:
+    listings, Bayesian-smoothed by one pseudo-observation of variance (σ² + 1).
+    ``apart``: listings that get a score and do not move the average (test shops)."""
+    xs = [x for key, x in values.items() if key not in apart] or list(values.values())
+    if not xs:
         return {}
-    xs = list(values.values())
     mu = sum(xs) / len(xs)
     var = sum((x - mu) ** 2 for x in xs) / max(1, len(xs) - 1)
     scale = math.sqrt(var + 1.0)
@@ -445,6 +448,7 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
     from app.common.cache import get_cache
     from app.db.session import system_session
     from app.discovery.features import LISTING_TTL, build_listing_records
+    from app.tenants.models import test_tenant_ids
 
     settings = get_settings()
     budget = JobBudget.for_job("discovery_stats_nightly", settings)
@@ -461,6 +465,12 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
         for contract_id, _creator, earned_at in delivered:
             delivered_by_contract[contract_id].append(earned_at)
         listing_of = {row[0]: row[2] for row in contracts}
+        # A test shop's deals keep their own numbers and stay out of every shared one.
+        tests = set(await db.scalars(test_tenant_ids()))
+        apart = frozenset(
+            {str(row[0]) for row in live if row[1] in tests}
+            | {str(row[2]) for row in contracts if row[3] in tests}
+        )
         creator_delivered: dict[str, int] = defaultdict(int)
         creator_exposure: dict[str, float] = defaultdict(float)
         listing_delivered: dict[str, int] = defaultdict(int)
@@ -474,14 +484,16 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
             listing = listing_of.get(contract_id)
             if listing is not None:
                 listing_delivered[str(listing)] += 1
-        global_rate = (RATE_ALPHA0 + sum(listing_delivered.values())) / (
-            RATE_BETA0 + sum(listing_exposure.values())
-        )
+        global_rate = (
+            RATE_ALPHA0 + sum(n for key, n in listing_delivered.items() if key not in apart)
+        ) / (RATE_BETA0 + sum(n for key, n in listing_exposure.items() if key not in apart))
 
         # Category priors from listings with enough impressions.
         open_rates: dict[str, list[float]] = defaultdict(list)
         take_rates: dict[str, list[float]] = defaultdict(list)
         for listing_id, _seller, category, _published in live:
+            if str(listing_id) in apart:
+                continue
             entry = counters.get(str(listing_id), {})
             imps = entry.get("impressions_30d", 0)
             opens = entry.get("opens_30d", 0)
@@ -505,7 +517,7 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
             + 3 * counters.get(str(listing_id), {}).get("delivered_7d", 0) / 7
             for listing_id, *_ in live
         }
-        trending = trending_scores(trend_inputs)
+        trending = trending_scores(trend_inputs, apart=apart)
         listing_rows: dict[str, dict[str, Any]] = {}
         for listing_id, _seller, _category, published in live:
             key = str(listing_id)
@@ -563,9 +575,13 @@ async def discovery_stats_nightly(ctx: dict[str, Any] | None = None) -> dict[str
         from app.creators.referrals import qualify_referrals
 
         report["referrals"] = await qualify_referrals(db, now)
-        listing_gini = gini([float(row["impressions_30d"]) for row in listing_rows.values()])
+        listing_gini = gini(
+            [float(row["impressions_30d"]) for key, row in listing_rows.items() if key not in apart]
+        )
         started_30d: dict[str, int] = defaultdict(int)
-        for _contract, creator, _listing, _seller, started, _ended in contracts:
+        for _contract, creator, _listing, seller, started, _ended in contracts:
+            if seller in tests or creator in tests:
+                continue
             if started and started >= now - timedelta(days=30):
                 started_30d[str(creator)] += 1
         creator_gini = gini([float(v) for v in started_30d.values()])

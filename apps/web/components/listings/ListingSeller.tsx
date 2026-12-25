@@ -19,6 +19,8 @@ import { useApi } from '@/lib/useApi';
 type Listing = ListingView & {
   deal_mode: 'OPEN' | 'APPROVAL';
   destination: string;
+  /** A test shop's page is hidden: this opens it for an hour. */
+  preview?: string | null;
   terms_history?: { version: number; change: string; created_at: string }[];
 };
 
@@ -415,7 +417,11 @@ export function ListingSeller({ id }: { id: string }) {
               <>
                 <div className="lp__url">{pageUrl.replace('https://', '')}</div>
                 <p className="card__hint">{t('lp.pageBody')}</p>
-                <a href={pageUrl} target="_blank" rel="noreferrer">
+                <a
+                  href={item.preview ? `${pageUrl}?preview=${encodeURIComponent(item.preview)}` : pageUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {t('lp.pageOpen')}
                 </a>
               </>
