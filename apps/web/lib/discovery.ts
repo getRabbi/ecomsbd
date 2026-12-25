@@ -31,6 +31,7 @@ export interface DiscoveryItem {
   display_price_paisa: number;
   per_delivered_paisa: number;
   image_urls: string[];
+  video_seconds?: number | null;
   seller_name: string;
   seller_slug: string | null;
   badges: string[];
@@ -260,7 +261,7 @@ export const discoveryEn = {
   'disc.seller.inviteTop': 'Invite top {count}',
   'disc.seller.inviteOne': 'Invite',
   'disc.seller.capped': 'Has many open invites today',
-  'disc.seller.sent': '{count} invites sent · {left} left today',
+  'disc.seller.sent': '{count} {count|invite|invites} sent · {left} left today',
   'disc.seller.level': 'Level {level}',
   'disc.seller.lookalike': 'Creators like your best creator',
   'disc.seller.lookalikeNone': 'Once a creator delivers orders for you, creators like them appear here.',

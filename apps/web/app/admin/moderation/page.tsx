@@ -1,5 +1,6 @@
 'use client';
 
+import { DealVideo } from '@/components/market/DealVideo';
 import { useAdmin, useAdminData } from '@/components/admin/AdminConsole';
 import { Both, type Names, type Sides } from '@/components/admin/market-parts';
 import { Chip, Facts, Loaded, PageHead, Panel, ShopLink, words } from '@/components/admin/parts';
@@ -20,6 +21,7 @@ type Listing = {
   tags: string[] | null;
   price_paisa: number | null;
   images: string[];
+  video_url?: string | null;
   moderation_reason: string | null;
   updated_at: string;
 };
@@ -102,6 +104,7 @@ export default function ModerationPage() {
 function OneListing({ row, shop, onDone }: { row: Listing; shop?: string; onDone: () => void }) {
   return (
     <Panel title={row.title_en || row.title_bn || 'No title'} testId="listing-held">
+      {row.video_url ? <DealVideo src={row.video_url} poster={row.images[0]} label={`Video: ${row.title_en || row.title_bn || 'no title'}`} className="admin__video" /> : null}
       {row.images.length ? (
         <div className="admin__pictures">
           {row.images.map((url) => (

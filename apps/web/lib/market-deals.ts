@@ -8,6 +8,7 @@
  * seller's public name). No customer and no payout detail ever reaches here.
  */
 
+import type { StringKey } from './i18n';
 import type { Terms } from './market';
 
 /** The public site's origin: links and codes are shared from there (`/go/{code}`). */
@@ -90,6 +91,8 @@ export interface InviteView {
   terms: Terms | null;
   per_delivered_paisa?: number | null;
   note: string | null;
+  /** No place left now (absent on an older API). */
+  deal_full?: boolean;
   state: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
   expires_at: string;
   contract_id: string | null;
@@ -237,7 +240,7 @@ export interface Standing {
   ready: boolean;
   contract: ContractView | null;
   application: { id: string; state: ApplicationView['state'] } | null;
-  invite: { id: string; terms: Terms | null; note: string | null; expires_at: string } | null;
+  invite: { id: string; terms: Terms | null; note: string | null; deal_full?: boolean; expires_at: string } | null;
   sample_request: { id: string; state: SampleView['state'] } | null;
   // Listings (L9, B3): the brief, where buyers order, the creator's requirement checks.
   brief?: { points?: string[]; do?: string | null; dont?: string | null; hashtags?: string[] } | null;
@@ -291,6 +294,27 @@ export function inviteLine(
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** The inbox list's line for a thread's last message, in the words of the open chat. */
+export function lastLine(
+  last: { kind: string; body: string | null } | null,
+  t: (key: StringKey, vars?: Record<string, string | number>) => string,
+): string | null {
+  const body = last?.body ?? null;
+  if (!last || !body) return null;
+  if (last.kind === 'SYSTEM') {
+    return (SYSTEM_MESSAGES as readonly string[]).includes(body) ? t(`deal.inbox.system.${body}` as StringKey) : null;
+  }
+  const [, basis, amount] = /^OFFER (PERCENT|FIXED) (\d+)$/.exec(body) ?? [];
+  if (last.kind === 'OFFER' && basis) {
+    const n = Number(amount);
+    return t('deal.inbox.offerLabel', {
+      rate: rateLabel(basis === 'FIXED' ? { basis, fixed_paisa_per_unit: n } : { basis: 'PERCENT', rate_bps: n }),
+    });
+  }
+  if (last.kind === 'SPONSORED') return t('deal.sponsor.make');
+  return body;
 }
 
 /** Running, but the shop's deal is not live now: the link's new clicks do not count. */
@@ -429,6 +453,10 @@ export const dealsEn = {
   'deal.share.title': 'Share and earn',
   'deal.share.link': 'Your link',
   'deal.share.code': 'Your code',
+  'deal.share.files': 'Get the photos and video',
+  'deal.share.photo': 'Download photo {n}',
+  'deal.share.video': 'Download the video',
+  'deal.share.noFiles': 'This deal has no photos yet.',
   'deal.share.caption': 'Caption',
   'deal.share.copy': 'Copy',
   'deal.share.copied': 'Copied',
@@ -447,6 +475,10 @@ export const dealsEn = {
   'deal.invite.title': 'You are invited',
   'deal.invite.accept': 'Accept invite',
   'deal.invite.decline': 'Decline',
+  'deal.invite.full': 'This deal is full. If a place opens, you can accept.',
+  'deal.invite.dismiss': 'Dismiss',
+  'deal.invite.sent': 'Invite sent to @{handle}',
+  'deal.sellerCode': 'Creator’s code',
   'deal.status.ACTIVE': 'Active',
   'deal.status.PAUSED': 'Paused',
   'deal.offAir.CREATOR': 'The shop\'s deal is not live now. New clicks on your link do not count until it is back.',
@@ -460,7 +492,7 @@ export const dealsEn = {
   'deal.state.ACCEPTED': 'Accepted',
   'deal.mine.title': 'My deals',
   'deal.mine.empty': 'No deals yet. Take one from your feed.',
-  'deal.clicks': '{human} clicks',
+  'deal.clicks': '{human} {human|click|clicks}',
   'deal.pause': 'Pause',
   'deal.resume': 'Resume',
   'deal.end': 'End',
@@ -575,11 +607,11 @@ export const dealsEn = {
   'earn.bucketHint.due': 'The seller pays you on the weekly statement',
   'earn.bucketHint.paid': 'Settled',
   'earn.estimate': 'estimate',
-  'earn.count': '{n} orders',
-  'earn.hires': '{n} hires',
+  'earn.count': '{n} {n|order|orders}',
+  'earn.hires': '{n} {n|hire|hires}',
   'earn.clawbacks': '{amount} from returned sales comes off your next money.',
   'earn.nextReleases': 'Next releases',
-  'earn.releaseIn': 'released in {n} days',
+  'earn.releaseIn': 'released in {n} {n|day|days}',
   'earn.monthly': 'Delivered earnings by month',
   'earn.orders': 'Orders that count for you',
   'earn.ordersEmpty': 'No orders yet. Share your link and code.',
@@ -648,6 +680,10 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.share.title': 'শেয়ার করুন, আয় করুন',
   'deal.share.link': 'আপনার লিংক',
   'deal.share.code': 'আপনার কোড',
+  'deal.share.files': 'ছবি ও ভিডিও নিন',
+  'deal.share.photo': 'ছবি {n} ডাউনলোড',
+  'deal.share.video': 'ভিডিও ডাউনলোড',
+  'deal.share.noFiles': 'এই ডিলে এখনো ছবি নেই।',
   'deal.share.caption': 'ক্যাপশন',
   'deal.share.copy': 'কপি',
   'deal.share.copied': 'কপি হয়েছে',
@@ -666,6 +702,10 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.invite.title': 'আপনাকে আমন্ত্রণ জানানো হয়েছে',
   'deal.invite.accept': 'আমন্ত্রণ গ্রহণ',
   'deal.invite.decline': 'না',
+  'deal.invite.full': 'এই ডিলে আর জায়গা নেই। জায়গা খালি হলে গ্রহণ করতে পারবেন।',
+  'deal.invite.dismiss': 'সরিয়ে দিন',
+  'deal.invite.sent': '@{handle}-কে আমন্ত্রণ পাঠানো হয়েছে',
+  'deal.sellerCode': 'ক্রিয়েটরের কোড',
   'deal.status.ACTIVE': 'চালু',
   'deal.status.PAUSED': 'থামানো',
   'deal.offAir.CREATOR': 'দোকানের এই ডিল এখন চালু নেই। আবার চালু না হওয়া পর্যন্ত আপনার লিংকের নতুন ক্লিক গোনা হবে না।',

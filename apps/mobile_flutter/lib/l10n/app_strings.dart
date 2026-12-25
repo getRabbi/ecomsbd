@@ -39,6 +39,11 @@ class AppStrings {
     assert(value != null, 'Missing translation for "$key"');
     value ??= key;
     if (vars != null && vars.isNotEmpty) {
+      // `{n|click|clicks}`: the first word when `n` is 1, as on the web.
+      value = value.replaceAllMapped(
+        _counted,
+        (match) => '${vars[match[1]]}' == '1' ? match[2]! : match[3]!,
+      );
       for (final entry in vars.entries) {
         value = value!.replaceAll('{${entry.key}}', '${entry.value ?? ''}');
       }
@@ -65,6 +70,8 @@ class AppStrings {
     <String, Object?>{'count': count, ...?vars},
   );
 }
+
+final RegExp _counted = RegExp(r'\{(\w+)\|([^|{}]*)\|([^|{}]*)\}');
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
   const _AppStringsDelegate();

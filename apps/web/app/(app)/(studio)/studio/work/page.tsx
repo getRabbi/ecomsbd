@@ -21,8 +21,8 @@ export default function MyWorkPage() {
   const { t, locale } = useSession();
   const { me } = useShop();
   const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
-  // D7: hires exist only while paid work is open for this Studio.
-  const hires = useApi<{ items: HireView[] }>(featureOpen(me, 'direct_hire') || featureOpen(me, 'campaigns') ? '/hires' : null);
+  // D7: hires exist only once paid work was open for this Studio.
+  const hires = useApi<{ items: HireView[] }>(me?.hires_open || featureOpen(me, 'direct_hire') || featureOpen(me, 'campaigns') ? '/hires' : null);
   return (
     <>
       <PageHeader title={t('nav.myWork')} subtitle={t('net.work.subtitle')} />

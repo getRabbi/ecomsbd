@@ -18,6 +18,7 @@ import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import type { OrderSummary } from '@/lib/types';
 import { useApi, useDebounced } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 interface CustomerHit {
   id: string;
@@ -136,7 +137,7 @@ export function CommandPalette({ app, onClose }: { app: AppName; onClose: () => 
           href: `/creators/profile?handle=${encodeURIComponent(card.handle)}`,
           icon: 'user',
           title: card.display_name,
-          sub: [`@${card.handle}`, ...card.niches.slice(0, 2)].join(' · '),
+          sub: [`@${card.handle}`, ...card.niches.slice(0, 2).map((niche) => categoryText(niche, locale))].join(' · '),
         })));
       }
       if (sources.has('deals') && dealsOpen) {

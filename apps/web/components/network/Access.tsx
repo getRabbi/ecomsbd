@@ -252,18 +252,21 @@ export function FeatureGate({
   feature,
   title,
   creator = false,
+  open = false,
   children,
 }: {
   feature: NetworkFeature;
   title: StringKey;
   creator?: boolean;
+  /** There is something of this workspace to show, whatever the feature's state. */
+  open?: boolean;
   children: ReactNode;
 }) {
   const { t } = useSession();
   const { me } = useShop();
   const state = featureState(me, feature);
   if (state === null) return <PageSkeleton />;
-  if (!isEarly(state)) return <>{children}</>;
+  if (open || !isEarly(state)) return <>{children}</>;
   if (feature === 'campaigns' || feature === 'direct_hire') {
     return <EarlyAccess feature={feature} title={title} creator={creator} />;
   }

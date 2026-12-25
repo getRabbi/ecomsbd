@@ -19,6 +19,7 @@ import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
 import '../market_deals/contract_tile.dart';
+import '../market_deals/deal_video.dart';
 import '../market_deals/deal_inbox.dart';
 
 /// A deal as the creator sees it (V5 §5.3.3-4): what it pays, then the one
@@ -155,6 +156,7 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
                 // step stays in the first screen, the details follow.
                 _next(context, value, amount, bangla),
                 const SizedBox(height: EcomsbdSpacing.md),
+                if (deal.videoSeconds != null) DealVideoCard(deal: deal),
                 _about(context, value),
               ],
             ),
@@ -332,21 +334,28 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
       children.addAll(<Widget>[
         Text(context.tr('deal.invite.title'), style: EcomsbdType.sectionTitle),
         const SizedBox(height: 8),
-        FilledButton(
-          onPressed: _busy
-              ? null
-              : () => unawaited(
-                  _run((repo) => repo.acceptInvite(value.inviteId!)),
-                ),
-          child: Text(context.tr('deal.invite.accept')),
-        ),
+        if (value.inviteFull)
+          Text(context.tr('deal.invite.full'), style: EcomsbdType.body)
+        else
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => unawaited(
+                    _run((repo) => repo.acceptInvite(value.inviteId!)),
+                  ),
+            child: Text(context.tr('deal.invite.accept')),
+          ),
         TextButton(
           onPressed: _busy
               ? null
               : () => unawaited(
                   _run((repo) => repo.declineInvite(value.inviteId!)),
                 ),
-          child: Text(context.tr('deal.invite.decline')),
+          child: Text(
+            context.tr(
+              value.inviteFull ? 'deal.invite.dismiss' : 'deal.invite.decline',
+            ),
+          ),
         ),
       ]);
     } else if (value.eligibilityProblem != null) {
@@ -534,13 +543,13 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _accept() async {
+  Future<void> _answer(Future<void> Function(DealsRepository repo) send) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref.read(dealsRepositoryProvider).acceptInvite(widget.invite.id);
+      await send(ref.read(dealsRepositoryProvider));
       ref
         ..invalidate(dealRequestsProvider('invites'))
         ..invalidate(contractsProvider);
@@ -580,14 +589,30 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
               '${context.tr('common.notDone')} $_error',
               style: EcomsbdType.caption.copyWith(color: EcomsbdColors.red),
             ),
+          if (invite.dealFull)
+            Text(context.tr('deal.invite.full'), style: EcomsbdType.body),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             children: <Widget>[
-              FilledButton(
-                onPressed: _busy ? null : () => unawaited(_accept()),
-                child: Text(context.tr('deal.invite.accept')),
-              ),
+              if (invite.dealFull)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(
+                          _answer((repo) => repo.declineInvite(invite.id)),
+                        ),
+                  child: Text(context.tr('deal.invite.dismiss')),
+                )
+              else
+                FilledButton(
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(
+                          _answer((repo) => repo.acceptInvite(invite.id)),
+                        ),
+                  child: Text(context.tr('deal.invite.accept')),
+                ),
               if (invite.deal case final FeedDeal deal)
                 TextButton(
                   onPressed: () => unawaited(

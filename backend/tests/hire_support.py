@@ -57,6 +57,18 @@ async def set_flags(keys: list[str], *, enabled: bool = True) -> None:
             db.add(FeatureFlag(key=key, enabled=enabled, rollout_percentage=100 if enabled else 0))
 
 
+@pytest_asyncio.fixture(name="unprotected_on")
+async def unprotected_on_fixture() -> AsyncIterator[None]:
+    """A shop may pay a hire itself, without protected payment."""
+    key = str(FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED)
+    await set_flags([key])
+    try:
+        yield
+    finally:
+        async with system_session("test cleanup: unprotected flag") as db:
+            await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == key))
+
+
 @pytest.fixture(name="creator_fee")
 def creator_fee_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
     """New hires carry a 5 % creator fee, which the launch book does not charge."""
@@ -70,8 +82,17 @@ def creator_fee_fixture(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest_asyncio.fixture(name="hire_fakes")
-async def hire_fakes_fixture() -> AsyncIterator[dict[str, FakePlatform]]:
-    """V6 flags on globally and a fake adapter for every platform."""
+async def hire_fakes_fixture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[dict[str, FakePlatform]]:
+    """V6 flags on globally and a fake adapter for every platform. A test shop is new and
+    without protected payment, so publishing a paid job skips the check that it can hire;
+    ``test_hire_campaigns`` tests that check itself."""
+
+    async def may_hire(*_args: Any) -> None:
+        return None
+
+    monkeypatch.setattr("app.hire_campaigns.service.require_hiring", may_hire)
     fakes = {
         code: FakePlatform(code) for code in ("youtube", "facebook_page", "instagram", "tiktok")
     }

@@ -343,7 +343,14 @@ class _NewHireCampaignScreenState extends ConsumerState<NewHireCampaignScreen> {
         },
         if (_template != null) 'template_key': _template,
       });
-      if (publish) await repo.campaignStep(made['id'] as String, 'publish');
+      if (publish) {
+        try {
+          await repo.campaignStep(made['id'] as String, 'publish');
+        } on Object catch (error) {
+          // The draft is saved: say why it is not out, and open that draft.
+          if (mounted) showNotDone(context, error);
+        }
+      }
       ref.invalidate(hireCampaignsProvider);
       if (mounted) {
         unawaited(

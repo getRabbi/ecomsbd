@@ -117,6 +117,7 @@ async def _observations(
     from app.consignments.models import Consignment
     from app.market.models import MarketListing
     from app.orders.models import Order, OrderItem
+    from app.tenants.models import test_tenant_ids
 
     since = now - timedelta(days=LOOKBACK_DAYS)
     segments: dict[tuple[str, str], list[tuple[int, bool]]] = {}
@@ -143,7 +144,12 @@ async def _observations(
                         MarketListing.tenant_id == Order.tenant_id,
                     ),
                 )
-                .where(Consignment.delivered_at.is_not(None), Consignment.delivered_at >= since)
+                .where(
+                    Consignment.delivered_at.is_not(None),
+                    Consignment.delivered_at >= since,
+                    # A test shop's parcels say nothing about real returns.
+                    Order.tenant_id.not_in(test_tenant_ids()),
+                )
                 .order_by(Consignment.id)
                 .offset(offset)
                 .limit(CHUNK)

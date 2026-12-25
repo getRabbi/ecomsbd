@@ -39,6 +39,7 @@ async def moderation_queue(
     admin: CurrentAdmin, db: AdminDb, settings: SettingsDep
 ) -> dict[str, Any]:
     from app.market.images import image_urls
+    from app.market.video import video_url
 
     admin.require(AdminPermission.MARKET_MODERATE)
     rows = (
@@ -62,6 +63,7 @@ async def moderation_queue(
                 "tags": row.tags,
                 "price_paisa": row.display_price_paisa,
                 "images": await image_urls(settings, row.images, limit=4),
+                "video_url": await video_url(settings, row.video_key),
                 "moderation_reason": row.moderation_reason,
                 "updated_at": row.updated_at,
             }

@@ -5,21 +5,29 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import AsyncClient
 
+from app.common.feature_flags import FlagKey
 from app.hire_campaigns.brief import Brief, problems, templates
 from app.hire_campaigns.models import HIRE_CAMPAIGN_TABLES
+from app.hires.access import require_hiring
 from app.realtime.topics import TABLE_TOPICS
 from tests.conftest_commerce import create_product
-from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import (  # noqa: F401  (fixtures)
+    hire_fakes_fixture,
+    set_flags,
+    unprotected_on_fixture,
+)
 from tests.test_admin import BOOTSTRAP_TOKEN, admin_client  # noqa: F401
 from tests.test_auth_flow import auth_header
 from tests.test_market_supply import _creator, _seller, market_flags  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("market_flags", "hire_fakes")
 NOW = datetime.now(UTC)
+DHAKA = ZoneInfo("Asia/Dhaka")
 
 
 def brief(**changes: Any) -> dict[str, Any]:
@@ -142,6 +150,39 @@ async def test_draft_publish_extend_close(client: AsyncClient) -> None:
     gone = await client.get(f"/v1/opportunities/{made['id']}", headers=auth_header(creator))
     assert gone.status_code == 404
     assert (await client.post(f"{path}/cancel", headers=headers)).status_code == 409
+
+
+@pytest.mark.usefixtures("unprotected_on")
+async def test_a_paid_job_waits_until_the_shop_can_hire_for_it(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It went live although no creator could take it: the shop is new and has no
+    protected payment."""
+    monkeypatch.setattr("app.hire_campaigns.service.require_hiring", require_hiring)
+    shop = await _seller(client)
+    headers = auth_header(shop)
+    for changes in ({}, FIXED, {"pricing_models": ["FLAT", "CPA"]}):
+        made = await _post(client, shop, brief(**changes))
+        path = f"/v1/hire/campaigns/{made['id']}"
+        refused = await client.post(f"{path}/publish", headers=headers)
+        assert refused.status_code == 409, refused.text
+        body = refused.json()
+        assert body["details"]["reason"] == "seller_new"
+        day = datetime.fromisoformat(body["details"]["hire_from"]).astimezone(DHAKA)
+        assert f"after {day.day} {day:%B %Y}" in body["message_en"]
+        assert "৩০ দিন" in body["message_bn"] and "ড্রাফট" in body["message_bn"]
+        assert (await client.get(path, headers=headers)).json()["state"] == "DRAFT"
+
+    # Commission costs the shop nothing up front.
+    link = [{"format": "PINNED_LINK", "platforms": ["youtube"]}]
+    made = await _post(client, shop, brief(pricing_models=["CPA"], items=link))
+    live = await client.post(f"/v1/hire/campaigns/{made['id']}/publish", headers=headers)
+    assert live.status_code == 200 and live.json()["state"] == "OPEN", live.text
+
+    await set_flags([str(FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED)], enabled=False)
+    made = await _post(client, shop, brief())
+    refused = await client.post(f"/v1/hire/campaigns/{made['id']}/publish", headers=headers)
+    assert refused.json()["details"] == {"reason": "direct_off", "hire_from": None}
 
 
 async def test_isolation_visibility_and_other_shops_products(client: AsyncClient) -> None:

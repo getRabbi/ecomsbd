@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, use, useEffect, useState, type FormEvent } from 'react';
 
 import { ContractCard } from '@/components/market/ContractCard';
+import { DealVideo } from '@/components/market/DealVideo';
 import { DealShare } from '@/components/market/DealShare';
 import { DealCard } from '@/components/market/StudioFeed';
 import { RatingBadge } from '@/components/market/TrustViews';
@@ -34,6 +35,7 @@ interface DealView {
   per_delivered_paisa: number;
   commission: Terms;
   image_urls: string[];
+  video_url?: string | null;
   deal_mode: 'OPEN' | 'APPROVAL';
   badges?: string[];
   creators_earning_band?: string | null;
@@ -166,11 +168,14 @@ function Deal({ slug }: { slug: string }) {
         {d ? (
           <div className="dc__grid">
             <div className="dc__main">
-              {d.image_urls.length ? (
+              {d.image_urls.length || d.video_url ? (
                 <div className="dc__gallery">
+                  {d.video_url ? (
+                    <DealVideo src={d.video_url} poster={d.image_urls[0]} className="dc__video" label={title} />
+                  ) : null}
                   {/* Presigned storage links; no image optimiser on this plan. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img className="dc__photo" src={d.image_urls[photo] ?? d.image_urls[0]} alt="" />
+                  {d.image_urls.length ? <img className="dc__photo" src={d.image_urls[photo] ?? d.image_urls[0]} alt="" /> : null}
                   {d.image_urls.length > 1 ? (
                     <div className="dc__thumbs">
                       {d.image_urls.map((url, index) => (
@@ -283,19 +288,22 @@ function Deal({ slug }: { slug: string }) {
               {!current && s?.invite && id ? (
                 <Card title={t('deal.invite.title')} hint={s.invite.terms ? rateLabel(s.invite.terms) : undefined}>
                   {s.invite.note ? <p>{s.invite.note}</p> : null}
+                  {s.invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
                   <div className="toolbar">
-                    <button
-                      type="button"
-                      className="btn btn--primary"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => setContract(await api.post<ContractView>(`/market/invites/${s.invite?.id}/accept`)))
-                      }
-                    >
-                      {t('deal.invite.accept')}
-                    </button>
+                    {s.invite.deal_full ? null : (
+                      <button
+                        type="button"
+                        className="btn btn--primary"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => setContract(await api.post<ContractView>(`/market/invites/${s.invite?.id}/accept`)))
+                        }
+                      >
+                        {t('deal.invite.accept')}
+                      </button>
+                    )}
                     <button type="button" className="btn" disabled={busy} onClick={() => void run(() => api.post(`/market/invites/${s.invite?.id}/decline`))}>
-                      {t('deal.invite.decline')}
+                      {t(s.invite.deal_full ? 'deal.invite.dismiss' : 'deal.invite.decline')}
                     </button>
                   </div>
                 </Card>

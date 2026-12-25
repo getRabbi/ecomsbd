@@ -8,16 +8,13 @@ code and orders per hire; notices to the right side; nobody else sees a hire.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator
 from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-import pytest_asyncio
 import sqlalchemy as sa
 from httpx import AsyncClient
 
-from app.common.feature_flags import FeatureFlag, FlagKey
 from app.common.outbox import OutboxEvent, OutboxTopic
 from app.core.clock import business_date, utc_now
 from app.creators.models import CreatorProfile
@@ -36,7 +33,11 @@ from app.realtime.topics import TABLE_TOPICS
 from app.tenants.models import Tenant
 from app.worker.jobs import HANDLERS
 from tests.conftest_commerce import create_product, grant_plan
-from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.hire_support import (  # noqa: F401  (fixtures)
+    hire_fakes_fixture,
+    set_flags,
+    unprotected_on_fixture,
+)
 from tests.test_auth_flow import auth_header
 from tests.test_hire_bids import open_campaign, ready_creator, submit
 from tests.test_market_deals import _live
@@ -54,17 +55,6 @@ PACKAGE = {
     "delivery_days": 7,
     "extras": {"rush_days": 3, "rush_paisa": 50_000},
 }
-
-
-@pytest_asyncio.fixture
-async def unprotected_on() -> AsyncIterator[None]:
-    key = str(FlagKey.HIRE_DIRECT_UNPROTECTED_ENABLED)
-    await set_flags([key])
-    try:
-        yield
-    finally:
-        async with system_session("test cleanup: unprotected flag") as db:
-            await db.execute(sa.delete(FeatureFlag).where(FeatureFlag.key == key))
 
 
 def _id(row: dict[str, Any]) -> uuid.UUID:

@@ -13,6 +13,7 @@ import { leadStat, type ExploreCard } from '@/lib/hire-explore';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 /**
  * WP "Two personas" (B3): creators as channel-style cards. Avatar, name,
@@ -78,7 +79,7 @@ export function ChannelCard({
       {card.niches.length ? (
         <div className="netcard__meta">
           {card.niches.slice(0, 3).map((niche) => (
-            <Chip key={niche} label={niche} />
+            <Chip key={niche} label={categoryText(niche, locale)} />
           ))}
         </div>
       ) : null}

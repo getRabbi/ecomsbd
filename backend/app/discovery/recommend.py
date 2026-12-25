@@ -292,9 +292,10 @@ async def _open_invites(
 async def _seller_exclusions(
     db: AsyncSession, seller_tenant_id: uuid.UUID, listing_id: uuid.UUID | None
 ) -> set[str]:
-    """The seller's owners' own creator workspaces, and creators already on this deal."""
+    """The seller's owners' own creator workspaces, creators already on this deal, and for a
+    real shop the test creators (``tenants.is_test``)."""
     from app.market.deal_models import ContractStatus, InviteState, MarketContract, MarketInvite
-    from app.tenants.models import TenantRole, TenantUser
+    from app.tenants.models import TenantRole, TenantUser, test_tenant_ids
 
     with allow_cross_tenant("discovery: who a seller cannot be recommended"):
         owners = sa.select(TenantUser.user_id).where(
@@ -303,7 +304,8 @@ async def _seller_exclusions(
         who = [
             sa.select(TenantUser.tenant_id).where(
                 TenantUser.user_id.in_(owners), TenantUser.role == str(TenantRole.OWNER)
-            )
+            ),
+            test_tenant_ids().where(sa.literal(seller_tenant_id).not_in(test_tenant_ids())),
         ]
         if listing_id is not None:
             who += [
@@ -316,7 +318,7 @@ async def _seller_exclusions(
                     MarketInvite.state == str(InviteState.PENDING),
                 ),
             ]
-        # One round trip for the three lists.
+        # One round trip for all the lists.
         rows = (await db.execute(sa.union_all(*who))).all()
     return {str(tenant_id) for (tenant_id,) in rows}
 

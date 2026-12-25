@@ -16,6 +16,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
+from app.core.errors import AppError, ErrorCode
 from app.creator_profiles.models import PortfolioItem
 from app.creator_profiles.stats import Reading, median_views
 from app.creators.models import CreatorProfile
@@ -30,6 +31,8 @@ __all__ = [
     "eligible",
     "facts_for",
     "needs_funding",
+    "not_eligible",
+    "pays_creators",
     "wanted_platforms",
 ]
 
@@ -71,6 +74,24 @@ def needs_funding(brief: Brief) -> bool:
     if brief.fixed_terms is not None:
         return funding_paisa(parse_terms(brief.fixed_terms)) > 0
     return "CPA" not in brief.pricing_models
+
+
+def pays_creators(brief: Brief) -> bool:
+    """Some way this brief pays costs the shop money: not commission only."""
+    if brief.fixed_terms is not None:
+        return funding_paisa(parse_terms(brief.fixed_terms)) > 0
+    return any(model != "CPA" for model in brief.pricing_models)
+
+
+def not_eligible(reasons: list[str]) -> AppError:
+    """The refusal of a bid or a slot, in words that fit the reason."""
+    direct = "PROTECTED_ONLY" in reasons
+    return AppError(
+        "This shop cannot pay through protected payment yet." if direct else None,
+        code=ErrorCode.MARKET_NOT_ELIGIBLE,
+        details={"reasons": reasons},
+        message_bn="এই শপ এখনো সুরক্ষিত পেমেন্টে টাকা দিতে পারে না।" if direct else None,
+    )
 
 
 def _best(values: dict[str, int], platforms: set[str]) -> int:

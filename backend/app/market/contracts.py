@@ -80,6 +80,7 @@ from app.market.links import (
     promo_taken,
 )
 from app.market.listing_extras import is_requirement_rule, requirement_checks, unmet
+from app.market.masking import masked_note
 from app.market.models import ListingStatus, MarketListing, MarketListingTerms
 from app.market.terms import TermsChange, TermsV1, check_bounds, classify
 from app.promotions.engine import Deal, Promotions
@@ -424,6 +425,22 @@ class ContractService:
         if active >= listing.max_creators:
             raise _conflict(ErrorCode.MARKET_DEAL_FULL, "capacity", limit=listing.max_creators)
 
+    async def full_listings(self, listings: Sequence[MarketListing]) -> set[uuid.UUID]:
+        """The deals at ``max_creators`` now, in one read (:meth:`_require_capacity`)."""
+        limits = {row.id: row.max_creators for row in listings if row.max_creators is not None}
+        if not limits:
+            return set()
+        with allow_cross_tenant("market invites: which deals are full"):
+            rows = await self._db.execute(
+                sa.select(MarketContract.listing_id, sa.func.count())
+                .where(
+                    MarketContract.listing_id.in_(limits),
+                    MarketContract.status == ContractStatus.ACTIVE,
+                )
+                .group_by(MarketContract.listing_id)
+            )
+            return {deal for deal, active in rows.tuples().all() if active >= limits[deal]}
+
     async def _require_plan_room(self, seller_tenant_id: uuid.UUID, actor: Party) -> None:
         with allow_cross_tenant("market contracts: the seller's plan allowance"):
             count = int(
@@ -630,7 +647,7 @@ class ContractService:
             seller_tenant_id=listing.tenant_id,
             creator_tenant_id=creator_tenant_id,
             listing_id=listing.id,
-            note=" ".join((note or "").split())[:500] or None,
+            note=masked_note(note, 500),
             state=ApplicationState.PENDING,
         )
         self._db.add(application)
@@ -740,7 +757,7 @@ class ContractService:
         application.rule = "MANUAL"
         application.decided_by_user_id = user_id
         application.decided_at = utc_now()
-        application.decline_reason = _reason(reason, required=False)
+        application.decline_reason = masked_note(reason, 200)
         await self._db.flush()
         await contract_event(
             self._db,
@@ -829,7 +846,7 @@ class ContractService:
             creator_tenant_id=creator_tenant_id,
             listing_id=listing.id,
             terms=terms.dump() if terms else None,
-            note=" ".join((note or "").split())[:500] or None,
+            note=masked_note(note, 500),
             state=InviteState.PENDING,
             expires_at=utc_now() + timedelta(days=INVITE_DAYS),
             invited_by_user_id=user_id,

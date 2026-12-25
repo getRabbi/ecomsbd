@@ -333,6 +333,8 @@ async def test_a_new_creator_hears_before_bidding_that_the_shop_cannot_hire_them
     refused = await submit(client, creator, campaign)
     assert refused.json()["code"] == "MARKET_NOT_ELIGIBLE", refused.text
     assert refused.json()["details"]["reasons"] == ["PROTECTED_ONLY"]
+    assert "protected payment" in refused.json()["message_en"]
+    assert "level" not in refused.json()["message_en"] and "জেলা" not in refused.json()["message_bn"]
     asked = await client.post(
         f"/v1/hire/campaigns/{campaign['id']}/invites",
         json={"handles": [creator["handle"]]},

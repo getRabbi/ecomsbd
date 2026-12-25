@@ -31,6 +31,7 @@ from app.market.deal_models import (
     Party,
     SampleState,
 )
+from app.market.masking import masked_note
 from app.market.terms import TermsV1
 from app.orders.models import Order, OrderChannel
 from app.orders.parser.districts import DISTRICTS
@@ -164,7 +165,7 @@ class SampleService:
             shipping_enc=self._vault().encrypt(shipping, context=_context(request_id)),
             district=district,
             consent_at=utc_now(),
-            note=" ".join((note or "").split())[:300] or None,
+            note=masked_note(note, 300),
         )
         self._db.add(row)
         await self._db.flush()
@@ -257,7 +258,7 @@ class SampleService:
         row.shipping_enc = None
         row.decided_by_user_id = user_id
         row.decided_at = utc_now()
-        row.decline_reason = " ".join((reason or "").split())[:200] or None
+        row.decline_reason = masked_note(reason, 200)
         await self._db.flush()
         await contract_event(
             self._db,

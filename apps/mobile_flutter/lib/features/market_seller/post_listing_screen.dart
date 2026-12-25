@@ -228,15 +228,8 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     );
   }
 
-  String _categoryName(String slug) {
-    final bangla = activeAppLocale == AppLocale.bn;
-    for (final category in _categories) {
-      if (category.slug == slug) {
-        return bangla ? category.nameBn : category.nameEn;
-      }
-    }
-    return slug;
-  }
+  String _categoryName(String slug) =>
+      categoryText(slug, _categories, bangla: activeAppLocale == AppLocale.bn);
 
   Widget _goal(BuildContext context) {
     final hiring = ref.watch(hireAvailableProvider);

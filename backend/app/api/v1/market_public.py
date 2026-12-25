@@ -56,9 +56,10 @@ from app.creators.handles import normalize_handle
 from app.creators.models import MarketHandleRedirect
 from app.hires.models import STARTED, Hire
 from app.market.images import image_urls
-from app.market.links import ip_hash, resolve_go, verify_signature
+from app.market.links import ip_hash, preview_ok, resolve_go, verify_signature
 from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
 from app.market.taxonomy import fold, get_taxonomy
+from app.market.video import video_url
 from app.market.visibility import hidden_listing_ids, test_creator_ids, test_seller_ids
 
 router = APIRouter(prefix="/public/market", tags=["market-public"])
@@ -146,6 +147,7 @@ async def _card(row: MarketPublicListing, settings: Settings, *, images: int = 1
         "per_delivered_paisa": row.per_delivered_paisa,
         "commission": row.commission_display or {},
         "image_urls": await image_urls(settings, row.images, limit=images),
+        "video_seconds": row.video_seconds,
         "seller_name": row.seller_name,
         "seller_slug": row.seller_slug,
         "badges": list(row.badges or []),
@@ -203,11 +205,21 @@ async def deals(
 
 
 @router.get("/deals/{slug}", summary="One live deal")
-async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+async def deal(
+    slug: str,
+    _guard: Guarded,
+    db: DbSession,
+    settings: SettingsDep,
+    response: Response,
+    preview: str | None = Query(default=None, max_length=100),
+) -> dict[str, Any]:
+    """``preview``: a test shop's deal opens only with the signed token its links carry."""
     row = await db.scalar(sa.select(MarketPublicListing).where(MarketPublicListing.slug == slug))
     hidden = await hidden_listing_ids(db, None)
-    if row is None or row.id in hidden:
+    if row is None or (row.id in hidden and not preview_ok(settings, preview, row.slug)):
         raise NotFoundError("Deal not found")
+    if row.id in hidden:
+        response.headers["Cache-Control"] = "private, no-store"
     similar = (
         await db.scalars(
             sa.select(MarketPublicListing)
@@ -241,6 +253,8 @@ async def deal(slug: str, _guard: Guarded, db: DbSession, settings: SettingsDep)
     rating = _public_rating(trust)
     return {
         **(await _card(row, settings, images=6)),
+        "video_url": await video_url(settings, row.video_key),
+        "test_shop": row.id in hidden,
         "description_en": row.description_en,
         "description_bn": row.description_bn,
         "order_on": {"kind": "WEBSITE", "url": where[1]} if website and where else None,

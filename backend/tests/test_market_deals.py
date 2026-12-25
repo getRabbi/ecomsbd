@@ -31,7 +31,13 @@ from app.common.outbox import OutboxEvent, OutboxTopic
 from app.core.clock import utc_now
 from app.creators.models import CreatorProfile
 from app.db.session import system_session
-from app.market.deal_models import DEAL_TABLES, MarketContract, MarketLinkClick
+from app.market.deal_models import (
+    DEAL_TABLES,
+    MarketApplication,
+    MarketContract,
+    MarketInvite,
+    MarketLinkClick,
+)
 from app.market.links import (
     classify_user_agent,
     default_promo_code,
@@ -40,7 +46,7 @@ from app.market.links import (
     sign,
     verify_signature,
 )
-from app.market.masking import MASK, mask_contacts
+from app.market.masking import MASK, mask_contacts, masked_note
 from app.market.notify import recipients_for
 from app.notifications.models import Notification
 from app.orders.models import Order
@@ -165,6 +171,133 @@ def test_ordinary_text_is_kept() -> None:
     for text in ("Price ৳1,200, 10% off", "Order ORD-12345 for 2 panjabi", "Eid 2026 sale!"):
         result = mask_contacts(text)
         assert not result.masked and result.text == text
+
+
+def test_a_note_is_one_masked_line_that_fits() -> None:
+    assert masked_note(None, 10) is None and masked_note("  \n ", 10) is None
+    assert masked_note("I sell\n panjabi", 100) == "I sell panjabi"
+    # Masked before it is cut: a number at the end does not survive as its first half.
+    assert masked_note("x" * 90 + " 01712345678", 98) == "x" * 90 + " " + MASK
+
+
+#: Latin and Bangla digits, spaced digits, a wallet line.
+_NUMBERS = "call 01712345678, ০১৮১২৩৪৫৬৭৯, 0 1 9 1 2 3 4 5 6 7 1 or bKash 01612345672"
+
+
+def _leaks(text: str) -> bool:
+    digits = "".join(
+        c for c in text.translate(str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")) if c.isdigit()
+    )
+    return any(n in digits for n in ("1712345678", "1812345679", "1912345671", "1612345672"))
+
+
+async def test_notes_before_a_deal_carry_no_contacts_either_way(client: AsyncClient) -> None:
+    shop, creator = await _seller(client), await _ready(client)
+    shop_h, studio = auth_header(shop), auth_header(creator)
+    listing = await _live(
+        client,
+        shop,
+        terms={"basis": "PERCENT", "rate_bps": 1000, "samples_allowed": True},
+        deal_mode="APPROVAL",
+    )
+    assert _leaks(_NUMBERS)
+    applied = await client.post(
+        f"/v1/market/listings/{listing['id']}/apply", json={"note": _NUMBERS}, headers=studio
+    )
+    assert applied.status_code == 201, applied.text
+    invited = await client.post(
+        "/v1/market/invites",
+        json={"listing_id": listing["id"], "handle": creator["handle"], "note": _NUMBERS},
+        headers=shop_h,
+    )
+    assert invited.status_code == 201, invited.text
+    asked = await client.post(
+        f"/v1/market/listings/{listing['id']}/sample-requests",
+        json={
+            "name": "Rima Akter",
+            "phone": "01700000012",
+            "address": "House 1, Road 2, Dhanmondi",
+            "district": "Dhaka",
+            "consent": True,
+            "note": _NUMBERS,
+        },
+        headers=studio,
+    )
+    assert asked.status_code == 201, asked.text
+
+    async def seen() -> None:
+        for headers in (shop_h, studio):
+            for path in ("applications", "invites", "sample-requests"):
+                (row,) = (await client.get(f"/v1/market/{path}", headers=headers)).json()["items"]
+                assert MASK in row["note"] and not _leaks(row["note"]), (path, row["note"])
+        mine = await client.get(f"/v1/market/listings/{listing['id']}/me", headers=studio)
+        assert not _leaks(mine.json()["invite"]["note"])
+
+    await seen()
+    # Rows from before the notes were masked: hidden when read, the row itself is left alone.
+    async with system_session("test: old rows") as db:
+        for model in (MarketApplication, MarketInvite):
+            await db.execute(
+                sa.update(model)
+                .where(model.listing_id == uuid.UUID(listing["id"]))
+                .values(note=_NUMBERS)
+            )
+    await seen()
+
+    declined = await client.post(
+        f"/v1/market/applications/{applied.json()['application']['id']}/decline",
+        json={"reason": _NUMBERS},
+        headers=shop_h,
+    )
+    assert declined.status_code == 200, declined.text
+    no_sample = await client.post(
+        f"/v1/market/sample-requests/{asked.json()['id']}/decline",
+        json={"reason": _NUMBERS},
+        headers=shop_h,
+    )
+    assert no_sample.status_code == 200, no_sample.text
+    for path in ("applications", "sample-requests"):
+        (row,) = (await client.get(f"/v1/market/{path}", headers=studio)).json()["items"]
+        assert MASK in row["decline_reason"] and not _leaks(row["decline_reason"])
+
+
+async def test_an_invite_says_when_the_deal_is_full_and_works_again(client: AsyncClient) -> None:
+    shop = await _seller(client)
+    listing = await _live(client, shop, max_creators=1)
+    first, second = await _ready(client, "First"), await _ready(client, "Second")
+    for creator in (first, second):
+        sent = await client.post(
+            "/v1/market/invites",
+            json={"listing_id": listing["id"], "handle": creator["handle"]},
+            headers=auth_header(shop),
+        )
+        assert sent.status_code == 201 and sent.json()["deal_full"] is False, sent.text
+
+    async def waiting() -> dict[str, Any]:
+        (row,) = (await client.get("/v1/market/invites", headers=auth_header(second))).json()[
+            "items"
+        ]
+        standing = await client.get(
+            f"/v1/market/listings/{listing['id']}/me", headers=auth_header(second)
+        )
+        assert standing.json()["invite"]["deal_full"] is row["deal_full"]
+        return row
+
+    row = await waiting()
+    assert row["deal_full"] is False
+    taken = await _take(client, first, listing)
+    assert (await waiting())["deal_full"] is True
+    accept = f"/v1/market/invites/{row['id']}/accept"
+    refused = await client.post(accept, headers=auth_header(second))
+    assert refused.json()["code"] == "MARKET_DEAL_FULL"
+    ended = await client.post(
+        f"/v1/market/contracts/{taken.json()['id']}/end",
+        json={"reason": "Done"},
+        headers=auth_header(first),
+    )
+    assert ended.status_code == 200, ended.text
+    assert (await waiting())["deal_full"] is False
+    assert (await client.post(accept, headers=auth_header(second))).status_code in (200, 201)
 
 
 def test_codes_signatures_and_user_agents() -> None:

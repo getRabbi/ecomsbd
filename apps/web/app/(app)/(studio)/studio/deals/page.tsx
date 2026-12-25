@@ -64,12 +64,15 @@ function MyDeals() {
         {(invites.data?.items ?? []).map((invite) => (
           <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={inviteLine(invite, t, (paisa) => formatPaisa(paisa, { locale }))}>
             {invite.note ? <p>{invite.note}</p> : null}
+            {invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => void act(`/market/invites/${invite.id}/accept`)}>
-                {t('deal.invite.accept')}
-              </button>
+              {invite.deal_full ? null : (
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => void act(`/market/invites/${invite.id}/accept`)}>
+                  {t('deal.invite.accept')}
+                </button>
+              )}
               <button type="button" className="btn btn--sm" onClick={() => void act(`/market/invites/${invite.id}/decline`)}>
-                {t('deal.invite.decline')}
+                {t(invite.deal_full ? 'deal.invite.dismiss' : 'deal.invite.decline')}
               </button>
               {invite.listing.slug && invite.listing.status === 'ACTIVE' ? (
                 <Link className="btn btn--ghost btn--sm" href={`/studio/deals/${encodeURIComponent(invite.listing.slug)}`}>

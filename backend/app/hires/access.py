@@ -14,9 +14,9 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.feature_flags import FeatureFlagService, FlagKey
-from app.core.clock import utc_now
+from app.core.clock import business_date, utc_now
 from app.core.config import Settings
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ErrorCode, NotFoundError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hires.models import WORKING, Hire, Protection
@@ -30,9 +30,11 @@ __all__ = [
     "DIRECT_MIN_SELLER_DAYS",
     "active_hires",
     "creator_problem",
+    "has_hires",
     "hiring_problem",
     "protection_for",
     "require_creator",
+    "require_hiring",
 ]
 
 DIRECT_MIN_SELLER_DAYS = 30
@@ -98,6 +100,16 @@ async def active_hires(db: AsyncSession, creator_tenant_id: uuid.UUID) -> int:
             .where(Hire.creator_tenant_id == creator_tenant_id, Hire.state.in_(WORKING))
         )
     return int(count or 0)
+
+
+async def has_hires(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """The workspace is a side of at least one hire, in any state."""
+    found = await db.scalar(
+        sa.select(Hire.id)
+        .where(sa.or_(Hire.seller_tenant_id == tenant_id, Hire.creator_tenant_id == tenant_id))
+        .limit(1)
+    )
+    return found is not None
 
 
 async def _profile(db: AsyncSession, creator_tenant_id: uuid.UUID, *, lock: bool) -> CreatorProfile:
@@ -169,6 +181,30 @@ async def hiring_problem(
     if await settlement_mode_for(db, settings, seller_tenant_id) is SettlementMode.ESCROW:
         return None
     return await _shop_problem(db, seller_tenant_id)
+
+
+async def require_hiring(db: AsyncSession, settings: Settings, seller_tenant_id: uuid.UUID) -> None:
+    """A paid job may go out only when this shop can hire for it: otherwise nobody can take
+    it (the brief stays a draft)."""
+    from app.notifications.templates import day_text
+
+    found = await hiring_problem(db, settings, seller_tenant_id)
+    if found is None:
+        return
+    reason, hire_from = found
+    text, text_bn = _DIRECT[reason]
+    details: dict[str, object] = {"reason": reason, "hire_from": None}
+    if hire_from is not None:
+        day = business_date(at=hire_from).isoformat()
+        details["hire_from"] = hire_from.isoformat()
+        text += f". You can publish this job after {day_text(day, 'en')}"
+        text_bn += f"। {day_text(day, 'bn')}-এর পরে এই কাজটি প্রকাশ করতে পারবেন"
+    raise ConflictError(
+        f"{text}. It stays a draft; commission-only work can go out now.",
+        code=ErrorCode.HIRE_INVALID_STATE,
+        details=details,
+        message_bn=f"{text_bn}। এটি ড্রাফট থাকবে; শুধু কমিশনের কাজ এখনই দেওয়া যায়।",
+    )
 
 
 async def direct_problem(

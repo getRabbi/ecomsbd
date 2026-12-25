@@ -56,7 +56,7 @@ from app.market.deal_models import (
 from app.market.images import image_urls
 from app.market.listing_extras import is_requirement_rule, unmet
 from app.market.listings import ListingService
-from app.market.masking import NOTICE_BN, NOTICE_EN
+from app.market.masking import NOTICE_BN, NOTICE_EN, masked_note
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.samples import SampleService
 from app.market.sponsor_models import MarketSponsorship
@@ -104,6 +104,7 @@ async def _listing_cards(
             "status": row.status,
             "deal_mode": row.deal_mode,
             "image_urls": await image_urls(settings, row.images, limit=1),
+            "video_seconds": row.video_seconds,
         }
         for row in rows
     }
@@ -448,6 +449,41 @@ async def get_contract(
     )[0]
 
 
+@shared_router.get(
+    "/contracts/{contract_id}/media", summary="The deal's photos and video, to save and post"
+)
+async def contract_media(
+    contract_id: uuid.UUID,
+    principal: Viewer,
+    db: DbSession,
+    settings: SettingsDep,
+    service: Contracts,
+) -> dict[str, Any]:
+    """Asked for when somebody wants the files: a list of contracts signs no such links."""
+    from app.market.images import download_urls
+
+    contract = await service.get(contract_id)
+    with allow_cross_tenant("market deals: the files of the deal both parties share"):
+        row = (
+            await db.execute(
+                sa.select(MarketListing.slug, MarketListing.images, MarketListing.video_key).where(
+                    MarketListing.id == contract.listing_id
+                )
+            )
+        ).one()
+    return {
+        "photos": await download_urls(settings, list(row.images or []), name=row.slug),
+        "video": next(
+            iter(
+                await download_urls(
+                    settings, [row.video_key] if row.video_key else [], name=f"{row.slug}-video"
+                )
+            ),
+            None,
+        ),
+    }
+
+
 async def _one(
     db: DbSession,
     settings: Settings,
@@ -561,11 +597,11 @@ async def _application_views(
             "listing": listings.get(row.listing_id, {}),
             "counterpart": others.get(_other(side, row), {}),
             "requirements": matches.get(row.id),
-            "note": row.note,
+            "note": masked_note(row.note, 500),
             "state": row.state,
             "rule": row.rule,
             "decided_at": row.decided_at,
-            "decline_reason": row.decline_reason,
+            "decline_reason": masked_note(row.decline_reason, 200),
             "contract_id": row.contract_id,
             "created_at": row.created_at,
         }
@@ -579,12 +615,23 @@ async def _invite_views(
     """``terms``: the invite's own, else what accepting it gives now (the deal's terms)."""
     listings = await _listing_cards(db, settings, {row.listing_id for row in rows})
     others = await _counterparts(db, side, rows)
-    open_ids = {r.listing_id for r in rows if r.state == InviteState.PENDING and not r.terms}
+    waiting = [r for r in rows if r.state == InviteState.PENDING]
+    own_terms = {r.listing_id for r in waiting if not r.terms}
     current: dict[uuid.UUID, TermsV1] = {}
-    if open_ids:
-        with allow_cross_tenant("market invites: the terms an open invite offers"):
-            deals = await db.scalars(sa.select(MarketListing).where(MarketListing.id.in_(open_ids)))
-            current = await ListingService(db, settings).terms_of(deals.all())
+    full: set[uuid.UUID] = set()
+    if waiting:
+        with allow_cross_tenant("market invites: the terms and places an open invite offers"):
+            deals = (
+                await db.scalars(
+                    sa.select(MarketListing).where(
+                        MarketListing.id.in_({r.listing_id for r in waiting})
+                    )
+                )
+            ).all()
+            current = await ListingService(db, settings).terms_of(
+                [d for d in deals if d.id in own_terms]
+            )
+        full = await ContractService(db, settings).full_listings(deals)
     views = []
     for row in rows:
         listing = listings.get(row.listing_id, {})
@@ -602,8 +649,10 @@ async def _invite_views(
                     if terms
                     else None
                 ),
-                "note": row.note,
+                "note": masked_note(row.note, 500),
                 "state": row.state,
+                # A4: no place left now; it may open again while the invite waits.
+                "deal_full": row.listing_id in full,
                 "expires_at": row.expires_at,
                 "contract_id": row.contract_id,
                 "created_at": row.created_at,
@@ -812,7 +861,7 @@ async def deal_by_slug(
     numbers = await card_numbers(db, Party.SELLER, [seller])
     # From the first review, for signed-in creators; the public page waits for 5.
     return {
-        **(await _public_view(row, settings)),
+        **(await _public_view(row, settings, detail=True)),
         "seller_rating": next((n for n in numbers.values() if n["reviews"]), None),
     }
 
@@ -887,7 +936,8 @@ async def my_standing(
             {
                 "id": invite.id,
                 "terms": invite.terms,
-                "note": invite.note,
+                "note": masked_note(invite.note, 500),
+                "deal_full": bool(await service.full_listings([listing])),
                 "expires_at": invite.expires_at,
             }
             if invite is not None
@@ -1117,11 +1167,11 @@ async def _sample_views(
             "counterpart": others.get(_other(side, row), {}),
             "state": row.state,
             "district": row.district,
-            "note": row.note,
+            "note": masked_note(row.note, 300),
             "order_id": row.order_id if side is Party.SELLER else None,
             "order_number": numbers.get(row.order_id) if row.order_id else None,
             "decided_at": row.decided_at,
-            "decline_reason": row.decline_reason,
+            "decline_reason": masked_note(row.decline_reason, 200),
             "created_at": row.created_at,
         }
         for row in rows

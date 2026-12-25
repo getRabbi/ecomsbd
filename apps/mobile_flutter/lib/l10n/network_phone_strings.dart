@@ -17,7 +17,7 @@ const networkPhoneEn = <String, String>{
   'np.todayTitle': 'Your jobs today',
   'np.ship': '{n} creator orders waiting to ship',
   'np.shipAction': 'Ship',
-  'np.requests': '{n} creators want to join your deals',
+  'np.requests': '{n} {n|creator wants|creators want} to join your deals',
   'np.requestsAction': 'See',
   'np.statement': '{n} weekly statements to pay',
   'np.statementAction': 'Open',

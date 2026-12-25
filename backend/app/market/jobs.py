@@ -103,6 +103,11 @@ async def on_listing_changed(session: AsyncSession, event: OutboxEvent) -> None:
             from app.market.notify import on_listing_taken_down
 
             await on_listing_taken_down(session, event, listing_id)
+        if drop := (event.payload or {}).get("drop"):
+            from app.core.config import get_settings
+            from app.market.video import delete_files
+
+            await delete_files(get_settings(), drop)
 
 
 async def _first_listing(session: AsyncSession, listing_id: uuid.UUID) -> None:

@@ -17,6 +17,7 @@ import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { featureOpen } from '@/lib/features';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 /**
  * WP "Two personas" (B3): Brands, the shops a creator can work with. Cards
@@ -72,10 +73,10 @@ function Brands() {
 }
 
 function BrandFacts({ brand }: { brand: Brand }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   return (
     <div className="netcard__meta">
-      {brand.shop_category ? <Chip label={brand.shop_category} /> : brand.category ? <Chip label={t(`onb.category.${brand.category}` as StringKey)} /> : null}
+      {brand.shop_category ? <Chip label={categoryText(brand.shop_category, locale)} /> : brand.category ? <Chip label={t(`onb.category.${brand.category}` as StringKey)} /> : null}
       {brand.city ? <span>{brand.city}</span> : null}
       <span>{t('net.brands.deals', { n: brand.active_deals })}</span>
       <span>{t('net.brands.campaigns', { n: brand.active_campaigns })}</span>

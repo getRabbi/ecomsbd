@@ -37,7 +37,7 @@ from app.api.v1.schemas import (
 )
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.errors import ConflictError
-from app.network.features import network_features, workstation_used
+from app.network.features import hires_open, network_features, workstation_used
 from app.network.service import browse_open
 from app.tenants.models import Tenant
 from app.tenants.roles import Permission, listed_permissions
@@ -73,6 +73,9 @@ async def get_me(
         FlagKey.MARKET_ENABLED, tenant_id=principal.tenant_id
     )
     status = active.network_status if active is not None else "NONE"
+    features = await network_features(
+        db, tenant_id=principal.tenant_id, kind=principal.tenant_kind, network_status=status
+    )
     return MeResponse(
         user_id=principal.user_id,
         display_name=principal.user.display_name,
@@ -110,9 +113,8 @@ async def get_me(
         and await flags.is_enabled(FlagKey.HIRE_ENABLED, tenant_id=principal.tenant_id),
         signup_intent=principal.user.signup_intent,
         last_tenant_id=principal.user.last_tenant_id,
-        network_features=await network_features(
-            db, tenant_id=principal.tenant_id, kind=principal.tenant_kind, network_status=status
-        ),
+        network_features=features,
+        hires_open=await hires_open(db, principal.tenant_id, features),
         workstation_used=await workstation_used(db, principal.tenant_id, principal.tenant_kind),
     )
 

@@ -463,6 +463,28 @@ async def test_benchmarks_from_settled_hires(client: AsyncClient) -> None:
         assert none["status"] == "NO_API" and none["cpm"] is None and none["fair"] is None
 
 
+async def test_test_accounts_set_no_prices(client: AsyncClient) -> None:
+    from app.db.tenancy import allow_cross_tenant
+    from app.discovery.hire.prices import _data_points
+    from app.tenants.models import Tenant
+
+    shop = await _seller(client)
+    creator = await ready_creator(client, "Priced")
+
+    async def points() -> int:
+        async with system_session("test: price points") as db:
+            with allow_cross_tenant("test: price points"):
+                return len(await _data_points(db))
+
+    before = await points()
+    await _settle_hires(shop, creator, 2)
+    assert await points() == before + 2
+    async with system_session("test: a test creator") as db:
+        await db.execute(sa.update(Tenant).where(Tenant.id == _uid(creator)).values(is_test=True))
+        await db.commit()
+    assert await points() == before
+
+
 async def _modelled_creator(client: AsyncClient, fakes: dict[str, FakePlatform]) -> dict[str, Any]:
     creator, _handle, tail = await _ready(client, fakes, videos=0)
     for n, views in enumerate(A2):

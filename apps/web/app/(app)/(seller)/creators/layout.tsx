@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { NetworkGate } from '@/components/network/Access';
 import type { NetworkFeature } from '@/lib/features';
+import { useShop } from '@/lib/shop';
 
 type Screen = 'deals' | 'campaigns' | 'hires' | 'messages' | 'payments';
 
@@ -41,8 +42,10 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
 
 export default function CreatorsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/creators';
+  const { me } = useShop();
   const need = needs(pathname);
-  if (!need) return <>{children}</>;
+  // A shop that already has hires sees them, also after paid work is switched off for it.
+  if (!need || (pathname.startsWith('/creators/hires') && me?.hires_open)) return <>{children}</>;
   return (
     <NetworkGate feature={FEATURE[need.screen]} screen={need.screen}>
       {children}

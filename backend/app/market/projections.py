@@ -208,6 +208,8 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
         },
         "per_delivered_paisa": per_delivered,
         "images": list(listing.images or []),
+        "video_key": listing.video_key,
+        "video_seconds": listing.video_seconds,
         # The seller's badges (WP-M6.1), from the nightly trust numbers.
         "badges": _badges(await _trust(db, "SELLER", listing.tenant_id)),
         # Creators promoting the deal now (ACTIVE contracts), shown from k = 5.

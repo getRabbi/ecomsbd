@@ -32,6 +32,7 @@ from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, V
 from app.db.tenancy import allow_cross_tenant
 from app.fees import rates as fee_rates
 from app.hire_campaigns.brief import Brief
+from app.hire_campaigns.eligibility import not_eligible
 from app.hire_campaigns.models import (
     HireCampaign,
     HireCampaignState,
@@ -224,7 +225,7 @@ class SwarmService:
         )
         problems = await bids.reasons(campaign, creator_tenant_id)
         if problems:
-            raise AppError(code=ErrorCode.MARKET_NOT_ELIGIBLE, details={"reasons": problems})
+            raise not_eligible(problems)
         item = items[0] if items else None
         if item is None:
             raise NotFoundError()

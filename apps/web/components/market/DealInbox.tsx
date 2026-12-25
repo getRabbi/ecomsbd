@@ -8,6 +8,7 @@ import { SponsoredCard, SponsoredOfferForm } from '@/components/market/Sponsored
 import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
+  lastLine,
   percentOffer,
   rateLabel,
   SYSTEM_MESSAGES,
@@ -55,7 +56,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
           {items.map((thread) => {
             const title = threadTitle(thread, locale);
             const who = thread.counterpart.handle ? `@${thread.counterpart.handle}` : thread.counterpart.name ?? '';
-            const last = thread.last_message;
+            const last = lastLine(thread.last_message, t);
             return (
               <li key={thread.id}>
                 <button
@@ -71,7 +72,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
                     {thread.last_message_at ? <span className="inbox__time">{shortTime(thread.last_message_at, locale)}</span> : null}
                   </span>
                   <span className="inbox__subject">{title}</span>
-                  {last?.body ? <span className="inbox__preview">{last.body}</span> : null}
+                  {last ? <span className="inbox__preview">{last}</span> : null}
                   {thread.unread ? (
                     <span className="inbox__unread" aria-label={t('inbox.unread', { n: thread.unread })}>
                       {thread.unread}

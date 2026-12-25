@@ -83,7 +83,7 @@ const hireWorkEn = <String, String>{
   'hire.w.invited': 'Invited {n}',
   'hire.w.skipped': 'Skipped: {list}',
   'hire.w.delivery': 'Draft by {date}',
-  'hire.w.revisions': '{n} revisions',
+  'hire.w.revisions': '{n} {n|revision|revisions}',
   'hire.w.prediction': 'No prediction yet: no verified videos here',
   'hire.w.verified': 'Verified views',
   'hire.w.unverified': 'Not verified yet',
@@ -107,7 +107,7 @@ const hireWorkEn = <String, String>{
   'hire.w.fee': 'ecomsbd fee',
   'hire.w.total': 'Total',
   'hire.w.protection.ESCROW':
-      'Protected: the money waits with ecomsbd until the work is done.',
+      'Protected: our licensed payment partner holds the money until the work is done.',
   'hire.w.protection.DIRECT_UNPROTECTED':
       'Unprotected — ecomsbd cannot recover money paid directly.',
   'hire.w.protection.COMMISSION_ONLY':
@@ -148,8 +148,8 @@ const hireWorkEn = <String, String>{
   'hire.w.respondBy': 'Answer by {date}',
   'hire.w.fundBy': 'Pay by {date}',
   'hire.w.draftDueAt': 'Draft due {date}',
-  'hire.w.leftDays': '{n} days left',
-  'hire.w.leftHours': '{n} hours left',
+  'hire.w.leftDays': '{n} {n|day|days} left',
+  'hire.w.leftHours': '{n} {n|hour|hours} left',
   'hire.w.over': 'Time is up',
   'hire.w.youGet': 'You receive up to',
   'hire.w.link': 'Your link',
@@ -185,9 +185,8 @@ const hireWorkEn = <String, String>{
   'hire.w.reason.LEVEL': 'Level too low',
   'hire.w.reason.PROTECTED_ONLY': 'From level 2 at this shop',
   'hire.w.notYet':
-      'You can post a campaign now, but you cannot hire for paid work yet.',
-  'hire.w.notYetFrom':
-      'You can hire after {date}. Creators can send bids before then.',
+      'You cannot hire for paid work yet, so a paid job stays a draft.',
+  'hire.w.notYetFrom': 'You can publish it after {date}.',
   'hire.w.notYetCommission': 'Commission-only work is open now.',
   'hire.w.draftTooEarly':
       'The draft is due before you can hire for paid work. Pick a draft date after {date}.',
@@ -341,7 +340,7 @@ const hireWorkBn = <String, String>{
   'hire.w.fee': 'ecomsbd ফি',
   'hire.w.total': 'মোট',
   'hire.w.protection.ESCROW':
-      'সুরক্ষিত: কাজ শেষ না হওয়া পর্যন্ত টাকা ecomsbd-এর কাছে থাকবে।',
+      'সুরক্ষিত: কাজ শেষ না হওয়া পর্যন্ত টাকা আমাদের লাইসেন্সপ্রাপ্ত পেমেন্ট পার্টনারের কাছে থাকবে।',
   'hire.w.protection.DIRECT_UNPROTECTED':
       'সুরক্ষা নেই — সরাসরি দেওয়া টাকা ecomsbd ফেরত আনতে পারবে না।',
   'hire.w.protection.COMMISSION_ONLY':
@@ -420,9 +419,8 @@ const hireWorkBn = <String, String>{
   'hire.w.reason.LEVEL': 'লেভেল কম',
   'hire.w.reason.PROTECTED_ONLY': 'এই শপে লেভেল ২ থেকে',
   'hire.w.notYet':
-      'এখন ক্যাম্পেইন দিতে পারবেন, কিন্তু পেইড কাজে এখনো হায়ার করতে পারবেন না।',
-  'hire.w.notYetFrom':
-      '{date}-এর পরে হায়ার করতে পারবেন। ক্রিয়েটররা তার আগেও বিড দিতে পারবেন।',
+      'পেইড কাজে এখনো হায়ার করতে পারবেন না, তাই পেইড কাজটি ড্রাফট থাকবে।',
+  'hire.w.notYetFrom': '{date}-এর পরে প্রকাশ করতে পারবেন।',
   'hire.w.notYetCommission': 'শুধু কমিশনের কাজ এখনই করানো যায়।',
   'hire.w.draftTooEarly':
       'পেইড কাজে হায়ার করার আগেই ড্রাফটের দিন শেষ হয়ে যাবে। {date}-এর পরের একটি তারিখ বেছে নিন।',

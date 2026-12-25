@@ -33,6 +33,8 @@ export interface DealCard {
   per_delivered_paisa: number;
   commission: Commission;
   image_urls: string[];
+  /** Set when the deal has a video; its link comes with the one deal. */
+  video_seconds?: number | null;
   seller_name: string;
   seller_slug: string | null;
   badges: string[];
@@ -42,6 +44,9 @@ export interface DealCard {
 }
 
 export interface DealDetail extends DealCard {
+  video_url?: string | null;
+  /** Opened with a test shop's preview link. */
+  test_shop?: boolean;
   description_en: string | null;
   description_bn: string | null;
   similar: DealCard[];
@@ -207,6 +212,8 @@ interface NetCopy {
   takeDeal: string;
   loadMore: string;
   empty: string;
+  gone: string;
+  testShop: string;
   unavailable: string;
   by: string;
   price: string;
@@ -260,6 +267,8 @@ export const copy: Record<NetLocale, NetCopy> = {
     takeDeal: 'Take deal',
     loadMore: 'Load more',
     empty: 'No deals match yet. Try another category.',
+    gone: 'This deal is not available now.',
+    testShop: 'Test shop. Only people with this link see this page, for one hour. Nothing here is for sale.',
     unavailable: 'Deals are not available right now. Please try again shortly.',
     by: 'by {seller}',
     price: 'Price',
@@ -311,6 +320,8 @@ export const copy: Record<NetLocale, NetCopy> = {
     takeDeal: 'ডিল নিন',
     loadMore: 'আরও দেখুন',
     empty: 'এখনো কোনো ডিল মেলেনি। অন্য ক্যাটাগরি দেখুন।',
+    gone: 'এই ডিল এখন নেই।',
+    testShop: 'টেস্ট শপ। শুধু এই লিংক যাদের কাছে আছে, তারা এক ঘণ্টা এই পেজ দেখতে পান। এখানে কিছু বিক্রি হয় না।',
     unavailable: 'এই মুহূর্তে ডিল দেখা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
     by: '{seller}',
     price: 'দাম',

@@ -24,14 +24,22 @@ from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
 from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
+from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.common.outbox import OutboxTopic, enqueue
-from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.core.errors import (
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    ValidationError,
+)
 from app.creators.models import CreatorChannel, profile_snapshot
 from app.creators.service import CREATOR_TERMS_VERSION, CreatorService
 from app.market.advisor import commission_advice
 from app.market.ai import MarketAi
 from app.market.images import image_urls
+from app.market.links import preview_token
 from app.market.listings import (
     MAX_IMAGE_BYTES,
     MAX_IMAGES,
@@ -42,6 +50,7 @@ from app.market.listings import (
 from app.market.models import MarketListing, MarketPublicListing, SellerMarketSettings
 from app.market.taxonomy import get_taxonomy
 from app.market.terms import TermsV1
+from app.market.video import video_url
 from app.market.visibility import hidden_listing_ids
 from app.products.models import Product, ProductVariant
 from app.tenants.models import TenantKind
@@ -189,6 +198,7 @@ async def _listing_view(
         "display_price_paisa": listing.display_price_paisa,
         "images": list(listing.images or []),
         "image_urls": await image_urls(settings, listing.images, limit=6 if detail else 1),
+        "video_seconds": listing.video_seconds,
         "deal_mode": listing.deal_mode,
         "status": listing.status,
         "pause_reason": listing.pause_reason,
@@ -206,6 +216,7 @@ async def _listing_view(
         "created_at": listing.created_at,
     }
     if detail:
+        view["video_url"] = await video_url(settings, listing.video_key)
         view["terms_history"] = [
             {"version": row.version, "change": row.change, "created_at": row.created_at}
             for row in await service.terms_history(listing)
@@ -213,7 +224,10 @@ async def _listing_view(
     return view
 
 
-async def _public_view(row: MarketPublicListing, settings: Any) -> dict[str, Any]:
+async def _public_view(
+    row: MarketPublicListing, settings: Any, *, detail: bool = False
+) -> dict[str, Any]:
+    """A list says with ``video_seconds`` that there is a video; one deal has its link too."""
     return {
         "id": row.id,
         "slug": row.slug,
@@ -229,6 +243,8 @@ async def _public_view(row: MarketPublicListing, settings: Any) -> dict[str, Any
         "commission": row.commission_display or {},
         "per_delivered_paisa": row.per_delivered_paisa,
         "image_urls": await image_urls(settings, row.images),
+        "video_seconds": row.video_seconds,
+        **({"video_url": await video_url(settings, row.video_key)} if detail else {}),
         "badges": list(row.badges or []),
         "creators_earning_band": row.creators_earning_band,
         "deal_mode": row.deal_mode,
@@ -526,6 +542,63 @@ async def add_image(
     return await _listing_view(row, listings, settings, detail=True)
 
 
+#: Each start may leave 30 MB in the bucket for a day.
+VIDEO_STARTS_PER_HOUR = 20
+
+
+class VideoStart(BaseModel):
+    size: int = Field(ge=1)
+    content_type: str = Field(max_length=60)
+
+
+class VideoConfirm(BaseModel):
+    upload_id: uuid.UUID
+
+
+@seller_router.post(
+    "/listings/{listing_id}/video", summary="A link to upload the video to (MP4, ≤ 30 MB, ≤ 60 s)"
+)
+async def start_video(
+    listing_id: uuid.UUID, payload: VideoStart, principal: Manager, listings: Listings
+) -> dict[str, Any]:
+    turn = await RateLimiter().hit(
+        "market_video",
+        str(principal.require_tenant()),
+        limit=VIDEO_STARTS_PER_HOUR,
+        window_seconds=3600,
+    )
+    if not turn.allowed:
+        raise RateLimitedError(retry_after_seconds=turn.retry_after_seconds)
+    return await listings.start_video(
+        principal.require_tenant(),
+        listing_id,
+        size=payload.size,
+        content_type=payload.content_type,
+    )
+
+
+@seller_router.post(
+    "/listings/{listing_id}/video/confirm", summary="Check the uploaded video and show it"
+)
+async def confirm_video(
+    listing_id: uuid.UUID,
+    payload: VideoConfirm,
+    principal: Manager,
+    listings: Listings,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    return await _act(
+        "confirm_video", listing_id, principal, listings, settings, upload_id=payload.upload_id
+    )
+
+
+@seller_router.delete("/listings/{listing_id}/video", summary="Remove the video")
+async def remove_video(
+    listing_id: uuid.UUID, principal: Manager, listings: Listings, settings: SettingsDep
+) -> dict[str, Any]:
+    return await _act("remove_video", listing_id, principal, listings, settings)
+
+
 async def _product_fields(
     listings: ListingService, db: DbSession, tenant_id: uuid.UUID, listing: MarketListing
 ) -> tuple[Product, int]:
@@ -776,9 +849,14 @@ async def get_listing(
         row = await db.get(MarketPublicListing, listing_id)
         if row is None or row.id in await hidden_listing_ids(db, principal.tenant_id):
             raise NotFoundError("Deal not found")
-        return await _public_view(row, settings)
+        return await _public_view(row, settings, detail=True)
     listing = await listings.get(principal.require_tenant(), listing_id)
-    return await _listing_view(listing, listings, settings, detail=True)
+    view = await _listing_view(listing, listings, settings, detail=True)
+    # "Open it as a buyer": a test shop's page is hidden and needs its key.
+    mine = next((m for m in principal.memberships if m.id == principal.tenant_id), None)
+    if mine is not None and mine.is_test:
+        view["preview"] = preview_token(settings, listing.slug)
+    return view
 
 
 @shared_router.get("/listings/{listing_id}/content-kit", summary="Captions, hooks and a script")

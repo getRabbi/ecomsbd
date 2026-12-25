@@ -282,7 +282,7 @@ export const deliverEn = {
   'hire.d.action.revise': 'Ask for changes',
   'hire.d.action.confirm': 'The post is up as agreed',
   'hire.d.action.lateCancel': 'Cancel: not published in time',
-  'hire.d.views': '{n} views',
+  'hire.d.views': '{n} {n|view|views}',
   'hire.d.readAt': 'read {date}',
   'hire.d.verified': 'Verified views ✓',
   'hire.d.underReview': 'Views are being checked by support',

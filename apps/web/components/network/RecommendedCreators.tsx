@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { toast } from '@/components/glass/toast';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { chipText, type InviteTopResult, type RecommendedCreator } from '@/lib/discovery';
@@ -10,6 +11,7 @@ import type { ListingView } from '@/lib/market';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
+import { categoryText } from '@/lib/words';
 
 const TOP = 10;
 
@@ -60,6 +62,7 @@ function Recommended() {
     try {
       await api.post('/market/invites', { listing_id: listingId, handle });
       setInvited((current) => new Set(current).add(handle));
+      toast(t('deal.invite.sent', { handle }));
     } catch (caught) {
       setError(caught);
     } finally {
@@ -190,7 +193,7 @@ function CreatorCard({
           ))}
         </div>
       ) : null}
-      {creator.niches.length ? <p className="card__hint">{creator.niches.join(' · ')}</p> : null}
+      {creator.niches.length ? <p className="card__hint">{creator.niches.map((niche) => categoryText(niche, locale)).join(' · ')}</p> : null}
       {invited ? (
         <Chip label={t('deal.state.PENDING')} tone="neutral" />
       ) : onInvite ? (

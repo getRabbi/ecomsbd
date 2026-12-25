@@ -346,10 +346,10 @@ void main() {
         },
       );
       final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
-      String total(int n, int sum, int left) => strings['hire.i.teamTotal']!
-          .replaceAll('{n}', '$n')
-          .replaceAll('{total}', taka(sum))
-          .replaceAll('{left}', taka(left));
+      String total(int n, int sum, int left) => AppStrings(locale).t(
+        'hire.i.teamTotal',
+        <String, Object?>{'n': n, 'total': taka(sum), 'left': taka(left)},
+      );
       await tester.tap(find.byKey(const ValueKey<String>('team-ask')));
       await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
       expect(find.text(total(2, 700000, 200000)), findsOneWidget);
@@ -611,9 +611,10 @@ void main() {
       final strings = locale == AppLocale.bn ? hireIntelBn : hireIntelEn;
       expect(
         find.text(
-          strings['hire.i.creators']!
-              .replaceAll('{n}', '8')
-              .replaceAll('{price}', taka(116000)),
+          AppStrings(locale).t('hire.i.creators', <String, Object?>{
+            'n': 8,
+            'price': taka(116000),
+          }),
         ),
         findsOneWidget,
       );

@@ -106,6 +106,7 @@ async def _acceptance(
     """Past FLAT bids on this platform and format that were decided, priced against
     each bidder's own fair middle (today's models and benchmarks)."""
     from app.hire_campaigns.models import BidState, HireCampaignBid
+    from app.tenants.models import test_tenant_ids
 
     since = utc_now() - timedelta(days=ACCEPTANCE_DAYS)
     with allow_cross_tenant("bid advice: decided bids, counted, never shown"):
@@ -124,6 +125,7 @@ async def _acceptance(
                         (BidState.ACCEPTED, BidState.DECLINED, BidState.EXPIRED)
                     ),
                     HireCampaignBid.updated_at >= since,
+                    HireCampaignBid.creator_tenant_id.not_in(test_tenant_ids()),
                 )
                 .order_by(HireCampaignBid.updated_at.desc())
                 .limit(ACCEPTANCE_SCAN)
@@ -154,6 +156,7 @@ async def ctr_rate(db: AsyncSession) -> float | None:
     """Clicks per view of settled hires (verified clicks ÷ settle-day views); ``None``
     until 30 settled hires have verified clicks."""
     from app.hires.models import HireSettlement
+    from app.tenants.models import test_tenant_ids
 
     with allow_cross_tenant("budget advice: clicks per view across settled hires"):
         hires, clicks, views = (
@@ -166,6 +169,7 @@ async def ctr_rate(db: AsyncSession) -> float | None:
                     HireSettlement.kind == "SETTLED",
                     HireSettlement.views_settle > 0,
                     HireSettlement.clicks_verified.is_not(None),
+                    HireSettlement.seller_tenant_id.not_in(test_tenant_ids()),
                 )
             )
         ).one()
@@ -179,6 +183,7 @@ async def conversion_rate(db: AsyncSession, seller_tenant_id: uuid.UUID) -> floa
     clicks; with fewer, the network's from 30 clicks; else ``None``."""
     from app.discovery.models import DiscoveryItemDaily
     from app.market.models import MarketListing
+    from app.tenants.models import test_tenant_ids
 
     since = business_date() - timedelta(days=90)
     base = sa.select(
@@ -192,7 +197,13 @@ async def conversion_rate(db: AsyncSession, seller_tenant_id: uuid.UUID) -> floa
     own = sa.select(MarketListing.id).where(MarketListing.tenant_id == seller_tenant_id)
     orders, clicks = (await db.execute(base.where(DiscoveryItemDaily.entity_id.in_(own)))).one()
     if int(clicks) < MIN_DATA_POINTS:
-        orders, clicks = (await db.execute(base)).one()
+        with allow_cross_tenant("budget advice: test shops' deals are not the network's"):
+            tests = sa.select(MarketListing.id).where(
+                MarketListing.tenant_id.in_(test_tenant_ids())
+            )
+            orders, clicks = (
+                await db.execute(base.where(DiscoveryItemDaily.entity_id.not_in(tests)))
+            ).one()
     if int(clicks) < MIN_DATA_POINTS:
         return None
     return float(orders) / float(clicks)

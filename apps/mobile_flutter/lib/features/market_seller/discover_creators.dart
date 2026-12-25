@@ -248,7 +248,7 @@ class _DiscoverCreatorsScreenState
   }
 }
 
-class _CreatorCard extends StatelessWidget {
+class _CreatorCard extends ConsumerWidget {
   const _CreatorCard({
     required this.creator,
     required this.invited,
@@ -260,7 +260,10 @@ class _CreatorCard extends StatelessWidget {
   final VoidCallback? onInvite;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kinds =
+        ref.watch(marketCategoriesProvider).valueOrNull ??
+        const <MarketCategory>[];
     final bangla = activeAppLocale == AppLocale.bn;
     return Padding(
       padding: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
@@ -338,7 +341,13 @@ class _CreatorCard extends StatelessWidget {
             ],
             if (creator.niches.isNotEmpty) ...<Widget>[
               const SizedBox(height: 6),
-              Text(creator.niches.join(' · '), style: EcomsbdType.caption),
+              Text(
+                <String>[
+                  for (final niche in creator.niches)
+                    categoryText(niche, kinds, bangla: bangla),
+                ].join(' · '),
+                style: EcomsbdType.caption,
+              ),
             ],
           ],
         ),

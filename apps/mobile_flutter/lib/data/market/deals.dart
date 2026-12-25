@@ -80,6 +80,8 @@ class FeedDeal {
     required this.dealMode,
     this.titleBn,
     this.myStatus,
+    this.posterUrl,
+    this.videoSeconds,
   });
 
   factory FeedDeal.fromJson(Map<String, dynamic> json) => FeedDeal(
@@ -92,6 +94,10 @@ class FeedDeal {
     perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt() ?? 0,
     dealMode: json['deal_mode'] as String? ?? 'OPEN',
     myStatus: json['my_contract_status'] as String?,
+    posterUrl:
+        (json['image_urls'] as List<dynamic>? ?? const <dynamic>[]).firstOrNull
+            as String?,
+    videoSeconds: (json['video_seconds'] as num?)?.toInt(),
   );
 
   final String id;
@@ -103,6 +109,12 @@ class FeedDeal {
   final int perDeliveredPaisa;
   final String dealMode;
   final String? myStatus;
+
+  /// The first photo; it stands for the video until somebody plays it.
+  final String? posterUrl;
+
+  /// Set when the deal has a video ([DealsRepository.videoUrl]).
+  final int? videoSeconds;
 
   String title({required bool bangla}) =>
       (bangla && titleBn != null && titleBn!.isNotEmpty) ? titleBn! : titleEn;
@@ -184,6 +196,7 @@ class DealRequest {
     this.note,
     this.terms,
     this.perDeliveredPaisa,
+    this.dealFull = false,
     this.district,
     this.orderNumber,
   });
@@ -199,6 +212,7 @@ class DealRequest {
     note: json['note'] as String?,
     terms: json['terms'] as Map<String, dynamic>?,
     perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt(),
+    dealFull: json['deal_full'] as bool? ?? false,
     district: json['district'] as String?,
     orderNumber: json['order_number'] as String?,
   );
@@ -212,6 +226,9 @@ class DealRequest {
 
   /// Invites: what one delivered order pays under the offered terms.
   final int? perDeliveredPaisa;
+
+  /// Invites: no place left now; the invite works again when one opens.
+  final bool dealFull;
   final String? district;
   final String? orderNumber;
 
@@ -443,6 +460,7 @@ class Standing {
     this.contract,
     this.applicationState,
     this.inviteId,
+    this.inviteFull = false,
     this.terms,
     this.qualify = const <QualifyCheck>[],
     this.holdDays = 10,
@@ -459,6 +477,9 @@ class Standing {
       applicationState:
           (json['application'] as Map<String, dynamic>?)?['state'] as String?,
       inviteId: (json['invite'] as Map<String, dynamic>?)?['id'] as String?,
+      inviteFull:
+          (json['invite'] as Map<String, dynamic>?)?['deal_full'] as bool? ??
+          false,
       terms: json['terms'] as Map<String, dynamic>?,
       qualify: <QualifyCheck>[
         for (final row in (json['qualify'] as List<dynamic>? ?? const []))
@@ -490,6 +511,7 @@ class Standing {
   final Contract? contract;
   final String? applicationState;
   final String? inviteId;
+  final bool inviteFull;
 
   /// A contract that still counts (ACTIVE or PAUSED).
   Contract? get live =>
@@ -542,6 +564,24 @@ class DealsRepository {
     ))
       FeedDeal.fromJson(row),
   ];
+
+  /// A deal's video, as a link that works for an hour.
+  Future<String?> videoUrl(String slug) async =>
+      (await _api.get('/market/deals/$slug'))['video_url'] as String?;
+
+  /// The deal's files to save and post: photos, and the video if it has one.
+  Future<({List<String> photos, String? video})> files(
+    String contractId,
+  ) async {
+    final json = await _api.get('/market/contracts/$contractId/media');
+    return (
+      photos: <String>[
+        for (final url in json['photos'] as List<dynamic>? ?? const <dynamic>[])
+          '$url',
+      ],
+      video: json['video'] as String?,
+    );
+  }
 
   Future<Standing> standing(String listingId) async =>
       Standing.fromJson(await _api.get('/market/listings/$listingId/me'));

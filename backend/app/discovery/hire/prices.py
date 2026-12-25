@@ -285,6 +285,7 @@ async def _data_points(db: AsyncSession) -> list[DataPoint]:
     from app.discovery.hire.service import load_factors, load_models, view_prediction
     from app.hire_campaigns.models import BidState, HireCampaignBid
     from app.hires.models import Hire, HireSettlement
+    from app.tenants.models import test_tenant_ids
 
     platforms = tuple(PLATFORM_CODES)
     settled = (
@@ -303,6 +304,8 @@ async def _data_points(db: AsyncSession) -> list[DataPoint]:
                 HireSettlement.views_settle > 0,
                 HireSettlement.gross_paisa > 0,
                 Hire.platform.in_(platforms),
+                Hire.creator_tenant_id.not_in(test_tenant_ids()),
+                Hire.seller_tenant_id.not_in(test_tenant_ids()),
             )
         )
     ).all()
@@ -320,6 +323,7 @@ async def _data_points(db: AsyncSession) -> list[DataPoint]:
                 ).where(
                     HireCampaignBid.state == str(BidState.ACCEPTED),
                     HireCampaignBid.platform.in_(platforms),
+                    HireCampaignBid.creator_tenant_id.not_in(test_tenant_ids()),
                 )
             )
         ).all()
@@ -338,6 +342,7 @@ async def _data_points(db: AsyncSession) -> list[DataPoint]:
                 RateCard.published.is_(True),
                 RateCardPackage.active.is_(True),
                 RateCardPackage.platform.in_(platforms),
+                RateCardPackage.tenant_id.not_in(test_tenant_ids()),
             )
         )
     ).all()

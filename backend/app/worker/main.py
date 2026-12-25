@@ -75,6 +75,7 @@ from app.integrations.jobs import (
 )
 from app.market.jobs import market_projection_sync, market_retention_prune
 from app.market.sponsorships import market_sponsorships_due
+from app.market.video import market_video_cleanup
 from app.market_ledger.escrow import market_ledger_recon
 from app.market_ledger.fees import market_fee_invoices_monthly
 from app.market_ledger.service import market_ledger_invariants
@@ -285,6 +286,8 @@ class WorkerSettings:
         cron(market_projection_sync, hour={20}, minute=15),
         # V5 WP-M2.3: /go clicks older than 90 days, 04:45 Dhaka (spec §8).
         cron(market_retention_prune, hour={22}, minute=45),
+        # Listing videos uploaded and never confirmed for a day, 04:55 Dhaka.
+        cron(market_video_cleanup, hour={22}, minute=55),
         # V5 WP-M3.4: EARNED -> RELEASABLE once the hold is over (spec §8).
         cron(commissions_release, minute={2, 17, 32, 47}),
         # Kaplan-Meier hold per segment, Sunday 04:15 Dhaka.

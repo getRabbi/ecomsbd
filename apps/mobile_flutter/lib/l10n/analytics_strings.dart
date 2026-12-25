@@ -158,7 +158,7 @@ const analyticsEn = <String, String>{
   'an.say.reply': 'You answer creators in about {time}',
   'an.say.disputes': 'Order disputes: {total} · {solved} solved',
   'an.say.minutes': '{n} min',
-  'an.say.hours': '{n} hours',
+  'an.say.hours': '{n} {n|hour|hours}',
   'an.empty.title': 'Your analytics start with your first creator order',
   'an.empty.body':
       'As soon as a creator brings an order, this page shows who sells, what each taka of commission brings back, and when your buyers order. We never show made-up numbers.',
@@ -197,7 +197,7 @@ const analyticsEn = <String, String>{
   'sf.why.NEW': 'Joined in the last two weeks',
   'sf.whyThis': 'Why this?',
   'sf.level': 'Level {n}',
-  'sf.followers': '{n} followers',
+  'sf.followers': '{n} {n|follower|followers}',
   'sf.inviteTo': 'Invite to {listing}',
   'sf.invite': 'Invite',
   'sf.invited': 'Invited',
@@ -226,7 +226,7 @@ const analyticsEn = <String, String>{
       'Follow creators from their cards to see their new posts and deals here.',
   'sf.empty.new': 'No new creators in the last two weeks.',
   'sf.empty.saved': 'Save creators from their cards to keep them here.',
-  'sf.followYou': '{n} creators follow your shop',
+  'sf.followYou': '{n} {n|creator follows|creators follow} your shop',
   'sf.followYouOne': '1 creator follows your shop',
   'sf.better':
       'Matches get better when your profile is complete: {done} of {total}',
@@ -263,7 +263,7 @@ const analyticsEn = <String, String>{
   'cf.paidThanks': 'Noted. We will tell you first.',
   'cf.paidOpen': 'Open briefs that fit you',
   'cf.hidden': 'Hidden for 90 days.',
-  'cf.followers': '{n} shops follow you',
+  'cf.followers': '{n} {n|shop follows|shops follow} you',
   'cf.followersOne': '1 shop follows you',
 };
 

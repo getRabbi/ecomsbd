@@ -15,7 +15,7 @@ import { api } from '@/lib/api';
 import { dateLine, formatName, platformName, termsLine } from '@/lib/channel';
 import type { HireWithWork } from '@/lib/hire-deliver';
 import {
-  briefText, goLink, hireActions, milestoneActions, timeLeft, type HireAction, type MilestoneAction,
+  briefText, goLink, hireActions, hireGroup, milestoneActions, timeLeft, type HireAction, type MilestoneAction,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
 import { PAY_METHODS, paidLine, paidRef, payToLine, type PayMethod } from '@/lib/market-money';
@@ -115,7 +115,7 @@ export function HireDetail({ id }: { id: string }) {
         {h.fund_by ? (
           <Row label={t('hire.w.fundBy', { date: dateLine(h.fund_by, locale) })} value={left(h.fund_by)} />
         ) : null}
-        <Row label={t('hire.w.draftDueAt', { date: dateLine(h.draft_due_at, locale) })} value={left(h.draft_due_at)} />
+        <Row label={t('hire.w.draftDueAt', { date: dateLine(h.draft_due_at, locale) })} value={['live', 'ended'].includes(hireGroup(h.state)) ? '' : left(h.draft_due_at)} />
         {h.publish_from && h.publish_by ? (
           <Row label={t('hire.w.publishWindow', { from: dateLine(h.publish_from, locale), to: dateLine(h.publish_by, locale) })} value="" />
         ) : null}
