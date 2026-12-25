@@ -23,6 +23,8 @@ const networkPhoneEn = <String, String>{
   'np.statementAction': 'Open',
   'np.messages': '{n} unread messages',
   'np.messagesAction': 'Reply',
+  'np.reviews': '{n} reviews to write',
+  'np.reviewsAction': 'Write',
   'np.caughtUp': 'You\'re all caught up.',
   'np.caughtUpHint':
       'New creator orders, requests and statements show up here.',
@@ -110,6 +112,8 @@ const networkPhoneBn = <String, String>{
   'np.statementAction': 'খুলুন',
   'np.messages': '{n}টি না-পড়া মেসেজ',
   'np.messagesAction': 'উত্তর দিন',
+  'np.reviews': '{n}টি রিভিউ লেখা বাকি',
+  'np.reviewsAction': 'লিখুন',
   'np.caughtUp': 'আজকের সব কাজ শেষ।',
   'np.caughtUpHint': 'নতুন ক্রিয়েটর অর্ডার, অনুরোধ আর হিসাব এখানে আসবে।',
   'np.wsToday': 'আজ ওয়ার্কস্টেশনে {orders}টি অর্ডার · {delivered}টি ডেলিভারি',

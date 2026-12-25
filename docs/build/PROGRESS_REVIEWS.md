@@ -4,15 +4,7 @@ Brief: `docs/build/REVIEWS_PROMPT.md` (Parts 1-3 = the decisions, final) · Base
 
 ## Now
 
-**S0, S1 and S2 done. Next: S3 (phone).** Read "Decisions", "What S1 gives" and "For S2 and S3" first; where they differ from the brief, they win.
-
-| Phase | What | State | Commit |
-| --- | --- | --- | --- |
-| S0 | Map (no code) | done (the production reading is an operator action) | "reviews: S0 map" |
-| S1 | Backend: migration, the counted rule, summary, reading, reply, report, admin, notices | done | "reviews: S1 backend" |
-| S2 | Web | done | "reviews: S2 web" |
-| S3 | Phone | | |
-| S4 | Rebase, full suites, walk, docs, the one merge, release | | |
+S0-S3 done. S4 (full suites, walk, docs, release) is running. The operator asked on 25 Dec to do the remaining phases in one go; the two yeses of S4 (the release, then the switch) are still asked in chat.
 
 ## Process (from the brief's WORKING RULES)
 
@@ -126,6 +118,7 @@ Used but not shown: `min_rating` and "top rated" in `creator_profiles/explore.py
 
 ## Log
 
+- 2026-12-25 S3: phone, all steps. `flutter analyze` clean; 9 touched or nearby test files green, each new screen and card at 360x800 in EN and BN. The shop card and Explore's creator card open `ReviewsScreen`; a deal's reviews sit in its card, read when asked, open at once for a deal that waits for a review or that a notice named. A tapped **push** still only opens the app, as every push but the Inbox's does: it carries no workspace, so the exact screen could be the wrong workspace's. The notice in the app opens the exact hire or deal.
 - 2026-12-25 S2: web, all seven steps. 19 node test files (122 tests), typecheck and lint green; `test_market_deals.py` 29 green after the applications fields. Changed on purpose: the menu, section and Level tests. New guard: every queue the API's admin home sends must have a page. Not looked at in a browser yet: that is the walk in S4.
 - 2026-12-25 S1: backend. New tests `test_reviews_counted.py` (13) and `test_reviews_flow.py` (13), and 26 touched or nearby files, all green on SQLite, the migration round trip included. **Not run: PostgreSQL (no server on this machine; CI has it, read in S4).** Changed on purpose: `test_hire_reviews.py` (F4; five reviews now come from five shops), `test_q1_deal_rating.py` (+ `rating_avg`), `test_perf_r3.py` (the numbers may come with the list). ruff clean; mypy clean in every changed line (9 old messages in `features.py`, `rewards.py`, `bench.py:718`). Production not read. Checkpoint saved, start a new session with Prompt B.
 - 2026-12-25 S0: map of the code, no code changed. Baseline `test_hire_reviews.py` + `test_market_trust.py`: 19 passed. Production not read (no credentials used without the operator's yes). Checkpoint saved, start a new session with Prompt B.

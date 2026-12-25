@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:ecomsbd/data/analytics/models.dart';
+import 'package:ecomsbd/features/creator_studio/studio_deals.dart';
+import 'package:ecomsbd/features/hire/hire_screens.dart';
 import 'package:ecomsbd/features/insights/rto_screen.dart';
+import 'package:ecomsbd/features/market_seller/seller_deals_screens.dart';
 import 'package:ecomsbd/features/money/receivables_screen.dart';
 import 'package:ecomsbd/features/notifications/notification_centre_screen.dart';
 import 'package:ecomsbd/features/orders/call_queue_screen.dart';
@@ -100,6 +103,33 @@ void main() {
         notificationDestination(alert('call_queue', 'o1')),
         isA<CallQueueScreen>(),
       );
+      for (final route in <String>['hire_seller', 'hire_studio']) {
+        final hire = notificationDestination(alert(route, 'h1'));
+        expect((hire! as HireScreen).hireId, 'h1');
+        expect(notificationDestination(alert(route)), isNull);
+      }
+      Widget? deal(String route, String event) => notificationDestination(
+        AppNotification.fromJson(
+          _alert(
+            target: <String, dynamic>{
+              'route': route,
+              'event': event,
+              'contract_id': 'c1',
+            },
+          ),
+        ),
+      );
+      expect(
+        (deal('market_seller', 'REVIEW_OPEN')! as SellerContractsScreen)
+            .reviewsFor,
+        'c1',
+      );
+      expect(
+        (deal('market_studio', 'REVIEW_REPLY')! as StudioDealsPage).reviewsFor,
+        'c1',
+      );
+      // Every other market notice opens nothing, as before.
+      expect(deal('market_seller', 'DEAL_ENDED'), isNull);
       expect(notificationDestination(alert('a_future_screen')), isNull);
       expect(notificationDestination(alert(null)), isNull);
     });

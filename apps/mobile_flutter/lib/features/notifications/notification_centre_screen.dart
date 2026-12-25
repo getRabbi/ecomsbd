@@ -19,7 +19,10 @@ import '../money/cases_screen.dart';
 import '../money/payouts_screen.dart';
 import '../money/receivables_screen.dart';
 import '../billing/workstation_screen.dart';
+import '../creator_studio/studio_deals.dart';
 import '../customers/customers_screen.dart';
+import '../hire/hire_screens.dart';
+import '../market_seller/seller_deals_screens.dart';
 import '../orders/call_queue_screen.dart';
 import '../orders/order_detail_screen.dart';
 import '../forecasting/forecast_screen.dart';
@@ -81,6 +84,10 @@ NotificationGroup notificationGroupOf(AppNotification notification) {
 
 Widget? notificationDestination(AppNotification notification) {
   final id = notification.targetId;
+  final target = notification.payload['target'];
+  final deal = target is Map && '${target['event']}'.startsWith('REVIEW')
+      ? target['contract_id'] as String?
+      : null;
   return switch (notification.targetRoute) {
     'customers' => const CustomersScreen(initialSegment: 'FOLLOW_UP_DUE'),
     'receivables' => const ReceivablesScreen(),
@@ -91,6 +98,12 @@ Widget? notificationDestination(AppNotification notification) {
     'courier_account' || 'courier_accounts' => const CourierAccountsScreen(),
     'product' || 'products' => const ProductsScreen(),
     'order' when id != null => OrderDetailScreen(orderId: id),
+    'hire_seller' || 'hire_studio' when id != null => HireScreen(hireId: id),
+    // A review notice of a deal: that deal first, its reviews open.
+    'market_seller' when deal != null => SellerContractsScreen(
+      reviewsFor: deal,
+    ),
+    'market_studio' when deal != null => StudioDealsPage(reviewsFor: deal),
     // V4 WP3.2: the customer pressed 3 on the confirmation call.
     'call_queue' => const CallQueueScreen(),
     'purchase_order' when id != null => PurchaseOrderScreen(orderId: id),

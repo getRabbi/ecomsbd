@@ -187,8 +187,20 @@ void main() {
       final auth = await _pump(tester, locale);
       expectNoOverflow(tester);
       final write = find.byKey(const ValueKey<String>('hire-review-write'));
-      await scrollTo(tester, write);
-      await _tap(tester, write);
+      // It stands first while it can be written: no scrolling to find it.
+      expect(write.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(write).dy,
+        lessThan(
+          tester
+              .getTopLeft(
+                find.text(AppStrings(locale).t('hire.w.hireState.SETTLED')),
+              )
+              .dy,
+        ),
+      );
+      await tester.tap(write);
+      await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
       expectNoOverflow(tester);
       await _tap(tester, find.byKey(const ValueKey<String>('review-star-5')));
       await _tap(

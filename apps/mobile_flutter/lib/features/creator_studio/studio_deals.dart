@@ -17,6 +17,7 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../hire/hire_page.dart';
 import '../market_deals/contract_tile.dart';
 import '../market_deals/deal_inbox.dart';
 
@@ -455,7 +456,10 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
 
 /// "My deals" (V5 §5.3.6): invites waiting for an answer, then every contract.
 class MyDealsView extends ConsumerWidget {
-  const MyDealsView({super.key});
+  const MyDealsView({super.key, this.reviewsFor});
+
+  /// The deal a review notice is about.
+  final String? reviewsFor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -482,16 +486,10 @@ class MyDealsView extends ConsumerWidget {
                         message: context.tr('mkt.studio.deals'),
                       ),
                     )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        for (final contract in contracts)
-                          ContractTile(
-                            contract: contract,
-                            side: 'CREATOR',
-                            onChanged: () => ref.invalidate(contractsProvider),
-                          ),
-                      ],
+                  : ContractTiles(
+                      contracts: contracts,
+                      side: 'CREATOR',
+                      reviewsFor: reviewsFor,
                     ),
               loading: () => const Center(child: EcomsLogoLoader(size: 72)),
               error: (_, _) => GlassCard(
@@ -507,6 +505,19 @@ class MyDealsView extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// [MyDealsView] as its own screen: where a deal's review notice leads.
+class StudioDealsPage extends StatelessWidget {
+  const StudioDealsPage({required this.reviewsFor, super.key});
+
+  final String reviewsFor;
+
+  @override
+  Widget build(BuildContext context) => HirePage(
+    title: context.tr('priv.creatorDeals'),
+    children: <Widget>[MyDealsView(reviewsFor: reviewsFor)],
+  );
 }
 
 /// One invite: what it pays, the deal itself to read first, and the yes.

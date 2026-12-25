@@ -41,6 +41,8 @@ Map<String, dynamic> _creator(String handle, {String source = 'L1'}) =>
       'availability': <String, dynamic>{'status': 'OPEN', 'until': null},
       'rate_from_paisa': 300000,
       'rating': '4.8',
+      'rating_avg': '4.7',
+      'reviews': 3,
     };
 
 Future<AuthHarness> _pump(WidgetTester tester, AppLocale locale) async {
@@ -134,6 +136,14 @@ void main() {
       expectNoOverflow(tester);
       final save = find.byKey(const ValueKey<String>('save-rima'));
       await scrollTo(tester, save);
+      // The plain average, "New" below five reviews, never the ranking number.
+      expect(
+        find.text(
+          locale == AppLocale.bn ? '★ ৪.৭ (৩) · নতুন' : '★ 4.7 (3) · New',
+        ),
+        findsWidgets,
+      );
+      expect(find.textContaining('4.8'), findsNothing);
       await tester.ensureVisible(save);
       await settle(tester);
       expect(find.text(words['hire.ex.source.yes']!), findsWidgets);

@@ -5,14 +5,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
+import '../../data/hire/review.dart';
 import '../../data/market/trust.dart';
 import '../../design/components/pills.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
+import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/app_strings_data.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../hire/hire_page.dart';
 
 /// V5 WP-M6.1 on the phone.
 ///
@@ -26,9 +30,311 @@ import '../../widgets/brand/ecoms_logo_loader.dart';
 String _rating(BuildContext context, Trust trust) => trust.rating == null
     ? context.tr('trust.rating.none')
     : context.tr('trust.rating.value', <String, Object?>{
-        'rating': trust.rating,
-        'count': trust.reviews,
+        'rating': localDigits(trust.rating!),
+        'count': localDigits(trust.reviews),
       });
+
+/// A number in the reader's digits.
+String localDigits(Object value) => activeAppLocale == AppLocale.bn
+    ? '$value'.replaceAllMapped(
+        RegExp('[0-9]'),
+        (m) => '০১২৩৪৫৬৭৮৯'[int.parse(m[0]!)],
+      )
+    : '$value';
+
+String _starsSay(BuildContext context, int stars) =>
+    context.tr('trust.stars.say', <String, Object?>{'n': localDigits(stars)});
+
+/// "★ 4.8 (12)", with "New" below five reviews; nothing without a review.
+/// [path] opens the reviews themselves.
+class RatingBadge extends StatelessWidget {
+  const RatingBadge({
+    required this.average,
+    required this.reviews,
+    this.title = '',
+    this.path,
+    super.key,
+  });
+
+  final String? average;
+  final int reviews;
+  final String title;
+  final String? path;
+
+  @override
+  Widget build(BuildContext context) {
+    if (average == null || reviews == 0) return const SizedBox.shrink();
+    final rating = localDigits(average!);
+    final count = localDigits(reviews);
+    final label = Text(
+      '★ $rating ($count)'
+      '${reviews < settledReviews ? ' · ${context.tr('trust.new')}' : ''}',
+      style: EcomsbdType.bodyStrong,
+      semanticsLabel: context.tr('trust.rating.say', <String, Object?>{
+        'rating': rating,
+        'count': count,
+      }),
+    );
+    if (path == null) return label;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton(
+        key: const ValueKey<String>('open-reviews'),
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(48, 48),
+        ),
+        onPressed: () => unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ReviewsScreen(title: title, path: path!),
+            ),
+          ),
+        ),
+        child: label,
+      ),
+    );
+  }
+}
+
+class _Tags extends StatelessWidget {
+  const _Tags(this.tags);
+
+  final List<String> tags;
+
+  @override
+  Widget build(BuildContext context) => tags.isEmpty
+      ? const SizedBox.shrink()
+      : Wrap(
+          spacing: EcomsbdSpacing.xs,
+          runSpacing: EcomsbdSpacing.xs,
+          children: <Widget>[
+            for (final tag in tags)
+              Chip(
+                label: Text(context.tr('trust.tag.$tag')),
+                visualDensity: VisualDensity.compact,
+              ),
+          ],
+        );
+}
+
+/// What counts about one creator or shop: the average, the bars, the most used
+/// tags, then the reviews ten at a time.
+class ReviewsScreen extends ConsumerStatefulWidget {
+  const ReviewsScreen({required this.title, required this.path, super.key});
+
+  final String title;
+  final String path;
+
+  @override
+  ConsumerState<ReviewsScreen> createState() => _ReviewsScreenState();
+}
+
+class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
+  final List<ReaderPage> _pages = <ReaderPage>[];
+  bool _busy = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final page = await ref
+          .read(trustRepositoryProvider)
+          .about(widget.path, cursor: _pages.lastOrNull?.next);
+      if (mounted) setState(() => _pages.add(page));
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final first = _pages.firstOrNull;
+    return HirePage(
+      title: context.tr('trust.deal.show'),
+      description: widget.title,
+      children: <Widget>[
+        if (first != null && first.count == 0)
+          GlassCard(child: Text(context.tr('trust.rating.none'))),
+        if (first != null && first.count > 0) _SummaryCard(page: first),
+        for (final page in _pages)
+          for (final review in page.items) _ReaderCard(review: review),
+        if (_error != null) GlassCard(child: Text(errorText(_error!))),
+        if (_busy)
+          const Center(child: EcomsLogoLoader(size: 72))
+        else if (_error != null || _pages.lastOrNull?.next != null)
+          OutlinedButton(
+            key: const ValueKey<String>('reviews-more'),
+            onPressed: () => unawaited(_load()),
+            child: Text(
+              context.tr(_error != null ? 'common.retry' : 'trust.more'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.page});
+
+  final ReaderPage page;
+
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        RatingBadge(average: page.average, reviews: page.count),
+        const SizedBox(height: EcomsbdSpacing.sm),
+        for (final MapEntry(key: stars, value: n) in page.bars.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: EcomsbdSpacing.xs),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    '${localDigits(stars)} ★',
+                    semanticsLabel: _starsSay(context, stars),
+                  ),
+                ),
+                Expanded(
+                  child: ExcludeSemantics(
+                    child: LinearProgressIndicator(
+                      value: n / page.count,
+                      minHeight: 8,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 40,
+                  child: Text(localDigits(n), textAlign: TextAlign.end),
+                ),
+              ],
+            ),
+          ),
+        if (page.topTags.isNotEmpty) ...<Widget>[
+          Text(context.tr('trust.mostSaid'), style: EcomsbdType.caption),
+          _Tags(page.topTags),
+        ],
+      ],
+    ),
+  );
+}
+
+class _ReaderCard extends StatelessWidget {
+  const _ReaderCard({required this.review});
+
+  final ReaderReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    final side = review.byShop ? 'shop' : 'creator';
+    final word = 'onboarding.category.${review.category}';
+    final category = englishStrings.containsKey(word)
+        ? context.tr(word)
+        : review.category;
+    final by = category == null
+        ? context.tr('trust.by.$side')
+        : context.tr('trust.by.${side}Of', <String, Object?>{
+            'category': category,
+          });
+    final month = MaterialLocalizations.of(
+      context,
+    ).formatMonthYear(review.month);
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            starLine(review.stars),
+            style: EcomsbdType.bodyStrong,
+            semanticsLabel: _starsSay(context, review.stars),
+          ),
+          Text('$by · ${localDigits(month)}', style: EcomsbdType.caption),
+          _Tags(review.tags),
+          if (review.text != null)
+            Text('“${review.text}”', style: EcomsbdType.body),
+          if (review.textHidden)
+            Text(context.tr('trust.textHidden'), style: EcomsbdType.caption),
+          if (review.reply != null) _Reply(review.reply!),
+        ],
+      ),
+    );
+  }
+}
+
+class _Reply extends StatelessWidget {
+  const _Reply(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(
+      start: EcomsbdSpacing.md,
+      top: EcomsbdSpacing.xs,
+    ),
+    child: Text(
+      '${context.tr('trust.reply.theirs')}: “$text”',
+      style: EcomsbdType.body,
+    ),
+  );
+}
+
+/// "Reviews to write (n)" on a Home, only while there is one.
+class ReviewsToWriteRow extends ConsumerWidget {
+  const ReviewsToWriteRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(reviewCountProvider).asData?.value ?? 0;
+    if (n == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: EcomsbdSpacing.md),
+      child: ListCard(
+        children: <Widget>[
+          ListCardRow(
+            key: const ValueKey<String>('reviews-to-write'),
+            icon: Icons.rate_review_outlined,
+            title: context.tr('trust.toWrite', <String, Object?>{
+              'n': localDigits(n),
+            }),
+            trailing: Text(
+              context.tr('trust.toWriteCta'),
+              style: EcomsbdType.label,
+            ),
+            onTap: () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (context) => HirePage(
+                    title: context.tr('trust.deal.show'),
+                    children: const <Widget>[
+                      PendingReviewsCard(side: 'CREATOR'),
+                      ReceivedReviewsCard(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class CreatorTrustView extends ConsumerWidget {
   const CreatorTrustView({super.key});
@@ -235,7 +541,7 @@ class _LevelCard extends StatelessWidget {
   }
 }
 
-/// Deals open for this workspace's review; a tap opens [ReviewSheet].
+/// Deals and hires open for this workspace's review; a tap opens [ReviewSheet].
 class PendingReviewsCard extends ConsumerWidget {
   const PendingReviewsCard({required this.side, super.key});
 
@@ -264,9 +570,9 @@ class PendingReviewsCard extends ConsumerWidget {
               for (final item in pending.items)
                 ListCardRow(
                   icon: Icons.rate_review_outlined,
-                  title: item.deal,
+                  title: item.title,
                   subtitle:
-                      '${item.counterpart} · ${context.tr('trust.reviews.closes', <String, Object?>{'days': daysLeft(item.closesAt)})}',
+                      '${item.counterpart} · ${context.tr('trust.reviews.closes', <String, Object?>{'days': localDigits(daysLeft(item.closesAt))})}',
                   trailing: Text(
                     context.tr('trust.reviews.write'),
                     style: EcomsbdType.label,
@@ -276,15 +582,27 @@ class PendingReviewsCard extends ConsumerWidget {
                       context: context,
                       isScrollControlled: true,
                       builder: (_) => ReviewSheet(
-                        tags: reviewTags[side] ?? const <String>[],
-                        send: ({required stars, required tags, text}) => ref
-                            .read(trustRepositoryProvider)
-                            .write(
-                              contractId: item.contractId,
-                              stars: stars,
-                              tags: tags,
-                              text: text,
-                            ),
+                        tags:
+                            (item.hire ? hireReviewTags : reviewTags)[side] ??
+                            const <String>[],
+                        send: ({required stars, required tags, text}) =>
+                            item.hire
+                            ? ref
+                                  .read(hireReviewRepositoryProvider)
+                                  .write(
+                                    item.id,
+                                    stars: stars,
+                                    tags: tags,
+                                    text: text,
+                                  )
+                            : ref
+                                  .read(trustRepositoryProvider)
+                                  .write(
+                                    contractId: item.id,
+                                    stars: stars,
+                                    tags: tags,
+                                    text: text,
+                                  ),
                       ),
                     ),
                   ),
@@ -319,18 +637,34 @@ class ReceivedReviewsCard extends ConsumerWidget {
           for (final review in reviews.take(20))
             Padding(
               padding: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
-              child: GlassCard(child: ReviewBody(review: review)),
+              child: GlassCard(
+                child: ReviewBody(
+                  review: review,
+                  onChanged: () => ref.invalidate(reviewsProvider('received')),
+                ),
+              ),
             ),
       ],
     );
   }
 }
 
-/// One review: stars, deal, tags and words (V5 deals and V6 hires).
+/// One review for its two sides: stars, deal, tags and words (V5 deals and V6
+/// hires); the reviewed side can reply once and report once.
 class ReviewBody extends StatelessWidget {
-  const ReviewBody({required this.review, super.key});
+  const ReviewBody({required this.review, required this.onChanged, super.key});
 
   final TrustReview review;
+  final VoidCallback onChanged;
+
+  Future<void> _answer(BuildContext context, {required bool reply}) async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AnswerReviewSheet(reviewId: review.id, reply: reply),
+    );
+    if (sent ?? false) onChanged();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -345,26 +679,154 @@ class ReviewBody extends StatelessWidget {
           style: EcomsbdType.bodyStrong,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
+          semanticsLabel: <String>[
+            _starsSay(context, review.stars),
+            if (review.deal.isNotEmpty) review.deal,
+          ].join(', '),
         ),
         if (review.counterpart.isNotEmpty)
           Text(review.counterpart, style: EcomsbdType.caption),
-        if (review.tags.isNotEmpty)
+        _Tags(review.tags),
+        if (review.text != null)
+          Text('“${review.text}”', style: EcomsbdType.body),
+        if (review.textMasked || review.replyMasked)
+          Text(context.tr('trust.reviews.masked'), style: EcomsbdType.caption),
+        if (review.moderation == 'TEXT_HIDDEN')
+          Text(context.tr('trust.textHidden'), style: EcomsbdType.caption),
+        if (review.moderation == 'REMOVED')
+          Text(context.tr('trust.removed'), style: EcomsbdType.caption),
+        if (review.reply != null) _Reply(review.reply!),
+        if (review.reported)
+          Text(context.tr('trust.reported'), style: EcomsbdType.caption),
+        if (review.canReply || review.canReport)
           Wrap(
-            spacing: EcomsbdSpacing.xs,
-            runSpacing: EcomsbdSpacing.xs,
+            spacing: EcomsbdSpacing.sm,
             children: <Widget>[
-              for (final tag in review.tags)
-                Chip(
-                  label: Text(context.tr('trust.tag.$tag')),
-                  visualDensity: VisualDensity.compact,
+              if (review.canReply)
+                OutlinedButton(
+                  key: ValueKey<String>('reply-${review.id}'),
+                  onPressed: () => unawaited(_answer(context, reply: true)),
+                  child: Text(context.tr('trust.reply')),
+                ),
+              if (review.canReport)
+                TextButton(
+                  key: ValueKey<String>('report-${review.id}'),
+                  onPressed: () => unawaited(_answer(context, reply: false)),
+                  child: Text(context.tr('trust.report')),
                 ),
             ],
           ),
-        if (review.text != null)
-          Text('“${review.text}”', style: EcomsbdType.body),
-        if (review.textMasked)
-          Text(context.tr('trust.reviews.masked'), style: EcomsbdType.caption),
       ],
+    );
+  }
+}
+
+/// One reply, or one report with its reason; pops `true` once sent.
+class AnswerReviewSheet extends ConsumerStatefulWidget {
+  const AnswerReviewSheet({
+    required this.reviewId,
+    required this.reply,
+    super.key,
+  });
+
+  final String reviewId;
+  final bool reply;
+
+  @override
+  ConsumerState<AnswerReviewSheet> createState() => _AnswerReviewSheetState();
+}
+
+class _AnswerReviewSheetState extends ConsumerState<AnswerReviewSheet> {
+  final _text = TextEditingController();
+  String? _reason;
+  String? _message;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final repository = ref.read(trustRepositoryProvider);
+    try {
+      await (widget.reply
+          ? repository.reply(widget.reviewId, _text.text)
+          : repository.report(widget.reviewId, _reason!, _text.text));
+      if (mounted) Navigator.of(context).pop(true);
+    } on ApiError catch (error) {
+      if (mounted) setState(() => _message = error.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = widget.reply;
+    final ready = reply ? _text.text.trim().isNotEmpty : _reason != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        EcomsbdSpacing.page,
+        EcomsbdSpacing.md,
+        EcomsbdSpacing.page,
+        MediaQuery.viewInsetsOf(context).bottom + EcomsbdSpacing.md,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              context.tr(reply ? 'trust.reply' : 'trust.report.why'),
+              style: EcomsbdType.sectionTitle,
+            ),
+            if (!reply)
+              Wrap(
+                spacing: EcomsbdSpacing.xs,
+                runSpacing: EcomsbdSpacing.xs,
+                children: <Widget>[
+                  for (final reason in reportReasons)
+                    ChoiceChip(
+                      label: Text(context.tr('trust.report.$reason')),
+                      selected: _reason == reason,
+                      onSelected: (_) => setState(() => _reason = reason),
+                    ),
+                ],
+              ),
+            TextField(
+              key: const ValueKey<String>('review-answer'),
+              controller: _text,
+              maxLength: replyMax,
+              maxLines: 3,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: context.tr(
+                  reply ? 'trust.reply.text' : 'trust.report.note',
+                ),
+              ),
+            ),
+            Text(
+              context.tr(reply ? 'trust.reply.final' : 'trust.report.hint'),
+              style: EcomsbdType.caption,
+            ),
+            if (_message != null) Text(_message!, style: EcomsbdType.caption),
+            const SizedBox(height: EcomsbdSpacing.sm),
+            FilledButton(
+              key: const ValueKey<String>('review-answer-send'),
+              onPressed: _busy || !ready ? null : () => unawaited(_send()),
+              child: Text(
+                context.tr(reply ? 'trust.reply.send' : 'trust.report.send'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -626,6 +1088,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
       await widget.send(stars: _stars, tags: _tags, text: _text.text);
       ref
         ..invalidate(pendingReviewsProvider)
+        ..invalidate(reviewCountProvider)
         ..invalidate(reviewsProvider('received'));
       if (mounted) Navigator.of(context).pop(true);
     } on ApiError catch (error) {
@@ -659,7 +1122,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
                 for (var value = 1; value <= 5; value += 1)
                   IconButton(
                     key: ValueKey<String>('review-star-$value'),
-                    tooltip: '$value',
+                    tooltip: _starsSay(context, value),
                     onPressed: () => setState(() => _stars = value),
                     icon: Icon(
                       value <= _stars

@@ -10,6 +10,7 @@ import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../market_trust/trust_views.dart';
 
 /// The creator's Home on the phone (network-first P7, `StudioPhone.dc.html`):
 /// "Hi, {name}" and the promise, the earnings pipeline (on hold, due this
@@ -37,6 +38,7 @@ class StudioPhoneHome extends ConsumerWidget {
         const SizedBox(height: EcomsbdSpacing.xs),
         Text(context.tr('nst.promise'), style: EcomsbdType.body),
         const SizedBox(height: EcomsbdSpacing.md),
+        const ReviewsToWriteRow(),
         _EarningsCard(onDetails: () => onNavigate('earnings')),
         _DealsForYou(onSeeAll: () => onNavigate('opportunities')),
         if (!hire)

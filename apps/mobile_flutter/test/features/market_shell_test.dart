@@ -5,6 +5,7 @@ import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/hire/explore.dart';
 import 'package:ecomsbd/data/hire/work.dart';
 import 'package:ecomsbd/data/market/market.dart';
+import 'package:ecomsbd/data/market/trust.dart';
 import 'package:ecomsbd/design/components/pills.dart';
 import 'package:ecomsbd/design/components/navigation.dart';
 import 'package:ecomsbd/design/glass.dart';
@@ -173,6 +174,7 @@ Future<void> _pumpShell(
   AppLocale locale = AppLocale.en,
   AuthHarness? harness,
   Widget home = const MainShell(),
+  List<Override> overrides = const <Override>[],
   EffectsMode effects = EffectsMode.reduced,
 }) async {
   final commerce = CommerceHarness();
@@ -196,6 +198,7 @@ Future<void> _pumpShell(
       ...commerce.overrides,
       authControllerProvider.overrideWith((ref) => controller),
       unreadNotificationCountProvider.overrideWith((ref) async => 0),
+      ...overrides,
     ],
   );
 }
@@ -328,6 +331,47 @@ void main() {
       }
     }
   });
+
+  for (final locale in AppLocale.values) {
+    for (final (home, kind, key) in <(Widget, String, String)>[
+      (SellerPhoneHome(onNavigate: (_) {}), 'SELLER', 'today-reviews'),
+      (
+        SingleChildScrollView(child: StudioPhoneHome(onNavigate: (_) {})),
+        'CREATOR',
+        'reviews-to-write',
+      ),
+    ]) {
+      for (final n in <int>[3, 0]) {
+        testWidgets('$n reviews to write on a $kind Home (${locale.name})', (
+          tester,
+        ) async {
+          await _pumpShell(
+            tester,
+            _profile(kind: kind),
+            locale: locale,
+            home: Scaffold(body: home),
+            overrides: <Override>[
+              reviewCountProvider.overrideWith((ref) async => n),
+            ],
+          );
+          expect(tester.takeException(), isNull);
+          final row = find.byKey(ValueKey<String>(key));
+          expect(row, n == 0 ? findsNothing : findsOneWidget);
+          if (n > 0) {
+            expect(
+              find.descendant(
+                of: row,
+                matching: find.textContaining(
+                  locale == AppLocale.bn ? '৩টি রিভিউ' : '3 reviews',
+                ),
+              ),
+              findsOneWidget,
+            );
+          }
+        });
+      }
+    }
+  }
 
   group('MainShell', () {
     testWidgets('the splash stays until the profile is known', (tester) async {

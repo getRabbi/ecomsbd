@@ -12,6 +12,7 @@ import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
 import '../market_deals/deal_inbox.dart';
+import '../market_trust/trust_views.dart';
 
 /// WP "Two personas, one key" on the phone: the Creator Studio's approval
 /// banner, a shop's "Request network access" card, and Brands. The API decides
@@ -268,6 +269,13 @@ class BrandsScreen extends ConsumerWidget {
                               ),
                               if (brand['pays_on_time'] == true)
                                 Text(context.tr('net.paysOnTime')),
+                              RatingBadge(
+                                average: brand['rating_avg'] as String?,
+                                reviews:
+                                    (brand['reviews'] as num?)?.toInt() ?? 0,
+                                title: '${brand['name']}',
+                                path: '/network/brands/${brand['id']}/reviews',
+                              ),
                             ],
                           ),
                         ),
