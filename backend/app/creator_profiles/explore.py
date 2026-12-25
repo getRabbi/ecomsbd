@@ -147,13 +147,11 @@ async def load(
     which only a test shop sees: no sample creator reaches a real seller."""
     from app.creators.models import CreatorProfile
     from app.db.tenancy import allow_cross_tenant
-    from app.discovery.models import DiscoveryEntityStats
+    from app.reviews.summary import with_numbers
 
-    m, stats = MarketPublicCreator, DiscoveryEntityStats
-    stmt = (
+    m = MarketPublicCreator
+    stmt = with_numbers(
         sa.select(
-            stats.params["rating_avg"].as_string().label("rating_avg"),
-            stats.params["reviews"].as_integer().label("reviews"),
             m.handle,
             m.display_name,
             m.avatar_key,
@@ -168,17 +166,6 @@ async def load(
             m.about,
             m.created_at,
             m.badges,
-        )
-        .outerjoin(CreatorProfile, CreatorProfile.id == m.id)
-        # In this read, not in one of its own: the API is far from its database.
-        .outerjoin(
-            stats,
-            sa.and_(
-                stats.entity_type == "CREATOR",
-                # SQLite keeps an id without its hyphens.
-                sa.func.replace(stats.entity_id, "-", "")
-                == sa.func.replace(sa.cast(CreatorProfile.tenant_id, sa.String(64)), "-", ""),
-            ),
         )
         .order_by(m.created_at.desc())
         .limit(MAX_SCAN)
@@ -213,7 +200,7 @@ async def load(
             created_at=r.created_at,
             badges=list(r.badges or []),
             rating_avg=r.rating_avg,
-            reviews=r.reviews or 0,
+            reviews=r.reviews,
         )
         for r in found
         if r.availability

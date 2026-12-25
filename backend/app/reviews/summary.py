@@ -4,7 +4,7 @@
   tags of one workspace, live, all from the same reviews that count;
 * :func:`page`: those reviews, ten at a time, newest first;
 * :func:`card_numbers`: the average and the count for a page of cards, from the nightly
-  stats in one read.
+  stats in one read; :func:`with_numbers`: the same inside a read of public creators.
 
 A reader learns what kind of shop or creator wrote and in which month: never a name, an
 id, a job or a day. Ids here are UUIDv7 and carry the moment they were made, so an item
@@ -29,6 +29,7 @@ from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.discovery.models import DiscoveryEntityStats
 from app.market.deal_models import Party
+from app.market.models import MarketPublicCreator
 from app.reviews.counted import counted, reviewed
 from app.reviews.models import MarketReview, ModerationState
 from app.reviews.trust import PUBLIC_MIN_REVIEWS, rating_text
@@ -38,11 +39,11 @@ __all__ = [
     "NO_NUMBERS",
     "PAGE",
     "card_numbers",
-    "creator_numbers",
     "month_of",
     "numbers_of",
     "page",
     "summary",
+    "with_numbers",
 ]
 
 PAGE = 10
@@ -81,20 +82,28 @@ async def card_numbers(
     return {uuid.UUID(key): numbers_of(dict(params or {})) for key, params in rows.all()}
 
 
-async def creator_numbers(
-    db: AsyncSession, profile_ids: Iterable[uuid.UUID]
-) -> dict[uuid.UUID, dict[str, Any]]:
-    """``card_numbers`` by profile id, which is the id of a creator's public row."""
-    ids = set(profile_ids)
-    if not ids:
-        return {}
-    with allow_cross_tenant("reviews: whose public creator rows these are"):
-        found = await db.execute(
-            sa.select(CreatorProfile.id, CreatorProfile.tenant_id).where(CreatorProfile.id.in_(ids))
+def with_numbers(stmt: sa.Select[Any]) -> sa.Select[Any]:
+    """A read of public creators with two more columns, ``rating_avg`` and ``reviews``.
+
+    In that read, not in one of its own: the API is far from its database. The caller
+    allows the cross-tenant read: a public row is joined to whose it is."""
+    stats = DiscoveryEntityStats
+    return (
+        stmt.add_columns(
+            stats.params["rating_avg"].as_string().label("rating_avg"),
+            sa.func.coalesce(stats.params["reviews"].as_integer(), 0).label("reviews"),
         )
-        tenants = dict(found.tuples().all())
-    numbers = await card_numbers(db, Party.CREATOR, tenants.values())
-    return {key: numbers.get(tenant_id, NO_NUMBERS) for key, tenant_id in tenants.items()}
+        .outerjoin(CreatorProfile, CreatorProfile.id == MarketPublicCreator.id)
+        .outerjoin(
+            stats,
+            sa.and_(
+                stats.entity_type == str(Party.CREATOR),
+                # SQLite keeps an id without its hyphens.
+                sa.func.replace(stats.entity_id, "-", "")
+                == sa.func.replace(sa.cast(CreatorProfile.tenant_id, sa.String(64)), "-", ""),
+            ),
+        )
+    )
 
 
 async def summary(

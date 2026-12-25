@@ -56,7 +56,7 @@ from app.network.service import (
 )
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
-from app.reviews.summary import NO_NUMBERS, creator_numbers, numbers_of, page, summary
+from app.reviews.summary import numbers_of, page, summary, with_numbers
 from app.tenants.models import NetworkStatus, Tenant, TenantKind
 from app.tenants.roles import Permission
 
@@ -260,16 +260,20 @@ async def creator_profile(
     )
     if not limited.allowed:
         raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
-    stmt = await _public_rows(db, principal)
-    row = await db.scalar(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
-    if row is None:
+    stmt = with_numbers(await _public_rows(db, principal))
+    with allow_cross_tenant("network: a public creator row and its review numbers"):
+        found = (
+            await db.execute(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
+        ).first()
+    if found is None:
         raise NotFoundError("Creator not found")
+    row, rating_avg, reviews = found
     answer = await market_public.creator_answer(row, db, settings)
     # Signed-in shops see the rate card's packages and the availability.
     answer["channel"] = channel_card(row) if await hires_on(db, row.id) else None
     answer["videos"] = list(row.videos or [])
     # From the first review, for signed-in shops; the public page waits for 5.
-    answer |= (await creator_numbers(db, [row.id])).get(row.id, NO_NUMBERS)
+    answer |= {"rating_avg": rating_avg, "reviews": reviews}
     await ProductEventService(db).record(
         ProductEventName.EXPLORE_PROFILE_VIEWED,
         tenant_id=principal.require_tenant(),
@@ -325,15 +329,16 @@ async def creator_reviews(
 
 @router.get("/founding", summary="Founding creators and the approved count")
 async def founding(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    stmt = await _public_rows(db, principal)
-    rows = (await db.scalars(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
-    shown = [r for r in rows if r.availability]
-    numbers = await creator_numbers(db, [r.id for r in shown[:8]])
+    stmt = with_numbers(await _public_rows(db, principal))
+    with allow_cross_tenant("network: public creator rows and their review numbers"):
+        rows = (await db.execute(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
+    shown = [r for r in rows if r[0].availability]
     return {
         "approved_creators": len(shown),
         "invite_panel": len(shown) < INVITE_PANEL_BELOW,
         "items": [
-            {**(await _card(r, settings)), **numbers.get(r.id, NO_NUMBERS)} for r in shown[:8]
+            {**(await _card(row, settings)), "rating_avg": rating_avg, "reviews": reviews}
+            for row, rating_avg, reviews in shown[:8]
         ],
     }
 

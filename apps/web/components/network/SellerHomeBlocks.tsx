@@ -158,19 +158,18 @@ const NEED_LABEL: Record<NeedKey, { label: StringKey; action: StringKey }> = {
 };
 
 /** "Needs you today": one row per open job with its action. */
-export function NeedsToday({ money, counts }: { money: MoneySummary | undefined; counts: AsyncState<HomeCounts> }) {
+export function NeedsToday({ money, counts, toReview }: { money: MoneySummary | undefined; counts: AsyncState<HomeCounts>; toReview: number | undefined }) {
   const { t, locale } = useSession();
   const loc = locale as NetLocale;
   const due = (money?.statements.OPEN?.count ?? 0) + (money?.statements.OVERDUE?.count ?? 0);
   const n = counts.data;
-  const reviews = useApi<{ pending: number }>('/market/reviews/count');
   const rows = needsToday({
     toCheck: n?.to_check,
     toShip: n?.to_ship ?? 0,
     requests: n?.requests ?? 0,
     statementsDue: due,
     unread: n?.unread ?? 0,
-    toReview: reviews.data?.pending,
+    toReview,
   });
   const failed = !n && counts.error;
   return (

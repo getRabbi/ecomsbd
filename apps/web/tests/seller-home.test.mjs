@@ -89,10 +89,13 @@ test('Q-8: the first screen reads first and little, the cards below when they ar
   // The page itself reads its counts, the money and the overview; listings wait for a lower card.
   assert.deepEqual(page.match(/useApi<[^;]*?'(\/[^']+)'/g)?.map((call) => call.match(/'(\/[^']+)'/)[1]), [
     '/market/seller/counts',
+    '/market/reviews/count',
     '/market/money/summary',
     '/market/listings',
   ]);
   assert.match(page, /marketView && lower \? '\/market\/listings'/);
+  // The reviews to write are asked for only once the counts name a deal or a hire.
+  assert.match(page, /counts\.data\?\.contracts \|\| counts\.data\?\.hires \? '\/market\/reviews\/count' : null/);
   const gates = page.match(/<WhenNear /g) ?? [];
   assert.equal(gates.length, 4);
   for (const card of ['FeaturedCreators', 'SellerFeedTop', 'DealActivity', 'SetupAndResults']) {
