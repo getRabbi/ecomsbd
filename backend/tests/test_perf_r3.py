@@ -57,6 +57,7 @@ SIGN_IN = ("auth_sessions", "FROM users", "FROM tenant_users JOIN tenants")
         ("/promotions/mine", 5),
         ("/analytics/home", 5),
         ("/creators/explore", 4),
+        ("/market/today", 4),
         ("/analytics/insights/overview", 8),
         ("/analytics/insights/cash", 7),
         ("/analytics/insights/customers", 3),
@@ -164,3 +165,52 @@ async def test_a_request_the_person_left_is_not_logged_as_a_fault(
                 dict(scope), None, None
             )
     assert logged == [499, 500]
+
+
+async def test_the_top_of_both_homes_stays_within_its_reads(
+    client: AsyncClient, statements: list[str]
+) -> None:
+    """With Today cards on, a match, a posted card and the lists of the day made already."""
+    from app.common.feature_flags import FlagKey
+    from tests.hire_support import set_flags
+    from tests.test_discovery_api import _deal
+    from tests.test_market_deals import _ready
+
+    await set_flags([str(FlagKey.MARKET_TODAY_ENABLED)])
+    try:
+        shop, creator = await _seller(client), await _ready(client)
+        await _deal(client, shop)
+        await _project(creator)
+        for who in (shop, creator):
+            await client.get("/v1/market/today", headers=auth_header(who))
+            statements.clear()
+            answer = await client.get("/v1/market/today", headers=auth_header(who))
+            assert answer.status_code == 200 and answer.json()["enabled"] is True
+            assert answer.json()["matches"]["items"]
+            # The tests' tokens write their session on every request, which empties the
+            # memory of the switches; a real sign-in does not.
+            outside = (*SIGN_IN, "FROM feature_flags")
+            own = [s for s in statements if not any(table in s for table in outside)]
+            assert len(own) <= 4, "\n".join(own)
+    finally:
+        await set_flags([str(FlagKey.MARKET_TODAY_ENABLED)], enabled=False)
+
+
+async def test_a_budget_is_priced_in_one_set_of_reads(
+    client: AsyncClient,
+    statements: list[str],
+    welcome_on: uuid.UUID,  # noqa: F811
+    hire_fakes: dict[str, FakePlatform],
+) -> None:
+    """The shop's own quote for every price, with an offer running: not a read per creator."""
+    _creator, _handle = await _hireable(client, hire_fakes)
+    await _hireable(client, hire_fakes)
+    head = auth_header(await _seller(client))
+    path = "/v1/creators/budget?amount_paisa=1000000"
+    await client.get(path, headers=head)
+    statements.clear()
+    answer = await client.get(path, headers=head)
+    assert answer.status_code == 200 and len(answer.json()["items"]) >= 2, answer.text
+    outside = (*SIGN_IN, "FROM feature_flags")
+    own = [s for s in statements if not any(table in s for table in outside)]
+    assert len(own) <= 6, "\n".join(own)

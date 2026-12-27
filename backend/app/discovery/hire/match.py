@@ -478,7 +478,7 @@ async def _candidates(
     db: AsyncSession, settings: Settings, campaign: HireCampaign, brief: Brief
 ) -> list[Suggestion]:
     """Everyone public who meets every requirement and is not on the brief yet."""
-    rows = {r.handle: r for r in await explore.load(db)}
+    rows = {r.handle: r for r in await explore.load(db) if r.hire_open}
     exclude = {uuid.UUID(t) for t in await _seller_exclusions(db, campaign.tenant_id, None)}
     with allow_cross_tenant("recommended creators: who may work on this brief"):
         for model in (HireCampaignInvite, HireCampaignBid):

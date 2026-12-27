@@ -7,8 +7,8 @@
   unhide. Each is recorded as the creator side's actions are (an interaction row and
   an action event), so it feeds learning.
 
-Creator cards show what the invite card shows (name, handle, level, niches, audience
-districts, channels): never money, contact or private data.
+A creator card is :mod:`app.discovery.creator_cards`: what the creator published and what
+their work earned; never money they made, contact or private data.
 """
 
 from __future__ import annotations
@@ -23,11 +23,12 @@ from pydantic import BaseModel, Field
 from app.api.deps import DbSession, SettingsDep
 from app.api.v1.market import Manager, Viewer
 from app.api.v1.market_deals import Contracts
+from app.api.v1.network_access import viewer_is_test
 from app.core.clock import utc_now
-from app.core.config import Settings
 from app.core.errors import NotFoundError, ValidationError
 from app.db.tenancy import allow_cross_tenant
 from app.discovery.completeness import shop_completeness
+from app.discovery.creator_cards import creator_cards
 from app.discovery.events import (
     SELLER_HIDE_REASONS,
     SELLER_SURFACES,
@@ -59,52 +60,6 @@ _EVENT = {
     "hide": "hide_creator",
     "unhide": "unhide_creator",
 }
-
-
-async def _creator_views(
-    db: DbSession, settings: Settings, ids: list[str]
-) -> dict[str, dict[str, Any]]:
-    from app.creators.models import CreatorChannel, CreatorProfile
-    from app.market.images import image_urls
-
-    if not ids:
-        return {}
-    uuids = [uuid.UUID(i) for i in ids]
-    out: dict[str, dict[str, Any]] = {}
-    with allow_cross_tenant("seller feed: creator cards"):
-        for row in (
-            await db.scalars(sa.select(CreatorProfile).where(CreatorProfile.tenant_id.in_(uuids)))
-        ).all():
-            urls = await image_urls(settings, [row.avatar_key] if row.avatar_key else [], limit=1)
-            out[str(row.tenant_id)] = {
-                "creator_tenant_id": str(row.tenant_id),
-                "handle": row.handle,
-                "name": row.display_name,
-                "avatar_url": urls[0] if urls else None,
-                "level": row.level,
-                "niches": list(row.niches or []),
-                "audience_districts": list(row.audience_districts or []),
-                "channels": [],
-            }
-        for tid, platform, declared, verified in (
-            await db.execute(
-                sa.select(
-                    CreatorChannel.tenant_id,
-                    CreatorChannel.platform,
-                    CreatorChannel.followers_declared,
-                    CreatorChannel.followers_verified,
-                ).where(CreatorChannel.tenant_id.in_(uuids))
-            )
-        ).all():
-            if str(tid) in out:
-                out[str(tid)]["channels"].append(
-                    {
-                        "platform": platform,
-                        "followers": int(verified or declared or 0),
-                        "verified": verified is not None,
-                    }
-                )
-    return out
 
 
 async def _followers(db: DbSession, tenant_id: uuid.UUID) -> int:
@@ -164,8 +119,11 @@ async def seller_feed(
     seller = principal.require_tenant()
     page = await SellerFeedService(db, settings).feed(seller, surface, cursor=cursor)
     cards: list[SellerCard] = page["cards"]
-    views = await _creator_views(
-        db, settings, [c.creator_tenant_id for c in cards if c.creator_tenant_id]
+    views = await creator_cards(
+        db,
+        settings,
+        [c.creator_tenant_id for c in cards if c.creator_tenant_id],
+        include_test=await viewer_is_test(db, principal),
     )
     saved, following = await _states(db, seller)
     items: list[dict[str, Any]] = []

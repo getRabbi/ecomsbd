@@ -215,6 +215,8 @@ class ErrorCode(StrEnum):
     MARKET_REVIEW_REPLY_CLOSED = "MARKET_REVIEW_REPLY_CLOSED"
     #: One report per review.
     MARKET_REVIEW_REPORTED = "MARKET_REVIEW_REPORTED"
+    #: Marketplace V2: as many Today cards as one workspace may show at once.
+    MARKET_TODAY_LIMIT = "MARKET_TODAY_LIMIT"
     #: The discovery engine cannot answer right now; safe to retry.
     DISCOVERY_UNAVAILABLE = "DISCOVERY_UNAVAILABLE"
     #: V6: Hires are off for this workspace (``hire_enabled``).
@@ -716,6 +718,12 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
         409,
         "আপনি এই রিভিউ নিয়ে আগেই অভিযোগ করেছেন।",
         "You already reported this review.",
+        False,
+    ),
+    ErrorCode.MARKET_TODAY_LIMIT: (
+        409,
+        "একসাথে ৩টি আজকের কার্ড দেখানো যায়। একটি সরিয়ে নতুনটি দিন।",
+        "You can show 3 Today cards at once. End one to add another.",
         False,
     ),
     ErrorCode.DISCOVERY_UNAVAILABLE: (

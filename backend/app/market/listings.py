@@ -16,7 +16,7 @@ import secrets
 import unicodedata
 import uuid
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -120,14 +120,66 @@ def image_type(content: bytes) -> tuple[str, str] | None:
     return None
 
 
-async def store_image(settings: Settings, prefix: str, content: bytes) -> str:
+def image_size(content: bytes) -> tuple[int, int] | None:
+    """``(width, height)`` from the header of a JPEG, PNG or WebP, else ``None``."""
+
+    def number(at: int, length: int, order: Literal["big", "little"]) -> int:
+        part = content[at : at + length]
+        if len(part) < length:
+            raise ValueError("the header is cut off")
+        return int.from_bytes(part, order)
+
+    found = image_type(content)
+    try:
+        if found is None:
+            return None
+        if found[1] == "png":
+            return number(16, 4, "big"), number(20, 4, "big")
+        if found[1] == "webp":
+            chunk = content[12:16]
+            if chunk == b"VP8X":
+                return number(24, 3, "little") + 1, number(27, 3, "little") + 1
+            if chunk == b"VP8L":
+                bits = number(21, 4, "little")
+                return (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
+            return number(26, 2, "little") & 0x3FFF, number(28, 2, "little") & 0x3FFF
+        at = 2
+        while number(at, 1, "big") == 0xFF:
+            marker = number(at + 1, 1, "big")
+            if marker == 0xFF:  # padding
+                at += 1
+            elif 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                return number(at + 7, 2, "big"), number(at + 5, 2, "big")
+            else:
+                at += 2 + number(at + 2, 2, "big")
+    except ValueError:
+        pass
+    return None
+
+
+async def store_image(
+    settings: Settings, prefix: str, content: bytes, *, within: tuple[int, int] | None = None
+) -> str:
     """Check and store one market image (listing photo, shop logo or cover, creator
-    photo); returns its object key, ``prefix`` + a random name."""
+    photo, Today card); returns its object key, ``prefix`` + a random name. ``within``: the
+    largest width and height. The apps make a photo smaller before they send it; the server
+    has no image library and only checks."""
     if len(content) > MAX_IMAGE_BYTES:
         raise _invalid("image", "size", "The image is larger than 1 MB", "ছবিটি ১ MB-এর বেশি")
     found = image_type(content)
     if found is None:
         raise _invalid("image", "type", "Use a JPEG, PNG or WebP image", "JPEG, PNG বা WebP ছবি দিন")
+    if within is not None:
+        size = image_size(content)
+        if size is None or 0 in size:
+            raise _invalid("image", "type", "This photo cannot be read", "ছবিটি পড়া যাচ্ছে না")
+        if size[0] > within[0] or size[1] > within[1]:
+            raise _invalid(
+                "image",
+                "dimensions",
+                f"The photo is larger than {within[0]} × {within[1]}",
+                f"ছবিটি {within[0]} × {within[1]}-এর চেয়ে বড়",
+            )
     if not settings.r2_configured:
         raise AppError(
             "Images cannot be stored right now", code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED

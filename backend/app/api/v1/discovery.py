@@ -188,6 +188,22 @@ async def _shop_views(
     return out
 
 
+async def suggested_shops(
+    db: DbSession, settings: Settings, creator: uuid.UUID, *, limit: int = 6
+) -> list[dict[str, Any]]:
+    """ "Shops you may like" of the creator's own feed, best first."""
+    ids: list[str] = []
+    cursor: str | None = None
+    while len(ids) < limit:
+        page = await FeedService(db, settings).feed(creator, "for_you", cursor=cursor)
+        ids += [i for e in page.entries if e.item_kind == "shop" for i in e.entity_ids]
+        cursor = page.next_cursor
+        if cursor is None:
+            break
+    shops = await _shop_views(db, settings, creator, set(ids))
+    return [shops[i] for i in dict.fromkeys(ids) if i in shops][:limit]
+
+
 async def _brief_views(db: DbSession, ids: set[str]) -> dict[str, dict[str, Any]]:
     if not ids:
         return {}

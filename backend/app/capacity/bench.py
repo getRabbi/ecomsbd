@@ -52,6 +52,7 @@ JOBS: dict[str, str] = {
     "commissions_release": "app.commissions.service:commissions_release",
     "market_hold_estimator": "app.commissions.hold:market_hold_estimator",
     "market_video_cleanup": "app.market.video:market_video_cleanup",
+    "market_today_cleanup": "app.market.today:market_today_cleanup",
     "market_integrity_scan": "app.commissions.integrity:market_integrity_scan",
     "market_statements_weekly": "app.market_ledger.statements:market_statements_weekly",
     "market_statements_daily": "app.market_ledger.statements:market_statements_daily",

@@ -190,6 +190,13 @@ def table_writes(a: Activity) -> list[TableWrite]:
             MARKET,
             "market/links.resolve_go; D1: 35-day prune",
         ),
+        TableWrite(
+            "market_today_cards",
+            0.1,
+            3,
+            MARKET,
+            "market/today: posted cards, a guess; deleted two days after their 24 hours",
+        ),
         TableWrite("market_contracts", a.takes, None, MARKET, "market/contracts: one per take"),
         TableWrite(
             "market_tracking_links", a.takes, None, MARKET, "market/links: one per contract"

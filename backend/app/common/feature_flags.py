@@ -16,6 +16,7 @@ import asyncio
 import hashlib
 import time
 import uuid
+from collections.abc import Iterable
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -187,6 +188,8 @@ class FlagKey(StrEnum):
     MARKET_REVIEWS_ENABLED = "market_reviews_enabled"
     MARKET_SMART_REPLIES_ENABLED = "market_smart_replies_enabled"
     MARKET_CUSTOMER_SHARE_ENABLED = "market_customer_share_enabled"
+    #: Marketplace V2: Today cards (the rail, posting, reporting).
+    MARKET_TODAY_ENABLED = "market_today_enabled"
 
     # V6 Creator Hire (spec §6.6). All off until the operator turns them on.
     #: Per shop / creator workspace: hires, campaigns and their routes.
@@ -274,6 +277,7 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.MARKET_REVIEWS_ENABLED: False,
     FlagKey.MARKET_SMART_REPLIES_ENABLED: False,
     FlagKey.MARKET_CUSTOMER_SHARE_ENABLED: False,
+    FlagKey.MARKET_TODAY_ENABLED: False,
     FlagKey.HIRE_ENABLED: False,
     FlagKey.HIRE_CAMPAIGNS_ENABLED: False,
     FlagKey.HIRE_DIRECT_ENABLED: False,
@@ -379,6 +383,23 @@ class FeatureFlagService:
 
         self._cache[cache_key] = result
         return result
+
+    async def enabled_for(
+        self, key: FlagKey | str, tenant_ids: Iterable[uuid.UUID]
+    ) -> set[uuid.UUID]:
+        """Which of these workspaces have the flag on, in one read for all of them."""
+        rows = await flag_rows(self._session, str(key))
+        own = {tenant_id: on for tenant_id, on, _rollout in rows if tenant_id is not None}
+        everyone = next((r for r in rows if r[0] is None), None)
+
+        def on(tenant_id: uuid.UUID) -> bool:
+            if tenant_id in own:
+                return own[tenant_id]
+            if everyone is None:
+                return _DEFAULTS.get(str(key), False)
+            return everyone[1] or _in_rollout(str(key), tenant_id, everyone[2])
+
+        return {tenant_id for tenant_id in tenant_ids if on(tenant_id)}
 
     async def payload(
         self, key: FlagKey | str, *, tenant_id: uuid.UUID | None = None

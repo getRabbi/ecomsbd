@@ -63,6 +63,7 @@ from app.api.v1 import (
     market_money,
     market_overview,
     market_public,
+    market_today,
     market_trust,
     messaging,
     messaging_public,
@@ -239,6 +240,8 @@ api_router.include_router(people_admin.router)
 api_router.include_router(early_access_admin.router)
 # WP "Two personas": network access for shops and creators, and support's queue.
 api_router.include_router(network_access.router, dependencies=MARKET_KINDS)
+# Marketplace V2: Today cards, the picks of the day and what sold.
+api_router.include_router(market_today.router, dependencies=MARKET_KINDS)
 api_router.include_router(access_requests_admin.router)
 # Fees P2: the public fee quote and the operator's Pricing Book.
 api_router.include_router(pricing.router)

@@ -39,6 +39,7 @@ __all__ = [
     "NO_NUMBERS",
     "PAGE",
     "card_numbers",
+    "creator_lines",
     "month_of",
     "numbers_of",
     "page",
@@ -82,28 +83,69 @@ async def card_numbers(
     return {uuid.UUID(key): numbers_of(dict(params or {})) for key, params in rows.all()}
 
 
-def with_numbers(stmt: sa.Select[Any]) -> sa.Select[Any]:
+def with_numbers(stmt: sa.Select[Any], *, profile_joined: bool = False) -> sa.Select[Any]:
     """A read of public creators with two more columns, ``rating_avg`` and ``reviews``.
+    ``profile_joined``: the read already joins :class:`CreatorProfile`.
 
     In that read, not in one of its own: the API is far from its database. The caller
     allows the cross-tenant read: a public row is joined to whose it is."""
     stats = DiscoveryEntityStats
-    return (
-        stmt.add_columns(
-            stats.params["rating_avg"].as_string().label("rating_avg"),
-            sa.func.coalesce(stats.params["reviews"].as_integer(), 0).label("reviews"),
-        )
-        .outerjoin(CreatorProfile, CreatorProfile.id == MarketPublicCreator.id)
-        .outerjoin(
-            stats,
-            sa.and_(
-                stats.entity_type == str(Party.CREATOR),
-                # SQLite keeps an id without its hyphens.
-                sa.func.replace(stats.entity_id, "-", "")
-                == sa.func.replace(sa.cast(CreatorProfile.tenant_id, sa.String(64)), "-", ""),
-            ),
-        )
+    stmt = stmt.add_columns(
+        stats.params["rating_avg"].as_string().label("rating_avg"),
+        sa.func.coalesce(stats.params["reviews"].as_integer(), 0).label("reviews"),
     )
+    if not profile_joined:
+        stmt = stmt.select_from(MarketPublicCreator).outerjoin(
+            CreatorProfile, CreatorProfile.id == MarketPublicCreator.id
+        )
+    return stmt.outerjoin(
+        stats,
+        sa.and_(
+            stats.entity_type == str(Party.CREATOR),
+            # SQLite keeps an id without its hyphens.
+            sa.func.replace(stats.entity_id, "-", "")
+            == sa.func.replace(sa.cast(CreatorProfile.tenant_id, sa.String(64)), "-", ""),
+        ),
+    )
+
+
+async def creator_lines(
+    db: AsyncSession,
+    now: datetime,
+    creators: Iterable[uuid.UUID],
+    *,
+    include_test: bool = False,
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """The newest review with words that counts, per creator, for one line on a card: in one
+    read, and with no more about its author than :func:`page` says."""
+    ids = list(creators)
+    if not ids:
+        return {}
+    c = counted(now, about=Party.CREATOR, tenants=ids, include_test=include_test).c
+    newest = sa.func.row_number().over(
+        partition_by=c.creator_tenant_id, order_by=(c.submitted_at.desc(), c.id.desc())
+    )
+    last = (
+        sa.select(c.creator_tenant_id, c.seller_tenant_id, c.stars, c.text, c.submitted_at)
+        .add_columns(newest.label("place"))
+        .where(c.moderation_state == str(ModerationState.VISIBLE), c.text.is_not(None))
+        .subquery("creator_lines")
+    )
+    with allow_cross_tenant("reviews: the newest words about each creator of a page"):
+        rows = await db.execute(
+            sa.select(last, Tenant.business_category)
+            .outerjoin(Tenant, Tenant.id == last.c.seller_tenant_id)
+            .where(last.c.place == 1)
+        )
+        return {
+            row.creator_tenant_id: {
+                "text": row.text,
+                "stars": row.stars,
+                "month": month_of(row.submitted_at),
+                "author_kind": {"side": str(Party.SELLER), "category": row.business_category},
+            }
+            for row in rows.all()
+        }
 
 
 async def summary(

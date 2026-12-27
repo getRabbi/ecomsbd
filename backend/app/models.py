@@ -35,6 +35,7 @@ import app.integrations.sync_models
 import app.market.deal_models
 import app.market.models
 import app.market.sponsor_models
+import app.market.today_models
 import app.market_ledger.models
 import app.messaging.models
 import app.metrics.models

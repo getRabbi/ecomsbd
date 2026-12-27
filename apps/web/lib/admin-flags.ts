@@ -50,6 +50,7 @@ const HELP: Record<Exclude<FlagGroup, 'New'>, Record<string, string>> = {
     market_digest_enabled: 'Daily summary for creators and to-dos for shops.',
     market_disputes_enabled: 'Shops and creators can open a dispute.',
     market_reviews_enabled: 'Shops and creators review each other.',
+    market_today_enabled: 'Shops and creators show a card for 24 hours on the home page.',
     market_smart_replies_enabled: 'Ready answers in the deal chat.',
     market_customer_share_enabled: 'A customer can share the order and earn.',
   },

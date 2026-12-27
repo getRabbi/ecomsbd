@@ -116,6 +116,10 @@ class Row:
     #: The plain average and its count, from the first review (signed-in readers only).
     rating_avg: str | None = None
     reviews: int = 0
+    #: Whose row it is: never in an answer.
+    tenant_id: uuid.UUID | None = None
+    #: Hiring is on for this creator; without it a shop can only invite.
+    hire_open: bool = False
 
     def on(self, platform: str | None) -> list[dict[str, Any]]:
         return [s for s in self.stats if platform is None or s.get("platform") == platform]
@@ -141,10 +145,11 @@ class Row:
 async def load(
     db: AsyncSession, *, handles: Sequence[str] | None = None, exclude_test: bool = False
 ) -> list[Row]:
-    """Creators whose channel profile is on (``availability`` is only then written).
+    """Creators with a channel profile, whether or not they can be hired (``hire_open``).
 
     ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
     which only a test shop sees: no sample creator reaches a real seller."""
+    from app.common.feature_flags import FeatureFlagService, FlagKey
     from app.creators.models import CreatorProfile
     from app.db.tenancy import allow_cross_tenant
     from app.reviews.summary import with_numbers
@@ -152,6 +157,7 @@ async def load(
     m = MarketPublicCreator
     stmt = with_numbers(
         sa.select(
+            CreatorProfile.tenant_id,
             m.handle,
             m.display_name,
             m.avatar_key,
@@ -183,6 +189,9 @@ async def load(
         )
     with allow_cross_tenant("explore: public rows; test creators are left out for a real shop"):
         found = (await db.execute(stmt)).all()
+    hiring = await FeatureFlagService(db).enabled_for(
+        FlagKey.HIRE_ENABLED, [r.tenant_id for r in found if r.tenant_id is not None]
+    )
     return [
         Row(
             handle=r.handle,
@@ -201,6 +210,8 @@ async def load(
             badges=list(r.badges or []),
             rating_avg=r.rating_avg,
             reviews=r.reviews,
+            tenant_id=r.tenant_id,
+            hire_open=r.tenant_id in hiring,
         )
         for r in found
         if r.availability

@@ -1,6 +1,7 @@
 """The V6 part of a creator's public projection (spec §3.1, M3, invariant 7).
 
-Written only by ``market.projections.sync_creator`` into ``market_public_creators``:
+Written only by ``market.projections.sync_creator`` into ``market_public_creators``, for
+every approved creator; the public pages show it only while hiring is on (:func:`hires_on`):
 whitelisted keys, each number with its source label. No tenant id, token,
 ownership code, payout detail or customer data; unpublished choices stay out.
 """
@@ -8,6 +9,7 @@ ownership code, payout detail or customer data; unpublished choices stay out.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
 from typing import Any
 
 import sqlalchemy as sa
@@ -24,27 +26,16 @@ from app.market.models import MarketPublicCreator
 from app.social.models import ChannelStatus, SocialChannel
 
 __all__ = [
-    "EMPTY",
     "PUBLIC_VIDEO_LIMIT",
     "channel_card",
     "channel_projection",
     "channel_view",
     "hires_on",
+    "lowest_prices",
     "package_view",
 ]
 
 PUBLIC_VIDEO_LIMIT = 24
-
-#: What a creator without the V6 profile has: the V5 storefront, unchanged.
-EMPTY: dict[str, Any] = {
-    "channel_stats": [],
-    "videos": [],
-    "rate_card": None,
-    "rate_from_paisa": None,
-    "availability": None,
-    "about": None,
-    "hire_record": None,
-}
 
 
 def _declared_code(platform: str) -> str:
@@ -139,6 +130,17 @@ def package_view(row: RateCardPackage) -> dict[str, Any]:
         "revisions": row.revisions,
         "extras": row.extras or {},
     }
+
+
+def lowest_prices(packages: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """``{format: the cheapest flat price}`` of a published rate card's packages."""
+    out: dict[str, int] = {}
+    for package in packages:
+        terms = parse_terms(package["terms"])
+        if isinstance(terms, FlatTerms):
+            fmt = str(package["format"])
+            out[fmt] = min(terms.price_paisa, out.get(fmt, terms.price_paisa))
+    return out
 
 
 async def channel_projection(db: AsyncSession, profile: CreatorProfile) -> dict[str, Any]:

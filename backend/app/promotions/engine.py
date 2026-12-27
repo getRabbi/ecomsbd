@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -153,6 +153,23 @@ def _kept_out(candidate: Candidate, tenant_id: uuid.UUID) -> bool:
     return candidate.claim is None and in_holdout(
         candidate.promotion.id, tenant_id, candidate.promotion.holdout_bps
     )
+
+
+def _shown(
+    found: list[Candidate], refused: list[Refusal], tenant_id: uuid.UUID
+) -> tuple[Candidate | None, Refusal | None]:
+    """The offer a shop sees for a deal, and the one that only waits for a proved phone."""
+    best = next((c for c in found if not _kept_out(c, tenant_id)), None)
+    locked = next(
+        (
+            r
+            for r in refused
+            if r.reason == "VERIFY_PHONE"
+            and not in_holdout(r.promotion.id, tenant_id, r.promotion.holdout_bps)
+        ),
+        None,
+    )
+    return best, locked
 
 
 class Promotions:
@@ -403,35 +420,43 @@ class Promotions:
         self, tenant_id: uuid.UUID, deal: Deal, *, bps: int, now: datetime
     ) -> tuple[list[Candidate], list[Refusal]]:
         """What applies to this deal, best first, and why the others do not."""
-        found: list[Candidate] = []
-        refused: list[Refusal] = []
+        return (await self.candidates_for(tenant_id, [deal], bps=bps, now=now))[0]
+
+    async def candidates_for(
+        self, tenant_id: uuid.UUID, deals: Sequence[Deal], *, bps: int, now: datetime
+    ) -> list[tuple[list[Candidate], list[Refusal]]]:
+        """:meth:`candidates` of deals that differ only in type and amount, from one set of
+        reads."""
+        out: list[tuple[list[Candidate], list[Refusal]]] = [([], []) for _ in deals]
         with allow_cross_tenant("promotions: the offers of one shop, per person"):
-            offers = await self.offers(tenant_id, now)
+            offers = await self.offers(tenant_id, now) if deals else []
             if not offers:
-                return found, refused
-            shop = await self.shop(tenant_id, now, deal)
+                return out
+            shop = await self.shop(tenant_id, now, deals[0])
             await self.read_uses(shop, (promotion for promotion, _ in offers))
             for promotion, claim in offers:
                 rate = to_bps(promotion.benefit, bps)
                 if rate is None:
                     continue
-                reason = await self.refusal(promotion, shop, deal, now, claim=claim)
-                if reason is not None:
-                    refused.append(Refusal(promotion, reason))
-                    continue
-                cap = int(promotion.benefit["cap_paisa"])
-                room = await self.room(promotion, shop)
-                cap = cap if room is None else min(cap, room)
-                if deal.amount_paisa is not None:
-                    off = discount_of(deal.amount_paisa, bps, rate, cap)
-                else:
-                    off = cap if rate < bps else 0
-                if off > 0:
-                    found.append(Candidate(promotion, rate, off, claim))
-        # A contract's value is unknown: there the lowest rate wins, then the larger cap.
-        known = deal.amount_paisa is not None
-        found.sort(key=lambda c: (0 if known else c.to_bps, -c.discount_paisa, c.order))
-        return found, refused
+                for deal, (found, refused) in zip(deals, out, strict=True):
+                    reason = await self.refusal(promotion, shop, deal, now, claim=claim)
+                    if reason is not None:
+                        refused.append(Refusal(promotion, reason))
+                        continue
+                    cap = int(promotion.benefit["cap_paisa"])
+                    room = await self.room(promotion, shop)
+                    cap = cap if room is None else min(cap, room)
+                    if deal.amount_paisa is not None:
+                        off = discount_of(deal.amount_paisa, bps, rate, cap)
+                    else:
+                        off = cap if rate < bps else 0
+                    if off > 0:
+                        found.append(Candidate(promotion, rate, off, claim))
+        for deal, (found, _refused) in zip(deals, out, strict=True):
+            # A contract's value is unknown: there the lowest rate wins, then the larger cap.
+            known = deal.amount_paisa is not None
+            found.sort(key=lambda c: (0 if known else c.to_bps, -c.discount_paisa, c.order))
+        return out
 
     async def preview(
         self, tenant_id: uuid.UUID, deal: Deal, *, bps: int, now: datetime | None = None
@@ -439,20 +464,18 @@ class Promotions:
         """What the seller sees before the deal: the offer it gets, and the one that only
         waits for a proved phone."""
         now = now or utc_now()
-        found, refused = await self.candidates(tenant_id, deal, bps=bps, now=now)
-        found = [c for c in found if not _kept_out(c, tenant_id)]
-        locked = next(
-            (
-                r
-                for r in refused
-                if r.reason == "VERIFY_PHONE"
-                and not in_holdout(r.promotion.id, tenant_id, r.promotion.holdout_bps)
-            ),
-            None,
-        )
-        if (found or locked) and await self.linked(tenant_id, deal, now):
+        best, locked = _shown(*await self.candidates(tenant_id, deal, bps=bps, now=now), tenant_id)
+        if (best or locked) and await self.linked(tenant_id, deal, now):
             return None, None
-        return (found[0] if found else None), locked
+        return best, locked
+
+    async def previews(
+        self, tenant_id: uuid.UUID, deals: Sequence[Deal], *, bps: int
+    ) -> list[tuple[Candidate | None, Refusal | None]]:
+        """:meth:`preview` of several amounts from one set of reads, before a creator is
+        chosen: whether shop and creator are the same people is asked for the real deal."""
+        found = await self.candidates_for(tenant_id, deals, bps=bps, now=utc_now())
+        return [_shown(candidates, refused, tenant_id) for candidates, refused in found]
 
     async def linked(self, tenant_id: uuid.UUID, deal: Deal, now: datetime) -> list[str]:
         if deal.creator_tenant_id is None:

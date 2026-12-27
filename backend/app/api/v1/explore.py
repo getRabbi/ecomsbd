@@ -29,12 +29,14 @@ from app.core.errors import (
     RateLimitedError,
     ValidationError,
 )
+from app.creator_profiles import budget, growth
 from app.creator_profiles import explore as engine
-from app.creator_profiles import growth
 from app.creator_profiles.models import SellerShortlist, SellerShortlistItem
+from app.creator_profiles.public import lowest_prices
 from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.discovery.hire.advice import bid_advice
 from app.discovery.hire.signals import served
 from app.discovery.models import DiscoveryEntityStats
 from app.entitlements.catalog import Entitlement
@@ -97,6 +99,8 @@ async def _card(row: engine.Row, settings: SettingsDep) -> dict[str, Any]:
         "delivered_band": row.delivered_band,
         "stats": row.stats,
         "rate_from_paisa": row.rate_from_paisa,
+        "prices": lowest_prices(row.packages),
+        "hire_open": row.hire_open,
         "availability": row.availability,
         "badges": row.badges,
         "reasons": row.reasons,
@@ -206,6 +210,63 @@ async def compare(
             for r in await engine.compare(db, handles, exclude_test=await _hide_test(db, principal))
         ]
     }
+
+
+@router.get("/creators/budget", summary="Up to three creators my budget fits, fee included")
+async def within_budget(
+    amount_paisa: Annotated[int, Query(ge=budget.BUDGET_MIN, le=budget.BUDGET_MAX)],
+    principal: Seller,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    """Free on every plan. ``quote`` is what ``/promotions/quote`` answers for that price."""
+    found = await budget.within(
+        db,
+        settings,
+        principal.require_tenant(),
+        amount_paisa,
+        exclude_test=await _hide_test(db, principal),
+    )
+    return {
+        "budget_paisa": amount_paisa,
+        "items": [
+            {
+                "creator": await _card(item["row"], settings),
+                "package": item["package"],
+                "median_views": item["median_views"],
+                "quote": item["quote"],
+            }
+            for item in found
+        ],
+    }
+
+
+@router.get("/creators/price-range", summary="The usual price of a format")
+async def price_range(
+    principal: Seller,
+    db: DbSession,
+    format: Annotated[str, Query(max_length=24)],
+    platform: Annotated[str | None, Query(max_length=24)] = None,
+    handle: Annotated[str | None, Query(max_length=40)] = None,
+    niche: Annotated[str | None, Query(max_length=40)] = None,
+) -> dict[str, Any]:
+    """With ``handle`` and ``platform``: the fair range for that creator's views. Without:
+    the middle half of published prices. ``NOT_ENOUGH_DATA`` and no numbers under 30."""
+    exclude_test = await _hide_test(db, principal)
+    out: dict[str, Any] = {"status": "NOT_ENOUGH_DATA", "basis": None, "niche": None}
+    out |= {"low_paisa": None, "mid_paisa": None, "high_paisa": None}
+    if handle and platform:
+        rows = await engine.load(db, handles=[normalize_handle(handle)], exclude_test=exclude_test)
+        if not rows or rows[0].tenant_id is None:
+            raise NotFoundError("Creator not found")
+        advice = await bid_advice(db, rows[0].tenant_id, format, platform, past_bids=False)
+        fair = advice["fair"]
+        if fair:
+            out |= {"status": "OK", "basis": "VIEWS"}
+            out |= {f"{k}_paisa": fair[f"{k}_paisa"] for k in ("low", "mid", "high")}
+        return out
+    usual = budget.usual_prices(await engine.load(db, exclude_test=exclude_test), format, niche)
+    return out | {"status": "OK", "basis": "PRICES", **usual} if usual else out
 
 
 @router.get("/creators/{handle}/similar", summary="Similar creators")

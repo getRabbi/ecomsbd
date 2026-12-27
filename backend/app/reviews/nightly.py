@@ -60,6 +60,7 @@ __all__ = [
     "hire_ratings",
     "leaderboard",
     "month_start",
+    "payment_strip",
     "ratings",
     "refresh_numbers",
     "reveal_due",
@@ -74,6 +75,9 @@ LEADERBOARD_SIZE = 50
 PROFILE_CHUNK = 500
 TRUST_DAYS = 180
 REPLY_DAYS = 90
+#: "Do they pay on time?": the last statements a creator sees, and from how many on.
+STRIP_SIZE = 12
+STRIP_FROM = 5
 POST_DELIVERY_RETURN = "POST_DELIVERY_RETURN"
 #: A review shown longer ago than this is not announced any more.
 TELL_WITHIN = timedelta(days=2)
@@ -360,11 +364,25 @@ async def creator_levels(
 # ------------------------------------------------------------------ sellers ---
 
 
-async def _statements(
-    db: AsyncSession, sellers: Sequence[uuid.UUID], since: datetime
-) -> tuple[dict[uuid.UUID, int], set[uuid.UUID]]:
-    from app.market_ledger.models import MarketStatement, StatementState
+def payment_strip(paid: Sequence[tuple[datetime, bool]]) -> list[bool] | None:
+    """The newest :data:`STRIP_SIZE` commission statements, oldest first: ``True`` paid
+    within ``ON_TIME_DAYS``, ``False`` late. ``None`` under :data:`STRIP_FROM`."""
+    if len(paid) < STRIP_FROM:
+        return None
+    return [on_time for _issued, on_time in sorted(paid)[-STRIP_SIZE:]]
 
+
+async def _statements(
+    db: AsyncSession, sellers: Sequence[uuid.UUID], since: datetime, now: datetime
+) -> tuple[dict[uuid.UUID, int], set[uuid.UUID], dict[uuid.UUID, list[tuple[datetime, bool]]]]:
+    """Statements paid on time, who is overdue, and ``(issued, on time)`` per statement
+    whose answer is known: paid and settled, or not paid and already past its days. Nothing
+    to pay, a payment nobody confirmed yet, a dispute under way and a statement still inside
+    its days say nothing about a shop."""
+    from app.market_ledger.models import UNPAID_STATEMENT_STATES, MarketStatement, StatementState
+
+    in_time = timedelta(days=ON_TIME_DAYS)
+    known: dict[uuid.UUID, list[tuple[datetime, bool]]] = defaultdict(list)
     on_time: dict[uuid.UUID, int] = defaultdict(int)
     last = uuid.UUID(int=0)
     while True:
@@ -375,10 +393,12 @@ async def _statements(
                     MarketStatement.seller_tenant_id,
                     MarketStatement.created_at,
                     MarketStatement.marked_at,
+                    MarketStatement.state,
                 )
                 .where(
                     MarketStatement.seller_tenant_id.in_(sellers),
-                    MarketStatement.state == str(StatementState.SETTLED),
+                    MarketStatement.state.in_([StatementState.SETTLED, *UNPAID_STATEMENT_STATES]),
+                    MarketStatement.amount_paisa > 0,
                     MarketStatement.created_at >= since,
                     MarketStatement.id > last,
                 )
@@ -386,9 +406,13 @@ async def _statements(
                 .limit(CHUNK_ROWS)
             )
         ).all()
-        for _id, seller, issued, marked in rows:
-            if marked is not None and marked - issued <= timedelta(days=ON_TIME_DAYS):
-                on_time[seller] += 1
+        for _id, seller, issued, marked, state in rows:
+            settled = state == StatementState.SETTLED
+            if marked is None if settled else now - issued <= in_time:
+                continue
+            good = settled and marked - issued <= in_time
+            known[seller].append((issued, good))
+            on_time[seller] += good
         if len(rows) < CHUNK_ROWS:
             break
         last = rows[-1][0]
@@ -404,7 +428,7 @@ async def _statements(
             )
         ).all()
     )
-    return dict(on_time), overdue
+    return dict(on_time), overdue, dict(known)
 
 
 async def _reply_minutes(
@@ -517,7 +541,7 @@ async def seller_trust(
     since = now - timedelta(days=TRUST_DAYS)
     for start in range(0, len(ids), PROFILE_CHUNK):
         chunk = ids[start : start + PROFILE_CHUNK]
-        on_time, overdue = await _statements(db, chunk, since)
+        on_time, overdue, paid = await _statements(db, chunk, since, now)
         replies = await _reply_minutes(db, chunk, now)
         funded = await _escrow_funded(db, chunk)
         for seller in chunk:
@@ -536,6 +560,7 @@ async def seller_trust(
                     reply_minutes=minutes,
                 ),
                 "on_time_statements": on_time.get(seller, 0),
+                "payment_strip": payment_strip(paid.get(seller, [])),
                 "overdue_now": seller in overdue,
                 "escrow_funded": seller in funded,
                 "delivered_rate_band": rate_band(ok, total),

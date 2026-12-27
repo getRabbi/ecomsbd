@@ -55,6 +55,7 @@ SPEC_FLAGS = {
     "market_reviews_enabled",
     "market_smart_replies_enabled",
     "market_customer_share_enabled",
+    "market_today_enabled",
 }
 
 
