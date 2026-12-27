@@ -5,7 +5,9 @@
  * API sent; nothing here makes one up.
  */
 
+import { inDigits } from './digits.ts';
 import type { EventSink } from './discovery';
+import type { FeedCreator } from './market-v2';
 import { codeText } from './words.ts';
 
 export const SELLER_SURFACES = ['for_you', 'following', 'new', 'saved'] as const;
@@ -24,16 +26,8 @@ export interface Reason {
   params: Record<string, unknown>;
 }
 
-export interface CreatorCardView {
-  creator_tenant_id: string;
-  handle: string;
-  name: string;
-  avatar_url: string | null;
-  level: number;
-  niches: string[];
-  audience_districts: string[];
-  channels: { platform: string; followers: number; verified: boolean }[];
-}
+/** Marketplace V2: with the numbers, prices and the review line of a card. */
+export type CreatorCardView = FeedCreator;
 
 export interface SellerFeedItem {
   kind: CardKind;
@@ -90,12 +84,16 @@ function list(values: unknown): string {
   return Array.isArray(values) ? values.map(String).join(', ') : String(values ?? '');
 }
 
+/** The band ("10+") a sold post is shown with; an older API sent the count itself. */
+const soldText = (p: Record<string, unknown>, locale: string): string | number =>
+  typeof p.band === 'string' ? inDigits(p.band, locale) : Number(p.delivered ?? 0);
+
 /** M4: one reason in plain words, from its code and real params. */
 export function reasonText(reason: Reason, t: T, locale = 'en'): string {
   const p = reason.params ?? {};
   switch (reason.code) {
     case 'POST_SOLD':
-      return t('sf.why.POST_SOLD', { delivered: Number(p.delivered ?? 0), days: Number(p.days ?? 7), platform: t(`an.pf.${String(p.platform ?? 'OTHER')}`) });
+      return t('sf.why.POST_SOLD', { delivered: soldText(p, locale), days: Number(p.days ?? 7), platform: t(`an.pf.${String(p.platform ?? 'OTHER')}`) });
     case 'NICHE_MATCH':
       return t('sf.why.NICHE_MATCH', { category: codeText(String(p.category ?? ''), locale) });
     case 'MATCH':
@@ -116,11 +114,11 @@ export function reasonText(reason: Reason, t: T, locale = 'en'): string {
 }
 
 /** The card's headline line by kind (real params only). */
-export function kindLine(item: SellerFeedItem, t: T): string {
+export function kindLine(item: SellerFeedItem, t: T, locale = 'en'): string {
   const p = item.params ?? {};
   switch (item.kind) {
     case 'POST_SOLD':
-      return t('sf.kind.POST_SOLD', { delivered: Number(p.delivered ?? 0), days: Number(p.days ?? 7) });
+      return t('sf.kind.POST_SOLD', { delivered: soldText(p, locale), days: Number(p.days ?? 7) });
     case 'LOOKALIKE':
       return t('sf.kind.LOOKALIKE', { name: String(p.like ?? '') });
     case 'FOLLOWING':
@@ -130,12 +128,6 @@ export function kindLine(item: SellerFeedItem, t: T): string {
     default:
       return t('sf.kind.BEST_MATCH');
   }
-}
-
-export function followersLabel(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
-  return String(n);
 }
 
 /** M8: where each missing field is filled in. */

@@ -175,6 +175,8 @@ async def _as_lists_count(client: AsyncClient, shop: Any) -> dict[str, int]:
         "contracts": len(contracts),
         "creators": len({c["counterpart"]["handle"] for c in contracts if c["status"] != "ENDED"}),
         "hires": 0,
+        "listings": len(await items("/market/listings")),
+        "invites": sum(i["state"] == "PENDING" for i in await items("/market/invites")),
     }
 
 
@@ -205,6 +207,12 @@ async def test_home_counts_are_the_lists_counted_in_one_read(
         headers=auth_header(await _ready(client)),
     )
     assert applied.status_code == 201, applied.text
+    invited = await client.post(
+        "/v1/market/invites",
+        json={"listing_id": asks["id"], "handle": left["handle"]},
+        headers=auth_header(shop),
+    )
+    assert invited.status_code == 201, invited.text
     chat = await client.post(
         "/v1/market/threads",
         json={"listing_id": deal["listing"]["id"]},
@@ -272,7 +280,10 @@ async def test_home_counts_are_the_lists_counted_in_one_read(
         "contracts": 3,
         "creators": 1,
         "hires": 0,
+        "listings": counts["listings"],
+        "invites": 1,
     }
+    assert counts["listings"] >= 3
 
     # Another shop sees none of it, a creator may not ask, and a role gets only its own numbers.
     other = (await _get(client, reads, await _seller(client), "/market/seller/counts"))[0]

@@ -26,7 +26,8 @@ test('the surfaces and their subject are the API’s', () => {
 test('every list reports what it showed under its own surface', () => {
   const used = {
     'app/(app)/(studio)/studio/opportunities/page.tsx': ['opportunities'],
-    'app/(app)/(seller)/creators/explore/page.tsx': ['explore', 'spotlight'],
+    'app/(app)/(seller)/creators/explore/page.tsx': ['spotlight'],
+    'components/market-v2/ExploreGrid.tsx': ['explore'],
     'components/hire/Intel.tsx': ['brief_creators'],
   };
   for (const [path, surfaces] of Object.entries(used)) {

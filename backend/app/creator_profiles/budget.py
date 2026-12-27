@@ -22,7 +22,7 @@ from app.discovery.hire.prices import MIN_DATA_POINTS, percentile
 from app.hires.terms import FlatTerms, parse_terms
 from app.promotions.offers import OfferService
 
-__all__ = ["BUDGET_MAX", "BUDGET_MIN", "usual_prices", "within"]
+__all__ = ["BUDGET_MAX", "BUDGET_MIN", "side_by_side", "usual_prices", "within"]
 
 #: ৳1,500 to ৳50,000, fee included.
 BUDGET_MIN = 150_000
@@ -67,6 +67,29 @@ async def within(
         if len(chosen) == CREATORS:
             break
     return list(chosen.values())
+
+
+async def side_by_side(
+    db: AsyncSession, settings: Settings, shop: uuid.UUID, rows: Sequence[Row]
+) -> list[dict[str, dict[str, int | None]]]:
+    """Per creator, ``{format: {price, total, per 1,000 views}}`` of the lowest flat price:
+    the total with this shop's own fee in it, and what 1,000 usual views then cost."""
+    prices = [lowest_prices(row.packages) for row in rows]
+    amounts = [price for each in prices for price in each.values()]
+    quotes = await OfferService(db, settings).hire_quotes(shop, amounts) if amounts else {}
+    out: list[dict[str, dict[str, int | None]]] = []
+    for row, each in zip(rows, prices, strict=True):
+        views = row.median_views(None)
+        deals: dict[str, dict[str, int | None]] = {}
+        for fmt, price in each.items():
+            total = int(quotes[price]["seller_total_paisa"])
+            deals[fmt] = {
+                "price_paisa": price,
+                "total_paisa": total,
+                "per_1000_views_paisa": round(total * 1000 / views) if views else None,
+            }
+        out.append(deals)
+    return out
 
 
 def usual_prices(rows: Sequence[Row], fmt: str, niche: str | None) -> dict[str, Any] | None:

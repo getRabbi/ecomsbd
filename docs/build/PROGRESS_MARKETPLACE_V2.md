@@ -4,12 +4,13 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 
 ## Now
 
-**M1 is done on the branch. Nothing is merged, deployed or switched on.**
+**M1 and M2 are done on the branch. Nothing is merged, deployed or switched on. Next: M3 (creator web, shop profile, staff page for Today cards).**
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | M1 | Backend: Today cards, five a day, budget, price range, payment strip, profile views, D3 fields | done | "Marketplace V2: M1 backend" |
-| M2-M5 | See Part 4 of the brief | next | |
+| M2 | Seller web: shared pieces, Home, Creators, compare, creator profile, Today viewer and composer | done | "Marketplace V2: M2 seller web" |
+| M3-M5 | See Part 4 of the brief | next | |
 
 **Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first.
 
@@ -42,6 +43,21 @@ Automatic card kinds: `SOLD, AVAILABLE, NEW_CREATOR` (to shops), `NEW_LISTING` (
 
 Code: cards `app/market/today.py`, tables `today_models.py`, routes `app/api/v1/market_today.py`, five a day `app/discovery/daily.py`, creator cards `app/discovery/creator_cards.py`, budget and usual prices `app/creator_profiles/budget.py`, strip `app/reviews/nightly.py`. Nightly job `market_today_cleanup` (23:05 UTC), runbook `docs/runbooks/market_today_cleanup.md`. Switch `market_today_enabled`, off.
 
+## What M2 added
+
+**API (only added fields and sorts):**
+
+| Route | New |
+| --- | --- |
+| `GET /creators/explore` | sorts `lowest_price` (with `price_format=`) and `most_delivered`; the answer has `format_prices {format: lowest price}`; each item has `review`; each card `districts, on_time_bps` |
+| `GET /creators/compare` | per creator `median_views` and `deals {format: {price_paisa, total_paisa, per_1000_views_paisa}}`: the price with this shop's fee, from the quote |
+| `GET /market/seller/counts` | `listings`, `invites` |
+| seller feed: `creator` | `on_time_bps` |
+
+**Web:** everything new is in `apps/web/components/market-v2/` (one stylesheet, all names start with `mv-`), with `lib/market-v2.ts` (types and helpers), `lib/market-v2-strings.ts` (EN and BN) and `tests/market-v2.test.mjs`. For M3 to reuse: `TodayRail` (takes `renderAction`, and `Attach` with `field: 'package_id'`), `TodayViewer`, `TodayComposer`, `MatchDeck`, `ReviewBlock`, `SoldVideos`, `Modal`, `Face`, `Photo`, `RateList`. The colours are the shell's own, so the creator side turns purple by itself.
+
+Removed: `components/network/WorkstationStrip.tsx` and the old blocks of Home and of the feed that the new ones replace.
+
 ## What was different from Part 1
 
 - **D3: the rates were not stored at all while hiring was off.** `sync_creator` wrote empty columns. Now it always writes them, and every public page still asks `hires_on` first. A creator with hiring off gets the columns at the next nightly `market_projection_sync` (or `rebuild_all`).
@@ -71,15 +87,30 @@ The brief's D1-D13 are final. Working decisions, made where the brief leaves a g
 - **M-D14 Reads:** a warm `GET /market/today` is 4 reads for a shop and 4 for a creator, `/creators/budget` at most 6; `test_perf_r3` guards both.
 - **M-D15 Explore also lists creators whose hiring is off**, with `hire_open: false` (D3). The screens show "Invite" there, never "Hire" (D4).
 
+Made in M2:
+
+- **M-D16 Money in the compare table comes from the server** (`deals`): price with fee and cost per 1,000 views. Green only when the numbers differ. An unknown number says "Not known" and is never the best one.
+- **M-D17 The district on a card is the audience's** ("audience in Dhaka"), because that is what creators tell us; nobody's home is shown.
+- **M-D18 "Videos that sold" does not say "this week"**: it covers 30 days (M-D10). A third word for prices, "Higher than most", when a price is over the usual range.
+- **M-D19 How Invite works:** a match goes to the listing it was matched with. Otherwise one live listing is used directly, several ask "Which listing?", none leads to "Post a listing". A shop that is not verified sees "Verify to invite".
+- **M-D20 "Hire" shows only when all three are true:** the creator's `hire_open`, the shop's `direct_hire` feature and the member's `hire.manage` (D4). The payment steps are built and closed (`PAYMENT_STEPS_OPEN = false`, D5).
+- **M-D21 "Seen" Today cards** are kept in the browser for 14 days.
+- **M-D22 Home:** "Creators brought you" covers 7 days, the rest is in Analytics. The line under the greeting is the first open job. Money, listings and the overview are read only when their card comes near. What the design does not show (team, deal activity, profile, setup, founding creators, offers) stays, at the end. A new shop gets its setup steps right after the greeting.
+- **M-D23 Creators:** a category, a filter or another order on "For you" changes from the matches to the search. The format tiles do not filter; they choose which price the cards show and what "Lowest price" compares. Filters are behind a button. Compare takes 3 on a phone and 4 on a wide screen. "Why this, and more" on a match keeps the reasons, Follow, Message and "Not interested".
+- **M-D24 Creator profile is one page** with a menu that stays in sight. On a phone the price panel comes after the rates and the price stays above the tab bar. Priced by views: the cap is shown as "at most". A creator without prices gets a panel to ask instead.
+- **M-D25 Plain buttons in the content.** Home's glass button is an ordinary one now, as in the pictures and D12. The wrapper `components/glass/ActionButton.tsx` has no user left; M3 decides whether it goes.
+- **M-D26 Own cards say their state**: "Being checked" or "Taken down". A card held on posting says so instead of "is up".
+
 ## For the next phases
 
-- **M2 and M4:** photos as in M-D3; events surfaces `today`, `matches`, `seller_today`, `seller_matches` exist; "seen" stays on the device.
+- **M4:** photos as in M-D3; events surfaces `today`, `matches`, `seller_today`, `seller_matches` exist; "seen" stays on the device; the new fields and sorts of M2 are there for the phone too.
 - **M3:** add `photo` to the item lists and labels in `apps/web/lib/personas.ts`, and Today cards to the staff moderation page. The admin home and menu count them already and lead to that page, which has no section for them yet.
 
 ## Log
 
 - 2026-12-27 M1. New tests: `test_market_today.py` (18), `test_marketplace_v2_reads.py` (14), three more in `test_perf_r3.py`. Changed on purpose: `test_network_access.py` (a creator submits with a photo), `test_reviews_counted.py` (the hiring switch is read next to the list), `test_market_foundations.py` (the new switch). Targeted files run and green: foundations, explore, channel profile, network (access, features), shop profile, seller feed, discovery API, hire match, hire prices, hire campaigns, reviews (counted, flow), trust, supply, listing video, promotions (three files), capacity, realtime, workers, admin desk, launch, tenant isolation, migrations. Ruff clean. Mypy: the same 9 findings in 3 files as on main, none in this work's lines. Not run here: PostgreSQL (CI runs it on push), the two PostgreSQL-only migration tests.
 - 2026-12-27 First CI run of M1: PostgreSQL and SQLite green except one guard, `test_v6_naming.py`, which reads table names out of the migrations (they are written out now); Web wanted the new staff queue in `apps/web/lib/admin-menu.ts` (added); Flutter stopped because the CI machine had no disk space left, no test failed and this branch has no phone change.
+- 2026-12-28 M2. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820, 1100 and 1366 wide, beside the pictures: skip, save, invite, "Which listing?", no live listing, posting a card, a card held for a phone number, reporting, compare, lowest price per format, filters, all tabs, hiring open and closed, an unverified shop. Found and fixed there: pages wider than the screen, the category row on phones, Bangla numbers touching, the message on a held card, the focus in the viewer. Text contrast is 4.5 or more, the new buttons are 44 px high on phones. New: `tests/market-v2.test.mjs` (18). Ten web guard tests changed on purpose, because they name the old blocks. Run and green: 31 web test files that touch these parts, type check, lint; backend explore (23), V2 reads (14), Home reads (6); ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
 
 ## Operator actions
 

@@ -37,10 +37,13 @@ from app.market import analytics as an
 from app.market.deal_models import (
     ApplicationState,
     ContractStatus,
+    InviteState,
     MarketApplication,
     MarketContract,
+    MarketInvite,
     MarketThread,
 )
+from app.market.models import MarketListing
 from app.orders.models import Order, OrderStatus
 from app.tenants.roles import Permission
 
@@ -205,6 +208,10 @@ class Counts(BaseModel):
     #: Different creators with a contract that has not ended.
     creators: int
     hires: int
+    #: Listings in any state: a shop with none, and no contract or hire, is new here.
+    listings: int
+    #: Invites that wait for the creator's answer.
+    invites: int
 
 
 def _count(*where: sa.ColumnElement[bool]) -> sa.Select[tuple[int]]:
@@ -238,6 +245,11 @@ async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
         "creators": sa.select(sa.func.count(sa.distinct(MarketContract.creator_tenant_id))).where(
             MarketContract.seller_tenant_id == tenant,
             MarketContract.status != str(ContractStatus.ENDED),
+        ),
+        "listings": _count(MarketListing.tenant_id == tenant),
+        "invites": _count(
+            MarketInvite.seller_tenant_id == tenant,
+            MarketInvite.state == str(InviteState.PENDING),
         ),
     }
     if principal.can(Permission.ORDER_VIEW):

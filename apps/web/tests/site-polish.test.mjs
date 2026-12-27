@@ -61,14 +61,15 @@ test('S2: phone navigation: five bottom tabs, a real drawer, 44 px targets, tabl
 
 test('S3: Home blocks show their own skeleton and retry, never a lie while loading', () => {
   const blocks = read('components/network/SellerHomeBlocks.tsx');
-  assert.match(blocks, /data-testid="home-overview-skeleton"/);
+  const top = read('components/market-v2/SellerHome.tsx');
+  assert.match(top, /!data && !overview\.error \? \(\s*<div data-testid="home-overview-skeleton">\s*<LoadingBlock/);
+  assert.match(top, /onRetry=\{overview\.reload\}/);
   assert.match(blocks, /!overview && !failed \? \(\s*<LoadingBlock/);
   assert.match(blocks, /\{!list\.data && !list\.error \? <LoadingBlock/);
   assert.match(blocks, /onRetry=\{settings\.reload\}/);
   assert.match(blocks, /settings\.data \? t\('sp\.meter'/);
-  assert.match(blocks, /homeblock__best--skeleton/);
   const feed = read('components/market/SellerFeed.tsx');
-  assert.match(feed, /className="card card__body feedskeleton"/);
+  assert.match(feed, /!first\.data && !first\.error \? <CardSkeletons \/> : null/);
   assert.match(feed, /hidden=\{!first\.data && !first\.error\}/);
   const home = read('app/(app)/(seller)/home/page.tsx');
   assert.match(home, /hidden=\{!setupReady\}/);

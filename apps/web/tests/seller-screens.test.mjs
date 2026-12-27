@@ -54,12 +54,15 @@ test('D9/D10: /creators opens Explore (a config redirect, R2 F1); Creators and D
   }
   const explore = src('app/(app)/(seller)/creators/explore/page.tsx');
   assert.match(explore, /<CreatorTabs active=\{tab\}/);
-  assert.match(explore, /<SellerFeed key=\{tab\} surface=\{tab as SellerSurface\} \/>/);
+  assert.match(explore, /<SellerFeed key=\{tab\} surface=\{tab as SellerSurface\} /);
   // U4 (D7): the feed is called only while creator deals are open and the role can
   // view the market; otherwise the early-access state, never "Your role does not allow this".
-  assert.match(explore, /FEED_TABS\.has\(tab\) && feedOpen \? <SellerFeed/);
+  assert.match(explore, /FEED_TABS\.has\(tab\) && feedOpen && \(tab !== 'for_you' \|\| matching\) \? \(\s*<SellerFeed/);
   assert.match(explore, /<DealsNotOpen \/>/);
-  assert.match(explore, /tab === 'search' && browse \? `\/creators\/explore\?/);
+  // The search reads only where browsing is open, and on For you only once something is chosen.
+  assert.match(explore, /const main = browse && \(tab === 'search' \|\| \(tab === 'for_you' && feedOpen\)\);/);
+  assert.match(explore, /main \? PLAIN : null/);
+  assert.match(explore, /main && !matching && path !== PLAIN \? path : null/);
   const tabs = src('components/network/DealTabs.tsx');
   for (const href of ["'/creators/deals'", "'/creators/applications'", "'/creators/contracts'", "'/creators/deals?tab=orders'"]) {
     assert.ok(tabs.includes(href), href);
@@ -88,9 +91,9 @@ test('D6: ship by courier or by hand, close by hand, add with a creator code', (
 test('Seller Home reads the overview endpoint and real data only', () => {
   const blocks = src('components/network/SellerHomeBlocks.tsx');
   assert.match(blocks, /'\/market\/seller\/overview'/);
-  assert.match(blocks, /'\/discovery\/creators\/recommended'/);
   assert.match(blocks, /category: 'MARKET'/);
   assert.doesNotMatch(blocks, /Math\.random|setTimeout\(/);
+  assert.doesNotMatch(src('components/market-v2/SellerHome.tsx'), /Math\.random|setTimeout\(/);
 });
 
 test('D8: Payments is network money; COD stays in the Workstation', () => {

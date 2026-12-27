@@ -97,7 +97,7 @@ test('A1: /analytics is a static (seller) page, under Home in the network nav on
   assert.deepEqual(NETWORK_NAV[0].items.map((i) => i.href), ['/home', '/analytics']);
   assert.ok(!NAV.flatMap((g) => g.items).some((i) => i.href === '/analytics'));
   assert.ok(NETWORK_ACTIONS.some((a) => a.href === '/analytics'));
-  assert.match(read('components/network/SellerHomeBlocks.tsx'), /href=\{`\/analytics\?days=\$\{days\}`\}/);
+  assert.match(read('components/market-v2/SellerHome.tsx'), /href="\/analytics\?days=7"/);
   assert.match(read('components/listings/ListingSeller.tsx'), /\/analytics\?listing=/);
 });
 
@@ -107,7 +107,7 @@ test('M1: Creators opens on the feed; Recommended folds into For you', () => {
   assert.equal(creatorsTab('new'), 'new');
   assert.equal(creatorsTab('search'), 'search');
   assert.equal(feedPath('for_you', 'abc'), '/discovery/seller/feed?surface=for_you&cursor=abc');
-  assert.match(read('app/(app)/(seller)/home/page.tsx'), /<SellerFeedTop \/>/);
+  assert.match(read('app/(app)/(seller)/home/page.tsx'), /<CreatorsForYou feed=\{marketView \? feed : null\}/);
   assert.match(read('app/(app)/(studio)/studio/page.tsx'), /<StudioFeedTop \/>/);
 });
 
@@ -125,7 +125,7 @@ test('A16/M6: charts have a text summary; hide has Undo on both sides', () => {
   assert.match(charts, /role="img"/);
   assert.match(charts, /<figcaption/);
   const feed = read('components/market/SellerFeed.tsx');
-  assert.match(feed, /act\('unhide'\)/);
+  assert.match(feed, /act\(subject, 'unhide'\)/);
   assert.match(feed, /SELLER_CARD_EVENTS/);
 });
 

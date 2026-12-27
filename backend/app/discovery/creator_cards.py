@@ -84,6 +84,7 @@ async def creator_cards(
             "availability": public.availability if public else None,
             "hire_open": profile.tenant_id in hiring,
             "delivered_band": public.delivered_band if public else None,
+            "on_time_bps": ((public.hire_record if public else None) or {}).get("on_time_bps"),
             "badges": list(public.badges or []) if public else [],
             "rating_avg": rating_avg,
             "reviews": reviews,

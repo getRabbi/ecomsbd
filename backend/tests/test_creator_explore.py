@@ -15,11 +15,21 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 
-from app.creator_profiles.explore import Filters, Row, matches, recommend
+from app.creator_profiles.explore import (
+    Filters,
+    Row,
+    _delivered,
+    _price,
+    format_prices,
+    matches,
+    recommend,
+)
 from app.creator_profiles.jobs import sync_channel
 from app.realtime.topics import TABLE_TOPICS
 from app.social.fakes import FakePlatform
 from tests.hire_support import hire_fakes_fixture, set_flags  # noqa: F401
+from tests.review_support import review
+from tests.review_support import shop as reviewer
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import FLAT, _project, _ready
 from tests.test_market_supply import _creator, _seller, market_flags  # noqa: F401
@@ -105,6 +115,39 @@ def test_recommended_explains_itself() -> None:
     assert reasons == ["NICHE_MATCH", "VERIFIED_CHANNEL", "TOP_RATED", "OPEN_FOR_WORK"]
 
 
+def _flat(fmt: str, paisa: int) -> dict[str, Any]:
+    terms = {"model": "FLAT", "price_paisa": paisa}
+    return {"format": fmt, "platform": "youtube", "terms": terms}
+
+
+def test_lowest_price_compares_one_format_and_most_delivered_reads_only_the_band() -> None:
+    reel = _row(handle="reel", packages=[_flat("SHORT_VIDEO", 200_000)], rate_from_paisa=200_000)
+    both = _row(
+        handle="both",
+        packages=[_flat("SHORT_VIDEO", 350_000), _flat("STORY_SET", 90_000)],
+        rate_from_paisa=90_000,
+        delivered_band="100+",
+    )
+    views = {"model": "CPM", "rate_per_1000_paisa": 5_000, "cap_paisa": 500_000}
+    by_views = _row(
+        handle="views",
+        packages=[{"format": "SHORT_VIDEO", "platform": "youtube", "terms": views}],
+        rate_from_paisa=None,
+        delivered_band="25+",
+    )
+    rows = [by_views, both, reel]
+
+    def order(fmt: str | None) -> list[str]:
+        return [r.handle for r in sorted(rows, key=lambda r: _price(r, fmt))]
+
+    assert order("SHORT_VIDEO") == ["reel", "both", "views"]
+    assert order(None) == ["both", "reel", "views"]  # each creator's own lowest
+    assert order("STORY_SET")[0] == "both"
+    assert [_delivered(r) for r in rows] == [25, 100, 0]
+    assert format_prices(rows) == {"SHORT_VIDEO": 200_000, "STORY_SET": 90_000}
+    assert format_prices([by_views]) == {}
+
+
 def test_shortlist_tables_are_mapped_for_realtime() -> None:
     assert {"seller_shortlists", "seller_shortlist_items"} <= set(TABLE_TOPICS)
 
@@ -139,6 +182,27 @@ async def test_explore_shortlist_and_compare(
     for word in ("token", "ownership", "payout", "phone", "tenant"):
         assert word not in json.dumps(found.json())
 
+    # One review line per card: the newest words, the kind of shop and the month, no name.
+    assert card["review"] is None and card["on_time_bps"] is None
+    assert isinstance(card["districts"], list)
+    writer = await reviewer(category="CLOTHING", name="Quiet Shop")
+    await review(writer, uuid.UUID(str(creator["tenant_id"])), text="Posted on the day we agreed")
+    reviewed = await client.get(f"/v1/creators/explore?q={handle}", headers=headers)
+    line = reviewed.json()["items"][0]["review"]
+    assert line["text"] == "Posted on the day we agreed"
+    assert line["author_kind"] == {"side": "SELLER", "category": "CLOTHING"}
+    assert "Quiet Shop" not in reviewed.text
+
+    # "Lowest price" for a format orders, it hides nobody; the "from" covers every page.
+    cheap = await client.get(
+        "/v1/creators/explore?limit=1&sort=lowest_price&price_format=GIVEAWAY", headers=headers
+    )
+    assert cheap.status_code == 200, cheap.text
+    assert cheap.json()["total"] >= 2 and len(cheap.json()["items"]) == 1
+    assert cheap.json()["format_prices"][FLAT["format"]] <= 300_000
+    delivered = await client.get("/v1/creators/explore?sort=most_delivered", headers=headers)
+    assert delivered.status_code == 200, delivered.text
+
     page = await client.get("/v1/creators/explore?limit=1&sort=new", headers=headers)
     assert page.json()["next_offset"] == 1 and page.json()["total"] >= 2
 
@@ -154,6 +218,13 @@ async def test_explore_shortlist_and_compare(
     both = await client.get(f"/v1/creators/compare?ids={second},{handle},gone1", headers=headers)
     assert [c["handle"] for c in both.json()["items"]] == [second, handle]
     assert both.json()["items"][0]["packages"][0]["terms"]["price_paisa"] == 300_000
+    # The compared price has this shop's own fee in it, as the fee engine quotes it.
+    quote = await client.get("/v1/promotions/quote?type=HIRE&amount=300000", headers=headers)
+    total = quote.json()["seller_total_paisa"]
+    for side in both.json()["items"]:
+        deal, views = side["deals"][FLAT["format"]], side["median_views"]
+        assert (deal["price_paisa"], deal["total_paisa"]) == (300_000, total)
+        assert deal["per_1000_views_paisa"] == (round(total * 1000 / views) if views else None)
     five = await client.get("/v1/creators/compare?ids=a1a,b1b,c1c,d1d,e1e", headers=headers)
     assert five.status_code == 422
     alike = await client.get(f"/v1/creators/{handle}/similar", headers=headers)
