@@ -14,6 +14,7 @@ has none, and the cursor is a hash of one.
 from __future__ import annotations
 
 import hashlib
+import time
 import uuid
 from collections import Counter
 from collections.abc import Iterable
@@ -24,6 +25,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import DHAKA
+from app.core.config import get_settings
 from app.core.errors import ValidationError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
@@ -55,6 +57,11 @@ TAG_SAMPLE = 500
 CURSOR_SCAN = 5_000
 
 NO_NUMBERS: dict[str, Any] = {"rating_avg": None, "reviews": 0}
+
+#: The last answers of :func:`creator_lines`, by creator and kind of reader: when it was
+#: read, and the line, if there is one.
+_LINES: dict[tuple[uuid.UUID, bool], tuple[float, dict[str, Any] | None]] = {}
+_LINES_KEPT = 2_000
 
 
 def month_of(at: datetime) -> str:
@@ -117,10 +124,31 @@ async def creator_lines(
     include_test: bool = False,
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """The newest review with words that counts, per creator, for one line on a card: in one
-    read, and with no more about its author than :func:`page` says."""
-    ids = list(creators)
-    if not ids:
-        return {}
+    read, and with no more about its author than :func:`page` says.
+
+    The same for every shop, so the process keeps it for ``read_cache_ttl`` (30 seconds,
+    off in tests); a review that staff hide is gone from the cards after that. Read only:
+    copy before changing."""
+    ids = set(creators)
+    ttl, started = get_settings().read_cache_ttl, time.monotonic()
+    out: dict[uuid.UUID, dict[str, Any] | None] = {}
+    for i in ids if ttl else ():
+        kept = _LINES.get((i, include_test))
+        if kept is not None and started - kept[0] < ttl:
+            out[i] = kept[1]
+    if missing := ids - out.keys():
+        read = await _read_lines(db, now, missing, include_test=include_test)
+        out |= {i: read.get(i) for i in missing}
+        if ttl:
+            if len(_LINES) + len(missing) > _LINES_KEPT:
+                _LINES.clear()
+            _LINES.update({(i, include_test): (started, out[i]) for i in missing})
+    return {i: line for i, line in out.items() if line is not None}
+
+
+async def _read_lines(
+    db: AsyncSession, now: datetime, ids: set[uuid.UUID], *, include_test: bool
+) -> dict[uuid.UUID, dict[str, Any]]:
     c = counted(now, about=Party.CREATOR, tenants=ids, include_test=include_test).c
     newest = sa.func.row_number().over(
         partition_by=c.creator_tenant_id, order_by=(c.submitted_at.desc(), c.id.desc())

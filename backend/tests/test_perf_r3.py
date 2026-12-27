@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -21,6 +22,8 @@ from app.db.session import get_engine
 from app.main import create_app, warm_up
 from app.social.fakes import FakePlatform
 from tests.hire_support import hire_fakes_fixture  # noqa: F401  (fixture)
+from tests.review_support import change, review
+from tests.review_support import shop as reviewer
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import _project
 from tests.test_creator_explore import _hireable
@@ -140,6 +143,40 @@ async def test_the_signals_of_explore_are_read_once_for_every_shop_and_filter(
     )
     await _project(creator)
     assert handle not in await explore(two)
+
+
+async def test_the_review_lines_of_explore_are_read_once_and_kept_for_a_short_time(
+    client: AsyncClient,
+    statements: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    hire_fakes: dict[str, FakePlatform],
+) -> None:
+    """With a creator on the page, unlike the list of screens above when it runs alone."""
+    from app.reviews import summary
+
+    clock = 1_000.0
+    monkeypatch.setattr(summary, "_LINES", {})
+    monkeypatch.setattr(summary, "time", SimpleNamespace(monotonic=lambda: clock))
+    creator, handle = await _hireable(client, hire_fakes)
+    shop, who = auth_header(await _seller(client)), uuid.UUID(str(creator["tenant_id"]))
+
+    async def line() -> dict[str, Any] | None:
+        found = await client.get(f"/v1/creators/explore?q={handle}", headers=shop)
+        assert [c["handle"] for c in found.json()["items"]] == [handle], found.text
+        return found.json()["items"][0]["review"]
+
+    author = await reviewer()
+    assert await line() is None
+    statements.clear()
+    assert await line() is None
+    own = [s for s in statements if not any(table in s for table in SIGN_IN)]
+    assert len(own) <= 4, "\n".join(own)
+    written = await review(author, who, text="Posted on the day we agreed")
+    clock += 31
+    assert (await line() or {})["text"] == "Posted on the day we agreed"
+    await change(written, moderation_state="REMOVED")
+    clock += 31
+    assert await line() is None
 
 
 async def test_a_request_the_person_left_is_not_logged_as_a_fault(
