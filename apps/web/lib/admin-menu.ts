@@ -19,6 +19,7 @@ export type QueueKey =
   | 'listings'
   | 'briefs'
   | 'reviews'
+  | 'today_cards'
   | 'commissions'
   | 'view_flags'
   | 'promotion_review'
@@ -56,7 +57,7 @@ export const MENU: MenuGroup[] = [
     pages: [
       { page: '/disputes', label: 'Disputes', needs: 'admin.market_moderate', waits: ['disputes'] },
       { page: '/hire-disputes', label: 'Hire disputes', needs: 'admin.market_moderate', waits: ['hire_disputes'] },
-      { page: '/moderation', label: 'Listings, briefs, reviews', needs: 'admin.market_moderate', waits: ['listings', 'briefs', 'reviews'] },
+      { page: '/moderation', label: 'Listings, briefs, reviews', needs: 'admin.market_moderate', waits: ['listings', 'briefs', 'reviews', 'today_cards'] },
       { page: '/commissions', label: 'Held commissions', needs: 'admin.market_moderate', waits: ['commissions'] },
       { page: '/view-flags', label: 'View counts to check', needs: 'admin.market_moderate', waits: ['view_flags'] },
       { page: '/market-money', label: 'Statements and invoices', needs: 'admin.ops_read' },
@@ -105,6 +106,7 @@ export const QUEUES: Record<QueueKey, { page: string; label: string }> = {
   listings: { page: '/moderation', label: 'Listings to check' },
   briefs: { page: '/moderation', label: 'Hire briefs to check' },
   reviews: { page: '/moderation', label: 'Reviews reported' },
+  today_cards: { page: '/moderation', label: 'Today cards to check' },
   commissions: { page: '/commissions', label: 'Commissions on hold' },
   view_flags: { page: '/view-flags', label: 'View counts to check' },
   promotion_review: { page: '/promotions/review', label: 'Held discounts' },

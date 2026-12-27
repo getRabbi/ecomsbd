@@ -34,7 +34,7 @@ def _tenant() -> sa.Column:
 
 def upgrade() -> None:
     op.create_table(
-        CARDS,
+        "market_today_cards",
         sa.Column("id", GUID, primary_key=True),
         _tenant(),
         sa.Column("user_id", GUID, nullable=True),
@@ -67,7 +67,7 @@ def upgrade() -> None:
     )
     op.create_index("ix_market_today_cards_state_expires", CARDS, ["state", "expires_at"])
     op.create_table(
-        REPORTS,
+        "market_today_reports",
         sa.Column("id", GUID, primary_key=True),
         _tenant(),
         sa.Column(

@@ -11,7 +11,7 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 | M1 | Backend: Today cards, five a day, budget, price range, payment strip, profile views, D3 fields | done | "Marketplace V2: M1 backend" |
 | M2-M5 | See Part 4 of the brief | next | |
 
-**Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on today's web does not know the queue `today_cards`), then the merge, which deploys API + worker, then the switch for test shops first.
+**Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first.
 
 ## Process
 
@@ -74,11 +74,12 @@ The brief's D1-D13 are final. Working decisions, made where the brief leaves a g
 ## For the next phases
 
 - **M2 and M4:** photos as in M-D3; events surfaces `today`, `matches`, `seller_today`, `seller_matches` exist; "seen" stays on the device.
-- **M3:** add `photo` to the item lists and labels in `apps/web/lib/personas.ts`, the queue `today_cards` to the admin home, and Today cards to the moderation page.
+- **M3:** add `photo` to the item lists and labels in `apps/web/lib/personas.ts`, and Today cards to the staff moderation page. The admin home and menu count them already and lead to that page, which has no section for them yet.
 
 ## Log
 
 - 2026-12-27 M1. New tests: `test_market_today.py` (18), `test_marketplace_v2_reads.py` (14), three more in `test_perf_r3.py`. Changed on purpose: `test_network_access.py` (a creator submits with a photo), `test_reviews_counted.py` (the hiring switch is read next to the list), `test_market_foundations.py` (the new switch). Targeted files run and green: foundations, explore, channel profile, network (access, features), shop profile, seller feed, discovery API, hire match, hire prices, hire campaigns, reviews (counted, flow), trust, supply, listing video, promotions (three files), capacity, realtime, workers, admin desk, launch, tenant isolation, migrations. Ruff clean. Mypy: the same 9 findings in 3 files as on main, none in this work's lines. Not run here: PostgreSQL (CI runs it on push), the two PostgreSQL-only migration tests.
+- 2026-12-27 First CI run of M1: PostgreSQL and SQLite green except one guard, `test_v6_naming.py`, which reads table names out of the migrations (they are written out now); Web wanted the new staff queue in `apps/web/lib/admin-menu.ts` (added); Flutter stopped because the CI machine had no disk space left, no test failed and this branch has no phone change.
 
 ## Operator actions
 
