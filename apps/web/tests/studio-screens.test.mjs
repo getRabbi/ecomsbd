@@ -66,7 +66,8 @@ test('D11/M1: Opportunities is the feed; briefs only while open, else early acce
 });
 
 test('P5: Studio brands show the shop profile', () => {
-  const brands = src('app/(app)/(studio)/studio/brands/page.tsx');
-  assert.match(brands, /data\.cover_url/);
-  assert.match(brands, /brand-about/);
+  assert.match(src('app/(app)/(studio)/studio/brands/page.tsx'), /<ShopProfile shop=/);
+  const shop = src('components/market-v2/ShopProfile.tsx');
+  assert.match(shop, /shop\.cover_url/);
+  assert.match(shop, /brand-about/);
 });

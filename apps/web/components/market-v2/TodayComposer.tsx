@@ -14,8 +14,10 @@ import { CROSS, Line, PLUS } from './icons';
 import { Modal } from './Modal';
 import type { Attach } from './TodayRail';
 
-/** "Show a new product": a photo, one line, a little text and a listing, for 24 hours. */
+/** A side's own card of Today: a photo, one line, a little text and what it is about, for 24 hours. */
 export function TodayComposer({
+  title,
+  example,
   kinds,
   live,
   max,
@@ -23,6 +25,9 @@ export function TodayComposer({
   onClose,
   onPosted,
 }: {
+  title: string;
+  /** What the one line may look like. */
+  example: string;
   kinds: string[];
   live: number;
   max: number;
@@ -72,10 +77,10 @@ export function TodayComposer({
   }
 
   return (
-    <Modal label={t('mv.today.show')} className="mv-sheet" onClose={onClose}>
+    <Modal label={title} className="mv-sheet" onClose={onClose}>
       <form className="mv-sheet__box mv-composer" onSubmit={(event) => void post(event)} data-testid="today-composer">
         <div className="mv-head">
-          <h2>{t('mv.today.show')}</h2>
+          <h2>{title}</h2>
           <button type="button" className="mv-icon" onClick={onClose} aria-label={t('mv.close')}>
             <Line d={CROSS} />
           </button>
@@ -110,7 +115,7 @@ export function TodayComposer({
             </fieldset>
             <label className="field">
               <span className="field__label">{t('mv.c.line')}</span>
-              <input className="input" required maxLength={LINE_MAX} value={line} placeholder={t('mv.c.line.eg')} onChange={(event) => setLine(event.target.value)} data-testid="today-line" />
+              <input className="input" required maxLength={LINE_MAX} value={line} placeholder={example} onChange={(event) => setLine(event.target.value)} data-testid="today-line" />
             </label>
             <label className="field">
               <span className="field__label">{t('mv.c.text')}</span>

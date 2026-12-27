@@ -61,7 +61,7 @@ from app.network.service import (
 )
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
-from app.reviews.summary import numbers_of, page, summary, with_numbers
+from app.reviews.summary import month_of, numbers_of, page, summary, with_numbers
 from app.tenants.models import NetworkStatus, Tenant, TenantKind
 from app.tenants.roles import Permission
 
@@ -418,6 +418,8 @@ async def _brand_card(
         "active_campaigns": int(campaigns or 0),
         # The band is written only from k = 5 parcels (WP-M6.1); null below that.
         "delivered_band": trust.get("delivered_rate_band"),
+        # Marketplace V2: "On ecomsbd since September 2026"; the month, never the day.
+        "since": month_of(tenant.created_at),
         "pays_on_time": "PAYS_ON_TIME" in (trust.get("badges") or []),
         "badges": list(trust.get("badges") or []),
         # The last statements, oldest first: paid in time or late; from five on, no amounts.
@@ -483,14 +485,31 @@ async def brand_reviews(
 async def brand(
     shop_id: uuid.UUID, principal: CreatorBrowse, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
-    from app.hire_campaigns.models import HireCampaign, HireCampaignState, Visibility
-    from app.market.models import ListingStatus, MarketListing, MarketPublicListing
-
     rows = await _brand_rows(db, principal, shop_id)
     if not rows:
         raise NotFoundError("Shop not found")
-    trust = (await _brand_trust(db, rows)).get(str(shop_id), {})
-    card = await _brand_card(db, rows[0], await _following(db, principal), settings, trust)
+    return await _brand_page(db, rows[0], await _following(db, principal), settings)
+
+
+@router.get("/my-shop", summary="My shop as creators see it (shops)")
+async def my_shop(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    """The same answer as a creator's, for the caller's own shop only and before it is
+    verified too."""
+    tenant = await db.get(Tenant, principal.require_tenant())
+    if tenant is None:
+        raise NotFoundError("Shop not found")
+    return await _brand_page(db, tenant, set(), settings)
+
+
+async def _brand_page(
+    db: DbSession, tenant: Tenant, mine: set[uuid.UUID], settings: Any
+) -> dict[str, Any]:
+    from app.hire_campaigns.models import HireCampaign, HireCampaignState, Visibility
+    from app.market.models import ListingStatus, MarketListing, MarketPublicListing
+
+    shop_id = tenant.id
+    trust = (await _brand_trust(db, [tenant])).get(str(shop_id), {})
+    card = await _brand_card(db, tenant, mine, settings, trust)
     with allow_cross_tenant("brands: a shop's open deals and campaigns"):
         deals = (
             await db.execute(

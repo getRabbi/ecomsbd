@@ -4,13 +4,14 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 
 ## Now
 
-**M1 and M2 are done on the branch. Nothing is merged, deployed or switched on. Next: M3 (creator web, shop profile, staff page for Today cards).**
+**M1, M2 and M3 are done on the branch. Nothing is merged, deployed or switched on. Next: M4 (the phone app).**
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | M1 | Backend: Today cards, five a day, budget, price range, payment strip, profile views, D3 fields | done | "Marketplace V2: M1 backend" |
 | M2 | Seller web: shared pieces, Home, Creators, compare, creator profile, Today viewer and composer | done | "Marketplace V2: M2 seller web" |
-| M3-M5 | See Part 4 of the brief | next | |
+| M3 | Creator web: Home, shop profile, composer, photo card; the shop's own preview; staff page for Today cards | done | "Marketplace V2: M3 creator web and staff" |
+| M4-M5 | See Part 4 of the brief | next | |
 
 **Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first.
 
@@ -58,6 +59,24 @@ Code: cards `app/market/today.py`, tables `today_models.py`, routes `app/api/v1/
 
 Removed: `components/network/WorkstationStrip.tsx` and the old blocks of Home and of the feed that the new ones replace.
 
+## What M3 added
+
+**API (only added):**
+
+| Route | New |
+| --- | --- |
+| `GET /market/creator/counts` | everything Creator Home counts, in one read: `orders_week, unread, unread_from, invites, contracts, hires, offers, drafts, draft_title, draft_due_at, statements, milestones` |
+| `GET /network/my-shop` | a shop's own page exactly as creators get it, before it is verified too |
+| `GET /network/brands`, `/network/brands/{id}` | `since` (a month, never the day) |
+| `GET /discovery/feed` items, the creator's matches in `GET /market/today` | `shop {id, city, category, rating_avg, reviews}`; null where the shop's profile is closed to creators |
+| `GET /market/contracts` for a creator | `orders`, `delivered`: what their own link and code brought |
+| `POST /market/listings/{id}/hide` | `reason` may be left out ("Skip") |
+| `GET /network/profile-views` | `suggested` has only shops whose page opens |
+
+**Web:** `StudioHome`, `StudioToday`, `DealCards`, `DealDeck`, `ShopProfile`, `Deck` (the frame of both "five a day") and `SectionNav` in `components/market-v2/`; `openJobs` and `draftDue` in `lib/studio-home.ts`. The deal page opens at its confirm step when it comes from "Take this deal" or "Apply". Staff: section "Today cards" on `/admin/moderation`, first on the page.
+
+Removed, because the new blocks replace them: the money, level, share, brands and review cards of the old Creator Home, `StudioFeedTop`, the old `ReviewsBlock` of the shop page, their styles, and `components/glass/ActionButton.tsx` (M-D25: nothing used it).
+
 ## What was different from Part 1
 
 - **D3: the rates were not stored at all while hiring was off.** `sync_creator` wrote empty columns. Now it always writes them, and every public page still asks `hires_on` first. A creator with hiring off gets the columns at the next nightly `market_projection_sync` (or `rebuild_all`).
@@ -101,11 +120,24 @@ Made in M2:
 - **M-D25 Plain buttons in the content.** Home's glass button is an ordinary one now, as in the pictures and D12. The wrapper `components/glass/ActionButton.tsx` has no user left; M3 decides whether it goes.
 - **M-D26 Own cards say their state**: "Being checked" or "Taken down". A card held on posting says so instead of "is up".
 - **M-D27 Review lines on cards may be 30 seconds old** (`creator_lines`), the same as the other short reads the process keeps.
+- **M-D28 Creator Home reads four things before the first scroll**: profile, verification, Today and the counts (ten before). Money, deals, share, level and views wait until they come near. Whether a review waits is asked only of a creator with a deal or a job.
+- **M-D29 Money:** the big sum is the step nearest to the creator that has money: due, then on hold, on the way, paid. It says "Due to you" and not "Coming to you on Thursday", because no payment day is stored. A step without orders is left out. No money yet: "Your first money shows here".
+- **M-D30 Waiting for you** has what a shop waits for first: draft, paid job offered, message, payment to confirm, deal offered, review. The words of the message and "They already rated you" are not in the API, so they are left out.
+- **M-D31 No match % on a creator's deal.** The feed has reasons for creators, no percentage. Pay is always "per delivery": a feed deal is a commission deal.
+- **M-D32 "Take this deal" opens the deal page at its confirm step**, a card never takes a deal by itself. A deal that needs the shop's yes says "Apply". A creator who is not verified sees "Verify to take it".
+- **M-D33 Skip asks no reason** and hides the deal from the feed; the day's list keeps its place and is marked seen.
+- **M-D34 Share numbers** (clicks, orders, delivered) are of the whole deal and say so; "this week" is not stored per link.
+- **M-D35 Rank** shows only to a creator who joined the monthly list, and only this month's.
+- **M-D36 Shop profile:** the panel says "Best paying deal here", because the API does not say which is best for this creator. Left out as D2 and D5 ask: sums paid, the top creator's earnings, creators they work with, days to ship, reply minutes ("Replies fast" is the badge), payment steps. Delivery is the band.
+- **M-D37 "See it as a creator"** is `/creators/shop-profile?preview=1`: the same component, buttons off, reviews as a number with a link to the shop's own Reviews page. "See my profile as a shop" opens the creator's public page.
+- **M-D38 The photo card uploads right there** and goes away by itself. It shows to verified creators; before that, the photo is the first line of the checklist.
+- **M-D39 Staff:** "Keep it" on a card held for its words starts its 24 hours then, on a reported card the old end stays (M1's rule); the page says which.
 
 ## For the next phases
 
 - **M4:** photos as in M-D3; events surfaces `today`, `matches`, `seller_today`, `seller_matches` exist; "seen" stays on the device; the new fields and sorts of M2 are there for the phone too.
-- **M3:** add `photo` to the item lists and labels in `apps/web/lib/personas.ts`, and Today cards to the staff moderation page. The admin home and menu count them already and lead to that page, which has no section for them yet.
+- **M4:** Creator Home needs only `GET /market/creator/counts` for its line and its jobs; the order of the jobs is in `openJobs`. The shop page is one answer, `GET /network/brands/{id}`. "Skip" sends `hide` without a reason; only this API version takes that, so the app must be released after the merge.
+- **M5:** the local walk needs test shops with a cover, twelve statements and reviews; the nightly job writes a shop's numbers again, so add them after it.
 
 ## Log
 
@@ -113,6 +145,7 @@ Made in M2:
 - 2026-12-27 First CI run of M1: PostgreSQL and SQLite green except one guard, `test_v6_naming.py`, which reads table names out of the migrations (they are written out now); Web wanted the new staff queue in `apps/web/lib/admin-menu.ts` (added); Flutter stopped because the CI machine had no disk space left, no test failed and this branch has no phone change.
 - 2026-12-28 M2. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820, 1100 and 1366 wide, beside the pictures: skip, save, invite, "Which listing?", no live listing, posting a card, a card held for a phone number, reporting, compare, lowest price per format, filters, all tabs, hiring open and closed, an unverified shop. Found and fixed there: pages wider than the screen, the category row on phones, Bangla numbers touching, the message on a held card, the focus in the viewer. Text contrast is 4.5 or more, the new buttons are 44 px high on phones. New: `tests/market-v2.test.mjs` (18). Ten web guard tests changed on purpose, because they name the old blocks. Run and green: 31 web test files that touch these parts, type check, lint; backend explore (23), V2 reads (14), Home reads (6); ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
 - 2026-12-28 First CI run of M2: web green; one backend guard red on both databases, `test_perf_r3` ("/creators/explore" at most 4 reads). The review line on each card was a fifth read. The process now keeps those lines for 30 seconds, so the limit stays 4; a review that staff hide leaves the cards within that time. The guard only bites when creators exist, which they do not when the file runs alone, so a new test there always has one. **For M3-M5: run `test_perf_r3.py`, `test_perf_home.py` and the other `test_perf_*` files after every change to a read.** Flutter red again: the CI machine has no disk space left while it builds the test app; no phone file is changed.
+- 2026-12-28 M3. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820 and 1366 wide, beside the pictures: a busy creator, a creator with no money yet, one without a photo, one not verified; the photo upload, a Today card with a package, a shop's card and its page, five deals to the end and again after a reload, taking a deal and the apply form, following a shop, the shop's own preview, seller Home and creator profile after the shared parts moved, and the staff page (keep a reported card). No page wider than the screen. Found and fixed there: the badge beside a two-line name, buttons touching the cover on phones, "New" as a reason, the confirm step below the fold. New tests: `test_marketplace_v2_creator.py` (5), seven in `tests/market-v2.test.mjs`. Eight web guard tests changed on purpose, because they name the old blocks. Run and green: 32 web test files that touch these parts, type check, lint; backend creator counts, V2 reads, Today, network access, shop profile, discovery (API, units), deals, overview, reviews counted, all four `test_perf_*` files; ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
 
 ## Operator actions
 

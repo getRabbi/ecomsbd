@@ -7,6 +7,7 @@
 
 import type { ChannelProfile, ChannelStat, HireTerms, RatePackage } from './channel';
 import { inDigits, toBnDigits } from './digits.ts';
+import type { DiscoveryItem, ReasonChip } from './discovery';
 import type { DealQuote } from './fees';
 import type { CompareCard, ExploreCard } from './hire-explore';
 import type { Reason, SellerFeedItem } from './seller-feed';
@@ -114,14 +115,46 @@ export interface SoldVideo {
   rate_from_paisa: number | null;
 }
 
-/** `GET /market/today`. */
-export interface TodayAnswer {
+/** The shop behind a deal; `null` in a deal: its profile is not open to creators. */
+export interface DealShop {
+  id: string;
+  city: string | null;
+  category: string | null;
+  rating_avg?: string | null;
+  reviews?: number;
+}
+
+/** A deal as every list of the creator side sends it. */
+export type DealFields = Pick<
+  DiscoveryItem,
+  'id' | 'slug' | 'title_en' | 'title_bn' | 'category' | 'display_price_paisa' | 'per_delivered_paisa' | 'image_urls' | 'seller_name' | 'badges' | 'deal_mode'
+> & { commission?: Record<string, unknown> };
+
+export interface DealMatch {
+  deal: DealFields;
+  shop: DealShop | null;
+  reason_chips: ReasonChip[];
+  request_id: string;
+  saved: boolean;
+  passed: boolean;
+  taken: boolean;
+}
+
+/** The creator's own matches of the day: deals. */
+export interface DealMatches {
+  next_at: string;
+  event_surface: string;
+  items: DealMatch[];
+}
+
+/** `GET /market/today`; a shop gets creators as its matches, a creator deals. */
+export interface TodayAnswer<M = Matches> {
   enabled: boolean;
   can_post: boolean;
   kinds: string[];
   max_live: number;
   cards: TodayCard[];
-  matches?: Matches | null;
+  matches?: M | null;
   sold?: SoldVideo[];
 }
 
@@ -571,6 +604,58 @@ export function fromPage(page: CreatorPage): CreatorModel {
     reviews: page.reviews ?? 0,
     review: null,
   };
+}
+
+// ------------------------------------------------------------------ shop profile ---
+
+export interface ShopDeal {
+  id: string;
+  slug: string;
+  title_en: string;
+  title_bn: string | null;
+  category?: string;
+  image_url?: string | null;
+  display_price_paisa?: number;
+  /** What a creator gets per delivered order; `null` until the deal is public. */
+  per_delivered_paisa?: number | null;
+  commission?: Record<string, unknown> | null;
+  deal_mode?: string;
+}
+
+/** `GET /network/brands/{id}`, and `GET /network/my-shop` for the shop itself. */
+export interface ShopPage {
+  id: string;
+  name: string;
+  category: string | null;
+  initial: string;
+  active_deals: number;
+  active_campaigns: number;
+  delivered_band: string | null;
+  pays_on_time: boolean;
+  /** The month the shop joined, "2026-09". */
+  since?: string;
+  badges?: string[];
+  /** The last statements, oldest first: `true` paid in time. `null` under five of them. */
+  payment_strip?: boolean[] | null;
+  rating: string | null;
+  rating_avg?: string | null;
+  reviews?: number;
+  following: boolean;
+  about_en?: string | null;
+  about_bn?: string | null;
+  shop_category?: string | null;
+  city?: string | null;
+  facebook_page?: string | null;
+  website?: string | null;
+  logo_url?: string | null;
+  cover_url?: string | null;
+  deals?: ShopDeal[];
+  campaigns?: { id: string; title: string; category: string | null }[];
+}
+
+/** The deal beside the shop's page: the one that pays most per delivered parcel. */
+export function bestDeal(deals: ShopDeal[] | undefined): ShopDeal | null {
+  return [...(deals ?? [])].sort((a, b) => (b.per_delivered_paisa ?? 0) - (a.per_delivered_paisa ?? 0))[0] ?? null;
 }
 
 /** The word under a channel: who checked its numbers, and when (D2). */

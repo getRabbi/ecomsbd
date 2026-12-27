@@ -9,6 +9,9 @@ real rows only (attributions and commissions the seller is a party to).
 
 ``GET /v1/market/seller/counts``: the numbers of Home's "Needs you today", its setup
 checklist and "What creators did for you", in one statement.
+
+``GET /v1/market/creator/counts``: the same for Creator Home (Marketplace V2): what the
+creator's links brought this week and what waits for them.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
@@ -24,7 +27,7 @@ from pydantic import BaseModel
 
 from app.api.deps import DbSession, Principal
 from app.api.v1.market import market_access
-from app.attribution.models import MarketOrderAttribution
+from app.attribution.models import AttributionStatus, MarketOrderAttribution
 from app.chat_orders.models import NEEDS_INFO, READY_FOR_REVIEW, ChatOrderDraft
 from app.commissions.models import CommissionState, MarketCommission
 from app.consignments.models import Consignment, ConsignmentStatus
@@ -32,7 +35,7 @@ from app.core.errors import ValidationError
 from app.couriers.models import CourierAccount
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
-from app.hires.models import Hire
+from app.hires.models import Hire, HireMilestone, HireState, MilestoneKind, MilestoneState
 from app.market import analytics as an
 from app.market.deal_models import (
     ApplicationState,
@@ -43,11 +46,14 @@ from app.market.deal_models import (
     MarketInvite,
     MarketThread,
 )
-from app.market.models import MarketListing
+from app.market.models import MarketListing, SellerMarketSettings
+from app.market_ledger.models import MarketStatement, StatementState
 from app.orders.models import Order, OrderStatus
+from app.tenants.models import Tenant
 from app.tenants.roles import Permission
 
 seller_router = APIRouter(prefix="/market/seller", tags=["market-overview"])
+creator_router = APIRouter(prefix="/market/creator", tags=["market-overview"])
 
 Viewer = Annotated[Principal, Depends(market_access(Permission.MARKET_VIEW))]
 
@@ -274,3 +280,97 @@ async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
         await db.execute(sa.select(*(q.scalar_subquery().label(key) for key, q in numbers.items())))
     ).one()
     return Counts(**{key: int(row._mapping.get(key) or 0) for key in Counts.model_fields})
+
+
+#: The creator can hand in a draft now (or a changed one).
+DRAFT_FROM = (
+    HireState.FUNDED,
+    HireState.CONFIRMED,
+    HireState.IN_PROGRESS,
+    HireState.REVISION_REQUESTED,
+)
+
+
+class CreatorCounts(BaseModel):
+    """What waits for the creator, and what their work brought. Their own exact numbers."""
+
+    #: Orders through their links and codes in the last seven Dhaka days, today included.
+    orders_week: int
+    unread: int
+    #: The shop that wrote last and has no answer yet.
+    unread_from: str | None
+    #: Deals a shop offered them, still open.
+    invites: int
+    contracts: int
+    hires: int
+    #: Paid jobs that wait for a yes or a no.
+    offers: int
+    drafts: int
+    #: The draft that is due first.
+    draft_title: str | None
+    draft_due_at: datetime | None
+    #: Weekly commission payments a shop says it sent, and the creator has not confirmed.
+    statements: int
+    #: The same for payments of paid jobs.
+    milestones: int
+
+
+@creator_router.get(
+    "/counts", response_model=CreatorCounts, summary="Creator Home's numbers, in one read"
+)
+async def creator_counts(principal: Viewer, db: DbSession) -> CreatorCounts:
+    me, now = principal.require_tenant(), datetime.now(UTC)
+    unread = (MarketThread.creator_tenant_id == me, MarketThread.creator_unread > 0)
+    drafts = (Hire.creator_tenant_id == me, Hire.state.in_([str(s) for s in DRAFT_FROM]))
+    first = sa.select(Hire).where(*drafts).order_by(Hire.draft_due_at, Hire.id).limit(1)
+    numbers: dict[str, sa.Select[Any]] = {
+        "orders_week": _count(
+            MarketOrderAttribution.creator_tenant_id == me,
+            MarketOrderAttribution.status == AttributionStatus.ACTIVE.value,
+            MarketOrderAttribution.order_created_at >= an.window(7, now).start,
+        ),
+        "unread": sa.select(sa.func.coalesce(sa.func.sum(MarketThread.creator_unread), 0)).where(
+            *unread
+        ),
+        "unread_from": sa.select(sa.func.coalesce(SellerMarketSettings.public_name, Tenant.name))
+        .select_from(MarketThread)
+        .join(Tenant, Tenant.id == MarketThread.seller_tenant_id)
+        .outerjoin(
+            SellerMarketSettings, SellerMarketSettings.tenant_id == MarketThread.seller_tenant_id
+        )
+        .where(*unread)
+        .order_by(MarketThread.last_message_at.desc(), MarketThread.id)
+        .limit(1),
+        "invites": _count(
+            MarketInvite.creator_tenant_id == me,
+            MarketInvite.state == str(InviteState.PENDING),
+            MarketInvite.expires_at > now,
+        ),
+        "contracts": _count(MarketContract.creator_tenant_id == me),
+        "hires": _count(Hire.creator_tenant_id == me),
+        "offers": _count(
+            Hire.creator_tenant_id == me,
+            Hire.state == str(HireState.OFFERED),
+            Hire.respond_by > now,
+        ),
+        "drafts": _count(*drafts),
+        "draft_title": first.with_only_columns(Hire.title),
+        "draft_due_at": first.with_only_columns(Hire.draft_due_at),
+        "statements": _count(
+            MarketStatement.creator_tenant_id == me,
+            MarketStatement.state == str(StatementState.PAID_MARKED),
+        ),
+        "milestones": _count(
+            HireMilestone.creator_tenant_id == me,
+            HireMilestone.state == str(MilestoneState.MARKED),
+            # A RETURN is the creator's own payment, back to the shop.
+            HireMilestone.kind != str(MilestoneKind.RETURN),
+        ),
+    }
+    with allow_cross_tenant("creator counts: the name of the shop that wrote last"):
+        found = (
+            await db.execute(
+                sa.select(*(q.scalar_subquery().label(key) for key, q in numbers.items()))
+            )
+        ).one()
+    return CreatorCounts(**found._mapping)

@@ -57,7 +57,7 @@ export const MENU: MenuGroup[] = [
     pages: [
       { page: '/disputes', label: 'Disputes', needs: 'admin.market_moderate', waits: ['disputes'] },
       { page: '/hire-disputes', label: 'Hire disputes', needs: 'admin.market_moderate', waits: ['hire_disputes'] },
-      { page: '/moderation', label: 'Listings, briefs, reviews', needs: 'admin.market_moderate', waits: ['listings', 'briefs', 'reviews', 'today_cards'] },
+      { page: '/moderation', label: 'Listings, Today, reviews', needs: 'admin.market_moderate', waits: ['listings', 'briefs', 'reviews', 'today_cards'] },
       { page: '/commissions', label: 'Held commissions', needs: 'admin.market_moderate', waits: ['commissions'] },
       { page: '/view-flags', label: 'View counts to check', needs: 'admin.market_moderate', waits: ['view_flags'] },
       { page: '/market-money', label: 'Statements and invoices', needs: 'admin.ops_read' },

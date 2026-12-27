@@ -14,8 +14,9 @@ import { useSession } from '@/lib/session';
 
 import { InviteButton, type CreatorActions, type Subject } from './actions';
 import { creatorHref, useFormatLabel, useWhere } from './CreatorCardV2';
+import { Deck } from './Deck';
 import { Photo } from './Face';
-import { Line, TICK, VerifiedMark } from './icons';
+import { VerifiedMark } from './icons';
 
 const REASONS = 3;
 
@@ -43,30 +44,17 @@ export function MatchDeck({ matches, actions }: { matches: Matches; actions: Cre
   const item = items[at];
 
   return (
-    <section className="mv-panel mv-deck" data-testid="match-deck">
-      <div className="mv-head">
-        <h2>{t('mv.m.title', { n: items.length })}</h2>
-        <span className="mv-dots" role="img" aria-label={t('mv.m.at', { n: Math.min(at + 1, items.length), total: items.length })}>
-          {items.map((one, i) => (
-            <span key={one.creator.handle} data-on={i < at ? 'past' : i === at ? 'now' : undefined} />
-          ))}
-        </span>
-      </div>
-      {item ? (
-        <Match key={item.creator.handle} item={item} subject={subjectOf(item, at + 1)} actions={actions} onNext={() => setAt((n) => n + 1)} />
-      ) : (
-        <div className="mv-deck__end" data-testid="match-end">
-          <span className="mv-round mv-round--good">
-            <Line d={TICK} size={30} width={2.6} />
-          </span>
-          <b>{t('mv.m.done', { n: items.length })}</b>
-          <span className="mv-soft">{t(nextIsToday(matches.next_at) ? 'mv.m.later' : 'mv.m.tomorrow', { time: nextTime(matches.next_at, locale) })}</span>
-          <button type="button" className="mv-btn" onClick={() => setAt(0)}>
-            {t('mv.m.again')}
-          </button>
-        </div>
-      )}
-    </section>
+    <Deck
+      testId="match"
+      title={t('mv.m.title', { n: items.length })}
+      where={t('mv.m.at', { n: Math.min(at + 1, items.length), total: items.length })}
+      ids={items.map((one) => one.creator.handle)}
+      at={at}
+      next={t(nextIsToday(matches.next_at) ? 'mv.m.later' : 'mv.m.tomorrow', { time: nextTime(matches.next_at, locale) })}
+      onAgain={() => setAt(0)}
+    >
+      {item ? <Match key={item.creator.handle} item={item} subject={subjectOf(item, at + 1)} actions={actions} onNext={() => setAt((n) => n + 1)} /> : null}
+    </Deck>
   );
 }
 

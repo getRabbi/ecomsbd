@@ -30,7 +30,7 @@ function Stars({ n }: { n: number }) {
  * What the other side wrote after finished work: the average, the bars, what is said most,
  * then ten reviews at a time. Give it a `key` of the path.
  */
-export function ReviewBlock({ path, title }: { path: string; title: string }) {
+export function ReviewBlock({ path, title, none = 'mv.p.noReviews' }: { path: string; title: string; /** What an empty list says. */ none?: StringKey }) {
   const { t, locale } = useSession();
   const first = useApi<ReaderPage>(path);
   const [later, setLater] = useState<ReaderPage[]>([]);
@@ -58,7 +58,7 @@ export function ReviewBlock({ path, title }: { path: string; title: string }) {
       <h2>{title}</h2>
       {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
       {!first.data && !first.error ? <LoadingBlock rows={3} columns={1} /> : null}
-      {summary && !summary.count ? <p className="mv-soft">{t('mv.p.noReviews')}</p> : null}
+      {summary && !summary.count ? <p className="mv-soft">{t(none)}</p> : null}
       {summary?.count ? (
         <>
           <div className="mv-rating">

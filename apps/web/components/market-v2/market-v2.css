@@ -1769,6 +1769,346 @@ a.mv-listing + .mv-listing {
   font-weight: 600;
 }
 
+/* ---- Creator Home ---- */
+
+.mv-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.mv-goodword {
+  color: #0f6b3d;
+}
+.mv-small {
+  margin-top: 6px;
+  font-size: 13.5px;
+}
+.mv-file {
+  position: relative;
+  cursor: pointer;
+}
+.mv-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mv-file:has(input:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.mv-need--brand {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.mv-rank {
+  font-size: 19px;
+}
+.mv-rows {
+  display: flex;
+  flex-direction: column;
+}
+.mv-rows > * + * {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stroke);
+}
+.mv-money {
+  background: var(--navy-2);
+  color: #fff;
+}
+.mv-money p {
+  margin: 0;
+}
+.mv-page .mv-money h2 {
+  color: #d5deea;
+  font-size: 16px;
+  font-weight: 600;
+}
+.mv-page .mv-money .mv-money__none {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.mv-money > .mv-btn {
+  align-self: flex-start;
+}
+.mv-money__top {
+  align-items: flex-start;
+}
+.mv-money__sum {
+  display: block;
+  font-size: 47px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.mv-money__boxes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.mv-money__boxes a {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  line-height: 1.35;
+}
+.mv-money__boxes a:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+.mv-money__boxes b {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.mv-money__boxes span {
+  color: #d5deea;
+  font-size: 14px;
+}
+.mv-money__boxes a[data-on] {
+  background: #fff;
+  color: var(--navy-2);
+}
+.mv-money__boxes a[data-on] span {
+  color: #56616e;
+}
+.mv-money__note {
+  color: #d5deea;
+}
+.mv-money__how {
+  margin-top: auto;
+  font-size: 13.5px;
+}
+.mv-deal .mv-card__photo {
+  height: 178px;
+}
+.mv-deal .mv-deal__shop {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-deal .mv-deal__pay {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+}
+.mv-deal .mv-deal__pay b {
+  color: #0f6b3d;
+  font-size: 19px;
+}
+.mv-deal h3 {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.mv-share {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f6fa;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.mv-share span {
+  color: #56616e;
+  font-size: 14px;
+}
+.mv-panel > .mv-link {
+  align-self: center;
+}
+.mv-meter {
+  height: 10px;
+  border-radius: 5px;
+  background: #e9edf2;
+  overflow: hidden;
+}
+.mv-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--brand);
+}
+.mv-shops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 14px 24px;
+}
+
+/* ---- shop profile ---- */
+
+.mv-shop {
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgba(16, 25, 45, 0.08),
+    0 2px 6px rgba(16, 25, 45, 0.04);
+  overflow: hidden;
+}
+.mv-shop__cover {
+  position: relative;
+  height: 230px;
+  background: linear-gradient(120deg, var(--navy-2) 0%, var(--navy-3) 100%);
+}
+.mv-shop__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 24px 24px;
+}
+.mv-shop__top {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -52px;
+}
+.mv-shop__logo {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 104px;
+  border: 4px solid #fff;
+  border-radius: 24px;
+  background: #fff;
+  overflow: hidden;
+}
+.mv-shop__logo .mv-photo--none {
+  font-size: 44px;
+}
+.mv-shop__actions {
+  gap: 10px;
+}
+.mv-shop h1 {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.mv-shop h1 svg {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: -3px;
+}
+.mv-shop h1 + p {
+  margin-top: 5px;
+}
+.mv-shop .mv-facts {
+  margin-top: 0;
+}
+.mv-shop .mv-facts > span {
+  flex: 0 1 200px;
+}
+.mv-shop .mv-facts b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mv-back--page {
+  margin: 0 0 4px;
+}
+.mv-profile--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mv-offer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  line-height: 1.4;
+}
+.mv-offer .mv-thumb {
+  width: 92px;
+  height: 92px;
+  border-radius: 14px;
+}
+.mv-offer .mv-grow {
+  flex-basis: 190px;
+}
+.mv-offer .mv-grow b {
+  display: block;
+  font-size: 16.5px;
+  overflow-wrap: anywhere;
+}
+.mv-offer .mv-listing__pay b {
+  color: #0f6b3d;
+  font-size: 21px;
+}
+.mv-weeks {
+  display: flex;
+  gap: 6px;
+}
+.mv-weeks > span {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  max-width: 64px;
+  height: 42px;
+  border-radius: 9px;
+  background: #cfe8d8;
+  color: #0f6b3d;
+}
+.mv-weeks > span[data-late] {
+  background: #ffdf9e;
+  color: #6b4300;
+}
+.mv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: #56616e;
+  font-size: 14px;
+}
+.mv-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.mv-legend i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: #cfe8d8;
+}
+.mv-legend i[data-late] {
+  background: #ffdf9e;
+}
+.mv-delivery {
+  margin: 0;
+}
+.mv-delivery b {
+  margin-right: 2px;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.mv-note--good {
+  background: var(--good-soft);
+  color: #0f6b3d;
+  font-weight: 600;
+}
+.mv-bar__name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-bar small {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* ---- dialogs ---- */
 
 html:has(dialog.mv-modal[open]) {
@@ -2073,7 +2413,8 @@ html:has(dialog.mv-modal[open]) {
   }
   .mv-profile .mv-nav,
   .mv-profile #channels,
-  .mv-profile #rates {
+  .mv-profile #rates,
+  .mv-profile #deals {
     order: 1;
   }
   .mv-profile__side {
@@ -2241,6 +2582,51 @@ html:has(dialog.mv-modal[open]) {
   }
   .mv-rate {
     padding: 12px;
+  }
+  .mv-money__sum {
+    font-size: 40px;
+  }
+  .mv-shop__cover {
+    height: 150px;
+  }
+  .mv-shop__body {
+    padding: 0 16px 18px;
+  }
+  .mv-shop__logo {
+    width: 84px;
+    height: 84px;
+    border-radius: 20px;
+  }
+  .mv-shop__top {
+    margin-top: -34px;
+  }
+  .mv-shop h1 {
+    font-size: 27px;
+  }
+  .mv-shop .mv-facts > span {
+    flex: 1 1 90px;
+  }
+  .mv-shop .mv-facts b {
+    font-size: 21px;
+  }
+  .mv-offer .mv-thumb {
+    width: 72px;
+    height: 72px;
+  }
+  /* The words keep the photo's line; the price and the button share the next one. */
+  .mv-offer .mv-grow {
+    flex: 1 1 calc(100% - 100px);
+  }
+  .mv-offer .mv-listing__pay {
+    flex: 1;
+    text-align: left;
+  }
+  .mv-weeks {
+    gap: 4px;
+  }
+  .mv-weeks > span {
+    height: 34px;
+    border-radius: 7px;
   }
   .mv-sheet,
   .mv-sheet--wide {

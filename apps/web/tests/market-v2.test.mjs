@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { takeHref } from '../lib/discovery.ts';
 import * as mv from '../lib/market-v2.ts';
 import { marketV2Bn, marketV2En } from '../lib/market-v2-strings.ts';
+import { draftDue, openJobs } from '../lib/studio-home.ts';
 
 /** Marketplace V2 (docs/build/MARKETPLACE_V2_PROMPT.md): the pure helpers and what the screens promise. */
 
@@ -163,7 +165,7 @@ test('Today opens and reports through the API; the viewer and the form load when
 
 test('the stylesheet: every class used is there, blur only where D12 allows, calm for who asks', () => {
   const css = read('components/market-v2/market-v2.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const files = [...parts.filter((name) => name.endsWith('.tsx')).map((name) => `components/market-v2/${name}`), 'components/market/SellerFeed.tsx', 'app/(app)/(seller)/home/page.tsx', 'app/(app)/(seller)/creators/explore/page.tsx', 'app/(app)/(seller)/creators/profile/page.tsx'];
+  const files = [...parts.filter((name) => name.endsWith('.tsx')).map((name) => `components/market-v2/${name}`), 'components/market/SellerFeed.tsx', 'app/(app)/(seller)/home/page.tsx', 'app/(app)/(seller)/creators/explore/page.tsx', 'app/(app)/(seller)/creators/profile/page.tsx', 'app/(app)/(seller)/creators/shop-profile/page.tsx', 'app/(app)/(studio)/studio/page.tsx', 'app/(app)/(studio)/studio/brands/page.tsx'];
   const missing = new Set();
   for (const file of files) {
     for (const [, name] of read(file).matchAll(/[\s"'`](mv-[a-z][\w-]*)/g)) if (!css.includes(`.${name}`)) missing.add(name);
@@ -173,4 +175,64 @@ test('the stylesheet: every class used is there, blur only where D12 allows, cal
   assert.deepEqual(blurred.sort(), ['.mv-bar', '.mv-viewer::backdrop']);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /prefers-reduced-transparency: reduce/);
+});
+
+test('waiting for the creator: only what is there, and what a shop waits for comes first', () => {
+  const none = { orders_week: 0, unread: 0, unread_from: null, invites: 0, contracts: 0, hires: 0, offers: 0, drafts: 0, draft_title: null, draft_due_at: null, statements: 0, milestones: 0 };
+  assert.deepEqual(openJobs(null, undefined), []);
+  assert.deepEqual(openJobs(none, 0), []);
+  assert.deepEqual(openJobs({ ...none, unread: 2, drafts: 1, statements: 1, invites: 3 }, 1).map((job) => [job.key, job.count]), [['draft', 1], ['message', 2], ['statement', 1], ['invite', 3], ['review', 1]]);
+  for (const job of openJobs({ ...none, unread: 1, drafts: 1, statements: 1, milestones: 1, invites: 1, offers: 1 }, 1)) {
+    assert.match(job.href, /^\/studio\//);
+    assert.ok(marketV2En[`mv.w.${job.key}.cta`] && marketV2En[`mv.w.${job.key}.sub`], job.key);
+  }
+});
+
+test('a draft is due by the calendar in Dhaka, not by hours', () => {
+  // 23:30 in Dhaka on 28 December.
+  const now = new Date('2026-12-28T17:30:00Z');
+  assert.equal(draftDue(null, now), 'open');
+  assert.equal(draftDue('2026-12-28T17:00:00Z', now), 'late');
+  assert.equal(draftDue('2026-12-28T17:50:00Z', now), 'today');
+  assert.equal(draftDue('2026-12-28T18:30:00Z', now), 'tomorrow');
+  assert.equal(draftDue('2026-12-30T04:00:00Z', now), 'on');
+  for (const when of ['open', 'late', 'today', 'tomorrow', 'on']) assert.ok(marketV2En[`mv.w.draft.${when}`], when);
+});
+
+test('taking a deal opens its confirm step, with where it was shown', () => {
+  assert.equal(takeHref('kurti', null), '/studio/deals/kurti?take=1');
+  assert.equal(takeHref('kurti', { surface: 'matches', request_id: 'r1', position: 2 }), '/studio/deals/kurti?s=matches&rid=r1&pos=2&take=1');
+  const cards = read('components/market-v2/DealCards.tsx');
+  assert.match(cards, /meGate\(me, creatorActs\(me\)\)/);
+  assert.doesNotMatch(cards, /listings\/\$\{[^}]+\}\/take/, 'a card never takes a deal by itself');
+});
+
+test('the deal beside a shop is the one that pays most', () => {
+  assert.equal(mv.bestDeal(undefined), null);
+  assert.equal(mv.bestDeal([{ id: 'a', per_delivered_paisa: null }, { id: 'b', per_delivered_paisa: 900 }, { id: 'c', per_delivered_paisa: 1200 }]).id, 'c');
+});
+
+test('a shop page and a creator home say no sums or names of others (D2, D7)', () => {
+  const shop = read('components/market-v2/ShopProfile.tsx');
+  assert.doesNotMatch(shop, /paid_paisa|top_earner|median_minutes/);
+  // The coming payment steps are not drawn (D4).
+  assert.doesNotMatch(shop + JSON.stringify(marketV2En), /with 10%|80%/);
+  const home = read('components/market-v2/StudioHome.tsx');
+  assert.match(home, /data\.shops !== null/);
+  assert.match(home, /data\.leaderboard\?\.month === month/);
+});
+
+test('Creator Home reads four things before the first scroll (D13)', () => {
+  const page = read('app/(app)/(studio)/studio/page.tsx');
+  const home = page.slice(page.indexOf('function CreatorHome()'), page.indexOf('/** A block on its way'));
+  const paths = [...home.matchAll(/useApi<[^(]+\('([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(paths, ['/market/creator/profile', '/market/today', '/market/creator/counts']);
+  assert.match(home, /useNetworkAccess\(\)/);
+  for (const block of ['MoneyPanel', 'Deals', 'ShareAndEarn', 'LevelPanel', 'ProfileViews']) assert.match(home, new RegExp(`near\\(<${block} />\\)`), block);
+});
+
+test('staff decide a Today card on the moderation page', () => {
+  const page = read('app/admin/moderation/page.tsx');
+  assert.match(page, /useAdminData<[^(]+\('\/market\/today'\)/);
+  assert.match(page, /\/market\/today\/\$\{row\.id\}\/decide/);
 });

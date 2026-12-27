@@ -30,7 +30,7 @@ test('P6: kit parts outside the index come from their own files, only in kit-ent
   const entry = src('components/glass/kit-entry.ts');
   assert.match(entry, /from '@\/components\/liquid-glass\/glass-toast'/);
   assert.match(entry, /from '@\/components\/liquid-glass\/controls\/Switch'/);
-  for (const file of ['Tabs.tsx', 'Switch.tsx', 'ActionButton.tsx', 'SlideToConfirm.tsx', 'toast.tsx']) {
+  for (const file of ['Tabs.tsx', 'Switch.tsx', 'SlideToConfirm.tsx', 'toast.tsx']) {
     const body = src(`components/glass/${file}`);
     assert.match(body, /useKit\(\)/, file);
     assert.doesNotMatch(body, /from '@\/components\/liquid-glass/, file);
@@ -42,6 +42,6 @@ test('P6: "Kom effect" in both Settings pages; slide to pay a statement; plain b
   assert.match(settings, /glass:lite/);
   assert.match(settings, /dataset\.glass/);
   assert.match(src('components/market/MoneyViews.tsx'), /<SlideToConfirm/);
-  // Marketplace V2 (D12): content stays solid, so Home's Invite is an ordinary button.
-  for (const file of ['MatchDeck.tsx', 'SellerHome.tsx', 'actions.tsx']) assert.doesNotMatch(src(`components/market-v2/${file}`), /glass\/ActionButton/, file);
+  // Marketplace V2 (D12): content stays solid, so the main action of a card is an ordinary button.
+  for (const file of ['MatchDeck.tsx', 'SellerHome.tsx', 'StudioHome.tsx', 'DealCards.tsx', 'actions.tsx']) assert.doesNotMatch(src(`components/market-v2/${file}`), /GlassActionButton|useKit/, file);
 });

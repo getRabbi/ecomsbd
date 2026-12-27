@@ -18,7 +18,6 @@ import {
   canSubmitReview,
   daysLeft,
   levelPercent,
-  monthText,
   pendingJobs,
   ratingText,
   starLine,
@@ -27,9 +26,6 @@ import {
   type CreatorTrust,
   type Leaderboard,
   type PendingReviewsAnswer,
-  type ReaderPage,
-  type ReaderReview,
-  type ReviewSummary,
   type ReviewView,
   type SellerTrust,
   type Side,
@@ -107,106 +103,6 @@ export function RatingBadge({ rating_avg, reviews }: CardRating) {
 }
 
 // ------------------------------------------------- what others wrote, to read ---
-
-function RatingSummary({ summary }: { summary: ReviewSummary }) {
-  const { t, locale } = useSession();
-  return (
-    <div style={{ display: 'grid', gap: 10 }} data-testid="review-summary">
-      <strong style={{ fontSize: 20 }}>
-        <RatingBadge rating_avg={summary.rating_avg} reviews={summary.count} />
-      </strong>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6, maxWidth: 360 }}>
-        {[5, 4, 3, 2, 1].map((stars) => {
-          const n = summary.bars[stars] ?? 0;
-          return (
-            <li key={stars} style={{ display: 'grid', gridTemplateColumns: '36px 1fr 36px', gap: 8, alignItems: 'center' }}>
-              <span role="img" aria-label={t('trust.stars.say', { n: count(stars, locale) })}>
-                {count(stars, locale)} ★
-              </span>
-              <span className="meter" aria-hidden="true">
-                <span className="meter__fill" style={{ width: `${Math.round((n / summary.count) * 100)}%` }} />
-              </span>
-              <span>{count(n, locale)}</span>
-            </li>
-          );
-        })}
-      </ul>
-      {summary.top_tags.length ? (
-        <div>
-          <p className="card__hint">{t('trust.mostSaid')}</p>
-          <Tags tags={summary.top_tags.map(({ tag }) => tag)} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function ReaderItem({ review }: { review: ReaderReview }) {
-  const { t, locale } = useSession();
-  const { side, category } = review.author_kind;
-  const shop = side === 'SELLER';
-  const kind = category && (shop ? t(`onb.category.${category}` as StringKey) : codeText(category, locale));
-  const by = kind
-    ? t(shop ? 'trust.by.shopOf' : 'trust.by.creatorOf', { category: kind })
-    : t(shop ? 'trust.by.shop' : 'trust.by.creator');
-  return (
-    <li style={{ display: 'grid', gap: 4 }}>
-      <span>
-        <Stars stars={review.stars} /> · {by} · {monthText(review.month, locale)}
-      </span>
-      <Tags tags={review.tags} />
-      {review.text ? <span className="breakall">“{review.text}”</span> : null}
-      {review.text_hidden ? <span className="card__hint">{t('trust.textHidden')}</span> : null}
-      {review.reply ? <Reply text={review.reply} /> : null}
-    </li>
-  );
-}
-
-/** What counts about one creator or shop: the average, the bars, then ten reviews at a time.
- * Give it a `key` of the path: another one starts at its first page. */
-export function ReviewsBlock({ path }: { path: string }) {
-  const { t } = useSession();
-  const first = useApi<ReaderPage>(path);
-  const [later, setLater] = useState<ReaderPage[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  if (!first.data) {
-    return first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : <LoadingBlock rows={3} columns={1} />;
-  }
-  if (!first.data.summary.count) return <EmptyState title={t('trust.rating.none')} />;
-  const pages = [first.data, ...later];
-  const cursor = pages[pages.length - 1]?.next_cursor;
-
-  async function more() {
-    setBusy(true);
-    setError(null);
-    try {
-      const next = await api.get<ReaderPage>(path, { cursor });
-      setLater((rows) => [...rows, next]);
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div style={{ display: 'grid', gap: 16 }} data-testid="reviews-block">
-      <RatingSummary summary={first.data.summary} />
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 14 }}>
-        {pages.flatMap(({ items }, page) => items.map((review, at) => <ReaderItem key={`${page}-${at}`} review={review} />))}
-      </ul>
-      {error ? <ErrorState error={error} /> : null}
-      {cursor ? (
-        <div>
-          <button type="button" className="btn" disabled={busy} onClick={() => void more()}>
-            {t('trust.more')}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 // ---------------------------------------------------- a reply, and a report ---
 

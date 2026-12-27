@@ -46,7 +46,13 @@ function useSeen(): Record<string, number> {
   return readSeen(raw);
 }
 
-/** What a side may attach to its own card: the shop a listing (M3: the creator a package). */
+/** The words of the side's own card: a shop shows a product, a creator says they are free. */
+const OWN = {
+  SELLER: { title: 'mv.today.show', hint: 'mv.today.showHint', example: 'mv.c.line.eg' },
+  CREATOR: { title: 'mv.today.free', hint: 'mv.today.freeHint', example: 'mv.c.line.freeEg' },
+} as const;
+
+/** What a side may attach to its own card: the shop a listing, the creator a package. */
 export interface Attach {
   field: 'listing_id' | 'package_id';
   label: string;
@@ -59,6 +65,7 @@ export interface Attach {
  * Both sides use it: what a card's main button does is the page's (`renderAction`).
  */
 export function TodayRail({
+  side = 'SELLER',
   answer,
   title,
   note,
@@ -68,11 +75,13 @@ export function TodayRail({
   onChanged,
   renderAction,
 }: {
-  answer: TodayAnswer;
+  /** Who is looking, and may show a card of their own. */
+  side?: keyof typeof OWN;
+  answer: TodayAnswer<unknown>;
   title: string;
   note?: string;
   attach?: Attach | null;
-  /** The form opens: now the listings are worth reading. */
+  /** The form opens: now what can be attached is worth reading. */
   onAttachNeeded?: () => void;
   onOpen?: (card: TodayCard) => void;
   onChanged: () => void;
@@ -83,6 +92,7 @@ export function TodayRail({
   const [gone, setGone] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [composing, setComposing] = useState(false);
+  const own = OWN[side];
   const cards = railCards(answer.cards.filter((card) => !gone.includes(card.id)));
   const at = cards.findIndex((card) => card.id === open);
   if (!answer.enabled || (!cards.length && !answer.can_post)) return null;
@@ -122,8 +132,8 @@ export function TodayRail({
               <span className="mv-round">
                 <Line d={PLUS} size={22} width={2.6} />
               </span>
-              <b>{t('mv.today.show')}</b>
-              <span>{t('mv.today.showHint')}</span>
+              <b>{t(own.title)}</b>
+              <span>{t(own.hint)}</span>
             </button>
           </div>
         ) : null}
@@ -171,6 +181,8 @@ export function TodayRail({
       ) : null}
       {composing ? (
         <TodayComposer
+          title={t(own.title)}
+          example={t(own.example)}
           kinds={answer.kinds}
           live={answer.cards.filter((card) => card.mine && (card.state === 'LIVE' || card.state === 'HELD')).length}
           max={answer.max_live}

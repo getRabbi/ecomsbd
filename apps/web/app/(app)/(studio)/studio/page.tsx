@@ -1,24 +1,34 @@
 'use client';
 
+// This screen's strings load with it.
+import '@/lib/network-screen-register';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 
-import { StudioFeedTop } from '@/components/market/StudioFeed';
 import { StrengthMeter, useNetworkAccess } from '@/components/network/Access';
 import { VerificationCard } from '@/components/network/Verification';
 import { StudioOnboarding } from '@/components/market/StudioOnboarding';
-import { BrandsRail, LevelCard, MoneyPipeline, PaidBriefsCard, ReviewsToWrite, ShareKit, StudioActivity } from '@/components/network/StudioHomeBlocks';
+import { DealsForYou, type DealFeed } from '@/components/market-v2/DealCards';
+import { DealDeck } from '@/components/market-v2/DealDeck';
+import { LevelPanel, MoneyPanel, PhotoCard, ProfileViews, ShareAndEarn, WaitingForYou } from '@/components/market-v2/StudioHome';
+import { StudioToday } from '@/components/market-v2/StudioToday';
+import { PaidBriefsCard, StudioActivity } from '@/components/network/StudioHomeBlocks';
+import { WhenNear } from '@/components/WhenNear';
 import { PageHeader } from '@/components/shell';
-import { Card, EmptyState, ErrorState, PageSkeleton } from '@/components/ui';
+import { Card, EmptyState, ErrorState, LoadingBlock, PageSkeleton } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { OpportunityView } from '@/lib/hire-work';
 import type { CreatorProfileView } from '@/lib/market';
-import type { EarningsSummary } from '@/lib/market-deals';
 import { forgetRef, rememberRef } from '@/lib/market-growth';
-import { workspaceKind } from '@/lib/me';
-import { forgetInvite, rememberInvite } from '@/lib/personas';
+import { firstName, type DealMatches, type TodayAnswer } from '@/lib/market-v2';
+import { shownShop, workspaceKind } from '@/lib/me';
+import { SITE } from '@/lib/network';
+import { creatorActs, forgetInvite, rememberInvite } from '@/lib/personas';
+import { useMediaQuery } from '@/lib/prefs';
+import { greetingKey } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import type { CreatorCounts } from '@/lib/studio-home';
 import { featureOpen } from '@/lib/features';
 import { SHOWN, useApi } from '@/lib/useApi';
 
@@ -30,88 +40,159 @@ import { SHOWN, useApi } from '@/lib/useApi';
  * * In a creator workspace: onboarding until the profile is complete, then
  *   the discovery feed (For you, Trending, New, Following, search; M5.8).
  *
- * WP "Two personas" (B3): this is the Creator Studio's Home. While support
- * reviews the Studio, the approval checklist; then the profile-strength meter,
- * earnings and the opportunities that match. Sign-up always makes a Studio
- * (status REQUESTED until support approves it); a shop's invite link
- * (`?invite=`) is kept across sign-in and sent with it.
+ * WP "Two personas" (B3): this is the Creator Studio's Home. While support reviews the
+ * Studio, the approval checklist. Sign-up always makes a Studio (status REQUESTED until
+ * support approves it); a shop's invite link (`?invite=`) is kept across sign-in and sent
+ * with it.
+ *
+ * Marketplace V2: Today, the money and what waits, the deals that fit, the five of the day,
+ * sharing, the level and who looked; then what was here before.
  */
 export default function StudioPage() {
   const { t } = useSession();
   const { me, current, switchShop } = useShop();
   const creator = workspaceKind(current ?? undefined) === 'CREATOR';
-  const profile = useApi<CreatorProfileView>(creator ? '/market/creator/profile' : null, undefined, SHOWN);
 
   // P4: until /me says which workspace this is, a skeleton (not the
   // "become a creator" header flashing first).
   if (!me) return <PageSkeleton />;
-
+  if (creator) return <CreatorHome />;
   return (
     <>
-      <PageHeader
-        title={creator ? t('nav.home') : t('mkt.studioTitle')}
-        subtitle={creator ? t('net.home.subtitle') : t('mkt.studioSubtitle')}
-      />
+      <PageHeader title={t('mkt.studioTitle')} subtitle={t('mkt.studioSubtitle')} />
       <div className="content">
-        {!creator && me ? <BecomeCreator me={me} onSwitch={(id) => switchShop(id, '/studio')} /> : null}
-        {creator ? <CreatorHome /> : null}
-        {creator && profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
-        {creator && profile.data && profile.data.next_step !== 'DONE' ? (
-          <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} />
-        ) : null}
-        {creator && profile.data?.next_step === 'DONE' ? <StudioFeedTop /> : null}
+        <BecomeCreator me={me} onSwitch={(id) => switchShop(id, '/studio')} />
       </div>
     </>
   );
 }
 
+/** Puts a block's reads off until it is near the screen (D13). */
+const near = (block: ReactNode) => <WhenNear fallback={<Waiting />}>{block}</WhenNear>;
+
 function CreatorHome() {
   const { t } = useSession();
-  const access = useNetworkAccess();
-  const earnings = useApi<EarningsSummary>('/market/earnings/summary');
   const { me } = useShop();
-  const matches = useApi<{ items: OpportunityView[] }>(featureOpen(me, 'campaigns') ? '/opportunities' : null);
-  const top = (matches.data?.items ?? []).filter((item) => item.accepting && !item.answered).slice(0, 3);
+  const profile = useApi<CreatorProfileView>('/market/creator/profile', undefined, SHOWN);
+  const access = useNetworkAccess();
+  const today = useApi<TodayAnswer<DealMatches>>('/market/today');
+  const counts = useApi<CreatorCounts>('/market/creator/counts');
+  // Only a creator with a deal or a hire can have a review to write, so nobody else asks.
+  const toReview = useApi<{ pending: number }>(counts.data?.contracts || counts.data?.hires ? '/market/reviews/count' : null);
+  const phone = useMediaQuery('(max-width: 899px)');
+  const approved = creatorActs(me);
+  const ready = profile.data?.next_step === 'DONE';
+  const handle = profile.data?.handle;
+  const name = firstName(shownShop(me)?.name ?? '');
+  const orders = counts.data?.orders_week ?? 0;
+  const matches = today.data?.matches;
+
+  const blocks = {
+    money: near(<MoneyPanel />),
+    waiting: <WaitingForYou counts={counts} toReview={toReview.data?.pending} />,
+    deals: ready ? near(<Deals />) : null,
+    deck: matches?.items.length ? <DealDeck key={matches.next_at} matches={matches} /> : null,
+    share: near(<ShareAndEarn />),
+    level: near(<LevelPanel />),
+    views: near(<ProfileViews />),
+  };
+  const show = (id: keyof typeof blocks) => <Fragment key={id}>{blocks[id]}</Fragment>;
+
   return (
     <>
-      <VerificationCard hideWhenVerified />
-      <ReviewsToWrite />
-      <div className="grid2">
-        <MoneyPipeline earnings={earnings} />
-        <div className="stack">
-          <LevelCard />
-          <StrengthMeter strength={access.data?.strength} />
+      <PageHeader
+        title={name ? t(greetingKey(new Date()), { shop: name }) : t('nav.home')}
+        subtitle={orders ? t('mv.st.orders', { n: orders }) : t('net.home.subtitle')}
+        actions={
+          approved && handle ? (
+            <a className="btn" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="studio-as-shop">
+              {t('mv.st.asShop')}
+            </a>
+          ) : undefined
+        }
+      />
+      <div className="content stack">
+        <div className="mv-page">
+          <VerificationCard hideWhenVerified />
+          {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
+          {profile.data && !ready ? <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} /> : null}
+          {approved && access.data?.strength?.missing.includes('photo') ? <PhotoCard onSaved={access.reload} /> : null}
+          <StudioToday today={today} />
+          {phone ? (
+            (['money', 'waiting', 'deals', 'share', 'deck', 'level', 'views'] as const).map(show)
+          ) : (
+            <>
+              <div className="mv-pair">
+                {show('money')}
+                {show('waiting')}
+              </div>
+              {show('deals')}
+              <div className="mv-pair">
+                {show('deck')}
+                <div className="mv-stack">
+                  {show('share')}
+                  {show('level')}
+                </div>
+              </div>
+              {show('views')}
+            </>
+          )}
+          {/* What the design does not show keeps its place at the end; nothing is lost. */}
+          {near(
+            <>
+              <div className="grid2">
+                <StudioActivity />
+                <StrengthMeter strength={access.data?.strength} />
+              </div>
+              <PaidBriefsCard />
+              {featureOpen(me, 'campaigns') ? <MatchedBriefs /> : null}
+            </>,
+          )}
         </div>
       </div>
-      <ShareKit />
-      <div className="grid2">
-        <BrandsRail />
-        <StudioActivity />
-      </div>
-      <PaidBriefsCard />
-      {featureOpen(me, 'campaigns') ? (
-      <Card
-        title={t('net.home.matched')}
-        actions={
-          <Link href="/studio/opportunities" className="btn btn--sm">
-            {t('net.home.allOpportunities')}
-          </Link>
-        }
-      >
-        {top.length ? (
-          <ul className="linklist" data-testid="studio-matches">
-            {top.map((item) => (
-              <li key={item.id}>
-                <Link href={`/studio/opportunities/${item.id}`}>{item.brief.title ?? item.id}</Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="card__hint">{t('net.home.noMatches')}</p>
-        )}
-      </Card>
-      ) : null}
     </>
+  );
+}
+
+/** A block on its way, about as tall as the real one, so the rows below stay below. */
+function Waiting() {
+  return (
+    <section className="mv-panel mv-wait">
+      <LoadingBlock rows={3} columns={2} />
+    </section>
+  );
+}
+
+function Deals() {
+  return <DealsForYou feed={useApi<DealFeed>('/discovery/feed', { surface: 'for_you', platform: 'web' })} />;
+}
+
+/** Paid briefs that fit, once campaigns are open. */
+function MatchedBriefs() {
+  const { t } = useSession();
+  const matches = useApi<{ items: OpportunityView[] }>('/opportunities');
+  const top = (matches.data?.items ?? []).filter((item) => item.accepting && !item.answered).slice(0, 3);
+  return (
+    <Card
+      title={t('net.home.matched')}
+      actions={
+        <Link href="/studio/opportunities" className="btn btn--sm">
+          {t('net.home.allOpportunities')}
+        </Link>
+      }
+    >
+      {top.length ? (
+        <ul className="linklist" data-testid="studio-matches">
+          {top.map((item) => (
+            <li key={item.id}>
+              <Link href={`/studio/opportunities/${item.id}`}>{item.brief.title ?? item.id}</Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="card__hint">{t('net.home.noMatches')}</p>
+      )}
+    </Card>
   );
 }
 

@@ -80,9 +80,10 @@ test('Q-7: the money steps open on real money, never on a fixed step', () => {
   assert.equal(stepOf('VOID'), null);
   assert.equal(stepParam('hold'), 'hold');
   assert.equal(stepParam('x'), null);
-  const block = src('components/network/StudioHomeBlocks.tsx');
-  assert.match(block, /aria-pressed=\{step\.key === open\.key\}/);
-  assert.doesNotMatch(block, /pipeline__step--due/);
+  // Marketplace V2: the big sum is that step; each step opens its own orders.
+  const block = src('components/market-v2/StudioHome.tsx');
+  assert.match(block, /steps\.find\(\(step\) => step\.key === now\)/);
+  assert.match(block, /\/studio\/earnings\?step=\$\{step\.key\}/);
 });
 
 test('Q-7: Seller Home asks for its picks at once and for the light Workstation figures', () => {

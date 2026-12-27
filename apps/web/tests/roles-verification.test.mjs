@@ -41,7 +41,7 @@ test('R2: the avatar menu switches to the shop by name, or makes the Studio and 
 
 test('R3: the checklist per kind, each item fixed inside its own app', () => {
   assert.deepEqual(VERIFY_ITEMS.SELLER, ['shop_name', 'category', 'phone', 'page_or_website', 'logo']);
-  assert.deepEqual(VERIFY_ITEMS.CREATOR, ['name', 'handle', 'niche', 'city', 'channel', 'receive_method']);
+  assert.deepEqual(VERIFY_ITEMS.CREATOR, ['photo', 'name', 'handle', 'niche', 'city', 'channel', 'receive_method']);
   for (const item of VERIFY_ITEMS.SELLER) assert.match(VERIFY_HREF[item], /^\/creators\//);
   for (const item of VERIFY_ITEMS.CREATOR) assert.match(VERIFY_HREF[item], /^\/studio\//);
   assert.equal(verifyHref('SELLER'), '/creators/account?s=verification');

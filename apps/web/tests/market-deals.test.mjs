@@ -98,7 +98,7 @@ test('a running deal whose listing is not live says so, and is not offered for s
   const card = read('../components/market/ContractCard.tsx');
   assert.match(card, /side === 'CREATOR' && shown === 'ACTIVE'/);
   assert.match(card, /sharing && !stopped/);
-  assert.match(read('../components/network/StudioHomeBlocks.tsx'), /item\.status === 'ACTIVE' && !offAir\(item\)/);
+  assert.match(read('../components/market-v2/StudioHome.tsx'), /item\.status === 'ACTIVE' && !offAir\(item\)/);
   assert.match(read('../app/(app)/(studio)/studio/deals/[slug]/page.tsx'), /current\.status === 'ACTIVE' && !offAir\(current\)/);
 });
 

@@ -3,15 +3,19 @@
 // Q-1 item 4: this screen's strings load with it.
 import '@/lib/network-screen-register';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState, type FormEvent } from 'react';
 
 import { toast } from '@/components/glass/toast';
+import { LEFT, Line } from '@/components/market-v2/icons';
+import { ShopProfile } from '@/components/market-v2/ShopProfile';
 import { PageHeader } from '@/components/shell';
 import { Card, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { mayEditShopProfile } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
+import type { ShopPage } from '@/lib/market-v2';
 import { shrinkPhoto } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -44,13 +48,43 @@ function draftOf(settings: MarketSettings): Draft {
   };
 }
 
+export default function ShopProfilePage() {
+  return (
+    <Suspense fallback={null}>
+      <FormOrPreview />
+    </Suspense>
+  );
+}
+
+function FormOrPreview() {
+  return useSearchParams().get('preview') ? <Preview /> : <ShopProfileForm />;
+}
+
+/** Marketplace V2: the shop's page exactly as a creator sees it, from the same component. */
+function Preview() {
+  const { t } = useSession();
+  const shop = useApi<ShopPage>('/network/my-shop');
+  return (
+    <div className="content" data-testid="shop-preview">
+      <Link href="/creators/shop-profile" className="mv-back mv-back--page">
+        <Line d={LEFT} size={19} />
+        {t('mv.sp.previewBack')}
+      </Link>
+      <p className="notice">{t('mv.sp.preview')}</p>
+      {shop.error && !shop.data ? <ErrorState error={shop.error} onRetry={shop.reload} /> : null}
+      {!shop.data && !shop.error ? <LoadingBlock rows={6} columns={2} /> : null}
+      {shop.data ? <ShopProfile shop={shop.data} preview /> : null}
+    </div>
+  );
+}
+
 /**
  * Network-first P5: Shop profile, what creators see of the shop (Brands list and
  * brand page): logo, cover, name, about in English and Bangla, category, city,
  * Facebook page and website, with a completeness meter. Deal defaults live in
  * Settings.
  */
-export default function ShopProfilePage() {
+function ShopProfileForm() {
   const { t, locale } = useSession();
   const { me, can } = useShop();
   const settings = useApi<MarketSettings>('/market/settings');
@@ -127,10 +161,15 @@ export default function ShopProfilePage() {
         title={t('nav.shopProfile')}
         subtitle={t('sp.subtitle')}
         actions={
-          // Q-1 item 6: the Reviews & badges page had no way in.
-          <Link className="btn" href="/creators/reviews" data-testid="shop-profile-reviews">
-            {t('trust.seller.title')}
-          </Link>
+          <>
+            {/* Q-1 item 6: the Reviews & badges page had no way in. */}
+            <Link className="btn" href="/creators/reviews" data-testid="shop-profile-reviews">
+              {t('trust.seller.title')}
+            </Link>
+            <Link className="btn btn--primary" href="/creators/shop-profile?preview=1" data-testid="shop-profile-preview">
+              {t('mv.sp.previewCta')}
+            </Link>
+          </>
         }
       />
       <div className="content stack">

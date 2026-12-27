@@ -34,8 +34,10 @@ from app.discovery.actions import record_action
 from app.discovery.events import HIDE_REASONS, push_client_events
 from app.discovery.feed import FeedPage, FeedService, chip_text, invalidate_viewer
 from app.discovery.models import DiscoveryExperiment, DiscoveryModel, ModelStatus
+from app.market.deal_models import Party
 from app.market.models import MarketPublicListing
 from app.market.visibility import hidden_listing_ids
+from app.reviews.summary import NO_NUMBERS, card_numbers
 
 creator_router = APIRouter(prefix="/discovery", tags=["discovery"])
 creator_market_router = APIRouter(prefix="/market", tags=["discovery"])
@@ -49,6 +51,42 @@ _VID_NAMESPACE = uuid.UUID("6d1f5a3e-6f0b-4a8e-9a77-5b7b0c2de5a1")
 
 
 # ------------------------------------------------------------------ views ---
+
+
+async def deal_rows(
+    db: DbSession, ids: list[uuid.UUID]
+) -> dict[str, tuple[MarketPublicListing, dict[str, Any] | None]]:
+    """The deals a creator is shown, each with its shop: the id its profile opens with, the
+    city and what it sells. No shop where the profile is closed to creators."""
+    from app.market.models import MarketListing, SellerMarketSettings
+    from app.tenants.models import NetworkStatus, Tenant
+
+    if not ids:
+        return {}
+    with allow_cross_tenant("discovery: the shop of a public deal"):
+        rows = await db.execute(
+            sa.select(
+                MarketPublicListing,
+                Tenant.id,
+                Tenant.network_status,
+                SellerMarketSettings.city,
+                sa.func.coalesce(SellerMarketSettings.shop_category, Tenant.business_category),
+            )
+            .join(MarketListing, MarketListing.id == MarketPublicListing.id)
+            .join(Tenant, Tenant.id == MarketListing.tenant_id)
+            .outerjoin(SellerMarketSettings, SellerMarketSettings.tenant_id == Tenant.id)
+            .where(MarketPublicListing.id.in_(ids))
+        )
+        found = rows.tuples().all()
+    return {
+        str(row.id): (
+            row,
+            {"id": shop, "city": city, "category": category}
+            if status == NetworkStatus.APPROVED
+            else None,
+        )
+        for row, shop, status, city, category in found
+    }
 
 
 async def _page_view(
@@ -71,18 +109,8 @@ async def _page_view(
     briefs = await _brief_views(
         db, {bid for e in page.entries if e.item_kind == "paid_work" for bid in e.entity_ids}
     )
-    rows = (
-        {
-            str(row.id): row
-            for row in (
-                await db.scalars(
-                    sa.select(MarketPublicListing).where(MarketPublicListing.id.in_(ids))
-                )
-            ).all()
-        }
-        if ids
-        else {}
-    )
+    rows = await deal_rows(db, ids)
+    numbers = await card_numbers(db, Party.SELLER, {s["id"] for _, s in rows.values() if s})
     items: list[dict[str, Any]] = []
     for entry in page.entries:
         if entry.item_kind == "shop":
@@ -105,12 +133,13 @@ async def _page_view(
                 }
             )
             continue
-        row = rows.get(entry.listing_id)
-        if row is None:  # went offline after the feed was cached
+        if entry.listing_id not in rows:  # went offline after the feed was cached
             continue
+        row, shop = rows[entry.listing_id]
         items.append(
             {
                 **(await _public_view(row, settings)),
+                "shop": {**shop, **numbers.get(shop["id"], NO_NUMBERS)} if shop else None,
                 "item_kind": entry.item_kind,
                 "position": entry.position,
                 "source": entry.source,
@@ -130,13 +159,18 @@ async def _page_view(
 
 
 async def _shop_views(
-    db: DbSession, settings: Settings, viewer: uuid.UUID | None, ids: set[str]
+    db: DbSession,
+    settings: Settings,
+    viewer: uuid.UUID | None,
+    ids: set[str],
+    *,
+    verified: bool = False,
 ) -> dict[str, dict[str, Any]]:
     """Analytics M2 shop cards: name, link, logo, category and live deals; test shops
-    only for test viewers."""
+    only for test viewers. ``verified``: only shops whose profile a creator can open."""
     from app.market.images import image_urls
     from app.market.models import MarketListing, SellerMarketSettings
-    from app.tenants.models import Tenant
+    from app.tenants.models import NetworkStatus, Tenant
 
     if not ids:
         return {}
@@ -163,6 +197,7 @@ async def _shop_views(
                     sa.or_(
                         Tenant.is_test.is_(False), sa.func.coalesce(viewer_test, False).is_(True)
                     ),
+                    *([Tenant.network_status == NetworkStatus.APPROVED] if verified else []),
                 )
             )
         ).all()
@@ -200,7 +235,7 @@ async def suggested_shops(
         cursor = page.next_cursor
         if cursor is None:
             break
-    shops = await _shop_views(db, settings, creator, set(ids))
+    shops = await _shop_views(db, settings, creator, set(ids), verified=True)
     return [shops[i] for i in dict.fromkeys(ids) if i in shops][:limit]
 
 
@@ -352,7 +387,8 @@ async def patch_preferences(
 
 
 class HidePayload(BaseModel):
-    reason: str = Field(max_length=24)
+    #: None: "Skip" in the five deals of the day, which asks nothing.
+    reason: str | None = Field(default=None, max_length=24)
     surface: str | None = Field(default=None, max_length=16)
     request_id: str | None = Field(default=None, max_length=40)
     position: int | None = Field(default=None, ge=1, le=500)
@@ -420,7 +456,7 @@ async def saved(principal: Viewer, db: DbSession, settings: SettingsDep) -> dict
 async def hide(
     listing_id: uuid.UUID, payload: HidePayload, principal: Manager, db: DbSession
 ) -> dict[str, Any]:
-    if payload.reason not in HIDE_REASONS:
+    if payload.reason is not None and payload.reason not in HIDE_REASONS:
         raise ValidationError(
             "Pick a reason",
             details={"field": "reason", "reason": "unknown", "allowed": sorted(HIDE_REASONS)},

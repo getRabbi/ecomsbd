@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
+from app.api.v1.discovery import deal_rows
 from app.api.v1.market import _public_view
 from app.api.v1.network_access import NetworkViewer
 from app.common.cache import RateLimiter, get_cache
@@ -37,7 +38,6 @@ from app.discovery.feed import chip_text
 from app.market import today
 from app.market.deal_models import Party
 from app.market.listings import MAX_IMAGE_BYTES
-from app.market.models import MarketPublicListing
 from app.tenants.models import NetworkStatus, Tenant
 from app.tenants.roles import Permission
 
@@ -164,22 +164,16 @@ async def _creator_views(
 async def _deals(db: DbSession, settings: Settings, me: Tenant, now: datetime) -> dict[str, Any]:
     found, next_at = await daily.picks(me.id, now, daily.deals_for(db, settings, me.id))
     ids = [item["id"] for item in found]
-    rows: dict[str, MarketPublicListing] = {}
-    if ids:
-        listings = await db.scalars(
-            sa.select(MarketPublicListing).where(
-                MarketPublicListing.id.in_([uuid.UUID(i) for i in ids])
-            )
-        )
-        rows = {str(row.id): row for row in listings.all()}
+    rows = await deal_rows(db, [uuid.UUID(i) for i in ids])
     did = await daily.marks(db, me.id, ids, creators=False)
     return {
         "next_at": next_at,
         "event_surface": "matches",
         "items": [
             {
-                "deal": await _public_view(rows[item["id"]], settings),
-                "reason_chips": [chip_text(c, rows[item["id"]].category) for c in item["chips"]],
+                "deal": await _public_view(rows[item["id"]][0], settings),
+                "shop": rows[item["id"]][1],
+                "reason_chips": [chip_text(c, rows[item["id"]][0].category) for c in item["chips"]],
                 "request_id": item["request"],
                 **{mark: mark in did[item["id"]] for mark in ("saved", "passed")},
                 "taken": bool({"taken", "applied"} & did[item["id"]]),

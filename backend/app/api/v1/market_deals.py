@@ -192,6 +192,32 @@ async def _click_counts(
     return {row[0]: {"total": int(row[1] or 0), "human": int(row[2] or 0)} for row in rows}
 
 
+async def _brought(
+    db: DbSession, contracts: list[MarketContract]
+) -> dict[uuid.UUID, tuple[int, int]]:
+    """Per contract the orders the creator's link and code brought, and how many arrived."""
+    from app.attribution.models import AttributionStatus, MarketOrderAttribution
+    from app.market.analytics import DELIVERED
+
+    if not contracts:
+        return {}
+    order = MarketOrderAttribution
+    rows = await db.execute(
+        sa.select(
+            order.contract_id,
+            sa.func.count(),
+            sa.func.sum(sa.case((order.last_consignment_status.in_(DELIVERED), 1), else_=0)),
+        )
+        .where(
+            order.creator_tenant_id == contracts[0].creator_tenant_id,
+            order.contract_id.in_([c.id for c in contracts]),
+            order.status == AttributionStatus.ACTIVE.value,
+        )
+        .group_by(order.contract_id)
+    )
+    return {cid: (int(n), int(done or 0)) for cid, n, done in rows.tuples()}
+
+
 async def _contract_views(
     db: DbSession,
     settings: Settings,
@@ -207,6 +233,7 @@ async def _contract_views(
     clicks = await _click_counts(db, ids)
     all_links = await service.links_of(ids)
     codes = await service.promo_codes_of(ids)
+    brought = await _brought(db, contracts) if side is Party.CREATOR else {}
     views = []
     for contract in contracts:
         terms = TermsV1.model_validate(contract.terms_snapshot)
@@ -257,6 +284,8 @@ async def _contract_views(
             ),
             "clicks": clicks.get(contract.id, {"total": 0, "human": 0}),
         }
+        if side is Party.CREATOR:
+            view["orders"], view["delivered"] = brought.get(contract.id, (0, 0))
         if detail:
             view["posts"] = [_post_view(post) for post in await service.posts(contract.id)]
             view["thread_id"] = await db.scalar(

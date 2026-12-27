@@ -108,7 +108,7 @@ test('M1: Creators opens on the feed; Recommended folds into For you', () => {
   assert.equal(creatorsTab('search'), 'search');
   assert.equal(feedPath('for_you', 'abc'), '/discovery/seller/feed?surface=for_you&cursor=abc');
   assert.match(read('app/(app)/(seller)/home/page.tsx'), /<CreatorsForYou feed=\{marketView \? feed : null\}/);
-  assert.match(read('app/(app)/(studio)/studio/page.tsx'), /<StudioFeedTop \/>/);
+  assert.match(read('app/(app)/(studio)/studio/page.tsx'), /<DealsForYou feed=\{useApi<DealFeed>\('\/discovery\/feed', \{ surface: 'for_you', platform: 'web' \}\)\}/);
 });
 
 test('M4: reasons and card lines come only from the API params', () => {

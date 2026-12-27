@@ -639,36 +639,3 @@ export function FeedSettings({ open = false }: { open?: boolean } = {}) {
     </details>
   );
 }
-
-/** M1: Studio Home shows the top 3 of For you with "See all". */
-export function StudioFeedTop() {
-  const { t } = useSession();
-  const events = useDiscoveryEvents();
-  const page = useApi<FeedPage>('/discovery/feed', { surface: 'for_you', platform: 'web' });
-  const deals = (page.data?.items ?? []).filter((item) => !item.item_kind || item.item_kind === 'listing' || item.item_kind === 'new_from_followed').slice(0, 3);
-  if (!page.data || deals.length === 0) return null;
-  return (
-    <section className="card card__body homeblock" data-testid="home-studio-feed">
-      <div className="homeblock__head">
-        <h2 className="card__title">{t('sf.homeStudio')}</h2>
-        <Link href="/studio/opportunities">{t('sf.seeAll')}</Link>
-      </div>
-      <div className="grid2">
-        {deals.map((item) => {
-          const where: FeedPosition = { surface: 'home', request_id: page.data!.request_id, position: item.position };
-          return (
-            <DealCard
-              key={item.id}
-              item={item}
-              where={where}
-              fromFollowed={item.item_kind === 'new_from_followed'}
-              cardRef={events.watch(item.id, where)}
-              onOpen={() => events.track({ type: 'open', listing_id: item.id, ...where })}
-              hideable
-            />
-          );
-        })}
-      </div>
-    </section>
-  );
-}

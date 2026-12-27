@@ -59,6 +59,7 @@ export const CROSS = 'M6 6l12 12M18 6L6 18';
 export const LEFT = 'M15 5l-7 7 7 7';
 export const RIGHT = 'M9 5l7 7-7 7';
 export const PLUS = 'M12 5v14M5 12h14';
+export const CLOCK = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2';
 export const SHARE = 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7';
 export const OPEN = 'M9 5H5v14h14v-4M13 5h6v6M19 5l-9 9';
 export const SHIELD = 'M12 3l8 3v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5';

@@ -43,6 +43,11 @@ interface DealView {
   seller_rating?: { rating?: string | null; rating_avg?: string | null; reviews: number } | null;
 }
 
+/** Who pressed "Take this deal" elsewhere lands on the step that is left, not on the photo. */
+function bringUp(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: 'center' });
+}
+
 interface Kit {
   available: boolean;
   locked?: boolean;
@@ -341,7 +346,7 @@ function Deal({ slug }: { slug: string }) {
                       {t('ld.take')}
                     </button>
                   )}
-                  <p className="card__hint">{t('ld.openNote')}</p>
+                  <p className="card__hint" ref={wantsTake ? bringUp : undefined}>{t('ld.openNote')}</p>
                 </Card>
               ) : null}
 
@@ -364,7 +369,7 @@ function Deal({ slug }: { slug: string }) {
                         {t('deal.apply')}
                       </button>
                     </form>
-                    <p className="card__hint">{t('ld.approvalNote')}</p>
+                    <p className="card__hint" ref={wantsTake ? bringUp : undefined}>{t('ld.approvalNote')}</p>
                   </Card>
                 )
               ) : null}
