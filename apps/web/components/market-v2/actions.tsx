@@ -3,6 +3,7 @@
 import '@/lib/market-v2-register';
 import './market-v2.css';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 
 import { toast } from '@/components/glass/toast';
@@ -11,6 +12,7 @@ import type { FeedPosition } from '@/lib/discovery';
 import { featureState, gateOfState } from '@/lib/features';
 import type { Shortlist } from '@/lib/hire-explore';
 import type { ListingView } from '@/lib/market';
+import type { ThreadView } from '@/lib/market-deals';
 import { firstName, type CreatorModel } from '@/lib/market-v2';
 import { verifyHref, type Gate } from '@/lib/personas';
 import type { SellerAction } from '@/lib/seller-feed';
@@ -40,14 +42,22 @@ export interface CreatorActions {
   toggleSave: (subject: Subject) => Promise<boolean>;
   /** `false`: nothing was sent (refused, or no listing was picked). */
   invite: (subject: Subject) => Promise<boolean>;
+  /**
+   * Opens the chat with this creator. A new chat is about a live listing: the shop picks
+   * it when it has several. `false`: nothing was opened (refused, or no listing).
+   */
+  message: (creator: Who) => Promise<boolean>;
   /** Any other action of the matching: follow, hide, message … */
   act: (subject: Subject, action: SellerAction, extra?: Record<string, unknown>) => Promise<boolean>;
   /** The "Which listing?" question; the page draws it once. */
   dialog: ReactNode;
 }
 
+type Who = Pick<CreatorModel, 'handle' | 'name'>;
+
 interface Asking {
-  subject: Subject;
+  why: 'invite' | 'message';
+  creator: Who;
   listings: ListingView[];
   done: (listingId: string | null) => void;
 }
@@ -60,6 +70,7 @@ interface Asking {
 export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist[]; onListsChanged?: () => void } = {}): CreatorActions {
   const { t } = useSession();
   const { me } = useShop();
+  const router = useRouter();
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [invited, setInvited] = useState<Record<string, true>>({});
   const [problems, setProblems] = useState<Record<string, unknown>>({});
@@ -106,11 +117,11 @@ export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist
     onListsChanged?.();
   }
 
-  async function pickListing(subject: Subject): Promise<string | null> {
+  async function pickListing(why: Asking['why'], creator: Who): Promise<string | null> {
     live.current ??= (await api.get<{ items: ListingView[] }>('/market/listings', { status: 'ACTIVE' })).items;
     const listings = live.current;
     if (listings.length === 1) return listings[0]?.id ?? null;
-    return new Promise((done) => setAsking({ subject, listings, done }));
+    return new Promise((done) => setAsking({ why, creator, listings, done }));
   }
 
   function answer(listingId: string | null) {
@@ -134,7 +145,7 @@ export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist
     invite: (subject) =>
       run(subject.creator.handle, async () => {
         const { handle, name } = subject.creator;
-        const listingId = subject.listingId ?? (await pickListing(subject));
+        const listingId = subject.listingId ?? (await pickListing('invite', subject.creator));
         if (!listingId) return false;
         if (subject.where && subject.listingId) await post(subject, 'invite', { listing_id: listingId });
         else await api.post('/market/invites', { listing_id: listingId, handle });
@@ -142,27 +153,40 @@ export function useCreatorActions({ lists, onListsChanged }: { lists?: Shortlist
         toast(t('mv.i.sent', { name }));
         return true;
       }),
+    message: (creator) =>
+      run(creator.handle, async () => {
+        // The newest chat first.
+        const threads = (await api.get<{ items: ThreadView[] }>('/market/threads')).items;
+        let id = threads.find((thread) => thread.counterpart.handle === creator.handle)?.id;
+        if (!id) {
+          const listingId = await pickListing('message', creator);
+          if (!listingId) return false;
+          id = (await api.post<{ id: string }>('/market/threads', { listing_id: listingId, creator_handle: creator.handle })).id;
+        }
+        router.push(`/creators/inbox?thread=${id}`);
+        return true;
+      }),
     act: (subject, action, extra) =>
       run(subject.creator.handle, async () => {
         await post(subject, action, extra);
         return true;
       }),
-    dialog: asking ? <ListingQuestion name={firstName(asking.subject.creator.name)} listings={asking.listings} onAnswer={answer} /> : null,
+    dialog: asking ? <ListingQuestion why={asking.why} name={firstName(asking.creator.name)} listings={asking.listings} onAnswer={answer} /> : null,
   };
 }
 
-function ListingQuestion({ name, listings, onAnswer }: { name: string; listings: ListingView[]; onAnswer: (id: string | null) => void }) {
+function ListingQuestion({ why, name, listings, onAnswer }: { why: Asking['why']; name: string; listings: ListingView[]; onAnswer: (id: string | null) => void }) {
   const { t, locale } = useSession();
   return (
     <Modal label={t('mv.i.title')} className="mv-sheet" onClose={() => onAnswer(null)}>
-      <div className="mv-sheet__box" data-testid="invite-listing">
+      <div className="mv-sheet__box" data-testid={`${why}-listing`}>
         <div className="mv-head">
           <h2>{t('mv.i.title')}</h2>
           <button type="button" className="mv-icon" onClick={() => onAnswer(null)} aria-label={t('mv.close')}>
             <Line d={CROSS} />
           </button>
         </div>
-        <p className="mv-soft">{t(listings.length ? 'mv.i.body' : 'mv.i.none', { name })}</p>
+        <p className="mv-soft">{t(why === 'message' ? (listings.length ? 'mv.msg.body' : 'mv.msg.none') : listings.length ? 'mv.i.body' : 'mv.i.none', { name })}</p>
         {listings.map((listing) => (
           <button key={listing.id} type="button" className="mv-pickrow" onClick={() => onAnswer(listing.id)}>
             {(locale === 'bn' && listing.title_bn) || listing.title_en}
@@ -175,6 +199,26 @@ function ListingQuestion({ name, listings, onAnswer }: { name: string; listings:
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Opens the chat with a creator (`actions.message`). */
+export function MessageButton({ creator, actions, label, testId, onAsk }: { creator: Who; actions: CreatorActions; label: string; testId?: string; onAsk?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="mv-btn"
+      disabled={busy}
+      data-testid={testId}
+      onClick={() => {
+        setBusy(true);
+        onAsk?.();
+        void actions.message(creator).then(() => setBusy(false));
+      }}
+    >
+      {label}
+    </button>
   );
 }
 

@@ -27,7 +27,7 @@ import { useSession } from '@/lib/session';
 import { type AsyncState, useApi } from '@/lib/useApi';
 import { categoryText } from '@/lib/words';
 
-import type { CreatorActions } from './actions';
+import { MessageButton, type CreatorActions } from './actions';
 import { CardSkeletons, CreatorCardV2 } from './CreatorCardV2';
 import { ExploreGrid } from './ExploreGrid';
 import { Photo } from './Face';
@@ -216,11 +216,13 @@ export function ShopToday({ counts, needs }: { counts: AsyncState<HomeCounts>; n
 }
 
 /** "Creators brought you": the last seven days, the bars, and the best of them. */
-export function BroughtYou({ overview }: { overview: AsyncState<SellerOverview> }) {
+export function BroughtYou({ overview, actions }: { overview: AsyncState<SellerOverview>; actions: CreatorActions }) {
   const { t, locale } = useSession();
   const data = overview.data;
   const heights = data ? barHeights(data.series) : [];
   const number = (value: number) => inDigits(value, locale);
+  const best = data?.best?.handle ? { handle: data.best.handle, name: data.best.name || data.best.handle } : null;
+  const problem = best && actions.problem(best.handle);
   return (
     <section className="mv-panel" data-testid="home-overview">
       <div className="mv-head">
@@ -275,11 +277,16 @@ export function BroughtYou({ overview }: { overview: AsyncState<SellerOverview> 
             <b>{t('mv.h.best', { name: data.best.name ? firstName(data.best.name) : `@${data.best.handle ?? ''}`, days: data.days })}</b>
             <span>{t('mv.h.bestOrders', { n: data.best.orders })}</span>
           </span>
-          <Link href={data.best.handle ? `/creators/inbox?creator=${encodeURIComponent(data.best.handle)}` : '/creators/inbox'} className="mv-btn">
-            {t('mv.h.thanks')}
-          </Link>
+          {best ? (
+            <MessageButton creator={best} actions={actions} label={t('mv.h.thanks')} testId="home-thanks" />
+          ) : (
+            <Link href="/creators/inbox" className="mv-btn">
+              {t('mv.h.thanks')}
+            </Link>
+          )}
         </div>
       ) : null}
+      {problem ? <ErrorState error={problem} /> : null}
     </section>
   );
 }

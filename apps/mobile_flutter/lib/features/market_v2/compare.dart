@@ -115,7 +115,7 @@ class _CompareTable extends ConsumerWidget {
     CompareCard c,
   ) => switch (key) {
     CompareKey.price || CompareKey.cpm => context.taka(value.round()),
-    CompareKey.views => context.short(value.round()),
+    CompareKey.followers || CompareKey.views => context.short(value.round()),
     CompareKey.onTime ||
     CompareKey.engagement => context.percent(value.round()),
     // The band and the rating as the API writes them.

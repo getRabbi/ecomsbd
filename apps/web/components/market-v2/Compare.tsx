@@ -73,6 +73,7 @@ function CompareTable({ cards, format, actions }: { cards: CompareCard[]; format
   const loc = locale as NetLocale;
   const text: Record<CompareKey, (value: number, card: CompareCard) => string> = {
     price: (v) => formatPaisa(v, { locale }),
+    followers: (v) => shortCount(v, locale),
     views: (v) => shortCount(v, locale),
     cpm: (v) => formatPaisa(v, { locale, showDecimals: false }),
     delivered: (_v, card) => inDigits(card.delivered_band ?? '', locale),

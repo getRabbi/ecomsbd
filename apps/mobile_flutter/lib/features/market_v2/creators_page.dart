@@ -36,7 +36,6 @@ import 'compare.dart';
 import 'creator_actions.dart';
 import 'creator_card.dart';
 import 'mv_ui.dart';
-import 'profile_parts.dart' show openCreatorChat;
 import 'today.dart';
 
 const List<String> _tabs = <String>[
@@ -1250,7 +1249,12 @@ class _FeedCardState extends ConsumerState<_FeedCard> {
                       MvButton(
                         context.mv('mv.message'),
                         onPressed: () => unawaited(
-                          openCreatorChat(context, ref, subject.handle),
+                          openCreatorChat(
+                            context,
+                            ref,
+                            handle: subject.handle,
+                            name: subject.creator.firstName,
+                          ),
                         ),
                       ),
                   ],

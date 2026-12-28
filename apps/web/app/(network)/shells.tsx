@@ -293,8 +293,8 @@ export function StorefrontShell({ locale }: { locale: NetLocale }) {
     else if (moved) window.location.replace(localPath(`/@${moved}`, locale));
   }, [mediaKit, handle, moved, locale]);
   if (mediaKit) return <Room><Status load={{ state: 'loading' }} locale={locale} /></Room>;
-  if (where && (!handle || rest)) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} /></Room>;
-  if (load.state !== 'ok' || 'redirect_to' in load.data) return <Room><Status load={load.state === 'ok' ? { state: 'loading' } : load} locale={locale} /></Room>;
+  if (where && (!handle || rest)) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} gone={c.creatorGone} /></Room>;
+  if (load.state !== 'ok' || 'redirect_to' in load.data) return <Room><Status load={load.state === 'ok' ? { state: 'loading' } : load} locale={locale} gone={c.creatorGone} /></Room>;
   const store = load.data;
   const code = where?.search.get('code') ?? null;
   const bio = locale === 'bn' ? store.bio_bn ?? store.bio_en : store.bio_en ?? store.bio_bn;

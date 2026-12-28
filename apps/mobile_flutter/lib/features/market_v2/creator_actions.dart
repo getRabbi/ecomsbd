@@ -6,11 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../data/hire/explore.dart';
 import '../../data/market/analytics.dart';
+import '../../data/market/deals.dart';
 import '../../data/market/discovery.dart';
 import '../../data/market/market_v2.dart';
 import '../../data/market/market_v2_api.dart';
 import '../../data/network/features.dart';
 import '../../l10n/app_strings.dart';
+import '../hire/hire_page.dart' show showNotDone;
+import '../market_deals/deal_inbox.dart' show ThreadScreen;
 import '../market_seller/post_listing_screen.dart';
 import '../network/network_widgets.dart' show askForAccess;
 import 'mv_ui.dart';
@@ -66,7 +69,7 @@ class ActionsState {
 class CreatorActions extends AutoDisposeNotifier<ActionsState> {
   bool _alive = true;
 
-  /// The shop's live listings, read at the first invite.
+  /// The shop's live listings, read at the first invite or message.
   List<Json>? _live;
 
   @override
@@ -137,19 +140,41 @@ class CreatorActions extends AutoDisposeNotifier<ActionsState> {
         return true;
       });
 
+  /// The only live listing without a question, else the one [pick] answers.
+  Future<String?> _listing(
+    Future<String?> Function(List<Json> listings) pick,
+  ) async {
+    final live =
+        _live ?? await ref.read(marketV2RepositoryProvider).liveListings();
+    // With none, the shop may post one now: read again the next time.
+    _live = live.isEmpty ? null : live;
+    return live.length == 1 ? live.first['id'] as String? : await pick(live);
+  }
+
+  /// The chat with this creator, a new one about a live listing when there is none yet.
+  /// `null`: no listing was picked.
+  Future<String?> thread(
+    String handle, {
+    required Future<String?> Function(List<Json> listings) pick,
+  }) async {
+    final deals = ref.read(dealsRepositoryProvider);
+    // The newest chat first.
+    for (final row in await deals.threads()) {
+      if (row.counterpart.handle == handle) return row.id;
+    }
+    final listing = await _listing(pick);
+    return listing == null
+        ? null
+        : await deals.openThread(listing, creatorHandle: handle);
+  }
+
   /// `false`: nothing was sent (refused, or no listing was picked).
   Future<bool> invite(
     Subject subject, {
     required Future<String?> Function(List<Json> listings) pick,
   }) => _run(subject.handle, () async {
     final repository = ref.read(marketV2RepositoryProvider);
-    var listing = subject.listingId;
-    if (listing == null) {
-      final live = _live ??= await repository.liveListings();
-      listing = live.length == 1
-          ? live.first['id'] as String?
-          : await pick(live);
-    }
+    final listing = subject.listingId ?? await _listing(pick);
     if (listing == null) return false;
     if (subject.where != null &&
         subject.listingId != null &&
@@ -204,20 +229,47 @@ Future<bool> inviteCreator(
   return sent;
 }
 
+/// Opens the chat with a creator, asking "Which listing?" for a new one when the shop has
+/// several.
+Future<void> openCreatorChat(
+  BuildContext context,
+  WidgetRef ref, {
+  required String handle,
+  required String name,
+}) async {
+  try {
+    final thread = await ref
+        .read(creatorActionsProvider.notifier)
+        .thread(
+          handle,
+          pick: (listings) async => context.mounted
+              ? _askListing(context, name, listings, why: 'msg')
+              : null,
+        );
+    if (thread != null && context.mounted) {
+      await openMv<void>(context, ThreadScreen(threadId: thread));
+    }
+  } on Object catch (error) {
+    if (context.mounted) showNotDone(context, error);
+  }
+}
+
+/// [why]: `i` for an invite, `msg` for a message.
 Future<String?> _askListing(
   BuildContext context,
   String name,
-  List<Json> listings,
-) => showMvSheet<String>(
+  List<Json> listings, {
+  String why = 'i',
+}) => showMvSheet<String>(
   context,
   title: context.mv('mv.i.title'),
   builder: (sheet) => MvColumn(
-    key: const ValueKey<String>('invite-listing'),
+    key: ValueKey<String>(why == 'i' ? 'invite-listing' : 'message-listing'),
     gap: 10,
     children: <Widget>[
       Text(
         sheet.mv(
-          listings.isEmpty ? 'mv.i.none' : 'mv.i.body',
+          listings.isEmpty ? 'mv.$why.none' : 'mv.$why.body',
           <String, Object?>{'name': name},
         ),
         style: mvSoft,

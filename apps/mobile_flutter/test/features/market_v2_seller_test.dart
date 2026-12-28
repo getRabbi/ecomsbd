@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:ecomsbd/core/photo.dart';
+import 'package:ecomsbd/features/market_deals/deal_inbox.dart';
 import 'package:ecomsbd/features/market_v2/creator_profile_screen.dart';
 import 'package:ecomsbd/features/market_v2/creators_page.dart';
 import 'package:ecomsbd/features/market_v2/today.dart';
@@ -411,6 +412,72 @@ void main() {
     );
     await leave(tester);
   });
+
+  for (final (title, live, chats) in <(String, List<String>, bool)>[
+    ('the chat they have', <String>['listing-1'], true),
+    ('a new one about the only live listing', <String>['listing-1'], false),
+    (
+      'a new one about the listing the shop picks',
+      <String>['listing-1', 'listing-7'],
+      false,
+    ),
+    ('no chat without a live listing', <String>[], false),
+  ]) {
+    testWidgets('Message on a creator page: $title', (tester) async {
+      final api = await pumpV2(
+        tester,
+        const CreatorProfileScreen(handle: 'mimdrapes'),
+        routes: (api) => api
+          ..onJson('GET', '/market/threads', <String, dynamic>{
+            'items': <J>[
+              for (final handle in <String>[
+                'someoneelse',
+                if (chats) 'mimdrapes',
+              ])
+                <String, dynamic>{
+                  'id': 'thread-$handle',
+                  'listing': <String, dynamic>{},
+                  'counterpart': <String, dynamic>{'handle': handle},
+                },
+            ],
+          })
+          ..onJson('GET', '/market/listings', <String, dynamic>{
+            'items': <J>[
+              for (final id in live) listingRow(id, 'ACTIVE', 'Deal $id'),
+            ],
+          })
+          ..onJson('POST', '/market/threads', <String, dynamic>{'id': 'new'}),
+      );
+      await press(tester, 'bar-message');
+      if (live.length > 1) {
+        expect(byKey('message-listing'), findsOneWidget);
+        await press(tester, 'pick-listing-7');
+      }
+      final opened = <String>[
+        for (final screen in tester.widgetList<ThreadScreen>(
+          find.byType(ThreadScreen),
+        ))
+          screen.threadId,
+      ];
+      expect(opened, <String>[
+        if (chats) 'thread-mimdrapes' else if (live.isNotEmpty) 'new',
+      ]);
+      expect(
+        <J>[for (final r in api.to('POST', '/market/threads')) r.jsonBody],
+        <J>[
+          if (!chats && live.isNotEmpty)
+            <String, dynamic>{
+              'listing_id': live.last,
+              'creator_handle': 'mimdrapes',
+            },
+        ],
+      );
+      if (live.isEmpty) {
+        expect(find.text(marketV2En['mv.x.post']!), findsOneWidget);
+      }
+      await leave(tester);
+    });
+  }
 
   testWidgets('the search: a save makes the first list, filters clear', (
     tester,

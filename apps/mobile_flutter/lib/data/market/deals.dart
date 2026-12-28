@@ -678,10 +678,14 @@ class DealsRepository {
       ThreadSummary.fromJson(row),
   ];
 
-  Future<String> openThread(String listingId) async {
+  /// The chat about a listing; a shop also says with which creator.
+  Future<String> openThread(String listingId, {String? creatorHandle}) async {
     final json = await _api.post(
       '/market/threads',
-      body: <String, dynamic>{'listing_id': listingId},
+      body: <String, dynamic>{
+        'listing_id': listingId,
+        if (creatorHandle != null) 'creator_handle': creatorHandle,
+      },
     );
     return json['id'] as String;
   }

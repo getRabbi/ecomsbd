@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-import type { CreatorActions, Subject } from '@/components/market-v2/actions';
+import { MessageButton, type CreatorActions, type Subject } from '@/components/market-v2/actions';
 import { CardSkeletons, CreatorCardV2 } from '@/components/market-v2/CreatorCardV2';
 import type { Comparing } from '@/components/market-v2/ExploreGrid';
 import { Card, EmptyState, ErrorState } from '@/components/ui';
@@ -271,13 +271,7 @@ function FeedCard({
                   >
                     {t(following ? 'sf.following' : 'sf.follow')}
                   </button>
-                  <Link
-                    className="mv-btn"
-                    href={`/creators/inbox?creator=${encodeURIComponent(creator.handle)}`}
-                    onClick={() => void actions.act(subject, 'message')}
-                  >
-                    {t('sf.message')}
-                  </Link>
+                  <MessageButton creator={creator} actions={actions} label={t('sf.message')} onAsk={() => void actions.act(subject, 'message')} />
                   <button type="button" className="mv-btn" onClick={() => setHiding(true)}>
                     {t('sf.hide')}
                   </button>

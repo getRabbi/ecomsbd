@@ -21,20 +21,25 @@ Built from :mod:`app.discovery.recommend` (not a second engine):
    2-3 "Why this?" reasons from real features.
 6. **Cache**: the top 100 per (seller, surface); cursor pages of 20.
 
+What is the same for every shop (:class:`Crowd`) is kept ready by the process; what is the
+shop's own is read in two round trips. Read one by one it was some twenty, four seconds.
+
 Stage A serves until a seller head (``invite``, ``s_sales``) is ACTIVE and
 ``market_learned_ranker_enabled`` is on (:func:`seller_heads`).
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import math
 import random
+import time
 import uuid
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -43,7 +48,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.cache import get_cache
 from app.core.clock import business_date, utc_now
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.errors import ValidationError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
@@ -58,12 +63,11 @@ from app.discovery.models import (
 )
 from app.discovery.recommend import (
     CreatorPick,
-    _best_creator,
     _creator_records,
     _creators,
     _open_invites,
-    _seller_exclusions,
     _sketches,
+    best_creators,
     mmr_creators,
     score_creator,
 )
@@ -79,6 +83,7 @@ __all__ = [
     "explore_slots",
     "invalidate_seller",
     "seller_samples",
+    "start_crowd_keeper",
 ]
 
 log = get_logger(__name__)
@@ -97,6 +102,9 @@ SIMILAR_HIDDEN_COSINE = 0.9
 SIMILAR_HIDDEN_DEMOTE = 0.5
 #: Fairness: shown in the top 20 of more sellers than this today → damped.
 DAILY_SHOWN_CAP = 150
+#: The crowd is read again this often, and used until it is this old.
+CROWD_SECONDS = 240.0
+CROWD_KEPT_SECONDS = 900.0
 EXPLORE_POSITIONS = (4, 9, 14, 19)
 PROPENSITY_DRAWS = 8
 POST_SOLD_MIN = 5
@@ -218,6 +226,70 @@ def percentile_rank(value: float, population: Sequence[float]) -> int | None:
     return max(1, math.ceil((better + 1) * 100 / len(population)))
 
 
+# ------------------------------------------------------------------- crowd ---
+
+
+@dataclass(frozen=True, slots=True)
+class Crowd:
+    """What the ranking reads about creators, the same for every shop. Read only: copy a
+    pick before changing it."""
+
+    #: Onboarded creators of verified (R3) workspaces, with their sketch.
+    creators: tuple[CreatorPick, ...]
+    #: Of those, the test workspaces: only a test shop sees them.
+    test: frozenset[str]
+    #: Joined in the last :data:`NEW_DAYS` days, and how their cards did (Beta counts).
+    new: dict[str, datetime]
+    arms: dict[str, tuple[float, float]]
+    records: dict[str, dict[str, float]]
+    open_invites: dict[str, int]
+    sold: dict[str, dict[str, Any]]
+    activity: dict[str, dict[str, Any]]
+    #: (category, shop, commission per delivered order) of every live deal of a real shop.
+    rates: tuple[tuple[str, uuid.UUID, int], ...]
+
+
+_CROWD: tuple[float, Crowd] | None = None
+
+
+async def crowd(db: AsyncSession, settings: Settings, *, renew: bool = False) -> Crowd:
+    """Kept by the process, which reads it again in the background (:func:`_keep_crowd`), so
+    no request waits for it. Who may still be shown is checked on every read of the cards
+    (``creator_cards``). Off in tests."""
+    global _CROWD
+    keep = get_settings().read_cache_ttl > 0
+    now = time.monotonic()
+    if keep and not renew and _CROWD is not None and now - _CROWD[0] < CROWD_KEPT_SECONDS:
+        return _CROWD[1]
+    found = await SellerFeedService(db, settings).read_crowd()
+    if keep:
+        _CROWD = (now, found)
+    return found
+
+
+async def _keep_crowd(settings: Settings) -> None:
+    from app.creator_profiles import explore
+    from app.db.session import system_session
+    from app.discovery.hire.match import explore_signals
+    from app.market.today import renew_about_creators
+
+    while True:
+        try:
+            async with system_session("creator lists: what is the same for every shop") as db:
+                await crowd(db, settings, renew=True)
+                for exclude_test in (True, False):
+                    rows = await explore.load(db, exclude_test=exclude_test)
+                    await explore_signals(db, rows, renew=True)
+                await renew_about_creators(db, settings)
+        except Exception:  # the next request reads it itself
+            log.warning("the creator lists were not renewed", exc_info=True)
+        await asyncio.sleep(CROWD_SECONDS)
+
+
+def start_crowd_keeper(settings: Settings) -> asyncio.Task[None]:
+    return asyncio.get_running_loop().create_task(_keep_crowd(settings), name="crowd-keeper")
+
+
 # ----------------------------------------------------------------- service ---
 
 
@@ -230,12 +302,12 @@ class _Seller:
     listing_titles: dict[str, str]
     shop_item: Item
     hidden: set[str]
-    hidden_sketches: list[Any]
     saved: list[str]
     following: set[str]
     follows_me: set[str]
     own: set[str]
     on_listing: dict[str, set[str]]
+    top: list[str]
     districts: list[str]
 
 
@@ -247,25 +319,45 @@ class SellerFeedService:
     # --------------------------------------------------------------- context ---
 
     async def _context(self, seller: uuid.UUID) -> _Seller:
-        from app.attribution.models import AttributionStatus, MarketOrderAttribution
-        from app.creators.models import MarketFollow
+        """The shop's own side of the match, in two round trips (its listings' records come
+        from the cache)."""
         from app.discovery.features import item_from_record, listing_records
         from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
         from app.tenants.models import Tenant
 
         db = self._db
-        is_test = bool(await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == seller)))
-        shop = await db.scalar(
-            sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == seller)
-        )
-        rows = (
-            await db.execute(
-                sa.select(MarketListing.id, MarketListing.category, MarketListing.title_en).where(
-                    MarketListing.tenant_id == seller,
-                    MarketListing.status == ListingStatus.ACTIVE.value,
+        with allow_cross_tenant("seller feed: the shop, its sketch and its live listings"):
+            shop = (
+                await db.execute(
+                    sa.select(
+                        Tenant.is_test,
+                        SellerMarketSettings.shop_category,
+                        DiscoveryEmbedding.sketch,
+                        MarketListing.id,
+                        MarketListing.category,
+                        MarketListing.title_en,
+                    )
+                    .select_from(Tenant)
+                    .outerjoin(SellerMarketSettings, SellerMarketSettings.tenant_id == Tenant.id)
+                    .outerjoin(
+                        DiscoveryEmbedding,
+                        sa.and_(
+                            DiscoveryEmbedding.entity_type == str(EmbeddingEntity.SHOP),
+                            DiscoveryEmbedding.entity_id == str(seller),
+                        ),
+                    )
+                    .outerjoin(
+                        MarketListing,
+                        sa.and_(
+                            MarketListing.tenant_id == Tenant.id,
+                            MarketListing.status == ListingStatus.ACTIVE.value,
+                        ),
+                    )
+                    .where(Tenant.id == seller)
                 )
-            )
-        ).all()
+            ).all()
+        is_test, shop_category, shop_raw = tuple(shop[0])[:3] if shop else (False, None, None)
+        rows = [r for r in shop if r.id is not None]
         records = await listing_records(db, self._settings, [r.id for r in rows]) if rows else {}
         listings: list[Item] = []
         for r in rows:
@@ -275,13 +367,7 @@ class SellerFeedService:
                 if record is not None
                 else Item(id=str(r.id), seller_id=str(seller), category=r.category)
             )
-        category = (shop.shop_category if shop else None) or (rows[0].category if rows else None)
-        shop_raw = await db.scalar(
-            sa.select(DiscoveryEmbedding.sketch).where(
-                DiscoveryEmbedding.entity_type == str(EmbeddingEntity.SHOP),
-                DiscoveryEmbedding.entity_id == str(seller),
-            )
-        )
+        category = shop_category or (rows[0].category if rows else None)
         shop_sketch = (
             unpack_f16(shop_raw)
             if shop_raw
@@ -291,178 +377,204 @@ class SellerFeedService:
             shop_sketch = fallback_sketch(category or "shop")
         shop_item = Item(id=f"shop:{seller}", seller_id=str(seller), category=category or "")
         shop_item.sketch = shop_sketch
+        facts = await self._facts(seller)
         since = utc_now() - timedelta(days=HIDE_DAYS)
-        acts = (
-            await db.execute(
-                sa.select(
-                    DiscoveryInteraction.kind,
-                    DiscoveryInteraction.target_tenant_id,
-                    DiscoveryInteraction.occurred_at,
-                )
-                .where(
-                    DiscoveryInteraction.tenant_id == seller,
-                    DiscoveryInteraction.target_tenant_id.is_not(None),
-                    DiscoveryInteraction.kind.in_(
-                        [
-                            str(InteractionKind.HIDE_CREATOR),
-                            str(InteractionKind.UNHIDE_CREATOR),
-                            str(InteractionKind.SAVE_CREATOR),
-                            str(InteractionKind.UNSAVE_CREATOR),
-                        ]
-                    ),
-                )
-                .order_by(DiscoveryInteraction.occurred_at)
-            )
-        ).all()
         hidden: set[str] = set()
         saved: dict[str, datetime] = {}
-        for kind, target, at in acts:
-            key = str(target)
-            if kind == InteractionKind.HIDE_CREATOR and _aware(at) >= since:
+        for f in sorted(facts["act"], key=lambda f: f.at):
+            key = str(f.who)
+            if f.word == InteractionKind.HIDE_CREATOR and _aware(f.at) >= since:
                 hidden.add(key)
-            elif kind == InteractionKind.UNHIDE_CREATOR:
+            elif f.word == InteractionKind.UNHIDE_CREATOR:
                 hidden.discard(key)
-            elif kind == InteractionKind.SAVE_CREATOR:
-                saved[key] = at
-            elif kind == InteractionKind.UNSAVE_CREATOR:
+            elif f.word == InteractionKind.SAVE_CREATOR:
+                saved[key] = f.at
+            elif f.word == InteractionKind.UNSAVE_CREATOR:
                 saved.pop(key, None)
-        following = {
-            str(t)
-            for t in (
-                await db.scalars(
-                    sa.select(MarketFollow.followee_tenant_id).where(
-                        MarketFollow.tenant_id == seller
-                    )
-                )
-            ).all()
-        }
-        with allow_cross_tenant("seller feed: creators who follow this shop"):
-            follows_me = {
-                str(t)
-                for t in (
-                    await db.scalars(
-                        sa.select(MarketFollow.tenant_id).where(
-                            MarketFollow.followee_tenant_id == seller
-                        )
-                    )
-                ).all()
-            }
-        own = await _seller_exclusions(db, seller, None)
-        on_listing: dict[str, set[str]] = {}
-        for li in listings:
-            on_listing[li.id] = (await _seller_exclusions(db, seller, uuid.UUID(li.id))) - own
-        districts = [d for li in listings for d in (li.districts or [])]
-        if not districts:
-            districts = [
-                d
-                for (d,) in (
-                    await db.execute(
-                        sa.select(MarketOrderAttribution.district)
-                        .where(
-                            MarketOrderAttribution.seller_tenant_id == seller,
-                            MarketOrderAttribution.status == AttributionStatus.ACTIVE.value,
-                            MarketOrderAttribution.district.is_not(None),
-                        )
-                        .group_by(MarketOrderAttribution.district)
-                        .order_by(sa.func.count().desc())
-                        .limit(3)
-                    )
-                ).all()
-            ]
-        hidden_sketches = list((await _sketches(db, sorted(hidden))).values()) if hidden else []
+        own = {str(f.who) for f in facts["own"]}
+        on_listing: dict[str, set[str]] = {li.id: set() for li in listings}
+        for f in facts["on"]:
+            on_listing.setdefault(str(f.listing), set()).add(str(f.who))
+        best = sorted(facts["top"], key=lambda f: -f.n) or facts["best"]
+        districts = [d for li in listings for d in (li.districts or [])] or [
+            f.word for f in sorted(facts["district"], key=lambda f: -f.n)
+        ]
         return _Seller(
             tenant_id=seller,
-            is_test=is_test,
+            is_test=bool(is_test),
             category=category,
             listings=listings,
             listing_titles={str(r.id): r.title_en for r in rows},
             shop_item=shop_item,
             hidden=hidden,
-            hidden_sketches=hidden_sketches,
             saved=[k for k, _ in sorted(saved.items(), key=lambda kv: kv[1], reverse=True)],
-            following=following,
-            follows_me=follows_me,
+            following={str(f.who) for f in facts["following"]},
+            follows_me={str(f.who) for f in facts["follower"]},
             own=own,
             on_listing=on_listing,
+            top=[str(f.who) for f in best],
             districts=list(dict.fromkeys(districts)),
         )
 
-    # ------------------------------------------------------------ filtering ---
-
-    async def _allowed(self, ctx: _Seller, ids: Sequence[str]) -> set[str]:
-        """Verified (R3) workspaces; a test creator only for a test shop."""
-        from app.tenants.models import NetworkStatus, Tenant
-
-        allowed: set[str] = set()
-        uuids = [uuid.UUID(i) for i in ids]
-        with allow_cross_tenant("seller feed: verified creators"):
-            for start in range(0, len(uuids), 1000):
-                for tid, status, is_test in (
-                    await self._db.execute(
-                        sa.select(Tenant.id, Tenant.network_status, Tenant.is_test).where(
-                            Tenant.id.in_(uuids[start : start + 1000])
-                        )
-                    )
-                ).all():
-                    if status != NetworkStatus.APPROVED.value:
-                        continue
-                    if is_test and not ctx.is_test:
-                        continue
-                    allowed.add(str(tid))
-        return allowed
-
-    async def _new_creators(self, ids: set[str]) -> dict[str, datetime]:
-        from app.creators.models import CreatorProfile
-
-        since = utc_now() - timedelta(days=NEW_DAYS)
-        with allow_cross_tenant("seller feed: new creators"):
-            rows = (
-                await self._db.execute(
-                    sa.select(
-                        CreatorProfile.tenant_id, CreatorProfile.onboarding_completed_at
-                    ).where(CreatorProfile.onboarding_completed_at >= since)
-                )
-            ).all()
-        return {str(t): _aware(at) for t, at in rows if str(t) in ids}
-
-    async def _best_delivered(self, ids: set[str], limit: int = 50) -> list[str]:
-        since = business_date() - timedelta(days=90)
-        rows = (
-            await self._db.execute(
-                sa.select(DiscoveryItemDaily.entity_id, sa.func.sum(DiscoveryItemDaily.delivered))
-                .where(
-                    DiscoveryItemDaily.entity_type == "CREATOR",
-                    DiscoveryItemDaily.surface == "all",
-                    DiscoveryItemDaily.day >= since,
-                )
-                .group_by(DiscoveryItemDaily.entity_id)
-                .order_by(sa.func.sum(DiscoveryItemDaily.delivered).desc())
-                .limit(limit * 4)
-            )
-        ).all()
-        return [str(t) for t, n in rows if n and str(t) in ids][:limit]
-
-    async def _top_creators(self, seller: uuid.UUID) -> list[str]:
+    async def _facts(self, seller: uuid.UUID) -> dict[str, list[Any]]:
+        """Rows ``(tag, word, listing, who, at, n)`` by tag, all lists in one round trip:
+        what the shop did with creators, who follows whom, its owners' own creator
+        workspaces, who is on or invited to a live listing, its best creators and where
+        its buyers live."""
+        from app.attribution.models import AttributionStatus, MarketOrderAttribution
         from app.commissions.models import CommissionState, MarketCommission
+        from app.creators.models import MarketFollow
+        from app.market.deal_models import (
+            ContractStatus,
+            InviteState,
+            MarketContract,
+            MarketInvite,
+        )
+        from app.market.models import ListingStatus, MarketListing
+        from app.tenants.models import TenantRole, TenantUser
 
-        rows = (
-            await self._db.execute(
-                sa.select(MarketCommission.creator_tenant_id)
+        act = DiscoveryInteraction
+        nothing = {
+            "word": sa.cast(sa.null(), sa.String(64)),
+            "listing": sa.cast(sa.null(), sa.Uuid()),
+            "who": sa.cast(sa.null(), sa.Uuid()),
+            "at": sa.cast(sa.null(), act.occurred_at.type),
+            "n": sa.cast(sa.null(), sa.BigInteger()),
+        }
+
+        def rows(tag: str, **columns: Any) -> sa.Select[Any]:
+            shown = {**nothing, **columns}
+            return sa.select(
+                sa.literal(tag, sa.String(12)).label("tag"),
+                *(value.label(name) for name, value in shown.items()),
+            )
+
+        def ranked(tag: str, name: str, found: sa.Select[Any]) -> sa.Select[Any]:
+            """A list with an order and a limit of its own goes in as a subquery."""
+            sub = found.subquery()
+            return rows(tag, **{name: sub.c[0], "n": sa.cast(sub.c[1], sa.BigInteger())})
+
+        live = sa.select(MarketListing.id).where(
+            MarketListing.tenant_id == seller, MarketListing.status == ListingStatus.ACTIVE.value
+        )
+        owner = TenantUser.role == str(TenantRole.OWNER)
+        earned = sa.func.sum(MarketCommission.base_paisa)
+        lists = [
+            rows("act", word=act.kind, who=act.target_tenant_id, at=act.occurred_at).where(
+                act.tenant_id == seller,
+                act.target_tenant_id.is_not(None),
+                act.kind.in_(
+                    [
+                        str(InteractionKind.HIDE_CREATOR),
+                        str(InteractionKind.UNHIDE_CREATOR),
+                        str(InteractionKind.SAVE_CREATOR),
+                        str(InteractionKind.UNSAVE_CREATOR),
+                    ]
+                ),
+            ),
+            rows("following", who=MarketFollow.followee_tenant_id).where(
+                MarketFollow.tenant_id == seller
+            ),
+            rows("follower", who=MarketFollow.tenant_id).where(
+                MarketFollow.followee_tenant_id == seller
+            ),
+            rows("own", who=TenantUser.tenant_id).where(
+                owner,
+                TenantUser.user_id.in_(
+                    sa.select(TenantUser.user_id).where(TenantUser.tenant_id == seller, owner)
+                ),
+            ),
+            rows(
+                "on", listing=MarketContract.listing_id, who=MarketContract.creator_tenant_id
+            ).where(
+                MarketContract.listing_id.in_(live),
+                MarketContract.status.in_((ContractStatus.ACTIVE, ContractStatus.PAUSED)),
+            ),
+            rows("on", listing=MarketInvite.listing_id, who=MarketInvite.creator_tenant_id).where(
+                MarketInvite.listing_id.in_(live), MarketInvite.state == str(InviteState.PENDING)
+            ),
+            ranked(
+                "top",
+                "who",
+                sa.select(MarketCommission.creator_tenant_id, earned)
                 .where(
                     MarketCommission.seller_tenant_id == seller,
                     MarketCommission.state != CommissionState.VOID.value,
                     MarketCommission.earned_at.is_not(None),
                 )
                 .group_by(MarketCommission.creator_tenant_id)
-                .order_by(sa.func.sum(MarketCommission.base_paisa).desc())
-                .limit(2)
-            )
-        ).all()
-        best = [str(r[0]) for r in rows]
-        if not best:
-            one = await _best_creator(self._db, seller)
-            best = [str(one)] if one else []
-        return best
+                .order_by(earned.desc())
+                .limit(2),
+            ),
+            ranked("best", "who", best_creators(seller)),
+            ranked(
+                "district",
+                "word",
+                sa.select(MarketOrderAttribution.district, sa.func.count())
+                .where(
+                    MarketOrderAttribution.seller_tenant_id == seller,
+                    MarketOrderAttribution.status == AttributionStatus.ACTIVE.value,
+                    MarketOrderAttribution.district.is_not(None),
+                )
+                .group_by(MarketOrderAttribution.district)
+                .order_by(sa.func.count().desc())
+                .limit(3),
+            ),
+        ]
+        out: dict[str, list[Any]] = defaultdict(list)
+        with allow_cross_tenant("seller feed: one shop's creators, follows and record"):
+            for row in (await self._db.execute(sa.union_all(*lists))).all():
+                out[row.tag].append(row)
+        return out
+
+    # ---------------------------------------------------------------- crowd ---
+
+    async def read_crowd(self) -> Crowd:
+        """Every read that does not depend on the shop."""
+        from app.market.models import MarketListing, MarketPublicListing
+        from app.tenants.models import test_tenant_ids
+
+        db = self._db
+        joined: dict[str, datetime] = {}
+        test: set[str] = set()
+        creators = await _creators(db, set(), verified=True, joined=joined, test=test)
+        ids = [c.tenant_id for c in creators]
+        if not ids:
+            return Crowd((), frozenset(), {}, {}, {}, {}, {}, {}, ())
+        sketches = await _sketches(db, ids)
+        for pick in creators:
+            pick.sketch = sketches.get(pick.tenant_id)
+            if pick.sketch is None and pick.niches:
+                pick.sketch = mean([fallback_sketch(n) for n in pick.niches])
+        since = utc_now() - timedelta(days=NEW_DAYS)
+        new = {i: _aware(at) for i, at in joined.items() if _aware(at) >= since}
+        with allow_cross_tenant("seller feed: category commission benchmark"):
+            rates = (
+                await db.execute(
+                    sa.select(
+                        MarketPublicListing.category,
+                        MarketListing.tenant_id,
+                        MarketPublicListing.per_delivered_paisa,
+                    )
+                    .join(MarketListing, MarketListing.id == MarketPublicListing.id)
+                    .where(
+                        MarketPublicListing.per_delivered_paisa > 0,
+                        MarketListing.tenant_id.not_in(test_tenant_ids()),
+                    )
+                )
+            ).all()
+        pending, _today = await _open_invites(db, ids)
+        return Crowd(
+            creators=tuple(creators),
+            test=frozenset(test),
+            new=new,
+            arms=await self._arms(list(new)),
+            records=await _creator_records(db, ids),
+            open_invites=pending,
+            sold=await self.post_sold(ids),
+            activity=await self._following_activity(ids),
+            rates=tuple((c, t, int(p)) for c, t, p in rates),
+        )
 
     async def _shown_today(self, ids: Sequence[str]) -> dict[str, int]:
         day = business_date().isoformat()
@@ -601,45 +713,20 @@ class SellerFeedService:
                 entry["last"] = max(entry["last"] or stamp, stamp)
         return out
 
-    async def _benchmark(self, ctx: _Seller) -> SellerCard | None:
-        """The commission range creators get in this category: k-anonymous (≥ 5 shops)."""
-        from app.market.models import MarketListing, MarketPublicListing
-        from app.tenants.models import test_tenant_ids
-
-        if not ctx.category:
-            return None
-        with allow_cross_tenant("seller feed: category commission benchmark"):
-            rows = (
-                await self._db.execute(
-                    sa.select(MarketListing.tenant_id, MarketPublicListing.per_delivered_paisa)
-                    .join(MarketListing, MarketListing.id == MarketPublicListing.id)
-                    .where(
-                        MarketPublicListing.category == ctx.category,
-                        MarketPublicListing.per_delivered_paisa > 0,
-                        MarketListing.tenant_id != ctx.tenant_id,
-                        MarketListing.tenant_id.not_in(test_tenant_ids()),
-                    )
-                )
-            ).all()
-        return benchmark_card(ctx.category, [(r[0], int(r[1])) for r in rows])
-
     # ----------------------------------------------------------------- build ---
 
     async def build(self, seller: uuid.UUID, surface: str) -> list[SellerCard]:
         ctx = await self._context(seller)
-        exclude = ctx.own | ctx.hidden
-        creators = await _creators(self._db, exclude)
-        allowed = await self._allowed(ctx, [c.tenant_id for c in creators])
-        creators = [c for c in creators if c.tenant_id in allowed]
+        known = await crowd(self._db, self._settings)
+        exclude = ctx.own | ctx.hidden | (set() if ctx.is_test else known.test)
+        creators = [replace(c) for c in known.creators if c.tenant_id not in exclude]
         by_id = {c.tenant_id: c for c in creators}
         if not by_id:
             return []
-        sketches = await _sketches(self._db, list(by_id))
-        for pick in creators:
-            pick.sketch = sketches.get(pick.tenant_id)
-            if pick.sketch is None and pick.niches:
-                pick.sketch = mean([fallback_sketch(n) for n in pick.niches])
-        new = await self._new_creators(set(by_id))
+        # Of every creator, the shop's own workspaces and the hidden ones included.
+        sketch_of = {c.tenant_id: c.sketch for c in known.creators}
+        hidden_sketches = [sketch_of[i] for i in ctx.hidden if sketch_of.get(i) is not None]
+        new = {i: at for i, at in known.new.items() if i in by_id}
 
         sources: dict[str, str] = {}
 
@@ -668,12 +755,13 @@ class SellerFeedService:
                     with_sketch, key=lambda c: unit_cosine(c.sketch, anchor), reverse=True
                 )[:NEAREST_PER_SOURCE]
                 add([c.tenant_id for c in nearest], "embedding")
-            add(await self._best_delivered(set(by_id)), "delivered")
-            for seed in await self._top_creators(seller):
-                seed_pick = by_id.get(seed)
-                seed_sketch = (
-                    seed_pick.sketch if seed_pick else (await _sketches(self._db, [seed])).get(seed)
-                )
+            sold_most = {i: known.records.get(i, {}).get("delivered_90d", 0.0) for i in by_id}
+            add(
+                sorted((i for i, n in sold_most.items() if n), key=lambda i: -sold_most[i])[:50],
+                "delivered",
+            )
+            for seed in ctx.top:
+                seed_sketch = sketch_of.get(seed)
                 if seed_sketch is None:
                     continue
                 look = sorted(
@@ -687,15 +775,14 @@ class SellerFeedService:
         ids = list(sources)
         if not ids:
             return []
-        records = await _creator_records(self._db, ids)
-        pending, _today = await _open_invites(self._db, ids)
+        records = {i: known.records[i] for i in ids if i in known.records}
         shown = await self._shown_today(ids)
         heads = await seller_heads(self._db)
         cards: list[SellerCard] = []
         picks: dict[str, CreatorPick] = {}
         for cid in ids:
             pick = by_id[cid]
-            pick.open_invites = pending.get(cid, 0)
+            pick.open_invites = known.open_invites.get(cid, 0)
             record = records.get(cid, {})
             best_score, best_listing = -1.0, None
             if ctx.listings:
@@ -728,7 +815,7 @@ class SellerFeedService:
             n = shown.get(cid, 0)
             score *= 1.0 / (1.0 + (n / DAILY_SHOWN_CAP) ** 2)
             if pick.sketch is not None and any(
-                unit_cosine(pick.sketch, h) >= SIMILAR_HIDDEN_COSINE for h in ctx.hidden_sketches
+                unit_cosine(pick.sketch, h) >= SIMILAR_HIDDEN_COSINE for h in hidden_sketches
             ):
                 score *= SIMILAR_HIDDEN_DEMOTE
             pick.score = score
@@ -749,7 +836,7 @@ class SellerFeedService:
             fresh = [c.creator_tenant_id for c in ranked if c.creator_tenant_id in new]
             ranked = explore_slots(
                 ranked,
-                await self._arms([i for i in fresh if i]),
+                {i: known.arms[i] for i in fresh if i in known.arms},
                 random.Random(),  # noqa: S311
             )
         elif surface == "saved":
@@ -759,8 +846,10 @@ class SellerFeedService:
         ranked = ranked[:CACHE_SIZE]
 
         top_ids = [c.creator_tenant_id or "" for c in ranked]
-        sold = await self.post_sold(top_ids)
-        activity = await self._following_activity([i for i in top_ids if i in ctx.following])
+        sold = {i: known.sold[i] for i in top_ids if i in known.sold}
+        activity = {
+            i: known.activity[i] for i in top_ids if i in ctx.following and i in known.activity
+        }
         delivered_rates = {
             i: r.get("delivered_90d", 0.0)
             / (r.get("delivered_90d", 0.0) + r.get("returns_90d", 0.0))
@@ -768,11 +857,7 @@ class SellerFeedService:
             if r.get("delivered_90d", 0.0) + r.get("returns_90d", 0.0) >= 5
         }
         population = list(delivered_rates.values())
-        seed_names = {
-            s.split(":", 1)[1]: by_id[s.split(":", 1)[1]].name
-            for s in set(sources.values())
-            if s.startswith("lookalike:") and s.split(":", 1)[1] in by_id
-        }
+        names = {c.tenant_id: c.name for c in known.creators}
         for position, card in enumerate(ranked, start=1):
             cid = card.creator_tenant_id or ""
             pick = picks[cid]
@@ -790,7 +875,7 @@ class SellerFeedService:
             elif card.kind == "POST_SOLD":
                 card.params = dict(sold[cid])
             elif card.kind == "LOOKALIKE" and like_seed:
-                card.params = {"like": seed_names.get(like_seed) or (await self._name(like_seed))}
+                card.params = {"like": names.get(like_seed, "")}
             elif card.kind == "NEW":
                 card.params = {"joined": new[cid].date().isoformat()}
             if card.listing_id:
@@ -813,21 +898,17 @@ class SellerFeedService:
             card.chips = [r["code"] for r in card.reasons][:3]
             card.position = position
         if surface in ("for_you",):
-            ranked = blend_benchmarks(ranked, await self._benchmark(ctx))
+            others = [
+                (shop, rate)
+                for category, shop, rate in known.rates
+                if category == ctx.category and shop != seller
+            ]
+            ranked = blend_benchmarks(
+                ranked, benchmark_card(ctx.category, others) if ctx.category else None
+            )
         for position, card in enumerate(ranked, start=1):
             card.position = position
         return ranked
-
-    async def _name(self, tenant_id: str) -> str:
-        from app.creators.models import CreatorProfile
-
-        with allow_cross_tenant("seller feed: a lookalike seed's name"):
-            row = await self._db.scalar(
-                sa.select(CreatorProfile.display_name).where(
-                    CreatorProfile.tenant_id == uuid.UUID(tenant_id)
-                )
-            )
-        return str(row or "")
 
     # ------------------------------------------------------------------ feed ---
 

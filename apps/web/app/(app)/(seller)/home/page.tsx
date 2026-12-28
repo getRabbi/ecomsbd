@@ -159,7 +159,7 @@ export default function SellerHomePage() {
     ) : null,
     sold: today.data?.sold?.length ? <SoldVideos items={today.data.sold} /> : null,
     shop: marketView && !fresh ? near(<ShopToday counts={counts} needs={needs} />) : null,
-    brought: marketView && !fresh ? near(<BroughtYou overview={overview} />) : null,
+    brought: marketView && !fresh ? near(<BroughtYou overview={overview} actions={actions} />) : null,
     listings: marketView && !fresh ? near(<YourListings listings={listings} />) : null,
     // `/analytics/today` needs the money permission.
     workstation: known && me?.workstation_used === true && can('money.view') ? near(<WorkstationToday />) : null,

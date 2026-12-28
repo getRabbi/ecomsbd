@@ -18,7 +18,7 @@ import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
-import { InviteButton, type CreatorActions, type Subject } from './actions';
+import { InviteButton, MessageButton, type CreatorActions, type Subject } from './actions';
 import { useFormatLabel } from './CreatorCardV2';
 import { Line, SHIELD } from './icons';
 
@@ -201,7 +201,7 @@ export function HirePanel({
       {hiring || actions.gate === 'open' ? (
         <div className="mv-hire__two">
           {hiring ? <InviteButton subject={subject} actions={actions} className="mv-btn--quiet" testId="profile-invite" /> : null}
-          {actions.gate === 'open' ? <MessageLink handle={creator.handle} /> : null}
+          {actions.gate === 'open' ? <MessageButton creator={creator} actions={actions} label={t('mv.message')} testId="profile-message" /> : null}
         </div>
       ) : null}
       {hiring && priced.protection ? (
@@ -236,17 +236,8 @@ export function AskPanel({ subject, actions }: { subject: Subject; actions: Crea
       <p className="mv-soft">{t('mv.p.noRates')}</p>
       {problem ? <ErrorState error={problem} /> : null}
       <InviteButton subject={subject} actions={actions} className="mv-btn--big" testId="profile-invite" />
-      {actions.gate === 'open' ? <MessageLink handle={subject.creator.handle} /> : null}
+      {actions.gate === 'open' ? <MessageButton creator={subject.creator} actions={actions} label={t('mv.message')} testId="profile-message" /> : null}
     </div>
-  );
-}
-
-function MessageLink({ handle }: { handle: string }) {
-  const { t } = useSession();
-  return (
-    <Link className="mv-btn" href={`/creators/inbox?creator=${encodeURIComponent(handle)}`} data-testid="profile-message">
-      {t('mv.message')}
-    </Link>
   );
 }
 

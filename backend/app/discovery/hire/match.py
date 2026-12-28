@@ -749,16 +749,19 @@ _SIGNALS: dict[frozenset[tuple[str, tuple[str, ...]]], tuple[float, Signals]] = 
 _SIGNALS_KEPT = 4
 
 
-async def explore_signals(db: AsyncSession, rows: Sequence[explore.Row]) -> Signals:
+async def explore_signals(
+    db: AsyncSession, rows: Sequence[explore.Row], *, renew: bool = False
+) -> Signals:
     """The same for every shop and learned by the hour, so the process keeps it (as the
     creator pool of ``recommend``): four round trips. Who is on the list is read each time.
-    Read only: copy before changing. Off in tests."""
+    Read only: copy before changing. ``renew``: read them now, so that no request has to
+    (``seller_feed._keep_crowd``). Off in tests."""
     if not rows:
         return Signals()
     keep = get_settings().read_cache_ttl > 0
     key = frozenset((r.handle, tuple(map(str, r.niches))) for r in rows)
     now = time.monotonic()
-    kept = _SIGNALS.get(key) if keep else None
+    kept = _SIGNALS.get(key) if keep and not renew else None
     if kept is not None and now - kept[0] < POOL_TTL_SECONDS:
         return kept[1]
     found = await _explore_signals(db, rows)

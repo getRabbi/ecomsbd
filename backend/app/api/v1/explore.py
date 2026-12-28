@@ -340,29 +340,34 @@ async def _list(db: DbSession, list_id: uuid.UUID) -> SellerShortlist:
     return row
 
 
-async def _view(db: DbSession, settings: SettingsDep, row: SellerShortlist) -> dict[str, Any]:
-    items = (
-        await db.scalars(
-            sa.select(SellerShortlistItem)
-            .where(SellerShortlistItem.shortlist_id == row.id)
-            .order_by(SellerShortlistItem.created_at.desc())
+async def _views(
+    db: DbSession, settings: SettingsDep, tenant_id: uuid.UUID, list_id: uuid.UUID | None = None
+) -> list[dict[str, Any]]:
+    """The shop's lists with their creators, newest first: two reads, however many lists."""
+    lists, items = SellerShortlist, SellerShortlistItem
+    stmt = (
+        sa.select(lists, items, CreatorProfile.handle)
+        .select_from(lists)
+        .outerjoin(items, items.shortlist_id == lists.id)
+        .outerjoin(CreatorProfile, CreatorProfile.tenant_id == items.creator_tenant_id)
+        .where(lists.tenant_id == tenant_id)
+        .order_by(lists.created_at.desc(), lists.id, items.created_at.desc())
+    )
+    if list_id is not None:
+        stmt = stmt.where(lists.id == list_id)
+    with allow_cross_tenant("shortlist: the saved creators' current public handles"):
+        rows = (await db.execute(stmt)).all()
+    handles = sorted({handle for _row, _item, handle in rows if handle})
+    cards = {r.handle: r for r in await engine.load(db, handles=handles)} if handles else {}
+    out: dict[uuid.UUID, dict[str, Any]] = {}
+    for row, item, handle in rows:
+        view = out.setdefault(
+            row.id, {"id": row.id, "name": row.name, "created_at": row.created_at, "items": []}
         )
-    ).all()
-    handles: dict[uuid.UUID, str] = {}
-    if items:
-        with allow_cross_tenant("shortlist: the saved creators' current public handles"):
-            found = await db.execute(
-                sa.select(CreatorProfile.tenant_id, CreatorProfile.handle).where(
-                    CreatorProfile.tenant_id.in_([i.creator_tenant_id for i in items])
-                )
-            )
-            handles = {tenant: handle for tenant, handle in found.all() if handle}
-    cards = {r.handle: r for r in await engine.load(db, handles=list(handles.values()))}
-    out = []
-    for item in items:
-        handle = handles.get(item.creator_tenant_id)
+        if item is None:
+            continue
         card = cards.get(handle or "")
-        out.append(
+        view["items"].append(
             {
                 "id": item.id,
                 "note": item.note,
@@ -370,15 +375,16 @@ async def _view(db: DbSession, settings: SettingsDep, row: SellerShortlist) -> d
                 "creator": await _card(card, settings) if card else None,
             }
         )
-    return {"id": row.id, "name": row.name, "created_at": row.created_at, "items": out}
+    return list(out.values())
+
+
+async def _view(db: DbSession, settings: SettingsDep, row: SellerShortlist) -> dict[str, Any]:
+    return (await _views(db, settings, row.tenant_id, row.id))[0]
 
 
 @router.get("/shortlists", summary="My shortlists")
 async def shortlists(principal: Seller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    rows = (
-        await db.scalars(sa.select(SellerShortlist).order_by(SellerShortlist.created_at.desc()))
-    ).all()
-    return {"items": [await _view(db, settings, r) for r in rows]}
+    return {"items": await _views(db, settings, principal.require_tenant())}
 
 
 @router.post("/shortlists", status_code=201, summary="New shortlist")
