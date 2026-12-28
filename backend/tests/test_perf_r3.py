@@ -262,8 +262,24 @@ def _own(statements: list[str]) -> list[str]:
     return [s for s in statements if not any(table in s for table in outside)]
 
 
+def _only_in_the_feed(monkeypatch: pytest.MonkeyPatch, creator: dict[str, Any]) -> None:
+    """Other tests leave creators in the same database: enough to fill the first page."""
+    everyone = seller_feed._creators
+
+    async def one(db: Any, exclude: set[str], **more: Any) -> list[Any]:
+        found = await everyone(db, exclude, **more)
+        return [c for c in found if c.tenant_id == str(creator["tenant_id"])]
+
+    monkeypatch.setattr(seller_feed, "_creators", one)
+
+
+def _creators_of(body: dict[str, Any]) -> list[str]:
+    """A category benchmark is a card without a creator."""
+    return [i["creator"]["creator_tenant_id"] for i in body["items"] if "creator" in i]
+
+
 async def test_a_shops_feed_is_a_few_reads_also_the_first_time(
-    client: AsyncClient, statements: list[str]
+    client: AsyncClient, statements: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Live it was some 27 reads in a row, 4.7 s, each time the ten minutes were over."""
     from tests.test_discovery_api import _deal
@@ -271,6 +287,7 @@ async def test_a_shops_feed_is_a_few_reads_also_the_first_time(
 
     shop, creator = await _seller(client), await _ready(client)
     await _deal(client, shop)
+    _only_in_the_feed(monkeypatch, creator)
     head, key = auth_header(shop), f"disc:sfeed:{shop['tenant_id']}:for_you"
 
     async def feed() -> list[str]:
@@ -279,7 +296,7 @@ async def test_a_shops_feed_is_a_few_reads_also_the_first_time(
         assert found.status_code == 200, found.text
         assert {"completeness", "followers"} <= found.json().keys()
         assert found.json()["has_listing"] is True
-        return [i["creator"]["creator_tenant_id"] for i in found.json()["items"]]
+        return _creators_of(found.json())
 
     await feed()  # the process reads what is the same for every shop
     await get_cache().delete(key)
@@ -301,7 +318,7 @@ async def test_a_shops_feed_is_a_few_reads_also_the_first_time(
 
 
 async def test_only_a_test_shop_is_shown_test_creators_from_the_kept_list(
-    client: AsyncClient, statements: list[str]
+    client: AsyncClient, statements: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from tests.test_discovery_api import _deal
     from tests.test_market_deals import _ready
@@ -312,6 +329,7 @@ async def test_only_a_test_shop_is_shown_test_creators_from_the_kept_list(
         await _deal(client, one)
     for one in (tester, creator):
         await _mark_test(one["tenant_id"])
+    _only_in_the_feed(monkeypatch, creator)
     principal_cache.clear()
     seen = {}
     for one in (shop, tester):
@@ -319,9 +337,7 @@ async def test_only_a_test_shop_is_shown_test_creators_from_the_kept_list(
             "/v1/discovery/seller/feed?surface=for_you", headers=auth_header(one)
         )
         assert found.status_code == 200, found.text
-        seen[one["tenant_id"]] = creator["tenant_id"] in [
-            i["creator"]["creator_tenant_id"] for i in found.json()["items"]
-        ]
+        seen[one["tenant_id"]] = creator["tenant_id"] in _creators_of(found.json())
     assert seen == {shop["tenant_id"]: False, tester["tenant_id"]: True}
 
 
