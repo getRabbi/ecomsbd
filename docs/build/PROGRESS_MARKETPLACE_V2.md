@@ -151,6 +151,7 @@ Made in M2:
 - **M-D45 A card that gets short** (hidden creator, end of the five) comes back into sight just below the top bar, so "Undo" and the end card are seen. A hidden creator stays hidden while the page is open.
 - **M-D46 Five a day only from creators with a public page.** The feed also has creators who closed their page or are blocked. They took a place of the five and were left out later, so a shop could get fewer, or none. They are skipped while the five are picked: one more read, once a day per shop. The feed itself is unchanged.
 - **M-D47 Touch size:** the page menu and the sort box are 44 px high; a name that is a link keeps its look and takes 44 px of touch.
+- **M-D48 The switch works per workspace.** `market_today_enabled` was read for everyone only, so "on for test shops first" was not possible: a row for one shop did nothing. Found on 2026-12-28 before any row was written. The routes ask with the workspace now, its own row wins over the global one (as `market_enabled`). A stop for everyone means the global row and the single rows, see `MARKET_KILL_SWITCHES.md`.
 
 ## For the next phases
 
@@ -174,5 +175,5 @@ Made in M2:
 
 ## Operator actions
 
-1. A yes for `market_today_enabled` on the test shops, a look at it together, then a second yes for everyone.
+1. Today cards: the merge of the per-workspace switch (M-D48, API and worker deploy again), then `market_today_enabled` on for the approved test shops and test creators (yes given 2026-12-28), a look at it, then a second yes for everyone.
 2. The phone app: the Android upload key (it is missing on this computer), and one walk on a real phone against the live API.

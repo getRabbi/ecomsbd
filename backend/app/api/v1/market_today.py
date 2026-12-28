@@ -6,7 +6,7 @@
 ``POST   /market/today/{id}/end``     take my own card down
 ``POST   /market/today/{id}/report``  hide it for me and tell staff
 
-``market_today_enabled`` off: no cards (``enabled: false``) and nobody posts, ends or
+``market_today_enabled`` (global, or per workspace) off: no cards (``enabled: false``) and nobody posts, ends or
 reports; the picks and the sold videos go on.
 """
 
@@ -57,12 +57,17 @@ async def _me(db: DbSession, principal: Principal) -> Tenant:
     return tenant
 
 
-async def _on(db: DbSession) -> bool:
-    return await FeatureFlagService(db).is_enabled(FlagKey.MARKET_TODAY_ENABLED)
+async def _on(db: DbSession, principal: Principal) -> bool:
+    """On for everyone, or for this workspace alone: its own row wins over the global one."""
+    return await FeatureFlagService(db).is_enabled(
+        FlagKey.MARKET_TODAY_ENABLED, tenant_id=principal.tenant_id
+    )
 
 
-async def today_on(db: DbSession) -> None:
-    if not await _on(db):
+async def today_on(
+    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+) -> None:
+    if not await _on(db, principal):
         raise ForbiddenError(code=ErrorCode.FEATURE_DISABLED, details={"feature": "market_today"})
 
 
@@ -89,7 +94,7 @@ async def _limit(principal: Principal, scope: str, limit: int) -> None:
 async def read(principal: NetworkViewer, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     me, now = await _me(db, principal), utc_now()
     side = today.side_of(me)
-    on = await _on(db)
+    on = await _on(db, principal)
     shop = side is Party.SELLER
     return {
         "enabled": on,

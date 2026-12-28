@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from httpx import AsyncClient
 
 from app.common.cache import get_cache
-from app.common.feature_flags import FlagKey
+from app.common.feature_flags import FeatureFlag, FlagKey, FlagScope
 from app.common.object_storage import ObjectStorage
 from app.core.clock import utc_now
 from app.core.config import Settings
@@ -370,6 +370,26 @@ async def test_the_switch_closes_the_cards_and_nothing_else(client: AsyncClient)
         assert off.status_code == 403 and off.json()["code"] == "FEATURE_DISABLED"
     off = await _post(client, shop, kind="OFFER")
     assert off.status_code == 403 and off.json()["code"] == "FEATURE_DISABLED"
+
+
+async def test_the_switch_can_be_on_for_single_workspaces(client: AsyncClient) -> None:
+    key = str(FlagKey.MARKET_TODAY_ENABLED)
+    shop, creator = await _shop(client, test=True), await _creator(client, test=True)
+    others = [await _shop(client), await _shop(client, test=True)]
+    await set_flags([key], enabled=False)
+    async with system_session("test: the switch for two workspaces") as db:
+        for who in (shop, creator):
+            own = uuid.UUID(str(who["tenant_id"]))
+            db.add(FeatureFlag(key=key, scope=FlagScope.TENANT, tenant_id=own, enabled=True))
+    card = await _post(client, shop, kind="OFFER")
+    assert card.status_code == 201, card.text
+    seen = await _read(client, creator)
+    assert seen["enabled"] and card.json()["id"] in [c["id"] for c in seen["cards"]]
+    for other in others:
+        body = await _read(client, other)
+        assert (body["enabled"], body["can_post"], body["cards"]) == (False, False, [])
+        off = await _post(client, other, kind="OFFER")
+        assert off.status_code == 403 and off.json()["code"] == "FEATURE_DISABLED"
 
 
 async def test_a_closed_workspace_takes_its_cards_and_photos_along(
