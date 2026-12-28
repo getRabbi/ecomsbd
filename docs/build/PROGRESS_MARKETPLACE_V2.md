@@ -156,7 +156,7 @@ Made in M2:
 - **M4:** Creator Home needs only `GET /market/creator/counts` for its line and its jobs; the order of the jobs is in `openJobs`. The shop page is one answer, `GET /network/brands/{id}`. "Skip" sends `hide` without a reason; only this API version takes that, so the app must be released after the merge.
 - **M5:** the local walk needs test shops with a cover, twelve statements and reviews; the nightly job writes a shop's numbers again, so add them after it.
 - **M5, phone:** no app was built or run on a real phone here, only drawn in tests. Before the app goes out: one walk on an Android phone against the new API (photo upload, viewer, take a deal, invite), then the store build. The app must come after the API, see "Skip" above.
-- **M5, CI:** the Flutter job fails because its machine runs out of disk space. A clean-up step in `.github/workflows/ci.yml` would fix it; it needs the operator's yes.
+- **M5, CI:** the Flutter job ran out of disk space while it built the debug APK, after all its tests had passed. The step "Free disk space for the build" in `.github/workflows/ci.yml` was added on 2026-12-28 with the operator's yes. That job is also the only place where the new app is built, so it must be green before the release.
 
 ## Log
 
@@ -169,4 +169,4 @@ Made in M2:
 
 ## Operator actions
 
-None now. For M5: the release order above, each step after a yes in chat; and a yes or no to the CI clean-up step.
+None now. For M5: the release order above, each step after a yes in chat.
