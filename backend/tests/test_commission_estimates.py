@@ -7,19 +7,21 @@ phone's offline previews run the same file.
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import sqlalchemy as sa
 from httpx import AsyncClient
 
 from app.attribution.service import customer_discount_paisa
 from app.commissions.engine import Line, ListingScope, compute
 from app.commissions.estimate import estimate, per_delivered_paisa
 from app.db.session import system_session
-from app.market.models import MarketPublicListing
+from app.market.models import MarketPublicCreator, MarketPublicListing, MarketPublicSeller
 from app.market.projections import rebuild_all
 from app.market.terms import TermsV1
 from tests.test_auth_flow import auth_header
@@ -75,7 +77,21 @@ def test_an_estimate_is_what_the_delivered_order_pays(case: dict[str, Any]) -> N
     assert settled.bonus_paisa == case["expect"].get("bonus", 0)
 
 
-@pytest.mark.usefixtures("market_flags")
+@pytest.fixture
+async def public_rows_as_before(client: AsyncClient) -> AsyncIterator[None]:
+    """The rebuild publishes every live deal in the database the tests share. What it
+    added goes again, or these deals lead the feeds that later tests read."""
+    tables = (MarketPublicListing, MarketPublicCreator, MarketPublicSeller)
+    async with system_session("test: public rows") as db:
+        before = {table: set((await db.scalars(sa.select(table.id))).all()) for table in tables}
+    yield
+    async with system_session("test: public rows") as db:
+        for table in tables:
+            added = set((await db.scalars(sa.select(table.id))).all()) - before[table]
+            await db.execute(sa.delete(table).where(table.id.in_(added)))
+
+
+@pytest.mark.usefixtures("market_flags", "public_rows_as_before")
 @pytest.mark.parametrize(
     ("terms", "paisa"),
     [
@@ -118,7 +134,7 @@ async def test_every_surface_says_the_same_amount(
     assert contract.json()["per_delivered_paisa"] == paisa
 
 
-@pytest.mark.usefixtures("market_flags")
+@pytest.mark.usefixtures("market_flags", "public_rows_as_before")
 async def test_the_nightly_refresh_corrects_a_stale_projection(client: AsyncClient) -> None:
     """Rows written before this change hold the undiscounted amount until the
     rebuild; running it twice changes nothing more."""
