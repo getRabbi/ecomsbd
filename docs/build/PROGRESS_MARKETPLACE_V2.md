@@ -4,7 +4,7 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 
 ## Now
 
-**M1 to M4 are done, and M5 up to the release: every screen walked, pictures in the PR. Nothing is merged, deployed or switched on. Next: the release, step by step, each after the operator's yes.**
+**RELEASED 2026-12-28 (PR #212, main `c40941c`, database `a82001`): API, worker and web. Today cards are still off (`market_today_enabled`). Open: the switch, first for test shops, then for everyone, each after its own yes; the phone app.**
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 | M2 | Seller web: shared pieces, Home, Creators, compare, creator profile, Today viewer and composer | done | "Marketplace V2: M2 seller web" |
 | M3 | Creator web: Home, shop profile, composer, photo card; the shop's own preview; staff page for Today cards | done | "Marketplace V2: M3 creator web and staff" |
 | M4 | Phone app: both Homes, Creators, compare, creator profile, shop page, Today viewer and composer | done | "Marketplace V2: M4 phone app" |
-| M5 | Full suites in CI, the walk on a local copy, pictures in the PR | done, release open | "Marketplace V2: M5 ..." |
+| M5 | Full suites in CI, the walk on a local copy, pictures in the PR | done, released | "Marketplace V2: M5 ..." |
 
 **Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first. The phone app comes last: it needs this API.
 
@@ -169,7 +169,10 @@ Made in M2:
 - 2026-12-28 M3. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820 and 1366 wide, beside the pictures: a busy creator, a creator with no money yet, one without a photo, one not verified; the photo upload, a Today card with a package, a shop's card and its page, five deals to the end and again after a reload, taking a deal and the apply form, following a shop, the shop's own preview, seller Home and creator profile after the shared parts moved, and the staff page (keep a reported card). No page wider than the screen. Found and fixed there: the badge beside a two-line name, buttons touching the cover on phones, "New" as a reason, the confirm step below the fold. New tests: `test_marketplace_v2_creator.py` (5), seven in `tests/market-v2.test.mjs`. Eight web guard tests changed on purpose, because they name the old blocks. Run and green: 32 web test files that touch these parts, type check, lint; backend creator counts, V2 reads, Today, network access, shop profile, discovery (API, units), deals, overview, reviews counted, all four `test_perf_*` files; ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
 - 2026-12-28 M4. Each screen drawn by the tests at 360 × 800 with the real fonts, in English and Bangla, normal and large text (1.35, the app's limit), and compared with the pictures: both Homes, Creators, compare, creator profile, shop page, viewer, composer. Found and fixed: a zero shown as pay, chips and the sort box too wide, "Undo" above the screen after hiding a creator, an error when the page closed while deals were counted as seen, Home reading a lower block too early, the page menu one step behind the scroll, the photo picker on iPhones. New tests: `market_v2_seller_test` (37), `market_v2_creator_test` and `market_v2_test` (36). The checks for the removed screens moved there from `market_shell_test`, `seller_analytics_feed_test` and `hire_explore_test`. Run and green: the 15 test files that import changed code (276 tests), analyzer clean over the whole app. Not run here: the full suites (M5), an app build, a real phone.
 - 2026-12-28 M5. CI on `b5a5101`: the disk step freed 19 GB (10 to 29 GB free), 996 phone tests passed and **the new app was built for the first time** (debug APK); everything else green but one: `test_a_shop_gets_the_same_creators_all_day...` found no matches. That was a real fault, see M-D46; its test now fails without the fix. The walk: a production build of the web on a local copy with sample data, 1366, 768, 390 and 360 wide, English and Bangla, as a new shop before verification, a verified shop with nothing, a busy shop (hiring off), a shop with hiring on, a new creator, a creator without a photo, a busy creator: about 170 pages, each checked for width, errors, untranslated or broken text, contrast, touch size and rows of zeros, and compared with the pictures. Fixed: touch size (M-D47). Results: `docs/design/marketplace-v2/result/`. Not done: a walk on a real phone (needs the new API, so after the merge).
+- 2026-12-28 **Release** (UTC). CI on `99ed87e`: 16 of 16 green. 08:02 ids noted, no hire switch on for everyone. 08:03 backup, read back completely (225 of 225 tables). 08:05 `a82001`, the old API stayed ready (`ahead`). 08:07 web `38c01589`, smoke 33 of 33 against the old API. 08:09 merge, 08:12 API and worker on `c40941c`, `at_head`; one of ten health checks had no answer while the pods changed. 08:14 smoke 50 of 50, with the new routes. Watch of ten minutes: 74 of 74, no errors in the logs of API and worker. All live checks were without signing in.
+- **Rollback:** web `77d2b83c-a3f8-4aa7-88f0-53cd4968f42a`, then API and worker build `lovely-pillar-1426` (`4102746`). The new tables stay. The site was not changed (`bf3ee18d`).
 
 ## Operator actions
 
-None now. For M5: the release order above, each step after a yes in chat.
+1. A yes for `market_today_enabled` on the test shops, a look at it together, then a second yes for everyone.
+2. The phone app: the Android upload key (it is missing on this computer), and one walk on a real phone against the live API.
