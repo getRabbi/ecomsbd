@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import uuid
 from contextlib import closing
 from datetime import datetime
@@ -13,6 +14,12 @@ from botocore.config import Config  # type: ignore[import-untyped]
 from botocore.exceptions import BotoCoreError, ClientError  # type: ignore[import-untyped]
 
 from app.core.config import Settings
+
+#: The client that signs links, one per set of credentials. Making a client costs twenty
+#: times the signing, and one page has up to thirty pictures: that was more CPU than the
+#: rest of the page. Signing opens no connection, so there is nothing to close.
+_SIGNERS: dict[tuple[str | None, str, str], Any] = {}
+_SIGNERS_LOCK = threading.Lock()
 
 
 class ObjectStorage:
@@ -52,6 +59,22 @@ class ObjectStorage:
                 response_checksum_validation="when_required",
             ),
         )
+
+    def _signer_key(self) -> tuple[str | None, str, str]:
+        settings = self._settings
+        assert settings.r2_access_key_id and settings.r2_secret_access_key  # noqa: S101
+        return (
+            settings.r2_endpoint_url,
+            settings.r2_access_key_id.get_secret_value(),
+            settings.r2_secret_access_key.get_secret_value(),
+        )
+
+    def _signer(self) -> Any:
+        key = self._signer_key()
+        with _SIGNERS_LOCK:
+            if key not in _SIGNERS:
+                _SIGNERS[key] = self._client()
+            return _SIGNERS[key]
 
     async def _request(self, method: str, key: str, **kwargs: Any) -> Any:
         def run() -> Any:
@@ -162,18 +185,18 @@ class ObjectStorage:
         if not 1 <= expires_seconds <= 3600:
             raise ValueError("a presigned link lives 1 s to 1 hour")
 
-        def run() -> str:
-            with closing(self._client()) as client:
-                return str(
-                    client.generate_presigned_url(
-                        method,
-                        Params={"Bucket": self._settings.r2_bucket, **params},
-                        ExpiresIn=expires_seconds,
-                    )
-                )
-
         try:
-            return await asyncio.to_thread(run)
+            client: Any = _SIGNERS.get(self._signer_key())
+            if client is None:
+                client = await asyncio.to_thread(self._signer)
+            # Not in a thread: it is a third of a millisecond and reads nothing.
+            return str(
+                client.generate_presigned_url(
+                    method,
+                    Params={"Bucket": self._settings.r2_bucket, **params},
+                    ExpiresIn=expires_seconds,
+                )
+            )
         except (BotoCoreError, ClientError):
             raise RuntimeError("R2 link could not be signed") from None
 
