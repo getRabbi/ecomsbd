@@ -260,9 +260,13 @@ test('menus are solid: glass inside the glass top bar has nothing to blur', () =
   assert.deepEqual(others.map(([, selector]) => selector.trim()), []);
 });
 
-test('a creator page that is not there says so, not that no deal matches', () => {
+test('a creator or shop page that is not there says so, not that no deal matches', () => {
   const shells = read('app/(network)/shells.tsx');
-  const page = shells.slice(shells.indexOf('function StorefrontShell'), shells.indexOf('function ShopShell'));
-  // The third one only ever says "loading": the media kit opens on the app.
-  assert.equal(page.match(/<Status /g).length - page.match(/<Status load=\{\{ state: 'loading' \}\}/g).length, page.match(/gone=\{c\.creatorGone\}/g).length);
+  const part = (from, to) => shells.slice(shells.indexOf(`function ${from}`), shells.indexOf(`function ${to}`));
+  for (const [page, key] of [[part('StorefrontShell', 'ShopShell'), 'creatorGone'], [part('ShopShell', 'OrderShell'), 'shopGone']]) {
+    // One that only ever says "loading" needs no text: the media kit opens on the app.
+    const lines = [...page.matchAll(/<Status [^\n]*?\/>/g)].map((m) => m[0]).filter((line) => !line.startsWith("<Status load={{ state: 'loading' }}"));
+    assert.equal(lines.length, 2, key);
+    for (const line of lines) assert.ok(line.includes(`gone={c.${key}}`), line);
+  }
 });

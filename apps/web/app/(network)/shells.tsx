@@ -351,8 +351,8 @@ export function ShopShell({ locale }: { locale: NetLocale }) {
   const where = usePath();
   const slug = where?.segments[1] ?? null;
   const load = useMarket<SellerPage>(slug ? `/sellers/${encodeURIComponent(decodeURIComponent(slug))}` : null);
-  if (where && !slug) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} /></Room>;
-  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} /></Room>;
+  if (where && !slug) return <Room><Status load={{ state: 'failed', status: 404 }} locale={locale} gone={c.shopGone} /></Room>;
+  if (load.state !== 'ok') return <Room><Status load={load} locale={locale} gone={c.shopGone} /></Room>;
   const seller = load.data;
   return (
     <Room>

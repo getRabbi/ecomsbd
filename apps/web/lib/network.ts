@@ -214,6 +214,7 @@ interface NetCopy {
   empty: string;
   gone: string;
   creatorGone: string;
+  shopGone: string;
   testShop: string;
   unavailable: string;
   by: string;
@@ -270,6 +271,7 @@ export const copy: Record<NetLocale, NetCopy> = {
     empty: 'No deals match yet. Try another category.',
     gone: 'This deal is not available now.',
     creatorGone: 'This creator page is not available',
+    shopGone: 'This shop page is not available',
     testShop: 'Test shop. Only people with this link see this page, for one hour. Nothing here is for sale.',
     unavailable: 'Deals are not available right now. Please try again shortly.',
     by: 'by {seller}',
@@ -324,6 +326,7 @@ export const copy: Record<NetLocale, NetCopy> = {
     empty: 'এখনো কোনো ডিল মেলেনি। অন্য ক্যাটাগরি দেখুন।',
     gone: 'এই ডিল এখন নেই।',
     creatorGone: 'এই ক্রিয়েটর পেজটি এখন নেই',
+    shopGone: 'এই শপ পেজটি এখন নেই',
     testShop: 'টেস্ট শপ। শুধু এই লিংক যাদের কাছে আছে, তারা এক ঘণ্টা এই পেজ দেখতে পান। এখানে কিছু বিক্রি হয় না।',
     unavailable: 'এই মুহূর্তে ডিল দেখা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।',
     by: '{seller}',
