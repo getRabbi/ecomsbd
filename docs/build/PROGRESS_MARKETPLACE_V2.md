@@ -4,7 +4,7 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 
 ## Now
 
-**M1 to M4 are done on the branch. Nothing is merged, deployed or switched on. Next: M5 (full test pass, then the release, step by step).**
+**M1 to M4 are done, and M5 up to the release: every screen walked, pictures in the PR. Nothing is merged, deployed or switched on. Next: the release, step by step, each after the operator's yes.**
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 | M2 | Seller web: shared pieces, Home, Creators, compare, creator profile, Today viewer and composer | done | "Marketplace V2: M2 seller web" |
 | M3 | Creator web: Home, shop profile, composer, photo card; the shop's own preview; staff page for Today cards | done | "Marketplace V2: M3 creator web and staff" |
 | M4 | Phone app: both Homes, Creators, compare, creator profile, shop page, Today viewer and composer | done | "Marketplace V2: M4 phone app" |
-| M5 | See Part 4 of the brief | next | |
+| M5 | Full suites in CI, the walk on a local copy, pictures in the PR | done, release open | "Marketplace V2: M5 ..." |
 
 **Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first. The phone app comes last: it needs this API.
 
@@ -149,6 +149,8 @@ Made in M2:
 - **M-D43 Creator Home** becomes the new page once the profile is done; before that the old steps stay. Seller Home names the first need from the counts; the setup checklist stays on the web.
 - **M-D44 Photos** are redrawn on the phone as a JPEG of at most 1 MB, which also drops the place data. On an iPhone the photo comes from the Files browser: the photo-library picker is left out of that build on purpose (`ios/Podfile`), so no photo permission is needed.
 - **M-D45 A card that gets short** (hidden creator, end of the five) comes back into sight just below the top bar, so "Undo" and the end card are seen. A hidden creator stays hidden while the page is open.
+- **M-D46 Five a day only from creators with a public page.** The feed also has creators who closed their page or are blocked. They took a place of the five and were left out later, so a shop could get fewer, or none. They are skipped while the five are picked: one more read, once a day per shop. The feed itself is unchanged.
+- **M-D47 Touch size:** the page menu and the sort box are 44 px high; a name that is a link keeps its look and takes 44 px of touch.
 
 ## For the next phases
 
@@ -166,6 +168,7 @@ Made in M2:
 - 2026-12-28 First CI run of M2: web green; one backend guard red on both databases, `test_perf_r3` ("/creators/explore" at most 4 reads). The review line on each card was a fifth read. The process now keeps those lines for 30 seconds, so the limit stays 4; a review that staff hide leaves the cards within that time. The guard only bites when creators exist, which they do not when the file runs alone, so a new test there always has one. **For M3-M5: run `test_perf_r3.py`, `test_perf_home.py` and the other `test_perf_*` files after every change to a read.** Flutter red again: the CI machine has no disk space left while it builds the test app; no phone file is changed.
 - 2026-12-28 M3. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820 and 1366 wide, beside the pictures: a busy creator, a creator with no money yet, one without a photo, one not verified; the photo upload, a Today card with a package, a shop's card and its page, five deals to the end and again after a reload, taking a deal and the apply form, following a shop, the shop's own preview, seller Home and creator profile after the shared parts moved, and the staff page (keep a reported card). No page wider than the screen. Found and fixed there: the badge beside a two-line name, buttons touching the cover on phones, "New" as a reason, the confirm step below the fold. New tests: `test_marketplace_v2_creator.py` (5), seven in `tests/market-v2.test.mjs`. Eight web guard tests changed on purpose, because they name the old blocks. Run and green: 32 web test files that touch these parts, type check, lint; backend creator counts, V2 reads, Today, network access, shop profile, discovery (API, units), deals, overview, reviews counted, all four `test_perf_*` files; ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
 - 2026-12-28 M4. Each screen drawn by the tests at 360 × 800 with the real fonts, in English and Bangla, normal and large text (1.35, the app's limit), and compared with the pictures: both Homes, Creators, compare, creator profile, shop page, viewer, composer. Found and fixed: a zero shown as pay, chips and the sort box too wide, "Undo" above the screen after hiding a creator, an error when the page closed while deals were counted as seen, Home reading a lower block too early, the page menu one step behind the scroll, the photo picker on iPhones. New tests: `market_v2_seller_test` (37), `market_v2_creator_test` and `market_v2_test` (36). The checks for the removed screens moved there from `market_shell_test`, `seller_analytics_feed_test` and `hire_explore_test`. Run and green: the 15 test files that import changed code (276 tests), analyzer clean over the whole app. Not run here: the full suites (M5), an app build, a real phone.
+- 2026-12-28 M5. CI on `b5a5101`: the disk step freed 19 GB (10 to 29 GB free), 996 phone tests passed and **the new app was built for the first time** (debug APK); everything else green but one: `test_a_shop_gets_the_same_creators_all_day...` found no matches. That was a real fault, see M-D46; its test now fails without the fix. The walk: a production build of the web on a local copy with sample data, 1366, 768, 390 and 360 wide, English and Bangla, as a new shop before verification, a verified shop with nothing, a busy shop (hiring off), a shop with hiring on, a new creator, a creator without a photo, a busy creator: about 170 pages, each checked for width, errors, untranslated or broken text, contrast, touch size and rows of zeros, and compared with the pictures. Fixed: touch size (M-D47). Results: `docs/design/marketplace-v2/result/`. Not done: a walk on a real phone (needs the new API, so after the merge).
 
 ## Operator actions
 

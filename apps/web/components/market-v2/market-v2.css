@@ -550,6 +550,20 @@
   z-index: 1;
   inset: -226px -14px -12px -16px;
 }
+/* A name that is a link: 44 px to touch, one line to see. */
+.mv-card__body h3 a,
+.mv-listing .mv-grow a,
+.mv-deck h3 a {
+  position: relative;
+  display: block;
+}
+.mv-card__body h3 a::after,
+.mv-listing .mv-grow a::after,
+.mv-deck h3 a::after {
+  content: '';
+  position: absolute;
+  inset: -13px 0;
+}
 .mv-card__where {
   font-size: 14px;
   font-weight: 500;
