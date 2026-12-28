@@ -5,7 +5,48 @@
 /// descriptions, the Inbox's description, the old "on the web" notes) win.
 library;
 
+/// The parser's own English sentences (QA-13) and the key each is said with.
+const _parseNotes = <String, String>{
+  'No Bangladeshi mobile number found': 'pd.w.noPhone',
+  'No delivery address recognised': 'pd.w.noAddress',
+  'Only a district found — add the full address': 'pd.w.districtOnly',
+  'No product line recognised': 'pd.w.noItems',
+  'Several amounts found — check the COD value': 'pd.w.severalAmounts',
+  'No total is written — the amount is the prices added up, check it':
+      'pd.w.notWritten',
+  'One amount for several pieces — check if it is for one or for all':
+      'pd.w.oneOrAll',
+  'Delivery charge is written separately — check that the COD includes it':
+      'pd.w.deliverySeparate',
+  'Delivery charge is not clear — check it': 'pd.w.deliveryUnclear',
+  'An advance or a discount is mentioned — check the COD': 'pd.w.takenOff',
+  'Could not read this text. Please enter the order manually.':
+      'pd.w.unreadable',
+};
+
+/// The key of a parser sentence, so it reads in both languages; `null` for another one.
+String? parseNoteKey(String warning) =>
+    RegExp(r'^\d+ phone numbers found').hasMatch(warning)
+    ? 'pd.w.severalPhones'
+    : _parseNotes[warning];
+
 const chatOrderEn = <String, String>{
+  'pd.w.noPhone': 'No Bangladeshi mobile number found.',
+  'pd.w.severalPhones':
+      'More than one phone number found. Choose the delivery number.',
+  'pd.w.noAddress': 'No delivery address found.',
+  'pd.w.districtOnly': 'Only a district was found. Add the full address.',
+  'pd.w.noItems': 'No product found.',
+  'pd.w.severalAmounts': 'Several amounts found. Check the COD.',
+  'pd.w.notWritten':
+      'No total is written. The COD is the prices added up, so check it.',
+  'pd.w.oneOrAll':
+      'One price for several pieces. Check if it is for one or for all.',
+  'pd.w.deliverySeparate':
+      'The delivery charge is written separately. Check that the COD includes it.',
+  'pd.w.deliveryUnclear': 'The delivery charge is not clear. Check it.',
+  'pd.w.takenOff': 'An advance or a discount is mentioned. Check the COD.',
+  'pd.w.unreadable': 'Could not read this message. Fill in the order yourself.',
   // Inbox: chat orders.
   'inbox.description':
       'Orders from Messenger and WhatsApp chats, read for you to review and confirm.',
@@ -223,6 +264,22 @@ const chatOrderEn = <String, String>{
 };
 
 const chatOrderBn = <String, String>{
+  'pd.w.noPhone': 'কোনো বাংলাদেশি মোবাইল নম্বর পাওয়া যায়নি।',
+  'pd.w.severalPhones':
+      'একাধিক ফোন নম্বর পাওয়া গেছে। ডেলিভারির নম্বরটি বেছে নিন।',
+  'pd.w.noAddress': 'ডেলিভারির ঠিকানা পাওয়া যায়নি।',
+  'pd.w.districtOnly': 'শুধু জেলা পাওয়া গেছে। পুরো ঠিকানা লিখুন।',
+  'pd.w.noItems': 'কোনো পণ্য পাওয়া যায়নি।',
+  'pd.w.severalAmounts': 'কয়েকটি টাকার পরিমাণ পাওয়া গেছে। COD দেখে নিন।',
+  'pd.w.notWritten':
+      'মোট টাকা লেখা নেই। দামগুলো যোগ করে COD ধরা হয়েছে, দেখে নিন।',
+  'pd.w.oneOrAll':
+      'কয়েকটি পিসের জন্য একটাই দাম লেখা। এটি একটির নাকি সবগুলোর, দেখে নিন।',
+  'pd.w.deliverySeparate':
+      'ডেলিভারি চার্জ আলাদা লেখা। COD-এর মধ্যে এটি ধরা আছে কি না দেখে নিন।',
+  'pd.w.deliveryUnclear': 'ডেলিভারি চার্জ পরিষ্কার নয়। দেখে নিন।',
+  'pd.w.takenOff': 'অগ্রিম বা ছাড়ের কথা আছে। COD দেখে নিন।',
+  'pd.w.unreadable': 'মেসেজটি পড়া যায়নি। অর্ডারটি নিজে লিখুন।',
   'inbox.description':
       'Messenger ও WhatsApp চ্যাটের অর্ডার — আপনি দেখে নিশ্চিত করবেন।',
   'cho.sectionTitle': 'চ্যাট থেকে অর্ডার',

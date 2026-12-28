@@ -5,7 +5,8 @@ import { useState, type FormEvent } from 'react';
 import { Chip, Row } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatPaisa } from '@/lib/money';
-import { errorMessage, pastePrefill, type OrderPrefill, type ParseResult } from '@/lib/orders';
+import { errorMessage, parseNoteKey, pasteMoney, pastePrefill, type OrderPrefill, type ParseResult } from '@/lib/orders';
+import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { parseWarningKey } from '@/lib/shop-switches';
 
@@ -44,9 +45,10 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
     onReview(pastePrefill(result, text));
   }
 
-  // Priced like a chat draft (catalogue + zone charge); an older API has no pricing.
+  // Priced like a chat draft (written or catalogue prices + delivery); an older API has no pricing.
   const pricing = result?.pricing ?? null;
-  const cod = pricing ? pricing.cod_amount_paisa : (result?.cod_amount_paisa ?? null);
+  const money = result ? pasteMoney(result) : null;
+  const taka = (paisa: number) => formatPaisa(paisa, { locale });
   const confidence = (field: string) => {
     const value = result?.confidence[field];
     if (value === undefined) return null;
@@ -97,7 +99,7 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
             {result.warnings.length > 0 ? (
               <ul className="card__hint" style={{ margin: '0 0 10px', paddingLeft: 18 }}>
                 {result.warnings.map((warning) => {
-                  const known = parseWarningKey(warning);
+                  const known = parseWarningKey(warning) ?? (parseNoteKey(warning) as StringKey | null);
                   return <li key={warning}>{known ? t(known) : warning}</li>;
                 })}
               </ul>
@@ -134,14 +136,24 @@ export function PasteDetect({ onReview }: { onReview: (prefill: OrderPrefill) =>
                       .join('; ')
               }
             />
-            {pricing?.delivery_fee_paisa ? (
-              <Row label={t('oc.deliveryFee')} value={formatPaisa(pricing.delivery_fee_paisa, { locale })} />
+            {money && money.itemsTotal !== null ? <Row label={t('pd.itemsTotal')} value={taka(money.itemsTotal)} /> : null}
+            {money && (money.delivery !== null || money.deliveryIncluded) ? (
+              <Row label={t('oc.deliveryFee')} value={money.deliveryIncluded && !money.delivery ? t('pd.deliveryIncluded') : taka(money.delivery ?? 0)} />
             ) : null}
+            {/* The parser's confidence is about a written COD; a sum says that it is one. */}
             <Row
-              label={<>{t('orders.cod')} {confidence('amount')}</>}
-              value={cod !== null ? formatPaisa(cod, { locale }) : '—'}
+              label={
+                <>
+                  {t('orders.cod')} {money?.written ? confidence('amount') : null}
+                </>
+              }
+              value={money && money.cod !== null ? `${taka(money.cod)} (${t(money.written ? 'pd.codWritten' : 'pd.codCalculated')})` : '—'}
             />
-            {pricing?.cod_source === 'CHAT_MISMATCH' ? (
+            {money && money.cod !== null && money.differs !== null ? (
+              <div className="notice notice--warn" data-testid="paste-cod-mismatch">
+                {t('pd.codDiffers', { written: taka(money.cod), sum: taka(money.differs) })}
+              </div>
+            ) : pricing?.cod_source === 'CHAT_MISMATCH' ? (
               <div className="notice notice--warn" data-testid="paste-cod-mismatch">
                 {t('pd.codMismatch')}
               </div>

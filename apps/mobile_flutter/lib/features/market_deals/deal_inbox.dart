@@ -95,6 +95,9 @@ class ThreadScreen extends ConsumerStatefulWidget {
 class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   final _body = TextEditingController();
   final _rate = TextEditingController();
+
+  /// An offer was asked for with a percent that cannot be sent.
+  bool _rateAsked = false;
   bool _busy = false;
   String? _error;
   // WP-M6.3: suggestions only fill the box; Send is the only way to send.
@@ -158,9 +161,27 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     );
   }
 
+  /// The percent field holds something that cannot be offered, or an offer was asked for
+  /// with nothing in it.
+  bool _rateWrong(({int min, int max}) bounds) =>
+      (_rateAsked || _rate.text.trim().isNotEmpty) &&
+      percentOffer(_rate.text, bounds: bounds) == null;
+
   void _offer({String? counterTo}) {
-    final terms = percentOffer(_rate.text);
-    if (terms == null) return;
+    final terms = percentOffer(
+      _rate.text,
+      bounds:
+          ref
+              .read(threadPageProvider(widget.threadId))
+              .valueOrNull
+              ?.offerBounds ??
+          percentBounds,
+    );
+    if (terms == null) {
+      // Said under the field: the build below reads what is typed there.
+      setState(() => _rateAsked = true);
+      return;
+    }
     unawaited(
       _run((repo) async {
         if (counterTo == null) {
@@ -169,6 +190,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
           await repo.answerOffer(counterTo, 'counter', terms: terms);
         }
         _rate.clear();
+        _rateAsked = false;
       }),
     );
   }
@@ -307,9 +329,17 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    onChanged: (_) => setState(() => _rateAsked = false),
                     decoration: InputDecoration(
                       labelText: context.tr('deal.inbox.offer'),
                       isDense: true,
+                      errorMaxLines: 3,
+                      errorText: _rateWrong(data.offerBounds)
+                          ? context.tr('deal.percentWrong', <String, Object?>{
+                              'min': hundredths(data.offerBounds.min),
+                              'max': hundredths(data.offerBounds.max),
+                            })
+                          : null,
                     ),
                   ),
                 ),

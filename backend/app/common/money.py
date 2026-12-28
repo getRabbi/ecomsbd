@@ -60,10 +60,10 @@ def paisa_from_taka(value: Decimal | int | str) -> int:
     if isinstance(value, float):
         raise TypeError("Refusing to convert a float to paisa; pass a Decimal, int or str")
     try:
-        decimal_value = Decimal(value)
+        # A number with too many digits to round exactly is refused here too.
+        return _quantize_to_int(Decimal(value) * _PAISA_PER_TAKA)
     except (InvalidOperation, ValueError, TypeError) as exc:
         raise ValueError(f"Not a valid taka amount: {value!r}") from exc
-    return _quantize_to_int(decimal_value * _PAISA_PER_TAKA)
 
 
 def taka_from_paisa(paisa: int) -> Decimal:

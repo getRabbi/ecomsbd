@@ -116,7 +116,11 @@ export function SaveButton({ subject, actions, className }: { subject: Subject; 
       type="button"
       className={className}
       aria-pressed={saved}
-      aria-label={t(saved ? 'mv.savedName' : 'mv.saveName', { name: subject.creator.name })}
+      aria-label={
+        subject.list
+          ? t('mv.l.removeName', { name: subject.creator.name, list: subject.list.name })
+          : t(saved ? 'mv.savedName' : 'mv.saveName', { name: subject.creator.name })
+      }
       onClick={() => void actions.toggleSave(subject)}
     >
       <Bookmark on={saved} />

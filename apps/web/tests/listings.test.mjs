@@ -104,7 +104,9 @@ test('L3–L6: the draft becomes the API payloads', () => {
 
 test('L7: publishing checks every step and sends the seller back to the first gap', () => {
   assert.deepEqual(firstProblem(emptyDraft()), { step: 2, key: 'ls.err.product' });
-  const ready = { ...emptyDraft(), productId: 'p1' };
+  // A complete draft has its product's price too: without one it would publish a ৳0 deal (QA-07).
+  const ready = { ...emptyDraft(), productId: 'p1', productPricePaisa: 245_000 };
+  assert.equal(firstProblem({ ...ready, productPricePaisa: 0 }).key, 'ls.err.noPrice');
   assert.equal(firstProblem(ready), null);
   assert.equal(firstProblem({ ...ready, goal: 'content' }).step, 1);
   assert.equal(firstProblem({ ...ready, destination: 'WEBSITE', destinationUrl: 'http://x.com' }).step, 5);

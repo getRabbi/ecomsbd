@@ -64,7 +64,7 @@ from app.customers.models import Customer
 from app.customers.service import CustomerService
 from app.delivery_rules.service import DeliveryRulesService
 from app.integrations.models import IntegrationConnection
-from app.orders.cod import CodLine, calculate_cod, is_chat_mismatch
+from app.orders.cod import is_chat_mismatch
 from app.orders.models import Order, OrderChannel, OrderStatus
 from app.orders.parser import DeterministicOrderParser, ParsedOrder
 from app.orders.parser.base import CONFIDENCE_CONFIRM_THRESHOLD
@@ -559,7 +559,7 @@ class PastedCod:
 
     The web paste box (``POST /v1/orders/parse``) runs the same three steps as
     :func:`rebuild`: catalogue match, the COD stated in the chat or else the
-    catalogue total, then the shop's zone charge (:func:`_apply_delivery_rules`).
+    calculated total, then the delivery charge (:func:`_apply_delivery_rules`).
     Nothing is saved.
     """
 
@@ -567,15 +567,25 @@ class PastedCod:
     items: list[dict[str, Any]]
     cod_amount_paisa: int | None = None
     cod_source: str | None = None
+    #: The delivery charge inside the order, stated or by zone; ``None`` = unknown.
+    delivery_fee_paisa: int | None = None
+    #: Prices times quantities, and that plus the delivery charge (QA-13). Shown
+    #: beside a stated COD, which is never replaced.
+    items_total_paisa: int | None = None
+    calculated_paisa: int | None = None
     warnings: frozenset[str] = frozenset()
 
 
 def _set_cod(target: ChatOrderDraft | PastedCod, parsed: ParsedOrder) -> None:
-    """The COD stated in the chat, else the catalogue total (zone charge comes later)."""
+    """The COD stated in the chat, else the items' total (delivery comes later).
+
+    ``CATALOG`` means calculated: from the prices written in the chat, and the
+    catalogue's where none was written.
+    """
     if parsed.cod_amount_paisa is not None:
         target.cod_amount_paisa, target.cod_source = parsed.cod_amount_paisa, "PARSED"
         return
-    total = _catalogue_total(target.items)
+    total = _items_total(target.items)
     target.cod_amount_paisa, target.cod_source = total, ("CATALOG" if total is not None else None)
 
 
@@ -586,7 +596,29 @@ async def price_pasted(db: AsyncSession, tenant_id: uuid.UUID, parsed: ParsedOrd
     warnings: set[str] = set()
     await _apply_delivery_rules(db, pasted, parsed, set(), warnings)
     pasted.warnings = frozenset(warnings)
+    pasted.items_total_paisa = _items_total(pasted.items)
+    fee = draft_delivery_fee(pasted)
+    pasted.delivery_fee_paisa = fee if fee is not None else _stated_charge(pasted, parsed)
+    if pasted.items_total_paisa is not None:
+        pasted.calculated_paisa = pasted.items_total_paisa + (pasted.delivery_fee_paisa or 0)
     return pasted
+
+
+def _stated_charge(draft: ChatOrderDraft | PastedCod, parsed: ParsedOrder) -> int | None:
+    """The delivery charge the message itself puts on top of the items (QA-13).
+
+    ``None`` when it says nothing. Zero for "free delivery", and for "delivery
+    included" when the prices already hold it; a total that is the items plus
+    the charge it names ("5100 including delivery charge 100") keeps the charge.
+    """
+    fee = parsed.delivery_fee_paisa
+    if not parsed.delivery_included:
+        return fee
+    items_total = _items_total(draft.items)
+    stated = parsed.cod_amount_paisa
+    if fee and stated is not None and (items_total is None or stated == items_total + fee):
+        return fee
+    return 0
 
 
 async def _apply_delivery_rules(
@@ -596,62 +628,84 @@ async def _apply_delivery_rules(
     uncertain: set[str],
     warnings: set[str],
 ) -> None:
-    """Zone-aware COD (V4 WP0.4), only with the flag on and rules saved.
+    """The delivery charge in the COD: the one stated in the chat (QA-13), else the
+    shop's zone charge (V4 WP0.4), only with the flag on and rules saved.
 
-    A catalogue COD gets the zone charge added. A COD stated in chat is never
-    replaced: when it is further from the calculation than the zone charge, it
-    is marked ``CHAT_MISMATCH`` for the seller to resolve.
+    A calculated COD gets the charge added, once. A COD stated in chat is never
+    replaced: when it is further from the calculation than the charge, it is
+    marked ``CHAT_MISMATCH`` for the seller to resolve.
     """
+    items_total = _items_total(draft.items)
+    charge = _stated_charge(draft, parsed)
+    if charge is None:
+        charge = await _zone_charge(db, draft.tenant_id, parsed, warnings)
+    if items_total is None:
+        return
+    stated = draft.cod_amount_paisa if draft.cod_source == "PARSED" else None
+    if stated is None:
+        if charge is not None:
+            draft.cod_amount_paisa, draft.cod_source = items_total + charge, "CATALOG"
+        return
+    if charge is not None:
+        # Against the shop's own prices: a lower price agreed in chat is what
+        # the seller has to notice.
+        own = _items_total(draft.items, catalogue_first=True) or items_total
+        mismatch = is_chat_mismatch(stated, own + charge, zone_charge_paisa=charge)
+    else:
+        # Delivery unknown: a total above the written prices may hold it, one
+        # below them cannot. Without a written price there is nothing to compare.
+        written = all(item.get("unit_price_paisa") for item in draft.items)
+        mismatch = written and stated < items_total
+    if mismatch:
+        draft.cod_source = "CHAT_MISMATCH"
+        warnings.add("COD_MISMATCH")
+    elif "amount" in parsed.uncertain_fields:
+        uncertain.add("amount")
+
+
+async def _zone_charge(
+    db: AsyncSession, tenant_id: uuid.UUID, parsed: ParsedOrder, warnings: set[str]
+) -> int | None:
+    """The shop's charge for this address, or ``None`` without rules or a zone."""
     if not await FeatureFlagService(db).is_enabled(
-        FlagKey.DELIVERY_RULES_ENABLED, tenant_id=draft.tenant_id
+        FlagKey.DELIVERY_RULES_ENABLED, tenant_id=tenant_id
     ):
-        return
-    rules = await DeliveryRulesService(db).get(draft.tenant_id)
+        return None
+    rules = await DeliveryRulesService(db).get(tenant_id)
     if not rules.configured:
-        return
+        return None
     zone = resolve_zone(parsed.address, parsed.district)
     if zone is None:
         if parsed.address:
             warnings.add("ZONE_UNKNOWN")
-        return
-    charge = rules.zone_charge(zone) or 0
-    lines = []
-    for item in draft.items:
-        price = (item.get("match") or {}).get("unit_price_paisa")
-        if not isinstance(price, int):
-            return
-        lines.append(CodLine(unit_price_paisa=price, quantity=int(item.get("quantity") or 1)))
-    calculated = calculate_cod(lines, zone_charge_paisa=charge)
-    if calculated is None:
-        return
-    if draft.cod_source == "PARSED" and draft.cod_amount_paisa is not None:
-        if is_chat_mismatch(draft.cod_amount_paisa, calculated, zone_charge_paisa=charge):
-            draft.cod_source = "CHAT_MISMATCH"
-            warnings.add("COD_MISMATCH")
-        return
-    draft.cod_amount_paisa, draft.cod_source = calculated, "CATALOG"
+        return None
+    return rules.zone_charge(zone) or 0
 
 
 def draft_delivery_fee(draft: ChatOrderDraft | PastedCod) -> int | None:
     """The delivery charge inside a draft's calculated COD, or ``None``.
 
-    A ``CATALOG`` COD is the catalogue total plus the zone charge (zero when no
-    zone or rule applied), so the charge is the difference. It is handed to the
+    A ``CATALOG`` COD is the items' total plus the delivery charge (zero when no
+    charge was stated and no zone or rule applied), so the charge is the difference. It is handed to the
     seller as the order's delivery charge, so the order's total and its COD
     agree (spec WP0.4). A COD stated in chat says nothing about delivery.
     """
     if draft.cod_source != "CATALOG" or draft.cod_amount_paisa is None:
         return None
-    items_total = _catalogue_total(draft.items)
+    items_total = _items_total(draft.items)
     if items_total is None or draft.cod_amount_paisa < items_total:
         return None
     return draft.cod_amount_paisa - items_total
 
 
-def _catalogue_total(items: list[dict[str, Any]]) -> int | None:
+def _items_total(items: list[dict[str, Any]], *, catalogue_first: bool = False) -> int | None:
+    """Each line's price (written in the chat, else the catalogue's) times its
+    quantity; ``None`` when a line has no price."""
     total = 0
     for item in items:
-        price = (item.get("match") or {}).get("unit_price_paisa")
+        written = item.get("unit_price_paisa")
+        listed = (item.get("match") or {}).get("unit_price_paisa")
+        price = (listed or written) if catalogue_first else (written or listed)
         if not isinstance(price, int) or price <= 0:
             return None
         total += price * int(item.get("quantity") or 1)

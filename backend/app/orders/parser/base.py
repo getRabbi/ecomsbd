@@ -99,7 +99,13 @@ class ParsedOrder:
     district: str | None = None
     thana: str | None = None
     items: list[ParsedItem] = field(default_factory=list)
+    #: The amount to collect the message *states*. A sum of prices nobody wrote
+    #: is a calculation and stays out of here (QA-13).
     cod_amount_paisa: int | None = None
+    #: A delivery charge the message states (0 for "free delivery"). Never an item.
+    delivery_fee_paisa: int | None = None
+    #: "Delivery included" / "ডেলিভারি সহ": the prices or the total hold it.
+    delivery_included: bool = False
     notes: str | None = None
 
     confidence: dict[str, float] = field(
@@ -118,7 +124,8 @@ class ParsedOrder:
     warnings: list[str] = field(default_factory=list)
     #: Confidence keys (``name``, ``address``, ...) the seller must check:
     #: a labelled value the model read differently, or an address prefilled
-    #: from the customer's last order. Set by the enhanced parser only.
+    #: from the customer's last order. The deterministic parser adds ``amount``
+    #: when the stated money can be read two ways (QA-13).
     uncertain_fields: list[str] = field(default_factory=list)
 
     @property
@@ -150,6 +157,8 @@ class ParsedOrder:
             "thana": self.thana,
             "items": [item.to_json() for item in self.items],
             "cod_amount_paisa": self.cod_amount_paisa,
+            "delivery_fee_paisa": self.delivery_fee_paisa,
+            "delivery_included": self.delivery_included,
             "notes": self.notes,
             "confidence": dict(self.confidence),
             "parser": self.parser,

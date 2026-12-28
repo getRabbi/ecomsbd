@@ -493,6 +493,8 @@ class ParsePricing(BaseModel):
     further from the calculation than the zone charge (warning
     ``COD_MISMATCH``); ``ZONE_UNKNOWN`` = an address with no zone, no charge.
     The top-level ``cod_amount_paisa`` keeps meaning "stated in the chat".
+    ``CATALOG`` = calculated: the prices written in the chat, the catalogue's
+    where none was written, plus one delivery charge (QA-13).
     """
 
     cod_amount_paisa: int | None = None
@@ -519,7 +521,16 @@ class ParseResponse(BaseModel):
     district: str | None = None
     thana: str | None = None
     items: list[ParsedItemResponse] = Field(default_factory=list)
+    #: The COD the message states; a sum nobody wrote is only in ``pricing``.
     cod_amount_paisa: int | None = None
+    #: The delivery charge the message states (0 = free), never an item (QA-13).
+    delivery_fee_paisa: int | None = None
+    #: The message says its amounts already hold the delivery charge.
+    delivery_included: bool = False
+    #: Prices times quantities, and that plus the delivery charge. Beside a
+    #: stated COD, so a screen can show both; the stated one is kept.
+    items_total_paisa: int | None = None
+    calculated_paisa: int | None = None
     notes: str | None = None
     confidence: dict[str, float] = Field(default_factory=dict)
     parser: str = "deterministic"

@@ -56,9 +56,7 @@ class _Line {
       ),
       quantity = TextEditingController(text: '${item.quantity}'),
       price = TextEditingController(
-        text: item.match.unitPricePaisa == null
-            ? ''
-            : _taka(item.match.unitPricePaisa!),
+        text: item.unitPricePaisa == null ? '' : _taka(item.unitPricePaisa!),
       );
 
   _Line.empty()

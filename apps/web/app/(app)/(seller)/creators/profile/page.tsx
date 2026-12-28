@@ -19,7 +19,7 @@ import { WhenNear } from '@/components/WhenNear';
 import { api } from '@/lib/api';
 import type { Shortlist } from '@/lib/hire-explore';
 import type { StringKey } from '@/lib/i18n';
-import { fromPage, markSeen, packagePrice, SEEN_KEY, type CreatorPage, type TodayAnswer } from '@/lib/market-v2';
+import { fromPage, hasPublicPage, markSeen, packagePrice, SEEN_KEY, type CreatorPage, type TodayAnswer } from '@/lib/market-v2';
 import { readPref, writePref } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -122,12 +122,12 @@ function Profile() {
             <SectionNav key={handle} sections={sections.filter(([, , drawn]) => drawn).map(([id, label]) => [id, t(label)])} label={t('mv.p.onPage')} />
             {channel?.stats.length ? <Channels stats={channel.stats} /> : null}
             {packages.length ? <RateList packages={packages} picked={pack?.id ?? null} onPick={(id) => setChoice({ handle, id })} /> : null}
-            {channel?.videos.length ? <Videos videos={channel.videos} total={channel.video_count} handle={creator.handle} /> : null}
+            {channel?.videos.length ? <Videos videos={channel.videos} total={channel.video_count} handle={creator.handle} open={hasPublicPage(creator)} /> : null}
             <WhenNear fallback={<div id="reviews" className="mv-panel mv-wait" />}>
               <ReviewBlock key={handle} path={`/network/creators/${encodeURIComponent(handle)}/reviews`} title={t('mv.p.sellerReviews')} />
             </WhenNear>
             {facts.length ? <Results facts={facts} /> : null}
-            <About about={channel?.about ?? null} handle={creator.handle} />
+            <About about={channel?.about ?? null} handle={creator.handle} open={hasPublicPage(creator)} />
             <WhenNear>
               <AlsoLookAt key={handle} handle={handle} />
             </WhenNear>

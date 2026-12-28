@@ -24,6 +24,8 @@ from typing import Any
 
 from app.common.phone import extract_phones, normalize_digits, try_normalize_bd_phone
 from app.orders.parser.base import FieldConfidence, ParsedItem, ParsedOrder
+from app.orders.parser.charges import is_delivery_name
+from app.orders.parser.deterministic import AMOUNT_UNCLEAR, DELIVERY_SEPARATE
 from app.orders.parser.districts import find_district
 from app.orders.parser.llm_schema import LlmParseOutput
 
@@ -48,6 +50,8 @@ _FIELD_WARNINGS: dict[str, str] = {
     "No delivery address recognised": "address",
     "No product line recognised": "items",
     "Several amounts found — check the COD value": "amount",
+    AMOUNT_UNCLEAR: "amount",
+    DELIVERY_SEPARATE: "amount",
 }
 
 
@@ -90,6 +94,8 @@ def _model_items(answer: LlmParseOutput) -> list[ParsedItem]:
             unit_price_paisa=item.unit_price_paisa,
         )
         for item in answer.items
+        # The charge is ``delivery_fee_paisa``; a model may list it as a product.
+        if not is_delivery_name(item.name or "")
     ]
 
 

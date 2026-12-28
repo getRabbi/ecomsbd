@@ -92,6 +92,8 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
       );
     }
     final channel = jsonMap(page['profile'] ?? page['channel']);
+    // QA-11: a test creator has no public page; only the API's own word says so.
+    final open = page['public_page'] != false;
     final creator = CreatorModel.fromPage(page);
     final lists = ref.watch(shortlistsProvider).valueOrNull;
     final subject = Subject(
@@ -137,12 +139,13 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
       key: const ValueKey<String>('creator-profile'),
       title: '@${widget.handle}',
       actions: <Widget>[
-        MvIconButton(
-          key: const ValueKey<String>('profile-share'),
-          icon: Icons.ios_share_rounded,
-          label: context.mv('mv.p.share'),
-          onPressed: () => unawaited(_share()),
-        ),
+        if (open)
+          MvIconButton(
+            key: const ValueKey<String>('profile-share'),
+            icon: Icons.ios_share_rounded,
+            label: context.mv('mv.p.share'),
+            onPressed: () => unawaited(_share()),
+          ),
         SaveMark(subject, onPhoto: false),
       ],
       head: _head(context, page, channel, creator, today),
@@ -186,6 +189,7 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
               videos: videos,
               total: (channel['video_count'] as num?)?.toInt() ?? videos.length,
               handle: widget.handle,
+              open: open,
             ),
           ),
         MvSection(
@@ -212,7 +216,11 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
         MvSection(
           'about',
           context.mv('mv.p.about'),
-          _About(about: jsonMap(channel['about']), handle: widget.handle),
+          _About(
+            about: jsonMap(channel['about']),
+            handle: widget.handle,
+            open: open,
+          ),
         ),
       ],
       tail: <Widget>[MvWhenNear(child: _AlsoLookAt(widget.handle))],
@@ -1065,18 +1073,22 @@ class _Videos extends StatelessWidget {
     required this.videos,
     required this.total,
     required this.handle,
+    required this.open,
   });
 
   final List<Json> videos;
   final int total;
   final String handle;
 
+  /// The creator has a public page, where all the videos are.
+  final bool open;
+
   @override
   Widget build(BuildContext context) => MvColumn(
     children: <Widget>[
       MvHead(
         context.mv('mv.p.videos'),
-        trailing: total > videos.length
+        trailing: open && total > videos.length
             ? MvLink(
                 context.mv('mv.p.allVideos', <String, Object?>{'n': total}),
                 onPressed: () => unawaited(
@@ -1155,10 +1167,11 @@ class _Videos extends StatelessWidget {
 }
 
 class _About extends StatelessWidget {
-  const _About({required this.about, required this.handle});
+  const _About({required this.about, required this.handle, required this.open});
 
   final Json about;
   final String handle;
+  final bool open;
 
   @override
   Widget build(BuildContext context) {
@@ -1178,10 +1191,17 @@ class _About extends StatelessWidget {
         MvHead(context.mv('mv.p.about')),
         if (rows.isNotEmpty) MvAboutRows(rows),
         MvNote(context.mv('mv.p.contact')),
-        MvLink(
-          context.mv('mv.p.public'),
-          onPressed: () => unawaited(openLink('https://ecomsbd.com/@$handle')),
-        ),
+        if (open)
+          MvLink(
+            context.mv('mv.p.public'),
+            onPressed: () =>
+                unawaited(openLink('https://ecomsbd.com/@$handle')),
+          )
+        else
+          MvNote(
+            context.mv('mv.p.private'),
+            key: const ValueKey<String>('private-profile'),
+          ),
       ],
     );
   }

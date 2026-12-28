@@ -76,13 +76,14 @@ export function Channels({ stats }: { stats: ChannelStat[] }) {
   );
 }
 
-export function Videos({ videos, total, handle }: { videos: ChannelVideo[]; total: number; handle: string }) {
+/** `open`: the creator has a public page, where all the videos are. */
+export function Videos({ videos, total, handle, open }: { videos: ChannelVideo[]; total: number; handle: string; open: boolean }) {
   const { t, locale } = useSession();
   return (
     <section id="videos" className="mv-block">
       <div className="mv-head">
         <h2>{t('mv.p.videos')}</h2>
-        {total > videos.length ? (
+        {open && total > videos.length ? (
           <a className="mv-more" href={`${SITE}/@${handle}?tab=videos`} target="_blank" rel="noopener noreferrer">
             {t('mv.p.allVideos', { n: total })}
           </a>
@@ -136,7 +137,7 @@ export function Results({ facts }: { facts: ReturnType<typeof resultFacts> }) {
   );
 }
 
-export function About({ about, handle }: { about: ChannelProfile['about']; handle: string }) {
+export function About({ about, handle, open }: { about: ChannelProfile['about']; handle: string; open: boolean }) {
   const { t } = useSession();
   const rows = (
     [
@@ -160,9 +161,11 @@ export function About({ about, handle }: { about: ChannelProfile['about']; handl
         </dl>
       ) : null}
       <p className="mv-note">{t('mv.p.contact')}</p>
-      <a className="mv-more" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer">
-        {t('mv.p.public')}
-      </a>
+      {open ? (
+        <a className="mv-more" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer">
+          {t('mv.p.public')}
+        </a>
+      ) : null}
     </section>
   );
 }

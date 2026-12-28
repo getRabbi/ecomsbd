@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import type { ListingView } from '@/lib/market';
 import {
   percentOffer,
+  percentProblem,
   rateLabel,
   type ApplicationView,
   type ClaimView,
@@ -57,14 +58,17 @@ export default function CreatorRequestsPage() {
     }
   }
 
+  const rateWrong = percentProblem(invite.rate, t, locale);
+
   function send(event: FormEvent) {
     event.preventDefault();
     const listingId = invite.listing_id || listings.data?.items[0]?.id;
-    if (!listingId || !invite.handle.trim()) return;
+    // A rate that cannot be read is never sent as "the listing's own terms" (QA-06).
+    if (!listingId || !invite.handle.trim() || rateWrong) return;
     void act('/market/invites', {
       listing_id: listingId,
       handle: invite.handle.trim().replace(/^@/, ''),
-      terms: invite.rate ? percentOffer(invite.rate) : null,
+      terms: invite.rate.trim() ? percentOffer(invite.rate) : null,
       note: invite.note.trim() || null,
     }).then(() => setInvite({ ...invite, handle: '', rate: '', note: '' }));
   }
@@ -119,14 +123,26 @@ export default function CreatorRequestsPage() {
             </label>
             <label style={{ display: 'grid', gap: 4 }}>
               <span>{t('deal.seller.inviteRate')}</span>
-              <input className="input" inputMode="decimal" value={invite.rate} onChange={(event) => setInvite({ ...invite, rate: event.target.value })} />
+              <input
+                className="input"
+                inputMode="decimal"
+                value={invite.rate}
+                aria-invalid={rateWrong ? true : undefined}
+                aria-describedby={rateWrong ? 'invite-rate-problem' : undefined}
+                onChange={(event) => setInvite({ ...invite, rate: event.target.value })}
+              />
             </label>
+            {rateWrong ? (
+              <p className="notice notice--warn" role="alert" id="invite-rate-problem">
+                {rateWrong}
+              </p>
+            ) : null}
             <label style={{ display: 'grid', gap: 4 }}>
               <span>{t('deal.seller.inviteNote')}</span>
               <input className="input" maxLength={500} value={invite.note} onChange={(event) => setInvite({ ...invite, note: event.target.value })} />
             </label>
             <div>
-              <button className="btn btn--primary" type="submit" disabled={!listings.data?.items.length || !invite.handle.trim()}>
+              <button className="btn btn--primary" type="submit" disabled={!listings.data?.items.length || !invite.handle.trim() || rateWrong !== null}>
                 {t('deal.seller.inviteSend')}
               </button>
             </div>
@@ -138,7 +154,7 @@ export default function CreatorRequestsPage() {
           {(invites.data?.items ?? []).map((item) => (
             <div key={item.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0' }}>
               <span style={{ flex: 1 }}>
-                <strong>{who(item)}</strong> · {title(item)} · {rateLabel(item.terms)}
+                <strong>{who(item)}</strong> · {title(item)} · {rateLabel(item.terms, locale)}
               </span>
               <Chip label={t(`deal.state.${item.state}`)} tone={item.state === 'ACCEPTED' ? 'good' : 'neutral'} />
               {item.state === 'PENDING' ? (

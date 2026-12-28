@@ -153,10 +153,12 @@ Future<T?> openMv<T>(BuildContext context, Widget page) {
   );
 }
 
-void mvToast(BuildContext context, String text) =>
+void mvToast(BuildContext context, String text, {SnackBarAction? action}) =>
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(
+        SnackBar(content: Text(text), action: action, persist: false),
+      );
 
 // ------------------------------------------------------------------- styles ---
 

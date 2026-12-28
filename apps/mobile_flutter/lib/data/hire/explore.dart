@@ -78,6 +78,13 @@ class Shortlist {
   final String name;
   final Set<String> handles;
 
+  /// The row of a creator in this list, with the shop's note; `null`: not in it.
+  Map<String, dynamic>? itemOf(String handle) => items
+      .where(
+        (i) => (i['creator'] as Map<String, dynamic>?)?['handle'] == handle,
+      )
+      .firstOrNull;
+
   /// Each `{id, creator}`; no creator: they left ecomsbd Network.
   final List<Map<String, dynamic>> items;
 }

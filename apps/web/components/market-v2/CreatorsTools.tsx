@@ -8,7 +8,7 @@ import { useState, type FormEvent } from 'react';
 
 import { LoadingBlock } from '@/components/ui';
 import { FORMAT_CODES, formatName, platformName } from '@/lib/channel';
-import { EXPLORE_SORTS, hasFilters, type ExploreFilters } from '@/lib/hire-explore';
+import { EXPLORE_SORTS, hasFilters, wrongNumbers, type ExploreFilters } from '@/lib/hire-explore';
 import type { StringKey } from '@/lib/i18n';
 import { COMMISSION_ONLY, TILE_FORMATS, type PriceRange } from '@/lib/market-v2';
 import { formatPaisa } from '@/lib/money';
@@ -159,11 +159,21 @@ const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
 export function FilterPanel({ filters, advanced, onApply }: { filters: ExploreFilters; advanced: boolean; onApply: (filters: ExploreFilters) => void }) {
   const { t, locale } = useSession();
   const [draft, setDraft] = useState(filters);
+  /** Said from the first Search on, then as the seller types. */
+  const [checked, setChecked] = useState(false);
+  const wrong = advanced && checked ? wrongNumbers(draft) : [];
   const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
   const set = (changes: Partial<ExploreFilters>) => setDraft((f) => ({ ...f, ...changes }));
 
   function search(event: FormEvent) {
     event.preventDefault();
+    // QA-05: a number nobody can read is said, never dropped from the search.
+    const unread = advanced ? wrongNumbers(draft) : [];
+    setChecked(true);
+    if (unread.length) {
+      event.currentTarget.querySelector<HTMLInputElement>(`[name="${unread[0]}"]`)?.focus();
+      return;
+    }
     // The order may have changed beside the open form.
     onApply({ ...draft, sort: filters.sort });
   }
@@ -208,7 +218,23 @@ export function FilterPanel({ filters, advanced, onApply }: { filters: ExploreFi
             ).map(([key, label]) => (
               <label key={key} className="field">
                 <span className="field__label">{t(label)}</span>
-                <input inputMode="numeric" value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />
+                <input
+                  name={key}
+                  inputMode="numeric"
+                  value={draft[key]}
+                  aria-invalid={wrong.includes(key) || undefined}
+                  aria-describedby={`explore-${key}-help`}
+                  onChange={(e) => set({ [key]: e.target.value })}
+                />
+                <span id={`explore-${key}-help`}>
+                  {wrong.includes(key) ? (
+                    <span className="field__hint field__hint--warn" role="alert">
+                      {t('hire.ex.wrongNumber')}
+                    </span>
+                  ) : key === 'max_price' ? (
+                    <span className="field__hint">{t('hire.ex.maxPriceHint')}</span>
+                  ) : null}
+                </span>
               </label>
             ))}
             <label className="field">

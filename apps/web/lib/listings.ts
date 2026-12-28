@@ -7,8 +7,11 @@
  * that says so (L12).
  */
 
+import { buyerDiscountPaisa, estimateCommission } from './commission.ts';
 import { toBnDigits } from './digits.ts';
 import type { ListingView, Terms } from './market';
+import { noticeDay } from './market-deals.ts';
+import { writeHundredths } from './numbers.ts';
 
 // ----------------------------------------------------------------- types ---
 
@@ -36,6 +39,12 @@ export interface Requirements {
   min_level?: number;
 }
 
+/** "From this many delivered in a month, this rate." */
+export interface TierDraft {
+  after: number;
+  pct: number;
+}
+
 /** The wizard's whole state; autosaved (L-2) except the photo files. */
 export interface ListingDraft {
   v: 1;
@@ -60,6 +69,8 @@ export interface ListingDraft {
   capTaka: number;
   tierAfter: number;
   tierPct: number;
+  /** The steps after the first one (QA-03: a deal may have several). */
+  moreTiers: TierDraft[];
   join: JoinMode;
   niches: string[];
   platforms: Platform[];
@@ -75,7 +86,16 @@ export interface ListingDraft {
   hashtags: string;
   /** Set once the server made the listing (retries resume from there). */
   listingId: string | null;
+  /**
+   * QA-03: the saved listing's own terms. The wizard shows some of them; the
+   * rest (window, hold, scope, dates, eligibility) go back exactly as they came.
+   */
+  baseTerms: Terms | null;
+  /** The draft as the saved listing gave it: only what differs from it is an edit. */
+  origin: DraftFields | null;
 }
+
+export type DraftFields = Omit<ListingDraft, 'origin' | 'step'>;
 
 export function emptyDraft(): ListingDraft {
   return {
@@ -101,6 +121,7 @@ export function emptyDraft(): ListingDraft {
     capTaka: 0,
     tierAfter: 0,
     tierPct: 0,
+    moreTiers: [],
     join: 'OPEN',
     niches: [],
     platforms: [],
@@ -115,6 +136,8 @@ export function emptyDraft(): ListingDraft {
     dontText: '',
     hashtags: '',
     listingId: null,
+    baseTerms: null,
+    origin: null,
   };
 }
 
@@ -128,10 +151,35 @@ export function readDraft(raw: string | null): ListingDraft | null {
     const merged = { ...base, ...parsed } as ListingDraft;
     merged.step = clampInt(merged.step, 1, STEP_COUNT);
     if (!Array.isArray(merged.points) || merged.points.length !== 3) merged.points = base.points;
+    if (!Array.isArray(merged.moreTiers)) merged.moreTiers = base.moreTiers;
     return merged;
   } catch {
     return null;
   }
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The edit screen's draft: the saved listing, with the edits this device kept on
+ * top (QA-03). The listing may have changed since, on the phone or by a colleague,
+ * so a kept draft gives only what the seller changed in it; the rest is the
+ * listing's as it is now.
+ */
+export function resumeEdit(raw: string | null, listing: ListingView & Record<string, unknown>): ListingDraft {
+  const now = draftFromListing(listing);
+  const kept = readDraft(raw);
+  if (!kept || !raw || kept.listingId !== listing.id) return now;
+  // Only what was really stored: a draft from before a field existed says nothing about it.
+  const stored = JSON.parse(raw) as Partial<ListingDraft>;
+  const from: Partial<ListingDraft> = kept.origin ?? now;
+  const edits = Object.fromEntries(
+    Object.keys(stored)
+      .filter((key) => !['v', 'step', 'origin', 'baseTerms', 'listingId', 'productId', 'productName', 'productPricePaisa'].includes(key))
+      .filter((key) => !same(kept[key as keyof ListingDraft], from[key as keyof ListingDraft]))
+      .map((key) => [key, kept[key as keyof ListingDraft]]),
+  );
+  return { ...now, ...edits, step: kept.step };
 }
 
 export function draftKey(tenantId: string | null | undefined, listingId?: string | null): string {
@@ -155,9 +203,19 @@ export function takaToPaisa(text: string): number {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
 }
 
+/** A percent of the draft in basis points: 12.5 is 1250, never 13% (QA-03). */
+export function pctToBps(pct: number, minPct: number, maxPct: number): number {
+  return clampInt(Number(pct) * 100, minPct * 100, maxPct * 100);
+}
+
+/** 12.5 → "12.5", 12.34 → "12.34", 10 → "10". */
+export function pctText(pct: number): string {
+  return writeHundredths(Math.round(pct * 100));
+}
+
 /** The price a buyer pays with a creator's code. */
 export function buyerPricePaisa(pricePaisa: number, discountPct: number): number {
-  return Math.round(pricePaisa * (1 - clampInt(discountPct, 0, 30) / 100));
+  return pricePaisa - buyerDiscountPaisa(pricePaisa, pctToBps(discountPct, 0, 30));
 }
 
 /**
@@ -166,28 +224,57 @@ export function buyerPricePaisa(pricePaisa: number, discountPct: number): number
  * a cap lowers it.
  */
 export function earnPerOrderPaisa(d: Pick<ListingDraft, 'basis' | 'ratePct' | 'fixedTaka' | 'discountPct' | 'capTaka'>, pricePaisa: number): number {
-  const base =
-    d.basis === 'FIXED'
-      ? Math.round(d.fixedTaka * 100)
-      : Math.floor((buyerPricePaisa(pricePaisa, d.discountPct) * clampInt(d.ratePct, 0, 100)) / 100);
-  return d.capTaka > 0 ? Math.min(base, Math.round(d.capTaka * 100)) : base;
-}
-
-/** The same from saved terms (deal cards, the creator page). */
-export function earnFromTerms(terms: Terms | null | undefined, pricePaisa: number): number {
-  if (!terms) return 0;
-  const discount = Number(terms.customer_discount_bps ?? 0) / 100;
-  const cap = terms.cap_paisa_per_order == null ? 0 : Number(terms.cap_paisa_per_order) / 100;
-  return earnPerOrderPaisa(
+  return estimateCommission(
     {
-      basis: terms.basis === 'FIXED' ? 'FIXED' : 'PERCENT',
-      ratePct: Number(terms.rate_bps ?? 0) / 100,
-      fixedTaka: Number(terms.fixed_paisa_per_unit ?? 0) / 100,
-      discountPct: discount,
-      capTaka: cap,
+      basis: d.basis,
+      rate_bps: pctToBps(d.ratePct, 0, 100),
+      fixed_paisa_per_unit: Math.round(d.fixedTaka * 100),
+      customer_discount_bps: pctToBps(d.discountPct, 0, 30),
+      cap_paisa_per_order: d.capTaka > 0 ? Math.round(d.capTaka * 100) : null,
     },
     pricePaisa,
-  );
+  ).commissionPaisa;
+}
+
+export interface ListingPreview {
+  kind: 'Creator' | 'Buyer' | 'Website' | 'MESSENGER' | 'WHATSAPP';
+  /** `null`: there is no page of ours or theirs to open, only the sentence. */
+  href: string | null;
+}
+
+/**
+ * QA-08: the pages a live listing really has, each by its own name. The creator's page (terms
+ * and earnings), then where buyers order: our order form, the shop's own page, or a chat.
+ * `view=preview` makes the order form send nothing; `preview` is a test shop's one-hour key.
+ */
+export function listingPreviews(
+  listing: { slug: string; destination: string; destination_url?: string | null; preview?: string | null },
+  origin: string,
+  locale: string,
+): ListingPreview[] {
+  const root = locale === 'bn' ? `${origin}/bn` : origin;
+  const key = listing.preview ? `preview=${encodeURIComponent(listing.preview)}` : '';
+  const page = (path: string, ...query: string[]) => {
+    const asked = query.filter(Boolean).join('&');
+    return `${root}/${path}/${listing.slug}${asked ? `?${asked}` : ''}`;
+  };
+  const creator: ListingPreview = { kind: 'Creator', href: page('deals', key) };
+  switch (listing.destination) {
+    case 'FORM':
+      return [creator, { kind: 'Buyer', href: page('o', 'view=preview', key) }];
+    case 'WEBSITE':
+      return listing.destination_url?.startsWith('https://') ? [creator, { kind: 'Website', href: listing.destination_url }] : [creator];
+    case 'MESSENGER':
+    case 'WHATSAPP':
+      return [creator, { kind: listing.destination, href: null }];
+    default:
+      return [creator];
+  }
+}
+
+/** What one delivered order pays, from saved terms (deal cards, the creator page). */
+export function earnFromTerms(terms: Terms | null | undefined, pricePaisa: number): number {
+  return terms ? estimateCommission(terms, pricePaisa).commissionPaisa : 0;
 }
 
 /** The example on "Your cost, clearly": 20 delivered a month (labelled as an example). */
@@ -195,23 +282,88 @@ export const EXAMPLE_MONTHLY_SALES = 20;
 
 // -------------------------------------------------------- draft → payloads ---
 
-export function termsPayload(d: ListingDraft): Record<string, unknown> {
-  const terms: Record<string, unknown> = {
-    basis: d.basis,
-    customer_discount_bps: clampInt(d.discountPct, 0, 30) * 100,
-    samples_allowed: d.samples,
-  };
-  if (d.basis === 'PERCENT') terms.rate_bps = clampInt(d.ratePct, 1, 100) * 100;
-  else terms.fixed_paisa_per_unit = Math.round(Math.max(0, d.fixedTaka) * 100);
-  if (d.bonusTaka > 0) terms.new_customer_bonus_paisa = Math.round(d.bonusTaka * 100);
-  if (d.capTaka > 0) terms.cap_paisa_per_order = Math.round(d.capTaka * 100);
-  if (d.basis === 'PERCENT' && d.tierAfter > 0 && d.tierPct > d.ratePct) {
-    terms.tiers = [{ min_delivered_in_month: clampInt(d.tierAfter, 1, 100000), rate_bps: clampInt(d.tierPct, 1, 100) * 100 }];
-  }
-  return terms;
+/** The draft's higher rates in order; a row left empty is no step. */
+function tiersOf(d: ListingDraft): TierDraft[] {
+  return [{ after: d.tierAfter, pct: d.tierPct }, ...d.moreTiers].filter((tier) => tier.after > 0 || tier.pct > 0);
 }
 
-export function requirementsPayload(d: ListingDraft): Requirements {
+/** Every step needs both numbers, and pays more, later, than the one before it. */
+function tiersOk(d: ListingDraft): boolean {
+  let before: TierDraft = { after: 0, pct: d.ratePct };
+  return tiersOf(d).every((tier) => {
+    const fine = tier.after > before.after && tier.pct > before.pct;
+    before = tier;
+    return fine;
+  });
+}
+
+/**
+ * The terms to send. A new listing sends what the wizard shows. Over saved terms
+ * (QA-03) only an edited field is written; everything else, shown here or not,
+ * goes back exactly as it came.
+ */
+export function termsPayload(d: ListingDraft): Record<string, unknown> {
+  const percent = d.basis === 'PERCENT';
+  const rate = percent ? pctToBps(d.ratePct, 1, 100) : null;
+  const fixed = percent ? null : Math.round(Math.max(0, d.fixedTaka) * 100);
+  const bonus = d.bonusTaka > 0 ? Math.round(d.bonusTaka * 100) : 0;
+  const cap = d.capTaka > 0 ? Math.round(d.capTaka * 100) : null;
+  const tiers =
+    percent && tiersOk(d)
+      ? tiersOf(d).map((tier) => ({ min_delivered_in_month: clampInt(tier.after, 1, 100_000), rate_bps: pctToBps(tier.pct, 1, 100) }))
+      : [];
+  const discount = pctToBps(d.discountPct, 0, 30);
+  if (!d.baseTerms) {
+    return {
+      basis: d.basis,
+      customer_discount_bps: discount,
+      samples_allowed: d.samples,
+      ...(percent ? { rate_bps: rate } : { fixed_paisa_per_unit: fixed }),
+      ...(bonus ? { new_customer_bonus_paisa: bonus } : {}),
+      ...(cap ? { cap_paisa_per_order: cap } : {}),
+      ...(tiers.length ? { tiers } : {}),
+    };
+  }
+  const edited = (...keys: (keyof DraftFields)[]) => keys.some((key) => !d.origin || !same(d[key], d.origin[key]));
+  return {
+    ...d.baseTerms,
+    ...(edited('basis', 'ratePct', 'fixedTaka') ? { basis: d.basis, rate_bps: rate, fixed_paisa_per_unit: fixed } : {}),
+    ...(edited('discountPct') ? { customer_discount_bps: discount } : {}),
+    ...(edited('samples') ? { samples_allowed: d.samples } : {}),
+    ...(edited('bonusTaka') ? { new_customer_bonus_paisa: bonus } : {}),
+    ...(edited('capTaka') ? { cap_paisa_per_order: cap } : {}),
+    ...(edited('basis', 'tierAfter', 'tierPct', 'moreTiers') ? { tiers } : {}),
+  };
+}
+
+/** Whether saving would write new terms; the same contract is never sent again. */
+export function termsChanged(d: ListingDraft): boolean {
+  return !d.baseTerms || !same(termsPayload(d), d.baseTerms);
+}
+
+/** What the wizard shows of saved terms (a listing's, or the shop's deal defaults). */
+export function termsFields(
+  terms: Terms,
+): Pick<ListingDraft, 'basis' | 'ratePct' | 'fixedTaka' | 'discountPct' | 'samples' | 'bonusTaka' | 'capTaka' | 'tierAfter' | 'tierPct' | 'moreTiers'> {
+  const d = emptyDraft();
+  const tiers = (Array.isArray(terms.tiers) ? (terms.tiers as { min_delivered_in_month: number; rate_bps: number }[]) : []).map(
+    (tier) => ({ after: tier.min_delivered_in_month, pct: tier.rate_bps / 100 }),
+  );
+  return {
+    basis: terms.basis === 'FIXED' ? 'FIXED' : 'PERCENT',
+    ratePct: terms.rate_bps ? Number(terms.rate_bps) / 100 : d.ratePct,
+    fixedTaka: terms.fixed_paisa_per_unit ? Number(terms.fixed_paisa_per_unit) / 100 : d.fixedTaka,
+    discountPct: Number(terms.customer_discount_bps ?? 0) / 100,
+    samples: Boolean(terms.samples_allowed),
+    bonusTaka: Number(terms.new_customer_bonus_paisa ?? 0) / 100,
+    capTaka: terms.cap_paisa_per_order ? Number(terms.cap_paisa_per_order) / 100 : 0,
+    tierAfter: tiers[0]?.after ?? 0,
+    tierPct: tiers[0]?.pct ?? 0,
+    moreTiers: tiers.slice(1),
+  };
+}
+
+export function requirementsPayload(d: DraftFields): Requirements {
   const rule: Requirements = {
     niches: [...d.niches],
     platforms: [...d.platforms],
@@ -221,7 +373,7 @@ export function requirementsPayload(d: ListingDraft): Requirements {
   return rule;
 }
 
-export function briefPayload(d: ListingDraft): Brief | null {
+export function briefPayload(d: DraftFields): Brief | null {
   const points = d.points.map((p) => p.trim()).filter(Boolean);
   const hashtags = d.hashtags
     .split(/[\s,]+/)
@@ -232,8 +384,15 @@ export function briefPayload(d: ListingDraft): Brief | null {
   return { points, do: d.doText.trim() || null, dont: d.dontText.trim() || null, hashtags };
 }
 
-/** PATCH body for everything after the product. */
+/** PATCH body for everything after the product; for a saved listing only what was edited (QA-03). */
 export function listingPatch(d: ListingDraft): Record<string, unknown> {
+  const all = fullPatch(d);
+  if (!d.origin) return all;
+  const was = fullPatch(d.origin);
+  return Object.fromEntries(Object.entries(all).filter(([key, value]) => !same(value, was[key])));
+}
+
+function fullPatch(d: DraftFields): Record<string, unknown> {
   return {
     deal_mode: d.join,
     auto_approve: requirementsPayload(d),
@@ -249,51 +408,64 @@ export function httpsUrlOk(url: string): boolean {
   return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::\d{2,5})?(?:[/?#]\S*)?$/i.test(url.trim());
 }
 
-/** The step a draft must go back to before publishing, or null when it is complete. */
-export function firstProblem(d: ListingDraft): { step: number; key: ListingsKey } | null {
-  if (d.goal !== 'sell') return { step: 1, key: 'ls.err.goal' };
-  if (d.productMode === 'pick' && !d.productId) return { step: 2, key: 'ls.err.product' };
-  if (d.productMode === 'new') {
-    if (d.newName.trim().length < 3) return { step: 2, key: 'ls.err.name' };
-    if (takaToPaisa(d.newPrice) <= 0) return { step: 2, key: 'ls.err.price' };
-    if (!d.newCategory) return { step: 2, key: 'ls.err.category' };
+export interface DraftProblem {
+  step: number;
+  key: ListingsKey;
+}
+
+/** What is wrong on one step, or null when it is complete (QA-07). */
+export function stepProblem(d: ListingDraft, step: number): DraftProblem | null {
+  const at = (key: ListingsKey): DraftProblem => ({ step, key });
+  if (step === 1) return d.goal !== 'sell' ? at('ls.err.goal') : null;
+  if (step === 2) {
+    if (d.productMode === 'new' && !d.listingId) {
+      if (d.newName.trim().length < 3) return at('ls.err.name');
+      if (takaToPaisa(d.newPrice) <= 0) return at('ls.err.price');
+      return d.newCategory ? null : at('ls.err.category');
+    }
+    if (!d.productId && !d.listingId) return at('ls.err.product');
+    return d.productPricePaisa > 0 ? null : at('ls.err.noPrice');
   }
-  if (d.basis === 'PERCENT' && (d.ratePct < 5 || d.ratePct > 50)) return { step: 3, key: 'ls.err.rate' };
-  if (d.basis === 'FIXED' && d.fixedTaka < 30) return { step: 3, key: 'ls.err.fixed' };
-  if (d.destination === 'WEBSITE' && !httpsUrlOk(d.destinationUrl)) return { step: 5, key: 'ls.err.url' };
+  if (step === 3) {
+    if (d.basis === 'FIXED') return d.fixedTaka < 30 ? at('ls.err.fixed') : null;
+    if (d.ratePct < 5 || d.ratePct > 50) return at('ls.err.rate');
+    return tiersOk(d) ? null : at('ls.err.tiers');
+  }
+  if (step === 5) return d.destination === 'WEBSITE' && !httpsUrlOk(d.destinationUrl) ? at('ls.err.url') : null;
+  return null;
+}
+
+/**
+ * The first gap up to `last`, or null when those steps are complete. The wizard
+ * sends the seller back to it, from Next, from the step list and from Publish.
+ */
+export function firstProblem(d: ListingDraft, last: number = STEP_COUNT): DraftProblem | null {
+  for (let step = 1; step <= last; step += 1) {
+    const found = stepProblem(d, step);
+    if (found) return found;
+  }
   return null;
 }
 
 /** A saved listing back into a draft (the edit screen, L11). */
 export function draftFromListing(listing: ListingView & Record<string, unknown>): ListingDraft {
-  const d = emptyDraft();
-  const terms = (listing.terms ?? {}) as Record<string, unknown>;
+  const { step: _step, origin: _origin, ...empty } = emptyDraft();
   const rule = (listing.auto_approve ?? {}) as Requirements;
   const brief = (listing.brief ?? null) as Brief | null;
-  const tiers = Array.isArray(terms.tiers) ? (terms.tiers as { min_delivered_in_month: number; rate_bps: number }[]) : [];
-  return {
-    ...d,
-    step: 3,
+  const fields: DraftFields = {
+    ...empty,
     productMode: 'pick',
     productId: listing.product_id,
     productName: listing.title_en,
     productPricePaisa: listing.display_price_paisa,
-    basis: terms.basis === 'FIXED' ? 'FIXED' : 'PERCENT',
-    ratePct: terms.rate_bps ? Number(terms.rate_bps) / 100 : d.ratePct,
-    fixedTaka: terms.fixed_paisa_per_unit ? Number(terms.fixed_paisa_per_unit) / 100 : d.fixedTaka,
-    discountPct: Number(terms.customer_discount_bps ?? 0) / 100,
-    samples: Boolean(terms.samples_allowed),
-    bonusTaka: Number(terms.new_customer_bonus_paisa ?? 0) / 100,
-    capTaka: terms.cap_paisa_per_order ? Number(terms.cap_paisa_per_order) / 100 : 0,
-    tierAfter: tiers[0]?.min_delivered_in_month ?? 0,
-    tierPct: tiers[0] ? tiers[0].rate_bps / 100 : 0,
+    ...(listing.terms ? termsFields(listing.terms) : {}),
     join: listing.deal_mode === 'APPROVAL' ? 'APPROVAL' : 'OPEN',
     niches: rule.niches ?? [],
     platforms: rule.platforms ?? [],
     minFollowers: rule.min_followers ?? 0,
     minLevel: rule.min_level ?? 1,
     maxCreators: (listing.max_creators as number | null) ?? null,
-    endsAt: typeof listing.ends_at === 'string' ? listing.ends_at.slice(0, 10) : '',
+    endsAt: typeof listing.ends_at === 'string' ? dhakaDate(listing.ends_at) : '',
     destination: (listing.destination as Destination) ?? 'FORM',
     destinationUrl: (listing.destination_url as string | null) ?? '',
     points: [brief?.points[0] ?? '', brief?.points[1] ?? '', brief?.points[2] ?? ''],
@@ -301,12 +473,90 @@ export function draftFromListing(listing: ListingView & Record<string, unknown>)
     dontText: brief?.dont ?? '',
     hashtags: (brief?.hashtags ?? []).join(' '),
     listingId: listing.id,
+    baseTerms: listing.terms ?? null,
   };
+  return { ...fields, step: 3, origin: fields };
+}
+
+/** The calendar day in Bangladesh, as a date input writes it. */
+function dhakaDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
 }
 
 /**
- * L11: how a terms edit reaches creators. Better (or equal) applies now; lower
- * waits the notice period. Compared on the creator's earning per order.
+ * The saved terms this wizard has no field for, when they are not the usual ones.
+ * They go back unchanged, and the seller is told so (QA-03).
+ */
+export function keptParts(terms: Terms | null): (TermsPart | 'dates')[] {
+  if (!terms) return [];
+  const who = (terms.eligibility ?? {}) as { min_level?: number; districts?: string[] | null };
+  const kept: (TermsPart | 'dates' | false)[] = [
+    terms.scope === 'WHOLE_ORDER' && 'scope',
+    Number(terms.attribution_window_days ?? 7) !== 7 && 'window',
+    terms.hold_days_override != null && 'hold',
+    Boolean(terms.valid_from || terms.valid_until) && 'dates',
+    Number(who.min_level ?? 1) > 1 && 'level',
+    Boolean(who.districts?.length) && 'districts',
+  ];
+  return kept.filter((part): part is TermsPart | 'dates' => part !== false);
+}
+
+// ------------------------------------------- what a terms edit does (QA-04) ---
+
+/** The parts of a deal that `backend/app/market/terms.py::assess` can name. */
+export type TermsPart = 'commission' | 'tiers' | 'cap' | 'bonus' | 'window' | 'hold' | 'scope' | 'level' | 'districts';
+
+/** `POST /market/listings/{id}/terms/preview`: the rule that saving applies. */
+export interface TermsEffect {
+  change: 'NEW' | 'IMPROVEMENT' | 'REDUCTION' | 'NEUTRAL';
+  worse: TermsPart[];
+  better: TermsPart[];
+  same: boolean;
+  notice_days: number;
+  /** When the last waiting creator gets the new terms; null when nobody waits. */
+  effective_at: string | null;
+  creators_now: number;
+  creators_waiting: number;
+  creators_private: number;
+  problems?: string[];
+}
+
+/** What the seller reads before saving, one sentence each. */
+export function effectLines(
+  effect: TermsEffect,
+  locale: 'en' | 'bn',
+  t: (key: ListingsKey, values?: Record<string, string | number>) => string,
+): string[] {
+  const num = (n: number) => (locale === 'bn' ? toBnDigits(String(n)) : String(n));
+  const parts = (list: TermsPart[]) => list.map((part) => t(`ls.part.${part}`)).join(', ');
+  const lines: string[] = [];
+  if (effect.same) lines.push(t('ls.effect.same'));
+  else if (effect.change === 'REDUCTION') {
+    lines.push(t('ls.effect.lower', { what: parts(effect.worse) }));
+    if (effect.better.length) lines.push(t('ls.effect.alsoBetter', { what: parts(effect.better) }));
+    if (effect.creators_waiting && effect.effective_at) {
+      lines.push(
+        t('ls.effect.wait', {
+          n: num(effect.creators_waiting),
+          days: num(effect.notice_days),
+          date: noticeDay(effect.effective_at, locale),
+        }),
+      );
+    }
+    if (effect.creators_now) lines.push(t('ls.effect.now', { n: num(effect.creators_now) }));
+  } else {
+    lines.push(effect.change === 'IMPROVEMENT' ? t('ls.effect.better', { what: parts(effect.better) }) : t('ls.effect.neutral'));
+    if (effect.creators_now) lines.push(t('ls.effect.now', { n: num(effect.creators_now) }));
+  }
+  if (!effect.same && effect.creators_now + effect.creators_waiting === 0) lines.push(t('ls.effect.nobody'));
+  if (!effect.same && effect.creators_private) lines.push(t('ls.effect.private', { n: num(effect.creators_private) }));
+  return lines;
+}
+
+/**
+ * L11: whether an edit raises or lowers one order's earning. What reaches
+ * creators, and when, is the server's answer (`TermsEffect`): a bonus, a window
+ * or a step can get worse while this number stays the same.
  */
 export function editEffect(before: number, after: number): 'better' | 'lower' | 'same' {
   if (after > before) return 'better';
@@ -465,9 +715,30 @@ export const listingsEn = {
   'ls.s3.tierAfter': 'Higher rate after this many delivered in a month',
   'ls.s3.tierPct': 'Higher rate (%)',
   'ls.s3.cap': 'Cap per order (৳, 0 = none)',
-  'ls.s3.editNote': 'Creators already on this deal: a better deal applies to them at once; a lower one applies after {days} days of notice.',
-  'ls.s3.editBetter': 'This change is better for creators: it applies at once.',
-  'ls.s3.editLower': 'This change lowers what creators earn: they get {days} days of notice first.',
+  'ls.s3.nextTier': 'Then, after this many delivered in a month',
+  'ls.s3.kept': 'Kept as they are, because they are not edited here: {what}.',
+  'ls.effect.checking': 'Checking what this changes for creators on the deal…',
+  'ls.effect.failed': 'We could not check what this changes for creators. You can still save: a better deal applies at once, and a lower one gives them the notice first.',
+  'ls.effect.same': 'The deal terms are the same as now. Saving does not change them for anyone.',
+  'ls.effect.neutral': 'This does not change what creators earn.',
+  'ls.effect.better': 'This is better for creators: {what}.',
+  'ls.effect.lower': 'This is worse for creators: {what}.',
+  'ls.effect.alsoBetter': 'It is also better in one way, but the whole change counts as worse: {what}.',
+  'ls.effect.wait': 'Creators on the old terms: {n}. We tell them now, with {days} days of notice. The new terms apply to them from {date}, or as soon as they accept.',
+  'ls.effect.now': 'It applies at once to the creators on this deal: {n}.',
+  'ls.effect.nobody': 'No creator on this deal is on these terms. Creators who join from now on get the new ones.',
+  'ls.effect.private': 'Creators with their own agreed terms, which stay as they are: {n}.',
+  'ls.effect.bounds': 'These terms are outside the marketplace limits, so they cannot be saved. Check the commission, the fixed amount, the cap and the steps.',
+  'ls.part.commission': 'what one order pays',
+  'ls.part.tiers': 'the higher rate after many sales',
+  'ls.part.cap': 'the cap per order',
+  'ls.part.bonus': 'the bonus for a new customer',
+  'ls.part.window': 'how many days a click counts',
+  'ls.part.hold': 'how long the money waits',
+  'ls.part.scope': 'which products in the order count',
+  'ls.part.level': 'the creator level needed',
+  'ls.part.districts': 'the districts that count',
+  'ls.part.dates': 'the dates the deal is valid',
   'ls.s4.title': 'Which creators?',
   'ls.s4.sub': 'Only verified creators can join any listing.',
   'ls.s4.open': 'Anyone who matches, instantly',
@@ -541,6 +812,8 @@ export const listingsEn = {
   'ls.side.noPrice': 'Pick a product to see the numbers.',
   'ls.err.goal': 'Pick "Sell my product through creators" to post a commission listing.',
   'ls.err.product': 'Pick a product, or add a new one.',
+  'ls.err.noPrice': 'This product has no price. Add its price in Products, or pick another one.',
+  'ls.err.tiers': 'Each higher rate needs both numbers: more deliveries and a higher percent than the one before it.',
   'ls.err.name': 'Write the product name (at least 3 letters).',
   'ls.err.price': 'Write the price in taka.',
   'ls.err.category': 'Pick a category.',
@@ -609,6 +882,7 @@ export const listingsEn = {
   'lp.change.REDUCTION': 'lower for creators, applied after the notice',
   'lp.change.NEUTRAL': 'first version or no change in earnings',
   'lp.noticeRule': "A better deal for creators applies at once. A lower one gives them {days} days' notice first.",
+  'lp.noticeNone': 'New terms apply to creators at once, and they are told.',
   'lp.invite': 'Invite more creators',
   'lp.inviteBody': 'Creators who fit this deal, with the reason for each.',
   'lp.inviteGo': 'Find creators',
@@ -616,7 +890,14 @@ export const listingsEn = {
   'lp.creatorEarns': 'Creators earn ~{amount} per order',
   'lp.pageTitle': 'Deal page',
   'lp.pageBody': "Buyers who open a creator's link get that creator's code.",
-  'lp.pageOpen': 'Open it as a buyer →',
+  'lp.pageCreator': 'Creator preview →',
+  'lp.pageCreator.hint': 'What a creator sees: the earnings, the terms and "Take deal".',
+  'lp.pageBuyer': 'Buyer preview →',
+  'lp.pageBuyer.hint': 'The order page a buyer gets: product, quantity, price and form. Nothing you type there is sent.',
+  'lp.pageWebsite': 'Open your order page →',
+  'lp.pageWebsite.hint': 'Buyers order on this page of yours, not on ecomsbd.',
+  'lp.pageMESSENGER.hint': 'Buyers order in your Messenger, so there is no order page to preview.',
+  'lp.pageWHATSAPP.hint': 'Buyers order on your WhatsApp, so there is no order page to preview.',
   'lp.pageNotLive': 'The deal page is public once the listing is live.',
   'lp.status.ACTIVE': 'Live',
   'lp.status.DRAFT': 'Draft',
@@ -743,9 +1024,30 @@ export const listingsBn: Record<ListingsKey, string> = {
   'ls.s3.tierAfter': 'মাসে এতগুলো ডেলিভারির পর বেশি রেট',
   'ls.s3.tierPct': 'বেশি রেট (%)',
   'ls.s3.cap': 'অর্ডারপ্রতি সীমা (৳, ০ = নেই)',
-  'ls.s3.editNote': 'যাঁরা আগেই এই ডিলে আছেন: ভালো শর্ত সঙ্গে সঙ্গে চালু হয়; কম শর্ত {days} দিনের নোটিশের পর।',
-  'ls.s3.editBetter': 'এই পরিবর্তন ক্রিয়েটরদের জন্য ভালো: সঙ্গে সঙ্গে চালু হবে।',
-  'ls.s3.editLower': 'এতে ক্রিয়েটরদের আয় কমে: তাঁরা আগে {days} দিনের নোটিশ পাবেন।',
+  'ls.s3.nextTier': 'এরপর, মাসে এতগুলো ডেলিভারির পর',
+  'ls.s3.kept': 'এগুলো এখানে বদলানো যায় না, তাই আগের মতোই থাকছে: {what}।',
+  'ls.effect.checking': 'এই ডিলের ক্রিয়েটরদের জন্য কী বদলাবে, দেখা হচ্ছে…',
+  'ls.effect.failed': 'ক্রিয়েটরদের জন্য কী বদলাবে তা দেখা যায়নি। তবু সংরক্ষণ করতে পারেন: ভালো শর্ত সঙ্গে সঙ্গে চালু হয়, কম শর্তে তাঁরা আগে নোটিশ পান।',
+  'ls.effect.same': 'ডিলের শর্ত এখন যা আছে তা-ই। সংরক্ষণ করলে কারও শর্ত বদলাবে না।',
+  'ls.effect.neutral': 'এতে ক্রিয়েটরদের আয় বদলায় না।',
+  'ls.effect.better': 'ক্রিয়েটরদের জন্য এটি ভালো: {what}।',
+  'ls.effect.lower': 'ক্রিয়েটরদের জন্য এটি আগের চেয়ে কম: {what}।',
+  'ls.effect.alsoBetter': 'এক দিকে ভালোও হয়েছে, তবু পুরো বদলটি কম শর্ত হিসেবে ধরা হয়: {what}।',
+  'ls.effect.wait': 'আগের শর্তে থাকা ক্রিয়েটর: {n} জন। তাঁদের এখনই জানানো হবে, {days} দিনের নোটিশ। নতুন শর্ত চালু হবে {date} থেকে, অথবা তাঁরা মেনে নিলে তখনই।',
+  'ls.effect.now': 'এই ডিলের ক্রিয়েটরদের জন্য সঙ্গে সঙ্গে চালু হবে: {n} জন।',
+  'ls.effect.nobody': 'এই ডিলে এখন এই শর্তে কোনো ক্রিয়েটর নেই। এখন থেকে যাঁরা যোগ দেবেন, তাঁরা নতুন শর্ত পাবেন।',
+  'ls.effect.private': 'আলাদা করে ঠিক করা শর্তে থাকা ক্রিয়েটর: {n} জন। তাঁদের শর্ত বদলাবে না।',
+  'ls.effect.bounds': 'এই শর্ত মার্কেটপ্লেসের সীমার বাইরে, তাই সংরক্ষণ হবে না। কমিশন, নির্দিষ্ট টাকা, সীমা আর ধাপগুলো দেখুন।',
+  'ls.part.commission': 'প্রতি অর্ডারের আয়',
+  'ls.part.tiers': 'বেশি বিক্রিতে বেশি রেট',
+  'ls.part.cap': 'অর্ডারপ্রতি সীমা',
+  'ls.part.bonus': 'নতুন ক্রেতায় বোনাস',
+  'ls.part.window': 'ক্লিক কত দিন গোনা হয়',
+  'ls.part.hold': 'টাকা কত দিন অপেক্ষায় থাকে',
+  'ls.part.scope': 'অর্ডারের কোন পণ্যগুলো ধরা হয়',
+  'ls.part.level': 'ক্রিয়েটরের লেভেল',
+  'ls.part.districts': 'যেসব জেলা ধরা হয়',
+  'ls.part.dates': 'ডিলের মেয়াদ',
   'ls.s4.title': 'কোন ক্রিয়েটররা?',
   'ls.s4.sub': 'শুধু ভেরিফায়েড ক্রিয়েটররা কোনো লিস্টিংয়ে যোগ দিতে পারেন।',
   'ls.s4.open': 'যাঁরা মেলেন, সঙ্গে সঙ্গে',
@@ -819,6 +1121,8 @@ export const listingsBn: Record<ListingsKey, string> = {
   'ls.side.noPrice': 'হিসাব দেখতে একটি পণ্য বেছে নিন।',
   'ls.err.goal': 'কমিশন লিস্টিং দিতে "ক্রিয়েটরদের মাধ্যমে আমার পণ্য বিক্রি" বেছে নিন।',
   'ls.err.product': 'একটি পণ্য বেছে নিন, অথবা নতুন যোগ করুন।',
+  'ls.err.noPrice': 'এই পণ্যের দাম দেওয়া নেই। পণ্যের পাতায় দাম দিন, অথবা অন্য পণ্য বেছে নিন।',
+  'ls.err.tiers': 'বেশি রেটের প্রতিটি ধাপে দুটি সংখ্যাই লাগবে: আগের ধাপের চেয়ে বেশি ডেলিভারি আর বেশি শতাংশ।',
   'ls.err.name': 'পণ্যের নাম লিখুন (কমপক্ষে ৩ অক্ষর)।',
   'ls.err.price': 'দাম টাকায় লিখুন।',
   'ls.err.category': 'একটি ক্যাটাগরি বেছে নিন।',
@@ -886,6 +1190,7 @@ export const listingsBn: Record<ListingsKey, string> = {
   'lp.change.REDUCTION': 'ক্রিয়েটরদের জন্য কম, নোটিশের পর চালু',
   'lp.change.NEUTRAL': 'প্রথম ভার্সন বা আয়ে পরিবর্তন নেই',
   'lp.noticeRule': 'ক্রিয়েটরদের জন্য ভালো শর্ত সঙ্গে সঙ্গে চালু হয়। কম শর্তে তাঁরা আগে {days} দিনের নোটিশ পান।',
+  'lp.noticeNone': 'নতুন শর্ত সঙ্গে সঙ্গে চালু হয়, আর ক্রিয়েটরদের জানানো হয়।',
   'lp.invite': 'আরও ক্রিয়েটর আমন্ত্রণ',
   'lp.inviteBody': 'এই ডিলে মানানসই ক্রিয়েটর, প্রত্যেকের কারণসহ।',
   'lp.inviteGo': 'ক্রিয়েটর খুঁজুন',
@@ -893,7 +1198,14 @@ export const listingsBn: Record<ListingsKey, string> = {
   'lp.creatorEarns': 'ক্রিয়েটর প্রতি অর্ডারে ~{amount} পাবেন',
   'lp.pageTitle': 'ডিল পেজ',
   'lp.pageBody': 'ক্রিয়েটরের লিংক খুললে ক্রেতা সেই ক্রিয়েটরের কোড পান।',
-  'lp.pageOpen': 'ক্রেতা হিসেবে খুলুন →',
+  'lp.pageCreator': 'ক্রিয়েটর প্রিভিউ →',
+  'lp.pageCreator.hint': 'ক্রিয়েটর যা দেখেন: আয়, শর্ত আর "ডিল নিন"।',
+  'lp.pageBuyer': 'ক্রেতা প্রিভিউ →',
+  'lp.pageBuyer.hint': 'ক্রেতা যে অর্ডার পেজ পান: পণ্য, পরিমাণ, দাম আর ফর্ম। সেখানে যা লিখবেন, কিছুই পাঠানো হয় না।',
+  'lp.pageWebsite': 'আপনার অর্ডার পেজ খুলুন →',
+  'lp.pageWebsite.hint': 'ক্রেতা আপনার এই পেজে অর্ডার করেন, ecomsbd-তে নয়।',
+  'lp.pageMESSENGER.hint': 'ক্রেতা আপনার Messenger-এ অর্ডার করেন, তাই দেখার মতো অর্ডার পেজ নেই।',
+  'lp.pageWHATSAPP.hint': 'ক্রেতা আপনার WhatsApp-এ অর্ডার করেন, তাই দেখার মতো অর্ডার পেজ নেই।',
   'lp.pageNotLive': 'লিস্টিং চালু হলে ডিল পেজ সবার জন্য খোলে।',
   'lp.status.ACTIVE': 'চালু',
   'lp.status.DRAFT': 'খসড়া',

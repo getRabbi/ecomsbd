@@ -30,6 +30,18 @@ const marketV2En = <String, String>{
   'mv.delivered': 'delivered',
   'mv.onTime': 'on time',
   'mv.notOffered': 'Not offered',
+  'mv.l.removed': '{name} is out of {list}',
+  'mv.l.undo': 'Undo',
+  'mv.l.removeFrom': 'Remove from {list}',
+  'mv.l.which': 'Remove from which list?',
+  'mv.l.whichBody':
+      '{name} is in {n} of your shortlists. Only the list you pick changes. The others keep the creator and your notes.',
+  'mv.p.private':
+      'This is a test profile. It has no public page, so its link cannot be shared.',
+  'mv.x.nobodyMakes':
+      'None of these creators offers a {format}. Pick another kind to compare prices.',
+  'mv.x.inviteIs':
+      'Invite asks a creator to sell your listing for commission; it does not book a package.',
   'mv.from': 'From',
   'mv.audience': 'audience in {place}',
   'mv.stars': '{rating} of 5 stars',
@@ -491,6 +503,18 @@ const marketV2Bn = <String, String>{
   'mv.delivered': 'ডেলিভারি',
   'mv.onTime': 'সময়মতো',
   'mv.notOffered': 'নেই',
+  'mv.l.removed': '{list} থেকে {name}কে সরানো হয়েছে',
+  'mv.l.undo': 'ফিরিয়ে আনুন',
+  'mv.l.removeFrom': '{list} থেকে সরান',
+  'mv.l.which': 'কোন লিস্ট থেকে সরাবেন?',
+  'mv.l.whichBody':
+      '{name} আপনার {n}টি শর্টলিস্টে আছেন। যে লিস্ট বেছে নেবেন শুধু সেটি বদলাবে। বাকিগুলোতে ক্রিয়েটর আর আপনার নোট থাকবে।',
+  'mv.p.private':
+      'এটি একটি টেস্ট প্রোফাইল। এর কোনো পাবলিক পেজ নেই, তাই লিংক শেয়ার করা যাবে না।',
+  'mv.x.nobodyMakes':
+      'এঁদের কেউ {format} করেন না। দাম তুলনা করতে অন্য ধরন বাছুন।',
+  'mv.x.inviteIs':
+      'ইনভাইট মানে কমিশনে আপনার লিস্টিং বিক্রি করতে ডাকা; এতে কোনো প্যাকেজ বুক হয় না।',
   'mv.from': 'শুরু',
   'mv.audience': 'দর্শক {place}',
   'mv.stars': '৫-এ {rating} তারা',

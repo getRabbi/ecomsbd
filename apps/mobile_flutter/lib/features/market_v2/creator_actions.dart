@@ -125,20 +125,64 @@ class CreatorActions extends AutoDisposeNotifier<ActionsState> {
         return true;
       });
 
-  Future<bool> toggleSave(Subject subject, {required String listName}) =>
-      _run(subject.handle, () async {
-        final now = state.isSaved(subject);
-        if (subject.where != null && subject.creator.tenantId != null) {
-          await _post(subject, now ? 'unsave' : 'save');
-        } else {
-          await ref
-              .read(marketV2RepositoryProvider)
-              .setSaved(subject.handle, on: !now, listName: listName);
-          if (_alive) ref.invalidate(shortlistsProvider);
-        }
-        _set(saved: <String, bool>{...state.saved, subject.handle: !now});
+  /// Saved on or off. Outside the matching "off" takes the creator out of one shortlist
+  /// (QA-10): of several, the one [pick] answers; the others keep the creator and the
+  /// notes. [onRemoved] gets the list and the note, to offer putting them back.
+  Future<bool> toggleSave(
+    Subject subject, {
+    required String listName,
+    required Future<Shortlist?> Function(List<Shortlist> lists) pick,
+    void Function(Shortlist from, String? note)? onRemoved,
+  }) => _run(subject.handle, () async {
+    final now = state.isSaved(subject);
+    if (subject.where != null && subject.creator.tenantId != null) {
+      await _post(subject, now ? 'unsave' : 'save');
+      _set(saved: <String, bool>{...state.saved, subject.handle: !now});
+      return true;
+    }
+    final repository = ref.read(marketV2RepositoryProvider);
+    final lists = await repository.shortlists();
+    final held = <Shortlist>[
+      for (final list in lists)
+        if (list.itemOf(subject.handle) != null) list,
+    ];
+    if (!now) {
+      if (held.isEmpty) {
+        await repository.saveToShortlist(
+          subject.handle,
+          lists: lists,
+          listName: listName,
+        );
+      }
+      _listed(subject.handle, true);
+      return true;
+    }
+    final from = held.length > 1 ? await pick(held) : held.firstOrNull;
+    if (from == null) {
+      // Not picked: nothing changes. Taken out elsewhere already: only show it.
+      if (held.isEmpty) _listed(subject.handle, false);
+      return false;
+    }
+    final item = from.itemOf(subject.handle)!;
+    await repository.removeFromList(from.id, '${item['id']}');
+    _listed(subject.handle, held.length > 1);
+    onRemoved?.call(from, item['note'] as String?);
+    return true;
+  });
+
+  Future<bool> putBack(String handle, Shortlist list, String? note) =>
+      _run(handle, () async {
+        await ref
+            .read(marketV2RepositoryProvider)
+            .addToList(list.id, handle, note: note);
+        _listed(handle, true);
         return true;
       });
+
+  void _listed(String handle, bool on) {
+    if (_alive) ref.invalidate(shortlistsProvider);
+    _set(saved: <String, bool>{...state.saved, handle: on});
+  }
 
   /// The only live listing without a question, else the one [pick] answers.
   Future<String?> _listing(
@@ -198,13 +242,60 @@ Gate inviteGate(WidgetRef ref) => gateOfState(
   featureState(ref.watch(authControllerProvider).profile, 'deals'),
 );
 
-Future<bool> saveCreator(
+Future<bool> saveCreator(BuildContext context, WidgetRef ref, Subject subject) {
+  final actions = ref.read(creatorActionsProvider.notifier);
+  final name = subject.creator.name;
+  return actions.toggleSave(
+    subject,
+    listName: context.tr('hire.ex.lists'),
+    pick: (lists) async =>
+        context.mounted ? _askShortlist(context, name, lists) : null,
+    onRemoved: (from, note) {
+      if (!context.mounted) return;
+      mvToast(
+        context,
+        context.mv('mv.l.removed', <String, Object?>{
+          'name': name,
+          'list': from.name,
+        }),
+        action: SnackBarAction(
+          label: context.mv('mv.l.undo'),
+          onPressed: () =>
+              unawaited(actions.putBack(subject.handle, from, note)),
+        ),
+      );
+    },
+  );
+}
+
+/// The creator is in several shortlists: only the picked one changes.
+Future<Shortlist?> _askShortlist(
   BuildContext context,
-  WidgetRef ref,
-  Subject subject,
-) => ref
-    .read(creatorActionsProvider.notifier)
-    .toggleSave(subject, listName: context.tr('hire.ex.lists'));
+  String name,
+  List<Shortlist> lists,
+) => showMvSheet<Shortlist>(
+  context,
+  title: context.mv('mv.l.which'),
+  builder: (sheet) => MvColumn(
+    key: const ValueKey<String>('which-shortlist'),
+    gap: 10,
+    children: <Widget>[
+      Text(
+        sheet.mv('mv.l.whichBody', <String, Object?>{
+          'name': name,
+          'n': lists.length,
+        }),
+        style: mvSoft,
+      ),
+      for (final list in lists)
+        MvButton(
+          sheet.mv('mv.l.removeFrom', <String, Object?>{'list': list.name}),
+          key: ValueKey<String>('from-${list.id}'),
+          onPressed: () => Navigator.of(sheet).pop(list),
+        ),
+    ],
+  ),
+);
 
 /// Sends the invite, asking "Which listing?" when the shop has several.
 Future<bool> inviteCreator(

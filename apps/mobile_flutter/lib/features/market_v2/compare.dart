@@ -102,11 +102,33 @@ class CompareTray extends StatelessWidget {
 }
 
 /// The same creators in one table; green is the better number of a row.
-class _CompareTable extends ConsumerWidget {
+class _CompareTable extends ConsumerStatefulWidget {
   const _CompareTable({required this.handles, required this.format});
 
   final List<String> handles;
   final String? format;
+
+  @override
+  ConsumerState<_CompareTable> createState() => _CompareTableState();
+}
+
+class _CompareTableState extends ConsumerState<_CompareTable> {
+  /// Another kind picked here, to compare its prices.
+  String? _picked;
+
+  /// "Not offered", or the rate of a package without a total: "৳50 per 1,000 views".
+  String _noTotal(BuildContext context, CompareCard card, String format) {
+    final rate = card.rateOf(format);
+    if (rate == null) return context.mv('mv.notOffered');
+    final unit = switch (rate.basis) {
+      PriceBasis.views => 'mv.p.per1000',
+      PriceBasis.clicks => 'mv.p.perClick',
+      _ => 'mv.p.perDelivery',
+    };
+    final paisa = rate.paisa;
+    return '${paisa == null ? context.mv('mv.p.commission') : context.taka(paisa)} '
+        '${context.mv(unit)}';
+  }
 
   String _text(
     BuildContext context,
@@ -124,8 +146,8 @@ class _CompareTable extends ConsumerWidget {
   };
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final key = handles.join(',');
+  Widget build(BuildContext context) {
+    final key = widget.handles.join(',');
     final answer = ref.watch(compareProvider(key));
     final cards = answer.valueOrNull;
     if (cards == null) {
@@ -136,7 +158,11 @@ class _CompareTable extends ConsumerWidget {
             )
           : const MvWait(height: 320);
     }
-    final about = compareFormat(cards, format);
+    final about =
+        _picked ?? compareFormat(cards, widget.format) ?? tileFormats.first;
+    final nobody = cards.every(
+      (card) => !card.deals.containsKey(about) && card.rateOf(about) == null,
+    );
     final large = MediaQuery.textScalerOf(context).scale(100) / 100;
     final first = 100 * large.clamp(1.0, 1.4);
     Widget cell(Widget child) => Padding(
@@ -148,6 +174,27 @@ class _CompareTable extends ConsumerWidget {
     return MvColumn(
       key: const ValueKey<String>('compare-table'),
       children: <Widget>[
+        DropdownButtonFormField<String>(
+          key: const ValueKey<String>('compare-format'),
+          initialValue: about,
+          isExpanded: true,
+          decoration: InputDecoration(labelText: context.mv('mv.x.make')),
+          items: <DropdownMenuItem<String>>[
+            for (final code in compareFormats(cards, widget.format))
+              DropdownMenuItem<String>(
+                value: code,
+                child: Text(context.format(code)),
+              ),
+          ],
+          onChanged: (code) => setState(() => _picked = code),
+        ),
+        if (nobody)
+          MvNote(
+            context.mv('mv.x.nobodyMakes', <String, Object?>{
+              'format': context.format(about),
+            }),
+            key: const ValueKey<String>('compare-nobody'),
+          ),
         // Two creators fill the sheet; the third goes sideways.
         LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
@@ -167,7 +214,7 @@ class _CompareTable extends ConsumerWidget {
               children: <TableRow>[
                 TableRow(
                   children: <Widget>[
-                    label(about == null ? '' : context.format(about)),
+                    label(context.format(about)),
                     for (final card in cards)
                       cell(
                         Column(
@@ -202,11 +249,9 @@ class _CompareTable extends ConsumerWidget {
                           Center(
                             child: row.values[i] == null
                                 ? Text(
-                                    context.mv(
-                                      row.key == CompareKey.price
-                                          ? 'mv.notOffered'
-                                          : 'mv.x.unknown',
-                                    ),
+                                    row.key == CompareKey.price
+                                        ? _noTotal(context, card, about)
+                                        : context.mv('mv.x.unknown'),
                                     textAlign: TextAlign.center,
                                     style: mvSoft.copyWith(fontSize: 13),
                                   )
@@ -240,7 +285,10 @@ class _CompareTable extends ConsumerWidget {
             ),
           ),
         ),
-        Text(context.mv('mv.x.green'), style: mvSoft),
+        Text(
+          '${context.mv('mv.x.green')} ${context.mv('mv.x.inviteIs')}',
+          style: mvSoft,
+        ),
       ],
     );
   }

@@ -71,6 +71,7 @@ _TO_CREATOR = frozenset(
         "SAMPLE_DECLINED",
         "TERMS_UPDATED",
         "TERMS_PENDING",
+        "TERMS_REDUCED",
         "LISTING_PAUSED",
         "LISTING_LIVE",
         "FIRST_CLICK",

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/money.dart';
 
 /// V5 Phase M2 on the phone: contracts, applications, invites, deal chat and
 /// the interim feed (mirrors `backend/app/api/v1/market_deals.py`).
@@ -26,26 +27,41 @@ String _title(Map<String, dynamic>? listing, {required bool bangla}) {
       : (listing['title_en'] as String? ?? '');
 }
 
-/// "12%" for percent terms, "৳50" for a fixed amount per unit.
+/// Hundredths written out exactly: 1234 is "12.34", 1250 "12.5", 1000 "10".
+String hundredths(int value) {
+  final rest = '${value % 100}'
+      .padLeft(2, '0')
+      .replaceFirst(RegExp(r'0+$'), '');
+  return '${value ~/ 100}${rest.isEmpty ? '' : '.$rest'}';
+}
+
+/// "12.34%" for percent terms, "৳50" for a fixed amount per unit: exactly what was agreed.
 String rateLabel(Map<String, dynamic>? terms) {
   if (terms == null) return '—';
   if (terms['basis'] == 'FIXED') {
-    return '৳${((terms['fixed_paisa_per_unit'] as num? ?? 0) / 100).round()}';
+    return '৳${hundredths((terms['fixed_paisa_per_unit'] as num? ?? 0).toInt())}';
   }
-  final bps = (terms['rate_bps'] as num? ?? 0).toInt();
-  return bps % 100 == 0
-      ? '${bps ~/ 100}%'
-      : '${(bps / 100).toStringAsFixed(1)}%';
+  return '${hundredths((terms['rate_bps'] as num? ?? 0).toInt())}%';
 }
 
-/// A percent offer from what a person typed ("12" or "12.5").
-Map<String, dynamic>? percentOffer(String text) {
-  final value = double.tryParse(text.replaceAll(',', '.').trim());
-  if (value == null || value <= 0 || value > 100) return null;
-  return <String, dynamic>{
-    'basis': 'PERCENT',
-    'rate_bps': (value * 100).round(),
-  };
+/// The percents the marketplace takes when the API does not say (its own limits).
+const ({int min, int max}) percentBounds = (min: 500, max: 5000);
+
+/// A percent offer from "12", "12.5", "12,5" or "১২.৫" (QA-06). The whole text must be the
+/// number, with at most two decimals and inside [bounds]; anything else is `null` and is
+/// never sent.
+Map<String, dynamic>? percentOffer(
+  String text, {
+  ({int min, int max}) bounds = percentBounds,
+}) {
+  final match = RegExp(
+    r'^(\d{1,9})(?:[.,](\d{1,2}))?$',
+  ).firstMatch(normalizeDigits(text).trim());
+  if (match == null) return null;
+  final bps =
+      int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  if (bps < bounds.min || bps > bounds.max) return null;
+  return <String, dynamic>{'basis': 'PERCENT', 'rate_bps': bps};
 }
 
 /// Where a shared link sends shoppers.
@@ -448,11 +464,17 @@ class ThreadPage {
     required this.messages,
     this.smartReplies = false,
     this.sponsoredOffers = false,
+    this.offerBounds = percentBounds,
   });
 
   factory ThreadPage.fromJson(Map<String, dynamic> json) {
     final notice = json['mask_notice'] as Map<String, dynamic>?;
+    final bounds = json['offer_bounds'] as Map<String, dynamic>?;
     return ThreadPage(
+      offerBounds: (
+        min: (bounds?['min_bps'] as num?)?.toInt() ?? percentBounds.min,
+        max: (bounds?['max_bps'] as num?)?.toInt() ?? percentBounds.max,
+      ),
       thread: ThreadSummary.fromJson(json['thread'] as Map<String, dynamic>),
       masking: json['masking'] as bool? ?? false,
       smartReplies: json['smart_replies'] as bool? ?? false,
@@ -477,6 +499,9 @@ class ThreadPage {
 
   /// WP-M6.4: the seller may offer a sponsored post (ESCROW + market.money).
   final bool sponsoredOffers;
+
+  /// The percents an offer here may ask for, in basis points.
+  final ({int min, int max}) offerBounds;
 }
 
 /// Where the creator stands on one deal (`/market/listings/{id}/me`).

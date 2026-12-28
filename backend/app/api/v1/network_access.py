@@ -51,6 +51,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.market.deal_models import Party
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
+from app.market.visibility import test_creator_ids
 from app.network.service import (
     INVITE_PANEL_BELOW,
     browse_open,
@@ -246,11 +247,8 @@ async def _public_rows(
     db: DbSession, principal: Principal
 ) -> sa.Select[tuple[MarketPublicCreator]]:
     stmt = sa.select(MarketPublicCreator)
-    if not await viewer_is_test(db, principal):
-        from app.market.visibility import test_creator_ids
-
-        if test_ids := await test_creator_ids(db):
-            stmt = stmt.where(MarketPublicCreator.id.not_in(test_ids))
+    if not await viewer_is_test(db, principal) and (test_ids := await test_creator_ids(db)):
+        stmt = stmt.where(MarketPublicCreator.id.not_in(test_ids))
     return stmt
 
 
@@ -282,6 +280,11 @@ async def creator_profile(
     answer["videos"] = list(row.videos or [])
     # From the first review, for signed-in shops; the public page waits for 5.
     answer |= {"rating_avg": rating_avg, "reviews": reviews}
+    # A test creator's page stays closed to the public site. Only a signed-in test shop gets
+    # this far with one, and its screen must not offer a link that opens nothing (QA-11).
+    answer["public_page"] = not (
+        await viewer_is_test(db, principal) and row.id in await test_creator_ids(db)
+    )
     await ProductEventService(db).record(
         ProductEventName.EXPLORE_PROFILE_VIEWED,
         tenant_id=principal.require_tenant(),

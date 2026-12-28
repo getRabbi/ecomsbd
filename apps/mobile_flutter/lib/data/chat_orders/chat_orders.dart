@@ -77,9 +77,11 @@ class ChatDraftItem {
     required this.match,
     this.size,
     this.color,
+    this.writtenPricePaisa,
   });
 
   factory ChatDraftItem.fromJson(Map<String, dynamic> json) => ChatDraftItem(
+    writtenPricePaisa: json['unit_price_paisa'] as int?,
     name: json['name'] as String? ?? '',
     quantity: json['quantity'] as int? ?? 1,
     size: json['size'] as String?,
@@ -93,6 +95,12 @@ class ChatDraftItem {
   final String? size;
   final String? color;
   final ChatDraftMatch match;
+
+  /// The price of one that the chat states, when it does.
+  final int? writtenPricePaisa;
+
+  /// What one costs in this order: the price they agreed on, else the catalogue's.
+  int? get unitPricePaisa => writtenPricePaisa ?? match.unitPricePaisa;
 
   /// The catalogue product (and variant) when matched, else the words.
   String get label {
@@ -283,10 +291,11 @@ class ChatDraft {
           quantity: item.quantity,
           size: item.match.isMatched ? null : item.size,
           color: item.match.isMatched ? null : item.color,
-          unitPricePaisa: item.match.unitPricePaisa,
+          unitPricePaisa: item.unitPricePaisa,
         ),
     ],
     codAmountPaisa: codAmountPaisa,
+    deliveryFeePaisa: deliveryFeePaisa,
     notes: notes,
     confidence: <String, double>{
       for (final field in <String>['name', 'phone', 'address', 'amount'])

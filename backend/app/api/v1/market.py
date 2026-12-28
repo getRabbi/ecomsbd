@@ -24,6 +24,8 @@ from pydantic import BaseModel, Field
 from pydantic import ValidationError as PydanticValidationError
 
 from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
+from app.api.v1.network_access import viewer_is_test
+from app.commissions.estimate import per_delivered_paisa
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.common.outbox import OutboxTopic, enqueue
@@ -213,9 +215,15 @@ async def _listing_view(
         "ends_at": listing.ends_at,
         "terms_version": listing.current_terms_version,
         "terms": terms.dump() if terms else None,
+        # What one delivered unit pays the creator (QA-02): the settlement
+        # engine's own answer, so no screen has to work it out again.
+        "per_delivered_paisa": (
+            per_delivered_paisa(terms, listing.display_price_paisa) if terms else 0
+        ),
         "created_at": listing.created_at,
     }
     if detail:
+        view["notice_days"] = settings.market_terms_notice_days
         view["video_url"] = await video_url(settings, listing.video_key)
         view["terms_history"] = [
             {"version": row.version, "change": row.change, "created_at": row.created_at}
@@ -466,11 +474,38 @@ async def put_terms(
     listings: Listings,
     settings: SettingsDep,
 ) -> dict[str, Any]:
+    """The same terms again change nothing: no version, no notice (QA-03).
+    ``terms_change`` says what this edit did, in the shape of the preview."""
     tenant_id = principal.require_tenant()
-    await listings.set_terms(tenant_id, listing_id, payload, user_id=principal.user_id)
-    return await _listing_view(
+    plan = await listings.set_terms(tenant_id, listing_id, payload, user_id=principal.user_id)
+    view = await _listing_view(
         await listings.get(tenant_id, listing_id), listings, settings, detail=True
     )
+    return {**view, "terms_change": plan.as_dict()}
+
+
+@seller_router.post(
+    "/listings/{listing_id}/terms/preview", summary="What a terms edit would do (saves nothing)"
+)
+async def preview_terms(
+    listing_id: uuid.UUID,
+    payload: dict[str, Any],
+    principal: Manager,
+    listings: Listings,
+) -> dict[str, Any]:
+    """QA-04: better or worse for creators, in what, and from when, by the rule
+    that :func:`put_terms` applies. ``problems`` are the limits it would refuse."""
+    listing, terms, plan, problems = await listings.plan_terms(
+        principal.require_tenant(), listing_id, payload
+    )
+    now = await listings.terms(listing)
+    price = listing.display_price_paisa
+    return {
+        **plan.as_dict(),
+        "problems": problems,
+        "per_delivered_paisa": per_delivered_paisa(terms, price),
+        "current_per_delivered_paisa": per_delivered_paisa(now, price) if now else 0,
+    }
 
 
 class PausePayload(BaseModel):
@@ -682,12 +717,16 @@ class ProfilePatch(BaseModel):
 
 
 async def _profile_view(
-    service: CreatorService, tenant_id: uuid.UUID, settings: Any
+    db: DbSession, service: CreatorService, principal: Principal, settings: Any
 ) -> dict[str, Any]:
+    tenant_id = principal.require_tenant()
     row = await service.profile(tenant_id)
     avatar = await image_urls(settings, [row.avatar_key] if row.avatar_key else [], limit=1)
     return {
         **profile_snapshot(row),
+        # The public site never shows a test account's page: the Studio then says so
+        # instead of offering a link that opens nothing (QA-11).
+        "public_page": not await viewer_is_test(db, principal),
         "avatar_url": avatar[0] if avatar else None,
         "next_step": await service.next_step(tenant_id),
         "terms_version": CREATOR_TERMS_VERSION,
@@ -713,7 +752,7 @@ async def _committed(db: DbSession, answer: dict[str, Any]) -> dict[str, Any]:
 
 @creator_router.get("/profile", summary="Your creator profile")
 async def get_profile(principal: Viewer, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    return await _profile_view(CreatorService(db), principal.require_tenant(), settings)
+    return await _profile_view(db, CreatorService(db), principal, settings)
 
 
 @creator_router.patch("/profile", summary="Edit your creator profile")
@@ -724,7 +763,7 @@ async def patch_profile(
     service = CreatorService(db)
     await service.update_profile(tenant_id, payload.model_dump(exclude_unset=True))
     await _profile_changed(db, tenant_id)
-    return await _committed(db, await _profile_view(service, tenant_id, settings))
+    return await _committed(db, await _profile_view(db, service, principal, settings))
 
 
 @creator_router.post("/profile/photo", summary="Set your profile photo (JPEG/PNG/WebP, ≤ 1 MB)")
@@ -741,7 +780,7 @@ async def set_profile_photo(
     row.avatar_key = await store_image(settings, f"market/{tenant_id}/profile/photo-", content)
     await db.flush()
     await _profile_changed(db, tenant_id)
-    return await _committed(db, await _profile_view(service, tenant_id, settings))
+    return await _committed(db, await _profile_view(db, service, principal, settings))
 
 
 @creator_router.get("/onboarding", summary="The next onboarding step")
@@ -763,7 +802,7 @@ async def accept_terms(
     service = CreatorService(db)
     await service.accept_terms(tenant_id, payload.version)
     await _profile_changed(db, tenant_id)
-    return await _committed(db, await _profile_view(service, tenant_id, settings))
+    return await _committed(db, await _profile_view(db, service, principal, settings))
 
 
 def _channel_view(row: CreatorChannel) -> dict[str, Any]:

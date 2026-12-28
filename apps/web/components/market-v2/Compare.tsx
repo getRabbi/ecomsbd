@@ -2,6 +2,7 @@
 
 import '@/lib/market-v2-register';
 import './market-v2.css';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { ErrorState, LoadingBlock } from '@/components/ui';
@@ -10,14 +11,25 @@ import { inDigits } from '@/lib/digits';
 import type { CompareCard } from '@/lib/hire-explore';
 import type { StringKey } from '@/lib/i18n';
 import { ratingText } from '@/lib/market-trust';
-import { compareFormat, compareRows, fromExplore, shortCount, type CompareKey, type CompareRow, type CreatorModel } from '@/lib/market-v2';
+import {
+  compareFormat,
+  compareFormats,
+  comparePrice,
+  compareRows,
+  fromExplore,
+  shortCount,
+  TILE_FORMATS,
+  type CompareKey,
+  type CompareRow,
+  type CreatorModel,
+} from '@/lib/market-v2';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
 import { InviteButton, type CreatorActions } from './actions';
-import { useFormatLabel, useWhere } from './CreatorCardV2';
+import { creatorHref, useFormatLabel, useWhere } from './CreatorCardV2';
 import { Face } from './Face';
 import { CROSS, Line } from './icons';
 import { Modal } from './Modal';
@@ -34,7 +46,7 @@ export function CompareTray({ picked, format, actions, onClear }: { picked: Crea
           <Face key={c.handle} name={c.name} url={c.photo} niche={c.niches[0]} size={40} />
         ))}
       </span>
-      <span role="status">{picked.length > 1 ? t('mv.x.picked', { n: picked.length }) : t('mv.x.onlyOne')}</span>
+      <span className="mv-tray__count" role="status">{picked.length > 1 ? t('mv.x.picked', { n: picked.length }) : t('mv.x.onlyOne')}</span>
       <button type="button" className="mv-btn mv-btn--main" disabled={picked.length < 2} onClick={() => setOpen(true)} data-testid="compare-open">
         {t('mv.x.compare')}
       </button>
@@ -60,15 +72,17 @@ function CompareDialog({ handles, format, actions, onClose }: { handles: string[
         </div>
         {answer.error ? <ErrorState error={answer.error} onRetry={answer.reload} /> : null}
         {!answer.data && !answer.error ? <LoadingBlock rows={6} columns={handles.length + 1} /> : null}
-        {answer.data ? <CompareTable cards={answer.data.items} format={compareFormat(answer.data.items, format)} actions={actions} /> : null}
+        {answer.data ? <CompareTable cards={answer.data.items} wanted={format} actions={actions} /> : null}
       </div>
     </Modal>
   );
 }
 
-function CompareTable({ cards, format, actions }: { cards: CompareCard[]; format: string | null; actions: CreatorActions }) {
+function CompareTable({ cards, wanted, actions }: { cards: CompareCard[]; wanted: string | null; actions: CreatorActions }) {
   const { t, locale } = useSession();
   const formatLabel = useFormatLabel();
+  const [format, setFormat] = useState(() => compareFormat(cards, wanted) ?? TILE_FORMATS[0]);
+  const prices = cards.map((card) => comparePrice(card, format));
   const where = useWhere();
   const loc = locale as NetLocale;
   const text: Record<CompareKey, (value: number, card: CompareCard) => string> = {
@@ -84,16 +98,44 @@ function CompareTable({ cards, format, actions }: { cards: CompareCard[]; format
   const cell = (row: CompareRow, i: number) => {
     const value = row.values[i];
     const card = cards[i];
-    if (value == null || !card) return t(row.key === 'price' ? 'mv.notOffered' : 'mv.x.unknown');
+    if (row.key === 'price') {
+      const price = prices[i];
+      if (price?.kind === 'RATE') {
+        const { basis, paisa } = price.price;
+        return (
+          <>
+            {paisa === null ? t('mv.p.commission') : formatPaisa(paisa, { locale })}
+            <span className="mv-soft">{t(basis === 'VIEWS' ? 'mv.p.per1000' : basis === 'CLICKS' ? 'mv.p.perClick' : 'mv.p.perDelivery')}</span>
+          </>
+        );
+      }
+      if (value == null) return <span className="mv-soft">{t('mv.notOffered')}</span>;
+    }
+    if (value == null || !card) return t('mv.x.unknown');
     return <span className={row.best[i] ? 'mv-best' : undefined}>{text[row.key](value, card)}</span>;
   };
   return (
     <>
+      <label className="mv-sort mv-compare__format">
+        {t('mv.x.make')}
+        <select value={format} onChange={(event) => setFormat(event.target.value)} data-testid="compare-format">
+          {compareFormats(cards, wanted).map((code) => (
+            <option key={code} value={code}>
+              {formatLabel(code)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {prices.every((price) => price.kind === 'NONE') ? (
+        <p className="mv-note" role="status" data-testid="compare-nobody">
+          {t('mv.x.nobodyMakes', { format: formatLabel(format) })}
+        </p>
+      ) : null}
       <div className="mv-scroll" tabIndex={0} role="region" aria-label={t('mv.x.compareTitle')}>
         <table className="mv-compare">
           <thead>
             <tr>
-              <th scope="col">{format ? formatLabel(format) : ''}</th>
+              <th scope="col">{formatLabel(format)}</th>
               {cards.map((card) => (
                 <th key={card.handle} scope="col">
                   <Face name={card.display_name} url={card.avatar_urls[0] ?? null} niche={card.niches[0]} size={52} />
@@ -104,8 +146,8 @@ function CompareTable({ cards, format, actions }: { cards: CompareCard[]; format
             </tr>
           </thead>
           <tbody>
-            {compareRows(cards, format ?? '').map((row) => (
-              <tr key={row.key}>
+            {compareRows(cards, format).map((row) => (
+              <tr key={row.key} data-row={row.key}>
                 <th scope="row">{t(`mv.x.row.${row.key}` as StringKey)}</th>
                 {cards.map((card, i) => (
                   <td key={card.handle}>{cell(row, i)}</td>
@@ -114,16 +156,26 @@ function CompareTable({ cards, format, actions }: { cards: CompareCard[]; format
             ))}
             <tr>
               <td />
-              {cards.map((card) => (
-                <td key={card.handle}>
-                  <InviteButton subject={{ creator: fromExplore(card) }} actions={actions} />
-                </td>
-              ))}
+              {cards.map((card, i) => {
+                const price = prices[i];
+                return (
+                  <td key={card.handle}>
+                    <InviteButton subject={{ creator: fromExplore(card) }} actions={actions} />
+                    {price && price.kind !== 'NONE' ? (
+                      <Link className="mv-more" href={creatorHref(card.handle, price.packageId ?? undefined)}>
+                        {t('mv.x.seePackage')}
+                      </Link>
+                    ) : null}
+                  </td>
+                );
+              })}
             </tr>
           </tbody>
         </table>
       </div>
-      <p className="mv-soft">{t('mv.x.green')}</p>
+      <p className="mv-soft">
+        {t('mv.x.green')} {t('mv.x.inviteIs')}
+      </p>
     </>
   );
 }

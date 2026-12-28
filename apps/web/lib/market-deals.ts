@@ -8,8 +8,11 @@
  * seller's public name). No customer and no payout detail ever reaches here.
  */
 
+import { inDigits } from './digits.ts';
 import type { StringKey } from './i18n';
 import type { Terms } from './market';
+import { formatPaisa } from './money.ts';
+import { readHundredths, writeHundredths } from './numbers.ts';
 
 /** The public site's origin: links and codes are shared from there (`/go/{code}`). */
 export const NETWORK_ORIGIN = 'https://ecomsbd.com';
@@ -64,6 +67,8 @@ export interface ContractView {
   per_delivered_paisa: number;
   pending_terms: Terms | null;
   pending_effective_at: string | null;
+  /** What one delivered order will pay under `pending_terms`. */
+  pending_per_delivered_paisa?: number | null;
   links: LinkView[];
   promo_code: { code: string; editable: boolean; active: boolean } | null;
   clicks: { total: number; human: number };
@@ -142,6 +147,11 @@ export interface MessageView {
   created_at: string;
 }
 
+export interface PercentBounds {
+  min_bps: number;
+  max_bps: number;
+}
+
 export interface MessagesPage {
   thread: ThreadView;
   masking: boolean;
@@ -149,6 +159,8 @@ export interface MessagesPage {
   smart_replies?: boolean;
   /** WP-M6.4: the seller may offer a sponsored post (ESCROW + market.money). */
   sponsored_offers?: boolean;
+  /** The marketplace's limits for a percent offer. */
+  offer_bounds?: PercentBounds;
   mask_notice: { en: string; bn: string };
   items: MessageView[];
 }
@@ -277,11 +289,21 @@ export function whatsappShare(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-/** Percent terms as "12%", fixed as the amount per unit (paisa → taka). */
-export function rateLabel(terms: Terms | null | undefined): string {
+/** The day new terms reach creators, as everybody in Bangladesh reads it (QA-04). */
+export function noticeDay(iso: string, locale: 'en' | 'bn'): string {
+  return new Date(iso).toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Dhaka',
+  });
+}
+
+/** Percent terms exactly ("12%", "12.34%"), fixed as the amount per unit (paisa → taka). */
+export function rateLabel(terms: Terms | null | undefined, locale: 'en' | 'bn' = 'en'): string {
   if (!terms) return '—';
-  if (terms.basis === 'FIXED') return `৳${Math.round((terms.fixed_paisa_per_unit ?? 0) / 100)}`;
-  return `${((terms.rate_bps ?? 0) / 100).toFixed((terms.rate_bps ?? 0) % 100 ? 1 : 0)}%`;
+  if (terms.basis === 'FIXED') return formatPaisa(terms.fixed_paisa_per_unit ?? 0, { locale });
+  return `${inDigits(writeHundredths(terms.rate_bps ?? 0), locale)}%`;
 }
 
 /** An invite's line: the shop, the rate, and what one delivered order pays. */
@@ -289,10 +311,11 @@ export function inviteLine(
   invite: Pick<InviteView, 'counterpart' | 'terms' | 'per_delivered_paisa'>,
   t: (key: 'deal.perDelivered', vars: { amount: string }) => string,
   money: (paisa: number) => string,
+  locale: 'en' | 'bn' = 'en',
 ): string {
   return [
     invite.counterpart.name,
-    invite.terms ? rateLabel(invite.terms) : null,
+    invite.terms ? rateLabel(invite.terms, locale) : null,
     invite.per_delivered_paisa ? t('deal.perDelivered', { amount: money(invite.per_delivered_paisa) }) : null,
   ]
     .filter(Boolean)
@@ -303,6 +326,7 @@ export function inviteLine(
 export function lastLine(
   last: { kind: string; body: string | null } | null,
   t: (key: StringKey, vars?: Record<string, string | number>) => string,
+  locale: 'en' | 'bn' = 'en',
 ): string | null {
   const body = last?.body ?? null;
   if (!last || !body) return null;
@@ -313,7 +337,7 @@ export function lastLine(
   if (last.kind === 'OFFER' && basis) {
     const n = Number(amount);
     return t('deal.inbox.offerLabel', {
-      rate: rateLabel(basis === 'FIXED' ? { basis, fixed_paisa_per_unit: n } : { basis: 'PERCENT', rate_bps: n }),
+      rate: rateLabel(basis === 'FIXED' ? { basis, fixed_paisa_per_unit: n } : { basis: 'PERCENT', rate_bps: n }, locale),
     });
   }
   if (last.kind === 'SPONSORED') return t('deal.sponsor.make');
@@ -325,11 +349,30 @@ export function offAir(contract: Pick<ContractView, 'status' | 'listing'>): bool
   return contract.status === 'ACTIVE' && Boolean(contract.listing.status) && contract.listing.status !== 'ACTIVE';
 }
 
-/** A percent offer as TermsV1 from a "12" or "12.5" typed by a person. */
-export function percentOffer(text: string): Terms | null {
-  const value = Number.parseFloat(text.replace(',', '.'));
-  if (!Number.isFinite(value) || value <= 0 || value > 100) return null;
-  return { basis: 'PERCENT', rate_bps: Math.round(value * 100) };
+/** The limits the API uses unless it says otherwise (`offer_bounds`). */
+export const PERCENT_BOUNDS: PercentBounds = { min_bps: 500, max_bps: 5_000 };
+
+/**
+ * A percent offer as TermsV1 from "12", "12.5", "12,5" or "১২.৫" (QA-06). The whole
+ * text must be the number, with at most two decimals and inside the marketplace's
+ * limits; anything else is null and is never sent.
+ */
+export function percentOffer(text: string, bounds: PercentBounds = PERCENT_BOUNDS): Terms | null {
+  const bps = readHundredths(text);
+  if (bps === null || bps < bounds.min_bps || bps > bounds.max_bps) return null;
+  return { basis: 'PERCENT', rate_bps: bps };
+}
+
+/** What to tell somebody whose typed percent cannot be sent; null when it can, or is empty. */
+export function percentProblem(
+  text: string,
+  t: (key: StringKey, vars?: Record<string, string | number>) => string,
+  locale: 'en' | 'bn',
+  bounds: PercentBounds = PERCENT_BOUNDS,
+): string | null {
+  if (!text.trim() || percentOffer(text, bounds)) return null;
+  const pct = (bps: number) => inDigits(writeHundredths(bps), locale);
+  return t('deal.percentWrong', { min: pct(bounds.min_bps), max: pct(bounds.max_bps) });
 }
 
 /** System messages arrive as codes; the UI words them. */
@@ -536,6 +579,7 @@ export const dealsEn = {
   'deal.inbox.pick': 'Pick a conversation.',
   'deal.inbox.write': 'Write a message',
   'deal.inbox.send': 'Send',
+  'deal.percentWrong': 'Write a percent from {min} to {max}, with at most two decimals. For example: 12.5',
   'deal.inbox.offer': 'Offer %',
   'deal.inbox.makeOffer': 'Make offer',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
@@ -763,6 +807,7 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.inbox.pick': 'একটি কথোপকথন বেছে নিন।',
   'deal.inbox.write': 'মেসেজ লিখুন',
   'deal.inbox.send': 'পাঠান',
+  'deal.percentWrong': '{min} থেকে {max}-এর মধ্যে শতাংশ লিখুন, দশমিকের পর সর্বোচ্চ দুই ঘর। যেমন: ১২.৫',
   'deal.inbox.offer': 'অফার %',
   'deal.inbox.makeOffer': 'অফার দিন',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',

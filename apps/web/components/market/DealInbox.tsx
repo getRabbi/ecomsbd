@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import {
   lastLine,
   percentOffer,
+  percentProblem,
   rateLabel,
   SYSTEM_MESSAGES,
   type MessagesPage,
@@ -56,7 +57,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
           {items.map((thread) => {
             const title = threadTitle(thread, locale);
             const who = thread.counterpart.handle ? `@${thread.counterpart.handle}` : thread.counterpart.name ?? '';
-            const last = lastLine(thread.last_message, t);
+            const last = lastLine(thread.last_message, t, locale);
             return (
               <li key={thread.id}>
                 <button
@@ -188,8 +189,12 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
     });
   }
 
+  // QA-06: one reading of the box decides the message, both buttons and the request.
+  const bounds = page.data?.offer_bounds;
+  const terms = percentOffer(rate, bounds);
+  const rateWrong = percentProblem(rate, t, locale, bounds);
+
   function offer(replyTo?: string) {
-    const terms = percentOffer(rate);
     if (!terms) return;
     void run(async () => {
       if (replyTo) {
@@ -216,7 +221,7 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
       {data && !data.masking ? <p className="card__hint">{t('deal.inbox.protection')}</p> : null}
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
         {(data?.items ?? []).map((message) => (
-          <Message key={message.id} message={message} busy={busy} onAct={run} onCounter={() => offer(message.id)} canCounter={!!percentOffer(rate)} />
+          <Message key={message.id} message={message} busy={busy} onAct={run} onCounter={() => offer(message.id)} canCounter={terms !== null} />
         ))}
       </ol>
       {data?.smart_replies ? (
@@ -263,13 +268,20 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
           value={rate}
           placeholder={t('deal.inbox.offer')}
           aria-label={t('deal.inbox.offer')}
+          aria-invalid={rateWrong ? true : undefined}
+          aria-describedby={rateWrong ? 'offer-rate-problem' : undefined}
           onChange={(event) => setRate(event.target.value)}
           style={{ maxWidth: 120 }}
         />
-        <button type="button" className="btn" disabled={busy || !percentOffer(rate)} onClick={() => offer()}>
+        <button type="button" className="btn" disabled={busy || !terms} onClick={() => offer()}>
           {t('deal.inbox.makeOffer')}
         </button>
       </div>
+      ) : null}
+      {deal && rateWrong ? (
+        <p className="notice notice--warn" role="alert" id="offer-rate-problem" style={{ marginTop: 8 }}>
+          {rateWrong}
+        </p>
       ) : null}
       {data?.sponsored_offers ? <SponsoredOfferForm threadId={threadId} busy={busy} onAct={run} /> : null}
     </Card>
@@ -289,14 +301,14 @@ function Message({
   onCounter: () => void;
   canCounter: boolean;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const align = message.from === 'SYSTEM' ? 'center' : message.mine ? 'end' : 'start';
   let text: string | null = message.body;
   if (message.kind === 'SYSTEM' && (SYSTEM_MESSAGES as readonly string[]).includes(message.body ?? '')) {
     text = t(`deal.inbox.system.${message.body}` as StringKey);
   }
   if (message.kind === 'OFFER') {
-    text = t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms) });
+    text = t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms, locale) });
   }
   const open = message.kind === 'OFFER' && message.offer_state === 'OPEN';
   if (message.kind === 'SPONSORED' && message.sponsorship) {

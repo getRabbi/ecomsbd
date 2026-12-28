@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import 'commission.dart';
 
 /// V5 Creator Marketplace, Phase M1: the seller's deals and the creator's
 /// profile (mirrors `backend/app/api/v1/market.py`).
@@ -38,11 +39,13 @@ class MarketListing {
     this.category = '',
     this.tags = const <String>[],
     this.rateBps,
+    this.perDeliveredPaisa = 0,
     this.moderationReason,
   });
 
   factory MarketListing.fromJson(Map<String, dynamic> json) {
     final terms = json['terms'] as Map<String, dynamic>?;
+    final pricePaisa = (json['display_price_paisa'] as num?)?.toInt() ?? 0;
     return MarketListing(
       id: json['id'] as String,
       titleEn: json['title_en'] as String? ?? '',
@@ -55,8 +58,13 @@ class MarketListing {
           '$tag',
       ],
       status: json['status'] as String? ?? 'DRAFT',
-      displayPricePaisa: (json['display_price_paisa'] as num?)?.toInt() ?? 0,
+      displayPricePaisa: pricePaisa,
       rateBps: (terms?['rate_bps'] as num?)?.toInt(),
+      perDeliveredPaisa:
+          (json['per_delivered_paisa'] as num?)?.toInt() ??
+          (terms == null
+              ? 0
+              : estimateCommission(terms, pricePaisa).commissionPaisa),
       moderationReason: json['moderation_reason'] as String?,
     );
   }
@@ -71,10 +79,11 @@ class MarketListing {
   final String status;
   final int displayPricePaisa;
   final int? rateBps;
-  final String? moderationReason;
 
-  /// What a creator earns per delivered unit at the display price.
-  int get perDeliveredPaisa => displayPricePaisa * (rateBps ?? 0) ~/ 10000;
+  /// What a creator earns on one delivered order: the API's own sum, or the same one
+  /// worked out here for an older API.
+  final int perDeliveredPaisa;
+  final String? moderationReason;
 }
 
 @immutable
@@ -234,10 +243,12 @@ class CreatorProfile {
     this.handle,
     this.niches = const <String>[],
     this.districts = const <String>[],
+    this.publicPage = true,
   });
 
   factory CreatorProfile.fromJson(Map<String, dynamic> json) => CreatorProfile(
     handle: json['handle'] as String?,
+    publicPage: json['public_page'] as bool? ?? true,
     displayName: json['display_name'] as String? ?? '',
     niches: <String>[
       for (final item
@@ -260,6 +271,9 @@ class CreatorProfile {
   final List<String> districts;
   final CreatorStep nextStep;
   final String termsVersion;
+
+  /// `false`: a test account, whose page the public site never shows (QA-11).
+  final bool publicPage;
 }
 
 /// Only what the creator changed: a handle changes once in 30 days, and an old

@@ -599,6 +599,7 @@ async def landing_order(
     from app.market.deal_models import ContractStatus, MarketContract, MarketTrackingLink
     from app.market.links import normalize_link_code
     from app.market.models import ListingStatus, MarketListing
+    from app.orders.parser.deterministic import literal_item
     from app.orders.parser.districts import DISTRICTS
     from app.products.models import Product, ProductVariant
     from app.tenants.models import TenantUser
@@ -666,9 +667,10 @@ async def landing_order(
                 variant = await db.get(ProductVariant, item.variant_id)
                 if variant is None or variant.product_id != listing.product_id:
                     raise ValidationError("Pick a listed option", details={"field": "items"})
-                label = f" ({variant.name})"
+                label = variant.name
             name = product.name if product is not None else listing.title_en
-            lines.append(f"Product: {name}{label} x{item.quantity}")
+            # Read back word for word: a number in the name is not the quantity.
+            lines.append(literal_item(name, item.quantity, label))
         link_code: str | None = None
         code = normalize_link_code(payload.link_code) if payload.link_code else None
         if code is not None:

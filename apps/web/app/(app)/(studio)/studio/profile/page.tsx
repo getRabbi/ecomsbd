@@ -19,6 +19,7 @@ import {
   type Niche,
   type ProfileDraft,
 } from '@/lib/market';
+import { hasPublicPage } from '@/lib/market-v2';
 import { SITE } from '@/lib/network';
 import { shrinkPhoto } from '@/lib/photo';
 import { useSession } from '@/lib/session';
@@ -82,7 +83,7 @@ export default function StudioProfilePage() {
         {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
         {saved === 'top' ? <div className="notice notice--good">{t('mkt.saved')}</div> : null}
-        <ProfileHub handle={profile.data?.handle ?? null} />
+        <ProfileHub handle={profile.data?.handle ?? null} open={hasPublicPage(profile.data)} />
         <div className="grid2">
           {profile.data ? (
             <ProfileForm
@@ -245,7 +246,8 @@ function ProfileForm({
   );
 }
 
-function ProfileHub({ handle }: { handle: string | null }) {
+/** `open`: the account may have a public page; a test account never has one (QA-11). */
+function ProfileHub({ handle, open }: { handle: string | null; open: boolean }) {
   const { t } = useSession();
   const access = useNetworkAccess();
   const [stats, setStats] = useState<{ followers: boolean; median_views: boolean } | null>(null);
@@ -270,7 +272,11 @@ function ProfileHub({ handle }: { handle: string | null }) {
     <div className="grid2" data-testid="profile-hub">
       <Card title={t('nav.profile')} hint={t('net.profile.subtitle')}>
         <div className="toolbar">
-          {approved && handle ? (
+          {!open ? (
+            <p className="card__hint" role="note" data-testid="private-profile">
+              {t('mkt.profile.private')}
+            </p>
+          ) : approved && handle ? (
             <a className="btn btn--sm btn--primary" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="view-as-seller">
               {t('net.home.viewAsSeller')}
             </a>

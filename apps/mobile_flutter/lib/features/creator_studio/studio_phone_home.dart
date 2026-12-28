@@ -83,7 +83,9 @@ class StudioPhoneHome extends ConsumerWidget {
                     : context.tr('nst.promise'),
                 style: mvSoft,
               ),
-              if (approved && handle.isNotEmpty) ...<Widget>[
+              if (approved &&
+                  handle.isNotEmpty &&
+                  (profile?.publicPage ?? true)) ...<Widget>[
                 const SizedBox(height: mvGap),
                 MvButton(
                   context.mv('mv.st.asShop'),

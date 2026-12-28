@@ -216,21 +216,18 @@ class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
         ? deal.perDeliveredPaisa
         : earnFromTerms(terms, deal.pricePaisa);
     final amount = Money(earn).format();
-    final discount = ((terms?['customer_discount_bps'] as num?) ?? 0) / 100;
-    final rate = ((terms?['rate_bps'] as num?) ?? 0) / 100;
-    String pct(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+    final discount = ((terms?['customer_discount_bps'] as num?) ?? 0).toInt();
+    final rate = ((terms?['rate_bps'] as num?) ?? 0).toInt();
     final line = terms?['basis'] == 'FIXED'
         ? context.tr('ld.lineFixed', <String, Object?>{'amount': amount})
         : discount > 0
         ? context.tr('ld.linePct', <String, Object?>{
-            'rate': pct(rate),
-            'price': Money(
-              buyerPricePaisa(deal.pricePaisa, discount.round()),
-            ).format(),
-            'pct': pct(discount),
+            'rate': hundredths(rate),
+            'price': Money(buyerPricePaisa(deal.pricePaisa, discount)).format(),
+            'pct': hundredths(discount),
           })
         : context.tr('ld.linePctFull', <String, Object?>{
-            'rate': pct(rate),
+            'rate': hundredths(rate),
             'price': Money(deal.pricePaisa).format(),
           });
     final muted = EcomsbdType.caption.copyWith(color: EcomsbdColors.muted);

@@ -677,6 +677,7 @@ class ParsedOrder {
     this.address,
     this.items = const <ParsedItem>[],
     this.codAmountPaisa,
+    this.deliveryFeePaisa,
     this.notes,
   });
 
@@ -694,6 +695,7 @@ class ParsedOrder {
         ParsedItem.fromJson(item as Map<String, dynamic>),
     ],
     codAmountPaisa: json['cod_amount_paisa'] as int?,
+    deliveryFeePaisa: json['delivery_fee_paisa'] as int?,
     notes: json['notes'] as String?,
     confidence: <String, double>{
       for (final entry
@@ -720,6 +722,9 @@ class ParsedOrder {
   final String? address;
   final List<ParsedItem> items;
   final int? codAmountPaisa;
+
+  /// The delivery charge the message states, never an item (QA-13).
+  final int? deliveryFeePaisa;
   final String? notes;
 
   /// Per field, 0.0–1.0. Drives the "check this" markers on the review form.

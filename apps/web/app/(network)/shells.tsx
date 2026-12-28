@@ -26,6 +26,7 @@ import {
   type SellerPage,
   type Storefront,
 } from '@/lib/network';
+import { isBuyerPreview } from '@/lib/order-form';
 
 import { ChannelBody } from './channel-views';
 import { Grid } from './deal-cards';
@@ -381,9 +382,15 @@ export function OrderShell({ locale }: { locale: NetLocale }) {
   const load = useMarket<DealDetail>(dealPath(where));
   if (load.state !== 'ok') return <Room><Status load={load} locale={locale} gone={c.gone} /></Room>;
   const deal = load.data;
+  const preview = isBuyerPreview(where?.search);
   return (
     <Room>
       <TestShopBar deal={deal} locale={locale} />
+      {preview ? (
+        <p className={styles.testBar} role="note" data-testid="buyer-preview">
+          {c.orderPreview}
+        </p>
+      ) : null}
       <section className={styles.hero}>
         <h1>{title(deal, locale)}</h1>
         <p className={styles.muted}>
@@ -397,7 +404,7 @@ export function OrderShell({ locale }: { locale: NetLocale }) {
         ) : null}
       </section>
       <h2>{c.orderTitle}</h2>
-      <LandingForm slug={deal.slug} code={where?.search.get('r') ?? null} locale={locale} />
+      <LandingForm slug={deal.slug} code={where?.search.get('r') ?? null} locale={locale} pricePaisa={deal.display_price_paisa} preview={preview} />
     </Room>
   );
 }

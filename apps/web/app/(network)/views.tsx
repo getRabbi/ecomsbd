@@ -439,7 +439,7 @@ export async function LandingView({ slug, code, locale }: { slug: string; code: 
         ) : null}
       </section>
       <h2>{c.orderTitle}</h2>
-      <LandingForm slug={deal.slug} code={code} locale={locale} />
+      <LandingForm slug={deal.slug} code={code} locale={locale} pricePaisa={deal.display_price_paisa} />
     </Shell>
   );
 }

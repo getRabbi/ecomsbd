@@ -37,9 +37,33 @@ from app.orders.parser.base import (
     ParsedItem,
     ParsedOrder,
 )
+from app.orders.parser.charges import (
+    Delivery,
+    is_delivery_name,
+    money_spans,
+    strip_adjustments,
+    take_delivery,
+    take_unit_price,
+)
 from app.orders.parser.districts import find_district, is_district_only
 
-__all__ = ["COLOR_EQUIVALENTS", "DeterministicOrderParser"]
+__all__ = [
+    "AMOUNT_NOT_WRITTEN",
+    "AMOUNT_UNCLEAR",
+    "COLOR_EQUIVALENTS",
+    "DELIVERY_SEPARATE",
+    "DELIVERY_UNCLEAR",
+    "MONEY_TAKEN_OFF",
+    "DeterministicOrderParser",
+    "literal_item",
+]
+
+#: Amount warnings (QA-13): each says why the seller should look at the COD.
+AMOUNT_UNCLEAR = "One amount for several pieces — check if it is for one or for all"
+DELIVERY_SEPARATE = "Delivery charge is written separately — check that the COD includes it"
+DELIVERY_UNCLEAR = "Delivery charge is not clear — check it"
+AMOUNT_NOT_WRITTEN = "No total is written — the amount is the prices added up, check it"
+MONEY_TAKEN_OFF = "An advance or a discount is mentioned — check the COD"
 
 # --------------------------------------------------------------------------- #
 # Vocabulary
@@ -283,6 +307,8 @@ _FILLER_WORDS = frozenset(
         "send",
         "din",
         "each",
+        # "Cash on delivery" (written as COD) with no amount after it.
+        "cod",
     }
 )
 #: "য়"/"ড়" arrive precomposed or as letter + nukta; accept both spellings.
@@ -355,9 +381,25 @@ _CURRENCY_TOKENS = ("৳", "tk", "taka", "bdt", "টাকা", "৳")
 _QUANTITY_RE = re.compile(
     r"(?:^|\s)(?:(?P<qty1>\d{1,3})\s*(?:pcs?|pieces?|pc|টি|টা|খানা|পিস|ta|ti)(?=$|[\s,.!?।])"
     r"|(?:qty|quantity|পরিমাণ)\s*[:=-]?\s*(?P<qty2>\d{1,3})\b"
-    r"|x\s*(?P<qty3>\d{1,3})\b)",
+    r"|[x×]\s*(?P<qty3>\d{1,3})\b"
+    # "2 x Jamdani Saree", "2x saree": a count before the name. "2XL" has no space.
+    r"|(?P<qty4>\d{1,3})\s*[x×*]\s+(?=[^\W\d_]))",
     re.IGNORECASE,
 )
+
+#: ``Product: "Soap 2 pcs pack" x3``: what our own order form writes
+#: (:func:`literal_item`). The quoted name is the product's, word for word, and
+#: the number after it is the shopper's, whatever numbers the name holds.
+_LITERAL_ITEM_RE = re.compile(
+    r"^\s*Product:\s*\"(?P<name>.+)\"(?:\s*\((?P<option>.{0,120})\))?\s*x(?P<qty>\d{1,3})\s*$"
+)
+
+
+def literal_item(name: str, quantity: int, option: str | None = None) -> str:
+    """One product line this parser reads back exactly (QA-01)."""
+    label = f" ({' '.join(option.split())})" if option else ""
+    return f'Product: "{" ".join(name.split())}"{label} x{quantity}'
+
 
 _AMOUNT_RE = re.compile(
     r"(?<![\d.])(?:৳|tk\.?|taka|bdt)?\s*"
@@ -395,6 +437,18 @@ _INLINE_NAME_RE = re.compile(
 #: stay whole while "Dhaka. Black panjabi" splits.
 _SENTENCE_SPLIT_RE = re.compile(r"।+\s*|(?<=[A-Za-z]{3})[.!?]+\s+(?=\D)|(?<=\d)\.\s+(?=[^\W\d_])")
 
+#: "2 x Saree + 1 x Panjabi", "২টা শাড়ি আর ১টা পাঞ্জাবি": the next counted product.
+_PRODUCT_JOIN_RE = re.compile(
+    r"\s+(?:\+|&|and|ar|ও|এবং|আর)\s+(?=\d{1,3}\s*(?:[x×*]\s|pcs?\b|pieces?\b|ta\b|ti\b|টা|টি|পিস))",
+    re.IGNORECASE,
+)
+
+#: "... total 5100" / "... COD 5100" closing a line that holds something else.
+_SUM_AT_END_RE = re.compile(
+    r"(?i)(?<=\S)[\s,;=]+(?=(?:grand\s+total|total|cod|সর্বমোট|মোট)\s*[:=-]?\s*(?:৳|tk\.?\s*)?\d[\d,.]*"
+    r"\s*(?:৳|/-|tk\.?|taka|bdt|টাকা)?\s*$)"
+)
+
 #: Phone-shaped run, for cutting "Rahim 01812345678 Mirpur 10" into parts.
 _PHONE_SPAN_RE = re.compile(r"(?:\+?88)?[\s\-]*01[3-9](?:[\s\-]*\d){8}")
 
@@ -421,6 +475,9 @@ _MEASUREMENT_RE = re.compile(
     r"(?i)(?<![A-Za-z])(?:size|house|road|flat|block|sector|floor|apt|apartment|"
     r"সাইজ|বাসা|রোড|ব্লক|সেক্টর)\s*[:=#-]?\s*\d+\w*"
 )
+
+#: "90 x 100": two sides of a bedsheet.
+_DIMENSION_RE = re.compile(r"(?<![\d.])\d{1,3}\s*[x×*]\s*\d{1,3}(?![\d.])", re.IGNORECASE)
 
 #: A line that is only digits and separators is a phone or an amount, never a
 #: product name.
@@ -451,27 +508,70 @@ class DeterministicOrderParser:
         else:
             working = original
 
-        normalized = normalize_digits(working)
+        # One space between words: the patterns below allow any number of them, and
+        # on a long run of spaces that adds up to minutes.
+        normalized = "\n".join(
+            " ".join(line.split()) for line in normalize_digits(working).splitlines()
+        )
+        literal, rest = self._literal_items(normalized.splitlines())
         lines = [
             segment
-            for line in normalized.splitlines()
+            for line in rest
             for segment in self._segments(line)
             if not self._is_noise(segment)
         ]
 
+        # A delivery charge, an advance or a discount is money, but neither a
+        # product nor the COD: it leaves the lines before they are read (QA-13).
+        delivery = Delivery()
+        lines = self._take_charges(lines, delivery, result)
+        result.delivery_fee_paisa = delivery.fee_paisa
+        result.delivery_included = delivery.included
+        if delivery.unclear:
+            result.warnings.append(DELIVERY_UNCLEAR)
+
         labelled, unlabelled = self._split_labelled(lines)
 
         self._extract_phones(normalized, labelled, result)
-        self._extract_amount(labelled, unlabelled, result)
         self._extract_address(labelled, unlabelled, result)
         # Name and items are decided together: the same bare line could be
         # either, and resolving them independently lets one steal the other's.
-        self._extract_name_and_items(labelled, unlabelled, result)
+        item_lines = self._extract_name_and_items(labelled, unlabelled, result, literal)
+        # After the items: a price for one piece is not the COD.
+        self._extract_amount(labelled, unlabelled, item_lines, result)
+        if result.delivery_fee_paisa and result.cod_amount_paisa is None:
+            # The charge is not an item any more, and phone apps from before QA-13 do
+            # not read its own field: they show warnings, so it is never lost unseen.
+            result.warnings.append(DELIVERY_SEPARATE)
         self._extract_notes(labelled, result)
 
         if result.is_empty:
             result.warnings.append("Could not read this text. Please enter the order manually.")
         return result
+
+    def _literal_items(self, lines: list[str]) -> tuple[list[ParsedItem], list[str]]:
+        """The order form's own product lines, and every other line."""
+        items: list[ParsedItem] = []
+        rest: list[str] = []
+        for line in lines:
+            match = _LITERAL_ITEM_RE.match(line)
+            quantity = int(match.group("qty")) if match is not None else 0
+            if match is None or quantity < 1:
+                rest.append(line)
+                continue
+            name = match.group("name").strip()
+            # The option picks the variant; without one, the name's own size or
+            # colour does, as it does for a line written in chat.
+            said = self._parse_item_line(match.group("option") or name)
+            items.append(
+                ParsedItem(
+                    name=name,
+                    quantity=quantity,
+                    size=said.size if said else None,
+                    color=said.color if said else None,
+                )
+            )
+        return items, rest
 
     # -------------------------------------------------------------- segments --
 
@@ -486,7 +586,11 @@ class DeterministicOrderParser:
         ``Label: value`` sentence is never cut: its value belongs to its label.
         """
         parts: list[str] = []
-        for sentence in _SENTENCE_SPLIT_RE.split(line):
+        for sentence in (
+            part
+            for whole in _SENTENCE_SPLIT_RE.split(line)
+            for part in _PRODUCT_JOIN_RE.split(whole)
+        ):
             sentence = sentence.strip(" ,;|")
             if not sentence:
                 continue
@@ -567,7 +671,11 @@ class DeterministicOrderParser:
         kinds = [kind for _, kind in fields]
         has_address = "address" in kinds or "label:address" in kinds
         labels = sum(kind.startswith("label:") for kind in kinds)
-        if not ("phone" in kinds or ("product" in kinds and has_address) or labels >= 2):
+        # "2 x Saree @ 2500, 1 x Panjabi @ 1200": two counted products.
+        counted = sum(kind == "product" and bool(_QUANTITY_RE.search(p)) for p, kind in fields)
+        if not (
+            "phone" in kinds or ("product" in kinds and has_address) or labels >= 2 or counted >= 2
+        ):
             return None
         return self._join_fields(fields)
 
@@ -652,6 +760,30 @@ class DeterministicOrderParser:
             address_open = False
         return parts
 
+    # --------------------------------------------------------------- charges --
+
+    def _take_charges(self, lines: list[str], delivery: Delivery, result: ParsedOrder) -> list[str]:
+        """The lines without delivery charges, advances and discounts.
+
+        Labelled names, phones, addresses and notes are the customer's words and
+        are left whole: "Address: House 5, delivery charge office" stays.
+        """
+        kept: list[str] = []
+        taken_off = False
+        for line in lines:
+            match = _LABEL_SPLIT_RE.match(line)
+            field = self._classify_label(match.group(1).strip().lower()) if match else None
+            parts = [line]
+            if field not in {"name", "phone", "address", "note"}:
+                line = take_delivery(line, delivery)
+                line, adjusted = strip_adjustments(line)
+                taken_off = taken_off or adjusted
+                parts = _SUM_AT_END_RE.split(line, maxsplit=1)
+            kept.extend(part for part in parts if part and not self._is_noise(part))
+        if taken_off:
+            result.warnings.append(MONEY_TAKEN_OFF)
+        return kept
+
     # ----------------------------------------------------------------- noise --
 
     def _is_noise(self, line: str) -> bool:
@@ -688,7 +820,10 @@ class DeterministicOrderParser:
         for line in lines:
             loose = self._loose_label(line)
             if loose is not None:
-                labelled.setdefault(loose[0], []).append(loose[1])
+                field, value, label = loose
+                labelled.setdefault(field, []).append(value)
+                if field == "amount":
+                    labelled.setdefault(self._amount_kind(label), []).append(value)
                 continue
             match = _LABEL_SPLIT_RE.match(line)
             if match is None:
@@ -697,16 +832,30 @@ class DeterministicOrderParser:
 
             raw_label = match.group(1).strip().lower()
             value = match.group(2).strip()
-            field = self._classify_label(raw_label)
+            named = self._classify_label(raw_label)
 
-            if field is None or not value:
+            if named is None or not value:
                 # An unrecognised label is still content: "Delivery: Mirpur 10"
                 # should not be dropped because "Delivery" is not in the list.
                 unlabelled.append(line)
                 continue
-            labelled.setdefault(field, []).append(value)
+            labelled.setdefault(named, []).append(value)
+            if named == "amount":
+                labelled.setdefault(self._amount_kind(raw_label), []).append(value)
 
         return labelled, unlabelled
+
+    @staticmethod
+    def _amount_kind(raw_label: str) -> str:
+        """Which amount a label names: the COD, the total, or only a price."""
+        label = raw_label.casefold()
+        if "cod" in label or "collect" in label:
+            return "amount:cod"
+        if re.search(r"sub\s*-?\s*total|সাব\s*-?\s*টোটাল", label):
+            return "amount:price"
+        if any(word in label for word in ("total", "amount", "মোট", "টোটাল")):
+            return "amount:total"
+        return "amount:price"
 
     @staticmethod
     def _classify_label(raw_label: str) -> str | None:
@@ -735,8 +884,9 @@ class DeterministicOrderParser:
         # "phone number" / "মোবাইল নাম্বার": every word is a phone word.
         return "phone" if words and all(w in _LABELS["phone"] for w in words) else None
 
-    def _loose_label(self, line: str) -> tuple[str, str] | None:
-        """A label written without a colon: ``name- karim``, ``number 017...``.
+    def _loose_label(self, line: str) -> tuple[str, str, str] | None:
+        """A label written without a colon: ``name- karim``, ``number 017...``,
+        as ``(field, value, label)``.
 
         Also the inline "আমার নাম সুমি" introduction, which is a name label in
         sentence form.
@@ -745,20 +895,20 @@ class DeterministicOrderParser:
         if inline is not None:
             value = inline.group("value").strip(_EDGE_PUNCTUATION + " ")
             if value and len(value.split()) <= 3:
-                return "name", value
+                return "name", value, "name"
         dash = _LABEL_DASH_RE.match(line)
         if dash is not None and ":" not in dash.group(1):
             field = self._exact_label(dash.group(1))
             if field is not None:
-                return field, dash.group(2).strip()
+                return field, dash.group(2).strip(), dash.group(1)
         named = self._spaced_name(line)
         if named is not None:
-            return "name", named
+            return "name", named, "name"
         space = _LABEL_SPACE_RE.match(line)
         if space is not None:
             field = self._exact_label(space.group(1))
             if field in {"phone", "amount"}:
-                return field, space.group(2).strip()
+                return field, space.group(2).strip(), space.group(1)
         return None
 
     def _spaced_name(self, line: str) -> str | None:
@@ -814,17 +964,42 @@ class DeterministicOrderParser:
         self,
         labelled: dict[str, list[str]],
         unlabelled: list[str],
+        item_lines: dict[str, ParsedItem],
         result: ParsedOrder,
     ) -> None:
-        if labelled.get("amount"):
-            amount = self._first_amount(labelled["amount"][0])
-            if amount is not None:
-                result.cod_amount_paisa = amount
-                result.confidence["amount"] = FieldConfidence.EXACT
-                return
+        """The COD the message states, or nothing.
+
+        What the prices and the delivery charge add up to is a calculation, not
+        a statement; pricing does it (``chat_orders.service.price_pasted``), so
+        a total nobody wrote is never reported as written.
+        """
+        pieces = sum(item.quantity for item in result.items)
+        separate_delivery = bool(result.delivery_fee_paisa) and not result.delivery_included
+        for kind in ("amount:cod", "amount:total", "amount:price"):
+            amount = self._first_amount(labelled[kind][0]) if labelled.get(kind) else None
+            if amount is None:
+                continue
+            only = result.items[0] if len(result.items) == 1 else None
+            if kind == "amount:price" and only is not None and only.unit_price_paisa is None:
+                if pieces == 1:
+                    only.unit_price_paisa = amount
+                    if separate_delivery:
+                        # The price of the one piece; delivery comes on top.
+                        return
+                else:
+                    self._unclear(result, AMOUNT_UNCLEAR)
+            if kind != "amount:cod" and self._leaves_delivery_out(result, amount):
+                self._unclear(result, DELIVERY_SEPARATE)
+            result.cod_amount_paisa = amount
+            # A labelled total is the seller's word. "Price: 2450" for two pieces is not.
+            unclear = kind == "amount:price" and AMOUNT_UNCLEAR in result.warnings
+            result.confidence["amount"] = FieldConfidence.LOW if unclear else FieldConfidence.EXACT
+            return
 
         phone_digits = {phone.lstrip("+")[-10:] for phone in result.phones}
         candidates: list[tuple[int, bool]] = []
+        #: Amounts on a product's own line that are that line's price.
+        line_prices: list[tuple[int, bool]] = []
 
         for line in unlabelled:
             if self._looks_like_phone_line(line, phone_digits):
@@ -832,12 +1007,14 @@ class DeterministicOrderParser:
             lowered_line = line.lower()
             # An address line is full of numbers that are not money: house
             # numbers, road numbers, sector numbers.
-            if _address_hits(lowered_line):
+            if line == result.address or _address_hits(lowered_line):
                 continue
+            item = item_lines.get(line)
+            bare, unit = take_unit_price(line)
             # "size 40" is a measurement, not forty taka.
-            line = _MEASUREMENT_RE.sub(" ", line)
+            bare = _DIMENSION_RE.sub(" ", _MEASUREMENT_RE.sub(" ", bare))
             has_currency = any(token in lowered_line for token in _CURRENCY_TOKENS)
-            for raw in _AMOUNT_RE.findall(line):
+            for raw in _AMOUNT_RE.findall(bare):
                 value = self._to_paisa(raw)
                 if value is None:
                     continue
@@ -845,10 +1022,23 @@ class DeterministicOrderParser:
                 # amount; above ৳10,00,000 is not a realistic F-commerce order.
                 if not (2_000 <= value <= 100_000_000):
                     continue
-                candidates.append((value, has_currency))
+                if item is not None and unit is not None and value == unit.paisa * item.quantity:
+                    continue  # "@ 2500 each = 5000": the line's own sum.
+                if item is not None and value == item.unit_price_paisa:
+                    line_prices.append((value, has_currency))
+                else:
+                    candidates.append((value, has_currency))
+
+        # One price beside one product, and nothing about delivery: what the
+        # customer pays, as these messages are written. Two priced products, or
+        # a delivery charge on top, make them prices and leave the COD unsaid.
+        if line_prices and not (len(line_prices) > 1 or separate_delivery or candidates):
+            candidates = line_prices
 
         if not candidates:
             result.confidence["amount"] = FieldConfidence.NONE
+            if len(line_prices) > 1:
+                result.warnings.append(AMOUNT_NOT_WRITTEN)
             return
 
         with_currency = [value for value, marked in candidates if marked]
@@ -857,16 +1047,38 @@ class DeterministicOrderParser:
             # Unlabelled, so below HIGH: confidence >= HIGH means "came from a
             # label", which is what the enhanced parser trusts over a model.
             result.confidence["amount"] = FieldConfidence.MEDIUM
-            return
+        else:
+            # No currency marker: the largest plausible number is the usual answer,
+            # but it is a guess, so it is reported as one.
+            result.cod_amount_paisa = max(value for value, _ in candidates)
+            result.confidence["amount"] = (
+                FieldConfidence.MEDIUM if len(candidates) == 1 else FieldConfidence.LOW
+            )
+            if len(candidates) > 1:
+                result.warnings.append("Several amounts found — check the COD value")
+        if self._leaves_delivery_out(result, result.cod_amount_paisa):
+            result.confidence["amount"] = FieldConfidence.LOW
+            self._unclear(result, DELIVERY_SEPARATE)
 
-        # No currency marker: the largest plausible number is the usual answer,
-        # but it is a guess, so it is reported as one.
-        result.cod_amount_paisa = max(value for value, _ in candidates)
-        result.confidence["amount"] = (
-            FieldConfidence.MEDIUM if len(candidates) == 1 else FieldConfidence.LOW
-        )
-        if len(candidates) > 1:
-            result.warnings.append("Several amounts found — check the COD value")
+    @staticmethod
+    def _leaves_delivery_out(result: ParsedOrder, amount: int) -> bool:
+        """A stated amount beside a separate delivery charge, unless the prices
+        show that it already holds that charge."""
+        fee = result.delivery_fee_paisa
+        if not fee or result.delivery_included:
+            return False
+        prices = [item.unit_price_paisa for item in result.items]
+        if not prices or any(price is None for price in prices):
+            return True
+        total = sum((item.unit_price_paisa or 0) * item.quantity for item in result.items)
+        return amount != total + fee
+
+    @staticmethod
+    def _unclear(result: ParsedOrder, warning: str) -> None:
+        if warning not in result.warnings:
+            result.warnings.append(warning)
+        if "amount" not in result.uncertain_fields:
+            result.uncertain_fields.append("amount")
 
     @staticmethod
     def _looks_like_phone_line(line: str, phone_digits: set[str]) -> bool:
@@ -874,7 +1086,8 @@ class DeterministicOrderParser:
         return bool(digits) and any(digits.endswith(tail) for tail in phone_digits)
 
     def _first_amount(self, text: str) -> int | None:
-        match = _AMOUNT_RE.search(text)
+        # "5000 + 100 = 5100": what stands after the last "=" is the sum.
+        match = _AMOUNT_RE.search(text.rsplit("=", 1)[-1]) or _AMOUNT_RE.search(text)
         return self._to_paisa(match.group(1)) if match else None
 
     @staticmethod
@@ -963,8 +1176,10 @@ class DeterministicOrderParser:
         labelled: dict[str, list[str]],
         unlabelled: list[str],
         result: ParsedOrder,
-    ) -> None:
+        literal: list[ParsedItem],
+    ) -> dict[str, ParsedItem]:
         """Decide which bare lines are the customer's name and which are items.
+        Returns each bare line that became an item, with that item.
 
         Resolved in one place because the two compete for the same lines. A
         message like ``Red Abaya XL`` on its own is a product, not a person, and
@@ -1041,17 +1256,18 @@ class DeterministicOrderParser:
             if match:
                 shared_quantity = int(match.group())
 
-        items: list[ParsedItem] = []
-        saw_labelled = False
+        items: list[ParsedItem] = list(literal)
+        item_lines: dict[str, ParsedItem] = {}
+        saw_labelled = bool(literal)
         #: Size or quantity said before the product it belongs to.
         pending: ParsedItem | None = None
         for raw_line, was_labelled in sources:
             item = self._parse_item_line(raw_line)
-            if item is None:
+            if item is None or is_delivery_name(item.name):
                 continue
             if not item.name:
                 # "XL দুইটা" on its own line describes the product before it.
-                if items:
+                if len(items) > len(literal):
                     self._merge_attributes(items[-1], item)
                 elif pending is None:
                     pending = item
@@ -1064,12 +1280,14 @@ class DeterministicOrderParser:
             if item.quantity == 1 and shared_quantity:
                 item.quantity = shared_quantity
             items.append(item)
+            if not was_labelled:
+                item_lines[raw_line] = item
             saw_labelled = saw_labelled or was_labelled
 
         if not items:
             result.confidence["items"] = FieldConfidence.NONE
             result.warnings.append("No product line recognised")
-            return
+            return item_lines
 
         result.items = items
         if saw_labelled:
@@ -1080,6 +1298,7 @@ class DeterministicOrderParser:
             result.confidence["items"] = (
                 FieldConfidence.MEDIUM if len(items) == 1 else FieldConfidence.LOW
             )
+        return item_lines
 
     @staticmethod
     def _merge_attributes(item: ParsedItem, extra: ParsedItem) -> None:
@@ -1103,6 +1322,10 @@ class DeterministicOrderParser:
         if not working:
             return None
 
+        # A price said to be for one piece leaves the line first, so its number
+        # is neither a count nor part of the name.
+        working, unit = take_unit_price(working)
+
         quantity = 1
         counted = False
         words: list[str] = []
@@ -1114,18 +1337,17 @@ class DeterministicOrderParser:
                 words.append(word)
         working = " ".join(words)
 
-        quantity_match = _QUANTITY_RE.search(working)
-        if quantity_match is not None:
-            raw = (
-                quantity_match.group("qty1")
-                or quantity_match.group("qty2")
-                or quantity_match.group("qty3")
-            )
+        counts = [m for m in _QUANTITY_RE.finditer(working) if not self._is_dimension(working, m)]
+        if counts:
+            raw = next((found for found in counts[0].groups() if found), None)
             if raw and raw.isdigit():
                 parsed = int(raw)
                 if 1 <= parsed <= 999:
                     quantity, counted = parsed, True
-            working = _QUANTITY_RE.sub(" ", working)
+            for match in reversed(counts):
+                working = f"{working[: match.start()]} {working[match.end() :]}"
+        if not counted and unit is not None and unit.quantity is not None:
+            quantity, counted = unit.quantity, True
 
         size: str | None = None
         size_match = _SIZE_RE.search(working)
@@ -1143,18 +1365,22 @@ class DeterministicOrderParser:
 
         # A price on the product line is the unit price only when one piece is
         # ordered; "2 pcs 2450" could be either, so it is left for the seller.
-        prices = [
-            value
-            for value in (
-                self._to_paisa(raw) for raw in _AMOUNT_RE.findall(_MEASUREMENT_RE.sub(" ", working))
-            )
-            if value is not None and 2_000 <= value <= 100_000_000
-        ]
-        unit_price = prices[0] if len(prices) == 1 and quantity == 1 else None
+        # A number that is a measure or part of a model name is not money and
+        # stays in the name ("Perfume 100 ml", "iPhone 15 cover").
+        # So does a dimension ("90 x 100").
+        masked = working
+        for pattern in (_MEASUREMENT_RE, _DIMENSION_RE):
+            masked = pattern.sub(lambda m: "x" * len(m.group()), masked)
+        spans = money_spans(masked)
+        if unit is not None:
+            unit_price: int | None = unit.paisa
+        else:
+            unit_price = spans[0][2] if len(spans) == 1 and quantity == 1 else None
 
         # Strip a trailing price so it does not become part of the name.
-        working = _AMOUNT_RE.sub(" ", working)
-        name = " ".join(self._product_words(working)).strip(" ,.-?!।")
+        for start, end, _ in reversed(spans):
+            working = f"{working[:start]} {working[end:]}"
+        name = " ".join(self._product_words(working)).strip(" ,.-?!।@=+×")
 
         # A line that reduced to nothing but a size or a colour is not a
         # product of its own, but it still says something about one.
@@ -1166,6 +1392,14 @@ class DeterministicOrderParser:
         return ParsedItem(
             name=name, quantity=quantity, size=size, color=color, unit_price_paisa=unit_price
         )
+
+    @staticmethod
+    def _is_dimension(line: str, match: re.Match[str]) -> bool:
+        """The "x 100" of "90 x 100": a size of the product, not a count."""
+        if match.group("qty3") is None:
+            return False
+        before = re.search(r"(?<![\d.])(\d+)\s*$", line[: match.start()])
+        return before is not None and (int(match.group("qty3")) > 20 or int(before.group(1)) < 20)
 
     @staticmethod
     def _product_words(text: str) -> list[str]:

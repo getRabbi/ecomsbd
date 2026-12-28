@@ -18,7 +18,8 @@ export interface ParsedItem {
 
 /**
  * The paste priced like a chat draft (launch run 18): the COD stated in the
- * chat (never replaced), else the catalogue total + the shop's zone charge.
+ * chat (`PARSED`, never replaced), else one worked out (`CATALOG`) from the
+ * prices written in the chat or the catalogue's, plus one delivery charge.
  * `CHAT_MISMATCH` = a stated COD far from that calculation.
  */
 export interface ParsePricing {
@@ -34,7 +35,13 @@ export interface ParseResult {
   selected_phone: string | null;
   address: string | null;
   items: ParsedItem[];
+  /** The COD the message states. A sum nobody wrote is only in `pricing`. */
   cod_amount_paisa: number | null;
+  /** QA-13; absent from an older API. The charge the message states, never an item. */
+  delivery_fee_paisa?: number | null;
+  delivery_included?: boolean;
+  items_total_paisa?: number | null;
+  calculated_paisa?: number | null;
   notes: string | null;
   confidence: Record<string, number>;
   parser: string;
@@ -69,6 +76,44 @@ export function pastePrefill(result: ParseResult, text: string): OrderPrefill {
     source_text: result.source_text || text,
     channel: 'PASTE_PARSE',
   };
+}
+
+/** What the paste box says about money: what was written, and what is only added up. */
+export function pasteMoney(result: ParseResult) {
+  const { pricing } = result;
+  const cod = pricing ? pricing.cod_amount_paisa : result.cod_amount_paisa;
+  const calculated = result.calculated_paisa ?? null;
+  const written = cod !== null && pricing?.cod_source !== 'CATALOG';
+  return {
+    itemsTotal: result.items_total_paisa ?? null,
+    delivery: pricing?.delivery_fee_paisa ?? null,
+    deliveryIncluded: Boolean(result.delivery_included),
+    cod,
+    written,
+    /** The sum beside a written COD that is not the same: shown, never swapped in. */
+    differs: written && calculated !== null && calculated !== cod ? calculated : null,
+  };
+}
+
+const PARSE_NOTES: Record<string, string> = {
+  'No Bangladeshi mobile number found': 'noPhone',
+  'No delivery address recognised': 'noAddress',
+  'Only a district found — add the full address': 'districtOnly',
+  'No product line recognised': 'noItems',
+  'Several amounts found — check the COD value': 'severalAmounts',
+  'No total is written — the amount is the prices added up, check it': 'notWritten',
+  'One amount for several pieces — check if it is for one or for all': 'oneOrAll',
+  'Delivery charge is written separately — check that the COD includes it': 'deliverySeparate',
+  'Delivery charge is not clear — check it': 'deliveryUnclear',
+  'An advance or a discount is mentioned — check the COD': 'takenOff',
+  'Could not read this text. Please enter the order manually.': 'unreadable',
+};
+
+/** The parser's own English sentence as a string key, so it reads in both languages. */
+export function parseNoteKey(warning: string): `pd.w.${string}` | null {
+  if (/^\d+ phone numbers found/.test(warning)) return 'pd.w.severalPhones';
+  const key = PARSE_NOTES[warning];
+  return key ? `pd.w.${key}` : null;
 }
 
 export interface DuplicateCandidate {

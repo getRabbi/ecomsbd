@@ -464,7 +464,9 @@ async def _save(
             user_id=principal.user_id,
             dedupe_key=f"{row.id.hex[:16]}:{creator.hex}",
         )
-    item.note = note
+    # Saving somebody who is on the list already says nothing about their note.
+    if note is not None:
+        item.note = note or None
     await db.flush()
 
 

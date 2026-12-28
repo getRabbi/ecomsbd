@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import 'commission.dart';
 
 /// The steps of "Post a listing", one screen each on the phone.
 const listingSteps = <String>[
@@ -80,8 +81,9 @@ int takaToPaisa(String text) {
   return value == null || value <= 0 ? 0 : (value * 100).round();
 }
 
-int buyerPricePaisa(int pricePaisa, int discountPct) =>
-    (pricePaisa * (100 - discountPct) / 100).round();
+/// The price with the buyer's code, as the settlement rounds it.
+int buyerPricePaisa(int pricePaisa, int discountBps) =>
+    pricePaisa - buyerDiscountPaisa(pricePaisa, discountBps);
 
 /// What a creator earns on one delivered order (before tiers and bonus).
 int earnPerOrderPaisa({
@@ -91,8 +93,12 @@ int earnPerOrderPaisa({
   required int ratePct,
   required int fixedTaka,
 }) {
-  if (basis == 'FIXED') return fixedTaka * 100;
-  return (buyerPricePaisa(pricePaisa, discountPct) * ratePct / 100).round();
+  return estimateCommission(<String, dynamic>{
+    'basis': basis,
+    'rate_bps': ratePct * 100,
+    'fixed_paisa_per_unit': fixedTaka * 100,
+    'customer_discount_bps': discountPct * 100,
+  }, pricePaisa).commissionPaisa;
 }
 
 int draftEarnPaisa(ListingDraft d) => earnPerOrderPaisa(
@@ -106,12 +112,7 @@ int draftEarnPaisa(ListingDraft d) => earnPerOrderPaisa(
 /// From the API's terms (`/market/listings/{id}/me`, feed `commission`).
 int earnFromTerms(Map<String, dynamic>? terms, int pricePaisa) {
   if (terms == null || terms['basis'] == null) return 0;
-  final discount = ((terms['customer_discount_bps'] as num?) ?? 0) / 100;
-  if (terms['basis'] == 'FIXED') {
-    return ((terms['fixed_paisa_per_unit'] as num?) ?? 0).toInt();
-  }
-  final rate = ((terms['rate_bps'] as num?) ?? 0) / 10000;
-  return (pricePaisa * (100 - discount) / 100 * rate).round();
+  return estimateCommission(terms, pricePaisa).commissionPaisa;
 }
 
 bool httpsUrlOk(String url) => RegExp(

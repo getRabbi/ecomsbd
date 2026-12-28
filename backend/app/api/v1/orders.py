@@ -38,7 +38,7 @@ from app.api.v1.commerce_schemas import (
     ParseRequest,
     ParseResponse,
 )
-from app.chat_orders.service import draft_delivery_fee, price_pasted
+from app.chat_orders.service import price_pasted
 from app.common.audit import AuditAction, record_audit
 from app.common.pagination import Page, decode_cursor
 from app.confirmations.service import start_for_new_order
@@ -370,6 +370,10 @@ async def parse_order_text(
             for item, line in zip(parsed.items, pasted.items, strict=True)
         ],
         cod_amount_paisa=parsed.cod_amount_paisa,
+        delivery_fee_paisa=parsed.delivery_fee_paisa,
+        delivery_included=parsed.delivery_included,
+        items_total_paisa=pasted.items_total_paisa,
+        calculated_paisa=pasted.calculated_paisa,
         notes=parsed.notes,
         confidence=parsed.confidence,
         parser=parsed.parser,
@@ -381,7 +385,7 @@ async def parse_order_text(
         pricing=ParsePricing(
             cod_amount_paisa=pasted.cod_amount_paisa,
             cod_source=pasted.cod_source,
-            delivery_fee_paisa=draft_delivery_fee(pasted),
+            delivery_fee_paisa=pasted.delivery_fee_paisa,
             warnings=sorted(pasted.warnings),
         ),
     )

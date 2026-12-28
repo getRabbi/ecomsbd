@@ -9,6 +9,7 @@ creator accepts or ``MARKET_TERMS_NOTICE_DAYS`` pass.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
@@ -19,9 +20,11 @@ from app.core.config import Settings
 
 __all__ = [
     "Eligibility",
+    "TermsAssessment",
     "TermsChange",
     "TermsTier",
     "TermsV1",
+    "assess",
     "check_bounds",
     "classify",
     "commission_at_price",
@@ -86,7 +89,9 @@ class TermsV1(BaseModel):
 
 
 def commission_at_price(terms: TermsV1, price_paisa: int) -> int:
-    """Per delivered unit at ``price_paisa``, before tiers, caps and bonuses."""
+    """The §3.3 floor's measure: the commission *at the display price*, so before
+    a buyer's discount. What a creator is told they earn is
+    :func:`app.commissions.estimate.per_delivered_paisa`, not this."""
     if terms.basis == "FIXED":
         value = terms.fixed_paisa_per_unit or 0
     else:
@@ -130,52 +135,79 @@ class TermsChange(StrEnum):
     NEUTRAL = "NEUTRAL"
 
 
-def classify(old: TermsV1 | None, new: TermsV1, *, price_paisa: int) -> TermsChange:
-    """Better or worse for the creator.
+@dataclass(frozen=True, slots=True)
+class TermsAssessment:
+    """How new terms compare with old ones, and in what (QA-04).
+
+    ``worse`` and ``better`` name the parts that moved: ``commission`` (what one
+    delivered unit pays: rate, fixed amount or buyer discount), ``tiers``,
+    ``cap``, ``bonus``, ``window``, ``hold``, ``scope``, ``level``, ``districts``.
+    """
+
+    change: TermsChange
+    worse: tuple[str, ...] = ()
+    better: tuple[str, ...] = ()
+
+
+def assess(old: TermsV1 | None, new: TermsV1, *, price_paisa: int) -> TermsAssessment:
+    """Better or worse for the creator, part by part.
 
     A reduction anywhere (lower commission at the display price, a lower cap,
     a smaller bonus, a shorter window, a longer hold, stricter eligibility)
     makes the whole change a REDUCTION: it then needs the creator's consent or
     the notice period before it reaches existing contracts.
+
+    Commissions are compared as they are paid, with the buyer's discount taken
+    off first, at every delivered count where a tier of either version starts.
+    The cap is compared on its own, so it can never hide a lower rate.
     """
     if old is None:
-        return TermsChange.NEW
-    worse = better = False
+        return TermsAssessment(TermsChange.NEW)
+    from app.commissions.estimate import per_delivered_paisa
 
-    def compare(before: float, after: float, *, higher_is_better: bool = True) -> None:
-        nonlocal worse, better
+    worse: list[str] = []
+    better: list[str] = []
+
+    def compare(part: str, before: float, after: float, *, higher_is_better: bool = True) -> None:
         if after == before:
             return
-        if (after > before) == higher_is_better:
-            better = True
-        else:
-            worse = True
+        found = better if (after > before) == higher_is_better else worse
+        if part not in found:
+            found.append(part)
 
-    compare(commission_at_price(old, price_paisa), commission_at_price(new, price_paisa))
+    uncapped = {"cap_paisa_per_order": None}
+    paid_old, paid_new = old.model_copy(update=uncapped), new.model_copy(update=uncapped)
+    starts = {t.min_delivered_in_month for t in (*old.tiers, *new.tiers)}
+    for count in sorted({0, *starts}):
+        compare(
+            "tiers" if count else "commission",
+            per_delivered_paisa(paid_old, price_paisa, delivered_in_month_before=count),
+            per_delivered_paisa(paid_new, price_paisa, delivered_in_month_before=count),
+        )
     compare(
+        "cap",
         old.cap_paisa_per_order if old.cap_paisa_per_order is not None else float("inf"),
         new.cap_paisa_per_order if new.cap_paisa_per_order is not None else float("inf"),
     )
-    compare(old.new_customer_bonus_paisa, new.new_customer_bonus_paisa)
-    compare(old.attribution_window_days, new.attribution_window_days)
-    compare(old.hold_days_override or 0, new.hold_days_override or 0, higher_is_better=False)
-    compare(old.eligibility.min_level, new.eligibility.min_level, higher_is_better=False)
-    old_tiers = {t.min_delivered_in_month: t.rate_bps for t in old.tiers}
-    for tier in new.tiers:
-        if tier.min_delivered_in_month in old_tiers:
-            compare(old_tiers[tier.min_delivered_in_month], tier.rate_bps)
-        else:
-            better = True
-    if any(t not in {x.min_delivered_in_month for x in new.tiers} for t in old_tiers):
-        worse = True
-    if (old.eligibility.districts or None) != (new.eligibility.districts or None):
-        if new.eligibility.districts and (
-            old.eligibility.districts is None
-            or not set(new.eligibility.districts) >= set(old.eligibility.districts)
-        ):
-            worse = True
-        else:
-            better = True
+    compare("bonus", old.new_customer_bonus_paisa, new.new_customer_bonus_paisa)
+    compare("window", old.attribution_window_days, new.attribution_window_days)
+    compare(
+        "hold", old.hold_days_override or 0, new.hold_days_override or 0, higher_is_better=False
+    )
+    compare("scope", old.scope == "WHOLE_ORDER", new.scope == "WHOLE_ORDER")
+    compare("level", old.eligibility.min_level, new.eligibility.min_level, higher_is_better=False)
+    before, after = old.eligibility.districts or None, new.eligibility.districts or None
+    if after and (before is None or not set(after) >= set(before)):
+        worse.append("districts")
+    elif set(before or ()) != set(after or ()):
+        better.append("districts")
     if worse:
-        return TermsChange.REDUCTION
-    return TermsChange.IMPROVEMENT if better else TermsChange.NEUTRAL
+        change = TermsChange.REDUCTION
+    else:
+        change = TermsChange.IMPROVEMENT if better else TermsChange.NEUTRAL
+    return TermsAssessment(change, tuple(worse), tuple(better))
+
+
+def classify(old: TermsV1 | None, new: TermsV1, *, price_paisa: int) -> TermsChange:
+    """The one word of :func:`assess`."""
+    return assess(old, new, price_paisa=price_paisa).change
