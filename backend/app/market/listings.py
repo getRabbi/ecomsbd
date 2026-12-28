@@ -16,7 +16,7 @@ import secrets
 import unicodedata
 import uuid
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,6 +52,9 @@ from app.market.video import (
     video_key,
 )
 from app.products.models import Product, ProductVariant
+
+if TYPE_CHECKING:
+    from app.market.contracts import TermsPlan
 
 __all__ = [
     "MAX_IMAGES",
@@ -666,9 +669,14 @@ class ListingService:
         await self._changed(listing, was=was)
         return listing
 
-    async def set_terms(
-        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, raw: Any, *, user_id: uuid.UUID
-    ) -> MarketListingTerms:
+    async def plan_terms(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, raw: Any
+    ) -> tuple[MarketListing, TermsV1, TermsPlan, list[str]]:
+        """The new terms, what they would do and what is wrong with them (QA-04).
+
+        The seller's preview and :meth:`set_terms` both start here."""
+        from app.market.contracts import ContractService
+
         listing = await self.get(tenant_id, listing_id)
         if listing.status == ListingStatus.ENDED:
             raise ConflictError(
@@ -678,6 +686,21 @@ class ListingService:
         problems = check_bounds(
             terms, price_paisa=listing.display_price_paisa, settings=self._settings
         )
+        plan = await ContractService(self._db, self._settings).plan_terms(
+            listing, terms, current=await self.terms(listing)
+        )
+        return listing, terms, plan, problems
+
+    async def set_terms(
+        self, tenant_id: uuid.UUID, listing_id: uuid.UUID, raw: Any, *, user_id: uuid.UUID
+    ) -> TermsPlan:
+        from app.market.contracts import ContractService
+
+        listing, terms, plan, problems = await self.plan_terms(tenant_id, listing_id, raw)
+        if plan.same:
+            # The contract the listing already has (QA-03): no new version, and
+            # nothing for creators to accept or wait for.
+            return plan
         if problems:
             raise ValidationError(
                 "The deal terms are outside the marketplace limits",
@@ -685,13 +708,11 @@ class ListingService:
                 message_bn="ডিলের শর্ত মার্কেটপ্লেসের সীমার বাইরে",
             )
         row = await self._write_terms(listing, terms, user_id=user_id)
-        from app.market.contracts import ContractService
-
         # Existing contracts follow (§3.3): at once when no worse for the
         # creator, else after their consent or the notice period.
-        await ContractService(self._db, self._settings).propagate_terms(listing, row.version, terms)
+        await ContractService(self._db, self._settings).propagate_terms(plan, row.version, terms)
         await self._changed(listing)
-        return row
+        return plan
 
     async def _write_terms(
         self, listing: MarketListing, terms: TermsV1, *, user_id: uuid.UUID | None

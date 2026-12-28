@@ -15,6 +15,7 @@ import { CompareTray } from '@/components/market-v2/Compare';
 import { CardSkeletons, CreatorCardV2 } from '@/components/market-v2/CreatorCardV2';
 import { ChipsAndSort, FilterPanel, FormatTiles } from '@/components/market-v2/CreatorsTools';
 import { ExploreGrid, type Comparing } from '@/components/market-v2/ExploreGrid';
+import { Modal } from '@/components/market-v2/Modal';
 import { SellerToday } from '@/components/market-v2/SellerToday';
 import { useInviteLink } from '@/components/market-v2/useInviteLink';
 import { DealsNotOpen, FeatureGate } from '@/components/network/Access';
@@ -25,10 +26,11 @@ import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { WhenNear } from '@/components/WhenNear';
 import { api } from '@/lib/api';
 import { count, money, word } from '@/lib/channel';
+import { inDigits } from '@/lib/digits';
 import { featureOpen, featureState } from '@/lib/features';
 import {
   exploreQuery, hasFilters, MAX_COMPARE, NO_FILTERS, toggleCompare,
-  type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist,
+  type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist, type ShortlistItem,
 } from '@/lib/hire-explore';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
 import type { ListingView } from '@/lib/market';
@@ -72,6 +74,8 @@ function Explore() {
   const wanted = useSearchParams().get('tab');
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  /** Counts "Clear filters": the open form starts over with it, whatever was typed there (QA-12). */
+  const [cleared, setCleared] = useState(0);
   const [offset, setOffset] = useState(0);
   const [format, setFormat] = useState<string | null>(null);
   const [picked, setPicked] = useState<CreatorModel[]>([]);
@@ -165,7 +169,7 @@ function Explore() {
                 onChange={change}
               />
               {filtersOpen ? (
-                <FilterPanel key={filters.niche} filters={filters} advanced={plain.data?.advanced_filters ?? false} onApply={change} />
+                <FilterPanel key={`${cleared}:${filters.niche}`} filters={filters} advanced={plain.data?.advanced_filters ?? false} onApply={change} />
               ) : null}
             </>
           ) : null}
@@ -179,8 +183,9 @@ function Explore() {
               onOffset={setOffset}
               filtered={hasFilters(filters)}
               onClear={() => {
-                setOffset(0);
-                setFilters(NO_FILTERS);
+                // The order of the cards is not a filter: it stays as the seller chose it.
+                change({ ...NO_FILTERS, sort: filters.sort });
+                setCleared((n) => n + 1);
               }}
               actions={actions}
               format={format ?? (filters.sort === 'lowest_price' ? shownFormat : null)}
@@ -292,8 +297,9 @@ function Shortlists({
   actions: CreatorActions;
   compare: Comparing;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const [name, setName] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const active = lists.find((l) => l.id === activeId);
 
   function create(event: FormEvent) {
@@ -305,11 +311,12 @@ function Shortlists({
     });
   }
 
-  const remove = (itemId: string) => (
-    <button className="mv-link" type="button" onClick={() => void onRun(() => api.delete(`/shortlists/${activeId}/items/${itemId}`))}>
-      {t('hire.ex.remove')}
-    </button>
-  );
+  const remove = (item: ShortlistItem) =>
+    active ? (
+      <button className="mv-link" type="button" onClick={() => void actions.removeFromList(active, item)}>
+        {t('mv.l.removeFrom', { list: active.name })}
+      </button>
+    ) : null;
 
   return (
     <>
@@ -329,7 +336,7 @@ function Shortlists({
           </label>
           <button className="btn btn--sm" type="submit">{t('hire.ex.create')}</button>{' '}
           {active ? (
-            <button className="btn btn--ghost btn--sm" type="button" onClick={() => void onRun(() => api.delete(`/shortlists/${active.id}`))}>
+            <button className="btn btn--ghost btn--sm" type="button" onClick={() => setDeleting(true)}>
               {t('hire.ex.delete')}
             </button>
           ) : null}
@@ -342,7 +349,8 @@ function Shortlists({
               return (
                 <div key={item.id} className="mv-card mv-gone">
                   <span className="mv-soft">{t('hire.ex.gone')}</span>
-                  {remove(item.id)}
+                  {actions.problem(item.id) ? <ErrorState error={actions.problem(item.id)} /> : null}
+                  {remove(item)}
                 </div>
               );
             }
@@ -350,14 +358,35 @@ function Shortlists({
             return (
               <CreatorCardV2
                 key={item.id}
-                subject={{ creator }}
+                subject={{ creator, list: active }}
                 actions={actions}
                 compare={{ on: compare.has(creator.handle), full: compare.full, toggle: () => compare.toggle(creator) }}
-                footer={remove(item.id)}
+                footer={remove(item)}
               />
             );
           })}
         </div>
+      ) : null}
+      {deleting && active ? (
+        <Modal label={t('mv.l.deleteTitle', { list: active.name })} className="mv-sheet" onClose={() => setDeleting(false)}>
+          <div className="mv-sheet__box" data-testid="shortlist-delete">
+            <h2>{t('mv.l.deleteTitle', { list: active.name })}</h2>
+            <p className="mv-soft">{active.items.length ? t('mv.l.deleteBody', { n: inDigits(active.items.length, locale) }) : t('mv.l.deleteEmpty')}</p>
+            <button
+              type="button"
+              className="mv-btn mv-btn--main"
+              onClick={() => {
+                setDeleting(false);
+                void onRun(() => api.delete(`/shortlists/${active.id}`));
+              }}
+            >
+              {t('hire.ex.delete')}
+            </button>
+            <button type="button" className="mv-btn" data-focus onClick={() => setDeleting(false)}>
+              {t('mv.cancel')}
+            </button>
+          </div>
+        </Modal>
       ) : null}
     </>
   );

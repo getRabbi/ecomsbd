@@ -958,6 +958,17 @@ class CompareCard {
   CreatorModel get creator => CreatorModel.fromExplore(json);
   Json get deals => jsonMap(json['deals']);
 
+  /// The package of a format they make but price by views, clicks or delivery, so there is
+  /// no total; `null`: there is one, or they do not offer the format.
+  PackagePrice? rateOf(String format) {
+    if (deals.containsKey(format)) return null;
+    for (final row in jsonRows(json['packages'])) {
+      final pack = RatePackage(row);
+      if (pack.format == format) return PackagePrice.of(pack.terms);
+    }
+    return null;
+  }
+
   num? value(CompareKey key, String? format) {
     final deal = jsonMap(deals[format]);
     final c = creator;
@@ -975,8 +986,9 @@ class CompareCard {
   }
 }
 
-/// The rows of the comparison. A row nobody has a value for is left out; a value all
-/// share is no "best".
+/// The rows of the comparison. A row nobody has a value for is left out, but never the
+/// price: that nobody makes this format is the answer (QA-09). A value all share is no
+/// "best", and neither is the only one there is.
 List<CompareRow> compareRows(List<CompareCard> cards, String? format) =>
     <CompareRow>[
       for (final key in CompareKey.values) ?_compareRow(cards, format, key),
@@ -989,7 +1001,14 @@ CompareRow? _compareRow(
 ) {
   final values = <num?>[for (final card in cards) card.value(key, format)];
   final known = values.nonNulls.toList();
-  if (known.isEmpty) return null;
+  if (known.isEmpty) {
+    if (key != CompareKey.price) return null;
+    return (
+      key: key,
+      values: values,
+      best: <bool>[for (final _ in values) false],
+    );
+  }
   final low = key == CompareKey.price || key == CompareKey.cpm;
   final top = known.reduce((a, b) => (low ? a < b : a > b) ? a : b);
   final differ = known.toSet().length > 1;
@@ -999,6 +1018,18 @@ CompareRow? _compareRow(
     best: <bool>[for (final value in values) differ && value == top],
   );
 }
+
+/// The formats a comparison can be about: the usual four, then what else they offer.
+List<String> compareFormats(List<CompareCard> cards, String? picked) =>
+    <String>{
+      ...tileFormats,
+      for (final card in cards) ...<String>[
+        ...card.deals.keys,
+        for (final row in jsonRows(card.json['packages']))
+          RatePackage(row).format,
+      ],
+      ?picked,
+    }.toList();
 
 /// The format a comparison is about: the picked one, else one all of them price, else the
 /// first priced.

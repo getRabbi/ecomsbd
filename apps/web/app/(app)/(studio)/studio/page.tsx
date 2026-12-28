@@ -20,7 +20,7 @@ import { api } from '@/lib/api';
 import type { OpportunityView } from '@/lib/hire-work';
 import type { CreatorProfileView } from '@/lib/market';
 import { forgetRef, rememberRef } from '@/lib/market-growth';
-import { firstName, type DealMatches, type TodayAnswer } from '@/lib/market-v2';
+import { firstName, hasPublicPage, type DealMatches, type TodayAnswer } from '@/lib/market-v2';
 import { shownShop, workspaceKind } from '@/lib/me';
 import { SITE } from '@/lib/network';
 import { creatorActs, forgetInvite, rememberInvite } from '@/lib/personas';
@@ -104,7 +104,7 @@ function CreatorHome() {
         title={name ? t(greetingKey(new Date()), { shop: name }) : t('nav.home')}
         subtitle={orders ? t('mv.st.orders', { n: orders }) : t('net.home.subtitle')}
         actions={
-          approved && handle ? (
+          approved && handle && hasPublicPage(profile.data) ? (
             <a className="btn" href={`${SITE}/@${handle}`} target="_blank" rel="noopener noreferrer" data-testid="studio-as-shop">
               {t('mv.st.asShop')}
             </a>

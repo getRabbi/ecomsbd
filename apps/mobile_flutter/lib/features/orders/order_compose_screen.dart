@@ -15,6 +15,7 @@ import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/chat_order_strings.dart' show parseNoteKey;
 import '../shared/data_state.dart';
 import '../shared/inputs.dart';
 import '../../data/chat_orders/chat_orders.dart';
@@ -285,6 +286,10 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
         for (final field in <String>['name', 'phone', 'address', 'amount'])
           if (parsed.isUncertain(field)) field,
       };
+      // The charge the message states is the order's delivery charge, not a product.
+      if (parsed.deliveryFeePaisa != null) {
+        _delivery.text = _DraftItem._taka(parsed.deliveryFeePaisa!);
+      }
       // After the items: a chat amount equal to them follows the total.
       _takeCod(parsed.codAmountPaisa);
       _pasting = false;
@@ -313,7 +318,7 @@ class _OrderComposeScreenState extends ConsumerState<OrderComposeScreen> {
                             if (line.size != null) line.size!,
                           ].join(' '),
                     quantity: line.quantity,
-                    unitPricePaisa: line.match.unitPricePaisa ?? 0,
+                    unitPricePaisa: line.unitPricePaisa ?? 0,
                   )
                   ..match = line.match
                   ..productId = line.match.isMatched
@@ -1020,7 +1025,10 @@ class _ParseSummary extends StatelessWidget {
                         // Launch run 19: the AI codes read in words.
                         warning.startsWith('AI_PARSE_')
                             ? context.tr('cho.warn.$warning')
-                            : warning,
+                            : switch (parseNoteKey(warning)) {
+                                final String key => context.tr(key),
+                                null => warning,
+                              },
                         style: EcomsbdType.caption.copyWith(
                           color: EcomsbdColors.amber,
                         ),

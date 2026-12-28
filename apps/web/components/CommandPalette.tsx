@@ -237,8 +237,12 @@ export function CommandPalette({ app, onClose }: { app: AppName; onClose: () => 
 
   async function copyMyLink(fallback: string) {
     try {
-      const profile = await api.get<{ handle: string | null }>('/market/creator/profile');
+      const profile = await api.get<{ handle: string | null; public_page?: boolean }>('/market/creator/profile');
       if (!profile.handle) throw new Error('no handle');
+      if (profile.public_page === false) {
+        toast(t('pal.st.private'));
+        return;
+      }
       await navigator.clipboard.writeText(`${SITE}/@${profile.handle}`);
       toast(t('pal.st.copied'));
     } catch {

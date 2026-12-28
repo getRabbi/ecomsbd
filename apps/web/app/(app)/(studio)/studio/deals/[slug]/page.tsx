@@ -17,7 +17,7 @@ import { DISTRICTS } from '@/lib/market';
 import { offAir, rateLabel, type ContractView, type Standing } from '@/lib/market-deals';
 import type { Terms } from '@/lib/market';
 import type { StringKey } from '@/lib/i18n';
-import { earnFromTerms, followersLabel, toBnDigits } from '@/lib/listings';
+import { buyerPricePaisa, earnFromTerms, followersLabel, toBnDigits } from '@/lib/listings';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -126,7 +126,7 @@ function Deal({ slug }: { slug: string }) {
   const earnPaisa = d ? (terms && terms.basis ? earnFromTerms(terms, d.display_price_paisa) : d.per_delivered_paisa) : 0;
   const amount = formatPaisa(earnPaisa, { locale });
   const discountPct = Number(terms?.customer_discount_bps ?? 0) / 100;
-  const buyerPrice = d ? Math.round((d.display_price_paisa * (100 - discountPct)) / 100) : 0;
+  const buyerPrice = d ? buyerPricePaisa(d.display_price_paisa, discountPct) : 0;
   const ratePct = Number(terms?.rate_bps ?? 0) / 100;
   const n = (value: number | string) => (locale === 'bn' ? toBnDigits(String(value)) : String(value));
   const monthly = formatPaisa(earnPaisa * perWeek * 4, { locale });
@@ -291,7 +291,7 @@ function Deal({ slug }: { slug: string }) {
               ) : null}
 
               {!current && s?.invite && id ? (
-                <Card title={t('deal.invite.title')} hint={s.invite.terms ? rateLabel(s.invite.terms) : undefined}>
+                <Card title={t('deal.invite.title')} hint={s.invite.terms ? rateLabel(s.invite.terms, locale) : undefined}>
                   {s.invite.note ? <p>{s.invite.note}</p> : null}
                   {s.invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
                   <div className="toolbar">

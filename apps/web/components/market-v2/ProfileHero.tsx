@@ -7,7 +7,7 @@ import { toast } from '@/components/glass/toast';
 import { availabilityLine, percent, word, type ChannelProfile, type ChannelWord } from '@/lib/channel';
 import { inDigits } from '@/lib/digits';
 import { ratingText } from '@/lib/market-trust';
-import { cardWords, firstName, type CreatorPage, type TodayCard } from '@/lib/market-v2';
+import { cardWords, firstName, hasPublicPage, type CreatorPage, type TodayCard } from '@/lib/market-v2';
 import { SITE, type NetLocale } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { categoryText } from '@/lib/words';
@@ -86,9 +86,11 @@ export function ProfileHero({
             <span />
           )}
           <span className="mv-row">
-            <button type="button" className="mv-icon" onClick={() => void share()} aria-label={t('mv.p.share')}>
-              <Line d={SHARE} />
-            </button>
+            {hasPublicPage(page) ? (
+              <button type="button" className="mv-icon" onClick={() => void share()} aria-label={t('mv.p.share')}>
+                <Line d={SHARE} />
+              </button>
+            ) : null}
             <SaveButton subject={subject} actions={actions} className="mv-icon" />
           </span>
         </div>
@@ -102,6 +104,11 @@ export function ProfileHero({
             {creator.districts[0] ? ` · ${t('mv.audience', { place: creator.districts[0] })}` : ''}
           </p>
         </div>
+        {hasPublicPage(page) ? null : (
+          <p className="mv-note" role="note" data-testid="private-profile">
+            {t('mv.p.private')}
+          </p>
+        )}
         {bio ? <p className="mv-hero__bio">{bio}</p> : null}
         <div className="mv-tags">
           {page.niches.map((niche) => (

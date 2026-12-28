@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -36,7 +37,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.outbox import OutboxTopic, enqueue
-from app.core.clock import utc_now
+from app.core.clock import ensure_utc, utc_now
 from app.core.config import Settings
 from app.core.errors import (
     AppError,
@@ -82,7 +83,7 @@ from app.market.links import (
 from app.market.listing_extras import is_requirement_rule, requirement_checks, unmet
 from app.market.masking import masked_note
 from app.market.models import ListingStatus, MarketListing, MarketListingTerms
-from app.market.terms import TermsChange, TermsV1, check_bounds, classify
+from app.market.terms import TermsAssessment, TermsChange, TermsV1, assess, check_bounds
 from app.promotions.engine import Deal, Promotions
 
 __all__ = [
@@ -145,6 +146,67 @@ def eligibility_problem(terms: TermsV1, profile: CreatorProfile) -> str | None:
     if districts and not set(districts) & set(profile.audience_districts or []):
         return "districts"
     return None
+
+
+@dataclass(frozen=True, slots=True)
+class ContractTermsPlan:
+    """What new listing terms do to one contract (QA-04)."""
+
+    contract: MarketContract
+    assessment: TermsAssessment
+    #: When the new terms count; ``None`` = at once.
+    effective_at: datetime | None
+    #: The creator is told: terms that differ from what they last heard.
+    news: bool
+
+
+@dataclass(frozen=True, slots=True)
+class TermsPlan:
+    """What new listing terms do to everybody (QA-04).
+
+    :meth:`ContractService.plan_terms` makes it. The seller's preview shows it
+    and :meth:`ContractService.propagate_terms` applies it, so the two cannot
+    disagree.
+    """
+
+    #: Against the terms creators have now; against the listing's own when
+    #: nobody promotes the deal yet.
+    assessment: TermsAssessment
+    notice_days: int
+    contracts: tuple[ContractTermsPlan, ...]
+    #: Contracts with their own negotiated terms, which a listing edit never touches.
+    private: int
+    same: bool = False
+
+    @property
+    def effective_at(self) -> datetime | None:
+        """The latest moment a waiting contract changes; ``None`` = all at once."""
+        return max((p.effective_at for p in self.contracts if p.effective_at), default=None)
+
+    def as_dict(self) -> dict[str, Any]:
+        waiting = [p for p in self.contracts if p.effective_at is not None]
+        return {
+            "change": str(self.assessment.change),
+            "worse": list(self.assessment.worse),
+            "better": list(self.assessment.better),
+            "same": self.same,
+            "notice_days": self.notice_days,
+            "effective_at": self.effective_at,
+            "creators_now": len(self.contracts) - len(waiting),
+            "creators_waiting": len(waiting),
+            "creators_private": self.private,
+        }
+
+
+def _worst(assessments: Sequence[TermsAssessment]) -> TermsAssessment:
+    """One answer for several creators: a reduction for anybody is a reduction."""
+    worse = tuple(dict.fromkeys(part for a in assessments for part in a.worse))
+    better = tuple(dict.fromkeys(part for a in assessments for part in a.better))
+    if worse:
+        return TermsAssessment(TermsChange.REDUCTION, worse, better)
+    return TermsAssessment(
+        TermsChange.IMPROVEMENT if better else TermsChange.NEUTRAL, worse, better
+    )
 
 
 def terms_at(contract: MarketContract, at: datetime) -> tuple[int, dict[str, Any]]:
@@ -1093,25 +1155,74 @@ class ContractService:
 
     # ---------------------------------------------------------------- terms ---
 
-    async def propagate_terms(self, listing: MarketListing, version: int, terms: TermsV1) -> None:
-        """A new listing terms version reached ``listing`` (seller session)."""
+    async def plan_terms(
+        self, listing: MarketListing, terms: TermsV1, *, current: TermsV1 | None
+    ) -> TermsPlan:
+        """What ``terms`` would do to every open contract of ``listing`` now.
+
+        Compared with what each creator has today: a reduction whose notice is
+        over counts as theirs even when nothing has promoted the row yet
+        (:func:`terms_at`). A change that is no worse than the reduction a
+        creator was already told about keeps that date; it does not start the
+        notice again. Reads only.
+        """
         rows = (
             await self._db.scalars(
                 sa.select(MarketContract).where(
                     MarketContract.listing_id == listing.id,
                     MarketContract.status.in_(_OPEN_STATES),
-                    MarketContract.terms_origin == TermsOrigin.LISTING,
                 )
             )
         ).all()
-        notice = timedelta(days=self._settings.market_terms_notice_days)
+        now = utc_now()
+        days = self._settings.market_terms_notice_days
+        price = listing.display_price_paisa
+        plans: list[ContractTermsPlan] = []
         for contract in rows:
-            current = TermsV1.model_validate(contract.terms_snapshot)
-            change = classify(current, terms, price_paisa=listing.display_price_paisa)
-            if change is TermsChange.REDUCTION and notice.total_seconds() > 0:
+            if contract.terms_origin != TermsOrigin.LISTING:
+                continue
+            has = TermsV1.model_validate(terms_at(contract, now)[1])
+            assessment = assess(has, terms, price_paisa=price)
+            told: TermsV1 | None = None
+            due = contract.pending_effective_at
+            if contract.pending_terms_snapshot is not None and due and now < ensure_utc(due):
+                told = TermsV1.model_validate(contract.pending_terms_snapshot)
+            effective: datetime | None = None
+            if assessment.change is TermsChange.REDUCTION and days > 0:
+                effective = now + timedelta(days=days)
+                if told is not None and due is not None:
+                    since = assess(told, terms, price_paisa=price)
+                    if since.change is not TermsChange.REDUCTION:
+                        effective = ensure_utc(due)
+            plans.append(
+                ContractTermsPlan(
+                    contract,
+                    assessment,
+                    effective,
+                    # A waiting reduction that goes away is news too.
+                    news=assess(told or has, terms, price_paisa=price).change
+                    is not TermsChange.NEUTRAL,
+                )
+            )
+        return TermsPlan(
+            assessment=_worst([p.assessment for p in plans])
+            if plans
+            else assess(current, terms, price_paisa=price),
+            notice_days=days,
+            contracts=tuple(plans),
+            private=len(rows) - len(plans),
+            same=current is not None and current.dump() == terms.dump(),
+        )
+
+    async def propagate_terms(self, plan: TermsPlan, version: int, terms: TermsV1) -> None:
+        """Apply ``plan`` once the listing has ``terms`` as ``version`` (seller session)."""
+        for step in plan.contracts:
+            contract = step.contract
+            await self.promote_due(contract)
+            if step.effective_at is not None:
                 contract.pending_terms_version = version
                 contract.pending_terms_snapshot = terms.dump()
-                contract.pending_effective_at = utc_now() + notice
+                contract.pending_effective_at = step.effective_at
                 event = "TERMS_PENDING"
             else:
                 contract.terms_version = version
@@ -1120,12 +1231,15 @@ class ContractService:
                 contract.pending_terms_snapshot = None
                 contract.pending_effective_at = None
                 contract.version += 1
-                if change is not TermsChange.IMPROVEMENT:
-                    await self._db.flush()
-                    continue
-                event = "TERMS_UPDATED"
+                # With no notice period a reduction applies at once; it is still said.
+                event = (
+                    "TERMS_REDUCED"
+                    if step.assessment.change is TermsChange.REDUCTION
+                    else "TERMS_UPDATED"
+                )
             await self._db.flush()
-            await self._changed(contract, event, Party.SELLER)
+            if step.news:
+                await self._changed(contract, event, Party.SELLER)
 
     async def accept_pending_terms(self, contract_id: uuid.UUID) -> MarketContract:
         contract = await self.get(contract_id)

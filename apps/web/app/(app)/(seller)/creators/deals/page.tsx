@@ -9,7 +9,8 @@ import { DealTabs } from '@/components/network/DealTabs';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
-import { creatorEarns, type ListingView } from '@/lib/market';
+import { earnFromTerms } from '@/lib/listings';
+import type { ListingView } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -98,8 +99,7 @@ function Deals() {
           </Card>
         ) : null}
         {items.map((item) => {
-          const rate = item.terms?.rate_bps ?? 0;
-          const perDelivered = item.terms?.basis === 'FIXED' ? item.terms.fixed_paisa_per_unit ?? 0 : creatorEarns(item.display_price_paisa, rate);
+          const perDelivered = earnFromTerms(item.terms, item.display_price_paisa);
           return (
             <Card
               key={item.id}

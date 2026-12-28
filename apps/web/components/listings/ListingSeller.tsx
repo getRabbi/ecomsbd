@@ -9,10 +9,11 @@ import { toast } from '@/components/glass/toast';
 import { Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
-import { bestWindow, conversion, earnFromTerms, hourLabel, toBnDigits } from '@/lib/listings';
+import { bestWindow, conversion, earnFromTerms, hourLabel, listingPreviews, toBnDigits } from '@/lib/listings';
 import type { ListingView } from '@/lib/market';
 import { NETWORK_ORIGIN, shareLink, type InviteView } from '@/lib/market-deals';
 import { formatPaisa } from '@/lib/money';
+import { writeHundredths } from '@/lib/numbers';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -21,6 +22,8 @@ type Listing = ListingView & {
   destination: string;
   /** A test shop's page is hidden: this opens it for an hour. */
   preview?: string | null;
+  /** How long a lower deal waits before it reaches creators; absent from an older API, which has 7. */
+  notice_days?: number;
   terms_history?: { version: number; change: string; created_at: string }[];
 };
 
@@ -109,7 +112,7 @@ export function ListingSeller({ id }: { id: string }) {
   if (!item) return null;
   const title = (locale === 'bn' && item.title_bn) || item.title_en;
   const terms = item.terms ?? {};
-  const discount = Number(terms.customer_discount_bps ?? 0) / 100;
+  const discount = Number(terms.customer_discount_bps ?? 0);
   const rows = creators.data?.items ?? [];
   const requests = (apps.data?.items ?? []).filter((a) => a.listing.id === id);
   const sent = (invites.data?.items ?? []).filter((i) => i.listing.id === id);
@@ -118,11 +121,12 @@ export function ListingSeller({ id }: { id: string }) {
   const totals = perf.data?.totals;
   const best = perf.data ? bestWindow(perf.data.order_hours, perf.data.orders_counted) : null;
   const pageUrl = `${NETWORK_ORIGIN}/deals/${item.slug}`;
+  const previews = listingPreviews(item, NETWORK_ORIGIN, locale);
   const termsLine = [
     terms.basis === 'FIXED'
       ? t('lp.termsFixed', { amount: money(Number(terms.fixed_paisa_per_unit ?? 0)) })
-      : t('lp.termsPct', { rate: Number(terms.rate_bps ?? 0) / 100 }),
-    discount ? t('lp.termsDiscount', { pct: discount }) : null,
+      : t('lp.termsPct', { rate: percent(writeHundredths(Number(terms.rate_bps ?? 0))) }),
+    discount ? t('lp.termsDiscount', { pct: percent(writeHundredths(discount)) }) : null,
     t('lp.termsOn', { dest: t(`ls.dest.${item.destination}` as StringKey) }),
   ]
     .filter(Boolean)
@@ -349,7 +353,7 @@ export function ListingSeller({ id }: { id: string }) {
                   </span>
                 </div>
               ))}
-              <p className="card__hint">{t('lp.noticeRule', { days: num(7) })}</p>
+              <p className="card__hint">{item.notice_days === 0 ? t('lp.noticeNone') : t('lp.noticeRule', { days: num(item.notice_days ?? 7) })}</p>
             </div>
           ) : null}
         </section>
@@ -417,13 +421,16 @@ export function ListingSeller({ id }: { id: string }) {
               <>
                 <div className="lp__url">{pageUrl.replace('https://', '')}</div>
                 <p className="card__hint">{t('lp.pageBody')}</p>
-                <a
-                  href={item.preview ? `${pageUrl}?preview=${encodeURIComponent(item.preview)}` : pageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t('lp.pageOpen')}
-                </a>
+                {previews.map(({ kind, href }) => (
+                  <p key={kind} className="card__hint">
+                    {href ? (
+                      <a href={href} target="_blank" rel="noreferrer" data-testid={`preview-${kind.toLowerCase()}`}>
+                        {t(`lp.page${kind}` as StringKey)}
+                      </a>
+                    ) : null}{' '}
+                    {t(`lp.page${kind}.hint` as StringKey)}
+                  </p>
+                ))}
               </>
             ) : (
               <p className="card__hint">{t('lp.pageNotLive')}</p>

@@ -98,6 +98,7 @@ export const marketEn = {
   'mkt.studio.switch': 'Open my creator workspace',
   'mkt.onb.title': 'Set up your creator profile',
   'mkt.onb.handle': 'Choose your handle',
+  'mkt.profile.private': 'This is a test profile. It has no public page, so its link cannot be shared.',
   'mkt.onb.handleHint': '3–24 letters, numbers, _ or . — your page will be ecomsbd.com/@handle',
   'mkt.onb.niches': 'Pick at least 3 niches',
   'mkt.onb.channel': 'Add a channel you post on',
@@ -205,6 +206,7 @@ export const marketBn: Record<MarketKey, string> = {
   'mkt.studio.switch': 'আমার ক্রিয়েটর ওয়ার্কস্পেস খুলুন',
   'mkt.onb.title': 'ক্রিয়েটর প্রোফাইল সাজান',
   'mkt.onb.handle': 'আপনার হ্যান্ডেল বেছে নিন',
+  'mkt.profile.private': 'এটি একটি টেস্ট প্রোফাইল। এর কোনো পাবলিক পেজ নেই, তাই লিংক শেয়ার করা যাবে না।',
   'mkt.onb.handleHint': '৩–২৪টি অক্ষর, সংখ্যা, _ বা . — আপনার পেজ হবে ecomsbd.com/@handle',
   'mkt.onb.niches': 'কমপক্ষে ৩টি বিষয় বেছে নিন',
   'mkt.onb.channel': 'যেখানে পোস্ট করেন সেই চ্যানেল যোগ করুন',
@@ -268,7 +270,7 @@ export interface MarketSettings {
   joined: boolean;
   terms_version: string;
   /** The shop's default deal (Settings → Deal defaults). */
-  default_terms?: { basis?: string; rate_bps?: number };
+  default_terms?: Terms;
   /** Q-1 (a72001): who approves applications on NEW listings. */
   default_deal_mode?: 'OPEN' | 'APPROVAL';
   /** Q-1 (a72001): the note on every creator statement ("Paying creators"). */
@@ -322,6 +324,8 @@ export interface CreatorProfileView {
   audience_districts: string[];
   next_step: 'HANDLE' | 'NICHES' | 'CHANNELS' | 'DISTRICTS' | 'TERMS' | 'DONE';
   terms_version: string;
+  /** `false`: a test account, whose page the public site never shows (absent from an older API). */
+  public_page?: boolean;
 }
 
 export interface Niche {

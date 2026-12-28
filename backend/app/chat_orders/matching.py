@@ -339,6 +339,9 @@ async def match_items(db: AsyncSession, items: list[ParsedItem]) -> list[dict[st
             "size": item.size,
             "color": item.color,
         }
+        if item.unit_price_paisa is not None:
+            # The price written in the chat comes before the catalogue's.
+            line["unit_price_paisa"] = item.unit_price_paisa
         words = [w for w in _SPLIT.split(item.name) if w]
         hit = await _sku_hit(db, words)
         product: _Product | None = by_id.get(hit[0]) if hit else None

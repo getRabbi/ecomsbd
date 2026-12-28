@@ -1,3 +1,4 @@
+import { writeHundredths } from './numbers.ts';
 import { paidWorkLive, type Availability, type FeatureKey, type SiteConfig } from './site-config.ts';
 
 /**
@@ -14,7 +15,6 @@ export function liveStatus(config: SiteConfig, feature: string, fallback: Availa
 
 /** Basis points as the site writes them: `lib/network.ts` `percent`, without its imports. */
 export function percentText(bps: number, locale: 'en' | 'bn'): string {
-  const value = bps / 100;
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(1);
+  const text = writeHundredths(bps);
   return `${locale === 'bn' ? text.replace(/[0-9]/g, (digit) => '০১২৩৪৫৬৭৮৯'[Number(digit)] ?? digit) : text}%`;
 }

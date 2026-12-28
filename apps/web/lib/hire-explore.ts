@@ -1,5 +1,6 @@
 import type { ChannelProfile, ChannelStat, RatePackage } from './channel';
 import type { ReviewLine } from './market-v2';
+import { readWhole } from './numbers.ts';
 
 /** V6 WP-H1.4: seller Explore, shortlists and compare (spec §3.2). Mirrors `/v1/creators/explore`. */
 
@@ -83,6 +84,21 @@ export function hasFilters(filters: ExploreFilters): boolean {
   );
 }
 
+/** The filters typed as a number, and the largest value each can ask for. */
+export const NUMBER_FILTERS = { min_followers: 9_999_999_999, min_median_views: 9_999_999_999, max_price: 99_999_999 } as const;
+export type NumberFilter = keyof typeof NUMBER_FILTERS;
+
+/** "2200", "2,200", "২২০০" or "২,২০০" as 2200; `null` when blank or not a whole number (QA-05). */
+function numberFilter(filters: ExploreFilters, key: NumberFilter): number | null {
+  const value = readWhole(filters[key]);
+  return value !== null && value <= NUMBER_FILTERS[key] ? value : null;
+}
+
+/** The number filters that hold something no number can be read from. A blank one is no filter. */
+export function wrongNumbers(filters: ExploreFilters): NumberFilter[] {
+  return (Object.keys(NUMBER_FILTERS) as NumberFilter[]).filter((key) => filters[key].trim() !== '' && numberFilter(filters, key) === null);
+}
+
 /** The query for `/creators/explore`; blank and invalid values are left out. "Lowest price" is about one format. */
 export function exploreQuery(filters: ExploreFilters, offset = 0, priceFormat = ''): string {
   const query = new URLSearchParams();
@@ -93,15 +109,22 @@ export function exploreQuery(filters: ExploreFilters, offset = 0, priceFormat = 
   if (filters.verified) query.set('verified', 'true');
   if (filters.available) query.set('available', 'true');
   for (const key of ['min_followers', 'min_median_views'] as const) {
-    if (/^\d{1,10}$/.test(filters[key].trim())) query.set(key, filters[key].trim());
+    const value = numberFilter(filters, key);
+    if (value !== null) query.set(key, String(value));
   }
-  if (/^\d{1,8}$/.test(filters.max_price.trim())) {
-    query.set('max_price_paisa', String(Number(filters.max_price.trim()) * 100));
-  }
+  const taka = numberFilter(filters, 'max_price');
+  if (taka !== null) query.set('max_price_paisa', String(taka * 100));
   query.set('sort', filters.sort);
   if (priceFormat && filters.sort === 'lowest_price') query.set('price_format', priceFormat);
   if (offset) query.set('offset', String(offset));
   return query.toString();
+}
+
+export type ShortlistItem = Shortlist['items'][number];
+
+/** Every shortlist this creator stands in, with the row that says so (QA-10). */
+export function memberships(lists: Shortlist[], handle: string): { list: Shortlist; item: ShortlistItem }[] {
+  return lists.flatMap((list) => list.items.filter((item) => item.creator?.handle === handle).map((item) => ({ list, item })));
 }
 
 /** Tick or untick a creator for the comparison; one more than `max` is not added. */
@@ -140,6 +163,8 @@ export const exploreEn = {
   'hire.ex.minFollowers': 'Followers at least',
   'hire.ex.minViews': 'Typical views at least',
   'hire.ex.maxPrice': 'Price at most (৳)',
+  'hire.ex.maxPriceHint': "The creator's own price, before ecomsbd's fee.",
+  'hire.ex.wrongNumber': 'Write a whole number, like 2200 or 2,200.',
   'hire.ex.empty': 'No creator matches these filters.',
   'hire.ex.found': '{n} {n|creator|creators}',
   'hire.ex.more': 'Next page',
@@ -188,6 +213,8 @@ export const exploreBn: typeof exploreEn = {
   'hire.ex.minFollowers': 'কমপক্ষে ফলোয়ার',
   'hire.ex.minViews': 'কমপক্ষে সাধারণ ভিউ',
   'hire.ex.maxPrice': 'সর্বোচ্চ দাম (৳)',
+  'hire.ex.maxPriceHint': 'ক্রিয়েটরের নিজের দাম, ecomsbd-এর ফি ছাড়া।',
+  'hire.ex.wrongNumber': 'পূর্ণ সংখ্যা লিখুন, যেমন ২২০০ বা ২,২০০।',
   'hire.ex.empty': 'এই ফিল্টারে কোনো ক্রিয়েটর মেলেনি।',
   'hire.ex.found': '{n} জন ক্রিয়েটর',
   'hire.ex.more': 'পরের পাতা',

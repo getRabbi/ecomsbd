@@ -62,7 +62,7 @@ function MyDeals() {
           </Card>
         ) : null}
         {(invites.data?.items ?? []).map((invite) => (
-          <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={inviteLine(invite, t, (paisa) => formatPaisa(paisa, { locale }))}>
+          <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={inviteLine(invite, t, (paisa) => formatPaisa(paisa, { locale }), locale)}>
             {invite.note ? <p>{invite.note}</p> : null}
             {invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

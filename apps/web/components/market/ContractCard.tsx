@@ -8,7 +8,7 @@ import { Card, Chip, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { platformName } from '@/lib/channel';
 import { CHANNEL_PLATFORMS } from '@/lib/market';
-import { offAir, rateLabel, type ContractView } from '@/lib/market-deals';
+import { noticeDay, offAir, rateLabel, type ContractView } from '@/lib/market-deals';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 
@@ -72,7 +72,7 @@ export function ContractCard({
   return (
     <Card
       title={title}
-      hint={`${who} · ${rateLabel(contract.terms)} · ${t('deal.perDelivered', {
+      hint={`${who} · ${rateLabel(contract.terms, locale)} · ${t('deal.perDelivered', {
         amount: formatPaisa(contract.per_delivered_paisa, { locale }),
       })}`}
       actions={<Chip label={t(`deal.status.${shown}`)} tone={TONE[shown]} />}
@@ -97,8 +97,12 @@ export function ContractCard({
       {side === 'CREATOR' && contract.pending_terms && contract.pending_effective_at ? (
         <p className="card__hint">
           {t('deal.pendingTerms', {
-            rate: rateLabel(contract.pending_terms),
-            date: new Date(contract.pending_effective_at).toLocaleDateString(locale === 'bn' ? 'bn-BD' : 'en-GB'),
+            // The rate can stay the same while the amount falls (a new buyer discount), so say both (QA-04).
+            rate:
+              contract.pending_per_delivered_paisa == null
+                ? rateLabel(contract.pending_terms, locale)
+                : `${rateLabel(contract.pending_terms, locale)} · ${t('deal.perDelivered', { amount: formatPaisa(contract.pending_per_delivered_paisa, { locale }) })}`,
+            date: noticeDay(contract.pending_effective_at, locale),
           })}{' '}
           <button type="button" className="btn btn--sm" onClick={() => void run(() => api.post(`${path}/accept-terms`))}>
             {t('deal.acceptTerms')}

@@ -7,6 +7,8 @@
  * show (no cost, margin, customer or payout data reaches these pages).
  */
 
+import { writeHundredths } from './numbers.ts';
+
 export type NetLocale = 'en' | 'bn';
 
 export const SITE = 'https://ecomsbd.com';
@@ -147,8 +149,7 @@ export function plainTerms(commission: Commission, locale: NetLocale): string[] 
 }
 
 export function percent(bps: number, locale: NetLocale): string {
-  const value = bps / 100;
-  const text = Number.isInteger(value) ? String(value) : value.toFixed(1);
+  const text = writeHundredths(bps);
   return `${locale === 'bn' ? toBangla(text) : text}%`;
 }
 
@@ -241,9 +242,13 @@ interface NetCopy {
   orderAddress: string;
   orderDistrict: string;
   orderQty: string;
+  orderQtyWrong: string;
+  orderSummary: string;
   orderNote: string;
   orderSend: string;
   orderDone: string;
+  orderPreview: string;
+  orderPreviewDone: string;
   orderFailed: string;
   sellerDeals: string;
   language: string;
@@ -298,9 +303,13 @@ export const copy: Record<NetLocale, NetCopy> = {
     orderAddress: 'Full address',
     orderDistrict: 'District',
     orderQty: 'Quantity',
+    orderQtyWrong: 'Write a whole number from {min} to {max}.',
+    orderSummary: '{qty} × {price} = {total}, before delivery. The seller confirms the final amount.',
     orderNote: 'Note (optional)',
     orderSend: 'Place order (cash on delivery)',
     orderDone: 'Thank you! The seller will call you to confirm the order.',
+    orderPreview: 'Buyer preview. This is the page your buyers get. The form sends nothing and no order is made.',
+    orderPreviewDone: 'The form works. This is a preview: nothing was sent and no order was made.',
     orderFailed: 'Could not send the order. Check the fields and try again.',
     sellerDeals: 'Deals from this seller',
     language: 'বাংলা',
@@ -353,9 +362,13 @@ export const copy: Record<NetLocale, NetCopy> = {
     orderAddress: 'পূর্ণ ঠিকানা',
     orderDistrict: 'জেলা',
     orderQty: 'পরিমাণ',
+    orderQtyWrong: '{min} থেকে {max}-এর মধ্যে একটি পূর্ণ সংখ্যা লিখুন।',
+    orderSummary: '{qty} × {price} = {total}, ডেলিভারি চার্জ ছাড়া। বিক্রেতা মোট টাকা নিশ্চিত করবেন।',
     orderNote: 'নোট (ঐচ্ছিক)',
     orderSend: 'অর্ডার করুন (ক্যাশ অন ডেলিভারি)',
     orderDone: 'ধন্যবাদ! অর্ডার নিশ্চিত করতে বিক্রেতা আপনাকে কল করবেন।',
+    orderPreview: 'ক্রেতা প্রিভিউ। আপনার ক্রেতা এই পেজটিই পাবেন। ফর্মটি কিছু পাঠায় না, কোনো অর্ডারও হয় না।',
+    orderPreviewDone: 'ফর্ম ঠিক আছে। এটি প্রিভিউ: কিছু পাঠানো হয়নি, কোনো অর্ডারও হয়নি।',
     orderFailed: 'অর্ডার পাঠানো যায়নি। তথ্যগুলো দেখে আবার চেষ্টা করুন।',
     sellerDeals: 'এই সেলারের ডিল',
     language: 'English',

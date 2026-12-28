@@ -814,7 +814,11 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
     "TERMS_UPDATED": ("Better terms", "The terms of {deal} changed in your favour."),
     "TERMS_PENDING": (
         "Terms change coming",
-        "The terms of {deal} change in a few days. Open the deal to read them.",
+        "The terms of {deal} will change. Open the deal to see what changes and from which day.",
+    ),
+    "TERMS_REDUCED": (
+        "Terms changed",
+        "The terms of {deal} changed. Open the deal to see what you earn now.",
     ),
     "TERMS_ACCEPTED": ("New terms accepted", "{who} accepted the new terms of {deal}."),
     "SAMPLE_REQUESTED": ("Sample requested", "{who} asked for a free sample of {deal}."),
@@ -989,7 +993,11 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
         "{who} {deal} নামিয়ে দিয়েছে। কারণ দেখতে আপনার ডিলগুলো খুলুন।",
     ),
     "TERMS_UPDATED": ("আরও ভালো শর্ত", "{deal}-এর শর্ত আপনার পক্ষে বদলেছে।"),
-    "TERMS_PENDING": ("শর্ত বদলাচ্ছে", "কয়েক দিনের মধ্যে {deal}-এর শর্ত বদলাবে। ডিল খুলে দেখুন।"),
+    "TERMS_PENDING": (
+        "শর্ত বদলাচ্ছে",
+        "{deal}-এর শর্ত বদলাবে। কী বদলাবে আর কবে থেকে, ডিল খুলে দেখুন।",
+    ),
+    "TERMS_REDUCED": ("শর্ত বদলেছে", "{deal}-এর শর্ত বদলেছে। এখন কত আয় হবে, ডিল খুলে দেখুন।"),
     "TERMS_ACCEPTED": ("নতুন শর্ত মেনে নিয়েছেন", "{who} {deal}-এর নতুন শর্ত মেনে নিয়েছেন।"),
     "SAMPLE_REQUESTED": ("স্যাম্পল চাওয়া হয়েছে", "{who} {deal}-এর একটি ফ্রি স্যাম্পল চেয়েছেন।"),
     "SAMPLE_APPROVED": ("স্যাম্পল অনুমোদিত", "{who} আপনাকে {deal}-এর স্যাম্পল পাঠাচ্ছেন।"),

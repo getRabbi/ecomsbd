@@ -17,6 +17,7 @@ import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../l10n/chat_order_strings.dart' show parseNoteKey;
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../../widgets/brand/ecoms_refresh.dart';
 import '../messaging/messaging_screen.dart';
@@ -598,7 +599,10 @@ class DetectedOrderCard extends StatelessWidget {
             for (final warning in parsed.warnings) ...<Widget>[
               const SizedBox(height: 6),
               Text(
-                warning,
+                switch (parseNoteKey(warning)) {
+                  final String key => context.tr(key),
+                  null => warning,
+                },
                 style: EcomsbdType.caption.copyWith(color: EcomsbdColors.amber),
               ),
             ],

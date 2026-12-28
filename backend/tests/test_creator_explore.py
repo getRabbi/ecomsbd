@@ -266,3 +266,74 @@ async def test_advanced_filters_are_open_and_flags_refuse(client: AsyncClient) -
     await set_flags(["creator_explore_enabled"], enabled=False)
     off = await client.get("/v1/creators/explore", headers=headers)
     assert off.status_code == 403 and off.json()["code"] == "HIRE_DISABLED"
+
+
+async def test_a_shortlist_keeps_its_creator_and_note_when_another_list_drops_them(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform]
+) -> None:
+    """QA-10: one list, one row. Undo puts the same note back; a second save keeps it."""
+    _, handle = await _hireable(client, hire_fakes)
+    shop = await _seller(client)
+    headers = auth_header(shop)
+    paths = []
+    for name, note in (("A", "for Eid"), ("B", "ask about Reels")):
+        made = await client.post("/v1/shortlists", json={"name": name}, headers=headers)
+        paths.append(f"/v1/shortlists/{made.json()['id']}")
+        body = {"handle": handle, "note": note}
+        await client.post(f"{paths[-1]}/items", json=body, headers=headers)
+
+    async def lists() -> dict[str, list[tuple[str, str | None]]]:
+        rows = (await client.get("/v1/shortlists", headers=headers)).json()["items"]
+        return {r["name"]: [(i["creator"]["handle"], i["note"]) for i in r["items"]] for r in rows}
+
+    rows = (await client.get("/v1/shortlists", headers=headers)).json()["items"]
+    in_a = next(r for r in rows if r["name"] == "A")["items"][0]["id"]
+    # An id of list A is not a row of list B: nothing is removed by mistake.
+    assert (await client.delete(f"{paths[1]}/items/{in_a}", headers=headers)).status_code == 404
+    assert await lists() == {"A": [(handle, "for Eid")], "B": [(handle, "ask about Reels")]}
+
+    assert (await client.delete(f"{paths[0]}/items/{in_a}", headers=headers)).status_code == 204
+    assert await lists() == {"A": [], "B": [(handle, "ask about Reels")]}
+
+    body = {"handle": handle, "note": "for Eid"}
+    await client.post(f"{paths[0]}/items", json=body, headers=headers)
+    await client.post(f"{paths[1]}/items", json={"handle": handle}, headers=headers)
+    assert await lists() == {"A": [(handle, "for Eid")], "B": [(handle, "ask about Reels")]}
+
+
+def test_the_highest_price_is_the_creators_own_price() -> None:
+    """QA-05: at most ৳2,200 is ৳1,000, ৳2,100 and ৳2,200; the shop's fee is not counted."""
+    rows = [
+        _row(handle=f"c{taka}", rate_from_paisa=taka * 100)
+        for taka in (1000, 2100, 2200, 2201, 5000)
+    ]
+    found = [r.handle for r in rows if matches(r, Filters(max_price_paisa=220_000))]
+    assert found == ["c1000", "c2100", "c2200"]
+
+
+async def test_a_test_creators_profile_says_it_has_no_public_page(
+    client: AsyncClient, hire_fakes: dict[str, FakePlatform]
+) -> None:
+    """QA-11: only who may see the profile is told; the public answer stays "not found"."""
+    from tests.test_market_test_shops import _mark_test
+
+    creator, handle = await _hireable(client, hire_fakes)
+    shop = await _seller(client)
+    own, seen = "/v1/market/creator/profile", f"/v1/network/creators/{handle}"
+    public = f"/v1/public/market/creators/{handle}"
+
+    page = await client.get(public)
+    assert page.status_code == 200 and "public_page" not in page.json()
+    assert (await client.get(own, headers=auth_header(creator))).json()["public_page"] is True
+    assert (await client.get(seen, headers=auth_header(shop))).json()["public_page"] is True
+
+    await _mark_test(creator["tenant_id"])
+    assert (await client.get(own, headers=auth_header(creator))).json()["public_page"] is False
+    # A real shop does not even learn that the profile is there.
+    assert (await client.get(seen, headers=auth_header(shop))).status_code == 404
+    hidden = await client.get(public)
+    assert hidden.status_code == 404 and "test" not in hidden.text.lower()
+
+    await _mark_test(shop["tenant_id"])
+    assert (await client.get(seen, headers=auth_header(shop))).json()["public_page"] is False
+    assert (await client.get(public)).status_code == 404

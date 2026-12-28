@@ -268,3 +268,14 @@ a.chipActive:visited {
   min-height: 44px;
   background: #fff;
 }
+
+/* QA-01: what is wrong with a field, said beside it. */
+.fieldError {
+  color: var(--bad, #b42318);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--bad, #b42318);
+}

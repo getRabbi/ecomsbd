@@ -713,6 +713,54 @@ async def test_chat_masks_before_a_contract_and_offers_make_one(client: AsyncCli
     assert hidden.status_code == 404
 
 
+async def test_an_offer_keeps_the_exact_percentage_and_names_its_limits(
+    client: AsyncClient, settings
+) -> None:
+    """QA-06: 12.34% is 1234 for both sides, the chat says the limits, and the server holds them."""
+    shop = await _seller(client)
+    listing = await _live(client, shop)
+    creator = await _ready(client)
+    opened = await client.post(
+        "/v1/market/threads", json={"listing_id": listing["id"]}, headers=auth_header(creator)
+    )
+    thread = f"/v1/market/threads/{opened.json()['id']}"
+    low, high = settings.market_min_commission_bps, settings.market_max_commission_bps
+    for who in (shop, creator):
+        page = (await client.get(f"{thread}/messages", headers=auth_header(who))).json()
+        assert page["offer_bounds"] == {"min_bps": low, "max_bps": high}
+
+    async def offer(rate: Any) -> Any:
+        return await client.post(
+            f"{thread}/offers",
+            json={"terms": {"basis": "PERCENT", "rate_bps": rate}},
+            headers=auth_header(creator),
+        )
+
+    for wrong in (low - 1, high + 1, 12.34, -500, "abc", None):
+        refused = await offer(wrong)
+        assert refused.status_code == 422, (wrong, refused.text)
+    page = (await client.get(f"{thread}/messages", headers=auth_header(shop))).json()
+    assert page["items"] == []  # nothing the other side could accept
+
+    sent = await offer(1234)
+    assert sent.status_code == 201, sent.text
+    for who in (shop, creator):
+        page = (await client.get(f"{thread}/messages", headers=auth_header(who))).json()
+        assert [row["offer_terms"]["rate_bps"] for row in page["items"]] == [1234]
+    accepted = await client.post(
+        f"/v1/market/messages/{sent.json()['id']}/offer/accept", headers=auth_header(shop)
+    )
+    assert accepted.status_code == 200, accepted.text
+    for who in (shop, creator):
+        contract = (
+            await client.get(
+                f"/v1/market/contracts/{accepted.json()['contract_id']}", headers=auth_header(who)
+            )
+        ).json()
+        assert contract["terms"]["rate_bps"] == 1234
+        assert contract["per_delivered_paisa"] == 12_340
+
+
 # ----------------------------------------------------------------- /go ---
 
 

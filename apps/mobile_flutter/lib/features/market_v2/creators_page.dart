@@ -1383,12 +1383,12 @@ class _ShortlistsState extends ConsumerState<_Shortlists> {
     final active =
         lists.where((list) => list.id == _at).firstOrNull ?? lists.firstOrNull;
     Widget remove(String itemId) => MvLink(
-      context.mv('hire.ex.remove'),
+      context.mv('mv.l.removeFrom', <String, Object?>{'list': active!.name}),
       onPressed: () => unawaited(
         _run(
           () => ref
               .read(marketV2RepositoryProvider)
-              .removeFromList(active!.id, itemId),
+              .removeFromList(active.id, itemId),
         ),
       ),
     );

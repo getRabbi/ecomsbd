@@ -515,7 +515,11 @@ export interface CompareRow {
 /** "100+" → 100, only to put the bands in order. */
 export const bandFloor = (band: string | null): number | null => (band ? Number.parseInt(band, 10) || null : null);
 
-/** The rows of the comparison. A row nobody has a value for is left out; a value all share is no "best". */
+/**
+ * The rows of the comparison. A row nobody has a value for is left out, but never the price:
+ * that nobody makes this format is the answer (QA-09). A value all share is no "best", and
+ * neither is the only one there is.
+ */
 export function compareRows(cards: CompareCard[], format: string): CompareRow[] {
   const rows: [CompareKey, 'low' | 'high', (c: CompareCard) => number | null | undefined][] = [
     ['price', 'low', (c) => c.deals?.[format]?.total_paisa],
@@ -535,7 +539,31 @@ export function compareRows(cards: CompareCard[], format: string): CompareRow[] 
       const differ = new Set(known).size > 1;
       return { key, values, best: values.map((v) => differ && v === top) };
     })
-    .filter((row) => row.values.some((v) => v !== null));
+    .filter((row) => row.key === 'price' || row.values.some((v) => v !== null));
+}
+
+/**
+ * What the price cell of one creator says. `TOTAL`: what this shop pays, the fee in it (৳0 is
+ * a price). `RATE`: they make the format, paid by views, clicks or delivery, so there is no
+ * total to put in order. `NONE`: they do not offer it.
+ */
+export type ComparePrice = { kind: 'TOTAL'; paisa: number; packageId: string | null } | { kind: 'RATE'; price: PackagePrice; packageId: string } | { kind: 'NONE' };
+
+export function comparePrice(card: Pick<CompareCard, 'deals' | 'packages'>, format: string): ComparePrice {
+  const packages = (card.packages ?? []).filter((pack) => pack.format === format);
+  const deal = card.deals?.[format];
+  if (deal) {
+    const own = packages.find((pack) => pack.terms.model === 'FLAT' && paisaOf(pack.terms, 'price_paisa') === deal.price_paisa);
+    return { kind: 'TOTAL', paisa: deal.total_paisa, packageId: own?.id ?? null };
+  }
+  const pack = packages[0];
+  return pack ? { kind: 'RATE', price: packagePrice(pack.terms), packageId: pack.id } : { kind: 'NONE' };
+}
+
+/** The formats a comparison can be about: the usual four, then what else these creators offer. */
+export function compareFormats(cards: Pick<CompareCard, 'deals' | 'packages'>[], picked: string | null): string[] {
+  const offered = cards.flatMap((card) => [...Object.keys(card.deals ?? {}), ...(card.packages ?? []).map((pack) => pack.format)]);
+  return [...new Set([...TILE_FORMATS, ...offered, ...(picked ? [picked] : [])])];
 }
 
 /** The format a comparison is about: the picked one, else one all of them price, else the first priced. */
@@ -571,7 +599,12 @@ export interface CreatorPage {
   /** The same card whether or not hiring is on for this creator (absent from an older API). */
   profile?: ChannelProfile | null;
   hire_open?: boolean;
+  /** `false`: a test creator, whom the public site never shows (absent from an older API). */
+  public_page?: boolean;
 }
+
+/** Whether `ecomsbd.com/@handle` opens for people. Only the API's own word closes it (QA-11). */
+export const hasPublicPage = (profile: { public_page?: boolean } | null | undefined): boolean => profile?.public_page !== false;
 
 export function fromPage(page: CreatorPage): CreatorModel {
   const channel = page.profile ?? page.channel;

@@ -132,22 +132,24 @@ class MarketV2Repository {
 
   // ---------------------------------------------------------- saves, invites ---
 
-  /// Saves outside the matching: the first list, or a new one named [listName].
-  Future<void> setSaved(
+  /// Every shortlist, as they are now.
+  Future<List<Shortlist>> shortlists() => ExploreRepository(_api).shortlists();
+
+  /// Puts a creator back in the list they were taken out of, with the shop's note.
+  Future<void> addToList(String listId, String handle, {String? note}) async {
+    await _api.post(
+      '/shortlists/$listId/items',
+      body: <String, dynamic>{'handle': handle, 'note': ?note},
+    );
+  }
+
+  /// Saves outside the matching: into the first of [lists], or a new one named [listName].
+  Future<void> saveToShortlist(
     String handle, {
-    required bool on,
+    required List<Shortlist> lists,
     required String listName,
   }) async {
-    final lists = await ExploreRepository(_api).shortlists();
-    if (!on) {
-      for (final list in lists) {
-        for (final item in list.items) {
-          if (jsonMap(item['creator'])['handle'] == handle) {
-            await _api.delete('/shortlists/${list.id}/items/${item['id']}');
-          }
-        }
-      }
-    } else if (lists.isEmpty) {
+    if (lists.isEmpty) {
       // A first save makes the list and the item in one request.
       await _api.post(
         '/shortlists',

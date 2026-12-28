@@ -18,6 +18,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.commissions.estimate import per_delivered_paisa
 from app.core.logging import get_logger
 from app.creators.models import CreatorChannel, CreatorProfile
 from app.market.models import (
@@ -30,7 +31,7 @@ from app.market.models import (
     SellerMarketSettings,
 )
 from app.market.taxonomy import fold, get_taxonomy
-from app.market.terms import TermsV1, commission_at_price
+from app.market.terms import TermsV1
 from app.tenants.models import Tenant, TenantKind, TenantStatus
 
 __all__ = [
@@ -181,7 +182,9 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
         )
     )
     terms = TermsV1.model_validate(terms_row.terms) if terms_row is not None else None
-    per_delivered = commission_at_price(terms, listing.display_price_paisa) if terms else 0
+    # As the delivered order will pay it: the buyer's discount off first, then
+    # the rate, then the cap (QA-02).
+    per_delivered = per_delivered_paisa(terms, listing.display_price_paisa) if terms else 0
     seller_name, seller_slug = await _seller_face(db, listing.tenant_id)
     category = get_taxonomy().get(listing.category)
     values: dict[str, Any] = {
@@ -201,6 +204,7 @@ async def sync_listing(db: AsyncSession, listing_id: uuid.UUID) -> bool:
             "fixed_paisa_per_unit": terms.fixed_paisa_per_unit if terms else None,
             "per_delivered_paisa": per_delivered,
             "customer_discount_bps": terms.customer_discount_bps if terms else 0,
+            "cap_paisa_per_order": terms.cap_paisa_per_order if terms else None,
             "attribution_window_days": terms.attribution_window_days if terms else None,
             "samples_allowed": terms.samples_allowed if terms else False,
             "min_level": terms.eligibility.min_level if terms else 1,

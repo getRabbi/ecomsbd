@@ -3291,6 +3291,7 @@ html[data-glass='lite'] .drawer {
 /* ---------------------------------------------- P6 glass wrappers (lite look) --- */
 .toaster { position: fixed; left: 50%; bottom: 20px; z-index: 80; display: grid; gap: 8px; transform: translateX(-50%); pointer-events: none; }
 .toaster__item { height: auto; min-height: 40px; padding: 8px 18px; white-space: normal; text-align: center; }
+.toaster__action { min-height: 44px; margin-left: 10px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; pointer-events: auto; }
 .confirm { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--glass-stroke, #fff); border-radius: 18px; background: var(--glass-fill-strong, #fff); box-shadow: var(--shadow-lg); color: var(--ink); }
 .confirm::backdrop { background: rgba(15, 23, 42, 0.32); }
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {

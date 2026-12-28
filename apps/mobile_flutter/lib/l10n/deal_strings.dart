@@ -73,6 +73,8 @@ const dealEn = <String, String>{
   'deal.inbox.send': 'Send',
   'deal.inbox.offer': 'Offer %',
   'deal.inbox.makeOffer': 'Make offer',
+  'deal.percentWrong':
+      'Write a percent from {min} to {max}, with at most two decimals.',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
   'deal.inbox.accept': 'Accept',
   'deal.inbox.decline': 'Decline',
@@ -243,6 +245,8 @@ const dealBn = <String, String>{
   'deal.inbox.send': 'পাঠান',
   'deal.inbox.offer': 'অফার %',
   'deal.inbox.makeOffer': 'অফার দিন',
+  'deal.percentWrong':
+      '{min} থেকে {max} শতাংশের মধ্যে লিখুন, দশমিকের পরে সর্বোচ্চ দুই ঘর।',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
   'deal.inbox.accept': 'গ্রহণ',
   'deal.inbox.decline': 'না',

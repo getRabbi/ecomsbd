@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.market import CreatorApproved, _public_view, market_access
+from app.commissions.estimate import per_delivered_paisa
 from app.core.clock import DHAKA, utc_now
 from app.core.config import Settings
 from app.core.errors import ErrorCode, ForbiddenError
@@ -61,7 +62,7 @@ from app.market.models import MarketListing, MarketPublicListing, SellerMarketSe
 from app.market.samples import SampleService
 from app.market.sponsor_models import MarketSponsorship
 from app.market.sponsorships import SponsorshipService
-from app.market.terms import TermsV1, commission_at_price
+from app.market.terms import TermsV1
 from app.market.threads import MAX_ATTACHMENT_BYTES, ThreadService
 from app.market.visibility import hidden_listing_ids
 from app.orders.models import Order
@@ -238,6 +239,7 @@ async def _contract_views(
     for contract in contracts:
         terms = TermsV1.model_validate(contract.terms_snapshot)
         listing = listings.get(contract.listing_id, {})
+        price = int(listing.get("display_price_paisa") or 0)
         links = all_links.get(contract.id, [])
         promo = codes.get(contract.id)
         view: dict[str, Any] = {
@@ -258,11 +260,14 @@ async def _contract_views(
             "terms_version": contract.terms_version,
             "terms_origin": contract.terms_origin,
             "terms": contract.terms_snapshot,
-            "per_delivered_paisa": commission_at_price(
-                terms, int(listing.get("display_price_paisa") or 0)
-            ),
+            "per_delivered_paisa": per_delivered_paisa(terms, price),
             "pending_terms": contract.pending_terms_snapshot,
             "pending_effective_at": contract.pending_effective_at,
+            "pending_per_delivered_paisa": (
+                per_delivered_paisa(TermsV1.model_validate(contract.pending_terms_snapshot), price)
+                if contract.pending_terms_snapshot
+                else None
+            ),
             "links": [
                 {
                     "id": link.id,
@@ -674,7 +679,7 @@ async def _invite_views(
                 "counterpart": others.get(_other(side, row), {}),
                 "terms": terms.dump() if terms else None,
                 "per_delivered_paisa": (
-                    commission_at_price(terms, int(listing.get("display_price_paisa") or 0))
+                    per_delivered_paisa(terms, int(listing.get("display_price_paisa") or 0))
                     if terms
                     else None
                 ),
@@ -1479,6 +1484,12 @@ async def _messages_view(
         "sponsored_offers": tenant_id == thread.seller_tenant_id
         and principal.can(Permission.MARKET_MONEY)
         and await sponsors.available(tenant_id),
+        # QA-06: the limits an offer's percentage is checked against, so the
+        # box can say so before anything is sent.
+        "offer_bounds": {
+            "min_bps": settings.market_min_commission_bps,
+            "max_bps": settings.market_max_commission_bps,
+        },
         "mask_notice": {"en": NOTICE_EN, "bn": NOTICE_BN},
         "items": [
             _message_view(

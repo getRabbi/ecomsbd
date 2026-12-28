@@ -1211,11 +1211,40 @@ a.mv-listing + .mv-listing {
 }
 .mv-tray__faces {
   display: flex;
+  flex: none;
   padding-right: 8px;
+}
+/* The words give way, never the two buttons (QA-14). */
+.mv-tray__count {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mv-tray .mv-btn {
+  flex: none;
 }
 .mv-tray__faces .mv-face {
   margin-right: -8px;
   border: 2px solid var(--ink);
+}
+.mv-compare__format {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  margin-left: 0;
+}
+.mv-compare__format select {
+  min-width: 0;
+  max-width: 100%;
+}
+.mv-compare td .mv-soft {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+.mv-compare td .mv-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 .mv-compare {
   width: 100%;
@@ -2506,6 +2535,14 @@ html:has(dialog.mv-modal[open]) {
   }
 }
 @media (max-width: 599px) {
+  .mv-tray {
+    gap: 8px;
+    padding: 8px 8px 8px 14px;
+  }
+  /* The count says it; the photos are only decoration. */
+  .mv-tray__faces {
+    display: none;
+  }
   /* A step that waits for the check has a long button: it goes under the words. */
   .mv-page .homestep__mark--early ~ :last-child {
     grid-column: 2 / -1;
