@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
 import uuid
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
 from pydantic import SecretStr
 
+from app.common import object_storage
 from app.common.object_storage import ObjectStorage
 from app.core.clock import utc_now
 from app.core.security import SecretHasher
@@ -171,6 +174,27 @@ async def test_r2_private_roundtrip_and_tenant_deletion(r2, monkeypatch):
         f"feedback/{tenant}/",
     ]
     assert client.close.call_count == 4
+
+
+async def test_a_page_of_picture_links_makes_one_client(r2, monkeypatch):
+    """A client costs twenty times the signing; one page has up to thirty pictures."""
+    monkeypatch.setattr(object_storage, "_SIGNERS", {})
+    made = []
+    real = ObjectStorage._client
+    monkeypatch.setattr(ObjectStorage, "_client", lambda self: made.append(1) or real(self))
+    links = await asyncio.gather(
+        *(ObjectStorage(r2).presigned_get_url(f"market/{n}.webp") for n in range(12))
+    )
+    assert len(made) == 1
+    assert [urlsplit(link).path for link in links] == [
+        f"/test-bucket/market/{n}.webp" for n in range(12)
+    ]
+    assert all("X-Amz-Signature=" in link for link in links)
+
+    # Other credentials never sign with this client.
+    monkeypatch.setattr(r2, "r2_access_key_id", SecretStr("another-key"))
+    other = await ObjectStorage(r2).presigned_get_url("market/0.webp")
+    assert len(made) == 2 and "another-key" in other and "another-key" not in links[0]
 
 
 async def test_export_uses_r2_and_expiry_removes_object(r2, monkeypatch):
