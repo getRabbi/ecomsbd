@@ -16,10 +16,11 @@ from httpx import AsyncClient
 from app.common.cache import get_cache
 from app.common.feature_flags import FlagKey
 from app.core.clock import utc_now
+from app.core.config import get_settings
 from app.creator_profiles import budget
 from app.creator_profiles.explore import Row
 from app.db.session import system_session
-from app.discovery import daily
+from app.discovery import daily, seller_feed
 from app.discovery.models import DiscoveryEntityStats
 from app.market_ledger.models import MarketStatement, StatementState
 from app.reviews.nightly import payment_strip, seller_trust
@@ -85,12 +86,26 @@ async def test_nobody_comes_back_within_a_week_while_others_are_left() -> None:
     assert (await daily.picks(uuid.uuid4(), start, ranked("")))[0] == []
 
 
-async def test_a_shop_gets_the_same_creators_all_day_with_what_it_did(client: AsyncClient) -> None:
-    shop, creator = await _seller(client), await _ready(client)
+async def test_a_shop_gets_the_same_creators_all_day_with_what_it_did(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, creator, closed = await _seller(client), await _ready(client), await _ready(client)
     listing = await _deal(client, shop)
     await _approve(shop)
-    who = str(await _approve(creator))
+    who, without_page = str(await _approve(creator)), str(await _approve(closed))
     await _project_creator(creator)
+    # Only these two in the feed: other tests leave creators in the same database. The
+    # second has no public page and must not take a place of the five.
+    everyone = seller_feed._creators
+
+    async def two(db: Any, exclude: set[str]) -> list[Any]:
+        found = await everyone(db, exclude)
+        return [c for c in found if c.tenant_id in (who, without_page)]
+
+    monkeypatch.setattr(seller_feed, "_creators", two)
+    async with system_session("test: the pick itself") as db:
+        ranked = daily.creators_for(db, get_settings(), uuid.UUID(str(shop["tenant_id"])))
+        assert [item["id"] async for item in ranked] == [who]
 
     async def matches() -> list[dict[str, Any]]:
         body = await client.get("/v1/market/today", headers=auth_header(shop))
@@ -99,10 +114,9 @@ async def test_a_shop_gets_the_same_creators_all_day_with_what_it_did(client: As
         return body.json()["matches"]["items"]
 
     items = await matches()
-    assert 1 <= len(items) <= daily.PER_DAY
     ids = [i["creator"]["creator_tenant_id"] for i in items]
-    item = items[ids.index(who)] if who in ids else items[0]
-    target = item["creator"]["creator_tenant_id"]
+    assert ids == [who]
+    item, target = items[0], who
     assert item["invite_listing_id"] == listing["id"] and item["why"]
     assert (item["saved"], item["passed"], item["invited"]) == (False, False, False)
     for action in ("save", "hide"):

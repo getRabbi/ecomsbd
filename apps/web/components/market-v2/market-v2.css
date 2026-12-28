@@ -1162,7 +1162,7 @@ a.mv-listing + .mv-listing {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   margin-left: auto;
   padding: 0 12px;
   border: 1px solid #d9e0e8;
@@ -1409,7 +1409,7 @@ a.mv-listing + .mv-listing {
   display: flex;
   align-items: center;
   flex: none;
-  height: 40px;
+  height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   background: var(--surface);

@@ -26,7 +26,10 @@ from app.common.cache import get_cache
 from app.core.clock import DHAKA
 from app.core.config import Settings
 from app.core.logging import get_logger
+from app.creators.models import CreatorProfile
+from app.db.tenancy import allow_cross_tenant
 from app.discovery.models import DiscoveryInteraction, InteractionKind
+from app.market.models import MarketPublicCreator
 
 __all__ = ["AGAIN_DAYS", "PER_DAY", "creators_for", "deals_for", "marks", "match_day", "picks"]
 
@@ -87,17 +90,33 @@ async def picks(
         return today, next_at
 
 
+async def _with_page(db: AsyncSession, ids: Iterable[str | None]) -> set[str]:
+    """Those of these creators that have a public page."""
+    wanted = [uuid.UUID(i) for i in ids if i]
+    if not wanted:
+        return set()
+    with allow_cross_tenant("daily picks: creators with a public page"):
+        rows = await db.scalars(
+            sa.select(CreatorProfile.tenant_id)
+            .join(MarketPublicCreator, MarketPublicCreator.id == CreatorProfile.id)
+            .where(CreatorProfile.tenant_id.in_(wanted))
+        )
+    return {str(i) for i in rows.all()}
+
+
 async def creators_for(
     db: AsyncSession, settings: Settings, shop: uuid.UUID
 ) -> AsyncIterator[dict[str, Any]]:
-    """The shop's "For you" feed, creator by creator."""
+    """The shop's "For you" feed, creator by creator: those with a public page now. One who
+    closed it or is blocked is still in the feed, and would take one of the five places."""
     from app.discovery.seller_feed import SellerFeedService
 
     service, cursor = SellerFeedService(db, settings), None
     while True:
         page = await service.feed(shop, "for_you", cursor=cursor)
+        public = await _with_page(db, [c.creator_tenant_id for c in page["cards"]])
         for card in page["cards"]:
-            if card.creator_tenant_id:
+            if card.creator_tenant_id in public:
                 yield {**asdict(card), "id": card.creator_tenant_id, "request": page["request_id"]}
         cursor = page["next_cursor"]
         if cursor is None:
