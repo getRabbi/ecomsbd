@@ -34,7 +34,7 @@ function DirectHire() {
   );
   const packages = profile.data?.channel?.rate_card?.packages ?? [];
   const [picked, setPackageId] = useState(query.get('package') ?? '');
-  const [rush, setRush] = useState(false);
+  const [rush, setRush] = useState(query.get('rush') === '1');
   const [instructions, setInstructions] = useState('');
   const [dueChoice, setDraftDue] = useState('');
   const [quote, setQuote] = useState<QuoteView | null>(null);

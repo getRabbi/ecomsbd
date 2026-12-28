@@ -30,7 +30,7 @@ export type VerificationState = 'NOT_SUBMITTED' | 'IN_REVIEW' | 'VERIFIED' | 'NE
 
 export type VerificationItem =
   | 'shop_name' | 'category' | 'phone' | 'page_or_website' | 'logo'
-  | 'name' | 'handle' | 'niche' | 'city' | 'channel' | 'receive_method';
+  | 'photo' | 'name' | 'handle' | 'niche' | 'city' | 'channel' | 'receive_method';
 
 export interface Verification {
   state: VerificationState;
@@ -41,7 +41,7 @@ export interface Verification {
 /** R2 R3: the checklist per kind, in the order shown (the API's order). */
 export const VERIFY_ITEMS: Record<'SELLER' | 'CREATOR', VerificationItem[]> = {
   SELLER: ['shop_name', 'category', 'phone', 'page_or_website', 'logo'],
-  CREATOR: ['name', 'handle', 'niche', 'city', 'channel', 'receive_method'],
+  CREATOR: ['photo', 'name', 'handle', 'niche', 'city', 'channel', 'receive_method'],
 };
 
 /** Where each item is fixed, inside its own app (R5). */
@@ -51,6 +51,7 @@ export const VERIFY_HREF: Record<VerificationItem, string> = {
   phone: '/creators/shop-profile',
   page_or_website: '/creators/shop-profile',
   logo: '/creators/shop-profile',
+  photo: '/studio/profile',
   name: '/studio/profile',
   handle: '/studio/profile',
   niche: '/studio/profile',
@@ -236,6 +237,7 @@ export const personasEn = {
   'net.v.item.phone': 'Phone or WhatsApp number',
   'net.v.item.page_or_website': 'Facebook page or website',
   'net.v.item.logo': 'Logo',
+  'net.v.item.photo': 'Your photo',
   'net.v.item.name': 'Your name',
   'net.v.item.handle': 'Handle',
   'net.v.item.niche': 'Niche',
@@ -395,6 +397,7 @@ export const personasBn: Record<PersonasKey, string> = {
   'net.v.item.phone': 'ফোন বা হোয়াটসঅ্যাপ নম্বর',
   'net.v.item.page_or_website': 'ফেসবুক পেজ বা ওয়েবসাইট',
   'net.v.item.logo': 'লোগো',
+  'net.v.item.photo': 'আপনার ছবি',
   'net.v.item.name': 'আপনার নাম',
   'net.v.item.handle': 'হ্যান্ডেল',
   'net.v.item.niche': 'নিশ',

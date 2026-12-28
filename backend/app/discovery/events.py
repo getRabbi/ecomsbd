@@ -124,11 +124,24 @@ SURFACES = frozenset(
         "seller_new",
         "seller_saved",
         "seller_home",
+        # Marketplace V2: the Today rail and the picks of the day, for both sides.
+        "today",
+        "matches",
+        "seller_today",
+        "seller_matches",
         "other",
     }
 )
 SELLER_SURFACES = frozenset(
-    {"seller_for_you", "seller_following", "seller_new", "seller_saved", "seller_home"}
+    {
+        "seller_for_you",
+        "seller_following",
+        "seller_new",
+        "seller_saved",
+        "seller_home",
+        "seller_today",
+        "seller_matches",
+    }
 )
 #: Analytics M2: what a card is. Deals and new-from-followed are listings; the rest
 #: carry their own id as ``entity_id`` (a shop or a creator workspace, a paid-work brief).

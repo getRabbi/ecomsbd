@@ -21,7 +21,7 @@ from app.api.v1.hire_access import hire_access
 from app.api.v1.network_access import seller_browse, viewer_is_test
 from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
-from app.core.clock import business_date
+from app.core.clock import business_date, utc_now
 from app.core.errors import (
     ErrorCode,
     ForbiddenError,
@@ -29,12 +29,14 @@ from app.core.errors import (
     RateLimitedError,
     ValidationError,
 )
+from app.creator_profiles import budget, growth
 from app.creator_profiles import explore as engine
-from app.creator_profiles import growth
 from app.creator_profiles.models import SellerShortlist, SellerShortlistItem
+from app.creator_profiles.public import lowest_prices
 from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
+from app.discovery.hire.advice import bid_advice
 from app.discovery.hire.signals import served
 from app.discovery.models import DiscoveryEntityStats
 from app.entitlements.catalog import Entitlement
@@ -42,6 +44,7 @@ from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
+from app.reviews.summary import creator_lines
 from app.tenants.roles import Permission
 
 router = APIRouter(tags=["creator-explore"])
@@ -79,7 +82,17 @@ class ExploreQuery(BaseModel):
     pricing_model: Literal["FLAT", "CPM", "FLAT_PLUS_CPM", "CPC"] | None = None
     language: str | None = Field(default=None, max_length=20)
     min_rating: float | None = Field(default=None, ge=0, le=5)
-    sort: Literal["recommended", "best_value", "most_views", "top_rated", "new"] = "recommended"
+    sort: Literal[
+        "recommended",
+        "best_value",
+        "most_views",
+        "top_rated",
+        "new",
+        "lowest_price",
+        "most_delivered",
+    ] = "recommended"
+    #: The format whose price "Lowest price" compares; it filters nobody out.
+    price_format: str | None = Field(default=None, max_length=24)
     offset: int = Field(default=0, ge=0, le=2000)
     limit: int = Field(default=24, ge=1, le=48)
 
@@ -97,9 +110,13 @@ async def _card(row: engine.Row, settings: SettingsDep) -> dict[str, Any]:
         "delivered_band": row.delivered_band,
         "stats": row.stats,
         "rate_from_paisa": row.rate_from_paisa,
+        "prices": lowest_prices(row.packages),
+        "hire_open": row.hire_open,
         "availability": row.availability,
         "badges": row.badges,
         "reasons": row.reasons,
+        "districts": list(row.about.get("districts") or [])[:3],
+        "on_time_bps": row.on_time_bps,
     }
 
 
@@ -119,22 +136,41 @@ async def explore(
     )
     if not limited.allowed:
         raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
-    filters = engine.Filters(**query.model_dump(exclude={"sort", "offset", "limit"}))
+    filters = engine.Filters(
+        **query.model_dump(exclude={"sort", "price_format", "offset", "limit"})
+    )
     advanced = await entitlements.is_allowed(
         tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS
     )
     if filters.advanced() and not advanced:
         await entitlements.require(tenant_id, Entitlement.CREATOR_EXPLORE_ADVANCED_FILTERS)
     rows = await engine.explore(
-        db, tenant_id, filters, query.sort, exclude_test=await _hide_test(db, principal)
+        db,
+        tenant_id,
+        filters,
+        query.sort,
+        price_format=query.price_format,
+        exclude_test=await _hide_test(db, principal),
     )
     page = rows[query.offset : query.offset + query.limit]
     end = query.offset + len(page)
+    # The newest review with words, one line per card.
+    lines = await creator_lines(
+        db,
+        utc_now(),
+        [r.tenant_id for r in page if r.tenant_id is not None],
+        include_test=await viewer_is_test(db, principal),
+    )
     return served() | {
-        "items": [await _card(r, settings) for r in page],
+        "items": [
+            await _card(r, settings) | {"review": r.tenant_id and lines.get(r.tenant_id)}
+            for r in page
+        ],
         "total": len(rows),
         "next_offset": end if end < len(rows) else None,
         "advanced_filters": advanced,
+        # The "from" price of each format over everyone found, not over this page.
+        "format_prices": engine.format_prices(rows),
     }
 
 
@@ -200,12 +236,78 @@ async def compare(
         raise ValidationError(
             "Compare at most four creators", details={"field": "ids", "reason": "limit"}
         )
+    rows = await engine.compare(db, handles, exclude_test=await _hide_test(db, principal))
+    deals = await budget.side_by_side(db, settings, principal.require_tenant(), rows)
     return {
         "items": [
-            {**await _card(r, settings), "packages": r.packages, "about": r.about}
-            for r in await engine.compare(db, handles, exclude_test=await _hide_test(db, principal))
+            {
+                **await _card(r, settings),
+                "packages": r.packages,
+                "about": r.about,
+                "median_views": r.median_views(None),
+                # What each format costs this shop, its fee included.
+                "deals": each,
+            }
+            for r, each in zip(rows, deals, strict=True)
         ]
     }
+
+
+@router.get("/creators/budget", summary="Up to three creators my budget fits, fee included")
+async def within_budget(
+    amount_paisa: Annotated[int, Query(ge=budget.BUDGET_MIN, le=budget.BUDGET_MAX)],
+    principal: Seller,
+    db: DbSession,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    """Free on every plan. ``quote`` is what ``/promotions/quote`` answers for that price."""
+    found = await budget.within(
+        db,
+        settings,
+        principal.require_tenant(),
+        amount_paisa,
+        exclude_test=await _hide_test(db, principal),
+    )
+    return {
+        "budget_paisa": amount_paisa,
+        "items": [
+            {
+                "creator": await _card(item["row"], settings),
+                "package": item["package"],
+                "median_views": item["median_views"],
+                "quote": item["quote"],
+            }
+            for item in found
+        ],
+    }
+
+
+@router.get("/creators/price-range", summary="The usual price of a format")
+async def price_range(
+    principal: Seller,
+    db: DbSession,
+    format: Annotated[str, Query(max_length=24)],
+    platform: Annotated[str | None, Query(max_length=24)] = None,
+    handle: Annotated[str | None, Query(max_length=40)] = None,
+    niche: Annotated[str | None, Query(max_length=40)] = None,
+) -> dict[str, Any]:
+    """With ``handle`` and ``platform``: the fair range for that creator's views. Without:
+    the middle half of published prices. ``NOT_ENOUGH_DATA`` and no numbers under 30."""
+    exclude_test = await _hide_test(db, principal)
+    out: dict[str, Any] = {"status": "NOT_ENOUGH_DATA", "basis": None, "niche": None}
+    out |= {"low_paisa": None, "mid_paisa": None, "high_paisa": None}
+    if handle and platform:
+        rows = await engine.load(db, handles=[normalize_handle(handle)], exclude_test=exclude_test)
+        if not rows or rows[0].tenant_id is None:
+            raise NotFoundError("Creator not found")
+        advice = await bid_advice(db, rows[0].tenant_id, format, platform, past_bids=False)
+        fair = advice["fair"]
+        if fair:
+            out |= {"status": "OK", "basis": "VIEWS"}
+            out |= {f"{k}_paisa": fair[f"{k}_paisa"] for k in ("low", "mid", "high")}
+        return out
+    usual = budget.usual_prices(await engine.load(db, exclude_test=exclude_test), format, niche)
+    return out | {"status": "OK", "basis": "PRICES", **usual} if usual else out
 
 
 @router.get("/creators/{handle}/similar", summary="Similar creators")

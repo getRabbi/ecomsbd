@@ -20,6 +20,9 @@
 ``GET /network/creators/{handle}/reviews``, ``GET /network/brands/{shop_id}/reviews``
     The review summary and the reviews that count, ten a page: what kind of shop or
     creator wrote and in which month, never who.
+``GET /network/profile-views``
+    How many shops opened the creator's profile in seven days, from five on; else shops
+    the creator may like.
 ``PUT /network/public-stats``
     A creator chooses which channel numbers the public pages show.
 
@@ -31,6 +34,7 @@ or messages: those routes keep their own checks (the approval's flag rows).
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Annotated, Any
 
 import sqlalchemy as sa
@@ -41,6 +45,7 @@ from app.api.deps import DbSession, Principal, SettingsDep, get_tenant_principal
 from app.common.cache import RateLimiter
 from app.core.clock import business_date, utc_now
 from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, RateLimitedError
+from app.creator_profiles.public import lowest_prices
 from app.creators.handles import normalize_handle
 from app.db.tenancy import allow_cross_tenant
 from app.market.deal_models import Party
@@ -56,7 +61,7 @@ from app.network.service import (
 )
 from app.product_events.models import ProductEventName
 from app.product_events.service import ProductEventService
-from app.reviews.summary import numbers_of, page, summary, with_numbers
+from app.reviews.summary import month_of, numbers_of, page, summary, with_numbers
 from app.tenants.models import NetworkStatus, Tenant, TenantKind
 from app.tenants.roles import Permission
 
@@ -231,6 +236,7 @@ async def _card(row: MarketPublicCreator, settings: SettingsDep) -> dict[str, An
         "delivered_band": row.delivered_band,
         "stats": list(row.channel_stats or []),
         "rate_from_paisa": row.rate_from_paisa,
+        "prices": lowest_prices((row.rate_card or {}).get("packages") or []),
         "availability": row.availability,
         "badges": list(row.badges or []),
     }
@@ -253,7 +259,7 @@ async def creator_profile(
     handle: str, principal: SellerBrowse, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     from app.api.v1 import market_public
-    from app.creator_profiles.public import channel_card, hires_on
+    from app.creator_profiles.public import channel_card
 
     limited = await RateLimiter().hit(
         "network_profile", str(principal.tenant_id), limit=PROFILES_PER_MINUTE, window_seconds=60
@@ -269,8 +275,10 @@ async def creator_profile(
         raise NotFoundError("Creator not found")
     row, rating_avg, reviews = found
     answer = await market_public.creator_answer(row, db, settings)
-    # Signed-in shops see the rate card's packages and the availability.
-    answer["channel"] = channel_card(row) if await hires_on(db, row.id) else None
+    # ``channel``, null while hiring is off for the creator, is what installed phone apps
+    # read. ``profile`` is the same and always there: a shop compares and invites without
+    # hiring too (Marketplace V2, D3).
+    answer |= {"profile": channel_card(row), "hire_open": answer["channel"] is not None}
     answer["videos"] = list(row.videos or [])
     # From the first review, for signed-in shops; the public page waits for 5.
     answer |= {"rating_avg": rating_avg, "reviews": reviews}
@@ -410,7 +418,12 @@ async def _brand_card(
         "active_campaigns": int(campaigns or 0),
         # The band is written only from k = 5 parcels (WP-M6.1); null below that.
         "delivered_band": trust.get("delivered_rate_band"),
+        # Marketplace V2: "On ecomsbd since September 2026"; the month, never the day.
+        "since": month_of(tenant.created_at),
         "pays_on_time": "PAYS_ON_TIME" in (trust.get("badges") or []),
+        "badges": list(trust.get("badges") or []),
+        # The last statements, oldest first: paid in time or late; from five on, no amounts.
+        "payment_strip": trust.get("payment_strip"),
         "rating": str(trust.get("rating"))
         if numbers["reviews"] >= PUBLIC_MIN_REVIEWS and trust.get("rating")
         else None,
@@ -472,18 +485,36 @@ async def brand_reviews(
 async def brand(
     shop_id: uuid.UUID, principal: CreatorBrowse, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
-    from app.hire_campaigns.models import HireCampaign, HireCampaignState, Visibility
-    from app.market.models import ListingStatus, MarketListing
-
     rows = await _brand_rows(db, principal, shop_id)
     if not rows:
         raise NotFoundError("Shop not found")
-    trust = (await _brand_trust(db, rows)).get(str(shop_id), {})
-    card = await _brand_card(db, rows[0], await _following(db, principal), settings, trust)
+    return await _brand_page(db, rows[0], await _following(db, principal), settings)
+
+
+@router.get("/my-shop", summary="My shop as creators see it (shops)")
+async def my_shop(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    """The same answer as a creator's, for the caller's own shop only and before it is
+    verified too."""
+    tenant = await db.get(Tenant, principal.require_tenant())
+    if tenant is None:
+        raise NotFoundError("Shop not found")
+    return await _brand_page(db, tenant, set(), settings)
+
+
+async def _brand_page(
+    db: DbSession, tenant: Tenant, mine: set[uuid.UUID], settings: Any
+) -> dict[str, Any]:
+    from app.hire_campaigns.models import HireCampaign, HireCampaignState, Visibility
+    from app.market.models import ListingStatus, MarketListing, MarketPublicListing
+
+    shop_id = tenant.id
+    trust = (await _brand_trust(db, [tenant])).get(str(shop_id), {})
+    card = await _brand_card(db, tenant, mine, settings, trust)
     with allow_cross_tenant("brands: a shop's open deals and campaigns"):
         deals = (
-            await db.scalars(
-                sa.select(MarketListing)
+            await db.execute(
+                sa.select(MarketListing, MarketPublicListing)
+                .outerjoin(MarketPublicListing, MarketPublicListing.id == MarketListing.id)
                 .where(
                     MarketListing.tenant_id == shop_id, MarketListing.status == ListingStatus.ACTIVE
                 )
@@ -504,10 +535,63 @@ async def brand(
             )
         ).all()
     card["deals"] = [
-        {"id": d.id, "slug": d.slug, "title_en": d.title_en, "title_bn": d.title_bn} for d in deals
+        {
+            "id": d.id,
+            "slug": d.slug,
+            "title_en": d.title_en,
+            "title_bn": d.title_bn,
+            "category": d.category,
+            "image_url": await _image(settings, next(iter(d.images or []), None)),
+            "display_price_paisa": d.display_price_paisa,
+            # What a creator gets per delivered order; null until the deal is public.
+            "per_delivered_paisa": public.per_delivered_paisa if public else None,
+            "commission": public.commission_display if public else None,
+            "deal_mode": d.deal_mode,
+        }
+        for d, public in deals
     ]
     card["campaigns"] = [{"id": c.id, "title": c.title, "category": c.category} for c in campaigns]
     return card
+
+
+#: A creator learns how many shops looked, never which, and only from this many on.
+VIEWS_DAYS = 7
+
+
+@router.get("/profile-views", summary="How many shops opened my profile (creators)")
+async def profile_views(
+    principal: CreatorBrowse, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    """The last seven Dhaka days, each shop once. Under five shops ``shops`` is null and
+    ``suggested`` has shops the creator may like instead."""
+    from app.creators.models import CreatorProfile
+    from app.market.projections import K_MIN
+    from app.product_events.models import ProductEvent
+    from app.tenants.models import test_tenant_ids
+
+    me = principal.require_tenant()
+    handle = await db.scalar(sa.select(CreatorProfile.handle).where(CreatorProfile.tenant_id == me))
+    today = business_date()
+    # The event's key names profile and day; its props drop a handle with a dot or a number.
+    keys = [f"{handle}:{(today - timedelta(days=n)).isoformat()}"[:64] for n in range(VIEWS_DAYS)]
+    stmt = sa.select(sa.func.count(sa.distinct(ProductEvent.tenant_id))).where(
+        ProductEvent.name == str(ProductEventName.EXPLORE_PROFILE_VIEWED),
+        ProductEvent.occurred_at >= utc_now() - timedelta(days=VIEWS_DAYS + 1),
+        ProductEvent.dedupe_key.in_(keys),
+    )
+    if not await viewer_is_test(db, principal):
+        stmt = stmt.where(ProductEvent.tenant_id.not_in(test_tenant_ids()))
+    with allow_cross_tenant("profile views: how many shops opened this profile, counted"):
+        shops = int(await db.scalar(stmt) or 0) if handle else 0
+    if shops >= K_MIN:
+        return {"days": VIEWS_DAYS, "shops": shops, "suggested": []}
+    from app.api.v1.discovery import suggested_shops
+
+    return {
+        "days": VIEWS_DAYS,
+        "shops": None,
+        "suggested": await suggested_shops(db, settings, me),
+    }
 
 
 @router.post("/brands/{shop_id}/follow", status_code=204, summary="Follow a shop")

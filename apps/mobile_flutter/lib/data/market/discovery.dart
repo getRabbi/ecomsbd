@@ -373,12 +373,12 @@ class DiscoveryRepository {
 
   Future<void> hide(
     String listingId,
-    String reason, {
+    String? reason, {
     FeedPosition? where,
   }) async {
     await _api.post(
       '/market/listings/$listingId/hide',
-      body: <String, dynamic>{'reason': reason, ...?where?.toJson()},
+      body: <String, dynamic>{'reason': ?reason, ...?where?.toJson()},
     );
   }
 

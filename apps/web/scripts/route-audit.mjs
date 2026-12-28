@@ -33,7 +33,7 @@ const APPS = ['network', 'studio', 'workstation'];
  * Key: source file (relative to apps/web) → target app it may reach, with the reason.
  */
 const ALLOWED_EXITS = [
-  { file: 'components/network/WorkstationStrip.tsx', to: 'workstation', why: 'Home strip "Today in your Workstation" (D2)' },
+  { file: 'components/market-v2/SellerHome.tsx', to: 'workstation', why: 'Home strip "Today in your Workstation" (D2)' },
   { file: 'app/(app)/(seller)/creators/money/page.tsx', to: 'workstation', why: 'explicit line: COD stays in the Workstation (D8)' },
   { file: 'components/AppSettings.tsx', to: 'workstation', why: 'explicit line: Workstation settings (Network Settings)' },
   { file: 'lib/seller-overview.ts', to: 'workstation', why: 'Home "Needs you today": order-page orders are confirmed in the Workstation Inbox' },

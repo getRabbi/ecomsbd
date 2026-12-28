@@ -177,6 +177,8 @@ class MainShellState extends ConsumerState<MainShell> {
         _select(MarketDestination.work);
       case 'earnings':
         _select(MarketDestination.earnings);
+      case 'profile':
+        _select(MarketDestination.profile);
       case 'home':
         _select(MainDestination.home);
       default:

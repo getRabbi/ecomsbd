@@ -26,6 +26,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_now
+from app.creator_profiles.public import lowest_prices
 from app.creators.handles import normalize_handle
 from app.discovery.vectors import fallback_sketch, mean, unit_cosine
 from app.hires.terms import parse_terms, pricing_models
@@ -38,6 +39,7 @@ __all__ = [
     "Row",
     "compare",
     "explore",
+    "format_prices",
     "load",
     "matches",
     "similar",
@@ -49,7 +51,15 @@ SKETCH_WEIGHT = 1.5
 DIVERSE_HEAD = 24
 #: A creator in no shared niche is similar only from this sketch cosine.
 SIMILAR_FROM = 0.6
-SORTS = ("recommended", "best_value", "most_views", "top_rated", "new")
+SORTS = (
+    "recommended",
+    "best_value",
+    "most_views",
+    "top_rated",
+    "new",
+    "lowest_price",
+    "most_delivered",
+)
 #: Filters of the ``creator_explore_advanced_filters`` entitlement (STARTER and up);
 #: niche, platform, district and text stay free.
 ADVANCED = frozenset(
@@ -116,6 +126,12 @@ class Row:
     #: The plain average and its count, from the first review (signed-in readers only).
     rating_avg: str | None = None
     reviews: int = 0
+    #: Whose row it is: never in an answer.
+    tenant_id: uuid.UUID | None = None
+    #: Hiring is on for this creator; without it a shop can only invite.
+    hire_open: bool = False
+    #: Finished hires posted on time; the profile shows it from five hires on.
+    on_time_bps: int | None = None
 
     def on(self, platform: str | None) -> list[dict[str, Any]]:
         return [s for s in self.stats if platform is None or s.get("platform") == platform]
@@ -141,10 +157,11 @@ class Row:
 async def load(
     db: AsyncSession, *, handles: Sequence[str] | None = None, exclude_test: bool = False
 ) -> list[Row]:
-    """Creators whose channel profile is on (``availability`` is only then written).
+    """Creators with a channel profile, whether or not they can be hired (``hire_open``).
 
     ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
     which only a test shop sees: no sample creator reaches a real seller."""
+    from app.common.feature_flags import FeatureFlagService, FlagKey
     from app.creators.models import CreatorProfile
     from app.db.tenancy import allow_cross_tenant
     from app.reviews.summary import with_numbers
@@ -152,6 +169,7 @@ async def load(
     m = MarketPublicCreator
     stmt = with_numbers(
         sa.select(
+            CreatorProfile.tenant_id,
             m.handle,
             m.display_name,
             m.avatar_key,
@@ -166,6 +184,7 @@ async def load(
             m.about,
             m.created_at,
             m.badges,
+            m.hire_record,
         )
         .order_by(m.created_at.desc())
         .limit(MAX_SCAN)
@@ -183,6 +202,9 @@ async def load(
         )
     with allow_cross_tenant("explore: public rows; test creators are left out for a real shop"):
         found = (await db.execute(stmt)).all()
+    hiring = await FeatureFlagService(db).enabled_for(
+        FlagKey.HIRE_ENABLED, [r.tenant_id for r in found if r.tenant_id is not None]
+    )
     return [
         Row(
             handle=r.handle,
@@ -201,6 +223,9 @@ async def load(
             badges=list(r.badges or []),
             rating_avg=r.rating_avg,
             reviews=r.reviews,
+            tenant_id=r.tenant_id,
+            hire_open=r.tenant_id in hiring,
+            on_time_bps=(r.hire_record or {}).get("on_time_bps"),
         )
         for r in found
         if r.availability
@@ -312,8 +337,11 @@ async def explore(
     filters: Filters,
     sort: str,
     *,
+    price_format: str | None = None,
     exclude_test: bool = False,
 ) -> list[Row]:
+    """``price_format``: the format "Lowest price" compares; without it, each creator's
+    lowest flat price. It orders, it filters nobody out."""
     everyone = await load(db, exclude_test=exclude_test)
     niches = await shop_niches(db, seller_tenant_id)
     # Of everyone, not of the filtered: the same answer then serves every filter.
@@ -332,10 +360,35 @@ async def explore(
         rows.sort(key=lambda r: (-(_rating(r) or 0), r.handle))
     elif sort == "new":
         rows.sort(key=lambda r: (r.created_at, r.handle), reverse=True)
+    elif sort == "lowest_price":
+        rows.sort(key=lambda r: (_price(r, price_format), r.handle))
+    elif sort == "most_delivered":
+        # By the public band, never the count behind it (D2); inside one band the best match.
+        rows.sort(key=lambda r: (-_delivered(r), -r.score, r.handle))
     else:
         rows.sort(key=lambda r: (-r.score, r.handle))
         rows = _diverse(rows)
     return rows
+
+
+def _price(row: Row, fmt: str | None) -> float:
+    """What "Lowest price" compares; a creator without a flat price for it comes last."""
+    price = lowest_prices(row.packages).get(fmt) if fmt else row.rate_from_paisa
+    return math.inf if price is None else price
+
+
+def _delivered(row: Row) -> int:
+    """The floor of the public band: ``"100+"`` is 100, no band is 0."""
+    return int((row.delivered_band or "0").rstrip("+"))
+
+
+def format_prices(rows: Sequence[Row]) -> dict[str, int]:
+    """``{format: the lowest flat price any of them asks}``: the "from" of each format."""
+    out: dict[str, int] = {}
+    for row in rows:
+        for fmt, price in lowest_prices(row.packages).items():
+            out[fmt] = min(price, out.get(fmt, price))
+    return out
 
 
 def _closeness(a: Any, b: Any) -> float:

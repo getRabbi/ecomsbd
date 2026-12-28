@@ -82,6 +82,8 @@ class CreatorProfile(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     #: ``OPEN`` | ``BUSY`` (until ``available_from``) | ``CLOSED``.
     availability_status: Mapped[str] = mapped_column(sa.String(8), nullable=False, default="OPEN")
     available_from: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: When the creator last went from BUSY or CLOSED to OPEN (a82001: the Today card).
+    open_since: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
     #: V6 (§2.10.4): the creator attested to be 18 or older. A time, never a birth date.
     adult_attested_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
 

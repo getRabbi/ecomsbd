@@ -8,7 +8,7 @@ languages, so the web and the phone app show the same words.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -27,10 +27,20 @@ from app.credits.models import PackSource
 from app.db.tenancy import allow_cross_tenant
 from app.fees import rates as fee_rates
 from app.fees.quote import DealType, discount_of, fee_of, quote
+from app.fees.rates import Rates
 from app.pricing.schema import PackKind
 from app.pricing.service import active
 from app.promotions.codes import normalise
-from app.promotions.engine import CREDIT, PACK, Candidate, Deal, Promotions, in_holdout, to_bps
+from app.promotions.engine import (
+    CREDIT,
+    PACK,
+    Candidate,
+    Deal,
+    Promotions,
+    Refusal,
+    in_holdout,
+    to_bps,
+)
 from app.promotions.models import (
     OPEN_STATES,
     CouponCode,
@@ -471,6 +481,24 @@ class OfferService:
         """The seller's total for a creator price, with the shop's best offer."""
         rates = await fee_rates.current(self.db, tenant_id)
         best, locked = await self.engine.preview(tenant_id, deal, bps=rates.seller_fee_bps)
+        return self._quoted(deal, rates, best, locked)
+
+    async def hire_quotes(
+        self, tenant_id: uuid.UUID, amounts_paisa: Iterable[int]
+    ) -> dict[int, dict[str, Any]]:
+        """:meth:`quote` of a hire at each of these prices, from one set of reads. No creator
+        is chosen yet; the hire page asks again with the creator."""
+        rates = await fee_rates.current(self.db, tenant_id)
+        deals = [Deal(DealType.HIRE, amount) for amount in sorted(set(amounts_paisa))]
+        offers = await self.engine.previews(tenant_id, deals, bps=rates.seller_fee_bps)
+        return {
+            deal.amount_paisa or 0: self._quoted(deal, rates, best, locked)
+            for deal, (best, locked) in zip(deals, offers, strict=True)
+        }
+
+    def _quoted(
+        self, deal: Deal, rates: Rates, best: Candidate | None, locked: Refusal | None
+    ) -> dict[str, Any]:
         amount = deal.amount_paisa or 0
         promotion = None
         if best is not None:

@@ -68,3 +68,51 @@ export function pipeline(earnings: EarningsSummary | null, now: Date): PipelineS
     },
   ];
 }
+
+/** `GET /market/creator/counts`: what waits for the creator, and what their links brought. */
+export interface CreatorCounts {
+  orders_week: number;
+  unread: number;
+  unread_from: string | null;
+  invites: number;
+  contracts: number;
+  hires: number;
+  offers: number;
+  drafts: number;
+  draft_title: string | null;
+  draft_due_at: string | null;
+  statements: number;
+  milestones: number;
+}
+
+export type JobKey = 'draft' | 'offer' | 'message' | 'statement' | 'milestone' | 'invite' | 'review';
+
+export interface Job {
+  key: JobKey;
+  count: number;
+  href: string;
+}
+
+/** "Waiting for you": what a shop waits for first, then money, then the rest. */
+export function openJobs(counts: CreatorCounts | null, toReview: number | undefined): Job[] {
+  const jobs: Job[] = [
+    { key: 'draft', count: counts?.drafts ?? 0, href: '/studio/hires' },
+    { key: 'offer', count: counts?.offers ?? 0, href: '/studio/hires' },
+    { key: 'message', count: counts?.unread ?? 0, href: '/studio/inbox' },
+    { key: 'statement', count: counts?.statements ?? 0, href: '/studio/earnings' },
+    { key: 'milestone', count: counts?.milestones ?? 0, href: '/studio/hires' },
+    { key: 'invite', count: counts?.invites ?? 0, href: '/studio/deals' },
+    { key: 'review', count: toReview ?? 0, href: '/studio/reviews' },
+  ];
+  return jobs.filter((job) => job.count > 0);
+}
+
+/** When a draft is due, by the calendar in Dhaka. */
+export function draftDue(dueAt: string | null, now: Date): 'late' | 'today' | 'tomorrow' | 'on' | 'open' {
+  if (!dueAt) return 'open';
+  const due = new Date(dueAt);
+  if (due.getTime() < now.getTime()) return 'late';
+  const day = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(date);
+  if (day(due) === day(now)) return 'today';
+  return day(due) === day(new Date(now.getTime() + 86_400_000)) ? 'tomorrow' : 'on';
+}

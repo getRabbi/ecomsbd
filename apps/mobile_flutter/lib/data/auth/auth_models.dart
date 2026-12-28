@@ -142,6 +142,8 @@ class AccountProfile {
     this.signupIntent,
     this.networkStatus = 'NONE',
     this.workstationUsed = false,
+    this.networkFeatures = const <String, String>{},
+    this.networkBrowse = true,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) => AccountProfile(
@@ -168,7 +170,21 @@ class AccountProfile {
     signupIntent: json['signup_intent'] as String?,
     networkStatus: json['network_status'] as String? ?? 'NONE',
     workstationUsed: json['workstation_used'] as bool? ?? false,
+    networkFeatures: <String, String>{
+      for (final entry
+          in (json['network_features'] as Map<String, dynamic>? ?? const {})
+              .entries)
+        entry.key: '${entry.value}',
+    },
+    networkBrowse: json['network_browse'] as bool? ?? true,
   );
+
+  /// Network-first D7: the state of each network feature (`deals`, `explore`,
+  /// `direct_hire`, …); empty from an older API. Read it with `featureState`.
+  final Map<String, String> networkFeatures;
+
+  /// Looking at creators is open to this shop.
+  final bool networkBrowse;
 
   /// Network-first (D2): the shop has used its Workstation (orders, COD,
   /// stock). Until then Home offers "Set up Workstation · free" and shows

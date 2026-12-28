@@ -1,4 +1,5 @@
 import type { ChannelProfile, ChannelStat, RatePackage } from './channel';
+import type { ReviewLine } from './market-v2';
 
 /** V6 WP-H1.4: seller Explore, shortlists and compare (spec §3.2). Mirrors `/v1/creators/explore`. */
 
@@ -18,6 +19,14 @@ export interface ExploreCard {
   /** H4: earned badges (`creator_profiles/growth.py`). */
   badges?: string[];
   reasons: string[];
+  /** Marketplace V2 (absent from an older API): the lowest flat price of each format. */
+  prices?: Record<string, number>;
+  hire_open?: boolean;
+  /** Where their audience lives. */
+  districts?: string[];
+  on_time_bps?: number | null;
+  /** The newest review with words, without its author's name. */
+  review?: ReviewLine | null;
 }
 
 export interface ExplorePage {
@@ -25,10 +34,15 @@ export interface ExplorePage {
   total: number;
   next_offset: number | null;
   advanced_filters: boolean;
+  /** The lowest flat price of each format over everyone found, not over this page. */
+  format_prices?: Record<string, number>;
 }
 
 export interface CompareCard extends ExploreCard {
   packages: RatePackage[];
+  median_views?: number | null;
+  /** By format: the price, what this shop pays with its fee, and that per 1,000 usual views. */
+  deals?: Record<string, { price_paisa: number; total_paisa: number; per_1000_views_paisa: number | null }>;
 }
 
 export interface Shortlist {
@@ -37,7 +51,7 @@ export interface Shortlist {
   items: { id: string; note: string | null; creator: ExploreCard | null }[];
 }
 
-export const EXPLORE_SORTS = ['recommended', 'best_value', 'most_views', 'top_rated', 'new'] as const;
+export const EXPLORE_SORTS = ['recommended', 'best_value', 'most_views', 'top_rated', 'new', 'lowest_price', 'most_delivered'] as const;
 export const EXPLORE_REASONS = ['NICHE_MATCH', 'VERIFIED_CHANNEL', 'TOP_RATED', 'OPEN_FOR_WORK'] as const;
 /** Filters of the advanced set . */
 export const ADVANCED_FIELDS = ['min_followers', 'min_median_views', 'max_price', 'format'] as const;
@@ -69,8 +83,8 @@ export function hasFilters(filters: ExploreFilters): boolean {
   );
 }
 
-/** The query for `/creators/explore`; blank and invalid values are left out. */
-export function exploreQuery(filters: ExploreFilters, offset = 0): string {
+/** The query for `/creators/explore`; blank and invalid values are left out. "Lowest price" is about one format. */
+export function exploreQuery(filters: ExploreFilters, offset = 0, priceFormat = ''): string {
   const query = new URLSearchParams();
   for (const key of ['q', 'platform', 'niche', 'format'] as const) {
     const value = filters[key].trim();
@@ -85,14 +99,15 @@ export function exploreQuery(filters: ExploreFilters, offset = 0): string {
     query.set('max_price_paisa', String(Number(filters.max_price.trim()) * 100));
   }
   query.set('sort', filters.sort);
+  if (priceFormat && filters.sort === 'lowest_price') query.set('price_format', priceFormat);
   if (offset) query.set('offset', String(offset));
   return query.toString();
 }
 
-/** Tick or untick a creator for the comparison; a fifth one is not added. */
-export function toggleCompare(chosen: string[], handle: string): string[] {
-  if (chosen.includes(handle)) return chosen.filter((h) => h !== handle);
-  return chosen.length >= MAX_COMPARE ? chosen : [...chosen, handle];
+/** Tick or untick a creator for the comparison; one more than `max` is not added. */
+export function toggleCompare<C extends { handle: string }>(chosen: C[], creator: C, max: number = MAX_COMPARE): C[] {
+  if (chosen.some((c) => c.handle === creator.handle)) return chosen.filter((c) => c.handle !== creator.handle);
+  return chosen.length >= max ? chosen : [...chosen, creator];
 }
 
 /** The stat a card leads with: proven channels first, then the most typical views. */
@@ -118,6 +133,8 @@ export const exploreEn = {
   'hire.ex.sort.most_views': 'Most views',
   'hire.ex.sort.top_rated': 'Top rated',
   'hire.ex.sort.new': 'New',
+  'hire.ex.sort.lowest_price': 'Lowest price',
+  'hire.ex.sort.most_delivered': 'Most delivered',
   'hire.ex.verified': 'Verified channel only',
   'hire.ex.available': 'Open for work now',
   'hire.ex.minFollowers': 'Followers at least',
@@ -164,6 +181,8 @@ export const exploreBn: typeof exploreEn = {
   'hire.ex.sort.most_views': 'বেশি ভিউ',
   'hire.ex.sort.top_rated': 'সেরা রেটিং',
   'hire.ex.sort.new': 'নতুন',
+  'hire.ex.sort.lowest_price': 'কম দাম আগে',
+  'hire.ex.sort.most_delivered': 'বেশি ডেলিভারি',
   'hire.ex.verified': 'শুধু যাচাই করা চ্যানেল',
   'hire.ex.available': 'এখন কাজ নিচ্ছেন',
   'hire.ex.minFollowers': 'কমপক্ষে ফলোয়ার',

@@ -13,6 +13,7 @@ import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
 import '../market_deals/deal_inbox.dart';
 import '../market_trust/trust_views.dart';
+import '../market_v2/shop_page_screen.dart';
 
 /// WP "Two personas, one key" on the phone: the Creator Studio's approval
 /// banner, a shop's "Request network access" card, and Brands. The API decides
@@ -75,7 +76,7 @@ class ApprovalBanner extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(
                 key: const ValueKey<String>('approval-ask-again'),
-                onPressed: () => unawaited(_ask(context, ref)),
+                onPressed: () => unawaited(askForAccess(context, ref)),
                 child: Text(context.tr('net.askAgain')),
               ),
             ),
@@ -122,7 +123,7 @@ class RequestAccessCard extends ConsumerWidget {
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton(
                 key: const ValueKey<String>('request-access'),
-                onPressed: () => unawaited(_ask(context, ref)),
+                onPressed: () => unawaited(askForAccess(context, ref)),
                 child: Text(
                   context.tr(
                     status == 'DECLINED' ? 'net.askAgain' : 'net.request',
@@ -137,7 +138,7 @@ class RequestAccessCard extends ConsumerWidget {
 }
 
 /// One optional note, then the request.
-Future<void> _ask(BuildContext context, WidgetRef ref) async {
+Future<void> askForAccess(BuildContext context, WidgetRef ref) async {
   final note = TextEditingController();
   final send = await showDialog<bool>(
     context: context,
@@ -249,6 +250,15 @@ class BrandsScreen extends ConsumerWidget {
                   GlassCard(
                     key: ValueKey<String>('brand-${brand['id']}'),
                     margin: const EdgeInsets.only(bottom: EcomsbdSpacing.sm),
+                    // Marketplace V2: the shop's own page.
+                    onTap: () => unawaited(
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              ShopPageScreen(shopId: '${brand['id']}'),
+                        ),
+                      ),
+                    ),
                     child: Row(
                       children: <Widget>[
                         CircleAvatar(child: Text('${brand['initial'] ?? '?'}')),

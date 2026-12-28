@@ -11,6 +11,7 @@ import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart';
+import '../market_v2/shop_page_screen.dart';
 
 /// The shop profile creators see (network-first P5 on the phone): about in
 /// both languages, what the shop sells, city and links. The API checks every
@@ -121,6 +122,18 @@ class _ShopProfileScreenState extends ConsumerState<ShopProfileScreen> {
         data: (settings) {
           _fill(settings);
           return <Widget>[
+            OutlinedButton.icon(
+              key: const ValueKey<String>('sp-preview'),
+              onPressed: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ShopPageScreen(),
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.visibility_outlined),
+              label: Text(context.tr('mv.sp.previewCta')),
+            ),
             GlassCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

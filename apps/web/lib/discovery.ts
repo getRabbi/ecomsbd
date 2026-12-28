@@ -43,6 +43,8 @@ export interface DiscoveryItem {
   reason_chips: ReasonChip[];
   explore: boolean;
   saved: boolean;
+  /** Marketplace V2: the shop, when its profile is open to creators. */
+  shop?: { id: string; city: string | null; category: string | null; rating_avg?: string | null; reviews?: number } | null;
 }
 
 export interface DiscoveryPage {
@@ -201,6 +203,12 @@ export function dealHref(slug: string, where: FeedPosition | null): string {
   if (!where) return base;
   const params = new URLSearchParams({ s: where.surface, rid: where.request_id, pos: String(where.position) });
   return `${base}?${params.toString()}`;
+}
+
+/** The same page with its confirm step open: what is agreed is read before anything is taken. */
+export function takeHref(slug: string, where: FeedPosition | null): string {
+  const href = dealHref(slug, where);
+  return `${href}${href.includes('?') ? '&' : '?'}take=1`;
 }
 
 /** Reads `dealHref`'s parameters back; anything malformed is dropped. */

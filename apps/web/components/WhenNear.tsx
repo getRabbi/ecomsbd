@@ -12,10 +12,13 @@ const NEAR = '300px 0px';
  */
 export function WhenNear({
   fallback = null,
+  margin = NEAR,
   onShow,
   children,
 }: {
   fallback?: ReactNode;
+  /** How far before the screen it starts; `0px`: only once it is on the screen. */
+  margin?: string;
   onShow?: (shown: true) => void;
   children: ReactNode;
 }) {
@@ -31,11 +34,11 @@ export function WhenNear({
         setShown(true);
         onShow?.(true);
       },
-      { rootMargin: NEAR },
+      { rootMargin: margin },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [shown, onShow]);
+  }, [shown, onShow, margin]);
 
   return shown ? children : <div ref={place}>{fallback}</div>;
 }

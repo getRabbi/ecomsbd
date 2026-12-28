@@ -10,7 +10,8 @@ A seller's live listings end and leave the public network.
 
 **Anonymised or erased** (they identify a person): a creator's handle, name,
 bio, photo, districts, payout number and channel links; the public storefront
-and handle redirects; follows; the creator's discovery behaviour (samples,
+and handle redirects; follows; Today cards with their photos, and reports the
+workspace made; the creator's discovery behaviour (samples,
 interactions, interest and profile vectors). A seller's public page, WhatsApp
 number and Messenger page. The text of market messages and reviews the
 workspace wrote.
@@ -38,6 +39,7 @@ ANONYMISED = (
     "Public storefront, seller page and deal pages",
     "Text of marketplace messages and reviews you wrote",
     "What you browsed and saved in the deal feed",
+    "Today cards with their photos, and what you reported",
 )
 RETAINED = (
     "Commissions, statements and the marketplace ledger (records of money owed and paid)",
@@ -70,6 +72,8 @@ async def close_marketplace(
     from app.market.listings import ListingService
     from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
     from app.market.projections import sync_creator, sync_seller
+    from app.market.today_models import MarketTodayCard, MarketTodayReport
+    from app.market.video import delete_files
     from app.reviews.models import MarketReview
 
     steps: dict[str, int | str] = {}
@@ -128,6 +132,29 @@ async def close_marketplace(
         )
         await db.execute(
             sa.delete(MarketHandleRedirect).where(MarketHandleRedirect.tenant_id == tenant_id)
+        )
+        # Today cards with their photos and what others reported about them, and what this
+        # workspace reported (a82001). How often a card was reported stays on that card.
+        cards = (
+            await db.execute(
+                sa.select(MarketTodayCard.id, MarketTodayCard.image_key).where(
+                    MarketTodayCard.tenant_id == tenant_id
+                )
+            )
+        ).all()
+        await delete_files(settings, [key for _id, key in cards])
+        await db.execute(
+            sa.delete(MarketTodayReport).where(
+                sa.or_(
+                    MarketTodayReport.tenant_id == tenant_id,
+                    MarketTodayReport.card_id.in_([card_id for card_id, _key in cards]),
+                )
+            )
+        )
+        steps["today_cards_deleted"] = _count(
+            await db.execute(
+                sa.delete(MarketTodayCard).where(MarketTodayCard.tenant_id == tenant_id)
+            )
         )
         steps["follows_deleted"] = _count(
             await db.execute(sa.delete(MarketFollow).where(MarketFollow.tenant_id == tenant_id))

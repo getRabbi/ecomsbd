@@ -292,7 +292,16 @@ VERIFICATION_STATE: dict[str, str] = {
 
 #: R2 R3: what "Submit for verification" needs, per kind, in the order shown.
 SELLER_ITEMS: tuple[str, ...] = ("shop_name", "category", "phone", "page_or_website", "logo")
-CREATOR_ITEMS: tuple[str, ...] = ("name", "handle", "niche", "city", "channel", "receive_method")
+#: Marketplace V2, D11: a creator submits with a photo; the approved keep their status.
+CREATOR_ITEMS: tuple[str, ...] = (
+    "photo",
+    "name",
+    "handle",
+    "niche",
+    "city",
+    "channel",
+    "receive_method",
+)
 
 
 async def verification_missing(
@@ -301,7 +310,7 @@ async def verification_missing(
     """The checklist items this account has not done yet (empty = may submit).
 
     Seller: shop name, category, phone (pickup or WhatsApp), Facebook page or
-    website, logo. Creator: name, handle, niche, city (the profile's districts),
+    website, logo. Creator: photo, name, handle, niche, city (the profile's districts),
     a channel link or a connected channel, a receive method."""
     done: dict[str, bool]
     if tenant.kind == TenantKind.CREATOR:
@@ -309,6 +318,7 @@ async def verification_missing(
         profile = facts.profile
         links, connected = facts.links, facts.connected
         done = {
+            "photo": bool(profile and profile.avatar_key),
             "name": bool(profile and (profile.display_name or "").strip()),
             "handle": bool(profile and profile.handle),
             "niche": bool(profile and profile.niches),

@@ -162,6 +162,8 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "market_referrals": T.MARKET,
     # V5 WP-M6.4: sponsored deals (both parties).
     "market_sponsorships": T.MARKET,
+    # Marketplace V2: the Today cards of one workspace.
+    "market_today_cards": T.MARKET,
     # V6 (spec §6.3): social channels, hires, campaigns.
     "social_channels": T.HIRE,
     "social_connections": T.HIRE,
@@ -216,6 +218,8 @@ SILENT_TABLES: frozenset[str] = frozenset(
         "market_handle_redirects",
         # one row per /go click: far too frequent to refresh a screen for
         "market_link_clicks",
+        # who reported a Today card: only staff read it
+        "market_today_reports",
         # V6 H3.3: API readings are written by the scheduler many times a day (the
         # deliverable row refreshes both sides); flags are support's queue (the
         # hire's UNDER_REVIEW event refreshes the hire)

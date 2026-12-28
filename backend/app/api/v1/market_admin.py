@@ -329,6 +329,54 @@ async def decide_review(
     return _reported_view(row)
 
 
+# ----------------------------------------------------------- Today cards ---
+
+
+@router.get("/today", summary="Today cards that wait for staff, and the last decisions")
+async def today_queue(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep) -> dict[str, Any]:
+    from app.market.today import queue, staff_view
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    waiting, decided, reasons = await queue(db)
+    return {
+        "items": [await staff_view(settings, row, reasons.get(row.id)) for row in waiting],
+        "decided": [await staff_view(settings, row, reasons.get(row.id)) for row in decided],
+        "shops": await shop_names(db, (row.tenant_id for row in (*waiting, *decided))),
+    }
+
+
+class TodayDecision(BaseModel):
+    decision: str = Field(pattern="^(KEEP|REMOVE)$")
+    reason: str = Field(min_length=8, max_length=400)
+
+
+@router.post("/today/{card_id}/decide", summary="Keep or remove a Today card")
+async def decide_today(
+    card_id: uuid.UUID,
+    payload: TodayDecision,
+    admin: CurrentAdmin,
+    db: AdminDb,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    from app.core.clock import utc_now
+    from app.market.today import decide, staff_view
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    row = await decide(
+        db, card_id, payload.decision, reason=payload.reason, by=admin.label, now=utc_now()
+    )
+    await record_audit(
+        db,
+        AuditAction.ADMIN_MARKET_TODAY_DECIDED,
+        entity_type="market_today_cards",
+        entity_id=row.id,
+        reason=payload.reason,
+        context={"decision": payload.decision, "admin": admin.label},
+        tenant_id=row.tenant_id,
+    )
+    return await staff_view(settings, row)
+
+
 class IntegrityDecision(BaseModel):
     decision: str = Field(pattern="^(CLEAR|VOID)$")
     reason: str = Field(default="INTEGRITY_SUPPORT", min_length=3, max_length=40)

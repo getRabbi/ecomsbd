@@ -295,47 +295,20 @@ class _Reply extends StatelessWidget {
   );
 }
 
-/// "Reviews to write (n)" on a Home, only while there is one.
-class ReviewsToWriteRow extends ConsumerWidget {
-  const ReviewsToWriteRow({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final n = ref.watch(reviewCountProvider).asData?.value ?? 0;
-    if (n == 0) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: EcomsbdSpacing.md),
-      child: ListCard(
-        children: <Widget>[
-          ListCardRow(
-            key: const ValueKey<String>('reviews-to-write'),
-            icon: Icons.rate_review_outlined,
-            title: context.tr('trust.toWrite', <String, Object?>{
-              'n': localDigits(n),
-            }),
-            trailing: Text(
-              context.tr('trust.toWriteCta'),
-              style: EcomsbdType.label,
-            ),
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (context) => HirePage(
-                    title: context.tr('trust.deal.show'),
-                    children: const <Widget>[
-                      PendingReviewsCard(side: 'CREATOR'),
-                      ReceivedReviewsCard(),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+/// The creator's finished work that waits for a review, and what shops wrote.
+void openReviewsToWrite(BuildContext context) => unawaited(
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (context) => HirePage(
+        title: context.tr('trust.deal.show'),
+        children: const <Widget>[
+          PendingReviewsCard(side: 'CREATOR'),
+          ReceivedReviewsCard(),
         ],
       ),
-    );
-  }
-}
+    ),
+  ),
+);
 
 class CreatorTrustView extends ConsumerWidget {
   const CreatorTrustView({super.key});

@@ -90,7 +90,7 @@ async def _hireable_requested(client: AsyncClient, fakes: Any) -> tuple[dict[str
 
 
 async def _finish_checklist(tenant_id: Any) -> None:
-    """R2 R3: the creator items _ready() leaves open (niche, city, receive method)."""
+    """R2 R3: the creator items _ready() leaves open (photo, niche, city, receive method)."""
     from app.creators.models import CreatorProfile
 
     async with system_session("test: finish the verification checklist") as db:
@@ -98,6 +98,7 @@ async def _finish_checklist(tenant_id: Any) -> None:
             sa.select(CreatorProfile).where(CreatorProfile.tenant_id == uuid.UUID(str(tenant_id)))
         )
         assert profile is not None
+        profile.avatar_key = profile.avatar_key or "market/test/face.jpg"
         profile.niches = profile.niches or ["fashion"]
         profile.audience_districts = profile.audience_districts or ["Dhaka"]
         profile.receive_method_kind = profile.receive_method_kind or "BKASH"
@@ -144,7 +145,9 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     assert access["status"] == "NONE" and access["approved"] is False
     assert access["verification"]["state"] == "NOT_SUBMITTED"
     missing = access["verification"]["missing"]
-    assert missing and set(missing) <= {
+    # Marketplace V2, D11: a creator submits with a photo.
+    assert "photo" in missing and set(missing) <= {
+        "photo",
         "name",
         "handle",
         "niche",
@@ -168,7 +171,7 @@ async def test_a_creator_waits_for_support_and_then_is_public(
         "channel_connected": True,
         "rate_card": True,
     }
-    assert access["strength"]["score"] >= 50 and "photo" in access["strength"]["missing"]
+    assert access["strength"]["score"] >= 50 and "photo" not in access["strength"]["missing"]
     assert await _events(creator["tenant_id"], "profile_strength")
 
     # Not public, and not in Explore, while it waits.

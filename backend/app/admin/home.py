@@ -29,6 +29,8 @@ from app.entitlements.models import Subscription, SubscriptionStatus
 from app.feedback.service import CASE_TYPE as FEEDBACK
 from app.hire_campaigns.models import HireCampaign, HireCampaignState
 from app.market.models import ListingStatus, MarketListing
+from app.market.today import waiting as today_waiting
+from app.market.today_models import MarketTodayCard
 from app.metrics.models import FlagState, MetricFlag
 from app.orders.models import Order
 from app.promotions.models import PromotionRedemption, RedemptionState
@@ -102,6 +104,12 @@ _QUEUES: tuple[tuple[str, AdminPermission, Any, tuple[Any, ...]], ...] = (
         AdminPermission.MARKET_MODERATE,
         MarketReview.reported_at,
         (MarketReview.reported_at.is_not(None), MarketReview.moderated_at.is_(None)),
+    ),
+    (
+        "today_cards",
+        AdminPermission.MARKET_MODERATE,
+        MarketTodayCard.created_at,
+        today_waiting(),
     ),
     (
         "briefs",

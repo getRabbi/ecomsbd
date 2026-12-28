@@ -119,9 +119,12 @@ test('stars are read out as words and big enough to tap; tags never show their c
   const source = view('components/market/TrustViews.tsx');
   assert.match(source, /minWidth: 44, minHeight: 44/);
   assert.ok(!source.includes('/5`'), 'no "4/5" labels');
-  for (const page of ['app/(app)/(seller)/creators/profile/page.tsx', 'app/(app)/(studio)/studio/brands/page.tsx']) {
-    assert.match(view(page), /<ReviewsBlock key=/, page);
-  }
+  // Marketplace V2: both profiles have one block, with the same rules.
+  assert.match(view('components/market-v2/ShopProfile.tsx'), /<ReviewBlock key=/);
+  assert.match(view('app/(app)/(seller)/creators/profile/page.tsx'), /<ReviewBlock key=/);
+  const block = view('components/market-v2/ReviewBlock.tsx');
+  assert.match(block, /role="img" aria-label=\{t\('mv\.stars'/);
+  assert.ok(!block.includes('/5`') && !/>\{tag\}</.test(block));
 });
 
 test('a deal’s review notice opens that deal with its reviews; any other notice goes where it did', () => {

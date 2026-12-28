@@ -41,6 +41,9 @@ export interface HomeCounts {
   /** Different creators with a contract that has not ended. */
   creators: number;
   hires: number;
+  /** Listings in any state, and invites that wait for an answer (absent from an older API). */
+  listings?: number;
+  invites?: number;
 }
 
 /** Change against the previous period, in whole percent; null when there is nothing to compare with. */

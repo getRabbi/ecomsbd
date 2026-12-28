@@ -81,5 +81,8 @@ test('Shop profile suggests the network categories; the Studio Brands page shows
   assert.match(profile, /useApi<[^>]+>\('\/market\/categories'\)/);
   const brands = await read('../app/(app)/(studio)/studio/brands/page.tsx');
   assert.match(brands, /brand\.logo_url/);
-  assert.match(brands, /data\.cover_url/);
+  assert.match(brands, /<ShopProfile shop=/);
+  // Marketplace V2: the shop looks at the same page, from its own read.
+  assert.match(profile, /useApi<ShopPage>\('\/network\/my-shop'\)/);
+  assert.match(profile, /<ShopProfile shop=\{shop\.data\} preview \/>/);
 });

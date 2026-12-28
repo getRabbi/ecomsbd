@@ -8,7 +8,8 @@ import { ReasonAction } from '@/components/admin/ReasonAction';
 import { taka, when } from '@/lib/admin-promos';
 
 /** Listings and hire briefs the word filter or the AI held back (nobody sees them until staff
- * decide), and the reviews their reviewed side reported (people read those until staff decide). */
+ * decide), Today cards held by the filter or by reports, and the reviews their reviewed side
+ * reported (people read those until staff decide). */
 
 type Listing = {
   id: string;
@@ -51,6 +52,25 @@ type Review = Sides & {
   moderation_note: string | null;
 };
 
+type TodayCard = {
+  id: string;
+  tenant_id: string;
+  side: 'SELLER' | 'CREATOR';
+  kind: string;
+  line: string;
+  text: string | null;
+  image_url: string | null;
+  state: 'LIVE' | 'HELD' | 'REMOVED' | 'ENDED';
+  hold_reason: string | null;
+  report_count: number;
+  report_reasons: Record<string, number>;
+  created_at: string;
+  expires_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_note: string | null;
+};
+
 /** `keywords:pistol,knife` in words. */
 function held(reason: string | null): string {
   if (!reason) return 'not said';
@@ -67,9 +87,27 @@ export default function ModerationPage() {
   const listings = useAdminData<{ items: Listing[]; shops: Names }>('/market/moderation');
   const briefs = useAdminData<{ items: Brief[]; shops: Names }>('/hire-campaigns/moderation');
   const reviews = useAdminData<{ items: Review[]; decided: Review[]; shops: Names }>('/market/reviews/reported');
+  const today = useAdminData<{ items: TodayCard[]; decided: TodayCard[]; shops: Names }>('/market/today');
   return (
     <>
-      <PageHead title="Listings, briefs and reviews" hint="Listings and briefs are held back until you decide. A reported review stays open until you decide." />
+      <PageHead title="Listings, briefs, Today cards and reviews" hint="Listings, briefs and held cards are hidden until you decide. A reported review stays open until you decide." />
+      <h2>Today cards</h2>
+      <p className="card__hint">A card lives for 24 hours, so it cannot wait long. Look for phone numbers and links in the photo too.</p>
+      <Loaded from={today}>
+        {({ items, decided, shops }) => (
+          <>
+            {items.length === 0 ? <p className="admin__empty">No card waits.</p> : items.map((row) => <OneCard key={row.id} row={row} name={shops[row.tenant_id]} onDone={today.reload} />)}
+            {decided.length ? (
+              <details>
+                <summary>Decided lately ({decided.length})</summary>
+                {decided.map((row) => (
+                  <OneCard key={row.id} row={row} name={shops[row.tenant_id]} onDone={today.reload} />
+                ))}
+              </details>
+            ) : null}
+          </>
+        )}
+      </Loaded>
       <h2>Listings</h2>
       <Loaded from={listings}>
         {({ items, shops }) =>
@@ -158,6 +196,54 @@ function OneBrief({ row, shop, onDone }: { row: Brief; shop?: string; onDone: ()
         ]}
       />
       <Decision path={`/hire-campaigns/${row.id}`} what="brief" onDone={onDone} />
+    </Panel>
+  );
+}
+
+const CARD_STATE = { LIVE: 'Shown', HELD: 'Hidden', REMOVED: 'Removed', ENDED: 'Taken down by its owner' } as const;
+
+function OneCard({ row, name, onDone }: { row: TodayCard; name?: string; onDone: () => void }) {
+  const { call } = useAdmin();
+  const decide = (decision: 'KEEP' | 'REMOVE') => async (reason: string) => {
+    await call(`/market/today/${row.id}/decide`, { method: 'POST', body: { decision, reason } });
+    onDone();
+  };
+  const reports = Object.entries(row.report_reasons).map(([reason, count]) => `${words(reason)} (${count})`);
+  return (
+    <Panel title={row.line} actions={<Chip tone={row.state === 'LIVE' ? 'neutral' : 'warn'}>{CARD_STATE[row.state] ?? row.state}</Chip>} testId="today-held">
+      {row.image_url ? (
+        <div className="admin__pictures">
+          <a href={row.image_url} target="_blank" rel="noopener noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived link to private storage */}
+            <img src={row.image_url} alt="" loading="lazy" />
+          </a>
+        </div>
+      ) : null}
+      <Facts
+        items={[
+          [row.side === 'SELLER' ? 'Shop' : 'Creator', <ShopLink key="who" id={row.tenant_id} name={name} />],
+          ['Held because', row.hold_reason === 'WORDS' ? 'of its words: a contact, a word that is not allowed or a sales claim' : row.hold_reason === 'REPORTS' ? 'people reported it' : null],
+          ['Reports', reports.length ? reports.join(', ') : null],
+          ['About', words(row.kind)],
+          ['Made', when(row.created_at)],
+          ['Gone after', row.decided_at ? null : when(row.expires_at)],
+          ['Decided', row.decided_at ? `${when(row.decided_at)}, ${row.decided_by ?? 'not said'}: ${row.decision_note ?? ''}` : null],
+        ]}
+      />
+      {row.text ? <p className="admin__text">{row.text}</p> : null}
+      <div className="admin__row">
+        {row.decided_at ? null : (
+          <ReasonAction
+            label="Keep it"
+            primary
+            reasonLabel="Why it is fine, 8 letters or more (audited)"
+            warn={row.hold_reason === 'WORDS' ? 'Everybody can see it, for 24 hours from now.' : 'Everybody can see it until its 24 hours are over.'}
+            testId="today-keep"
+            run={decide('KEEP')}
+          />
+        )}
+        {row.state === 'REMOVED' ? null : <ReasonAction label="Remove it" warn="Nobody sees it any more. Its owner reads that we took it down." testId="today-remove" run={decide('REMOVE')} />}
+      </div>
     </Panel>
   );
 }

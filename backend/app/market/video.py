@@ -184,19 +184,22 @@ async def mp4_seconds(read: Callable[[int, int], Awaitable[bytes]], size: int) -
 # -------------------------------------------------------------- cleaning ---
 
 
-async def delete_files(settings: Settings, keys: list[str]) -> None:
-    """Files a listing no longer uses. A file that stays costs storage only, so a refusal
-    is logged and never stops the change it came with."""
+async def delete_files(settings: Settings, keys: list[str]) -> set[str]:
+    """Files nothing uses any more. A file that stays costs storage only, so a refusal is
+    logged and never stops the change it came with. Returns the keys that stayed."""
     if not keys or not settings.r2_configured:
-        return
+        return set()
     from app.common.object_storage import ObjectStorage
 
     storage = ObjectStorage(settings)
+    stayed: set[str] = set()
     for key in keys:
         try:
             await storage.delete(key)
         except RuntimeError:
-            log.warning("a listing video file could not be deleted", extra={"object_key": key})
+            stayed.add(key)
+            log.warning("a market file could not be deleted", extra={"object_key": key})
+    return stayed
 
 
 async def market_video_cleanup(ctx: dict[str, Any] | None = None) -> dict[str, int]:

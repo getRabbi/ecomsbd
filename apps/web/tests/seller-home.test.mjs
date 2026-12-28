@@ -85,27 +85,34 @@ test('Seller Home and the Workstation home are wired to the API, with no mode re
 
 test('Q-8: the first screen reads first and little, the cards below when they are near', async () => {
   const home = await read('../app/(app)/(seller)/home/page.tsx');
-  const page = home.slice(home.indexOf('export default'), home.indexOf('function SetupAndResults'));
-  // The page itself reads its counts, the money and the overview; listings wait for a lower card.
+  const page = home.slice(home.indexOf('export default'), home.indexOf('function SetupSteps'));
+  // The page itself reads its counts and Today (D13: one request more); the money and the
+  // listings wait for a lower card, the overview too.
   assert.deepEqual(page.match(/useApi<[^;]*?'(\/[^']+)'/g)?.map((call) => call.match(/'(\/[^']+)'/)[1]), [
     '/market/seller/counts',
+    '/market/today',
     '/market/reviews/count',
     '/market/money/summary',
     '/market/listings',
   ]);
-  assert.match(page, /marketView && lower \? '\/market\/listings'/);
+  assert.match(page, /marketView && \(lower \|\| composing\) \? '\/market\/listings'/);
+  assert.match(page, /marketView && lower && can\('money\.view'\) \? '\/market\/money\/summary'/);
+  assert.match(page, /useOverview\(marketView && lower\)/);
   // The reviews to write are asked for only once the counts name a deal or a hire.
   assert.match(page, /counts\.data\?\.contracts \|\| counts\.data\?\.hires \? '\/market\/reviews\/count' : null/);
   const gates = page.match(/<WhenNear /g) ?? [];
   assert.equal(gates.length, 4);
-  for (const card of ['FeaturedCreators', 'SellerFeedTop', 'DealActivity', 'SetupAndResults']) {
-    const at = page.indexOf(`<${card}`);
-    assert.ok(page.lastIndexOf('<WhenNear', at) > page.lastIndexOf('</WhenNear>', at), `${card} waits`);
+  for (const card of ['BudgetFinder', 'CreatorTeam', 'DealActivity', 'ProfileAndEarly', 'Results']) {
+    const at = page.indexOf(`<${card} `);
+    assert.ok(at > 0 && page.lastIndexOf('<WhenNear', at) > page.lastIndexOf('</WhenNear>', at), `${card} waits`);
+  }
+  for (const card of ['ShopToday', 'BroughtYou', 'YourListings', 'WorkstationToday', 'MoreCreators']) {
+    assert.match(page, new RegExp(`near\\(<${card} `), `${card} waits`);
   }
   assert.ok(!home.includes("useApi<{ items: { feature: string }[] }>"), 'the unused early-access read is gone');
   // A number on Home comes from the one read of numbers, not from a list fetched to be counted.
-  const blocks = await read('../components/network/SellerHomeBlocks.tsx');
-  const needs = blocks.slice(blocks.indexOf('export function NeedsToday'), blocks.indexOf('function reasonText'));
-  assert.ok(!needs.includes('useApi'), 'Needs you today reads nothing itself');
+  const blocks = await read('../components/market-v2/SellerHome.tsx');
+  const needs = blocks.slice(blocks.indexOf('export function ShopToday'), blocks.indexOf('export function BroughtYou'));
+  assert.ok(needs.includes('home-needs') && !needs.includes('useApi'), 'Today in your shop reads nothing itself');
   for (const list of ['/market/contracts', '/hires', '/orders']) assert.ok(!home.includes(`'${list}'`), list);
 });

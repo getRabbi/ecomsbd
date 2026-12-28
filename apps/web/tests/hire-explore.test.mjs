@@ -33,12 +33,18 @@ test('the query leaves out blanks and junk, and sends the price in paisa', () =>
   assert.equal(query.get('min_median_views'), '5000');
   assert.equal(query.get('max_price_paisa'), '300000');
   assert.equal(query.get('offset'), '24');
+  // The format is about the order "Lowest price", never a filter.
+  assert.equal(exploreQuery({ ...NO_FILTERS, sort: 'lowest_price' }, 0, 'STORY_SET'), 'sort=lowest_price&price_format=STORY_SET');
+  assert.equal(exploreQuery(NO_FILTERS, 0, 'STORY_SET'), 'sort=recommended');
 });
 
 test('at most four creators are compared', () => {
-  const four = ['a', 'b', 'c', 'd'].reduce(toggleCompare, []);
-  assert.deepEqual(toggleCompare(four, 'e'), four);
-  assert.deepEqual(toggleCompare(four, 'b'), ['a', 'c', 'd']);
+  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((handle) => ({ handle }));
+  const four = [a, b, c, d].reduce((all, one) => toggleCompare(all, one), []);
+  assert.deepEqual(toggleCompare(four, e), four);
+  assert.deepEqual(toggleCompare(four, b), [a, c, d]);
+  // A phone has room for three.
+  assert.deepEqual(toggleCompare([a, b, c], d, 3), [a, b, c]);
 });
 
 test('a card leads with a proven channel, not the biggest claim', () => {

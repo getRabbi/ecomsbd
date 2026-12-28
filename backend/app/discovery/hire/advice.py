@@ -56,11 +56,17 @@ DRAWS = 500
 
 
 async def bid_advice(
-    db: AsyncSession, creator_tenant_id: uuid.UUID, fmt: str, platform: str
+    db: AsyncSession,
+    creator_tenant_id: uuid.UUID,
+    fmt: str,
+    platform: str,
+    *,
+    past_bids: bool = True,
 ) -> dict[str, Any]:
     """``status``: ``NO_API`` (no views to price per view), ``NOT_ENOUGH_DATA`` (no
     benchmark cell with 30 data points: no band, no range), ``NO_PREDICTION`` (the
-    band, but no verified views of this creator) or ``OK``."""
+    band, but no verified views of this creator) or ``OK``. ``past_bids=False`` leaves out
+    how often such bids were hired, and its reads."""
     out: dict[str, Any] = {
         "platform": platform,
         "format": fmt,
@@ -91,7 +97,8 @@ async def bid_advice(
     out["status"] = "OK"
     fair = fair_range(int(prediction["content"]["median"]), band)
     out["fair"] = fair
-    out["acceptance"] = await _acceptance(db, fmt, platform, cells, factors, fair)
+    if past_bids:
+        out["acceptance"] = await _acceptance(db, fmt, platform, cells, factors, fair)
     return out
 
 

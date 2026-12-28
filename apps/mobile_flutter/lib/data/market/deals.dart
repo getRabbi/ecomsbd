@@ -51,6 +51,22 @@ Map<String, dynamic>? percentOffer(String text) {
 /// Where a shared link sends shoppers.
 String shareLink(String code) => 'https://ecomsbd.com/go/$code';
 
+/// The words a creator posts with a deal: what it is, the link and the code.
+String shareCaption(
+  String title,
+  String code, {
+  required String? promo,
+  required bool bangla,
+}) {
+  final link = shareLink(code);
+  final tail = promo == null
+      ? ''
+      : (bangla ? ' · কোড: $promo' : ' · Code: $promo');
+  return bangla
+      ? '$title — অর্ডার করুন এখানে: $link$tail'
+      : '$title — order here: $link$tail';
+}
+
 @immutable
 class Counterpart {
   const Counterpart({required this.name, this.handle, this.level});
@@ -135,10 +151,17 @@ class Contract {
     this.promoCode,
     this.pausedBy,
     this.pendingTerms,
+    this.orders,
+    this.delivered,
+    this.promoActive = true,
   });
 
   factory Contract.fromJson(Map<String, dynamic> json) {
     final links = json['links'] as List<dynamic>? ?? const <dynamic>[];
+    // The running link first; an ended one is still better than none.
+    final link =
+        links.where((row) => (row as Map)['active'] == true).firstOrNull ??
+        links.firstOrNull;
     final promo = json['promo_code'] as Map<String, dynamic>?;
     final clicks = json['clicks'] as Map<String, dynamic>?;
     return Contract(
@@ -154,14 +177,20 @@ class Contract {
           json['terms'] as Map<String, dynamic>? ?? const <String, dynamic>{},
       perDeliveredPaisa: (json['per_delivered_paisa'] as num?)?.toInt() ?? 0,
       humanClicks: (clicks?['human'] as num?)?.toInt() ?? 0,
-      linkCode: links.isEmpty
-          ? null
-          : (links.first as Map<String, dynamic>)['code'] as String?,
+      linkCode: (link as Map<String, dynamic>?)?['code'] as String?,
       promoCode: promo?['code'] as String?,
       pausedBy: json['paused_by'] as String?,
       pendingTerms: json['pending_terms'] as Map<String, dynamic>?,
+      orders: (json['orders'] as num?)?.toInt(),
+      delivered: (json['delivered'] as num?)?.toInt(),
+      promoActive: promo?['active'] as bool? ?? true,
     );
   }
+
+  /// Since the deal was taken; `null` from an older API.
+  final int? orders;
+  final int? delivered;
+  final bool promoActive;
 
   final String id;
   final String listingId;
@@ -783,6 +812,7 @@ class EarningsSummary {
     required this.nextReleases,
     this.openClawbacksPaisa = 0,
     this.hiresPaid = const EarningsBucket(count: 0, amountPaisa: 0),
+    this.escrow = false,
   });
 
   factory EarningsSummary.fromJson(Map<String, dynamic> json) {
@@ -816,6 +846,7 @@ class EarningsSummary {
       hiresPaid: EarningsBucket.fromJson(
         json['hires_paid'] as Map<String, dynamic>?,
       ),
+      escrow: json['settlement_mode'] == 'ESCROW',
     );
   }
 
@@ -826,6 +857,9 @@ class EarningsSummary {
 
   /// Received straight from shops for hires, less what was given back.
   final EarningsBucket hiresPaid;
+
+  /// A licensed partner holds and pays the money (`settlement_mode`); else the shop does.
+  final bool escrow;
 
   EarningsBucket bucket(String name) =>
       buckets[name] ?? const EarningsBucket(count: 0, amountPaisa: 0);

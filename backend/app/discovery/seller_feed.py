@@ -510,17 +510,21 @@ class SellerFeedService:
             for i in ids
         }
 
-    async def _post_sold(self, ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+    async def post_sold(
+        self, ids: Sequence[str], *, posted_within: int = 120
+    ) -> dict[str, dict[str, Any]]:
         """The creator's own post with ≥ 5 delivered orders within 7 days of it (any shop,
-        never named)."""
+        never named), of the last ``posted_within`` days. ``delivered`` is for the order and
+        for phone apps that already read it; a new screen shows ``band``."""
         from bisect import bisect_left
 
         from app.market.analytics_report import platform_of_channel
         from app.market.deal_models import MarketContractPost
+        from app.market.projections import band
 
         if not ids:
             return {}
-        since = utc_now() - timedelta(days=120)
+        since = utc_now() - timedelta(days=posted_within)
         with allow_cross_tenant("seller feed: creators' posts that sold"):
             posts = (
                 await self._db.execute(
@@ -546,7 +550,9 @@ class SellerFeedService:
                 best[key] = {
                     "platform": platform_of_channel(platform),
                     "delivered": n,
+                    "band": band(n),
                     "days": POST_SOLD_DAYS,
+                    "posted_at": at.isoformat(),
                 }
         return best
 
@@ -753,7 +759,7 @@ class SellerFeedService:
         ranked = ranked[:CACHE_SIZE]
 
         top_ids = [c.creator_tenant_id or "" for c in ranked]
-        sold = await self._post_sold(top_ids)
+        sold = await self.post_sold(top_ids)
         activity = await self._following_activity([i for i in top_ids if i in ctx.following])
         delivered_rates = {
             i: r.get("delivered_90d", 0.0)

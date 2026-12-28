@@ -2,55 +2,59 @@
 
 // Q-1 item 4: this screen's strings load with it.
 import '@/lib/network-screen-register';
-import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 
 import { OfferBanner } from '@/components/fees/OfferBanner';
 import { Leaderboard } from '@/components/hire/Growth';
-import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
-import { ChannelCard, FoundingRail, InvitePanel, profileHref } from '@/components/network/CreatorCards';
-import { CreatorTabs, creatorTab } from '@/components/network/CreatorTabs';
 import { SellerFeed } from '@/components/market/SellerFeed';
-import { PageHeader } from '@/components/shell';
-import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
+import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
+import { useCreatorActions, type CreatorActions } from '@/components/market-v2/actions';
+import { CompareTray } from '@/components/market-v2/Compare';
+import { CardSkeletons, CreatorCardV2 } from '@/components/market-v2/CreatorCardV2';
+import { ChipsAndSort, FilterPanel, FormatTiles } from '@/components/market-v2/CreatorsTools';
+import { ExploreGrid, type Comparing } from '@/components/market-v2/ExploreGrid';
+import { SellerToday } from '@/components/market-v2/SellerToday';
+import { useInviteLink } from '@/components/market-v2/useInviteLink';
 import { DealsNotOpen, FeatureGate } from '@/components/network/Access';
-import { featureOpen, featureState } from '@/lib/features';
-import type { SellerSurface } from '@/lib/seller-feed';
-import { useShop } from '@/lib/shop';
+import { FoundingRail, InvitePanel, profileHref } from '@/components/network/CreatorCards';
+import { CreatorTabs, creatorTab } from '@/components/network/CreatorTabs';
+import { PageHeader } from '@/components/shell';
+import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
+import { WhenNear } from '@/components/WhenNear';
 import { api } from '@/lib/api';
+import { count, money, word } from '@/lib/channel';
+import { featureOpen, featureState } from '@/lib/features';
 import {
-  count, FORMAT_CODES, formatName, money, platformName, termsLine, word,
-} from '@/lib/channel';
-import {
-  EXPLORE_SORTS, exploreQuery, hasFilters, leadStat, MAX_COMPARE, NO_FILTERS, toggleCompare,
-  type CompareCard, type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist,
+  exploreQuery, hasFilters, MAX_COMPARE, NO_FILTERS, toggleCompare,
+  type ExploreCard, type ExploreFilters, type ExplorePage, type Shortlist,
 } from '@/lib/hire-explore';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
-import type { StringKey } from '@/lib/i18n';
-import { placementCopy } from '@/lib/placements';
-import { ratingText } from '@/lib/market-trust';
+import type { ListingView } from '@/lib/market';
+import { fromExplore, nichesOf, TILE_FORMATS, type CreatorModel, type TodayAnswer } from '@/lib/market-v2';
+import { useMediaQuery } from '@/lib/prefs';
+import type { SellerSurface } from '@/lib/seller-feed';
 import { useSession } from '@/lib/session';
-import { useApi } from '@/lib/useApi';
+import { useShop } from '@/lib/shop';
+import { useApi, type AsyncState } from '@/lib/useApi';
 
-// Fees P1: the guide and its drawings load when a seller opens it.
-const AdPlacementGuide = dynamic(
-  () => import('@/components/hire/AdPlacementGuide').then((m) => m.AdPlacementGuide),
-  { ssr: false, loading: () => <LoadingBlock rows={3} columns={2} /> },
-);
-
-const PLATFORMS = ['youtube', 'facebook_page', 'instagram', 'tiktok'];
 /** The matched-feed tabs (they need creator deals open; Search and Shortlists do not). */
 const FEED_TABS = new Set(['for_you', 'following', 'new', 'saved']);
+/** The first page as everybody gets it: the niches and "from" prices of the page come from it. */
+const PLAIN = `/creators/explore?${exploreQuery(NO_FILTERS)}`;
+/** Side by side a phone has room for three. */
+const PHONE_COMPARE = 3;
 
 /**
  * V6 WP-H1.4: the seller's Explore page (spec §3.2): filter, save, compare.
- * WP "Two personas" (B3): channel-style cards that open the creator's profile
- * in the app, the Founding creators rail, and while few creators are approved
- * the shop's invite link. Browsing needs no approval.
  * D9 (R2 F1), Analytics M1: Creators opens on the matched feed (For you · Following ·
- * New creators · Saved); `?tab=search` is Search all (this grid with its filters) and
- * `?tab=shortlists` the shortlists. The old Recommended tab folds into For you.
+ * New creators · Saved); `?tab=search` is Search all and `?tab=shortlists` the shortlists.
+ * Browsing needs no approval.
+ *
+ * Marketplace V2: Today on top, then "What do you want made?", niches and order, and one
+ * card for every creator, with Compare. On For you a niche, a filter or another order looks
+ * among all creators; without one the matching decides.
  */
 export default function ExplorePageView() {
   // D7: Explore's API is called only once /me says browsing is open.
@@ -64,13 +68,15 @@ export default function ExplorePageView() {
 }
 
 function Explore() {
-  const { t, locale } = useSession();
+  const { t } = useSession();
   const wanted = useSearchParams().get('tab');
   const [filters, setFilters] = useState<ExploreFilters>(NO_FILTERS);
-  const [draft, setDraft] = useState<ExploreFilters>(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [format, setFormat] = useState<string | null>(null);
+  const [picked, setPicked] = useState<CreatorModel[]>([]);
   const [listId, setListId] = useState('');
+  const [composing, setComposing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // U4 (D7): Explore's API needs network view (market.view or hire.manage), and the
   // matched feed needs creator deals open. Without them the page explains why,
@@ -81,24 +87,31 @@ function Explore() {
   const feedOpen = featureState(me, 'deals') === 'OPEN' && can('market.view');
   // The feed needs a verified shop: until then Creators opens on the search, which does not.
   const tab = creatorTab(wanted ?? (permissions !== null && !feedOpen && browse ? 'search' : null));
-  const page = useApi<Served & ExplorePage>(
-    tab === 'search' && browse ? `/creators/explore?${exploreQuery(filters, offset)}` : null,
-  );
-  const events = useDiscoveryEvents(CREATOR_EVENTS);
+  /** For you and Search all: Today, the tiles, the niches and the order. */
+  const main = browse && (tab === 'search' || (tab === 'for_you' && feedOpen));
+  const matching = tab === 'for_you' && filters.sort === NO_FILTERS.sort && !hasFilters(filters);
+
+  const today = useApi<TodayAnswer>(main ? '/market/today' : null);
+  const plain = useApi<Served & ExplorePage>(main ? PLAIN : null);
+  const shownFormat = format ?? TILE_FORMATS[0];
+  const path = `/creators/explore?${exploreQuery(filters, offset, shownFormat)}`;
+  const found = useApi<Served & ExplorePage>(main && !matching && path !== PLAIN ? path : null);
+  const page = path === PLAIN ? plain : found;
   const lists = useApi<{ items: Shortlist[] }>(browse ? '/shortlists' : null);
-  const compared = useApi<{ items: CompareCard[] }>(
-    browse && tab === 'search' && chosen.length >= 2 ? `/creators/compare?ids=${chosen.map(encodeURIComponent).join(',')}` : null,
-  );
-  const categories = useApi<{ items: { slug: string; name_en: string; name_bn: string }[] }>('/market/categories');
-
-  const set = (changes: Partial<ExploreFilters>) => setDraft((f) => ({ ...f, ...changes }));
+  const listings = useApi<{ items: ListingView[] }>(composing && feedOpen ? '/market/listings' : null);
+  const actions = useCreatorActions({ lists: lists.data?.items, onListsChanged: lists.reload });
+  const link = useInviteLink();
+  const max = useMediaQuery('(max-width: 899px)') ? PHONE_COMPARE : MAX_COMPARE;
+  const compare: Comparing = {
+    has: (handle) => picked.some((c) => c.handle === handle),
+    full: picked.length >= max,
+    toggle: (creator) => setPicked((rows) => toggleCompare(rows, creator, max)),
+  };
   const active = lists.data?.items.find((l) => l.id === listId) ?? lists.data?.items[0];
-  const saved = new Set((active?.items ?? []).map((i) => i.creator?.handle));
 
-  function search(event: FormEvent) {
-    event.preventDefault();
+  function change(changes: Partial<ExploreFilters>) {
     setOffset(0);
-    setFilters(draft);
+    setFilters((f) => ({ ...f, ...changes }));
   }
 
   async function run(work: () => Promise<unknown>) {
@@ -111,222 +124,173 @@ function Explore() {
     }
   }
 
-  async function save(handle: string) {
-    await run(async () => {
-      // A first save makes the list and the item in one request (no race with its commit).
-      const target = active
-        ? await api.post<Shortlist>(`/shortlists/${active.id}/items`, { handle })
-        : await api.post<Shortlist>('/shortlists', { name: t('hire.ex.lists'), handle });
-      setListId(target.id);
-    });
-  }
-
-  const advanced = page.data?.advanced_filters ?? false;
   return (
     <>
-      <PageHeader title={t('hire.ex.title')} subtitle={t('hire.ex.subtitle')} />
+      <PageHeader
+        title={t('mv.x.title')}
+        subtitle={t('mv.x.sub')}
+        actions={
+          browse ? (
+            <button type="button" className="btn" disabled={link.busy} onClick={() => void link.copy()} data-testid="invite-by-link">
+              {t(link.copied ? 'mv.h.copied' : 'mv.x.link')}
+            </button>
+          ) : undefined
+        }
+      />
       <CreatorTabs active={tab} saved={active?.items.length} />
-      <div className="content">
-        {error ? <ErrorState error={error} /> : null}
-        <OfferBanner />
-        <WhereAdsAppear />
-        {permissions === null ? <LoadingBlock rows={4} columns={3} /> : null}
-        {permissions !== null && (FEED_TABS.has(tab) ? !feedOpen : !browse) ? <DealsNotOpen /> : null}
-        {FEED_TABS.has(tab) && feedOpen ? <SellerFeed key={tab} surface={tab as SellerSurface} /> : null}
-        {tab === 'shortlists' && browse ? (
-          <Shortlists
-            lists={lists.data?.items ?? []}
-            activeId={active?.id ?? ''}
-            onPick={setListId}
-            onRun={run}
-          />
-        ) : null}
-        {tab === 'search' && browse ? (
-          <>
-            <FoundingRail />
-            <Spotlight />
-            <Card title={t('hire.ex.search')}>
-              <form onSubmit={search} className="grid2">
-                <label className="field">
-                  <span className="field__label">{t('hire.ex.search')}</span>
-                  <input value={draft.q} maxLength={80} onChange={(e) => set({ q: e.target.value })} />
-                </label>
-                <label className="field">
-                  <span className="field__label">{t('hire.rc.platform')}</span>
-                  <select value={draft.platform} onChange={(e) => set({ platform: e.target.value })}>
-                    <option value="">{t('hire.ex.any')}</option>
-                    {PLATFORMS.map((p) => <option key={p} value={p}>{platformName(p)}</option>)}
-                  </select>
-                </label>
-                <label className="field">
-                  <span className="field__label">{t('hire.ex.niche')}</span>
-                  <select value={draft.niche} onChange={(e) => set({ niche: e.target.value })}>
-                    <option value="">{t('hire.ex.any')}</option>
-                    {(categories.data?.items ?? []).map((c) => (
-                      <option key={c.slug} value={c.slug}>{locale === 'bn' ? c.name_bn : c.name_en}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="field">
-                  <span className="field__label">{t('hire.ex.sort')}</span>
-                  <select value={draft.sort} onChange={(e) => set({ sort: e.target.value })}>
-                    {EXPLORE_SORTS.map((s) => <option key={s} value={s}>{t(`hire.ex.sort.${s}`)}</option>)}
-                  </select>
-                </label>
-                <label className="choice">
-                  <input type="checkbox" checked={draft.verified} onChange={(e) => set({ verified: e.target.checked })} />{' '}
-                  {t('hire.ex.verified')}
-                </label>
-                <label className="choice">
-                  <input type="checkbox" checked={draft.available} onChange={(e) => set({ available: e.target.checked })} />{' '}
-                  {t('hire.ex.available')}
-                </label>
-                {advanced ? (
-                  <>
-                    {([['min_followers', 'hire.ex.minFollowers'], ['min_median_views', 'hire.ex.minViews'], ['max_price', 'hire.ex.maxPrice']] as const).map(([key, label]) => (
-                      <label key={key} className="field">
-                        <span className="field__label">{t(label)}</span>
-                        <input inputMode="numeric" value={draft[key]} onChange={(e) => set({ [key]: e.target.value })} />
-                      </label>
-                    ))}
-                    <label className="field">
-                      <span className="field__label">{t('hire.rc.format')}</span>
-                      <select value={draft.format} onChange={(e) => set({ format: e.target.value })}>
-                        <option value="">{t('hire.ex.any')}</option>
-                        {FORMAT_CODES.map((f) => <option key={f} value={f}>{formatName(f, locale)}</option>)}
-                      </select>
-                    </label>
-                  </>
-                ) : null}
-                <button className="btn btn--primary" type="submit">{t('common.search')}</button>
-              </form>
-            </Card>
-
-            {chosen.length >= 2 && compared.data ? (
-              <Compare items={compared.data.items} onClose={() => setChosen([])} />
-            ) : null}
-
-            {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
-            {!page.data && !page.error ? <LoadingBlock rows={4} columns={3} /> : null}
-            {page.data && !page.data.items.length ? (
-              hasFilters(filters) ? (
-                <EmptyState
-                  title={t('empty.noMatch')}
-                  action={
-                    <button
-                      type="button"
-                      className="btn btn--sm"
-                      data-testid="explore-clear"
-                      onClick={() => {
-                        setFilters(NO_FILTERS);
-                        setDraft(NO_FILTERS);
-                        setOffset(0);
-                      }}
-                    >
-                      {t('empty.clear')}
-                    </button>
-                  }
-                />
-              ) : (
-                // D9: launch day. Zero results are real (real shops never see test creators).
-                <div className="form" data-testid="explore-joining">
-                  <EmptyState title={t('empty.joining')} hint={t('empty.joiningBody')} />
-                  <InvitePanel />
-                </div>
-              )
-            ) : null}
-            {page.data?.items.length ? (
-              <>
-                <p className="muted">{t('hire.ex.found', { n: count(page.data.total, locale) })}</p>
-                <div className="netcards">
-                  {page.data.items.map((c, index) => (
-                    <div
-                      key={c.handle}
-                      ref={events.watch(c.handle, {
-                        surface: 'explore', request_id: page.data?.request_id ?? '', position: offset + index + 1,
-                      })}
-                    >
-                      <ChannelCard
-                        card={c}
-                        onOpen={() => events.track({ type: 'open', creator_handle: c.handle, surface: 'explore' })}
-                        saved={saved.has(c.handle)}
-                        onSave={() => void save(c.handle)}
-                        extra={
-                          <label className="choice">
-                            <input
-                              type="checkbox"
-                              checked={chosen.includes(c.handle)}
-                              disabled={!chosen.includes(c.handle) && chosen.length >= MAX_COMPARE}
-                              onChange={() => setChosen((rows) => toggleCompare(rows, c.handle))}
-                            />{' '}
-                            {t('hire.ex.compare')}
-                          </label>
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-                {offset > 0 ? (
-                  <button className="btn btn--ghost" type="button" onClick={() => setOffset(0)}>{t('hire.ex.first')}</button>
-                ) : null}{' '}
-                {page.data.next_offset !== null ? (
-                  <button className="btn" type="button" onClick={() => setOffset(page.data!.next_offset!)}>{t('hire.ex.more')}</button>
-                ) : null}
-              </>
-            ) : null}
-          </>
-        ) : null}
+      <div className="content stack">
+        <div className="mv-page">
+          {error || link.problem ? <ErrorState error={error ?? link.problem} /> : null}
+          {link.url && !link.copied ? (
+            <input className="input" readOnly value={link.url} aria-label={t('mv.x.link')} onFocus={(event) => event.currentTarget.select()} />
+          ) : null}
+          <OfferBanner />
+          {permissions === null ? <LoadingBlock rows={4} columns={3} /> : null}
+          {permissions !== null && (FEED_TABS.has(tab) ? !feedOpen : !browse) ? <DealsNotOpen /> : null}
+          {main ? (
+            <>
+              <SellerToday
+                today={today}
+                title={t('mv.today.explore')}
+                actions={actions}
+                listings={listings.data?.items ?? null}
+                onAttachNeeded={() => setComposing(true)}
+              />
+              <FormatTiles prices={plain.data?.format_prices} shown={shownFormat} onPick={(next) => setFormat(next === format ? null : next)} niche={filters.niche} />
+              <ChipsAndSort
+                niches={nichesOf(plain.data?.items ?? [])}
+                filters={filters}
+                filtersOpen={filtersOpen}
+                onFilters={() => setFiltersOpen(!filtersOpen)}
+                onChange={change}
+              />
+              {filtersOpen ? (
+                <FilterPanel key={filters.niche} filters={filters} advanced={plain.data?.advanced_filters ?? false} onApply={change} />
+              ) : null}
+            </>
+          ) : null}
+          {FEED_TABS.has(tab) && feedOpen && (tab !== 'for_you' || matching) ? (
+            <SellerFeed key={tab} surface={tab as SellerSurface} actions={actions} format={format} compare={compare} />
+          ) : null}
+          {main && !matching ? (
+            <Found
+              page={page}
+              offset={offset}
+              onOffset={setOffset}
+              filtered={hasFilters(filters)}
+              onClear={() => {
+                setOffset(0);
+                setFilters(NO_FILTERS);
+              }}
+              actions={actions}
+              format={format ?? (filters.sort === 'lowest_price' ? shownFormat : null)}
+              compare={compare}
+            />
+          ) : null}
+          {tab === 'shortlists' && browse ? (
+            <Shortlists lists={lists.data?.items ?? []} activeId={active?.id ?? ''} onPick={setListId} onRun={run} actions={actions} compare={compare} />
+          ) : null}
+          {tab === 'search' && browse ? (
+            <WhenNear>
+              <FoundingRail showInvite={false} />
+              <Spotlight />
+            </WhenNear>
+          ) : null}
+          {main && feedOpen ? (
+            <section className="mv-band mv-band--plain">
+              <div className="mv-grow">
+                <h2>{t('mv.x.none')}</h2>
+                <p className="mv-soft">{t('mv.x.noneBody')}</p>
+              </div>
+              <Link href="/creators/deals/new" className="mv-btn mv-btn--main">
+                {t('mv.x.post')}
+              </Link>
+            </section>
+          ) : null}
+          <CompareTray picked={picked} format={format} actions={actions} onClear={() => setPicked([])} />
+        </div>
+        {actions.dialog}
       </div>
     </>
   );
 }
 
-function Compare({ items, onClose }: { items: CompareCard[]; onClose: () => void }) {
+/** What the search found, a page at a time. */
+function Found({
+  page,
+  offset,
+  onOffset,
+  filtered,
+  onClear,
+  actions,
+  format,
+  compare,
+}: {
+  page: AsyncState<Served & ExplorePage>;
+  offset: number;
+  onOffset: (offset: number) => void;
+  filtered: boolean;
+  onClear: () => void;
+  actions: CreatorActions;
+  format: string | null;
+  compare: Comparing;
+}) {
   const { t, locale } = useSession();
-  const rows: [StringKey, (c: CompareCard) => string][] = [
-    ['hire.ex.price', (c) => (c.rate_from_paisa !== null ? money(c.rate_from_paisa, locale) : '—')],
-    ['hire.ex.views', (c) => {
-      const views = leadStat(c.stats)?.median_views;
-      return views ? count(views, locale) : '—';
-    }],
-    ['hire.ex.followers', (c) => {
-      const stat = leadStat(c.stats);
-      return stat?.followers ? `${count(stat.followers, locale)} (${word(stat.source, locale)})` : '—';
-    }],
-    ['hire.ex.rating', (c) => (c.rating_avg && c.reviews ? `★ ${ratingText(c.rating_avg, locale)} (${count(c.reviews, locale)})` : '—')],
-  ];
-  return (
-    <Card title={t('hire.ex.comparing')}>
-      <div className="tablewrap" tabIndex={0}>
-        <table className="table">
-          <thead><tr><th />{items.map((c) => <th key={c.handle}>{c.display_name}</th>)}</tr></thead>
-          <tbody>
-            {rows.map(([label, value]) => (
-              <tr key={label}><td>{t(label)}</td>{items.map((c) => <td key={c.handle}>{value(c)}</td>)}</tr>
-            ))}
-            <tr>
-              <td>{t('hire.ex.packages')}</td>
-              {items.map((c) => (
-                <td key={c.handle}>
-                  {c.packages.map((p) => <div key={p.id}>{formatName(p.format, locale)}: {termsLine(p.terms, locale)}</div>)}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
+  const events = useDiscoveryEvents(CREATOR_EVENTS);
+  if (page.error && !page.data) return <ErrorState error={page.error} onRetry={page.reload} />;
+  const answer = page.data;
+  if (!answer) return <CardSkeletons n={6} />;
+  if (!answer.items.length) {
+    return filtered ? (
+      <EmptyState
+        title={t('empty.noMatch')}
+        action={
+          <button type="button" className="btn btn--sm" data-testid="explore-clear" onClick={onClear}>
+            {t('empty.clear')}
+          </button>
+        }
+      />
+    ) : (
+      // D9: launch day. Zero results are real (real shops never see test creators).
+      <div className="form" data-testid="explore-joining">
+        <EmptyState title={t('empty.joining')} hint={t('empty.joiningBody')} />
+        <InvitePanel />
       </div>
-      <button className="btn btn--ghost btn--sm" type="button" onClick={onClose}>{t('hire.ex.close')}</button>
-    </Card>
+    );
+  }
+  return (
+    <section className="mv-block" aria-busy={page.refreshing} data-testid="explore-found">
+      <p className="mv-soft" role="status">
+        {t('hire.ex.found', { n: count(answer.total, locale) })}
+      </p>
+      <ExploreGrid page={answer} offset={offset} actions={actions} events={events} format={format} compare={compare} quote />
+      {offset > 0 || answer.next_offset !== null ? (
+        <div className="mv-row">
+          {offset > 0 ? (
+            <button className="mv-btn" type="button" onClick={() => onOffset(0)}>
+              {t('hire.ex.first')}
+            </button>
+          ) : null}
+          {answer.next_offset !== null ? (
+            <button className="mv-btn" type="button" onClick={() => onOffset(answer.next_offset ?? 0)}>
+              {t('hire.ex.more')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
 function Shortlists({
-  lists, activeId, onPick, onRun,
+  lists, activeId, onPick, onRun, actions, compare,
 }: {
   lists: Shortlist[];
   activeId: string;
   onPick: (id: string) => void;
   onRun: (work: () => Promise<unknown>) => Promise<void>;
+  actions: CreatorActions;
+  compare: Comparing;
 }) {
   const { t } = useSession();
   const [name, setName] = useState('');
@@ -341,60 +305,61 @@ function Shortlists({
     });
   }
 
-  return (
-    <Card title={t('hire.ex.lists')}>
-      {lists.length ? (
-        <label className="field">
-          <span className="field__label">{t('hire.ex.saveTo')}</span>
-          <select value={activeId} onChange={(e) => onPick(e.target.value)}>
-            {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        </label>
-      ) : null}
-      {active?.items.map((item) => (
-        <p key={item.id}>
-          {item.creator ? `${item.creator.display_name} (@${item.creator.handle})` : t('hire.ex.gone')}{' '}
-          <button
-            className="btn btn--ghost btn--sm"
-            type="button"
-            onClick={() => void onRun(() => api.delete(`/shortlists/${active.id}/items/${item.id}`))}
-          >
-            {t('hire.ex.remove')}
-          </button>
-        </p>
-      ))}
-      <form onSubmit={create}>
-        <label className="field">
-          <span className="field__label">{t('hire.ex.newList')}</span>
-          <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
-        </label>
-        <button className="btn btn--sm" type="submit">{t('hire.ex.create')}</button>{' '}
-        {active ? (
-          <button className="btn btn--ghost btn--sm" type="button" onClick={() => void onRun(() => api.delete(`/shortlists/${active.id}`))}>
-            {t('hire.ex.delete')}
-          </button>
-        ) : null}
-      </form>
-    </Card>
+  const remove = (itemId: string) => (
+    <button className="mv-link" type="button" onClick={() => void onRun(() => api.delete(`/shortlists/${activeId}/items/${itemId}`))}>
+      {t('hire.ex.remove')}
+    </button>
   );
-}
 
-/** Fees P1: "Where your ad appears", closed until asked for, on every Creators tab. */
-function WhereAdsAppear() {
-  const { locale } = useSession();
-  const [open, setOpen] = useState(false);
-  const c = placementCopy[locale];
   return (
-    <details className="card" style={{ padding: 16 }} data-testid="where-ads-appear" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary style={{ cursor: 'pointer' }}>
-        <strong>{c.title}</strong> <span className="card__hint">{c.lead}</span>
-      </summary>
-      {open ? (
-        <div style={{ marginTop: 14 }}>
-          <AdPlacementGuide />
+    <>
+      <Card title={t('hire.ex.lists')}>
+        {lists.length ? (
+          <label className="field">
+            <span className="field__label">{t('hire.ex.saveTo')}</span>
+            <select value={activeId} onChange={(e) => onPick(e.target.value)}>
+              {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </label>
+        ) : null}
+        <form onSubmit={create}>
+          <label className="field">
+            <span className="field__label">{t('hire.ex.newList')}</span>
+            <input value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button className="btn btn--sm" type="submit">{t('hire.ex.create')}</button>{' '}
+          {active ? (
+            <button className="btn btn--ghost btn--sm" type="button" onClick={() => void onRun(() => api.delete(`/shortlists/${active.id}`))}>
+              {t('hire.ex.delete')}
+            </button>
+          ) : null}
+        </form>
+      </Card>
+      {active?.items.length ? (
+        <div className="mv-cards">
+          {active.items.map((item) => {
+            if (!item.creator) {
+              return (
+                <div key={item.id} className="mv-card mv-gone">
+                  <span className="mv-soft">{t('hire.ex.gone')}</span>
+                  {remove(item.id)}
+                </div>
+              );
+            }
+            const creator = fromExplore(item.creator);
+            return (
+              <CreatorCardV2
+                key={item.id}
+                subject={{ creator }}
+                actions={actions}
+                compare={{ on: compare.has(creator.handle), full: compare.full, toggle: () => compare.toggle(creator) }}
+                footer={remove(item.id)}
+              />
+            );
+          })}
         </div>
       ) : null}
-    </details>
+    </>
   );
 }
 

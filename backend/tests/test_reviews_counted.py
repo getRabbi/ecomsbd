@@ -358,10 +358,12 @@ async def test_cards_carry_the_average_from_the_first_review_and_public_pages_wa
         assert "secret words" not in answer.text and "a reply" not in answer.text
 
     # Explore, bids and matches read their cards here: in one statement, numbers included.
+    # (The hiring switch is a second one only here: a server keeps the switches in memory.)
     asked: list[str] = []
 
     def note(_c: Any, _cur: Any, statement: str, *_a: Any) -> None:
-        asked.append(statement)
+        if "feature_flags" not in statement:
+            asked.append(statement)
 
     async with system_session("test: a creator on the list") as db:
         await db.execute(

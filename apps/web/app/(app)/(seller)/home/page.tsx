@@ -4,16 +4,22 @@
 import '@/lib/network-screen-register';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from '@/components/icons';
 import { AccessStatus, GatedAction } from '@/components/network/Access';
 import { VerificationCard } from '@/components/network/Verification';
 import { FoundingRail } from '@/components/network/CreatorCards';
-import { SellerFeedTop } from '@/components/market/SellerFeed';
-import { CreatorTeam, DealActivity, FeaturedCreators, ProfileAndEarly, NeedsToday, OverviewCard, useOverview } from '@/components/network/SellerHomeBlocks';
+import { useCreatorActions } from '@/components/market-v2/actions';
+import { BudgetFinder } from '@/components/market-v2/BudgetFinder';
+import { MatchDeck } from '@/components/market-v2/MatchDeck';
+import {
+  BroughtYou, CreatorsForYou, FirstNeed, KnowCreator, MoreCreators, openNeeds, ShopToday, WorkstationToday, YourListings,
+} from '@/components/market-v2/SellerHome';
+import { SellerToday } from '@/components/market-v2/SellerToday';
+import { SoldVideos } from '@/components/market-v2/SoldVideos';
+import { CreatorTeam, DealActivity, ProfileAndEarly, useOverview } from '@/components/network/SellerHomeBlocks';
 import { WhenNear } from '@/components/WhenNear';
-import { WorkstationStrip } from '@/components/network/WorkstationStrip';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, ErrorState, LoadingBlock, PageSkeleton } from '@/components/ui';
 import { FeeChangeBanner } from '@/components/fees/FeeChangeBanner';
@@ -22,6 +28,7 @@ import { api } from '@/lib/api';
 import type { CourierAccount } from '@/lib/couriers';
 import type { ListingView } from '@/lib/market';
 import type { MoneySummary } from '@/lib/market-money';
+import type { TodayAnswer } from '@/lib/market-v2';
 import { shownShop, workspaceKind } from '@/lib/me';
 import { formatPaisa } from '@/lib/money';
 import { featureOpen, featureState, gateOfState } from '@/lib/features';
@@ -32,6 +39,8 @@ import {
   setupSteps,
   type StepKey,
 } from '@/lib/seller-home';
+import { useMediaQuery } from '@/lib/prefs';
+import { feedPath, type SellerFeedPage } from '@/lib/seller-feed';
 import { greetingKey, type HomeCounts } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -75,18 +84,23 @@ export default function SellerHomePage() {
   const market = featureOpen(me, 'deals');
   const hire = featureOpen(me, 'direct_hire') || featureOpen(me, 'campaigns');
   const marketView = known && market && can('market.view');
+  // Looking around needs no verification (`seller_browse`), and `/me` hides market.view until then.
+  const browse = known && (can('market.view') || can('hire.manage') || featureOpen(me, 'explore'));
 
   // Q-8: the first screen's reads are sent first; the cards below read when they come near.
   const [lower, setLower] = useState(false);
+  const [composing, setComposing] = useState(false);
   const counts = useApi<HomeCounts>(marketView ? '/market/seller/counts' : null);
+  const today = useApi<TodayAnswer>(known && browse ? '/market/today' : null);
+  const feed = useApi<SellerFeedPage>(marketView ? feedPath('home') : null);
   // Only a shop with a deal or a hire can have a review to write, so nobody else asks.
   const toReview = useApi<{ pending: number }>(counts.data?.contracts || counts.data?.hires ? '/market/reviews/count' : null);
-  const money = useApi<MoneySummary>(marketView && can('money.view') ? '/market/money/summary' : null);
-  const listings = useApi<{ items: ListingView[] }>(marketView && lower ? '/market/listings' : null);
+  const money = useApi<MoneySummary>(marketView && lower && can('money.view') ? '/market/money/summary' : null);
+  const listings = useApi<{ items: ListingView[] }>(marketView && (lower || composing) ? '/market/listings' : null);
+  const overview = useOverview(marketView && lower);
+  const actions = useCreatorActions();
+  const phone = useMediaQuery('(max-width: 899px)');
   const gate = gateOfState(featureState(me, 'deals'));
-  const [days, setDays] = useState<7 | 30>(7);
-  const overview = useOverview(marketView, days);
-  const week = useOverview(marketView && days !== 7, 7);
   const shopName = shownShop(me)?.name ?? '';
 
   // The site's "Request access" link lands here with `?access=<feature>`.
@@ -112,12 +126,50 @@ export default function SellerHomePage() {
     // P4: a skeleton, not an empty page, until /me answers.
     return <PageSkeleton />;
   }
-  const weekly = days === 7 ? overview.data : week.data;
-  const summary = !marketView
-    ? t('home.subtitle')
-    : weekly && weekly.current.orders
-      ? t('sh.summary', { n: weekly.current.orders, m: weekly.current.delivered })
-      : t('sh.summaryNone');
+  const n = counts.data;
+  const needs = openNeeds(n, money.data, toReview.data?.pending);
+  const waiting = openNeeds(n, null, undefined)[0];
+  // A shop that has not worked with anybody yet: its setup steps first, and no row of zeros.
+  const fresh = !marketView || (n !== null && !n.contracts && !n.hires && n.listings === 0);
+  const summary = waiting ? (
+    <FirstNeed need={waiting} />
+  ) : fresh || !n ? (
+    t('home.subtitle')
+  ) : (
+    t('sh.caughtUpHint')
+  );
+  const matches = today.data?.matches ?? null;
+  const shown = [
+    ...(feed.data?.items ?? []).map((item) => item.creator?.handle),
+    ...(matches?.items ?? []).map((item) => item.creator.handle),
+  ].filter((handle): handle is string => Boolean(handle));
+
+  const near = (block: ReactNode) => (
+    <WhenNear onShow={setLower} fallback={<Waiting />}>
+      {block}
+    </WhenNear>
+  );
+  const blocks = {
+    creators: browse ? <CreatorsForYou feed={marketView ? feed : null} matches={matches} actions={actions} /> : null,
+    matches: matches?.items.length ? <MatchDeck key={matches.next_at} matches={matches} actions={actions} /> : null,
+    budget: browse ? (
+      <WhenNear margin="0px" fallback={<Waiting />}>
+        <BudgetFinder />
+      </WhenNear>
+    ) : null,
+    sold: today.data?.sold?.length ? <SoldVideos items={today.data.sold} /> : null,
+    shop: marketView && !fresh ? near(<ShopToday counts={counts} needs={needs} />) : null,
+    brought: marketView && !fresh ? near(<BroughtYou overview={overview} />) : null,
+    listings: marketView && !fresh ? near(<YourListings listings={listings} />) : null,
+    // `/analytics/today` needs the money permission.
+    workstation: known && me?.workstation_used === true && can('money.view') ? near(<WorkstationToday />) : null,
+    // Without a matched feed the three above are the search's first three.
+    more: browse ? near(<MoreCreators shown={shown} actions={actions} skip={feed.data?.items.length ? 0 : 3} />) : null,
+    know: marketView ? <KnowCreator /> : null,
+  };
+  const rows: (keyof typeof blocks | (keyof typeof blocks)[])[] = phone
+    ? ['matches', 'shop', 'creators', 'brought', 'sold', 'budget', 'listings', 'more', 'workstation', 'know']
+    : ['creators', ['matches', 'budget'], 'sold', ['shop', 'brought'], ['listings', 'workstation'], 'more', 'know'];
 
   return (
     <>
@@ -138,162 +190,160 @@ export default function SellerHomePage() {
         }
       />
       <div className="content stack">
-        {noted ? (
-          <div className="notice notice--good" role="status">
-            {t('home.accessNoted')}
-          </div>
-        ) : null}
-        {requestError ? <ErrorState error={requestError} /> : null}
-        {/* R2 R3: the verification card until the account is verified. */}
-        {known ? <VerificationCard hideWhenVerified /> : null}
-        {known && gate === 'closed' ? <AccessStatus gate={gate} /> : null}
-        <WorkstationStrip />
-
-        {marketView ? (
-          <div className="grid2">
-            <OverviewCard days={days} onDays={setDays} overview={overview} />
-            <NeedsToday money={money.data ?? undefined} counts={counts} toReview={toReview.data?.pending} />
-          </div>
-        ) : null}
-        {marketView ? (
-          <WhenNear onShow={setLower}>
-            <FeaturedCreators listings={listings.data?.items ?? null} shop={shopName} />
-          </WhenNear>
-        ) : null}
-        {marketView ? (
-          <WhenNear fallback={<Waiting />}>
-            <div className="grid2">
-              <SellerFeedTop />
-              <CreatorTeam overview={overview.data ?? undefined} failed={Boolean(overview.error)} />
+        <div className="mv-page">
+          {noted ? (
+            <div className="notice notice--good" role="status">
+              {t('home.accessNoted')}
             </div>
+          ) : null}
+          {requestError ? <ErrorState error={requestError} /> : null}
+          {/* R2 R3: the verification card until the account is verified. */}
+          {known ? <VerificationCard hideWhenVerified /> : null}
+          {known && gate === 'closed' ? <AccessStatus gate={gate} /> : null}
+          {fresh ? <SetupSteps marketView={marketView} market={market} hire={hire} counts={counts} listings={listings} /> : null}
+          <SellerToday today={today} title={t('mv.today')} actions={actions} listings={listings.data?.items ?? null} onAttachNeeded={() => setComposing(true)} />
+          {rows.map((row) =>
+            typeof row === 'string' ? (
+              <Fragment key={row}>{blocks[row]}</Fragment>
+            ) : (
+              <div key={row.join()} className="mv-pair">
+                {row.map((id) => (
+                  <Fragment key={id}>{blocks[id]}</Fragment>
+                ))}
+              </div>
+            ),
+          )}
+          {/* What the design does not show keeps its place at the end; nothing is lost. */}
+          {marketView ? (
+            <WhenNear onShow={setLower} fallback={<Waiting />}>
+              <div className="grid2">
+                {fresh ? null : <CreatorTeam overview={overview.data ?? undefined} failed={Boolean(overview.error)} />}
+                {fresh ? null : <DealActivity />}
+                <ProfileAndEarly />
+              </div>
+            </WhenNear>
+          ) : null}
+          <WhenNear onShow={setLower} fallback={<Waiting />}>
+            <OfferBanner when={marketView} />
+            <FeeChangeBanner />
+            {fresh ? null : (
+              <div className="grid2">
+                <SetupSteps marketView={marketView} market={market} hire={hire} counts={counts} listings={listings} />
+                <Results marketView={marketView} hire={hire} counts={counts} money={money} />
+              </div>
+            )}
           </WhenNear>
-        ) : null}
-        {marketView ? (
-          <WhenNear fallback={<Waiting />}>
-            <div className="grid2">
-              <DealActivity />
-              <ProfileAndEarly />
-            </div>
-          </WhenNear>
-        ) : null}
-
-        <WhenNear onShow={setLower} fallback={<Waiting />}>
-          <SetupAndResults marketView={marketView} market={market} hire={hire} counts={counts} money={money} listings={listings} />
-        </WhenNear>
-
-        <FoundingRail />
+          <FoundingRail showInvite={!marketView} />
+        </div>
+        {actions.dialog}
       </div>
     </>
   );
 }
 
-/** Two cards on their way, about as tall as the real ones, so the rows below stay below. */
+/** A block on its way, about as tall as the real one, so the rows below stay below. */
 function Waiting() {
   return (
-    <div className="grid2">
-      {[0, 1].map((i) => (
-        <section key={i} className="card card__body homeblock" style={{ minHeight: 260 }}>
-          <LoadingBlock rows={3} columns={2} />
-        </section>
-      ))}
-    </div>
+    <section className="mv-panel mv-wait">
+      <LoadingBlock rows={3} columns={2} />
+    </section>
   );
 }
 
-/** The setup checklist, what creators did for the shop, and the plan line: the last cards of Home. */
-function SetupAndResults({
+/** The setup checklist: right under the greeting for a new shop, else one of the last cards. */
+function SetupSteps({
   marketView,
   market,
   hire,
   counts,
-  money,
   listings,
 }: {
   marketView: boolean;
   market: boolean;
   hire: boolean;
   counts: AsyncState<HomeCounts>;
-  money: AsyncState<MoneySummary>;
   listings: AsyncState<{ items: ListingView[] }>;
 }) {
-  const { t, locale } = useSession();
-  const { me, can } = useShop();
+  const { t } = useSession();
+  const { me } = useShop();
   // Before creator deals are open to the shop there is only the courier to count.
   const accounts = useApi<CourierAccount[]>(marketView ? null : '/couriers/accounts', undefined, SHOWN);
   const hires = hire ? (counts.data?.hires ?? 0) : 0;
   const steps = setupSteps({
     couriers: counts.data?.couriers ?? accounts.data?.length ?? 0,
     market,
-    listings: listings.data?.items.length ?? 0,
+    listings: counts.data?.listings ?? listings.data?.items.length ?? 0,
     contracts: counts.data?.contracts ?? 0,
     hires,
   });
   const done = steps.filter((step) => step.state === 'done').length;
   // S3: a count is shown only once everything it counts has answered (no "0 of 3" that flips).
-  const setupReady = answered(accounts, !marketView) && answered(listings, marketView) && answered(counts, marketView);
-  const resultsReady = answered(money, marketView && can('money.view')) && answered(counts, marketView);
-  const results = creatorResults(money.data?.statements, counts.data?.creators ?? 0, hires);
+  // An older API leaves the listings out of its counts: then they are counted from the list.
+  const listed = counts.data?.listings !== undefined || answered(listings, marketView);
+  const setupReady = answered(accounts, !marketView) && listed && answered(counts, marketView);
 
   return (
-    <>
-      <OfferBanner when={marketView} />
-      <FeeChangeBanner />
-      <div className="grid2">
-        <Card title={t('home.setupTitle')} hint={setupReady ? t('home.setupDone', { done, total: steps.length }) : undefined}>
-          {setupReady ? null : <LoadingBlock rows={3} columns={2} />}
-          <ul className="linklist" data-testid="home-setup" hidden={!setupReady}>
-            {steps.map((step) => {
-              const label = STEP_LABELS[step.key];
-              return (
-                <li key={step.key} className="homestep">
-                  <span className={`homestep__mark homestep__mark--${step.state}`} aria-hidden="true">
-                    {step.state === 'done' ? <Icon name="check" size={14} /> : null}
-                  </span>
-                  <span className="homestep__text">
-                    <strong>{t(label.title)}</strong>
-                    <span className="table__sub">
-                      {/* The verification hint once (on the deal step), not under every row. */}
-                      {step.state === 'early' && step.key === 'deal' ? t(earlyHintKey(featureState(me, 'deals'))) : t(label.hint)}
-                    </span>
-                  </span>
-                  {step.state === 'done' ? (
-                    <Chip label={t('home.step.done')} tone="good" />
-                  ) : step.state === 'early' ? (
-                    step.key === 'deal' ? (
-                      <GatedAction feature="deals" label={t('home.step.open')} href={step.href} />
-                    ) : (
-                      <Link href="/creators/explore" className="btn btn--sm">
-                        {t('net.exploreCta')}
-                      </Link>
-                    )
-                  ) : (
-                    <Link href={step.href} className="btn btn--sm">
-                      {t('home.step.open')}
-                    </Link>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+    <Card title={t('home.setupTitle')} hint={setupReady ? t('home.setupDone', { done, total: steps.length }) : undefined}>
+      {setupReady ? null : <LoadingBlock rows={3} columns={2} />}
+      <ul className="linklist" data-testid="home-setup" hidden={!setupReady}>
+        {steps.map((step) => {
+          const label = STEP_LABELS[step.key];
+          return (
+            <li key={step.key} className="homestep">
+              <span className={`homestep__mark homestep__mark--${step.state}`} aria-hidden="true">
+                {step.state === 'done' ? <Icon name="check" size={14} /> : null}
+              </span>
+              <span className="homestep__text">
+                <strong>{t(label.title)}</strong>
+                <span className="table__sub">
+                  {/* The verification hint once (on the deal step), not under every row. */}
+                  {step.state === 'early' && step.key === 'deal' ? t(earlyHintKey(featureState(me, 'deals'))) : t(label.hint)}
+                </span>
+              </span>
+              {step.state === 'done' ? (
+                <Chip label={t('home.step.done')} tone="good" />
+              ) : step.state === 'early' ? (
+                step.key === 'deal' ? (
+                  <GatedAction feature="deals" label={t('home.step.open')} href={step.href} />
+                ) : (
+                  <Link href="/creators/explore" className="btn btn--sm">
+                    {t('net.exploreCta')}
+                  </Link>
+                )
+              ) : (
+                <Link href={step.href} className="btn btn--sm">
+                  {t('home.step.open')}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
 
-        <Card title={t('home.resultsTitle')}>
-          {!resultsReady ? (
-            <LoadingBlock rows={2} columns={4} />
-          ) : hasResults(results) ? (
-            <div className="minitiles" data-testid="home-results">
-              <Mini label={t('home.results.creators')} value={String(results.creators)} />
-              <Mini label={t('home.results.payable')} value={formatPaisa(results.payablePaisa, { locale })} />
-              <Mini label={t('home.results.paid')} value={formatPaisa(results.paidPaisa, { locale })} />
-              {hire ? <Mini label={t('home.results.hires')} value={String(results.hires)} /> : null}
-            </div>
-          ) : (
-            <p className="card__hint">{t('home.results.empty')}</p>
-          )}
-        </Card>
-      </div>
-
-    </>
+/** What creators have done for the shop: who works with it, what it owes and has paid. */
+function Results({ marketView, hire, counts, money }: { marketView: boolean; hire: boolean; counts: AsyncState<HomeCounts>; money: AsyncState<MoneySummary> }) {
+  const { t, locale } = useSession();
+  const { can } = useShop();
+  const resultsReady = answered(money, marketView && can('money.view')) && answered(counts, marketView);
+  const results = creatorResults(money.data?.statements, counts.data?.creators ?? 0, hire ? (counts.data?.hires ?? 0) : 0);
+  return (
+    <Card title={t('home.resultsTitle')}>
+      {!resultsReady ? (
+        <LoadingBlock rows={2} columns={4} />
+      ) : hasResults(results) ? (
+        <div className="minitiles" data-testid="home-results">
+          <Mini label={t('home.results.creators')} value={String(results.creators)} />
+          <Mini label={t('home.results.payable')} value={formatPaisa(results.payablePaisa, { locale })} />
+          <Mini label={t('home.results.paid')} value={formatPaisa(results.paidPaisa, { locale })} />
+          {hire ? <Mini label={t('home.results.hires')} value={String(results.hires)} /> : null}
+        </div>
+      ) : (
+        <p className="card__hint">{t('home.results.empty')}</p>
+      )}
+    </Card>
   );
 }
 

@@ -47,6 +47,12 @@ class StudioTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Until the profile is done, Home carries the onboarding; then it is its own page.
+    if (destination == MarketDestination.home &&
+        ref.watch(creatorProfileProvider).asData?.value.nextStep ==
+            CreatorStep.done) {
+      return StudioPhoneHome(onNavigate: onNavigate ?? (_) {});
+    }
     final Widget content;
     if (destination == MarketDestination.opportunities) {
       content = Column(
@@ -82,20 +88,12 @@ class StudioTab extends ConsumerWidget {
               ),
             ),
           );
-      // P7: once the profile is done, Home is the phone Home (earnings,
-      // deals for you); until then it carries the onboarding.
-      final done =
-          ref.watch(creatorProfileProvider).asData?.value.nextStep ==
-          CreatorStep.done;
       content = destination == MarketDestination.home
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 const ApprovalBanner(),
-                if (done)
-                  StudioPhoneHome(onNavigate: onNavigate ?? (_) {})
-                else
-                  feed,
+                feed,
                 const StudioShortcuts(),
               ],
             )

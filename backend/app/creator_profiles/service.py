@@ -128,6 +128,8 @@ class ProfileService:
                     "Say until when you are busy",
                     details={"field": "available_from", "reason": "required"},
                 )
+            if availability_status == "OPEN" and row.availability_status != "OPEN":
+                row.open_since = utc_now()
             row.availability_status = availability_status
             row.available_from = available_from if availability_status == "BUSY" else None
         if adult_attested and row.adult_attested_at is None:

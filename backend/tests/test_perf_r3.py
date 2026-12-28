@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import Iterator
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -21,6 +22,8 @@ from app.db.session import get_engine
 from app.main import create_app, warm_up
 from app.social.fakes import FakePlatform
 from tests.hire_support import hire_fakes_fixture  # noqa: F401  (fixture)
+from tests.review_support import change, review
+from tests.review_support import shop as reviewer
 from tests.test_auth_flow import auth_header
 from tests.test_channel_profile import _project
 from tests.test_creator_explore import _hireable
@@ -57,6 +60,7 @@ SIGN_IN = ("auth_sessions", "FROM users", "FROM tenant_users JOIN tenants")
         ("/promotions/mine", 5),
         ("/analytics/home", 5),
         ("/creators/explore", 4),
+        ("/market/today", 4),
         ("/analytics/insights/overview", 8),
         ("/analytics/insights/cash", 7),
         ("/analytics/insights/customers", 3),
@@ -141,6 +145,40 @@ async def test_the_signals_of_explore_are_read_once_for_every_shop_and_filter(
     assert handle not in await explore(two)
 
 
+async def test_the_review_lines_of_explore_are_read_once_and_kept_for_a_short_time(
+    client: AsyncClient,
+    statements: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+    hire_fakes: dict[str, FakePlatform],
+) -> None:
+    """With a creator on the page, unlike the list of screens above when it runs alone."""
+    from app.reviews import summary
+
+    clock = 1_000.0
+    monkeypatch.setattr(summary, "_LINES", {})
+    monkeypatch.setattr(summary, "time", SimpleNamespace(monotonic=lambda: clock))
+    creator, handle = await _hireable(client, hire_fakes)
+    shop, who = auth_header(await _seller(client)), uuid.UUID(str(creator["tenant_id"]))
+
+    async def line() -> dict[str, Any] | None:
+        found = await client.get(f"/v1/creators/explore?q={handle}", headers=shop)
+        assert [c["handle"] for c in found.json()["items"]] == [handle], found.text
+        return found.json()["items"][0]["review"]
+
+    author = await reviewer()
+    assert await line() is None
+    statements.clear()
+    assert await line() is None
+    own = [s for s in statements if not any(table in s for table in SIGN_IN)]
+    assert len(own) <= 4, "\n".join(own)
+    written = await review(author, who, text="Posted on the day we agreed")
+    clock += 31
+    assert (await line() or {})["text"] == "Posted on the day we agreed"
+    await change(written, moderation_state="REMOVED")
+    clock += 31
+    assert await line() is None
+
+
 async def test_a_request_the_person_left_is_not_logged_as_a_fault(
     settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -164,3 +202,52 @@ async def test_a_request_the_person_left_is_not_logged_as_a_fault(
                 dict(scope), None, None
             )
     assert logged == [499, 500]
+
+
+async def test_the_top_of_both_homes_stays_within_its_reads(
+    client: AsyncClient, statements: list[str]
+) -> None:
+    """With Today cards on, a match, a posted card and the lists of the day made already."""
+    from app.common.feature_flags import FlagKey
+    from tests.hire_support import set_flags
+    from tests.test_discovery_api import _deal
+    from tests.test_market_deals import _ready
+
+    await set_flags([str(FlagKey.MARKET_TODAY_ENABLED)])
+    try:
+        shop, creator = await _seller(client), await _ready(client)
+        await _deal(client, shop)
+        await _project(creator)
+        for who in (shop, creator):
+            await client.get("/v1/market/today", headers=auth_header(who))
+            statements.clear()
+            answer = await client.get("/v1/market/today", headers=auth_header(who))
+            assert answer.status_code == 200 and answer.json()["enabled"] is True
+            assert answer.json()["matches"]["items"]
+            # The tests' tokens write their session on every request, which empties the
+            # memory of the switches; a real sign-in does not.
+            outside = (*SIGN_IN, "FROM feature_flags")
+            own = [s for s in statements if not any(table in s for table in outside)]
+            assert len(own) <= 4, "\n".join(own)
+    finally:
+        await set_flags([str(FlagKey.MARKET_TODAY_ENABLED)], enabled=False)
+
+
+async def test_a_budget_is_priced_in_one_set_of_reads(
+    client: AsyncClient,
+    statements: list[str],
+    welcome_on: uuid.UUID,  # noqa: F811
+    hire_fakes: dict[str, FakePlatform],
+) -> None:
+    """The shop's own quote for every price, with an offer running: not a read per creator."""
+    _creator, _handle = await _hireable(client, hire_fakes)
+    await _hireable(client, hire_fakes)
+    head = auth_header(await _seller(client))
+    path = "/v1/creators/budget?amount_paisa=1000000"
+    await client.get(path, headers=head)
+    statements.clear()
+    answer = await client.get(path, headers=head)
+    assert answer.status_code == 200 and len(answer.json()["items"]) >= 2, answer.text
+    outside = (*SIGN_IN, "FROM feature_flags")
+    own = [s for s in statements if not any(table in s for table in outside)]
+    assert len(own) <= 6, "\n".join(own)

@@ -14,6 +14,7 @@ has none, and the cursor is a hash of one.
 from __future__ import annotations
 
 import hashlib
+import time
 import uuid
 from collections import Counter
 from collections.abc import Iterable
@@ -24,6 +25,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import DHAKA
+from app.core.config import get_settings
 from app.core.errors import ValidationError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
@@ -39,6 +41,7 @@ __all__ = [
     "NO_NUMBERS",
     "PAGE",
     "card_numbers",
+    "creator_lines",
     "month_of",
     "numbers_of",
     "page",
@@ -54,6 +57,11 @@ TAG_SAMPLE = 500
 CURSOR_SCAN = 5_000
 
 NO_NUMBERS: dict[str, Any] = {"rating_avg": None, "reviews": 0}
+
+#: The last answers of :func:`creator_lines`, by creator and kind of reader: when it was
+#: read, and the line, if there is one.
+_LINES: dict[tuple[uuid.UUID, bool], tuple[float, dict[str, Any] | None]] = {}
+_LINES_KEPT = 2_000
 
 
 def month_of(at: datetime) -> str:
@@ -82,28 +90,90 @@ async def card_numbers(
     return {uuid.UUID(key): numbers_of(dict(params or {})) for key, params in rows.all()}
 
 
-def with_numbers(stmt: sa.Select[Any]) -> sa.Select[Any]:
+def with_numbers(stmt: sa.Select[Any], *, profile_joined: bool = False) -> sa.Select[Any]:
     """A read of public creators with two more columns, ``rating_avg`` and ``reviews``.
+    ``profile_joined``: the read already joins :class:`CreatorProfile`.
 
     In that read, not in one of its own: the API is far from its database. The caller
     allows the cross-tenant read: a public row is joined to whose it is."""
     stats = DiscoveryEntityStats
-    return (
-        stmt.add_columns(
-            stats.params["rating_avg"].as_string().label("rating_avg"),
-            sa.func.coalesce(stats.params["reviews"].as_integer(), 0).label("reviews"),
-        )
-        .outerjoin(CreatorProfile, CreatorProfile.id == MarketPublicCreator.id)
-        .outerjoin(
-            stats,
-            sa.and_(
-                stats.entity_type == str(Party.CREATOR),
-                # SQLite keeps an id without its hyphens.
-                sa.func.replace(stats.entity_id, "-", "")
-                == sa.func.replace(sa.cast(CreatorProfile.tenant_id, sa.String(64)), "-", ""),
-            ),
-        )
+    stmt = stmt.add_columns(
+        stats.params["rating_avg"].as_string().label("rating_avg"),
+        sa.func.coalesce(stats.params["reviews"].as_integer(), 0).label("reviews"),
     )
+    if not profile_joined:
+        stmt = stmt.select_from(MarketPublicCreator).outerjoin(
+            CreatorProfile, CreatorProfile.id == MarketPublicCreator.id
+        )
+    return stmt.outerjoin(
+        stats,
+        sa.and_(
+            stats.entity_type == str(Party.CREATOR),
+            # SQLite keeps an id without its hyphens.
+            sa.func.replace(stats.entity_id, "-", "")
+            == sa.func.replace(sa.cast(CreatorProfile.tenant_id, sa.String(64)), "-", ""),
+        ),
+    )
+
+
+async def creator_lines(
+    db: AsyncSession,
+    now: datetime,
+    creators: Iterable[uuid.UUID],
+    *,
+    include_test: bool = False,
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """The newest review with words that counts, per creator, for one line on a card: in one
+    read, and with no more about its author than :func:`page` says.
+
+    The same for every shop, so the process keeps it for ``read_cache_ttl`` (30 seconds,
+    off in tests); a review that staff hide is gone from the cards after that. Read only:
+    copy before changing."""
+    ids = set(creators)
+    ttl, started = get_settings().read_cache_ttl, time.monotonic()
+    out: dict[uuid.UUID, dict[str, Any] | None] = {}
+    for i in ids if ttl else ():
+        kept = _LINES.get((i, include_test))
+        if kept is not None and started - kept[0] < ttl:
+            out[i] = kept[1]
+    if missing := ids - out.keys():
+        read = await _read_lines(db, now, missing, include_test=include_test)
+        out |= {i: read.get(i) for i in missing}
+        if ttl:
+            if len(_LINES) + len(missing) > _LINES_KEPT:
+                _LINES.clear()
+            _LINES.update({(i, include_test): (started, out[i]) for i in missing})
+    return {i: line for i, line in out.items() if line is not None}
+
+
+async def _read_lines(
+    db: AsyncSession, now: datetime, ids: set[uuid.UUID], *, include_test: bool
+) -> dict[uuid.UUID, dict[str, Any]]:
+    c = counted(now, about=Party.CREATOR, tenants=ids, include_test=include_test).c
+    newest = sa.func.row_number().over(
+        partition_by=c.creator_tenant_id, order_by=(c.submitted_at.desc(), c.id.desc())
+    )
+    last = (
+        sa.select(c.creator_tenant_id, c.seller_tenant_id, c.stars, c.text, c.submitted_at)
+        .add_columns(newest.label("place"))
+        .where(c.moderation_state == str(ModerationState.VISIBLE), c.text.is_not(None))
+        .subquery("creator_lines")
+    )
+    with allow_cross_tenant("reviews: the newest words about each creator of a page"):
+        rows = await db.execute(
+            sa.select(last, Tenant.business_category)
+            .outerjoin(Tenant, Tenant.id == last.c.seller_tenant_id)
+            .where(last.c.place == 1)
+        )
+        return {
+            row.creator_tenant_id: {
+                "text": row.text,
+                "stars": row.stars,
+                "month": month_of(row.submitted_at),
+                "author_kind": {"side": str(Party.SELLER), "category": row.business_category},
+            }
+            for row in rows.all()
+        }
 
 
 async def summary(

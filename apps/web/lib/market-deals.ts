@@ -67,6 +67,9 @@ export interface ContractView {
   links: LinkView[];
   promo_code: { code: string; editable: boolean; active: boolean } | null;
   clicks: { total: number; human: number };
+  /** Marketplace V2: the creator's own numbers since the deal was taken; shops do not get them here. */
+  orders?: number;
+  delivered?: number;
   posts?: { id: string; platform: string; url: string; posted_at: string }[];
   thread_id?: string | null;
 }
