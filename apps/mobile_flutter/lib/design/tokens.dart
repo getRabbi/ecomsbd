@@ -98,6 +98,21 @@ class EcomsbdColors {
   static const Color heroGlowBlue = Color(0x7068ABFF);
   static const Color heroGlowOrange = Color(0x33FF4500);
 
+  // Marketplace V2, as the web's `--studio*`, `--brand-*` and `--good-*`: a
+  // creator's screens are purple with the same rules as the shop's orange.
+  static const Color studio = Color(0xFF6D4AFF);
+  static const Color studioSoft = Color(0xFFF1EDFF);
+  static const Color studioInk = Color(0xFF4A2FC4);
+  static const Color brandSoft = Color(0xFFFFF1EC);
+  static const Color brandInk = Color(0xFFB53100);
+  static const Color goodSoft = Color(0xFFE7F4EC);
+  static const Color goodInk = Color(0xFF0F6B3D);
+
+  /// Quiet words that still keep 4.5:1 on white and on [cell].
+  static const Color soft = Color(0xFF56616E);
+  static const Color star = Color(0xFFE08A00);
+  static const Color verified = Color(0xFF2F8BF5);
+
   // --- chart / bar tracks ---------------------------------------------------
   static const Color trackLight = Color(0xFFE7ECF0);
   static const Color trackMuted = Color(0xFFE5EBEF);

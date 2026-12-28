@@ -275,6 +275,7 @@ class ReaderPage {
     required this.items,
     this.average,
     this.next,
+    this.tagCounts = const <String, int>{},
   });
 
   factory ReaderPage.fromJson(Map<String, dynamic> json) {
@@ -296,8 +297,17 @@ class ReaderPage {
         for (final row in _items(json)) ReaderReview.fromJson(row),
       ],
       next: json['next_cursor'] as String?,
+      tagCounts: <String, int>{
+        for (final row in _items(<String, dynamic>{
+          'items': summary['top_tags'],
+        }))
+          row['tag'] as String: _int(row['count']),
+      },
     );
   }
+
+  /// How many reviews carry each of [topTags].
+  final Map<String, int> tagCounts;
 
   final String? average;
   final int count;
@@ -331,12 +341,14 @@ class Trust {
     this.badges = const <String>[],
     this.badgeProgress = const <String, Map<String, dynamic>>{},
     this.deliveredRateBand,
+    this.place,
   });
 
   factory Trust.fromJson(Map<String, dynamic> json) {
     final progress = json['progress'] as Map<String, dynamic>? ?? const {};
     final next = progress['next'] as Map<String, dynamic>?;
     final creator = json['kind'] == 'CREATOR';
+    final board = json['leaderboard'] as Map<String, dynamic>?;
     return Trust(
       kind: json['kind'] as String? ?? 'SELLER',
       // The plain average; an older API has only the other one.
@@ -372,8 +384,18 @@ class Trust {
                   entry.key: entry.value as Map<String, dynamic>,
             },
       deliveredRateBand: json['delivered_rate_band'] as String?,
+      place: board == null
+          ? null
+          : (
+              month: board['month'] as String? ?? '',
+              rank: _int(board['rank']),
+              of: _int(board['of']),
+            ),
     );
   }
+
+  /// The creator's own place on the month's list ("2026-12"), when they joined it.
+  final ({String month, int rank, int of})? place;
 
   final String kind;
   final String? rating;

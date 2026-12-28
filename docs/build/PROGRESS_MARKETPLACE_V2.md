@@ -4,16 +4,17 @@ Brief: `docs/build/MARKETPLACE_V2_PROMPT.md` (decisions D1-D13, final) · Design
 
 ## Now
 
-**M1, M2 and M3 are done on the branch. Nothing is merged, deployed or switched on. Next: M4 (the phone app).**
+**M1 to M4 are done on the branch. Nothing is merged, deployed or switched on. Next: M5 (full test pass, then the release, step by step).**
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | M1 | Backend: Today cards, five a day, budget, price range, payment strip, profile views, D3 fields | done | "Marketplace V2: M1 backend" |
 | M2 | Seller web: shared pieces, Home, Creators, compare, creator profile, Today viewer and composer | done | "Marketplace V2: M2 seller web" |
 | M3 | Creator web: Home, shop profile, composer, photo card; the shop's own preview; staff page for Today cards | done | "Marketplace V2: M3 creator web and staff" |
-| M4-M5 | See Part 4 of the brief | next | |
+| M4 | Phone app: both Homes, Creators, compare, creator profile, shop page, Today viewer and composer | done | "Marketplace V2: M4 phone app" |
+| M5 | See Part 4 of the brief | next | |
 
-**Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first.
+**Release order (M5):** `a82001` by hand first (it only adds: two tables and `creator_profiles.open_since`), then the new web (the admin home on the web that is live now does not know the queue `today_cards`; this branch does), then the merge, which deploys API + worker, then the switch for test shops first. The phone app comes last: it needs this API.
 
 ## Process
 
@@ -77,6 +78,16 @@ Removed: `components/network/WorkstationStrip.tsx` and the old blocks of Home an
 
 Removed, because the new blocks replace them: the money, level, share, brands and review cards of the old Creator Home, `StudioFeedTop`, the old `ReviewsBlock` of the shop page, their styles, and `components/glass/ActionButton.tsx` (M-D25: nothing used it).
 
+## What M4 added
+
+**No API or web change.** The app uses the same routes as the web.
+
+**Code, all under `apps/mobile_flutter/lib/`:** `features/market_v2/` (`mv_ui` shared pieces, `today` rail + viewer + composer, `match_deck`, `deal_cards`, `creators_page`, `compare`, `creator_profile_screen`, `shop_page_screen`, `seller_home`, `studio_home`), `data/market/market_v2.dart` (types and rules), `data/market/market_v2_api.dart`, `l10n/market_v2_strings.dart` (EN and BN), `core/photo.dart` (pick and redraw a photo). One new direct package, `image`, which was already in the lock file.
+
+**Reads:** Home reads `GET /market/today` first; the lower blocks read when they are near the screen. A block whose route the API does not have (404) is left out, so the app also works with an API without V2.
+
+Removed, because the new screens replace them: `features/hire/explore_screen.dart`, `features/market_seller/seller_feed_screen.dart`, their tests, and the old job list of seller Home.
+
 ## What was different from Part 1
 
 - **D3: the rates were not stored at all while hiring was off.** `sync_creator` wrote empty columns. Now it always writes them, and every public page still asks `hires_on` first. A creator with hiring off gets the columns at the next nightly `market_projection_sync` (or `rebuild_all`).
@@ -132,12 +143,20 @@ Made in M2:
 - **M-D37 "See it as a creator"** is `/creators/shop-profile?preview=1`: the same component, buttons off, reviews as a number with a link to the shop's own Reviews page. "See my profile as a shop" opens the creator's public page.
 - **M-D38 The photo card uploads right there** and goes away by itself. It shows to verified creators; before that, the photo is the first line of the checklist.
 - **M-D39 Staff:** "Keep it" on a card held for its words starts its 24 hours then, on a reported card the old end stays (M1's rule); the page says which.
+- **M-D40 Look on the phone:** Material icons and small coloured platform squares, not the web's drawings. With large text the buttons stack and the photo cards grow. A placeholder holds Today's place while it loads, so nothing jumps and the lower blocks do not read early.
+- **M-D41 One Creators page** replaces the old feed, Explore and Compare screens. A shop that has not joined still sees only the Join card. Filters are a sheet, results load more under each other, compare is a sheet for up to three with a table that goes sideways.
+- **M-D42 "Hire" opens the web page**, because paid hires have no payment step in the app; "Invite" is a quiet second button beside it, as on the web. "Message" opens the thread with that creator if there is one, else the inbox. "Share" copies the link.
+- **M-D43 Creator Home** becomes the new page once the profile is done; before that the old steps stay. Seller Home names the first need from the counts; the setup checklist stays on the web.
+- **M-D44 Photos** are redrawn on the phone as a JPEG of at most 1 MB, which also drops the place data. On an iPhone the photo comes from the Files browser: the photo-library picker is left out of that build on purpose (`ios/Podfile`), so no photo permission is needed.
+- **M-D45 A card that gets short** (hidden creator, end of the five) comes back into sight just below the top bar, so "Undo" and the end card are seen. A hidden creator stays hidden while the page is open.
 
 ## For the next phases
 
 - **M4:** photos as in M-D3; events surfaces `today`, `matches`, `seller_today`, `seller_matches` exist; "seen" stays on the device; the new fields and sorts of M2 are there for the phone too.
 - **M4:** Creator Home needs only `GET /market/creator/counts` for its line and its jobs; the order of the jobs is in `openJobs`. The shop page is one answer, `GET /network/brands/{id}`. "Skip" sends `hide` without a reason; only this API version takes that, so the app must be released after the merge.
 - **M5:** the local walk needs test shops with a cover, twelve statements and reviews; the nightly job writes a shop's numbers again, so add them after it.
+- **M5, phone:** no app was built or run on a real phone here, only drawn in tests. Before the app goes out: one walk on an Android phone against the new API (photo upload, viewer, take a deal, invite), then the store build. The app must come after the API, see "Skip" above.
+- **M5, CI:** the Flutter job fails because its machine runs out of disk space. A clean-up step in `.github/workflows/ci.yml` would fix it; it needs the operator's yes.
 
 ## Log
 
@@ -146,7 +165,8 @@ Made in M2:
 - 2026-12-28 M2. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820, 1100 and 1366 wide, beside the pictures: skip, save, invite, "Which listing?", no live listing, posting a card, a card held for a phone number, reporting, compare, lowest price per format, filters, all tabs, hiring open and closed, an unverified shop. Found and fixed there: pages wider than the screen, the category row on phones, Bangla numbers touching, the message on a held card, the focus in the viewer. Text contrast is 4.5 or more, the new buttons are 44 px high on phones. New: `tests/market-v2.test.mjs` (18). Ten web guard tests changed on purpose, because they name the old blocks. Run and green: 31 web test files that touch these parts, type check, lint; backend explore (23), V2 reads (14), Home reads (6); ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
 - 2026-12-28 First CI run of M2: web green; one backend guard red on both databases, `test_perf_r3` ("/creators/explore" at most 4 reads). The review line on each card was a fifth read. The process now keeps those lines for 30 seconds, so the limit stays 4; a review that staff hide leaves the cards within that time. The guard only bites when creators exist, which they do not when the file runs alone, so a new test there always has one. **For M3-M5: run `test_perf_r3.py`, `test_perf_home.py` and the other `test_perf_*` files after every change to a read.** Flutter red again: the CI machine has no disk space left while it builds the test app; no phone file is changed.
 - 2026-12-28 M3. Seen in a real browser on a local copy with sample data, English and Bangla, 390, 820 and 1366 wide, beside the pictures: a busy creator, a creator with no money yet, one without a photo, one not verified; the photo upload, a Today card with a package, a shop's card and its page, five deals to the end and again after a reload, taking a deal and the apply form, following a shop, the shop's own preview, seller Home and creator profile after the shared parts moved, and the staff page (keep a reported card). No page wider than the screen. Found and fixed there: the badge beside a two-line name, buttons touching the cover on phones, "New" as a reason, the confirm step below the fold. New tests: `test_marketplace_v2_creator.py` (5), seven in `tests/market-v2.test.mjs`. Eight web guard tests changed on purpose, because they name the old blocks. Run and green: 32 web test files that touch these parts, type check, lint; backend creator counts, V2 reads, Today, network access, shop profile, discovery (API, units), deals, overview, reviews counted, all four `test_perf_*` files; ruff clean, mypy the known 8 findings. Not run here: the full suites (M5) and PostgreSQL (CI).
+- 2026-12-28 M4. Each screen drawn by the tests at 360 × 800 with the real fonts, in English and Bangla, normal and large text (1.35, the app's limit), and compared with the pictures: both Homes, Creators, compare, creator profile, shop page, viewer, composer. Found and fixed: a zero shown as pay, chips and the sort box too wide, "Undo" above the screen after hiding a creator, an error when the page closed while deals were counted as seen, Home reading a lower block too early, the page menu one step behind the scroll, the photo picker on iPhones. New tests: `market_v2_seller_test` (37), `market_v2_creator_test` and `market_v2_test` (36). The checks for the removed screens moved there from `market_shell_test`, `seller_analytics_feed_test` and `hire_explore_test`. Run and green: the 15 test files that import changed code (276 tests), analyzer clean over the whole app. Not run here: the full suites (M5), an app build, a real phone.
 
 ## Operator actions
 
-None now. For M5: the release order above, each step after a yes in chat.
+None now. For M5: the release order above, each step after a yes in chat; and a yes or no to the CI clean-up step.

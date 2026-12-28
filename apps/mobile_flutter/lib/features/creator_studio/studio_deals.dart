@@ -26,12 +26,20 @@ import '../market_deals/deal_inbox.dart';
 /// next step — take (one confirm), apply, accept an invite — and, once the
 /// contract exists, the share panel.
 class DealDetailScreen extends ConsumerStatefulWidget {
-  const DealDetailScreen({required this.deal, this.where, super.key});
+  const DealDetailScreen({
+    required this.deal,
+    this.where,
+    this.confirm = false,
+    super.key,
+  });
 
   final FeedDeal deal;
 
   /// The feed position it was opened from; sent with take and apply.
   final FeedPosition? where;
+
+  /// "Take this deal" was pressed on its card: the page opens at the confirm step.
+  final bool confirm;
 
   @override
   ConsumerState<DealDetailScreen> createState() => _DealDetailScreenState();
@@ -39,7 +47,7 @@ class DealDetailScreen extends ConsumerStatefulWidget {
 
 class _DealDetailScreenState extends ConsumerState<DealDetailScreen> {
   bool _busy = false;
-  bool _confirming = false;
+  late bool _confirming = widget.confirm;
   bool _followed = false;
   int _perWeek = 5;
   final TextEditingController _pitch = TextEditingController();

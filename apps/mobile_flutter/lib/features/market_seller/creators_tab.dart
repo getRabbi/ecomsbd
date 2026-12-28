@@ -16,15 +16,11 @@ import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../../widgets/brand/ecoms_refresh.dart';
-import '../hire/ad_placement.dart';
-import '../hire/explore_screen.dart';
 import '../billing/fee_widgets.dart';
-import 'analytics_screen.dart';
-import 'discover_creators.dart';
+import '../market_v2/creators_page.dart';
 import 'listing_screen.dart';
 import 'post_listing_screen.dart';
 import 'seller_deals_screens.dart';
-import 'seller_feed_screen.dart';
 
 /// Which of the seller's two network tabs this is (network-first P7).
 enum CreatorsSection {
@@ -38,8 +34,8 @@ enum CreatorsSection {
 /// The seller's Creators and Deals tabs (V5 spec §5.4, network-first D9/D10).
 ///
 /// Until the shop joins ecomsbd Network (accepts the marketplace terms) both
-/// are the Join card; then Creators finds creators and Deals holds the shop's
-/// deals and the way to make the next one. Messages and Payments have their
+/// are the Join card; then Creators is Marketplace V2's page ([CreatorsV2]) and
+/// Deals holds the shop's deals and the way to make the next one. Messages and Payments have their
 /// own places (the Messages tab, More).
 class CreatorsTab extends ConsumerWidget {
   const CreatorsTab({super.key, this.section = CreatorsSection.creators});
@@ -49,6 +45,10 @@ class CreatorsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(marketSettingsProvider);
+    if (section == CreatorsSection.creators &&
+        (settings.valueOrNull?.joined ?? false)) {
+      return const CreatorsV2();
+    }
     return EcomsRefresh(
       onRefresh: () async {
         ref
@@ -77,18 +77,8 @@ class CreatorsTab extends ConsumerWidget {
           ),
           const OfferBanner(),
           settings.when(
-            data: (value) => !value.joined
-                ? _JoinCard(settings: value)
-                : section == CreatorsSection.deals
-                ? const _Deals()
-                : const Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      _FindCreators(),
-                      SizedBox(height: EcomsbdSpacing.md),
-                      AdPlacementGuide(),
-                    ],
-                  ),
+            data: (value) =>
+                !value.joined ? _JoinCard(settings: value) : const _Deals(),
             loading: () => const Center(child: EcomsLogoLoader(size: 72)),
             error: (_, _) => GlassCard(
               child: EmptyState(
@@ -171,52 +161,6 @@ class _JoinCardState extends ConsumerState<_JoinCard> {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// D9: search every creator, or start from the ones most likely to sell
-/// the shop's live deals.
-class _FindCreators extends StatelessWidget {
-  const _FindCreators();
-
-  @override
-  Widget build(BuildContext context) {
-    void push(Widget screen) => unawaited(
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => screen)),
-    );
-    return ListCard(
-      children: <Widget>[
-        // M1: Creators opens on the matched feed; A1: Analytics sits beside it.
-        ListCardRow(
-          key: const ValueKey<String>('creators-feed'),
-          icon: Icons.auto_awesome_outlined,
-          title: context.tr('sf.title'),
-          subtitle: context.tr('sf.subtitle'),
-          onTap: () => push(const SellerFeedScreen()),
-        ),
-        ListCardRow(
-          key: const ValueKey<String>('seller-analytics'),
-          icon: Icons.insights_outlined,
-          title: context.tr('an.title'),
-          subtitle: context.tr('an.homeCard'),
-          onTap: () => push(const SellerAnalyticsScreen()),
-        ),
-        ListCardRow(
-          key: const ValueKey<String>('creators-explore'),
-          icon: Icons.travel_explore_outlined,
-          title: context.tr('hire.ex.link'),
-          onTap: () => push(const ExploreScreen()),
-        ),
-        ListCardRow(
-          key: const ValueKey<String>('creators-discover'),
-          icon: Icons.person_search_outlined,
-          title: context.tr('disc.seller.discover'),
-          onTap: () => push(const DiscoverCreatorsScreen()),
-        ),
-      ],
     );
   }
 }

@@ -1,32 +1,29 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
 import '../../data/analytics/analytics_providers.dart';
-import '../../data/network/seller_home.dart';
-import '../../design/components/seller_blocks.dart';
-import '../../design/components/surfaces.dart';
+import '../../data/market/market_v2.dart';
+import '../../data/market/market_v2_api.dart';
+import '../../data/network/features.dart';
+import '../../data/network/network_access.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
-import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../../widgets/brand/ecoms_refresh.dart';
-import '../hire/hire_page.dart';
-import '../market_money/seller_money_screen.dart';
-import '../market_seller/post_listing_screen.dart';
-import '../market_seller/seller_deals_screens.dart';
-import '../market_trust/trust_views.dart';
 import '../billing/fee_widgets.dart';
 import '../billing/plans_card.dart';
+import '../market_seller/post_listing_screen.dart';
+import '../market_v2/match_deck.dart';
+import '../market_v2/mv_ui.dart';
+import '../market_v2/seller_home.dart';
+import '../market_v2/today.dart';
 import 'network_widgets.dart';
 
-/// The seller's Home on the phone (network-first P7, `SellerPhone.dc.html`):
-/// greeting and promise, Invite creators / Post a deal, "Your jobs today",
-/// the navy Workstation strip once the Workstation is used, and the invite
-/// card. Honest only (D13): every number is real, an empty day says so.
+/// The seller's Home on the phone (Marketplace V2): the greeting with the first thing that
+/// waits, Today, the five of the day, the shop's jobs, the creators that fit, what creators
+/// brought, the videos that sold, the budget, the listings, the Workstation and the invite
+/// link. Every number is real; a block without data is not drawn. A block is built, and
+/// read, only when it comes near the screen (D13): the list is lazy.
 class SellerPhoneHome extends ConsumerWidget {
   const SellerPhoneHome({required this.onNavigate, super.key});
 
@@ -36,283 +33,154 @@ class SellerPhoneHome extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(authControllerProvider).profile;
     final shop = profile?.activeTenant?.name ?? '';
+    // Browsing needs no verification; the matched side does.
+    final (:browse, deals: open) = shopAccess(profile);
+    final counts = open ? ref.watch(sellerCountsProvider).valueOrNull : null;
+    final reading = browse ? ref.watch(todayProvider) : null;
+    final today = reading?.valueOrNull;
+    int number(String key) => (counts?[key] as num?)?.toInt() ?? 0;
+    // A shop that has not worked with anybody yet: no rows of zeros.
+    final fresh =
+        !open ||
+        (counts != null &&
+            number('contracts') == 0 &&
+            number('hires') == 0 &&
+            counts['listings'] == 0);
+    final matches = today?.matches;
+    final creators = <CreatorModel>[
+      for (final match in matches?.creators ?? const <CreatorMatch>[])
+        match.creator,
+    ];
+    final sold = today?.sold ?? const <SoldVideo>[];
+    void seeCreators() => onNavigate('creators');
+
     return EcomsRefresh(
       onRefresh: () async {
         ref
-          ..invalidate(sellerTodayProvider)
+          ..invalidate(todayProvider)
+          ..invalidate(sellerCountsProvider)
+          ..invalidate(sellerHomeFeedProvider)
+          ..invalidate(sellerOverviewProvider)
+          ..invalidate(statementsDueProvider)
+          ..invalidate(myListingsProvider)
+          ..invalidate(networkAccessProvider)
           ..invalidate(homeMetricsProvider);
       },
       child: ListView(
         key: const ValueKey<String>('seller-phone-home'),
         padding: EdgeInsets.fromLTRB(
-          EcomsbdSpacing.page,
+          mvPage,
           EcomsbdLayout.shellTopPadding(context),
-          EcomsbdSpacing.page,
+          mvPage,
           EcomsbdSpacing.bottomNavClearance,
         ),
         children: <Widget>[
-          Text(
-            context.tr('np.welcome', <String, Object?>{'shop': shop}),
-            style: EcomsbdType.pageTitle,
+          _Greeting(
+            shop: shop,
+            first: counts == null ? null : sellerNeeds(counts).firstOrNull,
+            fresh: fresh,
+            onNavigate: onNavigate,
           ),
-          const SizedBox(height: EcomsbdSpacing.xs),
-          Text(context.tr('np.promise'), style: EcomsbdType.body),
-          const SizedBox(height: EcomsbdSpacing.md),
-          Wrap(
-            spacing: EcomsbdSpacing.sm,
-            runSpacing: EcomsbdSpacing.sm,
-            children: <Widget>[
-              FilledButton.icon(
-                key: const ValueKey<String>('home-invite'),
-                onPressed: () => unawaited(_invite(context, ref, shop)),
-                icon: const Icon(Icons.person_add_alt_1_rounded),
-                label: Text(context.tr('np.inviteCreators')),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey<String>('home-post-deal'),
-                onPressed: () => unawaited(
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const PostListingScreen(),
-                    ),
-                  ),
+          const SizedBox(height: mvGap),
+          if (open)
+            MvButtonRow(
+              children: <Widget>[
+                MvButton(
+                  context.mv('mv.x.post'),
+                  key: const ValueKey<String>('home-post-deal'),
+                  onPressed: opens(context, () => const PostListingScreen()),
                 ),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(context.tr('np.postDeal')),
-              ),
-            ],
-          ),
-          const SizedBox(height: EcomsbdSpacing.md),
-          const OfferBanner(),
-          const FeeChangeBanner(),
+                MvButton.main(
+                  context.tr('np.inviteCreators'),
+                  key: const ValueKey<String>('home-invite'),
+                  onPressed: seeCreators,
+                ),
+              ],
+            ),
+          const SizedBox(height: mvGap),
           const RequestAccessCard(),
-          _TodayCard(onNavigate: onNavigate),
+          // The place of Today and the matches: nothing below them reads before they came.
+          if (reading != null && reading.isLoading && today == null)
+            MvBlock(const MvWait(height: 880)),
+          if (today != null)
+            MvBlock(SellerToday(answer: today, title: context.mv('mv.today'))),
+          if (matches != null && matches.creators.isNotEmpty)
+            MvBlock(
+              MatchDeck(
+                matches,
+                key: ValueKey<String>('matches-${matches.nextAt}'),
+              ),
+            ),
+          if (!fresh) MvBlock(ShopToday(onNavigate: onNavigate)),
+          if (browse)
+            MvBlock(
+              CreatorsForYou(
+                matched: open,
+                matches: creators,
+                onSeeAll: seeCreators,
+              ),
+            ),
+          if (!fresh) MvBlock(const BroughtYou()),
+          if (sold.isNotEmpty) MvBlock(SoldVideos(sold)),
+          if (browse) MvBlock(const BudgetFinder()),
+          if (!fresh)
+            MvBlock(YourListings(onSeeAll: () => onNavigate('deals'))),
+          if (browse)
+            MvBlock(
+              MoreCreators(
+                shown: creators,
+                matched: open,
+                onSeeAll: seeCreators,
+              ),
+            ),
           if ((profile?.workstationUsed ?? false) &&
               (profile?.can('money.view') ?? false))
-            _WorkstationStrip(onOpen: () => onNavigate('workstation')),
-          _InviteCard(shop: shop),
+            MvBlock(WorkstationToday(onOpen: () => onNavigate('workstation'))),
+          if (open) MvBlock(KnowCreator(shop: shop)),
+          const OfferBanner(),
+          const FeeChangeBanner(),
         ],
       ),
     );
   }
 }
 
-/// Copy the shop's invite link (the button at the top and the card's own).
-Future<String?> _link(BuildContext context, WidgetRef ref) async {
-  try {
-    return await ref.read(sellerNetworkRepositoryProvider).inviteLink();
-  } on Object catch (error) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(errorText(error))));
-    }
-    return null;
-  }
-}
-
-Future<void> _invite(BuildContext context, WidgetRef ref, String shop) async {
-  final url = await _link(context, ref);
-  if (url == null || !context.mounted) return;
-  await Clipboard.setData(ClipboardData(text: url));
-  if (context.mounted) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.tr('np.copied'))));
-  }
-}
-
-class _TodayCard extends ConsumerWidget {
-  const _TodayCard({required this.onNavigate});
-
-  final ValueChanged<String> onNavigate;
-
-  void _push(BuildContext context, Widget screen) => unawaited(
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
-  );
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final today = ref.watch(sellerTodayProvider);
-    final jobs = today.asData?.value.jobs;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: EcomsbdSpacing.md),
-      child: Column(
-        key: const ValueKey<String>('home-today'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          GroupTitle(context.tr('np.todayTitle')),
-          if (jobs == null)
-            const Padding(
-              padding: EdgeInsets.all(EcomsbdSpacing.md),
-              child: Center(child: EcomsLogoLoader(size: 72)),
-            )
-          else if (jobs.isEmpty)
-            GlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    context.tr('np.caughtUp'),
-                    style: EcomsbdType.bodyStrong,
-                  ),
-                  const SizedBox(height: EcomsbdSpacing.xs),
-                  Text(
-                    context.tr('np.caughtUpHint'),
-                    style: EcomsbdType.caption,
-                  ),
-                ],
-              ),
-            )
-          else
-            ListCard(
-              children: <Widget>[
-                for (final (job, count) in jobs)
-                  ListCardRow(
-                    key: ValueKey<String>('today-${job.name}'),
-                    icon: switch (job) {
-                      TodayJob.ship => Icons.local_shipping_outlined,
-                      TodayJob.requests => Icons.how_to_reg_outlined,
-                      TodayJob.statement => Icons.receipt_long_outlined,
-                      TodayJob.messages => Icons.forum_outlined,
-                      TodayJob.reviews => Icons.rate_review_outlined,
-                    },
-                    title: context.tr('np.${_key(job)}', <String, Object?>{
-                      'n': localDigits(count),
-                    }),
-                    trailing: Text(
-                      context.tr('np.${_key(job)}Action'),
-                      style: EcomsbdType.bodyStrong.copyWith(
-                        color: EcomsbdColors.orange,
-                      ),
-                    ),
-                    onTap: () => switch (job) {
-                      TodayJob.ship => onNavigate('orders:confirmed'),
-                      TodayJob.requests => _push(
-                        context,
-                        const SellerRequestsScreen(),
-                      ),
-                      TodayJob.statement => _push(
-                        context,
-                        const SellerMoneyScreen(),
-                      ),
-                      TodayJob.messages => onNavigate('messages'),
-                      TodayJob.reviews => _push(
-                        context,
-                        const SellerTrustScreen(),
-                      ),
-                    },
-                  ),
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  static String _key(TodayJob job) => switch (job) {
-    TodayJob.ship => 'ship',
-    TodayJob.requests => 'requests',
-    TodayJob.statement => 'statement',
-    TodayJob.messages => 'messages',
-    TodayJob.reviews => 'reviews',
-  };
-}
-
-/// "In your Workstation today": only for a shop that uses its Workstation,
-/// and only its own two numbers; everything else stays in there (D2).
-class _WorkstationStrip extends ConsumerWidget {
-  const _WorkstationStrip({required this.onOpen});
-
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final metrics = ref.watch(homeMetricsProvider).asData?.value.value;
-    if (metrics == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: EcomsbdSpacing.md),
-      child: Material(
-        color: EcomsbdColors.navy,
-        borderRadius: BorderRadius.circular(EcomsbdRadii.card.topLeft.x),
-        child: InkWell(
-          key: const ValueKey<String>('home-ws-strip'),
-          onTap: onOpen,
-          borderRadius: BorderRadius.circular(EcomsbdRadii.card.topLeft.x),
-          child: Padding(
-            padding: const EdgeInsets.all(EcomsbdSpacing.md),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    context.tr('np.wsToday', <String, Object?>{
-                      'orders': metrics.ordersToday,
-                      'delivered': metrics.deliveredToday,
-                    }),
-                    style: EcomsbdType.body.copyWith(color: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: EcomsbdSpacing.sm),
-                Text(
-                  context.tr('np.open'),
-                  style: EcomsbdType.bodyStrong.copyWith(color: Colors.white),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InviteCard extends ConsumerWidget {
-  const _InviteCard({required this.shop});
+/// "Good afternoon, {shop}" and the one thing to do first.
+class _Greeting extends StatelessWidget {
+  const _Greeting({
+    required this.shop,
+    required this.first,
+    required this.fresh,
+    required this.onNavigate,
+  });
 
   final String shop;
-
-  Future<void> _whatsapp(BuildContext context, WidgetRef ref) async {
-    final url = await _link(context, ref);
-    if (url == null || !context.mounted) return;
-    final text = context.tr('np.inviteText', <String, Object?>{
-      'shop': shop,
-      'url': url,
-    });
-    await launchUrl(
-      Uri.https('wa.me', '/', <String, String>{'text': text}),
-      mode: LaunchMode.externalApplication,
-    );
-  }
+  final OpenJob? first;
+  final bool fresh;
+  final ValueChanged<String> onNavigate;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return GlassCard(
-      key: const ValueKey<String>('home-invite-card'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(context.tr('np.inviteTitle'), style: EcomsbdType.sectionTitle),
-          const SizedBox(height: EcomsbdSpacing.xs),
-          Text(context.tr('np.inviteBody'), style: EcomsbdType.body),
-          const SizedBox(height: EcomsbdSpacing.sm),
-          Wrap(
-            spacing: EcomsbdSpacing.sm,
-            runSpacing: EcomsbdSpacing.sm,
-            children: <Widget>[
-              OutlinedButton(
-                key: const ValueKey<String>('invite-copy'),
-                onPressed: () => unawaited(_invite(context, ref, shop)),
-                child: Text(context.tr('np.copyLink')),
-              ),
-              OutlinedButton(
-                key: const ValueKey<String>('invite-whatsapp'),
-                onPressed: () => unawaited(_whatsapp(context, ref)),
-                child: Text(context.tr('np.whatsapp')),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final job = first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        MvGreeting(shop),
+        const SizedBox(height: 4),
+        if (job == null)
+          Text(
+            fresh ? context.tr('np.promise') : context.mv('sh.caughtUpHint'),
+            style: mvSoft,
+          )
+        else ...<Widget>[
+          Text(sellerJobWords(context, job).$1, style: mvSoft),
+          MvLink(
+            sellerJobWords(context, job).$2,
+            key: const ValueKey<String>('home-first-need'),
+            onPressed: () => doSellerJob(context, job.key, onNavigate),
           ),
         ],
-      ),
+      ],
     );
   }
 }

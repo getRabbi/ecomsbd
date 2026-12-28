@@ -6,7 +6,8 @@ platform :ios, '15.0'
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
 
-# The app only picks CSV/TXT documents (FileType.custom). Compiling out
+# On iOS the app only picks files (FileType.custom): CSV/TXT, and photos through the
+# Files browser (lib/core/photo.dart). Compiling out
 # file_picker's photo and music pickers keeps the Photos and MediaPlayer APIs
 # out of the binary, so no photo-library or Apple Music purpose strings are
 # needed. These flags only work through CocoaPods, which is why pubspec.yaml

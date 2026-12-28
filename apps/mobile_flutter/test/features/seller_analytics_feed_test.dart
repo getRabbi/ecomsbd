@@ -9,7 +9,6 @@ import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/creator_studio/discovery_feed.dart';
 import 'package:ecomsbd/features/market_seller/analytics_screen.dart';
-import 'package:ecomsbd/features/market_seller/seller_feed_screen.dart';
 import 'package:ecomsbd/l10n/analytics_strings.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
@@ -22,8 +21,9 @@ import '../data/auth_harness.dart';
 import '../helpers.dart';
 import 'commerce_harness.dart';
 
-/// Analytics + Matching A-4 on the phone: the Analytics screen, the seller's Creators
-/// feed and the creator feed's paid-work tab, at 360×800 in English and Bangla.
+/// Analytics + Matching A-4 on the phone: the Analytics screen and the creator feed's
+/// paid-work tab, at 360×800 in English and Bangla. The seller's Creators feed is in
+/// `market_v2_seller_test.dart`.
 
 AccountProfile _profile(String kind) =>
     AccountProfile.fromJson(<String, dynamic>{
@@ -208,53 +208,6 @@ Map<String, dynamic> _report() => <String, dynamic>{
   ],
 };
 
-Map<String, dynamic> _feed() => <String, dynamic>{
-  'request_id': 'sreq-1',
-  'event_surface': 'seller_for_you',
-  'next_cursor': null,
-  'has_listing': true,
-  'followers': 2,
-  'completeness': <String, dynamic>{
-    'done': 4,
-    'total': 6,
-    'missing': <String>['cover', 'city'],
-  },
-  'items': <Map<String, dynamic>>[
-    <String, dynamic>{
-      'kind': 'POST_SOLD',
-      'position': 1,
-      'creator': <String, dynamic>{
-        'creator_tenant_id': 'cr-1',
-        'handle': 'mimdrapes',
-        'name': 'Mim Drapes',
-        'level': 2,
-        'niches': <String>['womens-fashion'],
-      },
-      'invite_listing_id': 'listing-1',
-      'params': <String, dynamic>{
-        'delivered': 6,
-        'days': 7,
-        'platform': 'FACEBOOK',
-        'listing_title': 'Cotton saree',
-      },
-      'why': <Map<String, dynamic>>[
-        <String, dynamic>{
-          'code': 'MATCH',
-          'params': <String, dynamic>{'pct': 82},
-        },
-        <String, dynamic>{
-          'code': 'DISTRICTS',
-          'params': <String, dynamic>{
-            'districts': <String>['Dhaka'],
-          },
-        },
-      ],
-      'saved': false,
-      'following': false,
-    },
-  ],
-};
-
 /// Scroll [finder] into view at 360 px, then tap it.
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
@@ -329,92 +282,6 @@ void main() {
           findsOneWidget,
         );
       });
-
-      testWidgets(
-        'the Creators feed: reasons, Why this?, Not interested, Undo',
-        (tester) async {
-          final auth = await _pump(
-            tester,
-            const SellerFeedScreen(),
-            locale: locale,
-            routes: (auth) {
-              auth.adapter.onJson('GET', '/discovery/seller/feed', _feed());
-              auth.adapter.onJson(
-                'POST',
-                '/discovery/seller/actions',
-                <String, dynamic>{'action': 'hide'},
-              );
-              auth.adapter.onJson(
-                'POST',
-                '/discovery/seller/events',
-                <String, dynamic>{'accepted': 1},
-              );
-            },
-          );
-          expect(tester.takeException(), isNull);
-          expect(find.byType(ChoiceChip), findsNWidgets(4));
-          expect(find.byType(SellerCreatorCard), findsOneWidget);
-          await tester.pump(const Duration(milliseconds: 1100));
-          await tester.pump(const Duration(milliseconds: 1100));
-          await _tap(tester, find.byKey(const ValueKey<String>('why-this')));
-          await settle(
-            tester,
-            frames: 4,
-            step: const Duration(milliseconds: 50),
-          );
-          expect(tester.takeException(), isNull);
-          await _tap(
-            tester,
-            find.byKey(const ValueKey<String>('not-interested')),
-          );
-          await settle(
-            tester,
-            frames: 8,
-            step: const Duration(milliseconds: 50),
-          );
-          await _tap(
-            tester,
-            find.byKey(const ValueKey<String>('hide-TOO_SMALL')),
-          );
-          await settle(
-            tester,
-            frames: 8,
-            step: const Duration(milliseconds: 50),
-          );
-          final hide = auth.adapter
-              .to('POST', '/discovery/seller/actions')
-              .last;
-          expect(hide.jsonBody, containsPair('action', 'hide'));
-          expect(hide.jsonBody, containsPair('reason', 'TOO_SMALL'));
-          expect(hide.jsonBody, containsPair('request_id', 'sreq-1'));
-          expect(find.text(_tr(locale, 'sf.undo')), findsOneWidget);
-          await _tap(tester, find.text(_tr(locale, 'sf.undo')));
-          await settle(
-            tester,
-            frames: 8,
-            step: const Duration(milliseconds: 50),
-          );
-          expect(
-            auth.adapter.to('POST', '/discovery/seller/actions').last.jsonBody,
-            containsPair('action', 'unhide'),
-          );
-          await tester.pumpWidget(const SizedBox.shrink());
-          await settle(
-            tester,
-            frames: 4,
-            step: const Duration(milliseconds: 50),
-          );
-          final events = <Map<String, dynamic>>[
-            for (final r in auth.adapter.to('POST', '/discovery/seller/events'))
-              for (final e in r.jsonBody['events'] as List<dynamic>)
-                e as Map<String, dynamic>,
-          ];
-          final seen = events.where((e) => e['type'] == 'impression').toList();
-          expect(seen, hasLength(1));
-          expect(seen.single, containsPair('creator_tenant_id', 'cr-1'));
-          expect(seen.single, containsPair('surface', 'seller_for_you'));
-        },
-      );
     });
 
     group('creator (${locale.name})', () {

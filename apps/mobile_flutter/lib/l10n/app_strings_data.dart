@@ -50,6 +50,7 @@ import 'market_strings.dart';
 import 'network_strings.dart';
 import 'placement_strings.dart';
 import 'network_phone_strings.dart';
+import 'market_v2_strings.dart';
 
 final Map<String, String> banglaStrings = <String, String>{
   'messaging.title': 'গ্রাহককে মেসেজ',
@@ -86,6 +87,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...smsSettingsBn,
   ...shopSwitchBn,
   ...networkPhoneBn,
+  ...marketV2Bn,
   ...autopilotBn,
   ...callQueueBn,
   ...manualPaymentBn,
@@ -153,6 +155,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...smsSettingsEn,
   ...shopSwitchEn,
   ...networkPhoneEn,
+  ...marketV2En,
   ...autopilotEn,
   ...callQueueEn,
   ...manualPaymentEn,

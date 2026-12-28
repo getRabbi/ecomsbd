@@ -270,16 +270,12 @@ class _SharePanelState extends ConsumerState<SharePanel> {
     }
   }
 
-  String get _caption {
-    final link = shareLink(widget.code);
-    final bangla = activeAppLocale == AppLocale.bn;
-    final code = widget.promo == null
-        ? ''
-        : (bangla ? ' · কোড: ${widget.promo}' : ' · Code: ${widget.promo}');
-    return bangla
-        ? '${widget.title} — অর্ডার করুন এখানে: $link$code'
-        : '${widget.title} — order here: $link$code';
-  }
+  String get _caption => shareCaption(
+    widget.title,
+    widget.code,
+    promo: widget.promo,
+    bangla: activeAppLocale == AppLocale.bn,
+  );
 
   Future<void> _open(String url) async {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
