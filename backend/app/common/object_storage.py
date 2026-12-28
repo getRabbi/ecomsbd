@@ -186,7 +186,9 @@ class ObjectStorage:
             raise ValueError("a presigned link lives 1 s to 1 hour")
 
         try:
-            client = _SIGNERS.get(self._signer_key()) or await asyncio.to_thread(self._signer)
+            client: Any = _SIGNERS.get(self._signer_key())
+            if client is None:
+                client = await asyncio.to_thread(self._signer)
             # Not in a thread: it is a third of a millisecond and reads nothing.
             return str(
                 client.generate_presigned_url(
