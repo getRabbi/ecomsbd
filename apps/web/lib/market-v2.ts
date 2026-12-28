@@ -504,7 +504,7 @@ export function nichesOf(creators: { niches: string[] }[], limit = 6): string[] 
 
 // ----------------------------------------------------------------------- compare ---
 
-export type CompareKey = 'price' | 'views' | 'cpm' | 'delivered' | 'onTime' | 'rating' | 'engagement';
+export type CompareKey = 'price' | 'followers' | 'views' | 'cpm' | 'delivered' | 'onTime' | 'rating' | 'engagement';
 
 export interface CompareRow {
   key: CompareKey;
@@ -519,6 +519,7 @@ export const bandFloor = (band: string | null): number | null => (band ? Number.
 export function compareRows(cards: CompareCard[], format: string): CompareRow[] {
   const rows: [CompareKey, 'low' | 'high', (c: CompareCard) => number | null | undefined][] = [
     ['price', 'low', (c) => c.deals?.[format]?.total_paisa],
+    ['followers', 'high', (c) => mainStat(c.stats)?.followers],
     ['views', 'high', (c) => c.median_views ?? mainStat(c.stats)?.median_views],
     ['cpm', 'low', (c) => c.deals?.[format]?.per_1000_views_paisa],
     ['delivered', 'high', (c) => bandFloor(c.delivered_band)],

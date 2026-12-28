@@ -62,49 +62,33 @@ _EVENT = {
 }
 
 
-async def _followers(db: DbSession, tenant_id: uuid.UUID) -> int:
-    from app.creators.models import MarketFollow
-
-    with allow_cross_tenant("follows: how many follow you"):
-        return int(
-            await db.scalar(
-                sa.select(sa.func.count())
-                .select_from(MarketFollow)
-                .where(MarketFollow.followee_tenant_id == tenant_id)
-            )
-            or 0
-        )
-
-
 async def _states(db: DbSession, seller: uuid.UUID) -> tuple[set[str], set[str]]:
     """(saved, following) creator ids for the card buttons."""
     from app.creators.models import MarketFollow
 
+    act = DiscoveryInteraction
+    # Both lists in one round trip; a follow has no time.
+    both = sa.union_all(
+        sa.select(act.kind, act.target_tenant_id, act.occurred_at.label("at")).where(
+            act.tenant_id == seller,
+            act.kind.in_([str(InteractionKind.SAVE_CREATOR), str(InteractionKind.UNSAVE_CREATOR)]),
+        ),
+        sa.select(
+            sa.literal("follow", sa.String(16)),
+            MarketFollow.followee_tenant_id,
+            sa.cast(sa.null(), act.occurred_at.type),
+        ).where(MarketFollow.tenant_id == seller),
+    )
     saved: set[str] = set()
-    for kind, target in (
-        await db.execute(
-            sa.select(DiscoveryInteraction.kind, DiscoveryInteraction.target_tenant_id)
-            .where(
-                DiscoveryInteraction.tenant_id == seller,
-                DiscoveryInteraction.kind.in_(
-                    [str(InteractionKind.SAVE_CREATOR), str(InteractionKind.UNSAVE_CREATOR)]
-                ),
-            )
-            .order_by(DiscoveryInteraction.occurred_at)
-        )
-    ).all():
-        if kind == InteractionKind.SAVE_CREATOR:
+    following: set[str] = set()
+    rows = (await db.execute(both)).all()
+    for kind, target, _at in sorted(rows, key=lambda r: r[2].timestamp() if r[2] else 0.0):
+        if kind == "follow":
+            following.add(str(target))
+        elif kind == InteractionKind.SAVE_CREATOR:
             saved.add(str(target))
         else:
             saved.discard(str(target))
-    following = {
-        str(t)
-        for t in (
-            await db.scalars(
-                sa.select(MarketFollow.followee_tenant_id).where(MarketFollow.tenant_id == seller)
-            )
-        ).all()
-    }
     return saved, following
 
 
@@ -148,7 +132,12 @@ async def seller_feed(
                 "following": card.creator_tenant_id in following,
             }
         )
-    first = cursor is None
+    has_listing = any(c.listing_id for c in cards)
+    more: dict[str, Any] = {}
+    if cursor is None:
+        meter, followers, live = await shop_completeness(db, seller)
+        has_listing = has_listing or live
+        more = {"completeness": meter, "followers": followers}
     return {
         "request_id": page["request_id"],
         "model_version": page["model_version"],
@@ -157,31 +146,10 @@ async def seller_feed(
         "items": items,
         "next_cursor": page["next_cursor"],
         "cached": page["cached"],
-        "has_listing": any(c.listing_id for c in cards) or await _has_listing(db, seller),
-        **(
-            {
-                "completeness": await shop_completeness(db, seller),
-                "followers": await _followers(db, seller),
-            }
-            if first
-            else {}
-        ),
+        # Later pages carry it only from their cards: the page has read it with the first.
+        "has_listing": has_listing,
+        **more,
     }
-
-
-async def _has_listing(db: DbSession, seller: uuid.UUID) -> bool:
-    from app.market.models import ListingStatus, MarketListing
-
-    return (
-        await db.scalar(
-            sa.select(MarketListing.id)
-            .where(
-                MarketListing.tenant_id == seller,
-                MarketListing.status == ListingStatus.ACTIVE.value,
-            )
-            .limit(1)
-        )
-    ) is not None
 
 
 class SellerEventsPayload(BaseModel):

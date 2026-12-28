@@ -33,7 +33,6 @@ import 'creator_card.dart';
 import 'creator_profile_screen.dart';
 import 'creators_page.dart' show copyInviteLink, sellerEvent;
 import 'mv_ui.dart';
-import 'profile_parts.dart' show openCreatorChat;
 
 /// Seller Home of Marketplace V2 on the phone: each block from real data only (D1, D13).
 
@@ -515,8 +514,16 @@ class BroughtYou extends ConsumerWidget {
             }),
             action: MvButton(
               context.mv('mv.h.thanks'),
-              onPressed: () =>
-                  unawaited(openCreatorChat(context, ref, handle ?? '')),
+              onPressed: () => unawaited(
+                handle == null
+                    ? openMv<void>(context, const SellerInboxScreen())
+                    : openCreatorChat(
+                        context,
+                        ref,
+                        handle: handle,
+                        name: name.isEmpty ? '@$handle' : firstNameOf(name),
+                      ),
+              ),
             ),
           ),
         ],

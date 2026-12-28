@@ -125,6 +125,9 @@ test('compare: the better number is green only when there is a difference; an un
   assert.deepEqual(rows.views.best, [false, false]);
   assert.deepEqual(rows.cpm, { key: 'cpm', values: [12_900, null], best: [false, false] });
   assert.equal(rows.rating, undefined);
+  const reach = (n) => ({ stats: [stat({ followers: n })] });
+  const followers = mv.compareRows([{ ...one, ...reach(42_000) }, { ...two, ...reach(9_000) }], 'SHORT_VIDEO').find((row) => row.key === 'followers');
+  assert.deepEqual(followers, { key: 'followers', values: [42_000, 9_000], best: [true, false] });
   assert.equal(mv.compareFormat([one, two], null), 'SHORT_VIDEO');
   assert.equal(mv.compareFormat([one, two], 'STORY_SET'), 'STORY_SET');
 });
@@ -235,4 +238,35 @@ test('staff decide a Today card on the moderation page', () => {
   const page = read('app/admin/moderation/page.tsx');
   assert.match(page, /useAdminData<[^(]+\('\/market\/today'\)/);
   assert.match(page, /\/market\/today\/\$\{row\.id\}\/decide/);
+});
+
+test('Message opens the chat with that creator, a new one about a live listing', () => {
+  const actions = read('components/market-v2/actions.tsx');
+  assert.match(actions, /threads\.find\(\(thread\) => thread\.counterpart\.handle === creator\.handle\)/);
+  assert.match(actions, /'\/market\/threads', \{ listing_id: listingId, creator_handle: creator\.handle \}/);
+  assert.match(actions, /router\.push\(`\/creators\/inbox\?thread=\$\{id\}`\)/);
+  // The chats read `?thread=` only: a link with the creator in it opens an empty page.
+  for (const file of ['market-v2/HirePanel.tsx', 'market-v2/SellerHome.tsx', 'market/SellerFeed.tsx']) {
+    const source = read(`components/${file}`);
+    assert.doesNotMatch(source, /inbox\?creator=/, file);
+    assert.match(source, /<MessageButton/, file);
+  }
+});
+
+test('menus are solid: glass inside the glass top bar has nothing to blur', () => {
+  const css = read('app/globals.css');
+  assert.match(css, /\n\.popover \{[^}]*background: var\(--surface\);/);
+  const others = [...css.matchAll(/([^{}]*\.popover\b[^{}]*)\{([^}]*)\}/g)].filter(([, , body]) => /backdrop-filter|--glass-fill/.test(body));
+  assert.deepEqual(others.map(([, selector]) => selector.trim()), []);
+});
+
+test('a creator or shop page that is not there says so, not that no deal matches', () => {
+  const shells = read('app/(network)/shells.tsx');
+  const part = (from, to) => shells.slice(shells.indexOf(`function ${from}`), shells.indexOf(`function ${to}`));
+  for (const [page, key] of [[part('StorefrontShell', 'ShopShell'), 'creatorGone'], [part('ShopShell', 'OrderShell'), 'shopGone']]) {
+    // One that only ever says "loading" needs no text: the media kit opens on the app.
+    const lines = [...page.matchAll(/<Status [^\n]*?\/>/g)].map((m) => m[0]).filter((line) => !line.startsWith("<Status load={{ state: 'loading' }}"));
+    assert.equal(lines.length, 2, key);
+    for (const line of lines) assert.ok(line.includes(`gone={c.${key}}`), line);
+  }
 });

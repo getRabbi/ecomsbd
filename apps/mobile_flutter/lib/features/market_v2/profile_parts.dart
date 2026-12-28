@@ -4,15 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../data/market/deals.dart';
 import '../../data/market/trust.dart';
 import '../../design/components/pills.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
-import '../hire/hire_page.dart' show showNotDone;
-import '../market_deals/deal_inbox.dart';
-import '../market_seller/seller_deals_screens.dart' show SellerInboxScreen;
 import 'mv_ui.dart';
 
 /// One part of a profile, with its name in the menu.
@@ -456,30 +452,6 @@ Future<void> openLink(String url) async {
   final uri = Uri.tryParse(url);
   if (uri == null || !uri.isScheme('https')) return;
   await launchUrl(uri, mode: LaunchMode.externalApplication);
-}
-
-/// The chat with this creator when there is one, else the chats of the shop: a new chat is
-/// always about a deal, so it starts from an invite.
-Future<void> openCreatorChat(
-  BuildContext context,
-  WidgetRef ref,
-  String handle,
-) async {
-  try {
-    final threads = await ref.read(dealsRepositoryProvider).threads();
-    if (!context.mounted) return;
-    final thread = threads
-        .where((row) => row.counterpart.handle == handle)
-        .firstOrNull;
-    await openMv<void>(
-      context,
-      thread == null
-          ? const SellerInboxScreen()
-          : ThreadScreen(threadId: thread.id),
-    );
-  } on Object catch (error) {
-    if (context.mounted) showNotDone(context, error);
-  }
 }
 
 // ------------------------------------------------------------------ reviews ---

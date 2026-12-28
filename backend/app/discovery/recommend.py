@@ -25,7 +25,7 @@ import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import sqlalchemy as sa
@@ -119,28 +119,47 @@ class CreatorPick:
 # ------------------------------------------------------------- reading ---
 
 
-async def _creators(db: AsyncSession, exclude: set[str]) -> list[CreatorPick]:
+async def _creators(
+    db: AsyncSession,
+    exclude: set[str],
+    *,
+    verified: bool = False,
+    joined: dict[str, datetime] | None = None,
+    test: set[str] | None = None,
+) -> list[CreatorPick]:
+    """``verified``: only approved (R3) workspaces. ``joined`` and ``test`` are filled with
+    when each finished onboarding and which are test workspaces, from the same read."""
     from app.creators.models import CreatorProfile
+    from app.tenants.models import NetworkStatus, Tenant
 
+    stmt = (
+        sa.select(
+            CreatorProfile.tenant_id,
+            CreatorProfile.handle,
+            CreatorProfile.display_name,
+            CreatorProfile.level,
+            CreatorProfile.niches,
+            CreatorProfile.audience_districts,
+            CreatorProfile.onboarding_completed_at,
+            Tenant.is_test,
+        )
+        .join(Tenant, Tenant.id == CreatorProfile.tenant_id)
+        .where(
+            CreatorProfile.onboarding_completed_at.is_not(None),
+            CreatorProfile.handle.is_not(None),
+        )
+        .order_by(CreatorProfile.updated_at.desc())
+        .limit(MAX_CREATORS_READ)
+    )
+    if verified:
+        stmt = stmt.where(Tenant.network_status == NetworkStatus.APPROVED.value)
     with allow_cross_tenant("discovery: onboarded creators to recommend"):
-        rows = (
-            await db.execute(
-                sa.select(
-                    CreatorProfile.tenant_id,
-                    CreatorProfile.handle,
-                    CreatorProfile.display_name,
-                    CreatorProfile.level,
-                    CreatorProfile.niches,
-                    CreatorProfile.audience_districts,
-                )
-                .where(
-                    CreatorProfile.onboarding_completed_at.is_not(None),
-                    CreatorProfile.handle.is_not(None),
-                )
-                .order_by(CreatorProfile.updated_at.desc())
-                .limit(MAX_CREATORS_READ)
-            )
-        ).all()
+        found = (await db.execute(stmt)).all()
+    if joined is not None:
+        joined.update({str(r.tenant_id): r.onboarding_completed_at for r in found})
+    if test is not None:
+        test.update(str(r.tenant_id) for r in found if r.is_test)
+    rows = [tuple(r)[:6] for r in found]
     return [
         CreatorPick(
             tenant_id=str(tenant_id),
@@ -490,7 +509,8 @@ async def recommended_creators(
     return item, ranked
 
 
-async def _best_creator(db: AsyncSession, seller_tenant_id: uuid.UUID) -> uuid.UUID | None:
+def best_creators(seller_tenant_id: uuid.UUID) -> sa.Select[Any]:
+    """``(creator, earned)`` of the creator who earned most with this shop."""
     from app.commissions.models import CommissionState, MarketCommission
 
     earned = [
@@ -504,19 +524,16 @@ async def _best_creator(db: AsyncSession, seller_tenant_id: uuid.UUID) -> uuid.U
             CommissionState.PAID_OUT,
         )
     ]
-    row = (
-        await db.execute(
-            sa.select(MarketCommission.creator_tenant_id, sa.func.sum(MarketCommission.base_paisa))
-            .where(
-                MarketCommission.seller_tenant_id == seller_tenant_id,
-                MarketCommission.state.in_(earned),
-            )
-            .group_by(MarketCommission.creator_tenant_id)
-            .order_by(sa.func.sum(MarketCommission.base_paisa).desc())
-            .limit(1)
+    return (
+        sa.select(MarketCommission.creator_tenant_id, sa.func.sum(MarketCommission.base_paisa))
+        .where(
+            MarketCommission.seller_tenant_id == seller_tenant_id,
+            MarketCommission.state.in_(earned),
         )
-    ).first()
-    return row[0] if row else None
+        .group_by(MarketCommission.creator_tenant_id)
+        .order_by(sa.func.sum(MarketCommission.base_paisa).desc())
+        .limit(1)
+    )
 
 
 async def lookalike_creators(
@@ -540,7 +557,7 @@ async def lookalike_creators(
         if seed_id is None:
             raise NotFoundError("Creator not found")
     else:
-        seed_id = await _best_creator(db, seller_tenant_id)
+        seed_id = await db.scalar(best_creators(seller_tenant_id))
         if seed_id is None:
             return None, []
     exclude = await _seller_exclusions(db, seller_tenant_id, None)

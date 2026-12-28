@@ -20,7 +20,7 @@ export function OfferBanner({ when = true }: { when?: boolean }) {
       </p>
       {offer.needs_phone ? (
         <Link className="btn btn--sm" href="/workstation">
-          {c.verify}
+          {c.verifyPhone}
         </Link>
       ) : null}
     </div>

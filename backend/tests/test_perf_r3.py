@@ -18,9 +18,12 @@ import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 
 from app.auth import principal_cache
-from app.db.session import get_engine
+from app.common.cache import get_cache
+from app.db.session import get_engine, system_session
+from app.discovery import seller_feed
 from app.main import create_app, warm_up
 from app.social.fakes import FakePlatform
+from app.tenants.models import NetworkStatus, Tenant
 from tests.hire_support import hire_fakes_fixture  # noqa: F401  (fixture)
 from tests.review_support import change, review
 from tests.review_support import shop as reviewer
@@ -36,6 +39,7 @@ pytestmark = pytest.mark.usefixtures("market_flags")
 @pytest.fixture
 def statements(settings: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     monkeypatch.setattr(type(settings), "read_cache_ttl", property(lambda _: 30))
+    monkeypatch.setattr(seller_feed, "_CROWD", None)
     principal_cache.clear()
     seen: list[str] = []
     engine = get_engine(settings).sync_engine
@@ -251,3 +255,145 @@ async def test_a_budget_is_priced_in_one_set_of_reads(
     outside = (*SIGN_IN, "FROM feature_flags")
     own = [s for s in statements if not any(table in s for table in outside)]
     assert len(own) <= 6, "\n".join(own)
+
+
+def _own(statements: list[str]) -> list[str]:
+    outside = (*SIGN_IN, "FROM feature_flags")
+    return [s for s in statements if not any(table in s for table in outside)]
+
+
+def _only_in_the_feed(monkeypatch: pytest.MonkeyPatch, creator: dict[str, Any]) -> None:
+    """Other tests leave creators in the same database: enough to fill the first page."""
+    everyone = seller_feed._creators
+
+    async def one(db: Any, exclude: set[str], **more: Any) -> list[Any]:
+        found = await everyone(db, exclude, **more)
+        return [c for c in found if c.tenant_id == str(creator["tenant_id"])]
+
+    monkeypatch.setattr(seller_feed, "_creators", one)
+
+
+def _creators_of(body: dict[str, Any]) -> list[str]:
+    """A category benchmark is a card without a creator."""
+    return [i["creator"]["creator_tenant_id"] for i in body["items"] if "creator" in i]
+
+
+async def test_a_shops_feed_is_a_few_reads_also_the_first_time(
+    client: AsyncClient, statements: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Live it was some 27 reads in a row, 4.7 s, each time the ten minutes were over."""
+    from tests.test_discovery_api import _deal
+    from tests.test_market_deals import _ready
+
+    shop, creator = await _seller(client), await _ready(client)
+    await _deal(client, shop)
+    _only_in_the_feed(monkeypatch, creator)
+    head, key = auth_header(shop), f"disc:sfeed:{shop['tenant_id']}:for_you"
+
+    async def feed() -> list[str]:
+        statements.clear()
+        found = await client.get("/v1/discovery/seller/feed?surface=for_you", headers=head)
+        assert found.status_code == 200, found.text
+        assert {"completeness", "followers"} <= found.json().keys()
+        assert found.json()["has_listing"] is True
+        return _creators_of(found.json())
+
+    await feed()  # the process reads what is the same for every shop
+    await get_cache().delete(key)
+    assert creator["tenant_id"] in await feed()
+    first = _own(statements)
+    assert len(first) <= 8, "\n".join(first)
+    assert creator["tenant_id"] in await feed()
+    again = _own(statements)
+    assert len(again) <= 5, "\n".join(again)
+
+    # Both lists are minutes old; who is not verified any more is gone at once.
+    async with system_session("test: support takes the verification back") as db:
+        await db.execute(
+            sa.update(Tenant)
+            .where(Tenant.id == uuid.UUID(str(creator["tenant_id"])))
+            .values(network_status=NetworkStatus.DECLINED.value)
+        )
+    assert creator["tenant_id"] not in await feed()
+
+
+async def test_only_a_test_shop_is_shown_test_creators_from_the_kept_list(
+    client: AsyncClient, statements: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tests.test_discovery_api import _deal
+    from tests.test_market_deals import _ready
+    from tests.test_market_test_shops import _mark_test
+
+    shop, tester, creator = await _seller(client), await _seller(client), await _ready(client)
+    for one in (shop, tester):
+        await _deal(client, one)
+    for one in (tester, creator):
+        await _mark_test(one["tenant_id"])
+    _only_in_the_feed(monkeypatch, creator)
+    principal_cache.clear()
+    seen = {}
+    for one in (shop, tester):
+        found = await client.get(
+            "/v1/discovery/seller/feed?surface=for_you", headers=auth_header(one)
+        )
+        assert found.status_code == 200, found.text
+        seen[one["tenant_id"]] = creator["tenant_id"] in _creators_of(found.json())
+    assert seen == {shop["tenant_id"]: False, tester["tenant_id"]: True}
+
+
+async def test_the_lists_every_shop_shares_are_renewed_in_the_background(
+    client: AsyncClient,
+    settings: Any,
+    statements: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.test_market_deals import _ready
+
+    monkeypatch.setattr(seller_feed, "CROWD_SECONDS", 0.05)
+    first = await _ready(client)
+    keeper = seller_feed.start_crowd_keeper(settings)
+
+    async def kept(tenant_id: str) -> bool:
+        for _ in range(200):
+            held = seller_feed._CROWD
+            if held is not None and tenant_id in {c.tenant_id for c in held[1].creators}:
+                return True
+            await asyncio.sleep(0.05)
+        return False
+
+    try:
+        assert await kept(str(first["tenant_id"]))
+        # Not only at the start: a creator who joins later comes with a next round.
+        assert await kept(str((await _ready(client))["tenant_id"]))
+    finally:
+        keeper.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await keeper
+
+
+async def test_shortlists_cost_the_same_for_one_or_three_lists(
+    client: AsyncClient, statements: list[str], hire_fakes: dict[str, FakePlatform]
+) -> None:
+    _creator, handle = await _hireable(client, hire_fakes)
+    _other, second = await _hireable(client, hire_fakes)
+    head = auth_header(await _seller(client))
+
+    async def lists() -> list[tuple[str, list[str]]]:
+        statements.clear()
+        found = await client.get("/v1/shortlists", headers=head)
+        assert found.status_code == 200, found.text
+        return [
+            (row["name"], [i["creator"]["handle"] for i in row["items"]])
+            for row in found.json()["items"]
+        ]
+
+    assert await lists() == []
+    for name, who in (("Eid", handle), ("Puja", second), ("Empty", None)):
+        body = {"name": name, **({"handle": who} if who else {})}
+        made = await client.post("/v1/shortlists", json=body, headers=head)
+        assert made.status_code == 201, made.text
+        if name == "Eid":
+            assert await lists() == [("Eid", [handle])]
+            one = len(_own(statements))
+    assert sorted(await lists()) == [("Eid", [handle]), ("Empty", []), ("Puja", [second])]
+    assert len(_own(statements)) == one <= 2

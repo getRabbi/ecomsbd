@@ -127,6 +127,8 @@ test('every place that shows a deal price uses the one breakdown', () => {
   ]) {
     assert.match(read(file), pattern, file);
   }
+  assert.equal(feesCopy.en.verifyPhone, 'Verify phone');
+  assert.match(read('components/fees/OfferBanner.tsx'), /\{c\.verifyPhone\}/);
 });
 
 test('the old plan addresses open the workstation page', () => {

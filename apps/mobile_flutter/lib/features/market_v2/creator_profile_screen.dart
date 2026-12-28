@@ -272,8 +272,14 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
               icon: Icons.chat_bubble_outline_rounded,
               label: context.mv('mv.message'),
               filled: true,
-              onPressed: () =>
-                  unawaited(openCreatorChat(context, ref, subject.handle)),
+              onPressed: () => unawaited(
+                openCreatorChat(
+                  context,
+                  ref,
+                  handle: subject.handle,
+                  name: subject.creator.firstName,
+                ),
+              ),
             )
           : null,
       button: hiring
@@ -878,7 +884,7 @@ class _HirePanel extends ConsumerWidget {
         ],
         MvButtonRow(
           children: <Widget>[
-            if (canMessage) _MessageButton(creator.handle),
+            if (canMessage) _MessageButton(creator),
             InviteButton(subject, name: 'profile-invite', quiet: hiring),
           ],
         ),
@@ -909,7 +915,7 @@ class _AskPanel extends ConsumerWidget {
         if (refused != null) MvError(refused),
         MvButtonRow(
           children: <Widget>[
-            if (canMessage) _MessageButton(subject.handle),
+            if (canMessage) _MessageButton(subject.creator),
             InviteButton(subject, name: 'profile-invite'),
           ],
         ),
@@ -919,15 +925,22 @@ class _AskPanel extends ConsumerWidget {
 }
 
 class _MessageButton extends ConsumerWidget {
-  const _MessageButton(this.handle);
+  const _MessageButton(this.creator);
 
-  final String handle;
+  final CreatorModel creator;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => MvButton(
     context.mv('mv.message'),
     key: const ValueKey<String>('profile-message'),
-    onPressed: () => unawaited(openCreatorChat(context, ref, handle)),
+    onPressed: () => unawaited(
+      openCreatorChat(
+        context,
+        ref,
+        handle: creator.handle,
+        name: creator.firstName,
+      ),
+    ),
   );
 }
 

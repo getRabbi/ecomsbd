@@ -32,12 +32,35 @@ def _meter(done: dict[str, bool], order: tuple[str, ...]) -> dict[str, Any]:
     }
 
 
-async def shop_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
-    from app.market.models import SellerMarketSettings
+async def shop_completeness(
+    db: AsyncSession, tenant_id: uuid.UUID
+) -> tuple[dict[str, Any], int, bool]:
+    """The shop's meter, how many follow it and whether it has a live listing, in one
+    round trip."""
+    from app.creators.models import MarketFollow
+    from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
+    from app.tenants.models import Tenant
 
-    row = await db.scalar(
-        sa.select(SellerMarketSettings).where(SellerMarketSettings.tenant_id == tenant_id)
-    )
+    with allow_cross_tenant("follows: how many follow you"):
+        found = (
+            await db.execute(
+                sa.select(
+                    SellerMarketSettings,
+                    sa.select(sa.func.count())
+                    .select_from(MarketFollow)
+                    .where(MarketFollow.followee_tenant_id == tenant_id)
+                    .scalar_subquery(),
+                    sa.exists().where(
+                        MarketListing.tenant_id == tenant_id,
+                        MarketListing.status == ListingStatus.ACTIVE.value,
+                    ),
+                )
+                .select_from(Tenant)
+                .outerjoin(SellerMarketSettings, SellerMarketSettings.tenant_id == Tenant.id)
+                .where(Tenant.id == tenant_id)
+            )
+        ).first()
+    row, followers, live = found if found else (None, 0, False)
     done = {
         "logo": bool(row and row.logo_key),
         "cover": bool(row and row.cover_key),
@@ -46,7 +69,7 @@ async def shop_completeness(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str,
         "links": bool(row and (row.facebook_page or row.website)),
         "city": bool(row and row.city),
     }
-    return _meter(done, SHOP_FIELDS)
+    return _meter(done, SHOP_FIELDS), int(followers), bool(live)
 
 
 async def creator_completeness(

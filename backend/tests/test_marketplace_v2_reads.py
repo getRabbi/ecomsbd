@@ -98,8 +98,8 @@ async def test_a_shop_gets_the_same_creators_all_day_with_what_it_did(
     # second has no public page and must not take a place of the five.
     everyone = seller_feed._creators
 
-    async def two(db: Any, exclude: set[str]) -> list[Any]:
-        found = await everyone(db, exclude)
+    async def two(db: Any, exclude: set[str], **more: Any) -> list[Any]:
+        found = await everyone(db, exclude, **more)
         return [c for c in found if c.tenant_id in (who, without_page)]
 
     monkeypatch.setattr(seller_feed, "_creators", two)

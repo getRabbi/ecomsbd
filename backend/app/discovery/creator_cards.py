@@ -23,6 +23,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
 from app.reviews.summary import creator_lines, with_numbers
+from app.tenants.models import NetworkStatus, Tenant
 
 __all__ = ["creator_cards"]
 
@@ -31,23 +32,27 @@ async def creator_cards(
     db: AsyncSession, settings: Settings, ids: Sequence[str], *, include_test: bool = False
 ) -> dict[str, dict[str, Any]]:
     """``{creator workspace: card}``, in three reads. ``include_test``: a test shop also
-    reads what test shops wrote."""
+    reads what test shops wrote, and sees test creators. The lists these ids come from are
+    minutes old, so a workspace that is not verified (any more) is left out here."""
     if not ids:
         return {}
     uuids = [uuid.UUID(i) for i in ids]
     out: dict[str, dict[str, Any]] = {}
+    shown = with_numbers(
+        sa.select(CreatorProfile, MarketPublicCreator)
+        .select_from(CreatorProfile)
+        .join(Tenant, Tenant.id == CreatorProfile.tenant_id)
+        .outerjoin(MarketPublicCreator, MarketPublicCreator.id == CreatorProfile.id)
+        .where(
+            CreatorProfile.tenant_id.in_(uuids),
+            Tenant.network_status == NetworkStatus.APPROVED.value,
+        ),
+        profile_joined=True,
+    )
+    if not include_test:
+        shown = shown.where(Tenant.is_test.is_(False))
     with allow_cross_tenant("creator cards: what a shop sees of these creators"):
-        rows = (
-            await db.execute(
-                with_numbers(
-                    sa.select(CreatorProfile, MarketPublicCreator)
-                    .select_from(CreatorProfile)
-                    .outerjoin(MarketPublicCreator, MarketPublicCreator.id == CreatorProfile.id)
-                    .where(CreatorProfile.tenant_id.in_(uuids)),
-                    profile_joined=True,
-                )
-            )
-        ).all()
+        rows = (await db.execute(shown)).all()
         channels = (
             await db.execute(
                 sa.select(

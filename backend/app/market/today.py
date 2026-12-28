@@ -453,7 +453,13 @@ async def rail(
 
 
 async def _pool(
-    db: AsyncSession, settings: Settings, side: Party, is_test: bool, now: datetime
+    db: AsyncSession,
+    settings: Settings,
+    side: Party,
+    is_test: bool,
+    now: datetime,
+    *,
+    renew: bool = False,
 ) -> dict[str, list[dict[str, Any]]]:
     """``{"cards": [...], "sold": [...]}`` about one side, the same for every reader."""
     build = _about_creators if side is Party.CREATOR else _about_shops
@@ -461,13 +467,22 @@ async def _pool(
         f"market:today:{side}:{'test' if is_test else 'real'}",
         lambda: build(db, settings, is_test, now),
         settings,
+        renew=renew,
     )
 
 
-async def _kept(key: str, build: Callable[[], Awaitable[Any]], settings: Settings) -> Any:
+async def renew_about_creators(db: AsyncSession, settings: Settings) -> None:
+    """Before what shops share runs out, so that no request waits for it."""
+    for is_test in (False, True):
+        await _pool(db, settings, Party.CREATOR, is_test, utc_now(), renew=True)
+
+
+async def _kept(
+    key: str, build: Callable[[], Awaitable[Any]], settings: Settings, *, renew: bool = False
+) -> Any:
     keep = settings.discovery_feed_cache_seconds > 0
     try:
-        if keep and (raw := await get_cache().get(key)):
+        if keep and not renew and (raw := await get_cache().get(key)):
             return json.loads(raw)
     except Exception:
         log.debug("today pool cache read skipped", exc_info=True)

@@ -175,6 +175,9 @@ void main() {
   test('compare: the better number, none when they are equal', () {
     CompareCard card(int price, int views) => CompareCard(<String, dynamic>{
       'handle': '$price',
+      'stats': <Map<String, dynamic>>[
+        <String, dynamic>{'platform': 'tiktok', 'followers': price * 10},
+      ],
       'median_views': views,
       'deals': <String, dynamic>{
         'SHORT_VIDEO': <String, dynamic>{'total_paisa': price},
@@ -184,9 +187,12 @@ void main() {
     final rows = compareRows(cards, compareFormat(cards, null));
     expect(rows.map((r) => r.key), <CompareKey>[
       CompareKey.price,
+      CompareKey.followers,
       CompareKey.views,
     ]);
     expect(rows.first.best, <bool>[false, true]);
+    expect(rows[1].values, <int>[5000, 4000]);
+    expect(rows[1].best, <bool>[true, false]);
     expect(rows.last.best, <bool>[false, false]);
   });
 

@@ -84,8 +84,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.app_env is not AppEnv.TEST:
         # P1: one "runtime sample" line a minute (CPU share, loop lag, throttling).
         from app.core.perf import start_pool_keeper, start_runtime_sampler
+        from app.discovery.seller_feed import start_crowd_keeper
 
         background = [start_runtime_sampler(), start_pool_keeper(engine)]
+        if settings.read_cache_ttl > 0:
+            background.append(start_crowd_keeper(settings))
         # What start-up built stays for good. Going through all of it again in every full
         # garbage collection stops the process for 0.2 s of CPU: a second here.
         gc.collect()

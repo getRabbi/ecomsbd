@@ -928,7 +928,16 @@ List<String> nichesOf(Iterable<CreatorModel> creators, {int limit = 6}) {
 
 // -------------------------------------------------------------------- compare ---
 
-enum CompareKey { price, views, cpm, delivered, onTime, rating, engagement }
+enum CompareKey {
+  price,
+  followers,
+  views,
+  cpm,
+  delivered,
+  onTime,
+  rating,
+  engagement,
+}
 
 typedef CompareRow = ({CompareKey key, List<num?> values, List<bool> best});
 
@@ -954,6 +963,7 @@ class CompareCard {
     final c = creator;
     return switch (key) {
       CompareKey.price => _int(deal['total_paisa']),
+      CompareKey.followers => c.followers,
       CompareKey.views => _int(json['median_views']) ?? c.views,
       CompareKey.cpm => _int(deal['per_1000_views_paisa']),
       CompareKey.delivered => bandFloor(c.band),

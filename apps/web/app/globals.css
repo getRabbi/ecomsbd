@@ -545,6 +545,8 @@ kbd {
 
 /* --------------------------------------------------------------- menus --- */
 
+/* Solid, not glass: these open inside the top bar, whose own backdrop-filter leaves theirs
+   nothing to blur, so the page showed through the menu. */
 .popover {
   position: absolute;
   top: calc(100% + 6px);
@@ -3065,8 +3067,7 @@ button.appmenu__item {
 /* ======================================================= L1 CSS glass ===
  * Network-first P3 / GLASS_PROMPT G1 (D12): zero JS. Tokens match the phone's
  * (glass #FFFFFFAB, glassStrong #FFFFFFE0, white stroke). Restyled by class only.
- * backdrop-filter only on fixed or overlay surfaces (top bar, drawer, popover, menus,
- * palette, modals), never on anything that repeats or scrolls, and dropped
+ * backdrop-filter only on fixed or overlay surfaces (top bar, drawer, palette, modals), never on anything that repeats or scrolls, and dropped
  * under reduced transparency and the "Kom effect" setting (html[data-glass="lite"]).
  */
 :root {
@@ -3191,7 +3192,6 @@ button.appmenu__item {
     var(--glass-fill-strong);
 }
 
-.popover,
 .palette,
 .drawer {
   background: var(--glass-fill-strong);
@@ -3203,7 +3203,6 @@ button.appmenu__item {
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .topbar,
-  .popover,
   .palette,
   .drawer {
     -webkit-backdrop-filter: saturate(1.6) blur(var(--glass-blur));
@@ -3213,21 +3212,19 @@ button.appmenu__item {
 
 /* Off for reduced transparency and the "Kom effect" setting: solid surfaces, same layout. */
 @media (prefers-reduced-transparency: reduce) {
-  .topbar, .popover, .palette, .drawer {
+  .topbar, .palette, .drawer {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .topbar, .popover, .palette, .drawer { background: var(--surface); }
+  .topbar, .palette, .drawer { background: var(--surface); }
 }
 html[data-glass='lite'] .topbar,
-html[data-glass='lite'] .popover,
 html[data-glass='lite'] .palette,
 html[data-glass='lite'] .drawer {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 html[data-glass='lite'] .topbar,
-html[data-glass='lite'] .popover,
 html[data-glass='lite'] .palette,
 html[data-glass='lite'] .drawer {
   background: var(--surface);
