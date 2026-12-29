@@ -2,12 +2,12 @@ import Link from 'next/link';
 
 import { percent } from '@/lib/network';
 import { paidWorkLive, workModes, type SiteConfig } from '@/lib/site-config';
-import { fillCopy, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
+import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 import { STATIC_SITE } from '@/lib/site-static';
 
 import { Glyph } from './glyphs';
 import { LiveEarly, LiveFee, LiveOffers } from './live';
-import { SectionHead } from './parts';
+import { Payout, SectionHead } from './parts';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
@@ -29,6 +29,7 @@ export function FeeTable({
   const pricing = config.pricing;
   if (!pricing) return null;
   const t = siteCopy[locale].fees;
+  const payout = siteCopy[locale].payout;
   const full = variant === 'full';
   const home = variant === 'home';
   const dealsEarly = workModes(config).commission !== 'LIVE';
@@ -39,7 +40,7 @@ export function FeeTable({
     STATIC_SITE ? <LiveFee who={who} initial={percent(pricing[who], locale)} locale={locale} /> : percent(pricing[who], locale);
   const rows = [
     { key: 'seller', name: t.seller, price: fee('seller_fee_bps'), note: t.sellerNote },
-    { key: 'creator', name: t.creator, price: fee('creator_fee_bps'), note: t.creatorNote },
+    { key: 'creator', name: t.creator, price: fee('creator_fee_bps'), note: <Payout free={t.creatorNote} fee={payout.creatorNote} config={config} locale={locale} /> },
     { key: 'workstation', name: t.workstation, price: t.free, note: t.workstationNote },
   ];
   return (
@@ -55,10 +56,13 @@ export function FeeTable({
             <span>
               <strong>{t.eyebrow}</strong>
               <span>
-                {fillCopy(t.oneLine, {
-                  fee: percent(pricing.seller_fee_bps, locale),
-                  creator: percent(pricing.creator_fee_bps, locale),
-                })}
+                <Payout
+                  free={t.oneLine}
+                  fee={payout.oneLine}
+                  config={config}
+                  locale={locale}
+                  values={{ fee: percent(pricing.seller_fee_bps, locale), creator: percent(pricing.creator_fee_bps, locale) }}
+                />
               </span>
             </span>
             <Glyph name="arrow" size={18} />

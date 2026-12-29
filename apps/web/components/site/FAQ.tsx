@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { LEGAL, siteCopy, type SiteLocale } from '@/lib/site-copy';
 
 import { Glyph } from './glyphs';
-import { SectionHead } from './parts';
+import { SectionHead, type FaqItem } from './parts';
 import s from './site.module.css';
 
 /**
@@ -20,7 +20,7 @@ export function FAQ({
   tone = 'paper',
 }: {
   locale: SiteLocale;
-  items: { q: string; a: string }[];
+  items: FaqItem[];
   eyebrow?: string;
   title: string;
   id?: string;
@@ -49,7 +49,7 @@ export function FAQ({
                 {item.q}
                 <Glyph name="plus" size={22} className={s.plus} />
               </summary>
-              <p>{item.a}</p>
+              <p>{item.live ?? item.a}</p>
             </details>
           ))}
         </div>

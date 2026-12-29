@@ -1,3 +1,4 @@
+import { payoutText } from './site-live.ts';
 import { FEATURE_KEYS, parseSiteConfig, type FeatureKey, type FeatureState, type SiteConfig } from './site-config.ts';
 
 /**
@@ -52,4 +53,9 @@ export function buildSiteConfig(raw = process.env.SITE_BUILD_CONFIG): SiteConfig
     parsed = null;
   }
   return conservative(parseSiteConfig(parsed));
+}
+
+/** A page's head: the description that tells of the withdrawal fee once the build's config has one. */
+export function payoutMeta<M extends { description: string }>(meta: M, fee: string, locale: 'en' | 'bn', config = buildSiteConfig()): M {
+  return { ...meta, description: payoutText({ free: meta.description, fee, locale, bps: config.pricing?.payout_fee_bps ?? 0 }) };
 }

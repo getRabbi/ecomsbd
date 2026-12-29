@@ -256,6 +256,73 @@ void main() {
   });
 
   for (final locale in AppLocale.values) {
+    for (final (bps, fee) in <(int?, int?)>[
+      (null, null),
+      (0, 0),
+      (250, 1251),
+    ]) {
+      testWidgets('the balance says what a withdrawal costs (${locale.name}, '
+          '$bps)', (tester) async {
+        await _pump(
+          tester,
+          const Scaffold(
+            body: SingleChildScrollView(child: CreatorPaymentsSection()),
+          ),
+          locale: locale,
+          kind: 'CREATOR',
+          routes: (auth) {
+            auth.adapter
+              ..onJson('GET', '/market/money/summary', <String, dynamic>{
+                'settlement_mode': 'ESCROW',
+                'disputes_enabled': false,
+                'statements': <String, dynamic>{},
+                'balance': <String, dynamic>{
+                  'available_paisa': 50020,
+                  'payout_fee_bps': ?bps,
+                  'payout_fee_paisa': ?fee,
+                },
+              })
+              ..onJson('GET', '/market/statements', <String, dynamic>{
+                'items': <Map<String, dynamic>>[],
+              });
+          },
+        );
+        expect(tester.takeException(), isNull);
+        final bangla = locale == AppLocale.bn;
+        final t = bangla ? moneyBn : moneyEn;
+        expect(
+          find.text(
+            t['money.balance.available']!.replaceAll(
+              '{amount}',
+              bangla ? '৳৫০০.২০' : '৳500.20',
+            ),
+          ),
+          findsOneWidget,
+        );
+        final charged = (bps ?? 0) > 0 ? findsOneWidget : findsNothing;
+        expect(
+          find.text(
+            t['money.balance.fee']!.replaceAll(
+              '{rate}',
+              bangla ? '২.৫%' : '2.5%',
+            ),
+          ),
+          charged,
+        );
+        expect(
+          find.text(
+            t['money.balance.net']!.replaceAll(
+              '{amount}',
+              bangla ? '৳৪৮৭.৬৯' : '৳487.69',
+            ),
+          ),
+          charged,
+        );
+      });
+    }
+  }
+
+  for (final locale in AppLocale.values) {
     testWidgets(
       'creator payments fit 360×800 and Received is one tap (${locale.name})',
       (tester) async {

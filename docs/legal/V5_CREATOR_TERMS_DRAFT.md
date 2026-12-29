@@ -38,6 +38,13 @@ method you set (bKash, Nagad or bank), against a weekly statement. You confirm
 in DIRECT mode and is not a party to that payment. If a licensed payment partner
 holds funds for a deal (ESCROW), that partner's terms also apply.
 
+**LEGAL REVIEW REQUIRED (2026-12-29). Withdrawals.** There is no fee on your deals.
+When you withdraw money from your ecomsbd balance, ecomsbd keeps a part of it at the
+rate shown on the Fees page, VAT included; you see the fee and what you receive
+before you confirm. While that page shows no such rate, nothing is kept. Nothing is
+taken when a seller pays you directly. If an order is returned after you withdrew its
+commission, you owe back the whole commission, and the withdrawal fee is not returned.
+
 **6. Taxes.** You are responsible for your own taxes. Where the law requires
 the seller to deduct tax at source, your statement shows it.
 
@@ -101,6 +108,12 @@ days before they apply.
 (বিকাশ, নগদ বা ব্যাংক) সরাসরি আপনাকে টাকা দেন। আপনি অ্যাপে "পেয়েছি" নিশ্চিত করেন বা
 "পাইনি" জানান। DIRECT মোডে ecomsbd আপনার টাকা রাখে না এবং সেই লেনদেনের পক্ষ নয়। কোনো
 লাইসেন্সপ্রাপ্ত পেমেন্ট পার্টনার টাকা রাখলে (ESCROW), সেই পার্টনারের শর্তও প্রযোজ্য।
+
+**LEGAL REVIEW REQUIRED (2026-12-29)। টাকা তোলা।** ডিলে কোনো ফি নেই। আপনার ecomsbd
+ব্যালেন্স থেকে টাকা তুললে ফি পাতায় দেখানো হারে, ভ্যাট সহ, একটা অংশ কাটা হয়; নিশ্চিত করার
+আগেই ফি আর কত পাবেন তা দেখবেন। সেখানে এমন কোনো হার না থাকলে কিছুই কাটা হয় না। বিক্রেতা
+সরাসরি টাকা দিলে কোনো ফি নেই। কমিশন তোলার পর অর্ডার ফেরত এলে পুরো কমিশন ফেরত দিতে হবে,
+আর টাকা তোলার ফি ফেরত হয় না।
 
 **৬. কর।** নিজের কর আপনার দায়িত্ব। আইন অনুযায়ী বিক্রেতাকে উৎসে কর কাটতে হলে তা
 আপনার স্টেটমেন্টে দেখানো হয়।

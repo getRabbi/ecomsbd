@@ -11,6 +11,7 @@ import {
   feesCopy,
   fillFee,
   offerName,
+  pct,
   taka,
   viewOfDeal,
   viewOfQuote,
@@ -31,8 +32,10 @@ export function FeeBreakdown({ view, held = false, children }: { view: FeeView; 
   const c = feesCopy[locale];
   // Plans (Q3): a deal being written knows its rate; the shop's plan is the one with that rate.
   const quoted = view.feeBps != null;
-  const site = useApi<unknown>(quoted ? '/public/site-config' : null);
-  const plans = site.data ? (parseSiteConfig(site.data).pricing?.plans ?? []) : [];
+  const site = useApi<unknown>('/public/site-config');
+  const pricing = site.data ? parseSiteConfig(site.data).pricing : null;
+  const plans = pricing?.plans ?? [];
+  const payout = pricing?.payout_fee_bps ?? 0;
   const current = plans.find((plan) => plan.seller_fee_bps === view.feeBps)?.code ?? 'free';
   const saving = quoted ? planSaving(plans, current, view.creatorPaisa, view.feePaisa) : null;
   return (
@@ -55,7 +58,7 @@ export function FeeBreakdown({ view, held = false, children }: { view: FeeView; 
       ) : null}
       {quoted ? <FeeChangeBanner inline /> : null}
       {held ? <p className="notice notice--warn">{c.review}</p> : null}
-      <p className="card__hint">{c.creatorsFree}</p>
+      <p className="card__hint">{payout ? fillFee(c.creatorsFreePayout, { payout: pct(payout, locale) }) : c.creatorsFree}</p>
       {children}
     </div>
   );

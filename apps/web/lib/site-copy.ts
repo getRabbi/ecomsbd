@@ -260,6 +260,21 @@ const bn = {
     all: 'সব ফি দেখুন',
     oneLine: 'সেলার উপরে {fee} (ভ্যাট সহ) · ক্রিয়েটর {creator} · ওয়ার্কস্টেশন ফ্রি',
   },
+  payout: {
+    creatorNote: 'ডিলে কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
+    oneLine: 'সেলার উপরে {fee} (ভ্যাট সহ) · ক্রিয়েটর ডিলে {creator}, টাকা তোলার সময় {payout} · ওয়ার্কস্টেশন ফ্রি',
+    feesMeta: 'ক্রিয়েটরের আয়ের উপর ফি দেন সেলার। ডিলে ক্রিয়েটরদের কোনো ফি নেই; ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়। ওয়ার্কস্টেশন ফ্রি।',
+    who: 'সেলার। ডিলে ক্রিয়েটরের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
+    hireExample: '{price}-এর একটা ভিডিও সেগমেন্টে ফি {fee}, তাই আপনি দেবেন {total}। ক্রিয়েটর আয় করেন {price}; ecomsbd ব্যালেন্স থেকে তোলার সময় {payout} ফি কাটা হয়।',
+    billingEscrow:
+      'আপনি ওয়ালেটে টাকা রাখেন। ডেলিভারি বা কাজ যাচাইয়ের পর পুরো দাম ক্রিয়েটরের ecomsbd ব্যালেন্সে যায়, আর ফি যায় আপনার ব্যালেন্স থেকে। ক্রিয়েটর টাকা তোলার সময় {payout} ফি কাটা হয়।',
+    payEscrow:
+      'শুধু ডেলিভারি হওয়া অর্ডারের কমিশন। আপনি আগে ওয়ালেটে টাকা রাখেন; রিটার্নের সময় পার হলে কমিশন ক্রিয়েটরের ecomsbd ব্যালেন্সে যায়, আর ফি যায় আপনার ব্যালেন্স থেকে। ক্রিয়েটর টাকা তোলার সময় {payout} ফি কাটা হয়।',
+    feesFaq: 'ডিলে না। ফি দেন সেলার, তার উপরে। ক্রিয়েটর ecomsbd ব্যালেন্স থেকে টাকা তুললে {payout} ফি কাটা হয়। দোকান সরাসরি টাকা দিলে কোনো ফি নেই।',
+    earnMeta:
+      'আপনার লিংক বা কোডের প্রতিটি ডেলিভারড অর্ডারে কমিশন, অথবা ভিডিওর জন্য নির্দিষ্ট দাম। ডিলে কোনো ফি নেই; টাকা তোলার সময় {payout} ফি কাটা হয়।',
+    earnFaq: 'ডিলে কোনো ফি নেই, আমাদের ফি সেলার তার উপরে দেন। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়। দোকান সরাসরি টাকা দিলে কোনো ফি নেই।',
+  },
   faq: {
     eyebrow: 'প্রশ্নোত্তর',
     stillQuestion: 'আরও প্রশ্ন আছে?',
@@ -867,6 +882,22 @@ const en: SiteCopy = {
     earlyHires: 'Creator hires are opening in stages. The fee applies once they are open for your shop.',
     all: 'See all fees',
     oneLine: 'Sellers {fee} on top, VAT included · creators {creator} · Workstation free',
+  },
+  /** Each replaces its usual sentence once a withdrawal has a fee; `{payout}` is the live rate. */
+  payout: {
+    creatorNote: 'No fee on a deal. ecomsbd keeps {payout} when a creator withdraws their ecomsbd balance.',
+    oneLine: 'Sellers {fee} on top, VAT included · creators {creator} on a deal, {payout} when they withdraw · Workstation free',
+    feesMeta: 'The seller pays our fee on top of what a creator earns. Creators pay no fee on a deal; ecomsbd keeps {payout} when they withdraw. The Workstation is free.',
+    who: 'The seller. Creators pay no fee on the deal. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
+    hireExample: 'A {price} video segment: the fee is {fee}, so you pay {total}. The creator earns {price}; ecomsbd keeps {payout} when they withdraw it from their ecomsbd balance.',
+    billingEscrow:
+      "You keep a balance in your wallet. After delivery, or after the work is checked, the whole price goes to the creator's ecomsbd balance and the fee is taken from yours. ecomsbd keeps {payout} when the creator withdraws.",
+    payEscrow:
+      "Only for delivered orders. You keep a balance in your wallet; once the return window passes, the commission goes to the creator's ecomsbd balance and the fee is taken from yours. ecomsbd keeps {payout} when the creator withdraws.",
+    feesFaq: 'Not on a deal: the seller pays the fee on top. ecomsbd keeps {payout} when a creator withdraws their ecomsbd balance. Nothing is taken when a shop pays the creator directly.',
+    earnMeta:
+      'Earn a commission on every delivered order from your link or code, or a fixed price for a video. No fee on your deals; ecomsbd keeps {payout} when you withdraw.',
+    earnFaq: 'Not on your deals: the seller pays our fee on top. ecomsbd keeps {payout} when you withdraw your ecomsbd balance. Nothing is taken when a shop pays you directly.',
   },
   faq: {
     eyebrow: 'Questions',

@@ -63,6 +63,10 @@ export interface CreatorBalance {
   payout_pending_paisa: number;
   owed_paisa: number;
   min_payout_paisa: number;
+  /** The withdrawal fee today, on the whole available balance; absent from an older API. */
+  payout_fee_bps?: number;
+  payout_fee_paisa?: number;
+  payout_net_paisa?: number;
 }
 
 export interface SellerWallet {
@@ -92,6 +96,9 @@ export interface RailOperation {
   kind: 'DEPOSIT' | 'PAYOUT' | 'REFUND';
   status: 'REQUESTED' | 'PROCESSING' | 'SUCCEEDED' | 'FAILED';
   amount_paisa: number;
+  /** A withdrawal's fee and what is sent; 0 and the whole amount for the rest. */
+  fee_paisa?: number;
+  net_paisa?: number;
   redirect_url: string | null;
   failure_reason: string | null;
   created_at: string;
@@ -195,6 +202,31 @@ export function disputeOpen(state: DisputeState): boolean {
 export function requestKey(prefix: string, random: () => number = Math.random): string {
   const part = () => Math.floor(random() * 0xffffffff).toString(16).padStart(8, '0');
   return `${prefix}-${part()}${part()}`;
+}
+
+/** One withdrawal as the creator is shown it; all its tries share one key. */
+export interface Withdrawal {
+  key: string;
+  amount: number;
+  bps: number;
+  fee: number;
+  net: number;
+}
+
+export function withdrawalOf(balance: CreatorBalance, key: string): Withdrawal {
+  const fee = balance.payout_fee_paisa ?? 0;
+  return { key, amount: balance.available_paisa, bps: balance.payout_fee_bps ?? 0, fee, net: balance.available_paisa - fee };
+}
+
+/** The request says what was shown: another fee by now and the API sends nothing. */
+export const withdrawalBody = (asked: Withdrawal) => ({ amount_paisa: asked.amount, request_key: asked.key, expected_fee_paisa: asked.fee });
+
+/** The same withdrawal with the sums of a `fee_changed` answer; null for any other answer. */
+export function feeChanged(error: unknown, asked: Withdrawal): Withdrawal | null {
+  const details = (error as { details?: Record<string, unknown> | null } | null)?.details;
+  if (details?.reason !== 'fee_changed') return null;
+  const [bps, fee] = [Number(details.fee_bps), Number(details.fee_paisa)];
+  return { ...asked, bps, fee, net: asked.amount - fee };
 }
 
 /** Taka typed by a person → paisa (whole paisa; `null` when not a positive amount). */
@@ -307,6 +339,14 @@ export const moneyEn = {
   'money.balance.owed': 'Owed back from returns: {amount}',
   'money.balance.min': 'Minimum withdrawal {amount}',
   'money.balance.withdraw': 'Withdraw all',
+  'money.balance.fee': 'ecomsbd keeps {rate} of a withdrawal, VAT included',
+  'money.balance.history': 'Your withdrawals',
+  'money.payout.amount': 'Amount',
+  'money.payout.fee': 'ecomsbd fee ({rate})',
+  'money.payout.net': 'You receive',
+  'money.payout.send': 'Withdraw {amount}',
+  'money.payout.changed': 'The fee has changed. Check the new amounts and confirm again.',
+  'money.payout.split': 'fee {fee}, you receive {net}',
   'money.creator.statements': 'Payments from sellers',
   'money.creator.statementsEmpty': 'No statements yet. Sellers pay each Friday once the return hold ends.',
   'dispute.title': 'Disputes',
@@ -443,6 +483,14 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.balance.owed': 'ফেরত বিক্রির জন্য পাওনা: {amount}',
   'money.balance.min': 'সর্বনিম্ন উত্তোলন {amount}',
   'money.balance.withdraw': 'সব তুলুন',
+  'money.balance.fee': 'টাকা তোলার সময় ecomsbd {rate} ফি কাটে, ভ্যাট সহ',
+  'money.balance.history': 'আপনার উত্তোলন',
+  'money.payout.amount': 'পরিমাণ',
+  'money.payout.fee': 'ecomsbd ফি ({rate})',
+  'money.payout.net': 'আপনি পাবেন',
+  'money.payout.send': '{amount} তুলুন',
+  'money.payout.changed': 'ফি বদলেছে। নতুন হিসাব দেখে আবার নিশ্চিত করুন।',
+  'money.payout.split': 'ফি {fee}, আপনি পাবেন {net}',
   'money.creator.statements': 'সেলারদের পেমেন্ট',
   'money.creator.statementsEmpty': 'এখনো স্টেটমেন্ট নেই। রিটার্ন হোল্ড শেষ হলে সেলাররা প্রতি শুক্রবার টাকা দেন।',
   'dispute.title': 'অভিযোগ',

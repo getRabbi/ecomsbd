@@ -184,6 +184,10 @@ test('a price is shown only when the whole Pricing Book answer is there', () => 
     ad_bonus: { sms_per_1000: 50, calls_per_1000: 5, sms_cap: 1000, calls_cap: 100 },
   };
   assert.equal(parseSiteConfig({ pricing }).pricing.seller_fee_bps, 1000);
+  // An API from before the withdrawal fee still has a whole price, without that fee.
+  for (const [given, read] of [[undefined, 0], [0, 0], [250, 250], ['250', 0], [-1, 0]]) {
+    assert.equal(parseSiteConfig({ pricing: { ...pricing, payout_fee_bps: given } }).pricing.payout_fee_bps, read);
+  }
   for (const broken of [null, {}, { ...pricing, seller_fee_bps: '1000' }, { ...pricing, seller_fee_bps: 20_000 }, { ...pricing, ad_bonus: {} }]) {
     assert.equal(parseSiteConfig({ pricing: broken }).pricing, null);
   }
@@ -199,7 +203,7 @@ test('the fees page takes every number from the site config', async () => {
   assert.match(page, /initialBps=\{config\.pricing\.seller_fee_bps\}/);
   assert.match(calc, /useLiveConfig\(\)\?\.pricing\?\.seller_fee_bps \?\? initialBps/);
   // No fee, price or free amount is typed into the words.
-  const words = strings([siteCopy.en.fees, siteCopy.en.feesPage, siteCopy.bn.fees, siteCopy.bn.feesPage, siteCopy.en.faq.fee, siteCopy.bn.faq.fee]).join('\n');
+  const words = strings([siteCopy.en.fees, siteCopy.en.feesPage, siteCopy.bn.fees, siteCopy.bn.feesPage, siteCopy.en.faq.fee, siteCopy.bn.faq.fee, siteCopy.en.payout, siteCopy.bn.payout]).join('\n');
   assert.doesNotMatch(words, /[0-9০-৯]+\s?%|৳\s?[0-9০-৯]/);
 });
 

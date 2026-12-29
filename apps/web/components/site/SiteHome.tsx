@@ -11,7 +11,7 @@ import { Glyph } from './glyphs';
 import { HeroStack } from './HeroStack';
 import { HomeRail, LiveStrip, RoleSwitch, ROLE_BOOT, TakaCalc } from './HomeLive';
 import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
-import { courierList, SectionHead } from './parts';
+import { courierList, payoutAnswer, SectionHead, type FaqItem } from './parts';
 import { SiteShell } from './SiteChrome';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
@@ -272,11 +272,11 @@ function ComingNext({ locale, config }: { locale: SiteLocale; config: SiteConfig
 }
 
 /** The home's six questions. */
-export function homeFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
+export function homeFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const t = siteCopy[locale].faq;
   return [
     t.start,
-    { q: t.pay.q, a: config.money.escrow_live ? t.pay.escrow : t.pay.direct },
+    config.money.escrow_live ? payoutAnswer(t.pay.q, t.pay.escrow, siteCopy[locale].payout.payEscrow, config, locale) : { q: t.pay.q, a: t.pay.direct },
     t.returns,
     t.customers,
     { q: t.join.q, a: t.join.a },

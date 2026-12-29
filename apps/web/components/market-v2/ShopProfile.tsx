@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/ui';
 import { WhenNear } from '@/components/WhenNear';
 import { api } from '@/lib/api';
 import { inDigits } from '@/lib/digits';
+import { pct } from '@/lib/fees';
 import type { StringKey } from '@/lib/i18n';
 import { ratingText } from '@/lib/market-trust';
 import { bestDeal, type ShopDeal, type ShopPage } from '@/lib/market-v2';
@@ -17,6 +18,8 @@ import { formatPaisa } from '@/lib/money';
 import { creatorActs, meGate, verifyHref } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { parseSiteConfig } from '@/lib/site-config';
+import { useApi } from '@/lib/useApi';
 
 import { TakeButton, useDealTitle, useShopKind } from './DealCards';
 import { Photo } from './Face';
@@ -53,6 +56,8 @@ export function ShopProfile({
   const deals = shop.deals ?? [];
   const briefs = shop.campaigns ?? [];
   const best = bestDeal(deals);
+  const site = useApi<unknown>(best?.per_delivered_paisa ? '/public/site-config' : null);
+  const payout = site.data ? (parseSiteConfig(site.data).pricing?.payout_fee_bps ?? 0) : 0;
   const strip = shop.payment_strip?.length ? shop.payment_strip : null;
   const onTime = strip?.filter(Boolean).length ?? 0;
   const about = locale === 'bn' ? (shop.about_bn ?? shop.about_en) : (shop.about_en ?? shop.about_bn);
@@ -341,7 +346,7 @@ export function ShopProfile({
                   <p className="mv-delivery">
                     {t('mv.youGet')} <b className="mv-goodword">{money(best.per_delivered_paisa)}</b> {t('mv.h.perDelivery')}
                   </p>
-                  <p className="mv-note mv-note--good">{t('mv.sp.noFee', { amount: money(best.per_delivered_paisa) })}</p>
+                  <p className="mv-note mv-note--good">{payout ? t('mv.sp.noFeePayout', { payout: pct(payout, locale) }) : t('mv.sp.noFee', { amount: money(best.per_delivered_paisa) })}</p>
                 </>
               ) : null}
               {take(best, { className: 'mv-btn--big' })}

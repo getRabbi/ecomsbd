@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the oper
 
 ## Now
 
-**W3 is done (2026-12-29). Next: W4, the withdrawal fee's screens and words.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
+**W4 is done (2026-12-29). Next: W5, full suites, the walk and the release (ask first).** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,8 +12,8 @@ Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the oper
 | W1 | Intro video, backend | done | "intro+fee: W1 intro video backend" |
 | W2 | Intro video, web and phone | done | "intro+fee: W2 intro video on web and phone" |
 | W3 | Withdrawal fee, backend | done | "intro+fee: W3 withdrawal fee backend" |
-| W4 | Withdrawal fee, screens and words | next | |
-| W5 | Full suites, walk, release (the only merge) | | |
+| W4 | Withdrawal fee, screens and words | done | "intro+fee: W4 withdrawal fee on the screens" |
+| W5 | Full suites, walk, release (the only merge) | next | |
 
 **Migrations:** the head on main is `a82001` (`20261231_0100_a82001_market_today.py`). No open PR adds one (checked #207, #211, #213, #217, #218). W1 chains from `a82001`, W3 from W1's. Look again in W5.
 
@@ -117,12 +117,17 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 - **W-D6 The row outlives its video** (`creator_intro_videos`, one per creator): `needs_check` is what stops a creator from getting past a decision by deleting and adding again (V7).
 - **W-D7 The profile answer asks the row again.** The public row follows through the outbox a moment later; a hidden, removed or reported video is gone at once. A creator without a video costs no read.
 
+- **W-D8 No confirm step while there is no fee.** One click withdraws, as before, and now keeps its key for a second try. The request always says the fee it was shown, so a fee that begins meanwhile opens the step instead of being taken.
+- **W-D9 The creator's card lists their withdrawals** (the route was already theirs, no screen used it), with the fee and what was sent. A failed one shows no fee.
+- **W-D10 The site's search descriptions** carry the rate from the site build; the visible words follow the live price.
+
 ## Operator actions
 
 - [x] Say in chat whether the brief may be committed to this public repo: yes, after W5 (W-D4).
 - [ ] Say yes in chat in W5: first the release, then the intro switch.
 - [ ] Update the Play Console "Data safety" form (photos and videos) before the next Android build. The phone part reaches people only with that build.
 - [ ] Have a lawyer read the changed fee sentence in the Terms.
+- [ ] On the day the fee begins, run one build of the public site, so its search descriptions name the rate too.
 - [ ] The 2.5 %, only when withdrawals are about to open. Never start the draft before version 5 is in force (1 January 2027, 00:00 BDT). The preview must show **only** the withdrawal fee changing. Publish with a start at least 7 days ahead. From then on the API cannot go back to a build older than this release (F8).
 
 ## Log
@@ -131,3 +136,4 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 - 2026-12-29 · W1 · Migration `a83001`, `creator_profiles/intro.py`, the creator's, shop's and staff routes, the switch `creator_intro_enabled` (off), account deletion. Tests: `test_creator_intro.py` 17 passed; the touched files around it passed (listing video, foundations, today, network access, perf, migrations, admin, public pages). Migration up/down/up on SQLite; PostgreSQL runs in CI (W5).
 - 2026-12-29 · W2 · Web: the creator's card, the shop's block with Report, the public page, the staff section and queue; every photo is drawn again before it is sent. Phone: `core/video.dart`, the card, the block, one shared player. Docs: Play data safety, privacy. The blanked test videos decode to the same frames. Tests: web `npm test` 657 passed, `intro_video_test.dart` 18 passed and the four touched screen files passed; tsc, eslint, analyzer clean.
 - 2026-12-29 · W3 · Migration a84001 (two columns, default 0). `payout_fee_bps` in the price book, left out of a stored body at 0. A repeated request is answered before the balance is read; the rail, the recon and "sent to you" use the net; a failed withdrawal gives all of it back. Creators alone get the notice. Tests: `test_market_money.py`, `test_pricing.py`, site, plans, notifications, migrations and perf files passed (7 skipped: PostgreSQL only); migration up, down, up on SQLite.
+- 2026-12-29 · W4 · Web: the balance card with its confirm step, the list of withdrawals, the admin field (a typed top-level number was dropped before: fixed), every sentence of the word table, terms and the creator terms draft marked for legal review. Phone: fee and "You receive" under the balance, the same words. Tests: web `npm test` 661, phone 110 in the seven touched files, tsc, eslint and the analyzer clean.

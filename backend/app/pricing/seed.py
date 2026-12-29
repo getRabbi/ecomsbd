@@ -5,8 +5,9 @@ book (20 % on the free plan, the only plan in use); every older deal is tied to 
 Version 2 is the launch price: one 10 % fee, VAT included, creators pay nothing.
 
 ``benefits.metered`` is off in both: SMS and calls stay free under the daily caps until a
-later version turns metering on, with notice (decision D1). Never edit these: publish a
-new version from the admin.
+later version turns metering on, with notice (decision D1). Neither has a withdrawal fee
+(``payout_fee_bps``, 0 when absent): it starts with a later version too. Never edit these:
+publish a new version from the admin.
 """
 
 from __future__ import annotations

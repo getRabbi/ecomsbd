@@ -5,8 +5,9 @@ import type { Metadata } from 'next';
 import { FeesPage } from '@/components/site/FeesPage';
 import { siteMetadata } from '@/components/site/metadata';
 import { siteCopy } from '@/lib/site-copy';
+import { payoutMeta } from '@/lib/site-static';
 
-export const metadata: Metadata = siteMetadata('/fees', 'bn', siteCopy.bn.feesPage.meta);
+export const metadata: Metadata = siteMetadata('/fees', 'bn', payoutMeta(siteCopy.bn.feesPage.meta, siteCopy.bn.payout.feesMeta, 'bn'));
 
 /** ecomsbd.com/bn/fees (WP-S1b). */
 export default function Page() {
