@@ -2,7 +2,7 @@
 
 ``pricing.published`` (a version was published, or a scheduled one began) drops this
 process's cache and queues one ``pricing.notice`` per workspace. Creators are told only when
-the creator fee changes.
+the creator fee or the withdrawal fee changes, and shops never of those two alone.
 
 :func:`send_pricing_notices` writes them, politely: :data:`NOTICE_BATCH` at a time, each batch
 in one short transaction on one connection, with a pause between batches. The claim, the
@@ -40,6 +40,8 @@ __all__ = ["pricing_activate", "send_pricing_notices"]
 #: Shops per batch, and the pause between two batches: the time other jobs get.
 NOTICE_BATCH = 50
 NOTICE_PAUSE_SECONDS = 1.0
+#: What creators pay; shops do not.
+_CREATOR_FEES = {"creator_fee_bps", "payout_fee_bps"}
 
 log = get_logger("app.pricing")
 
@@ -65,8 +67,8 @@ async def _on_published(db: AsyncSession, event: OutboxEvent) -> None:
     reset_pricing_cache()
     payload = event.payload or {}
     keys = {str(key) for key in payload.get("keys") or []}
-    kinds = [TenantKind.SELLER] if keys - {"creator_fee_bps"} else []
-    if "creator_fee_bps" in keys:
+    kinds = [TenantKind.SELLER] if keys - _CREATOR_FEES else []
+    if keys & _CREATOR_FEES:
         kinds.append(TenantKind.CREATOR)
     if not kinds:
         return
@@ -118,6 +120,9 @@ async def _on_published(db: AsyncSession, event: OutboxEvent) -> None:
                     "creator": kind == TenantKind.CREATOR,
                     "old_fee_bps": old[fee],
                     "new_fee_bps": new[fee],
+                    # Absent from a body while it is 0 (``PriceBody.dump``).
+                    "old_payout_fee_bps": old.get("payout_fee_bps", 0),
+                    "new_payout_fee_bps": new.get("payout_fee_bps", 0),
                     "sms": free["sms_segments"] if told else None,
                     "calls": free["auto_calls"] if told else None,
                     "plans": [] if kind == TenantKind.CREATOR else plans,
@@ -208,6 +213,8 @@ def _notice(payload: dict[str, Any]) -> tuple[dict[str, Any], str]:
         "creator": bool(payload.get("creator")),
         "old_fee_bps": int(payload["old_fee_bps"]),
         "new_fee_bps": int(payload["new_fee_bps"]),
+        "old_payout_fee_bps": int(payload.get("old_payout_fee_bps", 0)),
+        "new_payout_fee_bps": int(payload.get("new_payout_fee_bps", 0)),
         "sms": payload.get("sms"),
         "calls": payload.get("calls"),
         "plans": payload.get("plans") or [],

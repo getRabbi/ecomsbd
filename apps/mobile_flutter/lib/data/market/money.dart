@@ -160,6 +160,8 @@ class MoneySummary {
     this.receiveSet = false,
     this.receiveMasked,
     this.availablePaisa = 0,
+    this.payoutFeeBps = 0,
+    this.payoutFeePaisa = 0,
   });
 
   factory MoneySummary.fromJson(Map<String, dynamic> json) {
@@ -172,6 +174,8 @@ class MoneySummary {
       receiveSet: receive?['set'] as bool? ?? false,
       receiveMasked: receive?['masked'] as String?,
       availablePaisa: _paisa(balance?['available_paisa']),
+      payoutFeeBps: _paisa(balance?['payout_fee_bps']),
+      payoutFeePaisa: _paisa(balance?['payout_fee_paisa']),
     );
   }
 
@@ -181,6 +185,10 @@ class MoneySummary {
   final bool receiveSet;
   final String? receiveMasked;
   final int availablePaisa;
+
+  /// The withdrawal fee today, on the whole available balance.
+  final int payoutFeeBps;
+  final int payoutFeePaisa;
 }
 
 @immutable

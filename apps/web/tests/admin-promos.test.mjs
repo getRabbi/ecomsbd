@@ -101,6 +101,24 @@ test('a price draft goes out as it came in, within its bounds', async () => {
   ]);
 });
 
+test('a typed withdrawal fee goes out, an untouched one is left out', async () => {
+  const body = JSON.parse(await read('./fixtures/price-body.json'));
+  const form = priceForm(body);
+  const typed = (text, from = form) => priceBody({ ...from, values: { ...from.values, payout_fee_bps: text } });
+  assert.equal(form.values.payout_fee_bps, '0');
+  assert.deepEqual(typed('0'), { body });
+  assert.deepEqual(typed('2.5'), { body: { ...body, payout_fee_bps: 250 } });
+  assert.deepEqual(typed('10.01'), { field: 'Withdrawal fee, VAT included (creators)' });
+  // A book that has one sends every change of it, 0 too.
+  const charged = priceForm({ ...body, payout_fee_bps: 250 });
+  assert.equal(charged.values.payout_fee_bps, '2.5');
+  assert.deepEqual(priceBody(charged), { body: { ...body, payout_fee_bps: 250 } });
+  assert.deepEqual(typed('0', charged), { body: { ...body, payout_fee_bps: 0 } });
+  assert.deepEqual(priceDiff(body, { ...body, payout_fee_bps: 250 }).map(changeText), [
+    { label: 'Withdrawal fee, VAT included (creators)', old: '0 %', new: '2.5 %' },
+  ]);
+});
+
 test('plans go out as they came in, Free follows the top-level numbers, and the rules hold', async () => {
   // Written from the backend seed: backend/tests/test_plans.py checks that it still matches.
   const body = JSON.parse(await read('./fixtures/price-body-plans.json'));

@@ -132,6 +132,9 @@ class PriceBody(_Frozen):
     seller_fee_bps: int = Field(ge=0, le=2500)
     #: Taken from a hire's payout. Commission and sponsored deals have no creator fee.
     creator_fee_bps: int = Field(ge=0, le=2000)
+    #: Kept from what a creator withdraws from the ecomsbd balance, VAT included. Nothing
+    #: is taken when a shop pays the creator directly.
+    payout_fee_bps: int = Field(default=0, ge=0, le=1000)
     #: The VAT rate inside the fee: shown, never added.
     vat_bps: int = Field(ge=0, le=2500)
     benefits: Benefits
@@ -212,7 +215,12 @@ class PriceBody(_Frozen):
         return tuple(sorted(self.plans, key=lambda p: p.price_monthly_paisa))
 
     def dump(self) -> dict[str, Any]:
-        return self.model_dump(mode="json")
+        body = self.model_dump(mode="json")
+        # The code before this key refuses a body that has it: until a fee is published,
+        # a rollback must still read every version.
+        if not self.payout_fee_bps:
+            del body["payout_fee_bps"]
+        return body
 
 
 class Change(_Frozen):
@@ -223,7 +231,7 @@ class Change(_Frozen):
 
 
 #: Keys where more is worse; for the other compared numbers less is worse.
-_COSTS = ("seller_fee_bps", "creator_fee_bps")
+_COSTS = ("seller_fee_bps", "creator_fee_bps", "payout_fee_bps")
 _GROUPS = ("benefits", "ad_bonus", "fair_use")
 
 

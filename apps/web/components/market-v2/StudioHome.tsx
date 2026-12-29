@@ -19,7 +19,7 @@ import { offAir, shareCaption, type ContractView, type EarningsSummary } from '@
 import type { CreatorTrust } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
-import { shrinkPhoto } from '@/lib/photo';
+import { photoForm } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { currentStep, draftDue, openJobs, pipeline, type CreatorCounts, type JobKey, type PipelineStep } from '@/lib/studio-home';
 import { useApi, type AsyncState } from '@/lib/useApi';
@@ -40,10 +40,7 @@ export function PhotoCard({ onSaved }: { onSaved: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const form = new FormData();
-      // A file that is not an image goes as it is: the API says which kinds it takes.
-      form.append('image', (await shrinkPhoto(file)) ?? file);
-      await upload('/market/creator/profile/photo', form);
+      await upload('/market/creator/profile/photo', await photoForm(file, t('mkt.photoBad')));
       toast(t('mv.st.photoSaved'));
       onSaved();
     } catch (caught) {

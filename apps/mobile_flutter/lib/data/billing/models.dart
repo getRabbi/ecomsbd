@@ -392,6 +392,7 @@ class PublicPricing {
     required this.bonusCalls,
     required this.bonusSmsCap,
     required this.bonusCallsCap,
+    this.payoutFeeBps = 0,
     this.plans = const <Plan>[],
     this.next,
   });
@@ -409,6 +410,7 @@ class PublicPricing {
       bonusCalls: _int(bonus['calls_per_1000']),
       bonusSmsCap: _int(bonus['sms_cap']),
       bonusCallsCap: _int(bonus['calls_cap']),
+      payoutFeeBps: _int(pricing['payout_fee_bps']),
       plans: Plan.list(pricing['plans']),
       next: PlanNext.maybe(pricing['next']),
     );
@@ -421,6 +423,9 @@ class PublicPricing {
   final int bonusCalls;
   final int bonusSmsCap;
   final int bonusCallsCap;
+
+  /// Kept from what a creator withdraws from the ecomsbd balance; 0 from an older API.
+  final int payoutFeeBps;
 
   /// Plans (Q3): Free and the plans on sale; empty from an older API.
   final List<Plan> plans;

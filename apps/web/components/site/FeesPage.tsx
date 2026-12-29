@@ -10,7 +10,7 @@ import { fillCopy, siteCopy, type SiteLocale } from '@/lib/site-copy';
 import { FAQ } from './FAQ';
 import { FeeCalc } from './FeeCalc';
 import { FeeTable } from './FeeTable';
-import { PageHead, SectionHead } from './parts';
+import { PageHead, Payout, payoutAnswer, SectionHead, type FaqItem } from './parts';
 import { SiteShell } from './SiteChrome';
 import { SAMPLE } from './Specimens';
 import { StatusBadge } from './StatusBadge';
@@ -32,27 +32,29 @@ const BONUS_STEP_TAKA = 1000;
 function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
   const t = siteCopy[locale].feesPage;
   const pricing = config.pricing;
-  const example = (text: string, paisa: number) => {
+  const payout = siteCopy[locale].payout;
+  const words = (free: string, fee: string, values?: Record<string, string>) => <Payout free={free} fee={fee} config={config} locale={locale} values={values} />;
+  const example = (paisa: number, free: string, fee = free) => {
     if (!pricing) return null;
     const sum = feeSum(paisa, pricing.seller_fee_bps);
-    return fillCopy(text, { price: money(paisa, locale), fee: money(sum.feePaisa, locale), total: money(sum.totalPaisa, locale) });
+    return words(free, fee, { price: money(paisa, locale), fee: money(sum.feePaisa, locale), total: money(sum.totalPaisa, locale) });
   };
   const cards = [
     {
       key: 'commission',
       name: t.models.commission.name,
-      who: t.models.commission.who,
+      who: words(t.models.commission.who, payout.who),
       body: t.models.commission.body,
-      example: example(t.models.commission.example, SAMPLE.perDeliveredPaisa),
+      example: example(SAMPLE.perDeliveredPaisa, t.models.commission.example),
       status: config.status.commission,
       feature: 'commission',
     },
     {
       key: 'hire',
       name: t.models.hire.name,
-      who: t.models.hire.who,
+      who: words(t.models.hire.who, payout.who),
       body: t.models.hire.body,
-      example: example(t.models.hire.example, SAMPLE_HIRE_PAISA),
+      example: example(SAMPLE_HIRE_PAISA, t.models.hire.example, payout.hireExample),
       status: paidWorkLive(config) ? ('LIVE' as const) : ('EARLY_ACCESS' as const),
       feature: 'paid_work',
     },
@@ -60,7 +62,7 @@ function Explainer({ locale, config }: { locale: SiteLocale; config: SiteConfig 
       key: 'billing',
       name: t.models.billing.name,
       who: t.models.billing.who,
-      body: config.money.escrow_live ? t.models.billing.escrow : t.models.billing.direct,
+      body: config.money.escrow_live ? words(t.models.billing.escrow, payout.billingEscrow) : t.models.billing.direct,
       example: null,
       status: null,
       feature: null,
@@ -260,11 +262,11 @@ function Credits({ locale, config }: { locale: SiteLocale; config: SiteConfig })
   );
 }
 
-export function feesFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
+export function feesFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const t = siteCopy[locale].feesPage.faq;
   return [
     t.start,
-    ...(config.pricing?.creator_fee_bps === 0 ? [t.creators] : []),
+    ...(config.pricing?.creator_fee_bps === 0 ? [payoutAnswer(t.creators.q, t.creators.a, siteCopy[locale].payout.feesFaq, config, locale)] : []),
     t.returns,
     t.vat,
     t.courier,

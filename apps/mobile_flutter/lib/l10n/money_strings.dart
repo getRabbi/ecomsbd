@@ -59,6 +59,8 @@ const moneyEn = <String, String>{
   'money.receive.missing':
       'Add where you receive money so sellers can pay you.',
   'money.balance.available': 'Available: {amount}',
+  'money.balance.fee': 'ecomsbd keeps {rate} of a withdrawal, VAT included',
+  'money.balance.net': 'You receive {amount}',
   'money.disputes': 'Disputes',
   'dispute.open': 'Open a dispute',
   'dispute.summary': 'What is wrong?',
@@ -136,6 +138,8 @@ const moneyBn = <String, String>{
   'money.receive.missing':
       'সেলাররা যেন টাকা দিতে পারেন, টাকা নেওয়ার নম্বর দিন।',
   'money.balance.available': 'তোলা যাবে: {amount}',
+  'money.balance.fee': 'টাকা তোলার সময় ecomsbd {rate} ফি কাটে, ভ্যাট সহ',
+  'money.balance.net': 'আপনি পাবেন {amount}',
   'money.disputes': 'অভিযোগ',
   'dispute.open': 'অভিযোগ করুন',
   'dispute.summary': 'সমস্যা কী?',

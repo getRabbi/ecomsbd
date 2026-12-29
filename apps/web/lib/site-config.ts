@@ -17,6 +17,8 @@ export type VerifiedPlatform = 'youtube' | 'facebook' | 'instagram' | 'tiktok';
 export interface SitePricing {
   seller_fee_bps: number;
   creator_fee_bps: number;
+  /** Kept from what a creator withdraws from the ecomsbd balance; 0 from an older API. */
+  payout_fee_bps: number;
   vat_bps: number;
   benefits: { metered: boolean; sms_segments: number; auto_calls: number };
   ad_bonus: { sms_per_1000: number; calls_per_1000: number; sms_cap: number; calls_cap: number };
@@ -251,6 +253,8 @@ function parsePricing(value: unknown): SitePricing | null {
   const next = raw.next as Record<string, unknown> | null | undefined;
   return {
     ...rates,
+    // On its own: an API without it still has a whole price.
+    payout_fee_bps: whole(raw.payout_fee_bps) ?? 0,
     benefits: { ...benefits, metered: given.benefits?.metered === true },
     ad_bonus: bonus,
     plans: parsePlans(raw.plans),

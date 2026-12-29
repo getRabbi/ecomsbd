@@ -190,6 +190,8 @@ class FlagKey(StrEnum):
     MARKET_CUSTOMER_SHARE_ENABLED = "market_customer_share_enabled"
     #: Marketplace V2: Today cards (the rail, posting, reporting).
     MARKET_TODAY_ENABLED = "market_today_enabled"
+    #: One intro video on a creator's profile (global or per creator workspace).
+    CREATOR_INTRO_ENABLED = "creator_intro_enabled"
 
     # V6 Creator Hire (spec §6.6). All off until the operator turns them on.
     #: Per shop / creator workspace: hires, campaigns and their routes.
@@ -278,6 +280,7 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.MARKET_SMART_REPLIES_ENABLED: False,
     FlagKey.MARKET_CUSTOMER_SHARE_ENABLED: False,
     FlagKey.MARKET_TODAY_ENABLED: False,
+    FlagKey.CREATOR_INTRO_ENABLED: False,
     FlagKey.HIRE_ENABLED: False,
     FlagKey.HIRE_CAMPAIGNS_ENABLED: False,
     FlagKey.HIRE_DIRECT_ENABLED: False,
@@ -294,7 +297,10 @@ _DEFAULTS: dict[str, bool] = {
 
 #: V5 flags (spec §9). ``market_enabled`` is per shop; the rest are global
 #: switches read without a tenant.
-MARKET_FLAGS: tuple[FlagKey, ...] = tuple(key for key in FlagKey if str(key).startswith("market_"))
+MARKET_FLAGS: tuple[FlagKey, ...] = (
+    *(key for key in FlagKey if str(key).startswith("market_")),
+    FlagKey.CREATOR_INTRO_ENABLED,
+)
 
 #: V6 flags (spec §6.6). ``hire_enabled`` is per workspace; the rest are global.
 HIRE_FLAGS: tuple[FlagKey, ...] = (

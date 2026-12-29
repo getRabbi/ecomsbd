@@ -16,7 +16,7 @@ import { featureOpen, featureState } from '@/lib/features';
 import { feesCopy } from '@/lib/fees';
 import type { StringKey } from '@/lib/i18n';
 import { shrinkPhoto } from '@/lib/photo';
-import { sendVideo, videoProblem, VideoUploadError, type VideoProblem } from '@/lib/video';
+import { LISTING_VIDEO, sendVideo, videoProblem, VideoUploadError, type VideoProblem } from '@/lib/video';
 import {
   DESTINATIONS,
   EXAMPLE_MONTHLY_SALES,
@@ -242,7 +242,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
       if (termsChanged(draft)) saved(await api.put<SavedListing>(`/market/listings/${id}/terms`, termsPayload(draft)));
       if (video) {
         setSending(0);
-        const out = await sendVideo<SavedListing>(id, video, setSending);
+        const out = await sendVideo<SavedListing>(`/market/listings/${id}/video`, video, setSending);
         setSavedVideo(out.video_url ?? null);
         setVideo(null);
       } else if (dropVideo) {
@@ -812,7 +812,7 @@ function VideoField({
               e.target.value = '';
               if (!picked) return;
               setChecking(true);
-              const found = await videoProblem(picked);
+              const found = await videoProblem(picked, LISTING_VIDEO);
               setChecking(false);
               setProblem(found);
               if (!found) onPick(picked);

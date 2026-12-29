@@ -20,6 +20,9 @@ import 'shop_page_screen.dart';
 
 // --------------------------------------------------------------------- seen ---
 
+/// Why a card or an intro video is reported.
+const List<String> reportReasons = <String>['ABUSE', 'PRIVATE_INFO', 'FAKE'];
+
 /// The cards this phone opened: their handle turns grey. Known to this phone only, for 14
 /// days (D8).
 class TodaySeen extends Notifier<Map<String, int>> {
@@ -566,12 +569,6 @@ class TodayViewer extends StatefulWidget {
 }
 
 class _TodayViewerState extends State<TodayViewer> {
-  static const List<String> _reasons = <String>[
-    'ABUSE',
-    'PRIVATE_INFO',
-    'FAKE',
-  ];
-
   late int _at = widget.at;
   bool _asking = false;
   bool _busy = false;
@@ -805,7 +802,7 @@ class _TodayViewerState extends State<TodayViewer> {
           context.mv('mv.report.title'),
           style: mvStrong.copyWith(color: Colors.white),
         ),
-        for (final reason in _reasons)
+        for (final reason in reportReasons)
           MvButton(
             context.mv('mv.report.$reason'),
             key: ValueKey<String>('report-$reason'),

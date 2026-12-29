@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig, type SiteOffer } from '@/lib/site-config';
-import { liveStatus, percentText } from '@/lib/site-live';
+import { liveStatus, payoutText, percentText, type PayoutWords } from '@/lib/site-live';
 
 import s from './site.module.css';
 
@@ -89,6 +89,12 @@ export function LiveBadge({
 export function LiveFee({ who, initial, locale }: { who: 'seller_fee_bps' | 'creator_fee_bps'; initial: string; locale: 'en' | 'bn' }) {
   const pricing = useLiveConfig()?.pricing;
   return <>{pricing ? percentText(pricing[who], locale) : initial}</>;
+}
+
+/** Words that depend on the withdrawal fee: the build's (`bps`) until the live config answers. */
+export function LivePayout(words: PayoutWords) {
+  const pricing = useLiveConfig()?.pricing;
+  return <>{payoutText({ ...words, bps: pricing ? pricing.payout_fee_bps : words.bps })}</>;
 }
 
 /** The "opening in stages" note keeps its place but not its words once the live config says it is open. */

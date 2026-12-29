@@ -80,6 +80,8 @@ export interface Storefront {
   items: (DealCard & { order_code?: string | null })[];
   /** V6 (§3.1): `null` while hires are off for the creator; absent on an older API. */
   channel?: import('./channel').ChannelProfile | null;
+  /** Their intro video, while there is one to show (absent on an older API). */
+  intro?: { url: string; seconds: number | null } | null;
 }
 
 export interface SellerPage {
@@ -234,6 +236,8 @@ interface NetCopy {
   similar: string;
   level: string;
   storefrontEmpty: string;
+  /** Over a creator's intro video. */
+  meet: string;
   order: string;
   useCode: string;
   orderTitle: string;
@@ -295,6 +299,7 @@ export const copy: Record<NetLocale, NetCopy> = {
     similar: 'Similar deals',
     level: 'Level {level}',
     storefrontEmpty: 'No products here yet.',
+    meet: 'Meet {name}',
     order: 'Order',
     useCode: 'Tell the seller this code when you order: {code}',
     orderTitle: 'Order this product',
@@ -354,6 +359,7 @@ export const copy: Record<NetLocale, NetCopy> = {
     similar: 'একই রকম ডিল',
     level: 'লেভেল {level}',
     storefrontEmpty: 'এখানে এখনো কোনো পণ্য নেই।',
+    meet: '{name}-এর পরিচয়',
     order: 'অর্ডার করুন',
     useCode: 'অর্ডারের সময় বিক্রেতাকে এই কোডটি বলুন: {code}',
     orderTitle: 'পণ্যটি অর্ডার করুন',

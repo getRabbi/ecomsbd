@@ -10,6 +10,9 @@ const feesEn = <String, String>{
   'fee.offer': 'Offer',
   'fee.youPay': 'You pay',
   'fee.creatorsFree': 'Creators pay nothing.',
+  // With `Payout`: the words once a withdrawal has a fee.
+  'fee.creatorsFreePayout':
+      'Creators pay no fee on a deal. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
   'fee.perOrder': 'For each delivered order',
   'fee.upTo': '{name}: saves up to {amount} on this deal.',
   'fee.review': 'Discount under review. You will get it back if all is fine.',
@@ -41,6 +44,8 @@ const feesEn = <String, String>{
   'fee.included.whatsapp': 'WhatsApp messages from your own number',
   'fee.only':
       'Our only fee is {rate} on top of what a creator earns, VAT included. Creators pay nothing.',
+  'fee.onlyPayout':
+      'Our fee is {rate} on top of what a creator earns, VAT included. Creators pay no fee on a deal. ecomsbd keeps {payout} when they withdraw their ecomsbd balance.',
   'fee.sms': 'SMS',
   'fee.calls': 'Calls',
   'fee.creditTitle': 'SMS and calls this month',
@@ -149,6 +154,8 @@ const feesBn = <String, String>{
   'fee.offer': 'অফার',
   'fee.youPay': 'আপনি দেবেন',
   'fee.creatorsFree': 'ক্রিয়েটরদের কোনো ফি নেই।',
+  'fee.creatorsFreePayout':
+      'ডিলে ক্রিয়েটরদের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
   'fee.perOrder': 'প্রতি ডেলিভার হওয়া অর্ডারে',
   'fee.upTo': '{name}: এই ডিলে সর্বোচ্চ {amount} বাঁচবে।',
   'fee.review': 'ছাড়টি যাচাই হচ্ছে। সব ঠিক থাকলে টাকা ফেরত পাবেন।',
@@ -179,6 +186,8 @@ const feesBn = <String, String>{
   'fee.included.whatsapp': 'নিজের নম্বর থেকে WhatsApp মেসেজ',
   'fee.only':
       'আমাদের ফি একটাই: ক্রিয়েটরের আয়ের উপর {rate}, ভ্যাট সহ। ক্রিয়েটরদের কোনো ফি নেই।',
+  'fee.onlyPayout':
+      'আমাদের ফি ক্রিয়েটরের আয়ের উপর {rate}, ভ্যাট সহ। ডিলে ক্রিয়েটরদের কোনো ফি নেই। ecomsbd ব্যালেন্স থেকে টাকা তোলার সময় {payout} ফি কাটা হয়।',
   'fee.sms': 'এসএমএস',
   'fee.calls': 'কল',
   'fee.creditTitle': 'এই মাসের এসএমএস আর কল',

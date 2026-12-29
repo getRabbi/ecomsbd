@@ -309,6 +309,41 @@ void main() {
       expectNoOverflow(tester);
     });
 
+    testWidgets('a withdrawal fee changes the words in ${locale.name}', (
+      tester,
+    ) async {
+      final harness = _harness()
+        ..adapter.onJson('GET', '/public/site-config', <String, dynamic>{
+          ..._config,
+          'pricing': <String, dynamic>{
+            ..._config['pricing'] as Map<String, dynamic>,
+            'payout_fee_bps': 250,
+          },
+        });
+      await pumpCommerceScreen(
+        tester,
+        _in(
+          locale,
+          SingleChildScrollView(
+            child: FeeBreakdown(view: DealQuote.fromJson(_quote()).view),
+          ),
+        ),
+        harness: harness,
+        size: _phone,
+      );
+      expect(find.text(t['fee.creatorsFree']!), findsNothing);
+      expect(
+        find.text(
+          t['fee.creatorsFreePayout']!.replaceAll(
+            '{payout}',
+            bangla ? '২.৫%' : '2.5%',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expectNoOverflow(tester);
+    });
+
     testWidgets('Workstation shows what is left and sells in ${locale.name}', (
       tester,
     ) async {

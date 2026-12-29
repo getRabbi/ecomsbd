@@ -13,6 +13,7 @@ import '../../data/network/features.dart';
 import '../../design/tokens.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart' show HirePage;
+import '../market_deals/deal_video.dart';
 import 'creator_actions.dart';
 import 'creator_card.dart';
 import 'mv_ui.dart';
@@ -50,6 +51,9 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
   /// "Ready sooner" belongs to the package it was asked for.
   String? _rushFor;
   final Set<String> _reported = <String>{};
+
+  /// Reported from here: gone at once, and the next answer leaves it out.
+  bool _introGone = false;
 
   Future<void> _share() async {
     await Clipboard.setData(
@@ -119,6 +123,7 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
               !_reported.contains(card.id),
         )
         .firstOrNull;
+    final intro = _introGone ? null : page['intro'];
     final stats = channelStats(channel);
     final videos = jsonRows(channel['videos']);
     final results = _results(context, page, channel);
@@ -150,6 +155,16 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
       ],
       head: _head(context, page, channel, creator, today),
       sections: <MvSection>[
+        if (intro is Json && intro['url'] is String)
+          MvSection(
+            'meet',
+            context.mv('mv.intro.nav'),
+            _Meet(
+              creator: creator,
+              seconds: (intro['seconds'] as num?)?.toInt(),
+              onReported: () => setState(() => _introGone = true),
+            ),
+          ),
         if (stats.isNotEmpty)
           MvSection('channels', context.mv('mv.p.channels'), _Channels(stats)),
         if (pack != null)
@@ -507,6 +522,107 @@ class _TodayChip extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The creator's intro video: it plays on a tap, never by itself.
+class _Meet extends ConsumerStatefulWidget {
+  const _Meet({
+    required this.creator,
+    required this.seconds,
+    required this.onReported,
+  });
+
+  final CreatorModel creator;
+  final int? seconds;
+  final VoidCallback onReported;
+
+  @override
+  ConsumerState<_Meet> createState() => _MeetState();
+}
+
+class _MeetState extends ConsumerState<_Meet> {
+  bool _asking = false;
+  bool _busy = false;
+  Object? _error;
+
+  Future<void> _report(String reason) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref
+          .read(marketV2RepositoryProvider)
+          .reportIntro(widget.creator.handle, reason);
+      if (!mounted) return;
+      mvToast(context, context.mv('mv.intro.report.done'));
+      widget.onReported();
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final creator = widget.creator;
+    final title = context.mv('mv.intro.meet', <String, Object?>{
+      'name': creator.name,
+    });
+    return MvPanel(
+      key: const ValueKey<String>('creator-intro'),
+      children: <Widget>[
+        MvHead(
+          title,
+          sub: widget.seconds == null
+              ? null
+              : context.mv('mv.intro.length', <String, Object?>{
+                  'n': widget.seconds,
+                }),
+        ),
+        ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          child: ColoredBox(
+            color: EcomsbdColors.cell,
+            child: VideoPoster(
+              key: const ValueKey<String>('intro-video'),
+              poster: creator.photo,
+              title: title,
+              load: () async => switch ((await ref
+                  .read(marketV2RepositoryProvider)
+                  .creatorPage(creator.handle))['intro']) {
+                {'url': final String url} => url,
+                _ => null,
+              },
+            ),
+          ),
+        ),
+        if (_error case final Object error) MvError(error),
+        if (_asking) ...<Widget>[
+          Text(context.mv('mv.intro.report.title'), style: mvStrong),
+          for (final reason in reportReasons)
+            MvButton(
+              context.mv('mv.report.$reason'),
+              key: ValueKey<String>('intro-report-$reason'),
+              onPressed: _busy ? null : () => unawaited(_report(reason)),
+            ),
+          MvLink(
+            context.mv('mv.cancel'),
+            onPressed: _busy ? null : () => setState(() => _asking = false),
+          ),
+        ] else
+          MvLink(
+            context.mv('mv.intro.report'),
+            key: const ValueKey<String>('intro-report'),
+            onPressed: () => setState(() => _asking = true),
+          ),
+      ],
+    );
+  }
 }
 
 /// One card per channel, each saying who checked its numbers (D2).

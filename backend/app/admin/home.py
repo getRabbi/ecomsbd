@@ -24,6 +24,8 @@ from app.commissions.models import MarketCommission
 from app.common.outbox import OutboxEvent, OutboxStatus
 from app.core.clock import utc_now
 from app.couriers.models import CourierAccount, CourierAccountStatus
+from app.creator_profiles.intro import waiting as intro_waiting
+from app.creator_profiles.models import CreatorIntroVideo
 from app.disputes.models import OPEN_DISPUTE_STATES, DisputeState, MarketDispute
 from app.entitlements.models import Subscription, SubscriptionStatus
 from app.feedback.service import CASE_TYPE as FEEDBACK
@@ -110,6 +112,12 @@ _QUEUES: tuple[tuple[str, AdminPermission, Any, tuple[Any, ...]], ...] = (
         AdminPermission.MARKET_MODERATE,
         MarketTodayCard.created_at,
         today_waiting(),
+    ),
+    (
+        "intros",
+        AdminPermission.MARKET_MODERATE,
+        CreatorIntroVideo.uploaded_at,
+        intro_waiting(),
     ),
     (
         "briefs",

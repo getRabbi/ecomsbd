@@ -6,6 +6,7 @@ import {
   canConfirm,
   canMarkPaid,
   disputeOpen,
+  feeChanged,
   moneyBn,
   moneyEn,
   needsAnswer,
@@ -13,6 +14,8 @@ import {
   requestKey,
   statementTone,
   takaToPaisa,
+  withdrawalBody,
+  withdrawalOf,
 } from '../lib/market-money.ts';
 
 /**
@@ -70,6 +73,23 @@ test('each money action carries its own request key', () => {
   const key = requestKey('dep', () => (n += 0.1) % 1);
   assert.match(key, /^dep-[0-9a-f]{16}$/);
   assert.notEqual(requestKey('dep'), requestKey('dep'));
+});
+
+test('a withdrawal is sent as it was shown, and a changed fee is shown before it is sent', () => {
+  const balance = { available_paisa: 50_020, payout_pending_paisa: 0, owed_paisa: 0, min_payout_paisa: 50_000 };
+  // An older API, or no fee: the whole amount.
+  const whole = { key: 'pay-1', amount: 50_020, bps: 0, fee: 0, net: 50_020 };
+  assert.deepEqual(withdrawalOf(balance, 'pay-1'), whole);
+  assert.deepEqual(withdrawalOf({ ...balance, payout_fee_bps: 0, payout_fee_paisa: 0, payout_net_paisa: 50_020 }, 'pay-1'), whole);
+  const asked = withdrawalOf({ ...balance, payout_fee_bps: 250, payout_fee_paisa: 1_251, payout_net_paisa: 48_769 }, 'pay-2');
+  assert.deepEqual(asked, { key: 'pay-2', amount: 50_020, bps: 250, fee: 1_251, net: 48_769 });
+  assert.deepEqual(withdrawalBody(asked), { amount_paisa: 50_020, request_key: 'pay-2', expected_fee_paisa: 1_251 });
+
+  // The same request with the new sums: nothing was saved, so the key stays.
+  const answer = { code: 'CONFLICT', details: { reason: 'fee_changed', amount_paisa: 50_020, fee_bps: 500, fee_paisa: 2_501, net_paisa: 47_519 } };
+  assert.deepEqual(feeChanged(answer, asked), { key: 'pay-2', amount: 50_020, bps: 500, fee: 2_501, net: 47_519 });
+  assert.deepEqual(feeChanged(answer, whole), { key: 'pay-1', amount: 50_020, bps: 500, fee: 2_501, net: 47_519 });
+  for (const other of [null, new Error('offline'), { details: null }, { details: { available_paisa: 0 } }]) assert.equal(feeChanged(other, asked), null);
 });
 
 test('money pages live in the workspace, never on the public network', () => {

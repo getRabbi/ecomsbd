@@ -36,6 +36,7 @@ from app.core.errors import (
     RateLimitedError,
     ValidationError,
 )
+from app.creator_profiles import intro
 from app.creators.models import CreatorChannel, profile_snapshot
 from app.creators.service import CREATOR_TERMS_VERSION, CreatorService
 from app.market.advisor import commission_advice
@@ -728,6 +729,8 @@ async def _profile_view(
         # instead of offering a link that opens nothing (QA-11).
         "public_page": not await viewer_is_test(db, principal),
         "avatar_url": avatar[0] if avatar else None,
+        "intro": await intro.own_view(db, settings, tenant_id),
+        "intro_enabled": await intro.enabled(db, tenant_id),
         "next_step": await service.next_step(tenant_id),
         "terms_version": CREATOR_TERMS_VERSION,
     }
@@ -781,6 +784,43 @@ async def set_profile_photo(
     await db.flush()
     await _profile_changed(db, tenant_id)
     return await _committed(db, await _profile_view(db, service, principal, settings))
+
+
+@creator_router.post(
+    "/profile/intro", summary="A link to upload your intro video to (MP4, ≤ 60 MB, ≤ 60 s)"
+)
+async def start_intro(
+    payload: VideoStart, principal: Manager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    turn = await RateLimiter().hit(
+        "creator_intro_video",
+        str(principal.require_tenant()),
+        limit=VIDEO_STARTS_PER_HOUR,
+        window_seconds=3600,
+    )
+    if not turn.allowed:
+        raise RateLimitedError(retry_after_seconds=turn.retry_after_seconds)
+    return await intro.start(
+        db,
+        settings,
+        principal.require_tenant(),
+        size=payload.size,
+        content_type=payload.content_type,
+    )
+
+
+@creator_router.post("/profile/intro/confirm", summary="Check the uploaded intro video and show it")
+async def confirm_intro(
+    payload: VideoConfirm, principal: Manager, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    await intro.confirm(db, settings, principal.require_tenant(), payload.upload_id)
+    return await _committed(db, await _profile_view(db, CreatorService(db), principal, settings))
+
+
+@creator_router.delete("/profile/intro", summary="Remove your intro video")
+async def remove_intro(principal: Manager, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+    await intro.remove(db, principal.require_tenant())
+    return await _committed(db, await _profile_view(db, CreatorService(db), principal, settings))
 
 
 @creator_router.get("/onboarding", summary="The next onboarding step")

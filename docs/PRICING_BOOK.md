@@ -48,6 +48,21 @@ What happens next, without a deploy:
   that fee and the shop's plan fee on the day of the order: an upgrade lowers it, a downgrade
   never raises it.
 
+## The withdrawal fee
+
+`payout_fee_bps` (0 to 1000, default 0) is what ecomsbd keeps when a creator withdraws from their
+ecomsbd balance, VAT included: 250 is 2.5 %. Nothing is taken from a deposit, from a shop's refund,
+or when a shop pays the creator directly, so it has no effect while shops pay directly.
+
+- A withdrawal keeps the fee of the moment it was asked for (`fee_bps`, `fee_paisa` on
+  `market_rail_operations`). It is taken only when the money is sent; a failed one gives all of it
+  back. The minimum is checked before the fee.
+- While it is 0 the key is left out of the stored body, and every text stays as it is. Above 0 the
+  app, the phone and the site write the live rate. The site's search descriptions follow at the next
+  site build: run one on the day the fee begins.
+- Once a version with this fee is published, the API cannot go back to a build from before the key:
+  the old code refuses a body it does not know.
+
 ## The 7-day rule
 
 A change that costs a shop or a creator more needs 7 days' notice (`MARKET_TERMS_NOTICE_DAYS`).
@@ -61,7 +76,8 @@ our cost numbers are not compared: they change nothing anybody pays.
 
 - Every active shop gets an in-app notice and a push, in its own language, when a version is
   published and again on the day a scheduled one begins. It goes to who has `billing.manage`.
-  Creators hear only about a change of the creator fee.
+  Creators hear only about a change of the creator fee or the withdrawal fee, and shops never
+  about those two alone.
 - It says the day, the old and new fee, and the free SMS and calls when those begin to count or
   change. Wording: `_pricing_changed` in `backend/app/notifications/templates.py`.
 - Versions 1 and 2 were written by the migration, which tells nobody. **Tell shops now**, beside

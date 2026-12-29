@@ -13,6 +13,7 @@ import {
   feeSum,
   feesCopy,
   fillFee,
+  pct,
   taka,
   viewOfDeal,
   viewOfQuote,
@@ -113,6 +114,22 @@ test('Bangla and English say the same things with the same placeholders', () => 
   };
   walk(feesCopy.en, feesCopy.bn, 'feesCopy');
   assert.equal(fillFee('{a} of {b}', { a: '1', b: '2' }), '1 of 2');
+});
+
+test('with a withdrawal fee the words name the rate, and without one they stay as they were', () => {
+  assert.equal(feesCopy.en.creatorsFree, 'Creators pay nothing.');
+  assert.equal(feesCopy.bn.creatorsFree, 'ক্রিয়েটরদের কোনো ফি নেই।');
+  for (const [locale, rate] of [['en', '2.5%'], ['bn', '২.৫%']]) {
+    const c = feesCopy[locale];
+    for (const text of [c.creatorsFreePayout, c.feeLinePayout, c.creatorPagePayout]) {
+      // The number is never typed: only the live rate fills it in.
+      assert.doesNotMatch(text, /[0-9০-৯]/);
+      assert.ok(fillFee(text, { payout: pct(250, locale), rate: pct(1000, locale) }).includes(rate), text);
+      assert.doesNotMatch(text, /pay nothing/);
+    }
+  }
+  const breakdown = read('components/fees/FeeBreakdown.tsx');
+  assert.match(breakdown, /payout \? fillFee\(c\.creatorsFreePayout/);
 });
 
 test('every place that shows a deal price uses the one breakdown', () => {

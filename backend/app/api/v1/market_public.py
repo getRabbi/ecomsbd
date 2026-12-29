@@ -412,11 +412,19 @@ async def creator(
 
 
 async def creator_answer(
-    row: MarketPublicCreator, db: DbSession, settings: SettingsDep, *, public: bool = False
+    row: MarketPublicCreator,
+    db: DbSession,
+    settings: SettingsDep,
+    *,
+    public: bool = False,
+    viewer: uuid.UUID | None = None,
 ) -> dict[str, Any]:
     """The storefront answer. ``public``: for anyone without a session (WP "Two
     personas", B4: rate card packages and availability for signed-in shops only,
-    and only the channel numbers the creator shows)."""
+    and only the channel numbers the creator shows). ``viewer``: the signed-in shop,
+    which does not see an intro video it reported."""
+    from app.creator_profiles.intro import shown
+
     items = []
     if row.storefront_items:
         # ``{slug, code}``: the Order button goes through the creator's link.
@@ -441,6 +449,8 @@ async def creator_answer(
         "bio_en": row.bio_en,
         "bio_bn": row.bio_bn,
         "avatar_urls": await image_urls(settings, [row.avatar_key] if row.avatar_key else []),
+        # Never inside ``channel``, which is null while hiring is off for the creator.
+        "intro": await shown(db, settings, row, viewer=viewer),
         "niches": list(row.niches or []),
         "links": list(row.links or []),
         "level": row.level,

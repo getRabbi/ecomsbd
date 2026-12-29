@@ -31,7 +31,12 @@ Why: plans and Free Launch Mode are gone.
    exports. There is no monthly plan. Some tools have a daily or monthly limit for fair use.
 2. We charge one fee. When a creator earns from a deal with your shop (the commission on a delivered
    order, a sponsored post or a hire), your shop pays ecomsbd 10 % of that amount on top. VAT is
-   included in the 10 %. Creators pay us no fee. You see the fee and your total before you agree.
+   included in the 10 %. Creators pay us no fee on a deal. You see the fee and your total before you
+   agree.
+   **LEGAL REVIEW REQUIRED (2026-12-29):** When a creator withdraws money from their ecomsbd balance,
+   we keep a part of it at the rate shown on the Fees page, VAT included; while that page shows no such
+   rate, we keep nothing. Nothing is kept when a shop pays the creator directly. If an order is returned
+   after a withdrawal, the creator owes back the whole commission and the withdrawal fee is not returned.
 3. If an order is returned or cancelled before its commission is paid, there is no commission and no
    fee. If it happens later, the next statement corrects it.
 4. SMS and automatic calls are free today, within a daily limit. Later, each month may include a free
@@ -53,7 +58,11 @@ Why: plans and Free Launch Mode are gone.
    প্ল্যান নেই। ন্যায্য ব্যবহারের জন্য কিছু টুলে দৈনিক বা মাসিক সীমা আছে।
 2. আমাদের ফি একটাই। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে (ডেলিভারি হওয়া অর্ডারের কমিশন, স্পন্সরড
    পোস্ট বা হায়ার), আপনার দোকান সেই টাকার উপর ১০% ecomsbd-কে দেয়। ১০%-এর ভেতরেই ভ্যাট ধরা আছে।
-   ক্রিয়েটরদের কোনো ফি নেই। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।
+   ডিলে ক্রিয়েটরদের কোনো ফি নেই। রাজি হওয়ার আগেই আপনি ফি আর মোট টাকা দেখবেন।
+   **LEGAL REVIEW REQUIRED (2026-12-29):** ক্রিয়েটর তার ecomsbd ব্যালেন্স থেকে টাকা তুললে ফি পাতায় দেখানো
+   হারে, ভ্যাট সহ, একটা অংশ কাটা হয়; সেখানে এমন কোনো হার না থাকলে কিছুই কাটা হয় না। দোকান সরাসরি ক্রিয়েটরকে
+   টাকা দিলে কিছু কাটা হয় না। টাকা তোলার পর অর্ডার ফেরত এলে ক্রিয়েটরকে পুরো কমিশন ফেরত দিতে হয়, আর টাকা
+   তোলার ফি ফেরত হয় না।
 3. কমিশন দেওয়ার আগে অর্ডার ফেরত বা বাতিল হলে কমিশনও নেই, ফিও নেই। পরে হলে পরের স্টেটমেন্টে ঠিক করে দেওয়া
    হয়।
 4. SMS ও অটো কল এখন ফ্রি, দৈনিক সীমার মধ্যে। পরে প্রতি মাসে একটা পরিমাণ ফ্রি থাকতে পারে, আর বেশি লাগলে

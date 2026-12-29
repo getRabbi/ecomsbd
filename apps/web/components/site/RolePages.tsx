@@ -18,7 +18,7 @@ import { Glyph } from './glyphs';
 import { HeroObject } from './HeroObject';
 import { LaptopFrame } from './LaptopFrame';
 import { EarnRef } from './live';
-import { PageHead } from './parts';
+import { PageHead, payoutAnswer, type FaqItem } from './parts';
 import { PlacementStage } from './PlacementStage';
 import { SiteShell } from './SiteChrome';
 import { SplitToggle } from './SplitToggle';
@@ -70,12 +70,12 @@ function RoleHero({
 
 // ----------------------------------------------------------------- /sell ---
 
-function sellFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
+function sellFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const t = siteCopy[locale].faq;
   const known = siteCouriers(config);
   const couriers = listWords(known.map((c) => courierName(c)), locale);
   return [
-    { q: t.pay.q, a: config.money.escrow_live ? t.pay.escrow : t.pay.direct },
+    config.money.escrow_live ? payoutAnswer(t.pay.q, t.pay.escrow, siteCopy[locale].payout.payEscrow, config, locale) : { q: t.pay.q, a: t.pay.direct },
     t.returns,
     ...(known.length ? [{ q: t.couriers.q, a: fillCopy(t.couriers.a, { couriers }) }] : []),
     t.customers,
@@ -114,11 +114,11 @@ export async function SellPage({ locale }: { locale: SiteLocale }) {
 
 // ----------------------------------------------------------------- /earn ---
 
-function earnFaq(locale: SiteLocale, config: SiteConfig): { q: string; a: string }[] {
+function earnFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const t = siteCopy[locale].earnPage.faq;
   const home = siteCopy[locale].faq;
   return [
-    ...(config.pricing?.creator_fee_bps === 0 ? [t.fee] : []),
+    ...(config.pricing?.creator_fee_bps === 0 ? [payoutAnswer(t.fee.q, t.fee.a, siteCopy[locale].payout.earnFaq, config, locale)] : []),
     { q: t.paid.q, a: config.money.escrow_live ? t.paid.escrow : t.paid.direct },
     t.returns,
     t.customers,

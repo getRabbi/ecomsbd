@@ -108,6 +108,7 @@ function ActiveCard({ version: { body, ...version } }: { version: PricingVersion
         {[
           ['Seller fee', percent(body.seller_fee_bps), 'VAT included'],
           ['Creator fee', percent(body.creator_fee_bps), 'on hires'],
+          ['Withdrawal fee', percent(body.payout_fee_bps ?? 0), 'only when a creator withdraws'],
           [
             'SMS and calls',
             body.benefits.metered ? `${body.benefits.sms_segments} and ${body.benefits.auto_calls}` : 'not counted',
@@ -204,7 +205,7 @@ function Draft({ draft, canWrite, onChange }: { draft: PricingVersion; canWrite:
             <h3>{group}</h3>
             <div className="admin__fields">
               {PRICE_FIELDS.filter((field) => field.group === group).map((field) => (
-                <Field key={field.path} label={`${field.label} (${{ percent: '%', taka: '৳', count: 'units' }[field.unit]})`} hint={bound(field.unit, field.max)}>
+                <Field key={field.path} label={`${field.label} (${{ percent: '%', taka: '৳', count: 'units' }[field.unit]})`} hint={[bound(field.unit, field.max), field.hint].filter(Boolean).join('; ')}>
                   <input
                     className="input"
                     inputMode="decimal"

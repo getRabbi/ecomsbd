@@ -3,15 +3,39 @@ import type { ReactNode } from 'react';
 import { courierName } from '@/lib/couriers';
 import { requestAccessHref, siteCouriers, type Availability, type FeatureKey, type SiteConfig } from '@/lib/site-config';
 import { listOr, siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { payoutText } from '@/lib/site-live';
+import { STATIC_SITE } from '@/lib/site-static';
 import { keepLastWords } from '@/lib/site-text';
 
 import { Glyph } from './glyphs';
+import { LivePayout } from './live';
 import s from './site.module.css';
 
 /**
  * WP-S1b/S2: small pieces every public page shares — "Request access", the
  * courier list for copy, section heads and the inner pages' head.
  */
+
+/** `free` while creators withdraw without a fee, else `fee` with the rate (`{payout}`). */
+export function Payout({ config, ...words }: { free: string; fee: string; config: SiteConfig; locale: SiteLocale; values?: Record<string, string> }) {
+  const all = { ...words, bps: config.pricing?.payout_fee_bps ?? 0 };
+  return STATIC_SITE ? <LivePayout {...all} /> : <>{payoutText(all)}</>;
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+  /** The answer as it follows the withdrawal fee; `a` is what it says now. */
+  live?: ReactNode;
+}
+
+export function payoutAnswer(q: string, free: string, fee: string, config: SiteConfig, locale: SiteLocale): FaqItem {
+  return {
+    q,
+    a: payoutText({ free, fee, locale, bps: config.pricing?.payout_fee_bps ?? 0 }),
+    live: <Payout free={free} fee={fee} config={config} locale={locale} />,
+  };
+}
 
 /** "Request access" next to an EARLY_ACCESS feature; nothing otherwise. */
 export function RequestAccess({

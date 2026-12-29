@@ -14,7 +14,7 @@ import { Face, Photo } from './Face';
 import { CROSS, LEFT, Line, RIGHT } from './icons';
 import { Modal } from './Modal';
 
-const REASONS = ['ABUSE', 'PRIVATE_INFO', 'FAKE'] as const;
+export const REASONS = ['ABUSE', 'PRIVATE_INFO', 'FAKE'] as const;
 export type ReportReason = (typeof REASONS)[number];
 
 /**

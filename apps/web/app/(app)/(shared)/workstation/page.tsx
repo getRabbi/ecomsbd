@@ -40,10 +40,11 @@ export default function WorkstationPage() {
   const c = feesCopy[locale];
   const creator = workspaceKind(current ?? undefined) === 'CREATOR';
   const owner = can('billing.manage');
-  const site = useApi<unknown>(creator ? null : '/public/site-config');
+  const site = useApi<unknown>('/public/site-config');
   const credit = useApi<Packs>(!creator && permissions && owner ? '/billing/packs' : null);
   const offers = useApi<MyOffers>(!creator && permissions ? '/promotions/mine' : null);
   const pricing = site.data ? parseSiteConfig(site.data).pricing : null;
+  const payout = pricing?.payout_fee_bps ? pct(pricing.payout_fee_bps, locale) : null;
 
   if (creator) {
     return (
@@ -51,7 +52,7 @@ export default function WorkstationPage() {
         <PageHeader title={c.title} />
         <div className="content">
           <Card>
-            <p>{c.creatorPage}</p>
+            <p>{payout ? fillFee(c.creatorPagePayout, { payout }) : c.creatorPage}</p>
           </Card>
         </div>
       </>
@@ -68,7 +69,7 @@ export default function WorkstationPage() {
               <li key={item}>{item}</li>
             ))}
           </ul>
-          {pricing ? <p className="card__hint" style={{ marginTop: 12 }}>{fillFee(c.feeLine, { rate: pct(pricing.seller_fee_bps, locale) })}</p> : null}
+          {pricing ? <p className="card__hint" style={{ marginTop: 12 }}>{fillFee(payout ? c.feeLinePayout : c.feeLine, { rate: pct(pricing.seller_fee_bps, locale), payout: payout ?? '' })}</p> : null}
         </Card>
 
         {owner ? <PlansCard onChanged={credit.reload} /> : null}

@@ -733,6 +733,9 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
     bn = locale == "bn"
     day = day_text(str(p["date"]), "bn" if bn else "en") if p.get("date") else None
     creator = bool(p.get("creator"))
+    # Older stored notices have no withdrawal fee.
+    payout_old, payout_new = (int(p.get(f"{w}_payout_fee_bps") or 0) for w in ("old", "new"))
+    payout = creator and payout_old != payout_new
     text = []
     if bn:
         title = f"{day} থেকে নতুন দাম" if day else "ecomsbd-এর দাম বদলেছে"
@@ -740,6 +743,12 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
             whose = "ক্রিয়েটর ফি" if creator else "ecomsbd ফি"
             vat = "" if creator else ", ভ্যাট সহ"
             text.append(f"{whose} {old} থেকে {new}{vat}। আগের ডিলের ফি বদলাবে না।")
+        if payout:
+            start = f"{day} থেকে " if day else ""
+            kept = f"{payout_new / 100:g}% ফি কাটা হবে, ভ্যাট সহ" if payout_new else "কোনো ফি নেই"
+            text.append(
+                f"{start}ecomsbd ব্যালেন্স থেকে টাকা তুললে {kept}। দোকান সরাসরি টাকা দিলে কোনো ফি নেই।"
+            )
         if p.get("sms") is not None and not creator:
             text.append(
                 f"প্রতি মাসে {p['sms']}টি এসএমএস আর {p['calls']}টি কল ফ্রি। ক্রিয়েটর ডিল করলে আরও পাবেন।"
@@ -764,6 +773,14 @@ def _pricing_changed(p: Params, locale: str) -> tuple[str, str]:
         text.append(
             f"{whose} {verb} from {old} to {new}{vat}. Deals you already have keep their fee."
         )
+    if payout:
+        start = f"From {day}, ecomsbd" if day else "ecomsbd now"
+        kept = (
+            f"keeps {payout_new / 100:g}% of each withdrawal, VAT included"
+            if payout_new
+            else "keeps nothing of a withdrawal"
+        )
+        text.append(f"{start} {kept}. Nothing is taken when a shop pays you directly.")
     if p.get("sms") is not None and not creator:
         text.append(
             f"Every month has {p['sms']} free SMS and {p['calls']} free calls. "

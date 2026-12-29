@@ -11,57 +11,79 @@ import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 
-/// A deal's video on its page: the first photo with a play mark. Nothing of
-/// the video loads before a tap.
-class DealVideoCard extends StatelessWidget {
+/// A deal's video on its page: the first photo with a play mark.
+class DealVideoCard extends ConsumerWidget {
   const DealVideoCard({required this.deal, super.key});
 
   final FeedDeal deal;
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+    padding: const EdgeInsets.only(bottom: EcomsbdSpacing.md),
+    child: GlassCard(
+      child: VideoPoster(
+        key: const ValueKey<String>('deal-video'),
+        poster: deal.posterUrl,
+        title: deal.title(bangla: activeAppLocale == AppLocale.bn),
+        load: () => ref.read(dealsRepositoryProvider).videoUrl(deal.slug),
+      ),
+    ),
+  );
+}
+
+/// A picture with a play mark; a tap opens the video. Nothing of the video loads before.
+class VideoPoster extends StatelessWidget {
+  const VideoPoster({
+    required this.poster,
+    required this.title,
+    required this.load,
+    super.key,
+  });
+
+  final String? poster;
+  final String title;
+
+  /// Asked at the tap: a link to a video works for an hour. `null`: it is gone.
+  final Future<String?> Function() load;
+
+  @override
   Widget build(BuildContext context) {
-    final poster = deal.posterUrl;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: EcomsbdSpacing.md),
-      child: GlassCard(
-        child: Semantics(
-          button: true,
-          label: context.tr('deal.video.play'),
-          child: InkWell(
-            key: const ValueKey<String>('deal-video'),
-            onTap: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => DealVideoScreen(deal: deal),
+    final poster = this.poster;
+    return Semantics(
+      button: true,
+      label: context.tr('deal.video.play'),
+      child: InkWell(
+        onTap: () => unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => VideoScreen(title: title, load: load),
+            ),
+          ),
+        ),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(
+            alignment: Alignment.center,
+            fit: StackFit.expand,
+            children: <Widget>[
+              if (poster != null)
+                Image.network(
+                  poster,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              const Center(
+                child: CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Colors.black54,
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 36,
+                  ),
                 ),
               ),
-            ),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Stack(
-                alignment: Alignment.center,
-                fit: StackFit.expand,
-                children: <Widget>[
-                  if (poster != null)
-                    Image.network(
-                      poster,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  const Center(
-                    child: CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.black54,
-                      child: Icon(
-                        Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 36,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
         ),
       ),
@@ -70,16 +92,17 @@ class DealVideoCard extends StatelessWidget {
 }
 
 /// The video, alone on the screen: tap to pause and go on.
-class DealVideoScreen extends ConsumerStatefulWidget {
-  const DealVideoScreen({required this.deal, super.key});
+class VideoScreen extends StatefulWidget {
+  const VideoScreen({required this.title, required this.load, super.key});
 
-  final FeedDeal deal;
+  final String title;
+  final Future<String?> Function() load;
 
   @override
-  ConsumerState<DealVideoScreen> createState() => _DealVideoScreenState();
+  State<VideoScreen> createState() => _VideoScreenState();
 }
 
-class _DealVideoScreenState extends ConsumerState<DealVideoScreen> {
+class _VideoScreenState extends State<VideoScreen> {
   VideoPlayerController? _player;
   bool _failed = false;
 
@@ -99,11 +122,9 @@ class _DealVideoScreenState extends ConsumerState<DealVideoScreen> {
     setState(() => _failed = false);
     VideoPlayerController? player;
     try {
-      final url = await ref
-          .read(dealsRepositoryProvider)
-          .videoUrl(widget.deal.slug);
+      final url = await widget.load();
       if (!mounted) return;
-      if (url == null) throw StateError('the deal has no video any more');
+      if (url == null) throw StateError('there is no video any more');
       player = VideoPlayerController.networkUrl(Uri.parse(url));
       await player.initialize();
       if (!mounted) {
@@ -126,10 +147,7 @@ class _DealVideoScreenState extends ConsumerState<DealVideoScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(
-          widget.deal.title(bangla: activeAppLocale == AppLocale.bn),
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(widget.title, overflow: TextOverflow.ellipsis),
       ),
       body: SafeArea(
         child: Center(

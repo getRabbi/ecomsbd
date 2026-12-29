@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/money.dart';
+import '../../data/billing/billing_providers.dart';
 import '../../data/billing/models.dart';
+import '../../data/market/market_v2.dart' show inDigits;
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../tokens.dart';
@@ -9,7 +12,7 @@ import 'badges.dart';
 
 /// What the creator gets, the ecomsbd fee, the offer and what the seller pays (fees
 /// program P6). Every figure comes from the server; this only writes the lines.
-class FeeBreakdown extends StatelessWidget {
+class FeeBreakdown extends ConsumerWidget {
   const FeeBreakdown({
     required this.view,
     super.key,
@@ -26,9 +29,11 @@ class FeeBreakdown extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bangla = context.strings.locale == AppLocale.bn;
     final bps = view.feeBps;
+    final payout =
+        ref.watch(publicPricingProvider).valueOrNull?.payoutFeeBps ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -68,7 +73,11 @@ class FeeBreakdown extends StatelessWidget {
           ),
         const SizedBox(height: EcomsbdSpacing.xs),
         Text(
-          context.tr('fee.creatorsFree'),
+          payout > 0
+              ? context.tr('fee.creatorsFreePayout', <String, Object?>{
+                  'payout': inDigits(percentOfBps(payout), bangla: bangla),
+                })
+              : context.tr('fee.creatorsFree'),
           style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
         ),
         ...children,

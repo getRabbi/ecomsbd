@@ -505,6 +505,8 @@ export interface Plan {
 export interface PriceBody {
   seller_fee_bps: number;
   creator_fee_bps: number;
+  /** Absent while there is no withdrawal fee. */
+  payout_fee_bps?: number;
   vat_bps: number;
   benefits: Record<string, number | boolean>;
   ad_bonus: Record<string, number>;
@@ -535,9 +537,18 @@ type Unit = 'percent' | 'taka' | 'count';
  * ``fallback``: a number older books do not have; it is sent only when the book had it or the
  * admin changed it, so an old book goes out as it came in.
  */
-export const PRICE_FIELDS: { group: string; path: string; label: string; unit: Unit; max: number; fallback?: number }[] = [
+export const PRICE_FIELDS: { group: string; path: string; label: string; unit: Unit; max: number; fallback?: number; hint?: string }[] = [
   { group: 'Fees', path: 'seller_fee_bps', label: 'Seller fee, VAT included', unit: 'percent', max: 2500 },
   { group: 'Fees', path: 'creator_fee_bps', label: 'Creator fee (hires only)', unit: 'percent', max: 2000 },
+  {
+    group: 'Fees',
+    path: 'payout_fee_bps',
+    label: 'Withdrawal fee, VAT included (creators)',
+    unit: 'percent',
+    max: 1000,
+    fallback: 0,
+    hint: 'taken only when a creator withdraws; no effect while shops pay directly',
+  },
   { group: 'Fees', path: 'vat_bps', label: 'VAT rate inside the fee', unit: 'percent', max: 2500 },
   { group: 'Benefits', path: 'benefits.sms_segments', label: 'Free SMS a month', unit: 'count', max: 10_000 },
   { group: 'Benefits', path: 'benefits.auto_calls', label: 'Free calls a month', unit: 'count', max: 10_000 },
@@ -657,7 +668,11 @@ export function priceBody(form: PriceForm): { body: PriceBody } | { field: strin
   for (const field of PRICE_FIELDS) {
     // An optional number the book did not have, left as it was: not sent.
     if (field.fallback === undefined || form.present.includes(field.path)) continue;
-    const [group, key] = field.path.split('.') as [string, string];
+    const [group, key] = field.path.split('.') as [string, string | undefined];
+    if (!key) {
+      if (body[group] === field.fallback) delete body[group];
+      continue;
+    }
     const part = body[group] as Record<string, unknown>;
     if (part[key] === field.fallback) delete part[key];
     if (Object.keys(part).length === 0) delete body[group];

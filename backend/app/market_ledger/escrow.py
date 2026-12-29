@@ -37,9 +37,10 @@ from app.commissions.models import (
 )
 from app.core.clock import business_date, utc_now
 from app.core.config import Settings
-from app.core.errors import AppError, ErrorCode, ValidationError
+from app.core.errors import AppError, ConflictError, ErrorCode, ValidationError
 from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
+from app.fees.quote import fee_of
 from app.market_ledger.book import (
     clawback_lines,
     credit_lines,
@@ -148,12 +149,25 @@ class EscrowService:
                 AccountKind.CREATOR_RECEIVABLE,
             ),
         )
+        available = balances.get(AccountKind.CREATOR_AVAILABLE, 0)
+        bps, fee = await self._payout_fee(available)
         return {
-            "available_paisa": balances.get(AccountKind.CREATOR_AVAILABLE, 0),
+            "available_paisa": available,
             "payout_pending_paisa": balances.get(AccountKind.CREATOR_PENDING, 0),
             "owed_paisa": balances.get(AccountKind.CREATOR_RECEIVABLE, 0),
             "min_payout_paisa": self._settings.market_min_payout_paisa,
+            # For the whole available balance, as the Withdraw button takes it.
+            "payout_fee_bps": bps,
+            "payout_fee_paisa": fee,
+            "payout_net_paisa": available - fee,
         }
+
+    async def _payout_fee(self, amount: int) -> tuple[int, int]:
+        """Today's withdrawal fee on ``amount``: the rate and the sum."""
+        from app.pricing.service import active
+
+        bps = (await active(self._db)).body.payout_fee_bps
+        return bps, fee_of(amount, bps)
 
     @staticmethod
     def _target(commission: MarketCommission) -> int:
@@ -333,20 +347,43 @@ class EscrowService:
 
     # ---------------------------------------------------------- the rail side ---
 
-    async def _operation(
-        self, tenant_id: uuid.UUID, kind: RailOperationKind, amount: int, key: str
-    ) -> tuple[MarketRailOperation, bool]:
+    async def _by_key(
+        self, tenant_id: uuid.UUID, kind: RailOperationKind, amount: int | None, key: str
+    ) -> MarketRailOperation | None:
+        """The operation this key already made; ``amount`` None takes whatever it was."""
         with allow_cross_tenant("market escrow: rail operation by key"):
             found = await self._db.scalar(
                 sa.select(MarketRailOperation).where(MarketRailOperation.idempotency_key == key)
             )
+        if found is not None and (
+            found.tenant_id != tenant_id
+            or found.kind != kind
+            or (amount is not None and found.amount_paisa != amount)
+        ):
+            raise AppError(
+                "This request key was used for another operation",
+                code=ErrorCode.IDEMPOTENCY_KEY_CONFLICT,
+            )
+        return found
+
+    async def _operation(
+        self, tenant_id: uuid.UUID, kind: RailOperationKind, amount: int, key: str
+    ) -> tuple[MarketRailOperation, bool]:
+        found = await self._by_key(tenant_id, kind, amount, key)
         if found is not None:
-            if found.tenant_id != tenant_id or found.kind != kind or found.amount_paisa != amount:
-                raise AppError(
-                    "This request key was used for another operation",
-                    code=ErrorCode.IDEMPOTENCY_KEY_CONFLICT,
-                )
             return found, False
+        return await self._new_operation(tenant_id, kind, amount, key), True
+
+    async def _new_operation(
+        self,
+        tenant_id: uuid.UUID,
+        kind: RailOperationKind,
+        amount: int,
+        key: str,
+        *,
+        fee_bps: int = 0,
+        fee_paisa: int = 0,
+    ) -> MarketRailOperation:
         rail = self.rail()
         row = MarketRailOperation(
             tenant_id=tenant_id,
@@ -354,12 +391,14 @@ class EscrowService:
             rail=rail.name,
             status=RailOperationStatus.REQUESTED,
             amount_paisa=amount,
+            fee_bps=fee_bps,
+            fee_paisa=fee_paisa,
             idempotency_key=key[:120],
         )
         with allow_cross_tenant("market escrow: rail operation"):
             self._db.add(row)
             await self._db.flush()
-        return row, True
+        return row
 
     @staticmethod
     def _amount(amount: int) -> int:
@@ -389,8 +428,15 @@ class EscrowService:
         return row
 
     async def request_payout(
-        self, creator: uuid.UUID, amount: int | None, *, key: str
+        self,
+        creator: uuid.UUID,
+        amount: int | None,
+        *,
+        key: str,
+        expected_fee: int | None = None,
     ) -> MarketRailOperation:
+        """``amount`` (or everything) leaves the balance; the rail is given it less the fee.
+        ``expected_fee`` is what the creator was shown: another fee today sends nothing."""
         from app.common.feature_flags import FeatureFlagService, FlagKey
 
         if not await FeatureFlagService(self._db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED):
@@ -402,6 +448,11 @@ class EscrowService:
         if rail.manifest.kyc_required and await rail.kyc_status(creator) != "VERIFIED":
             raise AppError(code=ErrorCode.MARKET_KYC_REQUIRED)
         await self._ledger.lock(creator, AccountKind.CREATOR_AVAILABLE)
+        # Before the balance: a repeat of a request that emptied it gets that request back.
+        row_key = f"payout:{creator}:{key}"
+        found = await self._by_key(creator, RailOperationKind.PAYOUT, amount, row_key)
+        if found is not None:
+            return found
         available = await self._ledger.balance(creator, AccountKind.CREATOR_AVAILABLE)
         value = available if amount is None else self._amount(amount)
         if value < self._settings.market_min_payout_paisa:
@@ -413,11 +464,22 @@ class EscrowService:
             raise AppError(
                 code=ErrorCode.MARKET_INSUFFICIENT_BALANCE, details={"available_paisa": available}
             )
-        row, created = await self._operation(
-            creator, RailOperationKind.PAYOUT, value, f"payout:{creator}:{key}"
+        bps, fee = await self._payout_fee(value)
+        if expected_fee is not None and expected_fee != fee:
+            raise ConflictError(
+                "The withdrawal fee has changed. Check the new amounts and confirm again.",
+                message_bn="উত্তোলনের ফি বদলেছে। নতুন হিসাব দেখে আবার নিশ্চিত করুন।",
+                details={
+                    "reason": "fee_changed",
+                    "amount_paisa": value,
+                    "fee_bps": bps,
+                    "fee_paisa": fee,
+                    "net_paisa": value - fee,
+                },
+            )
+        row = await self._new_operation(
+            creator, RailOperationKind.PAYOUT, value, row_key, fee_bps=bps, fee_paisa=fee
         )
-        if not created:
-            return row
         await self._ledger.post(
             EntryKind.PAYOUT_REQUEST,
             f"payout-req:{row.id}",
@@ -429,7 +491,7 @@ class EscrowService:
         result = await rail.payout(
             idempotency_key=row.idempotency_key,
             tenant_id=creator,
-            amount_paisa=value,
+            amount_paisa=value - fee,
             destination=destination,
         )
         row.provider_ref = result.provider_ref
@@ -523,7 +585,7 @@ class EscrowService:
             await self.after_funding(tenant)
         elif kind is RailOperationKind.PAYOUT:
             lines = (
-                payout_paid_lines(tenant, self.platform, row.amount_paisa)
+                payout_paid_lines(tenant, self.platform, row.amount_paisa, row.fee_paisa)
                 if ok
                 else payout_failed_lines(tenant, row.amount_paisa)
             )
@@ -739,7 +801,9 @@ class EscrowService:
             rows = (
                 await self._db.execute(
                     sa.select(
-                        MarketRailOperation.provider_ref, MarketRailOperation.amount_paisa
+                        MarketRailOperation.provider_ref,
+                        # What the rail was told to move: a payout's fee never left us.
+                        MarketRailOperation.amount_paisa - MarketRailOperation.fee_paisa,
                     ).where(
                         MarketRailOperation.rail == rail.name,
                         MarketRailOperation.status == RailOperationStatus.SUCCEEDED,

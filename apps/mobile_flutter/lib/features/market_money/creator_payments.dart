@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
 import '../../core/money.dart';
+import '../../data/billing/models.dart' show percentOfBps;
 import '../../data/market/money.dart';
 import '../../design/components/seller_blocks.dart';
 import '../../design/components/states.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_v2/mv_ui.dart' show MvText;
 import 'statement_tile.dart';
 
 /// The creator's side of DIRECT settlement in the Earnings tab (V5 §5.3.7,
@@ -31,11 +33,35 @@ class CreatorPaymentsSection extends ConsumerWidget {
       children: <Widget>[
         if (summary.mode == 'ESCROW')
           GlassCard(
-            child: Text(
-              context.tr('money.balance.available', <String, Object?>{
-                'amount': Money(summary.availablePaisa).format(),
-              }),
-              style: EcomsbdType.sectionTitle,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  context.tr('money.balance.available', <String, Object?>{
+                    'amount': context.taka(summary.availablePaisa),
+                  }),
+                  style: EcomsbdType.sectionTitle,
+                ),
+                if (summary.payoutFeeBps > 0) ...<Widget>[
+                  const SizedBox(height: EcomsbdSpacing.xs),
+                  Text(
+                    context.tr('money.balance.fee', <String, Object?>{
+                      'rate': context.digits(
+                        percentOfBps(summary.payoutFeeBps),
+                      ),
+                    }),
+                    style: EcomsbdType.caption,
+                  ),
+                  Text(
+                    context.tr('money.balance.net', <String, Object?>{
+                      'amount': context.taka(
+                        summary.availablePaisa - summary.payoutFeePaisa,
+                      ),
+                    }),
+                    style: EcomsbdType.bodyStrong,
+                  ),
+                ],
+              ],
             ),
           ),
         const SizedBox(height: EcomsbdSpacing.md),

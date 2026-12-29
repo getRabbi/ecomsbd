@@ -120,6 +120,7 @@ export const marketEn = {
   'mkt.profile.photoAdd': 'Upload photo',
   'mkt.profile.photoChange': 'Change photo',
   'mkt.profile.photoHint': 'Shops see it on your card and public page. JPEG, PNG or WebP.',
+  'mkt.photoBad': 'This photo cannot be used. Take a JPG, PNG or WebP photo.',
   'mkt.profile.channels': 'Channels',
   'mkt.profile.verified': 'verified',
   'mkt.profile.declared': 'declared',
@@ -228,6 +229,7 @@ export const marketBn: Record<MarketKey, string> = {
   'mkt.profile.photoAdd': 'ছবি দিন',
   'mkt.profile.photoChange': 'ছবি বদলান',
   'mkt.profile.photoHint': 'শপরা আপনার কার্ড আর পাবলিক পেজে এটা দেখে। JPEG, PNG বা WebP।',
+  'mkt.photoBad': 'এই ছবি নেওয়া যাচ্ছে না। JPG, PNG বা WebP ছবি দিন।',
   'mkt.profile.channels': 'চ্যানেল',
   'mkt.profile.verified': 'যাচাই করা',
   'mkt.profile.declared': 'নিজের দেওয়া',
@@ -326,6 +328,16 @@ export interface CreatorProfileView {
   terms_version: string;
   /** `false`: a test account, whose page the public site never shows (absent from an older API). */
   public_page?: boolean;
+  /** Their own intro video (absent from an older API). `REMOVED`: staff took it off. */
+  intro?: OwnIntro | null;
+  /** Whether they may add one now. */
+  intro_enabled?: boolean;
+}
+
+export interface OwnIntro {
+  url: string | null;
+  seconds: number | null;
+  state: 'LIVE' | 'HELD' | 'REMOVED';
 }
 
 export interface Niche {

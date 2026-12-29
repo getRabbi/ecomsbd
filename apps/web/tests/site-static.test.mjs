@@ -7,8 +7,8 @@ import { test } from 'node:test';
 
 import { percent } from '../lib/network.ts';
 import { parseSiteConfig } from '../lib/site-config.ts';
-import { liveStatus, percentText } from '../lib/site-live.ts';
-import { buildSiteConfig, conservative } from '../lib/site-static.ts';
+import { liveStatus, payoutText, percentText } from '../lib/site-live.ts';
+import { buildSiteConfig, conservative, payoutMeta } from '../lib/site-static.ts';
 import { keepLastWords } from '../lib/site-text.ts';
 import { siteCopy } from '../lib/site-copy.ts';
 import { APP_ORIGIN, flattenSegmentFiles, headersFile, redirectsFile, setBanglaLang } from '../scripts/site-build.mjs';
@@ -78,6 +78,30 @@ test('the live parts read the same config the server would', () => {
   for (let bps = 0; bps <= 10_000; bps += 5) {
     for (const locale of ['en', 'bn']) assert.equal(percentText(bps, locale), percent(bps, locale), `${bps} ${locale}`);
   }
+});
+
+test('the words about creators follow the withdrawal fee, in the build and in the browser', () => {
+  const words = { free: 'All of {price}.', fee: '{price}, less {payout}.', values: { price: '৳500' } };
+  assert.equal(payoutText({ ...words, bps: 0, locale: 'en' }), 'All of ৳500.');
+  assert.equal(payoutText({ ...words, bps: 250, locale: 'en' }), '৳500, less 2.5%.');
+  assert.equal(payoutText({ ...words, bps: 250, locale: 'bn' }), '৳500, less ২.৫%.');
+
+  const config = (payout_fee_bps) => buildSiteConfig(JSON.stringify({ ...LIVE_CONFIG, pricing: { ...LIVE_CONFIG.pricing, payout_fee_bps } }));
+  for (const [locale, rate] of [['en', '2.5%'], ['bn', '২.৫%']]) {
+    const { payout, feesPage, earnPage } = siteCopy[locale];
+    for (const [meta, fee] of [[feesPage.meta, payout.feesMeta], [earnPage.meta, payout.earnMeta]]) {
+      // Without a fee, or with an API that does not know it: the page says what it said.
+      for (const none of [undefined, 0]) assert.deepEqual(payoutMeta(meta, fee, locale, config(none)), meta);
+      const told = payoutMeta(meta, fee, locale, config(250));
+      assert.equal(told.title, meta.title);
+      assert.ok(told.description.includes(rate) && told.description.length <= 160, `${locale}: ${told.description.length}`);
+    }
+    // Each sentence that is no longer true has its other one, with the live rate in it.
+    for (const [key, text] of Object.entries(payout)) assert.ok(text.includes('{payout}'), `${locale} ${key}`);
+  }
+  // The live config decides in the browser, as for the fee numbers.
+  assert.match(read('components/site/live.tsx'), /payoutText\(\{ \.\.\.words, bps: pricing \? pricing\.payout_fee_bps : words\.bps \}\)/);
+  assert.match(read('components/site/FAQ.tsx'), /item\.live \?\? item\.a/);
 });
 
 test('the live update stays out of the network copy tables and keeps space for every variant', () => {

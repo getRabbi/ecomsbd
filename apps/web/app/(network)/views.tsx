@@ -37,6 +37,7 @@ import { getSiteConfig } from '@/lib/site-api';
 
 import { Grid } from './deal-cards';
 import { LandingForm } from './landing-form';
+import { Meet } from './meet';
 import { PrintButton } from './print-button';
 import styles from './network.module.css';
 
@@ -327,6 +328,7 @@ export async function StorefrontView({
         </div>
       </section>
       {bio ? <p className={styles.sub}>{bio}</p> : null}
+      <Meet store={store} locale={locale} />
       {code && /^[A-Z0-9]{4,12}$/.test(code) ? <p className={styles.earn}>{fill(c.useCode, { code })}</p> : null}
       {store.links.length ? (
         <p className={styles.filters}>

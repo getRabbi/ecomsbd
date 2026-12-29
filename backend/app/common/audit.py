@@ -229,6 +229,8 @@ class AuditAction(StrEnum):
     ADMIN_MARKET_REVIEW_DECIDED = "admin.market_review_decided"
     #: Staff kept or removed a Today card.
     ADMIN_MARKET_TODAY_DECIDED = "admin.market_today_decided"
+    #: Staff kept or removed a creator's intro video.
+    ADMIN_MARKET_INTRO_DECIDED = "admin.market_intro_decided"
     ADMIN_HIRE_CAMPAIGN_DECIDED = "admin.hire_campaign_decided"
     #: V6 WP-H3.3: support decided a view-integrity flag on a hire's post.
     ADMIN_METRIC_FLAG_DECIDED = "admin.metric_flag_decided"

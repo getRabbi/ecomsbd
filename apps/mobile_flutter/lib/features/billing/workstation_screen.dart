@@ -7,6 +7,7 @@ import '../../core/api/api_error.dart';
 import '../../core/money.dart';
 import '../../data/billing/billing_providers.dart';
 import '../../data/billing/models.dart';
+import '../../data/market/market_v2.dart' show inDigits;
 import '../../design/components/badges.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
@@ -97,9 +98,16 @@ class WorkstationScreen extends ConsumerWidget {
                 ),
               if (pricing != null)
                 Text(
-                  context.tr('fee.only', <String, Object?>{
-                    'rate': percentOfBps(pricing.sellerFeeBps),
-                  }),
+                  context.tr(
+                    pricing.payoutFeeBps > 0 ? 'fee.onlyPayout' : 'fee.only',
+                    <String, Object?>{
+                      'rate': percentOfBps(pricing.sellerFeeBps),
+                      'payout': inDigits(
+                        percentOfBps(pricing.payoutFeeBps),
+                        bangla: isBangla(context),
+                      ),
+                    },
+                  ),
                   style: EcomsbdType.caption,
                 ),
             ],

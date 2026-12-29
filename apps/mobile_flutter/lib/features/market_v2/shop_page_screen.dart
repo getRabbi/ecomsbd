@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../data/billing/billing_providers.dart';
+import '../../data/billing/models.dart' show percentOfBps;
 import '../../data/hire/work.dart';
 import '../../data/market/deals.dart';
 import '../../data/market/market_v2.dart';
@@ -476,6 +478,8 @@ class _ShopPageScreenState extends ConsumerState<ShopPageScreen> {
 
   Widget _best(BuildContext context, ShopPage shop, DealCard best) {
     final pay = best.perDeliveredPaisa;
+    final payout =
+        ref.watch(publicPricingProvider).valueOrNull?.payoutFeeBps ?? 0;
     return MvPanel(
       key: const ValueKey<String>('shop-best'),
       children: <Widget>[
@@ -490,9 +494,13 @@ class _ShopPageScreenState extends ConsumerState<ShopPageScreen> {
               borderRadius: BorderRadius.all(Radius.circular(12)),
             ),
             child: Text(
-              context.mv('mv.sp.noFee', <String, Object?>{
-                'amount': context.taka(pay),
-              }),
+              payout > 0
+                  ? context.mv('mv.sp.noFeePayout', <String, Object?>{
+                      'payout': context.digits(percentOfBps(payout)),
+                    })
+                  : context.mv('mv.sp.noFee', <String, Object?>{
+                      'amount': context.taka(pay),
+                    }),
               style: mvBody.copyWith(color: EcomsbdColors.goodInk),
             ),
           ),
