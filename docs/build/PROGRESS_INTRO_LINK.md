@@ -4,12 +4,12 @@ Brief: `docs/build/CREATOR_INTRO_LINK_PROMPT.md` (a local file on the operator's
 
 ## Now
 
-**N0 is done: the upload version is off on production. Next: N1, the backend.** All phases run on without a stop; the operator's yes for the release and the switch in N4 is in the pasted prompt.
+**N0 and N1 are done: the upload version is off on production, the backend takes a link. Next: N2, the web.** All phases run on without a stop; the operator's yes for the release and the switch in N4 is in the pasted prompt.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | N0 | Off, then map | done | "intro link: N0 off and map" |
-| N1 | Backend | open | |
+| N1 | Backend | done | "intro link: N1 backend" |
 | N2 | Web | open | |
 | N3 | Phone and documents | open | |
 | N4 | Full suites, walk, release (the only merge), switch on | open | |
@@ -64,3 +64,4 @@ The brief's L1-L11 are final. Working decisions, made where the brief leaves a g
 ## Log
 
 - 2026-12-29 · N0 · Switch off on production (one row, audited, read back). Read main `0a313d4`: F1 to F9, readers, head of the migrations. No code.
+- 2026-12-29 · N1 · Migration `a85001` (two columns), `YouTubePublic.embed_problem`, `save_link`, `PUT /market/creator/profile/intro`; the upload routes and what only they used are gone. Tests: `test_creator_intro.py` 45, `test_social_youtube.py` with `test_listing_video.py` 38, today, network access, migrations, foundations, capacity, realtime, launch, admin desk, channels: all passed (2 skipped: PostgreSQL only). Migration up, down, up on SQLite.

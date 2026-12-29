@@ -8,6 +8,7 @@ YouTube Data API v3 with an API key only (no creator login), verified level L1:
   search and are refused.
 * ``read_stats``: ``videos.list`` (``statistics,snippet,status``), 50 ids per
   call = 1 unit; an id the API no longer returns is ``available=False``.
+* ``embed_problem``: whether one video may play on our pages (``videos.list``, 1 unit).
 * ``channel_profile``: ``channels.list`` by id, handle or user name (1 unit).
 * ``recent_items``: the uploads playlist (``UU`` + channel id) through
   ``playlistItems.list`` (1 unit).
@@ -48,9 +49,11 @@ from app.social.quota import QuotaBucket
 __all__ = ["API_BASE", "YouTubePublic", "parse_url"]
 
 API_BASE = "https://www.googleapis.com/youtube/v3"
-_VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
+# ``\Z``: ``$`` would also take an id with a line break behind it.
+_VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}\Z")
 _CHANNEL_ID = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 _HANDLE = re.compile(r"^@[A-Za-z0-9._-]{3,30}$")
+_DURATION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?\Z")
 _HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"}
 
 
@@ -58,7 +61,12 @@ def _split(url: str) -> tuple[str, list[str], dict[str, list[str]]]:
     raw = url.strip()
     if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", raw):
         raw = "https://" + raw
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+    except ValueError as exc:  # ``https://[bad``
+        raise UnsupportedUrlError("this is not a link") from exc
+    if parts.scheme.lower() not in ("http", "https"):
+        raise UnsupportedUrlError("not a web link")
     host = (parts.hostname or "").lower()
     path = [p for p in parts.path.split("/") if p]
     return host, path, parse_qs(parts.query)
@@ -105,6 +113,15 @@ def _when(value: Any) -> datetime | None:
         return None
 
 
+def _seconds(value: Any) -> int:
+    """An ISO 8601 length (``PT2M59S``); 0 when there is none, as for a live stream."""
+    found = _DURATION.match(value) if isinstance(value, str) else None
+    if found is None:
+        return 0
+    days, hours, minutes, seconds = (int(part or 0) for part in found.groups())
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
+
+
 def _video_url(kind: str, video_id: str) -> str:
     if kind == "short":
         return f"https://www.youtube.com/shorts/{video_id}"
@@ -148,7 +165,12 @@ class YouTubePublic:
             raise PlatformUnavailableError(
                 f"YouTube answered {response.status_code}", reason=f"HTTP_{response.status_code}"
             )
-        data = response.json()
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise PlatformUnavailableError(
+                "YouTube's answer cannot be read", reason="BAD_ANSWER"
+            ) from exc
         return data if isinstance(data, dict) else {}
 
     async def resolve(self, url: str) -> ContentRef:
@@ -216,6 +238,44 @@ class YouTubePublic:
             description=snippet.get("description"),
             raw_hash=hashlib.sha256(raw.encode()).hexdigest(),
         )
+
+    async def embed_problem(self, video_id: str, *, max_seconds: int, country: str) -> str | None:
+        """Why this video cannot play on our pages for people in ``country``, or ``None``:
+        ``missing``, ``live``, ``processing``, ``embed``, ``age``, ``region`` or ``length``.
+        What YouTube does not say counts as a no."""
+        data = await self._get(
+            "videos",
+            {"part": "status,contentDetails,snippet", "id": video_id},
+            purpose="portfolio",
+        )
+        item = next(
+            (i for i in data.get("items") or [] if isinstance(i, dict) and i.get("id") == video_id),
+            None,
+        )
+        if item is None:
+            return "missing"
+        status = item.get("status") or {}
+        details = item.get("contentDetails") or {}
+        if status.get("privacyStatus") not in ("public", "unlisted"):
+            return "missing"
+        # Before the upload's state: a stream that runs now is "uploaded" all the time.
+        if (item.get("snippet") or {}).get("liveBroadcastContent", "none") != "none":
+            return "live"
+        if status.get("uploadStatus") != "processed":
+            return "processing" if status.get("uploadStatus") == "uploaded" else "missing"
+        if status.get("embeddable") is not True:
+            return "embed"
+        if (details.get("contentRating") or {}).get("ytRating") == "ytAgeRestricted":
+            return "age"
+        regions = details.get("regionRestriction") or {}
+        if country in (regions.get("blocked") or []) or (
+            "allowed" in regions and country not in (regions["allowed"] or [])
+        ):
+            return "region"
+        seconds = _seconds(details.get("duration"))
+        if not seconds:
+            return "live"
+        return "length" if seconds > max_seconds else None
 
     async def _channel(self, ident: str, kind: str, *, purpose: str) -> ChannelStats:
         param = {"channel": "id", "handle": "forHandle", "user": "forUsername"}[kind]

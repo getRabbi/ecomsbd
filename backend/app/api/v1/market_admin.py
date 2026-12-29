@@ -381,19 +381,19 @@ async def decide_today(
 
 
 @router.get("/intros", summary="Creators' intro videos that wait for staff, and the newest")
-async def intro_queue(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep) -> dict[str, Any]:
+async def intro_queue(admin: CurrentAdmin, db: AdminDb) -> dict[str, Any]:
     from app.creator_profiles import intro
 
     admin.require(AdminPermission.MARKET_MODERATE)
     found = await intro.queue(db)
 
-    async def views(rows: list[Any]) -> list[dict[str, Any]]:
-        return [await intro.staff_view(settings, row, found.reasons.get(row.id)) for row in rows]
+    def views(rows: list[Any]) -> list[dict[str, Any]]:
+        return [intro.staff_view(row, found.reasons.get(row.id)) for row in rows]
 
     return {
-        "items": await views(found.waiting),
-        "decided": await views(found.decided),
-        "recent": await views(found.recent),
+        "items": views(found.waiting),
+        "decided": views(found.decided),
+        "recent": views(found.recent),
         "shops": await shop_names(
             db, (row.tenant_id for row in (*found.waiting, *found.decided, *found.recent))
         ),
@@ -407,11 +407,7 @@ class IntroDecision(BaseModel):
 
 @router.post("/intros/{intro_id}/decide", summary="Keep or remove an intro video")
 async def decide_intro(
-    intro_id: uuid.UUID,
-    payload: IntroDecision,
-    admin: CurrentAdmin,
-    db: AdminDb,
-    settings: SettingsDep,
+    intro_id: uuid.UUID, payload: IntroDecision, admin: CurrentAdmin, db: AdminDb
 ) -> dict[str, Any]:
     from app.core.clock import utc_now
     from app.creator_profiles import intro
@@ -429,7 +425,7 @@ async def decide_intro(
         context={"decision": payload.decision, "admin": admin.label},
         tenant_id=row.tenant_id,
     )
-    return await intro.staff_view(settings, row)
+    return intro.staff_view(row)
 
 
 class IntegrityDecision(BaseModel):

@@ -114,11 +114,11 @@ class MediaKit(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
 
 
 class IntroState(StrEnum):
-    #: Shown on the profile (while there is a file).
+    #: Shown on the profile (while there is a video).
     LIVE = "LIVE"
     #: Only the creator and staff see it, until staff decide.
     HELD = "HELD"
-    #: Taken off by staff; the file is deleted.
+    #: Taken off by staff. The video itself stays on YouTube.
     REMOVED = "REMOVED"
 
 
@@ -137,7 +137,10 @@ class CreatorIntroVideo(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     __tablename__ = "creator_intro_videos"
     __table_args__ = (sa.UniqueConstraint("tenant_id", name="uq_creator_intro_videos_tenant_id"),)
 
-    #: Null: there is no video now.
+    #: The video on YouTube (``a85001``). Null: there is no video now.
+    youtube_id: Mapped[str | None] = mapped_column(sa.String(11), nullable=True)
+    #: A file from the time of uploads. Nothing shows it; it is deleted with the next
+    #: change, or with the account.
     video_key: Mapped[str | None] = mapped_column(sa.String(400), nullable=True)
     video_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     uploaded_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)

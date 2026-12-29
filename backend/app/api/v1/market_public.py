@@ -450,7 +450,7 @@ async def creator_answer(
         "bio_bn": row.bio_bn,
         "avatar_urls": await image_urls(settings, [row.avatar_key] if row.avatar_key else []),
         # Never inside ``channel``, which is null while hiring is off for the creator.
-        "intro": await shown(db, settings, row, viewer=viewer),
+        "intro": await shown(db, row, viewer=viewer),
         "niches": list(row.niches or []),
         "links": list(row.links or []),
         "level": row.level,

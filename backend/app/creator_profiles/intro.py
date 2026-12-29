@@ -1,9 +1,9 @@
-"""One intro video on a creator's profile: who they are, in at most a minute.
+"""One intro video on a creator's profile: who they are, in at most three minutes.
 
-The file goes the way a listing's video goes (:mod:`app.market.video`): a signed PUT under
-``market-uploads/``, a check of the MP4's index with ranged reads, a copy of exactly the
-file that was checked. Two things differ: an intro may be 60 MB, and one whose index still
-holds a ``udta`` or ``meta`` box is refused, because a phone writes there where it filmed.
+The video is on YouTube, public or unlisted. The creator pastes its link; only the
+11-character id is kept (``youtube_id``), and every address is built from it, so nobody can
+put another site on a profile. YouTube is asked before it is saved whether the video plays
+on our pages, and a link that could not be checked is never saved.
 
 * **Shown** at once, to whoever sees the profile, while ``creator_intro_enabled`` is on for
   the creator. The public row (``market_public_creators``) has it only while it is LIVE, and
@@ -47,26 +47,17 @@ from app.creator_profiles.models import (
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.market.models import MarketPublicCreator
-from app.market.video import (
-    UPLOAD_LINK_SECONDS,
-    UPLOADS,
-    VIDEO_TYPE,
-    check_size,
-    delete_files,
-    mp4_seconds,
-    video_invalid,
-    video_url,
-)
+from app.market.video import delete_files
 from app.reviews.models import ReportReason
+from app.social.port import PlatformUnavailableError, QuotaExhaustedError, UnsupportedUrlError
+from app.social.youtube import YouTubePublic, parse_url
 from app.tenants.models import Tenant
 
 __all__ = [
     "HIDE_AT",
-    "MAX_INTRO_BYTES",
     "MAX_INTRO_SECONDS",
     "REPORT_REASONS",
     "close",
-    "confirm",
     "decide",
     "enabled",
     "intro_projection",
@@ -74,15 +65,16 @@ __all__ = [
     "queue",
     "remove",
     "report",
+    "save_link",
     "shown",
     "staff_view",
-    "start",
     "waiting",
 ]
 
-#: A phone's own recording is bigger than an exported clip, so twice a listing's limit.
-MAX_INTRO_BYTES = 60_000_000
-MAX_INTRO_SECONDS = 60
+#: Three minutes, and the second by which YouTube's length can differ.
+MAX_INTRO_SECONDS = 181
+#: Where the video has to play.
+COUNTRY = "BD"
 #: Different shops that report a video before it is hidden for everybody.
 HIDE_AT = 3
 REPORT_REASONS = (ReportReason.ABUSE, ReportReason.PRIVATE_INFO, ReportReason.FAKE)
@@ -90,27 +82,56 @@ REPORT_REASONS = (ReportReason.ABUSE, ReportReason.PRIVATE_INFO, ReportReason.FA
 LATEST = 20
 
 
-def _upload_key(tenant_id: uuid.UUID, upload_id: uuid.UUID) -> str:
-    return f"{UPLOADS}{tenant_id}/intro/{upload_id.hex}.mp4"
+_REFUSED = {
+    "link": (
+        "This is not a YouTube video link. Open the video, tap Share, then Copy link.",
+        "এটি YouTube ভিডিওর লিংক নয়। ভিডিওটি খুলে Share, তারপর Copy link চাপুন।",
+    ),
+    "missing": (
+        "We cannot open this video. If it is Private, change it to Unlisted or Public.",
+        "ভিডিওটি খোলা যাচ্ছে না। Private থাকলে Unlisted বা Public করে আবার দিন।",
+    ),
+    "processing": (
+        "YouTube is still working on this video. Try again in a few minutes.",
+        "YouTube এখনো ভিডিওটি তৈরি করছে। কয়েক মিনিট পরে আবার দিন।",
+    ),
+    "embed": (
+        "YouTube does not let this video play on other sites. In YouTube Studio, open the "
+        "video, tap Show more, turn on Allow embedding, and try again.",
+        "এই ভিডিও অন্য সাইটে চালানোর অনুমতি নেই। YouTube Studio-তে ভিডিওটি খুলে Show more থেকে "
+        "Allow embedding চালু করে আবার দিন।",
+    ),
+    "age": (
+        "YouTube shows this video to adults only, so it cannot play here. Use another video.",
+        "YouTube এই ভিডিও শুধু প্রাপ্তবয়স্কদের দেখায়, তাই এখানে চলবে না। অন্য ভিডিও দিন।",
+    ),
+    "region": (
+        "This video cannot be watched in Bangladesh. Change that in YouTube Studio, "
+        "or use another video.",
+        "এই ভিডিও বাংলাদেশে দেখা যায় না। YouTube Studio-তে তা বদলে নিন, অথবা অন্য ভিডিও দিন।",
+    ),
+    "live": (
+        "This is a live stream. Use a finished video.",
+        "এটি লাইভ স্ট্রিম। শেষ হওয়া একটি ভিডিও দিন।",
+    ),
+    "length": (
+        "The video is longer than 3 minutes. Cut it and try again.",
+        "ভিডিওটি ৩ মিনিটের বেশি। কেটে ছোট করে আবার দিন।",
+    ),
+}
 
 
-def _video_key(tenant_id: uuid.UUID, upload_id: uuid.UUID) -> str:
-    return f"market/{tenant_id}/profile/intro-{upload_id.hex}.mp4"
+def _refused(reason: str) -> ValidationError:
+    message, message_bn = _REFUSED[reason]
+    return ValidationError(
+        message, details={"field": "url", "reason": reason}, message_bn=message_bn
+    )
 
 
 async def enabled(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
     return await FeatureFlagService(db).is_enabled(
         FlagKey.CREATOR_INTRO_ENABLED, tenant_id=tenant_id
     )
-
-
-async def _may_upload(db: AsyncSession, settings: Settings, tenant_id: uuid.UUID) -> None:
-    if not await enabled(db, tenant_id):
-        raise ForbiddenError(code=ErrorCode.FEATURE_DISABLED, details={"feature": "creator_intro"})
-    if not settings.r2_configured:
-        raise AppError(
-            "Videos cannot be stored right now", code=ErrorCode.AUDIO_STORAGE_NOT_CONFIGURED
-        )
 
 
 async def _own(
@@ -137,67 +158,50 @@ async def _changed(db: AsyncSession, tenant_id: uuid.UUID, drop: Sequence[str] =
 # ------------------------------------------------------------- the creator ---
 
 
-async def start(
-    db: AsyncSession, settings: Settings, tenant_id: uuid.UUID, *, size: int, content_type: str
-) -> dict[str, Any]:
-    """A link the browser or the app PUTs one video to; nothing is shown yet."""
-    from app.common.object_storage import ObjectStorage
-
-    await _may_upload(db, settings, tenant_id)
-    if content_type != VIDEO_TYPE:
-        raise video_invalid("type")
-    check_size(size, max_bytes=MAX_INTRO_BYTES)
-    upload_id = uuid.uuid4()
-    return {
-        "upload_id": upload_id,
-        "url": await ObjectStorage(settings).presigned_put_url(
-            _upload_key(tenant_id, upload_id),
-            content_type=VIDEO_TYPE,
-            size=size,
-            expires_seconds=UPLOAD_LINK_SECONDS,
-        ),
-        "headers": {"Content-Type": VIDEO_TYPE},
-    }
-
-
-async def confirm(
-    db: AsyncSession, settings: Settings, tenant_id: uuid.UUID, upload_id: uuid.UUID
-) -> CreatorIntroVideo:
-    """Check the uploaded file and make it the creator's intro."""
-    from app.common.object_storage import ObjectStorage
-
-    await _may_upload(db, settings, tenant_id)
-    source, key = _upload_key(tenant_id, upload_id), _video_key(tenant_id, upload_id)
-    row = await _own(db, tenant_id)
-    if row is not None and row.video_key == key:
-        return row  # the answer to the first try was lost
-    storage = ObjectStorage(settings)
-    found = await storage.head(source)
-    if found is None:
-        raise video_invalid("missing")
-    size, etag = found
-    check_size(size, max_bytes=MAX_INTRO_BYTES)
-
-    async def read(start_at: int, length: int) -> bytes:
-        return await storage.get_range(source, start_at, length, etag=etag)
-
+async def _checked_id(settings: Settings, url: str) -> str:
+    """The id behind a pasted link, once YouTube said that the video plays on our pages."""
     try:
-        seconds = await mp4_seconds(read, size, max_seconds=MAX_INTRO_SECONDS, refuse_metadata=True)
-        await storage.copy(source, key, etag=etag, content_type=VIDEO_TYPE)
-    except RuntimeError:
-        # Another file took its place while it was checked: only what was checked is shown.
-        raise video_invalid("missing") from None
+        kind, youtube_id = parse_url(url)
+    except UnsupportedUrlError:
+        raise _refused("link") from None
+    # A ``/live/`` link may be of a stream that is over; YouTube says so.
+    if kind not in ("video", "short", "live"):
+        raise _refused("link")
+    try:
+        # Not ``registry.platform_for``: its switch belongs to paid hires.
+        problem = await YouTubePublic(settings).embed_problem(
+            youtube_id, max_seconds=MAX_INTRO_SECONDS, country=COUNTRY
+        )
+    except (PlatformUnavailableError, QuotaExhaustedError) as exc:
+        raise AppError(
+            "We cannot check the video with YouTube right now. Try again a little later.",
+            code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE,
+            message_bn="এখন YouTube-এ ভিডিওটি যাচাই করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
+        ) from exc
+    if problem is not None:
+        raise _refused(problem)
+    return youtube_id
 
+
+async def save_link(
+    db: AsyncSession, settings: Settings, tenant_id: uuid.UUID, url: str
+) -> CreatorIntroVideo:
+    """Make the YouTube video behind ``url`` the creator's intro. The same video again
+    changes nothing: its state and its reports stay."""
+    if not await enabled(db, tenant_id):
+        raise ForbiddenError(code=ErrorCode.FEATURE_DISABLED, details={"feature": "creator_intro"})
+    # Before any row is locked: YouTube may take its time.
+    youtube_id = await _checked_id(settings, url)
     row = await _locked(db, tenant_id)
-    if row.video_key == key:
+    if row.youtube_id == youtube_id:
         return row
     old = await _clear(db, row)
-    row.video_key, row.video_seconds = key, max(1, round(seconds))
+    row.youtube_id = youtube_id
     row.uploaded_at = utc_now()
     row.state = str(IntroState.HELD if row.needs_check else IntroState.LIVE)
     row.hold_reason = str(IntroHold.CHECK) if row.needs_check else None
     await db.flush()
-    await _changed(db, tenant_id, [source, *old])
+    await _changed(db, tenant_id, old)
     return row
 
 
@@ -217,9 +221,10 @@ async def _locked(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorIntroVideo:
 
 async def _clear(db: AsyncSession, row: CreatorIntroVideo) -> list[str]:
     """Take the video off the row, with its reports and the decision about it. What was
-    held, or reported and not decided yet, has the next one looked at first."""
+    held, or reported and not decided yet, has the next one looked at first. Returns the
+    file to delete, where one is left from the time of uploads."""
     undecided = row.report_count > 0 and row.decided_at is None
-    if row.video_key and (undecided or row.state == IntroState.HELD):
+    if undecided or row.state == IntroState.HELD:
         row.needs_check = True
     old = [row.video_key] if row.video_key else []
     if row.report_count:
@@ -227,7 +232,7 @@ async def _clear(db: AsyncSession, row: CreatorIntroVideo) -> list[str]:
             await db.execute(
                 sa.delete(CreatorIntroReport).where(CreatorIntroReport.intro_id == row.id)
             )
-    row.video_key = row.video_seconds = row.uploaded_at = None
+    row.youtube_id = row.video_key = row.video_seconds = row.uploaded_at = None
     row.report_count = 0
     row.state, row.hold_reason = str(IntroState.LIVE), None
     row.decided_at = row.decided_by = row.decision_note = None
@@ -237,56 +242,45 @@ async def _clear(db: AsyncSession, row: CreatorIntroVideo) -> list[str]:
 async def remove(db: AsyncSession, tenant_id: uuid.UUID) -> None:
     """The creator takes their own video off. Works with the switch off too."""
     row = await _own(db, tenant_id, lock=True)
-    if row is None or row.video_key is None:
+    if row is None or (row.youtube_id is None and row.video_key is None):
         return
     old = await _clear(db, row)
     await db.flush()
     await _changed(db, tenant_id, old)
 
 
-async def own_view(
-    db: AsyncSession, settings: Settings, tenant_id: uuid.UUID
-) -> dict[str, Any] | None:
+async def own_view(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any] | None:
     """What the creator sees in their Studio: also a held video, and that one was removed."""
     row = await _own(db, tenant_id)
-    if row is None or (row.video_key is None and row.state != IntroState.REMOVED):
+    if row is None or (row.youtube_id is None and row.state != IntroState.REMOVED):
         return None
-    return {
-        "url": await video_url(settings, row.video_key),
-        "seconds": row.video_seconds,
-        "state": row.state,
-    }
+    return {"youtube_id": row.youtube_id, "state": row.state}
 
 
 # ------------------------------------------------------------- the profile ---
 
 
 async def intro_projection(db: AsyncSession, tenant_id: uuid.UUID) -> dict[str, Any]:
-    """The two columns of the public row (``market.projections.sync_creator``)."""
-    row = (
-        await db.execute(
-            sa.select(CreatorIntroVideo.video_key, CreatorIntroVideo.video_seconds).where(
+    """The columns of the public row (``market.projections.sync_creator``)."""
+    return {
+        "intro_youtube_id": await db.scalar(
+            sa.select(CreatorIntroVideo.youtube_id).where(
                 CreatorIntroVideo.tenant_id == tenant_id,
                 CreatorIntroVideo.state == str(IntroState.LIVE),
             )
-        )
-    ).first()
-    return {
-        "intro_video_key": row.video_key if row else None,
-        "intro_video_seconds": row.video_seconds if row else None,
+        ),
+        # From the time of uploads.
+        "intro_video_key": None,
+        "intro_video_seconds": None,
     }
 
 
 async def shown(
-    db: AsyncSession,
-    settings: Settings,
-    creator: MarketPublicCreator,
-    *,
-    viewer: uuid.UUID | None = None,
+    db: AsyncSession, creator: MarketPublicCreator, *, viewer: uuid.UUID | None = None
 ) -> dict[str, Any] | None:
     """The intro on a public row, for ``viewer`` or for anybody. A creator without one costs
     no read; with one, the row is asked again, as the public row follows a moment later."""
-    if creator.intro_video_key is None:
+    if creator.intro_youtube_id is None:
         return None
     reported = sa.exists().where(
         CreatorIntroReport.intro_id == CreatorIntroVideo.id, CreatorIntroReport.tenant_id == viewer
@@ -298,14 +292,13 @@ async def shown(
             .where(
                 CreatorProfile.id == creator.id,
                 CreatorIntroVideo.state == str(IntroState.LIVE),
-                CreatorIntroVideo.video_key == creator.intro_video_key,
+                CreatorIntroVideo.youtube_id == creator.intro_youtube_id,
                 *([] if viewer is None else [~reported]),
             )
         )
     if tenant_id is None or not await enabled(db, tenant_id):
         return None
-    url = await video_url(settings, creator.intro_video_key)
-    return {"url": url, "seconds": creator.intro_video_seconds} if url else None
+    return {"youtube_id": creator.intro_youtube_id}
 
 
 async def report(
@@ -327,7 +320,7 @@ async def report(
             .join(Tenant, Tenant.id == CreatorIntroVideo.tenant_id)
             .where(
                 MarketPublicCreator.handle == handle,
-                CreatorIntroVideo.video_key.is_not(None),
+                CreatorIntroVideo.youtube_id.is_not(None),
                 Tenant.is_test.is_(is_test),
             )
             .with_for_update(of=CreatorIntroVideo)
@@ -357,7 +350,7 @@ async def report(
 def waiting() -> tuple[sa.ColumnElement[bool], ...]:
     """Videos staff have to look at: held, or reported by anybody."""
     return (
-        CreatorIntroVideo.video_key.is_not(None),
+        CreatorIntroVideo.youtube_id.is_not(None),
         CreatorIntroVideo.decided_at.is_(None),
         sa.or_(CreatorIntroVideo.state == str(IntroState.HELD), CreatorIntroVideo.report_count > 0),
     )
@@ -387,7 +380,7 @@ async def queue(db: AsyncSession, *, limit: int = 100) -> Queue:
         .limit(LATEST)
     )
     recent = await rows(
-        base.where(CreatorIntroVideo.video_key.is_not(None)).order_by(newest).limit(LATEST)
+        base.where(CreatorIntroVideo.youtube_id.is_not(None)).order_by(newest).limit(LATEST)
     )
     reasons: dict[uuid.UUID, dict[str, int]] = {}
     ids = {row.id for row in (*open_, *decided, *recent) if row.report_count}
@@ -401,14 +394,11 @@ async def queue(db: AsyncSession, *, limit: int = 100) -> Queue:
     return Queue(open_, decided, recent, reasons)
 
 
-async def staff_view(
-    settings: Settings, row: CreatorIntroVideo, reasons: dict[str, int] | None = None
-) -> dict[str, Any]:
+def staff_view(row: CreatorIntroVideo, reasons: dict[str, int] | None = None) -> dict[str, Any]:
     return {
         "id": row.id,
         "tenant_id": row.tenant_id,
-        "video_url": await video_url(settings, row.video_key),
-        "video_seconds": row.video_seconds,
+        "youtube_id": row.youtube_id,
         "state": row.state,
         "hold_reason": row.hold_reason,
         "report_count": row.report_count,
@@ -424,25 +414,24 @@ async def decide(
     db: AsyncSession, intro_id: uuid.UUID, decision: str, *, reason: str, by: str, now: datetime
 ) -> CreatorIntroVideo:
     """``KEEP`` shows it, also when it was held, and the creator's next one needs no look.
-    ``REMOVE`` deletes the file; the creator may add another, which staff see first."""
+    ``REMOVE`` takes it off ecomsbd (YouTube keeps it); the creator may add another, which
+    staff see first."""
     row = await db.scalar(
         sa.select(CreatorIntroVideo).where(CreatorIntroVideo.id == intro_id).with_for_update()
     )
     if row is None:
         raise NotFoundError("Video not found")
-    if row.video_key is None:
+    if row.youtube_id is None:
         raise ConflictError("This video is gone already")
-    drop: list[str] = []
     if decision == "REMOVE":
-        drop = [row.video_key]
-        row.video_key = row.video_seconds = None
+        row.youtube_id = None
         row.state, row.needs_check = str(IntroState.REMOVED), True
     else:
         row.state, row.needs_check = str(IntroState.LIVE), False
         row.hold_reason = None
     row.decided_at, row.decided_by, row.decision_note = now, by[:120], reason
     await db.flush()
-    await _changed(db, row.tenant_id, drop)
+    await _changed(db, row.tenant_id)
     return row
 
 
@@ -450,8 +439,9 @@ async def decide(
 
 
 async def close(db: AsyncSession, settings: Settings, tenant_id: uuid.UUID) -> int:
-    """The workspace's video with its file and reports, and the reports it made (inside
-    ``privacy.market.close_marketplace``). Returns the videos deleted."""
+    """The workspace's video with its reports, a file left from the time of uploads, and the
+    reports the workspace made (inside ``privacy.market.close_marketplace``). Returns the
+    videos deleted."""
     row = await _own(db, tenant_id)
     if row is not None and row.video_key:
         await delete_files(settings, [row.video_key])
@@ -464,4 +454,4 @@ async def close(db: AsyncSession, settings: Settings, tenant_id: uuid.UUID) -> i
         )
     )
     await db.execute(sa.delete(CreatorIntroVideo).where(CreatorIntroVideo.tenant_id == tenant_id))
-    return int(row is not None and row.video_key is not None)
+    return int(row is not None and (row.youtube_id or row.video_key) is not None)
