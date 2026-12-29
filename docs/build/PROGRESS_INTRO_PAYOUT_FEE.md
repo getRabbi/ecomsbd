@@ -4,14 +4,14 @@ Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the oper
 
 ## Now
 
-**W1 is done (2026-12-29). Next: W2, the intro video on the web and the phone.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
+**W2 is done (2026-12-29). Next: W3, the withdrawal fee's backend.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | W0 | Map (no code) | done | "intro+fee: W0 map" |
 | W1 | Intro video, backend | done | "intro+fee: W1 intro video backend" |
-| W2 | Intro video, web and phone | next | |
-| W3 | Withdrawal fee, backend | | |
+| W2 | Intro video, web and phone | done | "intro+fee: W2 intro video on web and phone" |
+| W3 | Withdrawal fee, backend | next | |
 | W4 | Withdrawal fee, screens and words | | |
 | W5 | Full suites, walk, release (the only merge) | | |
 
@@ -129,3 +129,4 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 
 - 2026-12-29 · W0 · Read main `250cfe5`: F1 to F10, callers, words, traps. No code, no tests, nothing read or written on production. **Checkpoint saved: start a new session with Prompt B.**
 - 2026-12-29 · W1 · Migration `a83001`, `creator_profiles/intro.py`, the creator's, shop's and staff routes, the switch `creator_intro_enabled` (off), account deletion. Tests: `test_creator_intro.py` 17 passed; the touched files around it passed (listing video, foundations, today, network access, perf, migrations, admin, public pages). Migration up/down/up on SQLite; PostgreSQL runs in CI (W5).
+- 2026-12-29 · W2 · Web: the creator's card, the shop's block with Report, the public page, the staff section and queue; every photo is drawn again before it is sent. Phone: `core/video.dart`, the card, the block, one shared player. Docs: Play data safety, privacy. The blanked test videos decode to the same frames. Tests: web `npm test` 657 passed, `intro_video_test.dart` 18 passed and the four touched screen files passed; tsc, eslint, analyzer clean.

@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/video.dart';
 import 'commission.dart';
 
 /// V5 Creator Marketplace, Phase M1: the seller's deals and the creator's
@@ -244,9 +246,21 @@ class CreatorProfile {
     this.niches = const <String>[],
     this.districts = const <String>[],
     this.publicPage = true,
+    this.avatarUrl,
+    this.intro,
+    this.introEnabled = false,
   });
 
   factory CreatorProfile.fromJson(Map<String, dynamic> json) => CreatorProfile(
+    avatarUrl: json['avatar_url'] as String?,
+    intro: switch (json['intro']) {
+      final Map<String, dynamic> intro => (
+        url: intro['url'] as String?,
+        state: '${intro['state']}',
+      ),
+      _ => null,
+    },
+    introEnabled: json['intro_enabled'] as bool? ?? false,
     handle: json['handle'] as String?,
     publicPage: json['public_page'] as bool? ?? true,
     displayName: json['display_name'] as String? ?? '',
@@ -274,6 +288,13 @@ class CreatorProfile {
 
   /// `false`: a test account, whose page the public site never shows (QA-11).
   final bool publicPage;
+  final String? avatarUrl;
+
+  /// Their own intro video: `LIVE`, `HELD` until staff looked at it, or `REMOVED` by them.
+  final ({String? url, String state})? intro;
+
+  /// Whether they may add one now.
+  final bool introEnabled;
 }
 
 /// Only what the creator changed: a handle changes once in 30 days, and an old
@@ -444,6 +465,40 @@ class MarketRepository {
       CreatorProfile.fromJson(
         await _api.patch('/market/creator/profile', body: changes),
       );
+
+  /// Sends the creator's intro video to storage, then has the API check it and show it.
+  Future<void> sendIntro(
+    PhoneVideo video, {
+    required Dio storage,
+    required CancelToken cancel,
+    required void Function(int percent) onSent,
+  }) async {
+    const path = '/market/creator/profile/intro';
+    final start = await _api.post(
+      path,
+      body: <String, dynamic>{'size': video.size, 'content_type': 'video/mp4'},
+    );
+    await storage.put<void>(
+      start['url'] as String,
+      data: video.read(),
+      cancelToken: cancel,
+      options: Options(
+        headers: <String, dynamic>{
+          ...?start['headers'] as Map<String, dynamic>?,
+          Headers.contentLengthHeader: video.size,
+        },
+      ),
+      onSendProgress: (sent, _) => onSent(sentPercent(sent, video.size)),
+    );
+    await _api.post(
+      '$path/confirm',
+      body: <String, dynamic>{'upload_id': start['upload_id']},
+    );
+  }
+
+  Future<void> removeIntro() async {
+    await _api.delete('/market/creator/profile/intro');
+  }
 
   Future<void> addChannel({
     required String platform,

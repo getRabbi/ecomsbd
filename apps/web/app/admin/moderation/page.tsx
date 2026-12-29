@@ -8,7 +8,7 @@ import { ReasonAction } from '@/components/admin/ReasonAction';
 import { taka, when } from '@/lib/admin-promos';
 
 /** Listings and hire briefs the word filter or the AI held back (nobody sees them until staff
- * decide), Today cards held by the filter or by reports, and the reviews their reviewed side
+ * decide), Today cards held by the filter or by reports, creators' intro videos, and the reviews their reviewed side
  * reported (people read those until staff decide). */
 
 type Listing = {
@@ -71,6 +71,21 @@ type TodayCard = {
   decision_note: string | null;
 };
 
+type Intro = {
+  id: string;
+  tenant_id: string;
+  video_url: string | null;
+  video_seconds: number | null;
+  state: 'LIVE' | 'HELD' | 'REMOVED';
+  hold_reason: 'REPORTS' | 'CHECK' | null;
+  report_count: number;
+  report_reasons: Record<string, number>;
+  uploaded_at: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  decision_note: string | null;
+};
+
 /** `keywords:pistol,knife` in words. */
 function held(reason: string | null): string {
   if (!reason) return 'not said';
@@ -88,6 +103,7 @@ export default function ModerationPage() {
   const briefs = useAdminData<{ items: Brief[]; shops: Names }>('/hire-campaigns/moderation');
   const reviews = useAdminData<{ items: Review[]; decided: Review[]; shops: Names }>('/market/reviews/reported');
   const today = useAdminData<{ items: TodayCard[]; decided: TodayCard[]; shops: Names }>('/market/today');
+  const intros = useAdminData<{ items: Intro[]; decided: Intro[]; recent: Intro[]; shops: Names }>('/market/intros');
   return (
     <>
       <PageHead title="Listings, briefs, Today cards and reviews" hint="Listings, briefs and held cards are hidden until you decide. A reported review stays open until you decide." />
@@ -107,6 +123,32 @@ export default function ModerationPage() {
             ) : null}
           </>
         )}
+      </Loaded>
+      <h2>Intro videos</h2>
+      <p className="card__hint">A creator says here who they are. Listen for phone numbers, addresses and links too.</p>
+      <Loaded from={intros}>
+        {({ items, decided, recent, shops }) => {
+          const show = (row: Intro) => <OneIntro key={row.id} row={row} name={shops[row.tenant_id]} onDone={intros.reload} />;
+          const waits = new Set(items.map((row) => row.id));
+          const fresh = recent.filter((row) => !waits.has(row.id));
+          return (
+            <>
+              {items.length === 0 ? <p className="admin__empty">No intro video waits.</p> : items.map(show)}
+              {fresh.length ? (
+                <details>
+                  <summary>Newest ({fresh.length})</summary>
+                  {fresh.map(show)}
+                </details>
+              ) : null}
+              {decided.length ? (
+                <details>
+                  <summary>Decided lately ({decided.length})</summary>
+                  {decided.map(show)}
+                </details>
+              ) : null}
+            </>
+          );
+        }}
       </Loaded>
       <h2>Listings</h2>
       <Loaded from={listings}>
@@ -244,6 +286,48 @@ function OneCard({ row, name, onDone }: { row: TodayCard; name?: string; onDone:
         )}
         {row.state === 'REMOVED' ? null : <ReasonAction label="Remove it" warn="Nobody sees it any more. Its owner reads that we took it down." testId="today-remove" run={decide('REMOVE')} />}
       </div>
+    </Panel>
+  );
+}
+
+const INTRO_STATE = { LIVE: 'Shown', HELD: 'Hidden', REMOVED: 'Removed' } as const;
+const INTRO_HELD = { REPORTS: 'shops reported it', CHECK: 'the one before it was removed or reported' } as const;
+
+function OneIntro({ row, name, onDone }: { row: Intro; name?: string; onDone: () => void }) {
+  const { call } = useAdmin();
+  const decide = (decision: 'KEEP' | 'REMOVE') => async (reason: string) => {
+    await call(`/market/intros/${row.id}/decide`, { method: 'POST', body: { decision, reason } });
+    onDone();
+  };
+  const reports = Object.entries(row.report_reasons).map(([reason, count]) => `${words(reason)} (${count})`);
+  return (
+    <Panel title={name ?? 'Creator'} actions={<Chip tone={row.state === 'LIVE' ? 'neutral' : 'warn'}>{INTRO_STATE[row.state] ?? row.state}</Chip>} testId="intro-video">
+      {row.video_url ? <DealVideo src={row.video_url} label={`Intro video: ${name ?? 'creator'}`} className="admin__video" /> : null}
+      <Facts
+        items={[
+          ['Creator', <ShopLink key="who" id={row.tenant_id} name={name} />],
+          ['Held because', row.hold_reason ? INTRO_HELD[row.hold_reason] : null],
+          ['Reports', reports.length ? reports.join(', ') : null],
+          ['Length', row.video_seconds ? `${row.video_seconds} seconds` : null],
+          ['Added', row.uploaded_at ? when(row.uploaded_at) : null],
+          ['Decided', row.decided_at ? `${when(row.decided_at)}, ${row.decided_by ?? 'not said'}: ${row.decision_note ?? ''}` : null],
+        ]}
+      />
+      {row.video_url ? (
+        <div className="admin__row">
+          {row.decided_at ? null : (
+            <ReasonAction
+              label="Keep it"
+              primary
+              reasonLabel="Why it is fine, 8 letters or more (audited)"
+              warn="Everybody who sees the profile can watch it. The creator's next video is shown at once."
+              testId="intro-keep"
+              run={decide('KEEP')}
+            />
+          )}
+          <ReasonAction label="Remove it" warn="The file is deleted and cannot come back. The creator may add another one, which waits here first." testId="intro-remove" run={decide('REMOVE')} />
+        </div>
+      ) : null}
     </Panel>
   );
 }

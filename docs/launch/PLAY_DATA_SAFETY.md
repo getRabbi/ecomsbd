@@ -40,11 +40,12 @@ Nothing is sold or used for advertising.
 | Messages → Other in-app messages | Yes | No | **Optional** | App functionality | Chat text the seller pastes or shares, and — with Auto order detect — a chat's notification text when the seller taps **Create** |
 | App activity → App interactions | Yes | No | Required | Analytics | First-party milestones per shop (shop created, first order, first courier booking, first confirmation call…), no customer details |
 | App activity → Other user-generated content | Yes | No | Required | App functionality | Order notes, tags, follow-ups, templates |
+| Photos and videos → Photos, Videos | Yes | No | Optional | App functionality | User content the person picks: photos of a listing, a profile or a Today card, and a creator's one intro video (MP4, up to 60 s). Shown to other people in the app and on public pages. Picked in the system's own browser, so the app asks for no photo or video permission |
 | Files and docs | Yes | No | Optional | App functionality | Spreadsheet / statement files the seller chooses to upload |
 | App info and performance → Crash logs, Diagnostics | **Only if the build has `ECOMSBD_SENTRY_DSN`** | No | Required when on | App functionality (stability) | Sentry: error type, stack trace, app/device version; phones masked, message text dropped, `sendDefaultPii` off |
 | Device or other IDs | Yes | No | Required | App functionality | Firebase Cloud Messaging push token, app installation id |
 
-Not collected: precise or approximate location, contacts, SMS / call log, photos / videos, audio,
+Not collected: precise or approximate location, contacts, SMS / call log, audio,
 calendar, health, web browsing, installed-apps list, advertising id.
 
 **Crash logs row:** `apps/mobile_flutter/env/production.json` has `ECOMSBD_SENTRY_DSN` **empty** on

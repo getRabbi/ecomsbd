@@ -8,6 +8,7 @@ import { Suspense, useState } from 'react';
 import { useCreatorActions } from '@/components/market-v2/actions';
 import { AskPanel, HirePanel } from '@/components/market-v2/HirePanel';
 import { LEFT, Line } from '@/components/market-v2/icons';
+import { MeetCreator } from '@/components/market-v2/MeetCreator';
 import { ProfileHero } from '@/components/market-v2/ProfileHero';
 import { About, AlsoLookAt, Channels, resultFacts, Results, Videos } from '@/components/market-v2/ProfileSections';
 import { RateList } from '@/components/market-v2/RateList';
@@ -52,6 +53,8 @@ function Profile() {
   const [choice, setChoice] = useState<{ handle: string; id: string } | null>(null);
   const [watching, setWatching] = useState(false);
   const [reported, setReported] = useState<string[]>([]);
+  // Gone at once for the shop that reported it; the next answer leaves it out.
+  const [introGone, setIntroGone] = useState<string | null>(null);
 
   if (!handle) {
     // P2 #4: the page keeps its heading, and offers the way to find a creator.
@@ -89,7 +92,9 @@ function Profile() {
   const pack = packages.find((p) => p.id === wanted) ?? packages.find((p) => packagePrice(p.terms).basis === 'TOTAL') ?? packages[0] ?? null;
   const card = today.data?.cards.find((one) => !one.mine && one.by.handle === handle && !reported.includes(one.id)) ?? null;
   const facts = resultFacts(creator, channel, locale);
+  const intro = introGone === handle ? null : (creator.intro ?? null);
   const sections: [id: string, label: StringKey, drawn: boolean][] = [
+    ['meet', 'mv.intro.nav', intro !== null],
     ['channels', 'mv.p.channels', Boolean(channel?.stats.length)],
     ['rates', 'mv.p.rates', packages.length > 0],
     ['videos', 'mv.p.videos', Boolean(channel?.videos.length)],
@@ -117,6 +122,7 @@ function Profile() {
             setWatching(true);
           }}
         />
+        {intro ? <MeetCreator key={intro.url} page={creator} intro={intro} onReported={() => setIntroGone(handle)} /> : null}
         <div className="mv-profile">
           <div className="mv-profile__main">
             <SectionNav key={handle} sections={sections.filter(([, , drawn]) => drawn).map(([id, label]) => [id, t(label)])} label={t('mv.p.onPage')} />

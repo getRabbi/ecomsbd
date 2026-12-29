@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { ChipPicker } from '@/components/market/ChipPicker';
+import { IntroCard } from '@/components/market-v2/IntroCard';
 import { useNetworkAccess } from '@/components/network/Access';
 import { NetAvatar } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
@@ -21,7 +22,7 @@ import {
 } from '@/lib/market';
 import { hasPublicPage } from '@/lib/market-v2';
 import { SITE } from '@/lib/network';
-import { shrinkPhoto } from '@/lib/photo';
+import { photoForm } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -58,10 +59,7 @@ export default function StudioProfilePage() {
   function setPhoto(file: File | undefined) {
     if (!file) return;
     void run(async () => {
-      const form = new FormData();
-      // A file that is not an image goes as it is: the API says which kinds it takes.
-      form.append('image', (await shrinkPhoto(file)) ?? file);
-      await upload('/market/creator/profile/photo', form);
+      await upload('/market/creator/profile/photo', await photoForm(file, t('mkt.photoBad')));
     });
   }
 
@@ -84,6 +82,7 @@ export default function StudioProfilePage() {
         {error ? <ErrorState error={error} /> : null}
         {saved === 'top' ? <div className="notice notice--good">{t('mkt.saved')}</div> : null}
         <ProfileHub handle={profile.data?.handle ?? null} open={hasPublicPage(profile.data)} />
+        {profile.data ? <IntroCard profile={profile.data} onChange={profile.reload} /> : null}
         <div className="grid2">
           {profile.data ? (
             <ProfileForm

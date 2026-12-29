@@ -16,7 +16,7 @@ import { mayEditShopProfile } from '@/lib/features';
 import type { StringKey } from '@/lib/i18n';
 import type { MarketSettings } from '@/lib/market';
 import type { ShopPage } from '@/lib/market-v2';
-import { shrinkPhoto } from '@/lib/photo';
+import { photoForm } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { profileCompleteness, type ProfileItem } from '@/lib/shop-profile';
@@ -137,11 +137,8 @@ function ShopProfileForm() {
   async function image(kind: 'logo' | 'cover', file: File | undefined) {
     if (!file) return;
     setError(null);
-    const form = new FormData();
-    // A file that is not an image goes as it is: the API says which kinds it takes.
-    form.append('image', (await shrinkPhoto(file)) ?? file);
     try {
-      setLatest(await upload<MarketSettings>(`/market/settings/images/${kind}`, form));
+      setLatest(await upload<MarketSettings>(`/market/settings/images/${kind}`, await photoForm(file, t('mkt.photoBad'))));
     } catch (caught) {
       setError(caught);
     }

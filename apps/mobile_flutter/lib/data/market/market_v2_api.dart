@@ -103,6 +103,14 @@ class MarketV2Repository {
       CreatorModel.fromExplore(row),
   ];
 
+  /// The shop that reports a creator's intro video no longer sees it.
+  Future<void> reportIntro(String handle, String reason) async {
+    await _api.post(
+      '/network/creators/${Uri.encodeComponent(handle)}/intro/report',
+      body: <String, dynamic>{'reason': reason},
+    );
+  }
+
   Future<Json> creatorPage(String handle) =>
       _api.get('/network/creators/${Uri.encodeComponent(handle)}');
 

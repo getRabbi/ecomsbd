@@ -31,6 +31,7 @@ import { isBuyerPreview } from '@/lib/order-form';
 import { ChannelBody } from './channel-views';
 import { Grid } from './deal-cards';
 import { LandingForm } from './landing-form';
+import { Meet } from './meet';
 import styles from './network.module.css';
 
 /**
@@ -317,6 +318,7 @@ export function StorefrontShell({ locale }: { locale: NetLocale }) {
         </div>
       </section>
       {bio ? <p className={styles.sub}>{bio}</p> : null}
+      <Meet store={store} locale={locale} />
       {code && /^[A-Z0-9]{4,12}$/.test(code) ? <p className={styles.earn}>{fill(c.useCode, { code })}</p> : null}
       {store.links.length ? (
         <p className={styles.filters}>

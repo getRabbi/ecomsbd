@@ -13,6 +13,7 @@ import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../shared/inputs.dart';
 import 'creator_onboarding.dart';
+import 'intro_part.dart';
 
 /// Who the creator is to shops, at the top of the Studio's Profile tab: the
 /// handle, the niches and the audience picked at the start can be changed here.
@@ -93,6 +94,7 @@ class _CreatorProfileCardState extends ConsumerState<CreatorProfileCard> {
               onPressed: () => _edit(profile),
               child: Text(context.tr('mkt.profile.edit')),
             ),
+            IntroPart(profile),
           ],
         ],
       ),

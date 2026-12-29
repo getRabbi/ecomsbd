@@ -1841,6 +1841,44 @@ a.mv-listing + .mv-listing {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+.mv-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mv-intro__video {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  max-height: 420px;
+  border-radius: 14px;
+  background: #0f172a;
+}
+.mv-intro__tips {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  list-style: disc;
+  line-height: 1.6;
+}
+.mv-intro__warn {
+  margin: 0;
+  font-weight: 600;
+}
+.mv-intro__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mv-intro__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.mv-intro__report {
+  align-self: flex-start;
+}
 .mv-need--brand {
   background: var(--brand-soft);
   color: var(--brand-ink);
