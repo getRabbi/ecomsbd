@@ -61,6 +61,18 @@ String dhakaDay(String iso) {
       .substring(0, 10);
 }
 
+/// `YYYY-MM-DD HH:MM` in Dhaka: a reading is only as good as its time.
+String dhakaMoment(String iso) {
+  final at = DateTime.tryParse(iso);
+  if (at == null) return iso;
+  return at
+      .toUtc()
+      .add(const Duration(hours: 6))
+      .toIso8601String()
+      .substring(0, 16)
+      .replaceFirst('T', ' ');
+}
+
 /// "3 days left" / "5 hours left" / "Time is up".
 String timeLeft(BuildContext context, String iso, {DateTime? now}) {
   final at = DateTime.tryParse(iso);

@@ -22,7 +22,7 @@ import uuid
 from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -871,9 +871,25 @@ class Settings(BaseSettings):
     #: YouTube units a day for every V6 job together (default quota 10,000; §1.4).
     youtube_daily_unit_budget: int = Field(default=5000, ge=0, le=10_000)
     #: ``social_meta_enabled`` reuses META_APP_ID / META_APP_SECRET (the WhatsApp app above).
-    #: REQUIRED WHEN ``social_tiktok_enabled`` (both or neither).
+    #: Which TikTok app creators connect through. ``sandbox`` (the default): only
+    #: workspaces marked as test (``tenants.is_test``) connect, through the Sandbox app.
+    #: ``production``: everyone else connects through the approved app too. A test
+    #: workspace has the Sandbox app or nothing, in either mode.
+    tiktok_mode: Literal["sandbox", "production"] = "sandbox"
+    #: The production app's keys (both or neither). Unused until ``TIKTOK_MODE=production``.
     tiktok_client_key: str | None = None
     tiktok_client_secret: SecretStr | None = None
+    #: The Sandbox app's keys (both or neither).
+    tiktok_sandbox_client_key: str | None = None
+    tiktok_sandbox_client_secret: SecretStr | None = None
+    #: How often a tracked TikTok video is read, by its age, and for how many days.
+    #: These readings are for the screens; settlement keeps its own schedule.
+    tiktok_track_first_day_minutes: int = Field(default=10, ge=5, le=60)
+    tiktok_track_first_week_minutes: int = Field(default=45, ge=15, le=360)
+    tiktok_track_later_minutes: int = Field(default=240, ge=60, le=1440)
+    tiktok_track_days: int = Field(default=30, ge=1, le=180)
+    #: TikTok calls one ``tiktok_track`` run may make (each reads up to 20 videos).
+    tiktok_track_max_calls: int = Field(default=40, ge=1, le=300)
     #: Encrypts creators' social OAuth tokens at rest (ADR 0010); 32+ characters.
     social_token_enc_key: SecretStr | None = None
 
@@ -969,6 +985,8 @@ class Settings(BaseSettings):
         "youtube_api_key",
         "tiktok_client_key",
         "tiktok_client_secret",
+        "tiktok_sandbox_client_key",
+        "tiktok_sandbox_client_secret",
         "social_token_enc_key",
         mode="before",
     )
@@ -1440,6 +1458,16 @@ class Settings(BaseSettings):
             problems.append("CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN go together")
         if (self.tiktok_client_key is None) != (self.tiktok_client_secret is None):
             problems.append("TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET go together")
+        if (self.tiktok_sandbox_client_key is None) != (self.tiktok_sandbox_client_secret is None):
+            problems.append(
+                "TIKTOK_SANDBOX_CLIENT_KEY and TIKTOK_SANDBOX_CLIENT_SECRET go together"
+            )
+        if self.tiktok_client_key is not None and (
+            self.tiktok_client_key == self.tiktok_sandbox_client_key
+        ):
+            problems.append("TIKTOK_CLIENT_KEY and TIKTOK_SANDBOX_CLIENT_KEY are the same key")
+        if self.tiktok_mode == "production" and self.tiktok_client_key is None:
+            problems.append("TIKTOK_MODE=production needs TIKTOK_CLIENT_KEY and _SECRET")
         if self.app_env.is_deployed:
             if self.embeddings_provider == "fake":
                 problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")

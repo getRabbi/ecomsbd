@@ -115,6 +115,7 @@ def _settings() -> Settings:
             "meta_app_secret": SecretStr("meta-secret-test"),
             "tiktok_client_key": "awtestkey",
             "tiktok_client_secret": SecretStr("tiktok-secret-test"),
+            "tiktok_mode": "production",
             "social_token_enc_key": SecretStr("s" * 40),
         }
     )
@@ -238,7 +239,8 @@ def test_missing_app_credentials_are_blocked_codes() -> None:
     assert tiktok.value.reason == "TIKTOK_APP_APPROVAL_REQUIRED"
     url = urlsplit(authorize_url("tiktok", "st4te", _settings()))
     query = parse_qs(url.query)
-    assert query["state"] == ["st4te"] and query["scope"] == ["user.info.basic,video.list"]
+    assert query["state"] == ["st4te"]
+    assert query["scope"] == ["user.info.basic,user.info.profile,user.info.stats,video.list"]
 
 
 # ------------------------------------------------------------ adapters ---
@@ -313,6 +315,7 @@ def connected_settings(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> I
         monkeypatch.setattr(target, "meta_app_secret", SecretStr("meta-secret-test"))
         monkeypatch.setattr(target, "tiktok_client_key", "awtestkey")
         monkeypatch.setattr(target, "tiktok_client_secret", SecretStr("tiktok-secret-test"))
+        monkeypatch.setattr(target, "tiktok_mode", "production")
         monkeypatch.setattr(target, "social_token_enc_key", SecretStr("s" * 40))
     monkeypatch.setattr(connections_module, "_http_client", _http)
     yield
@@ -398,6 +401,7 @@ async def test_callback_refuses_unknown_state_and_declines(client: AsyncClient) 
 
 @pytest.mark.usefixtures("market_flags", "hire_fakes", "connected_settings")
 async def test_refresh_job_refreshes_and_expires(client: AsyncClient) -> None:
+    await set_flags(["social_tiktok_enabled"])
     creator = await _creator(client)
     tenant = uuid.UUID(str(creator["tenant_id"]))
     cipher = TokenCipher(_settings())
@@ -429,6 +433,7 @@ async def test_refresh_job_refreshes_and_expires(client: AsyncClient) -> None:
             rows[name] = row
         await db.flush()
         counts = await ConnectionService(db, _settings(), http=_http()).refresh_due()
+    await set_flags(["social_tiktok_enabled"], enabled=False)
     assert counts["refreshed"] >= 1 and counts["failed"] >= 1 and counts["expired"] >= 1
     async with system_session("test: after refresh") as db:
         ok = await db.get(SocialConnection, rows["ok"].id)

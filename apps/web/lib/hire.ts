@@ -13,7 +13,8 @@ export interface SocialChannelView {
   handle: string | null;
   title: string | null;
   followers: number | null;
-  verified_level: 'L0' | 'L1' | 'L2';
+  /** `T2`: read through TikTok's Sandbox, for testing only. */
+  verified_level: 'L0' | 'L1' | 'L2' | 'T2';
   status: 'PENDING' | 'VERIFIED';
   ownership_code: string | null;
   ownership_how_to: { en: string; bn: string } | null;
@@ -41,7 +42,9 @@ export interface PortfolioItemView {
   url: string;
   title: string | null;
   views: number | null;
-  source_level: 'L0' | 'L1' | 'L2';
+  source_level: 'L0' | 'L1' | 'L2' | 'T2';
+  /** TikTok's picture link while it still works. */
+  cover_url?: string | null;
   available: boolean;
   hidden: boolean;
   featured: boolean;
@@ -154,13 +157,13 @@ export const hireEn = {
   'hire.ch.result.expired': 'That link is no longer valid. Start again.',
   'hire.ch.result.failed': 'The connection did not work. Try again later.',
   'hire.pf.title': 'Portfolio',
-  'hire.pf.sub': 'Your latest videos sync every night. Hide what you do not want on your public page.',
+  'hire.pf.sub': 'Your latest YouTube videos sync every night: hide what you do not want on your public page. TikTok videos are here only if you chose them.',
   'hire.pf.addLink': 'Add one of your videos by link',
   'hire.pf.hide': 'Hide',
   'hire.pf.show': 'Show',
   'hire.pf.feature': 'Feature',
   'hire.pf.unfeature': 'Stop featuring',
-  'hire.pf.empty': 'Videos appear here after the first nightly sync.',
+  'hire.pf.empty': 'No videos yet. YouTube videos appear after the first nightly sync.',
   'hire.pf.gone': 'No longer public',
   'hire.pf.views': 'verified views',
   'hire.rc.title': 'Rate card',
@@ -243,13 +246,13 @@ export const hireBn: typeof hireEn = {
   'hire.ch.result.expired': 'লিংকটির মেয়াদ শেষ। আবার শুরু করুন।',
   'hire.ch.result.failed': 'কানেক্ট হয়নি। একটু পরে আবার চেষ্টা করুন।',
   'hire.pf.title': 'পোর্টফোলিও',
-  'hire.pf.sub': 'নতুন ভিডিও প্রতি রাতে নিজে থেকে আসে। পাবলিক পেজে যা দেখাতে চান না, লুকিয়ে রাখুন।',
+  'hire.pf.sub': 'নতুন YouTube ভিডিও প্রতি রাতে নিজে থেকে আসে: পাবলিক পেজে যা দেখাতে চান না, লুকিয়ে রাখুন। TikTok ভিডিও শুধু আপনি বেছে নিলেই এখানে আসে।',
   'hire.pf.addLink': 'লিংক দিয়ে নিজের ভিডিও যোগ করুন',
   'hire.pf.hide': 'লুকান',
   'hire.pf.show': 'দেখান',
   'hire.pf.feature': 'সামনে রাখুন',
   'hire.pf.unfeature': 'সামনে থেকে সরান',
-  'hire.pf.empty': 'প্রথম রাতের সিঙ্কের পরে ভিডিও এখানে আসবে।',
+  'hire.pf.empty': 'এখনো কোনো ভিডিও নেই। প্রথম রাতের সিঙ্কের পরে YouTube ভিডিও আসবে।',
   'hire.pf.gone': 'এখন আর পাবলিক নয়',
   'hire.pf.views': 'যাচাই করা ভিউ',
   'hire.rc.title': 'রেট কার্ড',

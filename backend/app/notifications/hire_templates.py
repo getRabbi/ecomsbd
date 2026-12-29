@@ -83,6 +83,10 @@ EN: dict[str, tuple[str, str]] = {
     "HIRE_HOLDBACK_REDUCED": ("The held part was reduced", "{job}: views fell at the recheck."),
     "HIRE_HOLDBACK_REFUNDED": ("The held part went back", "{job}: the post came down too early."),
     "HIRE_HOLDBACK_HELD": ("The held part waits for a dispute", "{job}: the post was removed."),
+    "HIRE_MONEY_HELD": (
+        "The payment waits for ecomsbd support",
+        "{job}: it is not settled by itself. No money has moved.",
+    ),
     "HIRE_KILL_FEE": ("{who} rejected the draft", "{job}: the kill fee is paid to you."),
     "HIRE_FINAL_MARKED": ("{who} says the final payment was sent", "{job}: check and confirm."),
     "HIRE_FINAL_NOT_RECEIVED": ("The final payment has not arrived", "{who} waits: {job}."),
@@ -178,6 +182,10 @@ BN: dict[str, tuple[str, str]] = {
     "HIRE_HOLDBACK_REDUCED": ("রেখে দেওয়া অংশ কমেছে", "{job}: পুনর্যাচাইয়ে ভিউ কমেছে।"),
     "HIRE_HOLDBACK_REFUNDED": ("রেখে দেওয়া অংশ ফেরত গেছে", "{job}: পোস্ট আগেই সরানো হয়েছে।"),
     "HIRE_HOLDBACK_HELD": ("রেখে দেওয়া অংশ অভিযোগের সিদ্ধান্তের অপেক্ষায়", "{job}: পোস্ট সরানো হয়েছে।"),
+    "HIRE_MONEY_HELD": (
+        "পেমেন্ট ecomsbd সাপোর্টের অপেক্ষায় আছে",
+        "{job}: হিসাব নিজে থেকে মিটছে না। কোনো টাকা নড়েনি।",
+    ),
     "HIRE_KILL_FEE": ("{who} ড্রাফট বাতিল করেছেন", "{job}: কিল ফি আপনাকে দেওয়া হয়েছে।"),
     "HIRE_FINAL_MARKED": ("{who} শেষ টাকা পাঠিয়েছেন বলছেন", "{job}: দেখে নিশ্চিত করুন।"),
     "HIRE_FINAL_NOT_RECEIVED": ("শেষ টাকা এখনো পৌঁছায়নি", "{who} অপেক্ষায় আছেন: {job}।"),

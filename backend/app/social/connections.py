@@ -2,11 +2,16 @@
 
 ``start`` checks the platform flag, the app credentials and the token key, and
 returns the platform's consent URL with a one-use ``state``. ``complete`` (the
-callback) consumes the state, exchanges the code, stores every account the grant
+callback; for TikTok the signed-in Studio, :func:`app.social.oauth.take_ticket`)
+exchanges the code, stores every account the grant
 covers with encrypted tokens, and marks the matching channel ``VERIFIED`` at L2
-(ownership by OAuth). ``revoke`` deletes the tokens. ``refresh_due`` (job
-``social_token_refresh``, hourly) refreshes TikTok tokens that expire within
-two hours and marks connections whose refresh failed or ran out ``EXPIRED``.
+(ownership by OAuth). ``revoke`` deletes the tokens; for TikTok it also revokes the
+grant there and deletes the account's data (:func:`app.social.tiktok.disconnect`).
+``refresh_due`` (job ``social_token_refresh``, hourly) refreshes TikTok tokens that
+expire within two hours, each saved at once, and marks a connection ``EXPIRED`` when its
+time ran out or TikTok ended the grant. An outage only means "again in an hour". A workspace
+whose TikTok flag is off, or whose app is not the one the connection was made through, is
+left alone (``skipped``).
 """
 
 from __future__ import annotations
@@ -19,26 +24,33 @@ import httpx
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.cache import RateLimiter
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import utc_now
 from app.core.config import Settings
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
-from app.social import oauth
+from app.db.tenancy import allow_cross_tenant
+from app.social import oauth, tiktok
 from app.social.channels import new_ownership_code
 from app.social.models import (
     ChannelStatus,
+    ConnectionEnvironment,
     ConnectionStatus,
     SocialChannel,
     SocialConnection,
 )
-from app.social.port import Connection, PlatformUnavailableError, SocialError, get_manifest
+from app.social.port import (
+    SANDBOX_LEVEL,
+    Connection,
+    PlatformUnavailableError,
+    get_manifest,
+)
 from app.social.tokens import TokenCipher, token_context
 
 __all__ = ["ConnectionService", "social_token_refresh"]
 
 log = get_logger(__name__)
-_REFRESH_AHEAD = timedelta(hours=2)
 
 
 def _http_client() -> httpx.AsyncClient:
@@ -57,15 +69,27 @@ class ConnectionService:
     async def _ready(self, platform: str) -> TokenCipher:
         if platform not in oauth.OAUTH_PROVIDERS:
             raise PlatformUnavailableError(f"{platform} has no connection", reason="NO_OAUTH")
+        if platform == tiktok.PLATFORM:
+            return TokenCipher(self.settings)  # ``tiktok.available`` asked the rest
         manifest = get_manifest(platform)
         if not await FeatureFlagService(self.db).is_enabled(FlagKey(manifest.flag)):
             raise PlatformUnavailableError(f"{platform} is off", reason="FLAG_OFF")
         return TokenCipher(self.settings)
 
     async def start(self, platform: str, *, tenant_id: uuid.UUID, user_id: uuid.UUID) -> str:
+        environment = await self._environment(platform, tenant_id)
         await self._ready(platform)
-        state = await oauth.new_state(tenant_id, user_id, platform)
-        return oauth.authorize_url(platform, state, self.settings)
+        state = await oauth.new_state(tenant_id, user_id, platform, environment)
+        return oauth.authorize_url(platform, state, self.settings, environment)
+
+    async def _environment(self, platform: str, tenant_id: uuid.UUID) -> str:
+        """Which of the platform's apps serves this workspace; an error when none does."""
+        if platform != tiktok.PLATFORM:
+            return ConnectionEnvironment.PRODUCTION
+        environment, why = await tiktok.available(self.db, self.settings, tenant_id)
+        if environment is None:
+            raise PlatformUnavailableError("tiktok is not open", reason=why)
+        return environment
 
     async def live(self) -> list[SocialConnection]:
         rows = await self.db.scalars(
@@ -78,15 +102,21 @@ class ConnectionService:
     async def complete(self, state: oauth.OAuthState, code: str) -> list[SocialConnection]:
         """Runs inside the state's tenant scope (the callback sets it)."""
         cipher = await self._ready(state.platform)
+        if await self._environment(state.platform, state.tenant_id) != state.environment:
+            raise PlatformUnavailableError("the app changed", reason="ENVIRONMENT_CHANGED")
         client = self.http or _http_client()
         try:
-            grant = await oauth.exchange_code(state.platform, code, self.settings, client)
+            grant = await oauth.exchange_code(
+                state.platform, code, self.settings, client, state.environment
+            )
         finally:
             if self.http is None:
                 await client.aclose()
         now = utc_now()
         rows: list[SocialConnection] = []
         for account in grant.accounts:
+            if account.platform == tiktok.PLATFORM:
+                await self._unclaimed(state.tenant_id, account)
             row = await self.db.scalar(
                 sa.select(SocialConnection).where(
                     SocialConnection.platform == account.platform,
@@ -121,11 +151,29 @@ class ConnectionService:
             row.last_refreshed_at = now
             row.connected_by = state.user_id
             row.last_error = None
+            row.environment = state.environment
+            row.last_synced_at = now if account.profile is not None else row.last_synced_at
             await self.db.flush()
             await self._channel(row, account)
             rows.append(row)
         await self.db.flush()
         return rows
+
+    async def _unclaimed(self, tenant_id: uuid.UUID, account: oauth.Account) -> None:
+        """One TikTok account serves one workspace: two would both be paid for its videos."""
+        with allow_cross_tenant("tiktok: is this account connected to another workspace"):
+            other = await self.db.scalar(
+                sa.select(SocialConnection.id)
+                .where(
+                    SocialConnection.platform == account.platform,
+                    SocialConnection.external_account_id == account.external_account_id,
+                    SocialConnection.status == ConnectionStatus.LIVE,
+                    SocialConnection.tenant_id != tenant_id,
+                )
+                .limit(1)
+            )
+        if other is not None:
+            raise ConflictError(code=ErrorCode.SOCIAL_CHANNEL_CLAIMED)
 
     async def _channel(self, row: SocialConnection, account: oauth.Account) -> None:
         channel = await self.db.scalar(
@@ -148,6 +196,10 @@ class ConnectionService:
         channel.stats_read_at = utc_now()
         channel.status = ChannelStatus.VERIFIED
         channel.verified_level = get_manifest(row.platform).level
+        if row.environment == ConnectionEnvironment.SANDBOX:
+            channel.verified_level = SANDBOX_LEVEL
+        if account.profile is not None:
+            tiktok.apply_profile(channel, account.profile, utc_now())
         channel.ownership_method = "OAUTH"
         channel.ownership_verified_at = utc_now()
         channel.connection_id = row.id
@@ -164,9 +216,18 @@ class ConnectionService:
             raise PlatformUnavailableError("connection not live", reason="CONNECTION_NOT_LIVE")
         ctx = token_context(row.tenant_id, row.platform, row.external_account_id, "access")
         token = TokenCipher(self.settings).decrypt(row.token_enc, context=ctx)
-        return Connection(row.platform, row.external_account_id, token, tuple(row.scopes or ()))
+        return Connection(
+            row.platform,
+            row.external_account_id,
+            token,
+            tuple(row.scopes or ()),
+            row.environment,
+        )
 
     async def revoke(self, row: SocialConnection) -> None:
+        if row.platform == tiktok.PLATFORM:
+            await tiktok.disconnect(self.db, self.settings, row)
+            return
         row.status = ConnectionStatus.REVOKED
         row.token_enc = None
         row.refresh_token_enc = None
@@ -186,61 +247,67 @@ class ConnectionService:
         await connection_expired_event(self.db, row.id, row.tenant_id)
 
     async def refresh_due(self, *, limit: int = 200) -> dict[str, int]:
-        """Across tenants (system session): refresh or expire. Bounded per run."""
+        """Across tenants (system session): refresh or expire. Bounded per run. Every
+        renewal is committed by itself: TikTok has replaced the old refresh token, so
+        losing the new one would cut the creator off. Those that failed last time come
+        last, so they never keep a healthy one waiting."""
         now = utc_now()
-        counts = {"refreshed": 0, "expired": 0, "failed": 0}
+        counts = {"refreshed": 0, "expired": 0, "failed": 0, "retry": 0, "skipped": 0}
+        due = (
+            SocialConnection.status == ConnectionStatus.LIVE,
+            SocialConnection.expires_at.is_not(None),
+            SocialConnection.expires_at <= now + tiktok.REFRESH_AHEAD,
+        )
         rows = (
-            await self.db.scalars(
-                sa.select(SocialConnection)
-                .where(
-                    SocialConnection.status == ConnectionStatus.LIVE,
-                    SocialConnection.expires_at.is_not(None),
-                    SocialConnection.expires_at <= now + _REFRESH_AHEAD,
+            (
+                await self.db.execute(
+                    sa.select(
+                        SocialConnection.id,
+                        SocialConnection.tenant_id,
+                        SocialConnection.platform,
+                        SocialConnection.environment,
+                    )
+                    .where(*due)
+                    .order_by(SocialConnection.last_error.is_not(None), SocialConnection.expires_at)
                 )
-                .order_by(SocialConnection.expires_at)
-                .limit(limit)
             )
-        ).all()
-        if not rows:
+            .tuples()
+            .all()
+        )
+        apps = await tiktok.serving(
+            self.db, self.settings, {t for _, t, platform, _ in rows if platform == tiktok.PLATFORM}
+        )
+        ids = [
+            connection_id
+            for connection_id, tenant_id, platform, environment in rows
+            if platform != tiktok.PLATFORM or apps.get(tenant_id) == environment
+        ]
+        counts["skipped"] = len(rows) - len(ids)
+        if not ids:
             return counts
-        cipher = TokenCipher(self.settings)
+        names = {"REFRESHED": "refreshed", "EXPIRED": "expired", "REFUSED": "failed"}
         client = self.http or _http_client()
         try:
-            for row in rows:
-                ctx = token_context(row.tenant_id, row.platform, row.external_account_id, "access")
-                refresh_ctx = ctx.replace(":access", ":refresh")
-                out_of_time = row.refresh_expires_at is not None and row.refresh_expires_at <= now
-                if not row.refresh_token_enc or out_of_time:
-                    await self.mark_expired(row, "REFRESH_EXPIRED")
-                    counts["expired"] += 1
-                    continue
-                try:
-                    account = await oauth.refresh_grant(
-                        row.platform,
-                        cipher.decrypt(row.refresh_token_enc, context=refresh_ctx),
-                        self.settings,
-                        client,
+            for connection_id in ids[:limit]:
+                async with RateLimiter().lock(
+                    tiktok.refresh_lock(connection_id), ttl_seconds=45
+                ) as mine:
+                    if not mine:
+                        continue
+                    # Read it again under the lock: a screen may have renewed it just now.
+                    row = await self.db.scalar(
+                        sa.select(SocialConnection)
+                        .where(SocialConnection.id == connection_id, *due)
+                        .execution_options(populate_existing=True)
                     )
-                except SocialError as exc:
-                    reason = getattr(exc, "reason", None) or exc.code
-                    await self.mark_expired(row, str(reason))
-                    counts["failed"] += 1
-                    continue
-                row.token_enc = cipher.encrypt(account.access_token, context=ctx)
-                if account.refresh_token:
-                    row.refresh_token_enc = cipher.encrypt(
-                        account.refresh_token, context=refresh_ctx
-                    )
-                row.expires_at = now + timedelta(seconds=account.expires_in or 86_400)
-                if account.refresh_expires_in:
-                    row.refresh_expires_at = now + timedelta(seconds=account.refresh_expires_in)
-                row.last_refreshed_at = now
-                row.last_error = None
-                counts["refreshed"] += 1
+                    if row is None:
+                        continue
+                    outcome = await tiktok.refresh_row(self.db, row, self.settings, client)
+                    await self.db.commit()
+                    counts[names.get(outcome, "retry")] += 1
         finally:
             if self.http is None:
                 await client.aclose()
-        await self.db.flush()
         return counts
 
 
@@ -249,7 +316,10 @@ def _profile_url(platform: str, account: oauth.Account) -> str:
         return f"https://www.facebook.com/{account.external_account_id}"
     if platform == "instagram":
         return f"https://www.instagram.com/{account.handle or account.external_account_id}"
-    return f"https://www.tiktok.com/@{account.handle or account.external_account_id}"
+    # Without the profile permission there is no @name, and the account id is not one.
+    return (
+        f"https://www.tiktok.com/@{account.handle}" if account.handle else "https://www.tiktok.com/"
+    )
 
 
 async def social_token_refresh(ctx: dict[str, Any] | None = None) -> dict[str, int]:
@@ -259,7 +329,7 @@ async def social_token_refresh(ctx: dict[str, Any] | None = None) -> dict[str, i
 
     settings = get_settings()
     if settings.social_token_enc_key is None:
-        return {"refreshed": 0, "expired": 0, "failed": 0, "skipped": 1}
+        return {"refreshed": 0, "expired": 0, "failed": 0, "retry": 0, "skipped": 1}
     async with system_session("social: token refresh") as db:
         counts = await ConnectionService(db, settings).refresh_due()
     log.info("social token refresh", extra=counts)

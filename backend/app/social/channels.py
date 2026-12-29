@@ -138,6 +138,15 @@ class ChannelService:
         return row
 
     async def remove(self, row: SocialChannel) -> None:
+        if row.platform == "tiktok" and row.connection_id is not None:
+            # A TikTok channel exists only through its connection: leave both.
+            from app.social.models import SocialConnection
+            from app.social.tiktok import disconnect
+
+            connection = await self.db.get(SocialConnection, row.connection_id)
+            if connection is not None:
+                await disconnect(self.db, self.settings, connection)
+                return
         row.status = ChannelStatus.REMOVED
         row.verified_level = "L0"
         await self.db.flush()

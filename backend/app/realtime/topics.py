@@ -228,6 +228,8 @@ SILENT_TABLES: frozenset[str] = frozenset(
         # hire's UNDER_REVIEW event refreshes the hire)
         "metric_snapshots",
         "metric_flags",
+        # TikTok growth readings: the portfolio row changes with each new number
+        "video_readings",
         # V6 H5: nightly system rows (view models per creator, price benchmarks);
         # screens read them on load
         "creator_metric_models",

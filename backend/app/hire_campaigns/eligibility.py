@@ -24,6 +24,7 @@ from app.hire_campaigns.brief import Brief, Requirements
 from app.hires.access import DIRECT_MIN_CREATOR_LEVEL
 from app.hires.terms import funding_paisa, parse_terms
 from app.social.models import ChannelStatus, SocialChannel
+from app.social.port import SANDBOX_LEVEL
 
 __all__ = [
     "REASONS",
@@ -146,6 +147,7 @@ async def facts_for(db: AsyncSession, creator_tenant_id: uuid.UUID) -> CreatorFa
             sa.select(SocialChannel).where(
                 SocialChannel.tenant_id == creator_tenant_id,
                 SocialChannel.status == ChannelStatus.VERIFIED,
+                SocialChannel.verified_level != SANDBOX_LEVEL,
             )
         )
     ).all()

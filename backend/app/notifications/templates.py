@@ -548,6 +548,10 @@ def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return (f"নতুন পেমেন্ট যাচাই করুন: {shop}", what)
         return (f"New payment to check: {shop}", what)
+    if str(p.get("kind")) == "HIRE_HELD":
+        if locale == "bn":
+            return (f"হায়ারের পেমেন্ট আটকে আছে: {shop}", what)
+        return (f"A hire's payment waits: {shop}", what)
     if locale == "bn":
         return (f"ভেরিফিকেশনের নতুন অনুরোধ: {shop}", "অ্যাডমিন প্যানেল খুলে দেখুন।")
     return (f"New account to verify: {shop}", "Open the staff panel.")

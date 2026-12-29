@@ -41,7 +41,7 @@ your shortlists (shops), how often shops looked at you, and the words you wrote 
 drafts, change requests, reviews, replies and reports. Work not started is called off; work under way is settled,
 refunded or disputed by the sponsorship terms. We keep the records of money: hires,
 readings, settlements, disputes and review stars, pointing at a workspace named
-"Deleted …". The platforms stop accepting the deleted tokens when they expire; you can
+"Deleted …". TikTok is told at once that our access ends; the other platforms stop accepting the deleted tokens when they expire. You can
 also remove ecomsbd from your Google, Facebook or TikTok account's connected apps.
 
 ---
@@ -73,6 +73,6 @@ also remove ecomsbd from your Google, Facebook or TikTok account's connected app
 প্রমাণিত চ্যানেল, পোর্টফোলিও, রেট কার্ড, মিডিয়া কিট ও ভিউয়ের অনুমান, আপনার শর্টলিস্ট (শপ), শপগুলো কতবার
 আপনাকে দেখেছে, এবং বিড, ড্রাফট, সংশোধনের অনুরোধ, রিভিউ, উত্তর ও রিপোর্টে আপনার লেখা কথা। শুরু না হওয়া কাজ বাতিল হয়; চলমান
 কাজের হিসাব, ফেরত বা অভিযোগ স্পনসরশিপ শর্তে হয়। টাকার রেকর্ড রাখা হয়: হায়ার, রিডিং, হিসাব, অভিযোগ ও
-রিভিউয়ের তারা, "Deleted …" নামের ওয়ার্কস্পেসের সাথে। মুছে ফেলা টোকেন মেয়াদ শেষে প্ল্যাটফর্ম আর গ্রহণ
-করে না; চাইলে আপনার Google, Facebook বা TikTok অ্যাকাউন্টের কানেক্টেড অ্যাপ থেকে ecomsbd সরিয়েও দিতে
+রিভিউয়ের তারা, "Deleted …" নামের ওয়ার্কস্পেসের সাথে। আমাদের অনুমতি শেষ, এ কথা TikTok-কে তখনই
+জানানো হয়; অন্য প্ল্যাটফর্ম মুছে ফেলা টোকেন মেয়াদ শেষে আর গ্রহণ করে না; চাইলে আপনার Google, Facebook বা TikTok অ্যাকাউন্টের কানেক্টেড অ্যাপ থেকে ecomsbd সরিয়েও দিতে
 পারেন।

@@ -4,7 +4,8 @@
   channels, add by link, prove ownership, remove.
 * ``creator_router`` connections (WP-H1.2): list, start OAuth, revoke.
 * ``oauth_router`` (no session: the one-use ``state`` identifies the workspace):
-  the platform's callback, then a redirect to the Studio channels screen.
+  the platform's callback, then a redirect to the Studio channels screen. TikTok's is
+  finished there by the signed-in person (:mod:`app.api.v1.social_tiktok`).
 * ``admin_router``: manifest status and today's quota use per platform.
 """
 
@@ -28,7 +29,7 @@ from app.social import oauth, quota, registry
 from app.social.channels import ChannelService
 from app.social.connections import ConnectionService
 from app.social.models import ChannelStatus, SocialChannel, SocialConnection
-from app.social.port import PLATFORM_CODES
+from app.social.port import PLATFORM_CODES, SocialError
 from app.tenants.roles import Permission
 
 creator_router = APIRouter(prefix="/social", tags=["social"])
@@ -84,7 +85,7 @@ class VerifyChannel(BaseModel):
 
 @creator_router.get("/platforms", summary="Platforms and what each can verify")
 async def platforms(principal: Viewer, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    return {"items": await registry.status(db, settings)}
+    return {"items": await registry.status(db, settings, tenant_id=principal.require_tenant())}
 
 
 @creator_router.get("/channels", summary="My channels")
@@ -174,9 +175,12 @@ async def revoke_connection(
     return Response(status_code=204)
 
 
-def _studio(settings: Any, outcome: str) -> RedirectResponse:
+def _studio(settings: Any, outcome: str, ticket: str | None = None) -> RedirectResponse:
     base = (settings.public_web_url or "https://app.ecomsbd.com").rstrip("/")
-    return RedirectResponse(f"{base}/studio/channels?social={outcome}", status_code=302)
+    url = f"{base}/studio/channels?social={outcome}"
+    if ticket is not None:
+        url += f"&ticket={ticket}"
+    return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
 
 
 @oauth_router.get("/{provider}/callback", summary="OAuth callback")
@@ -192,6 +196,13 @@ async def oauth_callback(
         return _studio(settings, "expired")
     if error or not code:
         return _studio(settings, "declined")
+    if found.platform == "tiktok":
+        # The signed-in Studio finishes it (``POST /social/tiktok/finish``), so a link sent
+        # to someone else cannot connect their TikTok account here.
+        try:
+            return _studio(settings, "finish", await oauth.park_code(found, code, settings))
+        except SocialError:
+            return _studio(settings, "failed")
     try:
         with use_context(tenant_id=found.tenant_id, user_id=found.user_id):
             async with session_scope() as db:

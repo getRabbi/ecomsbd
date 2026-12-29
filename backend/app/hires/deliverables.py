@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ConflictError, ErrorCode, NotFoundError, ValidationError
+from app.db.tenancy import allow_cross_tenant
 from app.hires.formats import CPM_MODELS, Format, get_formats
 from app.hires.models import (
     DeliverableState,
@@ -50,9 +51,21 @@ from app.hires.terms import (
 from app.market.deal_models import Party
 from app.market.masking import mask_contacts
 from app.metrics.models import ReadingPurpose
-from app.metrics.snapshots import SnapshotService, adapter_for, reading_ok
+from app.metrics.snapshots import (
+    SnapshotService,
+    adapter_for,
+    content_ref,
+    level_of,
+    reading_ok,
+)
 from app.social.models import ChannelStatus, SocialChannel
-from app.social.port import ContentRef, PlatformUnavailableError, SocialPlatform
+from app.social.port import (
+    SANDBOX_LEVEL,
+    ContentRef,
+    NotOwnVideoError,
+    PlatformUnavailableError,
+    SocialPlatform,
+)
 
 __all__ = [
     "LIVE_CHECK_AFTER",
@@ -381,8 +394,26 @@ class DeliverableService:
     # ---------------------------------------------------------------- publish ---
 
     async def _adapter(self, hire: Hire) -> tuple[SocialPlatform | None, str | None]:
-        """The platform's adapter, or ``None`` and why it does not serve (no API here)."""
-        return await adapter_for(self.db, self.settings, hire.platform, hire.creator_tenant_id)
+        """The platform's adapter, or ``None`` and why it does not serve (no API here).
+        TikTok's Sandbox app serves a hire only between two test workspaces."""
+        adapter, why = await adapter_for(
+            self.db, self.settings, hire.platform, hire.creator_tenant_id
+        )
+        if adapter is not None and level_of(adapter) == SANDBOX_LEVEL:
+            from app.tenants.models import Tenant
+
+            with allow_cross_tenant("tiktok sandbox: is this hire between two test workspaces"):
+                tests = await self.db.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(Tenant)
+                    .where(
+                        Tenant.id.in_((hire.seller_tenant_id, hire.creator_tenant_id)),
+                        Tenant.is_test.is_(True),
+                    )
+                )
+            if tests != 2:
+                return None, "SANDBOX_ONLY"
+        return adapter, why
 
     async def publish(
         self,
@@ -429,6 +460,9 @@ class DeliverableService:
             ref = await adapter.resolve(link)
             channel = await self._own_channel(hire, ref)
             row.content_ref = ref.as_dict()
+            if level_of(adapter) == SANDBOX_LEVEL:
+                # Money never moves by itself on this hire (``HireMoney.held_for``).
+                row.content_ref = {**row.content_ref, "sandbox": True}
             row.channel_row_id = channel.id
             row.live_check = LiveCheck.API
             row.live_check_due_at = now + LIVE_CHECK_AFTER
@@ -451,6 +485,8 @@ class DeliverableService:
         row.disclosure_confirmed = True
         row.published_at = now
         row.published_late = bool(row.publish_due_at and now > row.publish_due_at)
+        if hire.platform == "tiktok" and row.content_ref is not None:
+            await self._follow(hire, row)
         days = keep_live_days(hire.terms)
         row.keep_live_until = now + timedelta(days=days) if days else None
         row.live_checked_at = None
@@ -465,6 +501,50 @@ class DeliverableService:
             )
         return row
 
+    async def _follow(self, hire: Hire, row: HireDeliverable) -> None:
+        """Follow the paid TikTok post for both sides' screens (:mod:`app.metrics.tracking`).
+        The row is the creator's and hidden: a paid post is on the profile only when the
+        creator puts it there. A replaced link stops being this hire's post."""
+        from app.creator_profiles.models import PortfolioItem
+        from app.metrics.tracking import follow
+
+        ref = content_ref(row.content_ref or {})
+        with allow_cross_tenant("tiktok: the creator's row for this hire's post"):
+            rows = (
+                await self.db.scalars(
+                    sa.select(PortfolioItem).where(
+                        PortfolioItem.tenant_id == hire.creator_tenant_id,
+                        PortfolioItem.platform == ref.platform,
+                        sa.or_(
+                            PortfolioItem.content_id == ref.content_id,
+                            PortfolioItem.hire_id == hire.id,
+                        ),
+                    )
+                )
+            ).all()
+            item = next((r for r in rows if r.content_id == ref.content_id), None)
+            for old in rows:
+                if old is not item:
+                    old.hire_id, old.sponsored = None, False
+            if item is None:
+                item = PortfolioItem(
+                    tenant_id=hire.creator_tenant_id,
+                    platform=ref.platform,
+                    content_id=ref.content_id,
+                    kind=ref.kind,
+                    url=ref.url[:300],
+                    source="HIRE",
+                    hidden=True,
+                )
+                self.db.add(item)
+            item.channel_row_id = row.channel_row_id
+            item.hire_id, item.sponsored = hire.id, True
+            await self.db.flush()
+            now = utc_now()
+            await follow(self.db, [item], now, self.settings)
+            item.next_read_at = now  # the first numbers with the tracker's next run
+            await self.db.flush()
+
     async def _own_channel(self, hire: Hire, ref: ContentRef) -> SocialChannel:
         """Spec §6.2: the live link must be on a channel this creator has proven."""
         channel = None
@@ -478,6 +558,8 @@ class DeliverableService:
                 )
             )
         if channel is None:
+            if ref.platform == "tiktok":
+                raise NotOwnVideoError("not a video of a connected TikTok account")
             raise AppError(
                 code=ErrorCode.SOCIAL_OWNERSHIP_UNPROVEN, details={"reason": "not_your_channel"}
             )

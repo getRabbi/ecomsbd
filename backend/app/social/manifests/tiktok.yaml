@@ -1,10 +1,15 @@
 # TikTok Display API: view_count via /v2/video/query/ (V6 §0.3). Needs the creator's
-# Login Kit authorisation and TikTok app approval (user.info.basic, video.list).
+# Login Kit authorisation (user.info.basic, user.info.profile, user.info.stats, video.list)
+# and TikTok app approval. verified_views (pay per view) also needs TikTok's written consent:
+# docs/runbooks/v6_adapter_tiktok.md, "Money".
 code: tiktok
 name: TikTok
 flag: social_tiktok_enabled
 level: L2
 verified_views: false
+# A shop is not shown TikTok's numbers (hire screens, campaign results, view forecasts) until
+# TikTok agrees in writing: its Developer Terms III.3(c) forbid commercial use without consent.
+shop_sees_numbers: false
 needs_connection: true
 account_types: [personal, business]
 batch_size: 20

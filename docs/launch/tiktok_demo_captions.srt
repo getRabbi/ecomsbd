@@ -1,0 +1,47 @@
+1
+00:00:00,000 --> 00:00:09,800
+ecomsbd is a workspace for online sellers and creators in Bangladesh.
+
+2
+00:00:10,000 --> 00:00:19,800
+The Terms and the Privacy Policy are linked on the website.
+
+3
+00:00:20,000 --> 00:00:31,800
+A creator signs in and opens Profile, then Channels.
+
+4
+00:00:32,000 --> 00:00:44,800
+Before connecting, the creator reads what each permission is for. We only read.
+
+5
+00:00:45,000 --> 00:01:04,800
+The creator signs in on TikTok and allows the permissions there.
+
+6
+00:01:05,000 --> 00:01:16,800
+user.info.basic and user.info.profile show which account is connected.
+
+7
+00:01:17,000 --> 00:01:26,800
+user.info.stats shows the account's own counts and when they were read.
+
+8
+00:01:27,000 --> 00:01:39,800
+video.list lists the creator's own public videos. Nothing is saved yet.
+
+9
+00:01:40,000 --> 00:01:49,800
+Only the videos the creator ticks are added to the portfolio.
+
+10
+00:01:50,000 --> 00:02:01,800
+The creator can feature, hide or remove a video at any time.
+
+11
+00:02:02,000 --> 00:02:16,800
+Views, likes, comments and shares come from TikTok, with the time of the last reading.
+
+12
+00:02:17,000 --> 00:02:29,800
+Disconnect ends our access at TikTok and deletes the account's data from ecomsbd.

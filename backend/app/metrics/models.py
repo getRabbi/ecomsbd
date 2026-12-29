@@ -21,7 +21,7 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, PartyOwned, PrimaryKeyMixin, TimestampMixin
+from app.db.base import Base, PartyOwned, PrimaryKeyMixin, TenantOwned, TimestampMixin
 from app.db.types import GUID, JSONColumn, TZDateTime
 
 __all__ = [
@@ -31,6 +31,7 @@ __all__ = [
     "MetricFlag",
     "MetricSnapshot",
     "ReadingPurpose",
+    "VideoReading",
 ]
 
 
@@ -96,6 +97,26 @@ def _refuse_change(_mapper: Any, _connection: Any, target: Any) -> None:
 sa.event.listen(MetricSnapshot, "before_update", _refuse_change)
 
 
+class VideoReading(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """One tracked reading of a creator's TikTok video (``a86001``): the growth chart.
+
+    Not :class:`MetricSnapshot`: no settlement, holdback or integrity rule reads this
+    table, so reading a video more often can never change what is paid. A count TikTok
+    did not give is ``None``, never 0. ``tenant_id`` is the creator."""
+
+    __tablename__ = "video_readings"
+    __table_args__ = (sa.UniqueConstraint("item_id", "read_at", name="uq_video_readings_item"),)
+
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("portfolio_items.id", ondelete="CASCADE"), nullable=False
+    )
+    views: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    likes: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    comments: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    shares: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    read_at: Mapped[datetime] = mapped_column(TZDateTime, nullable=False)
+
+
 class MetricFlag(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     __tablename__ = "metric_flags"
     __table_args__ = (
@@ -119,4 +140,4 @@ class MetricFlag(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     note: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
 
 
-METRIC_TABLES = ("metric_snapshots", "metric_flags")
+METRIC_TABLES = ("metric_snapshots", "metric_flags", "video_readings")

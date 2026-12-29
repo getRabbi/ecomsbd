@@ -7,8 +7,9 @@ a shop's campaigns are cancelled (or closed while a hire runs), a creator's open
 withdrawn. Work under way (a draft, a post, a reading) runs on to its settlement,
 dispute or late-cancel rules: money in flight is never decided by a deletion.
 
-**Deleted** (they identify a person): social connections with their tokens (the
-platforms stop accepting them when they expire), proven channels, the portfolio, rate
+**Deleted** (they identify a person): social connections with their tokens (TikTok is
+told to end them first; the other platforms stop accepting them when they expire), proven
+channels, the portfolio with the readings of its TikTok videos, rate
 card, media kit and view models, a shop's shortlists, what shops saw of the creator in
 the hire lists, and the words the workspace wrote in pitches, drafts and change requests.
 
@@ -35,7 +36,7 @@ log = get_logger(__name__)
 
 ANONYMISED = (
     "Connected social accounts and their sign-in tokens, proven channels",
-    "Portfolio, rate card, media kit and view estimates",
+    "Portfolio with its video readings, rate card, media kit and view estimates",
     "Shortlists, and how often shops looked at the creator",
     "Words you wrote in bids, drafts and change requests",
 )
@@ -75,6 +76,7 @@ async def close_hires(
     from app.hires.models import BEFORE_DRAFT, Hire, HireDeliverable, HireState
     from app.hires.service import HireService
     from app.market.deal_models import Party
+    from app.metrics.models import VideoReading
     from app.social.models import SocialChannel, SocialConnection
 
     steps: dict[str, int | str] = {}
@@ -147,11 +149,16 @@ async def close_hires(
             )
         ).all()
         for row in connections:
+            if row.platform == "tiktok" and row.token_enc:
+                from app.social.tiktok import revoke_at_tiktok
+
+                await revoke_at_tiktok(row, settings)
             row.token_enc = None
             row.refresh_token_enc = None
         await db.flush()
         steps["social_tokens_deleted"] = len(connections)
         owned: tuple[Any, ...] = (
+            VideoReading,
             SocialChannel,
             SocialConnection,
             PortfolioItem,
