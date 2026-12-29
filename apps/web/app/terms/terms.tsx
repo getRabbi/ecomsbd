@@ -3,6 +3,7 @@ import { privacyEmail } from '@/lib/legal';
 
 import { StoreLinks } from '../ecomsbd/store-links';
 import type { PolicyLocale } from '../privacy-policy/content';
+import { Paragraph } from '../privacy-policy/paragraph';
 import styles from '../privacy-policy/privacy.module.css';
 import { termsHeading, termsSections, termsUpdated } from './content';
 
@@ -38,7 +39,7 @@ export function TermsOfService({ locale }: { locale: PolicyLocale }) {
             {termsSections.map(section => (
               <section id={section.id} key={section.id}>
                 <h2>{section[locale].title}</h2>
-                {section[locale].paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {section[locale].paragraphs.map(paragraph => <Paragraph key={paragraph} text={paragraph} />)}
               </section>
             ))}
             <section id="contact">

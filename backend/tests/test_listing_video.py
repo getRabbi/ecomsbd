@@ -39,6 +39,7 @@ def mp4(
     index_last: bool = True,
     fragmented: bool = False,
     handler: bytes = b"vide",
+    place: bool = False,
 ) -> bytes:
     media = box(
         b"mdia",
@@ -50,6 +51,8 @@ def mp4(
         ),
     )
     extra = [box(b"mvex", bytes(8))] if fragmented else []
+    if place:
+        extra.append(box(b"udta", b"\xa9xyz+00.0000+000.0000/"))
     index = box(
         b"moov", _time(b"mvhd", seconds), box(b"trak", box(b"tkhd", bytes(8)), media), *extra
     )
@@ -75,6 +78,8 @@ async def test_the_header_says_codec_and_length() -> None:
     assert await _length(mp4(12.4)) == pytest.approx(12.4)
     assert await _length(mp4(12.4, index_last=False)) == pytest.approx(12.4)
     assert await _length(mp4(60.3)) == pytest.approx(60.3)
+    # Older pages send it as the phone made it, with where it was filmed.
+    assert await _length(mp4(12.4, place=True)) == pytest.approx(12.4)
     assert await _refused(mp4(61)) == "length"
     assert await _refused(mp4(codec=b"hvc1")) == "type"
     assert await _refused(mp4(brand=b"qt  ")) == "type"

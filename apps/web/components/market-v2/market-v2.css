@@ -1847,19 +1847,25 @@ a.mv-listing + .mv-listing {
   align-items: flex-start;
   gap: 12px;
 }
-.mv-intro__video {
-  display: block;
-  width: 100%;
-  max-width: 480px;
-  max-height: 420px;
-  border-radius: 14px;
-  background: #0f172a;
-}
 .mv-intro__tips {
   margin: 6px 0 0;
   padding-left: 20px;
   list-style: disc;
   line-height: 1.6;
+}
+.mv-intro__steps {
+  margin: 0;
+  list-style: decimal;
+}
+.mv-intro__link {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+}
+.mv-intro__link label {
+  font-weight: 600;
 }
 .mv-intro__warn {
   margin: 0;

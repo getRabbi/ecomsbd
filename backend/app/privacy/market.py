@@ -10,11 +10,11 @@ A seller's live listings end and leave the public network.
 
 **Anonymised or erased** (they identify a person): a creator's handle, name,
 bio, photo, districts, payout number and channel links; the public storefront
-and handle redirects; follows; Today cards with their photos, a creator's intro
-video, and reports the workspace made; the creator's discovery behaviour (samples,
-interactions, interest and profile vectors). A seller's public page, WhatsApp
-number and Messenger page. The text of market messages and reviews the
-workspace wrote.
+and handle redirects; follows; Today cards with their photos, the link to a
+creator's intro video, and reports the workspace made; the creator's discovery
+behaviour (samples, interactions, interest and profile vectors). A seller's
+public page, WhatsApp number and Messenger page. The text of market messages and
+reviews the workspace wrote.
 
 **Retained** (records of money, invariants 2–5): attributions, commissions and
 their transitions, the market ledger, statements, fee invoices, disputes and
@@ -39,7 +39,7 @@ ANONYMISED = (
     "Public storefront, seller page and deal pages",
     "Text of marketplace messages and reviews you wrote",
     "What you browsed and saved in the deal feed",
-    "Today cards with their photos, a creator's intro video, and what you reported",
+    "Today cards with their photos, the link to a creator's intro video, and what you reported",
 )
 RETAINED = (
     "Commissions, statements and the marketplace ledger (records of money owed and paid)",

@@ -13,7 +13,6 @@ import '../../data/network/features.dart';
 import '../../design/tokens.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
 import '../hire/hire_page.dart' show HirePage;
-import '../market_deals/deal_video.dart';
 import 'creator_actions.dart';
 import 'creator_card.dart';
 import 'mv_ui.dart';
@@ -155,13 +154,15 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
       ],
       head: _head(context, page, channel, creator, today),
       sections: <MvSection>[
-        if (intro is Json && intro['url'] is String)
+        if (intro case {
+          'youtube_id': final String youtubeId,
+        } when IntroPoster.valid(youtubeId))
           MvSection(
             'meet',
             context.mv('mv.intro.nav'),
             _Meet(
               creator: creator,
-              seconds: (intro['seconds'] as num?)?.toInt(),
+              youtubeId: youtubeId,
               onReported: () => setState(() => _introGone = true),
             ),
           ),
@@ -524,16 +525,16 @@ class _TodayChip extends StatelessWidget {
   );
 }
 
-/// The creator's intro video: it plays on a tap, never by itself.
+/// The creator's intro video: a tap opens it in YouTube.
 class _Meet extends ConsumerStatefulWidget {
   const _Meet({
     required this.creator,
-    required this.seconds,
+    required this.youtubeId,
     required this.onReported,
   });
 
   final CreatorModel creator;
-  final int? seconds;
+  final String youtubeId;
   final VoidCallback onReported;
 
   @override
@@ -570,37 +571,13 @@ class _MeetState extends ConsumerState<_Meet> {
   @override
   Widget build(BuildContext context) {
     final creator = widget.creator;
-    final title = context.mv('mv.intro.meet', <String, Object?>{
-      'name': creator.name,
-    });
     return MvPanel(
       key: const ValueKey<String>('creator-intro'),
       children: <Widget>[
         MvHead(
-          title,
-          sub: widget.seconds == null
-              ? null
-              : context.mv('mv.intro.length', <String, Object?>{
-                  'n': widget.seconds,
-                }),
+          context.mv('mv.intro.meet', <String, Object?>{'name': creator.name}),
         ),
-        ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
-          child: ColoredBox(
-            color: EcomsbdColors.cell,
-            child: VideoPoster(
-              key: const ValueKey<String>('intro-video'),
-              poster: creator.photo,
-              title: title,
-              load: () async => switch ((await ref
-                  .read(marketV2RepositoryProvider)
-                  .creatorPage(creator.handle))['intro']) {
-                {'url': final String url} => url,
-                _ => null,
-              },
-            ),
-          ),
-        ),
+        IntroPoster(youtubeId: widget.youtubeId, photo: creator.photo),
         if (_error case final Object error) MvError(error),
         if (_asking) ...<Widget>[
           Text(context.mv('mv.intro.report.title'), style: mvStrong),

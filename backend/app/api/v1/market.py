@@ -729,7 +729,7 @@ async def _profile_view(
         # instead of offering a link that opens nothing (QA-11).
         "public_page": not await viewer_is_test(db, principal),
         "avatar_url": avatar[0] if avatar else None,
-        "intro": await intro.own_view(db, settings, tenant_id),
+        "intro": await intro.own_view(db, tenant_id),
         "intro_enabled": await intro.enabled(db, tenant_id),
         "next_step": await service.next_step(tenant_id),
         "terms_version": CREATOR_TERMS_VERSION,
@@ -786,11 +786,13 @@ async def set_profile_photo(
     return await _committed(db, await _profile_view(db, service, principal, settings))
 
 
-@creator_router.post(
-    "/profile/intro", summary="A link to upload your intro video to (MP4, ≤ 60 MB, ≤ 60 s)"
-)
-async def start_intro(
-    payload: VideoStart, principal: Manager, db: DbSession, settings: SettingsDep
+class IntroLink(BaseModel):
+    url: str = Field(min_length=1, max_length=500)
+
+
+@creator_router.put("/profile/intro", summary="Show a YouTube video (≤ 3 minutes) as your intro")
+async def save_intro(
+    payload: IntroLink, principal: Manager, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     turn = await RateLimiter().hit(
         "creator_intro_video",
@@ -800,20 +802,7 @@ async def start_intro(
     )
     if not turn.allowed:
         raise RateLimitedError(retry_after_seconds=turn.retry_after_seconds)
-    return await intro.start(
-        db,
-        settings,
-        principal.require_tenant(),
-        size=payload.size,
-        content_type=payload.content_type,
-    )
-
-
-@creator_router.post("/profile/intro/confirm", summary="Check the uploaded intro video and show it")
-async def confirm_intro(
-    payload: VideoConfirm, principal: Manager, db: DbSession, settings: SettingsDep
-) -> dict[str, Any]:
-    await intro.confirm(db, settings, principal.require_tenant(), payload.upload_id)
+    await intro.save_link(db, settings, principal.require_tenant(), payload.url)
     return await _committed(db, await _profile_view(db, CreatorService(db), principal, settings))
 
 

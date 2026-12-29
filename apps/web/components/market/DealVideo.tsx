@@ -1,5 +1,5 @@
 /**
- * A listing's video, or a creator's intro: nothing loads until somebody taps play; the first photo is the poster.
+ * A listing's video: nothing loads until somebody taps play; the first photo is the poster.
  * No script of its own, so server pages, the static site and the app use the same one.
  */
 export function DealVideo({

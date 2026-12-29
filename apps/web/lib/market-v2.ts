@@ -602,7 +602,7 @@ export interface CreatorPage {
   /** `false`: a test creator, whom the public site never shows (absent from an older API). */
   public_page?: boolean;
   /** Their intro video, while there is one to show (absent from an older API). */
-  intro?: { url: string; seconds: number | null } | null;
+  intro?: { youtube_id: string } | null;
 }
 
 /** Whether `ecomsbd.com/@handle` opens for people. Only the API's own word closes it (QA-11). */

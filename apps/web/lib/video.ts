@@ -4,8 +4,6 @@ import { api } from './api';
 export type VideoLimits = { bytes: number; seconds: number };
 /** One video per listing. */
 export const LISTING_VIDEO: VideoLimits = { bytes: 30_000_000, seconds: 60 };
-/** One intro video per creator. */
-export const INTRO_VIDEO: VideoLimits = { bytes: 60_000_000, seconds: 60 };
 
 export type VideoProblem = 'type' | 'size' | 'length' | 'upload';
 
@@ -46,8 +44,7 @@ export async function mp4Codec(file: Bytes): Promise<string | null> {
 /**
  * The video without what a phone writes beside the pictures, such as where it was filmed:
  * each `udta` and `meta` box of the film and of its tracks becomes an empty `free` box of
- * the same size. Nothing moves, so the video plays as before. The API refuses an intro
- * video that still has one of these boxes.
+ * the same size. Nothing moves, so the video plays as before.
  */
 export async function withoutPlace(file: Blob): Promise<Blob> {
   const index = await findIndex(file);

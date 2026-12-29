@@ -62,6 +62,9 @@ def test_parse_url(url: str, expected: tuple[str, str]) -> None:
         "https://www.youtube.com/",
         "https://www.facebook.com/watch?v=" + VID,
         "javascript:alert(1)",
+        f"javascript://www.youtube.com/watch?v={VID}",
+        f"https://www.youtube.com/watch?v={VID}%0A",
+        "https://[bad",
     ],
 )
 def test_parse_url_refuses(url: str) -> None:

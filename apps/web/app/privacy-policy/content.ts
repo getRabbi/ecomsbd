@@ -1,4 +1,5 @@
 // Paired translations keep the public, server-rendered policies in sync.
+// LEGAL REVIEW REQUIRED: section 2, last paragraph, a creator's intro video on YouTube (2026-12-29).
 export type PolicyLocale = 'en' | 'bn';
 export const updated = '2026-12-29';
 export const policySections = [
@@ -18,12 +19,12 @@ export const policySections = [
     en: { title: '2. Account, shop and team information', paragraphs: [
       'When you register or sign in, Supabase Auth processes your email address, password for email/password sign-in, authentication identifiers and session information. If you choose Google Sign-In, Google and Supabase process that sign-in and provide account identifiers and available profile information, such as your email and name. Your Google password is not provided to ecomsbd.',
       'We store account identifiers, linked sign-in information, display name, language preference and account status. We also process contact details you provide, shop name and business category, pickup contact and address, shop settings, team invitations, membership and roles. What a team member can view or change depends on their shop permissions.',
-      'A creator may add one short intro video to their profile. It is public: anybody who can open the profile or the public page can watch it. The creator can replace or remove it at any time, and it is deleted with the account.'
+      'A creator may show one short intro video on their profile by giving us the link to a video on YouTube. We keep the YouTube id of the video, not a video file. It is public: anybody who can open the profile or the public page can watch it. The video plays from YouTube. When a page with it is opened, YouTube receives the visitor’s IP address and browser details, and handles them as Google’s Privacy Policy says (https://policies.google.com/privacy). The creator can change it or remove it from ecomsbd at any time, and the id is deleted with the account. The video itself stays on YouTube until the creator deletes it there.'
     ] },
     bn: { title: '২. অ্যাকাউন্ট, দোকান ও দলের তথ্য', paragraphs: [
       'নিবন্ধন বা সাইন-ইনের সময় Supabase Auth আপনার ইমেইল ঠিকানা, ইমেইল/পাসওয়ার্ড সাইন-ইনের পাসওয়ার্ড, পরিচয় যাচাইয়ের শনাক্তকারী এবং সেশনের তথ্য প্রক্রিয়া করে। Google Sign-In বেছে নিলে Google ও Supabase সেই সাইন-ইন প্রক্রিয়া করে এবং অ্যাকাউন্টের শনাক্তকারী ও উপলব্ধ প্রোফাইল তথ্য, যেমন ইমেইল ও নাম, সরবরাহ করে। আপনার Google পাসওয়ার্ড ecomsbd-কে দেওয়া হয় না।',
       'আমরা অ্যাকাউন্টের শনাক্তকারী, সংযুক্ত সাইন-ইনের তথ্য, প্রদর্শিত নাম, ভাষার পছন্দ ও অ্যাকাউন্টের অবস্থা সংরক্ষণ করি। আপনার দেওয়া যোগাযোগের তথ্য, দোকানের নাম ও ব্যবসার ধরন, পিকআপের যোগাযোগ ও ঠিকানা, দোকানের সেটিংস, দলের আমন্ত্রণ, সদস্যপদ ও ভূমিকাও প্রক্রিয়া করি। দলের সদস্য কী দেখতে বা পরিবর্তন করতে পারবেন, তা দোকানে তাঁর অনুমতির ওপর নির্ভর করে।',
-      'ক্রিয়েটর চাইলে নিজের প্রোফাইলে একটি ছোট পরিচয় ভিডিও দিতে পারেন। এটি সবার জন্য উন্মুক্ত: যিনি প্রোফাইল বা পাবলিক পেজ খুলতে পারেন, তিনিই এটি দেখতে পারেন। ক্রিয়েটর যেকোনো সময় এটি বদলাতে বা সরাতে পারেন, আর অ্যাকাউন্ট মুছলে এটিও মুছে যায়।'
+      'ক্রিয়েটর চাইলে YouTube-এর একটি ভিডিওর লিংক দিয়ে নিজের প্রোফাইলে একটি ছোট পরিচয় ভিডিও দেখাতে পারেন। আমরা ভিডিওটির YouTube আইডি রাখি, কোনো ভিডিও ফাইল রাখি না। এটি সবার জন্য উন্মুক্ত: যিনি প্রোফাইল বা পাবলিক পেজ খুলতে পারেন, তিনিই এটি দেখতে পারেন। ভিডিওটি YouTube থেকে চলে। যে পেজে এটি আছে তা খুললে YouTube দর্শকের IP ঠিকানা ও ব্রাউজারের তথ্য পায় এবং Google-এর গোপনীয়তা নীতি (https://policies.google.com/privacy) অনুযায়ী ব্যবহার করে। ক্রিয়েটর যেকোনো সময় এটি বদলাতে বা ecomsbd থেকে সরাতে পারেন, আর অ্যাকাউন্ট মুছলে আইডিটিও মুছে যায়। ক্রিয়েটর নিজে YouTube থেকে না মুছলে মূল ভিডিওটি সেখানে থেকে যায়।'
     ] }
   },
   {

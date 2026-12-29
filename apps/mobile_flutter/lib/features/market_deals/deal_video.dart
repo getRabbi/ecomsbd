@@ -32,19 +32,22 @@ class DealVideoCard extends ConsumerWidget {
 }
 
 /// A picture with a play mark; a tap opens the video. Nothing of the video loads before.
+/// With [onTap] the tap does that instead: an intro video opens in YouTube.
 class VideoPoster extends StatelessWidget {
   const VideoPoster({
     required this.poster,
     required this.title,
-    required this.load,
+    this.load,
+    this.onTap,
     super.key,
-  });
+  }) : assert((load == null) != (onTap == null), 'one way to play it');
 
   final String? poster;
   final String title;
 
   /// Asked at the tap: a link to a video works for an hour. `null`: it is gone.
-  final Future<String?> Function() load;
+  final Future<String?> Function()? load;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +56,15 @@ class VideoPoster extends StatelessWidget {
       button: true,
       label: context.tr('deal.video.play'),
       child: InkWell(
-        onTap: () => unawaited(
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => VideoScreen(title: title, load: load),
+        onTap:
+            onTap ??
+            () => unawaited(
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => VideoScreen(title: title, load: load!),
+                ),
+              ),
             ),
-          ),
-        ),
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: Stack(

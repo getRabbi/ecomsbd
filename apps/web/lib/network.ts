@@ -81,7 +81,7 @@ export interface Storefront {
   /** V6 (§3.1): `null` while hires are off for the creator; absent on an older API. */
   channel?: import('./channel').ChannelProfile | null;
   /** Their intro video, while there is one to show (absent on an older API). */
-  intro?: { url: string; seconds: number | null } | null;
+  intro?: { youtube_id: string } | null;
 }
 
 export interface SellerPage {

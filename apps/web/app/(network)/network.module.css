@@ -206,16 +206,6 @@ a.chipActive:visited {
   margin: 16px 0;
 }
 
-.meetVideo {
-  display: block;
-  width: 100%;
-  max-width: 480px;
-  max-height: 60vh;
-  margin-top: 8px;
-  border-radius: 16px;
-  background: #0f172a;
-}
-
 /* A card's first photo stands for a video: the mark says so. */
 .play {
   position: relative;

@@ -92,7 +92,7 @@ function Profile() {
   const pack = packages.find((p) => p.id === wanted) ?? packages.find((p) => packagePrice(p.terms).basis === 'TOTAL') ?? packages[0] ?? null;
   const card = today.data?.cards.find((one) => !one.mine && one.by.handle === handle && !reported.includes(one.id)) ?? null;
   const facts = resultFacts(creator, channel, locale);
-  const intro = introGone === handle ? null : (creator.intro ?? null);
+  const intro = introGone !== handle && creator.intro?.youtube_id ? creator.intro : null;
   const sections: [id: string, label: StringKey, drawn: boolean][] = [
     ['meet', 'mv.intro.nav', intro !== null],
     ['channels', 'mv.p.channels', Boolean(channel?.stats.length)],
@@ -122,7 +122,7 @@ function Profile() {
             setWatching(true);
           }}
         />
-        {intro ? <MeetCreator key={intro.url} page={creator} intro={intro} onReported={() => setIntroGone(handle)} /> : null}
+        {intro ? <MeetCreator key={intro.youtube_id} page={creator} intro={intro} onReported={() => setIntroGone(handle)} /> : null}
         <div className="mv-profile">
           <div className="mv-profile__main">
             <SectionNav key={handle} sections={sections.filter(([, , drawn]) => drawn).map(([id, label]) => [id, t(label)])} label={t('mv.p.onPage')} />

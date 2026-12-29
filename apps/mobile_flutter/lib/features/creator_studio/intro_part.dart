@@ -1,19 +1,17 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_error.dart';
-import '../../core/video.dart';
 import '../../data/market/market.dart';
 import '../../design/tokens.dart';
-import '../market_deals/deal_video.dart';
 import '../market_v2/mv_ui.dart';
+import '../market_v2/profile_parts.dart';
 
-/// The creator's own intro video, in their profile card: what to say, the file, and what
-/// became of it. While the switch is off there is nothing to add; one that is there can
-/// still be removed.
+/// The creator's own intro video, in their profile card: what to say, the link to it on
+/// YouTube, and what became of it. While the switch is off there is nothing to add; one
+/// that is there can still be removed.
 class IntroPart extends ConsumerStatefulWidget {
   const IntroPart(this.profile, {super.key});
 
@@ -24,96 +22,67 @@ class IntroPart extends ConsumerStatefulWidget {
 }
 
 class _IntroPartState extends ConsumerState<IntroPart> {
+  /// What was typed stays after an error.
+  final TextEditingController _link = TextEditingController();
   bool _busy = false;
-
-  /// How much of the file went; `null` while it is only being checked.
-  int? _sent;
+  bool _changing = false;
   bool _asking = false;
-  VideoProblem? _problem;
   String? _error;
-  CancelToken? _cancel;
 
   @override
   void dispose() {
-    _cancel?.cancel();
+    _link.dispose();
     super.dispose();
   }
 
-  void _show(VoidCallback change) {
-    if (mounted) setState(change);
-  }
-
   Future<void> _run(
-    Future<void> Function(MarketRepository repository) work,
-  ) async {
-    final repository = ref.read(marketRepositoryProvider);
+    Future<void> Function(MarketRepository repository) work, {
+    String? done,
+  }) async {
     setState(() {
       _busy = true;
-      _sent = null;
-      _problem = null;
       _error = null;
     });
     try {
-      await work(repository);
-      if (mounted) ref.invalidate(creatorProfileProvider);
+      await work(ref.read(marketRepositoryProvider));
+      if (!mounted) return;
+      if (done != null) mvToast(context, done);
+      _link.clear();
+      _changing = false;
+      ref.invalidate(creatorProfileProvider);
     } on ApiError catch (error) {
-      _show(() => _error = error.displayMessage);
-    } on DioException catch (error) {
-      if (!CancelToken.isCancel(error)) {
-        _show(() => _problem = VideoProblem.upload);
-      }
-    } on Object {
-      // The phone could not read the file.
-      _show(() => _problem = VideoProblem.upload);
+      // Why a link cannot be shown and what to do: the API says it, in both languages.
+      _error = error.displayMessage;
     } finally {
-      _show(() {
-        _busy = false;
-        _asking = false;
-        _cancel = null;
-      });
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _asking = false;
+        });
+      }
     }
   }
 
-  Future<void> _pick() => _run((repository) async {
-    final picker = ref.read(videoPickerProvider);
-    final storage = ref.read(storageDioProvider);
-    final path = await picker.pick();
-    if (path == null || !mounted) return;
-    final cancel = CancelToken();
-    setState(() => _cancel = cancel);
-    try {
-      final video = await PhoneVideo.open(path);
-      final problem = video == null ? VideoProblem.type : video.problem;
-      if (video == null || problem != null) {
-        return _show(() => _problem = problem);
-      }
-      await repository.sendIntro(
-        video,
-        storage: storage,
-        cancel: cancel,
-        onSent: (percent) => _show(() => _sent = percent),
-      );
-    } finally {
-      await picker.forget();
-    }
-  });
+  void _save() {
+    final link = _link.text.trim();
+    if (_busy || link.isEmpty) return;
+    unawaited(_run((repository) => repository.saveIntro(link)));
+  }
 
-  Future<void> _remove() => _run((repository) async {
-    await repository.removeIntro();
-    if (mounted) mvToast(context, context.mv('mv.intro.removed'));
-  });
+  void _remove() => unawaited(
+    _run(
+      (repository) => repository.removeIntro(),
+      done: context.mv('mv.intro.removed'),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final CreatorProfile(:intro, :introEnabled) = widget.profile;
-    final shown = intro?.url != null;
+    final youtubeId = intro?.youtubeId;
+    final shown = youtubeId != null;
     if (!introEnabled && !shown) return const SizedBox.shrink();
-    final limits = <String, Object?>{
-      'seconds': maxIntroSeconds,
-      'mb': maxIntroBytes ~/ 1000000,
-    };
-    final sent = _sent;
-    final sending = sent != null && sent < 100;
+    final adding = introEnabled && (!shown || _changing);
     return Padding(
       key: const ValueKey<String>('intro-part'),
       padding: const EdgeInsets.only(top: EcomsbdSpacing.md),
@@ -130,15 +99,7 @@ class _IntroPartState extends ConsumerState<IntroPart> {
               key: const ValueKey<String>('intro-state'),
             ),
           if (shown)
-            VideoPoster(
-              key: const ValueKey<String>('intro-video'),
-              poster: widget.profile.avatarUrl,
-              title: context.mv('mv.intro.title'),
-              load: () async =>
-                  (await ref.read(marketRepositoryProvider).profile())
-                      .intro
-                      ?.url,
-            )
+            IntroPoster(youtubeId: youtubeId, photo: widget.profile.avatarUrl)
           else ...<Widget>[
             Text(context.mv('mv.intro.tips'), style: EcomsbdType.bodyStrong),
             for (var tip = 1; tip <= 4; tip += 1)
@@ -146,7 +107,52 @@ class _IntroPartState extends ConsumerState<IntroPart> {
           ],
           if (introEnabled)
             Text(context.mv('mv.intro.warn'), style: EcomsbdType.bodyStrong),
-          if (_asking) ...<Widget>[
+          if (adding) ...<Widget>[
+            for (var step = 1; step <= 3; step += 1)
+              Text('$step. ${context.mv('mv.intro.step$step')}'),
+            TextField(
+              key: const ValueKey<String>('intro-url'),
+              controller: _link,
+              enabled: !_busy,
+              autofocus: shown,
+              autocorrect: false,
+              enableSuggestions: false,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _save(),
+              decoration: InputDecoration(
+                labelText: context.mv('mv.intro.link'),
+                hintText: 'https://youtu.be/…',
+              ),
+            ),
+          ],
+          // Under the field it is about.
+          if (_error case final String error)
+            MvNote(
+              error,
+              key: const ValueKey<String>('intro-problem'),
+              bad: true,
+            ),
+          if (_busy)
+            Semantics(
+              liveRegion: true,
+              child: Text(context.mv('mv.intro.checking')),
+            )
+          else if (adding) ...<Widget>[
+            MvButton.main(
+              context.mv('mv.intro.save'),
+              key: const ValueKey<String>('intro-save'),
+              onPressed: _save,
+            ),
+            if (shown)
+              MvLink(
+                context.mv('mv.cancel'),
+                onPressed: () => setState(() {
+                  _changing = false;
+                  _error = null;
+                }),
+              ),
+          ] else if (_asking) ...<Widget>[
             Text(
               context.mv('mv.intro.removeAsk'),
               style: EcomsbdType.bodyStrong,
@@ -154,58 +160,25 @@ class _IntroPartState extends ConsumerState<IntroPart> {
             MvButton(
               context.mv('mv.intro.removeYes'),
               key: const ValueKey<String>('intro-remove-yes'),
-              onPressed: _busy ? null : () => unawaited(_remove()),
+              onPressed: _remove,
             ),
             MvLink(
               context.mv('mv.cancel'),
-              onPressed: _busy ? null : () => setState(() => _asking = false),
+              onPressed: () => setState(() => _asking = false),
             ),
-          ] else if (_busy) ...<Widget>[
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                sending
-                    ? context.mv('mv.intro.sending', <String, Object?>{
-                        'n': sent,
-                      })
-                    : context.mv('mv.intro.checking'),
-              ),
-            ),
-            LinearProgressIndicator(value: sending ? sent / 100 : null),
-            // Once all of it went there is nothing left to stop.
-            if (_cancel != null && (sent ?? 0) < 100)
-              MvLink(
-                context.mv('mv.cancel'),
-                key: const ValueKey<String>('intro-cancel'),
-                onPressed: () => _cancel?.cancel(),
-              ),
           ] else ...<Widget>[
             if (introEnabled)
-              MvButton(
-                context.mv(shown ? 'mv.intro.replace' : 'mv.intro.pick'),
-                key: const ValueKey<String>('intro-pick'),
-                look: MvLook.main,
-                onPressed: () => unawaited(_pick()),
+              MvButton.main(
+                context.mv('mv.intro.change'),
+                key: const ValueKey<String>('intro-change'),
+                onPressed: () => setState(() => _changing = true),
               ),
-            if (shown)
-              MvLink(
-                context.mv('mv.intro.remove'),
-                key: const ValueKey<String>('intro-remove'),
-                onPressed: () => setState(() => _asking = true),
-              ),
+            MvLink(
+              context.mv('mv.intro.remove'),
+              key: const ValueKey<String>('intro-remove'),
+              onPressed: () => setState(() => _asking = true),
+            ),
           ],
-          if (_problem case final VideoProblem problem)
-            MvNote(
-              context.mv('mv.intro.err.${problem.name}', limits),
-              key: const ValueKey<String>('intro-problem'),
-              bad: true,
-            ),
-          if (_error case final String error) MvNote(error, bad: true),
-          if (introEnabled)
-            Text(
-              context.mv('mv.intro.limits', limits),
-              style: EcomsbdType.caption,
-            ),
         ],
       ),
     );
