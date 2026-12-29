@@ -1575,6 +1575,8 @@ async def send_attachment(
 
 
 class OfferPayload(BaseModel):
+    #: ``TermsV1``. Only the commission (``basis`` and its rate or amount) is taken from
+    #: it; the answer's ``offer_terms`` is the whole deal, on the listing's other terms.
     terms: dict[str, Any]
 
 

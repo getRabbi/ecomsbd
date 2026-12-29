@@ -9,6 +9,7 @@ import { Card, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   lastLine,
+  offerExtras,
   percentOffer,
   percentProblem,
   rateLabel,
@@ -278,6 +279,7 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
         </button>
       </div>
       ) : null}
+      {deal ? <p className="card__hint">{t('deal.inbox.offerHint')}</p> : null}
       {deal && rateWrong ? (
         <p className="notice notice--warn" role="alert" id="offer-rate-problem" style={{ marginTop: 8 }}>
           {rateWrong}
@@ -310,6 +312,7 @@ function Message({
   if (message.kind === 'OFFER') {
     text = t('deal.inbox.offerLabel', { rate: rateLabel(message.offer_terms, locale) });
   }
+  const extras = message.kind === 'OFFER' ? offerExtras(message.offer_terms, t, locale) : [];
   const open = message.kind === 'OFFER' && message.offer_state === 'OPEN';
   if (message.kind === 'SPONSORED' && message.sponsorship) {
     return (
@@ -323,6 +326,7 @@ function Message({
       <div className={message.from === 'SYSTEM' ? 'card__hint' : 'chip'} style={{ whiteSpace: 'pre-wrap' }}>
         {text}
       </div>
+      {extras.length ? <p className="card__hint">{extras.join(' · ')}</p> : null}
       {message.attachment_urls.map((url) => (
         // Presigned links to images the parties sent each other.
         // eslint-disable-next-line @next/next/no-img-element

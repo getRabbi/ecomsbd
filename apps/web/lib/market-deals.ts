@@ -8,6 +8,7 @@
  * seller's public name). No customer and no payout detail ever reaches here.
  */
 
+import type { CommissionTerms } from './commission.ts';
 import { inDigits } from './digits.ts';
 import type { StringKey } from './i18n';
 import type { Terms } from './market';
@@ -306,6 +307,29 @@ export function rateLabel(terms: Terms | null | undefined, locale: 'en' | 'bn' =
   return `${inDigits(writeHundredths(terms.rate_bps ?? 0), locale)}%`;
 }
 
+/**
+ * What an offer brings besides its commission: the listing's own terms, which the API
+ * puts into `offer_terms`. Both sides read them on the card before they accept.
+ */
+export function offerExtras(
+  terms: Terms | null | undefined,
+  t: (key: StringKey, vars?: Record<string, string | number>) => string,
+  locale: 'en' | 'bn' = 'en',
+): string[] {
+  if (!terms) return [];
+  const own = terms as CommissionTerms;
+  const pct = (bps: number) => inDigits(writeHundredths(bps), locale);
+  const money = (paisa: number) => formatPaisa(paisa, { locale });
+  return [
+    ...(own.basis === 'FIXED' ? [] : (own.tiers ?? [])).map((tier) =>
+      t('deal.inbox.with.tier', { rate: pct(tier.rate_bps), n: inDigits(String(tier.min_delivered_in_month), locale) }),
+    ),
+    ...(own.customer_discount_bps ? [t('deal.inbox.with.discount', { rate: pct(own.customer_discount_bps) })] : []),
+    ...(own.cap_paisa_per_order != null ? [t('deal.inbox.with.cap', { amount: money(own.cap_paisa_per_order) })] : []),
+    ...(own.new_customer_bonus_paisa ? [t('deal.inbox.with.bonus', { amount: money(own.new_customer_bonus_paisa) })] : []),
+  ];
+}
+
 /** An invite's line: the shop, the rate, and what one delivered order pays. */
 export function inviteLine(
   invite: Pick<InviteView, 'counterpart' | 'terms' | 'per_delivered_paisa'>,
@@ -583,6 +607,11 @@ export const dealsEn = {
   'deal.inbox.offer': 'Offer %',
   'deal.inbox.makeOffer': 'Make offer',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
+  'deal.inbox.offerHint': 'An offer changes only the commission. The other terms stay as on the deal.',
+  'deal.inbox.with.tier': '{rate}% after {n} delivered in a month',
+  'deal.inbox.with.discount': 'buyers get {rate}% off with the code',
+  'deal.inbox.with.cap': 'at most {amount} an order',
+  'deal.inbox.with.bonus': '{amount} more for a new customer',
   'deal.inbox.acceptOffer': 'Accept',
   'deal.inbox.declineOffer': 'Decline',
   'deal.inbox.counter': 'Counter',
@@ -811,6 +840,11 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.inbox.offer': 'অফার %',
   'deal.inbox.makeOffer': 'অফার দিন',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
+  'deal.inbox.offerHint': 'অফারে শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
+  'deal.inbox.with.tier': 'মাসে {n}টি ডেলিভারির পর {rate}%',
+  'deal.inbox.with.discount': 'কোডে ক্রেতার ছাড় {rate}%',
+  'deal.inbox.with.cap': 'অর্ডারপ্রতি সর্বোচ্চ {amount}',
+  'deal.inbox.with.bonus': 'নতুন ক্রেতা হলে আরও {amount}',
   'deal.inbox.acceptOffer': 'গ্রহণ',
   'deal.inbox.declineOffer': 'না',
   'deal.inbox.counter': 'পাল্টা অফার',

@@ -28,6 +28,7 @@ __all__ = [
     "check_bounds",
     "classify",
     "commission_at_price",
+    "with_commission_of",
 ]
 
 
@@ -86,6 +87,27 @@ class TermsV1(BaseModel):
 
     def dump(self) -> dict[str, object]:
         return self.model_dump(mode="json", by_alias=True)
+
+
+def with_commission_of(listing: TermsV1, offer: TermsV1) -> TermsV1:
+    """What an offer in chat proposes: its commission on the listing's own terms.
+
+    Two people agree a rate; the buyer's discount, the limit per order, the
+    first-buyer bonus, the click window, the hold and samples stay what the
+    listing's page says. Higher rates for more orders stay where they are still
+    higher than the offered one; next to a fixed amount they have no meaning.
+    """
+    percent = listing.basis == offer.basis == "PERCENT"
+    tiers = [t for t in listing.tiers if percent and t.rate_bps > (offer.rate_bps or 0)]
+    return TermsV1.model_validate(
+        {
+            **listing.dump(),
+            "basis": offer.basis,
+            "rate_bps": offer.rate_bps,
+            "fixed_paisa_per_unit": offer.fixed_paisa_per_unit,
+            "tiers": [t.model_dump() for t in tiers],
+        }
+    )
 
 
 def commission_at_price(terms: TermsV1, price_paisa: int) -> int:

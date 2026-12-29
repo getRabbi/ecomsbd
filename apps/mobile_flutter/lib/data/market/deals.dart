@@ -44,6 +44,37 @@ String rateLabel(Map<String, dynamic>? terms) {
   return '${hundredths((terms['rate_bps'] as num? ?? 0).toInt())}%';
 }
 
+/// What an offer brings besides its commission: the listing's own terms, which the API
+/// puts into `offer_terms`. Both sides read them on the card before they accept.
+List<String> offerExtras(
+  Map<String, dynamic>? terms,
+  String Function(String key, [Map<String, Object?> values]) tr,
+) {
+  int whole(Object? value) => (value as num? ?? 0).toInt();
+  if (terms == null) return const <String>[];
+  final cap = terms['cap_paisa_per_order'];
+  return <String>[
+    if (terms['basis'] != 'FIXED')
+      for (final tier in terms['tiers'] as List<dynamic>? ?? const <dynamic>[])
+        tr('deal.inbox.with.tier', <String, Object?>{
+          'rate': hundredths(whole((tier as Map)['rate_bps'])),
+          'n': whole(tier['min_delivered_in_month']),
+        }),
+    if (whole(terms['customer_discount_bps']) > 0)
+      tr('deal.inbox.with.discount', <String, Object?>{
+        'rate': hundredths(whole(terms['customer_discount_bps'])),
+      }),
+    if (cap != null)
+      tr('deal.inbox.with.cap', <String, Object?>{
+        'amount': '৳${hundredths(whole(cap))}',
+      }),
+    if (whole(terms['new_customer_bonus_paisa']) > 0)
+      tr('deal.inbox.with.bonus', <String, Object?>{
+        'amount': '৳${hundredths(whole(terms['new_customer_bonus_paisa']))}',
+      }),
+  ];
+}
+
 /// The percents the marketplace takes when the API does not say (its own limits).
 const ({int min, int max}) percentBounds = (min: 500, max: 5000);
 
