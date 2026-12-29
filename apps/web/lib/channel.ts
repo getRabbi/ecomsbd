@@ -231,7 +231,7 @@ export function embedUrl(video: Pick<ChannelVideo, 'platform' | 'content_id' | '
     return `https://www.youtube-nocookie.com/embed/${video.content_id}`;
   }
   if (video.platform === 'tiktok' && /^\d{8,25}$/.test(video.content_id)) {
-    return `https://www.tiktok.com/embed/v2/${video.content_id}`;
+    return `https://www.tiktok.com/player/v1/${video.content_id}?rel=0`;
   }
   if (video.platform === 'facebook_page' && video.url.startsWith('https://www.facebook.com/')) {
     return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(video.url)}&show_text=false`;

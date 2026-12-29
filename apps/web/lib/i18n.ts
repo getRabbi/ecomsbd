@@ -37,6 +37,7 @@ import { moneyEn, moneyBn } from './market-money';
 import { discoveryEn, discoveryBn } from './discovery';
 import { trustEn, trustBn } from './market-trust';
 import { hireEn, hireBn } from './hire';
+import { tiktokEn, tiktokBn } from './tiktok';
 import { exploreEn, exploreBn } from './hire-explore';
 import { workEn, workBn } from './hire-work';
 import { deliverEn, deliverBn } from './hire-deliver';
@@ -100,6 +101,7 @@ export const strings = {
     ...discoveryEn,
     ...trustEn,
     ...hireEn,
+    ...tiktokEn,
     ...exploreEn,
     ...workEn,
     ...deliverEn,
@@ -772,6 +774,7 @@ export const strings = {
     ...discoveryBn,
     ...trustBn,
     ...hireBn,
+    ...tiktokBn,
     ...exploreBn,
     ...workBn,
     ...deliverBn,

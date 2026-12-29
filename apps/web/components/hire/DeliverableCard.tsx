@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { PerformancePanel } from '@/components/tiktok/PerformancePanel';
 import { Card, Chip, Row } from '@/components/ui';
 import { api, ApiError, upload } from '@/lib/api';
 import { dateLine } from '@/lib/channel';
@@ -184,7 +185,10 @@ export function DeliverableCard({
       ) : null}
       {work?.fix_by && work.state === 'FIX_NEEDED' ? <p className="notice notice--warn">{t('hire.d.fixBy', { date: dateLine(work.fix_by, locale) })}</p> : null}
       {work?.keep_live_until ? <Row label={t('hire.d.keepLive', { date: dateLine(work.keep_live_until, locale) })} value="" /> : null}
-      {hire.metrics?.latest?.available && hire.metrics.latest.views !== null ? (
+      {/* A TikTok post read by the API: both sides follow its numbers here. */}
+      {hire.platform === 'tiktok' && work?.published_url && work.live_check === 'API' ? (
+        <PerformancePanel path={`/hires/${hire.id}/performance`} refreshPath={`/hires/${hire.id}/performance/refresh`} />
+      ) : hire.metrics?.latest?.available && hire.metrics.latest.views !== null ? (
         <Row
           label={t('hire.d.views', { n: hire.metrics.latest.views.toLocaleString(locale === 'bn' ? 'bn-BD' : 'en-US') })}
           value={`${hire.metrics.latest.verified ? t('hire.d.verified') : ''} · ${t('hire.d.readAt', { date: dateLine(hire.metrics.latest.read_at, locale) })}`}
@@ -223,6 +227,7 @@ export function DeliverableCard({
             <input type="url" value={url} maxLength={500} onChange={(e) => setUrl(e.target.value)} />
           </label>
           {actions.includes('draft') ? <p className="muted">{t('hire.d.draftHint')}</p> : null}
+          {publishing && hire.platform === 'tiktok' ? <p className="muted">{t('tt.handIn')}</p> : null}
           {actions.includes('draft') || (publishing && noApi) ? (
             <label className="field">
               <span className="field__label">{t(publishing ? 'hire.d.screenshots' : 'hire.d.images')}</span>

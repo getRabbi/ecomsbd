@@ -71,7 +71,10 @@ export interface DeliverableView {
 /** The post's newest API reading (WP-H3.3). */
 export interface MetricsView {
   readings: number;
-  latest: { read_at: string; views: number | null; likes: number | null; comments: number | null; available: boolean; verified: boolean } | null;
+  latest: {
+    read_at: string; views: number | null; likes: number | null; comments: number | null; shares?: number | null;
+    available: boolean; verified: boolean;
+  } | null;
   missing_since: string | null;
   removed_at: string | null;
   under_review: boolean;
@@ -285,6 +288,8 @@ export const deliverEn = {
   'hire.d.views': '{n} {n|view|views}',
   'hire.d.readAt': 'read {date}',
   'hire.d.verified': 'Verified views ✓',
+  'hire.d.testViews': 'Test mode (TikTok Sandbox)',
+  'hire.d.counts': 'Likes {likes} · Comments {comments} · Shares {shares}',
   'hire.d.underReview': 'Views are being checked by support',
   'hire.d.missingSince': 'The post cannot be seen since {date}',
   'hire.d.dState.REJECTED': 'Rejected — kill fee paid',
@@ -394,6 +399,8 @@ export const deliverBn: typeof deliverEn = {
   'hire.d.views': '{n} ভিউ',
   'hire.d.readAt': '{date}-এ পড়া',
   'hire.d.verified': 'যাচাই করা ভিউ ✓',
+  'hire.d.testViews': 'টেস্ট মোড (TikTok Sandbox)',
+  'hire.d.counts': 'লাইক {likes} · কমেন্ট {comments} · শেয়ার {shares}',
   'hire.d.underReview': 'সাপোর্ট ভিউ যাচাই করছে',
   'hire.d.missingSince': '{date} থেকে পোস্টটি দেখা যাচ্ছে না',
   'hire.d.dState.REJECTED': 'বাতিল — কিল ফি দেওয়া হয়েছে',
