@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 from typing import Any
 
 import sqlalchemy as sa
@@ -14,6 +15,10 @@ from app.db.types import GUID, JSONColumn, TZDateTime
 
 __all__ = [
     "PROFILE_TABLES",
+    "CreatorIntroReport",
+    "CreatorIntroVideo",
+    "IntroHold",
+    "IntroState",
     "MediaKit",
     "PortfolioItem",
     "RateCard",
@@ -106,6 +111,64 @@ class MediaKit(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     brands: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
     show_brands: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     style_tags: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
+
+
+class IntroState(StrEnum):
+    #: Shown on the profile (while there is a file).
+    LIVE = "LIVE"
+    #: Only the creator and staff see it, until staff decide.
+    HELD = "HELD"
+    #: Taken off by staff; the file is deleted.
+    REMOVED = "REMOVED"
+
+
+class IntroHold(StrEnum):
+    #: Reported by enough shops.
+    REPORTS = "REPORTS"
+    #: The first video after one that staff removed or had not looked at yet.
+    CHECK = "CHECK"
+
+
+class CreatorIntroVideo(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """The one video in which a creator says who they are (``a83001``). The row stays when
+    the video goes: it remembers whether staff look at the next one first. The rules are
+    in :mod:`app.creator_profiles.intro`."""
+
+    __tablename__ = "creator_intro_videos"
+    __table_args__ = (sa.UniqueConstraint("tenant_id", name="uq_creator_intro_videos_tenant_id"),)
+
+    #: Null: there is no video now.
+    video_key: Mapped[str | None] = mapped_column(sa.String(400), nullable=True)
+    video_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    uploaded_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    state: Mapped[str] = mapped_column(sa.String(8), nullable=False, default=IntroState.LIVE)
+    hold_reason: Mapped[str | None] = mapped_column(sa.String(8), nullable=True)
+    #: The creator's next video waits for staff.
+    needs_check: Mapped[bool] = mapped_column(
+        sa.Boolean, nullable=False, default=False, server_default=sa.false()
+    )
+    #: Reports about the video there is now.
+    report_count: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, default=0, server_default="0"
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(sa.String(120), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(sa.String(400), nullable=True)
+
+
+class CreatorIntroReport(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
+    """``tenant_id`` is the shop that reported; the creator never learns it."""
+
+    __tablename__ = "creator_intro_reports"
+    __table_args__ = (
+        sa.UniqueConstraint("intro_id", "tenant_id", name="uq_creator_intro_reports_intro_tenant"),
+    )
+
+    intro_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("creator_intro_videos.id", ondelete="CASCADE"), nullable=False
+    )
+    #: ``app.reviews.models.ReportReason`` without ``WRONG_DEAL``.
+    reason: Mapped[str] = mapped_column(sa.String(16), nullable=False)
 
 
 class SellerShortlist(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):

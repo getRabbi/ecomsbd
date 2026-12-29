@@ -377,6 +377,61 @@ async def decide_today(
     return await staff_view(settings, row)
 
 
+# ---------------------------------------------------------- intro videos ---
+
+
+@router.get("/intros", summary="Creators' intro videos that wait for staff, and the newest")
+async def intro_queue(admin: CurrentAdmin, db: AdminDb, settings: SettingsDep) -> dict[str, Any]:
+    from app.creator_profiles import intro
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    found = await intro.queue(db)
+
+    async def views(rows: list[Any]) -> list[dict[str, Any]]:
+        return [await intro.staff_view(settings, row, found.reasons.get(row.id)) for row in rows]
+
+    return {
+        "items": await views(found.waiting),
+        "decided": await views(found.decided),
+        "recent": await views(found.recent),
+        "shops": await shop_names(
+            db, (row.tenant_id for row in (*found.waiting, *found.decided, *found.recent))
+        ),
+    }
+
+
+class IntroDecision(BaseModel):
+    decision: str = Field(pattern="^(KEEP|REMOVE)$")
+    reason: str = Field(min_length=8, max_length=400)
+
+
+@router.post("/intros/{intro_id}/decide", summary="Keep or remove an intro video")
+async def decide_intro(
+    intro_id: uuid.UUID,
+    payload: IntroDecision,
+    admin: CurrentAdmin,
+    db: AdminDb,
+    settings: SettingsDep,
+) -> dict[str, Any]:
+    from app.core.clock import utc_now
+    from app.creator_profiles import intro
+
+    admin.require(AdminPermission.MARKET_MODERATE)
+    row = await intro.decide(
+        db, intro_id, payload.decision, reason=payload.reason, by=admin.label, now=utc_now()
+    )
+    await record_audit(
+        db,
+        AuditAction.ADMIN_MARKET_INTRO_DECIDED,
+        entity_type="creator_intro_videos",
+        entity_id=row.id,
+        reason=payload.reason,
+        context={"decision": payload.decision, "admin": admin.label},
+        tenant_id=row.tenant_id,
+    )
+    return await intro.staff_view(settings, row)
+
+
 class IntegrityDecision(BaseModel):
     decision: str = Field(pattern="^(CLEAR|VOID)$")
     reason: str = Field(default="INTEGRITY_SUPPORT", min_length=3, max_length=40)

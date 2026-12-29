@@ -10,8 +10,8 @@ A seller's live listings end and leave the public network.
 
 **Anonymised or erased** (they identify a person): a creator's handle, name,
 bio, photo, districts, payout number and channel links; the public storefront
-and handle redirects; follows; Today cards with their photos, and reports the
-workspace made; the creator's discovery behaviour (samples,
+and handle redirects; follows; Today cards with their photos, a creator's intro
+video, and reports the workspace made; the creator's discovery behaviour (samples,
 interactions, interest and profile vectors). A seller's public page, WhatsApp
 number and Messenger page. The text of market messages and reviews the
 workspace wrote.
@@ -39,7 +39,7 @@ ANONYMISED = (
     "Public storefront, seller page and deal pages",
     "Text of marketplace messages and reviews you wrote",
     "What you browsed and saved in the deal feed",
-    "Today cards with their photos, and what you reported",
+    "Today cards with their photos, a creator's intro video, and what you reported",
 )
 RETAINED = (
     "Commissions, statements and the marketplace ledger (records of money owed and paid)",
@@ -55,6 +55,7 @@ def _count(result: object) -> int:
 async def close_marketplace(
     db: AsyncSession, settings: Settings, tenant_id: uuid.UUID
 ) -> dict[str, int | str]:
+    from app.creator_profiles.intro import close as close_intro
     from app.creators.models import (
         CreatorChannel,
         CreatorProfile,
@@ -156,6 +157,7 @@ async def close_marketplace(
                 sa.delete(MarketTodayCard).where(MarketTodayCard.tenant_id == tenant_id)
             )
         )
+        steps["intro_videos_deleted"] = await close_intro(db, settings, tenant_id)
         steps["follows_deleted"] = _count(
             await db.execute(sa.delete(MarketFollow).where(MarketFollow.tenant_id == tenant_id))
         )

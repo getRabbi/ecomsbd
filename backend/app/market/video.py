@@ -1,4 +1,5 @@
-"""One optional video per listing: MP4 (H.264), up to 60 seconds and 30 MB.
+"""One optional video per listing: MP4 (H.264), up to 60 seconds and 30 MB. A creator's
+intro video (:mod:`app.creator_profiles.intro`) uses the same checks with its own limits.
 
 The browser sends the file straight to object storage with a presigned PUT, so it never
 passes through the API. It lands under ``market-uploads/``; confirming reads its header
@@ -46,8 +47,8 @@ UNCONFIRMED_FOR = timedelta(hours=24)
 _MAX_INDEX = 4_000_000
 
 _MESSAGES = {
-    "size": ("The video is larger than 30 MB", "ভিডিওটি ৩০ MB-এর বেশি"),
-    "length": ("The video is longer than 60 seconds", "ভিডিওটি ৬০ সেকেন্ডের বেশি"),
+    "size": ("The video is larger than {limit} MB", "ভিডিওটি {limit} MB-এর বেশি"),
+    "length": ("The video is longer than {limit} seconds", "ভিডিওটি {limit} সেকেন্ডের বেশি"),
     "type": (
         "This video does not play on every phone. Save it as MP4 (H.264) and try again",
         "এই ভিডিও সব ফোনে চলে না। MP4 (H.264) করে আবার দিন",
@@ -57,13 +58,24 @@ _MESSAGES = {
         "আপলোড শেষ হয়নি। ভিডিওটি আবার দিন",
     ),
     "photo_first": ("Add a photo first", "আগে একটি ছবি দিন"),
+    # The web and the app take this data out before they send the file.
+    "metadata": (
+        "This video holds hidden data, such as where it was filmed. "
+        "Reload the page or update the app, then add it again",
+        "ভিডিওটিতে লুকানো তথ্য আছে, যেমন কোথায় তোলা। পেজ রিলোড করে বা অ্যাপ আপডেট করে আবার দিন",
+    ),
 }
+_BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 
 
-def video_invalid(reason: str) -> ValidationError:
+def video_invalid(reason: str, *, limit: int | None = None) -> ValidationError:
+    """``limit``: the number a ``size`` (MB) or ``length`` (seconds) message names."""
     message, message_bn = _MESSAGES[reason]
+    number = "" if limit is None else str(limit)
     return ValidationError(
-        message, details={"field": "video", "reason": reason}, message_bn=message_bn
+        message.format(limit=number),
+        details={"field": "video", "reason": reason},
+        message_bn=message_bn.format(limit=number.translate(_BN_DIGITS)),
     )
 
 
@@ -75,9 +87,9 @@ def video_key(tenant_id: uuid.UUID, listing_id: uuid.UUID, upload_id: uuid.UUID)
     return f"market/{tenant_id}/{listing_id}/{upload_id.hex}.mp4"
 
 
-def check_size(size: int) -> None:
-    if size > MAX_VIDEO_BYTES:
-        raise video_invalid("size")
+def check_size(size: int, *, max_bytes: int = MAX_VIDEO_BYTES) -> None:
+    if size > max_bytes:
+        raise video_invalid("size", limit=max_bytes // 1_000_000)
     if size < 1:
         raise video_invalid("missing")
 
@@ -151,9 +163,22 @@ def _read_index(moov: bytes) -> float:
     return max(lengths)
 
 
-async def mp4_seconds(read: Callable[[int, int], Awaitable[bytes]], size: int) -> float:
+def _has_metadata(moov: bytes) -> bool:
+    """Whether the index still has a ``udta`` or ``meta`` box, for the film or for one of
+    its tracks: a phone writes the place where it was filmed there."""
+    holders = [moov, *(content for kind, content in _boxes(moov) if kind == b"trak")]
+    return any(kind in (b"udta", b"meta") for box in holders for kind, _content in _boxes(box))
+
+
+async def mp4_seconds(
+    read: Callable[[int, int], Awaitable[bytes]],
+    size: int,
+    *,
+    max_seconds: int = MAX_VIDEO_SECONDS,
+    refuse_metadata: bool = False,
+) -> float:
     """The length of the MP4 behind ``read(start, length)``; refuses anything that is not
-    an MP4 with H.264 pictures, or that runs longer than a listing's video may."""
+    an MP4 with H.264 pictures, or that runs longer than ``max_seconds``."""
     at = 0
     for _ in range(32):
         if at + 8 > size:
@@ -174,8 +199,10 @@ async def mp4_seconds(read: Callable[[int, int], Awaitable[bytes]], size: int) -
             content = next((c for _, c in _boxes(await read(at, length))), b"")
             seconds = _read_index(content)
             # Encoders end a "60 second" video a few frames late.
-            if seconds > MAX_VIDEO_SECONDS + 0.5:
-                raise video_invalid("length")
+            if seconds > max_seconds + 0.5:
+                raise video_invalid("length", limit=max_seconds)
+            if refuse_metadata and _has_metadata(content):
+                raise video_invalid("metadata")
             return seconds
         at += length
     raise video_invalid("type")

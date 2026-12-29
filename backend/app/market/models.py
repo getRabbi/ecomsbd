@@ -267,6 +267,9 @@ class MarketPublicCreator(Base, TimestampMixin):
     badges: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
     #: V6 H6: finished hires, on time and hire reviews, each only from k = 5.
     hire_record: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    #: The intro video, only while it is LIVE (``creator_profiles.intro``).
+    intro_video_key: Mapped[str | None] = mapped_column(sa.String(400), nullable=True)
+    intro_video_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
 
 
 class MarketPublicSeller(Base, TimestampMixin):

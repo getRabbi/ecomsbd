@@ -197,6 +197,20 @@ def table_writes(a: Activity) -> list[TableWrite]:
             MARKET,
             "market/today: posted cards, a guess; deleted two days after their 24 hours",
         ),
+        TableWrite(
+            "creator_intro_videos",
+            0.01,
+            None,
+            MARKET,
+            "creator_profiles/intro: one row per creator, updated in place; a guess",
+        ),
+        TableWrite(
+            "creator_intro_reports",
+            0.001,
+            None,
+            MARKET,
+            "creator_profiles/intro: deleted with the video they are about; a guess",
+        ),
         TableWrite("market_contracts", a.takes, None, MARKET, "market/contracts: one per take"),
         TableWrite(
             "market_tracking_links", a.takes, None, MARKET, "market/links: one per contract"

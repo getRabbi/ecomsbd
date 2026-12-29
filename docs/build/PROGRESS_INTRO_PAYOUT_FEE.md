@@ -1,16 +1,16 @@
 # Creator intro video and withdrawal fee: build ledger
 
-Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the operator's machine, not committed yet, see W-D4; Parts 1 and 2 are final) · Base: main `250cfe5` · **One branch (`creator/intro-payout-fee`), one draft PR ("Creator intro video and withdrawal fee"), one merge, in W5**
+Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the operator's machine, committed after W5, see W-D4; Parts 1 and 2 are final) · Base: main `250cfe5` · **One branch (`creator/intro-payout-fee`), one draft PR ("Creator intro video and withdrawal fee"), one merge, in W5**
 
 ## Now
 
-**W0 is done (2026-12-29). Next: W1, the intro video's backend.**
+**W1 is done (2026-12-29). Next: W2, the intro video on the web and the phone.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | W0 | Map (no code) | done | "intro+fee: W0 map" |
-| W1 | Intro video, backend | next | |
-| W2 | Intro video, web and phone | | |
+| W1 | Intro video, backend | done | "intro+fee: W1 intro video backend" |
+| W2 | Intro video, web and phone | next | |
 | W3 | Withdrawal fee, backend | | |
 | W4 | Withdrawal fee, screens and words | | |
 | W5 | Full suites, walk, release (the only merge) | | |
@@ -112,11 +112,14 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 - **W-D1 Topics.** `creator_intro_videos` in `TABLE_TOPICS` (MARKET), `creator_intro_reports` in `SILENT_TABLES`, as the Today tables are. Both get a row in `capacity/projection.py`.
 - **W-D2 The two extra pairs** (`billing.escrow`, `pay.escrow`) change with the others: they describe the very mode in which the fee is taken.
 - **W-D3 A repeated request** returns the first withdrawal whatever `expected_fee_paisa` it brings: the fee of the request was fixed when it was made (M5).
-- **W-D4 The brief stays out of the commits** until the operator says otherwise: this repo is public.
+- **W-D4 The brief stays out of the commits** until W5 is done, then it is committed (operator, 2026-12-29).
+- **W-D5 W2 also redraws every photo on the web**, whatever its size (operator, 2026-12-29).
+- **W-D6 The row outlives its video** (`creator_intro_videos`, one per creator): `needs_check` is what stops a creator from getting past a decision by deleting and adding again (V7).
+- **W-D7 The profile answer asks the row again.** The public row follows through the outbox a moment later; a hidden, removed or reported video is gone at once. A creator without a video costs no read.
 
 ## Operator actions
 
-- [ ] Say in chat whether the brief may be committed to this public repo (W-D4).
+- [x] Say in chat whether the brief may be committed to this public repo: yes, after W5 (W-D4).
 - [ ] Say yes in chat in W5: first the release, then the intro switch.
 - [ ] Update the Play Console "Data safety" form (photos and videos) before the next Android build. The phone part reaches people only with that build.
 - [ ] Have a lawyer read the changed fee sentence in the Terms.
@@ -125,3 +128,4 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 ## Log
 
 - 2026-12-29 · W0 · Read main `250cfe5`: F1 to F10, callers, words, traps. No code, no tests, nothing read or written on production. **Checkpoint saved: start a new session with Prompt B.**
+- 2026-12-29 · W1 · Migration `a83001`, `creator_profiles/intro.py`, the creator's, shop's and staff routes, the switch `creator_intro_enabled` (off), account deletion. Tests: `test_creator_intro.py` 17 passed; the touched files around it passed (listing video, foundations, today, network access, perf, migrations, admin, public pages). Migration up/down/up on SQLite; PostgreSQL runs in CI (W5).

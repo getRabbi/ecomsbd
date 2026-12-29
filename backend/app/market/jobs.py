@@ -160,6 +160,11 @@ async def on_public_profile_changed(session: AsyncSession, event: OutboxEvent) -
         from app.discovery.embeddings import queue_embedding
 
         await queue_embedding("CREATOR_PROFILE", str(tenant_id))
+        if drop := payload.get("drop"):
+            from app.core.config import get_settings
+            from app.market.video import delete_files
+
+            await delete_files(get_settings(), drop)
     elif payload.get("kind") == "SELLER":
         await sync_seller(session, tenant_id)
         from app.discovery.embeddings import queue_embedding

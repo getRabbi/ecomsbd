@@ -9,6 +9,8 @@
 ``POST /network/invite-link``
     A shop's personal link for creators it already works with: a creator who signs
     up through it is tagged as invited by this shop (fast track in the queue).
+``POST /network/creators/{handle}/intro/report``
+    A shop reports a creator's intro video, and no longer sees it.
 ``GET /network/creators/{handle}`` and ``GET /network/founding``
     The in-app creator profile for a signed-in shop (rate card details and
     availability are for signed-in shops only), and the "Founding creators" rail
@@ -74,6 +76,7 @@ router = APIRouter(prefix="/network", tags=["network-access"])
 REQUESTS_PER_HOUR = 10
 #: In-app creator profiles a shop opens per minute (Explore's own limit is 60).
 PROFILES_PER_MINUTE = 60
+INTRO_REPORTS_PER_HOUR = 20
 #: Shop cards one Brands page returns.
 BRANDS_LIMIT = 60
 
@@ -272,7 +275,9 @@ async def creator_profile(
     if found is None:
         raise NotFoundError("Creator not found")
     row, rating_avg, reviews = found
-    answer = await market_public.creator_answer(row, db, settings)
+    answer = await market_public.creator_answer(
+        row, db, settings, viewer=principal.require_tenant()
+    )
     # ``channel``, null while hiring is off for the creator, is what installed phone apps
     # read. ``profile`` is the same and always there: a shop compares and invites without
     # hiring too (Marketplace V2, D3).
@@ -293,6 +298,38 @@ async def creator_profile(
         dedupe_key=f"{row.handle}:{business_date().isoformat()}"[:64],
     )
     return answer
+
+
+class IntroReport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(max_length=16)
+
+
+@router.post(
+    "/creators/{handle}/intro/report", status_code=204, summary="Report a creator's intro video"
+)
+async def report_intro(
+    handle: str, body: IntroReport, principal: SellerBrowse, db: DbSession
+) -> Response:
+    from app.creator_profiles import intro
+
+    limited = await RateLimiter().hit(
+        "creator_intro_report",
+        str(principal.tenant_id),
+        limit=INTRO_REPORTS_PER_HOUR,
+        window_seconds=3600,
+    )
+    if not limited.allowed:
+        raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
+    await intro.report(
+        db,
+        principal.require_tenant(),
+        normalize_handle(handle),
+        body.reason,
+        is_test=await viewer_is_test(db, principal),
+    )
+    return Response(status_code=204)
 
 
 async def _reviews_page(
