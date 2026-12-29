@@ -1,7 +1,7 @@
-# Launch status: what is live (22 December 2026)
+# Launch status: what is live (29 December 2026)
 
 Production: API `https://api.ecomsbd.com`, workspace `https://app.ecomsbd.com`, public site
-`https://ecomsbd.com` (static, its own Worker), database migration `a77001`. A merge to `main`
+`https://ecomsbd.com` (static, its own Worker), database migration `a85001`. A merge to `main`
 builds and deploys the API and the worker (Northflank); the two Workers go out by hand.
 
 ## Now
@@ -15,6 +15,7 @@ builds and deploys the API and the worker (Northflank); the two Workers go out b
 | Paying for a plan or a pack | bKash / Nagad with a TrxID, approved on Admin > Payments. On for every shop; opens when the receiving numbers are entered there |
 | Google Play payments | built, not switched on |
 | Campaigns and paid hires | built, "Early access" |
+| Creator's intro video (a YouTube link, up to 3 minutes) | live since 29 December 2026, switched on for one test creator only (`creator_intro_enabled`). Ledger: `docs/build/PROGRESS_INTRO_LINK.md` |
 | Protected (escrow) payments, Shopify / WooCommerce / own website, Messenger and WhatsApp inbox, iPhone app | not live |
 | Android app | 3.1.0+314 |
 
