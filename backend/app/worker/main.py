@@ -147,6 +147,10 @@ def _redis_settings() -> RedisSettings:
 #: The daily smart-alert scan over every shop (launch run 13 D2 follow-up).
 SCAN_ALERTS_TIMEOUT_S = 1800
 
+#: The nightly projection rebuild walks every live deal and creator page one by one, a few
+#: seconds each with the database an ocean away: near the 120 s default with 32 rows.
+PROJECTION_SYNC_TIMEOUT_S = 1200
+
 
 class WorkerSettings:
     """ARQ configuration."""
@@ -284,7 +288,7 @@ class WorkerSettings:
         # halfway is a bug to look at rather than a thing to retry forever.
         cron(sweep_stuck_imports, minute={23}),
         # V5 WP-M1.4: public market projections rebuilt from source, 02:15 Dhaka.
-        cron(market_projection_sync, hour={20}, minute=15),
+        cron(market_projection_sync, hour={20}, minute=15, timeout=PROJECTION_SYNC_TIMEOUT_S),
         # V5 WP-M2.3: /go clicks older than 90 days, 04:45 Dhaka (spec §8).
         cron(market_retention_prune, hour={22}, minute=45),
         # Listing videos uploaded and never confirmed for a day, 04:55 Dhaka.

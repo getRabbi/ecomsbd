@@ -10,6 +10,8 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
+
 WORKER = Path(__file__).resolve().parents[1] / "app" / "worker" / "main.py"
 
 
@@ -23,9 +25,18 @@ def _constants(tree: ast.Module) -> dict[str, object]:
     }
 
 
-def test_the_alert_scan_cron_has_its_own_long_timeout() -> None:
+@pytest.mark.parametrize(
+    ("job", "constant"),
+    [
+        ("scan_alerts", "SCAN_ALERTS_TIMEOUT_S"),
+        # 98 s in production on 2026-12-28 with 21 deals and 11 creator pages. Cut off,
+        # it would leave the public pages of the rest as they were.
+        ("market_projection_sync", "PROJECTION_SYNC_TIMEOUT_S"),
+    ],
+)
+def test_a_job_over_every_row_has_its_own_long_timeout(job: str, constant: str) -> None:
     tree = ast.parse(WORKER.read_text(encoding="utf-8"))
-    timeout = _constants(tree)["SCAN_ALERTS_TIMEOUT_S"]
+    timeout = _constants(tree)[constant]
     assert isinstance(timeout, int) and timeout >= 900
     calls = [
         node
@@ -33,8 +44,8 @@ def test_the_alert_scan_cron_has_its_own_long_timeout() -> None:
         if isinstance(node, ast.Call)
         and getattr(node.func, "id", None) == "cron"
         and node.args
-        and getattr(node.args[0], "id", None) == "scan_alerts"
+        and getattr(node.args[0], "id", None) == job
     ]
     assert len(calls) == 1
     keywords = {kw.arg: kw.value for kw in calls[0].keywords}
-    assert getattr(keywords.get("timeout"), "id", None) == "SCAN_ALERTS_TIMEOUT_S"
+    assert getattr(keywords.get("timeout"), "id", None) == constant

@@ -1,6 +1,6 @@
 # Runbook: `market_projection_sync` (V5 WP-M1.4)
 
-Nightly at 02:15 BDT (`cron(hour=20, minute=15)` UTC, worker default timeout).
+Nightly at 02:15 BDT (`cron(hour=20, minute=15)` UTC, 20-minute timeout).
 Rebuilds every public projection from its source rows, in chunks:
 `market_public_listings` (live listings), `market_public_creators`
 (storefronts with a handle and `storefront_enabled`) and `market_public_sellers`
@@ -19,6 +19,8 @@ ecomsbd.com shows something the seller or creator already changed.
   terms or a storefront they turned off.
 - `outbox_dead_letters` in `GET /v1/admin/ops/counts`, on
   `market.listing.changed` / `market.public_profile.changed`.
+- Worker log `market_projection_sync failed, TimeoutError`: it stopped part way and the
+  rows after that point are old. It takes about 4 seconds a row in production.
 
 ## Containment
 - Turn `market_public_enabled` off: every public page and the public API answer
