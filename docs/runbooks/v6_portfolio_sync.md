@@ -3,7 +3,9 @@
 Nightly at 01:30 BDT (`cron(hour=19, minute=30)` UTC, timeout 20 min). For every proven
 channel, oldest reading first (at most 1,000 a run): channel counts, the 30 newest items
 and their stats, upserted into `portfolio_items` (a video's day-7 views kept for the view
-model). Three YouTube units a channel from the `portfolio` share (2,000 a day). The run
+model). A TikTok account is read the same night, but only its profile and the videos the creator chose:
+no other video is stored (`v6_adapter_tiktok.md`).
+Three YouTube units a channel from the `portfolio` share (2,000 a day). The run
 stops 500 units short of the share (`PORTFOLIO_RESERVE_UNITS`, `stopped: QUOTA_RESERVE`)
 so creators adding or proving a channel during the day still have units: 500 channels a
 night; with more channels each one is refreshed every few nights (projection:

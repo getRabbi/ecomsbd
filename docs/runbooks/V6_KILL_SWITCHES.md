@@ -22,7 +22,7 @@ off never strands money or a creator's pay.
 | `hire_direct_unprotected_enabled` | global | DIRECT-Unprotected offers refused; ESCROW only (needs the partner) | Non-payment complaints between parties |
 | `social_youtube_enabled` | global | No YouTube channel adds or reads; posts fall back to seller confirmation (no CPM) | Quota exhausted daily, key leaked, API outage |
 | `social_meta_enabled` | global | No Facebook/Instagram connections or reads | Meta app problem, token leak |
-| `social_tiktok_enabled` | global | No TikTok connections or reads | Same for TikTok |
+| `social_tiktok_enabled` | global or per workspace | No TikTok connections or reads; numbers already read stay visible | Same for TikTok |
 | `overlay_studio_enabled` | global | Overlay kits refused; files already downloaded are the creator's | A wrong QR or code on kits |
 | `creator_explore_enabled` | global | Explore, shortlists, compare, Spotlight and leaderboards answer 403 | Profile scraping, a privacy leak in cards |
 | `hire_ai_helpers_enabled` | global | AI brief, pitch, script and review notes refused (no model call) | LLM spend, a bad suggestion |
@@ -40,6 +40,7 @@ hire disputes follow the hire's rules).
 | `YOUTUBE_DAILY_UNIT_BUDGET` | Units a Dhaka day for all V6 YouTube calls (default 5,000; the snapshot share 3,000, portfolio 2,000) |
 | `SOCIAL_TOKEN_ENC_KEY` unset | No OAuth connection can be made; `social_token_refresh` skips |
 | `META_APP_ID/SECRET`, `TIKTOK_CLIENT_KEY/SECRET` unset | Those platforms answer their `*_REQUIRED` code |
+| `TIKTOK_MODE` | `sandbox` (default): test workspaces only, through the Sandbox app. `production`: everyone else too (`v6_adapter_tiktok.md`) |
 | Pricing Book (`/v1/admin/pricing`; no longer a setting) | Fees of new hires only (each hire freezes its own) |
 | `HIRE_DIRECT_MAX_PAISA` | The most an unprotected hire may be (default ৳10,000) |
 | `HIRE_CPM_HOLDBACK_BPS`, `HIRE_RECHECK_DAYS`, `HIRE_RECHECK_DROP_BPS`, `HIRE_KILL_FEE_BPS` | Terms of new hires; running ones keep theirs |

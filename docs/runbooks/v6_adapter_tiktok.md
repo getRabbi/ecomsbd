@@ -1,21 +1,87 @@
-# Runbook: TikTok adapter (`app/social/connected.py`, V6 WP-H1.2)
+# Runbook: TikTok (`app/social/tiktok.py`, `app/social/connected.py`)
 
-Login Kit + Display API (`user.info.basic`, `video.list`) through the creator's OAuth
-connection; access tokens last a day and are refreshed by `social_token_refresh`;
-`video/query` reads up to 20 ids a call. Tokens encrypted per row, deleted with the
-workspace.
+Login Kit + Display API v2 with the creator's own OAuth connection. Four permissions:
+`user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`. A creator may leave
+some out on TikTok's page: the rest works and the screen says what is missing. We only read.
 
-**Status:** BLOCKED: TIKTOK_APP_APPROVAL_REQUIRED (`verified_views: false` until then).
+**Status:** Sandbox only. The production app is a draft, not approved
+(`TIKTOK_APP_APPROVAL_REQUIRED`), and `verified_views` stays `false` in the manifest.
+
+## The two apps
+
+| | Sandbox | Production |
+|---|---|---|
+| Keys | `TIKTOK_SANDBOX_CLIENT_KEY`, `TIKTOK_SANDBOX_CLIENT_SECRET` | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` |
+| Who gets it | Workspaces marked as test (`tenants.is_test`), in either mode | Everybody else, only with `TIKTOK_MODE=production` |
+| Level of its numbers | `T2`: shown to its owner and to a test shop, never published, never paid on | `L2` |
+
+A normal workspace can never reach the Sandbox, and a test workspace never the production app.
+The keys go into the Northflank secret group of the API **and** the worker, with
+`SOCIAL_TOKEN_ENC_KEY` (32+ random characters). Never into the web app, the repo or a chat.
+Changing `SOCIAL_TOKEN_ENC_KEY` later makes every stored connection unreadable: creators
+would have to connect again.
+
+Redirect address in both apps, exactly: `https://api.ecomsbd.com/v1/social/oauth/tiktok/callback`.
+
+## Turning the Sandbox on for one test creator
+
+1. Put the three settings above in place; leave `TIKTOK_MODE` at `sandbox`. Restart.
+2. Admin panel: mark the creator's workspace (and the test shop's) as test.
+3. Admin panel, Flags, choose that shop, `social_tiktok_enabled` on **for this shop only**.
+4. The TikTok account must be a target user of the Sandbox in TikTok's developer portal.
+
+## How a connection works
+
+* Start: `state` is random, works once, ten minutes, and carries the user and workspace.
+* TikTok sends the browser to our callback. The code is stored encrypted for five minutes
+  behind a one-time ticket, and only the signed-in user who started can finish with it.
+* A TikTok account serves one workspace (`SOCIAL_CHANNEL_CLAIMED` otherwise).
+* Access tokens are short-lived (their life is read from TikTok's `expires_in`) and refresh
+  tokens rotate at each use: every refresh
+  is locked per connection and committed at once. Only TikTok's own `invalid_grant` (or the
+  end of the refresh window) marks a connection `EXPIRED`; an outage never does.
+* Disconnect: revoke at TikTok, then delete the connection, the channel, its videos and
+  their readings. If TikTok does not answer, our copy is deleted all the same. A hire keeps
+  the readings its money was worked out from.
+
+## Numbers (`tiktok_track`, every 5 minutes)
+
+Only chosen videos and handed-in posts are read, 20 to a call, one run per account at a time.
+
+| Age of the video | Read about every | Setting |
+|---|---|---|
+| First 24 hours | 10 minutes | `TIKTOK_TRACK_FIRST_DAY_MINUTES` (5-60) |
+| Day 2 to 7 | 45 minutes | `TIKTOK_TRACK_FIRST_WEEK_MINUTES` |
+| Later, until day 30 or the end of the paid job | 4 hours | `TIKTOK_TRACK_LATER_MINUTES`, `TIKTOK_TRACK_DAYS` |
+| After that | once a night (`portfolio_sync`) | |
+
+These readings (`video_readings`) are for the screens. Settlement and recheck read on their
+own schedule (`metric_snapshots`) and are not changed by the tracker. A failed reading
+never replaces a good one; a number TikTok leaves out stays empty and is shown as "—".
+A 429 stops the run; a video that fails is tried later and later.
+
+## Money
+
+`HireMoney.held_for` stops a hire before settlement and recheck: `SANDBOX` for a post read
+through the Sandbox, `TIKTOK_APP_APPROVAL_REQUIRED` for a price per TikTok view while
+`verified_views` is `false`. Such a hire waits for support; nothing is paid by itself.
+
+Do not turn `verified_views` on with the app approval alone. TikTok's Developer Terms ask for
+written consent for commercial use of its data: get TikTok's written answer on (a) showing a
+creator's numbers to the shop that hired them and (b) paying by views, first.
 
 ## Detection
-`social_token_refresh` `failed`/`expired` counts; `HIRE_SOCIAL_EXPIRED` notices.
+Worker log `tiktok_track` (`calls`, `read`, `failed`, `busy`, `stopped`) and
+`social token refresh`; `HIRE_SOCIAL_EXPIRED` notices. On screen: "numbers are old", "no
+longer returned", "not connected".
 
 ## Containment
-`social_tiktok_enabled` off. Posts fall back to the seller's confirmation.
+`social_tiktok_enabled` off, for one shop or for everyone: no new connections and no reads.
+Numbers already read stay visible; posts fall back to the seller's confirmation.
 
 ## Recovery
-The creator reconnects; after approval set `TIKTOK_CLIENT_KEY/SECRET`, the manifest and
-the flag.
+The creator connects again in `/studio/channels`. Never copy a token by hand.
 
 ## Verification
-A test creator connects, `video.list` returns their videos, a reading is stored at L2.
+The test creator connects, sees their profile and videos, adds one to the portfolio, and
+"Last read" moves. The numbers equal those in the TikTok app at the same moment.
