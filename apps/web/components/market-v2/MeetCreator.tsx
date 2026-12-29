@@ -5,7 +5,7 @@ import './market-v2.css';
 import { useState } from 'react';
 
 import { toast } from '@/components/glass/toast';
-import { DealVideo } from '@/components/market/DealVideo';
+import { YouTubeVideo } from '@/components/market/YouTubeVideo';
 import { ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { CreatorPage } from '@/lib/market-v2';
@@ -15,7 +15,7 @@ import { REASONS, type ReportReason } from './TodayViewer';
 
 /** The creator's intro video under the top of their page: it plays on a tap, never by itself. */
 export function MeetCreator({ page, intro, onReported }: { page: CreatorPage; intro: NonNullable<CreatorPage['intro']>; onReported: () => void }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -36,11 +36,8 @@ export function MeetCreator({ page, intro, onReported }: { page: CreatorPage; in
 
   return (
     <section id="meet" className="mv-panel mv-block" data-testid="creator-intro">
-      <div className="mv-head">
-        <h2>{t('mv.intro.meet', { name })}</h2>
-        {intro.seconds ? <span className="mv-soft">{t('mv.intro.length', { n: intro.seconds })}</span> : null}
-      </div>
-      <DealVideo src={intro.url} poster={page.avatar_urls[0]} className="mv-intro__video" label={t('mv.intro.label', { name })} testId="intro-video" />
+      <h2>{t('mv.intro.meet', { name })}</h2>
+      <YouTubeVideo id={intro.youtube_id} title={t('mv.intro.label', { name })} locale={locale} />
       {error ? <ErrorState error={error} /> : null}
       {asking ? (
         <div className="mv-intro__ask" role="group" aria-label={t('mv.intro.report.title')}>

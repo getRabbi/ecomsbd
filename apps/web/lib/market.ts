@@ -335,8 +335,8 @@ export interface CreatorProfileView {
 }
 
 export interface OwnIntro {
-  url: string | null;
-  seconds: number | null;
+  /** The video on YouTube; `null` once staff took it off. */
+  youtube_id: string | null;
   state: 'LIVE' | 'HELD' | 'REMOVED';
 }
 

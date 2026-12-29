@@ -4,13 +4,13 @@ Brief: `docs/build/CREATOR_INTRO_LINK_PROMPT.md` (a local file on the operator's
 
 ## Now
 
-**N0 and N1 are done: the upload version is off on production, the backend takes a link. Next: N2, the web.** All phases run on without a stop; the operator's yes for the release and the switch in N4 is in the pasted prompt.
+**N0 to N2 are done: the upload version is off on production, the backend and the web take a link. Next: N3, the phone and the documents.** All phases run on without a stop; the operator's yes for the release and the switch in N4 is in the pasted prompt.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | N0 | Off, then map | done | "intro link: N0 off and map" |
 | N1 | Backend | done | "intro link: N1 backend" |
-| N2 | Web | open | |
+| N2 | Web | done | "intro link: N2 web" |
 | N3 | Phone and documents | open | |
 | N4 | Full suites, walk, release (the only merge), switch on | open | |
 
@@ -52,6 +52,8 @@ The brief's L1-L11 are final. Working decisions, made where the brief leaves a g
 - **N-D2 What YouTube does not say counts as a no.** Only `processed`, `public` or `unlisted`, and `embeddable: true` pass.
 - **N-D3 An old uploaded file with an undecided report** still makes the next video wait (L6), although nothing shows that file any more. Removing deletes such a file too.
 - **N-D4 `market/video.py` is again what it was before PR #219**: nothing but the upload used the additions.
+- **N-D5 The API holds the words of each refusal**, in both languages (`_REFUSED` in `intro.py`), and the web and the phone show what it says at the field. So a sentence can change without a new app.
+- **N-D6 The player is at least 200 px high**, as L4 asks: 16:9 alone would be about 170 px on a phone of 360 px.
 
 ## Operator actions
 
@@ -65,3 +67,4 @@ The brief's L1-L11 are final. Working decisions, made where the brief leaves a g
 
 - 2026-12-29 · N0 · Switch off on production (one row, audited, read back). Read main `0a313d4`: F1 to F9, readers, head of the migrations. No code.
 - 2026-12-29 · N1 · Migration `a85001` (two columns), `YouTubePublic.embed_problem`, `save_link`, `PUT /market/creator/profile/intro`; the upload routes and what only they used are gone. Tests: `test_creator_intro.py` 45, `test_social_youtube.py` with `test_listing_video.py` 38, today, network access, migrations, foundations, capacity, realtime, launch, admin desk, channels: all passed (2 skipped: PostgreSQL only). Migration up, down, up on SQLite.
+- 2026-12-29 · N2 · `YouTubeVideo.tsx`, the creator's card with its field, the shop's block, the public page, the staff section; the upload is out of the intro's screens. Tests: `intro.test.mjs` rewritten, 11 more web files; tsc and eslint clean.

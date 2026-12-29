@@ -1,6 +1,7 @@
 'use client';
 
 import { DealVideo } from '@/components/market/DealVideo';
+import { YouTubeVideo } from '@/components/market/YouTubeVideo';
 import { useAdmin, useAdminData } from '@/components/admin/AdminConsole';
 import { Both, type Names, type Sides } from '@/components/admin/market-parts';
 import { Chip, Facts, Loaded, PageHead, Panel, ShopLink, words } from '@/components/admin/parts';
@@ -74,8 +75,7 @@ type TodayCard = {
 type Intro = {
   id: string;
   tenant_id: string;
-  video_url: string | null;
-  video_seconds: number | null;
+  youtube_id: string | null;
   state: 'LIVE' | 'HELD' | 'REMOVED';
   hold_reason: 'REPORTS' | 'CHECK' | null;
   report_count: number;
@@ -302,18 +302,17 @@ function OneIntro({ row, name, onDone }: { row: Intro; name?: string; onDone: ()
   const reports = Object.entries(row.report_reasons).map(([reason, count]) => `${words(reason)} (${count})`);
   return (
     <Panel title={name ?? 'Creator'} actions={<Chip tone={row.state === 'LIVE' ? 'neutral' : 'warn'}>{INTRO_STATE[row.state] ?? row.state}</Chip>} testId="intro-video">
-      {row.video_url ? <DealVideo src={row.video_url} label={`Intro video: ${name ?? 'creator'}`} className="admin__video" /> : null}
+      {row.youtube_id ? <YouTubeVideo id={row.youtube_id} title={`Intro video: ${name ?? 'creator'}`} locale="en" /> : null}
       <Facts
         items={[
           ['Creator', <ShopLink key="who" id={row.tenant_id} name={name} />],
           ['Held because', row.hold_reason ? INTRO_HELD[row.hold_reason] : null],
           ['Reports', reports.length ? reports.join(', ') : null],
-          ['Length', row.video_seconds ? `${row.video_seconds} seconds` : null],
           ['Added', row.uploaded_at ? when(row.uploaded_at) : null],
           ['Decided', row.decided_at ? `${when(row.decided_at)}, ${row.decided_by ?? 'not said'}: ${row.decision_note ?? ''}` : null],
         ]}
       />
-      {row.video_url ? (
+      {row.youtube_id ? (
         <div className="admin__row">
           {row.decided_at ? null : (
             <ReasonAction
@@ -325,7 +324,7 @@ function OneIntro({ row, name, onDone }: { row: Intro; name?: string; onDone: ()
               run={decide('KEEP')}
             />
           )}
-          <ReasonAction label="Remove it" warn="The file is deleted and cannot come back. The creator may add another one, which waits here first." testId="intro-remove" run={decide('REMOVE')} />
+          <ReasonAction label="Remove it" warn="It goes off ecomsbd at once. It stays on YouTube, which we cannot change: if it breaks YouTube's rules, use Report there too. The creator may add another one, which waits here first." testId="intro-remove" run={decide('REMOVE')} />
         </div>
       ) : null}
     </Panel>
