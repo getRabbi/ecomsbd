@@ -7,6 +7,9 @@ name: TikTok
 flag: social_tiktok_enabled
 level: L2
 verified_views: false
+# A shop is not shown TikTok's numbers (hire screens, campaign results, view forecasts) until
+# TikTok agrees in writing: its Developer Terms III.3(c) forbid commercial use without consent.
+shop_sees_numbers: false
 needs_connection: true
 account_types: [personal, business]
 batch_size: 20

@@ -128,6 +128,18 @@ test('the panel keeps TikTok numbers, our sums and the shop’s orders apart', (
   assert.ok(shop.includes('Tk900') && shop.includes('25%') && shop.includes('180%') && shop.includes(tiktokEn['tt.sales.note']));
 });
 
+test('the shop of a hire gets its own orders and the reason, not one TikTok number', () => {
+  const sales = { clicks: 9, clicks_human: 8, orders: 2, orders_confirmed: 1, conversion_bps: 2500, revenue_paisa: 90000, commission_paisa: 9000, spent_paisa: 0, committed_paisa: 50000, roi_bps: 18000 };
+  const kept = perf({ tiktok: null, series: [], withheld: 'TIKTOK_APP_APPROVAL_REQUIRED', sales, health: { status: 'WAITING', followed: false, every_minutes: null, next_read_at: null } });
+  for (const locale of ['en', 'bn']) {
+    const say = words[locale];
+    const html = panel(kept, locale, { refreshPath: '/r' });
+    for (const key of ['tt.perf.withheld', 'tt.perf.open', 'tt.sales.title']) assert.ok(html.includes(say[key]), key);
+    for (const key of ['tt.perf.none', 'tt.perf.derived']) assert.ok(!html.includes(say[key]), key);
+    assert.ok(!html.includes(`>${say['tt.refresh']}<`) && !html.includes('<dd>'));
+  }
+});
+
 test('old, hidden and test readings say so', () => {
   const health = (status) => ({ status, followed: false, every_minutes: null, next_read_at: null });
   const time = whenLine('2026-12-29T03:00:00Z', 'en');
@@ -189,12 +201,7 @@ test('the page finishes a connection with one POST and takes the ticket out of t
   assert.match(page, /platform: linkPlatform\(link\)/);
 });
 
-test('the legal pages say what is read, who sees it, and how to end it, in both languages', () => {
-  const [policy, terms, deletion] = ['privacy-policy', 'terms', 'account-deletion'].map((page) => src(`app/${page}/content.ts`));
-  for (const text of ['followers, accounts followed, likes and videos', 'never the video file', 'We then give up our access at TikTok', 'ফলোয়ার, ফলোয়িং, লাইক ও ভিডিওর সংখ্যা'])
-    assert.ok(policy.includes(text), text);
-  assert.ok(terms.includes('ecomsbd is not run or endorsed by TikTok') && terms.includes('ecomsbd TikTok-এর পরিচালিত বা অনুমোদিত সেবা নয়'));
-  assert.equal(deletion.match(/TikTok-এ ecomsbd-এর অনুমতি|access at TikTok is given up/g).length, 2);
-  // No page may claim an approval that TikTok has not given.
-  assert.doesNotMatch(policy + terms + deletion, /approved by TikTok|TikTok partner/i);
+test('no page claims an approval that TikTok has not given', () => {
+  const pages = ['privacy-policy', 'terms', 'account-deletion'].map((page) => src(`app/${page}/content.ts`)).join('');
+  assert.doesNotMatch(pages + src('lib/tiktok.ts'), /approved by TikTok|TikTok partner/i);
 });

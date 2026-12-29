@@ -18,6 +18,10 @@ The amounts come only from the pure :func:`app.hires.settlement.settle` and
 * **Commission only**: nothing to move here; the hire's V5 contract pays.
 
 Every entry is balanced and has a business key per hire, so a second run posts nothing.
+
+A hire whose money may not move by itself (:meth:`HireMoney.held_for`) waits, and never in
+silence: its timeline says so once per step, both sides are told, and staff get an alert.
+Support then decides through a dispute (:mod:`app.hires.disputes`).
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.commissions.models import MarketCommission
+from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import ConflictError, ErrorCode, NotFoundError
@@ -43,6 +48,7 @@ from app.hires.models import (
     DeliverableState,
     Hire,
     HireDeliverable,
+    HireEvent,
     HireMilestone,
     HireSettlement,
     HireState,
@@ -243,6 +249,28 @@ class HireMoney:
                 return manifest.blocked_code
         return None
 
+    async def _wait_for_support(self, hire: Hire, reason: str, step: str) -> None:
+        """Say once per ``step`` (SETTLE, RECHECK) that this hire's money waits, and why."""
+        said = await self.db.scalars(
+            sa.select(HireEvent.data).where(
+                HireEvent.hire_id == hire.id, HireEvent.event == "MONEY_HELD"
+            )
+        )
+        if any((data or {}).get("step") == step for data in said.all()):
+            return
+        log.warning(
+            "hire money held", extra={"hire_id": str(hire.id), "reason": reason, "step": step}
+        )
+        await self.hires._note(hire, "MONEY_HELD", Party.SYSTEM, reason=reason, step=step)
+        if reason != "SANDBOX":  # a test hire needs nobody
+            await enqueue(
+                self.db,
+                OutboxTopic.STAFF_ALERT,
+                {"kind": "HIRE_HELD", "id": str(hire.id)},
+                tenant_id=hire.seller_tenant_id,
+                dedupe_key=f"staff.alert:hire-held:{hire.id}:{step}",
+            )
+
     # ------------------------------------------------------------------ settle ---
 
     async def settle_hire(
@@ -258,7 +286,7 @@ class HireMoney:
             return existing
         held = self.held_for(hire, row)
         if held is not None:
-            log.warning("hire not settled", extra={"hire_id": str(hire.id), "reason": held})
+            await self._wait_for_support(hire, held, "SETTLE")
             return None
         terms = parse_terms(hire.terms)
         ugc = not get_formats().require(hire.format).publishes
@@ -403,7 +431,9 @@ class HireMoney:
         """The +30-day recheck (H4). ``None`` while waiting (no reading, under review)."""
         if record.recheck_state is not None:
             return record.recheck_state
-        if self.held_for(hire, row) is not None:
+        held = self.held_for(hire, row)
+        if held is not None:
+            await self._wait_for_support(hire, held, "RECHECK")
             return None
         if row is not None and row.integrity_hold:
             return None  # support decides the spike first

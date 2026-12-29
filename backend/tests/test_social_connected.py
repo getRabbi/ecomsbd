@@ -115,6 +115,7 @@ def _settings() -> Settings:
             "meta_app_secret": SecretStr("meta-secret-test"),
             "tiktok_client_key": "awtestkey",
             "tiktok_client_secret": SecretStr("tiktok-secret-test"),
+            "tiktok_mode": "production",
             "social_token_enc_key": SecretStr("s" * 40),
         }
     )
@@ -400,6 +401,7 @@ async def test_callback_refuses_unknown_state_and_declines(client: AsyncClient) 
 
 @pytest.mark.usefixtures("market_flags", "hire_fakes", "connected_settings")
 async def test_refresh_job_refreshes_and_expires(client: AsyncClient) -> None:
+    await set_flags(["social_tiktok_enabled"])
     creator = await _creator(client)
     tenant = uuid.UUID(str(creator["tenant_id"]))
     cipher = TokenCipher(_settings())
@@ -431,6 +433,7 @@ async def test_refresh_job_refreshes_and_expires(client: AsyncClient) -> None:
             rows[name] = row
         await db.flush()
         counts = await ConnectionService(db, _settings(), http=_http()).refresh_due()
+    await set_flags(["social_tiktok_enabled"], enabled=False)
     assert counts["refreshed"] >= 1 and counts["failed"] >= 1 and counts["expired"] >= 1
     async with system_session("test: after refresh") as db:
         ok = await db.get(SocialConnection, rows["ok"].id)

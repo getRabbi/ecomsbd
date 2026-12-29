@@ -46,6 +46,7 @@ from app.discovery.hire.predict import (
 from app.hires.models import HireDeliverable, HireSettlement
 from app.metrics.models import MetricSnapshot
 from app.social.models import ChannelStatus, SocialChannel
+from app.social.port import withheld_platforms
 
 __all__ = [
     "FACTORS_KEY",
@@ -133,6 +134,8 @@ async def _channels(db: AsyncSession) -> dict[uuid.UUID, tuple[str, str, int | N
         .where(
             SocialChannel.status == ChannelStatus.VERIFIED,
             SocialChannel.verified_level.in_(_VERIFIED),
+            # A forecast is shown to shops: no platform that keeps its numbers from them.
+            SocialChannel.platform.not_in(withheld_platforms()),
         )
         .order_by(SocialChannel.created_at)
         .limit(MAX_CHANNELS)
@@ -192,6 +195,7 @@ async def _hire_readings(db: AsyncSession, now: datetime) -> list[Reading]:
         .where(
             MetricSnapshot.available.is_(True),
             MetricSnapshot.source_level.in_(_VERIFIED),
+            MetricSnapshot.platform.not_in(withheld_platforms()),
             MetricSnapshot.views.is_not(None),
             HireDeliverable.published_at.is_not(None),
             HireDeliverable.published_at >= now - HIRE_LOOKBACK,

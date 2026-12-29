@@ -6,7 +6,8 @@ link (the link's counters, which retention never shrinks), orders through its co
 link and its CPA part, and the money: what was spent (settled) or committed (funded,
 not settled yet). Totals add up the rows; the clients divide for cost per 1,000
 views, per click and per order. Both kinds of rows refresh through the HIRE realtime
-topic (every reading touches the deliverable).
+topic (every reading touches the deliverable). A platform whose numbers a shop may not see
+(``shop_sees_numbers`` in its manifest) looks like one that has not been read yet.
 
 :func:`sales_of` is the sales side: what the shop's own orders say about a hire. It comes
 from the hire's link, its code and its CPA contract only. A view, a like or a comment is
@@ -29,6 +30,7 @@ from app.market.deal_models import MarketTrackingLink
 from app.metrics.models import MetricSnapshot
 from app.metrics.tracking import engagement_bps
 from app.orders.models import Order, OrderStatus
+from app.social.port import withheld_from_shops
 
 __all__ = ["campaign_dashboard", "per_unit", "sales_of", "sales_view"]
 
@@ -222,8 +224,9 @@ async def campaign_dashboard(
             spent, committed = 0, hire.funding_paisa + hire.seller_fee_paisa
         else:
             spent = committed = 0
-        seen, read_at, level, likes, comments, shares = views.get(
-            hire.id, (0, None, None, None, None, None)
+        nothing = (0, None, None, None, None, None)
+        seen, read_at, level, likes, comments, shares = (
+            nothing if withheld_from_shops(hire.platform) else views.get(hire.id, nothing)
         )
         total, human = links.get(hire.link_id, (0, 0)) if hire.link_id else (0, 0)
         order_count = int(orders.get(hire.id, 0)) + int(

@@ -2,15 +2,17 @@
 accounts at once, choosing videos, and leaving.
 
 **Two apps.** A workspace marked as test (``tenants.is_test``) connects through the Sandbox
-app while its keys are set; every other workspace connects through the production app, and
-only when ``TIKTOK_MODE=production``. A connection belongs to the app it was made through:
+app or not at all; every other workspace connects through the production app, and only when
+``TIKTOK_MODE=production``. Missing keys never send a workspace to the other app. A connection belongs to the app it was made through:
 its tokens are refreshed and revoked with that app's keys, and it stops being used when the
 workspace moves to the other app. Numbers read through the Sandbox app are level ``T2``:
 the test workspace sees them, and no settlement, "verified" label or public page uses them.
 
 **Tokens.** TikTok's access tokens are short and every refresh replaces the refresh token.
 So a refresh is saved at once in its own transaction, one at a time per connection, and an
-outage never ends a connection: only TikTok saying that the grant is over does.
+outage never ends a connection, however long it lasts: only TikTok saying that the grant is
+over does, or the end of the refresh token's own life. While the flag is off for a workspace,
+or it belongs to the other app, its tokens are left alone and are renewed when it is back.
 
 **Videos are chosen, not collected.** Nothing from the account is stored until the creator
 picks a video (or hands it in for a paid job). Pictures are TikTok's own links.
@@ -24,7 +26,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections import defaultdict
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -84,6 +86,7 @@ __all__ = [
     "refresh_lock",
     "refresh_row",
     "revoke_at_tiktok",
+    "serving",
 ]
 
 log = get_logger(__name__)
@@ -93,8 +96,6 @@ PLATFORM = "tiktok"
 _FRESH_FOR = timedelta(minutes=5)
 #: The hourly job renews what ends before its next two runs.
 REFRESH_AHEAD = timedelta(hours=2)
-#: Refreshing has failed for this long after the token ended: ask the creator again.
-_GIVE_UP_AFTER = timedelta(days=2)
 _LOCK_SECONDS = 45
 
 
@@ -124,17 +125,38 @@ def is_configured(settings: Settings) -> bool:
     )
 
 
+def _app_of(settings: Settings, *, is_test: bool) -> str | None:
+    """A test workspace has the Sandbox app or none: never the production app instead."""
+    if is_test:
+        sandbox = ConnectionEnvironment.SANDBOX
+        return sandbox if _has_keys(settings, sandbox) else None
+    production = ConnectionEnvironment.PRODUCTION
+    open_ = settings.tiktok_mode == "production" and _has_keys(settings, production)
+    return production if open_ else None
+
+
 async def environment_for(db: AsyncSession, settings: Settings, tenant_id: uuid.UUID) -> str | None:
     """The app this workspace connects through, or ``None``: TikTok is not open for it."""
     from app.tenants.models import Tenant
 
-    if _has_keys(settings, ConnectionEnvironment.SANDBOX) and await db.scalar(
-        sa.select(Tenant.is_test).where(Tenant.id == tenant_id)
-    ):
-        return ConnectionEnvironment.SANDBOX
-    if settings.tiktok_mode == "production" and _has_keys(settings, "PRODUCTION"):
-        return ConnectionEnvironment.PRODUCTION
-    return None
+    is_test = await db.scalar(sa.select(Tenant.is_test).where(Tenant.id == tenant_id))
+    return None if is_test is None else _app_of(settings, is_test=is_test)
+
+
+async def serving(
+    db: AsyncSession, settings: Settings, tenant_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """The app that serves each of these workspaces now. One TikTok is off or closed for is
+    left out. For jobs: two reads for all of them."""
+    from app.tenants.models import Tenant
+
+    if not tenant_ids:
+        return {}
+    flag = FlagKey(get_manifest(PLATFORM).flag)
+    on = await FeatureFlagService(db).enabled_for(flag, tenant_ids)
+    rows = await db.execute(sa.select(Tenant.id, Tenant.is_test).where(Tenant.id.in_(on)))
+    apps = {tenant_id: _app_of(settings, is_test=is_test) for tenant_id, is_test in rows.tuples()}
+    return {tenant_id: app for tenant_id, app in apps.items() if app is not None}
 
 
 async def available(
@@ -215,11 +237,9 @@ async def refresh_row(
         await service.mark_expired(row, str(exc.reason or exc.code))
         return "REFUSED"
     except SocialError as exc:
+        # An outage, a limit, our own keys: the creator's permission still stands.
         reason = str(getattr(exc, "reason", None) or exc.code)[:40]
         row.last_error = reason
-        if row.expires_at is not None and row.expires_at <= now - _GIVE_UP_AFTER:
-            await service.mark_expired(row, reason)
-            return "REFUSED"
         log.warning("tiktok: token refresh failed, will retry", extra={"reason": reason})
         await db.flush()
         return "RETRY"

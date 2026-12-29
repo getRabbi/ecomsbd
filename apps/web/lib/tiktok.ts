@@ -101,6 +101,8 @@ export interface Performance {
   };
   series: ViewPoint[];
   health: { status: HealthStatus; followed: boolean; every_minutes: number | null; next_read_at: string | null };
+  /** Only for the shop of a hire: why TikTok's numbers are not shown to it. */
+  withheld?: string | null;
   /** Only on a hire: why its money waits for a person. */
   money_held?: string | null;
   /** Only for the shop, and only when a link, code or commission could count a sale. */
@@ -212,7 +214,7 @@ export const tiktokEn = {
   'tt.scope.user.info.stats': 'Your follower, following, like and video counts',
   'tt.scope.video.list': 'Your public videos and their views, likes, comments and shares',
   'tt.use': 'We only read. We never post, comment or send messages, and we cannot see private videos or your password.',
-  'tt.store': 'Only the videos you choose are kept here. They show on your ecomsbd profile with their views, next to your account’s name, link and follower count; you can hide or remove them. If you hand in a TikTok video for a paid job, that shop sees that video’s numbers, and no other video.',
+  'tt.store': 'Only the videos you choose are kept here. They show on your ecomsbd profile with their views, next to your account’s name, link and follower count; you can hide or remove them. If you hand in a TikTok video for a paid job, that shop gets its link; TikTok’s numbers are not shown to the shop.',
   'tt.leave': 'You can disconnect here at any time. Then ecomsbd gives up its access at TikTok and deletes this account’s data.',
   'tt.privacy': 'Privacy Policy',
   'tt.verified': 'Verified by TikTok',
@@ -254,6 +256,7 @@ export const tiktokEn = {
   'tt.perf.title': 'TikTok numbers',
   'tt.perf.from': 'From TikTok, read {time}.',
   'tt.perf.none': 'No reading yet. The first numbers come within a few minutes.',
+  'tt.perf.withheld': 'TikTok’s numbers are not shown to shops: TikTok has not agreed to it. Open the post on TikTok to see it.',
   'tt.perf.views': 'Views',
   'tt.perf.likes': 'Likes',
   'tt.perf.comments': 'Comments',
@@ -287,7 +290,7 @@ export const tiktokEn = {
   'tt.sales.roi': 'Order value over cost (not profit)',
   'tt.held.SANDBOX': 'Test mode: this job does not settle by itself, so no money moves.',
   'tt.held.TIKTOK_APP_APPROVAL_REQUIRED': 'Paying by TikTok views is not open yet. This job waits for support.',
-  'tt.handIn': 'By handing in this link you let this shop see this post’s TikTok numbers. Hand in a video from the TikTok account you connected.',
+  'tt.handIn': 'Hand in a video from the TikTok account you connected. The shop gets this link; TikTok’s numbers are not shown to the shop.',
   'tt.err.scope': 'You did not allow this on TikTok. Connect again and leave that permission on.',
   'tt.err.again': 'TikTok ended this connection. Connect again.',
   'tt.err.later': 'TikTok did not answer just now. Your last numbers are kept. Try again in a few minutes.',
@@ -309,7 +312,7 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.scope.user.info.stats': 'আপনার ফলোয়ার, ফলোয়িং, লাইক ও ভিডিওর সংখ্যা',
   'tt.scope.video.list': 'আপনার পাবলিক ভিডিও এবং সেগুলোর ভিউ, লাইক, কমেন্ট ও শেয়ার',
   'tt.use': 'আমরা শুধু পড়ি। কখনো পোস্ট, কমেন্ট বা মেসেজ করি না। প্রাইভেট ভিডিও বা পাসওয়ার্ড দেখতে পাই না।',
-  'tt.store': 'আপনি যে ভিডিও বেছে নেন, শুধু সেগুলোই এখানে থাকে। সেগুলো ভিউসহ আপনার ecomsbd প্রোফাইলে দেখা যায়, সাথে থাকে অ্যাকাউন্টের নাম, লিংক ও ফলোয়ার সংখ্যা; চাইলে লুকাতে বা সরাতে পারবেন। পেইড কাজের জন্য TikTok ভিডিও জমা দিলে ওই শপ শুধু সেই ভিডিওর সংখ্যা দেখে, অন্য কোনো ভিডিওর নয়।',
+  'tt.store': 'আপনি যে ভিডিও বেছে নেন, শুধু সেগুলোই এখানে থাকে। সেগুলো ভিউসহ আপনার ecomsbd প্রোফাইলে দেখা যায়, সাথে থাকে অ্যাকাউন্টের নাম, লিংক ও ফলোয়ার সংখ্যা; চাইলে লুকাতে বা সরাতে পারবেন। পেইড কাজের জন্য TikTok ভিডিও জমা দিলে ওই শপ তার লিংক পায়; TikTok-এর সংখ্যা শপকে দেখানো হয় না।',
   'tt.leave': 'যেকোনো সময় এখান থেকে ডিসকানেক্ট করতে পারবেন। তখন ecomsbd TikTok-এ নিজের অনুমতি ছেড়ে দেয় এবং এই অ্যাকাউন্টের ডেটা মুছে ফেলে।',
   'tt.privacy': 'গোপনীয়তা নীতি',
   'tt.verified': 'TikTok-এ ভেরিফায়েড',
@@ -351,6 +354,7 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.perf.title': 'TikTok-এর সংখ্যা',
   'tt.perf.from': 'TikTok থেকে, পড়া হয়েছে {time}।',
   'tt.perf.none': 'এখনো পড়া হয়নি। কয়েক মিনিটের মধ্যে প্রথম সংখ্যা আসবে।',
+  'tt.perf.withheld': 'TikTok-এর সংখ্যা শপকে দেখানো হয় না: এতে TikTok-এর সম্মতি এখনো নেই। পোস্টটি দেখতে TikTok-এ খুলুন।',
   'tt.perf.views': 'ভিউ',
   'tt.perf.likes': 'লাইক',
   'tt.perf.comments': 'কমেন্ট',
@@ -384,7 +388,7 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.sales.roi': 'খরচের তুলনায় অর্ডারের মূল্য (লাভ নয়)',
   'tt.held.SANDBOX': 'টেস্ট মোড: এই কাজের হিসাব নিজে থেকে মেটে না, তাই কোনো টাকা নড়ে না।',
   'tt.held.TIKTOK_APP_APPROVAL_REQUIRED': 'TikTok ভিউ অনুযায়ী পেমেন্ট এখনো চালু হয়নি। এই কাজটি সাপোর্টের অপেক্ষায় আছে।',
-  'tt.handIn': 'এই লিংক জমা দিলে এই শপ পোস্টটির TikTok সংখ্যা দেখতে পাবে। আপনার কানেক্ট করা TikTok অ্যাকাউন্টের ভিডিও দিন।',
+  'tt.handIn': 'আপনার কানেক্ট করা TikTok অ্যাকাউন্টের ভিডিও দিন। শপ এই লিংক পাবে; TikTok-এর সংখ্যা শপকে দেখানো হয় না।',
   'tt.err.scope': 'TikTok-এ এই অনুমতি দেননি। আবার কানেক্ট করে অনুমতিটি চালু রাখুন।',
   'tt.err.again': 'TikTok এই কানেকশন শেষ করে দিয়েছে। আবার কানেক্ট করুন।',
   'tt.err.later': 'TikTok এখন উত্তর দিচ্ছে না। শেষ সংখ্যা রাখা আছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।',

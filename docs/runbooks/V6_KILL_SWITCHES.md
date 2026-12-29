@@ -22,7 +22,7 @@ off never strands money or a creator's pay.
 | `hire_direct_unprotected_enabled` | global | DIRECT-Unprotected offers refused; ESCROW only (needs the partner) | Non-payment complaints between parties |
 | `social_youtube_enabled` | global | No YouTube channel adds or reads; posts fall back to seller confirmation (no CPM) | Quota exhausted daily, key leaked, API outage |
 | `social_meta_enabled` | global | No Facebook/Instagram connections or reads | Meta app problem, token leak |
-| `social_tiktok_enabled` | global or per workspace | No TikTok connections or reads; numbers already read stay visible | Same for TikTok |
+| `social_tiktok_enabled` | global or per workspace | No TikTok connections, reads or token renewals; connections and numbers already read stay | Same for TikTok |
 | `overlay_studio_enabled` | global | Overlay kits refused; files already downloaded are the creator's | A wrong QR or code on kits |
 | `creator_explore_enabled` | global | Explore, shortlists, compare, Spotlight and leaderboards answer 403 | Profile scraping, a privacy leak in cards |
 | `hire_ai_helpers_enabled` | global | AI brief, pitch, script and review notes refused (no model call) | LLM spend, a bad suggestion |

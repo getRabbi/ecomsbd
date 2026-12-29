@@ -4,7 +4,7 @@ ecomsbd is a workspace for online sellers and creators in Bangladesh.
 
 2
 00:00:10,000 --> 00:00:19,800
-Our Privacy Policy explains what we read from TikTok, why, and how to delete it.
+The Terms and the Privacy Policy are linked on the website.
 
 3
 00:00:20,000 --> 00:00:31,800
@@ -44,8 +44,4 @@ Views, likes, comments and shares come from TikTok, with the time of the last re
 
 12
 00:02:17,000 --> 00:02:29,800
-A shop sees only the post this creator handed in for its job.
-
-13
-00:02:30,000 --> 00:02:41,800
 Disconnect ends our access at TikTok and deletes the account's data from ecomsbd.

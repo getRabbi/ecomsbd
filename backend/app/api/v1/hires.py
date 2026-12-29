@@ -27,7 +27,7 @@ from app.api.v1.market_deals import _counterparts
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
-from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.core.errors import AppError, ErrorCode, ForbiddenError, NotFoundError, ValidationError
 from app.creators.receive import read_receive_method
 from app.disputes.models import MarketDispute
 from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
@@ -50,6 +50,7 @@ from app.hires.settlement import fee_paisa
 from app.hires.terms import AnyTerms
 from app.market.deal_models import MarketPromoCode, MarketTrackingLink, Party
 from app.metrics.models import FlagState, MetricFlag, MetricSnapshot
+from app.social.port import withheld_from_shops
 from app.tenants.roles import Permission
 
 __all__ = ["creator_router", "hire_view", "seller_router", "shared_router"]
@@ -189,16 +190,20 @@ def _event_view(row: HireEvent) -> dict[str, Any]:
     }
 
 
-async def metrics_view(db: DbSession, row: HireDeliverable | None) -> dict[str, Any] | None:
+async def metrics_view(
+    db: DbSession, row: HireDeliverable | None, side: Party
+) -> dict[str, Any] | None:
     """The newest API reading of the post and whether its views are under review."""
     if row is None or row.published_at is None:
         return None
-    latest = await db.scalar(
-        sa.select(MetricSnapshot)
-        .where(MetricSnapshot.deliverable_id == row.id)
-        .order_by(MetricSnapshot.read_at.desc())
-        .limit(1)
-    )
+    latest = None
+    if side is Party.CREATOR or withheld_from_shops(row.platform) is None:
+        latest = await db.scalar(
+            sa.select(MetricSnapshot)
+            .where(MetricSnapshot.deliverable_id == row.id)
+            .order_by(MetricSnapshot.read_at.desc())
+            .limit(1)
+        )
     readings = await db.scalar(
         sa.select(sa.func.count())
         .select_from(MetricSnapshot)
@@ -366,7 +371,7 @@ async def hire_view(
                     db, service.settings, row.creator_tenant_id
                 )
             view["deliverable"] = await deliverable_view(service.settings, row, work)
-            view["metrics"] = await metrics_view(db, work)
+            view["metrics"] = await metrics_view(db, work, mine)
             view["settlement"] = settlement_view(
                 await hire_settlement(db, row.id), seller=mine is Party.SELLER
             )
@@ -729,6 +734,10 @@ async def snapshots(
     hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
 ) -> dict[str, Any]:
     hire = await service.get(hire_id)
+    if side_of(hire, principal.require_tenant()) is Party.SELLER and withheld_from_shops(
+        hire.platform
+    ):
+        return {"items": []}
     rows = await db.scalars(
         sa.select(MetricSnapshot)
         .where(MetricSnapshot.hire_id == hire.id)
@@ -745,12 +754,11 @@ async def _performance(
     from app.hires.performance import hire_performance
 
     work = await db.scalar(sa.select(HireDeliverable).where(HireDeliverable.hire_id == hire.id))
-    out = await hire_performance(settings, hire, work)
+    shop = side_of(hire, principal.require_tenant()) is Party.SELLER
+    out = await hire_performance(settings, hire, work, for_shop=shop)
     sales = None
     # The shop's own sales side, and only when something could have counted a sale.
-    if side_of(hire, principal.require_tenant()) is Party.SELLER and (
-        hire.link_id or hire.promo_id or hire.v5_contract_id
-    ):
+    if shop and (hire.link_id or hire.promo_id or hire.v5_contract_id):
         (row,) = (await campaign_dashboard(db, [hire], {}))["items"]
         keys = (
             "clicks",
@@ -772,8 +780,9 @@ async def _performance(
 async def performance(
     hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
 ) -> dict[str, Any]:
-    """TikTok's numbers with the time they were read, what ecomsbd works out from them, and
-    (for the shop) the sales counted by its own link and code, side by side, never mixed."""
+    """For the creator: TikTok's numbers with the time they were read and what ecomsbd works
+    out from them. For the shop: the sales counted by its own link and code, and ``withheld``
+    (why TikTok's numbers are not shown to it)."""
     return await _performance(db, service.settings, principal, await service.get(hire_id))
 
 
@@ -787,6 +796,9 @@ async def refresh_performance(
     hire = await service.get(hire_id)
     if hire.platform != "tiktok":
         raise NotFoundError()
+    withheld = withheld_from_shops(hire.platform)
+    if withheld and side_of(hire, principal.require_tenant()) is Party.SELLER:
+        raise AppError(code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE, details={"reason": withheld})
     # Once in five minutes for both sides together: the post is read often anyway.
     await limited("tiktok:hire-refresh", str(hire.id), ((1, 300),))
     with social_errors():

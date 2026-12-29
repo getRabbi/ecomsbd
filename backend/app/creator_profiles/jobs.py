@@ -216,7 +216,9 @@ async def _expired(channel_row_id: uuid.UUID) -> None:
         channel = await db.get(SocialChannel, channel_row_id)
         if channel is not None and channel.connection_id is not None:
             row = await db.get(SocialConnection, channel.connection_id)
-            if row is not None:
+            # TikTok's own refresh decides that a grant is over (``tiktok.refresh_row``): a
+            # new token refused for a moment is an outage.
+            if row is not None and row.platform != "tiktok":
                 await ConnectionService(db, get_settings()).mark_expired(row, "TOKEN_EXPIRED")
 
 

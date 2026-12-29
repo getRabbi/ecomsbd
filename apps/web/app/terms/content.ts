@@ -2,7 +2,6 @@
 // Status: draft, pending legal review (docs/launch/LAUNCH_STATUS.md).
 // LEGAL REVIEW REQUIRED: section 3, second paragraph, the sentences on withdrawals (2026-12-29).
 // LEGAL REVIEW REQUIRED: section 10, the sentence on the YouTube player (2026-12-29).
-// LEGAL REVIEW REQUIRED: section 10, the sentences on TikTok (2026-12-29).
 import type { PolicyLocale } from '../privacy-policy/content';
 
 export const termsUpdated = '2026-12-29';
@@ -126,12 +125,10 @@ export const termsSections: {
   {
     id: 'other-services',
     en: { title: '10. Other companies’ services', paragraphs: [
-      'ecomsbd works with services run by other companies: couriers, the SMS provider, Google and Supabase for sign-in, Meta (Messenger and WhatsApp) where connected, app stores and hosting. Their own terms apply to your use of them, and we are not responsible for their services, changes or outages. A creator’s intro video plays in the YouTube player, and by using that player you agree to YouTube’s Terms of Service (https://www.youtube.com/t/terms).',
-      'A creator may connect a TikTok account, and TikTok videos play in TikTok’s own player. TikTok’s Terms of Service (https://www.tiktok.com/legal/page/row/terms-of-service/en) apply to that use. Numbers from TikTok can be late or change, so we show when they were last read. A creator may connect only an account that is theirs and hand in only their own posts. ecomsbd is not run or endorsed by TikTok.'
+      'ecomsbd works with services run by other companies: couriers, the SMS provider, Google and Supabase for sign-in, Meta (Messenger and WhatsApp) where connected, app stores and hosting. Their own terms apply to your use of them, and we are not responsible for their services, changes or outages. A creator’s intro video plays in the YouTube player, and by using that player you agree to YouTube’s Terms of Service (https://www.youtube.com/t/terms).'
     ] },
     bn: { title: '১০. অন্য প্রতিষ্ঠানের সেবা', paragraphs: [
-      'ecomsbd অন্য প্রতিষ্ঠানের চালানো সেবার সঙ্গে কাজ করে: কুরিয়ার, SMS প্রোভাইডার, সাইন-ইনের জন্য Google ও Supabase, যুক্ত থাকলে Meta (Messenger ও WhatsApp), অ্যাপ স্টোর ও হোস্টিং। সেগুলো ব্যবহারে তাদের নিজস্ব শর্ত প্রযোজ্য, এবং তাদের সেবা, পরিবর্তন বা বিভ্রাটের দায় আমাদের নয়। ক্রিয়েটরের পরিচয় ভিডিও YouTube প্লেয়ারে চলে; সেই প্লেয়ার ব্যবহার করলে আপনি YouTube-এর সেবার শর্তাবলিতে (https://www.youtube.com/t/terms) সম্মত হচ্ছেন।',
-      'ক্রিয়েটর একটি TikTok অ্যাকাউন্ট কানেক্ট করতে পারেন, আর TikTok ভিডিও TikTok-এর নিজস্ব প্লেয়ারে চলে। সেই ব্যবহারে TikTok-এর সেবার শর্তাবলি (https://www.tiktok.com/legal/page/row/terms-of-service/en) প্রযোজ্য। TikTok-এর সংখ্যা দেরিতে আসতে বা বদলাতে পারে, তাই শেষ কখন পড়া হয়েছে তা আমরা দেখাই। ক্রিয়েটর শুধু নিজের অ্যাকাউন্ট কানেক্ট করতে এবং শুধু নিজের পোস্ট জমা দিতে পারেন। ecomsbd TikTok-এর পরিচালিত বা অনুমোদিত সেবা নয়।'
+      'ecomsbd অন্য প্রতিষ্ঠানের চালানো সেবার সঙ্গে কাজ করে: কুরিয়ার, SMS প্রোভাইডার, সাইন-ইনের জন্য Google ও Supabase, যুক্ত থাকলে Meta (Messenger ও WhatsApp), অ্যাপ স্টোর ও হোস্টিং। সেগুলো ব্যবহারে তাদের নিজস্ব শর্ত প্রযোজ্য, এবং তাদের সেবা, পরিবর্তন বা বিভ্রাটের দায় আমাদের নয়। ক্রিয়েটরের পরিচয় ভিডিও YouTube প্লেয়ারে চলে; সেই প্লেয়ার ব্যবহার করলে আপনি YouTube-এর সেবার শর্তাবলিতে (https://www.youtube.com/t/terms) সম্মত হচ্ছেন।'
     ] }
   },
   {

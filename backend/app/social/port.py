@@ -33,6 +33,8 @@ __all__ = [
     "UnsupportedUrlError",
     "get_manifest",
     "manifests",
+    "withheld_from_shops",
+    "withheld_platforms",
 ]
 
 PLATFORM_CODES = ("youtube", "facebook_page", "instagram", "tiktok")
@@ -90,6 +92,8 @@ class PlatformManifest:
     embed: bool
     rate_limit: dict[str, int]
     blocked_code: str | None = None
+    #: Whether a shop may be shown this platform's numbers of a creator's post.
+    shop_sees_numbers: bool = True
 
     def cost(self, operation: str) -> int:
         return int(self.quota_cost.get(operation, 1))
@@ -129,6 +133,7 @@ def _manifest(raw: dict[str, Any]) -> PlatformManifest:
         embed=bool(raw.get("embed", False)),
         rate_limit={str(k): int(v) for k, v in (raw.get("rate_limit") or {}).items()},
         blocked_code=raw.get("blocked_code"),
+        shop_sees_numbers=bool(raw.get("shop_sees_numbers", True)),
     )
 
 
@@ -147,6 +152,18 @@ def manifests() -> dict[str, PlatformManifest]:
 
 def get_manifest(code: str) -> PlatformManifest:
     return manifests()[code]
+
+
+def withheld_from_shops(code: str | None) -> str | None:
+    """Why a shop is not shown this platform's numbers, or ``None`` when it may see them."""
+    manifest = manifests().get(code or "")
+    if manifest is None or manifest.shop_sees_numbers:
+        return None
+    return manifest.blocked_code or "NOT_APPROVED"
+
+
+def withheld_platforms() -> list[str]:
+    return [code for code in PLATFORM_CODES if withheld_from_shops(code)]
 
 
 @dataclass(frozen=True, slots=True)

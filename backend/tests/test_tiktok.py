@@ -354,6 +354,25 @@ async def test_production_mode_serves_everyone_and_testers_keep_the_sandbox(
     assert (await _started(client, tester))[1]["client_key"] == [SANDBOX]
 
 
+@pytest.mark.usefixtures("market_flags", "production")
+async def test_a_test_workspace_never_falls_back_to_the_production_app(
+    client: AsyncClient, tt: FakeTikTok, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tester, normal = await _creator(client, "Tester"), await _creator(client, "Normal")
+    await _test_workspace(tester)
+    for target in {id(settings): settings, id(get_settings()): get_settings()}.values():
+        monkeypatch.setattr(target, "tiktok_sandbox_client_key", None)
+        monkeypatch.setattr(target, "tiktok_sandbox_client_secret", None)
+    seen = (await client.get("/v1/social/tiktok", headers=auth_header(tester))).json()
+    assert (seen["available"], seen["reason"]) == (False, "TIKTOK_APP_APPROVAL_REQUIRED")
+    refused = await client.post("/v1/social/connections/tiktok/start", headers=auth_header(tester))
+    assert refused.status_code == 503, refused.text
+    assert (await _started(client, normal))[1]["client_key"] == [PRODUCTION]
+    async with system_session("test: which app serves whom") as db:
+        apps = await tiktok.serving(db, get_settings(), {_tenant(tester), _tenant(normal)})
+    assert apps == {_tenant(normal): "PRODUCTION"}
+
+
 @pytest.mark.usefixtures("market_flags")
 async def test_the_flag_can_be_on_for_one_workspace(client: AsyncClient, tt: FakeTikTok) -> None:
     one, other = await _creator(client, "One"), await _creator(client, "Other")
@@ -527,6 +546,94 @@ async def test_tokens_rotate_survive_outages_and_end_only_when_tiktok_says_so(
     assert gone is not None and (gone.status, gone.last_error) == ("EXPIRED", "INVALID_GRANT")
     # Connecting again brings the same account back.
     assert (await _connect(client, creator))["id"] == account["id"]
+
+
+async def _refresh_due() -> dict[str, int]:
+    async with system_session("test: the hourly refresh") as db:
+        return await connections_module.ConnectionService(db, get_settings()).refresh_due()
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_the_hourly_refresh_leaves_a_closed_workspace_alone(
+    client: AsyncClient, tt: FakeTikTok
+) -> None:
+    creator = await _creator(client)
+    await _test_workspace(creator)
+    account = await _connect(client, creator)
+    row_id = uuid.UUID(account["id"])
+    await _set(SocialConnection, row_id, expires_at=utc_now() - timedelta(days=30))
+    before = await _connection(account)
+    assert before is not None
+
+    async def untouched() -> None:
+        assert (await _refresh_due())["skipped"] >= 1
+        row = await _connection(account)
+        assert row is not None and row.last_error is None
+        assert (row.status, row.refresh_token_enc) == ("LIVE", before.refresh_token_enc)
+
+    # The flag is off; then the workspace belongs to the other app.
+    await set_flags([FLAG], enabled=False)
+    await untouched()
+    await set_flags([FLAG])
+    await _set(Tenant, _tenant(creator), is_test=False)
+    await untouched()
+
+    # Open again after a month: renewed, nobody has to connect again.
+    await _set(Tenant, _tenant(creator), is_test=True)
+    assert (await _refresh_due())["refreshed"] >= 1
+    renewed = await _connection(account)
+    assert renewed is not None and renewed.status == "LIVE"
+    assert renewed.refresh_token_enc != before.refresh_token_enc
+
+
+@pytest.mark.usefixtures("market_flags")
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        (503, {"error": "internal_error"}),
+        (429, {"error": "rate_limit_exceeded"}),
+        (401, {"error": "invalid_client"}),
+        (502, None),
+    ],
+)
+async def test_an_outage_of_any_length_keeps_the_connection(
+    client: AsyncClient, tt: FakeTikTok, status: int, body: Any
+) -> None:
+    creator = await _creator(client)
+    await _test_workspace(creator)
+    account = await _connect(client, creator)
+    row_id = uuid.UUID(account["id"])
+    await _set(SocialConnection, row_id, expires_at=utc_now() - timedelta(days=9))
+    tt.broken["/oauth/token/"] = (status, body)
+    assert (await _refresh_due())["retry"] >= 1
+    kept = await _connection(account)
+    assert kept is not None and kept.status == "LIVE" and kept.last_error is not None
+    tt.broken.clear()
+    assert (await _refresh_due())["refreshed"] >= 1
+    # Only the end of the refresh token's own life needs the creator.
+    past = utc_now() - timedelta(minutes=1)
+    await _set(SocialConnection, row_id, expires_at=past, refresh_expires_at=past)
+    assert (await _refresh_due())["expired"] >= 1
+    over = await _connection(account)
+    assert over is not None and (over.status, over.last_error) == ("EXPIRED", "REFRESH_EXPIRED")
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_a_new_token_refused_for_a_moment_does_not_end_the_connection(
+    client: AsyncClient, tt: FakeTikTok
+) -> None:
+    from app.creator_profiles.jobs import portfolio_sync
+
+    creator = await _creator(client)
+    await _test_workspace(creator)
+    account = await _connect(client, creator)
+    row_id = uuid.UUID(account["profile"]["channel_row_id"])
+    await _set(SocialChannel, row_id, stats_read_at=utc_now() - timedelta(days=3650))
+    refused = {"data": {}, "error": {"code": "access_token_invalid", "message": "x"}}
+    tt.broken["/user/info/"] = (401, refused)
+    assert (await portfolio_sync())["failed"] >= 1
+    kept = await _connection(account)
+    assert kept is not None and kept.status == "LIVE"
 
 
 # -------------------------------------------------------------- videos ---
@@ -1053,8 +1160,69 @@ async def _settle(hire_id: str, days: int = 40) -> dict[str, int]:
         return await HireMoney(db, get_settings()).run_due(utc_now() + timedelta(days=days))
 
 
+async def _staff_alerts(hire_id: str) -> int:
+    from app.common.outbox import OutboxEvent, OutboxTopic
+
+    async with system_session("test: staff alerts") as db:
+        rows = await db.scalars(
+            sa.select(OutboxEvent.payload).where(OutboxEvent.topic == str(OutboxTopic.STAFF_ALERT))
+        )
+        return sum((p or {}).get("id") == hire_id for p in rows.all())
+
+
+@pytest.mark.usefixtures("market_flags", "escrow_on", "production")
+async def test_a_price_per_view_waits_for_support_and_is_announced_at_both_steps(
+    client: AsyncClient, tt: FakeTikTok
+) -> None:
+    """Such a hire cannot be made while ``verified_views`` is false. One made before (or
+    after an approval that was withdrawn) must not wait in silence."""
+    from app.admin.alerts import alert_staff
+    from app.hires.models import Hire, HireSettlement
+
+    shop, creator = await _seller(client), await ready_creator(client)
+    tt.add(V1, view_count=5000)
+    await _connect(client, creator)
+    hire = await _published(client, shop, creator, V1)
+    await _due(utc_now() + timedelta(hours=2))
+    hire_id, path = uuid.UUID(hire["id"]), f"/v1/hires/{hire['id']}"
+    flat = (await _row_of(Hire, hire_id)).terms
+    await _set(
+        Hire, hire_id, terms={"model": "CPM", "rate_per_1000_paisa": 100, "cap_paisa": 100_000}
+    )
+    before = await _ledger_rows(hire["id"])
+    for _ in range(2):
+        await _settle(hire["id"])
+    for who in (shop, creator):
+        view = (await client.get(path, headers=auth_header(who))).json()
+        assert view["state"] == "MEASURING"
+        assert [e["event"] for e in view["timeline"]].count("MONEY_HELD") == 1
+    assert (await _staff_alerts(hire["id"]), await _ledger_rows(hire["id"])) == (1, before)
+    assert await alert_staff("HIRE_HELD", hire_id) != "GONE"
+
+    # A fixed price settles as before; its recheck, priced per view by now, waits aloud too.
+    await _set(Hire, hire_id, terms=flat)
+    await _settle(hire["id"], days=10)  # before the recheck, on day 30
+    async with system_session("test: the settlement") as db:
+        record = await db.scalar(sa.select(HireSettlement).where(HireSettlement.hire_id == hire_id))
+    assert record is not None and record.recheck_state is None
+    await _set(
+        Hire, hire_id, terms={"model": "CPM", "rate_per_1000_paisa": 100, "cap_paisa": 100_000}
+    )
+    paid = await _ledger_rows(hire["id"])
+    for _ in range(2):
+        await _settle(hire["id"], days=90)
+    view = (await client.get(path, headers=auth_header(shop))).json()
+    assert [e["event"] for e in view["timeline"]].count("MONEY_HELD") == 2
+    assert (await _staff_alerts(hire["id"]), await _ledger_rows(hire["id"])) == (2, paid)
+
+
+async def _row_of(model: Any, row_id: uuid.UUID) -> Any:
+    async with system_session("test: one row") as db:
+        return await db.get(model, row_id)
+
+
 @pytest.mark.usefixtures("market_flags", "escrow_on")
-async def test_a_sandbox_post_is_shown_to_both_sides_and_moves_no_money(
+async def test_a_sandbox_post_keeps_its_numbers_from_the_shop_and_moves_no_money(
     client: AsyncClient, tt: FakeTikTok
 ) -> None:
     shop, creator = await _seller(client), await ready_creator(client)
@@ -1074,20 +1242,16 @@ async def test_a_sandbox_post_is_shown_to_both_sides_and_moves_no_money(
     assert (await client.get("/v1/portfolio", headers=auth_header(creator))).json()["items"] == []
     assert (await tiktok_track())["read"] >= 1
 
-    seen = await client.get(f"{path}/performance", headers=auth_header(shop))
-    assert seen.status_code == 200, seen.text
-    body = seen.json()
+    mine = await client.get(f"{path}/performance", headers=auth_header(creator))
+    assert mine.status_code == 200, mine.text
+    body = mine.json()
     assert (
         body["tiktok"] | {"views": 5000, "likes": 400, "shares": 40, "sandbox": True}
         == (body["tiktok"])
     )
     assert body["derived"]["engagement_bps"] == 1000 and body["money_held"] == "SANDBOX"
     assert body["health"]["status"] == "FRESH" and body["video"]["content_id"] == V1
-    # The shop sees this post, and nothing else about the account.
-    for private in ("Test bio", "open-", V2, "5600"):
-        assert private not in seen.text
-    mine = (await client.get(f"{path}/performance", headers=auth_header(creator))).json()
-    assert mine["tiktok"]["views"] == 5000 and mine["sales"] is None
+    assert body["sales"] is None and body["withheld"] is None
     outsider = await _seller(client)
     assert (
         await client.get(f"{path}/performance", headers=auth_header(outsider))
@@ -1106,20 +1270,47 @@ async def test_a_sandbox_post_is_shown_to_both_sides_and_moves_no_money(
         ).all()
     assert set(levels) == {"T2"}
 
-    # The settle day passes: no settlement, not one ledger row.
+    # The shop: its post and that the numbers are kept back. Not one number, on any screen.
+    again = f"{path}/performance/refresh"
+    seen = await client.get(f"{path}/performance", headers=auth_header(shop))
+    body = seen.json()
+    assert (body["tiktok"], body["series"]) == (None, [])
+    assert body["withheld"] == "TIKTOK_APP_APPROVAL_REQUIRED"
+    assert (body["video"]["content_id"], body["video"]["title"]) == (V1, None)
+    refused = await client.post(again, headers=auth_header(shop))
+    assert refused.json()["details"]["reason"] == "TIKTOK_APP_APPROVAL_REQUIRED"
+    for route in (path, f"{path}/performance", f"{path}/snapshots"):
+        answer = await client.get(route, headers=auth_header(shop))
+        assert answer.status_code == 200, answer.text
+        for private in ("5000", "Test bio", "open-", V2, "5600", "Video 001"):
+            assert private not in answer.text, (route, private)
+    async with system_session("test: the shop's campaign results") as db:
+        from app.hires.dashboard import campaign_dashboard
+        from app.hires.models import Hire
+
+        found = await db.get(Hire, uuid.UUID(hire["id"]))
+        assert found is not None
+        (row,) = (await campaign_dashboard(db, [found], {}))["items"]
+    assert (row["views"], row["views_read_at"], row["likes"]) == (0, None, None)
+    own = (await client.get(f"{path}/snapshots", headers=auth_header(creator))).json()["items"]
+    assert {r["views"] for r in own} == {5000}
+
+    # The settle day passes: no settlement, not one ledger row, and both sides are told once.
     before = await _ledger_rows(hire["id"])
+    await _settle(hire["id"])
     await _settle(hire["id"])
     view = (await client.get(path, headers=auth_header(shop))).json()
     assert view["state"] == "MEASURING" and await _ledger_rows(hire["id"]) == before
+    assert [e["event"] for e in view["timeline"]].count("MONEY_HELD") == 1
+    assert await _staff_alerts(hire["id"]) == 0  # a test needs nobody
 
-    # A refresh by either side, once in five minutes.
-    again = f"{path}/performance/refresh"
-    assert (await client.post(again, headers=auth_header(shop))).status_code == 200
+    # The creator reads it again, once in five minutes.
+    assert (await client.post(again, headers=auth_header(creator))).status_code == 200
     assert (await client.post(again, headers=auth_header(creator))).status_code == 429
 
     # The creator leaves: the hire keeps its own last reading and says so.
     await client.delete(f"/v1/social/connections/{account['id']}", headers=auth_header(creator))
-    left = (await client.get(f"{path}/performance", headers=auth_header(shop))).json()
+    left = (await client.get(f"{path}/performance", headers=auth_header(creator))).json()
     assert left["health"]["status"] == "DISCONNECTED" and left["tiktok"]["views"] == 5000
 
 

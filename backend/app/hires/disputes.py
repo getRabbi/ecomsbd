@@ -304,6 +304,14 @@ class HireDisputes:
         )
         from app.hires.money import hire_fee
 
+        work = await self.db.scalar(
+            sa.select(HireDeliverable).where(HireDeliverable.hire_id == hire.id)
+        )
+        if release and money.held_for(hire, work) == "SANDBOX":
+            raise ValidationError(
+                "A TikTok Sandbox hire is a test: its money only goes back to the shop",
+                details={"field": "release", "reason": "SANDBOX"},
+            )
         now = utc_now()
         if settled is not None:
             # The holdback is what is left: released (or not) like a recheck.

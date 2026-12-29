@@ -9,7 +9,9 @@ covers with encrypted tokens, and marks the matching channel ``VERIFIED`` at L2
 grant there and deletes the account's data (:func:`app.social.tiktok.disconnect`).
 ``refresh_due`` (job ``social_token_refresh``, hourly) refreshes TikTok tokens that
 expire within two hours, each saved at once, and marks a connection ``EXPIRED`` when its
-time ran out or TikTok ended the grant. An outage only means "again in an hour".
+time ran out or TikTok ended the grant. An outage only means "again in an hour". A workspace
+whose TikTok flag is off, or whose app is not the one the connection was made through, is
+left alone (``skipped``).
 """
 
 from __future__ import annotations
@@ -247,28 +249,46 @@ class ConnectionService:
     async def refresh_due(self, *, limit: int = 200) -> dict[str, int]:
         """Across tenants (system session): refresh or expire. Bounded per run. Every
         renewal is committed by itself: TikTok has replaced the old refresh token, so
-        losing the new one would cut the creator off."""
+        losing the new one would cut the creator off. Those that failed last time come
+        last, so they never keep a healthy one waiting."""
         now = utc_now()
-        counts = {"refreshed": 0, "expired": 0, "failed": 0, "retry": 0}
+        counts = {"refreshed": 0, "expired": 0, "failed": 0, "retry": 0, "skipped": 0}
         due = (
             SocialConnection.status == ConnectionStatus.LIVE,
             SocialConnection.expires_at.is_not(None),
             SocialConnection.expires_at <= now + tiktok.REFRESH_AHEAD,
         )
-        ids = (
-            await self.db.scalars(
-                sa.select(SocialConnection.id)
-                .where(*due)
-                .order_by(SocialConnection.expires_at)
-                .limit(limit)
+        rows = (
+            (
+                await self.db.execute(
+                    sa.select(
+                        SocialConnection.id,
+                        SocialConnection.tenant_id,
+                        SocialConnection.platform,
+                        SocialConnection.environment,
+                    )
+                    .where(*due)
+                    .order_by(SocialConnection.last_error.is_not(None), SocialConnection.expires_at)
+                )
             )
-        ).all()
+            .tuples()
+            .all()
+        )
+        apps = await tiktok.serving(
+            self.db, self.settings, {t for _, t, platform, _ in rows if platform == tiktok.PLATFORM}
+        )
+        ids = [
+            connection_id
+            for connection_id, tenant_id, platform, environment in rows
+            if platform != tiktok.PLATFORM or apps.get(tenant_id) == environment
+        ]
+        counts["skipped"] = len(rows) - len(ids)
         if not ids:
             return counts
         names = {"REFRESHED": "refreshed", "EXPIRED": "expired", "REFUSED": "failed"}
         client = self.http or _http_client()
         try:
-            for connection_id in ids:
+            for connection_id in ids[:limit]:
                 async with RateLimiter().lock(
                     tiktok.refresh_lock(connection_id), ttl_seconds=45
                 ) as mine:

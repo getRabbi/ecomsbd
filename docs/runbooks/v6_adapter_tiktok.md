@@ -15,12 +15,13 @@ some out on TikTok's page: the rest works and the screen says what is missing. W
 | Who gets it | Workspaces marked as test (`tenants.is_test`), in either mode | Everybody else, only with `TIKTOK_MODE=production` |
 | Level of its numbers | `T2`: shown to its owner and to a test shop, never published, never paid on | `L2` |
 
-A normal workspace can never reach the Sandbox, and a test workspace never the production app.
+A normal workspace can never reach the Sandbox, and a test workspace never the production app,
+also when a pair of keys is missing: TikTok is then closed for it.
 The keys go into the Northflank secret group of the API **and** the worker, with
 `SOCIAL_TOKEN_ENC_KEY` (32+ random characters). Never into the web app, the repo or a chat.
 Changing `SOCIAL_TOKEN_ENC_KEY` later makes every stored connection unreadable
-(`TOKEN_UNREADABLE`). Put the old key back within two days of the token's end and nothing is
-lost; after that the creators must connect again.
+(`TOKEN_UNREADABLE`). Put the old key back and nothing is lost; without it the creators must
+connect again.
 
 Redirect address in both apps, exactly: `https://api.ecomsbd.com/v1/social/oauth/tiktok/callback`.
 
@@ -40,7 +41,9 @@ Redirect address in both apps, exactly: `https://api.ecomsbd.com/v1/social/oauth
 * Access tokens are short-lived (their life is read from TikTok's `expires_in`) and refresh
   tokens rotate at each use: every refresh
   is locked per connection and committed at once. Only TikTok's own `invalid_grant` (or the
-  end of the refresh window) marks a connection `EXPIRED`; an outage never does.
+  end of the refresh window) marks a connection `EXPIRED`; an outage never does, however long.
+* The hourly refresh serves only workspaces whose flag is on and whose app is the one the
+  connection was made through. The others keep their tokens and are renewed when they are back.
 * Disconnect: revoke at TikTok, then delete the connection, the channel, its videos and
   their readings. If TikTok does not answer, our copy is deleted all the same. A hire keeps
   the readings its money was worked out from.
@@ -65,11 +68,42 @@ A 429 stops the run; a video that fails is tried later and later.
 
 `HireMoney.held_for` stops a hire before settlement and recheck: `SANDBOX` for a post read
 through the Sandbox, `TIKTOK_APP_APPROVAL_REQUIRED` for a price per TikTok view while
-`verified_views` is `false`. Such a hire waits for support; nothing is paid by itself.
+`verified_views` is `false`. Nothing is paid by itself, and nobody is left guessing: the
+hire's timeline says `MONEY_HELD` once per step (settle, recheck), both sides get a notice, and
+staff get an alert (not for `SANDBOX`). Support opens a dispute on the hire and decides the
+amount; a Sandbox hire can only be refunded.
 
 Do not turn `verified_views` on with the app approval alone. TikTok's Developer Terms ask for
 written consent for commercial use of its data: get TikTok's written answer on (a) showing a
 creator's numbers to the shop that hired them and (b) paying by views, first.
+
+## What a shop sees
+
+`shop_sees_numbers: false` in `manifests/tiktok.yaml`: a shop gets the link of the post, whether
+it is still up, and its own clicks and orders. TikTok's views, likes, comments, shares, title and
+picture are kept from it on the hire page, in the readings, in campaign results, on result cards
+and in view forecasts, in the Sandbox too. The creator sees all of it. Change it only with
+TikTok's written yes to (a), in a reviewed pull request, together with the privacy policy.
+
+## After TikTok approves the app
+
+Nothing here happens by itself, and each step has its own yes from the owner.
+
+1. **Evidence.** The portal shows the app as Live with the four permissions. Keep a screenshot
+   and the date. TikTok's answers on (a) and (b) are filed; without them both stay off.
+2. **Pages.** The TikTok parts of the privacy policy, terms and deletion page are approved and live.
+3. **Ready.** API and worker healthy on the same build, `social token refresh` and `tiktok_track`
+   without errors for 24 hours in the Sandbox. `social_tiktok_enabled` has no row for everyone.
+4. **Switch the app.** `TIKTOK_MODE=production` in the secret group, restart API, then worker.
+   Nobody new gets in yet: the flag is still off for every normal workspace.
+5. **One creator** who agreed: the flag on for that workspace. Connect, choose a video, compare
+   the numbers with the TikTok app, disconnect, connect again. Watch 24 hours.
+6. **Five to ten creators**, three days. Go on only with no `EXPIRED` that the creator did not
+   cause, no `RATE_LIMITED` stop, and no number shown to a shop.
+7. **Everyone**: the flag on without a workspace.
+
+Going back, fastest first: the flag off (connections and numbers stay), then
+`TIKTOK_MODE=sandbox` and a restart. Production connections are then left alone, not ended.
 
 ## Detection
 Worker log `tiktok_track` (`calls`, `read`, `failed`, `busy`, `stopped`) and

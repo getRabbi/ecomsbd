@@ -1,9 +1,11 @@
 """How one hire's TikTok post is doing, for the two sides of that hire only.
 
-The numbers are the tracked ones (:mod:`app.metrics.tracking`), or the hire's own newest
-reading when the creator has disconnected the account since. The shop also sees its own
-sales side (:func:`app.hires.dashboard.sales_of`), kept apart from TikTok's numbers. Of the
-creator nothing else is read: not the account's other videos, its connection or its bio.
+The creator sees the tracked numbers (:mod:`app.metrics.tracking`), or the hire's own newest
+reading when they have disconnected the account since. The shop sees the link it was given,
+whether the post is still up, and its own sales side (:func:`app.hires.dashboard.sales_of`).
+TikTok's numbers, title and picture are kept from it (``withheld``) while the manifest says
+``shop_sees_numbers: false``. Of the creator nothing else is read for either side: not the
+account's other videos, its connection or its bio.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from app.hires.money import HireMoney
 from app.metrics import tracking
 from app.metrics.models import MetricSnapshot
 from app.social.models import ConnectionStatus, SocialChannel, SocialConnection
-from app.social.port import SANDBOX_LEVEL
+from app.social.port import SANDBOX_LEVEL, withheld_from_shops
 
 __all__ = ["COVER_FOR", "hire_performance", "item_performance", "refresh_hire", "video_view"]
 
@@ -117,6 +119,11 @@ async def _from_snapshot(db: AsyncSession, row: HireDeliverable) -> dict[str, An
         .order_by(MetricSnapshot.read_at.desc())
         .limit(1)
     )
+    return _bare(row, last, "DISCONNECTED")
+
+
+def _bare(row: HireDeliverable, last: MetricSnapshot | None, status: str) -> dict[str, Any]:
+    """The post as the hire itself knows it, with ``last`` as its only reading."""
     ref = row.content_ref or {}
     return {
         "video": {
@@ -142,7 +149,7 @@ async def _from_snapshot(db: AsyncSession, row: HireDeliverable) -> dict[str, An
         },
         "series": [],
         "health": {
-            "status": "DISCONNECTED",
+            "status": status,
             "followed": False,
             "every_minutes": None,
             "next_read_at": None,
@@ -153,21 +160,27 @@ async def _from_snapshot(db: AsyncSession, row: HireDeliverable) -> dict[str, An
 
 
 async def hire_performance(
-    settings: Settings, hire: Hire, row: HireDeliverable | None
+    settings: Settings, hire: Hire, row: HireDeliverable | None, *, for_shop: bool
 ) -> dict[str, Any]:
     """The caller has shown that ``hire`` is theirs. Only this hire's own post is read."""
     if hire.platform != "tiktok" or row is None or row.content_ref is None:
         raise NotFoundError()
-    async with system_session("tiktok: the numbers of one hire's post") as db:
-        item = await _item(db, hire)
-        out = (
-            await item_performance(db, settings, item)
-            if item is not None
-            else await _from_snapshot(db, row)
-        )
+    withheld = withheld_from_shops(hire.platform) if for_shop else None
+    if withheld is not None:
+        out = _bare(row, None, "WAITING")
+    else:
+        async with system_session("tiktok: the numbers of one hire's post") as db:
+            item = await _item(db, hire)
+            out = (
+                await item_performance(db, settings, item)
+                if item is not None
+                else await _from_snapshot(db, row)
+            )
     return {
         "hire_id": hire.id,
         **out,
+        #: Why TikTok's numbers are not in this answer, if they are kept back.
+        "withheld": withheld,
         #: Why this hire's money waits for a person, if it does.
         "money_held": HireMoney.held_for(hire, row),
     }

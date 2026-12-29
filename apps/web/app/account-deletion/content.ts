@@ -21,8 +21,7 @@ export const deletionContent = {
     removed: [
       'Customer profile names, phone details, addresses and notes are anonymised; specified CRM free text and message content/recipient details are cleared.',
       'Shop sessions and memberships are revoked, device push tokens are removed, and the shop name and pickup contact/address are cleared.',
-      'Import/export files stored in R2 are removed. For members with no other active shop membership, account contact details are cleared and the linked Supabase authentication identity is deleted.',
-      'For creators, ecomsbd’s access at TikTok is given up, and the connected accounts with their access keys, the proven channels and the portfolio with the numbers of its videos are deleted. To delete only the TikTok data, use Disconnect in the creator studio under Channels; the account stays.'
+      'Import/export files stored in R2 are removed. For members with no other active shop membership, account contact details are cleared and the linked Supabase authentication identity is deleted.'
     ],
     retainedTitle: 'What may remain and why',
     retained: [
@@ -34,7 +33,7 @@ export const deletionContent = {
     customer: 'Contact the shop you bought from about its customer/order records. ecomsbd processes that information on the seller’s behalf. You can also email us with the shop name so we can help direct your request to the responsible seller.',
     policyIntro: 'For the information we process, service providers, security and other controls, read the ',
     policyLabel: 'ecomsbd Privacy Policy',
-    lastUpdated: 'Last updated: 29 December 2026',
+    lastUpdated: 'Last updated: 29 September 2026',
   },
   bn: {
     title: 'আপনার ecomsbd অ্যাকাউন্ট মুছে ফেলুন',
@@ -58,8 +57,7 @@ export const deletionContent = {
     removed: [
       'ক্রেতার প্রোফাইলের নাম, ফোনের তথ্য, ঠিকানা ও নোট পরিচয়মুক্ত করা হয়; নির্দিষ্ট CRM লেখা এবং বার্তার বিষয়বস্তু/প্রাপকের তথ্য পরিষ্কার করা হয়।',
       'দোকানের সেশন ও সদস্যপদ প্রত্যাহার, ডিভাইসের পুশ টোকেন অপসারণ এবং দোকানের নাম ও পিকআপের যোগাযোগ/ঠিকানা পরিষ্কার করা হয়।',
-      'R2-তে থাকা আমদানি/এক্সপোর্ট ফাইল সরানো হয়। অন্য কোনো সক্রিয় দোকানে সদস্যপদ না থাকা সদস্যদের অ্যাকাউন্টের যোগাযোগের তথ্য পরিষ্কার এবং সংযুক্ত Supabase পরিচয় যাচাইয়ের অ্যাকাউন্ট মুছে ফেলা হয়।',
-      'ক্রিয়েটরের ক্ষেত্রে TikTok-এ ecomsbd-এর অনুমতি ছেড়ে দেওয়া হয় এবং অ্যাক্সেস কী-সহ কানেক্ট করা অ্যাকাউন্ট, প্রমাণিত চ্যানেল ও ভিডিওর সংখ্যাসহ পোর্টফোলিও মুছে ফেলা হয়। শুধু TikTok-এর তথ্য মুছতে ক্রিয়েটর স্টুডিওর চ্যানেল পাতায় ডিসকানেক্ট ব্যবহার করুন; অ্যাকাউন্ট থেকে যাবে।'
+      'R2-তে থাকা আমদানি/এক্সপোর্ট ফাইল সরানো হয়। অন্য কোনো সক্রিয় দোকানে সদস্যপদ না থাকা সদস্যদের অ্যাকাউন্টের যোগাযোগের তথ্য পরিষ্কার এবং সংযুক্ত Supabase পরিচয় যাচাইয়ের অ্যাকাউন্ট মুছে ফেলা হয়।'
     ],
     retainedTitle: 'যা থাকতে পারে এবং কেন',
     retained: [
@@ -71,6 +69,6 @@ export const deletionContent = {
     customer: 'ক্রেতা/অর্ডারের রেকর্ডের জন্য যে দোকান থেকে কিনেছেন, তার সঙ্গে যোগাযোগ করুন। ecomsbd বিক্রেতার পক্ষ থেকে সেই তথ্য প্রক্রিয়া করে। দোকানের নাম জানিয়ে আমাদেরও ইমেইল করতে পারেন, যাতে দায়িত্বে থাকা বিক্রেতার কাছে অনুরোধ পৌঁছাতে সহায়তা করতে পারি।',
     policyIntro: 'আমরা যে তথ্য প্রক্রিয়া করি, সেবাদাতা, নিরাপত্তা ও অন্যান্য নিয়ন্ত্রণ সম্পর্কে পড়ুন ',
     policyLabel: 'ecomsbd গোপনীয়তা নীতি',
-    lastUpdated: 'সর্বশেষ হালনাগাদ: ২৯ ডিসেম্বর ২০২৬',
+    lastUpdated: 'সর্বশেষ হালনাগাদ: ২৯ সেপ্টেম্বর ২০২৬',
   },
 } as const;

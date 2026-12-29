@@ -36,7 +36,8 @@ function Sales({ sales }: { sales: TikTokSales }) {
 
 /**
  * How one TikTok video is doing. Three parts that never mix: what TikTok said (with the time
- * it was read), what ecomsbd works out from it, and, for the shop, its own orders.
+ * it was read), what ecomsbd works out from it, and, for the shop, its own orders. The shop
+ * of a hire gets only the last part while TikTok's numbers are kept from it (`withheld`).
  */
 export function PerformancePanel({ path, refreshPath }: { path: string; refreshPath?: string }) {
   const { t, locale } = useSession();
@@ -84,7 +85,7 @@ export function PerformancePanel({ path, refreshPath }: { path: string; refreshP
             {player && !playing ? (
               <button type="button" className="btn btn--sm" onClick={() => setPlaying(true)}>{t('tt.perf.play')}</button>
             ) : null}
-            {refreshPath && health.status !== 'DISCONNECTED' ? (
+            {refreshPath && !data.withheld && health.status !== 'DISCONNECTED' ? (
               <button type="button" className="btn btn--sm" disabled={busy} onClick={() => void refresh()}>{t('tt.refresh')}</button>
             ) : null}
           </div>
@@ -124,6 +125,8 @@ export function PerformancePanel({ path, refreshPath }: { path: string; refreshP
           </section>
           <ViewsChart series={data.series} />
         </>
+      ) : data.withheld ? (
+        <p className="muted">{t('tt.perf.withheld')}</p>
       ) : health.status === 'WAITING' || health.status === 'FRESH' ? (
         <p className="muted">{t('tt.perf.none')}</p>
       ) : null}

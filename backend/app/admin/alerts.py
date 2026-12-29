@@ -1,4 +1,5 @@
-"""Tell staff that somebody waits: a payment to check, an account to verify.
+"""Tell staff that somebody waits: a payment to check, an account to verify, a hire whose
+money does not settle by itself.
 
 One notice in the operator's own shop for each (``FEEDBACK_NOTIFY_TENANT_ID``; the normal
 dispatcher pushes it to their phone), and an e-mail to the people of the panel who may decide
@@ -19,6 +20,7 @@ from app.core.config import get_settings
 from app.core.context import use_context
 from app.core.logging import get_logger
 from app.db.session import session_scope, system_session
+from app.hires.models import Hire, HireEvent, HireState
 from app.notifications.models import NotificationKind, Severity
 from app.notifications.templates import render
 from app.notifications.transport import EmailMessage
@@ -32,7 +34,10 @@ log = get_logger("app.admin")
 _DECIDES = {
     "PAYMENT": AdminPermission.BILLING_GRANT,
     "VERIFICATION": AdminPermission.PILOT_MANAGE,
+    "HIRE_HELD": AdminPermission.MARKET_MODERATE,
 }
+#: Where a hire's money can wait (``HireMoney.held_for``).
+_HELD_IN = (HireState.MEASURING, HireState.DRAFT_APPROVED, HireState.SETTLED)
 #: One e-mail of a kind in this many seconds, whatever arrives.
 EMAIL_EVERY = 900
 
@@ -53,6 +58,17 @@ async def alert_staff(kind: str, subject_id: uuid.UUID) -> str:
                 sa.select(sa.func.count())
                 .select_from(BillingPaymentSubmission)
                 .where(BillingPaymentSubmission.state == str(ManualPaymentState.SUBMITTED))
+            )
+        elif kind == "HIRE_HELD":
+            hire = await db.get(Hire, subject_id)
+            if hire is None or hire.state not in _HELD_IN:
+                return "GONE"
+            shop = await db.get(Tenant, hire.seller_tenant_id)
+            what = f"৳{(hire.reserved_paisa or hire.funding_paisa) / 100:,.0f} · {hire.platform}"
+            waiting = await db.scalar(
+                sa.select(sa.func.count(sa.distinct(Hire.id)))
+                .join(HireEvent, HireEvent.hire_id == Hire.id)
+                .where(HireEvent.event == "MONEY_HELD", Hire.state.in_(_HELD_IN))
             )
         else:
             shop = await db.get(Tenant, subject_id)
@@ -122,6 +138,10 @@ async def _email(kind: str, name: str, what: str, waiting: int, addresses: list[
         subject = f"Payment to check: {name}"
         first = f"{name} sent a payment: {what}."
         queue = f"Payments waiting: {waiting}."
+    elif kind == "HIRE_HELD":
+        subject = f"A hire's payment waits: {name}"
+        first = f"A hire of {name} does not settle by itself: {what}. Decide it as a dispute."
+        queue = f"Hires waiting: {waiting}."
     else:
         subject = f"Account to verify: {name}"
         first = f"{name} ({what}) asks to be verified."

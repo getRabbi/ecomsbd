@@ -5,7 +5,8 @@ presses Submit in TikTok's developer portal.
 
 **State on 2026-12-29:** the code is ready in a pull request, checked against a local
 stand-in for TikTok. No real TikTok account has been connected yet. The video below can be
-recorded only after the "Before recording" list is done.
+recorded only after the "Before recording" list is done. The keys are in Northflank (API and
+worker) since 2026-12-29; both read them at their next start.
 
 ## What each permission does in the video
 
@@ -19,17 +20,16 @@ recorded only after the "Before recording" list is done.
 ## Before recording
 
 - [ ] The pull request is merged and deployed (owner's decision; release freeze first).
-- [ ] The privacy policy, terms and deletion pages with their TikTok parts are live, and a
-      lawyer has read them. Both links are visible on https://ecomsbd.com without a menu.
-- [ ] In Northflank, API **and** worker: `TIKTOK_SANDBOX_CLIENT_KEY`,
-      `TIKTOK_SANDBOX_CLIENT_SECRET`, `SOCIAL_TOKEN_ENC_KEY`; `TIKTOK_MODE=sandbox`. Both restarted.
+- [ ] Both legal links are visible on https://ecomsbd.com without a menu. Their TikTok parts
+      are a separate pull request that waits for the owner's and a lawyer's approval. The video
+      does not claim them; submit the app only when they are live.
+- [x] In Northflank, API **and** worker: `TIKTOK_SANDBOX_CLIENT_KEY`,
+      `TIKTOK_SANDBOX_CLIENT_SECRET`, `SOCIAL_TOKEN_ENC_KEY`; `TIKTOK_MODE=sandbox`.
+- [ ] Both restarted (the deployment does it).
 - [ ] The Sandbox in TikTok's portal has the same redirect address as
       `docs/runbooks/v6_adapter_tiktok.md`, the four permissions, and the test account as a
       target user.
 - [ ] One creator workspace marked as test, `social_tiktok_enabled` on for that shop only.
-- [ ] For step 12 only: one shop workspace marked as test, with paid hires on for both, and a
-      hire between the two whose TikTok post is handed in. No real money: a Sandbox job does
-      not settle. Leave the step out if this is not ready; the four permissions do not need it.
 - [ ] The test TikTok account has at least 3 public videos, and nothing private on screen.
 - [ ] A clean browser window: English, 1280 x 720 or larger, no bookmarks bar, no other tabs,
       no notifications. Signed out of TikTok, so that the sign-in page shows.
@@ -48,7 +48,7 @@ recorded only after the "Before recording" list is done.
 | # | Time | On screen | Caption |
 |---|---|---|---|
 | 1 | 0:00 | https://ecomsbd.com, slowly down to the footer | ecomsbd is a workspace for online sellers and creators in Bangladesh. |
-| 2 | 0:10 | Open Privacy Policy, section 6, TikTok; back | Our Privacy Policy explains what we read from TikTok, why, and how to delete it. |
+| 2 | 0:10 | The Terms and Privacy Policy links in the footer; open the Privacy Policy; back | The Terms and the Privacy Policy are linked on the website. |
 | 3 | 0:20 | https://app.ecomsbd.com, signed in as the creator; Profile, Channels | A creator signs in and opens Profile, then Channels. |
 | 4 | 0:32 | The TikTok card before connecting | Before connecting, the creator reads what each permission is for. We only read. |
 | 5 | 0:45 | Connect TikTok; TikTok's own page with the permissions; Continue | The creator signs in on TikTok and allows the permissions there. |
@@ -58,8 +58,7 @@ recorded only after the "Before recording" list is done.
 | 9 | 1:40 | Tick two videos; Add 2 to portfolio | Only the videos the creator ticks are added to the portfolio. |
 | 10 | 1:50 | Portfolio: Feature one, Hide one, Remove one | The creator can feature, hide or remove a video at any time. |
 | 11 | 2:02 | Numbers: views, likes, comments, shares, the time; Open on TikTok | Views, likes, comments and shares come from TikTok, with the time of the last reading. |
-| 12 | 2:17 | The test shop's job page (optional) | A shop sees only the post this creator handed in for its job. |
-| 13 | 2:30 | Disconnect; the question; Yes, disconnect; the card is empty again | Disconnect ends our access at TikTok and deletes the account's data from ecomsbd. |
+| 12 | 2:17 | Disconnect; the question; Yes, disconnect; the card is empty again | Disconnect ends our access at TikTok and deletes the account's data from ecomsbd. |
 
 The captions with times are in `tiktok_demo_captions.srt`. Move the times to fit the take.
 
@@ -75,8 +74,8 @@ public videos in their ecomsbd portfolio, and to follow those videos' numbers.
 **video.list**: to let the creator choose from their own public videos and see the views,
 likes, comments and shares of the chosen ones.
 
-Say openly that a creator can hand in a post for a paid job and that the shop then sees that
-post's numbers. Do not leave it out: see the next section.
+Say openly that a creator can hand in the link of a post for a paid job, and that the shop gets
+the link but none of TikTok's numbers: see the next section.
 
 ## Open question for TikTok, before going live
 
@@ -85,8 +84,9 @@ TikTok points campaign measurement to TikTok for Business. We found no page that
 allows showing a creator's numbers to the shop that hired them, or paying by views. So:
 
 1. Ask TikTok's developer support in writing about both uses, and keep the answer.
-2. Until there is a written yes, payment by TikTok views stays off (`verified_views: false`).
-3. If the answer is no to sharing with shops, turn off the shop's view before going live.
+2. Until there is a written yes, payment by TikTok views stays off (`verified_views: false`)
+   and shops do not see TikTok's numbers (`shop_sees_numbers: false`).
+3. A yes to one is not a yes to the other. Each is switched on by its own pull request.
 4. The alternative for campaign numbers is TikTok for Business (TikTok One / Marketing API),
    which is a separate application.
 

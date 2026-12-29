@@ -874,7 +874,7 @@ class Settings(BaseSettings):
     #: Which TikTok app creators connect through. ``sandbox`` (the default): only
     #: workspaces marked as test (``tenants.is_test``) connect, through the Sandbox app.
     #: ``production``: everyone else connects through the approved app too. A test
-    #: workspace stays on the Sandbox app while its two keys are set.
+    #: workspace has the Sandbox app or nothing, in either mode.
     tiktok_mode: Literal["sandbox", "production"] = "sandbox"
     #: The production app's keys (both or neither). Unused until ``TIKTOK_MODE=production``.
     tiktok_client_key: str | None = None
