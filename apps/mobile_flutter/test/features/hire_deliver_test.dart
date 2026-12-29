@@ -397,6 +397,51 @@ void main() {
         expect(views, findsOneWidget);
         expect(find.text(strings.tr('hire.d.verified')), findsOneWidget);
         expect(find.text(strings.tr('hire.d.underReview')), findsOneWidget);
+        expect(find.text(strings.tr('hire.d.testViews')), findsNothing);
+        expectNoOverflow(tester);
+      },
+    );
+
+    testWidgets(
+      'TikTok test numbers say so, with their time (${locale.name})',
+      (tester) async {
+        await _pump(tester, locale, (auth) {
+          auth.adapter.onJson('GET', '/hires/h1', <String, dynamic>{
+            ..._hire(state: 'MEASURING', deliverable: _work('LIVE')),
+            'metrics': <String, dynamic>{
+              'readings': 1,
+              'latest': <String, dynamic>{
+                'read_at': '2026-12-29T09:05:00Z',
+                'views': 4200,
+                'likes': 40,
+                'comments': null,
+                'shares': 3,
+                'available': true,
+                'verified': false,
+                'level': 'T2',
+              },
+              'missing_since': null,
+              'removed_at': null,
+              'under_review': false,
+            },
+          });
+        });
+        final strings = context(tester);
+        final label = find.text(strings.tr('hire.d.testViews'));
+        await scrollTo(tester, label);
+        expect(label, findsOneWidget);
+        expect(find.text(strings.tr('hire.d.verified')), findsNothing);
+        expect(
+          find.text(
+            strings.tr('hire.d.counts', <String, Object?>{
+              'likes': 40,
+              'comments': '—',
+              'shares': 3,
+            }),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('15:05'), findsOneWidget);
         expectNoOverflow(tester);
       },
     );

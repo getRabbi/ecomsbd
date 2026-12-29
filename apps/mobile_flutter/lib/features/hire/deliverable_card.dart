@@ -146,7 +146,25 @@ class _DeliverableCardState extends State<DeliverableCard> {
       if (latest != null && latest['available'] == true && views != null)
         HireLine(
           context.tr('hire.d.views', <String, Object?>{'n': views}),
-          latest['verified'] == true ? context.tr('hire.d.verified') : '',
+          latest['level'] == 'T2'
+              ? context.tr('hire.d.testViews')
+              : latest['verified'] == true
+              ? context.tr('hire.d.verified')
+              : '',
+        ),
+      // What the platform did not give is a dash, never a zero.
+      if (latest != null && latest['available'] == true && views != null)
+        HireLine(
+          context.tr('hire.d.counts', <String, Object?>{
+            'likes': latest['likes'] ?? '—',
+            'comments': latest['comments'] ?? '—',
+            'shares': latest['shares'] ?? '—',
+          }),
+          latest['read_at'] is String
+              ? context.tr('hire.d.readAt', <String, Object?>{
+                  'date': dhakaMoment(latest['read_at'] as String),
+                })
+              : '',
         ),
       if (metrics['under_review'] == true)
         Text(context.tr('hire.d.underReview'), style: warn),
