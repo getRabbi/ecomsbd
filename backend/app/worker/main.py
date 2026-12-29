@@ -84,6 +84,7 @@ from app.market_ledger.statements import market_statements_daily, market_stateme
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
+from app.metrics.tracking import tiktok_track
 from app.notifications.jobs import scan_alerts, send_weekly_summaries
 from app.pricing.jobs import pricing_activate, send_pricing_notices
 from app.promotions.jobs import promotions_hourly
@@ -350,6 +351,8 @@ class WorkerSettings:
         cron(portfolio_sync, hour={19}, minute=30, timeout=1200),
         # V6: API readings of published posts (live checks run in hires_sla): every 30 minutes.
         cron(metrics_snapshot, minute={11, 41}, timeout=600),
+        # TikTok: the numbers of followed videos, for the screens only: every 5 minutes.
+        cron(tiktok_track, minute=set(range(2, 60, 5)), second=20, timeout=280),
         # V6: view-integrity rules on posts with new readings: hourly.
         cron(metrics_integrity, minute={26}, timeout=300),
         # V6: snapshot thinning (dense 30 days, weekly, settle + 90 days): 03:15 Dhaka.

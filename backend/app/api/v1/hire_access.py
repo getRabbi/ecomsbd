@@ -16,6 +16,7 @@ from app.core.errors import AppError, ErrorCode, ForbiddenError
 from app.hires.access import has_hires
 from app.social.port import (
     ContentNotFoundError,
+    NotOwnVideoError,
     PlatformUnavailableError,
     QuotaExhaustedError,
     SocialError,
@@ -106,8 +107,18 @@ def social_errors() -> Iterator[None]:
         raise AppError(
             code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE, details={"reason": exc.reason}
         ) from exc
+    except NotOwnVideoError as exc:
+        raise AppError(
+            "This is not a public video of the TikTok account you connected.",
+            code=ErrorCode.SOCIAL_URL_UNSUPPORTED,
+            details={"reason": "not_found"},
+            message_bn="এটি আপনার কানেক্ট করা TikTok অ্যাকাউন্টের কোনো পাবলিক ভিডিও নয়।",
+        ) from exc
     except (UnsupportedUrlError, ContentNotFoundError) as exc:
         reason = "not_found" if isinstance(exc, ContentNotFoundError) else "unsupported"
         raise AppError(code=ErrorCode.SOCIAL_URL_UNSUPPORTED, details={"reason": reason}) from exc
     except SocialError as exc:
-        raise AppError(code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE) from exc
+        # An ended token or a permission the creator left out: only connecting again helps.
+        raise AppError(
+            code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE, details={"reason": exc.code}
+        ) from exc

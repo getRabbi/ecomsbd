@@ -238,7 +238,8 @@ def test_missing_app_credentials_are_blocked_codes() -> None:
     assert tiktok.value.reason == "TIKTOK_APP_APPROVAL_REQUIRED"
     url = urlsplit(authorize_url("tiktok", "st4te", _settings()))
     query = parse_qs(url.query)
-    assert query["state"] == ["st4te"] and query["scope"] == ["user.info.basic,video.list"]
+    assert query["state"] == ["st4te"]
+    assert query["scope"] == ["user.info.basic,user.info.profile,user.info.stats,video.list"]
 
 
 # ------------------------------------------------------------ adapters ---
@@ -313,6 +314,7 @@ def connected_settings(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> I
         monkeypatch.setattr(target, "meta_app_secret", SecretStr("meta-secret-test"))
         monkeypatch.setattr(target, "tiktok_client_key", "awtestkey")
         monkeypatch.setattr(target, "tiktok_client_secret", SecretStr("tiktok-secret-test"))
+        monkeypatch.setattr(target, "tiktok_mode", "production")
         monkeypatch.setattr(target, "social_token_enc_key", SecretStr("s" * 40))
     monkeypatch.setattr(connections_module, "_http_client", _http)
     yield

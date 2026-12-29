@@ -38,7 +38,7 @@ from app.core.logging import get_logger
 from app.db.tenancy import allow_cross_tenant
 from app.fees.quote import DealType
 from app.hires import tracking
-from app.hires.formats import get_formats
+from app.hires.formats import CPM_MODELS, get_formats
 from app.hires.models import (
     DeliverableState,
     Hire,
@@ -66,7 +66,13 @@ from app.hires.settlement import (
     settle_due,
     share_paisa,
 )
-from app.hires.terms import FlatPlusCpmTerms, FlatTerms, HybridTerms, parse_terms
+from app.hires.terms import (
+    FlatPlusCpmTerms,
+    FlatTerms,
+    HybridTerms,
+    parse_terms,
+    pricing_models,
+)
 from app.market.deal_models import MarketLinkClick, Party
 from app.market.masking import mask_contacts
 from app.market_ledger.book import Line, release_lines, unreserve_lines
@@ -74,6 +80,7 @@ from app.market_ledger.models import AccountKind, Direction, EntryKind
 from app.market_ledger.service import LedgerService
 from app.metrics.models import FlagCode, FlagState, MetricFlag, MetricSnapshot
 from app.promotions.engine import Promotions
+from app.social.port import get_manifest
 
 __all__ = ["HireMoney", "hire_fee", "kill_fee_base", "settlement_view"]
 
@@ -220,18 +227,39 @@ class HireMoney:
             recheck_drop_bps=self.settings.hire_recheck_drop_bps,
         )
 
+    @staticmethod
+    def held_for(hire: Hire, row: HireDeliverable | None) -> str | None:
+        """Why no money of this hire may move by itself, or ``None``.
+
+        * ``SANDBOX``: the post was read through TikTok's Sandbox app. That is a test.
+        * ``TIKTOK_APP_APPROVAL_REQUIRED``: a price per TikTok view, while TikTok has not
+          approved paying on its numbers (``verified_views`` in the manifest)."""
+        if row is not None and (row.content_ref or {}).get("sandbox"):
+            return "SANDBOX"
+        if hire.platform == "tiktok":
+            manifest = get_manifest("tiktok")
+            by_views = CPM_MODELS & set(pricing_models(parse_terms(hire.terms)))
+            if by_views and not manifest.verified_views:
+                return manifest.blocked_code
+        return None
+
     # ------------------------------------------------------------------ settle ---
 
     async def settle_hire(
         self, hire: Hire, row: HireDeliverable, now: datetime | None = None
     ) -> HireSettlement | None:
-        """The settle day (or the UGC hand-over). ``None`` while no API reading exists."""
+        """The settle day (or the UGC hand-over). ``None`` while no API reading exists, or
+        while the hire may not settle by itself (:meth:`held_for`)."""
         now = now or utc_now()
         existing = await self.db.scalar(
             sa.select(HireSettlement).where(HireSettlement.hire_id == hire.id)
         )
         if existing is not None:
             return existing
+        held = self.held_for(hire, row)
+        if held is not None:
+            log.warning("hire not settled", extra={"hire_id": str(hire.id), "reason": held})
+            return None
         terms = parse_terms(hire.terms)
         ugc = not get_formats().require(hire.format).publishes
         context = self._context(hire, row, ugc=ugc)
@@ -375,6 +403,8 @@ class HireMoney:
         """The +30-day recheck (H4). ``None`` while waiting (no reading, under review)."""
         if record.recheck_state is not None:
             return record.recheck_state
+        if self.held_for(hire, row) is not None:
+            return None
         if row is not None and row.integrity_hold:
             return None  # support decides the spike first
         if row is not None and row.missing_since is not None and row.removed_at is None:

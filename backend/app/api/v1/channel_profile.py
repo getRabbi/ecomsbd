@@ -14,12 +14,13 @@ from datetime import datetime
 from typing import Annotated, Any, Literal
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1 import market_public
 from app.api.v1.hire_access import hire_access, social_errors
+from app.core.clock import utc_now
 from app.core.errors import NotFoundError
 from app.creator_profiles.models import MediaKit, PortfolioItem, RateCard, RateCardPackage
 from app.creator_profiles.public import (
@@ -213,6 +214,8 @@ class PortfolioChange(BaseModel):
 
 
 def _item_view(row: PortfolioItem) -> dict[str, Any]:
+    from app.hires.performance import cover
+
     return {
         "id": row.id,
         "platform": row.platform,
@@ -224,6 +227,9 @@ def _item_view(row: PortfolioItem) -> dict[str, Any]:
         "views": row.views,
         "likes": row.likes,
         "comments": row.comments,
+        "shares": row.shares,
+        "duration_seconds": row.duration_seconds,
+        "cover_url": cover(row, utc_now()),
         "source_level": row.source_level,
         "stats_read_at": row.stats_read_at,
         "source": row.source,
@@ -261,6 +267,30 @@ async def patch_portfolio(
         item_id, hidden=body.hidden, featured=body.featured
     )
     return _item_view(row)
+
+
+@creator_router.delete(
+    "/portfolio/{item_id}", status_code=204, summary="Take a TikTok video out of my portfolio"
+)
+async def delete_portfolio(
+    item_id: uuid.UUID, principal: Manager, db: DbSession, settings: SettingsDep
+) -> Response:
+    await _service(principal, db, settings).remove_item(item_id)
+    return Response(status_code=204)
+
+
+@creator_router.get(
+    "/portfolio/{item_id}/performance", summary="A TikTok video's numbers over time"
+)
+async def portfolio_performance(
+    item_id: uuid.UUID, principal: Viewer, db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
+    from app.hires.performance import item_performance
+
+    row = await _service(principal, db, settings).item(item_id)
+    if row.platform != "tiktok":
+        raise NotFoundError()
+    return await item_performance(db, settings, row)
 
 
 # --------------------------------------------------------------- public ---

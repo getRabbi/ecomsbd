@@ -24,6 +24,7 @@ from app.hires.reviews import hire_record
 from app.hires.terms import FlatTerms, parse_terms
 from app.market.models import MarketPublicCreator
 from app.social.models import ChannelStatus, SocialChannel
+from app.social.port import SANDBOX_LEVEL
 
 __all__ = [
     "PUBLIC_VIDEO_LIMIT",
@@ -51,6 +52,7 @@ async def _channel_stats(
             .where(
                 SocialChannel.tenant_id == tenant_id,
                 SocialChannel.status == ChannelStatus.VERIFIED,
+                SocialChannel.verified_level != SANDBOX_LEVEL,
             )
             .order_by(SocialChannel.created_at)
         )
@@ -146,6 +148,10 @@ def lowest_prices(packages: Iterable[dict[str, Any]]) -> dict[str, int]:
 async def channel_projection(db: AsyncSession, profile: CreatorProfile) -> dict[str, Any]:
     """The V6 columns of ``market_public_creators`` for one creator."""
     tenant_id = profile.tenant_id
+    # A platform's Sandbox is for testing: its account and videos are never published.
+    testing = sa.select(SocialChannel.id).where(
+        SocialChannel.tenant_id == tenant_id, SocialChannel.verified_level == SANDBOX_LEVEL
+    )
     items = list(
         (
             await db.scalars(
@@ -154,6 +160,11 @@ async def channel_projection(db: AsyncSession, profile: CreatorProfile) -> dict[
                     PortfolioItem.tenant_id == tenant_id,
                     PortfolioItem.hidden.is_(False),
                     PortfolioItem.available,
+                    PortfolioItem.source_level != SANDBOX_LEVEL,
+                    sa.or_(
+                        PortfolioItem.channel_row_id.is_(None),
+                        PortfolioItem.channel_row_id.not_in(testing),
+                    ),
                 )
                 .order_by(
                     PortfolioItem.featured.desc(),

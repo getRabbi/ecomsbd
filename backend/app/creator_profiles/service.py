@@ -27,7 +27,7 @@ from app.creators.models import CreatorProfile
 from app.hires.formats import CPM_MODELS, get_formats
 from app.hires.terms import AnyTerms, check_format, parse_terms, pricing_models
 from app.social.models import ChannelStatus, ConnectionStatus, SocialChannel, SocialConnection
-from app.social.port import PLATFORM_CODES, get_manifest
+from app.social.port import PLATFORM_CODES, NotOwnVideoError, get_manifest
 from app.social.registry import cpm_supported, platform_for
 
 __all__ = ["MAX_PACKAGES", "ProfileService", "cpm_allowed", "validated_terms"]
@@ -228,7 +228,8 @@ class ProfileService:
     async def portfolio(self) -> list[PortfolioItem]:
         rows = await self.db.scalars(
             sa.select(PortfolioItem)
-            .where(PortfolioItem.tenant_id == self.tenant_id)
+            # A paid post is followed for its hire; the creator has not put it here.
+            .where(PortfolioItem.tenant_id == self.tenant_id, PortfolioItem.source != "HIRE")
             .order_by(
                 PortfolioItem.featured.desc(),
                 sa.func.coalesce(PortfolioItem.published_at, PortfolioItem.created_at).desc(),
@@ -250,7 +251,9 @@ class ProfileService:
                 "Remove a link first", details={"field": "url", "reason": "limit"}
             )
         connection = await self._connection(platform)
-        adapter = await platform_for(platform, self.db, self.settings, connection=connection)
+        adapter = await platform_for(
+            platform, self.db, self.settings, connection=connection, tenant_id=self.tenant_id
+        )
         ref = await adapter.resolve(url)
         channel = await self.db.scalar(
             sa.select(SocialChannel).where(
@@ -261,6 +264,8 @@ class ProfileService:
             )
         )
         if ref.kind == "channel" or channel is None:
+            if platform == "tiktok":
+                raise NotOwnVideoError("not a video of a connected TikTok account")
             raise AppError(
                 code=ErrorCode.SOCIAL_OWNERSHIP_UNPROVEN, details={"reason": "not_your_channel"}
             )
@@ -284,13 +289,49 @@ class ProfileService:
         row.channel_row_id = channel.id
         row.hidden = False
         readings = await adapter.read_stats([ref], purpose="portfolio")
-        if readings:
+        if platform == "tiktok":
+            from app.metrics.snapshots import level_of
+            from app.metrics.tracking import follow, store_readings
+
+            now = utc_now()
+            row.source = "MANUAL"
+            await self.db.flush()
+            await store_readings(
+                self.db, [row], readings, level=level_of(adapter), now=now, settings=self.settings
+            )
+            await follow(self.db, [row], now, self.settings)
+        elif readings:
             apply_reading(row, readings[0], get_manifest(platform).level)
         await self.changed()
         return row
 
+    async def remove_item(self, item_id: uuid.UUID) -> None:
+        """Take a TikTok video out of the portfolio, with its readings. A paid post stays
+        followed for its hire, out of sight. Other platforms' items are synced every night,
+        so they are hidden instead (:meth:`update_item`)."""
+        row = await self.item(item_id)
+        if row.platform != "tiktok":
+            raise ValidationError(
+                "Hide this video instead: it is read from your channel every night",
+                details={"field": "item_id", "reason": "synced"},
+                message_bn="ভিডিওটি লুকিয়ে রাখুন: এটি প্রতি রাতে আপনার চ্যানেল থেকে আসে",
+            )
+        if row.hire_id is not None:
+            row.source, row.hidden, row.featured = "HIRE", True, False
+        else:
+            from app.metrics.models import VideoReading
+
+            await self.db.execute(
+                sa.delete(VideoReading)
+                .where(VideoReading.tenant_id == self.tenant_id, VideoReading.item_id == row.id)
+                .execution_options(synchronize_session=False)
+            )
+            await self.db.delete(row)
+        await self.changed()
+
     async def _connection(self, platform: str) -> Any:
-        if not get_manifest(platform).needs_connection:
+        # TikTok opens every account of the creator by itself (:mod:`app.social.tiktok`).
+        if not get_manifest(platform).needs_connection or platform == "tiktok":
             return None
         from app.social.connections import ConnectionService
 

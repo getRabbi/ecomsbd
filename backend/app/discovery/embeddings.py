@@ -437,6 +437,8 @@ async def embed_entities(
                             PortfolioItem.hidden.is_(False),
                             PortfolioItem.available.is_(True),
                             PortfolioItem.title.is_not(None),
+                            # TikTok's data is not sent to another service.
+                            PortfolioItem.platform != "tiktok",
                         )
                         .order_by(
                             sa.func.coalesce(PortfolioItem.views, 0).desc(),

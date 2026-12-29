@@ -114,19 +114,26 @@ class PitchAsk(BaseModel):
 
 
 async def _me(db: DbSession, tenant_id: uuid.UUID) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """What the creator published about themselves: proven channels, recent videos."""
+    """What the creator published about themselves: proven channels, recent videos.
+    TikTok's data stays here: the creator allowed ecomsbd to read it, not an AI service."""
     profile = await db.scalar(
         sa.select(CreatorProfile).where(CreatorProfile.tenant_id == tenant_id)
     )
     channels = (
         await db.scalars(
-            sa.select(SocialChannel).where(SocialChannel.status == ChannelStatus.VERIFIED)
+            sa.select(SocialChannel).where(
+                SocialChannel.status == ChannelStatus.VERIFIED, SocialChannel.platform != "tiktok"
+            )
         )
     ).all()
     videos = (
         await db.scalars(
             sa.select(PortfolioItem)
-            .where(PortfolioItem.available, PortfolioItem.hidden.is_(False))
+            .where(
+                PortfolioItem.available,
+                PortfolioItem.hidden.is_(False),
+                PortfolioItem.platform != "tiktok",
+            )
             .order_by(PortfolioItem.featured.desc(), PortfolioItem.published_at.desc())
             .limit(_VIDEOS)
         )

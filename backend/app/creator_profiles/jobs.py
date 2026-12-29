@@ -8,6 +8,9 @@ a night of 1,000 channels otherwise used the whole share); the next night goes o
 the channels left (they have the oldest readings). No database session is
 open during an API call. One failing channel is skipped, an expired token marks
 its connection EXPIRED. Idempotent: rows are upserted by content id.
+
+TikTok is different: the account's profile is read, and only the videos the creator chose
+(or handed in for a paid job). A video nobody chose is never stored.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ from app.creator_profiles.models import PortfolioItem
 from app.creator_profiles.service import apply_reading
 from app.db.session import system_session
 from app.discovery.budget import JobBudget
-from app.social.connected import TokenExpiredError
+from app.social.connected import ScopeMissingError, TokenExpiredError
 from app.social.connections import ConnectionService
 from app.social.models import ChannelStatus, SocialChannel, SocialConnection
 from app.social.port import (
@@ -121,8 +124,83 @@ async def _store(
         return len(readings)
 
 
+async def _sync_tiktok(channel_row_id: uuid.UUID) -> int:
+    """The profile and the chosen videos of one TikTok account."""
+    from app.metrics.tracking import store_readings
+    from app.social import tiktok
+    from app.social.port import ContentRef
+
+    settings = get_settings()
+    async with system_session("social: portfolio sync, open tiktok") as db:
+        channel = await db.get(SocialChannel, channel_row_id)
+        if channel is None or channel.connection_id is None:
+            return 0
+        account, tenant_id = channel.channel_id, channel.tenant_id
+        connection_id = channel.connection_id
+        chosen = (
+            sa.select(PortfolioItem)
+            .where(PortfolioItem.tenant_id == tenant_id, PortfolioItem.channel_row_id == channel.id)
+            .order_by(PortfolioItem.stats_read_at.asc())
+            .limit(ITEMS_PER_CHANNEL * 4)
+        )
+        refs = [
+            ContentRef(i.platform, i.content_id, i.kind, i.url, account)
+            for i in (await db.scalars(chosen)).all()
+        ]
+        adapter = await tiktok.open_accounts(db, settings, tenant_id, connection_id=connection_id)
+    try:
+        stats = await adapter.channel_profile(None, account)
+        # Without the video permission the profile is still worth keeping up to date.
+        try:
+            readings = await adapter.read_stats(refs) if refs else []
+        except ScopeMissingError:
+            readings = []
+    finally:
+        await adapter.aclose()
+    async with system_session("social: portfolio sync, store tiktok") as db:
+        channel = await db.get(SocialChannel, channel_row_id)
+        connection = await db.get(SocialConnection, connection_id)
+        if channel is None or connection is None:
+            return 0
+        now = utc_now()
+        tiktok.apply_profile(channel, stats, now)
+        connection.last_synced_at = now
+        rows = (
+            await db.scalars(
+                sa.select(PortfolioItem).where(
+                    PortfolioItem.tenant_id == tenant_id,
+                    PortfolioItem.channel_row_id == channel_row_id,
+                )
+            )
+        ).all()
+        count = await store_readings(
+            db, rows, readings, level=adapter.level, now=now, settings=settings
+        )
+        await enqueue(
+            db,
+            OutboxTopic.MARKET_PUBLIC_PROFILE_CHANGED,
+            {"kind": "CREATOR", "tenant_id": str(tenant_id)},
+            tenant_id=tenant_id,
+        )
+        return count
+
+
+async def _is_tiktok(channel_row_id: uuid.UUID) -> bool:
+    from app.social.registry import overridden
+
+    async with system_session("social: portfolio sync, which platform") as db:
+        code = await db.scalar(
+            sa.select(SocialChannel.platform).where(
+                SocialChannel.id == channel_row_id, SocialChannel.status == ChannelStatus.VERIFIED
+            )
+        )
+    return code == "tiktok" and not overridden(code)
+
+
 async def sync_channel(channel_row_id: uuid.UUID) -> int:
     """One channel; returns the items read."""
+    if await _is_tiktok(channel_row_id):
+        return await _sync_tiktok(channel_row_id)
     opened = await _open(channel_row_id)
     if opened is None:
         return 0

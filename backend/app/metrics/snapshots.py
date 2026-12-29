@@ -38,7 +38,14 @@ from app.social.port import (
 )
 from app.social.registry import platform_for
 
-__all__ = ["TRANSIENT", "SnapshotService", "adapter_for", "content_ref", "reading_ok"]
+__all__ = [
+    "TRANSIENT",
+    "SnapshotService",
+    "adapter_for",
+    "content_ref",
+    "level_of",
+    "reading_ok",
+]
 
 log = get_logger(__name__)
 
@@ -84,7 +91,8 @@ async def adapter_for(
     if platform not in API_PLATFORMS:
         return None, "NO_API"
     connection = None
-    if get_manifest(platform).needs_connection:
+    # TikTok opens every account of the creator by itself (:mod:`app.social.tiktok`).
+    if get_manifest(platform).needs_connection and platform != "tiktok":
         from app.social.connections import ConnectionService
 
         live = await db.scalar(
@@ -98,11 +106,20 @@ async def adapter_for(
         )
         connection = ConnectionService(db, settings).connection(live) if live else None
     try:
-        return await platform_for(platform, db, settings, connection=connection), None
+        adapter = await platform_for(
+            platform, db, settings, connection=connection, tenant_id=creator_tenant_id
+        )
+        return adapter, None
     except PlatformUnavailableError as exc:
         if (exc.reason or "HTTP_").startswith(TRANSIENT):
             raise
         return None, exc.reason
+
+
+def level_of(adapter: SocialPlatform) -> str:
+    """How far this adapter's numbers may be trusted: the platform's own level, except
+    through TikTok's Sandbox app (``T2``: shown, never paid on)."""
+    return str(getattr(adapter, "level", None) or adapter.manifest.level)
 
 
 class SnapshotService:
@@ -139,9 +156,11 @@ class SnapshotService:
                 log.warning("snapshots: platform skipped", extra={"code": exc.code})
                 continue
             found = {r.ref.content_id: r for r in readings}
-            level = get_manifest(platform).level
+            level = level_of(adapter)
             for (row, hire), ref in zip(group, refs, strict=True):
                 reading = found.get(ref.content_id)
+                if reading is None and platform == "tiktok":
+                    continue  # its account did not answer: that is not "removed"
                 self._store(row, hire, ref, reading, level, purpose, now)
                 out[row.id] = (reading, ref)
         await self.db.flush()

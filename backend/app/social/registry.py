@@ -4,10 +4,14 @@ An adapter is served only when its manifest flag is on and it is configured;
 otherwise :class:`PlatformUnavailableError` carries the reason (``FLAG_OFF`` or
 the manifest's ``blocked_code``, e.g. ``YOUTUBE_API_KEY_REQUIRED``). Tests and
 local runs install doubles with :func:`override`.
+
+TikTok answers per workspace (``tenant_id``): its flag may be on for one workspace, and a
+test workspace uses the Sandbox app (:mod:`app.social.tiktok`).
 """
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import httpx
@@ -25,7 +29,14 @@ from app.social.port import (
     get_manifest,
 )
 
-__all__ = ["clear_overrides", "cpm_supported", "override", "platform_for", "status"]
+__all__ = [
+    "clear_overrides",
+    "cpm_supported",
+    "overridden",
+    "override",
+    "platform_for",
+    "status",
+]
 
 _OVERRIDES: dict[str, SocialPlatform] = {}
 
@@ -38,6 +49,10 @@ def clear_overrides() -> None:
     _OVERRIDES.clear()
 
 
+def overridden(code: str) -> bool:
+    return code in _OVERRIDES
+
+
 def _configured(code: str, settings: Settings) -> bool:
     if code in _OVERRIDES:
         return True
@@ -47,7 +62,9 @@ def _configured(code: str, settings: Settings) -> bool:
         # Live use waits for Meta App Review (BLOCKED: META_APP_REVIEW_REQUIRED).
         return settings.meta_app_id is not None and settings.meta_app_secret is not None
     # Live use waits for TikTok app approval (BLOCKED: TIKTOK_APP_APPROVAL_REQUIRED).
-    return settings.tiktok_client_key is not None and settings.tiktok_client_secret is not None
+    from app.social.tiktok import is_configured
+
+    return is_configured(settings)
 
 
 async def platform_for(
@@ -57,11 +74,13 @@ async def platform_for(
     *,
     connection: Connection | None = None,
     http: httpx.AsyncClient | None = None,
+    tenant_id: uuid.UUID | None = None,
 ) -> SocialPlatform:
     if code not in PLATFORM_CODES:
         raise UnsupportedUrlError(f"unknown platform {code}")
     manifest = get_manifest(code)
-    if not await FeatureFlagService(db).is_enabled(FlagKey(manifest.flag)):
+    workspace = tenant_id if code == "tiktok" else None
+    if not await FeatureFlagService(db).is_enabled(FlagKey(manifest.flag), tenant_id=workspace):
         raise PlatformUnavailableError(f"{code} is off", reason="FLAG_OFF")
     if code in _OVERRIDES:
         return _OVERRIDES[code]
@@ -71,6 +90,10 @@ async def platform_for(
         from app.social.youtube import YouTubePublic
 
         return YouTubePublic(settings, http=http)
+    if code == "tiktok" and tenant_id is not None:
+        from app.social.tiktok import open_accounts
+
+        return await open_accounts(db, settings, tenant_id)
     if connection is None:
         raise PlatformUnavailableError(f"{code} needs a connection", reason="NOT_CONNECTED")
     from app.social.connected import InstagramAdapter, MetaPageAdapter, TikTokAdapter
@@ -88,14 +111,22 @@ def cpm_supported(manifest: PlatformManifest, *, connection_live: bool) -> bool:
     return manifest.verified_views and (connection_live or not manifest.needs_connection)
 
 
-async def status(db: AsyncSession, settings: Settings) -> list[dict[str, Any]]:
-    """Every platform's manifest and whether it serves now (admin + creator screens)."""
+async def status(
+    db: AsyncSession, settings: Settings, *, tenant_id: uuid.UUID | None = None
+) -> list[dict[str, Any]]:
+    """Every platform's manifest and whether it serves now (admin + creator screens). With a
+    workspace, TikTok's entry is about that workspace."""
     flags = FeatureFlagService(db)
     out = []
     for code in PLATFORM_CODES:
         manifest = get_manifest(code)
-        on = await flags.is_enabled(FlagKey(manifest.flag))
+        workspace = tenant_id if code == "tiktok" else None
+        on = await flags.is_enabled(FlagKey(manifest.flag), tenant_id=workspace)
         configured = _configured(code, settings)
+        if workspace is not None and code not in _OVERRIDES:
+            from app.social.tiktok import environment_for
+
+            configured = await environment_for(db, settings, workspace) is not None
         out.append(
             {
                 **manifest.as_dict(),

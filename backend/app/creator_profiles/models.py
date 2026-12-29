@@ -64,6 +64,20 @@ class PortfolioItem(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     #: Work done through an ecomsbd hire (H3 sets both).
     sponsored: Mapped[bool] = mapped_column(sa.Boolean, nullable=False, default=False)
     hire_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+    #: TikTok only (``a86001``); ``source`` is ``PICK`` (the creator chose it from the
+    #: account), ``MANUAL`` (a pasted link) or ``HIRE`` (a paid post, kept hidden).
+    shares: Mapped[int | None] = mapped_column(sa.BigInteger, nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    #: TikTok's own picture link. It stops working after about six hours, so it is
+    #: renewed with each reading and never copied to our storage.
+    cover_url: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    cover_read_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: The tracker (:mod:`app.metrics.tracking`): the next reading, and what went wrong.
+    next_read_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True, index=True)
+    read_failures: Mapped[int] = mapped_column(
+        sa.Integer, nullable=False, default=0, server_default="0"
+    )
+    read_error: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
 
 
 class RateCard(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):

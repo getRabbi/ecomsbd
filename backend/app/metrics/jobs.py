@@ -39,8 +39,10 @@ async def metrics_retention(ctx: dict[str, Any] | None = None) -> dict[str, int]
     from app.core.config import get_settings
     from app.db.session import system_session
     from app.metrics.retention import run_retention
+    from app.metrics.tracking import thin_readings
 
     async with system_session("metrics: retention") as db:
         counts = await run_retention(db, get_settings())
+        counts["video_readings_deleted"] = await thin_readings(db)
     log.info("metrics retention", extra=counts)
     return counts

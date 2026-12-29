@@ -27,7 +27,7 @@ from app.api.v1.market_deals import _counterparts
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
-from app.core.errors import ErrorCode, ForbiddenError, ValidationError
+from app.core.errors import ErrorCode, ForbiddenError, NotFoundError, ValidationError
 from app.creators.receive import read_receive_method
 from app.disputes.models import MarketDispute
 from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
@@ -225,6 +225,7 @@ def _snapshot_view(row: MetricSnapshot) -> dict[str, Any]:
         "views": row.views,
         "likes": row.likes,
         "comments": row.comments,
+        "shares": row.shares,
         "available": row.available,
         "level": row.source_level,
         "verified": row.source_level in ("L1", "L2"),
@@ -735,6 +736,62 @@ async def snapshots(
         .limit(500)
     )
     return {"items": [_snapshot_view(r) for r in rows.all()]}
+
+
+async def _performance(
+    db: DbSession, settings: Settings, principal: Principal, hire: Hire
+) -> dict[str, Any]:
+    from app.hires.dashboard import campaign_dashboard
+    from app.hires.performance import hire_performance
+
+    work = await db.scalar(sa.select(HireDeliverable).where(HireDeliverable.hire_id == hire.id))
+    out = await hire_performance(settings, hire, work)
+    sales = None
+    # The shop's own sales side, and only when something could have counted a sale.
+    if side_of(hire, principal.require_tenant()) is Party.SELLER and (
+        hire.link_id or hire.promo_id or hire.v5_contract_id
+    ):
+        (row,) = (await campaign_dashboard(db, [hire], {}))["items"]
+        keys = (
+            "clicks",
+            "clicks_human",
+            "orders",
+            "orders_confirmed",
+            "conversion_bps",
+            "revenue_paisa",
+            "commission_paisa",
+            "spent_paisa",
+            "committed_paisa",
+            "roi_bps",
+        )
+        sales = {k: row[k] for k in keys}
+    return {**out, "sales": sales}
+
+
+@shared_router.get("/{hire_id}/performance", summary="How the hire's TikTok post is doing")
+async def performance(
+    hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
+) -> dict[str, Any]:
+    """TikTok's numbers with the time they were read, what ecomsbd works out from them, and
+    (for the shop) the sales counted by its own link and code, side by side, never mixed."""
+    return await _performance(db, service.settings, principal, await service.get(hire_id))
+
+
+@shared_router.post("/{hire_id}/performance/refresh", summary="Read the TikTok post now")
+async def refresh_performance(
+    hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
+) -> dict[str, Any]:
+    from app.api.v1.social_tiktok import limited
+    from app.hires.performance import refresh_hire
+
+    hire = await service.get(hire_id)
+    if hire.platform != "tiktok":
+        raise NotFoundError()
+    # Once in five minutes for both sides together: the post is read often anyway.
+    await limited("tiktok:hire-refresh", str(hire.id), ((1, 300),))
+    with social_errors():
+        await refresh_hire(service.settings, hire)
+    return await _performance(db, service.settings, principal, hire)
 
 
 class ConsentIn(BaseModel):
