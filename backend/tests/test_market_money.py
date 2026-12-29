@@ -48,6 +48,7 @@ from app.core.context import use_context
 from app.core.errors import AppError
 from app.db.session import system_session
 from app.db.tenancy import allow_cross_tenant
+from app.fees.quote import fee_of
 from app.market_ledger.book import (
     LedgerError,
     Line,
@@ -84,6 +85,7 @@ from tests.test_manual_payments import payments_on  # noqa: F401  (fixture)
 from tests.test_market_attribution import _commissions, _deal, _order, _ship_and_finish
 from tests.test_market_deals import _ready, _take
 from tests.test_market_supply import market_flags  # noqa: F401  (fixture)
+from tests.test_pricing import body, clean_book  # noqa: F401  (fixture)
 
 A = AccountKind
 
@@ -153,12 +155,36 @@ def test_a_payment_reference_keeps_how_it_was_paid_apart(
     assert paid_ref(sent) == kept
 
 
+@pytest.mark.parametrize(
+    ("amount", "fee"),
+    [(50_000, 1_250), (50_020, 1_251), (123_456, 3_086), (500_000, 12_500), (1_000_000, 25_000)],
+)
+def test_a_paid_withdrawal_splits_into_what_is_sent_and_the_fee(amount: int, fee: int) -> None:
+    creator, platform = uuid.uuid4(), uuid.uuid4()
+    assert fee_of(amount, 250) == fee
+    lines = payout_paid_lines(creator, platform, amount, fee)
+    assert [(x.kind, x.direction, x.amount_paisa) for x in validate(lines)] == [
+        (A.CREATOR_PENDING, Direction.DEBIT, amount),
+        (A.PLATFORM_CLEARING, Direction.CREDIT, amount - fee),
+        (A.PLATFORM_FEES, Direction.CREDIT, fee),
+    ]
+    # Without a fee: the two lines of before it existed, so an old key replays.
+    free = [
+        Line(creator, A.CREATOR_PENDING, Direction.DEBIT, amount),
+        Line(platform, A.PLATFORM_CLEARING, Direction.CREDIT, amount),
+    ]
+    assert payout_paid_lines(creator, platform, amount) == free
+    assert payout_paid_lines(creator, platform, amount, 0) == free
+
+
 def test_property_random_money_sequences_keep_the_books_balanced() -> None:
     """1,000 random sequences (seeded): every entry balances and no account
     is ever below zero on its normal side; clawbacks beyond the available
     balance land in CREATOR_RECEIVABLE."""
     rng = random.Random(20261206)
-    used_receivable = 0
+    # Of their own: the money moves stay the sequences from before the withdrawal fee.
+    fees = random.Random(20261229)
+    used_receivable = withdrawal_fees = 0
     for _sequence in range(1000):
         book = MemoryBook()
         platform = uuid.uuid4()
@@ -168,6 +194,8 @@ def test_property_random_money_sequences_keep_the_books_balanced() -> None:
         payouts: list[tuple[uuid.UUID, int, int]] = []
         refunds: list[tuple[uuid.UUID, int, int]] = []
         key = 0
+        # What the rail holds for us: in with deposits, out with what is really sent.
+        at_rail = 0
 
         def post(lines: list[Line], *, book: MemoryBook = book) -> None:
             nonlocal key
@@ -193,7 +221,9 @@ def test_property_random_money_sequences_keep_the_books_balanced() -> None:
             seller, creator = rng.choice(sellers), rng.choice(creators)
             wallet = book.balance(seller, A.SELLER_WALLET)
             if op == "deposit":
-                post(deposit_lines(seller, platform, rng.randint(1, 50_000)))
+                amount = rng.randint(1, 50_000)
+                post(deposit_lines(seller, platform, amount))
+                at_rail += amount
             elif op == "commission":
                 commission = rng.randint(3_000, 20_000)
                 bonus = rng.choice([0, 0, 1_000])
@@ -273,27 +303,38 @@ def test_property_random_money_sequences_keep_the_books_balanced() -> None:
                 if available > 0:
                     amount = rng.randint(1, available)
                     post(payout_request_lines(creator, amount))
-                    payouts.append((creator, amount, key))
+                    payouts.append((creator, amount, fee_of(amount, fees.choice([0, 250, 1000]))))
             elif op == "payout_done" and payouts:
-                who, amount, _ = payouts.pop(rng.randrange(len(payouts)))
-                post(
-                    payout_paid_lines(who, platform, amount)
-                    if rng.random() < 0.8
-                    else payout_failed_lines(who, amount)
-                )
+                who, amount, fee = payouts.pop(rng.randrange(len(payouts)))
+                if rng.random() < 0.8:
+                    before = book.balance(platform, A.PLATFORM_FEES)
+                    post(payout_paid_lines(who, platform, amount, fee))
+                    assert book.balance(platform, A.PLATFORM_FEES) == before + fee
+                    at_rail -= amount - fee
+                    withdrawal_fees += fee
+                else:
+                    post(payout_failed_lines(who, amount))
             elif op == "refund" and wallet > 0:
                 amount = rng.randint(1, wallet)
                 post(refund_lines(seller, platform, amount))
                 refunds.append((seller, amount, key))
+                at_rail -= amount
             elif op == "refund_done" and refunds and rng.random() < 0.3:
                 who, amount, _ = refunds.pop(rng.randrange(len(refunds)))
                 post(refund_failed_lines(who, platform, amount))
+                at_rail += amount
+            held = 0
             for (_tenant, kind), value in book.balances().items():
                 assert value >= 0, (kind, value)
+                if kind != A.PLATFORM_CLEARING:
+                    held += -value if kind == A.CREATOR_RECEIVABLE else value
+            # Clearing is what the rail holds, and it covers every balance and every fee.
+            assert book.balance(platform, A.PLATFORM_CLEARING) == at_rail == held
         for _fingerprint, lines in book.entries.values():
             debits = sum(x.amount_paisa for x in lines if x.direction == Direction.DEBIT)
             assert debits == sum(x.amount_paisa for x in lines if x.direction == Direction.CREDIT)
     assert used_receivable > 0  # the receivable path was exercised
+    assert withdrawal_fees > 0
 
 
 async def test_post_is_balanced_idempotent_and_append_only(db) -> None:
@@ -704,6 +745,12 @@ async def test_escrow_reserve_release_payout_clawback_and_refund(
         "/v1/market/payout-requests", json={"request_key": "pay-0003"}, headers=studio
     )
     assert payout.status_code == 201 and payout.json()["status"] == "SUCCEEDED", payout.text
+    # No withdrawal fee in the price book: nothing is kept.
+    assert [payout.json()[k] for k in ("amount_paisa", "fee_paisa", "net_paisa")] == [
+        10_000,
+        0,
+        10_000,
+    ]
     (paid_out,) = await _commissions(order_id)
     assert paid_out.state == "PAID_OUT"
 
@@ -784,6 +831,296 @@ async def test_escrow_reserve_release_payout_clawback_and_refund(
         assert await escrow.publish_problem(seller) is None
         _patch(monkeypatch, settings, market_min_wallet_to_publish_paisa=100_000)
         assert await escrow.publish_problem(seller) == "wallet_low"
+
+
+async def _withdrawal_fee(settings: Any, bps: int) -> None:
+    """Publish a withdrawal fee with its notice, then let its day come."""
+    from app.pricing.jobs import pricing_activate
+    from app.pricing.models import PricingVersion
+    from app.pricing.service import PricingService
+
+    async with system_session("test: a withdrawal fee") as sdb:
+        service = PricingService(sdb, settings, actor="test")
+        await service.create_draft(body(payout_fee_bps=bps))
+        row = await service.publish(effective_from=utc_now() + timedelta(days=8), reason="test")
+    async with system_session("test: its day has come") as sdb:
+        await sdb.execute(
+            sa.update(PricingVersion)
+            .where(PricingVersion.id == row.id)
+            .values(effective_from=utc_now() - timedelta(seconds=1))
+        )
+    assert await pricing_activate() == row.number
+
+
+async def _creator_money(client: AsyncClient, settings: Any, deal: dict[str, Any], sum_: int):
+    """``sum_`` in the creator's balance, and a number to send it to."""
+    seller, creator = _ids(deal)
+    key = uuid.uuid4()
+    async with system_session("test: money for the creator") as sdb:
+        ledger = LedgerService(sdb)
+        platform = settings.market_platform_tenant_id
+        await ledger.post(
+            EntryKind.DEPOSIT, f"test-dep:{key}", deposit_lines(seller, platform, sum_)
+        )
+        await ledger.post(
+            EntryKind.CREDIT,
+            f"test-credit:{key}",
+            credit_lines(seller, creator, amount=sum_, receivable=0),
+        )
+    saved = await client.put(
+        "/v1/market/creator/receive-method",
+        json={"kind": "NAGAD", "number": "01700000098"},
+        headers=auth_header(deal["creator"]),
+    )
+    assert saved.status_code == 200, saved.text
+
+
+async def _books(settings: Any, creator: uuid.UUID) -> dict[str, int]:
+    platform = settings.market_platform_tenant_id
+    async with system_session("test: the books") as sdb:
+        ledger = LedgerService(sdb)
+        assert (await ledger.check_invariants())["ok"]
+        return {
+            "available": await ledger.balance(creator, A.CREATOR_AVAILABLE),
+            "pending": await ledger.balance(creator, A.CREATOR_PENDING),
+            "fees": await ledger.balance(platform, A.PLATFORM_FEES),
+            "clearing": await ledger.balance(platform, A.PLATFORM_CLEARING),
+        }
+
+
+async def _payouts(creator: uuid.UUID) -> list[MarketRailOperation]:
+    async with system_session("test: the creator's withdrawals") as sdb:
+        with allow_cross_tenant("test: the creator's withdrawals"):
+            return list(
+                await sdb.scalars(
+                    sa.select(MarketRailOperation).where(
+                        MarketRailOperation.tenant_id == creator,
+                        MarketRailOperation.kind == "PAYOUT",
+                    )
+                )
+            )
+
+
+async def _money_titles(creator: uuid.UUID, event: str) -> list[str]:
+    from app.notifications.models import Notification
+
+    async with system_session("test: money notes") as sdb:
+        rows = await sdb.scalars(sa.select(Notification).where(Notification.tenant_id == creator))
+        return [
+            n.title for n in rows if ((n.payload or {}).get("params") or {}).get("event") == event
+        ]
+
+
+@pytest.mark.usefixtures("market_flags", "clean_book")
+async def test_a_withdrawal_sends_the_rest_and_keeps_the_fee_it_showed(
+    client: AsyncClient, settings, escrow_on
+) -> None:
+    from app.market_ledger.escrow import EscrowService
+
+    deal = await _deal(client)
+    _seller, creator = _ids(deal)
+    shop, studio = auth_header(deal["shop"]), auth_header(deal["creator"])
+    await _creator_money(client, settings, deal, 50_020)
+    await _withdrawal_fee(settings, 250)
+    balance = (await client.get("/v1/market/money/summary", headers=studio)).json()["balance"]
+    shown = [balance[f"payout_{key}"] for key in ("fee_bps", "fee_paisa", "net_paisa")]
+    assert balance["available_paisa"] == 50_020 and shown == [250, 1_251, 48_769]
+
+    async def withdraw(**payload: Any) -> Any:
+        return await client.post("/v1/market/payout-requests", json=payload, headers=studio)
+
+    # The shop's own money moves whole.
+    deposit = await client.post(
+        "/v1/market/deposits", json={"amount_paisa": 9_000, "request_key": "dep-fee1"}, headers=shop
+    )
+    refund = await client.post(
+        "/v1/market/wallet/refunds",
+        json={"amount_paisa": 9_000, "request_key": "ref-fee1"},
+        headers=shop,
+    )
+    for answer in (deposit, refund):
+        assert answer.json()["status"] == "SUCCEEDED", answer.text
+        assert (answer.json()["fee_paisa"], answer.json()["net_paisa"]) == (0, 9_000)
+
+    before = await _books(settings, creator)
+    # Shown before the price changed: nothing is sent, and the new sums come back.
+    stale = await withdraw(amount_paisa=50_020, request_key="fee-0001", expected_fee_paisa=0)
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["details"] == {
+        "reason": "fee_changed",
+        "amount_paisa": 50_020,
+        "fee_bps": 250,
+        "fee_paisa": 1_251,
+        "net_paisa": 48_769,
+    }
+    assert await _books(settings, creator) == before and await _payouts(creator) == []
+
+    sent = await withdraw(amount_paisa=50_020, request_key="fee-0001", expected_fee_paisa=1_251)
+    assert sent.status_code == 201 and sent.json()["status"] == "SUCCEEDED", sent.text
+    assert [sent.json()[k] for k in ("amount_paisa", "fee_bps", "fee_paisa", "net_paisa")] == [
+        50_020,
+        250,
+        1_251,
+        48_769,
+    ]
+    after = await _books(settings, creator)
+    assert (after["available"], after["pending"]) == (0, 0)
+    assert after["fees"] - before["fees"] == 1_251
+    assert before["clearing"] - after["clearing"] == 48_769
+
+    # The answer got lost and the phone asks again, with the balance now empty.
+    for repeat in ({}, {"amount_paisa": 50_020, "expected_fee_paisa": 1_251}):
+        again = await withdraw(request_key="fee-0001", **repeat)
+        assert again.status_code == 201 and again.json()["id"] == sent.json()["id"], again.text
+    other = await withdraw(request_key="fee-0001", amount_paisa=50_000)
+    assert other.json()["code"] == "IDEMPOTENCY_KEY_CONFLICT"
+    assert await _books(settings, creator) == after and len(await _payouts(creator)) == 1
+
+    # The rail moved the net, and the nightly comparison agrees.
+    (row,) = await _payouts(creator)
+    async with system_session("test: recon with a fee") as sdb:
+        escrow = EscrowService(sdb, settings)
+        day = business_date()
+        lines = {x.provider_ref: x.amount_paisa for x in await escrow.rail().statement(day)}
+        assert lines[row.provider_ref] == 48_769
+        await sdb.execute(
+            sa.delete(MarketReconRun).where(
+                MarketReconRun.rail == "fake", MarketReconRun.day == day.isoformat()
+            )
+        )
+        run = await escrow.recon(day)
+        # Only other tests' operations, which the reset rail does not list, may be left.
+        assert all(m["provider_ref"] not in lines for m in run.mismatches), run.mismatches
+        assert run.rail_total_paisa == sum(lines.values())
+
+    await _run_handlers(OutboxTopic.MARKET_STATEMENT_CHANGED, creator)
+    (title,) = await _money_titles(creator, "PAYOUT_PAID")
+    assert "487.69" in title
+
+
+@pytest.mark.usefixtures("market_flags", "clean_book")
+async def test_a_withdrawal_keeps_the_fee_of_its_request_and_a_failed_one_has_none(
+    client: AsyncClient, settings, escrow_on
+) -> None:
+    from app.market_ledger.escrow import EscrowService
+    from app.payment_rails.port import RailEvent, RailStatus
+
+    deal = await _deal(client)
+    _seller, creator = _ids(deal)
+    studio = auth_header(deal["creator"])
+    await _creator_money(client, settings, deal, 30_000)
+    await _withdrawal_fee(settings, 250)
+    before = await _books(settings, creator)
+
+    async def withdraw(key: str) -> dict[str, Any]:
+        answer = await client.post(
+            "/v1/market/payout-requests",
+            json={"amount_paisa": 10_000, "request_key": key},
+            headers=studio,
+        )
+        assert answer.status_code == 201, answer.text
+        return answer.json()
+
+    async def rail_says(operation_id: str, status: RailStatus) -> bool:
+        async with system_session("test: the rail's answer") as sdb:
+            with allow_cross_tenant("test: the operation"):
+                row = await sdb.get(MarketRailOperation, uuid.UUID(operation_id))
+            assert row is not None and row.provider_ref is not None
+            return await EscrowService(sdb, settings).apply_rail_event(
+                RailEvent(provider_ref=row.provider_ref, status=status)
+            )
+
+    escrow_on.asynchronous = True
+    first, second = await withdraw("late-0001"), await withdraw("late-0002")
+    assert first["status"] == "PROCESSING" and first["fee_paisa"] == 250
+    # On its way: no fee is taken yet.
+    waiting = await _books(settings, creator)
+    assert (waiting["available"], waiting["pending"]) == (10_000, 20_000)
+    assert waiting["fees"] == before["fees"] and waiting["clearing"] == before["clearing"]
+
+    await _withdrawal_fee(settings, 500)
+    assert await rail_says(first["id"], RailStatus.SUCCEEDED)
+    assert not await rail_says(first["id"], RailStatus.SUCCEEDED)
+    paid = await _books(settings, creator)
+    assert paid["fees"] - before["fees"] == 250
+    assert before["clearing"] - paid["clearing"] == 9_750
+
+    assert await rail_says(second["id"], RailStatus.FAILED)
+    assert not await rail_says(second["id"], RailStatus.SUCCEEDED)
+    back = await _books(settings, creator)
+    assert (back["available"], back["pending"]) == (20_000, 0)
+    assert back["fees"] == paid["fees"] and back["clearing"] == paid["clearing"]
+    assert (await withdraw("late-0003"))["fee_paisa"] == 500
+
+    await _run_handlers(OutboxTopic.MARKET_STATEMENT_CHANGED, creator)
+    (sent,), (failed,) = [
+        await _money_titles(creator, event) for event in ("PAYOUT_PAID", "PAYOUT_FAILED")
+    ]
+    assert "97.50" in sent and failed == "Withdrawal failed"
+
+
+@pytest.mark.usefixtures("market_flags", "clean_book")
+async def test_a_return_after_a_withdrawal_with_a_fee_owes_the_whole_commission(
+    client: AsyncClient, db, settings, escrow_on
+) -> None:
+    deal = await _deal(client)
+    seller, creator = _ids(deal)
+    studio = auth_header(deal["creator"])
+    funded = await client.post(
+        "/v1/market/deposits",
+        json={"amount_paisa": 20_000, "request_key": "dep-fee2"},
+        headers=auth_header(deal["shop"]),
+    )
+    assert funded.json()["status"] == "SUCCEEDED", funded.text
+    released, parcel = await _released(client, db, settings, deal, "01700000073")
+    assert released.state == "RELEASED" and released.net_to_creator_paisa == 10_000
+    await client.put(
+        "/v1/market/creator/receive-method",
+        json={"kind": "NAGAD", "number": "01700000098"},
+        headers=studio,
+    )
+    await _withdrawal_fee(settings, 250)
+    payout = await client.post(
+        "/v1/market/payout-requests", json={"request_key": "fee-0004"}, headers=studio
+    )
+    assert payout.json()["net_paisa"] == 9_750, payout.text
+    # The commission counts as paid out in full: the fee is not a missing part of it.
+    (paid_out,) = await _commissions(str(released.order_id))
+    assert paid_out.state == "PAID_OUT"
+    before = await _books(settings, creator)
+
+    with use_context(tenant_id=seller):
+        row = await db.get(Consignment, parcel.id)
+        row.status = str(ConsignmentStatus.RETURNED)
+        await db.flush()
+        await CommissionService(db, settings).sync(released.order_id)
+        await db.commit()
+    after = await _books(settings, creator)
+    async with system_session("test: owed") as sdb:
+        ledger = LedgerService(sdb)
+        assert await ledger.balance(creator, A.CREATOR_RECEIVABLE) == 10_000
+        assert await ledger.balance(seller, A.SELLER_WALLET) == 20_000
+    # The shop has its own fee back; the withdrawal fee stays.
+    assert before["fees"] - after["fees"] == released.fee_paisa
+
+
+@pytest.mark.usefixtures("market_flags", "clean_book")
+async def test_a_shop_that_pays_directly_pays_the_whole_commission(
+    client: AsyncClient, db, settings
+) -> None:
+    deal = await _deal(client)
+    _seller, creator = _ids(deal)
+    await _withdrawal_fee(settings, 250)
+    row, _parcel = await _released(client, db, settings, deal, "01700000074")
+    statement_id = await _issue(settings, deal, days=4)
+    before = await _books(settings, creator)
+    assert (await _statement(client, deal["shop"], statement_id))["amount_paisa"] == 10_000
+    received = await client.post(
+        f"/v1/market/statements/{statement_id}/received", headers=auth_header(deal["creator"])
+    )
+    assert received.json()["state"] == "SETTLED", received.text
+    assert received.json()["amount_paisa"] == row.net_to_creator_paisa == 10_000
+    assert await _books(settings, creator) == before
 
 
 @pytest.mark.usefixtures("market_flags")

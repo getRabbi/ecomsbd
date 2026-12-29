@@ -90,6 +90,8 @@ async def clean_book(settings: Any) -> AsyncIterator[None]:
         {"seller_fee_bps": -1},
         {"seller_fee_bps": 10.5},
         {"creator_fee_bps": 2001},
+        {"payout_fee_bps": 1001},
+        {"payout_fee_bps": -1},
         {"vat_bps": 2501},
         {"benefits__sms_segments": 10_001},
         {"ad_bonus__sms_per_1000": 1001},
@@ -133,11 +135,24 @@ def test_a_creator_fee_is_refused_while_sellers_pay_directly(
     assert parse_body(body(creator_fee_bps=500), settings).creator_fee_bps == 500
 
 
+def test_the_withdrawal_fee_is_absent_until_there_is_one(settings: Any) -> None:
+    """Code from before the key refuses a body that has it, so 0 is never written."""
+    old = parse_body(body(), settings)
+    assert "payout_fee_bps" not in V2_BODY and old.payout_fee_bps == 0
+    assert "payout_fee_bps" not in old.dump()
+    assert parse_body(body(payout_fee_bps=0), settings).dump() == old.dump()
+    # Sellers pay directly here: a creator fee is refused, this one waits for withdrawals.
+    fee = parse_body(body(payout_fee_bps=250), settings)
+    assert fee.dump() == {**old.dump(), "payout_fee_bps": 250}
+    assert parse_body(fee.dump(), settings) == fee
+
+
 @pytest.mark.parametrize(
     ("change", "worse"),
     [
         ({"seller_fee_bps": 1001}, True),
         ({"seller_fee_bps": 999}, False),
+        ({"payout_fee_bps": 1}, True),
         ({"benefits__metered": True}, True),
         ({"benefits__sms_segments": 49}, True),
         ({"benefits__auto_calls": 21}, False),
@@ -225,6 +240,47 @@ def test_the_notice_names_the_fee_and_the_day(locale: str) -> None:
     assert other is not None and fifty not in other[1]
     if locale == "bn":
         assert not any(ch.isascii() and ch.isdigit() for ch in metered[1])
+
+
+@pytest.mark.parametrize(
+    ("locale", "change", "want"),
+    [
+        (
+            "en",
+            {"date": "2027-02-01"},
+            "From 1 February 2027, ecomsbd keeps 2.5% of each withdrawal, VAT included. "
+            "Nothing is taken when a shop pays you directly.",
+        ),
+        (
+            "bn",
+            {"date": "2027-02-01"},
+            "১ ফেব্রুয়ারি ২০২৭ থেকে ecomsbd ব্যালেন্স থেকে টাকা তুললে ২.৫% ফি কাটা হবে, ভ্যাট সহ। "
+            "দোকান সরাসরি টাকা দিলে কোনো ফি নেই।",
+        ),
+        (
+            "en",
+            {"old_payout_fee_bps": 250, "new_payout_fee_bps": 0},
+            "ecomsbd now keeps nothing of a withdrawal. "
+            "Nothing is taken when a shop pays you directly.",
+        ),
+        (
+            "bn",
+            {"old_payout_fee_bps": 250, "new_payout_fee_bps": 0},
+            "ecomsbd ব্যালেন্স থেকে টাকা তুললে কোনো ফি নেই। দোকান সরাসরি টাকা দিলে কোনো ফি নেই।",
+        ),
+    ],
+)
+def test_the_withdrawal_fee_has_its_own_sentence(
+    locale: str, change: dict[str, Any], want: str
+) -> None:
+    same = {"old_fee_bps": 0, "new_fee_bps": 0, "date": None, "creator": True}
+    params = {**same, "old_payout_fee_bps": 0, "new_payout_fee_bps": 250, **change}
+    _, text = render(NotificationKind.PRICING_CHANGED, params, locale) or ("", "")
+    assert text == want
+    # A shop is never told about it, and a notice stored before the fee still reads.
+    for other in ({**params, "creator": False}, same):
+        _, text = render(NotificationKind.PRICING_CHANGED, other, locale) or ("", "")
+        assert text and "%" not in text and "withdraw" not in text and "তুললে" not in text
 
 
 _PLANS = [
@@ -363,6 +419,76 @@ async def test_a_published_body_never_changes(settings: Any) -> None:
             row.body = body(seller_fee_bps=1)
 
 
+async def _handle(topic: OutboxTopic) -> int:
+    async with system_session("test: handlers") as db:
+        events = list(
+            await db.scalars(sa.select(OutboxEvent).where(OutboxEvent.topic == str(topic)))
+        )
+        # A handler opens its own session: SQLite wants this one closed first.
+        await db.execute(
+            sa.delete(OutboxEvent).where(OutboxEvent.id.in_([event.id for event in events]))
+        )
+    for event in events:
+        async with system_session("test: handler") as db:
+            await HANDLERS[event.topic](db, event)
+    return len(events)
+
+
+async def _price_notices(tenant_id: uuid.UUID) -> list[Notification]:
+    with use_context(tenant_id=tenant_id):
+        async with system_session("test: notices") as db:
+            rows = await db.scalars(
+                sa.select(Notification)
+                .where(
+                    Notification.tenant_id == tenant_id,
+                    Notification.kind == "PRICING_CHANGED",
+                )
+                .order_by(Notification.created_at)
+            )
+            return list(rows)
+
+
+@pytest.mark.usefixtures("clean_book")
+async def test_a_withdrawal_fee_needs_notice_and_only_creators_hear_of_it(
+    client: AsyncClient,
+    settings: Any,
+    market_flags: Any,  # noqa: F811
+) -> None:
+    deal = await _deal(client)
+    shop_id, creator_id = (uuid.UUID(deal[who]["tenant_id"]) for who in ("shop", "creator"))
+    async with system_session("test: a withdrawal fee") as db:
+        service = await _service(db, settings)
+        await service.create_draft(body(payout_fee_bps=250))
+        with pytest.raises(ValidationError) as caught:
+            await service.publish(effective_from=utc_now() + timedelta(days=6), reason="too soon")
+        assert caught.value.details["reason"] == "notice"
+        assert caught.value.details["worse"] == ["payout_fee_bps"]
+        start = utc_now() + timedelta(days=7, minutes=1)
+        await service.publish(effective_from=start, reason="withdrawals open")
+    reset_site_config_cache()
+    pricing = (await client.get("/v1/public/site-config")).json()["pricing"]
+    assert pricing["payout_fee_bps"] == 0 and pricing["next"]["payout_fee_bps"] == 250
+
+    assert await _handle(OutboxTopic.PRICING_PUBLISHED) == 1
+    await jobs.send_pricing_notices()
+    (told,) = await _price_notices(creator_id)
+    assert "keeps 2.5% of each withdrawal" in told.body
+    assert await _price_notices(shop_id) == []
+
+    async with system_session("test: the day has come") as db:
+        await db.execute(
+            sa.update(PricingVersion)
+            .where(PricingVersion.number == 3)
+            .values(effective_from=utc_now() - timedelta(seconds=5))
+        )
+    assert await jobs.pricing_activate() == 3
+    reset_site_config_cache()
+    pricing = (await client.get("/v1/public/site-config")).json()["pricing"]
+    assert pricing["payout_fee_bps"] == 250 and pricing["next"] is None
+    # No other fee moved with it.
+    assert (pricing["seller_fee_bps"], pricing["creator_fee_bps"]) == (1000, 0)
+
+
 @pytest.mark.usefixtures("clean_book")
 async def test_a_scheduled_version_begins_and_tells_the_shops(
     client: AsyncClient,
@@ -377,34 +503,10 @@ async def test_a_scheduled_version_begins_and_tells_the_shops(
         await service.publish(effective_from=utc_now() + timedelta(days=1), reason="cheaper")
         assert await activate_due(db) is None
 
-    async def run(topic: OutboxTopic) -> int:
-        async with system_session("test: handlers") as db:
-            events = list(
-                await db.scalars(sa.select(OutboxEvent).where(OutboxEvent.topic == str(topic)))
-            )
-            # A handler opens its own session: SQLite wants this one closed first.
-            await db.execute(
-                sa.delete(OutboxEvent).where(OutboxEvent.id.in_([event.id for event in events]))
-            )
-        for event in events:
-            async with system_session("test: handler") as db:
-                await HANDLERS[event.topic](db, event)
-        return len(events)
-
     async def notices(tenant_id: uuid.UUID) -> list[str]:
-        with use_context(tenant_id=tenant_id):
-            async with system_session("test: notices") as db:
-                rows = await db.scalars(
-                    sa.select(Notification)
-                    .where(
-                        Notification.tenant_id == tenant_id,
-                        Notification.kind == "PRICING_CHANGED",
-                    )
-                    .order_by(Notification.created_at)
-                )
-                return [row.title for row in rows]
+        return [row.title for row in await _price_notices(tenant_id)]
 
-    assert await run(OutboxTopic.PRICING_PUBLISHED) == 1
+    assert await _handle(OutboxTopic.PRICING_PUBLISHED) == 1
     assert await jobs.send_pricing_notices() >= 1
     (first,) = await notices(shop_id)
     assert first.startswith("New prices from ")
@@ -419,7 +521,7 @@ async def test_a_scheduled_version_begins_and_tells_the_shops(
     assert await jobs.pricing_activate() is None
     async with system_session("test: read") as db:
         assert (await fee_rates.current(db)).number == 3
-    await run(OutboxTopic.PRICING_PUBLISHED)
+    await _handle(OutboxTopic.PRICING_PUBLISHED)
     await jobs.send_pricing_notices()
     assert await notices(shop_id) == [first, "ecomsbd prices have changed"]
     # The creator fee did not change, so creators heard nothing.

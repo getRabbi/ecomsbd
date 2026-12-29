@@ -221,11 +221,17 @@ def payout_request_lines(creator: uuid.UUID, amount: int) -> list[Line]:
     ]
 
 
-def payout_paid_lines(creator: uuid.UUID, platform: uuid.UUID, amount: int) -> list[Line]:
-    return [
-        _line(creator, A.CREATOR_PENDING, D, amount),
-        _line(platform, A.PLATFORM_CLEARING, C, amount),
-    ]
+def payout_paid_lines(
+    creator: uuid.UUID, platform: uuid.UUID, amount: int, fee: int = 0
+) -> list[Line]:
+    """The money left the rail: ``amount - fee`` to the creator, ``fee`` stays with ecomsbd."""
+    return _keep(
+        [
+            _line(creator, A.CREATOR_PENDING, D, amount),
+            _line(platform, A.PLATFORM_CLEARING, C, amount - fee),
+            _line(platform, A.PLATFORM_FEES, C, fee),
+        ]
+    )
 
 
 def payout_failed_lines(creator: uuid.UUID, amount: int) -> list[Line]:

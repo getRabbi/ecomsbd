@@ -146,6 +146,7 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
             "version": upcoming.number,
             "effective_from": upcoming.effective_from.isoformat(),
             "seller_fee_bps": upcoming.body.seller_fee_bps,
+            "payout_fee_bps": upcoming.body.payout_fee_bps,
             "metered": upcoming.body.benefits.metered,
             "plans": [plan.model_dump(mode="json") for plan in upcoming.body.all_plans()],
         }
@@ -157,6 +158,8 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
         "version": version.number,
         "seller_fee_bps": body["seller_fee_bps"],
         "creator_fee_bps": body["creator_fee_bps"],
+        # Not from ``body``: a dump leaves it out while it is 0.
+        "payout_fee_bps": version.body.payout_fee_bps,
         "vat_bps": body["vat_bps"],
         "vat_included": True,
         "benefits": body["benefits"],

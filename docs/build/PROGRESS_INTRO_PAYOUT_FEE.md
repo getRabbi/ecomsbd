@@ -4,15 +4,15 @@ Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the oper
 
 ## Now
 
-**W2 is done (2026-12-29). Next: W3, the withdrawal fee's backend.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
+**W3 is done (2026-12-29). Next: W4, the withdrawal fee's screens and words.** All phases run on without a stop between them (operator, 2026-12-29); W5 still asks for a yes before production.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | W0 | Map (no code) | done | "intro+fee: W0 map" |
 | W1 | Intro video, backend | done | "intro+fee: W1 intro video backend" |
 | W2 | Intro video, web and phone | done | "intro+fee: W2 intro video on web and phone" |
-| W3 | Withdrawal fee, backend | next | |
-| W4 | Withdrawal fee, screens and words | | |
+| W3 | Withdrawal fee, backend | done | "intro+fee: W3 withdrawal fee backend" |
+| W4 | Withdrawal fee, screens and words | next | |
 | W5 | Full suites, walk, release (the only merge) | | |
 
 **Migrations:** the head on main is `a82001` (`20261231_0100_a82001_market_today.py`). No open PR adds one (checked #207, #211, #213, #217, #218). W1 chains from `a82001`, W3 from W1's. Look again in W5.
@@ -130,3 +130,4 @@ The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief l
 - 2026-12-29 · W0 · Read main `250cfe5`: F1 to F10, callers, words, traps. No code, no tests, nothing read or written on production. **Checkpoint saved: start a new session with Prompt B.**
 - 2026-12-29 · W1 · Migration `a83001`, `creator_profiles/intro.py`, the creator's, shop's and staff routes, the switch `creator_intro_enabled` (off), account deletion. Tests: `test_creator_intro.py` 17 passed; the touched files around it passed (listing video, foundations, today, network access, perf, migrations, admin, public pages). Migration up/down/up on SQLite; PostgreSQL runs in CI (W5).
 - 2026-12-29 · W2 · Web: the creator's card, the shop's block with Report, the public page, the staff section and queue; every photo is drawn again before it is sent. Phone: `core/video.dart`, the card, the block, one shared player. Docs: Play data safety, privacy. The blanked test videos decode to the same frames. Tests: web `npm test` 657 passed, `intro_video_test.dart` 18 passed and the four touched screen files passed; tsc, eslint, analyzer clean.
+- 2026-12-29 · W3 · Migration a84001 (two columns, default 0). `payout_fee_bps` in the price book, left out of a stored body at 0. A repeated request is answered before the balance is read; the rail, the recon and "sent to you" use the net; a failed withdrawal gives all of it back. Creators alone get the notice. Tests: `test_market_money.py`, `test_pricing.py`, site, plans, notifications, migrations and perf files passed (7 skipped: PostgreSQL only); migration up, down, up on SQLite.

@@ -224,6 +224,9 @@ def _operation_view(row: MarketRailOperation) -> dict[str, Any]:
         "kind": row.kind,
         "status": row.status,
         "amount_paisa": row.amount_paisa,
+        "fee_bps": row.fee_bps,
+        "fee_paisa": row.fee_paisa,
+        "net_paisa": row.amount_paisa - row.fee_paisa,
         "redirect_url": row.redirect_url if row.status != "SUCCEEDED" else None,
         "failure_reason": row.failure_reason,
         "created_at": row.created_at,
@@ -322,6 +325,8 @@ async def put_receive_method(
 class PayoutPayload(BaseModel):
     amount_paisa: int | None = Field(default=None, gt=0)
     request_key: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
+    #: The fee the creator was shown. Another fee today: 409 ``fee_changed``, nothing sent.
+    expected_fee_paisa: int | None = Field(default=None, ge=0)
 
 
 @creator_router.post("/payout-requests", status_code=201, summary="Withdraw (ESCROW)")
@@ -329,7 +334,10 @@ async def request_payout(
     payload: PayoutPayload, principal: Money, escrow: Escrow
 ) -> dict[str, Any]:
     row = await escrow.request_payout(
-        principal.require_tenant(), payload.amount_paisa, key=payload.request_key
+        principal.require_tenant(),
+        payload.amount_paisa,
+        key=payload.request_key,
+        expected_fee=payload.expected_fee_paisa,
     )
     return _operation_view(row)
 

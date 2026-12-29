@@ -291,7 +291,11 @@ class MarketRailOperation(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(
         sa.String(12), nullable=False, default=RailOperationStatus.REQUESTED, index=True
     )
+    #: What moves in the owner's balance. A payout sends ``amount_paisa - fee_paisa``.
     amount_paisa: Mapped[int] = mapped_column(Paisa, nullable=False)
+    #: Payouts only: the withdrawal fee of the moment of the request, kept for ever.
+    fee_bps: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=0, server_default="0")
+    fee_paisa: Mapped[int] = mapped_column(Paisa, nullable=False, default=0, server_default="0")
     provider_ref: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     idempotency_key: Mapped[str] = mapped_column(sa.String(120), nullable=False)
     #: Where the seller completes a deposit at the rail (if it has a page).
