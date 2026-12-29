@@ -350,7 +350,7 @@ function Operations({ items, title }: { items: RailOperation[] | undefined; titl
   if (!items?.length) return null;
   return (
     <>
-      {title ? <h3 className="card__hint">{title}</h3> : null}
+      {title ? <h3 className="card__hint" style={{ marginTop: 16 }}>{title}</h3> : null}
       <ul className="card__hint" aria-label={title}>
         {items.map((op) => (
           <li key={op.id}>
@@ -491,7 +491,7 @@ export function BalanceCard({ balance, onChanged }: { balance: CreatorBalance; o
           <Row label={t('money.payout.amount')} value={money(asked.amount)} />
           <Row label={t('money.payout.fee', { rate: pct(asked.bps, locale) })} value={money(asked.fee)} />
           <Row label={<strong>{t('money.payout.net')}</strong>} value={<strong>{money(asked.net)}</strong>} />
-          <div style={line}>
+          <div style={{ ...line, marginTop: 12 }}>
             <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void send(asked)}>
               {t('money.payout.send', { amount: money(asked.amount) })}
             </button>
