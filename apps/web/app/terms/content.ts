@@ -1,6 +1,7 @@
 // Paired translations keep the public, server-rendered Terms in sync.
 // Status: draft, pending legal review (docs/launch/LAUNCH_STATUS.md).
 // LEGAL REVIEW REQUIRED: section 3, second paragraph, the sentences on withdrawals (2026-12-29).
+// LEGAL REVIEW REQUIRED: section 10, the sentence on the YouTube player (2026-12-29).
 import type { PolicyLocale } from '../privacy-policy/content';
 
 export const termsUpdated = '2026-12-29';
@@ -124,10 +125,10 @@ export const termsSections: {
   {
     id: 'other-services',
     en: { title: '10. Other companies’ services', paragraphs: [
-      'ecomsbd works with services run by other companies: couriers, the SMS provider, Google and Supabase for sign-in, Meta (Messenger and WhatsApp) where connected, app stores and hosting. Their own terms apply to your use of them, and we are not responsible for their services, changes or outages.'
+      'ecomsbd works with services run by other companies: couriers, the SMS provider, Google and Supabase for sign-in, Meta (Messenger and WhatsApp) where connected, app stores and hosting. Their own terms apply to your use of them, and we are not responsible for their services, changes or outages. A creator’s intro video plays in the YouTube player, and by using that player you agree to YouTube’s Terms of Service (https://www.youtube.com/t/terms).'
     ] },
     bn: { title: '১০. অন্য প্রতিষ্ঠানের সেবা', paragraphs: [
-      'ecomsbd অন্য প্রতিষ্ঠানের চালানো সেবার সঙ্গে কাজ করে: কুরিয়ার, SMS প্রোভাইডার, সাইন-ইনের জন্য Google ও Supabase, যুক্ত থাকলে Meta (Messenger ও WhatsApp), অ্যাপ স্টোর ও হোস্টিং। সেগুলো ব্যবহারে তাদের নিজস্ব শর্ত প্রযোজ্য, এবং তাদের সেবা, পরিবর্তন বা বিভ্রাটের দায় আমাদের নয়।'
+      'ecomsbd অন্য প্রতিষ্ঠানের চালানো সেবার সঙ্গে কাজ করে: কুরিয়ার, SMS প্রোভাইডার, সাইন-ইনের জন্য Google ও Supabase, যুক্ত থাকলে Meta (Messenger ও WhatsApp), অ্যাপ স্টোর ও হোস্টিং। সেগুলো ব্যবহারে তাদের নিজস্ব শর্ত প্রযোজ্য, এবং তাদের সেবা, পরিবর্তন বা বিভ্রাটের দায় আমাদের নয়। ক্রিয়েটরের পরিচয় ভিডিও YouTube প্লেয়ারে চলে; সেই প্লেয়ার ব্যবহার করলে আপনি YouTube-এর সেবার শর্তাবলিতে (https://www.youtube.com/t/terms) সম্মত হচ্ছেন।'
     ] }
   },
   {

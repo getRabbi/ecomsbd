@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,6 +10,7 @@ import '../../design/components/pills.dart';
 import '../../design/components/surfaces.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../market_deals/deal_video.dart';
 import 'mv_ui.dart';
 
 /// One part of a profile, with its name in the menu.
@@ -448,10 +450,72 @@ class MvAboutRows extends StatelessWidget {
   );
 }
 
-Future<void> openLink(String url) async {
+/// `false`: nothing on the phone could open it.
+Future<bool> openLink(String url) async {
   final uri = Uri.tryParse(url);
-  if (uri == null || !uri.isScheme('https')) return;
-  await launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (uri == null || !uri.isScheme('https')) return false;
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } on PlatformException {
+    return false;
+  }
+}
+
+// ------------------------------------------------------------- intro video ---
+
+/// A creator's intro video: their photo with a play mark. A tap opens the video in YouTube,
+/// from the id alone. Nothing for an id that is not one.
+class IntroPoster extends StatefulWidget {
+  const IntroPoster({required this.youtubeId, required this.photo, super.key});
+
+  final String youtubeId;
+  final String? photo;
+
+  static bool valid(Object? id) =>
+      id is String && RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id);
+
+  @override
+  State<IntroPoster> createState() => _IntroPosterState();
+}
+
+class _IntroPosterState extends State<IntroPoster> {
+  bool _failed = false;
+
+  Future<void> _open() async {
+    final opened = await openLink(
+      'https://www.youtube.com/watch?v=${widget.youtubeId}',
+    );
+    if (mounted) setState(() => _failed = !opened);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!IntroPoster.valid(widget.youtubeId)) return const SizedBox.shrink();
+    return MvColumn(
+      gap: 6,
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          child: ColoredBox(
+            color: EcomsbdColors.cell,
+            child: VideoPoster(
+              key: const ValueKey<String>('intro-video'),
+              poster: widget.photo,
+              title: context.mv('mv.intro.title'),
+              onTap: () => unawaited(_open()),
+            ),
+          ),
+        ),
+        Text(context.mv('mv.intro.watch'), style: EcomsbdType.caption),
+        if (_failed)
+          MvNote(
+            context.mv('mv.intro.noYoutube'),
+            key: const ValueKey<String>('intro-not-opened'),
+            bad: true,
+          ),
+      ],
+    );
+  }
 }
 
 // ------------------------------------------------------------------ reviews ---

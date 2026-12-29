@@ -1,10 +1,8 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
-import '../../core/video.dart';
 import 'commission.dart';
 
 /// V5 Creator Marketplace, Phase M1: the seller's deals and the creator's
@@ -255,7 +253,7 @@ class CreatorProfile {
     avatarUrl: json['avatar_url'] as String?,
     intro: switch (json['intro']) {
       final Map<String, dynamic> intro => (
-        url: intro['url'] as String?,
+        youtubeId: intro['youtube_id'] as String?,
         state: '${intro['state']}',
       ),
       _ => null,
@@ -291,7 +289,7 @@ class CreatorProfile {
   final String? avatarUrl;
 
   /// Their own intro video: `LIVE`, `HELD` until staff looked at it, or `REMOVED` by them.
-  final ({String? url, String state})? intro;
+  final ({String? youtubeId, String state})? intro;
 
   /// Whether they may add one now.
   final bool introEnabled;
@@ -466,33 +464,12 @@ class MarketRepository {
         await _api.patch('/market/creator/profile', body: changes),
       );
 
-  /// Sends the creator's intro video to storage, then has the API check it and show it.
-  Future<void> sendIntro(
-    PhoneVideo video, {
-    required Dio storage,
-    required CancelToken cancel,
-    required void Function(int percent) onSent,
-  }) async {
-    const path = '/market/creator/profile/intro';
-    final start = await _api.post(
-      path,
-      body: <String, dynamic>{'size': video.size, 'content_type': 'video/mp4'},
-    );
-    await storage.put<void>(
-      start['url'] as String,
-      data: video.read(),
-      cancelToken: cancel,
-      options: Options(
-        headers: <String, dynamic>{
-          ...?start['headers'] as Map<String, dynamic>?,
-          Headers.contentLengthHeader: video.size,
-        },
-      ),
-      onSendProgress: (sent, _) => onSent(sentPercent(sent, video.size)),
-    );
-    await _api.post(
-      '$path/confirm',
-      body: <String, dynamic>{'upload_id': start['upload_id']},
+  /// Makes the YouTube video behind [url] the creator's intro. The API asks YouTube first and
+  /// says in both languages why a link cannot be shown.
+  Future<void> saveIntro(String url) async {
+    await _api.put(
+      '/market/creator/profile/intro',
+      body: <String, dynamic>{'url': url},
     );
   }
 

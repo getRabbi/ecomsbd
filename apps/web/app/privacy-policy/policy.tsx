@@ -3,6 +3,7 @@ import { privacyEmail } from '@/lib/legal';
 
 import { StoreLinks } from '../ecomsbd/store-links';
 import { policySections, updated, type PolicyLocale } from './content';
+import { Paragraph } from './paragraph';
 import styles from './privacy.module.css';
 
 export function PrivacyPolicy({ locale }: { locale: PolicyLocale }) {
@@ -22,7 +23,7 @@ export function PrivacyPolicy({ locale }: { locale: PolicyLocale }) {
           <p className={styles.eyebrow}>ECOMSBD · {bn ? 'গোপনীয়তা' : 'PRIVACY'}</p>
           <h1>{bn ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}</h1>
           <p className={styles.lead}>{bn ? 'আপনার তথ্য, আপনার দোকান এবং আমরা যে সেবা দিই।' : 'Your information, your shop, and the services we provide.'}</p>
-          <p className={styles.date}>{bn ? 'সর্বশেষ হালনাগাদ: ' : 'Last updated: '}<time dateTime={updated}>{bn ? '১৯ ডিসেম্বর ২০২৬' : '19 December 2026'}</time></p>
+          <p className={styles.date}>{bn ? 'সর্বশেষ হালনাগাদ: ' : 'Last updated: '}<time dateTime={updated}>{bn ? '২৯ ডিসেম্বর ২০২৬' : '29 December 2026'}</time></p>
         </div>
         <div className={styles.layout}>
           <nav className={styles.contents} aria-label={bn ? 'সূচিপত্র' : 'On this page'}>
@@ -36,7 +37,7 @@ export function PrivacyPolicy({ locale }: { locale: PolicyLocale }) {
             {policySections.map(section => (
               <section id={section.id} key={section.id}>
                 <h2>{section[locale].title}</h2>
-                {section[locale].paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {section[locale].paragraphs.map(paragraph => <Paragraph key={paragraph} text={paragraph} />)}
               </section>
             ))}
             <section id="contact">
