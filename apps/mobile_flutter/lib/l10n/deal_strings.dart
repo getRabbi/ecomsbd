@@ -77,7 +77,7 @@ const dealEn = <String, String>{
       'Write a percent from {min} to {max}, with at most two decimals.',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
   'deal.inbox.offerHint':
-      'An offer changes only the commission. The other terms stay as on the deal.',
+      'Only the commission changes. The other terms stay as on the deal.',
   'deal.inbox.with.tier': '{rate}% after {n} delivered in a month',
   'deal.inbox.with.discount': 'buyers get {rate}% off with the code',
   'deal.inbox.with.cap': 'at most {amount} an order',
@@ -255,7 +255,7 @@ const dealBn = <String, String>{
       '{min} থেকে {max} শতাংশের মধ্যে লিখুন, দশমিকের পরে সর্বোচ্চ দুই ঘর।',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
   'deal.inbox.offerHint':
-      'অফারে শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
+      'শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
   'deal.inbox.with.tier': 'মাসে {n}টি ডেলিভারির পর {rate}%',
   'deal.inbox.with.discount': 'কোডে ক্রেতার ছাড় {rate}%',
   'deal.inbox.with.cap': 'অর্ডারপ্রতি সর্বোচ্চ {amount}',

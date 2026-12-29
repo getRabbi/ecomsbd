@@ -1,4 +1,5 @@
-"""An offer in chat changes the commission and nothing else (operator's rule, 2026-12-29).
+"""An offer in chat, or an invite with its own rate, changes the commission and nothing
+else (operator's rule, 2026-12-29).
 
 Before, an accepted offer held only its rate: the deal page said "10% off with a creator's
 code" while that creator's code gave the buyer nothing, and the shop lost its limit.
@@ -167,3 +168,54 @@ async def test_an_offer_made_before_this_rule_is_accepted_as_it_was_shown(
         assert message is not None
         message.offer_terms = old
     assert (await chat.accept(chat.creator, offer["id"]))["terms"] == old
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_an_invite_with_its_own_rate_keeps_the_other_terms(client: AsyncClient) -> None:
+    shop = await _seller(client)
+    listing = await _live(client, shop, terms=RICH)
+    agreed = {**RICH, "rate_bps": 1600, "tiers": TIERS[1:]}
+    pays = per_delivered_paisa(TermsV1.model_validate(agreed), listing["display_price_paisa"])
+    one, many = await _ready(client), await _ready(client)
+
+    async def send(path: str, **body: Any) -> dict[str, Any]:
+        terms = {"basis": "PERCENT", "rate_bps": 1600}
+        sent = await client.post(
+            f"/v1/market/{path}",
+            json={"listing_id": listing["id"], "terms": terms, **body},
+            headers=auth_header(shop),
+        )
+        assert sent.status_code in (200, 201), sent.text
+        return dict(sent.json())
+
+    assert (await send("invites", handle=one["handle"]))["terms"] == agreed
+    assert (await send("invites/bulk", handles=[many["handle"]]))["items"][0]["ok"] is True
+    for creator in (one, many):
+        headers = auth_header(creator)
+        (seen,) = (await client.get("/v1/market/invites", headers=headers)).json()["items"]
+        assert (seen["terms"], seen["per_delivered_paisa"]) == (agreed, pays)
+        accepted = await client.post(f"/v1/market/invites/{seen['id']}/accept", headers=headers)
+        assert accepted.status_code == 200, accepted.text
+        contract = accepted.json()
+        assert (contract["terms_origin"], contract["terms"]) == ("PRIVATE", agreed)
+        assert contract["per_delivered_paisa"] == pays
+
+
+@pytest.mark.usefixtures("market_flags")
+async def test_an_invite_is_held_to_the_marketplace_limits_with_the_terms_it_keeps(
+    client: AsyncClient,
+) -> None:
+    shop = await _seller(client)
+    listing = await _live(client, shop, terms=RICH)
+    creator = await _ready(client)
+    refused = await client.post(
+        "/v1/market/invites",
+        json={
+            "listing_id": listing["id"],
+            "handle": creator["handle"],
+            "terms": {"basis": "PERCENT", "rate_bps": 9_000},
+        },
+        headers=auth_header(shop),
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["details"]["problems"] == ["rate_bps_out_of_bounds"]

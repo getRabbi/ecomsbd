@@ -308,8 +308,8 @@ export function rateLabel(terms: Terms | null | undefined, locale: 'en' | 'bn' =
 }
 
 /**
- * What an offer brings besides its commission: the listing's own terms, which the API
- * puts into `offer_terms`. Both sides read them on the card before they accept.
+ * What an offer or an invite brings besides its commission: the listing's own terms,
+ * which the API puts into it. They are on the card before anyone accepts.
  */
 export function offerExtras(
   terms: Terms | null | undefined,
@@ -607,7 +607,7 @@ export const dealsEn = {
   'deal.inbox.offer': 'Offer %',
   'deal.inbox.makeOffer': 'Make offer',
   'deal.inbox.offerLabel': 'Offer: {rate} per delivered order',
-  'deal.inbox.offerHint': 'An offer changes only the commission. The other terms stay as on the deal.',
+  'deal.inbox.offerHint': 'Only the commission changes. The other terms stay as on the deal.',
   'deal.inbox.with.tier': '{rate}% after {n} delivered in a month',
   'deal.inbox.with.discount': 'buyers get {rate}% off with the code',
   'deal.inbox.with.cap': 'at most {amount} an order',
@@ -840,7 +840,7 @@ export const dealsBn: Record<DealsKey, string> = {
   'deal.inbox.offer': 'অফার %',
   'deal.inbox.makeOffer': 'অফার দিন',
   'deal.inbox.offerLabel': 'অফার: প্রতি ডেলিভারি হওয়া অর্ডারে {rate}',
-  'deal.inbox.offerHint': 'অফারে শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
+  'deal.inbox.offerHint': 'শুধু কমিশন বদলায়। বাকি শর্ত ডিলে যেমন আছে তেমনই থাকে।',
   'deal.inbox.with.tier': 'মাসে {n}টি ডেলিভারির পর {rate}%',
   'deal.inbox.with.discount': 'কোডে ক্রেতার ছাড় {rate}%',
   'deal.inbox.with.cap': 'অর্ডারপ্রতি সর্বোচ্চ {amount}',

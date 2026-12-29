@@ -44,8 +44,8 @@ String rateLabel(Map<String, dynamic>? terms) {
   return '${hundredths((terms['rate_bps'] as num? ?? 0).toInt())}%';
 }
 
-/// What an offer brings besides its commission: the listing's own terms, which the API
-/// puts into `offer_terms`. Both sides read them on the card before they accept.
+/// What an offer or an invite brings besides its commission: the listing's own terms,
+/// which the API puts into it. They are on the card before anyone accepts.
 List<String> offerExtras(
   Map<String, dynamic>? terms,
   String Function(String key, [Map<String, Object?> values]) tr,

@@ -367,8 +367,9 @@ void main() {
                   'terms': <String, dynamic>{
                     'basis': 'PERCENT',
                     'rate_bps': 1500,
+                    'customer_discount_bps': 1000,
                   },
-                  'per_delivered_paisa': 15000,
+                  'per_delivered_paisa': 13500,
                 },
               ],
             });
@@ -403,8 +404,14 @@ void main() {
         // is not silent.
         final invite = find.textContaining('15% · ');
         expect(invite, findsOneWidget);
-        expect(tester.widget<Text>(invite).data, contains('৳150'));
+        expect(tester.widget<Text>(invite).data, contains('৳135'));
         final strings = locale == AppLocale.bn ? dealBn : dealEn;
+        expect(
+          find.text(
+            strings['deal.inbox.with.discount']!.replaceAll('{rate}', '10'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.text(strings['deal.invite.accept']!));
         await settle(tester, frames: 8, step: const Duration(milliseconds: 50));
         expect(

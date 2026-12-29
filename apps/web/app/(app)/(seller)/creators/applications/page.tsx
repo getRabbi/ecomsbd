@@ -131,6 +131,7 @@ export default function CreatorRequestsPage() {
                 aria-describedby={rateWrong ? 'invite-rate-problem' : undefined}
                 onChange={(event) => setInvite({ ...invite, rate: event.target.value })}
               />
+              <span className="card__hint">{t('deal.inbox.offerHint')}</span>
             </label>
             {rateWrong ? (
               <p className="notice notice--warn" role="alert" id="invite-rate-problem">

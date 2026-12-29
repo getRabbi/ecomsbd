@@ -90,7 +90,8 @@ class TermsV1(BaseModel):
 
 
 def with_commission_of(listing: TermsV1, offer: TermsV1) -> TermsV1:
-    """What an offer in chat proposes: its commission on the listing's own terms.
+    """What an offer in chat or an invite with its own rate proposes: its commission
+    on the listing's own terms.
 
     Two people agree a rate; the buyer's discount, the limit per order, the
     first-buyer bonus, the click window, the hold and samples stay what the

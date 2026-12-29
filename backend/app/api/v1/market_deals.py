@@ -754,6 +754,7 @@ async def decline_application(
 class InvitePayload(BaseModel):
     listing_id: uuid.UUID
     handle: str = Field(min_length=3, max_length=30)
+    #: A private commission; as in an offer, only that is taken from it.
     terms: dict[str, Any] | None = None
     note: str | None = Field(default=None, max_length=500)
 

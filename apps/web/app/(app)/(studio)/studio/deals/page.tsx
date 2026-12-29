@@ -7,7 +7,7 @@ import { ContractCard } from '@/components/market/ContractCard';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
-import { inviteLine, type ApplicationView, type ContractView, type InviteView } from '@/lib/market-deals';
+import { inviteLine, offerExtras, type ApplicationView, type ContractView, type InviteView } from '@/lib/market-deals';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -63,6 +63,7 @@ function MyDeals() {
         ) : null}
         {(invites.data?.items ?? []).map((invite) => (
           <Card key={invite.id} title={`${t('deal.invite.title')}: ${title(invite)}`} hint={inviteLine(invite, t, (paisa) => formatPaisa(paisa, { locale }), locale)}>
+            {offerExtras(invite.terms, t, locale).length ? <p className="card__hint">{offerExtras(invite.terms, t, locale).join(' · ')}</p> : null}
             {invite.note ? <p>{invite.note}</p> : null}
             {invite.deal_full ? <p className="notice" data-testid="invite-full">{t('deal.invite.full')}</p> : null}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

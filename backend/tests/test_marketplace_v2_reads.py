@@ -332,8 +332,8 @@ async def test_a_shop_sees_rates_with_hiring_off_and_cannot_hire(
     assert "hire_open" not in seen.json() and "profile" not in seen.json()
 
 
+@pytest.mark.usefixtures("product_events_on")
 async def test_a_creator_learns_how_many_shops_looked_from_five_on(client: AsyncClient) -> None:
-    await set_flags([str(FlagKey.PRODUCT_EVENTS_ENABLED)])
     creator = await _ready(client)
     await _approve(creator)
     await _project_creator(creator)
