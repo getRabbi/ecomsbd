@@ -1,0 +1,127 @@
+# Creator intro video and withdrawal fee: build ledger
+
+Brief: `docs/build/CREATOR_INTRO_PAYOUT_FEE_PROMPT.md` (a local file on the operator's machine, not committed yet, see W-D4; Parts 1 and 2 are final) · Base: main `250cfe5` · **One branch (`creator/intro-payout-fee`), one draft PR ("Creator intro video and withdrawal fee"), one merge, in W5**
+
+## Now
+
+**W0 is done (2026-12-29). Next: W1, the intro video's backend.**
+
+| Phase | What | State | Commit |
+| --- | --- | --- | --- |
+| W0 | Map (no code) | done | "intro+fee: W0 map" |
+| W1 | Intro video, backend | next | |
+| W2 | Intro video, web and phone | | |
+| W3 | Withdrawal fee, backend | | |
+| W4 | Withdrawal fee, screens and words | | |
+| W5 | Full suites, walk, release (the only merge) | | |
+
+**Migrations:** the head on main is `a82001` (`20261231_0100_a82001_market_today.py`). No open PR adds one (checked #207, #211, #213, #217, #218). W1 chains from `a82001`, W3 from W1's. Look again in W5.
+
+## Process (from the brief's WORKING RULES)
+
+- Each phase: one commit + push, no merge, no deploy, no production migration until W5. CI runs on push; read it only in W5.
+- Targeted tests per phase. Each full suite once, in W5. Long output through `tail -n 30`.
+- Installed phone apps stay in use: only add fields. Migrations only add.
+- Public repo: no secrets, real phone numbers, shop or creator names, or counts. Production is read-only until the operator's yes in W5.
+
+## Findings, checked on main `250cfe5`
+
+Paths are under `backend/app/` unless they start with `apps/`.
+
+| # | Result | Where |
+| --- | --- | --- |
+| F1 | Confirmed | `market/video.py` (`check_size` :78, `_read_index` :131, `mp4_seconds` :154, `market_video_cleanup` :205); `market/listings.py` `start_video` :986, `confirm_video` :1010, `remove_video` :1041; `apps/web/lib/video.ts` `sendVideo` :61, used only by `components/listings/ListingWizard.tsx` :245. The cleanup takes the whole prefix `market-uploads/`, so `market-uploads/{tenant}/intro/` is covered |
+| F2 | Confirmed | `creators/models.py` :43 `CreatorProfile` (photo :58, bio :56); `creator_profiles/models.py` :26 `PortfolioItem` holds links |
+| F3 | Confirmed | `api/v1/market_public.py` `creator_answer` :414, `channel` :452; `creator_profiles/public.py` `hires_on` :217 |
+| F4 | Confirmed for videos (`market/listings.py` :1034). The half about photos differs from the code in part; told to the operator in chat. It changes nothing in V5 | |
+| F5 | Confirmed | `market_ledger/escrow.py` `request_payout` :391; `payment_rails/registry.py` (`none` is the default); `core/config.py` :750, :812 (`DIRECT`, `none`); `docs/launch/LAUNCH_STATUS.md` :18 |
+| F6 | Confirmed | `pricing/schema.py` :134; `hires/settlement.py` :394, :460 |
+| F7 | Confirmed, and one more case | `escrow.py` `request_payout`: minimum (:409) and balance are checked before `_operation` (:336) looks for the key. A repeat **with** an amount can also answer `MARKET_INSUFFICIENT_BALANCE`. The new order fixes both |
+| F8 | Confirmed | `pricing/schema.py` :29 (`extra="forbid"`); `pricing/service.py` `_book` :72 validates every published version, :88 |
+| F9 | Confirmed | `pricing/service.py` `create_draft` :207 copies `in_force()`; `_publish` :297 answers `scheduled_exists` (:320); `docs/build/PROGRESS_PLANS.md` :7 |
+| F10 | Confirmed, and two more pairs of texts | the list under "Words" |
+
+No finding contradicts a decision of Part 2.
+
+## Callers
+
+**`request_payout`** (`escrow.py` :391): only `api/v1/market_money.py` :331 (`POST /market/payout-requests`). Its only client is the web, `components/market/MoneyViews.tsx` :417, which sends no amount and a new key for every click. The phone never calls it.
+
+**`payout_paid_lines`** (`market_ledger/book.py` :224): `escrow.py` `_finish` :526; `tests/test_market_money.py` :280 (the random-order test). `payout_request_lines` :217 and `payout_failed_lines` :231 have the same two callers.
+
+**`MarketRailOperation.amount_paisa`:**
+
+| Reader | W3 |
+| --- | --- |
+| `escrow.py` `request_payout` → `rail.payout` :429 | the net |
+| `escrow.py` `recon` :742, :752 | `amount_paisa - fee_paisa` |
+| `market/notify.py` :503 (`PAYOUT_PAID`, `PAYOUT_FAILED`; deposits use the same line) | the net for `PAYOUT_PAID` only |
+| `api/v1/market_money.py` `_operation_view` :221 | stays A; add `fee_bps`, `fee_paisa`, `net_paisa` |
+| `escrow.py` `_finish` :526, :528 and the refund and deposit lines | A, and the fee to `payout_paid_lines` |
+| `escrow.py` `_operation` :347 (the key check), `_mark_paid_out` :564 | stays A |
+| `tests/test_market_money.py` :759 (own operations against the rail's statement) | stays green at fee 0 |
+
+`LedgerService.check_invariants` compares no operation with the ledger, and no report reads `PLATFORM_FEES`, so M5's four places are all.
+
+**`PriceBody` / `creator_fee_bps`:** raw JSON is read only in `pricing/jobs.py` :68-:120 (`kinds`, `old[fee]`, `new[fee]`). Through the model: `pricing/service.py` (`parse_body` :138 refuses it in DIRECT, `_book`, `compare`, `create_draft`, `_publish`, `announce`), `pricing/schema.py` `_COSTS` :226, `site/config.py` :135 and :159, `fees/rates.py` :55, `api/v1/pricing.py` :130, `entitlements/catalog.py`, `pricing/impact.py`, `pricing/plan_preview.py`, `promotions/stats.py`, `capacity/bench.py`. Hires keep their own copy (`hires.creator_fee_bps`). Web: `lib/admin-promos.ts` :505, :540, `app/admin/pricing/page.tsx` :110, `lib/site-config.ts` :245, `components/site/FeeTable.tsx` :38-:60, `FeesPage.tsx` :267, `RolePages.tsx` :121, `live.tsx` :89. Phone: nobody.
+
+## Traps found, for the later phases
+
+- **W1** `realtime/topics.py`: a table is in `TABLE_TOPICS` or in `SILENT_TABLES`, never both (`tests/test_market_deals.py` :344). `market_today_reports` is silent, so `creator_intro_reports` is too.
+- **W1** `privacy/market.py`: `sync_creator` runs before the Today cards are deleted. The handle is already empty there, so the public row goes. Delete the intro's file, reports and row next to the Today cards, and the reports this workspace made about others.
+- **W1** `MARKET_PUBLIC_PROFILE_CHANGED` is written in five places (`api/v1/market.py` :739, `creator_profiles/service.py` :98, `creator_profiles/jobs.py`, `market/listings.py` :335, `admin/repair.py`). Only the intro's own event carries `drop`.
+- **W3** `site/config.py` `_pricing` reads `body = version.body.dump()`. `dump()` will leave the key out at 0, so read `version.body.payout_fee_bps`, never `body["payout_fee_bps"]`.
+- **W3** `pricing/jobs.py` gives a creator the notice with old and new **creator** fee. With only the withdrawal fee changed both are equal, and the notice would say "Free limits or pack prices changed": the own sentence has to come first.
+- **W4** `lib/admin-promos.ts` `priceBody` :648: the loop for optional numbers (`fallback`) takes every path as `group.key`. For a top-level path `Object.keys(250).length` is 0, so it **deletes the number the admin typed**, and a 2.5 % draft would go out without its fee and without an error. Handle a path without a dot there, with a test: typed 2.5 is sent as 250, untouched 0 is left out.
+- **W4** `lib/site-config.ts` `parsePricing` :245: a missing key in `numbers(...)` makes the whole pricing null. Read `payout_fee_bps` on its own, missing = 0.
+- **W4** `apps/web/tests/terms.test.mjs` :31 wants the words "Creators pay us no fee". The new Terms sentence keeps them.
+
+## Words (W4.3)
+
+Texts that are no longer true once `payout_fee_bps` is above 0, EN / BN line:
+
+| File | Key | Lines | In the brief |
+| --- | --- | --- | --- |
+| `apps/web/lib/fees.ts` | `creatorsFree` (shown by `components/fees/FeeBreakdown.tsx` :58) | 178 / 258 | yes |
+| | `feeLine` (`workstation/page.tsx` :71) | 209 / 289 | yes |
+| | `creatorPage` (`workstation/page.tsx` :54) | 246 / 326 | yes |
+| `apps/web/lib/site-copy.ts` | `fees.creatorNote` | 859 / 251 | yes |
+| | `fees.oneLine` (shows the hire fee as "creators {creator}") | 869 / 261 | yes |
+| | fees page description | 1006 / 398 | yes |
+| | `models.commission.who` | 1069 / 461 | yes |
+| | `models.hire.who`, `hire.example` | 1075, 1077 / 467, 469 | yes |
+| | `models.billing.escrow`: "the creator gets the whole price" | 1083 / 475 | **no, added** |
+| | home FAQ `pay.escrow`: "the whole commission goes to the creator" | 885 / 277 | **no, added** |
+| | fees page FAQ `creators` | 1099-1100 / 491-492 | yes |
+| | earn page description | 1132 / 524 | yes |
+| | earn page FAQ `fee` | 1141-1142 / 533-534 | yes |
+| `apps/web/lib/market-v2-strings.ts` | `mv.sp.noFee` (`ShopProfile.tsx` :344) | 398 / 783 | yes |
+| `apps/web/app/terms/content.ts` | section 3, second paragraph | 38 / 47 | yes |
+| `apps/mobile_flutter/lib/l10n/fees_strings.dart` | `fee.creatorsFree` (`fee_breakdown.dart` :71), the fee line | 12, 43 / 151, 181 | yes |
+| `apps/mobile_flutter/lib/l10n/market_v2_strings.dart` | `mv.sp.noFee` (`shop_page_screen.dart` :493) | 398 / 869 | yes |
+| `docs/legal/TERMS_PRIVACY_FEES_DRAFT.md` | "Creators pay us no fee" | 34 / 56 | yes |
+| `docs/legal/V5_CREATOR_TERMS_DRAFT.md` | says nothing about a fee today: add the sentence | | yes |
+
+Shown only while `creator_fee_bps === 0`: `FeesPage.tsx` :267, `RolePages.tsx` :121. Not public text: `pricing/seed.py` :5, `site/config.py` :136, `docs/launch/LAUNCH_STATUS.md` :12 (W5).
+Still true, so left alone: "no commission and no fee" on a returned order, "the full price" a buyer or a shop pays, promotions ("no ecomsbd fee on your first deal": the shop's fee), courier and refund texts.
+
+## Decisions
+
+The brief's V1-V9 and M1-M9 are final. Working decisions, made where the brief leaves a gap:
+
+- **W-D1 Topics.** `creator_intro_videos` in `TABLE_TOPICS` (MARKET), `creator_intro_reports` in `SILENT_TABLES`, as the Today tables are. Both get a row in `capacity/projection.py`.
+- **W-D2 The two extra pairs** (`billing.escrow`, `pay.escrow`) change with the others: they describe the very mode in which the fee is taken.
+- **W-D3 A repeated request** returns the first withdrawal whatever `expected_fee_paisa` it brings: the fee of the request was fixed when it was made (M5).
+- **W-D4 The brief stays out of the commits** until the operator says otherwise: this repo is public.
+
+## Operator actions
+
+- [ ] Say in chat whether the brief may be committed to this public repo (W-D4).
+- [ ] Say yes in chat in W5: first the release, then the intro switch.
+- [ ] Update the Play Console "Data safety" form (photos and videos) before the next Android build. The phone part reaches people only with that build.
+- [ ] Have a lawyer read the changed fee sentence in the Terms.
+- [ ] The 2.5 %, only when withdrawals are about to open. Never start the draft before version 5 is in force (1 January 2027, 00:00 BDT). The preview must show **only** the withdrawal fee changing. Publish with a start at least 7 days ahead. From then on the API cannot go back to a build older than this release (F8).
+
+## Log
+
+- 2026-12-29 · W0 · Read main `250cfe5`: F1 to F10, callers, words, traps. No code, no tests, nothing read or written on production. **Checkpoint saved: start a new session with Prompt B.**
