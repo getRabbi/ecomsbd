@@ -201,6 +201,18 @@ test('the page finishes a connection with one POST and takes the ticket out of t
   assert.match(page, /platform: linkPlatform\(link\)/);
 });
 
+test('the legal pages say what is read, who sees it, and how to end it, in both languages', () => {
+  const [policy, terms, deletion] = ['privacy-policy', 'terms', 'account-deletion'].map((page) => src(`app/${page}/content.ts`));
+  for (const text of ['followers, accounts followed, likes and videos', 'never the video file', 'We then give up our access at TikTok', 'ফলোয়ার, ফলোয়িং, লাইক ও ভিডিওর সংখ্যা',
+    // What is easy to leave out: we read again by ourselves, others see a part, the player loads with the page.
+    'again by ourselves', 'আমরা নিজে থেকেই', 'Other people can see a part of it', 'অন্যরাও দেখতে পারেন', 'even before a video is played', 'ভিডিও চালানোর আগেই'])
+    assert.ok(policy.includes(text), text);
+  assert.ok(terms.includes('ecomsbd is not run or endorsed by TikTok') && terms.includes('ecomsbd TikTok-এর পরিচালিত বা অনুমোদিত সেবা নয়'));
+  assert.equal(deletion.match(/TikTok-এ ecomsbd-এর অনুমতি|access at TikTok is given up/g).length, 2);
+  // No page may claim an approval that TikTok has not given.
+  assert.doesNotMatch(policy + terms + deletion, /approved by TikTok|TikTok partner/i);
+});
+
 test('no page claims an approval that TikTok has not given', () => {
   const pages = ['privacy-policy', 'terms', 'account-deletion'].map((page) => src(`app/${page}/content.ts`)).join('');
   assert.doesNotMatch(pages + src('lib/tiktok.ts'), /approved by TikTok|TikTok partner/i);
