@@ -30,6 +30,7 @@ from typing import Any
 
 import httpx
 import sqlalchemy as sa
+from cryptography.exceptions import InvalidTag
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.cache import RateLimiter
@@ -163,10 +164,21 @@ def _context(row: SocialConnection, kind: str) -> str:
     return token_context(row.tenant_id, row.platform, row.external_account_id, kind)
 
 
+def _decrypt(row: SocialConnection, sealed: str, kind: str, settings: Settings) -> str:
+    """A stored token. One we cannot read (the key was changed) is this account's trouble
+    only: a job goes on with the others, and putting the key back repairs it."""
+    try:
+        return TokenCipher(settings).decrypt(sealed, context=_context(row, kind))
+    except (InvalidTag, ValueError) as exc:
+        raise PlatformUnavailableError(
+            "stored token cannot be read", reason="TOKEN_UNREADABLE"
+        ) from exc
+
+
 def _open(row: SocialConnection, settings: Settings) -> Connection:
     if row.status != ConnectionStatus.LIVE or not row.token_enc:
         raise PlatformUnavailableError("connection not live", reason="CONNECTION_NOT_LIVE")
-    token = TokenCipher(settings).decrypt(row.token_enc, context=_context(row, "access"))
+    token = _decrypt(row, row.token_enc, "access", settings)
     return Connection(
         row.platform,
         row.external_account_id,
@@ -194,7 +206,7 @@ async def refresh_row(
     try:
         account = await oauth.refresh_grant(
             row.platform,
-            cipher.decrypt(row.refresh_token_enc, context=_context(row, "refresh")),
+            _decrypt(row, row.refresh_token_enc, "refresh", settings),
             settings,
             client,
             row.environment,

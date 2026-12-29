@@ -18,8 +18,9 @@ some out on TikTok's page: the rest works and the screen says what is missing. W
 A normal workspace can never reach the Sandbox, and a test workspace never the production app.
 The keys go into the Northflank secret group of the API **and** the worker, with
 `SOCIAL_TOKEN_ENC_KEY` (32+ random characters). Never into the web app, the repo or a chat.
-Changing `SOCIAL_TOKEN_ENC_KEY` later makes every stored connection unreadable: creators
-would have to connect again.
+Changing `SOCIAL_TOKEN_ENC_KEY` later makes every stored connection unreadable
+(`TOKEN_UNREADABLE`). Put the old key back within two days of the token's end and nothing is
+lost; after that the creators must connect again.
 
 Redirect address in both apps, exactly: `https://api.ecomsbd.com/v1/social/oauth/tiktok/callback`.
 

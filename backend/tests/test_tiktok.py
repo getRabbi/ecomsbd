@@ -43,6 +43,7 @@ from app.social.port import (
     UnsupportedUrlError,
     get_manifest,
 )
+from app.social.tokens import TokenCipher
 from app.tenants.models import Tenant
 from tests.hire_support import HIRE_GLOBAL, set_flags
 from tests.test_auth_flow import auth_header
@@ -910,6 +911,54 @@ async def test_following_keeps_the_last_good_numbers(client: AsyncClient, tt: Fa
 
 
 @pytest.mark.usefixtures("market_flags")
+async def test_a_token_we_cannot_read_stops_only_its_own_account(
+    client: AsyncClient, tt: FakeTikTok
+) -> None:
+    creator = await _creator(client)
+    await _test_workspace(creator)
+    tt.add(V1)
+    broken = await _connect(client, creator)
+    await _pick(client, creator, broken, V1)
+    (lost,) = await _items(creator)
+    tt.account = "second-open-id"
+    tt.add(V2)
+    good = await _connect(client, creator)
+    await _pick(client, creator, good, V2)
+    fine = next(i for i in await _items(creator) if i.id != lost.id)
+
+    # Written with another key. It is the oldest of both, so every job meets it first.
+    other = get_settings().model_copy(update={"social_token_enc_key": SecretStr("k" * 40)})
+    sealed = TokenCipher(other).encrypt("act.lost", context="any")
+    now = utc_now()
+    await _set(
+        SocialConnection,
+        uuid.UUID(broken["id"]),
+        token_enc=sealed,
+        refresh_token_enc=sealed,
+        expires_at=now + timedelta(minutes=30),
+    )
+    await _set(SocialConnection, uuid.UUID(good["id"]), expires_at=now + timedelta(minutes=40))
+    await _set(PortfolioItem, lost.id, next_read_at=now - timedelta(minutes=9))
+    await _set(PortfolioItem, fine.id, next_read_at=now - timedelta(minutes=1))
+
+    counts = await tiktok_track()
+    assert (counts["read"], counts["failed"]) == (1, 1)
+    items = {i.id: i for i in await _items(creator)}
+    assert (items[lost.id].read_error, items[lost.id].views) == ("TOKEN_UNREADABLE", lost.views)
+
+    async with system_session("test: refresh past a broken token") as db:
+        await connections_module.ConnectionService(db, get_settings()).refresh_due()
+    kept, renewed = await _connection(broken), await _connection(good)
+    assert kept is not None and (kept.status, kept.last_error) == ("LIVE", "TOKEN_UNREADABLE")
+    assert renewed is not None and renewed.last_refreshed_at is not None
+
+    # The creator can still leave.
+    left = await client.delete(
+        f"/v1/social/connections/{broken['id']}", headers=auth_header(creator)
+    )
+    assert left.status_code == 204 and await _connection(broken) is None
+
+
 async def test_one_run_per_account_at_a_time(client: AsyncClient, tt: FakeTikTok) -> None:
     from app.common.cache import RateLimiter
 
