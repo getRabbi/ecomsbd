@@ -68,6 +68,8 @@ test('TikTok views are never called verified', () => {
   assert.equal(viewsLabel('tiktok', 'L2'), 'tt.views');
   assert.equal(viewsLabel('tiktok', 'T2'), 'tt.testViews');
   assert.equal(viewsLabel('youtube', 'L1'), 'hire.pf.views');
+  // The manifests of Facebook and Instagram say verified_views: false.
+  for (const platform of ['facebook_page', 'instagram']) assert.equal(viewsLabel(platform, 'L2'), 'tt.views');
 });
 
 test('lengths, links and the player', () => {
@@ -195,8 +197,11 @@ test('before connecting, the creator reads what is asked, why, and how to leave'
 
 test('a connected account shows only what TikTok gave', () => {
   const html = card(overview({ accounts: [account()] }));
-  for (const text of ['Rima', '@rima', 'Books', '1,200', '14', tiktokEn['tt.verified'], tiktokEn['tt.live'], tiktokEn['tt.choose'], tiktokEn['tt.refresh'], tiktokEn['tt.disconnect'], tiktokEn['tt.another']])
+  for (const text of ['Rima', '@rima', 'Books', '1,200', '14', tiktokEn['tt.verified'], tiktokEn['tt.live'], tiktokEn['tt.choose'], tiktokEn['tt.refresh'], tiktokEn['tt.disconnect']])
     assert.ok(html.includes(text), text);
+  // Another account is added on the accounts card, the same way as for the other platforms.
+  assert.ok(!html.includes(tiktokEn['tt.connect']));
+  assert.match(src('components/social/ConnectAccounts.tsx'), /sc\.another/);
   assert.ok(html.includes('<dd>—</dd>') && !html.includes(tiktokEn['tt.reconnect']) && !html.includes(tiktokEn['tt.sandboxNote']));
   const partial = card(overview({ sandbox: true, accounts: [account({ sandbox: true, missing_scopes: ['video.list'] })] }));
   assert.ok(partial.includes(tiktokEn['tt.missing']) && partial.includes(tiktokEn['tt.reconnect']) && partial.includes(tiktokEn['tt.sandboxNote']));

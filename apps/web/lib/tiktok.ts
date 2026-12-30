@@ -143,10 +143,10 @@ export function lengthLine(seconds: number | null): string | null {
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
-/** TikTok's counts are TikTok's word, read through its API: ecomsbd does not verify them. */
+/** Only YouTube's views count as verified; the others are that platform's word, read through its API. */
 export function viewsLabel(platform: string, level: string): 'tt.testViews' | 'tt.views' | 'hire.pf.views' {
   if (level === 'T2') return 'tt.testViews';
-  return platform === 'tiktok' ? 'tt.views' : 'hire.pf.views';
+  return platform === 'youtube' ? 'hire.pf.views' : 'tt.views';
 }
 
 const HOSTS: ['tiktok' | 'instagram' | 'facebook_page', RegExp][] = [
@@ -217,7 +217,6 @@ export const tiktokEn = {
   'tt.off': 'We are opening TikTok to creators step by step, and it is not open for this workspace yet. You can still work with fixed prices there.',
   'tt.lead': 'Connect your TikTok account to show your own videos and their numbers here.',
   'tt.connect': 'Connect TikTok',
-  'tt.another': 'Connect another TikTok account',
   'tt.reads': 'What TikTok will ask you to allow',
   'tt.scope.user.info.basic': 'Your name and profile picture, to show which account is connected',
   'tt.scope.user.info.profile': 'Your @username, bio, verified badge and profile link',
@@ -311,7 +310,6 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.off': 'TikTok ক্রিয়েটরদের জন্য ধাপে ধাপে চালু হচ্ছে, এই ওয়ার্কস্পেসে এখনো চালু হয়নি। ততদিন সেখানে নির্দিষ্ট দামে কাজ করতে পারবেন।',
   'tt.lead': 'আপনার TikTok অ্যাকাউন্ট কানেক্ট করুন, তাহলে নিজের ভিডিও ও তার সংখ্যা এখানে দেখাতে পারবেন।',
   'tt.connect': 'TikTok কানেক্ট করুন',
-  'tt.another': 'আরেকটি TikTok অ্যাকাউন্ট কানেক্ট করুন',
   'tt.reads': 'TikTok আপনার কাছে যেসব অনুমতি চাইবে',
   'tt.scope.user.info.basic': 'আপনার নাম ও প্রোফাইল ছবি, কোন অ্যাকাউন্ট কানেক্ট হলো তা দেখাতে',
   'tt.scope.user.info.profile': 'আপনার @username, বায়ো, ভেরিফায়েড ব্যাজ ও প্রোফাইল লিংক',
