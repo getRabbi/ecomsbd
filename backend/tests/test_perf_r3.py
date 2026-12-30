@@ -8,8 +8,9 @@ production: a first call fills the Pricing Book and the flags, the second is cou
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import uuid
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from types import SimpleNamespace
 from typing import Any
 
@@ -347,11 +348,29 @@ async def test_the_lists_every_shop_shares_are_renewed_in_the_background(
     statements: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from app.db import session as sessions
     from tests.test_market_deals import _ready
 
     monkeypatch.setattr(seller_feed, "CROWD_SECONDS", 0.05)
     first = await _ready(client)
-    keeper = seller_feed.start_crowd_keeper(settings)
+    # SQLAlchemy before 2.0.59 leaves SQLite's file locked when a task is stopped in the middle
+    # of a read, and the clean-up after this test then fails with "database is locked". So the
+    # keeper is stopped between two rounds, when it has no session open.
+    between = asyncio.Event()
+
+    @contextlib.asynccontextmanager
+    async def watched(reason: str) -> AsyncIterator[Any]:
+        between.clear()
+        try:
+            async with system_session(reason) as db:
+                yield db
+        finally:
+            between.set()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sessions, "system_session", watched)
+        keeper = seller_feed.start_crowd_keeper(settings)
+        await asyncio.sleep(0)  # its first step takes the name; nobody else gets it
 
     async def kept(tenant_id: str) -> bool:
         for _ in range(200):
@@ -366,6 +385,7 @@ async def test_the_lists_every_shop_shares_are_renewed_in_the_background(
         # Not only at the start: a creator who joins later comes with a next round.
         assert await kept(str((await _ready(client))["tenant_id"]))
     finally:
+        await asyncio.wait_for(between.wait(), 30)
         keeper.cancel()
         with pytest.raises(asyncio.CancelledError):
             await keeper
