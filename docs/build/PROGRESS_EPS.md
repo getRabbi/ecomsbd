@@ -4,38 +4,37 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 
 ## Now
 
-**E5: proving the release candidate.** E0 to E4 are built and tested offline. No sandbox call has been made yet.
+**E5: the release candidate is proven in the real EPS sandbox (2026-12-31).** Two things are left: the legal text and the release decision.
 
 | Phase | What | State |
 | --- | --- | --- |
 | E0 | Contract and code map | done |
-| E1 | Client, settings, `eps_smoke` | done offline; sandbox part BLOCKED (`EPS_SANDBOX`) |
-| E2 | `online_payments`, start, verify, reconcile, refunds | done offline |
-| E3 | Web checkout, result page, staff list, labels | done offline |
+| E1 | Client, settings, `eps_smoke` | done, seen in the sandbox |
+| E2 | `online_payments`, start, verify, reconcile, refunds | done, seen in the sandbox |
+| E3 | Web checkout, result page, staff list, labels | done, seen in the sandbox |
 | E4 | Terms and privacy drafts, runbook, test matrix | done; the text waits for `LEGAL_REVIEW` and is on no page |
 | E5 | Full suites, sandbox walk, **stop for the release decision** | in progress |
 
-**Next action:** the sandbox (`eps_smoke config`, `probe`, `run`), as soon as `EPS_SANDBOX` is filled; then the same walk as below on EPS's own sandbox page; then the release decision.
+**Next action:** the operator's word on the legal text, then the release decision.
 
 ## Blockers
 
 | Name | What is missing | What it holds back |
 | --- | --- | --- |
-| `EPS_SANDBOX` | The six sandbox values in the ignored `backend/.env`, then one paid and one cancelled test checkout | Every row "Observed in the sandbox" of the contract, the sandbox checkout host, the E5 walk and the release |
 | `LEGAL_REVIEW` | Someone qualified reads the Terms and Privacy text | Publishing that text and the release |
 
 ## Operator actions
 
-1. Fill the six sandbox values in `backend/.env` of the EPS working copy (names are there, empty).
-2. One grouped session: pay one test checkout, cancel another, leave the third (E1), then the walk (E5).
+1. Done 2026-12-31: the sandbox values.
+2. Not needed: EPS's test page has its own Success, Fail and Cancel buttons.
 3. Legal review of the EN and BN text in `apps/web/lib/online-payment-terms.ts`. It is on no page until `ONLINE_PAYMENT_TEXT_REVIEWED` is set to true.
 4. When still open after the sandbox session: send `docs/providers/eps/QUESTIONS.md` to EPS.
-5. Save the bKash and Nagad receiving numbers in Admin > Payments. TrxID is the way to pay when EPS is not, and without a number nobody can use it.
+5. Optional, the operator's decision of 2026-12-31: bKash and Nagad receiving numbers in Admin > Payments. Without them nobody can pay while EPS is down or switched off.
 6. In the approved release window: the seven live values, typed into Northflank for the API and the worker.
 
 ## Release plan (nothing of this has run; every step waits for the release decision)
 
-Follows `docs/runbooks/RELEASE_ORDER.md`. Not from 30 December to 2 January.
+Follows `docs/runbooks/RELEASE_ORDER.md`. The operator took back the pause of 30 December to 2 January on 2026-12-31.
 
 | Step | What | Good when | If not |
 | --- | --- | --- | --- |
@@ -104,7 +103,8 @@ build is back.
 | Release candidate `29a926f` on its own local build, 2026-12-31 (pages only, no EPS call) | Switch off by default, on and off again for one shop and for all from the panel's own route; Online (EPS) page, its menu entry and the switch in Admin > Flags; the staff list refuses a call without a key | pass |
 | The five EPS pictures, same build | The button picture in the checkout; the light strip under the packs; the dark strip on the public site, wide at 1440 px and the narrow one at 360 px, and only while the switch is on for all; shapes as in EPS's files | pass, no sideways scrolling |
 | Sandbox address, 2026-12-31 | Reached from this computer over a checked certificate, without credentials and without a payment call | reachable; this proves nothing about payments |
-| Sandbox payments | none yet: the values are not in `backend/.env` | |
+| **EPS sandbox, real calls**, 2026-12-31, this branch's API, worker loop and web on a local computer | **Paid:** a pack (EN, 1440 px), a month of Growth, a fee invoice (Bangla, 360 px): each delivered once, one notice each. **Cancelled** and **failed:** nothing delivered, stays "Checking". **Tab lost after paying** (the way back stopped in the browser): the worker asked at 2 minutes and delivered. **Double click:** one payment at EPS. **Two tries of one purchase, both paid:** one delivered, the other `PAID_TWICE`, one staff alert, the buyer is told of the full refund | pass |
+| Refund records on those payments (the record only; no refund was asked of EPS) | A smaller amount refused; pressing twice changes nothing; a pack with 40 of 100 used gave back 60; the plan ended; the invoice stayed paid; day totals right: 6 paid, 4 refunded, 2 open | pass |
 | Live | none, and none planned before the release decision | |
 
 ## Tests
@@ -149,5 +149,6 @@ Files under `backend/tests/` unless said.
 - 2026-12-30: E4. Terms and Privacy drafts (unpublished), `EPS_PAYMENTS.md`, TrxID as the fallback in `MANUAL_PAYMENTS.md`, the questions for EPS, one missing test (a price change after the start).
 - 2026-12-30: E5, first part. main has nothing new (`82a2477`), one migration head (`a88001`). The full suites run in CI on the pushed commit. A walk in real Chrome with the pretend EPS. The sandbox part waits for the operator's values.
 - 2026-12-30: E5, change of plan (D12). The days left become days on the new plan by price, for EPS and TrxID; the plans page says it before the money; one more paragraph in the Terms draft for the legal review. Targeted tests: `test_manual_payments.py` 38, `test_plans.py` 27, the plan tests of the delivery file 3 and of the staff file 8, web 30. The full suites run in CI on this commit.
-- 2026-12-30: E5, renewal (D13): the button, one sentence on the paid time before every plan payment, a test of a renewal in the days of grace. "Does not renew by itself" was also shown to shops on a Google Play plan; now only for a plan paid here. Charging by itself (auto renew) is open: the EPS documents have no such call, so it is question 12 for EPS.
+- 2026-12-30: E5, renewal (D13): the button, one sentence on the paid time before every plan payment, a test of a renewal in the days of grace. "Does not renew by itself" was also shown to shops on a Google Play plan; now only for a plan paid here. Charging by itself (auto renew) is open: the EPS documents have no such call, so it is the last question for EPS.
 - 2026-12-31: E5, second look. PR and CI as written (16 of 16 on `29a926f`), nothing new on main, production ready at `a86001`. `EPS_SANDBOX` is still open: five values are empty. Checked on a local build of this branch: the panel page, the switch and the five pictures. `eps_smoke` now shows what each answer looks like and why EPS refused, in plain words without values, so the first real call can be read. The release plan above.
+- 2026-12-31: E5, the real sandbox. The operator filled in the values; the first call worked as built. The only change to the code is the sandbox page's host. All rows of the walk above were made against EPS itself, none with a pretend one.

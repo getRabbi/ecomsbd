@@ -65,11 +65,11 @@ _TIMEOUT = httpx.Timeout(connect=5, read=20, write=10, pool=5)
 #: No answer of theirs is near this; more is not read.
 _MAX_ANSWER = 64 * 1024
 
-#: The pages a buyer may be sent to, exactly, by API origin. The sandbox list stays empty until a
-#: sandbox call shows its host (contract, open question 3): test values never reach the live page.
+#: The pages a buyer may be sent to, exactly, by API origin. The sandbox host is the one its own
+#: calls gave (2026-12-31); test values never reach the live page.
 CHECKOUT_HOSTS: dict[str, frozenset[str]] = {
     EPS_LIVE_ORIGIN: frozenset({"pg.eps.com.bd"}),
-    EPS_SANDBOX_ORIGIN: frozenset(),
+    EPS_SANDBOX_ORIGIN: frozenset({"sandboxpg.eps.com.bd"}),
 }
 
 #: ``transactionTypeId`` of the documents' table: 1 web, 2 Android, 3 iOS.

@@ -40,10 +40,10 @@ The PDFs carry a version in the title and no date, inside or in their metadata. 
 
 ## Where the documents disagree with themselves
 
-| Point | One place | Another place | What ecomsbd does until a sandbox call settles it |
+| Point | One place | Another place | What ecomsbd does (settled by the sandbox where the next section says so) |
 |---|---|---|---|
-| transactionTypeId | the table says 1 for web | both samples and the collection send 10 | sends 1; `eps_smoke` can try the collection's shape in the sandbox |
-| merchantId | the table marks it required | both samples and the collection leave it out | sends it |
+| transactionTypeId | the table says 1 for web | both samples and the collection send 10 | sends 1; the sandbox takes it |
+| merchantId | the table marks it required | both samples and the collection leave it out | sends it; the sandbox takes it |
 | merchantTransactionId | the table spells it without an "i" | samples, collection and Verify spell it in full | uses the full spelling |
 | Casing | the table and samples mix `CustomerAddress` with `customerName` | the collection is camelCase except `CustomerOrderId` and `ProductList` | follows the collection |
 | totalAmount | "Decimal" in the table | a bare number in the samples | sends a JSON number with two decimals, never a float |
@@ -52,28 +52,35 @@ The PDFs carry a version in the title and no date, inside or in their metadata. 
 
 ## Observed in the sandbox
 
-Nothing yet: the operator's sandbox values were not on this computer when this was written
-(blocker `EPS_SANDBOX` in `docs/build/PROGRESS_EPS.md`). `python -m app.billing.providers.eps_smoke`
-prints the field names, types and status words this section needs, and no values.
+2026-12-31, with the operator's sandbox account: `eps_smoke` first, then ecomsbd itself (API, worker
+loop and web of this branch) with EPS's own test page, which has the buttons Success, Fail and Cancel.
+
+| Point | Seen |
+|---|---|
+| Signature, token, start, check | Accepted as built: the key's own text, one identifier signed, `merchantId` sent, `transactionTypeId` 1, the amount as a number with two decimals |
+| Checkout page | `https://sandboxpg.eps.com.bd`, for every start. bKash, Nagad, Rocket and others, cards and internet banking are on it |
+| Return | GET to our success, fail or cancel address. Fields in the address: `Status`, `MerchantTransactionId`, `EPSTransactionId`, `ErrorCode`, and `ErrorMessage` for the last two. Two of the names carry a stray space, so no name but our own number's is relied on |
+| `Status` of the check | `Success` paid, `Fail` after Fail, `Cancel` after Cancel **and also for a payment nobody has touched yet**. So `Cancel` says nothing about the end of a payment |
+| Paid answer | Our number, the exact amount, `EpsTransactionId` and `FinancialEntity` are there, although the V4 document leaves the first one out |
+| Token | `expireDate` read as UTC is six hours ahead; read as Bangladesh time, and by the token's own content, it is the moment it was given. Read the careful way it is used once, so every call takes a new token. That worked every time |
+| Address of our server | Calls from a home connection were accepted; nothing had to be registered for the sandbox |
+| Our address | `http://localhost` was accepted as the return address |
 
 ## Open questions (safe handling in brackets)
 
-1. Names of the fields added to the return address, and GET or POST. [Both are taken. Only our own
-   20-digit number is looked for, under the documented spellings; nothing else is read. Without it
-   the buyer lands on the payments history.]
-2. Status words other than `Success`. [Never treated as a refusal. The payment stays open and is
-   asked about again until its window ends.]
-3. The checkout host of each environment. [Exact lists, `CHECKOUT_HOSTS` in `eps.py`: live has
-   `pg.eps.com.bd`, the host of the documents' own example. The sandbox list is empty until a
-   sandbox call shows its host, so the live page can never be reached with sandbox values.]
-4. How long a checkout link and an unpaid transaction live. [A saved link is offered for 20 minutes.]
-5. Smallest and largest amount. [EPS's own refusal ends the attempt; no limit is invented.]
-6. Timezone of `expireDate`. [Read as whichever of UTC and Bangladesh time is earlier, and a token is
-   never kept longer than ten minutes.]
-7. Whether calls must come from a known address. [The smoke test says so if they do.]
-8. The currency. No field names it. [ecomsbd charges taka only; the operator confirms the store is a
-   BDT store before live. An answer that does name another currency goes to a person.]
-9. Whether starting twice with one merchantTransactionId is refused. [ecomsbd never does it.]
+1. What a `Cancel` or `Fail` can still turn into, and after how long. [Never treated as a refusal. The
+   payment stays open and is asked about again until its window ends.]
+2. The checkout host of the live system. [`CHECKOUT_HOSTS` in `eps.py` has `pg.eps.com.bd`, the host of
+   the documents' own example, which fits the sandbox's `sandboxpg`. Another host is refused: no page
+   opens and nobody can pay. The pilot shows it.]
+3. How long a checkout link and an unpaid transaction live. [A saved link is offered for 20 minutes.]
+4. Smallest and largest amount. [EPS's own refusal ends the attempt; no limit is invented.]
+5. Whether live calls must come from a known address. [The start then fails before anything is opened,
+   and the pilot shows it.]
+6. The currency. No field of the check names it; the test page says BDT. [ecomsbd charges taka only;
+   the operator confirms the store is a BDT store before live. An answer that does name another
+   currency goes to a person.]
+7. Whether starting twice with one merchantTransactionId is refused. [ecomsbd never does it.]
 
 ## Rules ecomsbd adds
 

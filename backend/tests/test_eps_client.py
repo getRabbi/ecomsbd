@@ -263,7 +263,7 @@ def test_only_the_exact_page_of_this_environment_is_opened(url: Any, good: bool)
 def test_neither_environment_may_open_the_others_page(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.undo()
     live, sandbox = eps.CHECKOUT_HOSTS[EPS_LIVE_ORIGIN], eps.CHECKOUT_HOSTS[EPS_SANDBOX_ORIGIN]
-    assert live and not live & sandbox
+    assert (live, sandbox) == ({"pg.eps.com.bd"}, {"sandboxpg.eps.com.bd"})
 
 
 # ------------------------------------------------------------------- start ---
