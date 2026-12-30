@@ -1,5 +1,6 @@
 'use client';
 
+import { BalanceCard } from '@/components/fees/BalanceCard';
 import { CodeField } from '@/components/fees/CodeField';
 import { CreditBars } from '@/components/fees/CreditBars';
 import { EpsStrip } from '@/components/fees/EpsStrip';
@@ -30,6 +31,7 @@ import { formatDate } from '@/lib/money';
 import { onlineCopy } from '@/lib/online-pay';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
+import { balanceShown, renewsByItself, type ShopBalance } from '@/lib/shop-balance';
 import { parseSiteConfig, type SitePricing } from '@/lib/site-config';
 import { useApi } from '@/lib/useApi';
 
@@ -45,6 +47,7 @@ export default function WorkstationPage() {
   const owner = can('billing.manage');
   const site = useApi<unknown>('/public/site-config');
   const credit = useApi<Packs>(!creator && permissions && owner ? '/billing/packs' : null);
+  const balance = useApi<ShopBalance>(!creator && permissions && owner ? '/billing/balance' : null);
   const offers = useApi<MyOffers>(!creator && permissions ? '/promotions/mine' : null);
   const pricing = site.data ? parseSiteConfig(site.data).pricing : null;
   const payout = pricing?.payout_fee_bps ? pct(pricing.payout_fee_bps, locale) : null;
@@ -75,7 +78,17 @@ export default function WorkstationPage() {
           {pricing ? <p className="card__hint" style={{ marginTop: 12 }}>{fillFee(payout ? c.feeLinePayout : c.feeLine, { rate: pct(pricing.seller_fee_bps, locale), payout: payout ?? '' })}</p> : null}
         </Card>
 
-        {owner ? <PlansCard onChanged={credit.reload} /> : null}
+        {owner ? (
+          <PlansCard
+            renews={renewsByItself(balance.data)}
+            onChanged={() => {
+              credit.reload();
+              balance.reload();
+            }}
+          />
+        ) : null}
+        {balance.error ? <ErrorState error={balance.error} onRetry={balance.reload} /> : null}
+        {balanceShown(balance.data) ? <BalanceCard view={balance.data} onChanged={balance.reload} /> : null}
 
         {owner ? (
           <Card title={c.creditTitle}>

@@ -23,6 +23,25 @@ export const onlinePaymentTerms = {
   ],
 };
 
+/**
+ * LEGAL REVIEW REQUIRED (2026-12-30): the shop's balance, Terms section 3. Two questions stand
+ * before the wording: may ecomsbd hold money ahead for its own services without a permission of
+ * Bangladesh Bank, and how and how fast must unused money go back. `shop_balance_enabled` stays off
+ * until then.
+ */
+export const BALANCE_TEXT_REVIEWED: boolean = false;
+
+export const balanceTerms = {
+  en: [
+    'Your balance: on the web, a shop can pay money ahead into a balance with ecomsbd. It pays only for ecomsbd. It cannot be moved to another shop or person, it earns nothing and it does not run out. If you write to support, we send back what is left.',
+    'A plan paid on the web does not renew by itself, unless you turn that on. If you do, we take the price you agreed to from your balance in the last hour of your paid time and the plan goes on. We tell you 3 days before. If the balance is too low, or the plan or its price has changed to more than you agreed to, we take nothing and tell you. You can turn it off at any time. A renewal that has started is not refunded.',
+  ],
+  bn: [
+    'আপনার ব্যালেন্স: ওয়েব থেকে দোকান আগাম টাকা দিয়ে ecomsbd-তে ব্যালেন্স রাখতে পারে। এই টাকায় শুধু ecomsbd-এর পেমেন্ট হয়। এটি অন্য দোকান বা মানুষকে দেওয়া যায় না, এতে কোনো লাভ জমে না, আর এর মেয়াদ শেষ হয় না। সাপোর্টে লিখলে বাকি টাকা আমরা ফেরত পাঠাই।',
+    'ওয়েবে কেনা প্ল্যান নিজে থেকে নবায়ন হয় না, যদি না আপনি তা চালু করেন। চালু করলে মেয়াদের শেষ ঘণ্টায় আপনার রাজি হওয়া দামটি ব্যালেন্স থেকে নেওয়া হয়, আর প্ল্যান চলতে থাকে। ৩ দিন আগে আমরা জানাই। ব্যালেন্সে টাকা কম থাকলে, কিংবা প্ল্যান বদলালে বা দাম আপনার রাজি হওয়া দামের চেয়ে বাড়লে, কোনো টাকা নেওয়া হয় না, আপনাকে জানানো হয়। যেকোনো সময় এটি বন্ধ করতে পারেন। শুরু হয়ে যাওয়া নবায়নের টাকা ফেরত হয় না।',
+  ],
+};
+
 /** Privacy Policy, section 4. */
 export const onlinePaymentPrivacy = {
   en: [

@@ -98,7 +98,7 @@ async def _payable(db: DbSession, principal: TenantPrincipal) -> list[PaymentPur
     """What this person may pay for and see: the rules of the TrxID routes."""
     allowed: list[PaymentPurpose] = []
     if principal.can(Permission.BILLING_MANAGE):
-        allowed += [PaymentPurpose.PLAN, PaymentPurpose.CREDIT_PACK]
+        allowed += [PaymentPurpose.PLAN, PaymentPurpose.CREDIT_PACK, PaymentPurpose.BALANCE]
     if principal.can(Permission.MARKET_MONEY) and await FeatureFlagService(db).is_enabled(
         FlagKey.MARKET_ENABLED, tenant_id=principal.require_tenant()
     ):
@@ -170,6 +170,8 @@ class StartPayload(BaseModel):
     period: Literal["MONTHLY", "YEARLY"] | None = None
     pack_code: str | None = Field(default=None, min_length=1, max_length=40)
     invoice_id: uuid.UUID | None = None
+    #: Money for the shop's balance; the total is the same number.
+    top_up_paisa: int | None = Field(default=None, gt=0, le=100_000_000_00)
     expected_total_paisa: int = Field(gt=0, le=100_000_000_00)
     request_key: str = Field(min_length=16, max_length=64, pattern=r"^[A-Za-z0-9\-_]+$")
     #: The payment number of an earlier try to pay for the same thing.
@@ -180,8 +182,9 @@ class StartPayload(BaseModel):
 
     @model_validator(mode="after")
     def _one_purchase(self) -> StartPayload:
-        if sum(v is not None for v in (self.plan_code, self.pack_code, self.invoice_id)) != 1:
-            raise ValueError("choose one plan, one pack or one invoice")
+        chosen = (self.plan_code, self.pack_code, self.invoice_id, self.top_up_paisa)
+        if sum(v is not None for v in chosen) != 1:
+            raise ValueError("choose one plan, one pack, one invoice or one top-up")
         if (self.period is not None) != (self.plan_code is not None):
             raise ValueError("a period goes with a plan")
         return self
@@ -192,9 +195,18 @@ class StartPayload(BaseModel):
             if self.plan_code
             else PaymentPurpose.CREDIT_PACK
             if self.pack_code
+            else PaymentPurpose.BALANCE
+            if self.top_up_paisa
             else PaymentPurpose.MARKET_FEE
         )
-        return Purchase(purpose, self.plan_code, self.period, self.pack_code, self.invoice_id)
+        return Purchase(
+            purpose,
+            self.plan_code,
+            self.period,
+            self.pack_code,
+            self.invoice_id,
+            self.top_up_paisa,
+        )
 
 
 class OnlinePaymentView(BaseModel):

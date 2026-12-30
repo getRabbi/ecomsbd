@@ -29,6 +29,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.billing import balance
 from app.billing.manual_payments import (
     MARKET_FEE_PLAN_CODE,
     PACK_PLAN_CODE,
@@ -153,13 +154,15 @@ def return_urls(settings: Settings) -> ReturnUrls | None:
 
 @dataclass(frozen=True, slots=True)
 class Purchase:
-    """What the buyer chose: exactly one of a plan, a pack or a fee invoice."""
+    """What the buyer chose: exactly one of a plan, a pack, a fee invoice or a top-up."""
 
     purpose: PaymentPurpose
     plan_code: str | None = None
     period: str | None = None
     pack_code: str | None = None
     invoice_id: uuid.UUID | None = None
+    #: Money for the shop's balance. It is also the total the buyer agrees to.
+    top_up_paisa: int | None = None
 
     def selector(self) -> list[str | None]:
         invoice = str(self.invoice_id) if self.invoice_id else None
@@ -213,6 +216,8 @@ class OnlinePaymentService:
             return str(Unavailable.CHANNEL)
         if not self._settings.eps_configured or return_urls(self._settings) is None:
             return "NOT_CONFIGURED"
+        if purpose is PaymentPurpose.BALANCE and not await balance.switched_on(self._db, tenant_id):
+            return str(Unavailable.FEATURE_OFF)
         if purpose is PaymentPurpose.PLAN and not any(
             plan.paid and plan.on_sale for plan in (await active(self._db)).body.plans
         ):
@@ -407,6 +412,12 @@ class OnlinePaymentService:
                 "discount_paisa": 0,
             }
             name = f"ecomsbd {pack.name_en}"
+        elif purchase.purpose is PaymentPurpose.BALANCE:
+            await balance.check_top_up(self._db, tenant_id, purchase.top_up_paisa or 0)
+            row.plan_code = balance.BALANCE_PLAN_CODE
+            row.amount_paisa = purchase.top_up_paisa or 0
+            row.snapshot = {"name_en": "Shop balance", "name_bn": "শপের ব্যালেন্স"}
+            name = "ecomsbd shop balance"
         else:
             from app.market_ledger.fees import FeeInvoiceService
             from app.market_ledger.models import FeeInvoiceState
@@ -459,6 +470,8 @@ class OnlinePaymentService:
                 row.plan_code,
                 row.months,
             ) and (earlier.pack or {}).get("code") == (row.pack or {}).get("code")
+            if row.purpose == PaymentPurpose.BALANCE:
+                same = same and earlier.amount_paisa == row.amount_paisa
             if not same:
                 return new_id()
             order_id = earlier.order_id

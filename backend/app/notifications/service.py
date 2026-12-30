@@ -52,10 +52,13 @@ BUNDLE_THRESHOLD = 3
 NETWORK_CATEGORIES: tuple[str, ...] = (str(NotificationCategory.MARKET),)
 #: Shown in every app: a price change is about deals (the Network, the Studio) and about
 #: plans and credits (the Workstation), so each app's bell shows it. An answer from support
-#: is for whoever asked, wherever they are.
+#: is for whoever asked, wherever they are. What was paid, and the end or renewal of a plan, is
+#: for every shop: one without a Workstation has a plan as well.
 EVERY_APP_KINDS: tuple[str, ...] = (
     str(NotificationKind.PRICING_CHANGED),
     str(NotificationKind.SUPPORT_REPLY),
+    str(NotificationKind.PLAN_UPDATE),
+    str(NotificationKind.BILLING_PAYMENT_REVIEWED),
 )
 APPS = ("network", "studio", "workstation")
 

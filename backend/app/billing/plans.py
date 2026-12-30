@@ -55,6 +55,7 @@ __all__ = [
     "lower_plan",
     "plans_hourly",
     "start_trial",
+    "tell_plan",
     "trial_promotion",
     "trial_state",
 ]
@@ -64,6 +65,8 @@ log = get_logger("app.billing.plans")
 GRACE_DAYS = 3
 REMIND_DAYS = 3
 PERIOD_MONTHS = {"MONTHLY": 1, "YEARLY": 12}
+#: The reminder of a plan that renews from the balance (``balance.outlook``).
+_BEFORE_THE_END = {"READY": "AUTO_RENEW", "SHORT": "AUTO_SHORT", "CONFIRM": "AUTO_CONFIRM"}
 #: ``promotion_redemptions.deal_type`` of a started trial (its ``deal_id`` is the subscription).
 TRIAL_DEAL = "PLAN_TRIAL"
 #: Paid plans that are not a trial: what a shop "converts" to.
@@ -370,8 +373,20 @@ async def _notify(db: AsyncSession, tenant_id: uuid.UUID, params: dict[str, Any]
     await enqueue(db, OutboxTopic.PLAN_RENEWAL_DUE, params, tenant_id=tenant_id, dedupe_key=key)
 
 
+async def tell_plan(
+    db: AsyncSession, tenant_id: uuid.UUID, event: str, plan_code: str, *, key: str, **more: Any
+) -> None:
+    """A notice about the shop's plan by its name in the Pricing Book."""
+    names = {p.code: (p.name_en, p.name_bn) for p in (await active(db)).body.all_plans()}
+    en, bn = names.get(plan_code, (plan_code, plan_code))
+    await _notify(db, tenant_id, {"event": event, "name_en": en, "name_bn": bn, **more}, key)
+
+
 async def plans_hourly(ctx: dict[str, Any] | None = None) -> dict[str, int]:
-    """Reminders 3 days before a web plan ends; trials and web plans that ended go to Free."""
+    """Plans that renew from the shop's balance; reminders 3 days before a web plan ends; trials
+    and web plans that ended go to Free."""
+    from app.billing.balance import balance_renewals, outlook
+    from app.billing.balance_models import ShopBalance
     from app.billing.providers.registry import build_registry
     from app.billing.service import BillingService
     from app.core.config import get_settings
@@ -380,8 +395,11 @@ async def plans_hourly(ctx: dict[str, Any] | None = None) -> dict[str, int]:
     now = utc_now()
     settings = get_settings()
     counts = {"reminded": 0, "trials_ended": 0, "plans_ended": 0}
+    # Before anything is ended, so a plan with money behind it never is.
+    counts |= {f"balance_{key}": value for key, value in (await balance_renewals()).items()}
     async with system_session("plans: renewals, trial and plan ends") as db:
-        names = {p.code: (p.name_en, p.name_bn) for p in (await active(db, now)).body.all_plans()}
+        body = (await active(db, now)).body
+        names = {p.code: (p.name_en, p.name_bn) for p in body.all_plans()}
         manual = str(BillingProviderKind.MANUAL_ADMIN)
         due = await db.scalars(
             sa.select(Subscription).where(
@@ -393,17 +411,30 @@ async def plans_hourly(ctx: dict[str, Any] | None = None) -> dict[str, int]:
                 Subscription.current_period_end <= now + timedelta(days=REMIND_DAYS),
             )
         )
-        for row in due.all():
+        ending = due.all()
+        balances = {
+            held.tenant_id: held
+            for held in await db.scalars(
+                sa.select(ShopBalance).where(
+                    ShopBalance.tenant_id.in_([row.tenant_id for row in ending]),
+                    ShopBalance.auto_renew.is_(True),
+                )
+            )
+        }
+        for row in ending:
             assert row.current_period_end is not None  # noqa: S101 - in the query
             en, bn = names.get(row.plan_code, (row.plan_code, row.plan_code))
+            next_one = outlook(body, balances.get(row.tenant_id), row) or {}
             await _notify(
                 db,
                 row.tenant_id,
                 {
-                    "event": "RENEW_DUE",
+                    "event": _BEFORE_THE_END.get(str(next_one.get("state")), "RENEW_DUE"),
                     "name_en": en,
                     "name_bn": bn,
                     "date": business_date(at=row.current_period_end).isoformat(),
+                    "amount_paisa": next_one.get("amount_paisa"),
+                    "short_paisa": next_one.get("short_paisa"),
                 },
                 f"plan:renew:{row.id}:{row.current_period_end.date().isoformat()}",
             )

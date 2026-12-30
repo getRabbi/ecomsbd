@@ -122,6 +122,7 @@ What recording a refund does:
 | Pack | The units that are left in **this** pack are taken back; used units are written down as used |
 | Plan | The plan ends, but only when this payment alone holds it up. With a newer payment, earlier time or a trial left, the plan stays and the panel says why. Change it on the shop's page if needed. When this payment had changed the plan, see below |
 | Invoice | The refund is recorded. The invoice is **not** opened again |
+| Money for the shop's balance | What is left of it is taken out of the balance; what a renewal used is written down as used (`SHOP_BALANCE.md`) |
 | A payment in REVIEW | The refund is recorded; nothing was delivered, so nothing is taken |
 
 A payment for another plan turned the days left into days on the new plan, by price. A refund

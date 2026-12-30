@@ -62,6 +62,8 @@ export function methodName(method: string): string {
       return 'Nagad';
     case 'EPS':
       return 'Online payment (EPS)';
+    case 'BALANCE':
+      return 'Shop balance';
     default:
       return `Other (${method.toLowerCase()})`;
   }
@@ -83,6 +85,7 @@ export const ONLINE_PURPOSES: Record<string, string> = {
   PLAN: 'Plans',
   CREDIT_PACK: 'SMS and call packs',
   MARKET_FEE: 'Fee invoices',
+  BALANCE: 'Shop balance',
 };
 
 const REASONS: Record<string, string> = {
@@ -143,6 +146,8 @@ export function refundEffect(result: Record<string, unknown> | null): string | n
       return `${String(result.taken_back)} units taken back, ${String(result.already_used)} were already used`;
     case 'PACK_MISSING':
       return 'The pack was not found, so nothing was taken back';
+    case 'BALANCE':
+      return `৳${Number(result.taken_paisa) / 100} taken out of the balance, ৳${Number(result.used_paisa) / 100} had already been used`;
     case 'INVOICE_KEPT':
       return 'The invoice stays paid';
     case 'PLAN_ENDED':

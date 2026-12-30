@@ -18,13 +18,13 @@ export interface OnlineOffer {
 }
 
 /** Exactly one thing to pay for. */
-export type Purchase = { plan_code: string; period: 'MONTHLY' | 'YEARLY' } | { pack_code: string } | { invoice_id: string };
+export type Purchase = { plan_code: string; period: 'MONTHLY' | 'YEARLY' } | { pack_code: string } | { invoice_id: string } | { top_up_paisa: number };
 
 /** `GET /v1/billing/online` and `/billing/online/{number}`. */
 export interface OnlinePayment {
   merchant_txn_id: string;
   state: OnlineState;
-  purpose: 'PLAN' | 'CREDIT_PACK' | 'MARKET_FEE';
+  purpose: 'PLAN' | 'CREDIT_PACK' | 'MARKET_FEE' | 'BALANCE';
   plan_code: string | null;
   months: number | null;
   pack_code: string | null;
@@ -130,6 +130,7 @@ export function intentOf(purchase: Purchase, totalPaisa: number, retryOf: string
 export function samePurchase(payment: OnlinePayment, purchase: Purchase): boolean {
   if ('invoice_id' in purchase) return payment.invoice_id === purchase.invoice_id;
   if ('pack_code' in purchase) return payment.pack_code === purchase.pack_code;
+  if ('top_up_paisa' in purchase) return payment.purpose === 'BALANCE' && payment.amount_paisa === purchase.top_up_paisa;
   return payment.plan_code === purchase.plan_code && payment.months === (purchase.period === 'YEARLY' ? 12 : 1);
 }
 
@@ -248,6 +249,7 @@ export const onlineCopy = {
       PLAN: '{name} is on until {date}.',
       PACK: '{n} are in your account.',
       FEE: 'The marketplace fee for {month} is settled.',
+      BALANCE: '{amount} was added to your shop’s balance.',
       PENDING: 'We are asking the payment company. If you left its page without paying, you can start again.',
       EXPIRED: 'The payment company has not confirmed any money for this. If money did leave your account, do not pay again: we look once a day for a week, and deliver it when it shows.',
       EXPIRED_OVER: 'The payment company has not confirmed any money for this. If money did leave your account, write to support with the payment number.',
@@ -333,6 +335,7 @@ export const onlineCopy = {
       PLAN: '{name} প্ল্যান {date} পর্যন্ত চালু।',
       PACK: '{n} আপনার অ্যাকাউন্টে যোগ হয়েছে।',
       FEE: '{month} মাসের মার্কেটপ্লেস ফি পরিশোধ হয়েছে।',
+      BALANCE: 'আপনার শপের ব্যালেন্সে {amount} যোগ হয়েছে।',
       PENDING: 'আমরা পেমেন্ট কোম্পানির কাছে জেনে নিচ্ছি। টাকা না দিয়ে ওই পেজ থেকে চলে এলে আবার শুরু করতে পারেন।',
       EXPIRED: 'পেমেন্ট কোম্পানি এটির জন্য কোনো টাকা নিশ্চিত করেনি। টাকা কাটা গিয়ে থাকলে আবার পেমেন্ট করবেন না: আমরা এক সপ্তাহ প্রতিদিন দেখব, আর পেলেই জিনিসটি দিয়ে দেব।',
       EXPIRED_OVER: 'পেমেন্ট কোম্পানি এটির জন্য কোনো টাকা নিশ্চিত করেনি। টাকা কাটা গিয়ে থাকলে পেমেন্ট নম্বরসহ সাপোর্টে লিখুন।',
@@ -389,7 +392,9 @@ export function resultText(payment: OnlinePayment, locale: OnlineLocale, date: (
             : name
           : payment.purpose === 'CREDIT_PACK'
             ? fill(c.body.PACK, { n: name })
-            : fill(c.body.FEE, { month: digits(payment.invoice_month ?? '', locale) });
+            : payment.purpose === 'BALANCE'
+              ? fill(c.body.BALANCE, { amount: digits(`৳${(payment.amount_paisa / 100).toLocaleString('en-US')}`, locale) })
+              : fill(c.body.FEE, { month: digits(payment.invoice_month ?? '', locale) });
       const asked = payment.refund_requested_at ? ` ${fill(c.body.REFUND_ASKED, { date: date(payment.refund_requested_at) })}` : '';
       return { head: c.head.PAID, body: body + asked };
     }

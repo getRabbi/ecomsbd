@@ -4054,7 +4054,8 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 
 /* Below the sticky top bar when a form opens. */
 #plan-pay,
-#pack-pay {
+#pack-pay,
+#balance-add {
   scroll-margin-top: 72px;
 }
 

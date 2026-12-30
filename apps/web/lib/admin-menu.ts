@@ -46,6 +46,7 @@ export const MENU: MenuGroup[] = [
     pages: [
       { page: '/payments', label: 'Payments', needs: 'admin.billing_read', waits: ['payments'] },
       { page: '/payments/online', label: 'Online (EPS)', needs: 'admin.billing_read', waits: ['online_payments'] },
+      { page: '/payments/balances', label: 'Shop balances', needs: 'admin.billing_read' },
       { page: '/subscriptions', label: 'Plans', needs: 'admin.billing_read' },
       { page: '/pricing', label: 'Pricing Book', needs: 'admin.billing_read' },
       { page: '/promotions', label: 'Promotions', needs: 'admin.billing_read' },

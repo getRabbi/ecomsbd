@@ -121,6 +121,8 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     # V4 manual TrxID payments: the Plans card lists the shop's submissions
     "billing_payment_submissions": T.SHOP,
     "online_payments": T.SHOP,
+    "shop_balances": T.SHOP,
+    "shop_balance_entries": T.SHOP,
     # V4 referrals: the Plans card shows the shop's code and its referrals
     "referral_codes": T.SHOP,
     "referrals": T.SHOP,

@@ -93,6 +93,7 @@ const PURPOSE = {
   '/admin/promotions': 'Staff: promotions',
   '/admin/promotions/[id]': 'Staff: one promotion and its numbers',
   '/admin/payments/online': 'Staff: payments made on the EPS page',
+  '/admin/payments/balances': 'Staff: money held in shop balances',
   '/admin/promotions/review': 'Staff: offers held for a check',
   '/admin/coupons': 'Staff: codes, and SMS or calls for a shop',
   '/ecomsbd/whatsapp-connect': 'WhatsApp connect landing',
