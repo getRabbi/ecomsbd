@@ -4,7 +4,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 
 ## Now
 
-**E5: the release candidate is proven in the real EPS sandbox (2026-12-31).** Two things are left: the legal text and the release decision.
+**E5: the release candidate is proven in the real EPS sandbox (2026-12-31).** The operator approved the text, the release and the switch for everyone on 2026-12-31.
 
 | Phase | What | State |
 | --- | --- | --- |
@@ -12,16 +12,16 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | E1 | Client, settings, `eps_smoke` | done, seen in the sandbox |
 | E2 | `online_payments`, start, verify, reconcile, refunds | done, seen in the sandbox |
 | E3 | Web checkout, result page, staff list, labels | done, seen in the sandbox |
-| E4 | Terms and privacy drafts, runbook, test matrix | done; the text waits for `LEGAL_REVIEW` and is on no page |
+| E4 | Terms and privacy drafts, runbook, test matrix | done; the text is on the pages by the operator's decision, no lawyer has read it |
 | E5 | Full suites, sandbox walk, **stop for the release decision** | in progress |
 
-**Next action:** the operator's word on the legal text, then the release decision.
+**Next action:** the release, then the operator's own live payments.
 
 ## Blockers
 
 | Name | What is missing | What it holds back |
 | --- | --- | --- |
-| `LEGAL_REVIEW` | Someone qualified reads the Terms and Privacy text | Publishing that text and the release |
+| `LEGAL_REVIEW` | A lawyer still has to read the Terms and Privacy text | Nothing any more: the operator approved the text on 2026-12-31 and it is on the pages |
 
 ## Operator actions
 
@@ -32,7 +32,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 5. Optional, the operator's decision of 2026-12-31: bKash and Nagad receiving numbers in Admin > Payments. Without them nobody can pay while EPS is down or switched off.
 6. In the approved release window: the seven live values, typed into Northflank for the API and the worker.
 
-## Release plan (nothing of this has run; every step waits for the release decision)
+## Release plan (approved by the operator on 2026-12-31)
 
 Follows `docs/runbooks/RELEASE_ORDER.md`. The operator took back the pause of 30 December to 2 January on 2026-12-31.
 
@@ -45,8 +45,8 @@ Follows `docs/runbooks/RELEASE_ORDER.md`. The operator took back the pause of 30
 | 4 | The live values into Northflank, API and worker (the old build ignores them; part of the group would stop the new build) | names only: seven set | leave all seven out: paying online stays unavailable |
 | 5 | Merge the PR once; API, then worker | ready 200, `at_head`, the job `online_payments_reconcile` in the worker's log | both back on the previous build |
 | 6 | Web app, then the public site, **switch off** | smoke, 10-minute watch, no way to pay online on any page | previous web version |
-| 7 | Pilot: the switch on for one test shop. The operator pays for the smallest pack, 100 taka (200 SMS or 100 calls), asks for the full refund in the EPS dashboard, and records it once confirmed | right name and amount, PAID, one pack, one notice, unused units taken back once | switch off; the worker goes on asking |
-| 8 | The switch on for every shop | first hour watched | switch off in the panel |
+| 7 | The switch on for every shop (D14, no pilot shop) | Admin shows it on; the plans page of a real shop can start a payment | switch off in the panel |
+| 8 | The operator's own live payment from a phone, 100 taka (200 SMS or 100 calls), then the full refund in the EPS dashboard, recorded once confirmed | right name and amount, PAID, one pack, one notice, unused units taken back | switch off in the panel |
 
 The database is never taken back: the previous build runs on the new schema. With an open payment the
 seven values stay in place, also after a rollback, and the payment is asked about as soon as the new
@@ -87,6 +87,7 @@ build is back.
 | D11 | The legal draft is in the site's own structure behind `ONLINE_PAYMENT_TEXT_REVIEWED = false`, and `eps_payments_enabled` stays off until it is true | The checkout asks the buyer to agree to it, and unreviewed text must not go out with an unrelated deploy |
 | D12 | The operator's decision, 2026-12-30: when a shop changes plan, the days left become days of the same worth on the new plan, by the two monthly prices, rounded up to a whole day. The same plan keeps every day. It holds for EPS and TrxID alike (`time_left_on` in `billing/manual_payments.py`), and the page says it before the money | EPS delivers with nobody in between, so the rule has to be right by itself |
 | D13 | The operator's decision, 2026-12-30: the plan a shop is on can be renewed from its own tile, at any time, in the 3 days of grace and during a trial. A plan that Google Play or bKash renews gets no such button | The reminder asks to pay again, and the page offered no way to do it |
+| D14 | The switch goes on for every shop in the release itself, not after a pilot shop | The operator's decision, 2026-12-31. The first live payment is therefore the proof of the live page's host and of calls from our servers; the switch goes off again if it fails |
 | D8 | A review with a different amount can be recorded as refunded for the amount that came in; one with no money is closed with a note | Both must be able to leave the queue without a grant |
 
 ## Evidence

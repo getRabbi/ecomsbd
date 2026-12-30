@@ -3,11 +3,11 @@
 // LEGAL REVIEW REQUIRED: section 3, second paragraph, the sentences on withdrawals (2026-12-29).
 // LEGAL REVIEW REQUIRED: section 10, the sentence on the YouTube player (2026-12-29).
 // LEGAL REVIEW REQUIRED: section 10, the paragraph on TikTok (2026-12-30).
-// LEGAL REVIEW REQUIRED, not on the page yet: section 3, paying online with EPS (2026-12-30, lib/online-payment-terms.ts).
+// LEGAL REVIEW REQUIRED: section 3, paying online with EPS, on the page by the operator's decision (2026-12-31, lib/online-payment-terms.ts).
 import { onlinePaymentTerms, reviewed } from '../../lib/online-payment-terms.ts';
 import type { PolicyLocale } from '../privacy-policy/content';
 
-export const termsUpdated = '2026-12-30';
+export const termsUpdated = '2026-12-31';
 
 export const termsSections: {
   id: string;
@@ -183,6 +183,6 @@ export const termsSections: {
 ];
 
 export const termsHeading: Record<PolicyLocale, { title: string; lead: string; date: string; eyebrow: string }> = {
-  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '30 December 2026', eyebrow: 'TERMS' },
-  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '৩০ ডিসেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
+  en: { title: 'Terms of Service', lead: 'The rules for using ecomsbd, in plain words.', date: '31 December 2026', eyebrow: 'TERMS' },
+  bn: { title: 'সেবার শর্তাবলি', lead: 'ecomsbd ব্যবহারের নিয়ম, সহজ ভাষায়।', date: '৩১ ডিসেম্বর ২০২৬', eyebrow: 'শর্তাবলি' },
 };

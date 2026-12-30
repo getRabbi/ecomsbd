@@ -1,13 +1,13 @@
 /**
  * What the Terms and the Privacy Policy say about paying online with EPS.
  *
- * LEGAL REVIEW REQUIRED (2026-12-30). Nobody qualified has read these paragraphs.
- * While `ONLINE_PAYMENT_TEXT_REVIEWED` is false they are on no page. After the review: put in the
- * reviewed wording, set it to true, and move `termsUpdated` and the policy's `updated` (with the
- * dates written out beside them) to that day. `eps_payments_enabled` stays off until then,
- * because the checkout asks the buyer to agree to these terms.
+ * LEGAL REVIEW REQUIRED. No lawyer has read these paragraphs. They are on the pages since 2026-12-31
+ * because the operator read them and decided so. After a lawyer's review: put in the reviewed
+ * wording and move `termsUpdated` and the policy's `updated` (with the dates written out beside
+ * them) to that day. While `eps_payments_enabled` is on for anybody the text has to stay, because
+ * the checkout asks the buyer to agree to it: `ONLINE_PAYMENT_TEXT_REVIEWED` false takes it off.
  */
-export const ONLINE_PAYMENT_TEXT_REVIEWED: boolean = false;
+export const ONLINE_PAYMENT_TEXT_REVIEWED: boolean = true;
 
 /** Terms, section 3. */
 export const onlinePaymentTerms = {

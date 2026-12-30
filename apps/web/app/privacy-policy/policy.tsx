@@ -23,7 +23,7 @@ export function PrivacyPolicy({ locale }: { locale: PolicyLocale }) {
           <p className={styles.eyebrow}>ECOMSBD · {bn ? 'গোপনীয়তা' : 'PRIVACY'}</p>
           <h1>{bn ? 'গোপনীয়তা নীতি' : 'Privacy Policy'}</h1>
           <p className={styles.lead}>{bn ? 'আপনার তথ্য, আপনার দোকান এবং আমরা যে সেবা দিই।' : 'Your information, your shop, and the services we provide.'}</p>
-          <p className={styles.date}>{bn ? 'সর্বশেষ হালনাগাদ: ' : 'Last updated: '}<time dateTime={updated}>{bn ? '৩০ ডিসেম্বর ২০২৬' : '30 December 2026'}</time></p>
+          <p className={styles.date}>{bn ? 'সর্বশেষ হালনাগাদ: ' : 'Last updated: '}<time dateTime={updated}>{bn ? '৩১ ডিসেম্বর ২০২৬' : '31 December 2026'}</time></p>
         </div>
         <div className={styles.layout}>
           <nav className={styles.contents} aria-label={bn ? 'সূচিপত্র' : 'On this page'}>

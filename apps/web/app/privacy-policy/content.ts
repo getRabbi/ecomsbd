@@ -1,11 +1,11 @@
 // Paired translations keep the public, server-rendered policies in sync.
 // LEGAL REVIEW REQUIRED: section 2, last paragraph, a creator's intro video on YouTube (2026-12-29).
 // LEGAL REVIEW REQUIRED: section 6, the four paragraphs on TikTok; section 10, its paragraph on creators; section 11, the sentence on TikTok (2026-12-30).
-// LEGAL REVIEW REQUIRED, not on the page yet: section 4, paying online with EPS (2026-12-30, lib/online-payment-terms.ts).
+// LEGAL REVIEW REQUIRED: section 4, paying online with EPS, on the page by the operator's decision (2026-12-31, lib/online-payment-terms.ts).
 import { onlinePaymentPrivacy, reviewed } from '../../lib/online-payment-terms.ts';
 
 export type PolicyLocale = 'en' | 'bn';
-export const updated = '2026-12-30';
+export const updated = '2026-12-31';
 export const policySections = [
   {
     id: 'scope',
