@@ -253,7 +253,7 @@ function Channels() {
           {portfolio.data && !portfolio.data.items.length ? <EmptyState title={t('hire.pf.empty')} /> : null}
           {portfolio.data?.items.length ? (
             <div className="tablewrap" tabIndex={0}>
-              <table className="table">
+              <table className={`table ${styles.works}`}>
                 <tbody>
                   {portfolio.data.items.map((item) => (
                     <tr key={item.id}>

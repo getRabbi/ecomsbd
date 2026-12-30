@@ -203,6 +203,13 @@ test('the page finishes a connection with one POST and takes the ticket out of t
   assert.match(page, /platform: linkPlatform\(link\)/);
 });
 
+test('on a phone the portfolio is a list of blocks, not a table wider than the screen', () => {
+  assert.match(src('app/(app)/(studio)/studio/channels/page.tsx'), /className=\{`table \$\{styles\.works\}`\}/);
+  const css = src('components/tiktok/tiktok.module.css');
+  assert.match(css, /table\.works \{ white-space: normal;/);
+  assert.match(css, /@media \(max-width: 1100px\) \{\s+table\.works, table\.works tbody, table\.works tr, table\.works td \{ display: block; \}/);
+});
+
 test('the legal pages say what is read, who sees it, and how to end it, in both languages', () => {
   const [policy, terms, deletion] = ['privacy-policy', 'terms', 'account-deletion'].map((page) => src(`app/${page}/content.ts`));
   for (const text of ['followers, accounts followed, likes and videos', 'never the video file', 'We then give up our access at TikTok', 'ফলোয়ার, ফলোয়িং, লাইক ও ভিডিওর সংখ্যা',
