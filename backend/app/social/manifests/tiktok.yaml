@@ -1,6 +1,6 @@
 # TikTok Display API: view_count via /v2/video/query/ (V6 §0.3). Needs the creator's
-# Login Kit authorisation (user.info.basic, user.info.profile, user.info.stats, video.list)
-# and TikTok app approval. verified_views (pay per view) also needs TikTok's written consent:
+# Login Kit authorisation (user.info.basic, user.info.profile, user.info.stats, video.list).
+# TikTok approved the production app on 2026-12-30. verified_views (pay per view) also needs TikTok's written consent:
 # docs/runbooks/v6_adapter_tiktok.md, "Money".
 code: tiktok
 name: TikTok

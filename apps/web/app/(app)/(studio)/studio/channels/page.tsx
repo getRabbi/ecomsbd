@@ -13,7 +13,7 @@ import { count, platformName } from '@/lib/channel';
 import type { PlatformStatus, PortfolioItemView, SocialChannelView, SocialConnectionView } from '@/lib/hire';
 import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { linkPlatform, safeUrl, tiktokProblem, type TikTokOverview } from '@/lib/tiktok';
+import { linkPlatform, safeUrl, tiktokProblem, viewsLabel, type TikTokOverview } from '@/lib/tiktok';
 import { useApi } from '@/lib/useApi';
 
 const RESULTS: Record<string, StringKey> = {
@@ -253,7 +253,7 @@ function Channels() {
           {portfolio.data && !portfolio.data.items.length ? <EmptyState title={t('hire.pf.empty')} /> : null}
           {portfolio.data?.items.length ? (
             <div className="tablewrap" tabIndex={0}>
-              <table className="table">
+              <table className={`table ${styles.works}`}>
                 <tbody>
                   {portfolio.data.items.map((item) => (
                     <tr key={item.id}>
@@ -262,13 +262,13 @@ function Channels() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img className={styles.thumb} src={safeUrl(item.cover_url) ?? ''} alt="" loading="lazy" referrerPolicy="no-referrer" />
                         ) : null}
-                        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title ?? item.url}</a>
+                        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title ?? (item.platform === 'tiktok' ? t('tt.post') : item.url)}</a>
                         <span className="muted"> · {platformName(item.platform)}</span>
                         {!item.available ? <> <Chip label={t('hire.pf.gone')} tone="warn" /></> : null}
                       </td>
                       <td>
                         {item.views !== null && item.source_level !== 'L0'
-                          ? `${count(item.views, locale)} ${t(item.source_level === 'T2' ? 'tt.testViews' : 'hire.pf.views')}`
+                          ? `${count(item.views, locale)} ${t(viewsLabel(item.platform, item.source_level))}`
                           : '—'}
                       </td>
                       <td>

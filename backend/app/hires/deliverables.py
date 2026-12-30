@@ -65,6 +65,7 @@ from app.social.port import (
     NotOwnVideoError,
     PlatformUnavailableError,
     SocialPlatform,
+    UnsupportedUrlError,
 )
 
 __all__ = [
@@ -458,6 +459,8 @@ class DeliverableService:
             raise AppError(code=ErrorCode.SOCIAL_PLATFORM_UNAVAILABLE, details={"reason": why})
         if adapter is not None:
             ref = await adapter.resolve(link)
+            if ref.platform == "tiktok" and ref.kind == "photo":
+                raise UnsupportedUrlError("a paid TikTok post is a video, not a photo post")
             channel = await self._own_channel(hire, ref)
             row.content_ref = ref.as_dict()
             if level_of(adapter) == SANDBOX_LEVEL:

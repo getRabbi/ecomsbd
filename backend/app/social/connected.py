@@ -117,18 +117,19 @@ def parse_instagram_url(url: str) -> tuple[str, str]:
 
 
 def parse_tiktok_url(url: str) -> tuple[str, str]:
-    """``("video", id)`` or ``("account", @user)``. A phone's short share link has no id in
-    it: :func:`expand_tiktok_url` first."""
+    """``("video"|"photo", id)`` or ``("account", @user)``. A photo post is an item like any
+    other in the Display API, but its shared link says ``/photo/``. A phone's short share link
+    has no id in it: :func:`expand_tiktok_url` first."""
     host, path, _ = _split(url)
     if host != "tiktok.com":
         raise UnsupportedUrlError("not a full TikTok link")
     if (
         len(path) >= 3
         and path[0].startswith("@")
-        and path[1] == "video"
+        and path[1] in ("video", "photo")
         and re.fullmatch(r"\d{8,25}", path[2])
     ):
-        return "video", path[2]
+        return path[1], path[2]
     if len(path) == 2 and path[0] == "v" and re.fullmatch(r"\d{8,25}(\.html)?", path[1]):
         return "video", path[1].removesuffix(".html")
     if len(path) == 1 and re.fullmatch(r"@[A-Za-z0-9._]{2,24}", path[0]):
@@ -559,7 +560,7 @@ class TikTokAdapter(_Connected):
         if kind == "account":
             return ContentRef(self.code, account, "channel", full.split("?")[0][:300], account)
         link = full.split("?")[0][:300]
-        ref = ContentRef(self.code, ident, "video", link, account)
+        ref = ContentRef(self.code, ident, kind, link, account)
         readings = await self.read_stats([ref])
         if not readings or not readings[0].available:
             raise NotOwnVideoError("this video is not on the TikTok account you connected")

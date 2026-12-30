@@ -140,6 +140,8 @@ async def test_global_switches_make_features_live(client: AsyncClient) -> None:
             str(FlagKey.HIRE_DIRECT_ENABLED),
             str(FlagKey.HIRE_CPM_ENABLED),
             str(FlagKey.SOCIAL_YOUTUBE_ENABLED),
+            # Creators can connect it, and still nothing is promised about its views.
+            str(FlagKey.SOCIAL_TIKTOK_ENABLED),
             str(FlagKey.STEADFAST_ENABLED),
             str(FlagKey.PATHAO_ENABLED),
             # The DIRECT settlement mode keeps escrow off even with its flag on.
@@ -166,6 +168,18 @@ async def test_global_switches_make_features_live(client: AsyncClient) -> None:
         assert status[key] == "COMING_SOON", key
     assert body["verified_platforms"] == ["youtube"]
     assert body["couriers"] == ["steadfast", "pathao"]
+
+
+@pytest.mark.usefixtures("site_flags")
+async def test_tiktok_open_to_creators_is_no_promise_of_paying_by_views(
+    client: AsyncClient,
+) -> None:
+    flags = (FlagKey.HIRE_ENABLED, FlagKey.HIRE_CPM_ENABLED, FlagKey.SOCIAL_TIKTOK_ENABLED)
+    await set_flags([str(f) for f in flags])
+    body = await _config(client)
+    assert body["verified_platforms"] == []
+    assert body["status"]["views_tiktok"] == "COMING_SOON"
+    assert body["status"]["cpm"] == "EARLY_ACCESS"
 
 
 @pytest.mark.usefixtures("site_flags")

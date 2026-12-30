@@ -134,13 +134,19 @@ export function whenLine(iso: string | null, locale: NetLocale): string {
   }).format(new Date(iso));
 }
 
-/** Seconds as "0:21" or "1:02:05". */
+/** Seconds as "0:21" or "1:02:05". TikTok sends 0 for a photo post: that has no length. */
 export function lengthLine(seconds: number | null): string | null {
-  if (seconds === null || seconds < 0) return null;
+  if (seconds === null || seconds <= 0) return null;
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = String(seconds % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+/** TikTok's counts are TikTok's word, read through its API: ecomsbd does not verify them. */
+export function viewsLabel(platform: string, level: string): 'tt.testViews' | 'tt.views' | 'hire.pf.views' {
+  if (level === 'T2') return 'tt.testViews';
+  return platform === 'tiktok' ? 'tt.views' : 'hire.pf.views';
 }
 
 const HOSTS = ['tiktok.com', 'www.tiktok.com', 'm.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'];
@@ -204,7 +210,7 @@ export const tiktokEn = {
   'tt.title': 'TikTok',
   'tt.sandbox': 'Test mode (TikTok Sandbox)',
   'tt.sandboxNote': 'This workspace uses TikTok’s Sandbox. Its numbers are for testing: they never move money and nobody outside sees them.',
-  'tt.off': 'TikTok is waiting for TikTok’s approval of ecomsbd. You can still work with fixed prices there.',
+  'tt.off': 'We are opening TikTok to creators step by step, and it is not open for this workspace yet. You can still work with fixed prices there.',
   'tt.lead': 'Connect your TikTok account to show your own videos and their numbers here.',
   'tt.connect': 'Connect TikTok',
   'tt.another': 'Connect another TikTok account',
@@ -253,6 +259,8 @@ export const tiktokEn = {
   'tt.remove': 'Remove',
   'tt.numbers': 'Numbers',
   'tt.testViews': 'test views',
+  'tt.views': 'views',
+  'tt.post': 'Post without a caption',
   'tt.perf.title': 'TikTok numbers',
   'tt.perf.from': 'From TikTok, read {time}.',
   'tt.perf.none': 'No reading yet. The first numbers come within a few minutes.',
@@ -302,7 +310,7 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.title': 'TikTok',
   'tt.sandbox': 'টেস্ট মোড (TikTok Sandbox)',
   'tt.sandboxNote': 'এই ওয়ার্কস্পেস TikTok-এর Sandbox ব্যবহার করছে। এর সংখ্যা শুধু পরীক্ষার জন্য: এতে কোনো টাকা নড়ে না, বাইরের কেউ দেখেও না।',
-  'tt.off': 'ecomsbd-এর জন্য TikTok-এর অনুমোদন এখনো আসেনি। ততদিন সেখানে নির্দিষ্ট দামে কাজ করতে পারবেন।',
+  'tt.off': 'TikTok ক্রিয়েটরদের জন্য ধাপে ধাপে চালু হচ্ছে, এই ওয়ার্কস্পেসে এখনো চালু হয়নি। ততদিন সেখানে নির্দিষ্ট দামে কাজ করতে পারবেন।',
   'tt.lead': 'আপনার TikTok অ্যাকাউন্ট কানেক্ট করুন, তাহলে নিজের ভিডিও ও তার সংখ্যা এখানে দেখাতে পারবেন।',
   'tt.connect': 'TikTok কানেক্ট করুন',
   'tt.another': 'আরেকটি TikTok অ্যাকাউন্ট কানেক্ট করুন',
@@ -351,6 +359,8 @@ export const tiktokBn: typeof tiktokEn = {
   'tt.remove': 'সরান',
   'tt.numbers': 'সংখ্যা',
   'tt.testViews': 'টেস্ট ভিউ',
+  'tt.views': 'ভিউ',
+  'tt.post': 'ক্যাপশন ছাড়া পোস্ট',
   'tt.perf.title': 'TikTok-এর সংখ্যা',
   'tt.perf.from': 'TikTok থেকে, পড়া হয়েছে {time}।',
   'tt.perf.none': 'এখনো পড়া হয়নি। কয়েক মিনিটের মধ্যে প্রথম সংখ্যা আসবে।',

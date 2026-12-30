@@ -30,6 +30,7 @@ from app.core.config import Settings
 from app.entitlements.catalog import Entitlement, PlanCode, plan_catalog
 from app.pricing.service import Version, active, upcoming
 from app.promotions.offers import site_offers
+from app.social.port import get_manifest
 
 __all__ = [
     "CACHE_SECONDS",
@@ -220,7 +221,9 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
     escrow = settings.market_settlement_mode == "ESCROW" and await on(FlagKey.MARKET_ESCROW_ENABLED)
     youtube = await on(FlagKey.SOCIAL_YOUTUBE_ENABLED)
     meta = await on(FlagKey.SOCIAL_META_ENABLED)
-    tiktok = await on(FlagKey.SOCIAL_TIKTOK_ENABLED)
+    # Creators can connect TikTok before TikTok agrees to paying by its views: until the
+    # manifest says so, the site promises no verified TikTok views.
+    tiktok = get_manifest("tiktok").verified_views and await on(FlagKey.SOCIAL_TIKTOK_ENABLED)
     platforms = [
         name
         for name, enabled in (

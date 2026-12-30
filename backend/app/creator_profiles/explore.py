@@ -31,6 +31,7 @@ from app.creators.handles import normalize_handle
 from app.discovery.vectors import fallback_sketch, mean, unit_cosine
 from app.hires.terms import parse_terms, pricing_models
 from app.market.models import ListingStatus, MarketListing, MarketPublicCreator
+from app.social.port import withheld_from_shops
 
 __all__ = [
     "ADVANCED",
@@ -140,7 +141,13 @@ class Row:
         return max((int(s.get("followers") or 0) for s in self.on(platform)), default=0)
 
     def median_views(self, platform: str | None) -> int | None:
-        values = [int(s["median_views"]) for s in self.on(platform) if s.get("median_views")]
+        """What a shop filters, sorts and compares by: never a platform's numbers that are
+        kept from shops (``shop_sees_numbers`` in its manifest)."""
+        values = [
+            int(s["median_views"])
+            for s in self.on(platform)
+            if s.get("median_views") and not withheld_from_shops(s.get("platform"))
+        ]
         return max(values) if values else None
 
     def proven(self, platform: str | None) -> bool:

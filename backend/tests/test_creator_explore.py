@@ -108,6 +108,17 @@ def test_unknown_numbers_never_pass_a_range_and_declared_is_not_verified() -> No
         assert matches(_row(availability=availability), Filters(available=True)) is open_now
 
 
+def test_tiktok_views_are_no_shop_filter_order_or_comparison() -> None:
+    tiktok = _stat("tiktok", source="L2", median_views=90_000)
+    only = _row(stats=[tiktok])
+    assert only.median_views(None) is None and only.median_views("tiktok") is None
+    assert not matches(only, Filters(min_median_views=1))
+    assert recommend(only, set(), None) == recommend(
+        _row(stats=[{**tiktok, "median_views": None}]), set(), None
+    )
+    assert _row(stats=[tiktok, _stat()]).median_views(None) == 5_000
+
+
 def test_recommended_explains_itself() -> None:
     fit, reasons = recommend(_row(), {"mens-fashion"}, None)
     other, _ = recommend(_row(niches=["kids"]), {"mens-fashion"}, None)

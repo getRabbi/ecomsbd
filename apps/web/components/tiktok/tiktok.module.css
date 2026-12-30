@@ -39,3 +39,11 @@
 .readout { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
 .readout strong { color: var(--ink); font-variant-numeric: tabular-nums; }
 .thumb { width: 36px; height: 48px; border-radius: 6px; object-fit: cover; vertical-align: middle; margin-right: 8px; background: var(--stroke); }
+/* The portfolio: a long caption wraps, and on a phone or tablet each video is a block of its
+   own, so that Numbers, Hide and Remove are never off the screen. */
+table.works { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  table.works, table.works tbody, table.works tr, table.works td { display: block; }
+  table.works tr { padding: 10px 0; border-bottom: 1px solid var(--stroke); }
+  table.works td { padding: 4px 0; border-bottom: 0; }
+}
