@@ -264,6 +264,44 @@ void main() {
     expect(percentOfBps(1250), '12.5%');
   });
 
+  test('an online payment is named as one, an unknown way neutrally', () {
+    expect(manualPaymentEn[manualPaymentMethodKey('BKASH')], 'bKash');
+    expect(manualPaymentEn[manualPaymentMethodKey('NAGAD')], 'Nagad');
+    expect(
+      manualPaymentEn[manualPaymentMethodKey('EPS')],
+      'Online payment (EPS)',
+    );
+    expect(
+      manualPaymentBn[manualPaymentMethodKey('EPS')],
+      'অনলাইন পেমেন্ট (EPS)',
+    );
+    expect(manualPaymentMethodKey('ROCKET'), 'mp.other');
+    expect(manualPaymentBn.keys.toSet(), manualPaymentEn.keys.toSet());
+    final row = ManualPaymentSubmission.fromJson(<String, dynamic>{
+      'id': 'p1',
+      'amount': <String, dynamic>{'amount_paisa': 9900, 'currency': 'BDT'},
+      'method': 'EPS',
+      'trx_id': '12345678901234567890',
+      'state': 'APPROVED',
+      'refunded_at': '2027-01-05T00:00:00Z',
+    });
+    expect(row.refundedAt, isNotNull);
+  });
+
+  test('the phone app has no way to pay on the EPS page', () {
+    for (final file in Directory(
+      'lib',
+    ).listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final text = file.readAsStringSync();
+      expect(
+        text.contains('/billing/online') || text.contains("'EPS_"),
+        isFalse,
+        reason: file.path,
+      );
+    }
+  });
+
   test('the TrxID and payer number are checked the way the server checks', () {
     expect(cleanTrxId('৮N৭A৬D৫C৪B'), '8N7A6D5C4B');
     expect(isTrxId('12345'), isFalse);

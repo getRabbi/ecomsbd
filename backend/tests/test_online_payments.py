@@ -71,6 +71,24 @@ async def _switch(on: bool) -> None:
 # ------------------------------------------------------------------ is it offered ---
 
 
+async def test_the_public_site_shows_eps_only_when_every_shop_can_use_it(
+    client: AsyncClient, unique_phone: str, eps_server: Eps
+) -> None:
+    from app.site.config import reset_site_config_cache
+
+    async def shown() -> bool:
+        reset_site_config_cache()
+        body = (await client.get("/v1/public/site-config")).json()
+        return bool(body["money"]["online_payments"])
+
+    try:
+        assert await shown() is True
+        await _switch(False)
+        assert await shown() is False
+    finally:
+        reset_site_config_cache()
+
+
 async def test_it_is_offered_on_our_web_without_any_manual_number(
     client: AsyncClient, unique_phone: str, eps_server: Eps, monkeypatch: pytest.MonkeyPatch
 ) -> None:

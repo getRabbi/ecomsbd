@@ -131,7 +131,10 @@ test('C5: a plan promises calls and AI reading only where they run', async () =>
 
 test('E3, E8: a greyed Upgrade says why, and Top up always opens the packs', async () => {
   const card = await read('../components/fees/PlansCard.tsx');
-  assert.match(card, /options\.available \? null : \(\s*<span className="card__hint" id=/);
+  // Either way of paying is enough; with neither the button is grey and says why.
+  assert.match(card, /const open = options\.available \|\| options\.online\?\.available === true;/);
+  assert.match(card, /disabled=\{!open\}/);
+  assert.match(card, /open \? null : \(\s*<span className="card__hint" id=/);
   assert.equal(plansCopy.en.payOff, "Payments open soon — we're adding our bKash/Nagad number");
   assert.match(plansCopy.bn.payOff, /বিকাশ\/নগদ/);
   // The section the links go to is there even while SMS and calls are free.

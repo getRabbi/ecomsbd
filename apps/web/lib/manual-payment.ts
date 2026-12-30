@@ -16,12 +16,15 @@ export interface ReceivingAccount {
   label: string;
 }
 
+/** What a list may name: also ways of paying that this file does not know yet. */
+export type AnyMethod = PaymentMethod | 'EPS' | (string & {});
+
 export interface ManualPaymentSubmission {
   id: string;
   /** Set when it paid for an SMS or call pack. */
   pack_code: string | null;
   amount: { amount_paisa: number; currency: string };
-  method: PaymentMethod;
+  method: AnyMethod;
   payer_number_masked: string;
   trx_id: string;
   state: SubmissionState;
@@ -46,6 +49,8 @@ export const manualPaymentEn = {
   'mp.errUnavailable': 'Paying by bKash or Nagad is not available right now.',
   'mp.bkash': 'bKash',
   'mp.nagad': 'Nagad',
+  'mp.eps': 'Online payment (EPS)',
+  'mp.other': 'Another way of paying',
 } as const;
 
 export type ManualPaymentKey = keyof typeof manualPaymentEn;
@@ -66,6 +71,8 @@ export const manualPaymentBn: Record<ManualPaymentKey, string> = {
   'mp.errUnavailable': 'এখন বিকাশ বা নগদে পেমেন্ট নেওয়া যাচ্ছে না।',
   'mp.bkash': 'বিকাশ',
   'mp.nagad': 'নগদ',
+  'mp.eps': 'অনলাইন পেমেন্ট (EPS)',
+  'mp.other': 'অন্যভাবে পেমেন্ট',
 };
 
 /** `৳597` / `৳1,250.50` from integer paisa. */
@@ -114,6 +121,16 @@ export function stateKey(state: SubmissionState): ManualPaymentKey {
   return `mp.state.${state}`;
 }
 
-export function methodKey(method: PaymentMethod): ManualPaymentKey {
-  return method === 'NAGAD' ? 'mp.nagad' : 'mp.bkash';
+/** A method this file does not know is never called bKash. */
+export function methodKey(method: AnyMethod): ManualPaymentKey {
+  switch (method) {
+    case 'BKASH':
+      return 'mp.bkash';
+    case 'NAGAD':
+      return 'mp.nagad';
+    case 'EPS':
+      return 'mp.eps';
+    default:
+      return 'mp.other';
+  }
 }

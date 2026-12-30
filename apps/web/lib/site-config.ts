@@ -57,6 +57,8 @@ export interface SiteConfig {
   money: {
     /** ESCROW settlement through a live payment partner. Never claimed otherwise. */
     escrow_live: boolean;
+    /** Every shop on the web can pay ecomsbd online (EPS). A pilot shop does not count. */
+    online_payments: boolean;
   };
   disputes: boolean;
   /** Platforms whose views ecomsbd reads from the platform's own API. */
@@ -161,7 +163,7 @@ export function featureStates(c: Omit<SiteConfig, 'status'>, raw?: unknown): Rec
 const OFF_BASE: Omit<SiteConfig, 'status'> = {
   market: { public: false, creator_signup: 'CLOSED' },
   hire: { enabled: false, campaigns: false, direct: false, swarm: false, cpm: false, explore: false },
-  money: { escrow_live: false },
+  money: { escrow_live: false, online_payments: false },
   disputes: false,
   verified_platforms: [],
   pricing: null,
@@ -210,7 +212,7 @@ export function parseSiteConfig(raw: unknown): SiteConfig {
       cpm: hireOn && bool(hire.cpm),
       explore: bool(hire.explore),
     },
-    money: { escrow_live: bool(money.escrow_live) },
+    money: { escrow_live: bool(money.escrow_live), online_payments: bool(money.online_payments) },
     disputes: bool(body.disputes),
     verified_platforms: Array.isArray(body.verified_platforms)
       ? PLATFORMS.filter((p) => (body.verified_platforms as unknown[]).includes(p))

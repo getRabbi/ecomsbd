@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 
+import { OnlineCheckout } from '@/components/fees/OnlineCheckout';
 import { PhoneUnlock } from '@/components/fees/PhoneUnlock';
 import { PlanCalc } from '@/components/fees/PlanCalc';
 import { ErrorState, LoadingBlock } from '@/components/ui';
@@ -9,6 +10,7 @@ import { ApiError, api } from '@/lib/api';
 import { count, feesCopy, fillFee, pct, taka } from '@/lib/fees';
 import { cleanTrx, isBdMobile, isTrx, methodKey, refusalKey } from '@/lib/manual-payment';
 import { formatDate } from '@/lib/money';
+import { onlineCopy } from '@/lib/online-pay';
 import { CALC_DEFAULT_PAISA, choosable, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -18,7 +20,7 @@ type Period = 'MONTHLY' | 'YEARLY';
 /**
  * Plans on the workstation page (PLANS_PROMPT.md Q3): Free, Growth and Pro from the Pricing
  * Book, the shop's plan and its end, the yearly toggle, the Growth trial (phone proved first),
- * the calculator and, on the web, paying with a bKash / Nagad TrxID. The Play build is told
+ * the calculator and, on the web, paying online or with a bKash / Nagad TrxID. The Play build is told
  * "Subscribe on web" with no link: it never sends anyone to an outside payment.
  */
 export function PlansCard({ onChanged }: { onChanged?: () => void }) {
@@ -35,6 +37,11 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
   function changed() {
     answer.reload();
     onChanged?.();
+  }
+  /** The form opens below the plans: it is brought into view, for the eyes and a screen reader. */
+  function pick(plan: Plan) {
+    setPaying(plan);
+    window.requestAnimationFrame(() => document.getElementById('plan-pay')?.focus());
   }
   async function startTrial() {
     setBusy(true);
@@ -69,13 +76,15 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
             </div>
             <div className="grid3" style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
               {choosable(data.plans).map((plan) => (
-                <PlanTile key={plan.code} plan={plan} options={data} period={period} onPay={() => setPaying(plan)} />
+                <PlanTile key={plan.code} plan={plan} options={data} period={period} onPay={() => pick(plan)} />
               ))}
             </div>
             <CurrentLine options={data} />
             <Trial options={data} busy={busy} started={started} onStart={() => void startTrial()} onVerified={changed} />
             {error ? <ErrorState error={error} /> : null}
-            {paying ? <PayPlan key={`${paying.code}-${period}`} plan={paying} period={period} options={data} onPaid={changed} /> : null}
+            <div id="plan-pay" tabIndex={-1} role="region" aria-label={paying ? payTitle(paying, period, locale) : undefined} hidden={!paying}>
+              {paying ? <PayPlan key={`${paying.code}-${period}`} plan={paying} period={period} options={data} onPaid={changed} /> : null}
+            </div>
             <h3 className="card__title" style={{ marginTop: 16 }}>
               {c.calcTitle}
             </h3>
@@ -87,6 +96,9 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
   );
 }
 
+const payTitle = (plan: Plan, period: Period, locale: 'en' | 'bn') =>
+  fillFee(plansCopy[locale].payTitle, { name: planName(plan, locale), period: period === 'YEARLY' ? plansCopy[locale].yearly : plansCopy[locale].monthly });
+
 function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanOptions; period: Period; onPay: () => void }) {
   const { locale } = useSession();
   const c = plansCopy[locale];
@@ -94,6 +106,8 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
   const mine = options.current.plan === plan.code;
   const current = options.plans.find((item) => item.code === options.current.plan);
   const price = period === 'YEARLY' ? plan.price_yearly_paisa : plan.price_monthly_paisa;
+  // Two ways to pay, each with its own switch: either one is enough.
+  const open = options.available || options.online?.available === true;
   return (
     <article className="stat" style={{ alignContent: 'start', border: mine ? '2px solid var(--brand)' : undefined, borderRadius: 12, padding: 12 }} data-testid={`plan-${plan.code}`}>
       <strong>{planName(plan, locale)}</strong>
@@ -110,14 +124,14 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
           <button
             type="button"
             className="btn btn--primary btn--sm"
-            disabled={!options.available}
-            aria-describedby={options.available ? undefined : `plan-off-${plan.code}`}
+            disabled={!open}
+            aria-describedby={open ? undefined : `plan-off-${plan.code}`}
             onClick={onPay}
             data-testid={`plan-pay-${plan.code}`}
           >
             {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
           </button>
-          {options.available ? null : (
+          {open ? null : (
             <span className="card__hint" id={`plan-off-${plan.code}`} data-testid="plan-pay-off">
               {c.payOff}
             </span>
@@ -185,8 +199,35 @@ function Trial({ options, busy, started, onStart, onVerified }: { options: PlanO
   );
 }
 
-/** bKash / Nagad with a TrxID, as for packs: a person checks it, then the plan starts. */
+/** Online first where it is open; sending the money and a TrxID beside it, or alone. */
 function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period; options: PlanOptions; onPaid: () => void }) {
+  const { locale } = useSession();
+  const c = plansCopy[locale];
+  const online = options.online?.available ? options.online : null;
+  const byTrx = options.available ? <TrxPlan plan={plan} period={period} options={options} onPaid={onPaid} /> : null;
+  if (!online) return byTrx ?? <p className="card__hint">{c.payOff}</p>;
+  const o = onlineCopy[locale];
+  return (
+    <>
+      <OnlineCheckout
+        purchase={{ plan_code: plan.code, period }}
+        item={planName(plan, locale)}
+        detail={period === 'YEARLY' ? o.year : o.month}
+        totalPaisa={period === 'YEARLY' ? plan.price_yearly_paisa : plan.price_monthly_paisa}
+        offer={online}
+      />
+      {byTrx ? (
+        <details className="onlinepay__other">
+          <summary>{o.orManual}</summary>
+          {byTrx}
+        </details>
+      ) : null}
+    </>
+  );
+}
+
+/** bKash / Nagad with a TrxID, as for packs: a person checks it, then the plan starts. */
+function TrxPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period; options: PlanOptions; onPaid: () => void }) {
   const { t, locale } = useSession();
   const c = plansCopy[locale];
   const methods = [...new Set(options.accounts.map((account) => account.method))];
@@ -219,10 +260,9 @@ function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period
       setBusy(false);
     }
   }
-  if (!options.available) return <p className="card__hint">{c.payOff}</p>;
   return (
     <div className="notice" style={{ display: 'grid', gap: 8, marginTop: 12 }} data-testid="plan-pay-form">
-      <strong>{fillFee(c.payTitle, { name: planName(plan, locale), period: period === 'YEARLY' ? c.yearly : c.monthly })}</strong>
+      <strong>{payTitle(plan, period, locale)}</strong>
       <div className="formgrid">
         <label className="field">
           <span className="field__label">{t('mp.method')}</span>

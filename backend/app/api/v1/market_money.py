@@ -399,9 +399,13 @@ async def statement_mark_paid(
 
 @seller_router.get("/fee-invoices", summary="Monthly marketplace fee invoices")
 async def fee_invoices(
-    principal: Money, db: DbSession, settings: SettingsDep, web: WebSession
+    principal: Money,
+    db: DbSession,
+    settings: SettingsDep,
+    channel: DistributionChannelDep,
+    web: WebSession,
 ) -> dict[str, Any]:
-    from app.billing.manual_payments import PaymentPurpose
+    from app.billing.manual_payments import ManualPaymentService, PaymentPurpose
     from app.billing.online_payments import OnlinePaymentService
 
     rows = (
@@ -412,8 +416,12 @@ async def fee_invoices(
             .limit(24)
         )
     ).all()
+    manual = await ManualPaymentService(db, settings=settings).availability(
+        principal.require_tenant(), channel, purpose=PaymentPurpose.MARKET_FEE
+    )
     return {
         "items": [_invoice_view(r) for r in rows],
+        "manual": {"available": manual.available},
         "online": await OnlinePaymentService(db, settings).offer(
             principal.require_tenant(), PaymentPurpose.MARKET_FEE, web=web
         ),

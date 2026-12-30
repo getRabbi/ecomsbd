@@ -8,6 +8,8 @@
  * Self-contained (no value imports) so `npm test` can load it with Node's type stripping.
  */
 
+import type { OnlineOffer } from './online-pay.ts';
+
 export type PlanLocale = 'en' | 'bn';
 export type PlanCode = 'free' | 'starter' | 'pro';
 
@@ -50,7 +52,10 @@ export interface PlanOptions {
   trial: { available: boolean; reason: 'NO_TRIAL' | 'ON_PLAN' | 'USED' | 'PHONE' | null; plan: PlanCode; days: number };
   /** TRX_ID on the web; PLAY in the Play build when Play works; WEB_ONLY = "Subscribe on web" (no link). */
   pay_with: 'TRX_ID' | 'PLAY' | 'WEB_ONLY';
+  /** By sending the money and typing the TrxID. */
   available: boolean;
+  /** Paying on the hosted page (web only); missing from an older API. */
+  online?: OnlineOffer;
   unavailable_reason: string | null;
   accounts: { method: 'BKASH' | 'NAGAD'; number: string; label: string }[];
   deal_value_30d_paisa: number;

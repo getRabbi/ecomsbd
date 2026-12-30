@@ -16,6 +16,7 @@ class ManualPaymentSubmission {
     required this.trxId,
     required this.state,
     this.reason,
+    this.refundedAt,
   });
 
   factory ManualPaymentSubmission.fromJson(Map<String, dynamic> json) =>
@@ -26,6 +27,7 @@ class ManualPaymentSubmission {
         trxId: json['trx_id'] as String,
         state: json['state'] as String,
         reason: json['reason'] as String?,
+        refundedAt: json['refunded_at'] as String?,
       );
 
   final String id;
@@ -34,6 +36,9 @@ class ManualPaymentSubmission {
   final String trxId;
   final String state;
   final String? reason;
+
+  /// Set when an online payment was sent back in full.
+  final String? refundedAt;
 }
 
 /// What the server will store: upper-case, Bangla digits folded, no spaces
@@ -57,5 +62,11 @@ String? manualPaymentRefusalKey(Map<String, dynamic>? details) =>
       _ => null,
     };
 
-String manualPaymentMethodKey(String method) =>
-    method == 'NAGAD' ? 'mp.nagad' : 'mp.bkash';
+/// The copy key for how a payment was made. A method this build does not know
+/// is never called bKash.
+String manualPaymentMethodKey(String method) => switch (method) {
+  'BKASH' => 'mp.bkash',
+  'NAGAD' => 'mp.nagad',
+  'EPS' => 'mp.eps',
+  _ => 'mp.other',
+};

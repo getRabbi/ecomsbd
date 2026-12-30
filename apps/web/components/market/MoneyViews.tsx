@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
+import { OnlineCheckout } from '@/components/fees/OnlineCheckout';
+import { OnlineHistory } from '@/components/fees/OnlineHistory';
 import { SlideToConfirm } from '@/components/glass/SlideToConfirm';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api, upload } from '@/lib/api';
@@ -25,6 +27,7 @@ import {
   type DisputeKind,
   type DisputeView,
   type FeeInvoice,
+  type FeeInvoices,
   type PayMethod,
   type RailOperation,
   type ReceiveMethod,
@@ -36,6 +39,7 @@ import {
 } from '@/lib/market-money';
 import { feesCopy, pct } from '@/lib/fees';
 import { formatPaisa } from '@/lib/money';
+import { onlineCopy } from '@/lib/online-pay';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -230,10 +234,14 @@ function StatementDetailView({
   );
 }
 
-/** DIRECT: the monthly platform fee, paid by bKash / Nagad TrxID (purpose MARKET_FEE). */
+/** DIRECT: the monthly platform fee, paid online or by bKash / Nagad TrxID (purpose MARKET_FEE). */
 export function FeeInvoicesCard() {
   const { t, locale, money, date } = useMoney();
-  const list = useApi<{ items: FeeInvoice[] }>('/market/fee-invoices');
+  const list = useApi<FeeInvoices>('/market/fee-invoices');
+  const online = list.data?.online?.available ? list.data.online : null;
+  // An older API does not say: then the form is there, as it always was.
+  const byTrx = list.data?.manual?.available !== false;
+  const o = onlineCopy[locale];
   const [paying, setPaying] = useState<string | null>(null);
   const [form, setForm] = useState({ method: 'BKASH', payer_number: '', trx_id: '' });
   const [error, setError] = useState<unknown>(null);
@@ -251,6 +259,22 @@ export function FeeInvoicesCard() {
     }
   }
 
+  const trxForm = (invoice: FeeInvoice) => (
+    <form onSubmit={(event) => void pay(event, invoice.id)} style={{ display: 'grid', gap: 6, maxWidth: 420, paddingTop: 6 }}>
+      <select className="select" aria-label={t('money.fee.method')} value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })}>
+        <option value="BKASH">bKash</option>
+        <option value="NAGAD">Nagad</option>
+      </select>
+      <input className="input" required inputMode="tel" maxLength={20} placeholder={t('money.fee.payer')} aria-label={t('money.fee.payer')} value={form.payer_number} onChange={(event) => setForm({ ...form, payer_number: event.target.value })} />
+      <input className="input" required maxLength={40} placeholder={t('money.fee.trx')} aria-label={t('money.fee.trx')} value={form.trx_id} onChange={(event) => setForm({ ...form, trx_id: event.target.value })} />
+      <div>
+        <button className="btn btn--primary btn--sm" type="submit">
+          {t('money.fee.send')}
+        </button>
+      </div>
+    </form>
+  );
+
   return (
     <Card title={t('money.fees')}>
       {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
@@ -265,9 +289,9 @@ export function FeeInvoicesCard() {
               {invoice.state === 'OPEN' ? ` · ${t('money.due', { date: date(invoice.due_at) })}` : ''}
             </span>
             <Chip label={t(`money.fee.state.${invoice.state}` as StringKey)} tone={invoice.state === 'PAID' ? 'good' : 'warn'} />
-            {invoice.state === 'OPEN' ? (
-              <button type="button" className="btn btn--sm" onClick={() => setPaying(paying === invoice.id ? null : invoice.id)}>
-                {t('money.fee.pay')}
+            {invoice.state === 'OPEN' && (online || byTrx) ? (
+              <button type="button" className="btn btn--sm" aria-expanded={paying === invoice.id} onClick={() => setPaying(paying === invoice.id ? null : invoice.id)}>
+                {online ? o.open : t('money.fee.pay')}
               </button>
             ) : null}
           </div>
@@ -278,22 +302,22 @@ export function FeeInvoicesCard() {
             </span>
           ) : null}
           {paying === invoice.id ? (
-            <form onSubmit={(event) => void pay(event, invoice.id)} style={{ display: 'grid', gap: 6, maxWidth: 420, paddingTop: 6 }}>
-              <select className="select" aria-label={t('money.fee.method')} value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })}>
-                <option value="BKASH">bKash</option>
-                <option value="NAGAD">Nagad</option>
-              </select>
-              <input className="input" required inputMode="tel" maxLength={20} placeholder={t('money.fee.payer')} aria-label={t('money.fee.payer')} value={form.payer_number} onChange={(event) => setForm({ ...form, payer_number: event.target.value })} />
-              <input className="input" required maxLength={40} placeholder={t('money.fee.trx')} aria-label={t('money.fee.trx')} value={form.trx_id} onChange={(event) => setForm({ ...form, trx_id: event.target.value })} />
-              <div>
-                <button className="btn btn--primary btn--sm" type="submit">
-                  {t('money.fee.send')}
-                </button>
-              </div>
-            </form>
+            <>
+              {online ? (
+                <OnlineCheckout purchase={{ invoice_id: invoice.id }} item={t('money.fee.month', { month: invoice.month })} totalPaisa={invoice.amount_paisa} offer={online} />
+              ) : null}
+              {online && byTrx ? (
+                <details className="onlinepay__other">
+                  <summary>{o.orManual}</summary>
+                  {trxForm(invoice)}
+                </details>
+              ) : null}
+              {!online && byTrx ? trxForm(invoice) : null}
+            </>
           ) : null}
         </div>
       ))}
+      <OnlineHistory purpose="MARKET_FEE" />
     </Card>
   );
 }

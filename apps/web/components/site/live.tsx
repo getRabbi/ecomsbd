@@ -5,6 +5,8 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { creatorSignupHref, parseSiteConfig, type Availability, type SiteConfig, type SiteOffer } from '@/lib/site-config';
 import { liveStatus, payoutText, percentText, type PayoutWords } from '@/lib/site-live';
 
+import { EpsStrip } from '@/components/fees/EpsStrip';
+
 import s from './site.module.css';
 
 /**
@@ -106,6 +108,11 @@ export function LiveEarly({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+/** EPS's "Pay with" strip, the last thing on the page: nothing below it moves when it comes. */
+export function LiveEps({ label }: { label: string }) {
+  return useLiveConfig()?.money.online_payments ? <EpsStrip dark label={label} className={s.footPay} /> : null;
 }
 
 /** The advertised offers: the build's until the live config answers; ended ones drop out then. */

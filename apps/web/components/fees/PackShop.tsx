@@ -3,19 +3,22 @@
 import { useState } from 'react';
 
 import { CodeField } from '@/components/fees/CodeField';
+import { OnlineCheckout } from '@/components/fees/OnlineCheckout';
 import { Card, Chip, ErrorState, type Tone } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { feesCopy, fillFee, taka, type Packs } from '@/lib/fees';
 import { formatDate } from '@/lib/money';
 import { isBdMobile, isTrx, cleanTrx, methodKey, refusalKey, stateKey, type ManualPaymentSubmission, type SubmissionState } from '@/lib/manual-payment';
+import { isOnline, onlineCopy } from '@/lib/online-pay';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
 const STATE_TONE: Record<SubmissionState, Tone> = { SUBMITTED: 'warn', APPROVED: 'good', REJECTED: 'bad' };
 
 /**
- * Fees program P6: SMS and call packs on the web, paid by bKash or Nagad with a TrxID. The
- * API says whether packs are on sale; a person checks the TrxID before the credit arrives.
+ * Fees program P6: SMS and call packs on the web, paid online or by bKash or Nagad with a
+ * TrxID. The API says whether packs are on sale and which way is open; a person checks a TrxID
+ * before the credit arrives.
  */
 export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => void }) {
   const { t, locale } = useSession();
@@ -29,6 +32,7 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [payOnline, setPayOnline] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const pack = data.packs.find((item) => item.code === code);
   const price = pack ? pack.price.amount_paisa - pack.discount_paisa : 0;
@@ -58,7 +62,8 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
 
   // E8: while SMS and calls are free, the day that ends is said first.
   const ahead = data.free_until ? <p data-testid="packs-ahead">{fillFee(c.packsAhead, { date: formatDate(data.free_until, { locale }) })}</p> : null;
-  if (!data.available || !pack) {
+  const online = data.online?.available ? data.online : null;
+  if ((!data.available && !online) || !pack) {
     const why = data.unavailable_reason;
     return (
       <Card title={c.packsTitle}>
@@ -76,21 +81,12 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
       </Card>
     );
   }
-  const payments = (history.data ?? []).filter((row) => row.pack_code);
-  return (
-    <Card title={c.packsTitle} hint={c.packsIntro}>
-      {ahead}
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }} data-testid="packs">
-        <legend className="field__label">{c.choose}</legend>
-        {data.packs.map((item) => (
-          <label className="choice" key={item.code}>
-            <input type="radio" name="pack" checked={item.code === code} onChange={() => setCode(item.code)} />{' '}
-            {locale === 'bn' ? item.name_bn : item.name_en} · {item.discount_paisa ? <s>{taka(item.price.amount_paisa, locale)}</s> : null}{' '}
-            <strong>{taka(item.price.amount_paisa - item.discount_paisa, locale)}</strong>
-          </label>
-        ))}
-      </fieldset>
-      <CodeField context={{ place: 'PACK', pack_code: code }} onUsed={onChanged} label={c.packCode} />
+  // Online payments have their own list on this page.
+  const payments = (history.data ?? []).filter((row) => row.pack_code && !isOnline(row));
+  const o = onlineCopy[locale];
+  const byTrx = (
+    <>
+      <p className="card__hint">{c.packsSend}</p>
       <div className="formgrid">
         <label className="field">
           <span className="field__label">{t('mp.method')}</span>
@@ -129,6 +125,46 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
       <button type="button" className="btn btn--primary" disabled={busy} onClick={() => void pay()} data-testid="pack-pay">
         {c.pay}
       </button>
+    </>
+  );
+  return (
+    <Card title={c.packsTitle} hint={c.packsIntro}>
+      {ahead}
+      <fieldset style={{ border: 0, padding: 0, margin: 0 }} data-testid="packs">
+        <legend className="field__label">{c.choose}</legend>
+        {data.packs.map((item) => (
+          <label className="choice" key={item.code}>
+            <input type="radio" name="pack" checked={item.code === code} onChange={() => setCode(item.code)} />{' '}
+            {locale === 'bn' ? item.name_bn : item.name_en} · {item.discount_paisa ? <s>{taka(item.price.amount_paisa, locale)}</s> : null}{' '}
+            <strong>{taka(item.price.amount_paisa - item.discount_paisa, locale)}</strong>
+          </label>
+        ))}
+      </fieldset>
+      <CodeField context={{ place: 'PACK', pack_code: code }} onUsed={onChanged} label={c.packCode} />
+      {online && !payOnline ? (
+        <p>
+          <button type="button" className="btn btn--primary" onClick={() => setPayOnline(true)} data-testid="pack-online">
+            {o.open}
+          </button>
+        </p>
+      ) : null}
+      {online && payOnline ? (
+        <OnlineCheckout
+          key={code}
+          purchase={{ pack_code: code }}
+          item={locale === 'bn' ? pack.name_bn : pack.name_en}
+          detail={o.lasts}
+          totalPaisa={price}
+          offer={online}
+        />
+      ) : null}
+      {data.available && online ? (
+        <details className="onlinepay__other">
+          <summary>{o.orManual}</summary>
+          {byTrx}
+        </details>
+      ) : null}
+      {data.available && !online ? byTrx : null}
       {payments.length ? (
         <>
           <h3 className="card__title" style={{ marginTop: 18 }}>{t('mp.history')}</h3>

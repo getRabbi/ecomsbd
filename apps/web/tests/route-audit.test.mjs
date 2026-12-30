@@ -32,8 +32,9 @@ test('old Creators paths redirect to the Creators tabs (D9)', () => {
   assert.ok(result.routes.some((r) => r.url === '/creators/contracts'));
 });
 
-test('the apex path set is unchanged (38 paths: the staff panel is not one of them)', () => {
+test('the apex path set is unchanged (39 paths: 38 and, with online payments, /billing; the staff panel is not one of them)', () => {
   const routes = workspaceRoutes().sort();
-  assert.equal(routes.length, 38);
-  assert.equal(createHash('sha256').update(JSON.stringify(routes)).digest('hex').slice(0, 12), '6079bda014b5');
+  assert.equal(routes.length, 39);
+  const before = routes.filter((route) => route !== 'billing');
+  assert.equal(createHash('sha256').update(JSON.stringify(before)).digest('hex').slice(0, 12), '6079bda014b5');
 });

@@ -198,6 +198,8 @@ async def test_a_fee_invoice_is_settled_with_one_notice(
     invoice_id = await an_invoice(shop)
     listed = (await client.get("/v1/market/fee-invoices", headers=web(shop))).json()
     assert listed["online"]["available"] and listed["items"][0]["state"] == "OPEN"
+    # No receiving number here: the page then offers no TrxID form.
+    assert listed["manual"] == {"available": False}
     invoice = {"pack_code": None, "invoice_id": str(invoice_id), "expected_total_paisa": 12_345}
 
     stranger = await web_shop(client, "01713" + unique_phone[-6:])

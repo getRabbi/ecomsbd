@@ -23,6 +23,9 @@ const manualPaymentEn = <String, String>{
   'mp.errUnavailable': 'Paying by bKash or Nagad is not available right now.',
   'mp.bkash': 'bKash',
   'mp.nagad': 'Nagad',
+  'mp.eps': 'Online payment (EPS)',
+  'mp.other': 'Another way of paying',
+  'mp.refunded': 'Refunded',
 };
 
 const manualPaymentBn = <String, String>{
@@ -44,4 +47,7 @@ const manualPaymentBn = <String, String>{
   'mp.errUnavailable': 'এখন বিকাশ বা নগদে পেমেন্ট নেওয়া যাচ্ছে না।',
   'mp.bkash': 'বিকাশ',
   'mp.nagad': 'নগদ',
+  'mp.eps': 'অনলাইন পেমেন্ট (EPS)',
+  'mp.other': 'অন্যভাবে পেমেন্ট',
+  'mp.refunded': 'ফেরত দেওয়া হয়েছে',
 };

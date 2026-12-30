@@ -4049,3 +4049,118 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 @keyframes logo-breathe {
   50% { opacity: 0.45; }
 }
+
+/* --------------------------------------------------- paying online (EPS) --- */
+
+.onlinepay {
+  display: grid;
+  gap: 12px;
+  max-width: 620px;
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius);
+}
+
+.onlinepay p {
+  margin: 0;
+}
+
+.onlinepay a,
+.onlinepay__rows a {
+  text-decoration: underline;
+}
+
+.onlinepay__sum {
+  display: grid;
+  margin: 0;
+}
+
+.onlinepay__sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.onlinepay__sum dd {
+  margin: 0;
+  text-align: end;
+}
+
+.onlinepay__sum small {
+  display: block;
+  color: var(--muted);
+}
+
+.onlinepay__earlier {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid #f2dfb0;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+}
+
+/* The provider's picture under our words; both are one button. */
+.onlinepay__button {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  width: 100%;
+  max-width: 420px;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.onlinepay__button:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+
+.onlinepay__button img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.onlinepay__other {
+  margin: 10px 0;
+}
+
+.onlinepay__other > summary {
+  min-height: 32px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.onlinepay__rows {
+  display: grid;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.onlinepay__rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.onlinepay__rows a[aria-current='true'] {
+  font-weight: 700;
+}
+
+.onlinepay__strip {
+  display: block;
+  max-width: 960px;
+}

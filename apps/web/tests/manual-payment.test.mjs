@@ -49,7 +49,7 @@ test('packs: the server says whether they are on sale, and only the owner asks',
   assert.match(page, /const owner = can\('billing\.manage'\)/);
   assert.match(page, /<PackShop /);
   const shop = await readFile(new URL('../components/fees/PackShop.tsx', import.meta.url), 'utf8');
-  assert.match(shop, /if \(!data\.available \|\| !pack\)/);
+  assert.match(shop, /const online = data\.online\?\.available \? data\.online : null;\s*if \(\(!data\.available && !online\) \|\| !pack\)/);
   assert.match(shop, /pack_code: code, method, payer_number: payer\.trim\(\), trx_id: cleanTrx\(trx\)/);
   assert.equal((shop.match(/api\.post/g) ?? []).length, 1);
 });

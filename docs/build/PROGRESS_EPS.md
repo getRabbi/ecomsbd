@@ -4,18 +4,18 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 
 ## Now
 
-**E3: the web checkout and the staff page.** E0, E1 and E2 are built and tested offline. No sandbox call has been made yet.
+**E4: terms, runbooks and the test matrix.** E0 to E3 are built and tested offline. No sandbox call has been made yet.
 
 | Phase | What | State |
 | --- | --- | --- |
 | E0 | Contract and code map | done |
 | E1 | Client, settings, `eps_smoke` | done offline; sandbox part BLOCKED (`EPS_SANDBOX`) |
 | E2 | `online_payments`, start, verify, reconcile, refunds | done offline |
-| E3 | Web checkout, result page, staff list, labels | in progress |
-| E4 | Terms and privacy drafts, runbook, test matrix | open |
+| E3 | Web checkout, result page, staff list, labels | done offline |
+| E4 | Terms and privacy drafts, runbook, test matrix | in progress |
 | E5 | Full suites, sandbox walk, **stop for the release decision** | open |
 
-**Next action:** the shared checkout in `apps/web/components/`, the result page `/billing/online`, Admin → Payments → Online (EPS), then the labels on web and phone.
+**Next action:** the Terms and Privacy drafts (LEGAL REVIEW REQUIRED), `docs/runbooks/EPS_PAYMENTS.md`, the fallback part of `MANUAL_PAYMENTS.md`, the provider questions, then the gaps in the test matrix.
 
 ## Blockers
 
@@ -60,6 +60,8 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | D5 | A retry carries `retry_of`, so all tries of one purchase share an order; a fee invoice is its own order. A pack discount moves to the newest try, and to whichever try is paid | One purchase is delivered once, and one offer is never held twice |
 | D6 | Only `GRANT_FAILED` and `MANUAL_CLAIM_WAITING` can be resolved by asking EPS again. A mismatch, a double payment and a refunded payment never can | The brief: no automatic approval of those |
 | D7 | A refund of a plan ends it only when that payment alone holds it up (newest subscription, latest payment, no earlier time or trial left). Otherwise the plan is kept and the answer says why | Never take away access that something else paid for |
+| D9 | EPS's strip shows on the public site only when the switch is on for every shop, and in the app only for a shop that can pay. The static HTML never has it; the browser adds it at the very end of the page | A page must not show a way to pay that is not there |
+| D10 | The pack form opens with a button, a TrxID form is folded below the online one | Two long forms at once are hard on a phone |
 | D8 | A review with a different amount can be recorded as refunded for the amount that came in; one with no money is closed with a note | Both must be able to leave the queue without a grant |
 
 ## Evidence
@@ -68,6 +70,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | --- | --- | --- |
 | Mock | E1 client against `httpx.MockTransport`; E2 lifecycle through the real API and worker code with a pretend EPS | pass, see Tests |
 | PostgreSQL 16 (throwaway, local) | 11 race tests; migration up, down, up | pass |
+| Local walk (pretend EPS, SQLite) | Plan, pack and invoice checkout, leaving for the payment page, the result page in each state, the staff page; 1440 px and 360 x 800, EN and BN | pass, no sideways scrolling, no page errors |
 | Sandbox | none yet | |
 | Live | none, and none planned before the release decision | |
 
@@ -86,6 +89,10 @@ Run from the repository root with `PYTHONPATH=backend python -m pytest <file> -p
 | E2 | billing, entitlements, credits, manual payments, admin (3 files), plans, referrals, migrations, promotions (3), bootstrap, realtime, worker budget, outbox, tenant isolation, market money, retention | 481 passed, 2 skipped |
 | E2 | migration `a88001` up, down, up on SQLite and PostgreSQL | pass |
 | E2 | `ruff`, `mypy` on every changed module | pass |
+| E3 | web: `online-pay.test.mjs` (15) and 26 touched files | pass |
+| E3 | web: types, lint on touched files, production build, static site build | pass |
+| E3 | phone: `fees_screens_test.dart`, `flutter analyze` on the touched folders | 25 passed, no issues |
+| E3 | backend: `test_online_payments.py` 58, `..._delivery.py` 30, `test_site_public.py` with `test_market_money.py` 45 | passed |
 
 Full suites run once, on the release candidate (E5).
 
@@ -93,3 +100,4 @@ Full suites run once, on the release candidate (E5).
 
 - 2026-12-30: E0. Read the two guides, the collection's shape and the code; wrote the contract, this ledger and the names in the env examples.
 - 2026-12-30: E1 (`c20002c`) and E2. The client, the smoke tool, the payment table, start, verify, delivery, reconcile, refund records and their tests. Nothing was sent to EPS.
+- 2026-12-30: E3. One checkout for plans, packs and invoices, the result page, the staff page, day totals, names of the payment on web, staff and phone. CI on E2 was red for two reasons, both fixed: an invented test password that looked real to the secret scan (one exact allowlist entry), and the public return address missing from the list of routes without a session.
