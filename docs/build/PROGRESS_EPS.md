@@ -4,18 +4,18 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 
 ## Now
 
-**E1: the EPS client, its settings and the smoke tool.** E0 is done.
+**E3: the web checkout and the staff page.** E0, E1 and E2 are built and tested offline. No sandbox call has been made yet.
 
 | Phase | What | State |
 | --- | --- | --- |
 | E0 | Contract and code map | done |
-| E1 | Client, settings, `eps_smoke` | in progress; sandbox part BLOCKED (`EPS_SANDBOX`) |
-| E2 | `online_payments`, start, verify, reconcile, refunds | open |
-| E3 | Web checkout, result page, staff list, labels | open |
+| E1 | Client, settings, `eps_smoke` | done offline; sandbox part BLOCKED (`EPS_SANDBOX`) |
+| E2 | `online_payments`, start, verify, reconcile, refunds | done offline |
+| E3 | Web checkout, result page, staff list, labels | in progress |
 | E4 | Terms and privacy drafts, runbook, test matrix | open |
 | E5 | Full suites, sandbox walk, **stop for the release decision** | open |
 
-**Next action:** settings group and validators in `backend/app/core/config.py`, then `backend/app/billing/providers/eps.py`.
+**Next action:** the shared checkout in `apps/web/components/`, the result page `/billing/online`, Admin → Payments → Online (EPS), then the labels on web and phone.
 
 ## Blockers
 
@@ -57,19 +57,39 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | D2 | The sandbox checkout host list starts empty | The documents only show a live-looking host. A guess could send test values to the live page |
 | D3 | A lock on the shop's row orders every plan approval, manual or EPS | There may be no subscription row to lock on a first purchase |
 | D4 | The 20-digit payment number is both the EPS number and the submission's `trx_id` | One reference in every history, and the existing unique key then forbids a second submission |
+| D5 | A retry carries `retry_of`, so all tries of one purchase share an order; a fee invoice is its own order. A pack discount moves to the newest try, and to whichever try is paid | One purchase is delivered once, and one offer is never held twice |
+| D6 | Only `GRANT_FAILED` and `MANUAL_CLAIM_WAITING` can be resolved by asking EPS again. A mismatch, a double payment and a refunded payment never can | The brief: no automatic approval of those |
+| D7 | A refund of a plan ends it only when that payment alone holds it up (newest subscription, latest payment, no earlier time or trial left). Otherwise the plan is kept and the answer says why | Never take away access that something else paid for |
+| D8 | A review with a different amount can be recorded as refunded for the amount that came in; one with no money is closed with a note | Both must be able to leave the queue without a grant |
 
 ## Evidence
 
 | Kind | What | Result |
 | --- | --- | --- |
-| Mock | none yet | |
+| Mock | E1 client against `httpx.MockTransport`; E2 lifecycle through the real API and worker code with a pretend EPS | pass, see Tests |
+| PostgreSQL 16 (throwaway, local) | 11 race tests; migration up, down, up | pass |
 | Sandbox | none yet | |
 | Live | none, and none planned before the release decision | |
 
 ## Tests
 
-None run yet.
+Run from the repository root with `PYTHONPATH=backend python -m pytest <file> -p no:cacheprovider -q`; the race file needs `TEST_DATABASE_URL` of an empty PostgreSQL.
+
+| When | What | Result |
+| --- | --- | --- |
+| E1 | `test_eps_client.py` | 139 passed |
+| E1 | config, production check and redaction files | 279 passed |
+| E2 | `test_online_payments.py` (start, who may, return address) | 57 passed |
+| E2 | `test_online_payments_delivery.py` (three purchases, time table, reviews, discount, outage) | 30 passed |
+| E2 | `test_online_payments_staff.py` (list, refunds, day totals) | 12 passed |
+| E2 | `test_online_payments_races.py` on PostgreSQL 16 | 11 passed (skipped on SQLite) |
+| E2 | billing, entitlements, credits, manual payments, admin (3 files), plans, referrals, migrations, promotions (3), bootstrap, realtime, worker budget, outbox, tenant isolation, market money, retention | 481 passed, 2 skipped |
+| E2 | migration `a88001` up, down, up on SQLite and PostgreSQL | pass |
+| E2 | `ruff`, `mypy` on every changed module | pass |
+
+Full suites run once, on the release candidate (E5).
 
 ## Sessions
 
 - 2026-12-30: E0. Read the two guides, the collection's shape and the code; wrote the contract, this ledger and the names in the env examples.
+- 2026-12-30: E1 (`c20002c`) and E2. The client, the smoke tool, the payment table, start, verify, delivery, reconcile, refund records and their tests. Nothing was sent to EPS.

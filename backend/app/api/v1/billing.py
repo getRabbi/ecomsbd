@@ -34,6 +34,7 @@ Three rules are visible in the routing itself:
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Any
 
 import sqlalchemy as sa
@@ -51,6 +52,7 @@ from app.api.deps import (
     TenantPrincipal,
     require_permission,
 )
+from app.api.v1.billing_online import WebSession
 from app.api.v1.billing_schemas import (
     BillingChannelResponse,
     BillingTransactionResponse,
@@ -64,6 +66,7 @@ from app.api.v1.billing_schemas import (
     ManualPaymentOptionsResponse,
     ManualPaymentSubmissionResponse,
     ManualPaymentSubmitPayload,
+    OnlineOffer,
     PackOnSale,
     PackPayPayload,
     PacksResponse,
@@ -95,6 +98,7 @@ from app.billing.models import (
     SubscriptionEvent,
     TransactionKind,
 )
+from app.billing.online_payments import OnlinePaymentService
 from app.billing.providers.registry import PROVIDER_FLAGS
 from app.billing.service import PurchaseOutcome
 from app.core.clock import utc_now
@@ -490,13 +494,14 @@ async def manual_payment_options(
 @router.get(
     "/manual-payments",
     response_model=list[ManualPaymentSubmissionResponse],
-    summary="This shop's bKash / Nagad payment submissions",
+    summary="This shop's payments: bKash / Nagad submissions and delivered online payments",
 )
 async def list_manual_payments(
     principal: TenantPrincipal, _: BillingManager, service: ManualPaymentsDep
 ) -> list[ManualPaymentSubmissionResponse]:
     rows = await service.list_mine(principal.require_tenant())
-    return [manual_payment_response(row) for row in rows]
+    refunded = await service.refunded([row.id for row in rows])
+    return [manual_payment_response(row, refunded.get(row.id)) for row in rows]
 
 
 @router.post(
@@ -534,6 +539,7 @@ async def list_packs(
     flags: FeatureFlagsDep,
     channel: DistributionChannelDep,
     settings: SettingsDep,
+    web: WebSession,
 ) -> PacksResponse:
     """What the shop has left this month, and how this build may buy more: a bKash / Nagad
     TrxID on the web, Google Play in the Play build."""
@@ -594,6 +600,11 @@ async def list_packs(
             )
             for state in await credit_state(db, tenant_id, now=utc_now())
         ],
+        online=OnlineOffer(
+            **await OnlinePaymentService(db, settings).offer(
+                tenant_id, PaymentPurpose.CREDIT_PACK, web=web
+            )
+        ),
     )
 
 
@@ -660,7 +671,9 @@ async def verify_play_pack(
     )
 
 
-def manual_payment_response(row: BillingPaymentSubmission) -> ManualPaymentSubmissionResponse:
+def manual_payment_response(
+    row: BillingPaymentSubmission, refunded_at: datetime | None = None
+) -> ManualPaymentSubmissionResponse:
     return ManualPaymentSubmissionResponse(
         id=row.id,
         plan=row.plan_code,
@@ -676,6 +689,7 @@ def manual_payment_response(row: BillingPaymentSubmission) -> ManualPaymentSubmi
         reason=row.reason if row.state == ManualPaymentState.REJECTED else None,
         period_end=row.period_end,
         reviewed_at=row.reviewed_at,
+        refunded_at=refunded_at,
         created_at=row.created_at,
     )
 
@@ -815,6 +829,8 @@ async def plan_options(
     registry: ProviderRegistryDep,
     flags: FeatureFlagsDep,
     channel: DistributionChannelDep,
+    settings: SettingsDep,
+    web: WebSession,
 ) -> dict[str, Any]:
     """Everything the Plans screen shows. ``pay_with``: ``TRX_ID`` on the web, ``PLAY`` in
     the Play build when Google Play subscriptions work, else ``WEB_ONLY`` ("Subscribe on
@@ -875,6 +891,9 @@ async def plan_options(
         "available": reason is None,
         "unavailable_reason": reason,
         "accounts": accounts,
+        "online": await OnlinePaymentService(db, settings).offer(
+            tenant_id, PaymentPurpose.PLAN, web=web
+        ),
         "play_products": {
             product: {"plan": plan, "months": months}
             for product, (plan, months) in PLAN_PRODUCTS.items()

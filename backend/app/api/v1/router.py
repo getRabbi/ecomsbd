@@ -22,6 +22,7 @@ from app.api.v1 import (
     automation,
     autopilot,
     billing,
+    billing_online,
     campaigns,
     channel_profile,
     chat_orders,
@@ -71,6 +72,7 @@ from app.api.v1 import (
     money,
     network,
     network_access,
+    online_admin,
     order_sources,
     orders,
     overlays,
@@ -178,6 +180,9 @@ api_router.include_router(voice_awaj.router)
 api_router.include_router(voice_webhooks.router)
 # V4 WP3.3: the shop's confirmation-call intro (settings.manage).
 api_router.include_router(voice.router, dependencies=SELLER_ONLY)
+# Unauthenticated: EPS sends the buyer's browser back here. It changes nothing.
+api_router.include_router(billing_online.return_router)
+api_router.include_router(billing_online.router, dependencies=SELLER_ONLY)
 api_router.include_router(billing.router, dependencies=SELLER_ONLY)
 # WP "Two personas" follow-up: a Creator Studio reads its entitlements too.
 api_router.include_router(billing.entitlements_router, dependencies=MARKET_KINDS)
@@ -250,6 +255,7 @@ api_router.include_router(pricing.router)
 api_router.include_router(pricing.admin_router)
 # Plans (PLANS_PROMPT.md Q2): subscriptions, the trial, the CEO numbers.
 api_router.include_router(plans_admin.admin_router)
+api_router.include_router(online_admin.router)
 api_router.include_router(promotions.router, dependencies=SELLER_ONLY)
 api_router.include_router(promotions.admin_router)
 # V6 (spec §6.4).

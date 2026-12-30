@@ -33,6 +33,7 @@ from app.api.deps import (
     SettingsDep,
     get_tenant_principal,
 )
+from app.api.v1.billing_online import WebSession
 from app.api.v1.market import market_access
 from app.commissions.models import MarketCommission
 from app.common.feature_flags import FeatureFlagService, FlagKey
@@ -397,7 +398,12 @@ async def statement_mark_paid(
 
 
 @seller_router.get("/fee-invoices", summary="Monthly marketplace fee invoices")
-async def fee_invoices(principal: Money, db: DbSession) -> dict[str, Any]:
+async def fee_invoices(
+    principal: Money, db: DbSession, settings: SettingsDep, web: WebSession
+) -> dict[str, Any]:
+    from app.billing.manual_payments import PaymentPurpose
+    from app.billing.online_payments import OnlinePaymentService
+
     rows = (
         await db.scalars(
             sa.select(MarketFeeInvoice)
@@ -406,7 +412,12 @@ async def fee_invoices(principal: Money, db: DbSession) -> dict[str, Any]:
             .limit(24)
         )
     ).all()
-    return {"items": [_invoice_view(r) for r in rows]}
+    return {
+        "items": [_invoice_view(r) for r in rows],
+        "online": await OnlinePaymentService(db, settings).offer(
+            principal.require_tenant(), PaymentPurpose.MARKET_FEE, web=web
+        ),
+    }
 
 
 class FeePaymentPayload(BaseModel):

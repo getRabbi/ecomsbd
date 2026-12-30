@@ -552,6 +552,14 @@ def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return (f"হায়ারের পেমেন্ট আটকে আছে: {shop}", what)
         return (f"A hire's payment waits: {shop}", what)
+    if str(p.get("kind")) == "ONLINE_PAYMENT":
+        if locale == "bn":
+            return (f"অনলাইন পেমেন্ট দেখুন: {shop}", what)
+        return (f"Online payment to look at: {shop}", what)
+    if str(p.get("kind")) == "ONLINE_STRANDED":
+        if locale == "bn":
+            return ("অনলাইন পেমেন্ট যাচাই করা যাচ্ছে না", what)
+        return ("Online payments cannot be checked", what)
     if locale == "bn":
         return (f"ভেরিফিকেশনের নতুন অনুরোধ: {shop}", "অ্যাডমিন প্যানেল খুলে দেখুন।")
     return (f"New account to verify: {shop}", "Open the staff panel.")

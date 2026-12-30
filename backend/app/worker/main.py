@@ -31,6 +31,7 @@ from app.analytics.network import build_network_benchmarks
 from app.auth.link_signals import link_signals_prune
 from app.auth.supabase import legacy_keep_awake
 from app.automation.jobs import dispatch_automation, scan_segment_entries
+from app.billing.online_payments import online_payments_reconcile
 from app.billing.plans import plans_hourly
 from app.chat_orders.jobs import chat_order_housekeeping, process_chat_messages
 from app.commissions.hold import market_hold_estimator
@@ -250,6 +251,8 @@ class WorkerSettings:
         # arrive before local expiry acts on a period that looks lapsed.
         cron(reconcile_billing, hour={2, 14}, minute=10),
         cron(expire_subscriptions, hour={3, 15}, minute=10),
+        # EPS: a buyer who closed the tab still gets what they paid for.
+        cron(online_payments_reconcile, second={40}, timeout=170),
         # Notification delivery. Every two minutes: a money alert that arrives
         # an hour late is worse than useless, and the job is idle when there is
         # nothing undelivered.
