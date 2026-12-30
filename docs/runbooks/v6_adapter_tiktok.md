@@ -10,6 +10,12 @@ some out on TikTok's page: the rest works and the screen says what is missing. W
 everyone: creators are let in one step at a time ("After TikTok approves the app", below).
 `verified_views` and `shop_sees_numbers` stay `false`.
 
+First real sign-in through the production app: 2026-12-30 06:45 UTC, one normal creator workspace.
+Seen working there: saying no on TikTok's page, leaving a permission out and adding it later,
+the profile and its counts, choosing videos, adding one by link, refusing somebody else's video,
+refresh by hand, disconnect (TikTok asked for all four permissions again afterwards) and reconnect.
+TikTok gave access tokens of two hours, so the hourly refresh renews each of them every time.
+
 ## The two apps
 
 | | Sandbox | Production |

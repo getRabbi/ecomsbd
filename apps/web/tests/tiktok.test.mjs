@@ -8,7 +8,7 @@ import { fill } from '../lib/network.ts';
 import * as tiktok from '../lib/tiktok.ts';
 
 const {
-  given, lengthLine, linkPlatform, percentOf, playerUrl, plot, safeUrl, signed, tiktokBn, tiktokEn, tiktokProblem, whenLine,
+  given, lengthLine, linkPlatform, percentOf, playerUrl, plot, safeUrl, signed, tiktokBn, tiktokEn, tiktokProblem, viewsLabel, whenLine,
 } = tiktok;
 const real = createRequire(import.meta.url);
 const ts = real('typescript');
@@ -64,10 +64,17 @@ test('a number TikTok did not give is a dash, never a zero', () => {
   assert.match(whenLine('2026-12-29T09:05:00Z', 'en'), /29 Dec.*3:05/);
 });
 
+test('TikTok views are never called verified', () => {
+  assert.equal(viewsLabel('tiktok', 'L2'), 'tt.views');
+  assert.equal(viewsLabel('tiktok', 'T2'), 'tt.testViews');
+  assert.equal(viewsLabel('youtube', 'L1'), 'hire.pf.views');
+});
+
 test('lengths, links and the player', () => {
   assert.equal(lengthLine(21), '0:21');
   assert.equal(lengthLine(3725), '1:02:05');
   assert.equal(lengthLine(null), null);
+  assert.equal(lengthLine(0), null); // a photo post
   for (const link of ['https://www.tiktok.com/@a/video/7300000000000000001', 'vm.tiktok.com/ZMabc/', 'HTTPS://VT.TIKTOK.COM/x', 'm.tiktok.com/v/1'])
     assert.equal(linkPlatform(link), 'tiktok', link);
   for (const link of ['https://youtu.be/dQw4w9WgXcQ', 'https://tiktok.com.evil.test/x', 'https://evil.test/tiktok.com', '', 'http://%'])
