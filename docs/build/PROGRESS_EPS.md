@@ -1,0 +1,75 @@
+# EPS online payments: build ledger
+
+Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps the original) · Base: main `82a2477` · Branch `payments/eps`, one draft PR ("Pay online with EPS: plans, packs, fee invoices").
+
+## Now
+
+**E1: the EPS client, its settings and the smoke tool.** E0 is done.
+
+| Phase | What | State |
+| --- | --- | --- |
+| E0 | Contract and code map | done |
+| E1 | Client, settings, `eps_smoke` | in progress; sandbox part BLOCKED (`EPS_SANDBOX`) |
+| E2 | `online_payments`, start, verify, reconcile, refunds | open |
+| E3 | Web checkout, result page, staff list, labels | open |
+| E4 | Terms and privacy drafts, runbook, test matrix | open |
+| E5 | Full suites, sandbox walk, **stop for the release decision** | open |
+
+**Next action:** settings group and validators in `backend/app/core/config.py`, then `backend/app/billing/providers/eps.py`.
+
+## Blockers
+
+| Name | What is missing | What it holds back |
+| --- | --- | --- |
+| `EPS_SANDBOX` | The six sandbox values in the ignored `backend/.env`, then one paid and one cancelled test checkout | Every row "Observed in the sandbox" of the contract, the sandbox checkout host, the E5 walk and the release |
+| `LEGAL_REVIEW` | Someone qualified reads the Terms and Privacy text | Publishing that text and the release |
+
+## Operator actions
+
+1. Fill the six sandbox values in `backend/.env` of the EPS working copy (names are there, empty).
+2. One grouped session: pay one test checkout, cancel another, leave the third (E1), then the walk (E5).
+3. Legal review of the EN and BN text (E4).
+
+## Code map (main `82a2477`, paths under `backend/app/`)
+
+| Area | What is true today | Where |
+| --- | --- | --- |
+| Purposes | `PaymentPurpose` is exactly PLAN, MARKET_FEE, CREDIT_PACK | `billing/manual_payments.py:101` |
+| One grant path | `ManualPaymentReview.approve` grants all three and is what EPS reuses | `billing/manual_payments.py:663` |
+| Plan race | `approve` reads the subscription without a lock, then sets the end from it: two approvals at once can lose a period. It needs a lock per shop | `billing/manual_payments.py:663`, `billing/service.py:133` |
+| Submission row | method 16, trx_id 32, unique together over every shop; `payer_number_masked` is not null; `payer_key` may be null | `billing/models.py:455` |
+| Manual methods | BKASH and NAGAD only; EPS stays out, so the manual API refuses it | `billing/models.py` `ManualPaymentMethod` |
+| Channel | An unknown channel header falls back to the server default, so a phone can look like the web. A web-only check is needed at the server | `billing/providers/registry.py:43`, `api/deps.py:627` |
+| Pack discount | Reserved by the payment's id, settled at approval. `settle` says nothing when the reservation was released | `promotions/offers.py:465`, `promotions/engine.py:710`, `:755` |
+| Payer identity | `payer_key` is only one of several links between shops; without it the others still count | `promotions/people.py:109` |
+| Fee invoice | `mark_paid` returns silently for a PAID invoice, so a second payment would look delivered | `market_ledger/fees.py:259` |
+| Staff alert | Every payment that is not Nagad is called bKash | `admin/alerts.py:55` |
+| Same label bug | Web and phone do it too | `apps/web/lib/manual-payment.ts:118`, `apps/web/components/admin/TrxPayments.tsx:76`, `apps/mobile_flutter/lib/data/billing/manual_payment.dart:61` |
+| Logs | The API's own request line has no query. The server's access log does, so the return address needs its query taken out | `api/middleware.py`, `core/redaction.py` |
+
+**Migrations:** the head on main is `a86001`. The open PR #227 adds `a87001`. This branch uses `a88001`; its parent is corrected to whatever the head is when it is merged.
+
+## Decisions
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D1 | "Web" is proven by the browser's own `Origin` header being one of our web origins, together with no sign of the phone app (channel other than WEB, app version, install id, a session bound to a device) | Page scripts cannot set `Origin`, and the phone app sends none. A channel header alone is never enough |
+| D2 | The sandbox checkout host list starts empty | The documents only show a live-looking host. A guess could send test values to the live page |
+| D3 | A lock on the shop's row orders every plan approval, manual or EPS | There may be no subscription row to lock on a first purchase |
+| D4 | The 20-digit payment number is both the EPS number and the submission's `trx_id` | One reference in every history, and the existing unique key then forbids a second submission |
+
+## Evidence
+
+| Kind | What | Result |
+| --- | --- | --- |
+| Mock | none yet | |
+| Sandbox | none yet | |
+| Live | none, and none planned before the release decision | |
+
+## Tests
+
+None run yet.
+
+## Sessions
+
+- 2026-12-30: E0. Read the two guides, the collection's shape and the code; wrote the contract, this ledger and the names in the env examples.
