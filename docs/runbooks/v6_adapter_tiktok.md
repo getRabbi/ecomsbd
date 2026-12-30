@@ -4,8 +4,11 @@ Login Kit + Display API v2 with the creator's own OAuth connection. Four permiss
 `user.info.basic`, `user.info.profile`, `user.info.stats`, `video.list`. A creator may leave
 some out on TikTok's page: the rest works and the screen says what is missing. We only read.
 
-**Status:** Sandbox only. The production app is a draft, not approved
-(`TIKTOK_APP_APPROVAL_REQUIRED`), and `verified_views` stays `false` in the manifest.
+**Status (2026-12-30):** TikTok approved the production app: Live in the portal since 2026-12-30
+02:24 (portal time) with the four permissions. The API and the worker run with
+`TIKTOK_MODE=production` since 06:14 UTC that day. `social_tiktok_enabled` has no row for
+everyone: creators are let in one step at a time ("After TikTok approves the app", below).
+`verified_views` and `shop_sees_numbers` stay `false`.
 
 ## The two apps
 
@@ -82,7 +85,10 @@ creator's numbers to the shop that hired them and (b) paying by views, first.
 `shop_sees_numbers: false` in `manifests/tiktok.yaml`: a shop gets the link of the post, whether
 it is still up, and its own clicks and orders. TikTok's views, likes, comments, shares, title and
 picture are kept from it on the hire page, in the readings, in campaign results, on result cards
-and in view forecasts, in the Sandbox too. The creator sees all of it. Change it only with
+and in view forecasts, in the Sandbox too. Its views are also no filter, order, comparison or
+"Verified views" badge in the shop's creator search. The creator sees all of it. What the creator
+publishes on their own profile (follower count, the chosen videos' views, typical views and
+engagement) is public, as the privacy policy says. Change it only with
 TikTok's written yes to (a), in a reviewed pull request, together with the privacy policy.
 
 ## After TikTok approves the app
@@ -100,7 +106,8 @@ Nothing here happens by itself, and each step has its own yes from the owner.
    the numbers with the TikTok app, disconnect, connect again. Watch 24 hours.
 6. **Five to ten creators**, three days. Go on only with no `EXPIRED` that the creator did not
    cause, no `RATE_LIMITED` stop, and no number shown to a shop.
-7. **Everyone**: the flag on without a workspace.
+7. **Everyone**: the flag on without a workspace. The public site still promises no TikTok views
+   (`views_tiktok` stays `COMING_SOON` while `verified_views` is `false`).
 
 Going back, fastest first: the flag off (connections and numbers stay), then
 `TIKTOK_MODE=sandbox` and a restart. Production connections are then left alone, not ended.

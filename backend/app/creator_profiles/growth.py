@@ -42,6 +42,7 @@ from app.market.models import MarketPublicCreator
 from app.reviews.counted import counted
 from app.reviews.nightly import hire_ratings
 from app.reviews.trust import PUBLIC_MIN_REVIEWS
+from app.social.port import withheld_from_shops
 from app.tenants.models import test_tenant_ids
 
 __all__ = [
@@ -49,6 +50,7 @@ __all__ = [
     "Facts",
     "badges_for",
     "creator_growth_nightly",
+    "has_verified_views",
     "niche_boards",
     "rank",
     "spotlight",
@@ -106,8 +108,14 @@ def badges_for(f: Facts) -> list[str]:
     return out
 
 
-def _verified(stats: list[dict[str, Any]]) -> bool:
-    return any(s.get("source") in _VERIFIED and s.get("median_views") for s in stats or [])
+def has_verified_views(stats: list[dict[str, Any]]) -> bool:
+    """Views read from a platform that lets shops rely on them (not TikTok, for now)."""
+    return any(
+        s.get("source") in _VERIFIED
+        and s.get("median_views")
+        and not withheld_from_shops(s.get("platform"))
+        for s in stats or []
+    )
 
 
 def _rating(value: str | None) -> float | None:
@@ -196,7 +204,7 @@ async def write_badges(db: AsyncSession, now: datetime | None = None) -> dict[st
             hired = rated.get(tenant_id, {"reviews": 0, "rating": None})
             own = hired["reviews"] >= PUBLIC_MIN_REVIEWS
             facts = Facts(
-                verified_views=_verified(row.channel_stats),
+                verified_views=has_verified_views(row.channel_stats),
                 rating=_rating(hired["rating"] if own else row.rating),
                 hire_reviews=int(hired["reviews"]),
                 said_late=slow.get(tenant_id, 0),

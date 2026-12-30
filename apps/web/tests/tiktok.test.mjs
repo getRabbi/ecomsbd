@@ -179,6 +179,8 @@ test('before connecting, the creator reads what is asked, why, and how to leave'
   }
   const off = card(overview({ available: false, reason: 'OFF' }));
   assert.ok(off.includes(tiktokEn['tt.off']) && !off.includes('<button'));
+  // TikTok approved the app on 2026-12-30: a closed card no longer blames the approval.
+  assert.ok(!/approv/i.test(tiktokEn['tt.off']) && !tiktokBn['tt.off'].includes('অনুমোদন'));
 });
 
 test('a connected account shows only what TikTok gave', () => {

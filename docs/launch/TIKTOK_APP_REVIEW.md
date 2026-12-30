@@ -3,6 +3,10 @@
 For the owner. Nothing here is submitted by itself. The app stays a draft until the owner
 presses Submit in TikTok's developer portal.
 
+**State on 2026-12-30:** submitted by the owner and approved by TikTok. The production app is Live
+with the four permissions. What follows is kept as the record of the submission; the rollout is
+in `docs/runbooks/v6_adapter_tiktok.md`.
+
 **State on 2026-12-29:** the code is ready in a pull request, checked against a local
 stand-in for TikTok. No real TikTok account has been connected yet. The video below can be
 recorded only after the "Before recording" list is done. The keys are in Northflank (API and
