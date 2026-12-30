@@ -14,10 +14,12 @@ export const onlinePaymentTerms = {
   en: [
     'Paying online: on the web, a shop can pay for a plan, a pack or a fee bill on the payment page of EPS, a payment company. MS Howlader Traders, the business that runs ecomsbd, collects the money, and the payment page may show that name. Each payment is made once: we do not keep your card or wallet and we never charge you again by ourselves. You get what you bought after EPS confirms the payment to us. Coming back from the payment page is not a confirmation. If the answer is late, we keep asking EPS.',
     'If we took money twice for the same purchase, or took money and did not deliver what you bought, we return that payment in full. The rule that a pack is not refunded stays as it is for a pack you received.',
+    'If you change to another plan before your paid time ends, however you pay, the days left become days on the new plan. We work this out from the monthly prices of the two plans on that day and round up to a whole day, so a dearer plan gives fewer days and a cheaper plan gives more. Before you pay we show how many days they become.',
   ],
   bn: [
     'অনলাইনে পেমেন্ট: ওয়েব থেকে দোকান প্ল্যান, প্যাক বা ফি-র বিলের টাকা EPS নামের একটি পেমেন্ট কোম্পানির পেজে দিতে পারে। ecomsbd যে ব্যবসা চালায়, সেই MS Howlader Traders টাকাটা নেয়, আর পেমেন্ট পেজে এই নাম দেখা যেতে পারে। প্রতিটি পেমেন্ট একবারের: আমরা আপনার কার্ড বা ওয়ালেট রেখে দিই না এবং নিজে থেকে আর কখনো টাকা কাটি না। EPS আমাদের কাছে পেমেন্ট নিশ্চিত করলে আপনি কেনা জিনিসটি পান। পেমেন্ট পেজ থেকে ফিরে আসা মানেই পেমেন্ট নিশ্চিত হওয়া নয়। উত্তর আসতে দেরি হলে আমরা EPS-কে জিজ্ঞাসা করতে থাকি।',
     'একই কেনাকাটার টাকা দুবার নেওয়া হলে, কিংবা টাকা নিয়েও কেনা জিনিসটি না দিলে, সেই পেমেন্টের পুরো টাকা আমরা ফেরত দিই। হাতে পাওয়া প্যাকের টাকা ফেরত হয় না, সেই নিয়ম আগের মতোই আছে।',
+    'মেয়াদ শেষ হওয়ার আগে অন্য প্ল্যানে গেলে, টাকা যেভাবেই দিন, বাকি দিনগুলো নতুন প্ল্যানের দিনে বদলে যায়। সেদিন দুই প্ল্যানের মাসিক দাম ধরে হিসাব হয়, আর ভাঙা দিন হলে পুরো এক দিন ধরা হয়। তাই বেশি দামের প্ল্যানে দিন কমে, কম দামের প্ল্যানে দিন বাড়ে। কত দিন হবে, টাকা দেওয়ার আগেই তা দেখাই।',
   ],
 };
 

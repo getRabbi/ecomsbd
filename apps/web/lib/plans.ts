@@ -48,6 +48,8 @@ export interface PlanOptions {
     period_end?: string | null;
     grace_until?: string | null;
     cancel_at_period_end?: boolean;
+    /** The days left, as days on each paid plan; missing from an older API. */
+    left_days?: Partial<Record<PlanCode, number>>;
   };
   trial: { available: boolean; reason: 'NO_TRIAL' | 'ON_PLAN' | 'USED' | 'PHONE' | null; plan: PlanCode; days: number };
   /** TRX_ID on the web; PLAY in the Play build when Play works; WEB_ONLY = "Subscribe on web" (no link). */
@@ -168,6 +170,21 @@ export function creditLevel(row: CreditBalance, lowPct: number): 'ok' | 'low' | 
   return 'ok';
 }
 
+/** A paid month is 30 days, as in the API. */
+const DAYS_PER_MONTH = 30;
+
+/**
+ * What a change to `to` does to the days left: how many there are, how many they become by
+ * price, and where the paid time then ends. `null` when nothing changes (no days left, the same
+ * plan, or an API that does not say).
+ */
+export function planChange(current: PlanOptions['current'], to: PlanCode, months: number, now: Date): { left: number; days: number; end: string } | null {
+  const left = current.left_days?.[current.plan] ?? 0;
+  const days = current.left_days?.[to];
+  if (current.plan === to || left <= 0 || days === undefined) return null;
+  return { left, days, end: new Date(now.getTime() + (days + DAYS_PER_MONTH * months) * 86_400_000).toISOString() };
+}
+
 export const planName = (plan: Pick<Plan, 'name_en' | 'name_bn'>, locale: PlanLocale): string => (locale === 'bn' ? plan.name_bn : plan.name_en);
 
 /** Where every "Top up" goes: the pack list on the workstation page. */
@@ -207,6 +224,7 @@ export const plansCopy = {
     webOnly: 'Subscribe on web',
     webOnlyHint: 'Plans are not sold in this app yet. Open ecomsbd.com on a computer or phone browser.',
     payTitle: 'Pay for {name}, {period}',
+    changeDays: 'You have {left} days of {from} left. By price they become {days} days of {name}. With this payment you are paid to about {date}.',
     sendTo: 'Send {amount} to',
     paid: 'Thank you. We check the TrxID, then your plan starts.',
     calcTitle: 'Which plan is cheapest for you?',
@@ -261,6 +279,7 @@ export const plansCopy = {
     webOnly: 'ওয়েবে সাবস্ক্রাইব করুন',
     webOnlyHint: 'এই অ্যাপে এখনো প্ল্যান বিক্রি হয় না। কম্পিউটার বা ফোনের ব্রাউজারে ecomsbd.com খুলুন।',
     payTitle: '{name}-এর জন্য পরিশোধ, {period}',
+    changeDays: 'আপনার {from} প্ল্যানের {left} দিন বাকি আছে। দামের হিসাবে তা {name} প্ল্যানের {days} দিন হবে। এই পেমেন্টের পর মেয়াদ থাকবে প্রায় {date} পর্যন্ত।',
     sendTo: '{amount} পাঠান এই নম্বরে',
     paid: 'ধন্যবাদ। আমরা TrxID যাচাই করব, তারপর আপনার প্ল্যান শুরু হবে।',
     calcTitle: 'আপনার জন্য কোন প্ল্যান সবচেয়ে সস্তা?',

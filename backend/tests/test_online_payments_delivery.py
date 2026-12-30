@@ -190,6 +190,44 @@ async def test_a_plan_is_bought_and_then_extended_from_its_end(
     assert ends[0] < ends[1]
 
 
+async def test_a_change_of_plan_keeps_the_worth_of_the_time_left(
+    client: AsyncClient,
+    unique_phone: str,
+    eps_server: Eps,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plans_book(monkeypatch)
+    shop = await web_shop(client, unique_phone)
+
+    async def buys(plan: str, period: str, amount: int) -> None:
+        number = await begun(
+            client, shop, pack_code=None, plan_code=plan, period=period,
+            expected_total_paisa=amount,
+        )  # fmt: skip
+        eps_server.pays(number, amount)
+        clock.forward(seconds=20)
+        seen = (await client.get(f"{HISTORY}/{number}", headers=web(shop))).json()
+        assert (seen["state"], seen["plan_code"]) == ("PAID", plan)
+
+    async def days_left() -> dict[str, int]:
+        options = await client.get("/v1/billing/plan-options", headers=web(shop))
+        left: dict[str, int] = options.json()["current"]["left_days"]
+        return left
+
+    await buys("starter", "YEARLY", 499_000)
+    # What the plans page says before the money is what the payment then does.
+    assert await days_left() == {"starter": 360, "pro": 120}
+    await buys("pro", "MONTHLY", 149_900)
+    [sub] = await rows(Subscription, Subscription.tenant_id == tenant_of(shop))
+    assert (sub.status, sub.plan_code) == ("ACTIVE", "pro")
+    left = ensure_utc(sub.current_period_end) - utc_now()
+    assert timedelta(days=149) < left <= timedelta(days=150)
+    # The same plan again: every day stays.
+    await buys("pro", "MONTHLY", 149_900)
+    assert (await days_left())["pro"] == 180
+
+
 async def test_what_was_sold_is_what_is_delivered_after_a_price_change(
     client: AsyncClient,
     unique_phone: str,

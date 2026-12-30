@@ -62,6 +62,7 @@ from app.core.ids import new_id
 from app.credits import packs
 from app.credits.models import PackSource
 from app.entitlements.catalog import PlanCode
+from app.entitlements.models import Subscription
 from app.pricing.schema import PackKind, PriceBody
 from app.pricing.service import active, metered_from
 from app.promotions.engine import PACK, Promotions
@@ -87,6 +88,7 @@ __all__ = [
     "receiving_accounts",
     "save_receiving_accounts",
     "shown_accounts",
+    "time_left_on",
 ]
 
 #: Where the admin's list sits in the ``manual_payments_enabled`` flag's global payload.
@@ -293,6 +295,30 @@ def period_end_for(current_end: datetime | None, months: int, now: datetime) -> 
     """From the later of now and the current paid end: paid time is never lost."""
     base = max(now, ensure_utc(current_end)) if current_end is not None else now
     return base + timedelta(days=DAYS_PER_MONTH * months)
+
+
+def time_left_on(
+    body: PriceBody, subscription: Subscription | None, plan_code: str, now: datetime
+) -> timedelta:
+    """The time a shop has left, as time on ``plan_code``.
+
+    The same plan keeps it as it is. On another plan it becomes time of the same worth by the
+    two monthly prices in the book, in whole days rounded up: a year of a plan that costs a
+    third is four months here. A plan that the book does not hold has no price to compare, so
+    its time stays as it is.
+    """
+    if subscription is None or subscription.current_period_end is None:
+        return timedelta(0)
+    left = ensure_utc(subscription.current_period_end) - now
+    if left <= timedelta(0):
+        return timedelta(0)
+    prices = {plan.code: plan.price_monthly_paisa for plan in body.plans}
+    was, new = prices.get(subscription.plan_code), prices.get(plan_code)
+    if subscription.plan_code == plan_code or was is None or not new:
+        return left
+    worth = (left // timedelta(microseconds=1)) * was
+    a_day = (timedelta(days=1) // timedelta(microseconds=1)) * new
+    return timedelta(days=-(-worth // a_day))
 
 
 @dataclass(frozen=True, slots=True)
@@ -766,8 +792,9 @@ class ManualPaymentReview:
         billing = BillingService(self._db, settings=self._settings, registry=self._registry)
         current = await billing.current_subscription(row.tenant_id)
         now = utc_now()
+        body = (await active(self._db, now)).body
         period_end = period_end_for(
-            current.current_period_end if current is not None else None, row.months, now
+            now + time_left_on(body, current, str(plan), now), row.months, now
         )
         note = (note or "").strip()[:300] or None
         reason = f"{row.method} TrxID {row.trx_id}: {plan} × {row.months} month(s)"

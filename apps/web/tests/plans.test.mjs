@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { bestPlan, breakEven, choosable, creditBars, creditLevel, feeChange, planSaving, plansCopy } from '../lib/plans.ts';
+import { bestPlan, breakEven, choosable, creditBars, creditLevel, feeChange, planChange, planSaving, plansCopy } from '../lib/plans.ts';
 import { creditLimit } from '../lib/credit-limit.ts';
 import { parseSiteConfig } from '../lib/site-config.ts';
 
@@ -25,6 +25,26 @@ test('the calculator picks Free, Growth and Pro at ৳5k, ৳20k and ৳60k', ()
   assert.equal(bestPlan(PLANS, 0).code, 'free');
   // A plan off sale is never offered.
   assert.equal(bestPlan(PLANS.map((p) => (p.code === 'pro' ? { ...p, on_sale: false } : p)), 6_000_000).code, 'starter');
+});
+
+test('a change of plan says what the days left become, and where the paid time ends', async () => {
+  const now = new Date('2027-01-05T06:00:00Z');
+  const growth = { plan: 'starter', status: 'ACTIVE', left_days: { starter: 360, pro: 120 } };
+  // 120 days by price and the month that is bought.
+  assert.deepEqual(planChange(growth, 'pro', 1, now), { left: 360, days: 120, end: '2027-06-04T06:00:00.000Z' });
+  assert.equal(planChange(growth, 'pro', 12, now).end, '2028-04-29T06:00:00.000Z');
+  // Nothing to say: the same plan, no days left, Free, or an API that does not tell.
+  assert.equal(planChange(growth, 'starter', 1, now), null);
+  assert.equal(planChange({ ...growth, left_days: { starter: 0, pro: 0 } }, 'pro', 1, now), null);
+  assert.equal(planChange({ plan: 'free', status: 'none' }, 'pro', 1, now), null);
+  assert.equal(planChange({ plan: 'starter', status: 'ACTIVE' }, 'pro', 1, now), null);
+  for (const locale of ['en', 'bn']) {
+    for (const slot of ['{left}', '{from}', '{days}', '{name}', '{date}']) assert.ok(plansCopy[locale].changeDays.includes(slot), `${locale} ${slot}`);
+  }
+  // It stands before both ways to pay.
+  const card = await read('../components/fees/PlansCard.tsx');
+  assert.match(card, /<>\{change\}\{byTrx\}<\/>/);
+  assert.match(card, /\{change\}\s*<OnlineCheckout/);
 });
 
 test('the save line appears only when a plan makes this deal cheaper', () => {

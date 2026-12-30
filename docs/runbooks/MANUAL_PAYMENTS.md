@@ -54,6 +54,11 @@ The seller pays with `POST /v1/billing/packs/pay`. The older
    `{"note": "seen in bKash app"}` (needs `admin.billing_grant`). A
    `CREDIT_PACK` is granted at once and lasts 90 days (`period_end`); a `MARKET_FEE`
    marks the invoice paid. Approving again returns the same row and grants nothing.
+   A `PLAN` for the plan the shop has now adds its months to the paid end. A `PLAN` for another
+   plan first turns the days left into days of the same worth, by the two monthly prices in the
+   Pricing Book on the day of approval, rounded up to a whole day: a year of Growth is 120 days
+   of Pro. The seller sees this before paying. It counts from the approval, so do not let a plan
+   payment wait.
 4. Not found, wrong amount or wrong sender → `POST /v1/admin/payments/{id}/reject`
    with `{"reason": "..."}`. **The seller sees the reason** — write it for them,
    in plain words, no internal detail.

@@ -120,9 +120,14 @@ What recording a refund does:
 | Paid for | Effect |
 |---|---|
 | Pack | The units that are left in **this** pack are taken back; used units are written down as used |
-| Plan | The plan ends, but only when this payment alone holds it up. With a newer payment, earlier time or a trial left, the plan stays and the panel says why. Change it on the shop's page if needed |
+| Plan | The plan ends, but only when this payment alone holds it up. With a newer payment, earlier time or a trial left, the plan stays and the panel says why. Change it on the shop's page if needed. When this payment had changed the plan, see below |
 | Invoice | The refund is recorded. The invoice is **not** opened again |
 | A payment in REVIEW | The refund is recorded; nothing was delivered, so nothing is taken |
+
+A payment for another plan turned the days left into days on the new plan, by price. A refund
+does not turn them back while such days are left. To put the old plan back by hand: note the end
+date on the shop's earlier payment, stop the plan on the shop's page, then give the old plan as
+support credit for the days from today to that date.
 
 The day totals keep the payment on the day it came in. The refund counts on its own day.
 

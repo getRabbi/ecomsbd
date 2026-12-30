@@ -34,6 +34,7 @@ Three rules are visible in the routing itself:
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -88,6 +89,7 @@ from app.billing.manual_payments import (
     PaymentPurpose,
     Unavailable,
     payment_unavailable,
+    time_left_on,
 )
 from app.billing.models import (
     BillingPaymentSubmission,
@@ -868,6 +870,14 @@ async def plan_options(
             else subscription.current_period_end,
             "grace_until": subscription.grace_until,
             "cancel_at_period_end": subscription.cancel_at_period_end,
+            # The days left, as days on each paid plan: what a change of plan does to them.
+            "left_days": {
+                plan.code: math.ceil(
+                    time_left_on(version.body, subscription, plan.code, now) / timedelta(days=1)
+                )
+                for plan in version.body.plans
+                if plan.paid
+            },
         }
     accounts: list[dict[str, Any]] = []
     reason: str | None = None

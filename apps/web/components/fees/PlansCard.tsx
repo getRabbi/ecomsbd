@@ -11,7 +11,7 @@ import { count, feesCopy, fillFee, pct, taka } from '@/lib/fees';
 import { cleanTrx, isBdMobile, isTrx, methodKey, refusalKey } from '@/lib/manual-payment';
 import { formatDate } from '@/lib/money';
 import { onlineCopy, showForm } from '@/lib/online-pay';
-import { CALC_DEFAULT_PAISA, choosable, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
+import { CALC_DEFAULT_PAISA, choosable, planChange, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -205,10 +205,12 @@ function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period
   const c = plansCopy[locale];
   const online = options.online?.available ? options.online : null;
   const byTrx = options.available ? <TrxPlan plan={plan} period={period} options={options} onPaid={onPaid} /> : null;
-  if (!online) return byTrx ?? <p className="card__hint">{c.payOff}</p>;
+  const change = <ChangeLine plan={plan} period={period} options={options} />;
+  if (!online) return byTrx ? <>{change}{byTrx}</> : <p className="card__hint">{c.payOff}</p>;
   const o = onlineCopy[locale];
   return (
     <>
+      {change}
       <OnlineCheckout
         purchase={{ plan_code: plan.code, period }}
         item={planName(plan, locale)}
@@ -223,6 +225,25 @@ function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period
         </details>
       ) : null}
     </>
+  );
+}
+
+/** Said before the money, whichever way it is paid: what the days left on the old plan become. */
+function ChangeLine({ plan, period, options }: { plan: Plan; period: Period; options: PlanOptions }) {
+  const { locale } = useSession();
+  const change = planChange(options.current, plan.code, period === 'YEARLY' ? 12 : 1, new Date());
+  const from = options.plans.find((item) => item.code === options.current.plan);
+  if (!change || !from) return null;
+  return (
+    <p className="notice" data-testid="plan-change">
+      {fillFee(plansCopy[locale].changeDays, {
+        left: count(change.left, locale),
+        from: planName(from, locale),
+        days: count(change.days, locale),
+        name: planName(plan, locale),
+        date: formatDate(change.end, { locale }),
+      })}
+    </p>
   );
 }
 
