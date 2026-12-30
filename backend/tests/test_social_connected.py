@@ -160,6 +160,11 @@ def _settings() -> Settings:
             "https://www.tiktok.com/@rimastyles/video/7310000000000000001?lang=en",
             ("video", "7310000000000000001"),
         ),
+        (
+            parse_tiktok_url,
+            "https://www.tiktok.com/@rimastyles/photo/7310000000000000001?_r=1",
+            ("photo", "7310000000000000001"),
+        ),
         (parse_tiktok_url, "https://www.tiktok.com/@rimastyles", ("account", "@rimastyles")),
     ],
 )
@@ -177,7 +182,7 @@ def test_url_forms(
         (parse_facebook_url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
         (parse_instagram_url, "https://www.instagram.com/stories/rimastyles/123/"),
         (parse_tiktok_url, "https://vm.tiktok.com/ZMabc/"),
-        (parse_tiktok_url, "https://www.tiktok.com/@x/photo/7310000000000000001"),
+        (parse_tiktok_url, "https://www.tiktok.com/@x/music/7310000000000000001"),
     ],
 )
 def test_url_refusals(parse: Callable[[str], tuple[str, str]], url: str) -> None:

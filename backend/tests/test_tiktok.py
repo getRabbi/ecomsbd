@@ -33,7 +33,7 @@ from app.metrics import tracking
 from app.metrics.models import MetricSnapshot, VideoReading
 from app.metrics.tracking import Point, tiktok_track
 from app.social import oauth, registry, tiktok
-from app.social.connected import TikTokAdapter, expand_tiktok_url
+from app.social.connected import TikTokAdapter, expand_tiktok_url, parse_tiktok_url
 from app.social.models import SocialChannel, SocialConnection
 from app.social.port import (
     Connection,
@@ -695,6 +695,15 @@ async def test_browse_choose_feature_and_remove_videos(client: AsyncClient, tt: 
     )
     assert foreign.status_code == 422 and foreign.json()["details"]["reason"] == "not_found"
     assert "TikTok account you connected" in foreign.json()["message_en"]
+    # A photo post is shared as /photo/: the same item, and still only the creator's own.
+    for name, post, status in (("scary.tester", ids[2], 201), ("other", V3, 422)):
+        photo = await client.post(
+            "/v1/portfolio",
+            json={"platform": "tiktok", "url": f"https://www.tiktok.com/@{name}/photo/{post}"},
+            headers=headers,
+        )
+        assert photo.status_code == status, photo.text
+    assert len(await _items(creator)) == 3
 
     # The nightly sync reads the chosen videos and collects no others.
     tt.videos[tt.account][ids[0]]["view_count"] = 250
@@ -848,6 +857,7 @@ async def test_short_links_are_followed_on_tiktoks_hosts_only() -> None:
     http, asked = _redirects(
         {
             "https://vm.tiktok.com/ZMabc/": full,
+            "https://vt.tiktok.com/photo/": f"https://www.tiktok.com/@a.b/photo/{V1}?_r=1",
             "https://vt.tiktok.com/evil/": "https://evil.example/x",
             "https://vt.tiktok.com/plain/": "http://www.tiktok.com/@a.b/video/1",
             "https://www.tiktok.com/t/loop/": "https://www.tiktok.com/t/loop/",
@@ -855,6 +865,8 @@ async def test_short_links_are_followed_on_tiktoks_hosts_only() -> None:
     )
     assert await expand_tiktok_url("vm.tiktok.com/ZMabc/", http) == full
     assert await expand_tiktok_url(full, http) == full and len(asked) == 1
+    photo = await expand_tiktok_url("https://vt.tiktok.com/photo/", http)
+    assert parse_tiktok_url(photo) == ("photo", V1)
     for bad in ("https://vt.tiktok.com/evil/", "https://vt.tiktok.com/plain/"):
         with pytest.raises(UnsupportedUrlError):
             await expand_tiktok_url(bad, http)
@@ -1139,6 +1151,28 @@ async def _published(
     assert live.status_code == 200, live.text
     body: dict[str, Any] = live.json()
     return body
+
+
+@pytest.mark.usefixtures("market_flags", "escrow_on", "production")
+async def test_a_photo_post_is_not_the_video_a_shop_paid_for(
+    client: AsyncClient, tt: FakeTikTok
+) -> None:
+    shop, creator = await _seller(client), await ready_creator(client)
+    tt.add(V1)
+    await _connect(client, creator)
+    hire = await _funded(client, shop, creator, platform="tiktok")
+    path, studio = f"/v1/hires/{hire['id']}", auth_header(creator)
+    await client.post(f"{path}/drafts", json={"url": "https://a.test/draft"}, headers=studio)
+    work = (await client.get(path, headers=studio)).json()["deliverable"]
+    await client.post(f"{path}/drafts/{work['id']}/approve", headers=auth_header(shop))
+    answer = await client.post(
+        f"{path}/publish",
+        json={"url": f"https://www.tiktok.com/@scary.tester/photo/{V1}", "disclosure": True},
+        headers=studio,
+    )
+    assert answer.status_code == 422 and answer.json()["details"]["reason"] == "unsupported"
+    after = (await client.get(path, headers=studio)).json()["deliverable"]
+    assert after["published_url"] is None and after["published_at"] is None
 
 
 async def _ledger_rows(hire_id: str) -> int:
