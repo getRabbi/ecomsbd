@@ -9,7 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { feesCopy, fillFee, taka, type Packs } from '@/lib/fees';
 import { formatDate } from '@/lib/money';
 import { isBdMobile, isTrx, cleanTrx, methodKey, refusalKey, stateKey, type ManualPaymentSubmission, type SubmissionState } from '@/lib/manual-payment';
-import { isOnline, onlineCopy } from '@/lib/online-pay';
+import { isOnline, onlineCopy, showForm } from '@/lib/online-pay';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -33,6 +33,11 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [payOnline, setPayOnline] = useState(false);
+  /** The button gives way to the form, so the focus goes there. */
+  function open() {
+    setPayOnline(true);
+    showForm('pack-pay');
+  }
   const [error, setError] = useState<unknown>(null);
   const pack = data.packs.find((item) => item.code === code);
   const price = pack ? pack.price.amount_paisa - pack.discount_paisa : 0;
@@ -143,20 +148,22 @@ export function PackShop({ data, onChanged }: { data: Packs; onChanged: () => vo
       <CodeField context={{ place: 'PACK', pack_code: code }} onUsed={onChanged} label={c.packCode} />
       {online && !payOnline ? (
         <p>
-          <button type="button" className="btn btn--primary" onClick={() => setPayOnline(true)} data-testid="pack-online">
+          <button type="button" className="btn btn--primary" onClick={open} data-testid="pack-online">
             {o.open}
           </button>
         </p>
       ) : null}
       {online && payOnline ? (
-        <OnlineCheckout
-          key={code}
-          purchase={{ pack_code: code }}
-          item={locale === 'bn' ? pack.name_bn : pack.name_en}
-          detail={o.lasts}
-          totalPaisa={price}
-          offer={online}
-        />
+        <div id="pack-pay" tabIndex={-1}>
+          <OnlineCheckout
+            key={code}
+            purchase={{ pack_code: code }}
+            item={locale === 'bn' ? pack.name_bn : pack.name_en}
+            detail={o.lasts}
+            totalPaisa={price}
+            offer={online}
+          />
+        </div>
       ) : null}
       {data.available && online ? (
         <details className="onlinepay__other">

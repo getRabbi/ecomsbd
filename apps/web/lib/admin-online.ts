@@ -125,6 +125,42 @@ const EVENTS: Record<string, string> = {
 
 export const eventText = (event: string): string => EVENTS[event] ?? event.replace(/_/g, ' ');
 
+const KEPT: Record<string, string> = {
+  NO_PLAN: 'there is no plan of this payment any more',
+  CHANGED_SINCE: 'something else holds it up now',
+  ALREADY_ENDED: 'it had already ended',
+  EARLIER_TIME_LEFT: 'time paid before this payment is left',
+  TRIAL_LEFT: 'the free trial still runs',
+};
+
+/** What recording the refund did to the purchase, in words. */
+export function refundEffect(result: Record<string, unknown> | null): string | null {
+  if (!result) return null;
+  switch (result.kind) {
+    case 'NOT_DELIVERED':
+      return 'Nothing was delivered for this payment, so nothing was taken back';
+    case 'PACK':
+      return `${String(result.taken_back)} units taken back, ${String(result.already_used)} were already used`;
+    case 'PACK_MISSING':
+      return 'The pack was not found, so nothing was taken back';
+    case 'INVOICE_KEPT':
+      return 'The invoice stays paid';
+    case 'PLAN_ENDED':
+      return 'The plan ended';
+    case 'PLAN_KEPT':
+      return `The plan stays: ${KEPT[String(result.why)] ?? 'look at the shop'}`;
+    default:
+      return String(result.kind);
+  }
+}
+
+/** What writing down a refund will do, before the button is pressed. */
+export function refundWill(row: Pick<StaffOnlinePayment, 'state'>): string {
+  return row.state === 'REVIEW'
+    ? 'Nothing was delivered for this payment, so nothing is taken back.'
+    : 'What is left of the purchase is then taken back at once.';
+}
+
 export type OnlineAction = 'check' | 'refund-requested' | 'refunded' | 'close';
 
 /** The buttons that make sense now; the server decides again. */

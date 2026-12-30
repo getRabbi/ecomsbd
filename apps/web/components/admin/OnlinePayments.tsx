@@ -12,6 +12,8 @@ import {
   methodName,
   onlineActions,
   reasonText,
+  refundEffect,
+  refundWill,
   type OnlineDay,
   type OnlineRowState,
   type StaffOnlineDetail,
@@ -36,7 +38,7 @@ function StateChip({ row }: { row: StaffOnlinePayment }) {
   );
 }
 
-export function OnlinePayments({ shop }: { shop?: string }) {
+export function OnlinePayments({ shop, onChanged }: { shop?: string; onChanged?: () => void }) {
   const [state, setState] = useState<'' | OnlineRowState>('');
   const [purpose, setPurpose] = useState('');
   const [from, setFrom] = useState('');
@@ -44,7 +46,10 @@ export function OnlinePayments({ shop }: { shop?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const query = new URLSearchParams(Object.entries({ state, purpose, from, to, tenant_id: shop ?? '' }).filter(([, value]) => value)).toString();
   const list = usePages<StaffOnlinePayment>(`/online-payments${query ? `?${query}` : ''}`);
-  const { reload } = list;
+  const changed = () => {
+    list.reload();
+    onChanged?.();
+  };
   return (
     <>
       <Panel title="Online payments (EPS)" hint="Payments made on the EPS page. EPS's own answer decides; coming back from its page proves nothing.">
@@ -111,15 +116,15 @@ export function OnlinePayments({ shop }: { shop?: string }) {
         </Loaded>
         <Pager {...list} />
       </Panel>
-      {open ? <OnePayment key={open} id={open} onChanged={reload} /> : null}
+      {open ? <OnePayment key={open} id={open} onChanged={changed} /> : null}
     </>
   );
 }
 
 /** Said once already, above. */
-const SHOWN = new Set(['merchant_txn_id', 'environment', 'eps_txn_id', 'financial_entity']);
+const SHOWN = new Set(['merchant_txn_id', 'environment', 'eps_txn_id', 'financial_entity', 'other_payment', 'other_submission']);
 
-/** The plain values of a small record EPS's answer or a refund left; nothing nested. */
+/** The plain values EPS's answer left; nothing nested. */
 function facts(record: Record<string, unknown> | null): [string, string][] {
   return Object.entries(record ?? {})
     .filter(([name, value]) => !SHOWN.has(name) && ['string', 'number', 'boolean'].includes(typeof value))
@@ -141,6 +146,7 @@ function OnePayment({ id, onChanged }: { id: string; onChanged: () => void }) {
   const canAct = admin.can('admin.billing_grant');
 
   const act = async (verb: string, body: Record<string, unknown> = {}) => {
+    setSaid(null);
     const answer = await admin.call<{ asked?: boolean }>(`/online-payments/${id}/${verb}`, { method: 'POST', body });
     detail.reload();
     onChanged();
@@ -149,7 +155,6 @@ function OnePayment({ id, onChanged }: { id: string; onChanged: () => void }) {
   };
   async function check() {
     setBusy(true);
-    setSaid(null);
     setFailed(null);
     try {
       const { asked } = await act('check');
@@ -189,7 +194,8 @@ function OnePayment({ id, onChanged }: { id: string; onChanged: () => void }) {
                 ['Refund reference', row.refund_reference],
                 ['Refund note', row.refund_note],
                 ...facts(row.evidence).map(([name, value]): [string, string] => [`EPS said: ${name}`, value]),
-                ...facts(row.refund_result).map(([name, value]): [string, string] => [`Refund: ${name}`, value]),
+                ['The other payment', row.evidence?.other_payment as string | null | undefined],
+                ['What the refund did', refundEffect(row.refund_result)],
               ]}
             />
             {other_claim ? (
@@ -231,7 +237,7 @@ function OnePayment({ id, onChanged }: { id: string; onChanged: () => void }) {
             {said ? <p role="status">{said}</p> : null}
             <Problem text={failed} />
             {canAct && actions.includes('refunded') && row.refundable_paisa !== null ? (
-              <Refunded due={row.refundable_paisa} run={(body) => act('refunded', body)} />
+              <Refunded due={row.refundable_paisa} will={refundWill(row)} run={(body) => act('refunded', body)} />
             ) : null}
             <h3>What happened</h3>
             <ul className="linklist" data-testid="online-timeline">
@@ -252,7 +258,7 @@ function OnePayment({ id, onChanged }: { id: string; onChanged: () => void }) {
 }
 
 /** Writing down a refund that EPS shows as done. The whole amount, nothing less. */
-function Refunded({ due, run }: { due: number; run: (body: Record<string, unknown>) => Promise<unknown> }) {
+function Refunded({ due, will, run }: { due: number; will: string; run: (body: Record<string, unknown>) => Promise<unknown> }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ reference: '', amount: '', reason: '' });
   const [seen, setSeen] = useState(false);
@@ -285,7 +291,7 @@ function Refunded({ due, run }: { due: number; run: (body: Record<string, unknow
   return (
     <div className="admin__ask">
       <p className="admin__effect">
-        This sends no money. First make the full refund in the EPS dashboard and wait until it shows there as done. Then write it down here: the purchase is taken back at once, and the seller is told.
+        This sends no money. First make the full refund in the EPS dashboard and wait until it shows there as done. Then write it down here. {will} The seller sees it in the payment history; tell them yourself.
       </p>
       <Field label="EPS's refund reference">
         <input className="input" autoComplete="off" maxLength={80} value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} data-testid="online-refund-reference" />

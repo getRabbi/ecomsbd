@@ -15,7 +15,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | E4 | Terms and privacy drafts, runbook, test matrix | done; the text waits for `LEGAL_REVIEW` and is on no page |
 | E5 | Full suites, sandbox walk, **stop for the release decision** | in progress |
 
-**Next action:** one full run of every suite on the candidate, a walk in a real browser with the pretend EPS, then the sandbox walk as soon as `EPS_SANDBOX` is filled.
+**Next action:** the sandbox (`eps_smoke config`, `probe`, `run`), as soon as `EPS_SANDBOX` is filled; then the same walk as below on EPS's own sandbox page; then the release decision.
 
 ## Blockers
 
@@ -73,6 +73,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | Mock | E1 client against `httpx.MockTransport`; E2 lifecycle through the real API and worker code with a pretend EPS | pass, see Tests |
 | PostgreSQL 16 (throwaway, local) | 11 race tests; migration up, down, up | pass |
 | Local walk (pretend EPS, SQLite) | Plan, pack and invoice checkout, leaving for the payment page, the result page in each state, the staff page; 1440 px and 360 x 800, EN and BN | pass, no sideways scrolling, no page errors |
+| Real Chrome on the operator's computer (pretend EPS, SQLite) | Signed out: back to the payment after signing in. A pack by keyboard only, with a wrong post code first. Coming back by the cancel address, then the page finds the payment by itself. An invoice in Bangla with a double click: one payment, delivered by the worker while the tab stood on the payment page. The same purchase paid twice: delivered once, the second to review, refund asked for and recorded. Switched off in the panel while a buyer was on the payment page: nothing new can start, TrxID stays, that buyer's pack was delivered | pass, after three fixes: focus and scroll of the pack form, day totals after a refund, two sentences on the refund form that promised too much |
 | Sandbox | none yet | |
 | Live | none, and none planned before the release decision | |
 
@@ -116,3 +117,4 @@ Files under `backend/tests/` unless said.
 - 2026-12-30: E1 (`c20002c`) and E2. The client, the smoke tool, the payment table, start, verify, delivery, reconcile, refund records and their tests. Nothing was sent to EPS.
 - 2026-12-30: E3. One checkout for plans, packs and invoices, the result page, the staff page, day totals, names of the payment on web, staff and phone. CI on E2 was red for two reasons, both fixed: an invented test password that looked real to the secret scan (one exact allowlist entry), and the public return address missing from the list of routes without a session.
 - 2026-12-30: E4. Terms and Privacy drafts (unpublished), `EPS_PAYMENTS.md`, TrxID as the fallback in `MANUAL_PAYMENTS.md`, the questions for EPS, one missing test (a price change after the start).
+- 2026-12-30: E5, first part. main has nothing new (`82a2477`), one migration head (`a88001`). The full suites run in CI on the pushed commit. A walk in real Chrome with the pretend EPS. The sandbox part waits for the operator's values.

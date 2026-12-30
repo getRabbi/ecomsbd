@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { eventText, methodName, onlineActions, ONLINE_STATES, reasonText } from '../lib/admin-online.ts';
+import { eventText, methodName, onlineActions, ONLINE_STATES, reasonText, refundEffect, refundWill } from '../lib/admin-online.ts';
 import { QUEUES } from '../lib/admin-menu.ts';
 import { manualPaymentBn, manualPaymentEn, methodKey } from '../lib/manual-payment.ts';
 import {
@@ -265,4 +265,14 @@ test('staff: the queue opens the page, the buttons fit the state', () => {
   const page = read('components/admin/OnlinePayments.tsx');
   assert.match(page, /This sends no money\. First make the full refund in the EPS dashboard/);
   assert.match(page, /const ready = seen && same &&/);
+});
+
+test('staff read in words what recording a refund does', () => {
+  assert.match(refundEffect({ kind: 'NOT_DELIVERED', received_paisa: 10_000 }), /Nothing was delivered/);
+  assert.equal(refundEffect({ kind: 'PACK', taken_back: 150, already_used: 50 }), '150 units taken back, 50 were already used');
+  assert.match(refundEffect({ kind: 'PLAN_KEPT', why: 'TRIAL_LEFT' }), /The plan stays: the free trial still runs/);
+  assert.match(refundEffect({ kind: 'PLAN_KEPT', why: 'SOMETHING_NEW' }), /look at the shop/);
+  assert.equal(refundEffect(null), null);
+  assert.match(refundWill({ state: 'REVIEW' }), /nothing is taken back/);
+  assert.match(refundWill({ state: 'PAID' }), /taken back at once/);
 });

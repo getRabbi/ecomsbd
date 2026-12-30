@@ -72,6 +72,15 @@ export const POLLS = 12;
 /** The public Terms page, on this site in both languages. */
 export const TERMS = { en: '/terms', bn: '/terms/bn' } as const;
 
+/** A payment form that just opened gets the focus, with its first line in view: it can be taller than a phone. */
+export function showForm(id: string): void {
+  window.requestAnimationFrame(() => {
+    const form = document.getElementById(id);
+    form?.focus({ preventScroll: true });
+    form?.scrollIntoView({ block: 'start' });
+  });
+}
+
 export const RESULT_PATH = '/billing/online';
 export const resultHref = (number: string): string => `${RESULT_PATH}?payment=${number}`;
 

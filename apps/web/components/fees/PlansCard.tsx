@@ -10,7 +10,7 @@ import { ApiError, api } from '@/lib/api';
 import { count, feesCopy, fillFee, pct, taka } from '@/lib/fees';
 import { cleanTrx, isBdMobile, isTrx, methodKey, refusalKey } from '@/lib/manual-payment';
 import { formatDate } from '@/lib/money';
-import { onlineCopy } from '@/lib/online-pay';
+import { onlineCopy, showForm } from '@/lib/online-pay';
 import { CALC_DEFAULT_PAISA, choosable, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
@@ -41,7 +41,7 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
   /** The form opens below the plans: it is brought into view, for the eyes and a screen reader. */
   function pick(plan: Plan) {
     setPaying(plan);
-    window.requestAnimationFrame(() => document.getElementById('plan-pay')?.focus());
+    showForm('plan-pay');
   }
   async function startTrial() {
     setBusy(true);
