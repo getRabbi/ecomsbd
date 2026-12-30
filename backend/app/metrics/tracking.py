@@ -69,6 +69,9 @@ _DENSE = timedelta(days=8)
 #: A number read this many intervals ago is shown as old.
 _STALE_AFTER = 3
 _NIGHTLY = timedelta(hours=26)
+#: A reading lands a few seconds after its run started, so ten minutes later is just after a
+#: run and would wait for the next one: 15 minutes instead of 10. Due this soon counts as due.
+_EARLY = timedelta(minutes=2)
 
 
 def _aware(value: datetime) -> datetime:
@@ -283,7 +286,7 @@ async def _due(now: datetime, limit: int) -> list[_Job]:
                 .join(SocialConnection, SocialConnection.id == SocialChannel.connection_id)
                 .where(
                     PortfolioItem.platform == tiktok.PLATFORM,
-                    PortfolioItem.next_read_at <= now,
+                    PortfolioItem.next_read_at <= now + _EARLY,
                     SocialConnection.status == ConnectionStatus.LIVE,
                 )
                 .order_by(PortfolioItem.next_read_at)

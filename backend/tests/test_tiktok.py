@@ -10,7 +10,7 @@ import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import UTC, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -1076,6 +1076,25 @@ async def test_a_token_we_cannot_read_stops_only_its_own_account(
         f"/v1/social/connections/{broken['id']}", headers=auth_header(creator)
     )
     assert left.status_code == 204 and await _connection(broken) is None
+
+
+async def test_ten_minutes_are_not_fifteen(client: AsyncClient, tt: FakeTikTok) -> None:
+    """Runs start every five minutes and store a reading seconds later: the second run after
+    it must take the video, not the third."""
+    creator = await _creator(client)
+    await _test_workspace(creator)
+    tt.add(V1)
+    account = await _connect(client, creator)
+    await _pick(client, creator, account, V1)
+    (item,) = await _items(creator)
+    assert item.next_read_at is not None
+    run = item.next_read_at.replace(tzinfo=UTC) - timedelta(minutes=10, seconds=3)
+
+    async def taken(minutes: int) -> bool:
+        jobs = await tracking._due(run + timedelta(minutes=minutes), 100)
+        return any(item.id in job.items for job in jobs)
+
+    assert [await taken(m) for m in (0, 5, 10)] == [False, False, True]
 
 
 async def test_one_run_per_account_at_a_time(client: AsyncClient, tt: FakeTikTok) -> None:
