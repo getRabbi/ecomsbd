@@ -1,14 +1,27 @@
 # Runbook — Seller payment by bKash / Nagad TrxID (V4 WP2.5)
 
-A seller sends the price of a credit pack, or of a marketplace fee invoice, to the
-operator's own bKash or Nagad number and types the TrxID. Plans are not sold any more (fees
-P3); an old plan payment can still be reviewed. Nothing is granted until an operator finds that TrxID in the
+A seller sends the price of a credit pack, or of a marketplace fee invoice, or of a plan, to the
+operator's own bKash or Nagad number and types the TrxID. Nothing is granted until an operator finds that TrxID in the
 receiving wallet and approves it in the admin console. No bKash or Nagad API is
 called: none is contracted, so the check is a person reading the wallet.
 
 Code: `backend/app/billing/manual_payments.py` (service), `app/billing/jobs.py`
 (seller notification), routes in `app/api/v1/billing.py` and `app/api/v1/admin.py`.
 Table: `billing_payment_submissions` (migration `a42001`).
+
+## Beside EPS
+
+On the web a shop can also pay on EPS's page (`EPS_PAYMENTS.md`). Where both are on, EPS comes
+first and TrxID is folded below it. TrxID is the fallback, and the only way in a directly
+distributed APK:
+
+- **Keep the receiving numbers saved the whole time**, also while EPS works. When EPS is down, switch
+  `eps_payments_enabled` off and the TrxID form is the only one shown.
+- A payment with method `EPS` in the list was approved by the system after EPS confirmed it. There
+  is nothing to approve, and nobody can type an EPS number as a TrxID.
+- One invoice can get a TrxID and an EPS payment. Decide the TrxID first; the steps are in
+  `EPS_PAYMENTS.md`, "A TrxID and an EPS payment for the same invoice".
+- A seller who already paid with EPS must not pay again by TrxID while that payment is being checked.
 
 ## Switches
 

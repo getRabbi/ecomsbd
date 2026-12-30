@@ -47,7 +47,7 @@ from tests.conftest_online import (
 )
 from tests.conftest_online import PACK as SMS_PACK
 from tests.test_admin import admin_header
-from tests.test_plans import plans_book
+from tests.test_plans import LATER_BODY, plans_book
 from tests.test_promotions import _claim, _running
 
 __all__ = ["clock", "eps_server", "manual_on", "market_on", "pay_env"]
@@ -188,6 +188,36 @@ async def test_a_plan_is_bought_and_then_extended_from_its_end(
     left = ensure_utc(sub.current_period_end) - utc_now()
     assert timedelta(days=59) < left <= timedelta(days=60)
     assert ends[0] < ends[1]
+
+
+async def test_what_was_sold_is_what_is_delivered_after_a_price_change(
+    client: AsyncClient,
+    unique_phone: str,
+    eps_server: Eps,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plans_book(monkeypatch)
+    shop = await web_shop(client, unique_phone)
+    plan = {"pack_code": None, "plan_code": "starter", "period": "MONTHLY"}
+    number = await begun(client, shop, **plan, expected_total_paisa=49_900)
+    dearer = [
+        {**p, "price_monthly_paisa": 59_900} if p["code"] == "starter" else p
+        for p in LATER_BODY["plans"]
+    ]
+    plans_book(monkeypatch, body={**LATER_BODY, "plans": dearer})
+    refused = await client.post(
+        START, json=order(**plan, expected_total_paisa=49_900), headers=web(shop)
+    )
+    assert refused.json()["details"] == {"code": "PRICE_CHANGED", "amount_paisa": 59_900}
+    # The one started before keeps its price, and is delivered as it was sold.
+    eps_server.pays(number, 49_900)
+    clock.forward(minutes=3)
+    await online_payments_reconcile()
+    row = await payment(number)
+    assert (row.state, row.amount_paisa) == ("PAID", 49_900)
+    [sub] = await rows(Subscription, Subscription.tenant_id == tenant_of(shop))
+    assert (sub.status, sub.plan_code) == ("ACTIVE", "starter")
 
 
 @pytest.mark.usefixtures("market_on")

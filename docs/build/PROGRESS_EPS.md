@@ -4,7 +4,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 
 ## Now
 
-**E4: terms, runbooks and the test matrix.** E0 to E3 are built and tested offline. No sandbox call has been made yet.
+**E5: proving the release candidate.** E0 to E4 are built and tested offline. No sandbox call has been made yet.
 
 | Phase | What | State |
 | --- | --- | --- |
@@ -12,10 +12,10 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | E1 | Client, settings, `eps_smoke` | done offline; sandbox part BLOCKED (`EPS_SANDBOX`) |
 | E2 | `online_payments`, start, verify, reconcile, refunds | done offline |
 | E3 | Web checkout, result page, staff list, labels | done offline |
-| E4 | Terms and privacy drafts, runbook, test matrix | in progress |
-| E5 | Full suites, sandbox walk, **stop for the release decision** | open |
+| E4 | Terms and privacy drafts, runbook, test matrix | done; the text waits for `LEGAL_REVIEW` and is on no page |
+| E5 | Full suites, sandbox walk, **stop for the release decision** | in progress |
 
-**Next action:** the Terms and Privacy drafts (LEGAL REVIEW REQUIRED), `docs/runbooks/EPS_PAYMENTS.md`, the fallback part of `MANUAL_PAYMENTS.md`, the provider questions, then the gaps in the test matrix.
+**Next action:** one full run of every suite on the candidate, a walk in a real browser with the pretend EPS, then the sandbox walk as soon as `EPS_SANDBOX` is filled.
 
 ## Blockers
 
@@ -28,7 +28,8 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 
 1. Fill the six sandbox values in `backend/.env` of the EPS working copy (names are there, empty).
 2. One grouped session: pay one test checkout, cancel another, leave the third (E1), then the walk (E5).
-3. Legal review of the EN and BN text (E4).
+3. Legal review of the EN and BN text in `apps/web/lib/online-payment-terms.ts`. It is on no page until `ONLINE_PAYMENT_TEXT_REVIEWED` is set to true.
+4. When still open after the sandbox session: send `docs/providers/eps/QUESTIONS.md` to EPS.
 
 ## Code map (main `82a2477`, paths under `backend/app/`)
 
@@ -62,6 +63,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | D7 | A refund of a plan ends it only when that payment alone holds it up (newest subscription, latest payment, no earlier time or trial left). Otherwise the plan is kept and the answer says why | Never take away access that something else paid for |
 | D9 | EPS's strip shows on the public site only when the switch is on for every shop, and in the app only for a shop that can pay. The static HTML never has it; the browser adds it at the very end of the page | A page must not show a way to pay that is not there |
 | D10 | The pack form opens with a button, a TrxID form is folded below the online one | Two long forms at once are hard on a phone |
+| D11 | The legal draft is in the site's own structure behind `ONLINE_PAYMENT_TEXT_REVIEWED = false`, and `eps_payments_enabled` stays off until it is true | The checkout asks the buyer to agree to it, and unreviewed text must not go out with an unrelated deploy |
 | D8 | A review with a different amount can be recorded as refunded for the amount that came in; one with no money is closed with a note | Both must be able to leave the queue without a grant |
 
 ## Evidence
@@ -96,8 +98,21 @@ Run from the repository root with `PYTHONPATH=backend python -m pytest <file> -p
 
 Full suites run once, on the release candidate (E5).
 
+## Test matrix (brief, E4)
+
+Files under `backend/tests/` unless said.
+
+| Area | Where it is shown |
+| --- | --- |
+| Client | `test_eps_client.py`: signature from the key's own text, token life and 401, amounts, missing and double fields, V4 and V5 answers, checkout hosts per environment, nothing secret in logs or errors |
+| Core | `test_online_payments.py`: who may start and from where, same click twice, changed price, lost answer, refusal, forged return. `test_online_payments_delivery.py`: the three purchases, answers that do not fit, a dead worker, an old answer, a price change after the start, delivery that failed and was repeated |
+| Real database races | `test_online_payments_races.py`, PostgreSQL only: API, worker and staff at once; two tries of one purchase; plans at one moment; invoice paid both ways; refund against a late answer |
+| Lifecycle | `test_online_payments_delivery.py`: the whole time table and a payment after it, discounts, no payer number, switch off, lost settings. `test_online_payments_staff.py`: refunds of the three purchases, a used pack, a newer plan, an extra charge |
+| Regression and UI | the full suites in E5; `apps/web/tests/online-pay.test.mjs`, `online-payment-terms.test.mjs`; `apps/mobile_flutter/test/features/fees_screens_test.dart` (no way to pay on the EPS page) |
+
 ## Sessions
 
 - 2026-12-30: E0. Read the two guides, the collection's shape and the code; wrote the contract, this ledger and the names in the env examples.
 - 2026-12-30: E1 (`c20002c`) and E2. The client, the smoke tool, the payment table, start, verify, delivery, reconcile, refund records and their tests. Nothing was sent to EPS.
 - 2026-12-30: E3. One checkout for plans, packs and invoices, the result page, the staff page, day totals, names of the payment on web, staff and phone. CI on E2 was red for two reasons, both fixed: an invented test password that looked real to the secret scan (one exact allowlist entry), and the public return address missing from the list of routes without a session.
+- 2026-12-30: E4. Terms and Privacy drafts (unpublished), `EPS_PAYMENTS.md`, TrxID as the fallback in `MANUAL_PAYMENTS.md`, the questions for EPS, one missing test (a price change after the start).
