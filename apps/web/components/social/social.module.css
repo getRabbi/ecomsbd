@@ -1,0 +1,20 @@
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.platform { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--stroke); }
+.platform:first-child { border-top: 0; padding-top: 4px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 40px; }
+.head strong { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.account { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--stroke); border-radius: var(--radius); }
+.account p { margin: 0; }
+.who { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.who > div { min-width: 0; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: var(--stroke); }
+.letter { display: grid; place-items: center; font-weight: 700; color: var(--ink); }
+.name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; overflow-wrap: anywhere; }
+.numbers { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.numbers div { display: flex; gap: 6px; align-items: baseline; }
+.numbers dt { color: var(--muted); font-size: 13px; }
+.numbers dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.actions { justify-content: flex-start; }
+.link { text-decoration: underline; text-underline-offset: 2px; }
+.more summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.more p { margin: 0 0 8px; }

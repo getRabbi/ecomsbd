@@ -220,9 +220,9 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
     cpm = hire and await on(FlagKey.HIRE_CPM_ENABLED)
     escrow = settings.market_settlement_mode == "ESCROW" and await on(FlagKey.MARKET_ESCROW_ENABLED)
     youtube = await on(FlagKey.SOCIAL_YOUTUBE_ENABLED)
-    meta = await on(FlagKey.SOCIAL_META_ENABLED)
-    # Creators can connect TikTok before TikTok agrees to paying by its views: until the
-    # manifest says so, the site promises no verified TikTok views.
+    # Creators can connect Facebook, Instagram and TikTok before anything is paid by their
+    # views: until the manifest says so, the site promises no verified views there.
+    meta = get_manifest("facebook_page").verified_views and await on(FlagKey.SOCIAL_META_ENABLED)
     tiktok = get_manifest("tiktok").verified_views and await on(FlagKey.SOCIAL_TIKTOK_ENABLED)
     platforms = [
         name

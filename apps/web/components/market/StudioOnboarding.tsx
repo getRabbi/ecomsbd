@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { ChipPicker } from '@/components/market/ChipPicker';
+import { ConnectAccounts } from '@/components/social/ConnectAccounts';
 import { Card, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import { platformName } from '@/lib/channel';
@@ -66,6 +67,8 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
   }
 
   return (
+    <>
+    {profile.next_step === 'CHANNELS' ? <ConnectAccounts /> : null}
     <Card title={t('mkt.onb.title')}>
       {error ? <ErrorState error={error} /> : null}
       <form onSubmit={submit} style={{ display: 'grid', gap: 12, maxWidth: 640 }} data-testid="studio-onboarding">
@@ -81,7 +84,7 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
         ) : null}
         {profile.next_step === 'CHANNELS' ? (
           <>
-            <span>{t('mkt.onb.channel')}</span>
+            <span>{t('sc.byHand')}</span>
             <label style={{ display: 'grid', gap: 6 }}>
               <span>{t('mkt.onb.platform')}</span>
               <select className="select" value={platform} onChange={(e) => setPlatform(e.target.value)}>
@@ -121,5 +124,6 @@ export function StudioOnboarding({ profile, onChanged }: { profile: CreatorProfi
         </div>
       </form>
     </Card>
+    </>
   );
 }

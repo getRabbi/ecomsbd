@@ -11,8 +11,16 @@ so creators adding or proving a channel during the day still have units: 500 cha
 night; with more channels each one is refreshed every few nights (projection:
 `python -m app.capacity.hires --channels N`). The next night carries on with the oldest.
 
+## `social_sync`, hourly (minute 13)
+The same reading for connected accounts whose numbers are older than 55 minutes: the profile and
+its counts, and the 12 newest posts. The public page is rebuilt only when something it shows
+changed. TikTok: only the profile (`tiktok_track` and the night read its videos). YouTube: at most
+20 channels an hour, oldest first ((2,000 - 500) / 24 hours / 3 units), so with more than 20
+channels each is read less often than hourly. When YouTube's units are used up, the other platforms
+go on. An account whose login ended waits for the creator.
+
 ## Detection
-Worker log `portfolio sync` (`channels`, `items`, `failed`, `stopped`: `QUOTA_RESERVE`,
+Worker log `portfolio sync` and `social sync` (`channels`, `items`, `failed`, `stopped`: `QUOTA_RESERVE`,
 `QUOTA` or `BUDGET`). The 70 % quota alert (`SOCIAL_QUOTA_70`, ERROR in Sentry).
 
 ## Containment

@@ -1,39 +1,32 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { PageHeader } from '@/components/shell';
+import { ConnectAccounts } from '@/components/social/ConnectAccounts';
 import { PerformancePanel } from '@/components/tiktok/PerformancePanel';
 import styles from '@/components/tiktok/tiktok.module.css';
 import { TikTokCard } from '@/components/tiktok/TikTokCard';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { count, platformName } from '@/lib/channel';
-import type { PlatformStatus, PortfolioItemView, SocialChannelView, SocialConnectionView } from '@/lib/hire';
-import type { StringKey } from '@/lib/i18n';
+import type { PortfolioItemView, SocialChannelView } from '@/lib/hire';
+import type { CreatorProfileView } from '@/lib/market';
 import { useSession } from '@/lib/session';
+import { loginResult, type FinishAnswer, type SocialAccounts } from '@/lib/social';
 import { linkPlatform, safeUrl, tiktokProblem, viewsLabel, type TikTokOverview } from '@/lib/tiktok';
 import { useApi } from '@/lib/useApi';
 
-const RESULTS: Record<string, StringKey> = {
-  connected: 'hire.ch.result.connected',
-  declined: 'hire.ch.result.declined',
-  expired: 'hire.ch.result.expired',
-  failed: 'hire.ch.result.failed',
-  claimed: 'tt.result.claimed',
-  tiktok: 'tt.result.connected',
-};
 /** A ticket works once: React may run an effect twice, and Back may show the address again. */
 const usedTickets = new Set<string>();
 
 /** Add one of my videos by its link. Where no platform is open, its note stands here instead. */
 function VideoLinkForm({
-  closed, hint, placeholder, value, onChange, onSubmit,
+  closed, value, onChange, onSubmit,
 }: {
   closed: ReactNode;
-  hint: StringKey | null;
-  placeholder: string;
   value: string;
   onChange: (value: string) => void;
   onSubmit: (event: FormEvent) => void;
@@ -45,8 +38,8 @@ function VideoLinkForm({
         <form onSubmit={onSubmit}>
           <label className="field">
             <span className="field__label">{t('hire.pf.addLink')}</span>
-            <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} required />
-            {hint ? <span className="muted">{t(hint)}</span> : null}
+            <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="https://…" required />
+            <span className="muted">{t('sc.linkHint')}</span>
           </label>
           <button type="submit" className="btn">{t('hire.ch.addButton')}</button>
         </form>
@@ -70,8 +63,9 @@ function Channels() {
   const result = params.get('social');
   const ticket = result === 'finish' ? params.get('ticket') : null;
   const channels = useApi<{ items: SocialChannelView[] }>('/social/channels');
-  const platforms = useApi<{ items: PlatformStatus[] }>('/social/platforms');
-  const connections = useApi<{ items: SocialConnectionView[] }>('/social/connections');
+  const accounts = useApi<SocialAccounts>('/social/accounts');
+  // Only after connecting: a creator who is still setting up goes on from here.
+  const profile = useApi<CreatorProfileView>(result === 'connected' ? '/market/creator/profile' : null);
   const portfolio = useApi<{ items: PortfolioItemView[] }>('/portfolio');
   const tiktok = useApi<TikTokOverview>('/social/tiktok');
   const [numbersOf, setNumbersOf] = useState<PortfolioItemView | null>(null);
@@ -82,28 +76,34 @@ function Channels() {
 
   function reloadAll() {
     channels.reload();
-    connections.reload();
+    accounts.reload();
     portfolio.reload();
     tiktok.reload();
   }
+  const reload = useRef(reloadAll);
+  useEffect(() => {
+    reload.current = reloadAll;
+  });
 
-  // Back from TikTok: this signed-in session, and no other, finishes the connection.
-  const reloadTikTok = tiktok.reload;
+  // Back from the platform's login: this signed-in session, and no other, finishes it.
   useEffect(() => {
     if (!ticket || usedTickets.has(ticket)) return;
     usedTickets.add(ticket);
     void (async () => {
-      let outcome = 'failed';
+      let done: FinishAnswer = { outcome: 'failed', platform: null, account_ids: [] };
       try {
-        outcome = (await api.post<{ outcome: string }>('/social/tiktok/finish', { ticket })).outcome;
+        done = await api.post<FinishAnswer>('/social/connections/finish', { ticket });
       } catch {
         // The notice says it did not work; the creator can start again.
       }
-      const shown = outcome === 'connected' ? 'tiktok' : outcome in RESULTS ? outcome : 'failed';
-      window.history.replaceState(null, '', `${window.location.pathname}?social=${shown}`);
-      reloadTikTok();
+      window.history.replaceState(null, '', `${window.location.pathname}?social=${done.outcome}${done.platform ? `&on=${done.platform}` : ''}`);
+      reload.current();
+      if (done.outcome !== 'connected' || done.platform === 'tiktok') return;
+      // The newest posts now; without this they come with the next hourly reading.
+      await Promise.allSettled(done.account_ids.map((id) => api.post(`/social/accounts/${id}/refresh`, {})));
+      reload.current();
     })();
-  }, [ticket, reloadTikTok]);
+  }, [ticket]);
 
   async function run(work: () => Promise<unknown>) {
     setError(null);
@@ -131,34 +131,37 @@ function Channels() {
     });
   }
 
-  async function connect(platform: string) {
+  async function connectTikTok() {
     await run(async () => {
-      const started = await api.post<{ authorize_url: string }>(`/social/connections/${platform}/start`, {});
+      const started = await api.post<{ authorize_url: string }>('/social/connections/tiktok/start', {});
       window.location.assign(started.authorize_url);
     });
   }
 
   // Adding by link works only where the platform is open; until then the form would always fail.
-  const youtube = platforms.data?.items.find((p) => p.code === 'youtube');
-  const closed = platforms.data && !youtube?.available ? <p className="muted">{t('hire.ch.linkOff')}</p> : null;
-  // TikTok has its own card.
-  const linked = (platforms.data?.items ?? []).filter((p) => p.needs_connection && p.code !== 'tiktok');
-  const onTikTok = tiktok.data?.accounts.some((a) => a.status === 'LIVE') ?? false;
-  const outcome = result ? RESULTS[result] : undefined;
+  const youtube = accounts.data?.platforms.find((p) => p.code === 'youtube');
+  const closed = youtube?.connect === null ? <p className="muted">{t('hire.ch.linkOff')}</p> : null;
+  const live = accounts.data?.platforms.some((p) => p.accounts.some((a) => a.state === 'LIVE')) ?? false;
+  // Where a channel cannot be connected by signing in, a code in its description proves it.
+  const byCode = youtube?.connect === 'code';
+  const waiting = channels.data?.items.filter((c) => c.status === 'PENDING') ?? [];
+  const outcome = loginResult(result, params.get('on'));
   const problem = error && linkPlatform(link) === 'tiktok' ? tiktokProblem(error) : null;
   return (
     <>
       <PageHeader title={t('hire.ch.title')} subtitle={t('hire.ch.subtitle')} />
       <div className="content">
         {outcome ? (
-          <div className={`notice ${result === 'connected' || result === 'tiktok' ? 'notice--good' : 'notice--warn'}`} role="status">
-            {t(outcome)}
+          <div className={`notice ${outcome.good ? 'notice--good' : 'notice--warn'}`} role="status">
+            {t(outcome.key)}
+            {profile.data && profile.data.next_step !== 'DONE' ? <> <Link className={styles.link} href="/studio">{t('sc.next')}</Link></> : null}
           </div>
         ) : null}
-        {ticket ? <div className="notice" role="status">{t('tt.finishing')}</div> : null}
+        {ticket ? <div className="notice" role="status">{t('sc.finishing')}</div> : null}
         {error ? (problem ? <p className="notice notice--warn" role="alert">{t(problem)}</p> : <ErrorState error={error} />) : null}
         {channels.error ? <ErrorState error={channels.error} onRetry={channels.reload} /> : null}
-        <div className="grid2">
+        <ConnectAccounts accounts={accounts} manage onChanged={reloadAll} />
+        {byCode || waiting.length ? (
           <Card title={t('hire.ch.add')}>
             {closed ?? (
             <form onSubmit={addChannel}>
@@ -169,14 +172,10 @@ function Channels() {
               <button className="btn btn--primary" type="submit">{t('hire.ch.addButton')}</button>
             </form>
             )}
-            {!closed && channels.data && !channels.data.items.some((c) => c.platform !== 'tiktok') ? <p className="muted">{t('hire.ch.empty')}</p> : null}
-            {channels.data?.items.filter((c) => c.platform !== 'tiktok').map((c) => (
+            {waiting.map((c) => (
               <div key={c.id} className="notice">
                 <strong>{c.title ?? c.url}</strong>{' '}
-                <Chip
-                  label={t(c.status === 'VERIFIED' ? 'hire.ch.verified' : 'hire.ch.pending')}
-                  tone={c.status === 'VERIFIED' ? 'good' : 'warn'}
-                />
+                <Chip label={t('hire.ch.pending')} tone="warn" />
                 <p>
                   {platformName(c.platform)}
                   {c.followers !== null ? ` · ${count(c.followers, locale)} ${t('hire.ch.followers')}` : ''}
@@ -212,38 +211,15 @@ function Channels() {
               </div>
             ))}
           </Card>
-          <Card title={t('hire.ch.connections')}>
-            {connections.data?.items.filter((c) => c.platform !== 'tiktok').map((c) => (
-              <p key={c.id}>
-                {platformName(c.platform)} · {c.account_name}{' '}
-                {c.status === 'EXPIRED' ? <Chip label={t('hire.ch.expired')} tone="warn" /> : null}{' '}
-                <button
-                  className="btn btn--ghost btn--sm"
-                  type="button"
-                  onClick={() => void run(() => api.delete(`/social/connections/${c.id}`))}
-                >
-                  {t('hire.ch.disconnect')}
-                </button>
-              </p>
-            ))}
-            {linked.map((p) =>
-              p.available ? (
-                <button key={p.code} className="btn btn--sm" type="button" onClick={() => void connect(p.code)}>
-                  {t('hire.ch.connect', { name: p.name })}
-                </button>
-              ) : (
-                <p key={p.code} className="muted">{t('hire.ch.notYet', { name: p.name })}</p>
-              ),
-            )}
-          </Card>
-        </div>
-        <TikTokCard overview={tiktok} onConnect={() => void connect('tiktok')} onChanged={reloadAll} />
+        ) : null}
+        {/* Choosing TikTok's videos, and what the creator allowed there. */}
+        {tiktok.error || tiktok.data?.accounts.length ? (
+          <TikTokCard overview={tiktok} onConnect={() => void connectTikTok()} onChanged={reloadAll} />
+        ) : null}
         <Card title={t('hire.pf.title')}>
           <p className="muted">{t('hire.pf.sub')}</p>
           <VideoLinkForm
-            closed={closed && !onTikTok ? closed : null}
-            hint={onTikTok ? (closed ? 'tt.linkHintTiktok' : 'tt.linkHint') : tiktok.data?.available ? 'tt.linkHintYoutube' : null}
-            placeholder={onTikTok ? 'tiktok.com/@you/video/…' : 'youtu.be/…'}
+            closed={accounts.data && !live ? <p className="muted">{t('sc.linkFirst')}</p> : null}
             value={link}
             onChange={setLink}
             onSubmit={addVideo}

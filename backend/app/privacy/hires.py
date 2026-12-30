@@ -77,6 +77,7 @@ async def close_hires(
     from app.hires.service import HireService
     from app.market.deal_models import Party
     from app.metrics.models import VideoReading
+    from app.social.leaving import revoke_at_platform
     from app.social.models import SocialChannel, SocialConnection
 
     steps: dict[str, int | str] = {}
@@ -153,9 +154,11 @@ async def close_hires(
                 from app.social.tiktok import revoke_at_tiktok
 
                 await revoke_at_tiktok(row, settings)
+            else:
+                await revoke_at_platform(db, settings, row)
             row.token_enc = None
             row.refresh_token_enc = None
-        await db.flush()
+            await db.flush()
         steps["social_tokens_deleted"] = len(connections)
         owned: tuple[Any, ...] = (
             VideoReading,

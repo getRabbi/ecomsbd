@@ -79,6 +79,9 @@ test('lengths, links and the player', () => {
     assert.equal(linkPlatform(link), 'tiktok', link);
   for (const link of ['https://youtu.be/dQw4w9WgXcQ', 'https://tiktok.com.evil.test/x', 'https://evil.test/tiktok.com', '', 'http://%'])
     assert.equal(linkPlatform(link), 'youtube', link);
+  assert.equal(linkPlatform('https://www.instagram.com/reel/C1aBcDeFgHi/'), 'instagram');
+  assert.equal(linkPlatform('m.facebook.com/watch/?v=12'), 'facebook_page');
+  for (const link of ['https://instagram.com.evil.test/reel/x', 'https://notfacebook.com/x']) assert.equal(linkPlatform(link), 'youtube', link);
   assert.equal(playerUrl('7300000000000000001'), 'https://www.tiktok.com/player/v1/7300000000000000001?rel=0');
   for (const wrong of [null, '', 'abc', '123"><script>']) assert.equal(playerUrl(wrong), null);
   assert.equal(embedUrl({ platform: 'tiktok', content_id: '7300000000000000001', url: 'x' }), 'https://www.tiktok.com/player/v1/7300000000000000001?rel=0');
@@ -205,7 +208,7 @@ test('a connected account shows only what TikTok gave', () => {
 test('the page finishes a connection with one POST and takes the ticket out of the address', () => {
   const page = src('app/(app)/(studio)/studio/channels/page.tsx');
   assert.match(page, /usedTickets\.has\(ticket\)/);
-  assert.match(page, /api\.post<\{ outcome: string \}>\('\/social\/tiktok\/finish', \{ ticket \}\)/);
+  assert.match(page, /api\.post<FinishAnswer>\('\/social\/connections\/finish', \{ ticket \}\)/);
   assert.match(page, /replaceState\(null, '', `\$\{window\.location\.pathname\}\?social=/);
   assert.match(page, /platform: linkPlatform\(link\)/);
 });

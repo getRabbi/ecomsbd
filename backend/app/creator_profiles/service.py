@@ -27,7 +27,7 @@ from app.creators.models import CreatorProfile
 from app.hires.formats import CPM_MODELS, get_formats
 from app.hires.terms import AnyTerms, check_format, parse_terms, pricing_models
 from app.social.models import ChannelStatus, ConnectionStatus, SocialChannel, SocialConnection
-from app.social.port import PLATFORM_CODES, NotOwnVideoError, get_manifest
+from app.social.port import PLATFORM_CODES, NotOwnVideoError, StatsReading, get_manifest
 from app.social.registry import cpm_supported, platform_for
 
 __all__ = ["MAX_PACKAGES", "ProfileService", "cpm_allowed", "validated_terms"]
@@ -302,6 +302,7 @@ class ProfileService:
             await follow(self.db, [row], now, self.settings)
         elif readings:
             apply_reading(row, readings[0], get_manifest(platform).level)
+            apply_media(row, readings[0])
         await self.changed()
         return row
 
@@ -378,6 +379,15 @@ def apply_reading(row: PortfolioItem, reading: Any, level: str) -> None:
     row.title = (reading.title or row.title or "")[:200] or None
     row.published_at = reading.published_at or row.published_at
     _day7(row, reading.read_at)
+
+
+def apply_media(row: PortfolioItem, reading: StatsReading) -> None:
+    """The post's picture and length. The picture is the platform's own link: it is renewed
+    with each reading and never copied."""
+    if reading.cover_url is not None:
+        row.cover_url, row.cover_read_at = reading.cover_url, reading.read_at
+    if reading.duration_seconds is not None:
+        row.duration_seconds = reading.duration_seconds
 
 
 #: A reading this long after publishing stands for "views at day 7" (spec §4.1).

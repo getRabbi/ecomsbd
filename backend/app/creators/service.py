@@ -559,13 +559,33 @@ class CreatorService:
             return OnboardingStepName.HANDLE
         if len(row.niches or []) < MIN_NICHES:
             return OnboardingStepName.NICHES
-        if not await self.channels(row.tenant_id):
+        if not await self._has_channel(row.tenant_id):
             return OnboardingStepName.CHANNELS
         if not row.audience_districts:
             return OnboardingStepName.DISTRICTS
         if row.terms_accepted_version != CREATOR_TERMS_VERSION:
             return OnboardingStepName.TERMS
         return OnboardingStepName.DONE
+
+    async def _has_channel(self, tenant_id: uuid.UUID) -> bool:
+        """A channel typed in by hand, or an account connected by signing in."""
+        if await self.channels(tenant_id):
+            return True
+        from app.social.models import ChannelStatus, SocialChannel
+
+        found = await self._db.scalar(
+            sa.select(SocialChannel.id)
+            .where(
+                SocialChannel.tenant_id == tenant_id,
+                SocialChannel.status == ChannelStatus.VERIFIED,
+            )
+            .limit(1)
+        )
+        return found is not None
+
+    async def channel_connected(self, tenant_id: uuid.UUID) -> None:
+        """An account was connected: it may have been the last thing missing."""
+        await self._maybe_complete(await self.profile(tenant_id))
 
     async def _maybe_complete(self, row: CreatorProfile) -> None:
         if row.onboarding_completed_at is None and (

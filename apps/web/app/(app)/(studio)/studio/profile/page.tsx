@@ -7,6 +7,7 @@ import { IntroCard } from '@/components/market-v2/IntroCard';
 import { useNetworkAccess } from '@/components/network/Access';
 import { NetAvatar } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
+import { ConnectAccounts } from '@/components/social/ConnectAccounts';
 import { Card, Chip, ErrorState, LoadingBlock } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { platformName } from '@/lib/channel';
@@ -82,6 +83,7 @@ export default function StudioProfilePage() {
         {error ? <ErrorState error={error} /> : null}
         {saved === 'top' ? <div className="notice notice--good">{t('mkt.saved')}</div> : null}
         <ProfileHub handle={profile.data?.handle ?? null} open={hasPublicPage(profile.data)} />
+        <ConnectAccounts />
         {profile.data ? <IntroCard profile={profile.data} onChange={profile.reload} /> : null}
         <div className="grid2">
           {profile.data ? (
@@ -101,7 +103,7 @@ export default function StudioProfilePage() {
             />
           ) : null}
           {!profile.data && !profile.error ? <LoadingBlock rows={4} columns={1} /> : null}
-          <Card title={t('mkt.profile.channels')}>
+          <Card title={t('mkt.profile.channels')} hint={t('sc.byHandHint')}>
             {!channels.data && !channels.error ? <LoadingBlock rows={2} columns={2} /> : null}
             {(channels.data?.items ?? []).map((channel) => (
               <div className="row" key={channel.id}>

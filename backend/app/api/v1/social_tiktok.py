@@ -18,10 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.api.deps import DbSession, SettingsDep
 from app.api.v1.hire_access import social_errors
 from app.api.v1.social import Manager, Viewer
-from app.common.cache import RateLimiter
+from app.api.v1.social_accounts import Finish, finish_login, limited
 from app.core.clock import utc_now
-from app.core.errors import ConflictError, NotFoundError, RateLimitedError, ValidationError
-from app.core.logging import get_logger
+from app.core.errors import NotFoundError, ValidationError
 from app.creator_profiles.models import PortfolioItem
 from app.creator_profiles.service import ProfileService
 from app.metrics import tracking
@@ -29,23 +28,16 @@ from app.social import oauth, tiktok
 from app.social.connected import TikTokAdapter
 from app.social.connections import ConnectionService
 from app.social.models import ConnectionEnvironment, SocialChannel, SocialConnection
-from app.social.port import ContentRef, PlatformUnavailableError, SocialError, StatsReading
+from app.social.port import ContentRef, PlatformUnavailableError, StatsReading
 
 __all__ = ["router"]
 
 router = APIRouter(prefix="/social/tiktok", tags=["social"])
-log = get_logger(__name__)
 
 #: TikTok videos a creator can keep in the portfolio.
 MAX_PICKED = 60
 #: Refreshes by hand: one a minute, twenty an hour, per account.
 _REFRESH_LIMITS = ((1, 60), (20, 3600))
-
-
-class Finish(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    ticket: str = Field(min_length=16, max_length=64)
 
 
 class Pick(BaseModel):
@@ -120,39 +112,13 @@ async def overview(principal: Viewer, db: DbSession, settings: SettingsDep) -> d
 async def finish(
     body: Finish, principal: Manager, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
-    """``outcome``: ``connected``, ``expired`` (start again), ``claimed`` (another workspace
-    has this account) or ``failed``."""
-    taken = await oauth.take_ticket(
-        body.ticket,
-        tenant_id=principal.require_tenant(),
-        user_id=principal.user_id,
-        settings=settings,
-    )
-    if taken is None or taken[0].platform != tiktok.PLATFORM:
-        return {"outcome": "expired", "account": None}
-    state, code = taken
-    try:
-        async with db.begin_nested():
-            (row,) = await ConnectionService(db, settings).complete(state, code)
-    except ConflictError:
-        return {"outcome": "claimed", "account": None}
-    except SocialError as exc:
-        reason = str(getattr(exc, "reason", None) or exc.code)
-        log.warning("tiktok: connection failed", extra={"reason": reason})
-        return {"outcome": "failed", "account": None}
-    await ProfileService(db, settings, state.tenant_id).changed()
-    return {"outcome": "connected", "account": await _account(db, row)}
-
-
-async def limited(scope: str, identity: str, limits: tuple[tuple[int, int], ...]) -> None:
-    for limit, window in limits:
-        hit = await RateLimiter().hit(scope, identity, limit=limit, window_seconds=window)
-        if not hit.allowed:
-            raise RateLimitedError(
-                "It was refreshed a moment ago. Try again shortly.",
-                retry_after_seconds=hit.retry_after_seconds,
-                message_bn="একটু আগেই রিফ্রেশ করা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
-            )
+    """The same last step as every platform's (:func:`app.api.v1.social_accounts.finish`),
+    with the TikTok account in the answer."""
+    outcome, _, channels = await finish_login(body, principal, db, settings)
+    if outcome != "connected":
+        return {"outcome": outcome, "account": None}
+    row = await ConnectionService(db, settings).get(channels[0].connection_id or uuid.uuid4())
+    return {"outcome": outcome, "account": await _account(db, row)}
 
 
 @router.post("/{connection_id}/refresh", summary="Read my profile and chosen videos now")
