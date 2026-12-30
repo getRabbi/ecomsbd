@@ -69,6 +69,7 @@ from app.billing.models import (
     PlayPurchaseToken,
     SubscriptionEvent,
 )
+from app.billing.online_models import OnlinePayment
 from app.common.audit import AuditLog
 from app.common.feature_flags import FeatureFlag
 from app.common.idempotency import IdempotencyKey
@@ -158,6 +159,7 @@ __all__ = [
     "Notification",
     "NotificationDelivery",
     "NotificationPreference",
+    "OnlinePayment",
     "Order",
     "OrderItem",
     "OtpChallenge",

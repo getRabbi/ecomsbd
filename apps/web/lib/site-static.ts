@@ -35,7 +35,7 @@ export function conservative(config: SiteConfig): SiteConfig {
   return {
     ...config,
     market: { public: false, creator_signup: 'CLOSED' },
-    money: { escrow_live: false },
+    money: { escrow_live: false, online_payments: false },
     counts: { live_deals: null, creators: null },
     status,
   };

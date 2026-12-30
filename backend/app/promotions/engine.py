@@ -760,6 +760,31 @@ class Promotions:
         with allow_cross_tenant("promotions: one deal called off"):
             await self.finish(row)
 
+    async def take_again(self, deal_type: str, deal_id: uuid.UUID, paisa: int) -> bool:
+        """A payment arrived after its offer was released: set the same amount aside again.
+        False, with nothing changed, when the budget or the code has been used since."""
+        row = await self.of_deal(deal_type, deal_id, lock=True)
+        if row is None or row.state != RedemptionState.RELEASED:
+            return row is not None and row.state == RedemptionState.RESERVED
+        now = utc_now()
+        with allow_cross_tenant("promotions: a released offer taken again"):
+            if not await self.take_budget(row.promotion_id, paisa):
+                return False
+            if row.claim_id is not None and not await self.changed(
+                sa.update(PromotionClaim)
+                .where(PromotionClaim.id == row.claim_id, PromotionClaim.used_at.is_(None))
+                .values(used_at=now, updated_at=now)
+            ):
+                await self.free_budget(row.promotion_id, paisa, uses=1)
+                return False
+            row.state = RedemptionState.RESERVED
+            row.reserved_paisa = paisa
+            row.closed_at = None
+            await self.db.flush()
+            await self.write(LedgerKind.RESERVE, row, paisa, f"again:{now.isoformat()}")
+            await self.exhausted(row.promotion_id, only_if_empty=True)
+        return True
+
     async def finish(self, row: PromotionRedemption, *, reopen: bool = True) -> None:
         """Nothing more will be consumed: the rest goes back. A use that saved nothing does
         not count, and its code or reward can be used again (unless ``reopen`` is off)."""

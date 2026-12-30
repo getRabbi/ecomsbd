@@ -1,8 +1,11 @@
 // Paired translations keep the public, server-rendered policies in sync.
 // LEGAL REVIEW REQUIRED: section 2, last paragraph, a creator's intro video on YouTube (2026-12-29).
 // LEGAL REVIEW REQUIRED: section 6, the four paragraphs on TikTok; section 10, its paragraph on creators; section 11, the sentence on TikTok (2026-12-30).
+// LEGAL REVIEW REQUIRED: section 4, paying online with EPS, on the page by the operator's decision (2026-12-31, lib/online-payment-terms.ts).
+import { onlinePaymentPrivacy, reviewed } from '../../lib/online-payment-terms.ts';
+
 export type PolicyLocale = 'en' | 'bn';
-export const updated = '2026-12-30';
+export const updated = '2026-12-31';
 export const policySections = [
   {
     id: 'scope',
@@ -45,11 +48,13 @@ export const policySections = [
     id: 'financial',
     en: { title: '4. Financial and operational information', paragraphs: [
       'We process cash-on-delivery (COD) amounts, receivables, courier charges and payouts, reconciliation results and discrepancies, transaction references, ledger entries, cashflow, expenses, costs and profit calculations. These are records used to manage the seller’s business; ecomsbd does not itself collect the customer’s COD payment.',
-      'The workstation is free. When a creator earns from a deal with your shop, we keep the amounts of the deal, the ecomsbd fee, any discount and the bill. When you pay us by bKash or Nagad (a bill, or an SMS or call pack), we keep the TrxID, the amount, the number you paid from in masked form, and a keyed hash of that number to compare with others. When a pack is bought in the Android app, Google Play takes the payment and gives us a purchase token and the state of the order. We never ask for a card number, or for a bKash or Nagad PIN. Business payment amounts or references entered by a seller are the seller’s own records.'
+      'The workstation is free. When a creator earns from a deal with your shop, we keep the amounts of the deal, the ecomsbd fee, any discount and the bill. When you pay us by bKash or Nagad (a bill, or an SMS or call pack), we keep the TrxID, the amount, the number you paid from in masked form, and a keyed hash of that number to compare with others. When a pack is bought in the Android app, Google Play takes the payment and gives us a purchase token and the state of the order. We never ask for a card number, or for a bKash or Nagad PIN. Business payment amounts or references entered by a seller are the seller’s own records.',
+      ...reviewed(onlinePaymentPrivacy.en),
     ] },
     bn: { title: '৪. আর্থিক ও পরিচালনাগত তথ্য', paragraphs: [
       'আমরা ক্যাশ অন ডেলিভারি (COD)-এর পরিমাণ, পাওনা, কুরিয়ার চার্জ ও পেআউট, হিসাব মেলানোর ফল ও অমিল, লেনদেনের রেফারেন্স, লেজার এন্ট্রি, নগদ প্রবাহ, ব্যয়, খরচ ও লাভের হিসাব প্রক্রিয়া করি। এগুলো বিক্রেতার ব্যবসা পরিচালনার রেকর্ড; ecomsbd নিজে ক্রেতার COD অর্থ সংগ্রহ করে না।',
-      'ওয়ার্কস্টেশন ফ্রি। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে আমরা ডিলের টাকার পরিমাণ, ecomsbd ফি, কোনো ছাড় থাকলে সেটা এবং বিল রাখি। bKash বা Nagad-এ আমাদের টাকা দিলে (বিল, অথবা SMS বা কল প্যাক) আমরা TrxID, টাকার পরিমাণ, যে নম্বর থেকে দিয়েছেন তার কিছু অঙ্ক ঢেকে, আর অন্য নম্বরের সঙ্গে মেলানোর জন্য সেটার একটা keyed hash রাখি। Android অ্যাপে প্যাক কিনলে টাকা নেয় Google Play; তারা আমাদের একটা purchase token ও অর্ডারের অবস্থা দেয়। আমরা কখনো কার্ড নম্বর, অথবা bKash বা Nagad-এর PIN চাই না। বিক্রেতার লেখা ব্যবসায়িক পরিশোধের পরিমাণ বা রেফারেন্স তাঁর নিজের রেকর্ড।'
+      'ওয়ার্কস্টেশন ফ্রি। আপনার দোকানের কোনো ডিল থেকে ক্রিয়েটর আয় করলে আমরা ডিলের টাকার পরিমাণ, ecomsbd ফি, কোনো ছাড় থাকলে সেটা এবং বিল রাখি। bKash বা Nagad-এ আমাদের টাকা দিলে (বিল, অথবা SMS বা কল প্যাক) আমরা TrxID, টাকার পরিমাণ, যে নম্বর থেকে দিয়েছেন তার কিছু অঙ্ক ঢেকে, আর অন্য নম্বরের সঙ্গে মেলানোর জন্য সেটার একটা keyed hash রাখি। Android অ্যাপে প্যাক কিনলে টাকা নেয় Google Play; তারা আমাদের একটা purchase token ও অর্ডারের অবস্থা দেয়। আমরা কখনো কার্ড নম্বর, অথবা bKash বা Nagad-এর PIN চাই না। বিক্রেতার লেখা ব্যবসায়িক পরিশোধের পরিমাণ বা রেফারেন্স তাঁর নিজের রেকর্ড।',
+      ...reviewed(onlinePaymentPrivacy.bn),
     ] }
   },
   {

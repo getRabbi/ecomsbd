@@ -2095,6 +2095,11 @@ main > .section:not(:first-child):not(.eager),
   font-size: 14px;
 }
 
+.footPay {
+  display: block;
+  margin-top: var(--s5);
+}
+
 /* ===================================== kept from WP-S1 (specimens etc.) === */
 
 /* -- fees page explainer -- */

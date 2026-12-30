@@ -62,11 +62,13 @@ from app.core.ids import new_id
 from app.credits import packs
 from app.credits.models import PackSource
 from app.entitlements.catalog import PlanCode
-from app.pricing.schema import PackKind
+from app.entitlements.models import Subscription
+from app.pricing.schema import PackKind, PriceBody
 from app.pricing.service import active, metered_from
 from app.promotions.engine import PACK, Promotions
 from app.promotions.offers import OfferService
 from app.promotions.people import person_key
+from app.tenants.models import Tenant
 
 __all__ = [
     "DAYS_PER_MONTH",
@@ -86,6 +88,7 @@ __all__ = [
     "receiving_accounts",
     "save_receiving_accounts",
     "shown_accounts",
+    "time_left_on",
 ]
 
 #: Where the admin's list sits in the ``manual_payments_enabled`` flag's global payload.
@@ -240,10 +243,82 @@ def normalise_trx_id(raw: str | None) -> str:
     return text
 
 
+async def lock_shop(db: AsyncSession, tenant_id: uuid.UUID) -> Tenant | None:
+    """One purchase of a shop is delivered at a time, until commit. The shop's own row, because
+    a first plan has no subscription to lock. Rows that point at the shop can still be written."""
+    row: Tenant | None = await db.scalar(
+        sa.select(Tenant)
+        .where(Tenant.id == tenant_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    return row
+
+
+def plan_terms(body: PriceBody, plan_code: str, period: str) -> tuple[Any, int, int]:
+    """A plan on sale, its months and its price in paisa."""
+    from app.billing.plans import PERIOD_MONTHS
+
+    months = PERIOD_MONTHS.get(str(period).upper())
+    terms = next((p for p in body.plans if p.code == plan_code), None)
+    if months is None or terms is None or not terms.paid or not terms.on_sale:
+        raise ValidationError(
+            "Choose Growth or Pro, monthly or yearly",
+            message_bn="গ্রোথ বা প্রো, মাসিক বা বার্ষিক বেছে নিন",
+            details={"code": "PLAN_NOT_SOLD", "field": "plan_code"},
+        )
+    return terms, months, terms.price_yearly_paisa if months == 12 else terms.price_monthly_paisa
+
+
+def pack_terms(body: PriceBody, pack_code: str) -> Any:
+    """A pack on sale."""
+    pack = next((p for p in body.packs if p.code == pack_code), None)
+    if pack is None:
+        raise ValidationError(
+            "Choose one of the packs",
+            message_bn="একটি প্যাক বেছে নিন",
+            details={"code": "PACK_NOT_SOLD", "field": "pack_code"},
+        )
+    return pack
+
+
+def pack_sold(pack: Any, version_id: uuid.UUID, discount_paisa: int) -> dict[str, Any]:
+    """The pack as it was sold: a later price change never alters what was paid for."""
+    return {
+        **pack.model_dump(mode="json"),
+        "pricing_version_id": str(version_id),
+        "discount_paisa": discount_paisa,
+    }
+
+
 def period_end_for(current_end: datetime | None, months: int, now: datetime) -> datetime:
     """From the later of now and the current paid end: paid time is never lost."""
     base = max(now, ensure_utc(current_end)) if current_end is not None else now
     return base + timedelta(days=DAYS_PER_MONTH * months)
+
+
+def time_left_on(
+    body: PriceBody, subscription: Subscription | None, plan_code: str, now: datetime
+) -> timedelta:
+    """The time a shop has left, as time on ``plan_code``.
+
+    The same plan keeps it as it is. On another plan it becomes time of the same worth by the
+    two monthly prices in the book, in whole days rounded up: a year of a plan that costs a
+    third is four months here. A plan that the book does not hold has no price to compare, so
+    its time stays as it is.
+    """
+    if subscription is None or subscription.current_period_end is None:
+        return timedelta(0)
+    left = ensure_utc(subscription.current_period_end) - now
+    if left <= timedelta(0):
+        return timedelta(0)
+    prices = {plan.code: plan.price_monthly_paisa for plan in body.plans}
+    was, new = prices.get(subscription.plan_code), prices.get(plan_code)
+    if subscription.plan_code == plan_code or was is None or not new:
+        return left
+    worth = (left // timedelta(microseconds=1)) * was
+    a_day = (timedelta(days=1) // timedelta(microseconds=1)) * new
+    return timedelta(days=-(-worth // a_day))
 
 
 @dataclass(frozen=True, slots=True)
@@ -456,13 +531,7 @@ class ManualPaymentService:
                 return claim.earlier, False
             raise _already_used()
         version = await active(self._db)
-        pack = next((p for p in version.body.packs if p.code == pack_code), None)
-        if pack is None:
-            raise ValidationError(
-                "Choose one of the packs",
-                message_bn="একটি প্যাক বেছে নিন",
-                details={"code": "PACK_NOT_SOLD", "field": "pack_code"},
-            )
+        pack = pack_terms(version.body, pack_code)
         payment_id = new_id()
         offer = await OfferService(self._db, self._settings).reserve_pack(
             tenant_id, pack.price_paisa, payment_id
@@ -477,11 +546,7 @@ class ManualPaymentService:
             amount_paisa=pack.price_paisa - discount,
             audit={"pack": pack.code, "discount_paisa": discount},
             id=payment_id,
-            pack={
-                **pack.model_dump(mode="json"),
-                "pricing_version_id": str(version.id),
-                "discount_paisa": discount,
-            },
+            pack=pack_sold(pack, version.id, discount),
         )
         return row, True
 
@@ -501,17 +566,7 @@ class ManualPaymentService:
 
         An admin approves it; the plan then runs to the paid end plus a 3-day grace.
         """
-        from app.billing.plans import PERIOD_MONTHS
-
-        months = PERIOD_MONTHS.get(str(period).upper())
-        body = (await active(self._db)).body
-        terms = next((p for p in body.plans if p.code == plan_code), None)
-        if months is None or terms is None or not terms.paid or not terms.on_sale:
-            raise ValidationError(
-                "Choose Growth or Pro, monthly or yearly",
-                message_bn="গ্রোথ বা প্রো, মাসিক বা বার্ষিক বেছে নিন",
-                details={"code": "PLAN_NOT_SOLD", "field": "plan_code"},
-            )
+        _, months, price = plan_terms((await active(self._db)).body, plan_code, period)
         claim = await self._claim(
             tenant_id,
             channel,
@@ -524,7 +579,6 @@ class ManualPaymentService:
             if (claim.earlier.plan_code, claim.earlier.months) == (plan_code, months):
                 return claim.earlier, False
             raise _already_used()
-        price = terms.price_yearly_paisa if months == 12 else terms.price_monthly_paisa
         row = await self._record(
             claim,
             tenant_id=tenant_id,
@@ -561,7 +615,7 @@ class ManualPaymentService:
             trx_id=trx_id,
         )
         fees = FeeInvoiceService(self._db, self._settings)
-        invoice = await fees.get(invoice_id)
+        invoice = await fees.locked(invoice_id)
         if invoice.tenant_id != tenant_id:
             raise NotFoundError("Fee invoice not found")
         if claim.earlier is not None:
@@ -596,6 +650,17 @@ class ManualPaymentService:
             .limit(limit)
         )
         return list(rows.all())
+
+    async def refunded(self, ids: list[uuid.UUID]) -> dict[uuid.UUID, datetime]:
+        """When the money of these went back, for those paid online."""
+        from app.billing.online_models import OnlinePayment
+
+        rows = await self._db.execute(
+            sa.select(OnlinePayment.submission_id, OnlinePayment.refunded_at).where(
+                OnlinePayment.submission_id.in_(ids), OnlinePayment.refunded_at.is_not(None)
+            )
+        )
+        return {one: at for one, at in rows.tuples() if one is not None and at is not None}
 
 
 class ManualPaymentReview:
@@ -673,10 +738,21 @@ class ManualPaymentReview:
             raise self._already_reviewed(row)
         if row.purpose == PaymentPurpose.MARKET_FEE and row.market_fee_invoice_id is not None:
             from app.market_ledger.fees import FeeInvoiceService
+            from app.market_ledger.models import FeeInvoiceState
 
-            await FeeInvoiceService(self._db, self._settings).mark_paid(
-                row.market_fee_invoice_id, by=self._admin_label[:60]
-            )
+            fees = FeeInvoiceService(self._db, self._settings)
+            invoice = await fees.locked(row.market_fee_invoice_id)
+            if invoice.state == FeeInvoiceState.PAID or invoice.payment_submission_id not in (
+                None,
+                row.id,
+            ):
+                # ``mark_paid`` says nothing for a paid invoice: this money would look settled.
+                raise ConflictError(
+                    "Another payment already covers this invoice. Return this one.",
+                    message_bn="এই ইনভয়েস আগেই অন্য পেমেন্টে পরিশোধ হয়েছে",
+                    details={"code": "INVOICE_ALREADY_PAID", "state": invoice.state},
+                )
+            await fees.mark_paid(row.market_fee_invoice_id, by=self._admin_label[:60])
             row.state = str(ManualPaymentState.APPROVED)
             row.reviewed_by = self._admin_label[:120]
             row.reviewed_at = utc_now()
@@ -711,11 +787,14 @@ class ManualPaymentReview:
             return row, True
 
         plan = PlanCode(row.plan_code)
+        # Before the current end is read: two payments approved at once both count.
+        await lock_shop(self._db, row.tenant_id)
         billing = BillingService(self._db, settings=self._settings, registry=self._registry)
         current = await billing.current_subscription(row.tenant_id)
         now = utc_now()
+        body = (await active(self._db, now)).body
         period_end = period_end_for(
-            current.current_period_end if current is not None else None, row.months, now
+            now + time_left_on(body, current, str(plan), now), row.months, now
         )
         note = (note or "").strip()[:300] or None
         reason = f"{row.method} TrxID {row.trx_id}: {plan} × {row.months} month(s)"

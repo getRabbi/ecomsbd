@@ -133,6 +133,9 @@ class FlagKey(StrEnum):
     CONFIRMATION_SMS_LINK_ENABLED = "confirmation_sms_link_enabled"
     #: V4 WP2.5: a seller pays by bKash / Nagad send-money and submits the TrxID.
     MANUAL_PAYMENTS_ENABLED = "manual_payments_enabled"
+    #: A shop on the web pays online on EPS's page: plans, packs, fee invoices (global or per
+    #: shop). Off stops new payments only; payments already started are still checked.
+    EPS_PAYMENTS_ENABLED = "eps_payments_enabled"
     #: V4 Phase 3: IVR confirmation calls (``VoiceTransport``).
     VOICE_CONFIRMATION_ENABLED = "voice_confirmation_enabled"
     #: V4 Phase 4: Autopilot turns ready chat drafts into orders. Off is the
@@ -255,6 +258,7 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.CONFIRMATION_ENGINE_ENABLED: False,
     FlagKey.CONFIRMATION_SMS_LINK_ENABLED: False,
     FlagKey.MANUAL_PAYMENTS_ENABLED: False,
+    FlagKey.EPS_PAYMENTS_ENABLED: False,
     FlagKey.VOICE_CONFIRMATION_ENABLED: False,
     FlagKey.AUTOPILOT_ENABLED: False,
     FlagKey.EXTENSION_ENABLED: False,

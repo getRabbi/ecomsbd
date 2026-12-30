@@ -1,14 +1,27 @@
 # Runbook — Seller payment by bKash / Nagad TrxID (V4 WP2.5)
 
-A seller sends the price of a credit pack, or of a marketplace fee invoice, to the
-operator's own bKash or Nagad number and types the TrxID. Plans are not sold any more (fees
-P3); an old plan payment can still be reviewed. Nothing is granted until an operator finds that TrxID in the
+A seller sends the price of a credit pack, or of a marketplace fee invoice, or of a plan, to the
+operator's own bKash or Nagad number and types the TrxID. Nothing is granted until an operator finds that TrxID in the
 receiving wallet and approves it in the admin console. No bKash or Nagad API is
 called: none is contracted, so the check is a person reading the wallet.
 
 Code: `backend/app/billing/manual_payments.py` (service), `app/billing/jobs.py`
 (seller notification), routes in `app/api/v1/billing.py` and `app/api/v1/admin.py`.
 Table: `billing_payment_submissions` (migration `a42001`).
+
+## Beside EPS
+
+On the web a shop can also pay on EPS's page (`EPS_PAYMENTS.md`). Where both are on, EPS comes
+first and TrxID is folded below it. TrxID is the fallback, and the only way in a directly
+distributed APK:
+
+- **Keep the receiving numbers saved the whole time**, also while EPS works. When EPS is down, switch
+  `eps_payments_enabled` off and the TrxID form is the only one shown.
+- A payment with method `EPS` in the list was approved by the system after EPS confirmed it. There
+  is nothing to approve, and nobody can type an EPS number as a TrxID.
+- One invoice can get a TrxID and an EPS payment. Decide the TrxID first; the steps are in
+  `EPS_PAYMENTS.md`, "A TrxID and an EPS payment for the same invoice".
+- A seller who already paid with EPS must not pay again by TrxID while that payment is being checked.
 
 ## Switches
 
@@ -41,6 +54,11 @@ The seller pays with `POST /v1/billing/packs/pay`. The older
    `{"note": "seen in bKash app"}` (needs `admin.billing_grant`). A
    `CREDIT_PACK` is granted at once and lasts 90 days (`period_end`); a `MARKET_FEE`
    marks the invoice paid. Approving again returns the same row and grants nothing.
+   A `PLAN` for the plan the shop has now adds its months to the paid end. A `PLAN` for another
+   plan first turns the days left into days of the same worth, by the two monthly prices in the
+   Pricing Book on the day of approval, rounded up to a whole day: a year of Growth is 120 days
+   of Pro. The seller sees this before paying. It counts from the approval, so do not let a plan
+   payment wait.
 4. Not found, wrong amount or wrong sender → `POST /v1/admin/payments/{id}/reject`
    with `{"reason": "..."}`. **The seller sees the reason** — write it for them,
    in plain words, no internal detail.

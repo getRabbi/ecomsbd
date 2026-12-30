@@ -31,6 +31,7 @@ from app.billing.manual_payments import (
     normalise_trx_id,
     period_end_for,
     receiving_accounts,
+    time_left_on,
 )
 from app.billing.models import BillingPaymentSubmission, BillingTransaction
 from app.common.audit import AuditAction, AuditLog
@@ -41,6 +42,7 @@ from app.credits.models import SmsCreditPack
 from app.entitlements.models import Subscription
 from app.notifications.models import Notification, NotificationKind
 from app.notifications.templates import render
+from app.pricing.schema import PriceBody
 from app.pricing.seed import V2_BODY
 from app.tenants.roles import TenantRole
 from tests.conftest_billing import meter
@@ -170,6 +172,31 @@ def test_time_already_paid_is_never_lost():
     assert period_end_for(now - timedelta(days=5), 2, now) == now + timedelta(days=60)
     later = now + timedelta(days=10)
     assert period_end_for(later, 3, now) == later + timedelta(days=90)
+
+
+def test_time_left_on_another_plan_is_worth_the_same():
+    from tests.test_plans import LATER_BODY  # it imports this file
+
+    book = PriceBody.model_validate(LATER_BODY)
+    now = datetime(2027, 1, 5, 6, 0, tzinfo=UTC)
+
+    def left(plan: str, to: str, **time: float) -> timedelta:
+        row = Subscription(plan_code=plan, current_period_end=now + timedelta(**time))
+        return time_left_on(book, row, to, now)
+
+    # Growth costs a third of Pro: a year is four months, and half a year of Pro is 18.
+    assert left("starter", "pro", days=360) == timedelta(days=120)
+    assert left("pro", "starter", days=180) == timedelta(days=541)
+    # A part of a day counts as a day, for the shop.
+    assert left("starter", "pro", hours=1) == timedelta(days=1)
+    # The same plan keeps it to the second, a plan without a price in the book as well.
+    assert left("starter", "starter", days=9, seconds=7) == timedelta(days=9, seconds=7)
+    assert left("old_plan", "pro", days=9) == timedelta(days=9)
+    # Nothing left, nothing given: ended, never paid, or no plan at all.
+    assert left("starter", "pro", days=-2) == timedelta(0)
+    assert left("free", "pro", days=300) == timedelta(0)
+    assert time_left_on(book, Subscription(plan_code="starter"), "pro", now) == timedelta(0)
+    assert time_left_on(book, None, "pro", now) == timedelta(0)
 
 
 # ------------------------------------------------------------ options ---
@@ -552,6 +579,65 @@ async def test_approve_adds_after_time_already_paid(
     assert datetime.fromisoformat(approved.json()["period_end"]) == paid.current_period_end + (
         timedelta(days=30)
     )
+
+
+@pytest.mark.parametrize(
+    ("plan", "days", "to", "ends"), [("starter", 360, "pro", 150), ("pro", 180, "starter", 571)]
+)
+async def test_approve_of_another_plan_turns_the_time_left_by_price(
+    client: AsyncClient,
+    unique_phone: str,
+    payments_on: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    plan: str,
+    days: int,
+    to: str,
+    ends: int,
+):
+    from tests.test_plans import plans_book  # it imports this file
+
+    plans_book(monkeypatch)
+    shop = await signed_in_shop(client, unique_phone)
+    await grant_plan(shop["tenant_id"], plan, days=days)
+    submitted = await _submitted(client, shop, months=1, plan_code=to)
+    url = f"/v1/admin/payments/{submitted['id']}/approve"
+    before = datetime.now(UTC)
+    approved = await client.post(url, json={}, headers=admin_header())
+    assert approved.status_code == 200, approved.text
+    period_end = datetime.fromisoformat(approved.json()["period_end"])
+    assert before + timedelta(days=ends) <= period_end <= datetime.now(UTC) + timedelta(days=ends)
+    again = await client.post(url, json={}, headers=admin_header())
+    assert again.json()["period_end"] == approved.json()["period_end"]
+
+
+async def test_a_renewal_in_the_days_of_grace_starts_a_new_month(
+    client: AsyncClient, unique_phone: str, payments_on: Any
+):
+    from app.db.session import system_session
+
+    shop = await signed_in_shop(client, unique_phone)
+    await grant_plan(shop["tenant_id"], "starter", days=10)
+    mine = (
+        Subscription.tenant_id == uuid.UUID(shop["tenant_id"]),
+        Subscription.plan_code == "starter",
+    )
+    now = datetime.now(UTC)
+    async with system_session("test: the paid time is over, the grace is not") as db:
+        await db.execute(
+            sa.update(Subscription)
+            .where(*mine)
+            .values(current_period_end=now - timedelta(days=1), grace_until=now + timedelta(days=2))
+        )
+    submitted = await _submitted(client, shop, months=1)
+    approved = await client.post(
+        f"/v1/admin/payments/{submitted['id']}/approve", json={}, headers=admin_header()
+    )
+    assert approved.status_code == 200, approved.text
+    end = datetime.fromisoformat(approved.json()["period_end"])
+    assert now + timedelta(days=30) <= end <= datetime.now(UTC) + timedelta(days=30)
+    (row,) = await _rows(Subscription, *mine)
+    assert (row.status, row.current_period_end) == ("ACTIVE", end)
+    assert row.grace_until == end + timedelta(days=3)
 
 
 async def test_a_support_grant_is_still_called_support_credit(

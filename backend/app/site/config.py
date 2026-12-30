@@ -267,7 +267,11 @@ async def build_site_config(db: AsyncSession, settings: Settings) -> dict[str, A
             "cpm": cpm,
             "explore": await on(FlagKey.CREATOR_EXPLORE_ENABLED),
         },
-        "money": {"escrow_live": escrow},
+        "money": {
+            "escrow_live": escrow,
+            # Every shop on the web can pay online; one pilot shop does not count.
+            "online_payments": settings.eps_configured and await on(FlagKey.EPS_PAYMENTS_ENABLED),
+        },
         # For older clients: everything is open and no plan is sold.
         "billing": {"free_launch": True, "purchases": False},
         "disputes": await on(FlagKey.MARKET_DISPUTES_ENABLED),

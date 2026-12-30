@@ -246,6 +246,19 @@ class FeeInvoiceService:
             raise NotFoundError("Fee invoice not found")
         return row
 
+    async def locked(self, invoice_id: uuid.UUID) -> MarketFeeInvoice:
+        """The invoice as it is now, held until commit: every way of paying it (a TrxID, its
+        approval, an online payment) decides under this lock."""
+        row = await self._db.scalar(
+            sa.select(MarketFeeInvoice)
+            .where(MarketFeeInvoice.id == invoice_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if row is None:
+            raise NotFoundError("Fee invoice not found")
+        return row
+
     async def submitted(self, invoice: MarketFeeInvoice, submission_id: uuid.UUID) -> None:
         if invoice.state == FeeInvoiceState.PAID:
             raise AppError(

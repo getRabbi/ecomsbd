@@ -13,6 +13,7 @@ import { HealthTable, type Health } from '@/components/admin/HealthTable';
 import { Chip, Facts, List, Loaded, PageHead, Panel, StateChip, Tabs, words, type Tone } from '@/components/admin/parts';
 import { ReasonAction } from '@/components/admin/ReasonAction';
 import { ShopCalls } from '@/components/admin/ShopCalls';
+import { OnlinePayments } from '@/components/admin/OnlinePayments';
 import { TrxPayments } from '@/components/admin/TrxPayments';
 import { safeHref } from '@/lib/admin-links';
 import { PLAN_NAMES, taka, when } from '@/lib/admin-promos';
@@ -547,6 +548,7 @@ function Money({ data, onChanged }: { data: Detail; onChanged: () => void }) {
         {subscription && tenant.plan !== 'free' && admin.can('admin.billing_grant') ? <LowerPlan id={id} plan={tenant.plan} provider={subscription.provider} onDone={onChanged} /> : null}
       </Panel>
       {tenant.kind === 'SELLER' ? <TrxPayments shop={id} /> : null}
+      {tenant.kind === 'SELLER' ? <OnlinePayments shop={id} /> : null}
       {tenant.kind === 'SELLER' && admin.can('admin.billing_grant') ? <GiveCredit shop={tenant} /> : null}
       <Panel title="Billing history">
         <Loaded from={bills}>

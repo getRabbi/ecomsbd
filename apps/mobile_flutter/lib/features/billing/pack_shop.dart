@@ -344,8 +344,14 @@ class _Payments extends ConsumerWidget {
                 ),
                 const SizedBox(height: EcomsbdSpacing.xs),
                 StatusChip(
-                  label: context.tr('mp.state.${row.state}'),
-                  tone: _tone(row.state),
+                  label: context.tr(
+                    row.refundedAt != null
+                        ? 'mp.refunded'
+                        : 'mp.state.${row.state}',
+                  ),
+                  tone: row.refundedAt != null
+                      ? Tone.neutral
+                      : _tone(row.state),
                 ),
                 if (row.state == 'REJECTED' && row.reason != null)
                   Text(

@@ -6,6 +6,7 @@ import { useAdmin } from '@/components/admin/AdminConsole';
 import { List, Loaded, Pager, Panel, ShopLink, Tabs, usePages } from '@/components/admin/parts';
 import { ReasonAction } from '@/components/admin/ReasonAction';
 import { PLAN_NAMES, taka, when } from '@/lib/admin-promos';
+import { methodName } from '@/lib/admin-online';
 
 /**
  * TrxID payments: the ones waiting for a check first, oldest first. Approving gives the plan
@@ -23,7 +24,7 @@ type Payment = {
   pack: { name_en?: string } | null;
   months: number;
   amount_paisa: number;
-  method: 'BKASH' | 'NAGAD';
+  method: string;
   payer_number_masked: string;
   trx_id: string;
   state: State;
@@ -73,7 +74,8 @@ export function TrxPayments({ shop }: { shop?: string }) {
                   <>
                     <strong>{row.trx_id}</strong>
                     <div className="table__sub">
-                      {row.method === 'NAGAD' ? 'Nagad' : 'bKash'} from {row.payer_number_masked}
+                      {methodName(row.method)}
+                      {row.method === 'EPS' ? '' : ` from ${row.payer_number_masked}`}
                     </div>
                   </>
                 ),

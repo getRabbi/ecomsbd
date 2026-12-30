@@ -101,6 +101,11 @@ class OtpProvider(StrEnum):
 #: still need client ids, which is a separate refusal below.
 IMPLEMENTED_AUTH_METHODS = frozenset({"phone_otp", "email_password", "google", "apple"})
 
+#: EPS hosted payments: the one origin each kind of environment may use. Exact strings, so a
+#: lookalike host, a port or a path never passes. Staging is deployed and still sandbox only.
+EPS_LIVE_ORIGIN = "https://pgapi.eps.com.bd"
+EPS_SANDBOX_ORIGIN = "https://sandboxpgapi.eps.com.bd"
+
 #: Hosts that mean "this machine" and so must never appear in a production URL.
 #: ``10.0.2.2`` is the Android emulator's alias for its host and reaches a
 #: developer's laptop, nothing else. S104 is about *binding* to all interfaces;
@@ -499,6 +504,17 @@ class Settings(BaseSettings):
     #: mobile is ignored (app.billing.manual_payments), so a typo hides that
     #: account rather than stopping the API.
     manual_payment_accounts: Annotated[list[Any], NoDecode] = Field(default_factory=list)
+
+    #: EPS hosted online payments (web only). The first six are one group: all or none. They
+    #: only make EPS possible; ``eps_payments_enabled`` is the switch.
+    eps_base_url: str | None = None
+    eps_username: SecretStr | None = None
+    eps_password: SecretStr | None = None
+    eps_hash_key: SecretStr | None = None
+    eps_merchant_id: SecretStr | None = None
+    eps_store_id: SecretStr | None = None
+    #: The business name EPS shows on its page; buyers see it on ours too. Not a secret.
+    eps_merchant_name: str | None = None
 
     # ------------------------------------------------------- integrations ---
     # Shopify public app from the Shopify Dev Dashboard. Until both are set the
@@ -952,6 +968,13 @@ class Settings(BaseSettings):
         "bkash_username",
         "bkash_password",
         "bkash_webhook_secret",
+        "eps_base_url",
+        "eps_username",
+        "eps_password",
+        "eps_hash_key",
+        "eps_merchant_id",
+        "eps_store_id",
+        "eps_merchant_name",
         "shopify_client_id",
         "shopify_client_secret",
         "meta_app_id",
@@ -1651,6 +1674,8 @@ class Settings(BaseSettings):
             missing = [name for name, value in bkash_fields.items() if not value]
             problems.append(f"bKash is partly configured; missing {', '.join(missing)}")
 
+        problems.extend(self._eps_problems())
+
         if self.fcm_credentials_json is not None and not self.fcm_project_id:
             problems.append("FCM_PROJECT_ID is required alongside FCM_CREDENTIALS_JSON")
 
@@ -1665,6 +1690,29 @@ class Settings(BaseSettings):
             missing = [name for name, value in meta_fields.items() if not value]
             problems.append(f"Meta is partly configured; missing {', '.join(missing)}")
 
+        return problems
+
+    def _eps_problems(self) -> list[str]:
+        """EPS is whole or absent, and never talks to the other environment."""
+        fields = {
+            "EPS_BASE_URL": self.eps_base_url,
+            "EPS_USERNAME": self.eps_username,
+            "EPS_PASSWORD": self.eps_password,
+            "EPS_HASH_KEY": self.eps_hash_key,
+            "EPS_MERCHANT_ID": self.eps_merchant_id,
+            "EPS_STORE_ID": self.eps_store_id,
+        }
+        if not any(fields.values()):
+            return []
+        problems: list[str] = []
+        missing = [name for name, value in fields.items() if not value]
+        if missing:
+            problems.append(f"EPS is partly configured; missing {', '.join(missing)}")
+        if not self.eps_merchant_name:
+            problems.append("EPS_MERCHANT_NAME is required when EPS is configured")
+        wanted = EPS_LIVE_ORIGIN if self.app_env.is_production else EPS_SANDBOX_ORIGIN
+        if self.eps_base_url and self.eps_base_url != wanted:
+            problems.append(f"EPS_BASE_URL must be exactly {wanted} for APP_ENV={self.app_env}")
         return problems
 
     def _public_surface_problems(self) -> list[str]:
@@ -1805,6 +1853,18 @@ class Settings(BaseSettings):
             and self.bkash_app_secret is not None
             and self.bkash_username is not None
             and self.bkash_password is not None
+        )
+
+    @property
+    def eps_configured(self) -> bool:
+        return bool(
+            self.eps_base_url
+            and self.eps_username
+            and self.eps_password
+            and self.eps_hash_key
+            and self.eps_merchant_id
+            and self.eps_store_id
+            and self.eps_merchant_name
         )
 
     @property

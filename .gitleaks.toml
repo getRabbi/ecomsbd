@@ -151,3 +151,13 @@ not a credential); the rule fires only because the key contains "tokens".
 condition = "AND"
 paths = ['''apps/web/components/liquid-glass/KIT_LOCK\.json''']
 regexes = ['''4c8c69c1b0b1ddc8b1addcb9521607a0f537c5e89b0a51b2d97847216d98ae2e''']
+
+[[allowlists]]
+description = """
+An invented password in the EPS client's tests, sent only to a pretend server
+(httpx.MockTransport). The tests assert that it never appears in a log, an error
+or a repr, so it has to look like a password. It was never anybody's credential.
+"""
+condition = "AND"
+paths = ['''backend/tests/test_eps_client\.py''']
+regexes = ['''invented-pass-Zz9''']

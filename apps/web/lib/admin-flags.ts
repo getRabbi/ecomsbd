@@ -33,6 +33,7 @@ const HELP: Record<Exclude<FlagGroup, 'New'>, Record<string, string>> = {
   },
   Money: {
     manual_payments_enabled: 'Shops pay by bKash or Nagad and type the TrxID.',
+    eps_payments_enabled: 'Shops on the web pay online on the EPS page: plans, packs and fee invoices. Off stops new payments only. A shop can have its own setting.',
     bkash_web_billing_enabled: 'Payment inside the web app through bKash.',
     play_billing_enabled: 'Payment in the Android app through Google Play.',
     referrals_enabled: 'A shop invites another shop and both get a reward.',

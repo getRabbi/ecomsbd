@@ -1,8 +1,13 @@
 import Link from 'next/link';
 
+import { EpsStrip } from '@/components/fees/EpsStrip';
+import { onlineCopy } from '@/lib/online-pay';
 import { loginHref, type SiteConfig } from '@/lib/site-config';
 import { LEGAL, PLAY_URL, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
 
+import { STATIC_SITE } from '@/lib/site-static';
+
+import { LiveEps } from './live';
 import { Brand, LangSwitch, navItems } from './nav';
 import s from './site.module.css';
 
@@ -70,6 +75,10 @@ export function Footer({ locale, config, path }: { locale: SiteLocale; config: S
       </div>
       <div className={`${s.wrap} ${s.footBottom}`}>
         <span>© ecomsbd · {t.footer.madeIn}</span>
+      </div>
+      <div className={s.wrap}>
+        {STATIC_SITE ? <LiveEps label={onlineCopy[locale].strip} /> : null}
+        {!STATIC_SITE && config.money.online_payments ? <EpsStrip dark label={onlineCopy[locale].strip} className={s.footPay} /> : null}
       </div>
     </footer>
   );

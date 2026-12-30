@@ -303,6 +303,16 @@ class CreditView(BaseModel):
     packs: list[CreditPackView]
 
 
+class OnlineOffer(BaseModel):
+    """Whether this can be paid on the hosted page, for the caller and from where it calls."""
+
+    available: bool
+    #: FEATURE_OFF, NOT_CONFIGURED, CHANNEL (not our web), FREE_LAUNCH or FREE_NOW.
+    reason: str | None = None
+    #: The business name the hosted page may show.
+    merchant_name: str | None = None
+
+
 class PacksResponse(BaseModel):
     available: bool
     #: FREE_NOW (nothing is metered yet), FEATURE_OFF, NO_ACCOUNTS or NOT_CONFIGURED.
@@ -314,6 +324,8 @@ class PacksResponse(BaseModel):
     accounts: list[ManualPaymentAccountResponse] = Field(default_factory=list)
     packs: list[PackOnSale]
     credit: list[CreditView]
+    #: Paying online, apart from ``available``: it needs no receiving number.
+    online: OnlineOffer | None = None
 
 
 class PlayPackResponse(BaseModel):
@@ -342,4 +354,6 @@ class ManualPaymentSubmissionResponse(BaseModel):
     reason: str | None = None
     period_end: datetime | None = None
     reviewed_at: datetime | None = None
+    #: An online payment whose money went back.
+    refunded_at: datetime | None = None
     created_at: datetime

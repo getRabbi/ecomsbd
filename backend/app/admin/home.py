@@ -20,6 +20,8 @@ from app.billing.models import (
     ManualPaymentState,
     WebhookProcessingState,
 )
+from app.billing.online_models import OnlinePayment
+from app.billing.online_staff import WAITING as ONLINE_WAITING
 from app.commissions.models import MarketCommission
 from app.common.outbox import OutboxEvent, OutboxStatus
 from app.core.clock import utc_now
@@ -50,6 +52,7 @@ _QUEUES: tuple[tuple[str, AdminPermission, Any, tuple[Any, ...]], ...] = (
         BillingPaymentSubmission.created_at,
         (BillingPaymentSubmission.state == str(ManualPaymentState.SUBMITTED),),
     ),
+    ("online_payments", AdminPermission.BILLING_READ, OnlinePayment.updated_at, ONLINE_WAITING),
     (
         # Test accounts are left out: nobody waits for them.
         "verification",

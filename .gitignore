@@ -29,6 +29,7 @@ htmlcov/
 # the `.env.*` sweep, and each one is a file this repository asserts is safe.
 .env
 .env.*
+.eps_smoke.json
 !.env.example
 !.env.production.example
 *.pem

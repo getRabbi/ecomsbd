@@ -14,6 +14,8 @@ import sqlalchemy as sa
 
 from app.admin.models import AdminPermission, PlatformAdmin, admin_permissions_for
 from app.billing.models import BillingPaymentSubmission, ManualPaymentState
+from app.billing.online_models import OnlinePayment, OnlinePaymentState
+from app.billing.online_staff import WAITING as ONLINE_WAITING
 from app.common.cache import RateLimiter
 from app.core.clock import utc_now
 from app.core.config import get_settings
@@ -33,9 +35,13 @@ log = get_logger("app.admin")
 #: Who hears of it by e-mail.
 _DECIDES = {
     "PAYMENT": AdminPermission.BILLING_GRANT,
+    "ONLINE_PAYMENT": AdminPermission.BILLING_GRANT,
+    "ONLINE_STRANDED": AdminPermission.BILLING_GRANT,
     "VERIFICATION": AdminPermission.PILOT_MANAGE,
     "HIRE_HELD": AdminPermission.MARKET_MODERATE,
 }
+#: How a payment was made, in the staff's words. A new method shows its own name.
+METHODS = {"BKASH": "bKash", "NAGAD": "Nagad", "EPS": "Online payment (EPS)"}
 #: Where a hire's money can wait (``HireMoney.held_for``).
 _HELD_IN = (HireState.MEASURING, HireState.DRAFT_APPROVED, HireState.SETTLED)
 #: One e-mail of a kind in this many seconds, whatever arrives.
@@ -46,18 +52,36 @@ async def alert_staff(kind: str, subject_id: uuid.UUID) -> str:
     """The ``staff.alert`` handler's work. Returns a machine code."""
     if kind not in _DECIDES:
         return "UNKNOWN_KIND"
+    #: What makes this a new alert about the same thing.
+    asked: object = None
     async with system_session("staff alert: what waits") as db:
         if kind == "PAYMENT":
             payment = await db.get(BillingPaymentSubmission, subject_id)
             if payment is None or payment.state != ManualPaymentState.SUBMITTED:
                 return "GONE"
             shop = await db.get(Tenant, payment.tenant_id)
-            method = "Nagad" if payment.method == "NAGAD" else "bKash"
+            method = METHODS.get(payment.method, payment.method)
             what = f"৳{payment.amount_paisa / 100:,.0f} · {method}"
             waiting = await db.scalar(
                 sa.select(sa.func.count())
                 .select_from(BillingPaymentSubmission)
                 .where(BillingPaymentSubmission.state == str(ManualPaymentState.SUBMITTED))
+            )
+        elif kind in ("ONLINE_PAYMENT", "ONLINE_STRANDED"):
+            online = await db.get(OnlinePayment, subject_id)
+            if online is None:
+                return "GONE"
+            shop = await db.get(Tenant, online.tenant_id)
+            why = online.reason if online.state == OnlinePaymentState.REVIEW else None
+            if kind == "ONLINE_STRANDED":
+                why = "EPS settings are missing"
+            elif online.state == OnlinePaymentState.PAID:
+                why = "delivered, but its discount was no longer covered"
+            why = why or online.last_result or "look at it"
+            what = f"৳{online.amount_paisa / 100:,.0f} · {METHODS['EPS']} · {why}"
+            asked = f"{why}:{online.checks}"
+            waiting = await db.scalar(
+                sa.select(sa.func.count()).select_from(OnlinePayment).where(*ONLINE_WAITING)
             )
         elif kind == "HIRE_HELD":
             hire = await db.get(Hire, subject_id)
@@ -98,7 +122,8 @@ async def alert_staff(kind: str, subject_id: uuid.UUID) -> str:
             if person.is_usable(at=now) and _DECIDES[kind] in admin_permissions_for(person.role)
         ]
         # The day of the request: one that is sent again is a new alert.
-        asked = shop.network_requested_at if shop and kind == "VERIFICATION" else None
+        if shop and kind == "VERIFICATION":
+            asked = shop.network_requested_at
         name = " ".join((shop.name if shop else "").split())[:60]
 
     await _in_app(kind, subject_id, {"kind": kind, "shop": name, "what": what}, str(asked or ""))
@@ -138,6 +163,14 @@ async def _email(kind: str, name: str, what: str, waiting: int, addresses: list[
         subject = f"Payment to check: {name}"
         first = f"{name} sent a payment: {what}."
         queue = f"Payments waiting: {waiting}."
+    elif kind == "ONLINE_STRANDED":
+        subject = "Online payments cannot be checked"
+        first = f"EPS cannot be asked about payments that were started. The oldest: {name}, {what}."
+        queue = "Put the EPS settings back for the API and the worker. Nothing is lost meanwhile."
+    elif kind == "ONLINE_PAYMENT":
+        subject = f"Online payment to look at: {name}"
+        first = f"An online payment of {name} needs a person: {what}."
+        queue = f"Online payments waiting: {waiting}."
     elif kind == "HIRE_HELD":
         subject = f"A hire's payment waits: {name}"
         first = f"A hire of {name} does not settle by itself: {what}. Decide it as a dispute."

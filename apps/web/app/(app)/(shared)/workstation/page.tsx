@@ -2,7 +2,9 @@
 
 import { CodeField } from '@/components/fees/CodeField';
 import { CreditBars } from '@/components/fees/CreditBars';
+import { EpsStrip } from '@/components/fees/EpsStrip';
 import { FeeChangeBanner } from '@/components/fees/FeeChangeBanner';
+import { OnlineHistory } from '@/components/fees/OnlineHistory';
 import { PackShop } from '@/components/fees/PackShop';
 import { PhoneUnlock } from '@/components/fees/PhoneUnlock';
 import { PlansCard } from '@/components/fees/PlansCard';
@@ -25,6 +27,7 @@ import {
   type Packs,
 } from '@/lib/fees';
 import { formatDate } from '@/lib/money';
+import { onlineCopy } from '@/lib/online-pay';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
 import { parseSiteConfig, type SitePricing } from '@/lib/site-config';
@@ -107,6 +110,8 @@ export default function WorkstationPage() {
             <PackShop data={credit.data} onChanged={credit.reload} />
           </div>
         ) : null}
+        {owner ? <OnlineHistory /> : null}
+        {owner && credit.data?.online?.available ? <EpsStrip label={onlineCopy[locale].strip} className="onlinepay__strip" /> : null}
         {/* Renders nothing unless the server offers it. */}
         <Referral />
       </div>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
-import { bestPlan, breakEven, choosable, creditBars, creditLevel, feeChange, planSaving, plansCopy } from '../lib/plans.ts';
+import { bestPlan, breakEven, choosable, creditBars, creditLevel, feeChange, paidTime, planSaving, plansCopy } from '../lib/plans.ts';
 import { creditLimit } from '../lib/credit-limit.ts';
 import { parseSiteConfig } from '../lib/site-config.ts';
 
@@ -25,6 +25,46 @@ test('the calculator picks Free, Growth and Pro at ৳5k, ৳20k and ৳60k', ()
   assert.equal(bestPlan(PLANS, 0).code, 'free');
   // A plan off sale is never offered.
   assert.equal(bestPlan(PLANS.map((p) => (p.code === 'pro' ? { ...p, on_sale: false } : p)), 6_000_000).code, 'starter');
+});
+
+test('before the money the page says what happens to the days left, and where the paid time ends', async () => {
+  const now = new Date('2027-01-05T06:00:00Z');
+  const growth = { plan: 'starter', status: 'ACTIVE', source: 'manual_admin', period_end: '2027-12-31T06:00:00Z', left_days: { starter: 360, pro: 120 } };
+  // Another plan: 120 days by price and the month that is bought.
+  assert.deepEqual(paidTime(growth, 'pro', 1, now), { say: 'changeDays', left: 360, days: 120, end: '2027-06-04T06:00:00.000Z' });
+  assert.equal(paidTime(growth, 'pro', 12, now).end, '2028-04-29T06:00:00.000Z');
+  // The same plan: every day stays, counted from its own end.
+  assert.deepEqual(paidTime(growth, 'starter', 1, now), { say: 'renewDays', left: 360, days: 360, end: '2028-01-30T06:00:00.000Z' });
+  // In the days of grace the paid time is over: the new month starts now.
+  const grace = { ...growth, period_end: '2027-01-04T06:00:00Z', left_days: { starter: 0, pro: 0 } };
+  assert.deepEqual(paidTime(grace, 'starter', 1, now), { say: 'renewNow', left: 0, days: 0, end: '2027-02-04T06:00:00.000Z' });
+  assert.equal(paidTime(grace, 'pro', 1, now), null);
+  // A trial ends with the payment, on its own plan and on the other one.
+  const trial = { plan: 'starter', status: 'TRIAL', trial: true, period_end: '2027-01-10T06:00:00Z', left_days: { starter: 0, pro: 0 } };
+  for (const to of ['starter', 'pro']) assert.deepEqual(paidTime(trial, to, 1, now), { say: 'trialPaid', left: 0, days: 0, end: '2027-02-04T06:00:00.000Z' });
+  // Nothing to say on Free, or when an older API does not tell.
+  assert.equal(paidTime({ plan: 'free', status: 'none' }, 'pro', 1, now), null);
+  assert.equal(paidTime({ plan: 'starter', status: 'ACTIVE' }, 'pro', 1, now), null);
+  for (const locale of ['en', 'bn']) {
+    const slots = { changeDays: ['left', 'from', 'days', 'name', 'date'], renewDays: ['left', 'name', 'date'], renewNow: ['name', 'date'], trialPaid: ['date'] };
+    for (const [say, names] of Object.entries(slots)) {
+      assert.deepEqual([...plansCopy[locale][say].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), [...names].sort(), `${locale} ${say}`);
+    }
+  }
+  // It stands before both ways to pay.
+  const card = await read('../components/fees/PlansCard.tsx');
+  assert.match(card, /<>\{time\}\{byTrx\}<\/>/);
+  assert.match(card, /\{time\}\s*<OnlineCheckout/);
+});
+
+test('the plan a shop is on can be renewed, unless another service renews it', async () => {
+  const card = await read('../components/fees/PlansCard.tsx');
+  assert.match(card, /const renewsElsewhere = mine && options\.current\.source !== 'manual_admin' && !options\.current\.trial;/);
+  assert.match(card, /plan\.code === 'free' \|\| renewsElsewhere \? null : options\.pay_with === 'TRX_ID' \?/);
+  // Only a plan paid here "does not renew by itself".
+  assert.match(card, /!current\.trial && current\.source === 'manual_admin' \?/);
+  assert.match(card, /mine \? \(options\.current\.trial \? c\.keepTrial : c\.renew\)/);
+  assert.deepEqual([plansCopy.en.renew, plansCopy.bn.renew], ['Renew', 'নবায়ন করুন']);
 });
 
 test('the save line appears only when a plan makes this deal cheaper', () => {
@@ -131,7 +171,10 @@ test('C5: a plan promises calls and AI reading only where they run', async () =>
 
 test('E3, E8: a greyed Upgrade says why, and Top up always opens the packs', async () => {
   const card = await read('../components/fees/PlansCard.tsx');
-  assert.match(card, /options\.available \? null : \(\s*<span className="card__hint" id=/);
+  // Either way of paying is enough; with neither the button is grey and says why.
+  assert.match(card, /const open = options\.available \|\| options\.online\?\.available === true;/);
+  assert.match(card, /disabled=\{!open\}/);
+  assert.match(card, /open \? null : \(\s*<span className="card__hint" id=/);
   assert.equal(plansCopy.en.payOff, "Payments open soon — we're adding our bKash/Nagad number");
   assert.match(plansCopy.bn.payOff, /বিকাশ\/নগদ/);
   // The section the links go to is there even while SMS and calls are free.

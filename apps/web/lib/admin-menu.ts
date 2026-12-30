@@ -10,6 +10,7 @@ export type MenuGroup = { name: string; icon: IconName; pages: MenuPage[] };
 
 export type QueueKey =
   | 'payments'
+  | 'online_payments'
   | 'verification'
   | 'early_access'
   | 'support'
@@ -44,6 +45,7 @@ export const MENU: MenuGroup[] = [
     icon: 'money',
     pages: [
       { page: '/payments', label: 'Payments', needs: 'admin.billing_read', waits: ['payments'] },
+      { page: '/payments/online', label: 'Online (EPS)', needs: 'admin.billing_read', waits: ['online_payments'] },
       { page: '/subscriptions', label: 'Plans', needs: 'admin.billing_read' },
       { page: '/pricing', label: 'Pricing Book', needs: 'admin.billing_read' },
       { page: '/promotions', label: 'Promotions', needs: 'admin.billing_read' },
@@ -99,6 +101,7 @@ export const MENU: MenuGroup[] = [
 /** What the first page says about each queue. */
 export const QUEUES: Record<QueueKey, { page: string; label: string }> = {
   payments: { page: '/payments', label: 'Payments to check' },
+  online_payments: { page: '/payments/online', label: 'Online payments to look at' },
   verification: { page: '/access-requests', label: 'Accounts to verify' },
   support: { page: '/support', label: 'New support cases' },
   feedback: { page: '/feedback', label: 'New feedback' },

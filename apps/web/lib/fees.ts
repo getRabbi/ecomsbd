@@ -6,6 +6,8 @@
  * Self-contained (no value imports) so `npm test` can load it with Node's type stripping.
  */
 
+import type { OnlineOffer } from './online-pay.ts';
+
 export type FeeLocale = 'en' | 'bn';
 
 export interface Offer {
@@ -102,6 +104,8 @@ export interface Packs {
   unavailable_reason: string | null;
   /** SMS and calls are free until this day; a pack bought before it lasts from it. */
   free_until?: string | null;
+  /** Paying on the hosted page (web only); missing from an older API. */
+  online?: OnlineOffer;
   pay_with: 'TRX_ID' | 'PLAY';
   accounts: { method: 'BKASH' | 'NAGAD'; number: string; label: string }[];
   packs: Pack[];
@@ -229,7 +233,8 @@ export const feesCopy = {
     bonusTitle: 'Creator deals give you more',
     bonus: 'Every {amount} you spend on creator deals in a month gives {sms} SMS and {calls} calls the next month, up to {smsCap} SMS and {callsCap} calls.',
     packsTitle: 'Buy more SMS or calls',
-    packsIntro: 'A pack lasts 90 days and is not refunded, even if some of it is left unused. Send the money first, then write the TrxID here. We check it, usually within a day.',
+    packsIntro: 'A pack lasts 90 days and is not refunded, even if some of it is left unused.',
+    packsSend: 'Send the money first, then write the TrxID here. We check it, usually within a day.',
     packsOff: 'Packs are not on sale right now.',
     packsNoNumber: "Payments open soon — we're adding our bKash/Nagad number.",
     packsFree: 'SMS and calls are free now, so there is nothing to buy.',
@@ -312,7 +317,8 @@ export const feesCopy = {
     bonusTitle: 'ক্রিয়েটর ডিল করলে আরও পাবেন',
     bonus: 'এক মাসে ক্রিয়েটর ডিলে প্রতি {amount} খরচে পরের মাসে {sms}টি এসএমএস আর {calls}টি কল পাবেন। সর্বোচ্চ {smsCap}টি এসএমএস আর {callsCap}টি কল।',
     packsTitle: 'আরও এসএমএস বা কল কিনুন',
-    packsIntro: 'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না। আগে টাকা পাঠান, তারপর এখানে TrxID লিখুন। আমরা সাধারণত এক দিনের মধ্যে যাচাই করি।',
+    packsIntro: 'প্যাক ৯০ দিন চলে। কিছু না-খরচ থাকলেও টাকা ফেরত হয় না।',
+    packsSend: 'আগে টাকা পাঠান, তারপর এখানে TrxID লিখুন। আমরা সাধারণত এক দিনের মধ্যে যাচাই করি।',
     packsOff: 'এখন প্যাক বিক্রি হচ্ছে না।',
     packsNoNumber: 'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি।',
     packsFree: 'এসএমএস আর কল এখন ফ্রি, তাই কেনার কিছু নেই।',

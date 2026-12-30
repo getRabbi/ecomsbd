@@ -61,6 +61,13 @@ _SENSITIVE_KEY_PARTS: tuple[str, ...] = (
     "signup_state",
     "browser_session",
     "registration_pin",
+    # EPS: the request signature, its key, and the signed checkout link.
+    "x-hash",
+    "hash_key",
+    "redirecturl",
+    "checkout_url",
+    "eps_merchant_id",
+    "eps_store_id",
 )
 
 #: Keys holding a phone number: masked rather than removed, so support can still
@@ -83,6 +90,12 @@ _QUERY_SECRET_RE = re.compile(
 #: path segment (``/v1/webhooks/voice/awajdigital/<token>``); the request log
 #: and the access line keep the route, never the token.
 _PATH_SECRET_RE = re.compile(r"(/webhooks/voice/awajdigital/)[^/?#\s\"']+")
+
+#: EPS sends the buyer back with return data in the query string, and its own page is a signed
+#: link: the address is kept, the whole query goes.
+_EPS_QUERY_RE = re.compile(
+    r"(?i)(/billing/online/return/[^\s?\"'#]*\?|\beps\.com\.bd/[^\s?\"'#]*\?)[^\s\"'#]+"
+)
 
 
 def is_sensitive_key(key: str) -> bool:
@@ -133,6 +146,7 @@ def redact_text(value: str) -> str:
     scrubbed = _LONG_SECRET_RE.sub(REDACTED, scrubbed)
     scrubbed = _QUERY_SECRET_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", scrubbed)
     scrubbed = _PATH_SECRET_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", scrubbed)
+    scrubbed = _EPS_QUERY_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", scrubbed)
     return _BD_PHONE_RE.sub(lambda m: mask_phone(m.group(0)) or REDACTED, scrubbed)
 
 

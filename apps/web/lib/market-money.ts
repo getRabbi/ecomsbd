@@ -7,6 +7,8 @@
  * statement (`pay_to`, §3.13); a creator never sees the seller's platform fee.
  */
 
+import type { OnlineOffer } from './online-pay.ts';
+
 export type StatementState = 'OPEN' | 'PAID_MARKED' | 'SETTLED' | 'OVERDUE' | 'DISPUTED';
 
 export interface StatementView {
@@ -38,6 +40,15 @@ export interface StatementDetail extends StatementView {
   open_dispute_id: string | null;
   /** Q-1: the seller's note (how and when they pay), both sides. */
   payout_note?: string | null;
+}
+
+/** `GET /v1/market/fee-invoices`. */
+export interface FeeInvoices {
+  items: FeeInvoice[];
+  /** By sending the money and typing the TrxID; missing from an older API (then it is open). */
+  manual?: { available: boolean };
+  /** Paying on the hosted page (web only). */
+  online?: OnlineOffer;
 }
 
 export interface FeeInvoice {
