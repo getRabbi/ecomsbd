@@ -170,19 +170,35 @@ export function creditLevel(row: CreditBalance, lowPct: number): 'ok' | 'low' | 
   return 'ok';
 }
 
+const DAY = 86_400_000;
 /** A paid month is 30 days, as in the API. */
 const DAYS_PER_MONTH = 30;
 
 /**
- * What a change to `to` does to the days left: how many there are, how many they become by
- * price, and where the paid time then ends. `null` when nothing changes (no days left, the same
- * plan, or an API that does not say).
+ * What a payment does to the time a shop has, said before the money: the sentence (`say` is its
+ * name in the copy), the days left, what they become on another plan by price, and where the
+ * paid time then ends. `null` on Free, where a payment only starts a plan, and for a change of
+ * plan with nothing left or an API that does not say.
  */
-export function planChange(current: PlanOptions['current'], to: PlanCode, months: number, now: Date): { left: number; days: number; end: string } | null {
+export function paidTime(
+  current: PlanOptions['current'],
+  to: PlanCode,
+  months: number,
+  now: Date,
+): { say: 'renewDays' | 'renewNow' | 'changeDays' | 'trialPaid'; left: number; days: number; end: string } | null {
+  if (current.plan === 'free') return null;
+  const from = now.getTime();
+  const till = (start: number) => new Date(start + DAYS_PER_MONTH * months * DAY).toISOString();
+  if (current.trial) return { say: 'trialPaid', left: 0, days: 0, end: till(from) };
+  if (current.plan === to) {
+    const start = Math.max(from, current.period_end ? new Date(current.period_end).getTime() : 0);
+    const left = Math.ceil((start - from) / DAY);
+    return { say: left > 0 ? 'renewDays' : 'renewNow', left, days: left, end: till(start) };
+  }
   const left = current.left_days?.[current.plan] ?? 0;
   const days = current.left_days?.[to];
-  if (current.plan === to || left <= 0 || days === undefined) return null;
-  return { left, days, end: new Date(now.getTime() + (days + DAYS_PER_MONTH * months) * 86_400_000).toISOString() };
+  if (left <= 0 || days === undefined) return null;
+  return { say: 'changeDays', left, days, end: till(from + days * DAY) };
 }
 
 export const planName = (plan: Pick<Plan, 'name_en' | 'name_bn'>, locale: PlanLocale): string => (locale === 'bn' ? plan.name_bn : plan.name_en);
@@ -212,6 +228,8 @@ export const plansCopy = {
     upgrade: 'Upgrade',
     payOff: "Payments open soon — we're adding our bKash/Nagad number",
     change: 'Change to this',
+    renew: 'Renew',
+    keepTrial: 'Pay to keep it',
     yours: 'Your plan',
     ends: 'Paid to {date}',
     trialEnds: 'Free trial to {date}',
@@ -225,6 +243,9 @@ export const plansCopy = {
     webOnlyHint: 'Plans are not sold in this app yet. Open ecomsbd.com on a computer or phone browser.',
     payTitle: 'Pay for {name}, {period}',
     changeDays: 'You have {left} days of {from} left. By price they become {days} days of {name}. With this payment you are paid to about {date}.',
+    renewDays: 'You have {left} days of {name} left, and they all stay. With this payment you are paid to {date}.',
+    renewNow: 'With this payment your {name} plan is paid to about {date}.',
+    trialPaid: 'The free trial ends when your payment is confirmed, and your paid time starts then: to about {date}.',
     sendTo: 'Send {amount} to',
     paid: 'Thank you. We check the TrxID, then your plan starts.',
     calcTitle: 'Which plan is cheapest for you?',
@@ -267,6 +288,8 @@ export const plansCopy = {
     upgrade: 'আপগ্রেড',
     payOff: 'পেমেন্ট শিগগির চালু হবে — আমরা আমাদের বিকাশ/নগদ নম্বর যোগ করছি',
     change: 'এটিতে বদলান',
+    renew: 'নবায়ন করুন',
+    keepTrial: 'পেমেন্ট করে চালু রাখুন',
     yours: 'আপনার প্ল্যান',
     ends: '{date} পর্যন্ত পরিশোধিত',
     trialEnds: '{date} পর্যন্ত ফ্রি ট্রায়াল',
@@ -280,6 +303,9 @@ export const plansCopy = {
     webOnlyHint: 'এই অ্যাপে এখনো প্ল্যান বিক্রি হয় না। কম্পিউটার বা ফোনের ব্রাউজারে ecomsbd.com খুলুন।',
     payTitle: '{name}-এর জন্য পরিশোধ, {period}',
     changeDays: 'আপনার {from} প্ল্যানের {left} দিন বাকি আছে। দামের হিসাবে তা {name} প্ল্যানের {days} দিন হবে। এই পেমেন্টের পর মেয়াদ থাকবে প্রায় {date} পর্যন্ত।',
+    renewDays: 'আপনার {name} প্ল্যানের {left} দিন বাকি আছে, সবগুলোই থাকবে। এই পেমেন্টের পর মেয়াদ থাকবে {date} পর্যন্ত।',
+    renewNow: 'এই পেমেন্টের পর আপনার {name} প্ল্যানের মেয়াদ থাকবে প্রায় {date} পর্যন্ত।',
+    trialPaid: 'পেমেন্ট নিশ্চিত হলে ফ্রি ট্রায়াল শেষ হবে, আর তখন থেকেই পেমেন্টের মেয়াদ শুরু: প্রায় {date} পর্যন্ত।',
     sendTo: '{amount} পাঠান এই নম্বরে',
     paid: 'ধন্যবাদ। আমরা TrxID যাচাই করব, তারপর আপনার প্ল্যান শুরু হবে।',
     calcTitle: 'আপনার জন্য কোন প্ল্যান সবচেয়ে সস্তা?',

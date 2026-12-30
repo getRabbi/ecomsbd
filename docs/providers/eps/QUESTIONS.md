@@ -19,5 +19,8 @@ send only what is still open after it. Leave out every value, name and number of
 > 9. Is our store set up for BDT only?
 > 10. If the same `merchantTransactionId` is sent twice, is the second one refused?
 > 11. After a full refund in the dashboard, what does the status check return for that payment?
+> 12. Can a customer agree once to be charged again later without paying on the page each time (a saved
+>     wallet or card token, or a recurring payment)? If yes: for which methods, which API, how is the
+>     agreement ended, and what does the merchant have to sign?
 
 How ecomsbd behaves until each is answered: `CONTRACT.md`, "Open questions".

@@ -11,7 +11,7 @@ import { count, feesCopy, fillFee, pct, taka } from '@/lib/fees';
 import { cleanTrx, isBdMobile, isTrx, methodKey, refusalKey } from '@/lib/manual-payment';
 import { formatDate } from '@/lib/money';
 import { onlineCopy, showForm } from '@/lib/online-pay';
-import { CALC_DEFAULT_PAISA, choosable, planChange, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
+import { CALC_DEFAULT_PAISA, choosable, paidTime, planName, plansCopy, type Plan, type PlanOptions } from '@/lib/plans';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
@@ -108,6 +108,8 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
   const price = period === 'YEARLY' ? plan.price_yearly_paisa : plan.price_monthly_paisa;
   // Two ways to pay, each with its own switch: either one is enough.
   const open = options.available || options.online?.available === true;
+  // Google Play and bKash renew their own plans; paying here as well would be paying twice.
+  const renewsElsewhere = mine && options.current.source !== 'manual_admin' && !options.current.trial;
   return (
     <article className="stat" style={{ alignContent: 'start', border: mine ? '2px solid var(--brand)' : undefined, borderRadius: 12, padding: 12 }} data-testid={`plan-${plan.code}`}>
       <strong>{planName(plan, locale)}</strong>
@@ -117,9 +119,8 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
       <Perk text={fillFee(c.calls, { n: n(plan.auto_calls) })} on={options.features?.auto_calls !== false} why={c.callsSoon} soon={c.soon} />
       <Perk text={fillFee(c.ai, { n: n(plan.ai_parse_monthly) })} on={options.features?.ai_parse !== false} why={c.aiSoon} soon={c.soon} />
       {plan.priority_support ? <span className="card__hint">{c.priority}</span> : null}
-      {mine ? (
-        <span className="chip chip--good">{c.yours}</span>
-      ) : plan.code === 'free' ? null : options.pay_with === 'TRX_ID' ? (
+      {mine ? <span className="chip chip--good">{c.yours}</span> : null}
+      {plan.code === 'free' || renewsElsewhere ? null : options.pay_with === 'TRX_ID' ? (
         <>
           <button
             type="button"
@@ -129,7 +130,7 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
             onClick={onPay}
             data-testid={`plan-pay-${plan.code}`}
           >
-            {!current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
+            {mine ? (options.current.trial ? c.keepTrial : c.renew) : !current || plan.price_monthly_paisa > current.price_monthly_paisa ? c.upgrade : c.change}
           </button>
           {open ? null : (
             <span className="card__hint" id={`plan-off-${plan.code}`} data-testid="plan-pay-off">
@@ -137,7 +138,7 @@ function PlanTile({ plan, options, period, onPay }: { plan: Plan; options: PlanO
             </span>
           )}
         </>
-      ) : (
+      ) : mine ? null : (
         // The Play build: no link, no outside payment (Google Play policy).
         <span className="card__hint" data-testid="plan-web-only">
           <strong>{c.webOnly}</strong> — {c.webOnlyHint}
@@ -169,7 +170,7 @@ function CurrentLine({ options }: { options: PlanOptions }) {
     <div style={{ marginTop: 10 }} data-testid="plan-current">
       <p style={{ margin: 0 }}>{fillFee(current.trial ? c.trialEnds : c.ends, { date })}</p>
       {current.grace_until && new Date(current.period_end) < new Date() ? <p className="field__error">{fillFee(c.grace, { date: formatDate(current.grace_until, { locale }) })}</p> : null}
-      {!current.trial && current.source !== 'google_play' ? <p className="card__hint">{fillFee(c.noRenew, { date })}</p> : null}
+      {!current.trial && current.source === 'manual_admin' ? <p className="card__hint">{fillFee(c.noRenew, { date })}</p> : null}
     </div>
   );
 }
@@ -205,12 +206,12 @@ function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period
   const c = plansCopy[locale];
   const online = options.online?.available ? options.online : null;
   const byTrx = options.available ? <TrxPlan plan={plan} period={period} options={options} onPaid={onPaid} /> : null;
-  const change = <ChangeLine plan={plan} period={period} options={options} />;
-  if (!online) return byTrx ? <>{change}{byTrx}</> : <p className="card__hint">{c.payOff}</p>;
+  const time = <PaidTime plan={plan} period={period} options={options} />;
+  if (!online) return byTrx ? <>{time}{byTrx}</> : <p className="card__hint">{c.payOff}</p>;
   const o = onlineCopy[locale];
   return (
     <>
-      {change}
+      {time}
       <OnlineCheckout
         purchase={{ plan_code: plan.code, period }}
         item={planName(plan, locale)}
@@ -228,20 +229,20 @@ function PayPlan({ plan, period, options, onPaid }: { plan: Plan; period: Period
   );
 }
 
-/** Said before the money, whichever way it is paid: what the days left on the old plan become. */
-function ChangeLine({ plan, period, options }: { plan: Plan; period: Period; options: PlanOptions }) {
+/** Said before the money, whichever way it is paid: what happens to the days left, and the new end. */
+function PaidTime({ plan, period, options }: { plan: Plan; period: Period; options: PlanOptions }) {
   const { locale } = useSession();
-  const change = planChange(options.current, plan.code, period === 'YEARLY' ? 12 : 1, new Date());
+  const time = paidTime(options.current, plan.code, period === 'YEARLY' ? 12 : 1, new Date());
   const from = options.plans.find((item) => item.code === options.current.plan);
-  if (!change || !from) return null;
+  if (!time || !from) return null;
   return (
-    <p className="notice" data-testid="plan-change">
-      {fillFee(plansCopy[locale].changeDays, {
-        left: count(change.left, locale),
+    <p className="notice" data-testid="plan-time">
+      {fillFee(plansCopy[locale][time.say], {
+        left: count(time.left, locale),
         from: planName(from, locale),
-        days: count(change.days, locale),
+        days: count(time.days, locale),
         name: planName(plan, locale),
-        date: formatDate(change.end, { locale }),
+        date: formatDate(time.end, { locale }),
       })}
     </p>
   );

@@ -610,6 +610,36 @@ async def test_approve_of_another_plan_turns_the_time_left_by_price(
     assert again.json()["period_end"] == approved.json()["period_end"]
 
 
+async def test_a_renewal_in_the_days_of_grace_starts_a_new_month(
+    client: AsyncClient, unique_phone: str, payments_on: Any
+):
+    from app.db.session import system_session
+
+    shop = await signed_in_shop(client, unique_phone)
+    await grant_plan(shop["tenant_id"], "starter", days=10)
+    mine = (
+        Subscription.tenant_id == uuid.UUID(shop["tenant_id"]),
+        Subscription.plan_code == "starter",
+    )
+    now = datetime.now(UTC)
+    async with system_session("test: the paid time is over, the grace is not") as db:
+        await db.execute(
+            sa.update(Subscription)
+            .where(*mine)
+            .values(current_period_end=now - timedelta(days=1), grace_until=now + timedelta(days=2))
+        )
+    submitted = await _submitted(client, shop, months=1)
+    approved = await client.post(
+        f"/v1/admin/payments/{submitted['id']}/approve", json={}, headers=admin_header()
+    )
+    assert approved.status_code == 200, approved.text
+    end = datetime.fromisoformat(approved.json()["period_end"])
+    assert now + timedelta(days=30) <= end <= datetime.now(UTC) + timedelta(days=30)
+    (row,) = await _rows(Subscription, *mine)
+    assert (row.status, row.current_period_end) == ("ACTIVE", end)
+    assert row.grace_until == end + timedelta(days=3)
+
+
 async def test_a_support_grant_is_still_called_support_credit(
     client: AsyncClient, unique_phone: str, payments_on: Any
 ):
