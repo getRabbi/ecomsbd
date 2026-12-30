@@ -339,6 +339,13 @@ def _check_bkash(settings: Settings) -> CheckResult:
     return CheckResult("BKASH", Status.PARTIAL, "credentials present; no bKash client is wired in")
 
 
+def _check_eps(settings: Settings) -> CheckResult:
+    """A partial group or a wrong origin never gets here: the settings refuse to load."""
+    if not settings.eps_configured:
+        return CheckResult("EPS", Status.DISABLED, "EPS_* not set; online payment unavailable")
+    return CheckResult("EPS", Status.OK, "all settings present; the flag decides who sees it")
+
+
 def _check_admin(settings: Settings) -> CheckResult:
     count = len(settings.admin_api_tokens)
     if count == 0:
@@ -406,6 +413,7 @@ _CHECKS = (
     _check_sentry,
     _check_play_billing,
     _check_bkash,
+    _check_eps,
     _check_admin,
     _check_urls,
 )

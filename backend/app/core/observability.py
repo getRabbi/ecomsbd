@@ -53,6 +53,11 @@ def _scrub(event: dict[str, Any], _hint: dict[str, Any]) -> dict[str, Any] | Non
             # Some SDK integrations capture raw JSON text instead of a dict;
             # key-based redaction alone cannot safely inspect those bodies.
             request["data"] = REDACTED
+        if "/billing/online/" in path:
+            # The buyer's name, address and phone on the way out; EPS's return data on the way in.
+            request["data"] = REDACTED
+            request["query_string"] = REDACTED
+            request["url"] = path
     for section in ("request", "extra", "contexts", "breadcrumbs"):
         if section in event:
             event[section] = redact_value(event[section])
