@@ -723,3 +723,25 @@ async def test_the_smoke_tool_shows_shapes_and_the_host_only(
     for hidden in (*SECRETS.values(), "inventedsignedvalue", "Karim", "OKWallet", TXN):
         assert hidden not in shown
     assert "inventedsignedvalue" not in (tmp_path / "state.json").read_text()
+
+
+async def test_the_smoke_tool_says_why_eps_refused_without_a_value(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Any
+):
+    fake = FakeEps()
+    secret = SECRETS["eps_password"]
+    fake.start = {
+        "ErrorCode": "E17",
+        "ErrorMessage": f"Invalid phone 01700000000 for {secret} at https://x.test/PG?data=abc",
+        "errors": {"customerPhone": ["01700000000 is wrong"], secret: ["x"]},
+    }
+    client = eps_smoke._Client(eps_settings(), transport=httpx.MockTransport(fake))
+    monkeypatch.setattr(eps_smoke, "_STATE", tmp_path / "state.json")
+    args = eps_smoke.argparse.Namespace(type_id=1)
+    assert await eps_smoke._start(client, "untouched", 1000, args) is None
+    shown = capsys.readouterr().out
+    assert "EpsRefused START_REFUSED" in shown
+    assert "errormessage says: Invalid phone * for * at *" in shown
+    assert "errors about: customerphone *" in shown
+    for hidden in (*SECRETS.values(), "01700000000", "abc", "x.test"):
+        assert hidden not in shown

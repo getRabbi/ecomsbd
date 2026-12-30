@@ -25,6 +25,7 @@ import re
 import sys
 import threading
 import webbrowser
+from datetime import UTC, datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -37,7 +38,7 @@ from app.billing.providers import eps
 from app.core.config import EPS_SANDBOX_ORIGIN, AppEnv, Settings, get_settings
 from app.core.logging import configure_logging
 
-__all__ = ["main", "shape"]
+__all__ = ["main", "plain_words", "shape"]
 
 _STATE = Path(__file__).resolve().parents[3] / ".eps_smoke.json"
 _PORT = 8799
@@ -86,6 +87,20 @@ def shape(fields: dict[str, Any]) -> list[str]:
     return [f"{name}: {kind(value)}" for name, value in sorted(fields.items())]
 
 
+def plain_words(text: Any, secrets: tuple[str, ...]) -> str:
+    """An error text of EPS without anything that could be a value: only words of letters stay,
+    and none that is, or holds, or is part of one of our settings."""
+    held = [value.casefold() for value in secrets if value]
+    words = []
+    for word in str(text)[:2000].split():
+        bare = word.strip(".,:;!?()[]{}'\"").casefold()
+        safe = re.fullmatch(r"[a-z][a-z'/-]{0,23}", bare) and not any(
+            bare in value or value in bare for value in held if len(bare) > 3
+        )
+        words.append(word if safe else "*")
+    return " ".join(words)[:200]
+
+
 def _refusal(settings: Settings) -> str | None:
     if settings.app_env not in (AppEnv.LOCAL, AppEnv.TEST):
         return f"APP_ENV is {settings.app_env}. This tool runs on a local environment only."
@@ -101,6 +116,32 @@ class _Client(eps.EpsClient):
 
     host: str | None = None
     allow: str | None = None
+
+    async def _call(
+        self, method: str, path: str, **kwargs: Any
+    ) -> tuple[int, dict[str, Any] | None, bool]:
+        """Shows what every answer looks like. Not one value, and an error only in plain words."""
+        status, body, twice = await super()._call(method, path, **kwargs)
+        print(f"  {path.rsplit('/', 1)[1]}: HTTP {status}{'' if body else ', no JSON object'}")
+        fields = body or {}
+        for line in shape(fields):
+            print(f"    {line}")
+        ours = tuple(
+            self._value(f"eps_{name}")
+            for name in ("username", "password", "hash_key", "merchant_id", "store_id")
+        )
+        for name in ("errorcode", "errormessage", "message", "title", "detail"):
+            if fields.get(name) not in (None, ""):
+                print(f"    {name} says: {plain_words(fields[name], ours)}")
+        if isinstance(fields.get("errors"), dict):
+            print(f"    errors about: {plain_words(' '.join(map(str, fields['errors'])), ours)}")
+        try:
+            until = datetime.fromisoformat(str(fields.get("expiredate"))).replace(tzinfo=None)
+        except ValueError:
+            return status, body, twice
+        left = until - datetime.now(UTC).replace(tzinfo=None)
+        print(f"    expireDate read as UTC is {left.total_seconds() / 60:.0f} minutes away")
+        return status, body, twice
 
     def _page_allowed(self, url: Any) -> bool:
         try:
@@ -210,8 +251,6 @@ async def _check(client: _Client, attempt: dict[str, Any]) -> None:
         store_id=client.store_id,
     )
     print(f"  verdict {verdict.kind} {verdict.reason or ''} status word {verdict.status_word}")
-    for line in shape(answer.fields):
-        print(f"    {line}")
 
 
 async def _run(args: argparse.Namespace, settings: Settings) -> int:

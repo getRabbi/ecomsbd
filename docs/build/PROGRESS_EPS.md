@@ -30,6 +30,28 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 2. One grouped session: pay one test checkout, cancel another, leave the third (E1), then the walk (E5).
 3. Legal review of the EN and BN text in `apps/web/lib/online-payment-terms.ts`. It is on no page until `ONLINE_PAYMENT_TEXT_REVIEWED` is set to true.
 4. When still open after the sandbox session: send `docs/providers/eps/QUESTIONS.md` to EPS.
+5. Save the bKash and Nagad receiving numbers in Admin > Payments. TrxID is the way to pay when EPS is not, and without a number nobody can use it.
+6. In the approved release window: the seven live values, typed into Northflank for the API and the worker.
+
+## Release plan (nothing of this has run; every step waits for the release decision)
+
+Follows `docs/runbooks/RELEASE_ORDER.md`. Not from 30 December to 2 January.
+
+| Step | What | Good when | If not |
+| --- | --- | --- | --- |
+| 0 | main merged into the branch, one migration head, all CI checks on the exact commit; PR #227 (`a87001`) still open or, if it landed first, `a88001` re-pointed to it | 16 of 16 checks | stop |
+| 1 | Read only: revision `a86001`, no `online_payments` table, the switch off everywhere, EPS settings all there or none, the running builds and web versions written down as rollback targets | as expected | stop |
+| 2 | Full dump of the public schema, read back to the end | every table in it | stop |
+| 3 | Migration `a88001`: one new table, nothing else changes | the running build stays ready, database `ahead` | stop; nothing has to be undone |
+| 4 | The live values into Northflank, API and worker (the old build ignores them; part of the group would stop the new build) | names only: seven set | leave all seven out: paying online stays unavailable |
+| 5 | Merge the PR once; API, then worker | ready 200, `at_head`, the job `online_payments_reconcile` in the worker's log | both back on the previous build |
+| 6 | Web app, then the public site, **switch off** | smoke, 10-minute watch, no way to pay online on any page | previous web version |
+| 7 | Pilot: the switch on for one test shop. The operator pays for the smallest pack, 100 taka (200 SMS or 100 calls), asks for the full refund in the EPS dashboard, and records it once confirmed | right name and amount, PAID, one pack, one notice, unused units taken back once | switch off; the worker goes on asking |
+| 8 | The switch on for every shop | first hour watched | switch off in the panel |
+
+The database is never taken back: the previous build runs on the new schema. With an open payment the
+seven values stay in place, also after a rollback, and the payment is asked about as soon as the new
+build is back.
 
 ## Code map (main `82a2477`, paths under `backend/app/`)
 
@@ -79,7 +101,10 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | CI on `4cae2b6` | The full suites: backend on SQLite and PostgreSQL, web, phone app, secret scan, image, restore drill | all 16 checks pass |
 | Real Chrome (pretend EPS, SQLite), change of plan (D12) | A year of Growth, then a month of Pro paid online; then a month of Growth by TrxID, in Bangla, approved over the staff API. Each time the end date said before paying was the one delivered (150 days, then 481) | pass |
 | Real Chrome (pretend EPS, SQLite), renewal (D13) | A Growth plan one day past its end: **Renew**, paid online, paid for 30 days from that day; pressed again, the days left stay. EN and BN | pass |
-| Sandbox | none yet | |
+| Release candidate `29a926f` on its own local build, 2026-12-31 (pages only, no EPS call) | Switch off by default, on and off again for one shop and for all from the panel's own route; Online (EPS) page, its menu entry and the switch in Admin > Flags; the staff list refuses a call without a key | pass |
+| The five EPS pictures, same build | The button picture in the checkout; the light strip under the packs; the dark strip on the public site, wide at 1440 px and the narrow one at 360 px, and only while the switch is on for all; shapes as in EPS's files | pass, no sideways scrolling |
+| Sandbox address, 2026-12-31 | Reached from this computer over a checked certificate, without credentials and without a payment call | reachable; this proves nothing about payments |
+| Sandbox payments | none yet: the values are not in `backend/.env` | |
 | Live | none, and none planned before the release decision | |
 
 ## Tests
@@ -125,3 +150,4 @@ Files under `backend/tests/` unless said.
 - 2026-12-30: E5, first part. main has nothing new (`82a2477`), one migration head (`a88001`). The full suites run in CI on the pushed commit. A walk in real Chrome with the pretend EPS. The sandbox part waits for the operator's values.
 - 2026-12-30: E5, change of plan (D12). The days left become days on the new plan by price, for EPS and TrxID; the plans page says it before the money; one more paragraph in the Terms draft for the legal review. Targeted tests: `test_manual_payments.py` 38, `test_plans.py` 27, the plan tests of the delivery file 3 and of the staff file 8, web 30. The full suites run in CI on this commit.
 - 2026-12-30: E5, renewal (D13): the button, one sentence on the paid time before every plan payment, a test of a renewal in the days of grace. "Does not renew by itself" was also shown to shops on a Google Play plan; now only for a plan paid here. Charging by itself (auto renew) is open: the EPS documents have no such call, so it is question 12 for EPS.
+- 2026-12-31: E5, second look. PR and CI as written (16 of 16 on `29a926f`), nothing new on main, production ready at `a86001`. `EPS_SANDBOX` is still open: five values are empty. Checked on a local build of this branch: the panel page, the switch and the five pictures. `eps_smoke` now shows what each answer looks like and why EPS refused, in plain words without values, so the first real call can be read. The release plan above.
