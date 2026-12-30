@@ -14,12 +14,13 @@ import {
   TERMS,
   buyerProblems,
   cleanBuyer,
-  intentOf,
+  askFor,
   onlineCopy,
   openTry,
   resultHref,
   safeRedirect,
   startRefusal,
+  type Asked,
   type Buyer,
   type OnlineOffer,
   type OnlinePayment,
@@ -66,7 +67,7 @@ export function OnlineCheckout({ purchase, item, detail, totalPaisa, offer }: { 
   const [error, setError] = useState<unknown>(null);
   /** A total the server named after the shown one was refused, and which one that was. */
   const [renamed, setRenamed] = useState<{ from: number; to: number } | null>(null);
-  const kept = useRef<{ intent: string; key: string } | null>(null);
+  const kept = useRef<Asked | null>(null);
   const form = useRef<HTMLFormElement>(null);
 
   // The browser's Back button may bring this page back as it was: ready to be used again.
@@ -97,18 +98,18 @@ export function OnlineCheckout({ purchase, item, detail, totalPaisa, offer }: { 
     setBusy(true);
     setEnded(false);
     setError(null);
-    const retryOf = earlier && !separate ? earlier.merchant_txn_id : null;
-    const intent = intentOf(purchase, total, retryOf);
-    if (kept.current?.intent !== intent) kept.current = { intent, key: newKey() };
+    const ask = askFor(purchase, total, kept.current, earlier?.merchant_txn_id ?? null, separate, newKey);
+    kept.current = ask;
     try {
       const answer = await api.post<StartAnswer>('/billing/online/start', {
         ...purchase,
         expected_total_paisa: total,
-        request_key: kept.current.key,
-        ...(retryOf ? { retry_of: retryOf } : {}),
+        request_key: ask.key,
+        ...(ask.retryOf ? { retry_of: ask.retryOf } : {}),
         buyer: { ...cleanBuyer(buyer), country: 'BD' },
         consent: true,
       });
+      kept.current = { ...ask, number: answer.payment.merchant_txn_id };
       const url = answer.action === 'REDIRECT' ? safeRedirect(answer.redirect_url) : null;
       if (url) {
         window.location.assign(url);

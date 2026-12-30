@@ -138,6 +138,26 @@ export function openTry(payments: OnlinePayment[] | null | undefined, purchase: 
   return (payments ?? []).find((payment) => payment.checking && !payment.money_received && samePurchase(payment, purchase)) ?? null;
 }
 
+/** What this form asked for last: its key, and the payment that came of it. */
+export interface Asked {
+  intent: string;
+  key: string;
+  retryOf: string | null;
+  number: string | null;
+}
+
+/**
+ * The request the pay button sends now. The same wish keeps its key, so a buyer who comes back with
+ * the browser's Back button and presses again gets the payment page that is already open, not a
+ * second one. A separate purchase, another total or an earlier try from elsewhere is a new request.
+ */
+export function askFor(purchase: Purchase, total: number, asked: Asked | null, earlier: string | null, separate: boolean, newKey: () => string): Asked {
+  const mine = asked !== null && asked.number !== null && asked.number === earlier;
+  const retryOf = separate ? null : mine ? asked.retryOf : earlier;
+  const intent = `${intentOf(purchase, total, retryOf)}${separate ? ' separate' : ''}`;
+  return asked?.intent === intent ? asked : { intent, key: newKey(), retryOf, number: null };
+}
+
 /** Leave the page only for an https address; which host it is was checked by the server. */
 export function safeRedirect(url: string | null): string | null {
   if (!url) return null;

@@ -12,6 +12,7 @@ import {
   buyerProblems,
   cleanBuyer,
   chipText,
+  askFor,
   intentOf,
   isOnline,
   itemName,
@@ -104,7 +105,7 @@ test('one intent keeps one key: another item, total or retry is another intent',
     assert.notEqual(other, base);
   }
   const code = read('components/fees/OnlineCheckout.tsx');
-  assert.match(code, /if \(kept\.current\?\.intent !== intent\) kept\.current = \{ intent, key: newKey\(\) \}/);
+  assert.match(code, /const ask = askFor\(purchase, total, kept\.current, [^\n]+newKey\);\s+kept\.current = ask;/);
   assert.match(code, /crypto\.getRandomValues/);
   assert.match(code, /if \(busy\) return;/);
   assert.match(code, /disabled=\{busy\}/);
@@ -275,4 +276,26 @@ test('staff read in words what recording a refund does', () => {
   assert.equal(refundEffect(null), null);
   assert.match(refundWill({ state: 'REVIEW' }), /nothing is taken back/);
   assert.match(refundWill({ state: 'PAID' }), /taken back at once/);
+});
+
+test('coming back and pressing again opens the same payment, a separate purchase does not', () => {
+  const month = { plan_code: 'starter', period: 'MONTHLY' };
+  let made = 0;
+  const key = () => `key-${++made}`;
+  const first = askFor(month, 100, null, null, false, key);
+  assert.deepEqual([first.key, first.retryOf], ['key-1', null]);
+  // A second click before any answer keeps the key.
+  assert.equal(askFor(month, 100, first, null, false, key), first);
+  // Back from the payment page: the history now lists the payment this form made.
+  const mine = { ...first, number: NUMBER };
+  assert.equal(askFor(month, 100, mine, NUMBER, false, key).key, 'key-1');
+  // Ticked as separate, or at another total: a new request.
+  const other = askFor(month, 100, mine, NUMBER, true, key);
+  assert.deepEqual([other.key, other.retryOf], ['key-2', null]);
+  assert.equal(askFor(month, 200, mine, NUMBER, false, key).key, 'key-3');
+  // A try made elsewhere is retried as the same purchase, and that retry is kept too.
+  const again = askFor(month, 100, null, NUMBER, false, key);
+  assert.deepEqual([again.key, again.retryOf], ['key-4', NUMBER]);
+  const later = '9'.repeat(20);
+  assert.equal(askFor(month, 100, { ...again, number: later }, later, false, key).key, 'key-4');
 });
