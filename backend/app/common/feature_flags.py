@@ -136,6 +136,9 @@ class FlagKey(StrEnum):
     #: A shop on the web pays online on EPS's page: plans, packs, fee invoices (global or per
     #: shop). Off stops new payments only; payments already started are still checked.
     EPS_PAYMENTS_ENABLED = "eps_payments_enabled"
+    #: A shop on the web pays money ahead and its plan renews from it (global or per shop).
+    #: Off stops new top-ups and new "renew by itself"; what was agreed goes on.
+    SHOP_BALANCE_ENABLED = "shop_balance_enabled"
     #: V4 Phase 3: IVR confirmation calls (``VoiceTransport``).
     VOICE_CONFIRMATION_ENABLED = "voice_confirmation_enabled"
     #: V4 Phase 4: Autopilot turns ready chat drafts into orders. Off is the
@@ -259,6 +262,7 @@ _DEFAULTS: dict[str, bool] = {
     FlagKey.CONFIRMATION_SMS_LINK_ENABLED: False,
     FlagKey.MANUAL_PAYMENTS_ENABLED: False,
     FlagKey.EPS_PAYMENTS_ENABLED: False,
+    FlagKey.SHOP_BALANCE_ENABLED: False,
     FlagKey.VOICE_CONFIRMATION_ENABLED: False,
     FlagKey.AUTOPILOT_ENABLED: False,
     FlagKey.EXTENSION_ENABLED: False,

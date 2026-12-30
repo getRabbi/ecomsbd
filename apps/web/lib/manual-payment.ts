@@ -21,6 +21,8 @@ export type AnyMethod = PaymentMethod | 'EPS' | (string & {});
 
 export interface ManualPaymentSubmission {
   id: string;
+  /** PLAN, CREDIT_PACK, MARKET_FEE or BALANCE. */
+  purpose?: string;
   /** Set when it paid for an SMS or call pack. */
   pack_code: string | null;
   amount: { amount_paisa: number; currency: string };
@@ -50,6 +52,7 @@ export const manualPaymentEn = {
   'mp.bkash': 'bKash',
   'mp.nagad': 'Nagad',
   'mp.eps': 'Online payment (EPS)',
+  'mp.balance': 'From your balance',
   'mp.other': 'Another way of paying',
 } as const;
 
@@ -72,6 +75,7 @@ export const manualPaymentBn: Record<ManualPaymentKey, string> = {
   'mp.bkash': 'বিকাশ',
   'mp.nagad': 'নগদ',
   'mp.eps': 'অনলাইন পেমেন্ট (EPS)',
+  'mp.balance': 'আপনার ব্যালেন্স থেকে',
   'mp.other': 'অন্যভাবে পেমেন্ট',
 };
 
@@ -130,6 +134,8 @@ export function methodKey(method: AnyMethod): ManualPaymentKey {
       return 'mp.nagad';
     case 'EPS':
       return 'mp.eps';
+    case 'BALANCE':
+      return 'mp.balance';
     default:
       return 'mp.other';
   }

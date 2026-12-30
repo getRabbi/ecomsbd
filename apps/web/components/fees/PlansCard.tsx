@@ -23,7 +23,7 @@ type Period = 'MONTHLY' | 'YEARLY';
  * the calculator and, on the web, paying online or with a bKash / Nagad TrxID. The Play build is told
  * "Subscribe on web" with no link: it never sends anyone to an outside payment.
  */
-export function PlansCard({ onChanged }: { onChanged?: () => void }) {
+export function PlansCard({ renews = false, onChanged }: { /** From the shop's balance. */ renews?: boolean; onChanged?: () => void }) {
   const { locale } = useSession();
   const c = plansCopy[locale];
   const answer = useApi<PlanOptions>('/billing/plan-options');
@@ -79,7 +79,7 @@ export function PlansCard({ onChanged }: { onChanged?: () => void }) {
                 <PlanTile key={plan.code} plan={plan} options={data} period={period} onPay={() => pick(plan)} />
               ))}
             </div>
-            <CurrentLine options={data} />
+            <CurrentLine options={data} renews={renews} />
             <Trial options={data} busy={busy} started={started} onStart={() => void startTrial()} onVerified={changed} />
             {error ? <ErrorState error={error} /> : null}
             <div id="plan-pay" tabIndex={-1} role="region" aria-label={paying ? payTitle(paying, period, locale) : undefined} hidden={!paying}>
@@ -160,7 +160,7 @@ function Perk({ text, on, why, soon }: { text: string; on: boolean; why: string;
   );
 }
 
-function CurrentLine({ options }: { options: PlanOptions }) {
+function CurrentLine({ options, renews }: { options: PlanOptions; renews: boolean }) {
   const { locale } = useSession();
   const c = plansCopy[locale];
   const { current } = options;
@@ -170,7 +170,7 @@ function CurrentLine({ options }: { options: PlanOptions }) {
     <div style={{ marginTop: 10 }} data-testid="plan-current">
       <p style={{ margin: 0 }}>{fillFee(current.trial ? c.trialEnds : c.ends, { date })}</p>
       {current.grace_until && new Date(current.period_end) < new Date() ? <p className="field__error">{fillFee(c.grace, { date: formatDate(current.grace_until, { locale }) })}</p> : null}
-      {!current.trial && current.source === 'manual_admin' ? <p className="card__hint">{fillFee(c.noRenew, { date })}</p> : null}
+      {!current.trial && current.source === 'manual_admin' ? <p className="card__hint">{fillFee(renews ? c.renewsFromBalance : c.noRenew, { date })}</p> : null}
     </div>
   );
 }

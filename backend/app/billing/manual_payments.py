@@ -105,6 +105,8 @@ class PaymentPurpose(StrEnum):
     PLAN = "PLAN"
     MARKET_FEE = "MARKET_FEE"
     CREDIT_PACK = "CREDIT_PACK"
+    #: Money for the shop's balance (``app.billing.balance``).
+    BALANCE = "BALANCE"
 
 
 MAX_MONTHS = 12
@@ -383,6 +385,10 @@ class ManualPaymentService:
     ) -> Availability:
         if not await self._flags.is_enabled(FlagKey.MANUAL_PAYMENTS_ENABLED, tenant_id=tenant_id):
             return Availability(False, Unavailable.FEATURE_OFF)
+        if purpose is PaymentPurpose.BALANCE and not await self._flags.is_enabled(
+            FlagKey.SHOP_BALANCE_ENABLED, tenant_id=tenant_id
+        ):
+            return Availability(False, Unavailable.FEATURE_OFF)
         if purpose is PaymentPurpose.PLAN and not any(
             plan.paid and plan.on_sale for plan in (await active(self._db)).body.plans
         ):
@@ -591,6 +597,47 @@ class ManualPaymentService:
         )
         return row, True
 
+    async def submit_balance(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor_id: uuid.UUID | None,
+        channel: DistributionChannel,
+        amount_paisa: int,
+        method: str,
+        payer_number: str,
+        trx_id: str,
+    ) -> tuple[BillingPaymentSubmission, bool]:
+        """A TrxID for money that goes to the shop's balance, once an admin has found it."""
+        from app.billing.balance import BALANCE_PLAN_CODE, check_top_up
+
+        claim = await self._claim(
+            tenant_id,
+            channel,
+            PaymentPurpose.BALANCE,
+            method=method,
+            payer_number=payer_number,
+            trx_id=trx_id,
+        )
+        if claim.earlier is not None:
+            if (claim.earlier.purpose, claim.earlier.amount_paisa) == (
+                PaymentPurpose.BALANCE,
+                amount_paisa,
+            ):
+                return claim.earlier, False
+            raise _already_used()
+        await check_top_up(self._db, tenant_id, amount_paisa)
+        row = await self._record(
+            claim,
+            tenant_id=tenant_id,
+            actor_id=actor_id,
+            purpose=PaymentPurpose.BALANCE,
+            plan_code=BALANCE_PLAN_CODE,
+            amount_paisa=amount_paisa,
+            audit={},
+        )
+        return row, True
+
     async def submit_fee(
         self,
         *,
@@ -783,6 +830,27 @@ class ManualPaymentReview:
             await Promotions(self._db, self._settings).settle(
                 PACK, row.id, price, bps=0, discount_paisa=off
             )
+            await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
+            return row, True
+
+        if row.purpose == PaymentPurpose.BALANCE:
+            from app.billing.balance import move
+            from app.billing.balance_models import BalanceEntryKind
+
+            await lock_shop(self._db, row.tenant_id)
+            await move(
+                self._db,
+                row.tenant_id,
+                row.amount_paisa,
+                BalanceEntryKind.TOP_UP,
+                f"payment:{row.id}",
+                submission_id=row.id,
+                by=self._admin_label,
+            )
+            row.state = str(ManualPaymentState.APPROVED)
+            row.reviewed_by = self._admin_label[:120]
+            row.reviewed_at = utc_now()
+            row.reason = (note or "").strip()[:300] or None
             await self._reviewed(row, AuditAction.BILLING_MANUAL_PAYMENT_APPROVED)
             return row, True
 

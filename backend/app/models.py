@@ -61,6 +61,7 @@ from app.admin.models import (
 )
 from app.auth.identities import AuthIdentity, AuthToken
 from app.auth.models import AuthSession, Device, OtpChallenge, RefreshToken
+from app.billing.balance_models import BalanceEntry, ShopBalance
 from app.billing.models import (
     BillingAttempt,
     BillingProviderCustomer,
@@ -123,6 +124,7 @@ __all__ = [
     "AuthIdentity",
     "AuthSession",
     "AuthToken",
+    "BalanceEntry",
     "Base",
     "BillingAttempt",
     "BillingProviderCustomer",
@@ -178,6 +180,7 @@ __all__ = [
     "ReconciliationItem",
     "RefreshToken",
     "RepairActionRecord",
+    "ShopBalance",
     "StockMovement",
     "Subscription",
     "SubscriptionEvent",

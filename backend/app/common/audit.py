@@ -160,6 +160,8 @@ class AuditAction(StrEnum):
     ONLINE_PAYMENT_REFUND_REQUESTED = "billing.online_payment_refund_requested"
     ONLINE_PAYMENT_REFUNDED = "billing.online_payment_refunded"
     ONLINE_PAYMENT_CLOSED = "billing.online_payment_closed"
+    BALANCE_AUTO_RENEW_SET = "billing.balance_auto_renew_set"
+    BALANCE_TAKEN_OUT = "billing.balance_taken_out"
     BILLING_RECONCILED = "billing.reconciled"
     SUBSCRIPTION_STATE_CHANGED = "billing.subscription_state_changed"
     SUBSCRIPTION_CANCELLED = "billing.subscription_cancelled"

@@ -14,7 +14,9 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.billing.manual_payments import DAYS_PER_MONTH, lock_shop
+from app.billing import balance
+from app.billing.balance_models import BalanceEntryKind
+from app.billing.manual_payments import DAYS_PER_MONTH, PaymentPurpose, lock_shop
 from app.billing.models import (
     BillingPaymentSubmission,
     BillingProviderKind,
@@ -239,6 +241,8 @@ class OnlinePaymentStaff:
             result: dict[str, Any] = {"kind": "NOT_DELIVERED", "received_paisa": received}
         elif submission.pack is not None:
             result = await self._take_pack(row, submission)
+        elif submission.purpose == PaymentPurpose.BALANCE:
+            result = await self._take_top_up(row)
         elif submission.market_fee_invoice_id is not None:
             # The invoice stays paid in the books; opening it again is a person's own step.
             result = {"kind": "INVOICE_KEPT"}
@@ -299,6 +303,21 @@ class OnlinePaymentStaff:
             tenant_id=row.tenant_id,
         )
         return {"kind": "PACK", "taken_back": taken, "already_used": used}
+
+    async def _take_top_up(self, row: OnlinePayment) -> dict[str, Any]:
+        """What is left of the balance, up to this top-up. What a renewal used stays used."""
+        taken = min(row.amount_paisa, await balance.held_paisa(self._db, row.tenant_id))
+        if taken:
+            await balance.move(
+                self._db,
+                row.tenant_id,
+                -taken,
+                BalanceEntryKind.TOP_UP_REFUNDED,
+                f"online_refund:{row.id}",
+                submission_id=row.submission_id,
+                by=self._admin,
+            )
+        return {"kind": "BALANCE", "taken_paisa": taken, "used_paisa": row.amount_paisa - taken}
 
     async def _end_plan(
         self, row: OnlinePayment, submission: BillingPaymentSubmission

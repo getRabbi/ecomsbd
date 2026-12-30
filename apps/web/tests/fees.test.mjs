@@ -164,7 +164,7 @@ function userText(source) {
 
 // Plans program (2026-12-22): plans are back, optional. Plan words live only where plans are
 // explained or sold; nowhere else is a shop asked to upgrade.
-const PLAN_FILES = new Set(['lib/plans.ts', 'components/fees/PlansCard.tsx', 'components/fees/PlanCalc.tsx', 'components/site/FeesPage.tsx']);
+const PLAN_FILES = new Set(['lib/plans.ts', 'lib/shop-balance.ts', 'components/fees/PlansCard.tsx', 'components/fees/PlanCalc.tsx', 'components/site/FeesPage.tsx']);
 
 test('plan words only where plans are explained: no Starter, Pro or upgrade elsewhere', () => {
   const files = [];

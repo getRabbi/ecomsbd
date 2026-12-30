@@ -556,6 +556,10 @@ def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return (f"অনলাইন পেমেন্ট দেখুন: {shop}", what)
         return (f"Online payment to look at: {shop}", what)
+    if str(p.get("kind")) == "BALANCE_CLOSING":
+        if locale == "bn":
+            return (f"শপ বন্ধ হচ্ছে, ব্যালেন্সে টাকা আছে: {shop}", what)
+        return (f"A shop with a balance is closing: {shop}", what)
     if str(p.get("kind")) == "ONLINE_STRANDED":
         if locale == "bn":
             return ("অনলাইন পেমেন্ট যাচাই করা যাচ্ছে না", what)
@@ -606,6 +610,21 @@ def _billing_payment_reviewed(p: Params, locale: str) -> tuple[str, str]:
     plan = _plan_name(p, locale)
     until = str(p.get("valid_until") or "")
     pack = p.get(f"pack_{locale}") or p.get("pack_en")
+    amount = f"৳{int(p.get('amount_paisa') or 0) / 100:,.0f}"
+    if str(p.get("purpose")) == "BALANCE" and str(p.get("state")) == "APPROVED":
+        if locale == "bn":
+            return "ব্যালেন্সে টাকা যোগ হয়েছে", f"{amount} আপনার শপের ব্যালেন্সে যোগ হয়েছে।"
+        return "Money added to your balance", f"{amount} is in your shop's balance."
+    if str(p.get("method")) == "BALANCE":
+        if locale == "bn":
+            return (
+                f"{plan} প্ল্যান নবায়ন হয়েছে",
+                f"ব্যালেন্স থেকে {amount} নেওয়া হয়েছে। মেয়াদ {until} পর্যন্ত।",
+            )
+        return (
+            f"Your {plan} plan was renewed",
+            f"{amount} came from your balance. It runs to {until}.",
+        )
     if pack and str(p.get("state")) == "APPROVED":
         if locale == "bn":
             return "পেমেন্ট গ্রহণ করা হয়েছে", f"{pack} যোগ হয়েছে, {until} পর্যন্ত চলবে।"
@@ -669,6 +688,55 @@ def _credits_low(p: Params, locale: str) -> tuple[str, str]:
     )
 
 
+def _auto_renewal(p: Params, name: str, day: str, *, bn: bool) -> tuple[str, str]:
+    """A plan that renews from the balance: ``AUTO_RENEW`` (in 3 days), ``AUTO_SHORT`` (in 3 days,
+    but money is missing), ``AUTO_FAILED`` (money was missing) and ``AUTO_CONFIRM`` (the plan or
+    its price is not what the owner agreed to)."""
+    event = str(p["event"])
+    price, short = (
+        f"৳{int(p.get(key) or 0) / 100:,.0f}" for key in ("amount_paisa", "short_paisa")
+    )
+    if event == "AUTO_RENEW":
+        if bn:
+            return (
+                f"{name} প্ল্যান {day} নবায়ন হবে",
+                f"ব্যালেন্স থেকে {price} নেওয়া হবে। না চাইলে আগে বন্ধ করুন।",
+            )
+        return (
+            f"Your {name} plan renews on {day}",
+            f"{price} will come from your balance. Turn it off before then if you do not want it.",
+        )
+    if event == "AUTO_SHORT":
+        if bn:
+            return (
+                f"ব্যালেন্সে {short} কম আছে",
+                f"{name} প্ল্যান {day} নবায়ন হতে {price} লাগবে। তার আগে টাকা যোগ করুন।",
+            )
+        return (
+            f"Your balance is {short} short",
+            f"Your {name} plan renews on {day} for {price}. Add money before then.",
+        )
+    if event == "AUTO_FAILED":
+        if bn:
+            return (
+                f"{name} প্ল্যান নবায়ন হয়নি",
+                f"ব্যালেন্সে {short} কম। {day}-এর মধ্যে যোগ করলে নিজে থেকেই নবায়ন হবে।",
+            )
+        return (
+            f"Your {name} plan was not renewed",
+            f"Your balance is {short} short. Add it by {day} and the plan renews by itself.",
+        )
+    if bn:
+        return (
+            f"{name} প্ল্যানের নবায়ন নিশ্চিত করুন",
+            f"প্ল্যান বা দাম বদলেছে। {day}-এর মধ্যে আবার নিশ্চিত করুন, নইলে টাকা নেওয়া হবে না।",
+        )
+    return (
+        f"Confirm the renewal of your {name} plan",
+        f"The plan or its price has changed. Confirm again by {day}. Nothing is taken without your yes.",
+    )
+
+
 def _plan_update(p: Params, locale: str) -> tuple[str, str]:
     """``event`` RENEW_DUE (ends in 3 days), LOWERED (staff moved the shop to the plan named) or
     ENDED (back on Free); ``name_en``/``name_bn``."""
@@ -682,6 +750,8 @@ def _plan_update(p: Params, locale: str) -> tuple[str, str]:
             f"Your {name} plan ends on {day}",
             "Pay again to keep it. You have 3 extra days after that.",
         )
+    if event.startswith("AUTO_"):
+        return _auto_renewal(p, name, day, bn=bn)
     if event == "LOWERED":
         if bn:
             return (

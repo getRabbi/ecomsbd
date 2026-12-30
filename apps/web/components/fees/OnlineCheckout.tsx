@@ -51,7 +51,24 @@ function newKey(): string {
  * shown and agreed to again. The page opens in this tab, and coming back proves nothing: the
  * result page asks the server.
  */
-export function OnlineCheckout({ purchase, item, detail, totalPaisa, offer }: { purchase: Purchase; item: string; detail?: string; totalPaisa: number; offer: OnlineOffer }) {
+export function OnlineCheckout({
+  purchase,
+  item,
+  detail,
+  totalPaisa,
+  offer,
+  once,
+  agree,
+}: {
+  purchase: Purchase;
+  item: string;
+  detail?: string;
+  totalPaisa: number;
+  offer: OnlineOffer;
+  /** Other words where the usual "paid once" and refund rule do not fit: money for the balance. */
+  once?: string;
+  agree?: string;
+}) {
   const { locale } = useSession();
   const c = onlineCopy[locale];
   const router = useRouter();
@@ -153,7 +170,7 @@ export function OnlineCheckout({ purchase, item, detail, totalPaisa, offer }: { 
           </dd>
         </div>
       </dl>
-      <p className="card__hint">{c.once}</p>
+      <p className="card__hint">{once ?? c.once}</p>
 
       {earlier ? (
         <div className="onlinepay__earlier" data-testid="online-earlier">
@@ -211,11 +228,11 @@ export function OnlineCheckout({ purchase, item, detail, totalPaisa, offer }: { 
           data-testid="online-agree"
         />{' '}
         <span>
-          {c.agree.split('{terms}')[0]}
+          {(agree ?? c.agree).split('{terms}')[0]}
           <a href={TERMS[locale]} target="_blank" rel="noreferrer">
             {c.terms}
           </a>
-          {c.agree.split('{terms}')[1]}
+          {(agree ?? c.agree).split('{terms}')[1]}
         </span>
       </label>
       {checked && !agreed ? (

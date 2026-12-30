@@ -82,6 +82,7 @@ from app.api.v1.billing_schemas import (
     UsageView,
 )
 from app.api.v1.schemas import EntitlementsResponse, MoneyAmount, PlanResponse
+from app.billing.balance import stop_auto_renew
 from app.billing.manual_payments import (
     MAX_MONTHS,
     MIN_MONTHS,
@@ -442,6 +443,7 @@ async def confirm_checkout(
 async def cancel_subscription(
     payload: CancelSubscriptionPayload,
     principal: TenantPrincipal,
+    db: DbSession,
     billing: BillingServiceDep,
     entitlements: EntitlementsDep,
     _: BillingManager,
@@ -452,6 +454,7 @@ async def cancel_subscription(
     period and keep it. Only an admin path may end one immediately.
     """
     tenant_id = principal.require_tenant()
+    await stop_auto_renew(db, tenant_id, actor_id=principal.user_id)
     subscription = await billing.cancel_subscription(
         tenant_id=tenant_id, at_period_end=True, reason=payload.reason
     )

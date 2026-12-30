@@ -13,6 +13,7 @@ import uuid
 import sqlalchemy as sa
 
 from app.admin.models import AdminPermission, PlatformAdmin, admin_permissions_for
+from app.billing.balance import held_paisa
 from app.billing.models import BillingPaymentSubmission, ManualPaymentState
 from app.billing.online_models import OnlinePayment, OnlinePaymentState
 from app.billing.online_staff import WAITING as ONLINE_WAITING
@@ -37,11 +38,17 @@ _DECIDES = {
     "PAYMENT": AdminPermission.BILLING_GRANT,
     "ONLINE_PAYMENT": AdminPermission.BILLING_GRANT,
     "ONLINE_STRANDED": AdminPermission.BILLING_GRANT,
+    "BALANCE_CLOSING": AdminPermission.BILLING_GRANT,
     "VERIFICATION": AdminPermission.PILOT_MANAGE,
     "HIRE_HELD": AdminPermission.MARKET_MODERATE,
 }
 #: How a payment was made, in the staff's words. A new method shows its own name.
-METHODS = {"BKASH": "bKash", "NAGAD": "Nagad", "EPS": "Online payment (EPS)"}
+METHODS = {
+    "BKASH": "bKash",
+    "NAGAD": "Nagad",
+    "EPS": "Online payment (EPS)",
+    "BALANCE": "Shop balance",
+}
 #: Where a hire's money can wait (``HireMoney.held_for``).
 _HELD_IN = (HireState.MEASURING, HireState.DRAFT_APPROVED, HireState.SETTLED)
 #: One e-mail of a kind in this many seconds, whatever arrives.
@@ -83,6 +90,13 @@ async def alert_staff(kind: str, subject_id: uuid.UUID) -> str:
             waiting = await db.scalar(
                 sa.select(sa.func.count()).select_from(OnlinePayment).where(*ONLINE_WAITING)
             )
+        elif kind == "BALANCE_CLOSING":
+            held = await held_paisa(db, subject_id)
+            if not held:
+                return "GONE"
+            shop = await db.get(Tenant, subject_id)
+            what = f"৳{held / 100:,.0f} is left in its balance: pay it back"
+            waiting = 1
         elif kind == "HIRE_HELD":
             hire = await db.get(Hire, subject_id)
             if hire is None or hire.state not in _HELD_IN:
