@@ -238,7 +238,7 @@ function Channels() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img className={styles.thumb} src={safeUrl(item.cover_url) ?? ''} alt="" loading="lazy" referrerPolicy="no-referrer" />
                         ) : null}
-                        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title || (item.source_level === 'L0' ? item.url : t('tt.post'))}</a>
+                        <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title || t(item.platform === 'tiktok' ? 'tt.post' : 'sc.post')}</a>
                         <span className="muted"> · {platformName(item.platform)}</span>
                         {!item.available ? <> <Chip label={t('hire.pf.gone')} tone="warn" /></> : null}
                       </td>
