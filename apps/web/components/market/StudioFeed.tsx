@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+import { Modal } from '@/components/market-v2/Modal';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
@@ -18,6 +19,7 @@ import {
   type HideReason,
   type Preferences,
 } from '@/lib/discovery';
+import { toBnDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
 import { EARN_STEPS, NO_DEAL_FILTERS, cardDiscountPct, cardEarnPaisa, filterDeals, type DealFilters } from '@/lib/listings';
 import { withLoader } from '@/lib/logo-loader';
@@ -78,7 +80,7 @@ export function StudioFeed({ paidWork, tab }: { paidWork?: ReactNode; /** From t
 
   return (
     <>
-      <form onSubmit={search} role="search" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <form onSubmit={search} role="search" className="sf-search">
         <input
           className="input"
           type="search"
@@ -87,7 +89,6 @@ export function StudioFeed({ paidWork, tab }: { paidWork?: ReactNode; /** From t
           placeholder={t('disc.searchHint')}
           aria-label={t('disc.search')}
           onChange={(event) => setQuery(event.target.value)}
-          style={{ flex: '1 1 260px' }}
         />
         <button type="submit" className="btn">
           {t('disc.search')}
@@ -105,7 +106,7 @@ export function StudioFeed({ paidWork, tab }: { paidWork?: ReactNode; /** From t
           </button>
         ) : null}
       </form>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label={t('deal.feed.title')}>
+      <div className="sf-feedtabs" role="tablist" aria-label={t('deal.feed.title')}>
         {CREATOR_TABS.map((surface) => (
           <button
             key={surface}
@@ -152,6 +153,7 @@ function RankedFeed({
   const [more, setMore] = useState<FeedPage[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [filters, setFilters] = useState<DealFilters>(NO_DEAL_FILTERS);
+  const [choosing, setChoosing] = useState(false);
 
   const pages = first.data ? [first.data, ...more] : [];
   const entries = pages.flatMap((page) => page.items.map((item) => ({ item, page })));
@@ -159,7 +161,8 @@ function RankedFeed({
   const all = entries.filter(({ item }) => isDeal(item));
   // L10: niche, earning, discount and new-shop filters over the deals loaded so far.
   const kept = new Set<FeedEntry>(filterDeals(all.map(({ item }) => item as FeedEntry & { commission?: Terms }), filters));
-  const filtering = filters.niche !== '' || filters.minEarnPaisa > 0 || filters.discountOnly || filters.newShopsOnly;
+  const active = [filters.niche !== '', filters.minEarnPaisa > 0, filters.discountOnly, filters.newShopsOnly].filter(Boolean).length;
+  const filtering = active > 0;
   // M2: shop carousels and paid work keep their slots unless deals are being filtered.
   const items = entries.filter(({ item }) => (isDeal(item) ? kept.has(item) : !filtering));
   const niches = [...new Set(all.map(({ item }) => item.category))].sort();
@@ -176,43 +179,65 @@ function RankedFeed({
     }
   }
 
+  const fields = (
+    <>
+      <label>
+        <span>{t('ld.filterNiche')}</span>
+        <select className="select" value={filters.niche} onChange={(e) => setFilters({ ...filters, niche: e.target.value })}>
+          <option value="">{t('ld.filterAll')}</option>
+          {niches.map((niche) => (
+            <option key={niche} value={niche}>
+              {codeText(niche, locale)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>{t('ld.filterEarn')}</span>
+        <select className="select" value={filters.minEarnPaisa} onChange={(e) => setFilters({ ...filters, minEarnPaisa: Number(e.target.value) })}>
+          {EARN_STEPS.map((step) => (
+            <option key={step} value={step}>
+              {step ? formatPaisa(step, { locale }) : t('ld.filterAll')}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="dealfilters__check">
+        <input type="checkbox" checked={filters.discountOnly} onChange={(e) => setFilters({ ...filters, discountOnly: e.target.checked })} />
+        <span>{t('ld.filterDiscount')}</span>
+      </label>
+      <label className="dealfilters__check">
+        <input type="checkbox" checked={filters.newShopsOnly} onChange={(e) => setFilters({ ...filters, newShopsOnly: e.target.checked })} data-testid="filter-new-shops" />
+        <span>{t('ld.filterNewShops')}</span>
+      </label>
+    </>
+  );
+
   return (
     <div className="feedlayout">
       <div className="feedlayout__main stack">
       {first.error ? <ErrorState error={first.error} onRetry={first.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
       {all.length ? (
-        <div className="dealfilters" role="group" aria-label={t('ld.filterNiche')}>
-          <label>
-            <span>{t('ld.filterNiche')}</span>
-            <select className="select" value={filters.niche} onChange={(e) => setFilters({ ...filters, niche: e.target.value })}>
-              <option value="">{t('ld.filterAll')}</option>
-              {niches.map((niche) => (
-                <option key={niche} value={niche}>
-                  {codeText(niche, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{t('ld.filterEarn')}</span>
-            <select className="select" value={filters.minEarnPaisa} onChange={(e) => setFilters({ ...filters, minEarnPaisa: Number(e.target.value) })}>
-              {EARN_STEPS.map((step) => (
-                <option key={step} value={step}>
-                  {step ? formatPaisa(step, { locale }) : t('ld.filterAll')}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="dealfilters__check">
-            <input type="checkbox" checked={filters.discountOnly} onChange={(e) => setFilters({ ...filters, discountOnly: e.target.checked })} />
-            <span>{t('ld.filterDiscount')}</span>
-          </label>
-          <label className="dealfilters__check">
-            <input type="checkbox" checked={filters.newShopsOnly} onChange={(e) => setFilters({ ...filters, newShopsOnly: e.target.checked })} data-testid="filter-new-shops" />
-            <span>{t('ld.filterNewShops')}</span>
-          </label>
-        </div>
+        <>
+          <div className="dealfilters sf-wide" role="group" aria-label={t('ld.filterNiche')}>
+            {fields}
+          </div>
+          {/* Creator Studio final (M7): on a phone the filters open from the bottom. */}
+          <button type="button" className="sf-btn sf-narrow" onClick={() => setChoosing(true)} data-testid="filters-open">
+            {t('wk.filter')}
+            {active ? ` (${locale === 'bn' ? toBnDigits(String(active)) : active})` : ''}
+          </button>
+          {choosing ? (
+            <Modal label={t('wk.filter')} className="sf-sheet" onClose={() => setChoosing(false)}>
+              <h2 className="sf-title">{t('wk.filter')}</h2>
+              <div className="dealfilters">{fields}</div>
+              <button type="button" className="sf-btn sf-btn--main sf-btn--big" onClick={() => setChoosing(false)}>
+                {t('wk.filterShow', { n: items.length })}
+              </button>
+            </Modal>
+          ) : null}
+        </>
       ) : null}
       {!first.data && !first.error ? (
         // S5/S3: the feed's own placeholder while it loads (the area was blank for seconds).

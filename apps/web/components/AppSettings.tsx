@@ -26,6 +26,7 @@ import { useApi } from '@/lib/useApi';
 
 /** The Studio's own pages; a shop never loads them. */
 const PayoutMethod = dynamic(() => import('@/components/studio/PayoutMethod').then((m) => m.PayoutMethod));
+const SettingsHome = dynamic(() => import('@/components/studio/SettingsHome').then((m) => m.SettingsHome));
 const GetVerified = dynamic(() => import('@/components/studio/GetVerified').then((m) => m.GetVerified));
 
 const SETTINGS_HREF: Record<SettingsApp, string> = { network: '/creators/account', studio: '/studio/settings' };
@@ -52,14 +53,15 @@ function SettingsPage({ app }: { app: SettingsApp }) {
   const sections = SETTINGS_SECTIONS[app];
   const shown: SettingsSection = chosen ?? sections[0] ?? 'account';
   const base = SETTINGS_HREF[app];
-  // Studio final: these two are pages of their own, as in the design.
+  // Studio final: four groups first; these two are pages of their own, as in the design.
+  if (app === 'studio' && !chosen) return <SettingsHome />;
   if (app === 'studio' && chosen === 'receive') return <PayoutMethod />;
   if (app === 'studio' && chosen === 'verification') return <GetVerified />;
   return (
     <>
       <PageHeader title={t('acct.title')} subtitle={t(app === 'studio' ? 'acct.subtitleStudio' : 'acct.subtitle')} />
       <div className="content">
-        <div className="settingspage" data-open={chosen ? 'true' : 'false'} data-testid={`settings-${app}`}>
+        <div className="settingspage" data-open={chosen ? 'true' : 'false'} data-alone={app === 'studio' || undefined} data-testid={`settings-${app}`}>
           <nav className="settingspage__list card" aria-label={t('acct.title')}>
             {sections.map((section) => (
               <Link

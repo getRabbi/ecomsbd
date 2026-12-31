@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-S6: My work, Messages, Settings, the phone pass, then the Flutter studio.
+S7: main into the branch, every full suite once, the walk on a local stack, the release note, then stop and ask.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -14,8 +14,8 @@ S6: My work, Messages, Settings, the phone pass, then the Flutter studio.
 | S3 | Manual sending, staff side | done | "studio-final: S3 manual sending" |
 | S4 | Home line, Earnings, withdraw (web) | done | "studio-final: S4 home, earnings, withdraw" |
 | S5 | Payout method, verification, profile | done, e-mail code PARTIAL | "studio-final: S5 method, verification, profile" |
-| S6 | My work, Messages, Settings, phone | next | |
-| S7 | Proof, then stop | | |
+| S6 | My work, Messages, Settings, phone | done | "studio-final: S6 my work, messages, settings, phone" |
+| S7 | Proof, then stop | next | |
 
 **Migrations:** the head on main is `a88001`. Two open PRs add one: #227 (`a87001`, its parent must move to the head before its merge) and #229 (`a89001` on `a88001`). This branch takes `a90001` and up, on `a88001`. Look again in S7.
 
@@ -127,6 +127,28 @@ The `manual` rail (`payment_rails/manual.py`, `manifests/manual.yaml`), the staf
 - **L37.** A channel says how it is known: connected, checked by a code, waiting for proof, or only a link. Links written by hand are still added and removed in Profile, in a fold under the channels.
 - **L38.** Which numbers the public page shows is set in Settings, "Profile visibility", only. It was in Profile too.
 
+## S6: what was built
+
+**Backend.** Six topics a creator can switch off (`notifications/topics.py`): money available, a withdrawal sent or failed, you can withdraw again, a brand's invite or answer, a draft or post that is due, new work. `GET/PATCH /account/notification-preferences` has the new optional fields `topics` and `muted_topics`. A daily job (`market_ledger/withdraw_again.py`, runbook `market_withdraw_again.md`) says "you can withdraw again" once per waiting time, only when the balance is at least the minimum and only while ecomsbd holds the money. A hire says when the brand's answer and the post are due (`review_due_at`, `review_hours`, `publish_due_at`).
+
+**Web.** `/studio/work` is one page with tabs (`WorkPage.tsx`): running jobs in five steps with one main button, applications, invites and offers, links, finished, samples. A chat opens with what it is about, what is due and short answers that fit (`ChatHead.tsx`). Settings start with the four groups of the design (`SettingsHome.tsx`). Rules apart from React and tested: `lib/studio-work.ts`. Every Studio route was looked at from 360 to 1280 wide, in both languages and with 130% text: nothing runs over the side.
+
+**Phone app.** All eleven `Phone*` screens: the setup line and paid campaigns on Home, the money card, the running-total chart that a finger can read, withdraw, withdrawals with their steps, links and orders, payout method, Get verified, My work, a chat's head and answers, Settings. The rules are the web's, ported with the same test cases (`data/market/withdraw.dart`, `earnings_series.dart`, `setup_line.dart`, `data/hire/studio_work.dart`), and the words are the web's, key for key (`l10n/studio_final_strings.dart`). Every new API field is optional: an older server shows no chart, no link numbers and the old checklist instead of the setup line. In DIRECT there is no withdraw button, tab, page or switch.
+
+**Tests.** Backend: notices, hires and withdrawal rules. Web: 41 neighbouring files. Phone: 25 rule tests, the money card in all eight states plus DIRECT and the withdraw page at 360 and 412 wide, EN and BN, text 1.0 and 1.3, every new screen from top to end at 360 wide, and 19 neighbouring files, 408 tests in all.
+
+- **L39.** Topics are kept in the column that exists (`muted_kinds`, as `TOPIC:<name>`), so there is no migration. A topic that is off sends nothing to the phone; the notice stays in the list.
+- **L40.** While ecomsbd holds the money, the notice per order "money is due" is replaced by one a day with the sum that became available.
+- **L41.** While shops pay straight, the two withdrawal topics are not shown, and "money becomes available" reads "a shop owes me money".
+- **L42.** The old pages `/studio/deals` and `/studio/hires` lead to the matching tab of My work. The pages of one hire and one deal stay.
+- **L43.** A hire has no picture in the data: its first letter stands there. Quick answers only fill the box, nothing is sent by a tap on them.
+- **L44.** The Hires tab, applications to campaigns and paid campaigns on Home are there only where paid jobs are open.
+- **L45.** Left out of the design: the filters sheet on Brands (there are no filters there) and separate pages for Saved and Today (a tab of Opportunities and a block on Home).
+- **L46. Phone app.** Steps that have no screen in the app (connect a channel, name, bio, rate card, videos, what brands can see) open the website, and the app reads the state again when the person comes back.
+- **L47. Phone app.** The design has three tabs in Earnings. While ecomsbd holds the money there are four, because the shops' statements stay readable.
+- **L48. Phone app.** The monthly bars and the line about the best month are gone: the running total took their place. Chats and the notices bell are in the top bar of a creator now, as in the design.
+- **L49. Phone app.** The Studio's purple is the web's now. A chat about a paid job has no box for a commission, as on the web.
+
 ## Blockers
 
 None that stop the work. PARTIAL: the e-mail code for a new payout method (L33).
@@ -143,3 +165,4 @@ None that stop the work. PARTIAL: the e-mail code for a new payout method (L33).
 ## Log
 
 - 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending, S4 Home, Earnings and withdraw on the web, S5 payout method, verification and profile.
+- 2026-12-31, session 2: S6 My work, Messages, Settings, notices, the phone pass on the web and the phone app's Studio.

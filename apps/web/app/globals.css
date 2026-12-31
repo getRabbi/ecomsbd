@@ -3580,6 +3580,9 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   .shell[data-app='studio'] .bottomtabs__tab[aria-current='page'] {
     color: var(--studio);
   }
+  .shell[data-app='studio'] .header__back {
+    min-height: 44px;
+  }
   .shell:has(.bottomtabs) .workspace {
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }

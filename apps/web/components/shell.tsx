@@ -853,7 +853,7 @@ const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: String
   studio: [
     { href: '/studio', labelKey: 'nav.home', icon: 'home' },
     { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'compass' },
-    { href: '/studio/work', labelKey: 'nav.myWork', icon: 'briefcase' },
+    { href: '/studio/work', labelKey: 'nav.work', icon: 'briefcase' },
     { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'wallet' },
     { href: '/studio/profile', labelKey: 'nav.profile', icon: 'user' },
   ],

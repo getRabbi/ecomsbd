@@ -952,6 +952,11 @@ _MARKET_EN: dict[str, tuple[str, str]] = {
         "Seller funding pending",
         "{who} has to add money before your {amount} can be released.",
     ),
+    "MONEY_AVAILABLE": (
+        "{amount} is in your balance",
+        "The waiting time of your delivered orders is over. See it in Earnings.",
+    ),
+    "WITHDRAW_AGAIN": ("You can withdraw again", "{amount} is ready in your balance."),
     "PAYOUT_PAID": ("{amount} sent to you", "Your withdrawal is on its way."),
     "PAYOUT_FAILED": (
         "Withdrawal failed",
@@ -1124,6 +1129,11 @@ _MARKET_BN: dict[str, tuple[str, str]] = {
         "সেলারের টাকা যোগ হওয়া বাকি",
         "আপনার {amount} release হওয়ার আগে {who}-কে ওয়ালেটে টাকা যোগ করতে হবে।",
     ),
+    "MONEY_AVAILABLE": (
+        "আপনার ব্যালেন্সে {amount} আছে",
+        "ডেলিভারি হওয়া অর্ডারের অপেক্ষার সময় শেষ। আয় পেজে দেখুন।",
+    ),
+    "WITHDRAW_AGAIN": ("আবার টাকা তুলতে পারবেন", "আপনার ব্যালেন্সে {amount} তৈরি আছে।"),
     "PAYOUT_PAID": ("{amount} পাঠানো হয়েছে", "আপনার উত্তোলনের টাকা পথে আছে।"),
     "PAYOUT_FAILED": (
         "উত্তোলন হয়নি",

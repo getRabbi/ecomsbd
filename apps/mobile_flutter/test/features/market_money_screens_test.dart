@@ -6,9 +6,11 @@ import 'package:ecomsbd/design/glass.dart';
 import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/features/market_money/creator_payments.dart';
 import 'package:ecomsbd/features/market_money/seller_money_screen.dart';
+import 'package:ecomsbd/features/market_money/withdraw_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/money_strings.dart';
+import 'package:ecomsbd/l10n/studio_final_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -265,9 +267,7 @@ void main() {
           '$bps)', (tester) async {
         await _pump(
           tester,
-          const Scaffold(
-            body: SingleChildScrollView(child: CreatorPaymentsSection()),
-          ),
+          const WithdrawScreen(),
           locale: locale,
           kind: 'CREATOR',
           routes: (auth) {
@@ -276,6 +276,11 @@ void main() {
                 'settlement_mode': 'ESCROW',
                 'disputes_enabled': false,
                 'statements': <String, dynamic>{},
+                'receive_method': <String, dynamic>{
+                  'set': true,
+                  'masked': 'BKASH 01700••••98',
+                },
+                // An older server: no state, no limits.
                 'balance': <String, dynamic>{
                   'available_paisa': 50020,
                   'payout_fee_bps': ?bps,
@@ -289,10 +294,10 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         final bangla = locale == AppLocale.bn;
-        final t = bangla ? moneyBn : moneyEn;
+        final t = bangla ? studioFinalBn : studioFinalEn;
         expect(
           find.text(
-            t['money.balance.available']!.replaceAll(
+            t['wd.have']!.replaceAll(
               '{amount}',
               bangla ? '৳৫০০.২০' : '৳500.20',
             ),
@@ -302,22 +307,11 @@ void main() {
         final charged = (bps ?? 0) > 0 ? findsOneWidget : findsNothing;
         expect(
           find.text(
-            t['money.balance.fee']!.replaceAll(
-              '{rate}',
-              bangla ? '২.৫%' : '2.5%',
-            ),
+            t['wd.fee']!.replaceAll('{rate}', bangla ? '২.৫%' : '2.5%'),
           ),
           charged,
         );
-        expect(
-          find.text(
-            t['money.balance.net']!.replaceAll(
-              '{amount}',
-              bangla ? '৳৪৮৭.৬৯' : '৳487.69',
-            ),
-          ),
-          charged,
-        );
+        expect(find.text(bangla ? '৳৪৮৭.৬৯' : '৳487.69'), charged);
       });
     }
   }
@@ -358,7 +352,8 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         final strings = locale == AppLocale.bn ? moneyBn : moneyEn;
-        expect(find.text(strings['money.receive.missing']!), findsOneWidget);
+        final studio = locale == AppLocale.bn ? studioFinalBn : studioFinalEn;
+        expect(find.text(studio['pm.noneHint']!), findsOneWidget);
         await tester.tap(
           find.textContaining(strings['money.state.PAID_MARKED']!),
         );

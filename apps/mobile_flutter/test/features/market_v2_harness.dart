@@ -74,12 +74,13 @@ J profileJson({
   ],
 };
 
-/// [screen] at 360 × 800 for a signed-in workspace; [scale] is the phone's text size.
+/// [screen] at [size] for a signed-in workspace; [scale] is the phone's text size.
 Future<FakeApiAdapter> pumpV2(
   WidgetTester tester,
   Widget screen, {
   AppLocale locale = AppLocale.en,
   double scale = 1,
+  Size size = referencePhone,
   J? profile,
   void Function(FakeApiAdapter api)? routes,
   List<Override> overrides = const <Override>[],
@@ -94,7 +95,7 @@ Future<FakeApiAdapter> pumpV2(
     auth.repository,
     AccountProfile.fromJson(profile ?? profileJson()),
   );
-  tester.view.physicalSize = referencePhone * 3;
+  tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   activeAppLocale = locale;
   addTearDown(tester.view.reset);

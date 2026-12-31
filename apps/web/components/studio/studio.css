@@ -972,10 +972,11 @@
 
 /* ---- side panel ---- */
 
-html:has(dialog.sf-panel[open]) {
+html:has(dialog:is(.sf-panel, .sf-sheet)[open]) {
   overflow: hidden;
 }
-.sf-panel {
+/* Two classes: the modal's own reset may be loaded after this file. */
+.mv-modal.sf-panel {
   width: min(440px, 100vw);
   max-width: none;
   height: 100dvh;
@@ -987,7 +988,7 @@ html:has(dialog.sf-panel[open]) {
   color: var(--studio-text);
   overflow: hidden;
 }
-.sf-panel::backdrop {
+.mv-modal.sf-panel::backdrop {
   background: rgba(7, 17, 30, 0.45);
 }
 .sf-panel[open] {
@@ -1511,10 +1512,10 @@ html:has(dialog.sf-panel[open]) {
     text-align: right;
   }
   /* A panel is a page here: its own back arrow at the left, no cross. */
-  .sf-panel {
+  .mv-modal.sf-panel {
     width: 100vw;
   }
-  .sf-panel[open] {
+  .mv-modal.sf-panel[open] {
     animation: none;
   }
   .sf-panel__head {
@@ -1986,6 +1987,415 @@ html:has(dialog.sf-panel[open]) {
   }
 }
 
+/* ---- my work, messages, settings ---- */
+
+.sf-hire__top,
+.sf-hire__end {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.sf-hire h2 {
+  font-size: 17px;
+}
+.sf-hire__top .sf-grow > *,
+.sf-hire__pay > *,
+.sf-job > .sf-grow > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.sf-hire__pay {
+  max-width: 45%;
+  text-align: right;
+}
+.sf-hire .sf-hire__pay > * {
+  overflow-wrap: normal;
+}
+.sf-hire__pay b {
+  font-size: 18px;
+  font-weight: 800;
+}
+.sf-hire__end p {
+  font-size: 14px;
+}
+.sf-card .sf-five {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0;
+  list-style: none;
+}
+.sf-five li {
+  padding-top: 8px;
+  border-top: 4px solid #dcdfe8;
+  color: var(--studio-text-soft);
+  font-size: 13px;
+}
+.sf-five li[data-state='done'] {
+  border-color: #0f8f72;
+}
+.sf-five li[data-state='now'] {
+  border-color: var(--studio);
+  color: var(--studio-text);
+  font-weight: 700;
+}
+.sf-card .sf-jobs,
+.sf-card .sf-set {
+  padding: 0;
+  list-style: none;
+}
+.sf-job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--studio-line);
+}
+.sf-job:last-child {
+  border-bottom: 0;
+}
+.sf-job > .sf-grow {
+  flex-basis: 200px;
+}
+.sf-job__pay {
+  max-width: 220px;
+  text-align: right;
+}
+.sf-job__do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sf-half {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+}
+.sf-set li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-top: 1px solid var(--studio-line);
+}
+.sf-set li > svg {
+  flex: none;
+  color: var(--studio);
+}
+.sf-set .sf-grow > * {
+  display: block;
+}
+.sf-set .sf-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  font-family: inherit;
+}
+.sf-set--tell label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  cursor: pointer;
+}
+.sf-set--tell input {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 13px;
+  background: #8b91a3;
+  appearance: none;
+  cursor: pointer;
+}
+.sf-set--tell input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+.sf-set--tell input:checked {
+  background: var(--studio);
+}
+.sf-set--tell input:checked::after {
+  left: 21px;
+}
+.sf-set--tell input:focus-visible {
+  outline: 3px solid #a994ff;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .sf-set--tell input {
+    appearance: auto;
+  }
+}
+
+/* The chat: the shop side keeps its look (`data-app` is the Studio's). */
+.inbox[data-app='studio'] {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  background: #fff;
+}
+.inbox[data-app='studio'] :is(.inbox__list, .inbox__pane > .card) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.inbox[data-app='studio'] > *,
+.inbox[data-app='studio'] .inbox__pane :is(.card, .card__body, .inbox__write .input) {
+  min-width: 0;
+}
+.inbox[data-app='studio'] .inbox__pane {
+  min-height: min(560px, 70vh);
+  border-left: 1px solid var(--studio-line);
+}
+.inbox[data-app='studio'] .inbox__thread {
+  min-height: 72px;
+  align-content: center;
+}
+.inbox[data-app='studio'] .inbox__thread[aria-current='true'] {
+  background: var(--studio-soft);
+}
+.inbox[data-app='studio'] .inbox__unread {
+  background: var(--studio);
+  color: #fff;
+}
+.inbox[data-app='studio'] .inbox__talk .chip {
+  display: block;
+  height: auto;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #eef0f5;
+  color: var(--studio-text);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.45;
+}
+.inbox[data-app='studio'] .inbox__talk [data-side='end'] .chip {
+  background: var(--studio);
+  color: #fff;
+}
+.inbox[data-app='studio'] .inbox__write .input {
+  min-height: 48px;
+  font-size: 16px;
+}
+.inbox[data-app='studio'] .inbox__write .btn {
+  min-height: 48px;
+}
+.inbox__safe {
+  padding-top: 8px;
+}
+.sf-chat__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--studio-line);
+}
+.sf-chat__head .sf-grow > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.sf-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.sf-quick .sf-chip {
+  min-height: 38px;
+  background: #fff;
+  color: var(--studio-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sf-quick .sf-chip--do {
+  border-color: var(--studio);
+  background: var(--studio-soft);
+}
+/* A section of Settings stands alone in the Studio: the groups are the list. */
+.settingspage[data-alone='true'] {
+  display: block;
+  max-width: 820px;
+}
+.settingspage[data-alone='true'] .settingspage__list {
+  display: none;
+}
+.settingspage[data-alone='true'] .settingspage__back {
+  display: inline-flex;
+}
+
+@media (max-width: 1023px) {
+  .sf-card > .sf-link,
+  .sf-chat__head .sf-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .sf-half {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .sf-hire__top {
+    align-items: flex-start;
+  }
+  .sf-hire__pay .sf-soft {
+    font-size: 12px;
+  }
+  .sf-card .sf-five li {
+    padding: 0;
+  }
+  .sf-hire__end {
+    flex-wrap: wrap;
+  }
+  .sf-hire__end p {
+    flex-basis: 100%;
+  }
+  .sf-hire__end p .sf-narrow.sf-narrow {
+    display: block !important;
+    margin-bottom: 4px;
+  }
+  .sf-hire__end .sf-btn {
+    flex: 1 1 40%;
+    min-height: 48px;
+  }
+  .sf-hire__end .sf-btn--main {
+    flex-grow: 2;
+  }
+  .sf-job__do {
+    flex-basis: 100%;
+  }
+  .sf-job__do .sf-btn {
+    flex: 1 1 40%;
+    min-height: 48px;
+  }
+  .sf-job__do > .sf-soft {
+    flex-basis: 100%;
+  }
+  .sf-job > .sf-grow {
+    flex-basis: 50%;
+  }
+  .sf-half {
+    gap: 14px;
+  }
+  .sf-chat__head {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .sf-chat__head .sf-grow {
+    flex-basis: 60%;
+  }
+  .sf-chat__head .sf-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .sf-quick {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sf-quick .sf-chip {
+    flex: none;
+    min-height: 44px;
+  }
+}
+@media (max-width: 899px) {
+  .inbox[data-app='studio'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox[data-app='studio'] .inbox__pane {
+    border-left: 0;
+  }
+}
+@media (min-width: 900px) {
+  /* Both panes are in sight: there is nothing to go back to. */
+  .inbox[data-app='studio'] .inbox__back {
+    display: none;
+  }
+}
+
+/* ---- the Studio's older screens on a phone ---- */
+
+.sf-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sf-search .input {
+  flex: 1 1 260px;
+}
+.sf-feedtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mv-modal.sf-sheet {
+  width: 100vw;
+  max-width: none;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  background: #fff;
+  color: var(--studio-text);
+}
+.mv-modal.sf-sheet::backdrop {
+  background: rgba(7, 17, 30, 0.45);
+}
+.sf-sheet .dealfilters {
+  margin: 16px 0;
+}
+.sf-sheet .sf-btn {
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .sf-search {
+    flex-wrap: nowrap;
+  }
+  .sf-search .input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+  }
+  .sf-search .btn {
+    flex: none;
+  }
+  .sf-feedtabs {
+    flex-wrap: nowrap;
+    /* As wide as the page, whatever its buttons ask for. */
+    width: 0;
+    min-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sf-feedtabs .btn {
+    flex: none;
+  }
+}
+
 @media print {
   body:has(.sf-receipt) .shell > :not(.main),
   body:has(.sf-receipt) .topbar,
@@ -1995,7 +2405,7 @@ html:has(dialog.sf-panel[open]) {
   .sf-panel__foot {
     display: none !important;
   }
-  .sf-panel {
+  .mv-modal.sf-panel {
     position: static;
     width: 100%;
     height: auto;
@@ -2004,7 +2414,7 @@ html:has(dialog.sf-panel[open]) {
 
 @media (prefers-reduced-motion: reduce) {
   .sf-hold,
-  .sf-panel[open] {
+  .mv-modal.sf-panel[open] {
     animation: none;
   }
 }

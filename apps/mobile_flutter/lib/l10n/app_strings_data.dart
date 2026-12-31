@@ -35,6 +35,7 @@ import 'developer_strings.dart';
 import 'deal_strings.dart';
 import 'discovery_strings.dart';
 import 'money_strings.dart';
+import 'studio_final_strings.dart';
 import 'trust_strings.dart';
 import 'growth_strings.dart';
 import 'hire_strings.dart';
@@ -88,6 +89,7 @@ final Map<String, String> banglaStrings = <String, String>{
   ...shopSwitchBn,
   ...networkPhoneBn,
   ...marketV2Bn,
+  ...studioFinalBn,
   ...autopilotBn,
   ...callQueueBn,
   ...manualPaymentBn,
@@ -156,6 +158,7 @@ final Map<String, String> englishStrings = <String, String>{
   ...shopSwitchEn,
   ...networkPhoneEn,
   ...marketV2En,
+  ...studioFinalEn,
   ...autopilotEn,
   ...callQueueEn,
   ...manualPaymentEn,

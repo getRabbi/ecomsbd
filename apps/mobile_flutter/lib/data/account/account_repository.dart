@@ -50,6 +50,7 @@ class AccountRepository {
     bool? routineTrackingPush,
     List<String>? mutedKinds,
     List<String>? mutedCategories,
+    List<String>? mutedTopics,
   }) async {
     return NotificationPreferences.fromJson(
       await _api.patch(
@@ -61,6 +62,7 @@ class AccountRepository {
             'routine_tracking_push': routineTrackingPush,
           if (mutedKinds != null) 'muted_kinds': mutedKinds,
           if (mutedCategories != null) 'muted_categories': mutedCategories,
+          if (mutedTopics != null) 'muted_topics': mutedTopics,
         },
       ),
     );

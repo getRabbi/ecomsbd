@@ -12,6 +12,7 @@ import 'package:ecomsbd/design/theme.dart';
 import 'package:ecomsbd/core/device/kom_effect.dart';
 import 'package:ecomsbd/data/network/seller_home.dart';
 import 'package:ecomsbd/features/creator_studio/studio_phone_home.dart';
+import 'package:ecomsbd/features/creator_studio/studio_settings.dart';
 import 'package:ecomsbd/features/creator_studio/studio_tab.dart';
 import 'package:ecomsbd/features/menu/network_more_screen.dart';
 import 'package:ecomsbd/features/network/seller_phone_home.dart';
@@ -307,7 +308,7 @@ void main() {
         testWidgets(
           'the Studio ${destination.name} tab fits (${locale.name})',
           (tester) async {
-            // V6: the deals tab also lists paid work (Opportunities, My hires).
+            // V6: with paid jobs open, My work has the jobs next to the links.
             final hire = destination == MarketDestination.deals;
             await _pump(
               tester,
@@ -320,7 +321,7 @@ void main() {
             expect(tester.takeException(), isNull);
             if (hire) {
               expect(
-                find.byKey(const ValueKey<String>('studio-opportunities')),
+                find.byKey(const ValueKey<String>('work-hires')),
                 findsOneWidget,
               );
             }
@@ -455,64 +456,78 @@ void main() {
     }
 
     for (final locale in AppLocale.values) {
-      testWidgets(
-        'a creator workspace gets the Studio shell (${locale.name})',
-        (tester) async {
-          await _pumpShell(tester, _profile(kind: 'CREATOR'), locale: locale);
-          for (final destination in <MarketDestination>[
-            MarketDestination.home,
-            MarketDestination.opportunities,
-            MarketDestination.work,
-            MarketDestination.earnings,
-            MarketDestination.profile,
-          ]) {
-            expect(
-              find.descendant(
-                of: _bar,
-                matching: find.byIcon(destination.icon),
-              ),
-              findsOneWidget,
-            );
-          }
-          expect(find.byType(StudioTab), findsOneWidget);
-          expect(find.byType(StudioPhoneHome), findsOneWidget);
-          // No new order, search or bell in the top bar: those are the
-          // shop's (the Studio feed has its own deal search, Phase M5).
-          final top = find.byType(GlassTopBar);
-          expect(top, findsOneWidget);
+      testWidgets('a creator workspace gets the Studio shell (${locale.name})', (
+        tester,
+      ) async {
+        await _pumpShell(tester, _profile(kind: 'CREATOR'), locale: locale);
+        for (final destination in <MarketDestination>[
+          MarketDestination.home,
+          MarketDestination.opportunities,
+          MarketDestination.work,
+          MarketDestination.earnings,
+          MarketDestination.profile,
+        ]) {
           expect(
-            find.descendant(of: top, matching: find.byIcon(Icons.add_rounded)),
-            findsNothing,
+            find.descendant(of: _bar, matching: find.byIcon(destination.icon)),
+            findsOneWidget,
           );
-          expect(
-            find.descendant(
-              of: top,
-              matching: find.byIcon(Icons.search_rounded),
-            ),
-            findsNothing,
+        }
+        expect(find.byType(StudioTab), findsOneWidget);
+        expect(find.byType(StudioPhoneHome), findsOneWidget);
+        // Chats and the bell in the top bar, no new order and no search: those
+        // are the shop's (the Studio feed has its own deal search, Phase M5).
+        final top = find.byType(GlassTopBar);
+        expect(top, findsOneWidget);
+        expect(
+          find.descendant(of: top, matching: find.byIcon(Icons.add_rounded)),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: top, matching: find.byIcon(Icons.search_rounded)),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+
+        for (final destination in <MarketDestination>[
+          MarketDestination.earnings,
+          MarketDestination.profile,
+        ]) {
+          await tester.tap(
+            find.descendant(of: _bar, matching: find.byIcon(destination.icon)),
+          );
+          await settle(
+            tester,
+            frames: 6,
+            step: const Duration(milliseconds: 50),
           );
           expect(tester.takeException(), isNull);
-
-          for (final destination in <MarketDestination>[
-            MarketDestination.earnings,
-            MarketDestination.profile,
-          ]) {
-            await tester.tap(
-              find.descendant(
-                of: _bar,
-                matching: find.byIcon(destination.icon),
-              ),
-            );
-            await settle(
-              tester,
-              frames: 6,
-              step: const Duration(milliseconds: 50),
-            );
-            expect(tester.takeException(), isNull);
-          }
-          expect(find.byType(KomEffectSwitch), findsOneWidget);
-        },
-      );
+        }
+        final settings = find.byKey(const ValueKey<String>('studio-settings'));
+        // The middle of the screen: the bars lie over its edges.
+        await Scrollable.ensureVisible(
+          tester.element(settings),
+          alignment: 0.5,
+        );
+        await settle(tester, frames: 3);
+        await tester.tap(settings);
+        await settle(
+          tester,
+          frames: 12,
+          step: const Duration(milliseconds: 80),
+        );
+        expect(find.byType(StudioSettingsScreen), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byType(KomEffectSwitch),
+          220,
+          scrollable: find
+              .descendant(
+                of: find.byType(StudioSettingsScreen),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(tester.takeException(), isNull);
+      });
     }
   });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -21,6 +22,10 @@ import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
+/** The Studio's own header and short answers; a shop never loads them. */
+const ChatHead = dynamic(() => import('@/components/studio/ChatHead').then((m) => m.ChatHead));
+const QuickAnswers = dynamic(() => import('@/components/studio/ChatHead').then((m) => m.QuickAnswers));
+
 /**
  * Deal chat for both personas (V5 §5.3.8, §5.4): threads on the left, the
  * chosen one on the right (`?thread=`). Before a contract the API masks contact
@@ -38,7 +43,7 @@ export function DealInbox({ base }: { base: '/studio/inbox' | '/creators/inbox' 
 
   // R2 F4: two panes (threads, conversation); on a phone the list, then the conversation.
   return (
-    <div className="inbox" data-open={selected ? 'true' : 'false'} data-testid="inbox">
+    <div className="inbox" data-open={selected ? 'true' : 'false'} data-app={seller ? undefined : 'studio'} data-testid="inbox">
       <section className="inbox__list card" aria-label={t('deal.inbox.title')}>
         {threads.error ? <ErrorState error={threads.error} onRetry={threads.reload} /> : null}
         {!threads.data && !threads.error ? <LoadingBlock rows={4} columns={1} /> : null}
@@ -212,14 +217,39 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
     : '';
   // A hire is paid work at an agreed price: commission offers belong to deals only.
   const deal = !data?.thread.hire_id;
+  const offerForm = deal ? (
+    <>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        <input
+          className="input"
+          inputMode="decimal"
+          value={rate}
+          placeholder={t('deal.inbox.offer')}
+          aria-label={t('deal.inbox.offer')}
+          aria-invalid={rateWrong ? true : undefined}
+          aria-describedby={rateWrong ? 'offer-rate-problem' : undefined}
+          onChange={(event) => setRate(event.target.value)}
+          style={{ maxWidth: 120 }}
+        />
+        <button type="button" className="btn" disabled={busy || !terms} onClick={() => offer()}>
+          {t('deal.inbox.makeOffer')}
+        </button>
+      </div>
+      {rateWrong ? (
+        <p className="notice notice--warn" role="alert" id="offer-rate-problem" style={{ marginTop: 8 }}>
+          {rateWrong}
+        </p>
+      ) : null}
+    </>
+  ) : null;
   return (
-    <Card title={title} hint={data?.thread.counterpart.name ?? undefined}>
-      {data ? <ContextCard thread={data.thread} seller={seller} /> : null}
+    <Card title={seller ? title : undefined} hint={seller ? (data?.thread.counterpart.name ?? undefined) : undefined}>
+      {data ? seller ? <ContextCard thread={data.thread} seller={seller} /> : <ChatHead thread={data.thread} /> : null}
       {page.error ? <ErrorState error={page.error} onRetry={page.reload} /> : null}
       {error ? <ErrorState error={error} /> : null}
       {data?.masking ? <p className="card__hint">{locale === 'bn' ? data.mask_notice.bn : data.mask_notice.en}</p> : null}
-      {data && !data.masking ? <p className="card__hint">{t('deal.inbox.protection')}</p> : null}
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+      {data && !data.masking && seller ? <p className="card__hint">{t('deal.inbox.protection')}</p> : null}
+      <ol className="inbox__talk" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
         {(data?.items ?? []).map((message) => (
           <Message key={message.id} message={message} busy={busy} onAct={run} onCounter={() => offer(message.id)} canCounter={terms !== null} />
         ))}
@@ -246,7 +276,8 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
           ) : null}
         </div>
       ) : null}
-      <form onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+      {!seller && data ? <QuickAnswers thread={data.thread} onPick={setBody} /> : null}
+      <form className="inbox__write" onSubmit={send} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <input
           className="input"
           value={body}
@@ -260,29 +291,13 @@ function Thread({ threadId, onRead, seller }: { threadId: string; onRead: () => 
           {t('deal.inbox.send')}
         </button>
       </form>
-      {deal ? (
-      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-        <input
-          className="input"
-          inputMode="decimal"
-          value={rate}
-          placeholder={t('deal.inbox.offer')}
-          aria-label={t('deal.inbox.offer')}
-          aria-invalid={rateWrong ? true : undefined}
-          aria-describedby={rateWrong ? 'offer-rate-problem' : undefined}
-          onChange={(event) => setRate(event.target.value)}
-          style={{ maxWidth: 120 }}
-        />
-        <button type="button" className="btn" disabled={busy || !terms} onClick={() => offer()}>
-          {t('deal.inbox.makeOffer')}
-        </button>
-      </div>
-      ) : null}
-      {deal && rateWrong ? (
-        <p className="notice notice--warn" role="alert" id="offer-rate-problem" style={{ marginTop: 8 }}>
-          {rateWrong}
-        </p>
-      ) : null}
+      {seller ? null : <p className="sf-soft inbox__safe">{t('ms.safe')}</p>}
+      {seller || !offerForm ? offerForm : (
+        <details className="sf-more">
+          <summary>{t('ms.offer')}</summary>
+          {offerForm}
+        </details>
+      )}
       {data?.sponsored_offers ? <SponsoredOfferForm threadId={threadId} busy={busy} onAct={run} /> : null}
     </Card>
   );
@@ -319,7 +334,7 @@ function Message({
     );
   }
   return (
-    <li style={{ justifySelf: align, maxWidth: '85%' }}>
+    <li data-side={align} style={{ justifySelf: align, maxWidth: '85%' }}>
       <div className={message.from === 'SYSTEM' ? 'card__hint' : 'chip'} style={{ whiteSpace: 'pre-wrap' }}>
         {text}
       </div>

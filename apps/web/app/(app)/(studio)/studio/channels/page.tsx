@@ -171,7 +171,7 @@ function Channels() {
             )}
             {!closed && channels.data && !channels.data.items.some((c) => c.platform !== 'tiktok') ? <p className="muted">{t('hire.ch.empty')}</p> : null}
             {channels.data?.items.filter((c) => c.platform !== 'tiktok').map((c) => (
-              <div key={c.id} className="notice">
+              <div key={c.id} className="notice" style={{ flexWrap: 'wrap' }}>
                 <strong>{c.title ?? c.url}</strong>{' '}
                 <Chip
                   label={t(c.status === 'VERIFIED' ? 'hire.ch.verified' : 'hire.ch.pending')}

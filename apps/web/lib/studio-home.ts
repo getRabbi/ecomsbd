@@ -96,12 +96,12 @@ export interface Job {
 /** "Waiting for you": what a shop waits for first, then money, then the rest. */
 export function openJobs(counts: CreatorCounts | null, toReview: number | undefined): Job[] {
   const jobs: Job[] = [
-    { key: 'draft', count: counts?.drafts ?? 0, href: '/studio/hires' },
-    { key: 'offer', count: counts?.offers ?? 0, href: '/studio/hires' },
+    { key: 'draft', count: counts?.drafts ?? 0, href: '/studio/work' },
+    { key: 'offer', count: counts?.offers ?? 0, href: '/studio/work?tab=offers' },
     { key: 'message', count: counts?.unread ?? 0, href: '/studio/inbox' },
     { key: 'statement', count: counts?.statements ?? 0, href: '/studio/earnings?tab=statements' },
-    { key: 'milestone', count: counts?.milestones ?? 0, href: '/studio/hires' },
-    { key: 'invite', count: counts?.invites ?? 0, href: '/studio/deals' },
+    { key: 'milestone', count: counts?.milestones ?? 0, href: '/studio/work' },
+    { key: 'invite', count: counts?.invites ?? 0, href: '/studio/work?tab=offers' },
     { key: 'review', count: toReview ?? 0, href: '/studio/reviews' },
   ];
   return jobs.filter((job) => job.count > 0);

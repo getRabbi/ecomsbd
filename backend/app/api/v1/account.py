@@ -365,6 +365,10 @@ class NotificationPreferenceResponse(BaseModel):
     muted_kinds: list[str]
     #: Categories this member switched off: neither pushed nor listed.
     muted_categories: list[str]
+    #: A creator's single switches (:class:`app.notifications.topics.Topic`): off means no
+    #: push; ``topics`` is empty in a shop.
+    muted_topics: list[str]
+    topics: list[str]
     #: The categories this member's role receives at all, in display order.
     #: The client offers a switch for these and no others.
     categories: list[str]
@@ -382,6 +386,7 @@ class NotificationPreferenceUpdate(BaseModel):
     sms_enabled: bool | None = None
     muted_kinds: list[str] | None = None
     muted_categories: list[str] | None = None
+    muted_topics: list[str] | None = Field(default=None, max_length=20)
     routine_tracking_push: bool | None = None
     quiet_hours_start: int | None = Field(default=None, ge=0, le=23)
     quiet_hours_end: int | None = Field(default=None, ge=0, le=23)
@@ -423,11 +428,18 @@ def _preference_response(
     *,
     market: bool = False,
 ) -> NotificationPreferenceResponse:
+    from app.notifications.topics import Topic, topics_in
+    from app.tenants.models import TenantKind
+
     return NotificationPreferenceResponse(
         push_enabled=preference.push_enabled,
         sms_enabled=preference.sms_enabled,
-        muted_kinds=list(preference.muted_kinds or []),
+        muted_kinds=[k for k in preference.muted_kinds or [] if ":" not in k],
         muted_categories=list(preference.muted_categories or []),
+        muted_topics=topics_in(preference.muted_kinds),
+        topics=[str(topic) for topic in Topic]
+        if principal.tenant_kind == str(TenantKind.CREATOR)
+        else [],
         categories=_categories_for(principal, market=market),
         routine_tracking_push=preference.routine_tracking_push,
         quiet_hours_start=preference.quiet_hours_start,
@@ -483,6 +495,8 @@ async def update_notification_preferences(
     refused push delivery; a muted category is also hidden from the caller's
     centre — both enforced by the server, not by the app.
     """
+    from app.notifications.topics import merge
+
     dispatcher = await _dispatcher(db, settings)
     preference = await dispatcher.preferences(principal.require_tenant(), user_id=principal.user_id)
 
@@ -496,7 +510,11 @@ async def update_notification_preferences(
         # Unknown kinds are dropped rather than stored: a typo would otherwise
         # sit in the row forever muting nothing.
         known = {str(kind) for kind in NotificationKind}
-        preference.muted_kinds = [k for k in payload.muted_kinds if k in known]
+        preference.muted_kinds = merge(
+            preference.muted_kinds, kinds=[k for k in payload.muted_kinds if k in known]
+        )
+    if payload.muted_topics is not None:
+        preference.muted_kinds = merge(preference.muted_kinds, topics=payload.muted_topics)
     if payload.muted_categories is not None:
         from app.notifications.models import NotificationCategory
 

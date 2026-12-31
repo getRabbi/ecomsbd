@@ -159,8 +159,8 @@ function RateCardEditor({
       {drafts.map((d) => {
         const format = byCode.get(d.format)!;
         return (
-          <fieldset key={d.key} className="notice">
-            <div className="grid2">
+          <fieldset key={d.key} className="notice" style={{ flexWrap: 'wrap' }}>
+            <div className="grid2" style={{ flex: '1 1 240px' }}>
               <label className="field">
                 <span className="field__label">{t('hire.rc.format')}</span>
                 <select

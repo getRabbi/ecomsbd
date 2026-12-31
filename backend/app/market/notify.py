@@ -346,6 +346,27 @@ def commission_event(from_state: str | None, to_state: str, reason: str) -> str 
     return None
 
 
+async def _money_available(session: AsyncSession, creator: uuid.UUID) -> None:
+    """Money reached the creator's balance. Many orders may do so in one run, so it is said
+    once a day, with the whole balance."""
+    from app.core.clock import business_date
+    from app.market_ledger.models import AccountKind
+    from app.market_ledger.service import LedgerService
+
+    available = await LedgerService(session).balance(creator, AccountKind.CREATOR_AVAILABLE)
+    if available <= 0:  # it went against what they owed
+        return
+    await _notify(
+        creator,
+        kind="MARKET_DEAL_UPDATE",
+        params={"event": "MONEY_AVAILABLE", "amount_paisa": available},
+        dedupe_key=f"mkt-money:MONEY_AVAILABLE:{business_date().isoformat()}",
+        entity_type="market_money",
+        entity_id=None,
+        target={"route": "market_studio_earnings", "id": ""},
+    )
+
+
 async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> None:
     """Handler body for ``market.commission.changed``: the creator's earning
     moments (§3.15, §5.5), the seller's first sale and tasks, public webhooks.
@@ -359,6 +380,9 @@ async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> No
         return
     from_state = payload.get("from")
     to_state = str(payload.get("to") or "")
+    if payload.get("reason") == "ESCROW_RELEASED":
+        await _money_available(session, commission.creator_tenant_id)
+        return
     name = commission_event(from_state, to_state, str(payload.get("reason") or ""))
     if name is None:
         return
@@ -386,15 +410,18 @@ async def on_commission_changed(session: AsyncSession, event: OutboxEvent) -> No
             target={"route": "order", "id": str(commission.order_id)},
         )
         return
-    await _notify(
-        commission.creator_tenant_id,
-        kind="MARKET_DEAL_UPDATE",
-        params={**params, "who": await _seller_name(session, commission.seller_tenant_id)},
-        dedupe_key=f"mkt-com:{commission.id}:{name}",
-        entity_type="market_commission",
-        entity_id=commission.id,
-        target={"route": "market_studio_earnings", "commission_id": str(commission.id)},
-    )
+    # Where ecomsbd pays, "released" means nothing until the money is in the balance:
+    # ``_money_available`` says that, once a day.
+    if name != "RELEASABLE" or commission.settlement_mode != "ESCROW":
+        await _notify(
+            commission.creator_tenant_id,
+            kind="MARKET_DEAL_UPDATE",
+            params={**params, "who": await _seller_name(session, commission.seller_tenant_id)},
+            dedupe_key=f"mkt-com:{commission.id}:{name}",
+            entity_type="market_commission",
+            entity_id=commission.id,
+            target={"route": "market_studio_earnings", "commission_id": str(commission.id)},
+        )
     if name == "EARNED":
         earned = await session.scalar(
             sa.select(sa.func.count())

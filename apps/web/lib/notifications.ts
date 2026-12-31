@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from './api';
-import { dealReviewHref } from './market-trust';
+import { dealReviewHref, workNoticeHref } from './market-trust';
 import { subscribeToRevalidation } from './revalidate';
 import { useSession } from './session';
 
@@ -148,6 +148,8 @@ export function hrefFor(notification: Pick<AppNotification, 'payload'>, app?: No
   const id = notification.payload?.target?.id;
   const review = route ? dealReviewHref(WEB_ROUTES[route], notification.payload?.target) : null;
   if (review) return review;
+  const work = route === 'market_studio' ? workNoticeHref(notification.payload?.target?.event) : null;
+  if (work) return work;
   const inApp = route && app ? APP_ROUTES[app][route] : undefined;
   if (inApp) {
     return inApp;

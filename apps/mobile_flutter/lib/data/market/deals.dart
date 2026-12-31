@@ -298,6 +298,8 @@ class ThreadSummary {
     required this.unread,
     this.lastBody,
     this.subject,
+    this.hireId,
+    this.contractId,
   });
 
   factory ThreadSummary.fromJson(Map<String, dynamic> json) => ThreadSummary(
@@ -311,6 +313,8 @@ class ThreadSummary {
     lastBody:
         (json['last_message'] as Map<String, dynamic>?)?['body'] as String?,
     subject: json['subject'] as String?,
+    hireId: json['hire_id'] as String?,
+    contractId: json['contract_id'] as String?,
   );
 
   final String id;
@@ -321,6 +325,10 @@ class ThreadSummary {
   final Counterpart counterpart;
   final int unread;
   final String? lastBody;
+
+  /// What the chat is about: a hire, or a deal the creator took. An older server says none.
+  final String? hireId;
+  final String? contractId;
 
   String title({required bool bangla}) {
     final deal = _title(listing, bangla: bangla);

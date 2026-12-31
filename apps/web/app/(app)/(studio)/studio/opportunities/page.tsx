@@ -2,6 +2,9 @@
 
 // Q-1 item 4: this screen's strings load with it.
 import '@/lib/network-screen-register';
+import '@/lib/studio-final-register';
+import '@/lib/studio-work-register';
+import '@/components/studio/studio.css';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';

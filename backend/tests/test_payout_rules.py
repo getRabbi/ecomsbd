@@ -23,8 +23,10 @@ from app.common.outbox import OutboxTopic
 from app.creators.models import CreatorProfile
 from app.creators.receive import open_destination, read_receive_method
 from app.db.session import system_session
+from app.market.notify import _money_available
 from app.market_ledger import escrow as escrow_module
 from app.market_ledger.models import MarketRailOperation
+from app.market_ledger.withdraw_again import market_withdraw_again
 from app.market_ledger.withdrawals import next_open, rules_of
 from app.notifications.transport import MockEmailTransport
 from app.payment_rails.port import RailEvent, RailStatus
@@ -394,3 +396,78 @@ async def test_the_name_on_the_account_is_kept_and_is_no_new_number(creator: Cre
     # Another number is another place, whoever's name is on it.
     moved = await creator.method({**BKASH, "account_name": "Sample Creator"})
     assert moved["changed_at"] and (await creator.balance())["state"] == "METHOD_WAIT"
+
+
+# ==================================================================== notices
+
+
+async def test_you_can_withdraw_again_goes_out_once_and_only_with_enough(
+    creator: Creator, clock
+) -> None:
+    await creator.money(150_000)
+    assert (await creator.withdraw("again-001", 100_000)).status_code == 201
+    await creator.asked_at(ASKED)
+
+    async def told() -> list[str]:
+        return await _money_titles(creator.id, "WITHDRAW_AGAIN")
+
+    clock(OPENS - timedelta(minutes=1))
+    await market_withdraw_again({}, now=OPENS - timedelta(minutes=1))
+    assert await told() == []  # the days are not over
+    clock(OPENS)
+    await market_withdraw_again({}, now=OPENS)
+    assert await told() == []  # 500 taka is under the minimum
+    await creator.money(100_000)
+    await market_withdraw_again({}, now=OPENS + timedelta(hours=4))
+    await market_withdraw_again({}, now=OPENS + timedelta(hours=8))
+    assert await told() == ["You can withdraw again"]
+
+
+async def test_no_such_notice_while_shops_pay_straight(settings: Any) -> None:
+    assert await market_withdraw_again({}) == {"skipped": "no_balances"}
+
+
+async def test_money_available_is_said_once_a_day_with_the_whole_balance(creator: Creator) -> None:
+    await creator.money(120_000)
+    for _ in range(2):
+        async with system_session("test: money reached the balance") as sdb:
+            await _money_available(sdb, creator.id)
+    titles = await _money_titles(creator.id, "MONEY_AVAILABLE")
+    assert len(titles) == 1 and "1,200" in titles[0], titles
+    # Where ecomsbd pays, an order's own "released" says nothing of money that can be taken.
+    assert await _money_titles(creator.id, "RELEASABLE") == []
+
+
+async def test_a_creator_switches_single_notices_off(creator: Creator) -> None:
+    from types import SimpleNamespace
+
+    from app.notifications.delivery import NotificationPreference
+
+    path = "/v1/account/notification-preferences"
+    first = (await creator.client.get(path, headers=creator.header)).json()
+    assert first["muted_topics"] == [] and "WITHDRAW_AGAIN" in first["topics"]
+
+    async def change(**body: Any) -> dict[str, Any]:
+        answer = await creator.client.patch(path, json=body, headers=creator.header)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    off = await change(muted_topics=["WITHDRAWAL", "NOT_A_TOPIC"])
+    assert off["muted_topics"] == ["WITHDRAWAL"] and off["muted_kinds"] == []
+    # An installed phone app knows kinds only and sends its whole list back.
+    kept = await change(muted_kinds=["MARKET_MESSAGE"])
+    assert kept["muted_topics"] == ["WITHDRAWAL"] and kept["muted_kinds"] == ["MARKET_MESSAGE"]
+
+    row = NotificationPreference(
+        push_enabled=True, muted_kinds=["TOPIC:WITHDRAWAL"], muted_categories=[]
+    )
+
+    def blocked(event: str) -> str | None:
+        return row.push_block(
+            SimpleNamespace(
+                kind="MARKET_DEAL_UPDATE", category="MARKET", payload={"params": {"event": event}}
+            )  # type: ignore[arg-type]
+        )
+
+    assert blocked("PAYOUT_FAILED") == "WITHDRAWAL is muted"
+    assert blocked("WITHDRAW_AGAIN") is None and blocked("RECEIVE_METHOD_CHANGED") is None

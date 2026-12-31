@@ -497,3 +497,9 @@ export const trustBn: Record<keyof typeof trustEn, string> = {
   'trust.board.empty': 'এই মাসে বোর্ডে এখনো কেউ নেই।',
   'trust.board.orders': '{band} অর্ডার',
 };
+
+/** My work has a tab for each: what waits for a yes or a no is not among the running deals. */
+export function workNoticeHref(event = ''): string | null {
+  const tab = event.startsWith('INVITE') ? 'offers' : event.startsWith('APPLICATION') ? 'applications' : event.startsWith('SAMPLE') ? 'samples' : null;
+  return tab && `/studio/work?tab=${tab}`;
+}

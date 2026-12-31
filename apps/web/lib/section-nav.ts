@@ -15,7 +15,7 @@ export interface Place {
 const PARENTS: [string, Place][] = [
   ['/studio/opportunities/', { href: '/studio/opportunities', label: 'nav.opportunities' }],
   ['/studio/deals/', { href: '/studio/opportunities', label: 'nav.opportunities' }],
-  ['/studio/hires/', { href: '/studio/hires', label: 'net.work.hires' }],
+  ['/studio/hires/', { href: '/studio/work', label: 'nav.myWork' }],
   ['/studio/deals', { href: '/studio/work', label: 'nav.myWork' }],
   ['/studio/hires', { href: '/studio/work', label: 'nav.myWork' }],
   ['/studio/overlays', { href: '/studio/work', label: 'nav.myWork' }],
@@ -41,7 +41,7 @@ export function parentOf(pathname: string): Place | null {
   return found ? found[1] : null;
 }
 
-export type SectionName = 'profile' | 'work';
+export type SectionName = 'profile';
 
 /** The screens of one Studio section, in the order people set them up. `PageHeader` shows them. */
 export const SECTION_TABS: Record<SectionName, Place[]> = {
@@ -51,11 +51,6 @@ export const SECTION_TABS: Record<SectionName, Place[]> = {
     { href: '/studio/rate-card', label: 'net.sect.rateCard' },
     { href: '/studio/level', label: 'net.sect.level' },
     { href: '/studio/reviews', label: 'nav.reviews' },
-  ],
-  work: [
-    { href: '/studio/work', label: 'net.sect.overview' },
-    { href: '/studio/deals', label: 'net.work.deals' },
-    { href: '/studio/hires', label: 'net.work.hires' },
   ],
 };
 

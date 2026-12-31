@@ -108,8 +108,8 @@ test('an invite says what it pays, and opens the deal', () => {
   const invite = { counterpart: { name: 'Noor' }, terms: { basis: 'PERCENT', rate_bps: 1000 }, per_delivered_paisa: 10000 };
   assert.equal(inviteLine(invite, t, money), 'Noor · 10% · ৳100 per delivered order');
   assert.equal(inviteLine({ counterpart: { name: 'Noor' }, terms: null }, t, money), 'Noor');
-  const page = readFileSync(new URL('../app/(app)/(studio)/studio/deals/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /href=\{`\/studio\/deals\/\$\{encodeURIComponent\(invite\.listing\.slug\)\}`\}/);
+  const page = readFileSync(new URL('../components/studio/WorkPage.tsx', import.meta.url), 'utf8');
+  assert.match(page, /`\/studio\/deals\/\$\{encodeURIComponent\(invite\.listing\.slug\)\}`/);
 });
 
 test('the inbox list words codes and offers like the open chat', () => {

@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../data/auth/auth_models.dart';
 import '../../data/market/deals.dart';
 import '../../design/components/pills.dart';
 import '../../design/components/seller_blocks.dart';
@@ -13,6 +15,8 @@ import '../../design/tokens.dart';
 import '../../l10n/app_locale.dart';
 import '../../l10n/app_strings.dart';
 import '../../widgets/brand/ecoms_logo_loader.dart';
+import '../creator_studio/chat_head.dart';
+import '../creator_studio/studio_page.dart' show StudioInk;
 import 'sponsored_card.dart';
 
 /// Deal chats for either persona (V5 §5.3.8, §5.4): one row per thread with
@@ -198,8 +202,12 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
   @override
   Widget build(BuildContext context) {
     final bangla = activeAppLocale == AppLocale.bn;
+    // The Studio's own header and quick answers; a shop's chat stays as it is.
+    final studio =
+        ref.watch(authControllerProvider).profile?.activeTenant?.kind ==
+        WorkspaceKind.creator;
     final page = ref.watch(threadPageProvider(widget.threadId));
-    return EcomsbdScaffold(
+    final screen = EcomsbdScaffold(
       topBar: GlassTopBar(
         leading: GlassBackPill(onPressed: () => Navigator.of(context).pop()),
         actions: const <Widget>[],
@@ -213,19 +221,23 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
             EcomsbdSpacing.xl,
           ),
           children: <Widget>[
-            Text(
-              data.thread.title(bangla: bangla),
-              style: EcomsbdType.sectionTitle,
-            ),
-            Text(
-              data.thread.counterpart.label,
-              style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
-            ),
+            if (studio)
+              ChatHead(data.thread)
+            else ...<Widget>[
+              Text(
+                data.thread.title(bangla: bangla),
+                style: EcomsbdType.sectionTitle,
+              ),
+              Text(
+                data.thread.counterpart.label,
+                style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
               data.masking
                   ? (bangla ? data.notice['bn']! : data.notice['en']!)
-                  : context.tr('deal.inbox.protection'),
+                  : context.tr(studio ? 'ms.safe' : 'deal.inbox.protection'),
               style: EcomsbdType.caption,
             ),
             const SizedBox(height: EcomsbdSpacing.md),
@@ -302,6 +314,10 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
               ],
             ],
             const SizedBox(height: EcomsbdSpacing.md),
+            if (studio) ...<Widget>[
+              QuickAnswers(data.thread, onPick: _pick),
+              const SizedBox(height: EcomsbdSpacing.md),
+            ],
             TextField(
               controller: _body,
               maxLength: 2000,
@@ -320,36 +336,39 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
                 child: Text(context.tr('deal.inbox.send')),
               ),
             ),
-            const SizedBox(height: EcomsbdSpacing.md),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: TextField(
-                    controller: _rate,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setState(() => _rateAsked = false),
-                    decoration: InputDecoration(
-                      labelText: context.tr('deal.inbox.offer'),
-                      isDense: true,
-                      errorMaxLines: 3,
-                      errorText: _rateWrong(data.offerBounds)
-                          ? context.tr('deal.percentWrong', <String, Object?>{
-                              'min': hundredths(data.offerBounds.min),
-                              'max': hundredths(data.offerBounds.max),
-                            })
-                          : null,
+            // A chat about a paid job has no commission to agree on.
+            if (!studio || data.thread.hireId == null) ...<Widget>[
+              const SizedBox(height: EcomsbdSpacing.md),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _rate,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) => setState(() => _rateAsked = false),
+                      decoration: InputDecoration(
+                        labelText: context.tr('deal.inbox.offer'),
+                        isDense: true,
+                        errorMaxLines: 3,
+                        errorText: _rateWrong(data.offerBounds)
+                            ? context.tr('deal.percentWrong', <String, Object?>{
+                                'min': hundredths(data.offerBounds.min),
+                                'max': hundredths(data.offerBounds.max),
+                              })
+                            : null,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: _busy ? null : _offer,
-                  child: Text(context.tr('deal.inbox.makeOffer')),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: _busy ? null : _offer,
+                    child: Text(context.tr('deal.inbox.makeOffer')),
+                  ),
+                ],
+              ),
+            ],
             if (data.sponsoredOffers) ...<Widget>[
               const SizedBox(height: 8),
               Align(
@@ -390,6 +409,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
         ),
       ),
     );
+    return studio ? StudioInk(child: screen) : screen;
   }
 }
 

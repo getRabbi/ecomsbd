@@ -83,6 +83,7 @@ from app.market_ledger.fees import market_fee_invoices_monthly
 from app.market_ledger.payout_desk import market_payout_watch
 from app.market_ledger.service import market_ledger_invariants
 from app.market_ledger.statements import market_statements_daily, market_statements_weekly
+from app.market_ledger.withdraw_again import market_withdraw_again
 from app.messaging.campaign_jobs import run_campaigns
 from app.messaging.jobs import dispatch_messages
 from app.metrics.jobs import metrics_integrity, metrics_retention, metrics_snapshot
@@ -314,6 +315,8 @@ class WorkerSettings:
         cron(market_ledger_recon, hour={0}, minute=0),
         # Withdrawals sent by hand: one that waits over a day, an account too low. Hourly.
         cron(market_payout_watch, minute={13}),
+        # "You can withdraw again": 10:05, 14:05 and 18:05 Dhaka, once per paid withdrawal.
+        cron(market_withdraw_again, hour={4, 8, 12}, minute=5),
         # V5 WP-M4.4: disputes past their 72 h response window go to mediation.
         cron(market_disputes_sla, minute={53}),
         # V5 WP-M6.4: sponsored offers past 14 days, posts past due, posts the
