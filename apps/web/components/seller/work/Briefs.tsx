@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 
-import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { dateLine } from '@/lib/channel';
 import type { CampaignView } from '@/lib/hire-work';
@@ -11,27 +10,12 @@ import { money } from '@/lib/network';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** V6 WP-H2.5: the shop's hire campaigns (never the SMS campaigns at `/campaigns`). */
-export default function HireCampaignsPage() {
+/** V6 WP-H2.5: one brief for many creators (never the SMS campaigns at `/campaigns`). */
+export function Briefs() {
   const { t, locale } = useSession();
   const campaigns = useApi<{ items: CampaignView[] }>('/hire/campaigns');
   return (
     <>
-      <PageHeader
-        title={t('hire.w.campaigns')}
-        subtitle={t('hire.w.campaignsHint')}
-        actions={
-          <div className="toolbar">
-            <Link className="btn" href="/creators/hires">
-              {t('hire.w.hires')}
-            </Link>
-            <Link className="btn btn--primary" href="/creators/campaigns/new">
-              {t('hire.w.newCampaign')}
-            </Link>
-          </div>
-        }
-      />
-      <div className="content">
         {campaigns.error ? <ErrorState error={campaigns.error} onRetry={campaigns.reload} /> : null}
         {!campaigns.data && !campaigns.error ? <LoadingBlock rows={3} columns={3} /> : null}
         {campaigns.data && campaigns.data.items.length === 0 ? (
@@ -61,7 +45,6 @@ export default function HireCampaignsPage() {
             </Link>
           </Card>
         ))}
-      </div>
     </>
   );
 }

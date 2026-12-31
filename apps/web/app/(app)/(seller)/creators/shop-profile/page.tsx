@@ -155,7 +155,7 @@ function ShopProfileForm() {
   return (
     <>
       <PageHeader
-        title={t('nav.shopProfile')}
+        title={t('nav.shopPage')}
         subtitle={t('sp.subtitle')}
         actions={
           <>
@@ -175,7 +175,7 @@ function ShopProfileForm() {
         {shown ? (
           <Card title={t('sp.meter', { n: meter.percent })}>
             <div className="card__body stack" data-testid="shop-profile-meter">
-              <div className="meter" role="progressbar" aria-label={t('nav.shopProfile')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+              <div className="meter" role="progressbar" aria-label={t('nav.shopPage')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
                 <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
               </div>
               {meter.missing.length ? (

@@ -172,11 +172,12 @@ export const NAV_ALIASES: Record<string, string> = {
   '/studio/overlays': '/studio/work',
   '/creators/hire': '/creators/explore',
   '/creators/profile': '/creators/explore',
-  '/creators/applications': '/creators/deals',
-  '/creators/contracts': '/creators/deals',
-  '/creators/disputes': '/creators/money',
+  '/creators/deals': '/creators/work',
+  '/creators/hires': '/creators/work',
+  '/creators/campaigns': '/creators/work',
+  '/creators/overlays': '/creators/work',
+  '/creators/reviews': '/creators/shop-profile',
   '/creators/settings': '/creators/account',
-  '/creators/overlays': '/creators/hires',
 };
 
 export function navPath(pathname: string): string {
@@ -243,7 +244,9 @@ export const personasEn = {
     'Browse creators, build your profile, draft deals and shortlist now. Publishing, inviting, hiring, messaging and appearing in search need a verified account.',
   'net.approvedTitle': 'Your account is verified',
   'net.draftDeal': 'Draft a listing',
-  'net.empty.deals': 'No deals yet',
+  'net.empty.orders': 'No orders from creators yet',
+  'net.empty.ordersHint': 'Orders that come through a creator’s link are here. It opens with a verified account.',
+  'net.empty.deals': 'No work yet',
   'net.empty.dealsHint':
     'A deal pays creators a commission on delivered orders. Publishing one needs a verified account.',
   'net.empty.campaigns': 'No campaigns yet',
@@ -393,7 +396,9 @@ export const personasBn: Record<PersonasKey, string> = {
     'এখনই ক্রিয়েটর খুঁজুন, প্রোফাইল তৈরি করুন, ডিলের খসড়া আর শর্টলিস্ট রাখুন। প্রকাশ, ইনভাইট, হায়ার, মেসেজ আর সার্চে দেখা যেতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.approvedTitle': 'আপনার অ্যাকাউন্ট ভেরিফায়েড',
   'net.draftDeal': 'লিস্টিংয়ের খসড়া করুন',
-  'net.empty.deals': 'এখনো কোনো ডিল নেই',
+  'net.empty.orders': 'ক্রিয়েটরের অর্ডার এখনো নেই',
+  'net.empty.ordersHint': 'ক্রিয়েটরের লিংক থেকে আসা অর্ডার এখানে থাকে। অ্যাকাউন্ট ভেরিফায়েড হলে এটি খোলে।',
+  'net.empty.deals': 'এখনো কোনো কাজ নেই',
   'net.empty.dealsHint':
     'ডিলে ডেলিভারি হওয়া অর্ডারে ক্রিয়েটর কমিশন পান। ডিল প্রকাশ করতে ভেরিফায়েড অ্যাকাউন্ট লাগে।',
   'net.empty.campaigns': 'এখনো কোনো ক্যাম্পেইন নেই',

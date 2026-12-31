@@ -64,7 +64,7 @@ test('P5: shop profile completeness names what is missing', () => {
 });
 
 test('P5: Shop profile has its own page; deal defaults moved to Settings', () => {
-  assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopProfile'/);
+  assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopPage'/);
   const page = src('app/(app)/(seller)/creators/shop-profile/page.tsx');
   assert.match(page, /\/market\/settings\/images\/\$\{kind\}/);
   assert.match(page, /profileCompleteness/);

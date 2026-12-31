@@ -58,10 +58,9 @@ test('U5: the search box and the tab title name the app, not "Seller workstation
   assert.match(read('components/CommandPalette.tsx'), /pal\.placeholder\.network/);
 });
 
-test('U6: the apps button does not flip after load; Studio in Your apps; workspaces apart from shops', () => {
+test('U6: the Workstation button does not flip after load; workspaces apart from shops', () => {
   const shell = read('components/shell.tsx');
   assert.match(shell, /const used = me \? me\.workstation_used !== false : seen !== 'no'/);
-  assert.match(shell, /data-testid="open-studio"/);
   assert.match(shell, /\['SELLER', 'CREATOR'\] as const\)\.map/);
   assert.match(shell, /can\('settings\.manage'\) && workspaceKind\(current \?\? undefined\) === 'SELLER'/);
 });

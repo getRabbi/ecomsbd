@@ -3,10 +3,15 @@
  * Workstation, Creator Studio), their navigation (D4, D5) and the Settings pages.
  */
 export const networkEn = {
-  'nav.workWithCreators': 'Work with creators',
-  'nav.moneyAndShop': 'Money and shop',
+  'nav.g.today': 'Today',
+  'nav.g.creators': 'Creators',
+  'nav.g.ordersMoney': 'Orders and money',
+  'nav.g.shop': 'Shop',
+  'nav.findCreators': 'Find creators',
   'nav.payments': 'Payments',
-  'nav.shopProfile': 'Shop profile',
+  'nav.shopPage': 'Shop page',
+  'nav.waits': '{count} waiting for you',
+  'top.shopMenu': '{shop}: shop and account',
   'nav.riskCheck': 'Risk check',
 
   'shell.networkTagline': 'Seller',
@@ -15,7 +20,7 @@ export const networkEn = {
   'shell.backToNetwork': '← Seller',
   'shell.yourApps': 'Your apps',
   'shell.appNetwork': 'ecomsbd Seller',
-  'shell.appNetworkSub': 'Creators, deals, payments',
+  'shell.appNetworkSub': 'Creators, products, payments',
   'shell.appWorkstationSub': 'Orders, couriers, COD money, stock',
   'shell.appStudioSub': 'Your creator workspace: deals, earnings',
   'shell.appCreator': 'ecomsbd Creator',
@@ -103,10 +108,15 @@ export const networkEn = {
 export type NetworkKey = keyof typeof networkEn;
 
 export const networkBn: Record<NetworkKey, string> = {
-  'nav.workWithCreators': 'ক্রিয়েটরদের সাথে কাজ',
-  'nav.moneyAndShop': 'টাকা ও শপ',
-  'nav.payments': 'পেমেন্ট',
-  'nav.shopProfile': 'শপ প্রোফাইল',
+  'nav.g.today': 'আজ',
+  'nav.g.creators': 'ক্রিয়েটর',
+  'nav.g.ordersMoney': 'অর্ডার ও টাকা',
+  'nav.g.shop': 'দোকান',
+  'nav.findCreators': 'ক্রিয়েটর খুঁজুন',
+  'nav.payments': 'টাকা',
+  'nav.shopPage': 'দোকানের পেজ',
+  'nav.waits': '{count}টি আপনার অপেক্ষায়',
+  'top.shopMenu': '{shop}: দোকান ও অ্যাকাউন্ট',
   'nav.riskCheck': 'রিস্ক চেক',
 
   'shell.networkTagline': 'সেলার',
@@ -115,7 +125,7 @@ export const networkBn: Record<NetworkKey, string> = {
   'shell.backToNetwork': '← সেলার',
   'shell.yourApps': 'আপনার অ্যাপ',
   'shell.appNetwork': 'ecomsbd সেলার',
-  'shell.appNetworkSub': 'ক্রিয়েটর, ডিল, পেমেন্ট',
+  'shell.appNetworkSub': 'ক্রিয়েটর, পণ্য, টাকা',
   'shell.appWorkstationSub': 'অর্ডার, কুরিয়ার, COD টাকা, স্টক',
   'shell.appStudioSub': 'আপনার ক্রিয়েটর ওয়ার্কস্পেস: ডিল, আয়',
   'shell.appCreator': 'ecomsbd ক্রিয়েটর',

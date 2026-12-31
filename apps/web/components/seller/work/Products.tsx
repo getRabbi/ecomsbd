@@ -1,12 +1,8 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { useState } from 'react';
 
-import { DealTabs } from '@/components/network/DealTabs';
-import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
 import { earnFromTerms } from '@/lib/listings';
@@ -15,32 +11,12 @@ import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-// Q-1 item 4: the Orders tab (and its courier booking) is its own chunk, loaded
-// only when that tab opens, so the Deals list keeps a small first load.
-const CreatorOrders = dynamic(() => import('@/components/network/CreatorOrders').then((m) => m.CreatorOrders), {
-  ssr: false,
-  loading: () => (
-    <Card>
-      <LoadingBlock rows={4} columns={2} />
-    </Card>
-  ),
-});
-
 const TONE = { ACTIVE: 'good', PENDING_REVIEW: 'warn', REJECTED: 'bad' } as const;
 
-/** D10: Deals, one screen. `?tab=orders` is "Orders from creators" (D6). */
-export default function CreatorDealsPage() {
-  return (
-    <Suspense fallback={null}>
-      <Deals />
-    </Suspense>
-  );
-}
-
-function Deals() {
+/** The products creators sell for the shop: what each pays, and pause, resume or end. */
+export function Products() {
   const { t, locale } = useSession();
-  const orders = useSearchParams().get('tab') === 'orders';
-  const listings = useApi<{ items: ListingView[] }>(orders ? null : '/market/listings');
+  const listings = useApi<{ items: ListingView[] }>('/market/listings');
   const [error, setError] = useState<unknown>(null);
 
   async function act(id: string, action: 'pause' | 'resume' | 'end') {
@@ -56,27 +32,6 @@ function Deals() {
   const items = listings.data?.items ?? [];
   return (
     <>
-      <PageHeader
-        title={t('mkt.deals.title')}
-        actions={
-          <div className="toolbar">
-            {/* SellerDeals.dc.html: "Add an order with a creator code" + "Post a deal". */}
-            <Link className="btn" href="/creators/deals?tab=orders&add=1" data-testid="deals-add-order">
-              {t('pal.net.addOrder')}
-            </Link>
-            <Link className="btn btn--primary" href="/creators/deals/new" data-testid="post-listing">
-              {t('pal.net.postDeal')}
-            </Link>
-          </div>
-        }
-      />
-      <DealTabs active={orders ? 'orders' : 'deals'} />
-      {orders ? (
-        <div className="content">
-          <CreatorOrders />
-        </div>
-      ) : (
-      <div className="content">
         {listings.error ? <ErrorState error={listings.error} onRetry={listings.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
         {/* P2 #3: a placeholder, not a blank area, until the list answers. */}
@@ -137,8 +92,6 @@ function Deals() {
             </Card>
           );
         })}
-      </div>
-      )}
     </>
   );
 }

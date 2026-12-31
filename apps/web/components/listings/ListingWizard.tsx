@@ -286,7 +286,7 @@ export function ListingWizard({ editId }: { editId: string | null }) {
         <span className="lw__saved" aria-live="polite">
           {loaded ? t(verified ? 'ls.saved' : 'ls.savedLocal') : null}
         </span>
-        <Link className="btn btn--sm" href="/creators/deals">
+        <Link className="btn btn--sm" href="/creators/work?tab=products">
           {t('ls.saveExit')}
         </Link>
       </div>

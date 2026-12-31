@@ -46,8 +46,8 @@ test('every file that uses a screen string imports the register, and only Seller
   }
 });
 
-test('the Orders tab on /creators/deals and its courier booking load on demand', () => {
-  const page = read('app/(app)/(seller)/creators/deals/page.tsx');
+test('the list of creator orders and its courier booking load on demand', () => {
+  const page = read('app/(app)/(seller)/creators/orders/page.tsx');
   assert.match(page, /const CreatorOrders = dynamic\(\(\) => import\('@\/components\/network\/CreatorOrders'\)/);
   assert.ok(!page.includes("import { CreatorOrders }"));
   const orders = read('components/network/CreatorOrders.tsx');

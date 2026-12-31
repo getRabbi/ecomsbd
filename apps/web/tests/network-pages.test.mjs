@@ -59,20 +59,20 @@ test('Campaigns and Hires: useful empty states and a way to start; Payments has 
   const hires = await read('../components/hire/HireList.tsx');
   assert.match(hires, /hires\.emptySeller/);
   assert.match(hires, /href="\/creators\/campaigns\/new"/);
-  assert.match(await read('../app/(app)/(seller)/creators/hires/page.tsx'), /data-testid="hires-find"/);
-  assert.match(await read('../app/(app)/(seller)/creators/campaigns/page.tsx'), /campaigns\.emptyHint/);
+  assert.match(await read('../components/seller/work/SellerWork.tsx'), /data-testid="hires-find"/);
+  assert.match(await read('../components/seller/work/Briefs.tsx'), /campaigns\.emptyHint/);
   const layout = await read('../app/(app)/(seller)/creators/layout.tsx');
-  assert.match(layout, /path\.startsWith\('\/creators\/money'\) \|\| path\.startsWith\('\/creators\/disputes'\)\) return \{ screen: 'payments'/);
+  assert.match(layout, /path\.startsWith\('\/creators\/money'\)\) return \{ screen: 'payments'/);
   assert.match(layout, /path\.startsWith\('\/creators\/settings'\)/);
   assert.match(await read('../components/network/Access.tsx'), /payments: \{ page: 'nav\.payments'/);
 });
 
-test('Deals header: "Add an order with a creator code" + "Post a deal"; the link opens the form', async () => {
-  const deals = await read('../app/(app)/(seller)/creators/deals/page.tsx');
-  assert.match(deals, /href="\/creators\/deals\?tab=orders&add=1" data-testid="deals-add-order"/);
+test('Orders: "Add an order" opens the form', async () => {
+  const page = await read('../app/(app)/(seller)/creators/orders/page.tsx');
+  assert.match(page, /href="\/creators\/orders\?add=1" data-testid="orders-add"/);
   const orders = await read('../components/network/CreatorOrders.tsx');
   assert.match(orders, /useSearchParams\(\)\?\.get\('add'\) === '1'/);
-  assert.match(orders, /router\.replace\('\/creators\/deals\?tab=orders'/);
+  assert.match(orders, /router\.replace\('\/creators\/orders'/);
 });
 
 test('Shop profile suggests the network categories; the Studio Brands page shows the profile', async () => {

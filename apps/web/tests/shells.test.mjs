@@ -50,7 +50,9 @@ test('D1/D4: a creator in a seller app goes to the Studio, a seller in the Studi
 
 test('D2: the Network has the Workstation button, the Workstation "← Network"', () => {
   const shell = read('../components/shell.tsx');
-  assert.match(shell, /\{app === 'network' \? <AppMenu \/> : null\}/);
+  assert.match(shell, /\{app === 'network' \? <WorkstationLink collapsed=\{collapsed\}/);
   assert.match(shell, /app === 'workstation' \? \(\s*<Link href="\/home" className="backbtn"/);
-  assert.match(shell, /<Link href="\/dashboard" className="appmenu__item"/);
+  assert.match(shell, /<Link href="\/dashboard" className="navlink navlink--workstation"/);
+  // On a phone there is no side menu: the shop's menu has it.
+  assert.match(shell, /data-testid="menu-workstation"/);
 });

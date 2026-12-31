@@ -34,10 +34,10 @@ test('Seller Home numbers: change, bars, needs, greeting', () => {
   assert.deepEqual(needsToday({ toShip: 0, requests: 0, statementsDue: 0, unread: 0 }), []);
   const rows = needsToday({ toShip: 3, requests: 0, statementsDue: 1, unread: 2 });
   assert.deepEqual(rows.map((r) => r.key), ['ship', 'statement', 'messages']);
-  assert.equal(rows[0].href, '/creators/deals?tab=orders');
+  assert.equal(rows[0].href, '/creators/orders');
   // An order from the deal's order page waits in the Inbox: first, since nothing ships before it.
   const waiting = needsToday({ toCheck: 1, toShip: 3, requests: 0, statementsDue: 0, unread: 0 });
-  assert.deepEqual(waiting.map((r) => [r.key, r.href]), [['check', '/inbox'], ['ship', '/creators/deals?tab=orders']]);
+  assert.deepEqual(waiting.map((r) => [r.key, r.href]), [['check', '/inbox'], ['ship', '/creators/orders']]);
   // Reviews to write come last, and only when there is one.
   const review = needsToday({ toShip: 0, requests: 0, statementsDue: 0, unread: 1, toReview: 2 });
   assert.deepEqual(review.map((r) => [r.key, r.count, r.href]), [['messages', 1, '/creators/inbox'], ['reviews', 2, '/creators/reviews']]);
@@ -47,7 +47,7 @@ test('Seller Home numbers: change, bars, needs, greeting', () => {
 });
 
 test('D9/D10: /creators opens Explore (a config redirect, R2 F1); Creators and Deals are one screen each', () => {
-  assert.match(src('next.config.ts'), /\['\/creators', '\/creators\/explore'\]/);
+  assert.match(src('next.config.ts'), /\.\.\.oldSellerRedirects\(\)/);
   const creatorTabs = src('components/network/CreatorTabs.tsx');
   for (const href of ["'/creators/explore'", "'/creators/explore?tab=following'", "'/creators/explore?tab=new'", "'/creators/explore?tab=saved'", "'/creators/explore?tab=search'", "'/creators/explore?tab=shortlists'"]) {
     assert.ok(creatorTabs.includes(href), href);
@@ -63,13 +63,8 @@ test('D9/D10: /creators opens Explore (a config redirect, R2 F1); Creators and D
   assert.match(explore, /const main = browse && \(tab === 'search' \|\| \(tab === 'for_you' && feedOpen\)\);/);
   assert.match(explore, /main \? PLAIN : null/);
   assert.match(explore, /main && !matching && path !== PLAIN \? path : null/);
-  const tabs = src('components/network/DealTabs.tsx');
-  for (const href of ["'/creators/deals'", "'/creators/applications'", "'/creators/contracts'", "'/creators/deals?tab=orders'"]) {
-    assert.ok(tabs.includes(href), href);
-  }
-  for (const file of ['app/(app)/(seller)/creators/applications/page.tsx', 'app/(app)/(seller)/creators/contracts/page.tsx', 'app/(app)/(seller)/creators/deals/page.tsx']) {
-    assert.match(src(file), /<DealTabs active=/, file);
-  }
+  const work = src('components/seller/work/SellerWork.tsx');
+  for (const part of ['<Products />', '<Sellers />', '<Requests />', '<HireList />', '<Briefs />']) assert.ok(work.includes(part), part);
 });
 
 test('P4: the terms come once, right before the first deal goes live', () => {

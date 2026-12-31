@@ -84,7 +84,7 @@ export function EarlyAccess({
   const promise = deals ? 'ea.d.promise' : creator ? 'ea.c.promise' : 'ea.promise';
   const meanwhile = deals
     ? { href: creator ? '/studio/profile' : '/creators/shop-profile', label: 'ea.d.meanwhile' as const }
-    : { href: creator ? '/studio' : '/creators/deals', label: creator ? ('ea.c.meanwhile' as const) : ('ea.meanwhile' as const) };
+    : { href: creator ? '/studio' : '/creators/work?tab=products', label: creator ? ('ea.c.meanwhile' as const) : ('ea.meanwhile' as const) };
 
   return (
     <>

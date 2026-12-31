@@ -19,6 +19,8 @@ export interface NavItem {
   labelKey: StringKey;
   icon: IconName;
   permission?: string;
+  /** Seller final (D3): the number that stands beside it: what waits for the seller. */
+  count?: 'work' | 'messages' | 'payments';
 }
 
 export interface NavGroup {
@@ -79,36 +81,40 @@ export const NAV: NavGroup[] = [
 export type AppName = 'network' | 'workstation' | 'studio';
 
 /**
- * D4: the seller's network, exactly Home · (Work with creators) Creators · Deals ·
- * Campaigns · Hires · Messages · (Money and shop) Payments · Shop profile · Settings.
+ * Seller final (D1): the seller's app, exactly nine items. (Today) Home · Analytics,
+ * (Creators) Find creators · Work · Messages, (Orders and money) Orders · Payments,
+ * (Shop) Shop page · Settings; the shell puts the Workstation's button under them. What
+ * had an item of its own before is a part of one of these (`old-routes.mjs`).
  * The entries name no permission: a screen whose actions need approval says so in
  * place, never a missing menu, and the API authorizes every request anyway.
  */
 export const NETWORK_NAV: NavGroup[] = [
   {
-    labelKey: 'nav.networkGroup',
-    // A1: Analytics right under Home (never in the Workstation nav).
+    labelKey: 'nav.g.today',
     items: [
-      { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
+      { href: '/home', labelKey: 'nav.home', icon: 'home' },
       { href: '/analytics', labelKey: 'an.title', icon: 'insights' },
     ],
   },
   {
-    labelKey: 'nav.workWithCreators',
+    labelKey: 'nav.g.creators',
     items: [
-      { href: '/creators/explore', labelKey: 'nav.creators', icon: 'search' },
-      { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
-      { href: '/creators/campaigns', labelKey: 'nav.creatorCampaigns', icon: 'campaigns' },
-      { href: '/creators/hires', labelKey: 'nav.creatorHires', icon: 'document' },
-      { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
+      { href: '/creators/explore', labelKey: 'nav.findCreators', icon: 'search' },
+      { href: '/creators/work', labelKey: 'nav.work', icon: 'briefcase', count: 'work' },
+      { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'messaging', count: 'messages' },
     ],
   },
   {
-    labelKey: 'nav.moneyAndShop',
+    labelKey: 'nav.g.ordersMoney',
     items: [
-      { href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
-      { href: '/creators/shop-profile', labelKey: 'nav.shopProfile', icon: 'store' },
-      { href: '/creators/reviews', labelKey: 'nav.reviews', icon: 'star' },
+      { href: '/creators/orders', labelKey: 'nav.orders', icon: 'products' },
+      { href: '/creators/money', labelKey: 'nav.payments', icon: 'wallet', count: 'payments' },
+    ],
+  },
+  {
+    labelKey: 'nav.g.shop',
+    items: [
+      { href: '/creators/shop-profile', labelKey: 'nav.shopPage', icon: 'store' },
       { href: '/creators/account', labelKey: 'nav.settings', icon: 'settings' },
     ],
   },

@@ -128,7 +128,7 @@ function ContextCard({ thread, seller }: { thread: ThreadView; seller: boolean }
     kind = 'inbox.aboutHire';
     href = `${seller ? '/creators/hires' : '/studio/hires'}/${thread.hire_id}`;
   } else if (seller) {
-    href = thread.contract_id ? '/creators/contracts' : '/creators/deals';
+    href = thread.contract_id ? '/creators/work?tab=products&show=creators' : '/creators/work?tab=products';
   } else if (thread.listing.slug) {
     href = `/studio/deals/${thread.listing.slug}`;
   }

@@ -20,13 +20,13 @@ export interface PaletteAction {
 
 export const NETWORK_ACTIONS: PaletteAction[] = [
   { id: 'post-deal', href: '/creators/deals/new', labelKey: 'pal.net.postDeal', icon: 'plus' },
-  { id: 'invite', href: '/creators/applications?invite=', labelKey: 'pal.net.invite', icon: 'user' },
+  { id: 'invite', href: '/creators/work?tab=requests&invite=', labelKey: 'pal.net.invite', icon: 'user' },
   { id: 'find', href: '/creators/explore', labelKey: 'pal.net.find', icon: 'search' },
   { id: 'new-creators', href: '/creators/explore?tab=new', labelKey: 'sf.tab.new', icon: 'user' },
   { id: 'analytics', href: '/analytics', labelKey: 'an.title', icon: 'insights' },
-  { id: 'add-order', href: '/creators/deals?tab=orders&add=1', labelKey: 'pal.net.addOrder', icon: 'orders' },
+  { id: 'add-order', href: '/creators/orders?add=1', labelKey: 'pal.net.addOrder', icon: 'orders' },
   { id: 'payments', href: '/creators/money', labelKey: 'nav.payments', icon: 'money' },
-  { id: 'shop-profile', href: '/creators/shop-profile', labelKey: 'nav.shopProfile', icon: 'store' },
+  { id: 'shop-profile', href: '/creators/shop-profile', labelKey: 'nav.shopPage', icon: 'store' },
   { id: 'settings', href: '/creators/account', labelKey: 'nav.settings', icon: 'settings' },
   { id: 'workstation', href: '/dashboard', labelKey: 'pal.openWorkstation', icon: 'apps' },
 ];
@@ -68,7 +68,7 @@ export function matchesTerm(term: string, ...texts: (string | null | undefined)[
 }
 
 export const paletteEn = {
-  'pal.net.postDeal': 'Post a listing',
+  'pal.net.postDeal': 'Post a product',
   'pal.net.invite': 'Invite creators',
   'pal.net.find': 'Find creators',
   'pal.net.addOrder': 'Add an order with a creator code',
@@ -81,7 +81,7 @@ export const paletteEn = {
   'pal.st.shareKit': 'Share kit',
   'pal.st.rateCard': 'Rate card',
   'pal.creators': 'Creators',
-  'pal.deals': 'Your deals',
+  'pal.deals': 'Your products',
   'pal.creatorOrders': 'Orders from creators',
   'pal.studioDeals': 'Deals',
   'pal.brands': 'Brands',
@@ -91,7 +91,7 @@ export const paletteEn = {
   'bell.seeAll': 'See all',
   'bell.empty': 'Nothing new here',
   'bell.failed': 'Could not load notifications',
-  'inbox.emptySeller': 'Chats start when a creator applies to a deal, you invite one, or a hire begins.',
+  'inbox.emptySeller': 'A chat starts when a creator asks to sell a product, when you invite one, or when a job begins.',
   'inbox.emptyCreator': 'Chats start when you apply to a deal, a shop invites you, or a hire begins.',
   'inbox.unread': '{n} unread',
   'inbox.back': '← All chats',
@@ -106,7 +106,7 @@ export const paletteEn = {
 export type PaletteKey = keyof typeof paletteEn;
 
 export const paletteBn: Record<PaletteKey, string> = {
-  'pal.net.postDeal': 'লিস্টিং পোস্ট করুন',
+  'pal.net.postDeal': 'পণ্য দিন',
   'pal.net.invite': 'ক্রিয়েটরদের আমন্ত্রণ জানান',
   'pal.net.find': 'ক্রিয়েটর খুঁজুন',
   'pal.net.addOrder': 'ক্রিয়েটর কোড দিয়ে অর্ডার যোগ করুন',
@@ -119,7 +119,7 @@ export const paletteBn: Record<PaletteKey, string> = {
   'pal.st.shareKit': 'শেয়ার কিট',
   'pal.st.rateCard': 'রেট কার্ড',
   'pal.creators': 'ক্রিয়েটর',
-  'pal.deals': 'আপনার ডিল',
+  'pal.deals': 'আপনার পণ্য',
   'pal.creatorOrders': 'ক্রিয়েটরদের অর্ডার',
   'pal.studioDeals': 'ডিল',
   'pal.brands': 'ব্র্যান্ড',
@@ -129,7 +129,7 @@ export const paletteBn: Record<PaletteKey, string> = {
   'bell.seeAll': 'সব দেখুন',
   'bell.empty': 'এখানে নতুন কিছু নেই',
   'bell.failed': 'নোটিফিকেশন লোড করা গেল না',
-  'inbox.emptySeller': 'কোনো ক্রিয়েটর ডিলে আবেদন করলে, আপনি কাউকে আমন্ত্রণ জানালে বা কোনো হায়ার শুরু হলে চ্যাট শুরু হয়।',
+  'inbox.emptySeller': 'কোনো ক্রিয়েটর পণ্য বেচতে চাইলে, আপনি কাউকে ডাকলে বা কোনো কাজ শুরু হলে চ্যাট শুরু হয়।',
   'inbox.emptyCreator': 'আপনি কোনো ডিলে আবেদন করলে, কোনো শপ আমন্ত্রণ জানালে বা কোনো হায়ার শুরু হলে চ্যাট শুরু হয়।',
   'inbox.unread': '{n}টি অপঠিত',
   'inbox.back': '← সব চ্যাট',

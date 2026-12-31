@@ -459,7 +459,7 @@ export const analyticsEn = {
 export type AnalyticsKey = keyof typeof analyticsEn;
 
 export const analyticsBn: Record<AnalyticsKey, string> = {
-  'an.title': 'অ্যানালিটিক্স',
+  'an.title': 'হিসাব',
   'an.subtitle': 'ক্রিয়েটররা আপনাকে কী এনে দেন। শুধু ডেলিভারি হওয়া অর্ডারই বিক্রি হিসেবে গোনা হয়।',
   'an.period': '{n} দিন',
   'an.periodLabel': 'সময়',

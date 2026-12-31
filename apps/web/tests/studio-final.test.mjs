@@ -295,10 +295,10 @@ test('parcels in the groups of the API', () => {
   for (const kind of ['delivered', 'returned', 'cancelled', 'lost', 'courier', 'waiting']) assert.ok(studioFinalBn[`se.p.${kind}`], kind);
 });
 
-test('the Studio is a phone under 768 px and folds under 1024; shops keep their own numbers', () => {
+test('the Studio and the seller app are phones under 768 px and fold under 1024; the Workstation keeps its own numbers', () => {
   const shell = src('components/shell.tsx');
-  assert.match(shell, /app === 'studio' \? '\(max-width: 767px\)' : '\(max-width: 899px\)'/);
-  assert.match(shell, /app === 'studio' \? '\(max-width: 1023px\)' : '\(max-width: 1199px\)'/);
+  assert.match(shell, /app === 'workstation' \? '\(max-width: 899px\)' : '\(max-width: 767px\)'/);
+  assert.match(shell, /app === 'workstation' \? '\(max-width: 1199px\)' : '\(max-width: 1023px\)'/);
   // No shop loads the balance, and none is asked for while shops pay straight.
   assert.match(shell, /studio && !narrow && me\?\.market_escrow \? <BalanceChip \/>/);
   // The chart and the panel are the browser's own: no chart library, one dialog.

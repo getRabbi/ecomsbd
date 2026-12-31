@@ -22,7 +22,7 @@ export const shellEn = {
   'nav.skip': 'Skip to content',
 
   'top.search': 'Search orders, customers, products…',
-  'top.search.network': 'Search creators, deals and creator orders…',
+  'top.search.network': 'Search creators, orders or products…',
   'top.search.studio': 'Search deals and brands…',
   'shell.tab.network': 'ecomsbd Seller',
   'shell.tab.studio': 'ecomsbd Creator',
@@ -210,7 +210,7 @@ export const shellBn: Record<keyof typeof shellEn, string> = {
   'nav.skip': 'মূল অংশে যান',
 
   'top.search': 'অর্ডার, কাস্টমার, পণ্য খুঁজুন…',
-  'top.search.network': 'ক্রিয়েটর, ডিল আর ক্রিয়েটরের অর্ডার খুঁজুন…',
+  'top.search.network': 'ক্রিয়েটর, অর্ডার বা পণ্য খুঁজুন…',
   'top.search.studio': 'ডিল আর ব্র্যান্ড খুঁজুন…',
   'shell.tab.network': 'ecomsbd সেলার',
   'shell.tab.studio': 'ecomsbd ক্রিয়েটর',

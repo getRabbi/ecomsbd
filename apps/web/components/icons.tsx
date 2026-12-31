@@ -201,6 +201,7 @@ const PATHS = {
   ),
   close: <path d="M18 6 6 18M6 6l12 12" />,
   arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  back: <path d="m15 5-7 7 7 7" />,
   user: (
     <>
       <circle cx="12" cy="8" r="4" />

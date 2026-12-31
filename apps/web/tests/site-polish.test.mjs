@@ -47,7 +47,7 @@ test('S2: phone navigation: five bottom tabs, a real drawer, 44 px targets, tabl
   assert.match(shell, /data-testid="drawer-close"/);
   assert.match(shell, /html\.style\.overflow = 'hidden'/);
   assert.match(shell, /const navOpen = navOpenAt !== null && navOpenAt === pathname;/);
-  for (const href of ['/home', '/creators/explore', '/creators/deals', '/creators/inbox', '/studio', '/studio/opportunities', '/studio/work', '/studio/earnings']) {
+  for (const href of ['/home', '/creators/explore', '/creators/work', '/creators/orders', '/creators/money', '/studio', '/studio/opportunities', '/studio/work', '/studio/earnings']) {
     assert.ok(shell.includes(`{ href: '${href}'`), href);
   }
   const css = read('app/globals.css');

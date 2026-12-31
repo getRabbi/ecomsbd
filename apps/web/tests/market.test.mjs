@@ -56,20 +56,18 @@ test('the seller section and the Studio are workspace routes', () => {
   assert.ok(workspaceRoutes.includes('studio'));
 });
 
-test('D4: the Network nav is exactly Home, Analytics (A1), five creator screens, Payments, Shop profile, Reviews, Settings', () => {
+test('seller final D1: nine items, and the bottom bar of a phone', () => {
   const network = navFor('network');
   assert.equal(network, NETWORK_NAV);
   assert.deepEqual(hrefs(network), [
     '/home',
     '/analytics',
     '/creators/explore',
-    '/creators/deals',
-    '/creators/campaigns',
-    '/creators/hires',
+    '/creators/work',
     '/creators/inbox',
+    '/creators/orders',
     '/creators/money',
     '/creators/shop-profile',
-    '/creators/reviews',
     '/creators/account',
   ]);
   // Hard rule 2: nothing from the Workstation in the Network.

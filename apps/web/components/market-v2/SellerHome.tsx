@@ -174,9 +174,9 @@ export function ShopToday({ counts, needs }: { counts: AsyncState<HomeCounts>; n
   const { t, locale } = useSession();
   const n = counts.data;
   const boxes: [StringKey, number | undefined, string][] = [
-    ['mv.h.invited', n?.invites, '/creators/applications'],
-    ['mv.h.applied', n?.requests, '/creators/applications'],
-    ['mv.h.agreed', n?.creators, '/creators/contracts'],
+    ['mv.h.invited', n?.invites, '/creators/work?tab=requests'],
+    ['mv.h.applied', n?.requests, '/creators/work?tab=requests'],
+    ['mv.h.agreed', n?.creators, '/creators/work?tab=products&show=creators'],
   ];
   // Three zeros say nothing; an older API leaves a number out.
   const known = boxes.filter(([, value]) => value !== undefined);
@@ -300,7 +300,7 @@ export function YourListings({ listings }: { listings: AsyncState<{ items: Listi
     <section className="mv-panel" data-testid="home-listings">
       <div className="mv-head">
         <h2>{t('mv.h.listings')}</h2>
-        <Link href="/creators/deals" className="mv-more">
+        <Link href="/creators/work?tab=products" className="mv-more">
           {t('mv.h.seeAll')}
         </Link>
       </div>

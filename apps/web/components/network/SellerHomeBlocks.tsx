@@ -36,7 +36,7 @@ export function CreatorTeam({ overview, failed = false }: { overview: SellerOver
       <div className="homeblock__head">
         <h2 className="card__title">{t('sh.teamTitle')}</h2>
         {overview && overview.team_size > 4 ? (
-          <Link href="/creators/contracts" className="btn btn--sm btn--ghost">
+          <Link href="/creators/work?tab=products&show=creators" className="btn btn--sm btn--ghost">
             {t('sh.teamAll', { n: count(overview.team_size, loc) })}
           </Link>
         ) : null}
@@ -107,7 +107,7 @@ export function ProfileAndEarly() {
   return (
     <section className="card card__body homeblock" data-testid="home-profile">
       <div className="homeblock__head">
-        <h2 className="card__title">{settings.data ? t('sp.meter', { n: meter.percent }) : t('nav.shopProfile')}</h2>
+        <h2 className="card__title">{settings.data ? t('sp.meter', { n: meter.percent }) : t('nav.shopPage')}</h2>
         <Link href="/creators/shop-profile" className="btn btn--sm">
           {t('acct.open')}
         </Link>
@@ -116,7 +116,7 @@ export function ProfileAndEarly() {
       {/* S3: no 0 % meter before the shop profile has answered. */}
       {!settings.data && !settings.error ? <LoadingBlock rows={2} columns={1} /> : null}
       {settings.data ? (
-        <div className="meter" role="progressbar" aria-label={t('nav.shopProfile')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
+        <div className="meter" role="progressbar" aria-label={t('nav.shopPage')} aria-valuenow={meter.percent} aria-valuemin={0} aria-valuemax={100}>
           <span className="meter__fill" style={{ width: `${meter.percent}%` }} />
         </div>
       ) : null}
@@ -130,7 +130,7 @@ export function ProfileAndEarly() {
           <strong>{t('sh.paidTitle')}</strong>
           <span className="card__hint">{t('ea.promise')}</span>
           <div>
-            <Link href="/creators/campaigns" className="btn btn--sm">
+            <Link href="/creators/work?tab=jobs&show=briefs" className="btn btn--sm">
               {t('ea.ask')}
             </Link>
           </div>

@@ -49,6 +49,7 @@ import { growthEn, growthBn } from './market-growth';
 import { networkEn, networkBn } from './network-strings';
 import type { MarketV2Key } from './market-v2-strings';
 import type { NetworkScreenKey } from './network-screen-strings';
+import type { SellerKey } from './seller-strings';
 import type { StudioFinalKey } from './studio-final-strings';
 import type { StudioWorkKey } from './studio-work-strings';
 import type { WithdrawKey } from './withdraw-strings';
@@ -1416,7 +1417,7 @@ export const strings = {
  * with their screens (`registerStrings`; Q-1 item 4 keeps them off pages that do
  * not show those screens).
  */
-export type StringKey = keyof (typeof strings)['en'] | NetworkScreenKey | MarketV2Key | StudioFinalKey | StudioWorkKey | WithdrawKey;
+export type StringKey = keyof (typeof strings)['en'] | NetworkScreenKey | MarketV2Key | SellerKey | StudioFinalKey | StudioWorkKey | WithdrawKey;
 
 /** Adds a screen's strings to the dictionary (idempotent; called at module load). */
 export function registerStrings(en: Record<string, string>, bn: Record<string, string>): void {

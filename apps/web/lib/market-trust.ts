@@ -242,7 +242,7 @@ export function monthText(month: string, locale: string): string {
 /** Where a deal's review notice leads: that deal among `list`, its reviews open. `null` for any other notice. */
 export function dealReviewHref(list: string | undefined, target?: { event?: string; contract_id?: string }): string | null {
   if (!list || !target?.contract_id || !target.event?.startsWith('REVIEW')) return null;
-  return `${list}?reviews=${encodeURIComponent(target.contract_id)}`;
+  return `${list}${list.includes('?') ? '&' : '?'}reviews=${encodeURIComponent(target.contract_id)}`;
 }
 
 export type PendingJob =

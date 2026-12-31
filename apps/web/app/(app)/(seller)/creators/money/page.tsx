@@ -43,7 +43,8 @@ export default function CreatorsMoneyPage() {
 
 function Payments() {
   const { t } = useSession();
-  const tab = paymentsTab(useSearchParams().get('tab'));
+  const params = useSearchParams();
+  const tab = paymentsTab(params.get('tab'));
   const summary = useApi<MoneySummary>('/market/money/summary');
   const contracts = useApi<{ items: ContractView[] }>(tab === 'disputes' ? '/market/contracts' : null);
   const data = summary.data;
@@ -104,6 +105,7 @@ function Payments() {
           {tab === 'disputes' ? (
             <DisputesView
               enabled={disputesEnabled}
+              commissionId={params.get('commission')}
               contracts={(contracts.data?.items ?? []).map((c) => ({
                 id: c.id,
                 label: `${c.listing.title_en ?? c.id} · ${c.counterpart.name ?? ''}`,

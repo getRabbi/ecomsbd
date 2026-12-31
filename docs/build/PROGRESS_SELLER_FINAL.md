@@ -4,13 +4,13 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S1: tokens, menu, shared parts.
+S2: data the screens need (backend).
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "seller-final: S0 map" |
-| S1 | Tokens, menu, shared parts | next | |
-| S2 | Data the screens need (backend) | | |
+| S1 | Tokens, menu, shared parts | done | "seller-final: S1 menu, tokens, shared parts" |
+| S2 | Data the screens need (backend) | next | |
 | S3 | Home and shop page | | |
 | S4 | Find creators, creator page, hire | | |
 | S5 | Work, review, post a product | | |
@@ -99,6 +99,11 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L1.** The brief and the design folder stay out of the commits: the repo is public. Same as for the Creator Studio.
 - **L2.** PR #231 (Creator Studio) is built and green but not merged: that needs the operator's yes. So this branch stands on `creator/studio-final` and its PR points at that branch. When #231 is merged, GitHub points this one at main. Nothing here can be released before #231.
 - **L3.** Test shops go on seeing test creators (D7): that is how staff try things. Every real shop never sees one, on any list or in search.
+- **L4.** The phone's header also has the bell, beside messages and the shop: the design shows no other way to the notices. The shop's icon opens the shop's menu (shop page, settings, analytics, Workstation, other shops, account, sign out), because the bottom bar has room for five.
+- **L5.** An old address keeps its query on the new page (`apps/web/old-routes.mjs`, used by the redirects and by links made in the browser). One product, one job and one brief keep their own addresses.
+- **L6.** The seller's screens use the product typeface of the public site (Reddit Sans and its taka sign, 50 KB) under a family name of their own, so the Studio and the Workstation load nothing new. Bangla letters stay the device's own.
+- **L7.** The Studio's parts (`sf-*`) read colour tokens; inside the seller's frame those tokens are orange. One set of parts, two looks, no rule of the Studio changed.
+- **L8.** D2 (one word for each thing) is checked by `tests/seller-words.test.mjs`: it finds every string key a seller screen uses and reads the words in both languages. Its list of finished screens grows with each phase and is all of them at the end.
 
 ## Blockers
 
@@ -114,4 +119,4 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
-- 2027-01-01, session 1: S0 map.
+- 2027-01-01, session 1: S0 map; S1 menu of nine, phone frame, redirects, tokens, shared parts (762 web tests, types, lint).

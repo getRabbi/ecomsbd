@@ -18,7 +18,7 @@ test('P2 #1: the flow cards move in without dimming their text', () => {
 });
 
 test('P2 #3: Deals and My deals show a placeholder, not a blank area, while loading', () => {
-  assert.match(read('app/(app)/(seller)/creators/deals/page.tsx'), /listings\.loading \? \(\s*<Card>\s*<LoadingBlock/);
+  assert.match(read('components/seller/work/Products.tsx'), /listings\.loading \? \(\s*<Card>\s*<LoadingBlock/);
   // My deals are a tab of My work now: a place of the same height until the list answers.
   const work = read('components/studio/WorkPage.tsx');
   assert.match(work, /answers\.some\(waits\)\) return <Holding/);

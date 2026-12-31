@@ -3,8 +3,6 @@
 import { useState, type FormEvent } from 'react';
 
 import { RatingBadge } from '@/components/market/TrustViews';
-import { DealTabs } from '@/components/network/DealTabs';
-import { PageHeader } from '@/components/shell';
 import { Card, Chip, EmptyState, ErrorState } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { ListingView } from '@/lib/market';
@@ -22,11 +20,11 @@ import { useApi } from '@/lib/useApi';
 import { categoryText } from '@/lib/words';
 
 /**
- * Applications, invites and sample requests (V5 §5.4.4): approve or decline in
- * one tap, invite a creator by handle (optionally at a private rate), and send
- * free samples as zero-value orders.
+ * Requests, invites and samples (V5 §5.4.4): approve or decline in one tap, invite a
+ * creator by handle (optionally at a private rate), and send free samples as
+ * zero-value orders.
  */
-export default function CreatorRequestsPage() {
+export function Requests() {
   const { t, locale } = useSession();
   const applications = useApi<{ items: ApplicationView[] }>('/market/applications', { state: 'PENDING' });
   const invites = useApi<{ items: InviteView[] }>('/market/invites');
@@ -80,9 +78,6 @@ export default function CreatorRequestsPage() {
 
   return (
     <>
-      <PageHeader title={t('mkt.deals.title')} subtitle={t('mkt.creatorsSubtitle')} />
-      <DealTabs active="requests" />
-      <div className="content">
         {error ? <ErrorState error={error} /> : null}
         {notice ? <p className="card__hint">{notice}</p> : null}
 
@@ -207,7 +202,6 @@ export default function CreatorRequestsPage() {
             </div>
           ))}
         </Card>
-      </div>
     </>
   );
 }

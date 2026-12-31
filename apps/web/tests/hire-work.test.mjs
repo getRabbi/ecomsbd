@@ -136,8 +136,8 @@ test('countdowns', () => {
 test('hire pages never live where the SMS campaigns do', () => {
   const app = new URL('../app/(app)/', import.meta.url);
   for (const page of [
-    '(seller)/creators/campaigns/page.tsx', '(seller)/creators/campaigns/new/page.tsx', '(seller)/creators/campaigns/[id]/page.tsx',
-    '(seller)/creators/hires/page.tsx', '(seller)/creators/hires/[id]/page.tsx', '(seller)/creators/hire/page.tsx',
+    '(seller)/creators/work/page.tsx', '(seller)/creators/campaigns/new/page.tsx', '(seller)/creators/campaigns/[id]/page.tsx',
+    '(seller)/creators/hires/[id]/page.tsx', '(seller)/creators/hire/page.tsx',
     '(studio)/studio/opportunities/page.tsx', '(studio)/studio/opportunities/[id]/page.tsx', '(studio)/studio/hires/page.tsx', '(studio)/studio/hires/[id]/page.tsx',
   ]) {
     assert.ok(existsSync(new URL(page, app)), page);

@@ -1,0 +1,276 @@
+/* The seller's own parts (docs/design/seller-final). Everything the Studio already has comes
+ * from `components/studio/studio.css`, turned orange by the tokens in `globals.css`. */
+
+/* The Studio's parts that carry their own violet, in the shop's colours. */
+.shell[data-app='network'] .sf-btn--soft {
+  border-color: #f6cdb9;
+}
+.shell[data-app='network'] .sf-ring {
+  background: conic-gradient(#e04400 calc(var(--score) * 1%), #ffe7dc 0);
+}
+.shell[data-app='network'] .sf-card h2 {
+  font-size: 19px;
+  font-weight: 800;
+}
+.shell[data-app='network'] .sf-mark {
+  width: 32px;
+  height: 32px;
+  background: #e8effb;
+  color: #1f4b8f;
+}
+.shell[data-app='network'] .sf-mark--bkash {
+  background: #fde8f1;
+  color: #a80f55;
+}
+.shell[data-app='network'] .sf-mark--nagad {
+  background: #fff0e0;
+  color: #9c4300;
+}
+
+/* ---- one thing that waits for the seller ---- */
+.sf-card .sl-needs {
+  padding: 0;
+  list-style: none;
+}
+.sl-need {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 11px 0;
+  border-top: 1px solid #eceef4;
+}
+.sl-need__words {
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.sl-need__words > * {
+  display: block;
+}
+.sl-need b {
+  font-weight: 600;
+}
+.sl-need small {
+  color: var(--studio-text-soft);
+  font-size: 14px;
+}
+.sl-need small[data-tone='late'] {
+  color: #a3231a;
+}
+.sl-need .sf-btn {
+  min-width: 108px;
+}
+.sl-need__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--studio-soft);
+  color: var(--studio-ink);
+}
+
+/* ---- a creator ---- */
+.sl-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 18px;
+}
+.sl-creator {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--studio-line);
+  border-radius: 16px;
+  background: #fff;
+}
+.sl-creator__photo {
+  position: relative;
+  display: block;
+  height: 188px;
+}
+.sl-creator__photo .mv-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.sl-creator__tag {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 76px);
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--studio-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sl-creator__save {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+.sl-creator__in {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+}
+.sl-creator :is(h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.sl-creator :is(h2, h3) {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.sl-creator :is(h2, h3) a {
+  color: inherit;
+  text-decoration: none;
+}
+.sl-creator__on,
+.sl-facts dt {
+  color: var(--studio-text-soft);
+  font-size: 14px;
+}
+.sl-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.sl-facts dt {
+  font-size: 13px;
+}
+.sl-facts dd {
+  font-weight: 600;
+}
+.sl-creator__why {
+  color: #3b4050;
+  font-size: 14px;
+}
+.sl-creator__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+.sl-creator__sum {
+  flex: 1;
+}
+.sl-creator__sum b {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+}
+.sl-creator__sum small {
+  color: var(--studio-text-soft);
+  font-size: 13px;
+}
+/* Home: the photo beside the name. */
+.sl-creator--side .sl-creator__in {
+  gap: 12px;
+  padding: 16px;
+}
+.sl-creator__top {
+  display: flex;
+  gap: 14px;
+}
+.sl-creator__top > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.sl-creator__top .mv-photo {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.sl-creator__proof {
+  color: #0a6b4b;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---- one payment ---- */
+.sf-card .sl-pays {
+  padding: 0;
+  list-style: none;
+}
+.sl-pay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 15px 0;
+  border-top: 1px solid #eceef4;
+}
+.sl-pay .mv-face {
+  border-radius: 12px;
+}
+.sl-pay__who {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.sl-pay__who > * {
+  display: block;
+}
+.sl-pay__who b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.sl-pay__to {
+  display: flex;
+  flex: 0 1 190px;
+  align-items: center;
+  gap: 10px;
+  color: var(--studio-text-soft);
+}
+.sl-pay__state {
+  flex: 0 0 130px;
+}
+.sl-pay__sum {
+  flex: 0 0 auto;
+  min-width: 82px;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: right;
+}
+
+@media (max-width: 767px) {
+  .sl-cards {
+    gap: 14px;
+  }
+  .sl-need__words {
+    flex-basis: calc(100% - 60px);
+  }
+  .sl-need .sf-btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+  /* Name and sum on one line, the state and where it goes under them, then the button. */
+  .sl-pay__who {
+    flex: 1 1 50%;
+  }
+  .sl-pay__sum {
+    order: 1;
+  }
+  .sl-pay__state {
+    order: 2;
+    flex: 0 0 auto;
+  }
+  .sl-pay__to {
+    order: 3;
+    flex: 1 1 40%;
+  }
+  .sl-pay > .sf-btn {
+    order: 4;
+    flex: 1 1 100%;
+    min-height: 48px;
+  }
+}

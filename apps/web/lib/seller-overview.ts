@@ -71,8 +71,8 @@ export function needsToday(facts: { toCheck?: number; toShip: number; requests: 
   const rows: Need[] = [
     // Orders buyers placed on the deal's order page wait in the Inbox until the shop confirms them.
     { key: 'check', count: facts.toCheck ?? 0, href: '/inbox' },
-    { key: 'ship', count: facts.toShip, href: '/creators/deals?tab=orders' },
-    { key: 'requests', count: facts.requests, href: '/creators/applications' },
+    { key: 'ship', count: facts.toShip, href: '/creators/orders' },
+    { key: 'requests', count: facts.requests, href: '/creators/work?tab=requests' },
     { key: 'statement', count: facts.statementsDue, href: '/creators/money' },
     { key: 'messages', count: facts.unread, href: '/creators/inbox' },
     { key: 'reviews', count: facts.toReview ?? 0, href: '/creators/reviews' },

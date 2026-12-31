@@ -54,8 +54,7 @@ export function CreatorOrders() {
   const [filter, setFilter] = useState<OrderStep | ''>('');
   const [shipping, setShipping] = useState<OrderSummary | null>(null);
   const [why, setWhy] = useState<OrderSummary | null>(null);
-  // R2 F3: the palette's "Add an order with a creator code" opens the form (`&add=1`).
-  // R2 F4: "Add an order with a creator code" (Deals header, palette) arrives as `&add=1`.
+  // "Add an order" (the page's button, the palette) arrives as `?add=1`.
   const router = useRouter();
   const asked = useSearchParams()?.get('add') === '1';
   const [adding, setAdding] = useState(asked);
@@ -66,7 +65,7 @@ export function CreatorOrders() {
   }
   const closeAdd = () => {
     setAdding(false);
-    if (asked) router.replace('/creators/deals?tab=orders', { scroll: false });
+    if (asked) router.replace('/creators/orders', { scroll: false });
   };
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState<string | null>(null);

@@ -135,7 +135,7 @@ test('codes read as words in both languages', () => {
 test('leftovers: one disputes card, a gone deal has no retry, closed platforms have no form', () => {
   const money = read('components/market/MoneyViews.tsx');
   assert.equal(money.match(/dispute\.off/g).length, 1);
-  for (const page of ['app/(app)/(studio)/studio/disputes/page.tsx', 'app/(app)/(seller)/creators/disputes/page.tsx']) {
+  for (const page of ['app/(app)/(studio)/studio/disputes/page.tsx']) {
     assert.doesNotMatch(read(page), /disputes_enabled \?\? false/);
   }
   assert.match(read('app/(app)/(studio)/studio/deals/[slug]/page.tsx'), /status === 404 \? \([\s\S]{0,200}ld\.gone/);

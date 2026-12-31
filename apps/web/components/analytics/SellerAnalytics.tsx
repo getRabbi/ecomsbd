@@ -468,7 +468,7 @@ function Panel({ id, days, name, onClose }: { id: string; days: Period; name: st
               <Link className="btn btn--sm" href="/creators/explore">
                 {t('an.panel.invite')}
               </Link>
-              <Link className="btn btn--sm" href={`/creators/deals?tab=orders&creator=${encodeURIComponent(id)}`}>
+              <Link className="btn btn--sm" href={`/creators/orders?creator=${encodeURIComponent(id)}`}>
                 {t('an.panel.orders')}
               </Link>
             </div>
@@ -650,7 +650,7 @@ function EmptyAnalytics({ hasListing }: { hasListing: boolean }) {
   const steps: { key: StringKey; href: string }[] = [
     { key: 'an.empty.step0', href: '/creators/deals/new' },
     { key: 'an.empty.step1', href: '/creators/explore' },
-    { key: 'an.empty.step2', href: '/creators/deals' },
+    { key: 'an.empty.step2', href: '/creators/work?tab=products' },
   ];
   const outlines: StringKey[] = ['an.kpi.sales_paisa', 'an.kpi.back_per_taka_x100', 'an.creators', 'an.when'];
   return (

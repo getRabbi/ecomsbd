@@ -2904,97 +2904,22 @@ fieldset.formgrid {
   background: var(--studio);
 }
 
-/* The Network's "Workstation" button and its "Your apps" menu (AppSwitch.dc.html). */
-.appbtn,
+/* The Workstation's way back to the seller's app. */
 .backbtn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 40px;
   padding: 0 16px;
+  border: 2px solid var(--brand);
   border-radius: 999px;
+  background: #fff;
+  color: var(--brand-ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-}
-.appbtn {
-  border: 2px solid var(--navy-2);
-  background: #eef3f9;
-  color: var(--navy-2);
-}
-.backbtn {
-  border: 2px solid var(--brand);
-  background: #fff;
-  color: var(--brand-ink);
-}
-.appmenu {
-  width: min(380px, calc(100vw - 24px));
-  padding: 12px;
-}
-.appmenu__item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 12px;
-  color: var(--ink);
-}
-.appmenu__item--here {
-  background: var(--brand-soft);
-}
-a.appmenu__item:hover,
-button.appmenu__item:hover {
-  background: var(--surface-2);
-}
-/* U6: the Creator Studio entry is a button (it switches the workspace). */
-button.appmenu__item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.appmenu__icon--studio {
-  background: #6d4aff;
-  color: #fff;
-}
-.appmenu__icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  font-weight: 700;
-}
-.appmenu__icon--network {
-  background: var(--brand);
-  color: var(--ink);
-}
-.appmenu__icon--workstation {
-  background: var(--navy-2);
-  color: #fff;
-}
-.appmenu__note {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--brand-ink);
-  white-space: nowrap;
-}
-.appmenu__note--open {
-  color: var(--navy-2);
-}
-@media (max-width: 639px) {
-  .appbtn__label {
-    display: none;
-  }
-  .appbtn {
-    padding: 0 10px;
-  }
 }
 
 /* U10 (A-5): at 360 px the bar was 390 px wide and pushed the avatar off-screen.
@@ -3244,7 +3169,6 @@ html[data-glass='lite'] .palette,
 html[data-glass='lite'] .drawer {
   background: var(--surface);
 }
-.appbtn,
 .backbtn {
   box-shadow: var(--glass-rim), 0 1px 3px rgba(15, 23, 42, 0.08);
 }
@@ -3595,7 +3519,6 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   .searchtrigger,
   .shopswitch,
   .avatarbtn,
-  .appbtn,
   .backbtn {
     min-height: 44px;
   }
@@ -4184,14 +4107,17 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   max-width: 960px;
 }
 
-/* The Studio is a phone under 768 px only: from there to 899 px it keeps its rail of icons,
-   while the drawer rules of the other apps (max-width: 899px) are undone for it. */
+/* The Studio and the seller's app are phones under 768 px only: from there to 899 px they keep
+   their rail of icons, while the Workstation's drawer rules (max-width: 899px) are undone. */
 @media (min-width: 768px) and (max-width: 899px) {
   .shell[data-app='studio'],
-  .shell[data-app='studio'][data-collapsed='true'] {
+  .shell[data-app='studio'][data-collapsed='true'],
+  .shell[data-app='network'],
+  .shell[data-app='network'][data-collapsed='true'] {
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
   }
-  .shell[data-app='studio'] .sidebar {
+  .shell[data-app='studio'] .sidebar,
+  .shell[data-app='network'] .sidebar {
     position: sticky;
     inset: auto;
     top: 0;
@@ -4203,7 +4129,430 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 @media (max-width: 767px) {
   /* While the keyboard is open the bar would sit on top of it. */
-  .shell[data-app='studio']:has(input:focus, textarea:focus, select:focus) .bottomtabs {
+  .shell:is([data-app='studio'], [data-app='network']):has(input:focus, textarea:focus, select:focus) .bottomtabs {
     display: none;
+  }
+}
+
+/* ======================================================= the seller's app, final ===
+ * docs/design/seller-final. The look is the Studio's, in the shop's orange: every shared
+ * rule reads a token, so the seller's screens and the Studio's parts (`sf-*`) turn orange
+ * inside `data-app='network'`, and the Studio itself stays as it is.
+ * White text on #cf3800 is 4.98:1; #ff4500 (3.4:1) stays for the logo only.
+ *
+ * The product typeface, the files the public site uses (50 KB in all). Its own family name,
+ * so the Studio and the Workstation load nothing new. Bangla letters stay the device's own.
+ */
+@font-face {
+  font-family: 'Seller Sans';
+  src: url('/fonts/reddit-sans-400.v1.woff2') format('woff2');
+  font-weight: 300 500;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Seller Sans';
+  src: url('/fonts/reddit-sans-600.v1.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Seller Sans';
+  src: url('/fonts/reddit-sans-800.v1.woff2') format('woff2');
+  font-weight: 800 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F,
+    U+2074, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+2713, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Seller Sans';
+  src: url('/fonts/taka-400.v1.woff2') format('woff2');
+  font-weight: 300 500;
+  font-display: swap;
+  unicode-range: U+09F3;
+}
+@font-face {
+  font-family: 'Seller Sans';
+  src: url('/fonts/taka-700.v1.woff2') format('woff2');
+  font-weight: 600 900;
+  font-display: swap;
+  unicode-range: U+09F3;
+}
+.shell[data-app='network'] {
+  font-family: 'Seller Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Nirmala UI', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  --brand: #cf3800;
+  --brand-hover: #a32c00;
+  --on-brand: #fff;
+  --brand-soft: #fff1ea;
+  --brand-ink: #a32c00;
+  --brand-line: #f6cdb9;
+  --ink: #171923;
+  --muted: #606675;
+  --muted-2: #606675;
+  --stroke: #e2e4ec;
+  --stroke-strong: #cfd3df;
+  --surface-2: #f7f8fc;
+  --background: #f7f8fc;
+  --radius-lg: 16px;
+  --glass-rim: 0 0 0 transparent;
+  --glass-shadow: 0 0 0 transparent;
+  --sidebar-width: 226px;
+  --header-height: 64px;
+  --side-text: #3b4050;
+  --side-muted: #606675;
+  /* The Studio's shared parts, in the shop's colours. */
+  --studio: #cf3800;
+  --studio-soft: #fff1ea;
+  --studio-ink: #a32c00;
+  --studio-page: #f7f8fc;
+  --studio-text: #171923;
+  --studio-text-soft: #606675;
+  --studio-line: #e2e4ec;
+  --studio-line-strong: #d8dbe5;
+  --studio-money: #122640;
+}
+.shell[data-app='network'] .main {
+  background: #f7f8fc;
+}
+
+/* The menu (SellerNav.dc.html). */
+.shell[data-app='network'] .sidebar__brand {
+  padding: 0 20px;
+  border-bottom: 0;
+}
+.shell[data-app='network'] .sidebar__name {
+  font-size: 17px;
+  font-weight: 600;
+}
+.shell[data-app='network'] .sidebar__tagline {
+  font-size: 12.5px;
+}
+.shell[data-app='network'] .sidebar__nav {
+  padding: 2px 12px 20px;
+}
+.shell[data-app='network'] .sidebar__group {
+  margin-bottom: 0;
+}
+.shell[data-app='network'] .sidebar__grouplabel {
+  padding: 10px 14px 4px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.shell[data-app='network'] .navlink {
+  min-height: 38px;
+  margin-bottom: 0;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 400;
+  gap: 12px;
+}
+.shell[data-app='network'] .navlink--active {
+  font-weight: 600;
+}
+.shell[data-app='network'] .navlink--active::before {
+  content: none;
+}
+.shell[data-app='network'] .navlink__badge {
+  min-width: 22px;
+  padding: 2px 5px;
+  border-radius: 7px;
+  background: #ffe7dc;
+  color: #a32c00;
+  font-size: 12px;
+  font-weight: 600;
+}
+.shell[data-app='network'] .navlink--workstation,
+.shell[data-app='network'] .navlink--workstation:hover {
+  min-height: 46px;
+  margin-top: 18px;
+  border-radius: 11px;
+  background: #122640;
+  color: #fff;
+  font-weight: 600;
+}
+.shell[data-app='network'] .navlink--workstation:hover {
+  background: #1b3658;
+}
+.shell[data-app='network'][data-collapsed='true'] .navlink {
+  min-height: 44px;
+  padding: 0;
+}
+.shell[data-app='network'][data-collapsed='true'] .sidebar__brand {
+  padding: 0;
+}
+.shell[data-app='network'][data-collapsed='true'] .sidebar__grouplabel {
+  height: 1px;
+  margin: 8px 6px;
+  padding: 0;
+  background: var(--stroke);
+}
+.shell[data-app='network'][data-collapsed='true'] .navlink__badge {
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  padding: 0 4px;
+}
+
+/* The bar on top (SellerTop.dc.html). */
+.shell[data-app='network'] .topbar {
+  gap: 16px;
+  padding: 0 32px;
+  background: #fff;
+}
+.shell[data-app='network'] .topbar__tools {
+  gap: 14px;
+}
+.shell[data-app='network'] .searchtrigger {
+  flex: 1 1 240px;
+  max-width: 480px;
+  height: 42px;
+  padding: 0 12px 0 14px;
+  gap: 10px;
+  font-size: 15px;
+}
+.shell[data-app='network'] .segmented {
+  gap: 0;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f2f7;
+}
+.shell[data-app='network'] .segmented button {
+  min-height: 30px;
+  padding: 0 10px;
+  color: #525868;
+  font-size: 13px;
+}
+.shell[data-app='network'] .segmented button[aria-pressed='true'],
+.shell[data-app='network'] .segmented button[aria-selected='true'] {
+  color: var(--ink);
+}
+.shell[data-app='network'] .topbar .iconbtn {
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+}
+.shopbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  max-width: 260px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shopbtn__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell[data-app='network'] .shopavatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #fbe3ec;
+  color: #8f1846;
+  font-size: 15px;
+}
+.shell[data-app='network'] .shopavatar--sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+/* Page heads, buttons and cards (Work.dc.html, Main.dc.html). */
+.shell[data-app='network'] .header {
+  align-items: center;
+  padding: 20px 32px 0;
+}
+.shell[data-app='network'] .header__title {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.shell[data-app='network'] .header__subtitle {
+  font-size: 15px;
+}
+.shell[data-app='network'] .content {
+  padding: 18px 32px 36px;
+}
+.shell[data-app='network'] .btn {
+  padding: 0 16px;
+  border-color: #d8dbe5;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: none;
+  font-size: 15px;
+  font-weight: 600;
+}
+.shell[data-app='network'] .btn:hover:not(:disabled) {
+  border-color: #a9afbf;
+  background: #fff;
+}
+.shell[data-app='network'] .btn--sm {
+  padding: 0 14px;
+  font-size: 14px;
+}
+.shell[data-app='network'] .btn--primary,
+.shell[data-app='network'] .btn--primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--brand);
+}
+.shell[data-app='network'] .btn--primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+.shell[data-app='network'] .btn--primary:disabled {
+  background: #e2e4ec;
+  color: #525868;
+  opacity: 1;
+}
+.shell[data-app='network'] .btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--brand-ink);
+}
+.shell[data-app='network'] :is(.card, .tile) {
+  box-shadow: none;
+}
+.shell[data-app='network'] :is(.card__body, .card__head) {
+  padding-inline: 22px;
+}
+
+.phonebar__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phonebar__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 44px;
+}
+.bottomtabs__count {
+  position: absolute;
+  top: 5px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #cf3800;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .shell[data-app='network'] .topbar {
+    padding-inline: 20px;
+  }
+  .shell[data-app='network'] :is(.header, .content) {
+    padding-inline: 20px;
+  }
+}
+@media (min-width: 768px) and (max-width: 899px) {
+  .shell[data-app='network'] .searchtrigger {
+    width: auto;
+    justify-content: flex-start;
+  }
+  .shell[data-app='network'] .searchtrigger__text {
+    display: block;
+  }
+}
+@media (max-width: 767px) {
+  .shell[data-app='network'] {
+    --header-height: 60px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell[data-app='network'] .sidebar {
+    display: none;
+  }
+  .shell[data-app='network'] .topbar {
+    gap: 6px;
+    padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  }
+  .shell[data-app='network'] .topbar__tools {
+    flex: none;
+    gap: 0;
+  }
+  .shell[data-app='network'] .phonebar__back {
+    margin-left: -10px;
+  }
+  .shell[data-app='network'] .shopbtn {
+    justify-content: center;
+    width: 44px;
+  }
+  .shell[data-app='network'] .shopbtn .shopavatar {
+    width: 34px;
+    height: 34px;
+  }
+  .shell[data-app='network'] .menu__locale {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 10px;
+  }
+  /* The bar on top shows the page's name and its way back; a screen reader keeps the h1. */
+  .shell[data-app='network'] .header__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .shell[data-app='network'] :is(.header__back, .header__subtitle) {
+    display: none;
+  }
+  .shell[data-app='network'] .header {
+    padding: 14px 16px 0;
+  }
+  .shell[data-app='network'] .header:not(:has(.header__actions)) {
+    padding: 0;
+  }
+  .shell[data-app='network'] .content {
+    padding: 14px 16px 20px;
+  }
+  .shell[data-app='network'] :is(.card__body, .card__head) {
+    padding-inline: 16px;
+  }
+  .shell[data-app='network'] .bottomtabs {
+    padding: 4px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    box-shadow: none;
+  }
+  .shell[data-app='network'] .bottomtabs__tab {
+    position: relative;
+    color: #525868;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .shell[data-app='network'] .bottomtabs__tab[aria-current='page'] {
+    color: #a32c00;
+    font-weight: 700;
+  }
+  .shell[data-app='network']:has(.bottomtabs) .workspace {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }

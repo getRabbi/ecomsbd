@@ -26,9 +26,11 @@ import { api, type Page } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { workspaceKind } from '@/lib/me';
 import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
+import { inDigits } from '@/lib/digits';
 import { hrefFor, NOTIFICATIONS_CHANGED, useUnreadCount, type AppNotification } from '@/lib/notifications';
 import { navPath, personaLinks } from '@/lib/personas';
 import { parentOf, sectionTabsOf } from '@/lib/section-nav';
+import { useNavCounts, type NavCounts } from '@/lib/seller-counts';
 import { readPref, useMediaQuery, usePersistedFlag, writePref } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { useShop } from '@/lib/shop';
@@ -40,15 +42,17 @@ import { useApi } from '@/lib/useApi';
  *
  * The sidebar is grouped the way a shop is staffed — the daily desk, the money
  * desk, growth, running the shop — so a role that cannot see Money loses a
- * labelled section rather than leaving a hole in a list. Below 1200px it folds
- * to an icon rail; below 900px it becomes a drawer behind a menu button.
+ * labelled section rather than leaving a hole in a list. The seller's app and the
+ * Studio fold it to an icon rail below 1024 px and are phones below 768 px (the seller's
+ * then has no side menu at all: a bottom bar and the shop's menu in the header); the
+ * Workstation folds below 1200 px and has a drawer below 900 px.
  *
  * The top bar carries what applies on every screen: which shop this is, search
  * and quick actions, notifications, language and the account.
  *
  * Network-first (D2, D4, D5): one frame, three apps. The Network (`/home`,
  * `/creators/*`) is the seller's first screen; the Workstation (`/dashboard`,
- * `/orders` …) is its own app behind a top-bar button, with "← Network" to come
+ * `/orders` …) is its own app behind the last button of the menu, with "← Seller" to come
  * back; the Creator Studio has its own name and accent (`data-persona="creator"`).
  * Nothing in the frame is drawn from defaults: until `/me` answers the shop
  * switcher is an empty placeholder, and a route group's layout shows
@@ -66,6 +70,9 @@ const ShellAppContext = createContext<AppName>('network');
 export function useShellApp(): AppName {
   return useContext(ShellAppContext);
 }
+
+/** Seller final (M1): on a phone the bar on top says which page this is; the page tells it. */
+const PageTitleContext = createContext<(title: string | null) => void>(() => undefined);
 
 const HOME: Record<AppName, string> = { network: '/home', workstation: '/dashboard', studio: '/studio' };
 
@@ -115,9 +122,11 @@ function Sidebar({
   onToggleCollapsed,
   onNavigate,
   unread,
+  counts,
   drawer,
 }: {
   app: AppName;
+  counts: NavCounts;
   collapsed: boolean;
   canCollapse: boolean;
   /** S2: on a phone the sidebar is a drawer: open, closed (inert) or not a drawer. */
@@ -127,7 +136,7 @@ function Sidebar({
   unread: number;
 }) {
   const pathname = usePathname();
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { permissions } = useShop();
   const groups = visibleNav(navFor(app), permissions);
   const studio = app === 'studio';
@@ -195,7 +204,8 @@ function Sidebar({
             {group.items.map((item) => {
               const active = activeHref(path, all.flatMap((entry) => entry.items.map((link) => link.href))) === item.href;
               const label = t(item.labelKey);
-              const badge = item.href === '/notifications' && unread > 0;
+              const waits = item.count ? counts[item.count] : 0;
+              const badge = item.href === '/notifications' ? unread : waits;
               return (
                 <Link
                   key={item.href}
@@ -207,9 +217,9 @@ function Sidebar({
                 >
                   <Icon name={item.icon} />
                   <span className="navlink__label">{label}</span>
-                  {badge ? (
-                    <span className="navlink__badge" aria-label={t('top.unread', { count: unread })}>
-                      {unread > 99 ? '99+' : unread}
+                  {badge > 0 ? (
+                    <span className="navlink__badge" aria-label={t(item.count ? 'nav.waits' : 'top.unread', { count: badge })}>
+                      {inDigits(badge > 99 ? '99+' : badge, locale)}
                     </span>
                   ) : null}
                 </Link>
@@ -217,6 +227,7 @@ function Sidebar({
             })}
           </div>
         ))}
+        {app === 'network' ? <WorkstationLink collapsed={collapsed} onNavigate={onNavigate} /> : null}
       </nav>
 
       {canCollapse ? (
@@ -237,22 +248,17 @@ function Sidebar({
   );
 }
 
-function ShopSwitcher() {
+/** This person's shops, then the creator workspace(s) under their own label (U6). */
+function ShopList({ close }: { close: () => void }) {
   const { t } = useSession();
-  const { me, current, can, switchShop } = useShop();
-  const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const { me, switchShop } = useShop();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, ref, close);
-
   const shops = me?.tenants ?? [];
 
   async function choose(id: string) {
     if (id === me?.tenant_id) {
-      setOpen(false);
+      close();
       return;
     }
     setBusy(true);
@@ -267,6 +273,52 @@ function ShopSwitcher() {
       setBusy(false);
     }
   }
+
+  return (
+    <>
+      {(['SELLER', 'CREATOR'] as const).map((kind) => {
+        const group = shops.filter((shop) => workspaceKind(shop) === kind);
+        if (!group.length) return null;
+        return (
+          <div key={kind} role="group" aria-label={t(kind === 'SELLER' ? 'shop.yourShops' : 'shop.yourCreator')}>
+            <div className="menu__label">{t(kind === 'SELLER' ? 'shop.yourShops' : 'shop.yourCreator')}</div>
+            {group.map((shop) => {
+              const selected = shop.id === me?.tenant_id;
+              return (
+                <button key={shop.id} type="button" role="menuitemradio" aria-checked={selected} className="menuitem" disabled={busy} onClick={() => void choose(shop.id)}>
+                  <span className="shopavatar shopavatar--sm" aria-hidden="true">
+                    {initialOf(shop.name)}
+                  </span>
+                  <span className="menuitem__main">
+                    <span className="menuitem__title">{shop.name}</span>
+                    <span className="menuitem__sub">
+                      {roleLabel(shop.role, t)}
+                      {shop.onboarding_complete ? '' : ` · ${t('shop.setupIncomplete')}`}
+                    </span>
+                  </span>
+                  {selected ? <Icon name="check" size={16} /> : null}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
+      {failed ? (
+        <p className="formerror menu__error" role="alert">
+          {t('shop.switchFailed')}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function ShopSwitcher() {
+  const { t } = useSession();
+  const { current, can } = useShop();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, ref, close);
 
   return (
     <div className="popoverwrap" ref={ref}>
@@ -295,47 +347,7 @@ function ShopSwitcher() {
       </button>
       {open ? (
         <div className="popover popover--left" role="menu" aria-label={t('shop.yourShops')}>
-          {/* U6: shops first, then the creator workspace(s) under their own label. */}
-          {(['SELLER', 'CREATOR'] as const).map((kind) => {
-            const group = shops.filter((shop) => workspaceKind(shop) === kind);
-            if (!group.length) return null;
-            return (
-              <div key={kind} role="group" aria-label={t(kind === 'SELLER' ? 'shop.yourShops' : 'shop.yourCreator')}>
-                <div className="menu__label">{t(kind === 'SELLER' ? 'shop.yourShops' : 'shop.yourCreator')}</div>
-                {group.map((shop) => {
-            const selected = shop.id === me?.tenant_id;
-            return (
-              <button
-                key={shop.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={selected}
-                className="menuitem"
-                disabled={busy}
-                onClick={() => void choose(shop.id)}
-              >
-                <span className="shopavatar shopavatar--sm" aria-hidden="true">
-                  {initialOf(shop.name)}
-                </span>
-                <span className="menuitem__main">
-                  <span className="menuitem__title">{shop.name}</span>
-                  <span className="menuitem__sub">
-                    {roleLabel(shop.role, t)}
-                    {shop.onboarding_complete ? '' : ` · ${t('shop.setupIncomplete')}`}
-                  </span>
-                </span>
-                {selected ? <Icon name="check" size={16} /> : null}
-              </button>
-            );
-                })}
-              </div>
-            );
-          })}
-          {failed ? (
-            <p className="formerror menu__error" role="alert">
-              {t('shop.switchFailed')}
-            </p>
-          ) : null}
+          <ShopList close={close} />
           {can('settings.manage') && workspaceKind(current ?? undefined) === 'SELLER' ? (
             <>
               <div className="menu__sep" />
@@ -351,9 +363,16 @@ function ShopSwitcher() {
   );
 }
 
-function AccountMenu({ app }: { app: AppName }) {
+/**
+ * The person's menu. In the seller's app it is the shop's: its letter and name open the shop
+ * page, Settings, the other shops and everything the avatar holds elsewhere (one menu, and on
+ * a phone the only one).
+ */
+function AccountMenu({ app, narrow }: { app: AppName; narrow: boolean }) {
   const { t, locale, session, signOut } = useSession();
   const { me, current, switchShop } = useShop();
+  const seller = app === 'network';
+  const workstation = useWorkstationLabel();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
@@ -383,15 +402,19 @@ function AccountMenu({ app }: { app: AppName }) {
     <div className="popoverwrap" ref={ref}>
       <button
         type="button"
-        className="avatarbtn"
+        className={seller ? 'shopbtn' : 'avatarbtn'}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={t('top.account')}
+        aria-label={seller && current ? t('top.shopMenu', { shop: current.name }) : t('top.account')}
         onClick={() => setOpen((value) => !value)}
+        data-testid={seller ? 'shop-menu' : undefined}
       >
-        <span className="avatar" aria-hidden="true">
-          {initialOf(name)}
+        <span className={seller ? 'shopavatar' : 'avatar'} aria-hidden="true">
+          {seller ? (current ? initialOf(current.name) : '') : initialOf(name)}
         </span>
+        {seller && !narrow ? (
+          <span className="shopbtn__name">{current?.name ?? <span className="skeleton skeleton--line" aria-hidden="true" data-testid="shop-pending" />}</span>
+        ) : null}
       </button>
       {open ? (
         <div className="popover popover--right" role="menu" aria-label={t('top.account')}>
@@ -416,8 +439,39 @@ function AccountMenu({ app }: { app: AppName }) {
             <LocaleToggle />
           </div>
           <div className="menu__sep" />
+          {seller ? (
+            <>
+              <Link href="/creators/shop-profile" className="menuitem" role="menuitem" onClick={close} data-testid="menu-shop-page">
+                <Icon name="store" size={16} />
+                <span className="menuitem__main">{t('nav.shopPage')}</span>
+              </Link>
+              <Link href="/creators/account" className="menuitem" role="menuitem" onClick={close}>
+                <Icon name="settings" size={16} />
+                <span className="menuitem__main">{t('nav.settings')}</span>
+              </Link>
+              {narrow ? (
+                <>
+                  <Link href="/analytics" className="menuitem" role="menuitem" onClick={close}>
+                    <Icon name="insights" size={16} />
+                    <span className="menuitem__main">{t('an.title')}</span>
+                  </Link>
+                  <Link href="/dashboard" className="menuitem" role="menuitem" onClick={close} data-testid="menu-workstation">
+                    <Icon name="apps" size={16} />
+                    <span className="menuitem__main">{workstation}</span>
+                  </Link>
+                </>
+              ) : null}
+              <div className="menu__sep" />
+              {(me?.tenants.length ?? 0) > 1 ? (
+                <>
+                  <ShopList close={close} />
+                  <div className="menu__sep" />
+                </>
+              ) : null}
+            </>
+          ) : null}
           {/* WP "Two personas": one sign-in, a shop and a Creator Studio. */}
-          {persona.switchTo ? (
+          {persona.switchTo && !seller ? (
             <button
               type="button"
               className="menuitem"
@@ -462,15 +516,12 @@ function AccountMenu({ app }: { app: AppName }) {
               <span className="menuitem__main">{t('persona.openShop')}</span>
             </Link>
           ) : null}
-          <Link
-            href={app === 'studio' ? '/studio/settings' : app === 'network' ? '/creators/account' : '/settings'}
-            className="menuitem"
-            role="menuitem"
-            onClick={close}
-          >
-            <Icon name="settings" size={16} />
-            <span className="menuitem__main">{t('nav.settings')}</span>
-          </Link>
+          {seller ? null : (
+            <Link href={app === 'studio' ? '/studio/settings' : '/settings'} className="menuitem" role="menuitem" onClick={close}>
+              <Icon name="settings" size={16} />
+              <span className="menuitem__main">{t('nav.settings')}</span>
+            </Link>
+          )}
           {/* Launch run 19: "Feedback pathan", sent with the page it came from. */}
           <Link
             href={`/feedback?from=${encodeURIComponent(pathname ?? '/')}`}
@@ -530,10 +581,10 @@ function AccountMenu({ app }: { app: AppName }) {
 
 const WS_USED_KEY = 'ecomsbd.wsUsed';
 
-/** D2: the Network's "Workstation" button opens "Your apps" (AppSwitch.dc.html). */
-function AppMenu() {
+/** The other app's door, last in the seller's menu (SellerNav.dc.html). */
+function useWorkstationLabel(): string {
   const { t } = useSession();
-  const { me, workspaceKey, switchShop } = useShop();
+  const { me, workspaceKey } = useShop();
   // D2: a shop that never used the Workstation is invited to set it up (free).
   // U6: decided once per shop: before /me the label this browser last saw for
   // this shop (no "Workstation" → "Set up" flip after load), then /me's answer.
@@ -544,67 +595,16 @@ function AppMenu() {
       writePref(`${WS_USED_KEY}.${me.tenant_id}`, me.workstation_used ? 'yes' : 'no');
     }
   }, [me?.tenant_id, me?.workstation_used]);
-  const label = used ? t('shell.workstation') : t('ws.setUp');
-  const studio = me?.tenants.find((tenant) => workspaceKind(tenant) === 'CREATOR') ?? null;
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useDismiss(open, ref, close);
+  return t(used ? 'shell.workstation' : 'ws.setUp');
+}
+
+function WorkstationLink({ collapsed, onNavigate }: { collapsed: boolean; onNavigate: () => void }) {
+  const label = useWorkstationLabel();
   return (
-    <div className="popoverwrap" ref={ref}>
-      <button
-        type="button"
-        className="appbtn"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        data-testid="app-menu"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <Icon name="apps" size={18} />
-        <span className="appbtn__label">{label}</span>
-      </button>
-      {open ? (
-        <div className="popover popover--right appmenu" role="menu" aria-label={t('shell.yourApps')}>
-          <div className="menu__label">{t('shell.yourApps')}</div>
-          <div className="appmenu__item appmenu__item--here" role="menuitem" aria-current="true">
-            <span className="appmenu__icon appmenu__icon--network" aria-hidden="true">e</span>
-            <span className="menuitem__main">
-              <span className="menuitem__title">{t('shell.appNetwork')}</span>
-              <span className="menuitem__sub">{t('shell.appNetworkSub')}</span>
-            </span>
-            <span className="appmenu__note">{t('shell.youAreHere')}</span>
-          </div>
-          <Link href="/dashboard" className="appmenu__item" role="menuitem" onClick={close} data-testid="open-workstation">
-            <span className="appmenu__icon appmenu__icon--workstation" aria-hidden="true">W</span>
-            <span className="menuitem__main">
-              <span className="menuitem__title">{t('shell.workstation')}</span>
-              <span className="menuitem__sub">{t('shell.appWorkstationSub')}</span>
-            </span>
-            <span className="appmenu__note appmenu__note--open">{t('shell.open')}</span>
-          </Link>
-          {studio ? (
-            <button
-              type="button"
-              className="appmenu__item"
-              role="menuitem"
-              data-testid="open-studio"
-              onClick={() => {
-                close();
-                void switchShop(studio.id, '/studio');
-              }}
-            >
-              <span className="appmenu__icon appmenu__icon--studio" aria-hidden="true">S</span>
-              <span className="menuitem__main">
-                <span className="menuitem__title">{t('shell.appCreator')}</span>
-                <span className="menuitem__sub">{studio.name} · {t('shell.appStudioSub')}</span>
-              </span>
-              <span className="appmenu__note appmenu__note--open">{t('shell.switchTo')}</span>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    <Link href="/dashboard" className="navlink navlink--workstation" title={collapsed ? label : undefined} aria-label={label} onClick={onNavigate} data-testid="open-workstation">
+      <Icon name="apps" />
+      <span className="navlink__label">{label}</span>
+    </Link>
   );
 }
 
@@ -671,7 +671,7 @@ function BellMenu({ app, unread }: { app: AppName; unread: number }) {
         <Icon name="bell" />
         {unread > 0 ? (
           <span className="iconbtn__badge" aria-hidden="true" data-testid="bell-count">
-            {unread > 99 ? '99+' : unread}
+            {inDigits(unread > 99 ? '99+' : unread, locale)}
           </span>
         ) : null}
       </button>
@@ -736,22 +736,70 @@ function BellMenu({ app, unread }: { app: AppName; unread: number }) {
   );
 }
 
+/** Where a page that is not on the menu belongs, else the app's mark (the phone's header). */
+function PhoneTitle({ title }: { title: string }) {
+  const { t } = useSession();
+  const parent = parentOf(usePathname());
+  return (
+    <>
+      {parent ? (
+        <Link href={parent.href} className="iconbtn phonebar__back" aria-label={t('nav.backTo', { page: t(parent.label) })} data-testid="phone-back">
+          <Icon name="back" size={22} />
+        </Link>
+      ) : (
+        <Link href="/home" className="phonebar__mark" aria-label={t('app.name')}>
+          <BrandMark size={30} />
+        </Link>
+      )}
+      {/* The page's own heading says it to a screen reader. */}
+      <span className="phonebar__title" aria-hidden="true" data-testid="phone-title">
+        {title}
+      </span>
+    </>
+  );
+}
+
 function Topbar({
   app,
   narrow,
   unread,
+  messages,
+  title,
   onOpenNav,
   onOpenPalette,
 }: {
   app: AppName;
   narrow: boolean;
   unread: number;
+  /** Chats with something new, and the page's name: the seller's phone header shows both. */
+  messages: number;
+  title: string;
   onOpenNav: () => void;
   onOpenPalette: () => void;
 }) {
-  const { t } = useSession();
+  const { t, locale } = useSession();
   const { me } = useShop();
   const studio = app === 'studio';
+  const seller = app === 'network';
+  if (seller && narrow) {
+    return (
+      <header className="topbar phonebar">
+        <PhoneTitle title={title} />
+        <div className="topbar__tools">
+          <BellMenu app={app} unread={unread} />
+          <Link href="/creators/inbox" className="iconbtn" aria-label={messages > 0 ? `${t('nav.messages')}, ${t('nav.waits', { count: messages })}` : t('nav.messages')} data-testid="top-messages">
+            <Icon name="messaging" />
+            {messages > 0 ? (
+              <span className="iconbtn__badge" aria-hidden="true">
+                {inDigits(messages > 99 ? '99+' : messages, locale)}
+              </span>
+            ) : null}
+          </Link>
+          <AccountMenu app={app} narrow />
+        </div>
+      </header>
+    );
+  }
   // One workspace has nothing to switch: the Studio's bar starts with the search box then.
   const alone = studio && me !== null && me.tenants.length < 2;
   return (
@@ -773,7 +821,7 @@ function Topbar({
           {t('shell.backToNetwork')}
         </Link>
       ) : null}
-      {alone ? null : <ShopSwitcher />}
+      {alone || seller ? null : <ShopSwitcher />}
       <button
         type="button"
         className="searchtrigger"
@@ -793,12 +841,12 @@ function Topbar({
             <Icon name="messaging" />
           </Link>
         ) : null}
-        <BellMenu app={app} unread={unread} />
-        {app === 'network' ? <AppMenu /> : null}
+        {seller ? null : <BellMenu app={app} unread={unread} />}
         <span className="topbar__locale">
           <LocaleToggle />
         </span>
-        <AccountMenu app={app} />
+        {seller ? <BellMenu app={app} unread={unread} /> : null}
+        <AccountMenu app={app} narrow={narrow} />
       </div>
     </header>
   );
@@ -819,6 +867,11 @@ export function PageHeader({
   const pathname = usePathname();
   const parent = parentOf(pathname);
   const section = sectionTabsOf(pathname);
+  const tell = useContext(PageTitleContext);
+  useEffect(() => {
+    tell(title);
+    return () => tell(null);
+  }, [tell, title]);
   return (
     <>
     <header className="header">
@@ -839,16 +892,17 @@ export function PageHeader({
 }
 
 /**
- * S2: below 900 px the Seller app gets five bottom tabs; "More" opens the full drawer.
- * The Studio has its own five below 768 px (Profile instead of "More"; ☰ in the top bar
- * opens the drawer). The Workstation keeps its drawer only.
+ * Below 768 px the seller's app and the Studio have five bottom tabs. The seller's (M1) has
+ * no drawer: messages and the shop's menu are in the header. In the Studio ☰ in the top bar
+ * opens the drawer. The Workstation keeps its drawer only.
  */
-const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: StringKey; icon: IconName }[]> = {
+const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: StringKey; icon: IconName; count?: keyof NavCounts }[]> = {
   network: [
-    { href: '/home', labelKey: 'nav.home', icon: 'dashboard' },
+    { href: '/home', labelKey: 'nav.home', icon: 'home' },
     { href: '/creators/explore', labelKey: 'nav.creators', icon: 'search' },
-    { href: '/creators/deals', labelKey: 'nav.creatorDeals', icon: 'document' },
-    { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
+    { href: '/creators/work', labelKey: 'nav.work', icon: 'briefcase', count: 'work' },
+    { href: '/creators/orders', labelKey: 'nav.orders', icon: 'products' },
+    { href: '/creators/money', labelKey: 'nav.payments', icon: 'wallet', count: 'payments' },
   ],
   studio: [
     { href: '/studio', labelKey: 'nav.home', icon: 'home' },
@@ -859,8 +913,8 @@ const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: String
   ],
 };
 
-function BottomTabs({ app, onMore }: { app: 'network' | 'studio'; onMore: () => void }) {
-  const { t } = useSession();
+function BottomTabs({ app, counts }: { app: 'network' | 'studio'; counts: NavCounts }) {
+  const { t, locale } = useSession();
   const pathname = usePathname();
   const tabs = BOTTOM_TABS[app];
   // Q-7: matched against the whole menu: Profile is not a tab, and "/studio" (Home) is
@@ -875,16 +929,15 @@ function BottomTabs({ app, onMore }: { app: 'network' | 'studio'; onMore: () => 
           className="bottomtabs__tab"
           aria-current={tab.href === active ? 'page' : undefined}
         >
-          <Icon name={tab.icon} size={20} />
+          <Icon name={tab.icon} size={app === 'network' ? 22 : 20} />
           <span>{t(tab.labelKey)}</span>
+          {tab.count && counts[tab.count] > 0 ? (
+            <b className="bottomtabs__count" aria-label={t('nav.waits', { count: counts[tab.count] })}>
+              {inDigits(counts[tab.count] > 99 ? '99+' : counts[tab.count], locale)}
+            </b>
+          ) : null}
         </Link>
       ))}
-      {app === 'network' ? (
-        <button type="button" className="bottomtabs__tab" onClick={onMore} aria-controls="app-drawer" data-testid="bottom-more">
-          <Icon name="menu" size={20} />
-          <span>{t('nav.more')}</span>
-        </button>
-      ) : null}
     </nav>
   );
 }
@@ -927,11 +980,13 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   }, [app, tabPage, t]);
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname, app);
+  const counts = useNavCounts(app === 'network');
+  const [pageTitle, setPageTitle] = useState<string | null>(null);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
-  // The Studio folds to its icons under 1024 px and is a phone under 768 px; the other apps
-  // keep 1200 and 900 (globals.css has the same numbers).
-  const medium = useMediaQuery(app === 'studio' ? '(max-width: 1023px)' : '(max-width: 1199px)');
-  const narrow = useMediaQuery(app === 'studio' ? '(max-width: 767px)' : '(max-width: 899px)');
+  // The seller's app and the Studio fold to their icons under 1024 px and are phones under
+  // 768 px; the Workstation keeps 1200 and 900 (globals.css has the same numbers).
+  const medium = useMediaQuery(app === 'workstation' ? '(max-width: 1199px)' : '(max-width: 1023px)');
+  const narrow = useMediaQuery(app === 'workstation' ? '(max-width: 899px)' : '(max-width: 767px)');
   // S2: the drawer remembers the page it was opened on, so a route change closes it.
   const [navOpenAt, setNavOpenAt] = useState<string | null>(null);
   const navOpen = navOpenAt !== null && navOpenAt === pathname;
@@ -978,19 +1033,23 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
 
   return (
     <ShellAppContext.Provider value={app}>
+    <PageTitleContext.Provider value={setPageTitle}>
     <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona} data-app={app}>
       <a className="skiplink" href="#main">
         {t('nav.skip')}
       </a>
-      <Sidebar
-        app={app}
-        collapsed={collapsed}
-        canCollapse={!medium}
-        onToggleCollapsed={() => setCollapsedPref(!collapsedPref)}
-        onNavigate={closeNav}
-        unread={unread}
-        drawer={narrow ? (navOpen ? 'open' : 'closed') : undefined}
-      />
+      {narrow && app === 'network' ? null : (
+        <Sidebar
+          app={app}
+          collapsed={collapsed}
+          canCollapse={!medium}
+          onToggleCollapsed={() => setCollapsedPref(!collapsedPref)}
+          onNavigate={closeNav}
+          unread={unread}
+          counts={counts}
+          drawer={narrow ? (navOpen ? 'open' : 'closed') : undefined}
+        />
+      )}
       {narrow && navOpen ? (
         <div className="shell__scrim" role="presentation" onClick={closeNav} />
       ) : null}
@@ -999,6 +1058,8 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
           app={app}
           narrow={narrow}
           unread={unread}
+          messages={counts.messages}
+          title={pageTitle ?? (tabPage ? t(tabPage) : '')}
           onOpenNav={() => setNavOpen(true)}
           onOpenPalette={() => setPaletteOpen(true)}
         />
@@ -1006,9 +1067,10 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
           {children}
         </main>
       </div>
-      {narrow && app !== 'workstation' ? <BottomTabs app={app} onMore={() => setNavOpen(true)} /> : null}
+      {narrow && app !== 'workstation' ? <BottomTabs app={app} counts={counts} /> : null}
       {paletteOpen ? <CommandPalette app={app} onClose={closePalette} /> : null}
     </div>
+    </PageTitleContext.Provider>
     </ShellAppContext.Provider>
   );
 }
