@@ -7,4 +7,4 @@ export function creditLimit(details: Record<string, unknown> | null | undefined)
 export const creditCopy = { en: 'Top up', bn: 'টপ আপ' };
 
 /** Where a limit error's button goes: the pack list on the workstation page. */
-export const CREDIT_HREF = '/workstation#top-up';
+export const CREDIT_HREF = '/creators/plan#top-up';

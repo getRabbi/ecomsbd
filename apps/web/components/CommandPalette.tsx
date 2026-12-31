@@ -152,7 +152,7 @@ export function CommandPalette({ app, onClose }: { app: AppName; onClose: () => 
       }
       if (sources.has('creatorOrders') && can('order.view')) {
         section('creatorOrders', t('pal.creatorOrders'), creatorOrders, (creatorOrders.data?.items ?? []).map((order) =>
-          orderEntry(order, '/creators/orders'),
+          orderEntry(order, `/creators/orders?order=${order.id}`),
         ));
       }
       if (sources.has('studioDeals') && dealsOpen) {

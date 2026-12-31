@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S6: Orders, Payments, the pay panel, plan, messages. **From S4 on nothing is tested yet** (L21): only the compile check ran.
+S7: Analytics, Settings, the Workstation's menu and first screen, speed, the phone app. **From S4 on nothing is tested yet** (L21): only the compile check ran.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -14,8 +14,8 @@ S6: Orders, Payments, the pay panel, plan, messages. **From S4 on nothing is tes
 | S3 | Home and shop page | done | "seller-final: S3 Home and the shop page" |
 | S4 | Find creators, creator page, hire | built, **not tested yet** | "seller-final: S4 Find creators and the offer" |
 | S5 | Work, review, post a product | built, **not tested yet** | "seller-final: S5 Work, the draft and posting a product" |
-| S6 | Orders, Payments, plan, messages | next | |
-| S7 | Analytics, Settings, Workstation, speed, Flutter | | |
+| S6 | Orders, Payments, plan, messages | built, **not tested yet** | "seller-final: S6 Payments, orders, plan and messages" |
+| S7 | Analytics, Settings, Workstation, speed, Flutter | next | |
 | S8 | Proof, then stop | | |
 
 **Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch: `a92001` on `a91001` (one empty column, one new table), `a93001` on it (one empty column).
@@ -131,6 +131,15 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L29.** "Seen" on an invite does not exist in the data: an invite waits, was answered, was taken back or ran out. A sample asked for together with a product stands on that request's card; alone it has a card of its own.
 - **L30.** The shop's job page is its own component now; the Studio keeps `HireDetail` unchanged. The ticks of "What you asked for" stay on the device and are not sent. A YouTube or TikTok link plays in the page, a direct video file too; any other link opens in a new tab.
 - **L31.** "Post a product" is one page over the same draft and the same three calls as the seven steps. The first step ("a brief instead") is gone: it stands under the paid goals of Find creators and at the end of Work. "What should they say?" fills the API's three points.
+- **L32.** `GET /market/seller-payments` is the first screen of Payments in one call. A week's commission and a part of a paid job are rows of one list with the same four states (due, sent, got, refused); the screen makes the design's nine states out of them in one place (`lib/seller-pay.ts`).
+- **L33.** The design says "She has it" and "Her number". We do not know anybody's pronouns, so the screens use the creator's name.
+- **L34.** The pink notice names what blocks new creators and what lifts it. Only a late weekly payment or a late ecomsbd bill does that in the code; a late job payment is shown as late, without that sentence. A creator without a payout number does not stop the due date (see the table above).
+- **L35.** "Orders" shows only orders a creator brought. Confirm, cancel and "send with a courier" are the Workstation's own calls and its own booking form in a side panel, so no rule exists twice. `?order=<id>` opens one order from a link or the search.
+- **L36.** The list of orders goes on with "Back" and "Next": the API pages by cursor and has no page numbers.
+- **L37.** The plan page moved from `/workstation` to `/creators/plan`; the old address sends a shop there with its `#top-up` and `#plans`, because e-mails, notices and installed apps link to it. The slider starts at the last 30 days, or at ৳10,000 marked as an example for a shop without payments.
+- **L38.** Left out of Messages for want of data or an API: "Usually answers in …" and "Report or block". The short answers are fixed sentences chosen by the state of the work; "Suggest" (the existing smart replies) is there only where the server offers it. An answer only fills the box.
+- **L39.** On a phone the chart and "Paid lately" are under "Paid", so the list to pay comes first.
+
 
 ## Blockers
 
@@ -140,6 +149,7 @@ None that stop the work. The release waits for #231.
 
 - S4: `test_seller_find` (last change: leaving the last list), `test_hire_match`, `test_perf_home`, `test_market_today`, `test_reviews_counted`, `test_hire_bids`, `test_perf_r3`; ruff and mypy; `tests/seller-find.test.mjs` and the older web tests that read the replaced files; pictures at 1440, 820, 360 in both languages, jobs on and off.
 - S5: `test_seller_work` (new), `test_hires`, `test_hire_deliverables`, `test_market_deals`, `test_market_samples`, `test_products`, `test_seller_home`, `test_perf_home`; `tests/seller-jobs`, `tests/seller-post` (new) and the older web tests that read Work and the form (`seller-screens`, `listings`, `listing-edit`, `fees`, `last-answers`, `q1-settings`, `site-static`, `network-pages`, `hire-work`, `hire-deliver`); pictures of Work's four tabs, a draft, a job, the form, new and edited.
+- S6: `test_seller_payments` (new), `test_seller_home`, `test_market_money`, the invoice tests of the fees, `test_entitlements`; `tests/seller-pay` (new) and the older web tests that read the money page, `MoneyViews`, `CreatorOrders`, `DealInbox`, `PlansCard`, `/workstation` (`seller-screens`, `network-pages`, `q1-bundle`, `plans`, `fees`, `online-pay`, `last-answers`); pictures of Payments (nine states), the pay panel, Orders, the plan page and Messages, also at 130% text.
 
 ## Operator actions
 
@@ -151,6 +161,7 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 5: S6 built and compiled, not tested (L21).
 - 2027-01-01, session 4: S5 built and compiled, not tested (L21).
 - 2027-01-01, session 3: S4 built and compiled, not tested (L21). The CI of S3 is green on both databases.
 - 2027-01-01, session 2: S3 Home, first steps, shop page with reviews; two CI failures of S2 fixed: one more read in the creator search (now one statement), and a Today test that had no room beside other tests' creators.

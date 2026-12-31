@@ -127,7 +127,7 @@ function Section({ app, section }: { app: SettingsApp; section: SettingsSection 
           title={t('set.sec.plan')}
           hint={t('set.plan.body')}
           actions={
-            <Link href="/workstation" className="btn btn--sm">
+            <Link href="/creators/plan" className="btn btn--sm">
               {t('set.plan.open')}
             </Link>
           }

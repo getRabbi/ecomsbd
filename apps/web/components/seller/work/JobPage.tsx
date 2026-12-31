@@ -25,13 +25,14 @@ import { formatName, platformName, termsLine } from '@/lib/channel';
 import type { DeliverableView, HireWithWork } from '@/lib/hire-deliver';
 import { briefText, goLink, hireActions, type MilestoneView } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
-import { PAY_METHODS, paidLine, paidRef, payToLine, type PayMethod } from '@/lib/market-money';
+import { paidLine, type PayMethod } from '@/lib/market-money';
 import { firstName } from '@/lib/market-v2';
 import { SITE, type NetLocale } from '@/lib/network';
 import { hirePlacement } from '@/lib/placements';
 import { JOB_STEPS, jobNow, type DraftNote, type SellerHire } from '@/lib/seller-jobs';
 import { useApi } from '@/lib/useApi';
 
+import { PayForm, PayTo } from '../money/PayForm';
 import { messageHref, nameOf, useJobLine, useJobSum } from './Jobs';
 import { ReviewDraft, type Answered } from './ReviewDraft';
 
@@ -276,35 +277,15 @@ export function JobPage({ id }: { id: string }) {
 
 /** One payment to the creator: where to send it, then how it was sent. */
 function PayPart({ hire, part, busy, run }: { hire: Job; part: MilestoneView; busy: boolean; run: (path: string, body?: unknown) => Promise<boolean> }) {
-  const { t, money, num, dayMonth } = useSums();
-  const [method, setMethod] = useState<PayMethod | ''>('');
-  const [trx, setTrx] = useState('');
+  const { t, money, dayMonth } = useSums();
+  const name = firstName(nameOf(hire));
+  const sum = money(part.amount_paisa);
   return (
-    <Panel title={t('s.job.payTitle', { name: firstName(nameOf(hire)), sum: money(part.amount_paisa) })} testId="job-pay">
+    <Panel title={t('s.job.payTitle', { name, sum })} testId="job-pay">
       {part.refused_at ? <p className="notice notice--warn">{t('hire.w.notArrived')}</p> : null}
-      <p data-testid="hire-pay-to">
-        {t('money.payTo')}: <strong className="breakall">{hire.pay_to ? num(payToLine(hire.pay_to)) : t('money.payToMissing')}</strong>, {t('s.job.payBy', { when: dayMonth(part.due_at) })}
-      </p>
-      <div className="sf-fields">
-        <label className="sf-field">
-          <span>{t('money.payMethod')}</span>
-          <select className="sf-input" value={method} onChange={(event) => setMethod(event.target.value as PayMethod | '')}>
-            <option value="" />
-            {PAY_METHODS.map((value) => (
-              <option key={value} value={value}>
-                {t(`money.payMethod.${value}` as StringKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="sf-field">
-          <span>{t('money.trxRef')}</span>
-          <input className="sf-input" value={trx} maxLength={30} autoCapitalize="characters" onChange={(event) => setTrx(event.target.value)} />
-        </label>
-      </div>
-      <button type="button" className="sf-btn sf-btn--main" disabled={busy || !method} onClick={() => void run(`/hires/${hire.id}/milestones/${part.id}/paid`, { trx_ref: paidRef(method, trx) })}>
-        {t('s.job.paid')}
-      </button>
+      <p data-testid="hire-pay-to">{hire.pay_to ? t('s.pay.on.due', { day: dayMonth(part.due_at) }) : t('s.pay.on.nonumber', { name })}</p>
+      {hire.pay_to ? <PayTo to={hire.pay_to} name={name} paisa={part.amount_paisa} /> : null}
+      <PayForm name={name} usual={(hire.pay_to?.kind as PayMethod | undefined) ?? null} busy={busy} label={t('s.pay.sent', { sum })} onSend={(reference) => run(`/hires/${hire.id}/milestones/${part.id}/paid`, { trx_ref: reference })} />
     </Panel>
   );
 }

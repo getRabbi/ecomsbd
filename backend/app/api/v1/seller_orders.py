@@ -10,16 +10,19 @@ from typing import Annotated, Any, Literal
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import DbSession, Principal, require_permission
+from app.api.deps import DbSession, Principal, SettingsDep, require_permission
 from app.api.v1.orders import OrderServiceDep, _courier_for_orders, _fulfillment_state
 from app.attribution.models import MarketOrderAttribution
 from app.common.pagination import Cursor, apply_cursor, decode_cursor, encode_cursor
+from app.core.config import Settings
 from app.creators.handles import normalize_handle
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.market.analytics import ALL_TIME, commission_per_attribution, window
+from app.market.images import image_urls
 from app.market.seller_orders import STEPS, creator_orders, step_of
 from app.orders.models import Order, OrderItem
+from app.products.models import Product
 from app.tenants.roles import Permission
 
 router = APIRouter(prefix="/market", tags=["seller-orders"])
@@ -27,21 +30,35 @@ router = APIRouter(prefix="/market", tags=["seller-orders"])
 Step = Literal["confirm", "ship", "way", "delivered", "returned", "cancelled"]
 
 
-async def _products(db: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
-    """The first product of each order and how many more there are."""
+async def _products(
+    db: DbSession, settings: Settings, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """The first product of each order, its picture, and how many more there are."""
     out: dict[uuid.UUID, dict[str, Any]] = {}
     if ids:
-        for order_id, name, quantity in (
+        for order_id, name, quantity, picture in (
             await db.execute(
-                sa.select(OrderItem.order_id, OrderItem.product_name, OrderItem.quantity)
+                sa.select(
+                    OrderItem.order_id,
+                    OrderItem.product_name,
+                    OrderItem.quantity,
+                    Product.image_storage_key,
+                )
+                .outerjoin(Product, Product.id == OrderItem.product_id)
                 .where(OrderItem.order_id.in_(ids))
                 .order_by(OrderItem.position)
             )
         ).all():
             if order_id in out:
                 out[order_id]["more"] += 1
-            else:
-                out[order_id] = {"product": name, "quantity": quantity, "more": 0}
+                continue
+            photo = await image_urls(settings, [picture], limit=1) if picture else []
+            out[order_id] = {
+                "product": name,
+                "quantity": quantity,
+                "more": 0,
+                "image_url": photo[0] if photo else None,
+            }
     return out
 
 
@@ -49,6 +66,7 @@ async def _products(db: DbSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict
 async def seller_orders(
     principal: Annotated[Principal, Depends(require_permission(Permission.ORDER_VIEW))],
     db: DbSession,
+    settings: SettingsDep,
     orders: OrderServiceDep,
     status: Annotated[Step | None, Query(description="Where the order stands")] = None,
     creator: Annotated[str | None, Query(max_length=40, description="A creator's handle")] = None,
@@ -56,6 +74,7 @@ async def seller_orders(
         Literal["7", "30", "90", "all"], Query(alias="range", description="Dhaka days")
     ] = "30",
     q: Annotated[str | None, Query(max_length=80)] = None,
+    order: Annotated[uuid.UUID | None, Query(description="Only this one, for a link")] = None,
     cursor: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> dict[str, Any]:
@@ -74,6 +93,8 @@ async def seller_orders(
                     )
                 )
             )
+        if order:
+            stmt = stmt.where(Order.id == order)
         if q and q.strip():
             stmt = stmt.where(orders.search_clause(q))
         return stmt
@@ -85,6 +106,7 @@ async def seller_orders(
             Order.order_number,
             Order.created_at,
             Order.status,
+            Order.customer_id,
             Order.customer_name,
             Order.customer_phone_masked,
             Order.delivery_area,
@@ -94,6 +116,7 @@ async def seller_orders(
             a.creator_tenant_id,
             CreatorProfile.display_name,
             CreatorProfile.handle,
+            CreatorProfile.avatar_key,
             comm.c.amount.label("commission"),
             step.label("step"),
         )
@@ -135,7 +158,12 @@ async def seller_orders(
         counts[name] = {"count": int(count), "sales_paisa": int(sales or 0)}
     more, rows = len(rows) > limit, rows[:limit]
     ids = [r.id for r in rows]
-    products, couriers = await _products(db, ids), await _courier_for_orders(db, ids)
+    products, couriers = await _products(db, settings, ids), await _courier_for_orders(db, ids)
+    # A creator brings many orders: each picture is signed once.
+    photos = {
+        key: next(iter(await image_urls(settings, [key], limit=1)), None)
+        for key in {r.avatar_key for r in rows if r.avatar_key}
+    }
     items = []
     for r in rows:
         courier = couriers.get(r.id)
@@ -146,14 +174,21 @@ async def seller_orders(
                 "created_at": r.created_at,
                 "step": r.step,
                 "status": r.status,
+                "customer_id": r.customer_id,
                 "buyer": r.customer_name,
                 "phone_masked": r.customer_phone_masked,
                 "area": r.delivery_area,
                 "district": r.delivery_district,
-                **products.get(r.id, {"product": None, "quantity": 0, "more": 0}),
+                **products.get(
+                    r.id, {"product": None, "quantity": 0, "more": 0, "image_url": None}
+                ),
                 "price_paisa": int(r.item_revenue_paisa),
                 "cod_paisa": int(r.cod_amount_paisa),
-                "creator": {"name": r.display_name, "handle": r.handle},
+                "creator": {
+                    "name": r.display_name,
+                    "handle": r.handle,
+                    "avatar_url": photos.get(r.avatar_key),
+                },
                 # 0 once it came back or was cancelled; null before there is one.
                 "commission_paisa": None if r.commission is None else int(r.commission),
                 "courier": courier[0] if courier else None,

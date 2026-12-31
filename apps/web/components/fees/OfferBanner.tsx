@@ -19,7 +19,7 @@ export function OfferBanner({ when = true }: { when?: boolean }) {
         <strong>{offerName(offer, locale)}</strong> · {offerRule(offer, locale)} ({fillFee(c.until, { date: formatDate(offer.ends_at, { locale }) })})
       </p>
       {offer.needs_phone ? (
-        <Link className="btn btn--sm" href="/workstation">
+        <Link className="btn btn--sm" href="/creators/plan">
           {c.verifyPhone}
         </Link>
       ) : null}

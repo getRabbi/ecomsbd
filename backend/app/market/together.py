@@ -22,13 +22,22 @@ from app.market.images import image_urls
 from app.market.models import MarketListing
 from app.products.models import Product
 
-__all__ = ["DAYS", "contracts_with", "jobs_with", "open_job", "product_results", "results"]
+__all__ = [
+    "DAYS",
+    "OVER",
+    "MarketContract",
+    "contracts_with",
+    "jobs_with",
+    "open_job",
+    "product_results",
+    "results",
+]
 
 DAYS = 30
 #: The small pictures in a row; the rest is a number.
 FACES = 4
 #: Nothing more happens on these.
-_OVER = (
+OVER = (
     HireState.SETTLED,
     HireState.DECLINED,
     HireState.EXPIRED,
@@ -146,7 +155,7 @@ async def open_job(
             .where(
                 Hire.seller_tenant_id == seller,
                 Hire.creator_tenant_id == creator,
-                Hire.state.not_in(_OVER),
+                Hire.state.not_in(OVER),
             )
             .order_by(Hire.created_at.desc())
             .limit(1)

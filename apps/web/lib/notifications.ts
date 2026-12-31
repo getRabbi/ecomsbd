@@ -73,7 +73,7 @@ export interface NotificationPreferences {
  */
 const WEB_ROUTES: Record<string, string> = {
   // Plans (Q3): low SMS / calls and plan reminders open the workstation page.
-  billing: '/workstation#plans',
+  billing: '/creators/plan#plans',
   customers: '/customers?segment=FOLLOW_UP_DUE',
   receivables: '/money/receivables',
   payouts: '/money/payouts',
@@ -144,7 +144,7 @@ const RECORD_ROUTES: Record<string, (id: string) => string> = {
 export function hrefFor(notification: Pick<AppNotification, 'payload'>, app?: NotificationApp): string | null {
   const route = notification.payload?.target?.route;
   // The low-balance notification's button: straight to the packs.
-  if (route === 'billing' && notification.payload?.target?.action === 'top_up') return '/workstation#top-up';
+  if (route === 'billing' && notification.payload?.target?.action === 'top_up') return '/creators/plan#top-up';
   const id = notification.payload?.target?.id;
   const review = route ? dealReviewHref(WEB_ROUTES[route], notification.payload?.target) : null;
   if (review) return review;

@@ -27,6 +27,8 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
     path.startsWith('/creators/account') ||
     path.startsWith('/creators/settings') ||
     path.startsWith('/creators/shop-profile') ||
+    // What ecomsbd costs is no secret to a shop that is not verified yet.
+    path.startsWith('/creators/plan') ||
     // Work asks for itself: its jobs and its products are two features.
     path.startsWith('/creators/work')
   ) {

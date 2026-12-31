@@ -108,6 +108,24 @@ export function bestPlan(plans: Plan[], dealsPaisa: number): Plan | null {
 }
 
 /** From which monthly deal value (paisa, rounded up) `dearer` costs less than `cheaper`. */
+/** D19: the cheapest plan at this monthly sum, and why: what it saves against Free, and where the
+ *  next dearer plan starts to cost less. */
+export function planAdvice(plans: Plan[], dealsPaisa: number): { best: Plan; saves: { paisa: number; than: Plan } | null; next: { plan: Plan; from: number } | null } | null {
+  const list = choosable(plans);
+  const best = bestPlan(list, dealsPaisa);
+  if (!best) return null;
+  const free = list[0]!;
+  const saved = planMonth(free, dealsPaisa) - planMonth(best, dealsPaisa);
+  const dearer = list[list.indexOf(best) + 1];
+  const from = dearer ? breakEven(best, dearer) : null;
+  return {
+    best,
+    saves: saved > 0 ? { paisa: saved, than: free } : null,
+    // In whole taka, rounded up: at that sum it is cheaper, never a taka early.
+    next: dearer && from !== null ? { plan: dearer, from: Math.ceil(from / 100) * 100 } : null,
+  };
+}
+
 export function breakEven(cheaper: Plan, dearer: Plan): number | null {
   const saved = cheaper.seller_fee_bps - dearer.seller_fee_bps;
   if (saved <= 0) return null;
@@ -204,8 +222,9 @@ export function paidTime(
 export const planName = (plan: Pick<Plan, 'name_en' | 'name_bn'>, locale: PlanLocale): string => (locale === 'bn' ? plan.name_bn : plan.name_en);
 
 /** Where every "Top up" goes: the pack list on the workstation page. */
-export const TOP_UP_HREF = '/workstation#top-up';
-export const PLANS_HREF = '/workstation#plans';
+export const PLAN_PAGE = '/creators/plan';
+export const TOP_UP_HREF = '/creators/plan#top-up';
+export const PLANS_HREF = '/creators/plan#plans';
 
 export const plansCopy = {
   en: {
