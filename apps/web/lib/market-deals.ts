@@ -36,6 +36,14 @@ export interface Counterpart {
   audience_districts?: string[];
   rating_avg?: string | null;
   reviews?: number;
+  /** For a shop that decides (seller app final): the photo and the biggest channel, measured. */
+  avatar_url?: string | null;
+  platform?: string | null;
+  followers?: number | null;
+  median_views?: number | null;
+  arrive_bps?: number | null;
+  /** A rounded count: "40+". */
+  arrive_of?: string | null;
 }
 
 export interface LinkView {
@@ -104,6 +112,7 @@ export interface InviteView {
   state: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED';
   expires_at: string;
   contract_id: string | null;
+  created_at?: string;
 }
 
 export interface SampleView {

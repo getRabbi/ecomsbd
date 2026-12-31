@@ -21,6 +21,10 @@ export interface SellerCounts {
   work?: number;
   /** Payments to creators the shop has not marked as sent. */
   payments?: number;
+  /** Work's tabs: jobs that run, products on the market, what creators asked for. */
+  jobs?: number;
+  live?: number;
+  asked?: number;
 }
 
 export function navCounts(counts: SellerCounts | null): NavCounts {

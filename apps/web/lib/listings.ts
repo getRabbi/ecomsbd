@@ -655,8 +655,8 @@ export function filterDeals<T extends FeedDeal>(items: T[], f: DealFilters, now:
 // ---------------------------------------------------------------- strings ---
 
 export const listingsEn = {
-  'ls.title': 'Post a listing',
-  'ls.editTitle': 'Edit listing',
+  'ls.title': 'Post a product',
+  'ls.editTitle': 'Edit product',
   'ls.saved': 'Draft saved',
   'ls.savedLocal': 'Draft saved on this device',
   'ls.saveExit': 'Save and exit',
@@ -964,8 +964,8 @@ export const listingsEn = {
 export type ListingsKey = keyof typeof listingsEn;
 
 export const listingsBn: Record<ListingsKey, string> = {
-  'ls.title': 'লিস্টিং পোস্ট করুন',
-  'ls.editTitle': 'লিস্টিং বদলান',
+  'ls.title': 'পণ্য দিন',
+  'ls.editTitle': 'পণ্য বদলান',
   'ls.saved': 'খসড়া সংরক্ষিত',
   'ls.savedLocal': 'খসড়া এই ডিভাইসে সংরক্ষিত',
   'ls.saveExit': 'সংরক্ষণ করে বের হোন',

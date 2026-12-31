@@ -266,6 +266,20 @@ export interface ListingView {
   moderation_reason: string | null;
   terms: Terms | null;
   terms_version: number;
+  /** `?results=true`: the last 30 days, who sells it now and what is left. */
+  results?: ListingResults;
+}
+
+export interface ListingResults {
+  days: number;
+  orders: number;
+  delivered: number;
+  sales_paisa: number;
+  /** The first few faces; `creators_count` is all of them. */
+  creators: { name: string; handle: string | null; avatar_url: string | null }[];
+  creators_count: number;
+  /** `null`: the shop does not count this product's stock. */
+  stock: number | null;
 }
 
 export interface MarketSettings {

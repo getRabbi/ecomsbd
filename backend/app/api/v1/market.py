@@ -54,6 +54,7 @@ from app.market.models import MarketListing, MarketPublicListing, SellerMarketSe
 from app.market.seller_home import setup as shop_setup
 from app.market.taxonomy import get_taxonomy
 from app.market.terms import TermsV1
+from app.market.together import product_results
 from app.market.video import video_url
 from app.market.visibility import hidden_listing_ids
 from app.products.models import Product, ProductVariant
@@ -357,13 +358,23 @@ class FromProductPayload(BaseModel):
 
 @seller_router.get("/listings", summary="The shop's listings")
 async def list_listings(
-    principal: Viewer, listings: Listings, settings: SettingsDep, status: str | None = None
+    principal: Viewer,
+    db: DbSession,
+    listings: Listings,
+    settings: SettingsDep,
+    status: str | None = None,
+    results: bool = False,
 ) -> dict[str, Any]:
-    rows = await listings.listings(principal.require_tenant(), status=status)
+    """``results``: also who sells each product, what they brought in 30 days, and its stock."""
+    tenant_id = principal.require_tenant()
+    rows = await listings.listings(tenant_id, status=status)
     terms = await listings.terms_of(rows)
-    return {
-        "items": [await _listing_view(row, listings, settings, known_terms=terms) for row in rows]
-    }
+    items = [await _listing_view(row, listings, settings, known_terms=terms) for row in rows]
+    if results and items:
+        brought = await product_results(db, settings, tenant_id, rows)
+        for item in items:
+            item["results"] = brought[item["id"]]
+    return {"items": items}
 
 
 @seller_router.post(

@@ -5,20 +5,28 @@ said yes to that was not cancelled."""
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attribution.models import MarketOrderAttribution
+from app.core.config import Settings
+from app.creators.models import CreatorProfile
+from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire, HireState
 from app.market import analytics as an
 from app.market.deal_models import ContractStatus, MarketContract
+from app.market.images import image_urls
+from app.market.models import MarketListing
+from app.products.models import Product
 
-__all__ = ["DAYS", "contracts_with", "jobs_with", "open_job", "results"]
+__all__ = ["DAYS", "contracts_with", "jobs_with", "open_job", "product_results", "results"]
 
 DAYS = 30
+#: The small pictures in a row; the rest is a number.
+FACES = 4
 #: Nothing more happens on these.
 _OVER = (
     HireState.SETTLED,
@@ -69,6 +77,63 @@ async def results(
         for key, t in rows
         if key[0] in creators
     }
+
+
+async def product_results(
+    db: AsyncSession, settings: Settings, seller: uuid.UUID, listings: Sequence[MarketListing]
+) -> dict[uuid.UUID, dict[str, Any]]:
+    """For each product on the market: the orders of the last :data:`DAYS` days as Analytics
+    counts them, who sells it now (the faces of the first few), and what is left of it."""
+    w = an.window(DAYS)
+    key = MarketOrderAttribution.listing_id
+    sums = {k[0]: t for k, t in await an.aggregate(db, seller, w.start, w.end, [key])}
+    counted = await db.execute(
+        sa.select(Product.id, Product.stock_on_hand).where(
+            Product.id.in_({row.product_id for row in listings}),
+            Product.stock_tracking_enabled.is_(True),
+        )
+    )
+    stock = dict(counted.tuples().all())
+    sellers: dict[uuid.UUID, list[Any]] = {}
+    with allow_cross_tenant("seller products: the public name and photo of who sells them"):
+        for row in await db.execute(
+            sa.select(
+                MarketContract.listing_id,
+                CreatorProfile.display_name,
+                CreatorProfile.handle,
+                CreatorProfile.avatar_key,
+            )
+            .join(CreatorProfile, CreatorProfile.tenant_id == MarketContract.creator_tenant_id)
+            .where(
+                MarketContract.seller_tenant_id == seller,
+                MarketContract.status == ContractStatus.ACTIVE,
+            )
+            .order_by(MarketContract.started_at)
+        ):
+            sellers.setdefault(row.listing_id, []).append(row)
+    out = {}
+    for listing in listings:
+        total, who = sums.get(listing.id), sellers.get(listing.id, [])
+        faces = []
+        for one in who[:FACES]:
+            photo = await image_urls(settings, [one.avatar_key] if one.avatar_key else [])
+            faces.append(
+                {
+                    "name": one.display_name,
+                    "handle": one.handle,
+                    "avatar_url": photo[0] if photo else None,
+                }
+            )
+        out[listing.id] = {
+            "days": DAYS,
+            "orders": total.orders if total else 0,
+            "delivered": total.delivered if total else 0,
+            "sales_paisa": total.sales_paisa if total else 0,
+            "creators": faces,
+            "creators_count": len(who),
+            "stock": stock.get(listing.product_id),
+        }
+    return out
 
 
 async def open_job(

@@ -27,7 +27,12 @@ from pydantic import BaseModel
 
 from app.api.deps import DbSession, Principal
 from app.api.v1.market import market_access
-from app.attribution.models import AttributionStatus, MarketOrderAttribution
+from app.attribution.models import (
+    AttributionStatus,
+    ClaimState,
+    MarketAttributionClaim,
+    MarketOrderAttribution,
+)
 from app.chat_orders.models import NEEDS_INFO, READY_FOR_REVIEW, ChatOrderDraft
 from app.commissions.models import CommissionState, MarketCommission
 from app.consignments.models import Consignment, ConsignmentStatus
@@ -57,7 +62,7 @@ from app.market.deal_models import (
     MarketThread,
     SampleState,
 )
-from app.market.models import MarketListing, SellerMarketSettings
+from app.market.models import ListingStatus, MarketListing, SellerMarketSettings
 from app.market_ledger.models import MarketStatement, StatementState
 from app.market_ledger.owed import unpaid_jobs, unpaid_weeks
 from app.orders.models import Order, OrderStatus
@@ -234,6 +239,11 @@ class Counts(BaseModel):
     #: bids, drafts to watch, posts to check) and payments to creators not marked as sent.
     work: int
     payments: int
+    #: The numbers on Work's tabs (seller final): jobs that run or still wait for money,
+    #: products on the market now, and what creators asked for (to sell, samples, orders).
+    jobs: int
+    live: int
+    asked: int
 
 
 def _count(*where: sa.ColumnElement[bool]) -> sa.Select[tuple[int]]:
@@ -269,6 +279,13 @@ async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
             MarketContract.status != str(ContractStatus.ENDED),
         ),
         "listings": _count(MarketListing.tenant_id == tenant),
+        "live": _count(
+            MarketListing.tenant_id == tenant, MarketListing.status == str(ListingStatus.ACTIVE)
+        ),
+        "claims": _count(
+            MarketAttributionClaim.seller_tenant_id == tenant,
+            MarketAttributionClaim.state == str(ClaimState.PENDING),
+        ),
         "invites": _count(
             MarketInvite.seller_tenant_id == tenant,
             MarketInvite.state == str(InviteState.PENDING),
@@ -291,6 +308,7 @@ async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
         numbers["couriers"] = _count(CourierAccount.tenant_id == tenant)
     if principal.can(Permission.HIRE_MANAGE) or principal.can(Permission.HIRE_MONEY):
         numbers["hires"] = _count(Hire.seller_tenant_id == tenant)
+        numbers["jobs"] = _count(Hire.seller_tenant_id == tenant, _still_on())
     work = work_counts(tenant)
     numbers |= work
     if principal.can(Permission.MARKET_MONEY):
@@ -299,8 +317,29 @@ async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
 
     found = await read_numbers(db, numbers)
     found["work"] = found["requests"] + sum(found[key] for key in work)
+    found["asked"] = found["requests"] + found["samples"] + found["claims"]
     found["payments"] = found.get("weeks_due", 0) + found.get("jobs_due", 0)
     return Counts(**{key: found.get(key, 0) for key in Counts.model_fields})
+
+
+def _still_on() -> sa.ColumnElement[bool]:
+    """A job that is not over, or that is and still waits for its money."""
+    over = (
+        HireState.SETTLED,
+        HireState.RESOLVED,
+        HireState.DECLINED,
+        HireState.EXPIRED,
+        HireState.CANCELLED,
+    )
+    m = HireMilestone
+    return sa.or_(
+        Hire.state.not_in([str(s) for s in over]),
+        sa.exists().where(
+            m.hire_id == Hire.id,
+            m.kind != str(MilestoneKind.RETURN),
+            m.state.in_([str(MilestoneState.DUE), str(MilestoneState.MARKED)]),
+        ),
+    )
 
 
 async def read_numbers(db: DbSession, numbers: dict[str, sa.Select[tuple[int]]]) -> dict[str, int]:

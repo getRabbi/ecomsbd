@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S5: Work, the review page, post a product. **From S4 on nothing is tested yet** (L21): only the compile check ran.
+S6: Orders, Payments, the pay panel, plan, messages. **From S4 on nothing is tested yet** (L21): only the compile check ran.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -13,8 +13,8 @@ S5: Work, the review page, post a product. **From S4 on nothing is tested yet** 
 | S2 | Data the screens need (backend) | done | "seller-final: S2 data for the screens" |
 | S3 | Home and shop page | done | "seller-final: S3 Home and the shop page" |
 | S4 | Find creators, creator page, hire | built, **not tested yet** | "seller-final: S4 Find creators and the offer" |
-| S5 | Work, review, post a product | next | |
-| S6 | Orders, Payments, plan, messages | | |
+| S5 | Work, review, post a product | built, **not tested yet** | "seller-final: S5 Work, the draft and posting a product" |
+| S6 | Orders, Payments, plan, messages | next | |
 | S7 | Analytics, Settings, Workstation, speed, Flutter | | |
 | S8 | Proof, then stop | | |
 
@@ -127,6 +127,11 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L26.** The offer says what it costs before it is sent, and sends that sum along; if the price changed the API sends nothing and answers with the new one. `/creators/hire` opens the creator's page with the package chosen.
 - **L27.** Left out for want of data: "answers in about 40 minutes" and "Who watches" (women, age).
 
+- **L28.** A job's step comes from its real state in one place (`lib/seller-jobs.ts`); money the shop owes the creator goes before everything else, also on a job that was called off. The numbers on Work's tabs come with `/market/seller/counts` (`jobs`, `live`, `asked`), so the page does not read four lists to count them.
+- **L29.** "Seen" on an invite does not exist in the data: an invite waits, was answered, was taken back or ran out. A sample asked for together with a product stands on that request's card; alone it has a card of its own.
+- **L30.** The shop's job page is its own component now; the Studio keeps `HireDetail` unchanged. The ticks of "What you asked for" stay on the device and are not sent. A YouTube or TikTok link plays in the page, a direct video file too; any other link opens in a new tab.
+- **L31.** "Post a product" is one page over the same draft and the same three calls as the seven steps. The first step ("a brief instead") is gone: it stands under the paid goals of Find creators and at the end of Work. "What should they say?" fills the API's three points.
+
 ## Blockers
 
 None that stop the work. The release waits for #231.
@@ -134,6 +139,7 @@ None that stop the work. The release waits for #231.
 ## Tests still to run
 
 - S4: `test_seller_find` (last change: leaving the last list), `test_hire_match`, `test_perf_home`, `test_market_today`, `test_reviews_counted`, `test_hire_bids`, `test_perf_r3`; ruff and mypy; `tests/seller-find.test.mjs` and the older web tests that read the replaced files; pictures at 1440, 820, 360 in both languages, jobs on and off.
+- S5: `test_seller_work` (new), `test_hires`, `test_hire_deliverables`, `test_market_deals`, `test_market_samples`, `test_products`, `test_seller_home`, `test_perf_home`; `tests/seller-jobs`, `tests/seller-post` (new) and the older web tests that read Work and the form (`seller-screens`, `listings`, `listing-edit`, `fees`, `last-answers`, `q1-settings`, `site-static`, `network-pages`, `hire-work`, `hire-deliver`); pictures of Work's four tabs, a draft, a job, the form, new and edited.
 
 ## Operator actions
 
@@ -145,6 +151,7 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 4: S5 built and compiled, not tested (L21).
 - 2027-01-01, session 3: S4 built and compiled, not tested (L21). The CI of S3 is green on both databases.
 - 2027-01-01, session 2: S3 Home, first steps, shop page with reviews; two CI failures of S2 fixed: one more read in the creator search (now one statement), and a Today test that had no room beside other tests' creators.
 - 2027-01-01, session 2: S2 backend: seller-home, seller-orders, usual-commission, money summary, proof and TrxID change, draft notes, one rule for shown creators (targeted tests, types and lint green).
