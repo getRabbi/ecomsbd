@@ -110,14 +110,17 @@ class AdPositionField extends StatelessWidget {
 /// "Where your ad appears" in the Creators hub: closed until asked for, then
 /// every scene as a chip over one frame.
 class AdPlacementGuide extends StatefulWidget {
-  const AdPlacementGuide({super.key});
+  const AdPlacementGuide({this.open = false, super.key});
+
+  /// Starts open, on a page of its own.
+  final bool open;
 
   @override
   State<AdPlacementGuide> createState() => _AdPlacementGuideState();
 }
 
 class _AdPlacementGuideState extends State<AdPlacementGuide> {
-  bool _open = false;
+  late bool _open = widget.open;
   String _scene = adScenes.first;
 
   @override

@@ -149,10 +149,6 @@ export const automationEn = {
   'auto.action.REQUEST_CONFIRMATION': 'Confirm with the customer',
   'auto.action.CONVERT_DRAFT_TO_ORDER': 'Turn the draft into an order (Autopilot)',
   'auto.cfg.reviewReason': 'Reason',
-  'auto.cfg.reviewReason.FIRST_PARTY_RISK': 'Your shop’s history with the customer',
-  'auto.cfg.reviewReason.EXTERNAL_PROVIDER_FACTS': 'Facts from the risk provider',
-  'auto.cfg.reviewReason.PROVIDER_UNAVAILABLE': 'Risk provider could not be checked',
-  'auto.cfg.reviewReason.OTHER': 'Other',
   'auto.cfg.reviewNote': 'Workflows will not book a courier or update the store for this order until someone releases the hold on the order page. Nothing is cancelled.',
 
   'auto.event.order.confirmed': 'Order confirmed',
@@ -466,10 +462,6 @@ export const automationBn: Record<keyof typeof automationEn, string> = {
   'auto.action.REQUEST_CONFIRMATION': 'গ্রাহকের কাছে নিশ্চিত করুন',
   'auto.action.CONVERT_DRAFT_TO_ORDER': 'খসড়াকে অর্ডার বানান (অটোপাইলট)',
   'auto.cfg.reviewReason': 'কারণ',
-  'auto.cfg.reviewReason.FIRST_PARTY_RISK': 'গ্রাহকের সঙ্গে আপনার শপের ইতিহাস',
-  'auto.cfg.reviewReason.EXTERNAL_PROVIDER_FACTS': 'রিস্ক প্রোভাইডারের তথ্য',
-  'auto.cfg.reviewReason.PROVIDER_UNAVAILABLE': 'রিস্ক প্রোভাইডারে দেখা যায়নি',
-  'auto.cfg.reviewReason.OTHER': 'অন্য',
   'auto.cfg.reviewNote': 'অর্ডার পাতায় কেউ ছেড়ে না দেওয়া পর্যন্ত ওয়ার্কফ্লো এই অর্ডারে কুরিয়ার বুক বা স্টোর আপডেট করবে না। কিছুই বাতিল হয় না।',
 
   'auto.event.order.confirmed': 'অর্ডার নিশ্চিত',

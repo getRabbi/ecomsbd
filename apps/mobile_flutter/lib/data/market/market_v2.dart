@@ -109,6 +109,7 @@ class CreatorModel {
     this.fromPaisa,
     this.hireOpen = false,
     this.band,
+    this.arriveBps,
     this.onTimeBps,
     this.rating,
     this.reviews = 0,
@@ -142,6 +143,7 @@ class CreatorModel {
       fromPaisa: _int(c['rate_from_paisa']),
       hireOpen: c['hire_open'] == true,
       band: c['delivered_band'] as String?,
+      arriveBps: _int(c['arrive_bps']),
       onTimeBps: _int(c['on_time_bps']),
       rating: c['rating_avg'] as String?,
       reviews: _int(c['reviews']) ?? 0,
@@ -168,6 +170,7 @@ class CreatorModel {
       fromPaisa: _int(c['rate_from_paisa']),
       hireOpen: c['hire_open'] == true,
       band: c['delivered_band'] as String?,
+      arriveBps: _int(c['arrive_bps']),
       onTimeBps: _int(c['on_time_bps']),
       rating: c['rating_avg'] as String?,
       reviews: _int(c['reviews']) ?? 0,
@@ -214,6 +217,7 @@ class CreatorModel {
       // An older API sends the channel only when this creator takes hires.
       hireOpen: page['hire_open'] as bool? ?? page['channel'] != null,
       band: page['delivered_band'] as String?,
+      arriveBps: _int(page['arrive_bps']),
       onTimeBps: _int(jsonMap(channel['hire_record'])['on_time_bps']),
       rating: page['rating_avg'] as String?,
       reviews: _int(page['reviews']) ?? 0,
@@ -240,6 +244,9 @@ class CreatorModel {
   final int? fromPaisa;
   final bool hireOpen;
   final String? band;
+
+  /// The share of their orders that arrive; `null`: too few yet, or an older API.
+  final int? arriveBps;
   final int? onTimeBps;
   final String? rating;
   final int reviews;
@@ -325,7 +332,6 @@ const List<String> tileFormats = <String>[
   'STORY_SET',
   'LIVE_SELLING',
 ];
-const String commissionOnly = 'COMMISSION_ONLY';
 
 /// What the price box of a card says; no [paisa]: this creator does not offer it.
 typedef ShownPrice = ({String? format, int? paisa});
@@ -531,10 +537,6 @@ const int budgetMin = 1500;
 const int budgetMax = 50000;
 const int budgetStep = 500;
 const int budgetStart = 8000;
-
-/// "Book with a small part, see the video, then pay the rest." Off until the payment
-/// partner really splits a payment (D4), as on the web.
-const bool paymentStepsOpen = false;
 
 // ---------------------------------------------------------------- Today's cards ---
 
@@ -907,25 +909,6 @@ String nextTime(DateTime at, {required bool bangla}) {
 bool nextIsToday(DateTime at, {DateTime? now}) =>
     _sameDay(inDhaka(at), inDhaka(now ?? DateTime.now()));
 
-/// Up to six niches of the creators on the page, most common first: the chips never lead
-/// to an empty list.
-List<String> nichesOf(Iterable<CreatorModel> creators, {int limit = 6}) {
-  final seen = <String, int>{};
-  for (final creator in creators) {
-    for (final niche in creator.niches) {
-      seen[niche] = (seen[niche] ?? 0) + 1;
-    }
-  }
-  final first = seen.keys.toList();
-  // `sort` keeps no order between equals: the one seen first goes first.
-  return (<String>[...first]..sort((a, b) {
-        final most = seen[b]!.compareTo(seen[a]!);
-        return most != 0 ? most : first.indexOf(a).compareTo(first.indexOf(b));
-      }))
-      .take(limit)
-      .toList();
-}
-
 // -------------------------------------------------------------------- compare ---
 
 enum CompareKey {
@@ -1119,20 +1102,6 @@ String greetingKey(DateTime at) => switch (inDhaka(at).hour) {
 /// A job that waits on a Home: its key, how many, and the first is the one to do first.
 typedef OpenJob = ({String key, int count});
 
-/// The seller's open jobs, in the order to do them.
-List<OpenJob> sellerNeeds(
-  Json counts, {
-  int statementsDue = 0,
-  int toReview = 0,
-}) => <OpenJob>[
-  (key: 'check', count: _int(counts['to_check']) ?? 0),
-  (key: 'ship', count: _int(counts['to_ship']) ?? 0),
-  (key: 'requests', count: _int(counts['requests']) ?? 0),
-  (key: 'statement', count: statementsDue),
-  (key: 'messages', count: _int(counts['unread']) ?? 0),
-  (key: 'reviews', count: toReview),
-].where((job) => job.count > 0).toList();
-
 /// "Waiting for you": what a shop waits for first, then money, then the rest.
 List<OpenJob> creatorJobs(Json counts, {int toReview = 0}) => <OpenJob>[
   (key: 'draft', count: _int(counts['drafts']) ?? 0),
@@ -1152,12 +1121,6 @@ String draftDue(DateTime? due, DateTime now) {
   return _sameDay(inDhaka(due), inDhaka(now.add(const Duration(days: 1))))
       ? 'tomorrow'
       : 'on';
-}
-
-/// Bar heights, 0–1 of the tallest; an empty period draws flat bars.
-List<double> barHeights(List<int> orders) {
-  final top = orders.fold<int>(0, (a, b) => a > b ? a : b);
-  return <double>[for (final n in orders) top == 0 ? 0 : n / top];
 }
 
 enum MoneyStep { way, hold, due, paid }

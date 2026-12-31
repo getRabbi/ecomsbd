@@ -201,18 +201,6 @@ class MarketCategory {
   String name({required bool bangla}) => bangla ? nameBn : nameEn;
 }
 
-/// A category or niche by its name; words a shop typed itself stay as typed.
-String categoryText(
-  String value,
-  List<MarketCategory> categories, {
-  required bool bangla,
-}) {
-  for (final category in categories) {
-    if (category.slug == value) return category.name(bangla: bangla);
-  }
-  return value;
-}
-
 // -------------------------------------------------------------- creator ---
 
 /// The onboarding steps, in the order the API names them.
@@ -503,18 +491,6 @@ class MarketRepository {
 
 final marketRepositoryProvider = Provider<MarketRepository>((ref) {
   return MarketRepository(ref.watch(apiClientProvider));
-});
-
-final marketSettingsProvider = FutureProvider.autoDispose<MarketSettings>((
-  ref,
-) {
-  return ref.watch(marketRepositoryProvider).settings();
-});
-
-final marketListingsProvider = FutureProvider.autoDispose<List<MarketListing>>((
-  ref,
-) {
-  return ref.watch(marketRepositoryProvider).listings();
 });
 
 final marketCategoriesProvider =

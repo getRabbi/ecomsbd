@@ -83,15 +83,17 @@ export function DataTable<T extends { id: string }>({
           <thead>
             <tr>
               {selection ? (
-                <th style={{ width: 36 }}>
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    disabled={rows.length === 0}
-                    onChange={(event) => selection.onToggleAll(event.target.checked)}
-                    // This page, not the whole shop.
-                    aria-label={`${t('common.selected')} — ${rows.length}`}
-                  />
+                <th style={{ width: 36 }} data-label={t('common.pickAll')}>
+                  <label className="table__tick">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      disabled={rows.length === 0}
+                      onChange={(event) => selection.onToggleAll(event.target.checked)}
+                      // This page, not the whole shop.
+                      aria-label={t('common.pickAll')}
+                    />
+                  </label>
                 </th>
               ) : null}
               {columns.map((column) => (
@@ -117,12 +119,14 @@ export function DataTable<T extends { id: string }>({
                   >
                     {selection ? (
                       <td onClick={(event) => event.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => selection.onToggle(row.id)}
-                          aria-label={row.id}
-                        />
+                        <label className="table__tick">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => selection.onToggle(row.id)}
+                            aria-label={row.id}
+                          />
+                        </label>
                       </td>
                     ) : null}
                     {columns.map((column) => (

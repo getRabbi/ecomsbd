@@ -30,7 +30,7 @@ router = APIRouter(prefix="/market", tags=["seller-orders"])
 Step = Literal["confirm", "ship", "way", "delivered", "returned", "cancelled"]
 
 
-async def _products(
+async def first_products(
     db: DbSession, settings: Settings, ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """The first product of each order, its picture, and how many more there are."""
@@ -59,7 +59,9 @@ async def _products(
                 "more": 0,
                 "image_url": photo[0] if photo else None,
             }
-    return out
+    # An order whose lines are gone still has a row.
+    nothing = {"product": None, "quantity": 0, "more": 0, "image_url": None}
+    return {one: out.get(one, nothing) for one in ids}
 
 
 @router.get("/seller-orders", summary="Orders from creators, with a count for every step")
@@ -158,7 +160,7 @@ async def seller_orders(
         counts[name] = {"count": int(count), "sales_paisa": int(sales or 0)}
     more, rows = len(rows) > limit, rows[:limit]
     ids = [r.id for r in rows]
-    products, couriers = await _products(db, settings, ids), await _courier_for_orders(db, ids)
+    products, couriers = await first_products(db, settings, ids), await _courier_for_orders(db, ids)
     # A creator brings many orders: each picture is signed once.
     photos = {
         key: next(iter(await image_urls(settings, [key], limit=1)), None)
@@ -179,9 +181,7 @@ async def seller_orders(
                 "phone_masked": r.customer_phone_masked,
                 "area": r.delivery_area,
                 "district": r.delivery_district,
-                **products.get(
-                    r.id, {"product": None, "quantity": 0, "more": 0, "image_url": None}
-                ),
+                **products[r.id],
                 "price_paisa": int(r.item_revenue_paisa),
                 "cod_paisa": int(r.cod_amount_paisa),
                 "creator": {

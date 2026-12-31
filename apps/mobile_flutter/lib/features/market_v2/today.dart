@@ -13,7 +13,7 @@ import '../../data/market/market_v2_api.dart';
 import '../../design/tokens.dart';
 import '../creator_studio/discovery_feed.dart' show DiscoveryEvents;
 import 'creator_actions.dart';
-import 'creator_profile_screen.dart';
+import '../seller/seller_go.dart' show openCreator;
 import 'deal_cards.dart';
 import 'mv_ui.dart';
 import 'shop_page_screen.dart';
@@ -128,16 +128,12 @@ class _SellerTodayState extends ConsumerState<SellerToday> {
           onPressed: () {
             final attached = card.attachment;
             close();
-            unawaited(
-              openMv<void>(
-                this.context,
-                CreatorProfileScreen(
-                  handle: subject.handle,
-                  packageId: attached != null && !attached.isListing
-                      ? attached.id
-                      : null,
-                ),
-              ),
+            openCreator(
+              this.context,
+              subject.handle,
+              packageId: attached != null && !attached.isListing
+                  ? attached.id
+                  : null,
             );
           },
         ),

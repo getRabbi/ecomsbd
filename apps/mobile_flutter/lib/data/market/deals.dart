@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show MultipartFile;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -85,17 +86,19 @@ String shareCaption(
 
 @immutable
 class Counterpart {
-  const Counterpart({required this.name, this.handle, this.level});
+  const Counterpart({required this.name, this.handle, this.level, this.photo});
 
   factory Counterpart.fromJson(Map<String, dynamic>? json) => Counterpart(
     name: json?['name'] as String? ?? '',
     handle: json?['handle'] as String?,
     level: (json?['level'] as num?)?.toInt(),
+    photo: json?['avatar_url'] as String?,
   );
 
   final String name;
   final String? handle;
   final int? level;
+  final String? photo;
 
   String get label => handle == null ? name : '$name (@$handle)';
 }
@@ -297,6 +300,8 @@ class ThreadSummary {
     required this.counterpart,
     required this.unread,
     this.lastBody,
+    this.lastKind,
+    this.lastAt,
     this.subject,
     this.hireId,
     this.contractId,
@@ -312,6 +317,9 @@ class ThreadSummary {
     unread: (json['unread'] as num?)?.toInt() ?? 0,
     lastBody:
         (json['last_message'] as Map<String, dynamic>?)?['body'] as String?,
+    lastKind:
+        (json['last_message'] as Map<String, dynamic>?)?['kind'] as String?,
+    lastAt: DateTime.tryParse('${json['last_message_at']}'),
     subject: json['subject'] as String?,
     hireId: json['hire_id'] as String?,
     contractId: json['contract_id'] as String?,
@@ -325,6 +333,8 @@ class ThreadSummary {
   final Counterpart counterpart;
   final int unread;
   final String? lastBody;
+  final String? lastKind;
+  final DateTime? lastAt;
 
   /// What the chat is about: a hire, or a deal the creator took. An older server says none.
   final String? hireId;
@@ -347,6 +357,8 @@ class DealMessage {
     this.offerTerms,
     this.offerState,
     this.sponsorship,
+    this.at,
+    this.pictures = const <String>[],
   });
 
   factory DealMessage.fromJson(Map<String, dynamic> json) {
@@ -362,9 +374,19 @@ class DealMessage {
       sponsorship: sponsorship == null
           ? null
           : Sponsorship.fromJson(sponsorship),
+      at: DateTime.tryParse('${json['created_at']}'),
+      pictures: <String>[
+        for (final url
+            in json['attachment_urls'] as List<dynamic>? ?? const <dynamic>[])
+          '$url',
+      ],
     );
   }
 
+  final DateTime? at;
+
+  /// Signed links to the pictures the two sent each other.
+  final List<String> pictures;
   final String id;
   final String kind;
   final String from;
@@ -733,6 +755,15 @@ class DealsRepository {
     );
   }
 
+  Future<void> sendPicture(String threadId, List<int> photo) async {
+    await _api.postForm(
+      '/market/threads/$threadId/attachments',
+      fields: <String, dynamic>{
+        'image': MultipartFile.fromBytes(photo, filename: 'photo.jpg'),
+      },
+    );
+  }
+
   /// WP-M6.3: three replies to pick from; empty = write your own. Never sends.
   Future<List<String>> smartReplies(String threadId) async {
     final json = await _api.post(
@@ -1040,11 +1071,6 @@ final earningsSummaryProvider = FutureProvider.autoDispose<EarningsSummary>((
 final attributedOrdersProvider =
     FutureProvider.autoDispose<List<AttributedOrder>>((ref) {
       return ref.watch(earningsRepositoryProvider).attributions();
-    });
-
-final pendingClaimsProvider =
-    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
-      return ref.watch(earningsRepositoryProvider).claims(state: 'PENDING');
     });
 
 final orderAttributionProvider = FutureProvider.autoDispose

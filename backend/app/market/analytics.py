@@ -378,7 +378,7 @@ async def aggregate(
 #: The breakdowns of :func:`breakdowns`: name -> (its key columns, this period only).
 _BREAKDOWNS: dict[str, tuple[tuple[str, ...], bool]] = {
     "creator": (("is_current", "creator", "listing"), False),
-    "time": (("day", "hour"), True),
+    "time": (("is_current", "day", "hour"), False),
     "method": (("method",), True),
     "district": (("district",), True),
     "contract": (("contract", "creator", "is_link"), True),

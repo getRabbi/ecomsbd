@@ -1,6 +1,6 @@
 import type { IconName } from '../components/icons';
 import type { StringKey } from './i18n';
-import { navFor, QUICK_ACTIONS, type AppName, type NavGroup } from './nav.ts';
+import { navFor, QUICK_ACTIONS, TOOLS, type AppName, type NavGroup } from './nav.ts';
 
 /**
  * R2 F3 (R4): search and quick actions belong to the app you are in. The Network
@@ -49,7 +49,8 @@ export function paletteActions(app: AppName): PaletteAction[] {
 /** The app's own pages, minus those an action already opens. */
 export function palettePages(app: AppName): NavGroup[] {
   const taken = new Set(paletteActions(app).map((action) => action.href));
-  return navFor(app).map((group) => ({ ...group, items: group.items.filter((item) => !taken.has(item.href)) }));
+  const groups = app === 'workstation' ? [...navFor(app), ...TOOLS] : navFor(app);
+  return groups.map((group) => ({ ...group, items: group.items.filter((item) => !taken.has(item.href)) }));
 }
 
 /** What the text search asks, per app (each is one bounded list call). */
@@ -98,9 +99,6 @@ export const paletteEn = {
   'inbox.aboutDeal': 'About the deal',
   'inbox.aboutHire': 'About the hire',
   'inbox.openContext': 'Open',
-  'hires.findCreator': 'Hire a creator',
-  'hires.emptySeller': 'Find a creator, open their rate card and tap "Hire now", or post a brief and pick from the bids.',
-  'campaigns.emptyHint': 'A brief tells creators what you need; they apply or bid, and you choose who to hire.',
 } as const;
 
 export type PaletteKey = keyof typeof paletteEn;
@@ -136,7 +134,4 @@ export const paletteBn: Record<PaletteKey, string> = {
   'inbox.aboutDeal': 'ডিল সম্পর্কে',
   'inbox.aboutHire': 'হায়ার সম্পর্কে',
   'inbox.openContext': 'খুলুন',
-  'hires.findCreator': 'ক্রিয়েটর হায়ার করুন',
-  'hires.emptySeller': 'ক্রিয়েটর খুঁজে তাঁর রেট কার্ড খুলে "এখনই হায়ার" চাপুন, অথবা একটি ব্রিফ পোস্ট করে বিড থেকে বেছে নিন।',
-  'campaigns.emptyHint': 'ব্রিফে ক্রিয়েটরদের জানান আপনার কী দরকার; তাঁরা আবেদন বা বিড করবেন, আপনি বেছে নেবেন কাকে হায়ার করবেন।',
 };

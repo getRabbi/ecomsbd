@@ -110,10 +110,10 @@ class _PlansCardState extends ConsumerState<PlansCard> {
               onChoose: () => setState(() => _paying = plan),
             ),
           if (options.current != 'free' && options.periodEnd != null)
-            _Current(options: options),
+            CurrentPlan(options: options),
           ..._trial(options, bangla),
           if (paying != null && options.payWith == 'TRX_ID')
-            _PayPlan(
+            PlanPayForm(
               key: ValueKey<String>('pay-${paying.code}-$_yearly'),
               plan: paying,
               yearly: _yearly,
@@ -313,8 +313,8 @@ class _Perk extends StatelessWidget {
   }
 }
 
-class _Current extends StatelessWidget {
-  const _Current({required this.options});
+class CurrentPlan extends StatelessWidget {
+  const CurrentPlan({required this.options, super.key});
 
   final PlanOptions options;
 
@@ -352,8 +352,8 @@ class _Current extends StatelessWidget {
 }
 
 /// bKash / Nagad with a TrxID (direct builds only), as for packs.
-class _PayPlan extends ConsumerStatefulWidget {
-  const _PayPlan({
+class PlanPayForm extends ConsumerStatefulWidget {
+  const PlanPayForm({
     required this.plan,
     required this.yearly,
     required this.options,
@@ -365,10 +365,10 @@ class _PayPlan extends ConsumerStatefulWidget {
   final PlanOptions options;
 
   @override
-  ConsumerState<_PayPlan> createState() => _PayPlanState();
+  ConsumerState<PlanPayForm> createState() => _PlanPayFormState();
 }
 
-class _PayPlanState extends ConsumerState<_PayPlan> {
+class _PlanPayFormState extends ConsumerState<PlanPayForm> {
   final _payer = TextEditingController();
   final _trx = TextEditingController();
   late String _method = widget.options.accounts.isEmpty

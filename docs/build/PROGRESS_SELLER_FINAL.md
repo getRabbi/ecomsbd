@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S7: Analytics, Settings, the Workstation's menu and first screen, speed, the phone app. **From S4 on nothing is tested yet** (L21): only the compile check ran.
+S7 is built. Now the test pass over S4 to S7 (L21), with all pictures; then S8. **From S4 on nothing is tested yet**: only the compile check, lint and the analyzer ran.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ S7: Analytics, Settings, the Workstation's menu and first screen, speed, the pho
 | S4 | Find creators, creator page, hire | built, **not tested yet** | "seller-final: S4 Find creators and the offer" |
 | S5 | Work, review, post a product | built, **not tested yet** | "seller-final: S5 Work, the draft and posting a product" |
 | S6 | Orders, Payments, plan, messages | built, **not tested yet** | "seller-final: S6 Payments, orders, plan and messages" |
-| S7 | Analytics, Settings, Workstation, speed, Flutter | next | |
+| S7 | Analytics, Settings, Workstation, speed, Flutter | built, **not tested yet** | "seller-final: S7 Analytics, Settings, the Workstation, speed and the phone app" |
 | S8 | Proof, then stop | | |
 
 **Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch: `a92001` on `a91001` (one empty column, one new table), `a93001` on it (one empty column).
@@ -141,6 +141,25 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L39.** On a phone the chart and "Paid lately" are under "Paid", so the list to pay comes first.
 
 
+- **L40.** Analytics keeps the existing report and gets two more lists from the API: `daily` and `daily_before`. The four-field picture of creators is gone; what it said is now one word beside each creator. Splits by app and method, the products and the feedback stand under "More numbers". The filter "Listing" is now a choice of product.
+- **L41.** Settings (D22) shows only what an API can save. Left out of the design for that reason: "Free samples", "Show my sales numbers", "Advance on big orders", the e-mail column of the notices, two-step sign-in and "Close the shop". Links to an own website cannot be the shop's default, because the API asks for an address per product.
+- **L42.** The Workstation (D21): "to pack" means packed or not booked yet, a booked parcel is on the way. "Call first" is the longest wait of the last 7 days. The design's "comes at 5 PM" and "pays on Sunday" have no data. "More tools" is a page of its own (`/dashboard/tools`); on a phone the Workstation keeps its drawer. The old first page's numbers are one tap away under "Today's money"; its recent orders, notices and 30 day chart are in Orders, the bell and Reports.
+- **L43. Speed**, Chrome at 390 px, 1.6 Mbps, 150 ms, CPU 4x slower, local stack, seconds until the first real content, middle of three:
+
+  | Page | main, first visit / again | branch, first visit / again |
+  | --- | --- | --- |
+  | Home | 5.79 / 2.21 | 4.68 / 1.69 |
+  | Find creators | 5.17 / 2.46 | 4.56 / 1.76 |
+  | Work | 4.76 / 1.96 | 4.35 / 1.54 |
+  | Payments | 4.28 / 1.40 | 4.46 / 1.55 |
+
+  First paint is 0.8 s on a first visit and 0.4 s later, on both. **Partly reached:** every return visit is under 2.5 s, a first visit with an empty cache is not. What is left there is React, the sign-in library, Next itself and the shared words, about 285 KB packed. What helped: the Workstation's words load only there (Home 501 KB to 427 KB of script), and the first calls start before the page's own code runs.
+- **L44.** The phone app has the web's five tabs. It keeps the bell in the header. The job page (`HireScreen`) stays as the full page of a job behind the new review page. Orders has "Add an order", which the phone design does not show. The seller's accent colour of the shared parts (`MvSide.seller`) is now the design's orange, so older seller pages follow; the Studio's is unchanged.
+- **L45.** Not on the phone, still on the web: levels, cap, bonus, lowest creator level and end date of a product (kept as they are when a product is edited on the phone), the download of the report as a file (the app has no file sharing), "the first creators who joined". Bills and plans are paid there with a TrxID only. At most three creators are compared. Call and SMS packs stay on the app's older billing page.
+- **L46.** The phone's words are written by `apps/mobile_flutter/tool/seller_strings.mjs` from the web's own dictionaries, so the two cannot drift.
+- **L47.** The phone pass (part 5) measured every seller page at 360, 390 and 412 px and with 130% text: none scrolls sideways. The older Workstation tables become lists on a phone through one helper (`components/PhoneTables.tsx`, which writes each column's name on its values) and one block of styles, not page by page. Found on the way and mended: the phone header's search button sat inside the messages link.
+- **L48.** The layout guard of the creator pages compared addresses with `?tab=jobs`, which a path never has, so a job's own page asked for the wrong feature. It asks for hires and campaigns by their paths again.
+
 ## Blockers
 
 None that stop the work. The release waits for #231.
@@ -150,6 +169,8 @@ None that stop the work. The release waits for #231.
 - S4: `test_seller_find` (last change: leaving the last list), `test_hire_match`, `test_perf_home`, `test_market_today`, `test_reviews_counted`, `test_hire_bids`, `test_perf_r3`; ruff and mypy; `tests/seller-find.test.mjs` and the older web tests that read the replaced files; pictures at 1440, 820, 360 in both languages, jobs on and off.
 - S5: `test_seller_work` (new), `test_hires`, `test_hire_deliverables`, `test_market_deals`, `test_market_samples`, `test_products`, `test_seller_home`, `test_perf_home`; `tests/seller-jobs`, `tests/seller-post` (new) and the older web tests that read Work and the form (`seller-screens`, `listings`, `listing-edit`, `fees`, `last-answers`, `q1-settings`, `site-static`, `network-pages`, `hire-work`, `hire-deliver`); pictures of Work's four tabs, a draft, a job, the form, new and edited.
 - S6: `test_seller_payments` (new), `test_seller_home`, `test_market_money`, the invoice tests of the fees, `test_entitlements`; `tests/seller-pay` (new) and the older web tests that read the money page, `MoneyViews`, `CreatorOrders`, `DealInbox`, `PlansCard`, `/workstation` (`seller-screens`, `network-pages`, `q1-bundle`, `plans`, `fees`, `online-pay`, `last-answers`); pictures of Payments (nine states), the pay panel, Orders, the plan page and Messages, also at 130% text.
+
+- S7: `test_market_analytics` (with `daily`, `daily_before`), `test_workstation` (to write), `test_orders`; web: `workstation-words` (green), the get hub's early reads, `lib/workstation.ts`, `lib/seller-settings.ts`, `lib/phone-tables.ts`, "notification switches save", and the older tests that read the menu, the shell, Settings, the first page of the Workstation and the split dictionary; Flutter: every seller widget test (the old screens are gone), new ones for Home, Payments and Pay at 360 and 412 wide, EN and BN, text at 1.0 and 1.3, and the words against the web's.
 
 ## Operator actions
 
@@ -161,6 +182,7 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 6 and 7: S7 built: Analytics, Settings, the Workstation, speed, the phone app, the phone pass (types, lint, analyzer clean; not tested, L21).
 - 2027-01-01, session 5: S6 built and compiled, not tested (L21).
 - 2027-01-01, session 4: S5 built and compiled, not tested (L21).
 - 2027-01-01, session 3: S4 built and compiled, not tested (L21). The CI of S3 is green on both databases.

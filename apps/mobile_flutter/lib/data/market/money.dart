@@ -379,11 +379,6 @@ final statementsProvider = FutureProvider.autoDispose<List<Statement>>((ref) {
   return ref.watch(moneyRepositoryProvider).statements();
 });
 
-final statementDetailProvider = FutureProvider.autoDispose
-    .family<Statement, String>((ref, id) {
-      return ref.watch(moneyRepositoryProvider).statement(id);
-    });
-
 final feeInvoicesProvider = FutureProvider.autoDispose<List<FeeInvoice>>((ref) {
   return ref.watch(moneyRepositoryProvider).feeInvoices();
 });

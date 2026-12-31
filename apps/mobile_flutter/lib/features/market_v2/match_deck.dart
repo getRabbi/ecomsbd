@@ -7,7 +7,7 @@ import '../../data/market/analytics.dart';
 import '../../data/market/discovery.dart';
 import '../../data/market/market_v2.dart';
 import 'creator_actions.dart';
-import 'creator_profile_screen.dart';
+import '../seller/seller_go.dart' show openCreator;
 import 'deal_cards.dart';
 import 'mv_ui.dart';
 
@@ -104,10 +104,7 @@ class _MatchDeckState extends ConsumerState<MatchDeck> {
           pill: pct == null
               ? null
               : context.mv('mv.m.pct', <String, Object?>{'n': pct}),
-          onTap: opens(
-            context,
-            () => CreatorProfileScreen(handle: creator.handle),
-          ),
+          onTap: () => openCreator(context, creator.handle),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,

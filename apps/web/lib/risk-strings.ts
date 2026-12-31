@@ -6,10 +6,6 @@
  * on a person.
  */
 export const riskEn = {
-  'nav.riskProvider': 'Risk provider',
-  'orders.reviewHold': 'Held for review',
-  'orders.reviewHoldHint': 'A workflow paused this order. Workflows will not book a courier or update the store until you release it.',
-  'orders.reviewRelease': 'Reviewed — release',
   'risk.title': 'Delivery risk',
   'risk.own.title': 'Your shop’s history with this customer',
   'risk.own.hint': 'Only orders and parcels with your shop. This is what Risk Check uses.',
@@ -27,9 +23,6 @@ export const riskEn = {
   'risk.state.HIGH': 'High',
   'risk.state.INSUFFICIENT_DATA': 'Not enough history',
   'risk.ext.title': 'External provider facts',
-  'risk.ext.history': 'Courier history',
-  'risk.ext.komData': 'Too little data (fewer than 3 parcels)',
-  'risk.ext.allCouriers': 'All couriers',
   'risk.ext.hint': 'What a provider you connected reports. Shown separately and never mixed into your shop’s history.',
   'risk.ext.gated': 'No licensed risk provider is available yet. Your shop’s own Risk Check works as usual.',
   'risk.ext.notConfigured': 'No risk provider is turned on for your shop.',
@@ -159,10 +152,6 @@ export const riskEn = {
 } as const;
 
 export const riskBn: Record<keyof typeof riskEn, string> = {
-  'nav.riskProvider': 'রিস্ক প্রোভাইডার',
-  'orders.reviewHold': 'পর্যালোচনার জন্য আটকানো',
-  'orders.reviewHoldHint': 'একটি ওয়ার্কফ্লো এই অর্ডার থামিয়েছে। আপনি ছেড়ে না দেওয়া পর্যন্ত ওয়ার্কফ্লো কুরিয়ার বুক বা স্টোর আপডেট করবে না।',
-  'orders.reviewRelease': 'দেখা হয়েছে — ছেড়ে দিন',
   'risk.title': 'ডেলিভারি ঝুঁকি',
   'risk.own.title': 'এই গ্রাহকের সঙ্গে আপনার শপের ইতিহাস',
   'risk.own.hint': 'শুধু আপনার শপের অর্ডার ও পার্সেল। রিস্ক চেক এটাই ব্যবহার করে।',
@@ -180,9 +169,6 @@ export const riskBn: Record<keyof typeof riskEn, string> = {
   'risk.state.HIGH': 'বেশি',
   'risk.state.INSUFFICIENT_DATA': 'যথেষ্ট ইতিহাস নেই',
   'risk.ext.title': 'বাইরের প্রোভাইডারের তথ্য',
-  'risk.ext.history': 'কুরিয়ার ইতিহাস',
-  'risk.ext.komData': 'কম ডেটা (৩টির কম পার্সেল)',
-  'risk.ext.allCouriers': 'সব কুরিয়ার',
   'risk.ext.hint': 'আপনার যুক্ত করা প্রোভাইডার যা জানায়। আলাদা দেখানো হয়, আপনার শপের ইতিহাসের সঙ্গে কখনো মেশানো হয় না।',
   'risk.ext.gated': 'এখনো কোনো লাইসেন্সপ্রাপ্ত রিস্ক প্রোভাইডার নেই। আপনার শপের নিজস্ব রিস্ক চেক আগের মতোই চলছে।',
   'risk.ext.notConfigured': 'আপনার শপে কোনো রিস্ক প্রোভাইডার চালু নেই।',

@@ -1,4 +1,5 @@
 import type { StringKey } from './i18n.ts';
+import { isTool } from './nav.ts';
 
 /**
  * Q-7: where a page that is not on the menu belongs. The menu highlights the parent
@@ -30,11 +31,14 @@ const PARENTS: [string, Place][] = [
   ['/creators/hires/', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
   ['/creators/overlays', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
   ['/creators/profile', { href: '/creators/explore', label: 'nav.findCreators' }],
-  ['/creators/settings', { href: '/creators/account', label: 'nav.settings' }],
+  ['/money/receivables', { href: '/money', label: 'nav.moneyGroup' }],
+  ['/money/payouts', { href: '/money', label: 'nav.moneyGroup' }],
+  ['/customers/', { href: '/customers', label: 'nav.customers' }],
 ];
 
 export function parentOf(pathname: string): Place | null {
   const path = pathname.replace(/\/+$/, '');
+  if (isTool(path)) return { href: '/dashboard/tools', label: 'nav.moreTools' };
   const found = PARENTS.find(([at]) => (at.endsWith('/') ? path.startsWith(at) : path === at));
   return found ? found[1] : null;
 }

@@ -424,10 +424,12 @@ class OrderService:
         customer_id: uuid.UUID | None = None,
         search: str | None = None,
         via_creator: bool = False,
+        where: sa.ColumnElement[bool] | None = None,
     ) -> list[Order]:
         """List orders newest first.
 
-        ``via_creator`` (V5 WP-M3.5) keeps only orders that count for a creator.
+        ``via_creator`` (V5 WP-M3.5) keeps only orders that count for a creator;
+        ``where`` is one more filter on ``Order`` (a step of :mod:`app.orders.desk`).
 
         Search covers order number, phone and customer name (section 129), with
         Bangla numerals normalised first so a seller searching `০১৭…` finds the
@@ -444,6 +446,8 @@ class OrderService:
 
             stmt = stmt.where(sa.exists().where(MarketOrderAttribution.active_order_id == Order.id))
 
+        if where is not None:
+            stmt = stmt.where(where)
         if search:
             stmt = stmt.where(self.search_clause(search))
 

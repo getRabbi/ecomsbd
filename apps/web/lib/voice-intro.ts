@@ -63,7 +63,6 @@ export function durationLabel(ms: number | null): string | null {
 }
 
 export const voiceIntroEn = {
-  'nav.callVoice': 'Confirmation call voice',
   'vi.subtitle': 'What your customers hear when ecomsbd calls to confirm an order.',
   'vi.notEnabled': 'Confirmation calls are not turned on for your shop yet.',
   'vi.readOnly': 'Only the shop owner or a manager can change this.',
@@ -90,7 +89,6 @@ export const voiceIntroEn = {
 export type VoiceIntroKey = keyof typeof voiceIntroEn;
 
 export const voiceIntroBn: Record<VoiceIntroKey, string> = {
-  'nav.callVoice': 'কনফার্মেশন কলের ভয়েস',
   'vi.subtitle': 'অর্ডার কনফার্ম করতে ecomsbd কল করলে আপনার কাস্টমার যা শুনবেন।',
   'vi.notEnabled': 'আপনার দোকানে কনফার্মেশন কল এখনো চালু হয়নি।',
   'vi.readOnly': 'শুধু দোকানের মালিক বা ম্যানেজার এটি বদলাতে পারেন।',

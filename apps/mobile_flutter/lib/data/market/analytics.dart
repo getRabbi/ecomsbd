@@ -20,26 +20,6 @@ List<Map<String, dynamic>> _list(Object? value) => <Map<String, dynamic>>[
 int _int(Object? value) => (value as num?)?.toInt() ?? 0;
 int? _intOrNull(Object? value) => (value as num?)?.toInt();
 
-const List<int> analyticsPeriods = <int>[7, 30, 90];
-
-/// Saturday first, Asia/Dhaka (A11); the 5 slots in the API's order.
-const List<String> analyticsWeekdays = <String>[
-  'sat',
-  'sun',
-  'mon',
-  'tue',
-  'wed',
-  'thu',
-  'fri',
-];
-const List<String> analyticsSlots = <String>[
-  'morning',
-  'midday',
-  'afternoon',
-  'evening',
-  'night',
-];
-
 @immutable
 class AnalyticsTotals {
   const AnalyticsTotals(this.json);
@@ -131,13 +111,6 @@ class CreatorPanelData {
 }
 
 // ------------------------------------------------------------ seller feed ---
-
-const List<String> sellerFeedSurfaces = <String>[
-  'for_you',
-  'following',
-  'new',
-  'saved',
-];
 
 const List<String> sellerHideReasons = <String>[
   'NOT_MY_PRODUCT',

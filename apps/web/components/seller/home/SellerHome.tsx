@@ -4,6 +4,7 @@ import '@/lib/market-v2-register';
 import '@/lib/seller-register';
 import '@/components/market-v2/market-v2.css';
 import '../seller.css';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -33,8 +34,10 @@ import { nextStep, stepHref, type ShopSetup } from '@/lib/shop-setup';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
 
-import { NewShop } from './NewShop';
 import { soldWhat } from './soldWhat';
+
+/** Only a shop that has not started yet sees it. */
+const NewShop = dynamic(() => import('./NewShop').then((m) => m.NewShop), { ssr: false, loading: () => <Holding height={560} /> });
 
 const PHONE = '(max-width: 767px)';
 

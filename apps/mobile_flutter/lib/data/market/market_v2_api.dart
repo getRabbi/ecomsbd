@@ -6,9 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
-import '../../core/api/api_error.dart';
 import '../hire/explore.dart';
-import 'analytics.dart';
 import 'market_v2.dart';
 
 /// Marketplace V2: every read and action of the five screens (`/v1`). A block whose route
@@ -123,21 +121,6 @@ class MarketV2Repository {
     ),
   );
 
-  Future<FeeQuote> hireQuote(
-    String handle,
-    String packageId, {
-    required bool rush,
-  }) async => FeeQuote.hire(
-    await _api.post(
-      '/hires/quote',
-      body: <String, dynamic>{
-        'creator_handle': handle,
-        'package_id': packageId,
-        'rush': rush,
-      },
-    ),
-  );
-
   // ---------------------------------------------------------- saves, invites ---
 
   /// Every shortlist, as they are now.
@@ -218,13 +201,6 @@ class MarketV2Repository {
 
   Future<Json> sellerCounts() => _api.get('/market/seller/counts');
 
-  Future<Json> sellerOverview() => _api.get(
-    '/market/seller/overview',
-    query: const <String, dynamic>{'days': 7},
-  );
-
-  Future<Json> moneySummary() => _api.get('/market/money/summary');
-
   Future<Json> creatorCounts() => _api.get('/market/creator/counts');
 
   Future<Json> creatorFeed() => _api.get(
@@ -264,6 +240,9 @@ class CreatorSearch {
     this.minViews,
     this.maxPriceTaka,
     this.format,
+    this.working = false,
+    this.joined = false,
+    this.following = false,
     this.offset = 0,
     this.limit = 24,
   });
@@ -283,6 +262,11 @@ class CreatorSearch {
   final int? minViews;
   final int? maxPriceTaka;
   final String? format;
+
+  /// Only creators who work with this shop, who joined just now, or whom it follows.
+  final bool working;
+  final bool joined;
+  final bool following;
   final int offset;
   final int limit;
 
@@ -311,6 +295,9 @@ class CreatorSearch {
     'min_median_views': ?minViews,
     if (maxPriceTaka != null) 'max_price_paisa': maxPriceTaka! * 100,
     'format': ?format,
+    if (working) 'working': true,
+    if (joined) 'new': true,
+    if (following) 'following': true,
     'limit': limit,
     if (offset > 0) 'offset': offset,
   };
@@ -332,6 +319,9 @@ class CreatorSearch {
     minViews: minViews,
     maxPriceTaka: maxPriceTaka,
     format: format,
+    working: working,
+    joined: joined,
+    following: following,
     offset: offset ?? this.offset,
     limit: limit,
   );
@@ -436,13 +426,6 @@ final dealQuoteProvider = FutureProvider.autoDispose.family<FeeQuote, int>(
   (ref, paisa) => ref.watch(marketV2RepositoryProvider).dealQuote(paisa),
 );
 
-final hireQuoteProvider = FutureProvider.autoDispose
-    .family<FeeQuote, ({String handle, String packageId, bool rush})>(
-      (ref, key) => ref
-          .watch(marketV2RepositoryProvider)
-          .hireQuote(key.handle, key.packageId, rush: key.rush),
-    );
-
 final compareProvider = FutureProvider.autoDispose
     .family<List<CompareCard>, String>(
       (ref, handles) =>
@@ -458,34 +441,8 @@ final shopPageProvider = FutureProvider.autoDispose.family<ShopPage, String?>((
   return id == null ? repository.myShop() : repository.shop(id);
 });
 
-/// The shop's matched feed as Home shows it.
-final sellerHomeFeedProvider = FutureProvider.autoDispose<SellerFeedPage>(
-  (ref) => ref.watch(analyticsRepositoryProvider).sellerFeed('home'),
-);
-
 final sellerCountsProvider = FutureProvider.autoDispose<Json>(
   (ref) => ref.watch(marketV2RepositoryProvider).sellerCounts(),
-);
-
-final sellerOverviewProvider = FutureProvider.autoDispose<Json>(
-  (ref) => ref.watch(marketV2RepositoryProvider).sellerOverview(),
-);
-
-/// How many statements the shop has to pay; 0 where the role may not see them.
-final statementsDueProvider = FutureProvider.autoDispose<int>((ref) async {
-  try {
-    final summary = await ref.watch(marketV2RepositoryProvider).moneySummary();
-    final statements = jsonMap(summary['statements']);
-    int count(String state) =>
-        (jsonMap(statements[state])['count'] as num?)?.toInt() ?? 0;
-    return count('OPEN') + count('OVERDUE');
-  } on ApiError {
-    return 0;
-  }
-});
-
-final myListingsProvider = FutureProvider.autoDispose<List<Json>>(
-  (ref) => ref.watch(marketV2RepositoryProvider).listings(),
 );
 
 final creatorCountsProvider = FutureProvider.autoDispose<Json>(

@@ -1,5 +1,6 @@
 import type { Me, NetworkStatus, ShopSummary } from './me.ts';
 import { workspaceKind } from './me.ts';
+import { isTool } from './nav.ts';
 import type { Setup } from './setup-line.ts';
 
 /**
@@ -175,10 +176,10 @@ export const NAV_ALIASES: Record<string, string> = {
   '/creators/hires': '/creators/work',
   '/creators/campaigns': '/creators/work',
   '/creators/overlays': '/creators/work',
-  '/creators/settings': '/creators/account',
 };
 
 export function navPath(pathname: string): string {
+  if (isTool(pathname)) return '/dashboard/tools';
   for (const [from, to] of Object.entries(NAV_ALIASES)) {
     if (pathname === from || pathname.startsWith(`${from}/`)) return to;
   }
@@ -186,7 +187,6 @@ export function navPath(pathname: string): string {
 }
 
 export const personasEn = {
-  'nav.exploreCreators': 'Explore creators',
   'nav.messages': 'Messages',
   'nav.settingsGroup': 'Settings',
   'nav.g.discover': 'Discover',
@@ -340,7 +340,6 @@ export const personasEn = {
 export type PersonasKey = keyof typeof personasEn;
 
 export const personasBn: Record<PersonasKey, string> = {
-  'nav.exploreCreators': 'ক্রিয়েটর খুঁজুন',
   'nav.messages': 'মেসেজ',
   'nav.settingsGroup': 'সেটিংস',
   'nav.g.discover': 'খুঁজুন',

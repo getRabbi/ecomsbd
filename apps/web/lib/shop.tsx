@@ -12,7 +12,7 @@ import {
 } from 'react';
 
 import { api, forgetBootstrap, startBootstrap } from './api';
-import { bootApp } from './get-hub';
+import { bootApp, firstReads } from './get-hub';
 import { KIND_KEY, rememberedKind as readKind, shownShop, workspaceKind, workspaceReady, type Me, type ShopSummary } from './me';
 
 export { rememberedKind } from './me';
@@ -75,7 +75,9 @@ function startShellBootstrap(userId: string): null {
   try {
     stored = window.sessionStorage.getItem(SHARED_APP_KEY);
   } catch {}
-  startBootstrap(bootApp(window.location.pathname, readKind(), stored), userId);
+  const { pathname, search } = window.location;
+  const kind = readKind();
+  startBootstrap(bootApp(pathname, kind, stored), userId, kind === 'CREATOR' ? [] : firstReads(pathname, search));
   return null;
 }
 

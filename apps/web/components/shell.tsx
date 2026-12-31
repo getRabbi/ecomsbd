@@ -20,12 +20,13 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { Icon, type IconName } from '@/components/icons';
 import { LogoLoader } from '@/components/Loader';
 import { SectionTabs } from '@/components/network/SectionTabs';
+import { PhoneTables } from '@/components/PhoneTables';
 import { initialOf, roleLabel } from '@/components/ShopSetup';
 import { BrandMark, LocaleToggle } from '@/components/ui';
 import { api, type Page } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import { workspaceKind } from '@/lib/me';
-import { activeHref, homeHref, navFor, visibleNav, type AppName } from '@/lib/nav';
+import { activeHref, homeHref, isTool, navFor, visibleNav, type AppName } from '@/lib/nav';
 import { inDigits } from '@/lib/digits';
 import { hrefFor, NOTIFICATIONS_CHANGED, useUnreadCount, type AppNotification } from '@/lib/notifications';
 import { navPath, personaLinks } from '@/lib/personas';
@@ -200,7 +201,7 @@ function Sidebar({
       <nav className="sidebar__nav" aria-label={t('nav.main')}>
         {groups.map((group, _index, all) => (
           <div className="sidebar__group" key={group.labelKey}>
-            <div className="sidebar__grouplabel">{t(group.labelKey)}</div>
+            {group.bare ? null : <div className="sidebar__grouplabel">{t(group.labelKey)}</div>}
             {group.items.map((item) => {
               const active = activeHref(path, all.flatMap((entry) => entry.items.map((link) => link.href))) === item.href;
               const label = t(item.labelKey);
@@ -228,6 +229,12 @@ function Sidebar({
           </div>
         ))}
         {app === 'network' ? <WorkstationLink collapsed={collapsed} onNavigate={onNavigate} /> : null}
+        {app === 'workstation' ? (
+          <Link href="/home" className="navlink navlink--back" title={collapsed ? t('shell.backToNetwork') : undefined} onClick={onNavigate} data-testid="back-to-network">
+            <Icon name="back" />
+            <span className="navlink__label">{t('shell.backToNetwork')}</span>
+          </Link>
+        ) : null}
       </nav>
 
       {canCollapse ? (
@@ -314,7 +321,7 @@ function ShopList({ close }: { close: () => void }) {
 
 function ShopSwitcher() {
   const { t } = useSession();
-  const { current, can } = useShop();
+  const { current } = useShop();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -348,15 +355,6 @@ function ShopSwitcher() {
       {open ? (
         <div className="popover popover--left" role="menu" aria-label={t('shop.yourShops')}>
           <ShopList close={close} />
-          {can('settings.manage') && workspaceKind(current ?? undefined) === 'SELLER' ? (
-            <>
-              <div className="menu__sep" />
-              <Link href="/settings" className="menuitem" role="menuitem" onClick={close}>
-                <Icon name="store" size={16} />
-                <span className="menuitem__main">{t('act.shopSettings')}</span>
-              </Link>
-            </>
-          ) : null}
         </div>
       ) : null}
     </div>
@@ -364,14 +362,14 @@ function ShopSwitcher() {
 }
 
 /**
- * The person's menu. In the seller's app it is the shop's: its letter and name open the shop
+ * The person's menu. In the seller's app and the Workstation it is the shop's: its letter and name open the shop
  * page, Settings, the other shops and everything the avatar holds elsewhere (one menu, and on
  * a phone the only one).
  */
 function AccountMenu({ app, narrow }: { app: AppName; narrow: boolean }) {
   const { t, locale, session, signOut } = useSession();
   const { me, current, switchShop } = useShop();
-  const seller = app === 'network';
+  const seller = app !== 'studio';
   const workstation = useWorkstationLabel();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -455,9 +453,9 @@ function AccountMenu({ app, narrow }: { app: AppName; narrow: boolean }) {
                     <Icon name="insights" size={16} />
                     <span className="menuitem__main">{t('an.title')}</span>
                   </Link>
-                  <Link href="/dashboard" className="menuitem" role="menuitem" onClick={close} data-testid="menu-workstation">
-                    <Icon name="apps" size={16} />
-                    <span className="menuitem__main">{workstation}</span>
+                  <Link href={app === 'network' ? '/dashboard' : '/home'} className="menuitem" role="menuitem" onClick={close} data-testid="menu-workstation">
+                    <Icon name={app === 'network' ? 'apps' : 'back'} size={16} />
+                    <span className="menuitem__main">{app === 'network' ? workstation : t('shell.backToNetwork')}</span>
                   </Link>
                 </>
               ) : null}
@@ -517,7 +515,7 @@ function AccountMenu({ app, narrow }: { app: AppName; narrow: boolean }) {
             </Link>
           ) : null}
           {seller ? null : (
-            <Link href={app === 'studio' ? '/studio/settings' : '/settings'} className="menuitem" role="menuitem" onClick={close}>
+            <Link href="/studio/settings" className="menuitem" role="menuitem" onClick={close}>
               <Icon name="settings" size={16} />
               <span className="menuitem__main">{t('nav.settings')}</span>
             </Link>
@@ -737,7 +735,7 @@ function BellMenu({ app, unread }: { app: AppName; unread: number }) {
 }
 
 /** Where a page that is not on the menu belongs, else the app's mark (the phone's header). */
-function PhoneTitle({ title }: { title: string }) {
+function PhoneTitle({ title, mark }: { title: string; mark: boolean }) {
   const { t } = useSession();
   const parent = parentOf(usePathname());
   return (
@@ -746,11 +744,11 @@ function PhoneTitle({ title }: { title: string }) {
         <Link href={parent.href} className="iconbtn phonebar__back" aria-label={t('nav.backTo', { page: t(parent.label) })} data-testid="phone-back">
           <Icon name="back" size={22} />
         </Link>
-      ) : (
+      ) : mark ? (
         <Link href="/home" className="phonebar__mark" aria-label={t('app.name')}>
           <BrandMark size={30} />
         </Link>
-      )}
+      ) : null}
       {/* The page's own heading says it to a screen reader. */}
       <span className="phonebar__title" aria-hidden="true" data-testid="phone-title">
         {title}
@@ -780,21 +778,32 @@ function Topbar({
   const { t, locale } = useSession();
   const { me } = useShop();
   const studio = app === 'studio';
-  const seller = app === 'network';
+  const seller = !studio;
   if (seller && narrow) {
     return (
       <header className="topbar phonebar">
-        <PhoneTitle title={title} />
+        {app === 'workstation' ? (
+          <button type="button" className="iconbtn" onClick={onOpenNav} aria-label={t('nav.open')} aria-controls="app-drawer" data-testid="drawer-open">
+            <Icon name="menu" />
+          </button>
+        ) : null}
+        <PhoneTitle title={title} mark={app === 'network'} />
         <div className="topbar__tools">
           <BellMenu app={app} unread={unread} />
-          <Link href="/creators/inbox" className="iconbtn" aria-label={messages > 0 ? `${t('nav.messages')}, ${t('nav.waits', { count: messages })}` : t('nav.messages')} data-testid="top-messages">
-            <Icon name="messaging" />
-            {messages > 0 ? (
-              <span className="iconbtn__badge" aria-hidden="true">
-                {inDigits(messages > 99 ? '99+' : messages, locale)}
-              </span>
-            ) : null}
-          </Link>
+          {app === 'network' ? (
+            <Link href="/creators/inbox" className="iconbtn" aria-label={messages > 0 ? `${t('nav.messages')}, ${t('nav.waits', { count: messages })}` : t('nav.messages')} data-testid="top-messages">
+              <Icon name="messaging" />
+              {messages > 0 ? (
+                <span className="iconbtn__badge" aria-hidden="true">
+                  {inDigits(messages > 99 ? '99+' : messages, locale)}
+                </span>
+              ) : null}
+            </Link>
+          ) : (
+            <button type="button" className="iconbtn" onClick={onOpenPalette} aria-label={t('pal.label')}>
+              <Icon name="search" />
+            </button>
+          )}
           <AccountMenu app={app} narrow />
         </div>
       </header>
@@ -815,11 +824,6 @@ function Topbar({
         >
           <Icon name="menu" />
         </button>
-      ) : null}
-      {app === 'workstation' ? (
-        <Link href="/home" className="backbtn" data-testid="back-to-network">
-          {t('shell.backToNetwork')}
-        </Link>
       ) : null}
       {alone || seller ? null : <ShopSwitcher />}
       <button
@@ -983,13 +987,12 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   }, [app, tabPage, t]);
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname, app);
-  const counts = useNavCounts(app === 'network');
+  const counts = useNavCounts(app);
   const [pageTitle, setPageTitle] = useState<string | null>(null);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
-  // The seller's app and the Studio fold to their icons under 1024 px and are phones under
-  // 768 px; the Workstation keeps 1200 and 900 (globals.css has the same numbers).
-  const medium = useMediaQuery(app === 'workstation' ? '(max-width: 1199px)' : '(max-width: 1023px)');
-  const narrow = useMediaQuery(app === 'workstation' ? '(max-width: 899px)' : '(max-width: 767px)');
+  // Icons only under 1024 px, a phone under 768 px (globals.css has the same numbers).
+  const medium = useMediaQuery('(max-width: 1023px)');
+  const narrow = useMediaQuery('(max-width: 767px)');
   // S2: the drawer remembers the page it was opened on, so a route change closes it.
   const [navOpenAt, setNavOpenAt] = useState<string | null>(null);
   const navOpen = navOpenAt !== null && navOpenAt === pathname;
@@ -1038,6 +1041,7 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
     <ShellAppContext.Provider value={app}>
     <PageTitleContext.Provider value={setPageTitle}>
     <div className="shell" data-collapsed={collapsed} data-navopen={narrow && navOpen} data-persona={persona} data-app={app}>
+      {persona === 'seller' ? <PhoneTables /> : null}
       <a className="skiplink" href="#main">
         {t('nav.skip')}
       </a>

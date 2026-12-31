@@ -501,13 +501,6 @@ export function nextIsToday(iso: string, now: Date = new Date()): boolean {
   return day.format(new Date(iso)) === day.format(now);
 }
 
-/** Up to six niches of the creators on the page, most common first: the chips never lead to an empty list. */
-export function nichesOf(creators: { niches: string[] }[], limit = 6): string[] {
-  const seen = new Map<string, number>();
-  for (const { niches } of creators) for (const niche of niches) seen.set(niche, (seen.get(niche) ?? 0) + 1);
-  return [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([niche]) => niche);
-}
-
 // ----------------------------------------------------------------------- compare ---
 
 export type CompareKey = 'price' | 'followers' | 'views' | 'cpm' | 'arrive' | 'delivered' | 'onTime' | 'rating' | 'engagement';
@@ -549,45 +542,7 @@ export function compareRows(cards: CompareCard[], format: string): CompareRow[] 
     .filter((row) => row.key === 'price' || row.values.some((v) => v !== null));
 }
 
-/**
- * What the price cell of one creator says. `TOTAL`: what this shop pays, the fee in it (৳0 is
- * a price). `RATE`: they make the format, paid by views, clicks or delivery, so there is no
- * total to put in order. `NONE`: they do not offer it.
- */
-export type ComparePrice = { kind: 'TOTAL'; paisa: number; packageId: string | null } | { kind: 'RATE'; price: PackagePrice; packageId: string } | { kind: 'NONE' };
-
-export function comparePrice(card: Pick<CompareCard, 'deals' | 'packages'>, format: string): ComparePrice {
-  const packages = (card.packages ?? []).filter((pack) => pack.format === format);
-  const deal = card.deals?.[format];
-  if (deal) {
-    const own = packages.find((pack) => pack.terms.model === 'FLAT' && paisaOf(pack.terms, 'price_paisa') === deal.price_paisa);
-    return { kind: 'TOTAL', paisa: deal.total_paisa, packageId: own?.id ?? null };
-  }
-  const pack = packages[0];
-  return pack ? { kind: 'RATE', price: packagePrice(pack.terms), packageId: pack.id } : { kind: 'NONE' };
-}
-
-/** The formats a comparison can be about: the usual four, then what else these creators offer. */
-export function compareFormats(cards: Pick<CompareCard, 'deals' | 'packages'>[], picked: string | null): string[] {
-  const offered = cards.flatMap((card) => [...Object.keys(card.deals ?? {}), ...(card.packages ?? []).map((pack) => pack.format)]);
-  return [...new Set([...TILE_FORMATS, ...offered, ...(picked ? [picked] : [])])];
-}
-
-/** The format a comparison is about: the picked one, else one all of them price, else the first priced. */
-export function compareFormat(cards: CompareCard[], picked: string | null): string | null {
-  if (picked) return picked;
-  const all = cards.map((c) => Object.keys(c.deals ?? {}));
-  const shared = (all[0] ?? []).filter((format) => all.every((formats) => formats.includes(format)));
-  return ['SHORT_VIDEO', ...shared].find((format) => shared.includes(format)) ?? all.flat()[0] ?? null;
-}
-
 // --------------------------------------------------------------- creator profile ---
-
-/**
- * "Book with a small part, see the video, then pay the rest." Off until the payment partner
- * really splits a payment (D4): the design's three steps are drawn only when this is on.
- */
-export const PAYMENT_STEPS_OPEN = false;
 
 /** `GET /network/creators/{handle}`. */
 export interface CreatorPage {

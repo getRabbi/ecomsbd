@@ -13,8 +13,9 @@ import '../../data/market/market_v2_api.dart';
 import '../../data/network/features.dart';
 import '../../l10n/app_strings.dart';
 import '../hire/hire_page.dart' show showNotDone;
-import '../market_deals/deal_inbox.dart' show ThreadScreen;
-import '../market_seller/post_listing_screen.dart';
+import '../seller/chats_screen.dart' show ChatScreen;
+import '../seller/seller_go.dart' show openPost;
+import '../seller/seller_ui.dart' show openSeller;
 import '../network/network_widgets.dart' show askForAccess;
 import 'mv_ui.dart';
 
@@ -180,7 +181,7 @@ class CreatorActions extends AutoDisposeNotifier<ActionsState> {
       });
 
   void _listed(String handle, bool on) {
-    if (_alive) ref.invalidate(shortlistsProvider);
+    if (_alive) ref.invalidate(savedCreatorsProvider);
     _set(saved: <String, bool>{...state.saved, handle: on});
   }
 
@@ -338,7 +339,7 @@ Future<void> openCreatorChat(
               : null,
         );
     if (thread != null && context.mounted) {
-      await openMv<void>(context, ThreadScreen(threadId: thread));
+      await openSeller<void>(context, ChatScreen(threadId: thread));
     }
   } on Object catch (error) {
     if (context.mounted) showNotDone(context, error);
@@ -376,7 +377,7 @@ Future<String?> _askListing(
           sheet.mv('mv.x.post'),
           onPressed: () {
             Navigator.of(sheet).pop();
-            unawaited(openMv<void>(context, const PostListingScreen()));
+            openPost(context);
           },
         ),
     ],

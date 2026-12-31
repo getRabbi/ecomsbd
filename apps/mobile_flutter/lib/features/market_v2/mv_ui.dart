@@ -100,13 +100,13 @@ extension MvText on BuildContext {
 
 // -------------------------------------------------------------------- sides ---
 
-/// Orange with dark words for the shop, purple with white words for the creator (D12).
+/// The brand's orange for the shop, purple for the creator, both with white words.
 enum MvSide {
   seller(
-    main: EcomsbdColors.orange,
-    onMain: EcomsbdColors.ink,
-    soft: EcomsbdColors.brandSoft,
-    ink: EcomsbdColors.brandInk,
+    main: Color(0xFFCF3800),
+    onMain: Colors.white,
+    soft: Color(0xFFFFF1EA),
+    ink: Color(0xFFA32C00),
   ),
   creator(
     main: EcomsbdColors.studio,
@@ -906,15 +906,6 @@ class PlatformMark extends StatelessWidget {
     );
   }
 }
-
-IconData formatIcon(String code) => switch (code) {
-  'SHORT_VIDEO' => Icons.smartphone_rounded,
-  'DEDICATED_VIDEO' => Icons.smart_display_outlined,
-  'STORY_SET' => Icons.amp_stories_outlined,
-  'LIVE_SELLING' || 'LIVE_SHOUTOUT' => Icons.sensors_rounded,
-  commissionOnly => Icons.percent_rounded,
-  _ => Icons.movie_creation_outlined,
-};
 
 class MvVerified extends StatelessWidget {
   const MvVerified({this.size = 19, super.key});

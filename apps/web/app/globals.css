@@ -2447,67 +2447,6 @@ fieldset.formgrid {
   box-shadow: var(--shadow-md);
 }
 
-.hero__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.hero__eyebrow {
-  color: var(--side-muted);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.hero__badge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(255, 125, 82, 0.18);
-  color: var(--brand-on-dark);
-  font-size: 11.5px;
-  font-weight: 650;
-}
-
-.hero__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
-}
-
-.hero__metric {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.hero__label {
-  color: var(--side-text);
-  font-size: 12.5px;
-}
-
-.hero__value {
-  font-size: 24px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.hero__note {
-  margin: 12px 0 0;
-  color: var(--side-muted);
-  font-size: 12px;
-}
-
-.quickrow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
 .quick {
   display: inline-flex;
   align-items: center;
@@ -2857,69 +2796,51 @@ fieldset.formgrid {
 .glass-lite--ink { background: var(--ink); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
 
 /* ---------------------------------------------- network-first shells --- */
-/* D12: the Network and the Studio are light and card-led; the Workstation keeps its navy frame. */
-.shell[data-app='network'],
+/* D12, seller final D21: every app is light and card-led. */
+.shell[data-persona='seller'],
 .shell[data-app='studio'] {
   --side-text: #3a4554;
   --side-muted: #5b6673;
 }
-.shell[data-app='network'] .main {
+.shell[data-persona='seller'] .main {
   background: #f5f7fa;
 }
 .shell[data-app='studio'] .main {
   background: var(--studio-page);
 }
-.shell[data-app='network'] .sidebar,
+.shell[data-persona='seller'] .sidebar,
 .shell[data-app='studio'] .sidebar {
   background: #fff;
   border-right: 1px solid var(--stroke);
   scrollbar-color: rgba(11, 18, 32, 0.18) transparent;
 }
-.shell[data-app='network'] .sidebar__name,
+.shell[data-persona='seller'] .sidebar__name,
 .shell[data-app='studio'] .sidebar__name {
   color: var(--ink);
 }
-.shell[data-app='network'] .sidebar__brand,
+.shell[data-persona='seller'] .sidebar__brand,
 .shell[data-app='studio'] .sidebar__brand,
-.shell[data-app='network'] .sidebar__footer,
+.shell[data-persona='seller'] .sidebar__footer,
 .shell[data-app='studio'] .sidebar__footer {
   border-color: var(--stroke);
 }
-.shell[data-app='network'] .navlink:hover,
+.shell[data-persona='seller'] .navlink:hover,
 .shell[data-app='studio'] .navlink:hover {
   background: rgba(11, 18, 32, 0.05);
   color: var(--ink);
 }
-.shell[data-app='network'] .navlink--active,
+.shell[data-persona='seller'] .navlink--active,
 .shell[data-app='studio'] .navlink--active {
   background: var(--brand-soft);
   color: var(--brand-ink);
   font-weight: 600;
 }
-.shell[data-app='network'] .navlink--active .icon,
+.shell[data-persona='seller'] .navlink--active .icon,
 .shell[data-app='studio'] .navlink--active .icon {
   color: var(--brand-ink);
 }
 .shell[data-app='studio'] .navlink--active::before {
   background: var(--studio);
-}
-
-/* The Workstation's way back to the seller's app. */
-.backbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 2px solid var(--brand);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--brand-ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
 }
 
 /* U10 (A-5): at 360 px the bar was 390 px wide and pushed the avatar off-screen.
@@ -2955,11 +2876,8 @@ fieldset.formgrid {
   }
 }
 
-/* G11: in Bangla the Workstation's bar needed 338 px, so a 320 px phone scrolled sideways. */
+/* G11: a 320 px phone has no room for the arrow. */
 @media (max-width: 359px) {
-  .topbar .backbtn {
-    padding: 0 10px;
-  }
   .topbar .shopswitch > svg {
     display: none;
   }
@@ -3169,9 +3087,6 @@ html[data-glass='lite'] .palette,
 html[data-glass='lite'] .drawer {
   background: var(--surface);
 }
-.backbtn {
-  box-shadow: var(--glass-rim), 0 1px 3px rgba(15, 23, 42, 0.08);
-}
 
 /* ---------------------------------------------- P4 seller screens --- */
 .homeblock { display: grid; gap: 14px; align-content: start; }
@@ -3187,8 +3102,6 @@ html[data-glass='lite'] .drawer {
 .stat { display: grid; gap: 2px; padding: 12px; border-radius: 12px; background: var(--surface-2); min-width: 0; }
 .stat__value { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .delta { font-size: 12px; color: var(--muted); }
-.delta--up { color: var(--good); }
-.delta--down { color: var(--bad); }
 .bars { display: flex; align-items: flex-end; gap: 6px; height: 96px; padding-top: 6px; border-bottom: 1px solid var(--stroke); }
 .bars__bar { flex: 1; min-width: 6px; border-radius: 6px 6px 0 0; opacity: 0.85; }
 .bars__bar:not(.skeleton) { background: var(--brand); }
@@ -3203,29 +3116,15 @@ html[data-glass='lite'] .drawer {
 .reasonlist { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .matchgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .matchcard { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--stroke); border-radius: 12px; min-width: 0; }
-.teamlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.teamlist li { display: flex; align-items: center; gap: 12px; }
-.teamlist__rank { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 999px; background: var(--surface-2); font-weight: 700; font-size: 13px; flex: none; }
-.teamlist__who { display: grid; flex: 1; min-width: 0; }
-.teamlist__earned { font-weight: 700; font-variant-numeric: tabular-nums; }
-.filterchip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--stroke-strong); background: var(--surface); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
-.filterchip--on { background: var(--ink); border-color: var(--ink); color: #fff; }
 .toolbar--flat { padding: 0; border: 0; justify-content: space-between; }
 .table__actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.howcount { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding-left: 18px; font-weight: 600; }
 .dealtabs { margin: 0 20px; overflow-x: auto; }
 .dealtabs .tabbar__tab { text-decoration: none; }
 .earnorders { scroll-margin-top: 72px; }
-.dealtabs__count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: var(--on-brand, #fff); font-size: 12px; }
 
 /* ---------------------------------------------- P5 shop profile --- */
 .meter { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .meter__fill { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
-.profileimages { display: grid; gap: 12px; }
-.profileimages__cover { position: relative; height: 140px; border-radius: 14px; background: linear-gradient(135deg, var(--brand-soft), var(--info-soft)) center / cover no-repeat; }
-.profileimages__logo { position: absolute; left: 16px; bottom: -24px; width: 72px; height: 72px; border-radius: 18px; border: 3px solid #fff; object-fit: cover; background: #fff; }
-.profileimages__logo--empty { display: grid; place-items: center; font-weight: 700; font-size: 28px; color: var(--brand-ink); }
-.profileimages .chiprow { margin-top: 28px; align-items: center; }
 
 /* ---------------------------------------------- P6 glass wrappers (lite look) --- */
 .toaster { position: fixed; left: 50%; bottom: 20px; z-index: 80; display: grid; gap: 8px; transform: translateX(-50%); pointer-events: none; }
@@ -3253,78 +3152,12 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 @media (prefers-reduced-motion: reduce) { .switch, .switch__knob { transition: none; } }
 
 /* Listings (L-2): "Post a listing" (ListingNew.dc.html) and the seller's listing page (ListingSeller.dc.html). 360 px first. */
-.lw { display: grid; gap: 12px; }
-.lw__bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
-.lw__saved { font-size: 13px; color: var(--muted, #5b6673); }
-.lw__grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.lw__steps { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-.lw__step { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 14px; color: var(--ink); white-space: nowrap; cursor: pointer; }
-.lw__step[aria-current='step'] { background: #fff; font-weight: 700; box-shadow: 0 1px 2px rgba(11, 18, 32, 0.08); }
-.lw__dot { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px; background: #e3e8ee; font-size: 12px; font-weight: 700; flex: none; }
-.lw__dot--on { background: var(--brand); color: #0b1220; }
-.lw__dot--done { background: #0f7a45; color: #fff; }
-.lw__main { display: grid; gap: 16px; padding: 18px; min-width: 0; }
-.lw__stepbody { display: grid; gap: 14px; }
-.lw__h { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
-.lw__opt { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; padding: 14px; border: 1px solid #cbd5e1; border-radius: 14px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
-.lw__opt--on { border: 2px solid var(--brand); background: #fff8f5; padding: 13px; }
-.lw__grow { flex: 1; min-width: 0; }
-.lw__list { display: grid; gap: 8px; }
 .lw__label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 0; }
-.lw__label textarea, .lw__fieldset .input { font: inherit; font-weight: 400; }
+.lw__label textarea { font: inherit; font-weight: 400; }
 .lw__label textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; }
-.lw__fields { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.lw__pair { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.lw__fieldset { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; }
-.lw__fieldset legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-.lw__check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
-.lw__check input { width: 20px; height: 20px; margin-top: 2px; }
-.lw__stepper { display: grid; gap: 6px; padding: 14px; border: 1px solid #e3e8ee; border-radius: 14px; }
-.lw__stepperRow { display: flex; align-items: center; gap: 12px; }
-.lw__stepperRow .btn { width: 44px; min-width: 44px; padding: 0; font-size: 20px; }
-.lw__stepperRow b { min-width: 72px; text-align: center; font-size: 20px; }
-.lw__switch { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; background: #cbd5e1; margin-top: 2px; }
-.lw__switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 999px; background: #fff; }
-.lw__switch--on { background: #0f7a45; }
-.lw__switch--on::after { left: 21px; }
-.lw__more summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
-.lw__chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.lw__chips .chip { min-height: 36px; padding: 0 14px; border: 1px solid #cbd5e1; background: #fff; font: inherit; font-size: 14px; cursor: pointer; }
-.lw__chips .chip--on { background: #0b1220; border-color: #0b1220; color: #fff; }
-.lw__photos { display: flex; flex-wrap: wrap; gap: 8px; }
-.lw__photo { width: 72px; height: 72px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f5f7fa center / cover no-repeat; cursor: pointer; }
-.lw__photo--add { display: inline-flex; align-items: center; justify-content: center; padding: 4px; font-size: 12px; text-align: center; font-weight: 600; }
-.lw__video { display: grid; gap: 8px; justify-items: start; }
-.lw__video video { width: 100%; max-width: 260px; max-height: 260px; border-radius: 12px; background: #0f172a; }
-.lw__video progress { width: 100%; max-width: 260px; }
-.lw__summary { display: grid; gap: 0; margin: 0; }
-.lw__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid #e3e8ee; align-items: center; }
-.lw__row dt { grid-column: 1; font-size: 13px; color: var(--muted, #5b6673); }
-.lw__row dd { grid-column: 1; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.lw__row .btn { grid-column: 2; grid-row: 1 / span 2; }
-.lw__nav { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.lw__side { display: grid; gap: 12px; align-content: start; }
-.lw__sideLabel { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #5b6673); }
-.lw__preview { display: grid; gap: 10px; padding: 16px; }
-.lw__preview .chip { justify-self: start; }
-.lw__pname { font-size: 17px; overflow-wrap: anywhere; }
-.lw__earn b { color: #0f7a45; font-size: 18px; }
-.lw__cost { padding: 14px 16px; border-radius: 14px; background: #fff8f5; border: 1px solid #ffd9cc; font-size: 14px; }
-.lw__cost p { margin: 6px 0 0; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 999px; background: #eef1f5; justify-self: start; }
 .seg button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: #3a4554; cursor: pointer; }
 .seg button[aria-pressed='true'] { background: #0b1220; color: #fff; }
-@media (min-width: 720px) {
-  .lw__fields, .lw__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lw__wide { grid-column: 1 / -1; }
-}
-@media (min-width: 1100px) {
-  .lw__grid { grid-template-columns: 220px minmax(0, 1fr) 320px; align-items: start; }
-  .lw__steps { flex-direction: column; overflow: visible; }
-  .lw__step { white-space: normal; text-align: left; }
-  .lw__main { padding: 24px; }
-  .lw__side { position: sticky; top: 80px; }
-}
 
 .lp { display: grid; gap: 16px; }
 .lp__back { font-size: 14px; font-weight: 600; }
@@ -3408,24 +3241,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 .feedlayout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
 .feedlayout__main { min-width: 0; }
 @media (max-width: 960px) { .feedlayout { grid-template-columns: minmax(0, 1fr); } }
-.kpigrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 960px) { .kpigrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.kpi { display: grid; gap: 4px; }
-.kpi__value { font-size: 1.35rem; line-height: 1.2; }
-.shortanswer { background: var(--navy); color: var(--brand-on-dark, #fff); }
-.shortanswer .card__title, .shortanswer a { color: inherit; }
-.shortanswer .card__hint { color: var(--side-muted, rgba(255, 255, 255, 0.7)); }
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-.analytics-cards { display: none; }
-/* A16 (360 px): a wide table scrolls inside its card instead of widening the page column. */
-.analyticspage > * { min-width: 0; }
-/* Label, number and note on their own lines ("People who clicked" / 0), not run together. */
-.analyticspage .funnel > li { display: grid; gap: 2px; align-content: start; }
-.analyticspage .table__sub { display: block; }
-@media (max-width: 720px) {
-  .analytics-table { display: none; }
-  .analytics-cards { display: grid; }
-}
 
 
 /* ===================================================== S2 phone web (Site polish) ===
@@ -3518,8 +3334,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   .tabbar__tab,
   .searchtrigger,
   .shopswitch,
-  .avatarbtn,
-  .backbtn {
+  .avatarbtn {
     min-height: 44px;
   }
   .iconbtn,
@@ -3625,11 +3440,6 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   gap: 8px;
   min-height: 76px;
 }
-.skeleton--text {
-  display: block;
-  width: 60%;
-  height: 12px;
-}
 .skeleton--value {
   display: block;
   width: 40%;
@@ -3651,7 +3461,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
    (primary, secondary, quiet: 40 px, 48 px on phones and for block buttons), one
    empty state, aligned page headers. Seller and Creator shells; the empty state
    everywhere. Existing tokens only. */
-.shell[data-app='network'],
+.shell[data-persona='seller'],
 .shell[data-app='studio'] {
   --sp-1: 4px;
   --sp-2: 8px;
@@ -3665,101 +3475,101 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   --fs-small: 13px;
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .header {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .header {
   align-items: flex-end;
   gap: var(--sp-3) var(--sp-4);
   padding: var(--sp-5) var(--sp-5) 0;
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .header__title {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .header__title {
   font-size: var(--fs-title);
   line-height: 1.25;
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .header__subtitle {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .header__subtitle {
   margin-top: var(--sp-1);
   font-size: var(--fs-small);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .header__actions {
   gap: var(--sp-2);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .content {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .content {
   padding: var(--sp-4) var(--sp-5) var(--sp-6);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .stack {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .stack {
   gap: var(--sp-4);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .card {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .card {
   border: 1px solid var(--stroke);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .card__body {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .card__body {
   padding: var(--sp-4) var(--sp-5);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .card__title {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .card__title {
   font-size: var(--fs-section);
   font-weight: 650;
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .card__hint {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .card__hint {
   font-size: var(--fs-small);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .btn {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .btn {
   min-height: 40px;
   padding: 0 var(--sp-4);
   font-size: var(--fs-small);
   line-height: 1.2;
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) .btn--sm {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .btn--sm {
   padding: 0 var(--sp-3);
 }
 
-:is(.shell[data-app='network'], .shell[data-app='studio']) :is(.btn--block, .btn--lg) {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) :is(.btn--block, .btn--lg) {
   min-height: 48px;
   font-size: var(--fs-body);
 }
 
 @media (max-width: 899px) {
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .header {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .header {
     padding: var(--sp-4) var(--sp-4) 0;
   }
 
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .content {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .content {
     padding: var(--sp-3) var(--sp-4) var(--sp-5);
   }
 
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .card__body {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .card__body {
     padding: var(--sp-4);
   }
 
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .btn {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .btn {
     min-height: 48px;
   }
 }
 
 /* Phones: the title and subtitle first, the actions on their own row under them. */
 @media (max-width: 599px) {
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .header {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .header {
     flex-direction: column;
     align-items: stretch;
   }
 
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions,
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions .toolbar {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .header__actions,
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .header__actions .toolbar {
     flex-wrap: wrap;
     width: 100%;
   }
 
-  :is(.shell[data-app='network'], .shell[data-app='studio']) .header__actions :is(.btn, .toolbar > a, .toolbar > button) {
+  :is(.shell[data-persona='seller'], .shell[data-app='studio']) .header__actions :is(.btn, .toolbar > a, .toolbar > button) {
     flex: 1 1 auto;
   }
 }
@@ -3805,15 +3615,15 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 
 /* Q-4: cards in a page never touch. Block margins collapse, so a page that already
    spaces its blocks does not gain a second gap (.stack and .dc are grids with their own). */
-:is(.shell[data-app='network'], .shell[data-app='studio']) .content:not(.stack, .dc) > * + :is(.card, .grid2),
-:is(.shell[data-app='network'], .shell[data-app='studio']) .content:not(.stack, .dc) > :is(.card, .grid2) + *,
-:is(.shell[data-app='network'], .shell[data-app='studio']) .card__body > .choice + :is(.choice, .btn) {
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .content:not(.stack, .dc) > * + :is(.card, .grid2),
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .content:not(.stack, .dc) > :is(.card, .grid2) + *,
+:is(.shell[data-persona='seller'], .shell[data-app='studio']) .card__body > .choice + :is(.choice, .btn) {
   margin-top: var(--sp-4);
 }
 
 /* Q-4: a form field written without a class looks like .input, not like the browser's
    default box. :where() keeps it weaker than any class or inline style. */
-:where(.shell[data-app='network'], .shell[data-app='studio'])
+:where(.shell[data-persona='seller'], .shell[data-app='studio'])
   :where(main)
   :where(
     input:not([class], [type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']),
@@ -3836,7 +3646,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 @media (max-width: 899px) {
-  :where(.shell[data-app='network'], .shell[data-app='studio']) :where(main) :where(input, select, textarea):where(:not([class])) {
+  :where(.shell[data-persona='seller'], .shell[data-app='studio']) :where(main) :where(input, select, textarea):where(:not([class])) {
     font-size: 16px; /* no zoom on focus (iOS) */
   }
 }
@@ -4107,17 +3917,17 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   max-width: 960px;
 }
 
-/* The Studio and the seller's app are phones under 768 px only: from there to 899 px they keep
-   their rail of icons, while the Workstation's drawer rules (max-width: 899px) are undone. */
+/* The apps are phones under 768 px only: from there to 899 px they keep their rail of icons,
+   so the older drawer rules (max-width: 899px) are undone. */
 @media (min-width: 768px) and (max-width: 899px) {
   .shell[data-app='studio'],
   .shell[data-app='studio'][data-collapsed='true'],
-  .shell[data-app='network'],
-  .shell[data-app='network'][data-collapsed='true'] {
+  .shell[data-persona='seller'],
+  .shell[data-persona='seller'][data-collapsed='true'] {
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
   }
   .shell[data-app='studio'] .sidebar,
-  .shell[data-app='network'] .sidebar {
+  .shell[data-persona='seller'] .sidebar {
     position: sticky;
     inset: auto;
     top: 0;
@@ -4129,7 +3939,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 @media (max-width: 767px) {
   /* While the keyboard is open the bar would sit on top of it. */
-  .shell:is([data-app='studio'], [data-app='network']):has(input:focus, textarea:focus, select:focus) .bottomtabs {
+  .shell:is([data-app='studio'], [data-persona='seller']):has(input:focus, textarea:focus, select:focus) .bottomtabs {
     display: none;
   }
 }
@@ -4137,11 +3947,12 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 /* ======================================================= the seller's app, final ===
  * docs/design/seller-final. The look is the Studio's, in the shop's orange: every shared
  * rule reads a token, so the seller's screens and the Studio's parts (`sf-*`) turn orange
- * inside `data-app='network'`, and the Studio itself stays as it is.
+ * inside `data-persona='seller'` (the seller's app and the Workstation), and the Studio itself
+ * stays as it is.
  * White text on #cf3800 is 4.98:1; #ff4500 (3.4:1) stays for the logo only.
  *
  * The product typeface, the files the public site uses (50 KB in all). Its own family name,
- * so the Studio and the Workstation load nothing new. Bangla letters stay the device's own.
+ * so the Studio loads nothing new. Bangla letters stay the device's own.
  */
 @font-face {
   font-family: 'Seller Sans';
@@ -4189,7 +4000,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   font-display: swap;
   unicode-range: U+09F3;
 }
-.shell[data-app='network'] {
+.shell[data-persona='seller'] {
   font-family: 'Seller Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     'Nirmala UI', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
   --brand: #cf3800;
@@ -4223,35 +4034,35 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   --studio-line-strong: #d8dbe5;
   --studio-money: #122640;
 }
-.shell[data-app='network'] .main {
+.shell[data-persona='seller'] .main {
   background: #f7f8fc;
 }
 
 /* The menu (SellerNav.dc.html). */
-.shell[data-app='network'] .sidebar__brand {
+.shell[data-persona='seller'] .sidebar__brand {
   padding: 0 20px;
   border-bottom: 0;
 }
-.shell[data-app='network'] .sidebar__name {
+.shell[data-persona='seller'] .sidebar__name {
   font-size: 17px;
   font-weight: 600;
 }
-.shell[data-app='network'] .sidebar__tagline {
+.shell[data-persona='seller'] .sidebar__tagline {
   font-size: 12.5px;
 }
-.shell[data-app='network'] .sidebar__nav {
+.shell[data-persona='seller'] .sidebar__nav {
   padding: 2px 12px 20px;
 }
-.shell[data-app='network'] .sidebar__group {
+.shell[data-persona='seller'] .sidebar__group {
   margin-bottom: 0;
 }
-.shell[data-app='network'] .sidebar__grouplabel {
+.shell[data-persona='seller'] .sidebar__grouplabel {
   padding: 10px 14px 4px;
   font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.06em;
 }
-.shell[data-app='network'] .navlink {
+.shell[data-persona='seller'] .navlink {
   min-height: 38px;
   margin-bottom: 0;
   padding: 0 14px;
@@ -4260,13 +4071,13 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   font-weight: 400;
   gap: 12px;
 }
-.shell[data-app='network'] .navlink--active {
+.shell[data-persona='seller'] .navlink--active {
   font-weight: 600;
 }
-.shell[data-app='network'] .navlink--active::before {
+.shell[data-persona='seller'] .navlink--active::before {
   content: none;
 }
-.shell[data-app='network'] .navlink__badge {
+.shell[data-persona='seller'] .navlink__badge {
   min-width: 22px;
   padding: 2px 5px;
   border-radius: 7px;
@@ -4275,8 +4086,8 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   font-size: 12px;
   font-weight: 600;
 }
-.shell[data-app='network'] .navlink--workstation,
-.shell[data-app='network'] .navlink--workstation:hover {
+.shell[data-persona='seller'] .navlink--workstation,
+.shell[data-persona='seller'] .navlink--workstation:hover {
   min-height: 46px;
   margin-top: 18px;
   border-radius: 11px;
@@ -4284,28 +4095,36 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   color: #fff;
   font-weight: 600;
 }
-.shell[data-app='network'] .navlink--workstation:hover {
+.shell[data-persona='seller'] .navlink--workstation:hover {
   background: #1b3658;
 }
+.shell[data-persona='seller'] .navlink--back {
+  min-height: 42px;
+  margin-top: 14px;
+  border: 1px solid #d8dbe5;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
 /* "Set up Workstation · free" takes two lines instead of losing its end. */
-.shell[data-app='network'] .navlink--workstation .navlink__label {
+.shell[data-persona='seller'] .navlink--workstation .navlink__label {
   line-height: 1.25;
   white-space: normal;
 }
-.shell[data-app='network'][data-collapsed='true'] .navlink {
+.shell[data-persona='seller'][data-collapsed='true'] .navlink {
   min-height: 44px;
   padding: 0;
 }
-.shell[data-app='network'][data-collapsed='true'] .sidebar__brand {
+.shell[data-persona='seller'][data-collapsed='true'] .sidebar__brand {
   padding: 0;
 }
-.shell[data-app='network'][data-collapsed='true'] .sidebar__grouplabel {
+.shell[data-persona='seller'][data-collapsed='true'] .sidebar__grouplabel {
   height: 1px;
   margin: 8px 6px;
   padding: 0;
   background: var(--stroke);
 }
-.shell[data-app='network'][data-collapsed='true'] .navlink__badge {
+.shell[data-persona='seller'][data-collapsed='true'] .navlink__badge {
   top: 4px;
   right: 2px;
   min-width: 18px;
@@ -4313,15 +4132,15 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 /* The bar on top (SellerTop.dc.html). */
-.shell[data-app='network'] .topbar {
+.shell[data-persona='seller'] .topbar {
   gap: 16px;
   padding: 0 32px;
   background: #fff;
 }
-.shell[data-app='network'] .topbar__tools {
+.shell[data-persona='seller'] .topbar__tools {
   gap: 14px;
 }
-.shell[data-app='network'] .searchtrigger {
+.shell[data-persona='seller'] .searchtrigger {
   flex: 1 1 240px;
   max-width: 480px;
   height: 42px;
@@ -4329,23 +4148,23 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   gap: 10px;
   font-size: 15px;
 }
-.shell[data-app='network'] .segmented {
+.shell[data-persona='seller'] .segmented {
   gap: 0;
   padding: 3px;
   border-radius: 10px;
   background: #f1f2f7;
 }
-.shell[data-app='network'] .segmented button {
+.shell[data-persona='seller'] .segmented button {
   min-height: 30px;
   padding: 0 10px;
   color: #525868;
   font-size: 13px;
 }
-.shell[data-app='network'] .segmented button[aria-pressed='true'],
-.shell[data-app='network'] .segmented button[aria-selected='true'] {
+.shell[data-persona='seller'] .segmented button[aria-pressed='true'],
+.shell[data-persona='seller'] .segmented button[aria-selected='true'] {
   color: var(--ink);
 }
-.shell[data-app='network'] .topbar .iconbtn {
+.shell[data-persona='seller'] .topbar .iconbtn {
   width: 44px;
   height: 44px;
   color: var(--ink);
@@ -4370,7 +4189,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shell[data-app='network'] .shopavatar {
+.shell[data-persona='seller'] .shopavatar {
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -4378,7 +4197,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   color: #8f1846;
   font-size: 15px;
 }
-.shell[data-app='network'] .shopavatar--sm {
+.shell[data-persona='seller'] .shopavatar--sm {
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -4386,22 +4205,22 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 /* Page heads, buttons and cards (Work.dc.html, Main.dc.html). */
-.shell[data-app='network'] .header {
+.shell[data-persona='seller'] .header {
   align-items: center;
   padding: 20px 32px 0;
 }
-.shell[data-app='network'] .header__title {
+.shell[data-persona='seller'] .header__title {
   font-size: 28px;
   font-weight: 800;
   line-height: 1.2;
 }
-.shell[data-app='network'] .header__subtitle {
+.shell[data-persona='seller'] .header__subtitle {
   font-size: 15px;
 }
-.shell[data-app='network'] .content {
+.shell[data-persona='seller'] .content {
   padding: 18px 32px 36px;
 }
-.shell[data-app='network'] .btn {
+.shell[data-persona='seller'] .btn {
   padding: 0 16px;
   border-color: #d8dbe5;
   border-radius: 10px;
@@ -4410,36 +4229,36 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
   font-size: 15px;
   font-weight: 600;
 }
-.shell[data-app='network'] .btn:hover:not(:disabled) {
+.shell[data-persona='seller'] .btn:hover:not(:disabled) {
   border-color: #a9afbf;
   background: #fff;
 }
-.shell[data-app='network'] .btn--sm {
+.shell[data-persona='seller'] .btn--sm {
   padding: 0 14px;
   font-size: 14px;
 }
-.shell[data-app='network'] .btn--primary,
-.shell[data-app='network'] .btn--primary:hover:not(:disabled) {
+.shell[data-persona='seller'] .btn--primary,
+.shell[data-persona='seller'] .btn--primary:hover:not(:disabled) {
   border-color: transparent;
   background: var(--brand);
 }
-.shell[data-app='network'] .btn--primary:hover:not(:disabled) {
+.shell[data-persona='seller'] .btn--primary:hover:not(:disabled) {
   background: var(--brand-hover);
 }
-.shell[data-app='network'] .btn--primary:disabled {
+.shell[data-persona='seller'] .btn--primary:disabled {
   background: #e2e4ec;
   color: #525868;
   opacity: 1;
 }
-.shell[data-app='network'] .btn--ghost {
+.shell[data-persona='seller'] .btn--ghost {
   border-color: transparent;
   background: transparent;
   color: var(--brand-ink);
 }
-.shell[data-app='network'] :is(.card, .tile) {
+.shell[data-persona='seller'] :is(.card, .tile) {
   box-shadow: none;
 }
-.shell[data-app='network'] :is(.card__body, .card__head) {
+.shell[data-persona='seller'] :is(.card__body, .card__head) {
   padding-inline: 22px;
 }
 
@@ -4477,50 +4296,50 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 
 @media (max-width: 1023px) {
-  .shell[data-app='network'] .topbar {
+  .shell[data-persona='seller'] .topbar {
     padding-inline: 20px;
   }
-  .shell[data-app='network'] :is(.header, .content) {
+  .shell[data-persona='seller'] :is(.header, .content) {
     padding-inline: 20px;
   }
 }
 @media (min-width: 768px) and (max-width: 899px) {
-  .shell[data-app='network'] .searchtrigger {
+  .shell[data-persona='seller'] .searchtrigger {
     width: auto;
     justify-content: flex-start;
   }
-  .shell[data-app='network'] .searchtrigger__text {
+  .shell[data-persona='seller'] .searchtrigger__text {
     display: block;
   }
 }
 @media (max-width: 767px) {
-  .shell[data-app='network'] {
+  .shell[data-persona='seller'] {
     --header-height: 60px;
     grid-template-columns: minmax(0, 1fr);
   }
   .shell[data-app='network'] .sidebar {
     display: none;
   }
-  .shell[data-app='network'] .topbar {
+  .shell[data-persona='seller'] .topbar {
     gap: 6px;
     padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
   }
-  .shell[data-app='network'] .topbar__tools {
+  .shell[data-persona='seller'] .topbar__tools {
     flex: none;
     gap: 0;
   }
-  .shell[data-app='network'] .phonebar__back {
+  .shell[data-persona='seller'] .phonebar__back {
     margin-left: -10px;
   }
-  .shell[data-app='network'] .shopbtn {
+  .shell[data-persona='seller'] .shopbtn {
     justify-content: center;
     width: 44px;
   }
-  .shell[data-app='network'] .shopbtn .shopavatar {
+  .shell[data-persona='seller'] .shopbtn .shopavatar {
     width: 34px;
     height: 34px;
   }
-  .shell[data-app='network'] .menu__locale {
+  .shell[data-persona='seller'] .menu__locale {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -4528,7 +4347,7 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
     padding: 6px 10px;
   }
   /* The bar on top shows the page's name and its way back; a screen reader keeps the h1. */
-  .shell[data-app='network'] .header__title {
+  .shell[data-persona='seller'] .header__title {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -4536,36 +4355,232 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .shell[data-app='network'] :is(.header__back, .header__subtitle) {
+  .shell[data-persona='seller'] :is(.header__back, .header__subtitle) {
     display: none;
   }
-  .shell[data-app='network'] .header {
+  .shell[data-persona='seller'] .header {
     padding: 14px 16px 0;
   }
-  .shell[data-app='network'] .header:not(:has(.header__actions)) {
+  .shell[data-persona='seller'] .header:not(:has(.header__actions)) {
     padding: 0;
   }
-  .shell[data-app='network'] .content {
+  .shell[data-persona='seller'] .content {
     padding: 14px 16px 20px;
   }
-  .shell[data-app='network'] :is(.card__body, .card__head) {
+  .shell[data-persona='seller'] :is(.card__body, .card__head) {
     padding-inline: 16px;
   }
-  .shell[data-app='network'] .bottomtabs {
+  .shell[data-persona='seller'] .bottomtabs {
     padding: 4px max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     box-shadow: none;
   }
-  .shell[data-app='network'] .bottomtabs__tab {
+  .shell[data-persona='seller'] .bottomtabs__tab {
     position: relative;
     color: #525868;
     font-size: 13px;
     font-weight: 400;
   }
-  .shell[data-app='network'] .bottomtabs__tab[aria-current='page'] {
+  .shell[data-persona='seller'] .bottomtabs__tab[aria-current='page'] {
     color: #a32c00;
     font-weight: 700;
   }
-  .shell[data-app='network']:has(.bottomtabs) .workspace {
+  .shell[data-persona='seller']:has(.bottomtabs) .workspace {
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+/* A text box that has only its own class looked like the browser's. */
+.shell[data-persona='seller'] .textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cfd3de;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+}
+
+/* ------------------------------------------- the older pages on a phone --- */
+@media (max-width: 767px) {
+  /* M4: a row is a list item, two values beside each other, each under its name
+     (components/PhoneTables.tsx writes the names). */
+  .shell[data-persona='seller'] .table:has(> thead) {
+    display: block;
+    min-width: 0;
+    font-size: 15px;
+    white-space: normal;
+  }
+  .shell[data-persona='seller'] .table > tbody {
+    display: block;
+  }
+  .shell[data-persona='seller'] .table:has(> thead) > thead {
+    display: none;
+  }
+  /* "Pick all" and the sorting stay. */
+  .shell[data-persona='seller'] .table > thead:has(input, button) {
+    display: block;
+  }
+  .shell[data-persona='seller'] .table > thead:has(input, button) tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 14px;
+    margin: 0;
+    padding: 0 4px 0 16px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+  .shell[data-persona='seller'] .table > thead th {
+    position: static;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .shell[data-persona='seller'] .table > thead:has(input, button) th:not(:has(input, button)) {
+    display: none;
+  }
+  .shell[data-persona='seller'] .table:has(> thead) > tbody > tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    margin: 0;
+    padding: 14px 16px;
+    border-width: 0 0 1px;
+    border-style: solid;
+    border-color: var(--stroke);
+    border-radius: 0;
+  }
+  .shell[data-persona='seller'] .card__body .table:has(> thead) > tbody > tr {
+    padding-inline: 0;
+  }
+  .shell[data-persona='seller'] .table:has(> thead) > tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  .shell[data-persona='seller'] .table:has(> thead) > tbody > tr > :is(th, td) {
+    display: block;
+    width: auto !important;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .shell[data-persona='seller'] .table:has(> thead) > tbody > tr > :is(th, td)[data-empty] {
+    display: none;
+  }
+  .shell[data-persona='seller'] .table > tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: #606675;
+    font-size: 13px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  /* The name of the row, over both columns; so is anything that is no single value. */
+  .shell[data-persona='seller'] .table:has(> thead) > tbody > tr > :is(th, td:has(> .table__primary), td:first-child:not(:has(> .table__tick)), td[colspan]) {
+    grid-column: 1 / -1;
+    padding-right: 44px;
+  }
+  .shell[data-persona='seller'] .table > tbody > tr > :is(td:has(> .table__primary), td:first-child:not(:has(> .table__tick)))::before {
+    display: none;
+  }
+  /* The tick box, at the end of the first line. */
+  .shell[data-persona='seller'] .table > tbody > tr > td:has(> .table__tick) {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    display: grid !important;
+    place-items: center;
+    width: 44px !important;
+    height: 44px;
+  }
+  .shell[data-persona='seller'] .table > tbody > tr > td:has(> .table__tick)::before {
+    display: none;
+  }
+  .shell[data-persona='seller'] .table__tick {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+  .shell[data-persona='seller'] .table input[type='checkbox'] {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+  .shell[data-persona='seller'] .table > thead th:has(> .table__tick) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100% !important;
+    height: 44px;
+  }
+  .shell[data-persona='seller'] .table > thead th[data-label]::before {
+    content: attr(data-label);
+    color: #606675;
+    font-size: 14px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .shell[data-persona='seller'] .tablewrap {
+    overflow-x: visible;
+  }
+
+  /* M3: whatever opens something is 44 px high under a thumb. */
+  .shell[data-persona='seller'] .navlink {
+    min-height: 44px;
+  }
+  .shell[data-persona='seller'] main label:not([class]):has(> input:is([type='checkbox'], [type='radio'])) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .shell[data-persona='seller'] main summary {
+    min-height: 44px;
+    align-content: center;
+  }
+  .shell[data-persona='seller'] main :is(h2, h3, td, .sf-head, .sl-soft) > a:not([class]),
+  .shell[data-persona='seller'] main :is(.lp__back, .sl-backlink, .sf-panel__back, .table__primary, .sl-chan__open) {
+    position: relative;
+  }
+  .shell[data-persona='seller'] main :is(h2, h3, td, .sf-head, .sl-soft) > a:not([class])::after,
+  .shell[data-persona='seller'] main :is(.lp__back, .sl-backlink, .sf-panel__back, a.table__primary, .sl-chan__open)::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+  .shell[data-persona='seller'] main textarea {
+    font-size: 16px;
+  }
+  /* Numbers stand two in a row, so the page behind them starts on the first screen. */
+  .shell[data-persona='seller'] .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .shell[data-persona='seller'] .tiles > .card {
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .shell[data-persona='seller'] .tiles > .card > .card__body {
+    padding: 12px;
+  }
+  .shell[data-persona='seller'] .tiles .tile__value {
+    font-size: 20px;
+  }
+  .shell[data-persona='seller'] :is(.phonebar__mark, .sf-tabs button) {
+    min-width: 44px;
+  }
+  /* Five names in one row: they keep their size, the page above them grows. */
+  .shell[data-persona='seller'] .bottomtabs {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 }

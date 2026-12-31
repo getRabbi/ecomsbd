@@ -152,12 +152,6 @@ export function memberships(lists: Shortlist[], handle: string): { list: Shortli
   return lists.flatMap((list) => list.items.filter((item) => item.creator?.handle === handle).map((item) => ({ list, item })));
 }
 
-/** Tick or untick a creator for the comparison; one more than `max` is not added. */
-export function toggleCompare<C extends { handle: string }>(chosen: C[], creator: C, max: number = MAX_COMPARE): C[] {
-  if (chosen.some((c) => c.handle === creator.handle)) return chosen.filter((c) => c.handle !== creator.handle);
-  return chosen.length >= max ? chosen : [...chosen, creator];
-}
-
 /** The stat a card leads with: proven channels first, then the most typical views. */
 export function leadStat(stats: ChannelStat[]): ChannelStat | null {
   const rank = (s: ChannelStat) => (s.source === 'L1' || s.source === 'L2' ? 1 : 0);

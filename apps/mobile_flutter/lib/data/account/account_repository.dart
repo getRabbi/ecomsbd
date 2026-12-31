@@ -51,6 +51,7 @@ class AccountRepository {
     List<String>? mutedKinds,
     List<String>? mutedCategories,
     List<String>? mutedTopics,
+    ({int? from, int? to})? quiet,
   }) async {
     return NotificationPreferences.fromJson(
       await _api.patch(
@@ -63,6 +64,9 @@ class AccountRepository {
           if (mutedKinds != null) 'muted_kinds': mutedKinds,
           if (mutedCategories != null) 'muted_categories': mutedCategories,
           if (mutedTopics != null) 'muted_topics': mutedTopics,
+          // Both `null` turns the quiet hours off.
+          if (quiet != null) 'quiet_hours_start': quiet.from,
+          if (quiet != null) 'quiet_hours_end': quiet.to,
         },
       ),
     );
