@@ -1,0 +1,117 @@
+# Seller app final UI: build ledger
+
+Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` (both local files on the operator's machine, see L1) · Base: `creator/studio-final` (`0e3ffee`), which stands on main `b796bae` (L2) · **One branch (`seller/final`), one draft PR, one merge, in S8**
+
+## Now
+
+S1: tokens, menu, shared parts.
+
+| Phase | What | State | Commit |
+| --- | --- | --- | --- |
+| S0 | Map, no code | done | "seller-final: S0 map" |
+| S1 | Tokens, menu, shared parts | next | |
+| S2 | Data the screens need (backend) | | |
+| S3 | Home and shop page | | |
+| S4 | Find creators, creator page, hire | | |
+| S5 | Work, review, post a product | | |
+| S6 | Orders, Payments, plan, messages | | |
+| S7 | Analytics, Settings, Workstation, speed, Flutter | | |
+| S8 | Proof, then stop | | |
+
+**Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch starts at `a92001` on `a91001`.
+
+## S0: what the code already has, checked
+
+Paths are under `backend/app/` unless they start with `apps/`.
+
+| Line of the brief | Result |
+| --- | --- |
+| Menu | Confirmed. `NETWORK_NAV`, `NAV` and `STUDIO_NAV` in `apps/web/lib/nav.ts`; the frame is `apps/web/components/shell.tsx`, the phone's bar is `BOTTOM_TABS` in it |
+| Home | Confirmed. `SellerHome.tsx`, `lib/seller-overview.ts` `needsToday`, counts from `GET /market/seller/counts` (`api/v1/market_overview.py`). Home sends 3 calls at first and up to 9 more lower down |
+| Analytics | Confirmed. `GET /market/analytics` answers the page in one read, `/export.csv` the file |
+| Listing wizard | Confirmed, 1,058 lines, seven steps, `POST /market/listings/from-product` and `/with-product`, `PATCH`, `PUT …/terms`, `POST …/publish` |
+| Hires | Confirmed. `POST /hires/quote` returns `funding_paisa`, `fee_paisa`, `fee_vat_paisa`, `total_paisa`, `max_advance_paisa`, `protection`, `problem`. Review window 72 hours (`hire_review_hours`), two revisions, 30% (`hire_kill_fee_bps`) |
+| Payments | Confirmed, `api/v1/market_money.py`. `mark-paid` takes `trx_ref` up to 40 characters. **Corrected:** a payment that is marked cannot be marked again, so "Change the TrxID" (PayStates) does not exist yet (S2) |
+| Order and creator | **Corrected.** There is a filtered list: `GET /orders?via_creator=true`, used by `components/network/CreatorOrders.tsx` (tab Orders of Deals). It has no counts for each state: the page counts the first 100 rows |
+| Prices | Confirmed. `docs/PRICING_BOOK.md`, `GET /v1/billing/plan-options`, `GET /v1/public/site-config`, `GET /v1/fees/quote` |
+| Compare, shortlists, invite link, bulk invites, samples, smart replies, counter-offers, result cards, reviews | All there, each has its place below |
+
+**D18, the block.** `overdue_clause` counts a payment that is OVERDUE, or OPEN past its due date, and an ecomsbd bill past its due date. `mark_paid` moves the payment to PAID_MARKED, which neither half counts: **the block is gone at once.** "She says it did not come" (DISPUTED) does not bring it back either; only when support finds that nothing was paid does the payment become late again.
+
+**Where the design says something the code does not do** (the code wins):
+
+| Design | Code | What the screen says |
+| --- | --- | --- |
+| "The due date waits until she adds one" (no payout number) | The due date runs on | That she has no number yet and we ask her; no word about waiting |
+| "If you cannot agree in 3 days, our team looks" | The answer time is in the dispute (`respond_by`) | The date from the dispute |
+| Two-step sign-in, "Close the shop" (Settings) | Neither exists for a shop; there is account deletion | Not shown; account deletion keeps its place |
+| Alerts by SMS | Notices go to the app and by push; SMS is for buyers | The channels that exist |
+| "She has 48 hours to answer" | `respond_by` of the offer | The date from the offer |
+| "Her draft is ready. … 0:18 / 0:52", a player | A draft is a link or up to three pictures, never a file with us | The player when the link can be embedded, else a button that opens it |
+
+### Design blocks without a data source yet
+
+| Block | What we do |
+| --- | --- |
+| Setup percent and steps of a shop, one sorted "needs you" list, one call for the first screen | S2, `GET /market/seller-home` |
+| Orders: a count for each state, filter by creator, period and text | S2, `GET /market/seller-orders` |
+| Total owed, late, due, twelve weeks of payments, unpaid bill | S2, `GET /market/money/summary` |
+| A screenshot as proof of a payment; changing a TrxID | S2 |
+| Notes with a time on a draft | S2 |
+| "Seen" on an invite | Only sent, accepted, declined, expired exist. Not shown |
+| "Answers in 25 minutes" of a creator | Exists for a profile when measured (S4 decides); never a guess |
+| "Who watches" (women, age, districts) | The creator's own `about` and connected numbers; empty when there are none |
+| Usual commission of a category (D15) | S2, from live products, only with 20 or more |
+| Best time to post, insights, districts | In the analytics report already |
+| Cash with each courier, "pays tomorrow" | `GET /money/receivables` has the sums per courier; no day of payment, so none is shown |
+
+### Every feature of today's screens and its place
+
+| Today | New place |
+| --- | --- |
+| Home: greeting, first need, needs list | `Main`, "Needs you today" |
+| Home: verification card, access status | The setup line and `NewShop` step 2; what staff ask for stays on top until it is done |
+| Home: setup steps, results | `NewShop`, then the setup line |
+| Home: Today rail (creators' cards of the day, own card) | Find creators, under the list; the shop's own card is made there |
+| Home: matches of the day, budget finder, more creators, sold videos | Find creators ("For you", budget under the paid goals, sold videos) |
+| Home: creators for you | `Main`, three cards |
+| Home: brought you, team, activity | The navy card on `Main`; the team and each creator in Analytics |
+| Home: your listings, Workstation strip | `Main`, "Products creators sell" and the last line |
+| Home: "Know a good creator?" | "Invite someone you know" on Find creators; the referral block stays in the account menu's page |
+| Home: offers and fee change banners, founding creators | Banners stay where a shop decides about money (Payments, Plan); founding creators are a badge on the card |
+| Creators: tabs For you, Following, New, Saved, Shortlists, Search | For you, Working with you, Saved (lists inside), New here; Following is a filter; search is on top |
+| Creators: format tiles, chips, order, filters, compare, leaderboard, spotlight | The goal, chips, order, filters, compare; boards under "More ways to find" |
+| Deals: list, pause, resume, end, edit | Work, Products |
+| Deals: Requests (applications, invite by handle, invites sent, samples, attribution claims) | Work, Requests; claims under it |
+| Deals: Creators (contracts: terms, clicks, posts, pause, end, review) | Work, Products, "Creators who sell for you" |
+| Deals: Orders | `/creators/orders` |
+| Campaigns: list, new, detail, bids, budget advice, team suggestion, recommended, invite top, results | Same pages, reached from Work, Jobs ("Many creators at once"); only where the shop has them open |
+| Hires: list, detail, dispute, result card, review, AI notes, script | Work, Jobs and Finished; the job's page |
+| Overlays | From the job and from Work, Jobs, "More" |
+| Messages | Same page, new look, the work beside the chat |
+| Payments: due, history, fees, disputes, wallet | To pay, Paid, ecomsbd bills, Problems; the wallet only while ecomsbd holds the money |
+| Shop profile, network settings, reviews | Shop page with reviews below; public page address and where links go in Settings, Order page |
+| Settings (network) and Settings (Workstation) | One page, six groups; the Workstation's own tools stay under "More tools" |
+| Workstation menu, 26 items | Nine items, the rest on "More tools" |
+
+## Decisions made while building
+
+- **L1.** The brief and the design folder stay out of the commits: the repo is public. Same as for the Creator Studio.
+- **L2.** PR #231 (Creator Studio) is built and green but not merged: that needs the operator's yes. So this branch stands on `creator/studio-final` and its PR points at that branch. When #231 is merged, GitHub points this one at main. Nothing here can be released before #231.
+- **L3.** Test shops go on seeing test creators (D7): that is how staff try things. Every real shop never sees one, on any list or in search.
+
+## Blockers
+
+None that stop the work. The release waits for #231.
+
+## Operator actions
+
+- [ ] Say yes to the Creator Studio release (#231) first; this branch stands on it.
+- [ ] Say which creator accounts are tests, so they can be hidden.
+- [ ] Decide if and for which shops hires open (`hire_enabled` per shop). The design works with it on and off.
+- [ ] Check that every live text says the fee that is really charged from 1 January 2027.
+- [ ] A Bangla reader outside the team reads the phone screens once.
+
+## Log
+
+- 2027-01-01, session 1: S0 map.
