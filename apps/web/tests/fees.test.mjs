@@ -139,7 +139,7 @@ test('every place that shows a deal price uses the one breakdown', () => {
     ['components/listings/ListingWizard.tsx', /<DealFee type="COMMISSION"/],
     ['app/(app)/(seller)/creators/hire/page.tsx', /<HireFee/],
     ['app/(app)/(seller)/creators/campaigns/[id]/page.tsx', /<HireFee/],
-    ['app/(app)/(seller)/home/page.tsx', /<OfferBanner when=\{marketView\}/],
+    ['components/seller/home/NewShop.tsx', /\/fees\/quote\?amount=/],
     ['app/(app)/(seller)/creators/explore/page.tsx', /<OfferBanner/],
   ]) {
     assert.match(read(file), pattern, file);

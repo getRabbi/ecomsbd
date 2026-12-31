@@ -4177,7 +4177,15 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 @font-face {
   font-family: 'Seller Sans';
   src: url('/fonts/taka-700.v1.woff2') format('woff2');
-  font-weight: 600 900;
+  font-weight: 600 700;
+  font-display: swap;
+  unicode-range: U+09F3;
+}
+/* The same file once more: a browser joins faces only when their weight ranges are equal. */
+@font-face {
+  font-family: 'Seller Sans';
+  src: url('/fonts/taka-700.v1.woff2') format('woff2');
+  font-weight: 800 900;
   font-display: swap;
   unicode-range: U+09F3;
 }
@@ -4278,6 +4286,11 @@ html[data-glass='lite'] .confirm { -webkit-backdrop-filter: none; backdrop-filte
 }
 .shell[data-app='network'] .navlink--workstation:hover {
   background: #1b3658;
+}
+/* "Set up Workstation · free" takes two lines instead of losing its end. */
+.shell[data-app='network'] .navlink--workstation .navlink__label {
+  line-height: 1.25;
+  white-space: normal;
 }
 .shell[data-app='network'][data-collapsed='true'] .navlink {
   min-height: 44px;

@@ -8,69 +8,24 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
-import { Icon, type IconName } from '@/components/icons';
-import { ErrorState, LoadingBlock } from '@/components/ui';
-import { percent } from '@/lib/channel';
-import { inDigits } from '@/lib/digits';
+import { ErrorState } from '@/components/ui';
 import type { ExplorePage } from '@/lib/hire-explore';
 import { CREATOR_EVENTS, type Served } from '@/lib/hire-signals';
-import type { StringKey } from '@/lib/i18n';
-import { earnFromTerms } from '@/lib/listings';
-import type { ListingView } from '@/lib/market';
-import type { MoneySummary } from '@/lib/market-money';
-import { firstName, fromFeed, nichesOf, type Matches } from '@/lib/market-v2';
-import { formatPaisa } from '@/lib/money';
-import type { NetLocale } from '@/lib/network';
+import { fromFeed, nichesOf, type Matches } from '@/lib/market-v2';
 import { reasonText, SELLER_CARD_EVENTS, type SellerFeedPage } from '@/lib/seller-feed';
-import { barHeights, needsToday, type HomeCounts, type Need, type NeedKey, type SellerOverview } from '@/lib/seller-overview';
 import { useSession } from '@/lib/session';
 import { type AsyncState, useApi } from '@/lib/useApi';
 import { categoryText } from '@/lib/words';
 
-import { MessageButton, type CreatorActions } from './actions';
+import type { CreatorActions } from './actions';
 import { CardSkeletons, CreatorCardV2 } from './CreatorCardV2';
 import { ExploreGrid } from './ExploreGrid';
-import { Photo } from './Face';
 import { useInviteLink } from './useInviteLink';
 
-/** Seller Home of Marketplace V2: each block from real data only (D13). */
+/** Creators to look at (Marketplace V2): each block from real data only (D13). */
 
 /** Three creators in a row; "More creators" are the next three. */
 const ROW = 3;
-
-const NEEDS: Record<NeedKey, { label: StringKey; action: StringKey; icon: IconName }> = {
-  ship: { label: 'sh.need.ship', action: 'sh.need.shipCta', icon: 'couriers' },
-  check: { label: 'sh.need.check', action: 'sh.need.checkCta', icon: 'orders' },
-  requests: { label: 'sh.need.requests', action: 'sh.need.requestsCta', icon: 'user' },
-  statement: { label: 'sh.need.statement', action: 'sh.need.statementCta', icon: 'money' },
-  messages: { label: 'sh.need.messages', action: 'sh.need.messagesCta', icon: 'messaging' },
-  reviews: { label: 'trust.toWrite', action: 'trust.toWriteCta', icon: 'star' },
-};
-
-/** The open jobs of today, the first to do first. */
-export function openNeeds(counts: HomeCounts | null, money: MoneySummary | null, toReview: number | undefined): Need[] {
-  return needsToday({
-    toCheck: counts?.to_check,
-    toShip: counts?.to_ship ?? 0,
-    requests: counts?.requests ?? 0,
-    statementsDue: (money?.statements.OPEN?.count ?? 0) + (money?.statements.OVERDUE?.count ?? 0),
-    unread: counts?.unread ?? 0,
-    toReview,
-  });
-}
-
-/** The one line under the greeting: the first thing that waits, with its button. */
-export function FirstNeed({ need }: { need: Need }) {
-  const { t } = useSession();
-  return (
-    <span data-testid="home-first-need">
-      {t(NEEDS[need.key].label, { n: need.count })}.{' '}
-      <Link href={need.href} className="mv-more">
-        {t(NEEDS[need.key].action)}
-      </Link>
-    </span>
-  );
-}
 
 /**
  * "Creators for you": the matched feed for a verified shop, else the open search. A niche
@@ -165,211 +120,6 @@ export function MoreCreators({ shown, skip, actions }: { shown: string[]; /** Ho
         </Link>
       </div>
       <ExploreGrid page={page.data} items={items} actions={actions} events={events} side />
-    </section>
-  );
-}
-
-/** "Today in your shop": invited, applied, working together, then one row per open job. */
-export function ShopToday({ counts, needs }: { counts: AsyncState<HomeCounts>; needs: Need[] }) {
-  const { t, locale } = useSession();
-  const n = counts.data;
-  const boxes: [StringKey, number | undefined, string][] = [
-    ['mv.h.invited', n?.invites, '/creators/work?tab=requests'],
-    ['mv.h.applied', n?.requests, '/creators/work?tab=requests'],
-    ['mv.h.agreed', n?.creators, '/creators/work?tab=products&show=creators'],
-  ];
-  // Three zeros say nothing; an older API leaves a number out.
-  const known = boxes.filter(([, value]) => value !== undefined);
-  return (
-    <section className="mv-panel" data-testid="home-needs">
-      <h2>{t('mv.h.shop')}</h2>
-      {counts.error && !n ? <ErrorState error={counts.error} onRetry={counts.reload} /> : null}
-      {!n && !counts.error ? <LoadingBlock rows={3} columns={2} /> : null}
-      {known.some(([, value]) => value) ? (
-        <div className="mv-boxes">
-          {known.map(([label, value, href]) => (
-            <Link key={label} href={href} data-on={(label === 'mv.h.applied' && Boolean(value)) || undefined}>
-              <b>{inDigits(value ?? 0, locale)}</b>
-              <span>{t(label)}</span>
-            </Link>
-          ))}
-        </div>
-      ) : null}
-      {n && !needs.length ? (
-        <p className="mv-soft">
-          <b>{t('sh.caughtUp')}.</b> {t('sh.caughtUpHint')}
-        </p>
-      ) : null}
-      {needs.map((need, i) => (
-        <div key={need.key} className="mv-listing">
-          <span className="mv-need" aria-hidden="true">
-            <Icon name={NEEDS[need.key].icon} size={20} />
-          </span>
-          <b className="mv-grow">{t(NEEDS[need.key].label, { n: need.count })}</b>
-          <Link href={need.href} className={i ? 'mv-btn' : 'mv-btn mv-btn--main'}>
-            {t(NEEDS[need.key].action)}
-          </Link>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-/** "Creators brought you": the last seven days, the bars, and the best of them. */
-export function BroughtYou({ overview, actions }: { overview: AsyncState<SellerOverview>; actions: CreatorActions }) {
-  const { t, locale } = useSession();
-  const data = overview.data;
-  const heights = data ? barHeights(data.series) : [];
-  const number = (value: number) => inDigits(value, locale);
-  const best = data?.best?.handle ? { handle: data.best.handle, name: data.best.name || data.best.handle } : null;
-  const problem = best && actions.problem(best.handle);
-  return (
-    <section className="mv-panel" data-testid="home-overview">
-      <div className="mv-head">
-        <h2>{t('mv.h.brought')}</h2>
-        <Link href="/analytics?days=7" className="mv-more" data-testid="home-analytics-link">
-          {t('sh.days7')}
-        </Link>
-      </div>
-      {overview.error && !data ? <ErrorState error={overview.error} onRetry={overview.reload} /> : null}
-      {!data && !overview.error ? (
-        <div data-testid="home-overview-skeleton">
-          <LoadingBlock rows={4} columns={3} />
-        </div>
-      ) : null}
-      {data && !data.current.orders ? <p className="mv-soft">{t('sh.noOrdersYet')}</p> : null}
-      {data?.current.orders ? (
-        <>
-          <div className="mv-week">
-            <span className="mv-week__sum">
-              <b>{number(data.current.orders)}</b> {t('mv.h.orders', { n: data.current.orders })}
-            </span>
-            <span className="mv-week__bars" role="img" aria-label={t('sh.barsLabel', { n: data.current.orders })}>
-              {data.series.map((point, i) => (
-                <span key={point.start} style={{ height: `${heights[i] ?? 0}%` }} />
-              ))}
-            </span>
-          </div>
-          <div className="mv-three">
-            <span>
-              <b>{number(data.current.delivered)}</b>
-              {t('mv.h.delivered')}
-            </span>
-            {data.current.delivery_rate_bps === null ? null : (
-              <span>
-                <b>{percent(data.current.delivery_rate_bps, locale as NetLocale)}</b>
-                {t('mv.h.rate')}
-              </span>
-            )}
-            <span>
-              <b>{formatPaisa(data.to_pay_paisa, { locale })}</b>
-              {t('mv.h.toPay')}
-            </span>
-          </div>
-        </>
-      ) : null}
-      {data?.best ? (
-        <div className="mv-best-row" data-testid="home-best">
-          <span className="mv-thumb">
-            <Photo name={data.best.name || (data.best.handle ?? '?')} url={null} />
-          </span>
-          <span className="mv-grow">
-            <b>{t('mv.h.best', { name: data.best.name ? firstName(data.best.name) : `@${data.best.handle ?? ''}`, days: data.days })}</b>
-            <span>{t('mv.h.bestOrders', { n: data.best.orders })}</span>
-          </span>
-          {best ? (
-            <MessageButton creator={best} actions={actions} label={t('mv.h.thanks')} testId="home-thanks" />
-          ) : (
-            <Link href="/creators/inbox" className="mv-btn">
-              {t('mv.h.thanks')}
-            </Link>
-          )}
-        </div>
-      ) : null}
-      {problem ? <ErrorState error={problem} /> : null}
-    </section>
-  );
-}
-
-/** Live listings first, three of them; what a creator earns per delivered order. */
-export function YourListings({ listings }: { listings: AsyncState<{ items: ListingView[] }> }) {
-  const { t, locale } = useSession();
-  const rank = (item: ListingView) => ['ACTIVE', 'PENDING_REVIEW', 'REJECTED', 'DRAFT', 'PAUSED'].indexOf(item.status);
-  const rows = (listings.data?.items ?? []).filter((item) => item.status !== 'ENDED').sort((a, b) => rank(a) - rank(b));
-  return (
-    <section className="mv-panel" data-testid="home-listings">
-      <div className="mv-head">
-        <h2>{t('mv.h.listings')}</h2>
-        <Link href="/creators/work?tab=products" className="mv-more">
-          {t('mv.h.seeAll')}
-        </Link>
-      </div>
-      {listings.error && !listings.data ? <ErrorState error={listings.error} onRetry={listings.reload} /> : null}
-      {!listings.data && !listings.error ? <LoadingBlock rows={3} columns={2} /> : null}
-      {listings.data && !rows.length ? (
-        <>
-          <p className="mv-soft">{t('mv.h.noListings')}</p>
-          <Link href="/creators/deals/new" className="mv-btn">
-            {t('mv.x.post')}
-          </Link>
-        </>
-      ) : null}
-      {rows.slice(0, ROW).map((item) => {
-        const title = (locale === 'bn' && item.title_bn) || item.title_en;
-        const pay = earnFromTerms(item.terms, item.display_price_paisa);
-        return (
-          <Link key={item.id} href={`/creators/deals/${item.id}`} className="mv-listing">
-            <span className="mv-thumb">
-              <Photo name={title} url={item.image_urls[0] ?? null} niche={item.category} />
-            </span>
-            <span className="mv-grow">
-              <b>{title}</b>
-              <span>{t(`mkt.status.${item.status}` as StringKey)}</span>
-            </span>
-            {pay ? (
-              <span className="mv-listing__pay">
-                <b>{formatPaisa(pay, { locale })}</b>
-                <span>{t('mv.h.perDelivery')}</span>
-              </span>
-            ) : null}
-          </Link>
-        );
-      })}
-    </section>
-  );
-}
-
-interface WorkstationDay {
-  orders_today: number;
-  delivered_today: number;
-  cod_outstanding_paisa: number;
-}
-
-/** D2 (network-first): the only Workstation part on Home; the page draws it for a shop that uses it. */
-export function WorkstationToday() {
-  const { t, locale } = useSession();
-  const today = useApi<WorkstationDay>('/analytics/today');
-  if (!today.data) return null;
-  const day = today.data;
-  const numbers: [StringKey, string][] = [
-    ['ws.ordersToday', inDigits(day.orders_today, locale)],
-    ['ws.deliveredToday', inDigits(day.delivered_today, locale)],
-    ['ws.codOutstanding', formatPaisa(day.cod_outstanding_paisa, { locale })],
-  ];
-  return (
-    <section className="mv-panel" data-testid="ws-strip">
-      <h2>{t('ws.todayTitle')}</h2>
-      <div className="mv-three">
-        {numbers.map(([label, value]) => (
-          <span key={label}>
-            <b>{value}</b>
-            {t(label)}
-          </span>
-        ))}
-      </div>
-      <Link href="/dashboard" className="mv-btn mv-btn--navy" style={{ marginTop: 'auto' }} data-testid="ws-strip-open">
-        {t('ws.open')}
-      </Link>
     </section>
   );
 }

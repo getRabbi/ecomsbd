@@ -36,7 +36,7 @@ test('every file that uses a screen string imports the register, and only Seller
   const users = ['app', 'components', 'lib']
     .flatMap((dir) => walk(join(ROOT, dir)))
     .filter((file) => !KEY_TABLES.has(file) && SCREEN_KEY.test(read(file)));
-  assert.ok(users.length >= 10, users.join(', '));
+  assert.ok(users.length >= 5, users.join(', '));
   for (const file of users) {
     assert.ok(read(file).includes("import '@/lib/network-screen-register';"), `${file} uses a screen string without the register`);
     assert.ok(

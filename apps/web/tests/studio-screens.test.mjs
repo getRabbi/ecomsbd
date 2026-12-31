@@ -63,11 +63,11 @@ test('P5: shop profile completeness names what is missing', () => {
   assert.equal(PROFILE_ITEMS.length, 8);
 });
 
-test('P5: Shop profile has its own page; deal defaults moved to Settings', () => {
+test('P5: the shop page has its own page; each line saves only its own fields', () => {
   assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopPage'/);
-  const page = src('app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(page, /\/market\/settings\/images\/\$\{kind\}/);
-  assert.match(page, /profileCompleteness/);
+  const part = src('components/seller/shop/EditPart.tsx');
+  assert.match(part, /\/market\/settings\/images\/\$\{kind\}/);
+  assert.match(part, /api\.patch<MarketSettings>\('\/market\/settings', draft\)/);
   assert.match(src('components/AppSettings.tsx'), /href="\/creators\/settings"/);
 });
 

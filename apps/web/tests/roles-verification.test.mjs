@@ -69,9 +69,10 @@ test('R3: no "Request access" anywhere; the card sits on both Homes and Settings
   const card = await read('../components/network/Verification.tsx');
   assert.match(card, /api\.post\('\/network\/verification\/submit'\)/);
   assert.match(card, /id="verification"/);
-  for (const page of ['../app/(app)/(seller)/home/page.tsx', '../components/AppSettings.tsx']) {
-    assert.match(await read(page), /<VerificationCard/, page);
-  }
+  assert.match(await read('../components/AppSettings.tsx'), /<VerificationCard/);
+  // Seller final (D4): on Home and on the shop page the blue tick is one of the steps.
+  for (const page of ['../components/seller/home/NewShop.tsx', '../components/seller/shop/ShopPage.tsx']) assert.match(await read(page), /tick\.ask\(\)/, page);
+  assert.match(await read('../components/seller/useTick.ts'), /api\.post\('\/network\/verification\/submit'\)/);
   // Studio final (D13): on the creator's Home the setup line leads to it instead.
   assert.match(await read('../app/(app)/(studio)/studio/page.tsx'), /<SetupLine access=/);
 });
@@ -88,7 +89,7 @@ test('R3: staff verify or ask for changes on the "Verification" page, with the t
 test('R3: the shop profile and Settings stay open before verification; the phone is on the profile', async () => {
   const layout = await read('../app/(app)/(seller)/creators/layout.tsx');
   assert.match(layout, /path\.startsWith\('\/creators\/shop-profile'\)/);
-  const profile = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(profile, /whatsapp_number: phone\.trim\(\)/);
-  assert.match(profile, /data-testid="shop-profile-phone"/);
+  const part = await read('../components/seller/shop/EditPart.tsx');
+  assert.match(part, /setDraft\(\{ whatsapp_number: event\.target\.value \}\)/);
+  assert.match(part, /part === 'phone'/);
 });

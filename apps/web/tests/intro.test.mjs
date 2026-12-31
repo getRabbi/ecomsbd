@@ -179,7 +179,7 @@ test('a photo that cannot be drawn is refused, never sent as it was', async () =
   }
   const form = await photoForm(photo('me.jpg', 'image/jpeg'), 'x');
   assert.equal(form.get('image').size, 500);
-  for (const page of ['app/(app)/(seller)/creators/shop-profile/page.tsx', 'app/(app)/(studio)/studio/profile/page.tsx']) {
+  for (const page of ['components/seller/shop/EditPart.tsx', 'app/(app)/(studio)/studio/profile/page.tsx']) {
     assert.match(src(page), /await photoForm\(file, t\('mkt\.photoBad'\)\)/, page);
   }
   delete globalThis.document;

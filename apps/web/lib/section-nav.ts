@@ -31,7 +31,6 @@ const PARENTS: [string, Place][] = [
   ['/creators/overlays', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
   ['/creators/hire', { href: '/creators/explore', label: 'nav.findCreators' }],
   ['/creators/profile', { href: '/creators/explore', label: 'nav.findCreators' }],
-  ['/creators/reviews', { href: '/creators/shop-profile', label: 'nav.shopPage' }],
   ['/creators/settings', { href: '/creators/account', label: 'nav.settings' }],
 ];
 

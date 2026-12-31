@@ -94,14 +94,22 @@ def _can_view(principal: Principal) -> bool:
     return principal.can(Permission.MARKET_VIEW) or principal.can(Permission.HIRE_MANAGE)
 
 
-async def seller_browse(
-    principal: Annotated[Principal, Depends(get_tenant_principal)], db: DbSession
+async def shop_member(
+    principal: Annotated[Principal, Depends(get_tenant_principal)],
 ) -> Principal:
-    """A shop member who may view the network; no approval needed."""
+    """A shop member who may view the network. Enough for the shop's own page, which stays
+    readable while browsing creators is turned off."""
     if principal.tenant_kind not in (None, str(TenantKind.SELLER)):
         raise ForbiddenError(code=ErrorCode.MARKET_WRONG_WORKSPACE)
     if not _can_view(principal):
         raise ForbiddenError("Your role does not allow market.view")
+    return principal
+
+
+async def seller_browse(
+    principal: Annotated[Principal, Depends(shop_member)], db: DbSession
+) -> Principal:
+    """The same, while browsing is open; no approval needed."""
     if not await browse_open(db):
         raise ForbiddenError(code=ErrorCode.HIRE_DISABLED)
     return principal
@@ -126,7 +134,7 @@ async def network_viewer(
     reporting what it showed (``POST /hire/events``) needs none either."""
     if principal.tenant_kind == str(TenantKind.CREATOR):
         return await creator_browse(principal, db)
-    return await seller_browse(principal, db)
+    return await seller_browse(await shop_member(principal), db)
 
 
 SellerBrowse = Annotated[Principal, Depends(seller_browse)]
@@ -532,7 +540,9 @@ async def brand(
 
 
 @router.get("/my-shop", summary="My shop as creators see it (shops)")
-async def my_shop(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
+async def my_shop(
+    principal: Annotated[Principal, Depends(shop_member)], db: DbSession, settings: SettingsDep
+) -> dict[str, Any]:
     """The same answer as a creator's, for the caller's own shop only and before it is
     verified too."""
     tenant = await db.get(Tenant, principal.require_tenant())

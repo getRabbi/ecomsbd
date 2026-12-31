@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { closesByHand, orderStep, stepCounts } from '../lib/creator-orders.ts';
-import { barHeights, change, greetingKey, needsToday } from '../lib/seller-overview.ts';
+import { greetingKey } from '../lib/seller-overview.ts';
 
 const src = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -26,21 +26,7 @@ test('D6: each creator order sits in one step of Confirm → Ship → Delivered'
   assert.ok(!closesByHand({ courier_provider: 'manual', fulfillment_state: 'DELIVERED' }));
 });
 
-test('Seller Home numbers: change, bars, needs, greeting', () => {
-  assert.equal(change(12, 10), 20);
-  assert.equal(change(5, 0), null);
-  assert.deepEqual(barHeights([{ orders: 0 }, { orders: 2 }, { orders: 4 }]), [0, 50, 100]);
-  assert.deepEqual(barHeights([{ orders: 0 }]), [0]);
-  assert.deepEqual(needsToday({ toShip: 0, requests: 0, statementsDue: 0, unread: 0 }), []);
-  const rows = needsToday({ toShip: 3, requests: 0, statementsDue: 1, unread: 2 });
-  assert.deepEqual(rows.map((r) => r.key), ['ship', 'statement', 'messages']);
-  assert.equal(rows[0].href, '/creators/orders');
-  // An order from the deal's order page waits in the Inbox: first, since nothing ships before it.
-  const waiting = needsToday({ toCheck: 1, toShip: 3, requests: 0, statementsDue: 0, unread: 0 });
-  assert.deepEqual(waiting.map((r) => [r.key, r.href]), [['check', '/inbox'], ['ship', '/creators/orders']]);
-  // Reviews to write come last, and only when there is one.
-  const review = needsToday({ toShip: 0, requests: 0, statementsDue: 0, unread: 1, toReview: 2 });
-  assert.deepEqual(review.map((r) => [r.key, r.count, r.href]), [['messages', 1, '/creators/inbox'], ['reviews', 2, '/creators/reviews']]);
+test('Seller Home greets by the hour in Dhaka', () => {
   assert.equal(greetingKey(new Date('2026-12-13T02:00:00Z')), 'sh.morning'); // 08:00 Dhaka
   assert.equal(greetingKey(new Date('2026-12-13T08:00:00Z')), 'sh.afternoon'); // 14:00
   assert.equal(greetingKey(new Date('2026-12-13T14:00:00Z')), 'sh.evening'); // 20:00
@@ -83,12 +69,9 @@ test('D6: ship by courier or by hand, close by hand, add with a creator code', (
   assert.match(orders, /creator_code: form\.code\.trim\(\)/);
 });
 
-test('Seller Home reads the overview endpoint and real data only', () => {
-  const blocks = src('components/network/SellerHomeBlocks.tsx');
-  assert.match(blocks, /'\/market\/seller\/overview'/);
-  assert.match(blocks, /category: 'MARKET'/);
-  assert.doesNotMatch(blocks, /Math\.random|setTimeout\(/);
-  assert.doesNotMatch(src('components/market-v2/SellerHome.tsx'), /Math\.random|setTimeout\(/);
+test('Seller Home reads one answer and real data only', () => {
+  assert.match(src('components/seller/home/SellerHome.tsx'), /'\/market\/seller-home'/);
+  for (const file of ['components/seller/home/SellerHome.tsx', 'components/seller/home/NewShop.tsx', 'components/market-v2/SellerHome.tsx']) assert.doesNotMatch(src(file), /Math\.random|setTimeout\(/, file);
 });
 
 test('D8: Payments is network money; COD stays in the Workstation', () => {

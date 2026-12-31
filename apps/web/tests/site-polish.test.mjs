@@ -59,22 +59,14 @@ test('S2: phone navigation: five bottom tabs, a real drawer, 44 px targets, tabl
   for (const key of ['nav.close', 'nav.more', 'nav.tabs']) assert.ok(en[key] && bn[key], key);
 });
 
-test('S3: Home blocks show their own skeleton and retry, never a lie while loading', () => {
-  const blocks = read('components/network/SellerHomeBlocks.tsx');
-  const top = read('components/market-v2/SellerHome.tsx');
-  assert.match(top, /!data && !overview\.error \? \(\s*<div data-testid="home-overview-skeleton">\s*<LoadingBlock/);
-  assert.match(top, /onRetry=\{overview\.reload\}/);
-  assert.match(blocks, /!overview && !failed \? \(\s*<LoadingBlock/);
-  assert.match(blocks, /\{!list\.data && !list\.error \? <LoadingBlock/);
-  assert.match(blocks, /onRetry=\{settings\.reload\}/);
-  assert.match(blocks, /settings\.data \? t\('sp\.meter'/);
+test('S3: Home shows its own skeleton and retry, never a lie while loading', () => {
+  const home = read('components/seller/home/SellerHome.tsx');
+  assert.match(home, /asks && !data && !home\.error \? \(/);
+  assert.match(home, /<Holding height=\{350\} label=/);
+  assert.match(home, /onRetry=\{home\.reload\}/);
   const feed = read('components/market/SellerFeed.tsx');
   assert.match(feed, /!first\.data && !first\.error \? <CardSkeletons \/> : null/);
   assert.match(feed, /hidden=\{!first\.data && !first\.error\}/);
-  const home = read('app/(app)/(seller)/home/page.tsx');
-  assert.match(home, /hidden=\{!setupReady\}/);
-  assert.match(home, /!resultsReady \? \(\s*<LoadingBlock/);
-  assert.match(home, /if \(!known\) \{\s*\/\/[^\n]*\n\s*return <PageSkeleton \/>;/);
 });
 
 test('S5: one empty state, one button set, aligned headers, no blank loading area', () => {

@@ -247,7 +247,7 @@ test('Message opens the chat with that creator, a new one about a live listing',
   assert.match(actions, /'\/market\/threads', \{ listing_id: listingId, creator_handle: creator\.handle \}/);
   assert.match(actions, /router\.push\(`\/creators\/inbox\?thread=\$\{id\}`\)/);
   // The chats read `?thread=` only: a link with the creator in it opens an empty page.
-  for (const file of ['market-v2/HirePanel.tsx', 'market-v2/SellerHome.tsx', 'market/SellerFeed.tsx']) {
+  for (const file of ['market-v2/HirePanel.tsx', 'market/SellerFeed.tsx']) {
     const source = read(`components/${file}`);
     assert.doesNotMatch(source, /inbox\?creator=/, file);
     assert.match(source, /<MessageButton/, file);

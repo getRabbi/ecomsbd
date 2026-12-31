@@ -12,6 +12,7 @@ import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
+from app.common.feature_flags import FeatureFlag, FlagKey
 from app.consignments.models import Consignment, ConsignmentStatus
 from app.core.clock import DHAKA, utc_now
 from app.creators.models import CreatorProfile
@@ -157,6 +158,43 @@ def test_the_shop_page_reaches_a_hundred_and_the_tick_waits_for_the_rest() -> No
 
 
 # ------------------------------------------------------------------- Home ---
+
+
+async def test_the_shop_page_says_how_ready_it_is_as_home_does(client: AsyncClient) -> None:
+    who = await _seller(client)
+    home = (await _read(client, who, HOME))["setup"]
+    page = await _read(client, who, "/market/settings")
+    assert page["setup"] == home
+    half = await client.patch(
+        "/v1/market/settings",
+        json={"city": "Dhaka", "about_en": "Hand made sarees"},
+        headers=auth_header(who),
+    )
+    assert half.status_code == 200, half.text
+    done = {step["key"] for step in half.json()["setup"]["steps"] if step["done"]}
+    assert {"city", "about"} <= done
+    # The answer of a save counts what the save changed.
+    before = {step["key"] for step in home["steps"] if step["done"]}
+    gains = {step["key"]: step["gain"] for step in home["steps"]}
+    assert half.json()["setup"]["score"] == home["score"] + sum(gains[key] for key in done - before)
+    assert (await _read(client, who, HOME))["setup"] == half.json()["setup"]
+    # What our team asked to change is said only while it is open.
+    async with system_session("test") as db:
+        tenant = await db.get(Tenant, uuid.UUID(who["tenant_id"]))
+        assert tenant is not None
+        tenant.network_status = "DECLINED"
+        tenant.network_reason = "The page does not open"
+    asked = (await _read(client, who, "/market/settings"))["setup"]
+    assert (asked["status"], asked["reason"]) == ("DECLINED", "The page does not open")
+
+
+async def test_the_shops_own_page_opens_while_browsing_is_off(client: AsyncClient) -> None:
+    who = await _seller(client)
+    async with system_session("test") as db:
+        db.add(FeatureFlag(key=FlagKey.CREATOR_EXPLORE_ENABLED.value, enabled=False))
+    assert (await _read(client, who, "/network/my-shop"))["name"]
+    closed = await client.get("/v1/creators/explore", headers=auth_header(who))
+    assert closed.status_code == 403, closed.text
 
 
 async def test_a_new_shop_sees_its_first_steps_and_real_creators(client: AsyncClient) -> None:

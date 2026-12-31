@@ -85,11 +85,9 @@ test('Q-7: the money steps open on real money, never on a fixed step', () => {
   assert.match(block, /\/studio\/earnings\?step=\$\{step\.key\}/);
 });
 
-test('Q-7: Seller Home asks for its picks at once and for the light Workstation figures', () => {
-  const home = src('app/(app)/(seller)/home/page.tsx');
-  // Marketplace V2: the matches come with Today, the creators with the matched feed.
-  assert.match(home, /known && browse \? '\/market\/today' : null/);
-  assert.match(home, /marketView \? feedPath\('home'\) : null/);
-  assert.match(src('components/market-v2/SellerHome.tsx'), /'\/analytics\/today'/);
-  assert.match(home, /me\?\.workstation_used === true && can\('money\.view'\) \? near\(<WorkstationToday \/>\)/);
+test('Q-7: Seller Home asks for its first screen at once and for the light Workstation figures', () => {
+  const home = src('components/seller/home/SellerHome.tsx');
+  assert.match(home, /asks \? '\/market\/seller-home' : null/);
+  assert.match(home, /'\/analytics\/today'/);
+  assert.match(home, /me\?\.workstation_used === true && can\('money\.view'\) \? \(\s*<WhenNear/);
 });

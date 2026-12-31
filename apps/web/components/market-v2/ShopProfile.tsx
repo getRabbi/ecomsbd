@@ -36,11 +36,14 @@ import { SectionNav } from './SectionNav';
 export function ShopProfile({
   shop,
   preview = false,
+  card = false,
   paidWork = false,
   onChanged,
 }: {
   shop: ShopPage;
   preview?: boolean;
+  /** With `preview`: only the top of the page and its first products, on the shop's own page. */
+  card?: boolean;
   /** Paid briefs are open to this creator. */
   paidWork?: boolean;
   onChanged?: () => void;
@@ -132,8 +135,8 @@ export function ShopProfile({
   ];
   const drawn = new Set(sections.filter(([, , on]) => on).map(([id]) => id));
 
-  return (
-    <div className="mv-page" data-bar={best ? true : undefined} data-testid="brand-profile">
+  const Name = card ? 'h2' : 'h1';
+  const top = (
       <section className="mv-shop">
         <div className="mv-shop__cover">{shop.cover_url ? <Photo name={shop.name} url={shop.cover_url} eager /> : null}</div>
         <div className="mv-shop__body">
@@ -141,6 +144,7 @@ export function ShopProfile({
             <span className="mv-shop__logo">
               <Photo name={shop.name} url={shop.logo_url ?? null} niche={shop.shop_category} eager />
             </span>
+            {card ? null : (
             <span className="mv-row mv-shop__actions">
               <button
                 type="button"
@@ -154,13 +158,14 @@ export function ShopProfile({
               </button>
               {askButton('mv.message')}
             </span>
+            )}
           </div>
           <div>
-            <h1>
+            <Name>
               {shop.name}
               {/* Creators only ever see verified shops; the shop itself sees where it stands. */}
               {!preview || me?.network_status === 'APPROVED' ? <VerifiedMark label={t('mv.verified')} size={26} /> : null}
-            </h1>
+            </Name>
             <p className="mv-soft">
               {[[kind, shop.city].filter(Boolean).join(', '), shop.since ? t('mv.sp.since', { month: longMonth(shop.since, locale) }) : null].filter(Boolean).join(' · ')}
             </p>
@@ -193,19 +198,8 @@ export function ShopProfile({
           {error ? <ErrorState error={error} /> : null}
         </div>
       </section>
-
-      <div className={best ? 'mv-profile' : 'mv-profile mv-profile--one'}>
-        <div className="mv-profile__main">
-          <SectionNav sections={sections.filter(([id]) => drawn.has(id)).map(([id, label]) => [id, t(label)])} label={t('mv.p.onPage')} />
-
-          <section id="deals" className="mv-panel">
-            <div className="mv-head">
-              <h2>{t('mv.sp.deals')}</h2>
-              {deals.length + briefs.length ? <span className="mv-soft">{t('mv.sp.open', { n: deals.length + briefs.length })}</span> : null}
-            </div>
-            {deals.length + briefs.length ? null : <p className="mv-soft">{t('mv.sp.none')}</p>}
-            <div className="mv-rows">
-              {deals.map((deal) => (
+  );
+  const row = (deal: ShopDeal, end?: ReactNode) => (
                 <article key={deal.id} className="mv-offer" data-testid="brand-deal">
                   <span className="mv-thumb">
                     <Photo name={titleOf(deal)} url={deal.image_url ?? null} niche={deal.category} />
@@ -220,9 +214,34 @@ export function ShopProfile({
                       <span>{t('mv.h.perDelivery')}</span>
                     </span>
                   ) : null}
-                  {take(deal, { main: false })}
+                  {end}
                 </article>
-              ))}
+  );
+  if (card) {
+    return (
+      <div className="mv-page sl-public" data-testid="shop-card">
+        {top}
+        {deals.length ? <div className="mv-rows sl-public__rows">{deals.slice(0, 3).map((deal) => row(deal))}</div> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mv-page" data-bar={best ? true : undefined} data-testid="brand-profile">
+      {top}
+
+      <div className={best ? 'mv-profile' : 'mv-profile mv-profile--one'}>
+        <div className="mv-profile__main">
+          <SectionNav sections={sections.filter(([id]) => drawn.has(id)).map(([id, label]) => [id, t(label)])} label={t('mv.p.onPage')} />
+
+          <section id="deals" className="mv-panel">
+            <div className="mv-head">
+              <h2>{t('mv.sp.deals')}</h2>
+              {deals.length + briefs.length ? <span className="mv-soft">{t('mv.sp.open', { n: deals.length + briefs.length })}</span> : null}
+            </div>
+            {deals.length + briefs.length ? null : <p className="mv-soft">{t('mv.sp.none')}</p>}
+            <div className="mv-rows">
+              {deals.map((deal) => row(deal, take(deal, { main: false })))}
               {briefs.map((brief) => (
                 <article key={brief.id} className="mv-offer">
                   <span className="mv-thumb">
@@ -290,7 +309,7 @@ export function ShopProfile({
                 <p className="mv-soft">{t('mv.sp.noReviews')}</p>
               )}
               {rated ? (
-                <Link href="/creators/reviews" className="mv-more">
+                <Link href="/creators/shop-profile?show=reviews" className="mv-more">
                   {t('mv.sp.previewReviews')}
                 </Link>
               ) : null}

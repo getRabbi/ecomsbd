@@ -13,7 +13,7 @@ const web = fileURLToPath(new URL('../', import.meta.url));
 const src = (file) => readFileSync(join(web, file), 'utf8');
 
 /** What a creator reads inside a component that both sides use, or what the Studio alone shows. */
-const CREATOR_SIDE = /^components\/(studio|admin)\//;
+const CREATOR_SIDE = /^components\/(studio\/|admin\/|market-v2\/ShopProfile\.tsx$)/;
 
 function resolve(from, spec) {
   const base = spec.startsWith('@/') ? join(web, spec.slice(2)) : spec.startsWith('.') ? join(web, dirname(from), spec) : null;
@@ -86,9 +86,19 @@ export function offenders() {
 export const FINISHED = [
   'app/(app)/(seller)/creators/layout.tsx',
   'app/(app)/(seller)/creators/orders/page.tsx',
+  'app/(app)/(seller)/creators/shop-profile/page.tsx',
   'app/(app)/(seller)/creators/work/page.tsx',
+  'app/(app)/(seller)/home/page.tsx',
   'components/icons.tsx',
+  'components/market-v2/SellerHome.tsx',
+  'components/market-v2/actions.tsx',
+  'components/seller/ShopSetupLine.tsx',
+  'components/seller/home/NewShop.tsx',
+  'components/seller/home/SellerHome.tsx',
   'components/seller/parts.tsx',
+  'components/seller/shop/EditPart.tsx',
+  'components/seller/shop/Reviews.tsx',
+  'components/seller/shop/ShopPage.tsx',
   'components/seller/work/SellerWork.tsx',
 ];
 

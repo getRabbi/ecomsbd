@@ -415,6 +415,8 @@ async def test_automatic_cards_and_videos_that_sold(
         return {c: [soon] * delivered for c in contracts if c == mine}
 
     monkeypatch.setattr(seller_feed, "_delivered_times", times)
+    # Creators of the other tests are news too: room for them and for this one.
+    monkeypatch.setattr(today, "MAX_CARDS", 1_000)
     async with system_session("test: an old, busy creator with a photo") as db:
         await db.execute(
             sa.update(CreatorProfile)

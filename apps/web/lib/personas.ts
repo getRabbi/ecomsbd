@@ -176,7 +176,6 @@ export const NAV_ALIASES: Record<string, string> = {
   '/creators/hires': '/creators/work',
   '/creators/campaigns': '/creators/work',
   '/creators/overlays': '/creators/work',
-  '/creators/reviews': '/creators/shop-profile',
   '/creators/settings': '/creators/account',
 };
 

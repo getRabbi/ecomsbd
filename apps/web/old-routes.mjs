@@ -17,6 +17,7 @@ export const OLD_SELLER_ROUTES = [
   { from: '/creators/hires', to: '/creators/work?tab=jobs' },
   { from: '/creators/campaigns', to: '/creators/work?tab=jobs&show=briefs' },
   { from: '/creators/disputes', to: '/creators/money?tab=disputes' },
+  { from: '/creators/reviews', to: '/creators/shop-profile?show=reviews' },
 ];
 
 /** `next.config.ts` `redirects()`. */

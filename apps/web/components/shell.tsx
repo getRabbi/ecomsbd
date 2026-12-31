@@ -854,10 +854,13 @@ function Topbar({
 
 export function PageHeader({
   title,
+  short,
   subtitle,
   actions,
 }: {
   title: string;
+  /** The title in the phone's bar, where a greeting does not fit. */
+  short?: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -869,9 +872,9 @@ export function PageHeader({
   const section = sectionTabsOf(pathname);
   const tell = useContext(PageTitleContext);
   useEffect(() => {
-    tell(title);
+    tell(short ?? title);
     return () => tell(null);
-  }, [tell, title]);
+  }, [tell, title, short]);
   return (
     <>
     <header className="header">

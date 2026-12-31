@@ -4,15 +4,15 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S3: Home and the shop page.
+S4: Find creators, a creator's page, the hire panel.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "seller-final: S0 map" |
 | S1 | Tokens, menu, shared parts | done | "seller-final: S1 menu, tokens, shared parts" |
 | S2 | Data the screens need (backend) | done | "seller-final: S2 data for the screens" |
-| S3 | Home and shop page | next | |
-| S4 | Find creators, creator page, hire | | |
+| S3 | Home and shop page | done | "seller-final: S3 Home and the shop page" |
+| S4 | Find creators, creator page, hire | next | |
 | S5 | Work, review, post a product | | |
 | S6 | Orders, Payments, plan, messages | | |
 | S7 | Analytics, Settings, Workstation, speed, Flutter | | |
@@ -46,6 +46,8 @@ Paths are under `backend/app/` unless they start with `apps/`.
 | "If you cannot agree in 3 days, our team looks" | The answer time is in the dispute (`respond_by`) | The date from the dispute |
 | Two-step sign-in, "Close the shop" (Settings) | Neither exists for a shop; there is account deletion | Not shown; account deletion keeps its place |
 | Alerts by SMS | Notices go to the app and by push; SMS is for buyers | The channels that exist |
+| Phone: "Checked on 14 October" (shop page) | The number is not checked, only kept | "We have your number. Creators do not see it" |
+| Facts under the shop's name: "Answers in 2 hours", "Creators selling 4" | The public page of a shop has neither | The real public card as it is, with its product rows |
 | "She has 48 hours to answer" | `respond_by` of the offer | The date from the offer |
 | "Her draft is ready. … 0:18 / 0:52", a player | A draft is a link or up to three pictures, never a file with us | The player when the link can be embedded, else a button that opens it |
 
@@ -113,6 +115,10 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L14.** The payment weeks of the chart start on Friday, Dhaka time: the day the payment lists close.
 - **L15.** The full payout number is written to the audit log each time it is opened (`market.payout_number_viewed`), for payments and for jobs. A page that only shows the orders of a payment asks with `number=false` and opens nothing. Installed apps go on getting it as before.
 - **L16.** The running bill of the month comes from the same sum as the real bill (`FeeInvoiceService.running`), so the two can never differ.
+- **L17.** On a phone Home follows `PhoneHome`: no table of products and no "All orders today"; they are on Work and in the Workstation, and the phone never asks for them.
+- **L18.** The shop page is one page with a panel per line (`?edit=<part>`); a save sends only the fields of that line. The full page as a creator sees it stays at `?preview=1`. It opens also while browsing creators is turned off: it is the shop's own page.
+- **L19.** Reviews live on the shop page (`/creators/reviews` redirects there): to write, received with one answer, written, badges. A shop that has no market yet sees no empty review block. On a phone they are under the links, so there is no extra link to them.
+- **L20.** Left Home, still to place: Today's cards, matches, budget, videos that sold, founding creators and "Know a good creator?" on Find creators (S4); the offer and fee notices on Payments and Plan (S6). The activity feed is the bell.
 
 ## Blockers
 
@@ -128,5 +134,6 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 2: S3 Home, first steps, shop page with reviews; two CI failures of S2 fixed: one more read in the creator search (now one statement), and a Today test that had no room beside other tests' creators.
 - 2027-01-01, session 2: S2 backend: seller-home, seller-orders, usual-commission, money summary, proof and TrxID change, draft notes, one rule for shown creators (targeted tests, types and lint green).
 - 2027-01-01, session 1: S0 map; S1 menu of nine, phone frame, redirects, tokens, shared parts (762 web tests, types, lint).

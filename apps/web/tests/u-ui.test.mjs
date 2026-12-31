@@ -28,9 +28,7 @@ test('U3: Home activity leaves out the verification notice; one verification sta
   const lib = read('lib/notifications.ts');
   assert.match(lib, /export function isVerificationNotice/);
   assert.match(lib, /network_access/);
-  for (const file of ['components/network/SellerHomeBlocks.tsx', 'components/network/StudioHomeBlocks.tsx']) {
-    assert.match(read(file), /activityItems\(/, file);
-  }
+  assert.match(read('components/network/StudioHomeBlocks.tsx'), /activityItems\(/);
   for (const locale of ['en', 'bn']) {
     assert.doesNotMatch(strings[locale]['home.earlyHint'], /Ask for access|অ্যাক্সেস চান/, locale);
   }

@@ -294,6 +294,8 @@ export interface MarketSettings {
   cover_set?: boolean;
   logo_url?: string | null;
   cover_url?: string | null;
+  /** How ready the shop page is, by the rule of Home (absent from an older API). */
+  setup?: import('./shop-setup').ShopSetup;
 }
 
 export interface AdviceInputs {

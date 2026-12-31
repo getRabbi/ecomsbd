@@ -75,14 +75,16 @@ test('Orders: "Add an order" opens the form', async () => {
   assert.match(orders, /router\.replace\('\/creators\/orders'/);
 });
 
-test('Shop profile suggests the network categories; the Studio Brands page shows the profile', async () => {
+test('The shop page offers the network categories; the Studio Brands page shows the profile', async () => {
   const profile = await read('../app/(app)/(seller)/creators/shop-profile/page.tsx');
-  assert.match(profile, /<option key=\{item\.slug\} value=\{item\.slug\}>/);
-  assert.match(profile, /useApi<[^>]+>\('\/market\/categories'\)/);
+  const part = await read('../components/seller/shop/EditPart.tsx');
+  assert.match(part, /<option key=\{item\.slug\} value=\{item\.slug\}>/);
+  assert.match(part, /useApi<[^>]+>\('\/market\/categories'\)/);
   const brands = await read('../app/(app)/(studio)/studio/brands/page.tsx');
   assert.match(brands, /brand\.logo_url/);
   assert.match(brands, /<ShopProfile shop=/);
   // Marketplace V2: the shop looks at the same page, from its own read.
-  assert.match(profile, /useApi<ShopPage>\('\/network\/my-shop'\)/);
+  assert.match(profile, /useApi<PublicShop>\('\/network\/my-shop'\)/);
+  assert.match(await read('../components/seller/shop/ShopPage.tsx'), /<ShopProfile shop=\{shop\.data\} preview card \/>/);
   assert.match(profile, /<ShopProfile shop=\{shop\.data\} preview \/>/);
 });

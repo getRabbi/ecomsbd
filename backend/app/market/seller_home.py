@@ -80,7 +80,14 @@ def setup(tenant: Tenant, shop: SellerMarketSettings | None) -> dict[str, Any]:
         }
         for key, gain in SHOP_STEPS
     ]
-    return {"score": sum(gain for key, gain in SHOP_STEPS if done[key]), "steps": steps}
+    return {
+        "score": sum(gain for key, gain in SHOP_STEPS if done[key]),
+        "steps": steps,
+        "status": status,
+        "decided_at": tenant.network_decided_at,
+        # What our team asked to change, only while it is asked.
+        "reason": tenant.network_reason if status == NetworkStatus.DECLINED else None,
+    }
 
 
 def start(ready: dict[str, Any], posted: int, invited: int, works: bool) -> dict[str, Any]:

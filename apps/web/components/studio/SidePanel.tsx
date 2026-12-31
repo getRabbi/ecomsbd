@@ -11,13 +11,13 @@ import { useSession } from '@/lib/session';
  * on a phone. The browser's own dialog keeps the focus inside, closes on Escape and gives
  * the focus back. Who opens it puts it in the address (`usePanel`), so Back closes it too.
  */
-export function SidePanel({ title, onClose, children, foot }: { title: string; onClose: () => void; children: ReactNode; foot?: ReactNode }) {
+export function SidePanel({ title, onClose, children, foot, back }: { title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; /** What the phone's back arrow says; the Studio's goes to Earnings. */ back?: string }) {
   const { t } = useSession();
   return (
     <Modal label={title} className="sf-panel" onClose={onClose}>
       <div className="sf-panel__in">
         <header className="sf-panel__head">
-          <button type="button" className="sf-panel__back" onClick={onClose} aria-label={t('wd.back')}>
+          <button type="button" className="sf-panel__back" onClick={onClose} aria-label={back ?? t('wd.back')}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M19 12H5M11 6l-6 6 6 6" />
             </svg>

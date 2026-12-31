@@ -341,25 +341,18 @@ def recommend(row: Row, shop_niches: set[str], platform: str | None) -> tuple[fl
 
 
 async def shop_niches(db: AsyncSession, seller_tenant_id: uuid.UUID) -> set[str]:
-    rows = await db.scalars(
-        sa.select(MarketListing.category)
-        .where(
-            MarketListing.tenant_id == seller_tenant_id,
-            MarketListing.status == ListingStatus.ACTIVE,
-        )
-        .distinct()
-        .limit(50)
+    """What its live products are in; with nothing posted yet, what the shop says it sells.
+    One statement: this runs for every search."""
+    posted = sa.select(sa.literal(True), MarketListing.category).where(
+        MarketListing.tenant_id == seller_tenant_id,
+        MarketListing.status == ListingStatus.ACTIVE,
     )
-    found = {str(c) for c in rows.all() if c}
-    if not found:
-        # Nothing posted yet: what the shop says it sells.
-        category = await db.scalar(
-            sa.select(SellerMarketSettings.shop_category).where(
-                SellerMarketSettings.tenant_id == seller_tenant_id
-            )
-        )
-        found = {str(category)} if category else set()
-    return found
+    says = sa.select(sa.literal(False), SellerMarketSettings.shop_category).where(
+        SellerMarketSettings.tenant_id == seller_tenant_id
+    )
+    rows: Sequence[Any] = (await db.execute(sa.union(posted, says))).all()
+    live = {str(category) for is_live, category in rows if is_live and category}
+    return live or {str(category) for _, category in rows if category}
 
 
 async def explore(

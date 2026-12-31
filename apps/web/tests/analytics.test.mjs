@@ -97,7 +97,7 @@ test('A1: /analytics is a static (seller) page, under Home in the network nav on
   assert.deepEqual(NETWORK_NAV[0].items.map((i) => i.href), ['/home', '/analytics']);
   assert.ok(!NAV.flatMap((g) => g.items).some((i) => i.href === '/analytics'));
   assert.ok(NETWORK_ACTIONS.some((a) => a.href === '/analytics'));
-  assert.match(read('components/market-v2/SellerHome.tsx'), /href="\/analytics\?days=7"/);
+  assert.match(read('components/seller/home/SellerHome.tsx'), /href="\/analytics"/);
   assert.match(read('components/listings/ListingSeller.tsx'), /\/analytics\?listing=/);
 });
 
@@ -107,7 +107,6 @@ test('M1: Creators opens on the feed; Recommended folds into For you', () => {
   assert.equal(creatorsTab('new'), 'new');
   assert.equal(creatorsTab('search'), 'search');
   assert.equal(feedPath('for_you', 'abc'), '/discovery/seller/feed?surface=for_you&cursor=abc');
-  assert.match(read('app/(app)/(seller)/home/page.tsx'), /<CreatorsForYou feed=\{marketView \? feed : null\}/);
   assert.match(read('app/(app)/(studio)/studio/page.tsx'), /<AffiliateProducts feed=\{useApi<DealFeed>\('\/discovery\/feed', \{ surface: 'for_you', platform: 'web' \}\)\} contracts=\{contracts\}/);
 });
 

@@ -62,7 +62,6 @@ test('Studio sub-pages light their sidebar entry', () => {
   assert.equal(navPath('/creators/deals/new'), '/creators/work');
   assert.equal(navPath('/creators/hires/123'), '/creators/work');
   assert.equal(navPath('/creators/campaigns/123'), '/creators/work');
-  assert.equal(navPath('/creators/reviews'), '/creators/shop-profile');
   assert.equal(navPath('/studio/reviews'), '/studio/profile');
   assert.equal(navPath('/creators/settings'), '/creators/account');
   assert.equal(navPath('/creators/overlays'), '/creators/work');

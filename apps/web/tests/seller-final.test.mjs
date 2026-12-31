@@ -32,6 +32,7 @@ test('D1: every old address lands on its new page and keeps its query', () => {
     ['/creators/applications?invite=maya', '/creators/work', { tab: 'requests', invite: 'maya' }],
     ['/creators/hires', '/creators/work', { tab: 'jobs' }],
     ['/creators/campaigns', '/creators/work', { tab: 'jobs', show: 'briefs' }],
+    ['/creators/reviews', '/creators/shop-profile', { show: 'reviews' }],
     ['/creators/disputes?commission=c9', '/creators/money', { tab: 'disputes', commission: 'c9' }],
   ]) {
     assert.deepEqual(redirected(old), { to, query }, old);
