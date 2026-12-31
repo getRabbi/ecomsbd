@@ -6,7 +6,8 @@ The numbers come from the Pricing Book when it has them, else from the settings:
 * one withdrawal every N days (``payout_cooldown_days``, ``MARKET_PAYOUT_COOLDOWN_DAYS``).
   The days start with the request and end at 00:00 in Dhaka on the Nth day: asked on
   Thursday 31 December, open again on Thursday 7 January. A failed one does not count;
-* a changed payout method waits ``MARKET_PAYOUT_METHOD_WAIT_HOURS``. The first one does not.
+* a changed payout method waits ``MARKET_PAYOUT_METHOD_WAIT_HOURS``. The first one does not;
+* staff can stop new withdrawals for a while (:func:`is_paused`).
 
 :class:`~app.market_ledger.escrow.EscrowService` applies them; screens show :func:`state_of`
 and work nothing out themselves.
@@ -18,11 +19,26 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.common.outbox import OutboxTopic, enqueue
 from app.core.clock import business_date, business_day_bounds, ensure_utc
 from app.core.config import Settings
+from app.market_ledger.models import MarketPayoutDeskEntry, MarketRailOperation, PayoutDeskKind
+from app.payment_rails.manual import MANUAL
 from app.pricing.schema import PriceBody
 
-__all__ = ["PayoutRules", "PayoutState", "method_ready", "next_open", "rules_of", "state_of"]
+__all__ = [
+    "PayoutRules",
+    "PayoutState",
+    "is_paused",
+    "method_ready",
+    "next_open",
+    "rules_of",
+    "state_of",
+    "tell_staff",
+]
 
 
 class PayoutState(StrEnum):
@@ -94,3 +110,27 @@ def state_of(
     if available_paisa <= 0 or available_paisa < min_paisa:
         return PayoutState.BELOW_MIN
     return PayoutState.READY
+
+
+async def is_paused(db: AsyncSession) -> bool:
+    """Whether staff stopped new withdrawals. Read in the request's own transaction."""
+    entry = MarketPayoutDeskEntry
+    last = await db.scalar(
+        sa.select(entry.kind)
+        .where(entry.kind.in_([PayoutDeskKind.PAUSED.value, PayoutDeskKind.RESUMED.value]))
+        .order_by(entry.created_at.desc(), entry.id.desc())
+        .limit(1)
+    )
+    return last == PayoutDeskKind.PAUSED
+
+
+async def tell_staff(db: AsyncSession, row: MarketRailOperation) -> None:
+    """A new withdrawal waits for a person."""
+    if row.rail == MANUAL:
+        await enqueue(
+            db,
+            OutboxTopic.STAFF_ALERT,
+            {"kind": "WITHDRAWAL", "id": str(row.id)},
+            tenant_id=row.tenant_id,
+            dedupe_key=f"staff.alert:withdrawal:{row.id}",
+        )

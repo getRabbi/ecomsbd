@@ -78,6 +78,7 @@ from app.api.v1 import (
     overlays,
     payment_rail_webhooks,
     payouts,
+    payouts_admin,
     people_admin,
     plans_admin,
     pricing,
@@ -256,6 +257,7 @@ api_router.include_router(pricing.admin_router)
 # Plans (PLANS_PROMPT.md Q2): subscriptions, the trial, the CEO numbers.
 api_router.include_router(plans_admin.admin_router)
 api_router.include_router(online_admin.router)
+api_router.include_router(payouts_admin.router)
 api_router.include_router(promotions.router, dependencies=SELLER_ONLY)
 api_router.include_router(promotions.admin_router)
 # V6 (spec §6.4).

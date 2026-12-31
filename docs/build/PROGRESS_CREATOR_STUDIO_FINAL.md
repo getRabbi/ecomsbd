@@ -4,15 +4,15 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-**S3: manual sending, staff side.** S0 to S2 are done.
+**S4: Home line, Earnings and the withdraw panel on the web.** S0 to S3 are done.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "studio-final: S0 map" |
 | S1 | Withdrawal rules, backend | done | "studio-final: S1 withdrawal rules" |
 | S2 | Dashboard, links and setup data | done | "studio-final: S2 dashboard data" |
-| S3 | Manual sending, staff side | next | |
-| S4 | Home line, Earnings, withdraw (web) | | |
+| S3 | Manual sending, staff side | done | "studio-final: S3 manual sending" |
+| S4 | Home line, Earnings, withdraw (web) | next | |
 | S5 | Payout method, verification, profile | | |
 | S6 | My work, Messages, Settings, phone | | |
 | S7 | Proof, then stop | | |
@@ -90,6 +90,17 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L15.** In the setup score a channel counts as in the verification list, linked or connected. Otherwise a creator whose platform cannot be connected yet could never reach 100. While staff look at an account the blue tick step is locked and marked `waiting`.
 - **L16.** `analytics.epoch_seconds` now takes the floor on PostgreSQL. A cast rounds, so the last half second before midnight went to the next day.
 
+## S3: what was built
+
+The `manual` rail (`payment_rails/manual.py`, `manifests/manual.yaml`), the staff's desk (`market_ledger/payout_desk.py`, `api/v1/payouts_admin.py`), migration `a91001` (one small append-only table for pause and the hand-entered balance, one TrxID for one withdrawal), the hourly watch, and the panel's page Money, "Withdrawals to send". Both ends of a withdrawal go through `_finish`. Tests: `backend/tests/test_payout_desk.py` (11), the admin web tests, price book fields for the least and the days.
+
+- **L17.** Production refuses to start with `PAYMENT_RAIL=manual` unless `MARKET_PAYOUT_LEGAL_OK=true`. It is false in both env examples and nothing in this branch sets it.
+- **L18.** Its own permission, `admin.payout_send`, super admins only. The others see the list with masked numbers. A shared panel key can look but not send: it names nobody, so "the sender is not the creator who asked" could not be checked.
+- **L19.** The TrxID is the audit entry's reason, and the day's statement of this rail is read from the audit log. So the nightly recon compares two records that are written apart, not the ledger with itself.
+- **L20.** "Mark sent" sends back the sum the panel showed; another sum is refused. A phone number typed in the place of the TrxID is refused too.
+- **L21.** A pause answers the code an old app already knows, `MARKET_RAIL_UNAVAILABLE`, with `reason: paused` and its own words. The same request again still answers with the withdrawal it made.
+- **L22.** The first CI run was red on `test_product_events`: an old test in `test_marketplace_v2_reads.py` left a switch on, and a new test file moved both into one shard. The old test now cleans up.
+
 ## Blockers
 
 None.
@@ -105,4 +116,4 @@ None.
 
 ## Log
 
-- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data.
+- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending.

@@ -829,8 +829,12 @@ class Settings(BaseSettings):
     cloudflare_analytics_account_id: str | None = None
     #: V5 WP-M4.3: the ESCROW payment rail. ``none`` until a partner is signed
     #: (``BLOCKED: PAYMENT_PARTNER_CONTRACT_REQUIRED``); ``fake`` is the local/test
-    #: double and is refused outside local/test.
+    #: double and is refused outside local/test; ``manual`` is a person who sends each
+    #: withdrawal and is refused in production without the next setting.
     payment_rail: str = "none"
+    #: The operator has a lawyer's written answer that ecomsbd may hold creators' money and
+    #: pay it out. Never set it to make a check pass.
+    market_payout_legal_ok: bool = False
     #: REQUIRED WHEN a rail is set: the rail webhook's shared secret (HMAC) and
     #: the path token. The webhook refuses everything while either is missing.
     payment_rail_webhook_secret: SecretStr | None = None
@@ -1125,13 +1129,17 @@ class Settings(BaseSettings):
             raise ValueError("MARKET_SELLER_TAB must be TAB or MORE")
         return normalized
 
+    @property
+    def manual_payouts_allowed(self) -> bool:
+        return self.market_payout_legal_ok or self.app_env is not AppEnv.PRODUCTION
+
     @field_validator("payment_rail")
     @classmethod
     def _validate_payment_rail(cls, value: str) -> str:
         normalized = value.strip().lower() or "none"
-        if normalized not in {"none", "fake"}:
+        if normalized not in {"none", "fake", "manual"}:
             raise ValueError(
-                "PAYMENT_RAIL must be none or fake until a partner contract exists "
+                "PAYMENT_RAIL must be none, fake or manual until a partner contract exists "
                 "(docs/providers/payment_rails/<partner>/CONTRACT.md)"
             )
         return normalized
@@ -1501,6 +1509,11 @@ class Settings(BaseSettings):
                 problems.append("EMBEDDINGS_PROVIDER=fake is forbidden outside local/test")
             if self.payment_rail == "fake":
                 problems.append("PAYMENT_RAIL=fake is forbidden outside local/test")
+            if self.payment_rail == "manual" and not self.manual_payouts_allowed:
+                problems.append(
+                    "PAYMENT_RAIL=manual needs MARKET_PAYOUT_LEGAL_OK=true in production: "
+                    "a lawyer's written answer that creators' money may be held and paid out"
+                )
             for name, secret in (
                 ("MARKET_LINK_HMAC_KEY", self.market_link_hmac_key),
                 ("MARKET_IP_HASH_KEY", self.market_ip_hash_key),

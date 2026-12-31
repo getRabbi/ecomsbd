@@ -114,6 +114,15 @@ test('a typed withdrawal fee goes out, an untouched one is left out', async () =
   assert.equal(charged.values.payout_fee_bps, '2.5');
   assert.deepEqual(priceBody(charged), { body: { ...body, payout_fee_bps: 250 } });
   assert.deepEqual(typed('0', charged), { body: { ...body, payout_fee_bps: 0 } });
+  // The least and the days: sent only when the book has them or somebody changed them.
+  const rule = (path, text, from = form) => priceBody({ ...from, values: { ...from.values, [path]: text } });
+  assert.equal('payout_min_paisa' in priceBody(form).body, false);
+  assert.deepEqual(rule('payout_min_paisa', '1500'), { body: { ...body, payout_min_paisa: 150_000 } });
+  assert.deepEqual(rule('payout_cooldown_days', '0'), { body: { ...body, payout_cooldown_days: 0 } });
+  assert.deepEqual(rule('payout_min_paisa', '0'), { field: 'Least a creator can withdraw' });
+  assert.deepEqual(rule('payout_cooldown_days', '91'), { field: 'Days between two withdrawals' });
+  const ruled = priceForm({ ...body, payout_min_paisa: 100_000, payout_cooldown_days: 7 });
+  assert.deepEqual(priceBody(ruled), { body: { ...body, payout_min_paisa: 100_000, payout_cooldown_days: 7 } });
   assert.deepEqual(priceDiff(body, { ...body, payout_fee_bps: 250 }).map(changeText), [
     { label: 'Withdrawal fee, VAT included (creators)', old: '0 %', new: '2.5 %' },
   ]);

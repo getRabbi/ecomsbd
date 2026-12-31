@@ -48,6 +48,7 @@ clawback. Turning flags off never strands money.
 |---|---|
 | `MARKET_SETTLEMENT_MODE=DIRECT` | New shops settle DIRECT; ESCROW only with the partner |
 | `PAYMENT_RAIL=none` | No rail: every ESCROW money call answers `MARKET_RAIL_UNAVAILABLE` |
+| Staff panel, Withdrawals to send, "Pause all withdrawals" (`PAYMENT_RAIL=manual`) | No new withdrawal; those on the list stay and still have to be sent or sent back |
 | `MARKET_LINK_HMAC_KEY` unset | `/go` and signed forwarding answer 503 (do not unset casually: every click stops) |
 | `MARKET_IP_HASH_KEY` unset | The public API answers 503 |
 | `MARKET_EMBED_DAILY_NEURON_BUDGET=0` | No embedding calls; category vectors |

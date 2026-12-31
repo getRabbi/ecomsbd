@@ -560,6 +560,18 @@ def _staff_alert(p: Params, locale: str) -> tuple[str, str]:
         if locale == "bn":
             return ("অনলাইন পেমেন্ট যাচাই করা যাচ্ছে না", what)
         return ("Online payments cannot be checked", what)
+    if str(p.get("kind")) == "WITHDRAWAL":
+        if locale == "bn":
+            return (f"টাকা পাঠাতে হবে: {shop}", what)
+        return (f"Withdrawal to send: {shop}", what)
+    if str(p.get("kind")) == "WITHDRAWAL_LATE":
+        if locale == "bn":
+            return (f"এক দিনের বেশি অপেক্ষায় আছে: {shop}", what)
+        return (f"Waits for more than a day: {shop}", what)
+    if str(p.get("kind")) == "PAYOUT_FUNDS":
+        if locale == "bn":
+            return ("টাকা পাঠানোর অ্যাকাউন্টে টাকা কম", "সব ক্রিয়েটরের ব্যালেন্সের চেয়ে কম আছে।")
+        return ("The account for withdrawals is too low", what)
     if locale == "bn":
         return (f"ভেরিফিকেশনের নতুন অনুরোধ: {shop}", "অ্যাডমিন প্যানেল খুলে দেখুন।")
     return (f"New account to verify: {shop}", "Open the staff panel.")
@@ -1212,7 +1224,11 @@ def _market_deal_update(p: Params, locale: str) -> tuple[str, str]:
         "level": str(p.get("level") or ""),
         "method": str(p.get("method") or ""),
     }
-    return title.format(**values), body.format(**values)
+    text = body.format(**values)
+    # Staff's own words, never a format string.
+    if event == "PAYOUT_FAILED" and (reason := str(p.get("reason") or "").strip()):
+        text = f"{text} {'কারণ' if locale == 'bn' else 'Reason'}: {reason}"
+    return title.format(**values), text
 
 
 def _hire_update(p: Params, locale: str) -> tuple[str, str]:

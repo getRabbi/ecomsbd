@@ -506,6 +506,8 @@ async def on_money_changed(session: AsyncSession, event: OutboxEvent) -> None:
             # "Sent to you" names what arrives; a failed withdrawal gives all of it back.
             fee = operation.fee_paisa if name == "PAYOUT_PAID" else 0
             params["amount_paisa"] = operation.amount_paisa - fee
+            if name == "PAYOUT_FAILED" and operation.note:
+                params["reason"] = operation.note
             entity_type, entity_id = "market_rail_operation", operation.id
     commission_id = _id(payload.get("commission_id"))
     if commission_id is not None and entity_id is None:

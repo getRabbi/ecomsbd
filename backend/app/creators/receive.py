@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 import uuid
 from typing import Any
 
@@ -35,6 +36,7 @@ __all__ = [
     "RECEIVE_KINDS",
     "open_destination",
     "read_receive_method",
+    "same_name",
     "seal_destination",
     "set_receive_method",
 ]
@@ -68,6 +70,17 @@ def open_destination(settings: Settings, creator: uuid.UUID, sealed: str) -> dic
 
     raw = CredentialVault(settings).decrypt(sealed, context=_payout_context(creator))
     return {str(k): str(v) for k, v in json.loads(raw).items() if v}
+
+
+def same_name(one: str | None, other: str | None) -> bool:
+    """Two names of one person, as written on an account and on a profile: capitals, spaces
+    and dots do not count. A person decides about the rest."""
+
+    def plain(name: str | None) -> str:
+        text = unicodedata.normalize("NFKC", name or "").casefold()
+        return "".join(ch for ch in text if not ch.isspace() and ch != ".")
+
+    return bool(plain(one)) and plain(one) == plain(other)
 
 
 def _clean(value: Any, limit: int) -> str:

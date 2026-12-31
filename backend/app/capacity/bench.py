@@ -59,6 +59,7 @@ JOBS: dict[str, str] = {
     "market_fee_invoices_monthly": "app.market_ledger.fees:market_fee_invoices_monthly",
     "market_ledger_invariants": "app.market_ledger.service:market_ledger_invariants",
     "market_ledger_recon": "app.market_ledger.escrow:market_ledger_recon",
+    "market_payout_watch": "app.market_ledger.payout_desk:market_payout_watch",
     "market_disputes_sla": "app.disputes.service:market_disputes_sla",
     "market_sponsorships_due": "app.market.sponsorships:market_sponsorships_due",
     "discovery_rollup": "app.discovery.rollup:discovery_rollup",

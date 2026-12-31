@@ -69,10 +69,12 @@ from app.market_ledger.service import LedgerService
 from app.market_ledger.withdrawals import (
     PayoutRules,
     PayoutState,
+    is_paused,
     method_ready,
     next_open,
     rules_of,
     state_of,
+    tell_staff,
 )
 from app.payment_rails.port import PaymentRail, RailEvent, RailResult, RailStatus
 
@@ -203,6 +205,8 @@ class EscrowService:
             "first_payout_at": history["first_paid_at"],
             "paid_total_paisa": history["paid_paisa"],
             # The withdrawal the state speaks of (on its way, or the one that failed).
+            # Staff stopped new withdrawals for now; the state above stays true.
+            "paused": await is_paused(self._db),
             "current": None
             if shown is None
             else {
@@ -581,6 +585,13 @@ class EscrowService:
         found = await self._by_key(creator, RailOperationKind.PAYOUT, amount, row_key)
         if found is not None:
             return found
+        if await is_paused(self._db):
+            raise AppError(
+                "Withdrawals are paused for now. Your money is safe in your balance.",
+                code=ErrorCode.MARKET_RAIL_UNAVAILABLE,
+                message_bn="টাকা তোলা আপাতত বন্ধ আছে। আপনার টাকা ব্যালেন্সে নিরাপদ আছে।",
+                details={"reason": "paused"},
+            )
         bps, rules = await self._payout_terms()
         account = await self._account(creator)
         now = utc_now()
@@ -648,6 +659,7 @@ class EscrowService:
         )
         row.provider_ref = result.provider_ref
         await self._apply_result(row, result)
+        await tell_staff(self._db, row)
         return row
 
     async def request_refund(
@@ -709,6 +721,18 @@ class EscrowService:
         if row is None or event.status == RailStatus.PROCESSING:
             return False
         return await self._finish(row, event.status, event.failure_reason)
+
+    async def finish_by_hand(
+        self, row: MarketRailOperation, *, reference: str | None = None, note: str | None = None
+    ) -> None:
+        """The manual rail's answer, from a person: sent with ``reference``, or sent back with
+        a ``note`` the creator reads. The caller holds the row's lock."""
+        if reference is not None:
+            row.provider_ref = reference
+            await self._finish(row, RailStatus.SUCCEEDED, None)
+        else:
+            row.note = note
+            await self._finish(row, RailStatus.FAILED, "SENT_BACK")
 
     async def _finish(
         self, row: MarketRailOperation, status: RailStatus, failure: str | None
