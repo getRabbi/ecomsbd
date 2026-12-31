@@ -1,0 +1,86 @@
+# Creator Studio final UI, withdrawals and earnings dashboard: build ledger
+
+Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator-studio-final/` (both local files on the operator's machine, see L1) · Base: main `b796bae` · **One branch (`creator/studio-final`), one draft PR, one merge, in S7**
+
+## Now
+
+**S1: withdrawal rules, backend.** S0 is done.
+
+| Phase | What | State | Commit |
+| --- | --- | --- | --- |
+| S0 | Map, no code | done | "studio-final: S0 map" |
+| S1 | Withdrawal rules, backend | next | |
+| S2 | Dashboard, links and setup data | | |
+| S3 | Manual sending, staff side | | |
+| S4 | Home line, Earnings, withdraw (web) | | |
+| S5 | Payout method, verification, profile | | |
+| S6 | My work, Messages, Settings, phone | | |
+| S7 | Proof, then stop | | |
+
+**Migrations:** the head on main is `a88001`. Two open PRs add one: #227 (`a87001`, its parent must move to the head before its merge) and #229 (`a89001` on `a88001`). This branch takes `a90001` and up, on `a88001`. Look again in S7.
+
+## S0: what the code already has, checked
+
+Paths are under `backend/app/` unless they start with `apps/`.
+
+| Line of the brief | Result |
+| --- | --- |
+| Withdrawal | Confirmed. `market_ledger/escrow.py` `request_payout` :430, `creator_view` :143, `_finish` :561; `POST /market/payout-requests` in `api/v1/market_money.py` :334; `BalanceCard` in `apps/web/components/market/MoneyViews.tsx`. `payment_rail` is `none` by default (`core/config.py` :828) and `rail_for` then answers `None` |
+| Fee | Confirmed. `pricing/schema.py` :137, 0 when absent and left out of the stored body (:221) |
+| Payout method | Confirmed, `creators/receive.py`. bKash and Nagad store **no name**; only a bank account has `account_name`. S5 adds it |
+| Score | Confirmed. `network/service.py` `profile_strength` :389, `verification_view`; `VERIFY_ITEMS` in `apps/web/lib/personas.ts` |
+| Chart | Confirmed, `apps/web/components/market/MonthlyBars.tsx` |
+| Clicks | **Corrected.** `clicks_human` is one total per link for all time. Single clicks are in `market_link_clicks`, which a nightly job may delete after 35 days (`market_retention_click_days`). See L3 |
+| Not verified | **Corrected.** `request_payout` never looks at the account's approval today. D3 adds it |
+
+### Callers and readers
+
+| What | Where |
+| --- | --- |
+| `request_payout` | `api/v1/market_money.py` :337 only. Client: the web's `BalanceCard`. The phone app never calls it |
+| `EscrowService.creator_view` | `api/v1/market_money.py` :521 (`/market/money/summary`), `api/v1/market_earnings.py` :269 (`/market/earnings/summary`). `hire_campaigns/service.py` has another function with the same name |
+| `set_receive_method` | `api/v1/market_money.py` :320 only |
+| `read_receive_method` | `api/v1/hires.py` :370 and `api/v1/market_money.py` :629 (a shop that pays this creator), `promotions/people.py` :116, `escrow.py` `_destination` |
+| `profile_strength` | `network/service.py` :477 (`GET /network/access`); the bucket event in `api/v1/network_access.py` :155 |
+| `MarketRailOperation` | `escrow.py` (`_by_key`, `_new_operation`, `apply_rail_event`, `_finish`, `_mark_paid_out`, `recon`), `market/notify.py` :501, `api/v1/market_money.py` :222 and :681 |
+| `market_min_payout_paisa` | `core/config.py` :787, `escrow.py` twice; both env examples say 50000 |
+
+### Design blocks without a data source yet
+
+| Block | What we do |
+| --- | --- |
+| Daily, weekly and monthly series, the period before, top links | S2 |
+| Links table with returned, on the way and earned | S2 |
+| One list of recent activity | S2 |
+| `setup` score and steps | S2 |
+| Receipt, TrxID and reason of a withdrawal, frozen number | S1 (columns), S3 (staff writes them) |
+| "Checked" with its own time in the tracker | No such time exists. The step is shown as done without a time |
+| Partner balance, "pause all withdrawals" | S3, new |
+| "Name matches" for bKash and Nagad | S5 stores the name; S3 shows "no name saved" until then |
+| Saved, Today, and the number beside Saved | No such studio route. Left out of the menu (L4) |
+| Search box in the top bar | The studio has a command palette, no search over products and campaigns. S4 decides on what exists |
+| "On time 96%", "Brands who looked this week" | S5 looks at the level and profile view data; no figure without a source |
+
+## Decisions made while building
+
+- **L1.** The brief and the design folder stay out of the commits: the repo is public and the brief holds business and legal plans. The operator decides in S7.
+- **L2.** Migrations start at `a90001`, so #227 and #229 keep their numbers.
+- **L3.** Clicks in a period: a link made inside the period uses its counter; for 7 and 30 days the single clicks are counted; for 90 days an older link answers "not known" instead of a number that is too low; "All" uses the counters.
+- **L4.** `/studio/saved` and `/studio/today` do not exist, so neither is in the menu (brief, "The design"). The Today rail stays where it is on Home's pages.
+
+## Blockers
+
+None.
+
+## Operator actions
+
+- [ ] Lawyer: may ecomsbd hold creators' money and pay it out after 7 days, and are the words "available" and "withdraw" fine? In writing.
+- [ ] A permitted way for sellers' money to come in.
+- [ ] `MARKET_MIN_PAYOUT_PAISA` was 50000 in the production env example. If it is set in Northflank, that value wins over the new default of 100000: change it there or remove it.
+- [ ] Publish the withdrawal fee (2.5%) only shortly before withdrawals open.
+- [ ] Who sends the money, on which days, by what hour. The screens promise no hour until this is decided.
+- [ ] Say whether the brief and the design folder may be committed (L1).
+
+## Log
+
+- 2026-12-31, session 1: S0 map.
