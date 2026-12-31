@@ -12,7 +12,8 @@ is in ESCROW mode (:func:`app.market_ledger.modes.settlement_mode_for`):
   they owe first), TDS and the fee go to the platform → RELEASED;
 * **clawback / dispute debit**: commission + fee back to the seller's wallet;
   the creator's part from available, the rest owed (``CREATOR_RECEIVABLE``);
-* **payout** (≥ ``MARKET_MIN_PAYOUT_PAISA``, KYC when the rail needs it) and
+* **payout** (its minimum, days between two and wait after a changed number:
+  :mod:`app.market_ledger.withdrawals`; KYC when the rail needs it) and
   **refund** (the seller takes wallet money back) through the rail; the rail's
   answer (or its signed webhook) settles them; RELEASED → PAID_OUT;
 * **recon** daily: the rail's statement against the ledger's operations.
@@ -65,6 +66,14 @@ from app.market_ledger.models import (
 )
 from app.market_ledger.modes import adjustment_parts, money_event
 from app.market_ledger.service import LedgerService
+from app.market_ledger.withdrawals import (
+    PayoutRules,
+    PayoutState,
+    method_ready,
+    next_open,
+    rules_of,
+    state_of,
+)
 from app.payment_rails.port import PaymentRail, RailEvent, RailResult, RailStatus
 
 __all__ = ["FUNDING_PAUSE_REASON", "EscrowService", "market_ledger_recon"]
@@ -140,7 +149,8 @@ class EscrowService:
             "min_wallet_to_publish_paisa": self._settings.market_min_wallet_to_publish_paisa,
         }
 
-    async def creator_view(self, creator: uuid.UUID) -> dict[str, int]:
+    async def creator_view(self, creator: uuid.UUID) -> dict[str, Any]:
+        """The creator's money, and the one state their withdraw card shows."""
         balances = await self._ledger.balances(
             creator,
             kinds=(
@@ -150,24 +160,127 @@ class EscrowService:
             ),
         )
         available = balances.get(AccountKind.CREATOR_AVAILABLE, 0)
-        bps, fee = await self._payout_fee(available)
+        bps, rules = await self._payout_terms()
+        fee = fee_of(available, bps)
+        account = await self._account(creator)
+        history = await self._payout_history(creator)
+        next_at = next_open(history["asked_at"], rules.cooldown_days)
+        ready_at = method_ready(account["changed_at"], rules.method_wait_hours)
+        last: MarketRailOperation | None = history["last"]
+        # A failure on the method that was replaced since says nothing about the new one.
+        failed = (
+            last is not None
+            and last.status == RailOperationStatus.FAILED
+            and (account["changed_at"] is None or account["changed_at"] <= last.created_at)
+        )
+        state = state_of(
+            now=utc_now(),
+            approved=account["approved"],
+            has_method=account["has_method"],
+            in_progress=history["in_progress"],
+            method_ready_at=ready_at,
+            next_payout_at=next_at,
+            last_failed=failed,
+            available_paisa=available,
+            min_paisa=rules.min_paisa,
+        )
+        shown = last if state in (PayoutState.IN_PROGRESS, PayoutState.FAILED) else None
         return {
             "available_paisa": available,
             "payout_pending_paisa": balances.get(AccountKind.CREATOR_PENDING, 0),
             "owed_paisa": balances.get(AccountKind.CREATOR_RECEIVABLE, 0),
-            "min_payout_paisa": self._settings.market_min_payout_paisa,
+            "min_payout_paisa": rules.min_paisa,
             # For the whole available balance, as the Withdraw button takes it.
             "payout_fee_bps": bps,
             "payout_fee_paisa": fee,
             "payout_net_paisa": available - fee,
+            "state": state,
+            "cooldown_days": rules.cooldown_days,
+            # After the last one that counts; may be in the past.
+            "next_payout_at": next_at,
+            "method_ready_at": ready_at,
+            "last_payout_at": history["paid_at"],
+            "first_payout_at": history["first_paid_at"],
+            "paid_total_paisa": history["paid_paisa"],
+            # The withdrawal the state speaks of (on its way, or the one that failed).
+            "current": None
+            if shown is None
+            else {
+                "id": shown.id,
+                "status": shown.status,
+                "amount_paisa": shown.amount_paisa,
+                "net_paisa": shown.amount_paisa - shown.fee_paisa,
+                "destination": shown.destination_masked,
+                "note": shown.note,
+                "created_at": shown.created_at,
+            },
         }
 
-    async def _payout_fee(self, amount: int) -> tuple[int, int]:
-        """Today's withdrawal fee on ``amount``: the rate and the sum."""
+    async def _payout_terms(self) -> tuple[int, PayoutRules]:
+        """Today's withdrawal fee rate, and the rules of the minimum and the days."""
         from app.pricing.service import active
 
-        bps = (await active(self._db)).body.payout_fee_bps
-        return bps, fee_of(amount, bps)
+        body = (await active(self._db)).body
+        return body.payout_fee_bps, rules_of(body, self._settings)
+
+    async def _account(self, creator: uuid.UUID) -> dict[str, Any]:
+        """Is the account verified, has it a payout method, and when was that changed."""
+        from app.creators.models import CreatorProfile
+        from app.tenants.models import NetworkStatus, Tenant
+
+        with allow_cross_tenant("market escrow: the creator's own account"):
+            row = (
+                await self._db.execute(
+                    sa.select(
+                        Tenant.network_status,
+                        CreatorProfile.receive_method_enc.is_not(None),
+                        CreatorProfile.receive_method_masked,
+                        CreatorProfile.receive_method_changed_at,
+                    )
+                    .outerjoin(CreatorProfile, CreatorProfile.tenant_id == Tenant.id)
+                    .where(Tenant.id == creator)
+                )
+            ).one_or_none()
+        status, has_method, masked, changed_at = row if row is not None else (None,) * 4
+        return {
+            "approved": status == NetworkStatus.APPROVED,
+            "has_method": bool(has_method),
+            "masked": masked,
+            "changed_at": changed_at,
+        }
+
+    async def _payout_history(self, creator: uuid.UUID) -> dict[str, Any]:
+        """The creator's withdrawals in sums, and the newest one."""
+        op = MarketRailOperation
+        mine = (op.tenant_id == creator, op.kind == RailOperationKind.PAYOUT)
+        paid = op.status == RailOperationStatus.SUCCEEDED
+        with allow_cross_tenant("market escrow: the creator's withdrawals"):
+            asked_at, running, paid_paisa, first_paid_at, paid_at = (
+                await self._db.execute(
+                    sa.select(
+                        sa.func.max(op.created_at).filter(op.status != RailOperationStatus.FAILED),
+                        sa.func.count().filter(
+                            op.status.in_(
+                                (RailOperationStatus.REQUESTED, RailOperationStatus.PROCESSING)
+                            )
+                        ),
+                        sa.func.coalesce(sa.func.sum(op.amount_paisa).filter(paid), 0),
+                        sa.func.min(op.completed_at).filter(paid),
+                        sa.func.max(op.completed_at).filter(paid),
+                    ).where(*mine)
+                )
+            ).one()
+            last = await self._db.scalar(
+                sa.select(op).where(*mine).order_by(op.created_at.desc(), op.id.desc()).limit(1)
+            )
+        return {
+            "asked_at": asked_at,
+            "in_progress": running > 0,
+            "paid_paisa": int(paid_paisa),
+            "first_paid_at": first_paid_at,
+            "paid_at": paid_at,
+            "last": last,
+        }
 
     @staticmethod
     def _target(commission: MarketCommission) -> int:
@@ -383,6 +496,8 @@ class EscrowService:
         *,
         fee_bps: int = 0,
         fee_paisa: int = 0,
+        destination_enc: str | None = None,
+        destination_masked: str | None = None,
     ) -> MarketRailOperation:
         rail = self.rail()
         row = MarketRailOperation(
@@ -394,6 +509,8 @@ class EscrowService:
             fee_bps=fee_bps,
             fee_paisa=fee_paisa,
             idempotency_key=key[:120],
+            destination_enc=destination_enc,
+            destination_masked=destination_masked,
         )
         with allow_cross_tenant("market escrow: rail operation"):
             self._db.add(row)
@@ -436,14 +553,25 @@ class EscrowService:
         expected_fee: int | None = None,
     ) -> MarketRailOperation:
         """``amount`` (or everything) leaves the balance; the rail is given it less the fee.
-        ``expected_fee`` is what the creator was shown: another fee today sends nothing."""
+        ``expected_fee`` is what the creator was shown: another fee today sends nothing.
+
+        Everything that could change under a second click is checked after the lock, so two
+        at the same moment make one withdrawal."""
         from app.common.feature_flags import FeatureFlagService, FlagKey
+        from app.creators.receive import seal_destination
 
         if not await FeatureFlagService(self._db).is_enabled(FlagKey.MARKET_ESCROW_ENABLED):
             raise _unavailable()
         rail = self.rail()
         if not rail.manifest.supports("payout"):
             raise _unavailable()
+        if not (await self._account(creator))["approved"]:
+            raise AppError(
+                "Get the blue tick to open withdrawals.",
+                code=ErrorCode.MARKET_KYC_REQUIRED,
+                message_bn="টাকা তুলতে আগে ব্লু টিক নিন।",
+                details={"reason": "not_verified"},
+            )
         destination = await self._destination(creator)
         if rail.manifest.kyc_required and await rail.kyc_status(creator) != "VERIFIED":
             raise AppError(code=ErrorCode.MARKET_KYC_REQUIRED)
@@ -453,18 +581,35 @@ class EscrowService:
         found = await self._by_key(creator, RailOperationKind.PAYOUT, amount, row_key)
         if found is not None:
             return found
+        bps, rules = await self._payout_terms()
+        account = await self._account(creator)
+        now = utc_now()
+        ready_at = method_ready(account["changed_at"], rules.method_wait_hours)
+        if ready_at is not None and now < ready_at:
+            raise AppError(
+                code=ErrorCode.MARKET_PAYOUT_METHOD_WAIT, details={"ready_at": ready_at.isoformat()}
+            )
+        next_at = next_open((await self._payout_history(creator))["asked_at"], rules.cooldown_days)
+        if next_at is not None and now < next_at:
+            raise AppError(
+                code=ErrorCode.MARKET_PAYOUT_COOLDOWN,
+                details={
+                    "next_payout_at": next_at.isoformat(),
+                    "cooldown_days": rules.cooldown_days,
+                },
+            )
         available = await self._ledger.balance(creator, AccountKind.CREATOR_AVAILABLE)
         value = available if amount is None else self._amount(amount)
-        if value < self._settings.market_min_payout_paisa:
+        if value < rules.min_paisa:
             raise AppError(
                 code=ErrorCode.MARKET_PAYOUT_BELOW_MINIMUM,
-                details={"min_payout_paisa": self._settings.market_min_payout_paisa},
+                details={"min_payout_paisa": rules.min_paisa},
             )
         if value > available:
             raise AppError(
                 code=ErrorCode.MARKET_INSUFFICIENT_BALANCE, details={"available_paisa": available}
             )
-        bps, fee = await self._payout_fee(value)
+        fee = fee_of(value, bps)
         if expected_fee is not None and expected_fee != fee:
             raise ConflictError(
                 "The withdrawal fee has changed. Check the new amounts and confirm again.",
@@ -478,7 +623,14 @@ class EscrowService:
                 },
             )
         row = await self._new_operation(
-            creator, RailOperationKind.PAYOUT, value, row_key, fee_bps=bps, fee_paisa=fee
+            creator,
+            RailOperationKind.PAYOUT,
+            value,
+            row_key,
+            fee_bps=bps,
+            fee_paisa=fee,
+            destination_enc=seal_destination(self._settings, creator, destination),
+            destination_masked=account["masked"],
         )
         await self._ledger.post(
             EntryKind.PAYOUT_REQUEST,

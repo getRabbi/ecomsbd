@@ -784,7 +784,12 @@ class Settings(BaseSettings):
     market_hold_max_days: int = Field(default=21, ge=0, le=90)
     #: DIRECT: days a seller has to pay a weekly statement.
     market_statement_due_days: int = Field(default=7, ge=1, le=60)
-    market_min_payout_paisa: int = Field(default=50_000, ge=0)
+    #: The least a creator withdraws, how many days apart, and how long a changed payout
+    #: method waits. The Pricing Book's ``payout_min_paisa`` and ``payout_cooldown_days``
+    #: win when a version has them (app.market_ledger.withdrawals).
+    market_min_payout_paisa: int = Field(default=100_000, ge=0)
+    market_payout_cooldown_days: int = Field(default=7, ge=0, le=90)
+    market_payout_method_wait_hours: int = Field(default=24, ge=0, le=720)
     market_min_wallet_to_publish_paisa: int = Field(default=100_000, ge=0)
     #: Tax withheld from a creator's commission, in basis points (0 until advised).
     market_creator_tds_bps: int = Field(default=0, ge=0, le=10_000)

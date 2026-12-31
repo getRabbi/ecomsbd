@@ -302,6 +302,12 @@ class MarketRailOperation(Base, TenantOwned, PrimaryKeyMixin, TimestampMixin):
     redirect_url: Mapped[str | None] = mapped_column(sa.String(500), nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(sa.String(80), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(TZDateTime, nullable=True)
+    #: Payouts only: where the money goes, as it was at the request (vault-encrypted, see
+    #: ``app.creators.receive``) and its masked label. A later change never moves it.
+    destination_enc: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    destination_masked: Mapped[str | None] = mapped_column(sa.String(40), nullable=True)
+    #: Why staff sent it back, in words for the creator.
+    note: Mapped[str | None] = mapped_column(sa.String(300), nullable=True)
 
 
 class MarketReconRun(Base, PrimaryKeyMixin, TimestampMixin):

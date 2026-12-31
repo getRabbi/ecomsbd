@@ -452,6 +452,7 @@ _MONEY_EVENTS: dict[str, tuple[str | None, str | None]] = {
     "FUNDING_PENDING": ("FUNDING_LOW", "FUNDING_PENDING"),
     "PAYOUT_PAID": (None, "PAYOUT_PAID"),
     "PAYOUT_FAILED": (None, "PAYOUT_FAILED"),
+    "RECEIVE_METHOD_CHANGED": (None, "RECEIVE_METHOD_CHANGED"),
 }
 
 
@@ -474,6 +475,8 @@ async def on_money_changed(session: AsyncSession, event: OutboxEvent) -> None:
     seller = _id(payload.get("seller_tenant_id"))
     creator = _id(payload.get("creator_tenant_id"))
     params: dict[str, Any] = {"event": name}
+    if name == "RECEIVE_METHOD_CHANGED":
+        params["method"] = str(payload.get("method") or "")[:40]
     entity_type, entity_id = "market_money", None
     statement_id = _id(payload.get("statement_id"))
     if statement_id is not None:
@@ -545,6 +548,44 @@ async def on_money_changed(session: AsyncSession, event: OutboxEvent) -> None:
             entity_id=entity_id,
             target={"route": "market_studio_earnings", "id": str(entity_id or "")},
         )
+    if name == "RECEIVE_METHOD_CHANGED" and creator is not None:
+        await _mail_method_change(session, creator, params["method"], event.id)
+
+
+async def _mail_method_change(
+    session: AsyncSession, creator: uuid.UUID, method: str, event_id: uuid.UUID
+) -> None:
+    """The same news to the owner's e-mail: whoever changed the number inside the app may
+    also have read the notice there."""
+    from app.api.deps import get_email_transport
+    from app.api.v1.early_access_admin import _emails
+    from app.core.config import get_settings
+    from app.network.service import owner_user
+    from app.notifications.transport import EmailMessage
+
+    owner = await owner_user(session, creator)
+    address = (await _emails(session, {owner})).get(owner) if owner else None
+    if not address:
+        return
+    settings = get_settings()
+    base = (settings.public_web_url or "https://app.ecomsbd.com").rstrip("/")
+    try:
+        await get_email_transport(settings).send(
+            EmailMessage(
+                to_address=address,
+                subject="Your ecomsbd payout method was changed",
+                text_body=(
+                    f"Your money on ecomsbd now goes to {method}. If this was not you, sign in, "
+                    f"change it back and tell us.\n\n"
+                    f"আপনার টাকা এখন থেকে যাবে {method}-এ। আপনি না বদলে থাকলে সাইন ইন করে ঠিক করুন "
+                    f"আর আমাদের জানান।\n\nSign in: {base}/sign-in\n"
+                ),
+                reply_to=settings.support_email,
+                idempotency_key=f"receive-method:{event_id}",
+            )
+        )
+    except Exception:  # the notice in the app is out already
+        log.warning("payout method e-mail failed", exc_info=True)
 
 
 #: ``market.dispute.changed`` event → who hears it.

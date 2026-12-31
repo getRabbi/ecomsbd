@@ -53,6 +53,8 @@ from app.market_ledger.models import (
     MarketFeeInvoice,
     MarketRailOperation,
     MarketStatement,
+    RailOperationKind,
+    RailOperationStatus,
     SettlementMode,
     StatementState,
 )
@@ -232,6 +234,12 @@ def _operation_view(row: MarketRailOperation) -> dict[str, Any]:
         "failure_reason": row.failure_reason,
         "created_at": row.created_at,
         "completed_at": row.completed_at,
+        # A withdrawal: where it went, the sender's reference, and why it came back.
+        "destination": row.destination_masked,
+        "trx_ref": row.provider_ref
+        if row.kind == RailOperationKind.PAYOUT and row.status == RailOperationStatus.SUCCEEDED
+        else None,
+        "note": row.note,
     }
 
 
@@ -300,6 +308,7 @@ def _receive_view(profile: CreatorProfile | None) -> dict[str, Any]:
         "set": bool(profile and profile.receive_method_enc),
         "kind": profile.receive_method_kind if profile else None,
         "masked": profile.receive_method_masked if profile else None,
+        "changed_at": profile.receive_method_changed_at if profile else None,
     }
 
 

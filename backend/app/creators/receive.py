@@ -8,6 +8,11 @@ and a masked label for screens. Who sees the full method (§3.13):
 * in DIRECT mode, a seller on **that seller's own statements** (they need it
   to pay); never anywhere else;
 * the payment rail in ESCROW (the payout destination). Never logged.
+
+A method that replaces another one is told to the creator and cannot be withdrawn to for
+some hours (``app.market_ledger.withdrawals``), so someone who took over the account cannot
+empty it at once. Each withdrawal keeps its own copy (:func:`seal_destination`): a later
+change never moves money that is already on its way.
 """
 
 from __future__ import annotations
@@ -20,12 +25,19 @@ from typing import Any
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import utc_now
 from app.core.config import Settings
 from app.core.errors import NotFoundError, ValidationError
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 
-__all__ = ["RECEIVE_KINDS", "read_receive_method", "set_receive_method"]
+__all__ = [
+    "RECEIVE_KINDS",
+    "open_destination",
+    "read_receive_method",
+    "seal_destination",
+    "set_receive_method",
+]
 
 RECEIVE_KINDS = ("BKASH", "NAGAD", "BANK")
 _ACCOUNT = re.compile(r"^[0-9]{6,20}$")
@@ -37,6 +49,25 @@ def _invalid(field: str, en: str, bn: str) -> ValidationError:
 
 def _context(tenant_id: uuid.UUID) -> str:
     return f"market_receive:{tenant_id}"
+
+
+def _payout_context(tenant_id: uuid.UUID) -> str:
+    return f"market_payout:{tenant_id}"
+
+
+def seal_destination(settings: Settings, creator: uuid.UUID, method: dict[str, str]) -> str:
+    """The method as one withdrawal keeps it, encrypted."""
+    from app.core.security import CredentialVault
+
+    return CredentialVault(settings).encrypt(json.dumps(method), context=_payout_context(creator))
+
+
+def open_destination(settings: Settings, creator: uuid.UUID, sealed: str) -> dict[str, str]:
+    """The full method of one withdrawal. Callers decide who may see it, and log that they did."""
+    from app.core.security import CredentialVault
+
+    raw = CredentialVault(settings).decrypt(sealed, context=_payout_context(creator))
+    return {str(k): str(v) for k, v in json.loads(raw).items() if v}
 
 
 def _clean(value: Any, limit: int) -> str:
@@ -81,11 +112,26 @@ async def set_receive_method(
             "branch": _clean(payload.get("branch"), 80),
         }
         masked = f"{bank[:24]} ••{account[-4:]}"
+    before = await read_receive_method(db, settings, creator_tenant_id)
+    if before == {k: v for k, v in data.items() if v}:
+        return profile  # The same method again: nothing changed, nothing waits.
     profile.receive_method_enc = CredentialVault(settings).encrypt(
         json.dumps(data), context=_context(creator_tenant_id)
     )
     profile.receive_method_kind = kind
     profile.receive_method_masked = masked[:40]
+    if before is not None:
+        from app.market_ledger.modes import money_event
+
+        profile.receive_method_changed_at = utc_now()
+        await money_event(
+            db,
+            "RECEIVE_METHOD_CHANGED",
+            seller_tenant_id=None,
+            creator_tenant_id=creator_tenant_id,
+            method=profile.receive_method_masked,
+            changed_at=profile.receive_method_changed_at.isoformat(),
+        )
     await db.flush()
     return profile
 

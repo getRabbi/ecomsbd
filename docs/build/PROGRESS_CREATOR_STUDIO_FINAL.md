@@ -4,13 +4,13 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-**S1: withdrawal rules, backend.** S0 is done.
+**S2: dashboard, links and setup data.** S0 and S1 are done.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "studio-final: S0 map" |
-| S1 | Withdrawal rules, backend | next | |
-| S2 | Dashboard, links and setup data | | |
+| S1 | Withdrawal rules, backend | done | "studio-final: S1 withdrawal rules" |
+| S2 | Dashboard, links and setup data | next | |
 | S3 | Manual sending, staff side | | |
 | S4 | Home line, Earnings, withdraw (web) | | |
 | S5 | Payout method, verification, profile | | |
@@ -68,6 +68,15 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L3.** Clicks in a period: a link made inside the period uses its counter; for 7 and 30 days the single clicks are counted; for 90 days an older link answers "not known" instead of a number that is too low; "All" uses the counters.
 - **L4.** `/studio/saved` and `/studio/today` do not exist, so neither is in the menu (brief, "The design"). The Today rail stays where it is on Home's pages.
 
+- **L5.** Order of the checks in `request_payout`: switch and rail, approved account, payout method, then (after the lock) the same key again, the wait after a changed number, the 7 days, the minimum, the balance, the fee shown. The rail's own KYC check stays where it was. An account that is not approved answers `MARKET_KYC_REQUIRED` with `reason: not_verified`: no new code for an old phone app.
+- **L6.** The state on the card is the first that applies: not verified, no method, in progress, method wait, the 7 days, failed, below the minimum, ready. A failure is no longer shown once the number was changed after it.
+- **L7.** The Pricing Book's `payout_min_paisa` and `payout_cooldown_days` are optional and win over the settings. Without them nothing is written into the stored body, so an older build still reads it. A first value is always treated as "worse" (7 days' notice): the book does not know the setting it replaces.
+- **L8.** Saving the same method again is no change: no wait and no notice.
+
+## S1: what was built
+
+`market_ledger/withdrawals.py` (rules and state, pure), migration `a90001` (number, masked label and note on a withdrawal; when the method was changed), settings `MARKET_MIN_PAYOUT_PAISA` 100000, `MARKET_PAYOUT_COOLDOWN_DAYS` 7, `MARKET_PAYOUT_METHOD_WAIT_HOURS` 24, codes `MARKET_PAYOUT_COOLDOWN` and `MARKET_PAYOUT_METHOD_WAIT`, a notice in the app and an e-mail to the owner after a change of number. Tests: `backend/tests/test_payout_rules.py` (10; the one with two requests at the same moment needs row locks, so it is skipped on SQLite and runs in CI on PostgreSQL), and the neighbours.
+
 ## Blockers
 
 None.
@@ -83,4 +92,4 @@ None.
 
 ## Log
 
-- 2026-12-31, session 1: S0 map.
+- 2026-12-31, session 1: S0 map, S1 withdrawal rules.

@@ -656,6 +656,8 @@ async def escrow_on(settings: Any, monkeypatch: pytest.MonkeyPatch) -> AsyncIter
         monkeypatch,
         settings,
         market_min_payout_paisa=5_000,
+        market_payout_cooldown_days=0,
+        market_payout_method_wait_hours=0,
         market_settlement_mode="ESCROW",
         market_min_wallet_to_publish_paisa=0,
     )

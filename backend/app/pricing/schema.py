@@ -127,6 +127,10 @@ class PlanTerms(_Frozen):
         return self
 
 
+#: Optional numbers of a body: absent means the settings' own.
+PAYOUT_RULES = ("payout_min_paisa", "payout_cooldown_days")
+
+
 class PriceBody(_Frozen):
     #: On top of the creator's price, VAT included.
     seller_fee_bps: int = Field(ge=0, le=2500)
@@ -135,6 +139,10 @@ class PriceBody(_Frozen):
     #: Kept from what a creator withdraws from the ecomsbd balance, VAT included. Nothing
     #: is taken when a shop pays the creator directly.
     payout_fee_bps: int = Field(default=0, ge=0, le=1000)
+    #: The least a creator withdraws and the days between two; ``None`` = the settings'
+    #: (``app.market_ledger.withdrawals.rules_of``).
+    payout_min_paisa: int | None = Field(default=None, ge=0, le=100_000_000)
+    payout_cooldown_days: int | None = Field(default=None, ge=0, le=90)
     #: The VAT rate inside the fee: shown, never added.
     vat_bps: int = Field(ge=0, le=2500)
     benefits: Benefits
@@ -220,6 +228,9 @@ class PriceBody(_Frozen):
         # a rollback must still read every version.
         if not self.payout_fee_bps:
             del body["payout_fee_bps"]
+        for key in PAYOUT_RULES:
+            if body[key] is None:
+                del body[key]
         return body
 
 
@@ -250,6 +261,10 @@ def changes(old: PriceBody, new: PriceBody) -> list[Change]:
     for key in _COSTS:
         before, after = getattr(old, key), getattr(new, key)
         add(key, before, after, after > before)
+    for key in PAYOUT_RULES:
+        before, after = getattr(old, key), getattr(new, key)
+        # Against the settings' number, which is not known here: told in advance, to be safe.
+        add(key, before, after, before is None or after is None or after > before)
     for group in _GROUPS:
         was, now = getattr(old, group), getattr(new, group)
         for key in type(was).model_fields:

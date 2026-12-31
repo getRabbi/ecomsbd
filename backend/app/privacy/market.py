@@ -125,6 +125,7 @@ async def close_marketplace(
             profile.receive_method_enc = None
             profile.receive_method_kind = None
             profile.receive_method_masked = None
+            profile.receive_method_changed_at = None
             await db.flush()
             await sync_creator(db, tenant_id)
         steps["creator_profile_anonymised"] = int(profile is not None)
