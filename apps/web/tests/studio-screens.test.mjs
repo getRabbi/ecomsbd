@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { profileCompleteness, PROFILE_ITEMS } from '../lib/shop-profile.ts';
 import { currentStep, hasMoney, homeSteps, pipeline } from '../lib/studio-home.ts';
 
 const src = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -55,20 +54,11 @@ test("with escrow Home shows the balance, not the orders' sums", () => {
   assert.deepEqual(homeSteps({ ...base, settlement_mode: 'DIRECT', balance }, now), pipeline({ ...base, settlement_mode: 'DIRECT' }, now));
 });
 
-test('P5: shop profile completeness names what is missing', () => {
-  assert.equal(profileCompleteness(null).percent, 0);
-  const half = profileCompleteness({ joined: true, terms_version: '1', public_page_enabled: false, public_slug: null, public_name: 'Sita', about_bn: 'শাড়ি', shop_category: 'Fashion', city: 'Dhaka' });
-  assert.equal(half.percent, 50);
-  assert.deepEqual(half.missing, ['logo', 'cover', 'facebook', 'website']);
-  assert.equal(PROFILE_ITEMS.length, 8);
-});
-
 test('P5: the shop page has its own page; each line saves only its own fields', () => {
   assert.match(src('lib/nav.ts'), /href: '\/creators\/shop-profile', labelKey: 'nav\.shopPage'/);
   const part = src('components/seller/shop/EditPart.tsx');
   assert.match(part, /\/market\/settings\/images\/\$\{kind\}/);
   assert.match(part, /api\.patch<MarketSettings>\('\/market\/settings', draft\)/);
-  assert.match(src('components/AppSettings.tsx'), /href="\/creators\/settings"/);
 });
 
 test('D11/M1: Opportunities is the feed; briefs only while open, else early access in Paid work', () => {

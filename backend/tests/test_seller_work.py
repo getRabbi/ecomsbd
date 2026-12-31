@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -52,7 +53,7 @@ async def test_products_with_their_last_month(client: AsyncClient) -> None:
         made["creators_count"] == 1 and made["creators"][0]["handle"] == deal["creator"]["handle"]
     )
     # A shop that does not count its stock hears nothing about it.
-    product = Product.id == sa.cast(listing["product_id"], Product.id.type)
+    product = Product.id == uuid.UUID(listing["product_id"])
     await _system(sa.update(Product).where(product).values(stock_tracking_enabled=False))
     (item,) = (await _read(client, shop, "/market/listings?results=true"))["items"]
     assert item["results"]["stock"] is None
@@ -67,7 +68,8 @@ async def test_products_with_their_last_month(client: AsyncClient) -> None:
 
 async def test_a_request_says_who_asks_and_what_it_costs(client: AsyncClient) -> None:
     shop = await _seller(client)
-    listing = await _live(client, shop, deal_mode="APPROVAL")
+    terms = {"basis": "PERCENT", "rate_bps": 1000, "samples_allowed": True}
+    listing = await _live(client, shop, deal_mode="APPROVAL", terms=terms)
     creator = await _ready(client)
     await _project(creator)
     studio = auth_header(creator)
@@ -126,4 +128,7 @@ async def test_a_job_says_what_the_shop_owes(client: AsyncClient) -> None:
     assert (await listed(shop))["owed"]["state"] == "MARKED"
     counts = await _read(client, shop, COUNTS)
     assert counts["jobs"] == 1
+    # The creator says that it came: only then may anybody cancel.
+    came = f"{path}/milestones/{advance['id']}/received"
+    assert (await client.post(came, json={"received": True}, headers=studio)).status_code == 200
     assert (await client.post(f"{path}/cancel", json={}, headers=shop_h)).status_code == 200

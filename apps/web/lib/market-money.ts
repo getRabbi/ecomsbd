@@ -186,11 +186,6 @@ export const DISPUTE_KINDS: Record<'commission' | 'contract', DisputeKind[]> = {
   contract: ['CONTENT_BREACH', 'FRAUD'],
 };
 
-/** The seller still has to pay these. */
-export function canMarkPaid(state: StatementState): boolean {
-  return state === 'OPEN' || state === 'OVERDUE';
-}
-
 /** R2 F4: how the seller paid a statement (asked by "Mark as paid"). */
 export const PAY_METHODS = ['BKASH', 'NAGAD', 'ROCKET', 'BANK', 'CASH'] as const;
 export type PayMethod = (typeof PAY_METHODS)[number];
@@ -220,8 +215,8 @@ export function canConfirm(state: StatementState): boolean {
 }
 
 /** Q-3: the seller says it paid, so the creator must answer: the row opens by itself. */
-export function needsAnswer(side: 'seller' | 'creator', state: StatementState): boolean {
-  return side === 'creator' && state === 'PAID_MARKED';
+export function needsAnswer(state: StatementState): boolean {
+  return state === 'PAID_MARKED';
 }
 
 export function statementTone(state: StatementState): 'good' | 'warn' | 'bad' | 'neutral' {

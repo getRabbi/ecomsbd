@@ -56,21 +56,17 @@ def _midnight(now: datetime) -> datetime:
 
 
 def desk_clause(step: str, tenant: uuid.UUID, now: datetime) -> Any:
-    """The orders of one step."""
+    """The orders of one step. An order may go to the courier without being confirmed first and
+    keep its status then, so its parcel says where it is; a cancelled one has to go out again."""
+    here = ~_parcel(tenant, Consignment.status != str(ConsignmentStatus.CANCELLED))
     match step:
         case "new":
-            return Order.status == str(OrderStatus.DRAFT)
+            return sa.and_(Order.status == str(OrderStatus.DRAFT), here)
         case "pack":
-            return Order.status == str(OrderStatus.CONFIRMED)
+            return sa.and_(Order.status == str(OrderStatus.CONFIRMED), here)
         case "hand":
-            # Packed, or its parcel was cancelled at the courier: it has to go out again.
-            return sa.or_(
-                Order.status == str(OrderStatus.PACKED),
-                sa.and_(
-                    Order.status == str(OrderStatus.FULFILLMENT_STARTED),
-                    ~_parcel(tenant, Consignment.status != str(ConsignmentStatus.CANCELLED)),
-                ),
-            )
+            packed = [str(OrderStatus.PACKED), str(OrderStatus.FULFILLMENT_STARTED)]
+            return sa.and_(Order.status.in_(packed), here)
         case "way":
             return _parcel(tenant, Consignment.status.in_(_WAY))
         case "stuck":

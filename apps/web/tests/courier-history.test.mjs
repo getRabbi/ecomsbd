@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { courierHistoryChip, courierLabel, latestCourierHistory } from '../lib/courier-history.ts';
-import { riskBn, riskEn } from '../lib/risk-strings.ts';
+import { opsBn, opsEn } from '../lib/ops-strings.ts';
 
 const HISTORY = {
   provider_counts: [
@@ -39,6 +39,6 @@ test('the newest stored history wins', () => {
 
 test('the new risk strings have Bangla', () => {
   for (const key of ['risk.ext.history', 'risk.ext.komData', 'risk.ext.allCouriers']) {
-    assert.ok(riskEn[key] && riskBn[key], key);
+    assert.ok(opsEn[key] && opsBn[key], key);
   }
 });

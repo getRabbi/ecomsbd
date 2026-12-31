@@ -34,10 +34,13 @@ const APPS = ['network', 'studio', 'workstation'];
  */
 const ALLOWED_EXITS = [
   { file: 'components/seller/home/SellerHome.tsx', to: 'workstation', why: 'Home strip "All orders today" (D2)' },
+  { file: 'components/seller/money/SellerMoney.tsx', to: 'workstation', why: 'explicit line: COD stays in the Workstation (D8)' },
+  { file: 'components/seller/settings/SellerSettings.tsx', to: 'workstation', why: 'one Settings page for both apps (D22): delivery charges and the other tools' },
+  { file: 'components/seller/work/Requests.tsx', to: 'workstation', why: 'the order a free sample goes out with' },
+  { file: 'components/seller/desk/Tools.tsx', to: 'network', why: 'one Settings page for both apps (D22)' },
+  { file: 'lib/nav.ts', to: 'network', why: 'one Settings page for both apps (D22)' },
   { file: 'app/(app)/(seller)/creators/money/page.tsx', to: 'workstation', why: 'explicit line: COD stays in the Workstation (D8)' },
-  { file: 'components/AppSettings.tsx', to: 'workstation', why: 'explicit line: Workstation settings (Network Settings)' },
   { file: 'lib/seller-overview.ts', to: 'workstation', why: 'Home "Needs you today": order-page orders are confirmed in the Workstation Inbox' },
-  { file: 'components/network/CreatorOrders.tsx', to: 'workstation', why: 'explicit line: order-page orders waiting in the Workstation Inbox' },
   { file: 'lib/seller-home.ts', to: 'workstation', why: 'Home setup step "Connect a courier": courier accounts live only in the Workstation (ledger gap)' },
   { file: 'app/(app)/(seller)/home/page.tsx', to: 'studio', why: 'D1 landing guard: a creator workspace on /home goes to its Studio' },
   { file: 'app/(app)/(workstation)/dashboard/page.tsx', to: 'studio', why: 'D1 landing guard: a creator workspace has no Workstation' },

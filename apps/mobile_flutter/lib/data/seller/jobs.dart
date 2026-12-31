@@ -108,6 +108,8 @@ JobNow jobNow(HireRow hire, DateTime now) {
         3,
         fileFormats.contains(hire.format)
             ? 'files'
+            : due == null
+            ? 'postSoon'
             : late(due)
             ? 'postLate'
             : 'post',

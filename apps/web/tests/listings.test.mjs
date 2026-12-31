@@ -164,7 +164,7 @@ test('L1: "Post a product" on Work, on Home and in ⌘K; a product opens its pag
   assert.match(read('../components/seller/work/Products.tsx'), /href=\{`\/creators\/deals\/\$\{item\.id\}`\}/);
   assert.match(read('../components/seller/home/SellerHome.tsx'), /href="\/creators\/deals\/new"[^>]*>\s*\{t\('s\.home\.post'\)\}/);
   assert.match(read('../lib/palette.ts'), /'pal\.net\.postDeal': 'Post a product'/);
-  assert.match(read('../lib/network-screen-strings.ts'), /'sh\.postDeal': 'Post a listing'/);
+  assert.match(read('../lib/seller-strings.ts'), /'s\.home\.post': 'Post a product'/);
   assert.match(read('../components/CommandPalette.tsx'), /`\/creators\/deals\/\$\{item\.id\}`/);
 });
 

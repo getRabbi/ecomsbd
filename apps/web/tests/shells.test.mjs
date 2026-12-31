@@ -48,10 +48,10 @@ test('D1/D4: a creator in a seller app goes to the Studio, a seller in the Studi
   assert.doesNotMatch(read('../app/sign-in/page.tsx'), /: '\/dashboard'\)/);
 });
 
-test('D2: the Network has the Workstation button, the Workstation "← Network"', () => {
+test('D2: the Network has the Workstation button, the Workstation "Back to creators"', () => {
   const shell = read('../components/shell.tsx');
   assert.match(shell, /\{app === 'network' \? <WorkstationLink collapsed=\{collapsed\}/);
-  assert.match(shell, /app === 'workstation' \? \(\s*<Link href="\/home" className="backbtn"/);
+  assert.match(shell, /app === 'workstation' \? \(\s*<Link href="\/home" className="navlink navlink--back"/);
   assert.match(shell, /<Link href="\/dashboard" className="navlink navlink--workstation"/);
   // On a phone there is no side menu: the shop's menu has it.
   assert.match(shell, /data-testid="menu-workstation"/);

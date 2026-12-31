@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
-import { MadeDealFee } from '@/components/fees/FeeBreakdown';
 import { AdPlacement } from '@/components/hire/AdPlacement';
 import { BriefLines } from '@/components/hire/BriefLines';
 import { DeliverableCard } from '@/components/hire/DeliverableCard';
@@ -18,7 +17,7 @@ import {
   briefText, goLink, hireActions, hireGroup, milestoneActions, timeLeft, type HireAction, type MilestoneAction,
 } from '@/lib/hire-work';
 import type { StringKey } from '@/lib/i18n';
-import { PAY_METHODS, paidLine, paidRef, payToLine, type PayMethod } from '@/lib/market-money';
+import { PAY_METHODS, paidLine, paidRef, type PayMethod } from '@/lib/market-money';
 import { money, SITE } from '@/lib/network';
 import { hirePlacement } from '@/lib/placements';
 import { useSession } from '@/lib/session';
@@ -43,7 +42,6 @@ export function HireDetail({ id }: { id: string }) {
   if (hire.error) return <ErrorState error={hire.error} onRetry={hire.reload} />;
   if (!hire.data) return <LoadingBlock rows={4} columns={2} />;
   const h = hire.data;
-  const seller = h.side === 'SELLER';
   const left = (iso: string) => {
     const { key, n } = timeLeft(iso);
     return t(key, { n });
@@ -98,17 +96,7 @@ export function HireDetail({ id }: { id: string }) {
       >
         <Row label={t('hire.rc.format')} value={`${formatName(h.format, locale)}${h.platform ? ` · ${platformName(h.platform)}` : ''}`} />
         <Row label={t('hire.rc.model')} value={termsLine(h.terms, locale)} />
-        {seller ? (
-          <MadeDealFee
-            dealId={h.id}
-            creatorPaisa={h.funding_paisa}
-            feePaisa={h.seller_fee_paisa ?? 0}
-            discountPaisa={h.fee_discount_paisa}
-            promotionId={h.promotion_id}
-          />
-        ) : (
-          <Row label={t('hire.w.youGet')} value={money(h.net_max_paisa ?? 0, locale)} />
-        )}
+        <Row label={t('hire.w.youGet')} value={money(h.net_max_paisa ?? 0, locale)} />
         {h.respond_by ? (
           <Row label={t('hire.w.respondBy', { date: dateLine(h.respond_by, locale) })} value={left(h.respond_by)} />
         ) : null}
@@ -177,12 +165,7 @@ export function HireDetail({ id }: { id: string }) {
               {milestoneActions(m).includes('paid') ? (
                 <>
                   {m.refused_at ? <p className="notice notice--warn">{t('hire.w.notArrived')}</p> : null}
-                  {seller && h.pay_to !== undefined ? (
-                    <p data-testid="hire-pay-to">
-                      {t('money.payTo')}: <strong className="breakall">{h.pay_to ? payToLine(h.pay_to) : t('money.payToMissing')}</strong>
-                    </p>
-                  ) : null}
-                  {seller ? null : <p className="muted">{t('hire.w.returnTo')}</p>}
+                  <p className="muted">{t('hire.w.returnTo')}</p>
                   <div className="grid2">
                     <label className="field">
                       <span className="field__label">{t('money.payMethod')}</span>
@@ -217,12 +200,12 @@ export function HireDetail({ id }: { id: string }) {
           {link ? <Row label={t('hire.w.link')} value={<span className="breakall">{link}</span>} /> : null}
           {h.promo_code ? <Row label={t('hire.w.code')} value={h.promo_code} /> : null}
           {h.thread_id ? (
-            <Link className="btn" href={`${seller ? '/creators/inbox' : '/studio/inbox'}?thread=${h.thread_id}`}>
+            <Link className="btn" href={`/studio/inbox?thread=${h.thread_id}`}>
               {t('hire.w.chat')}
             </Link>
           ) : null}
           {h.link_code ? (
-            <Link className="btn" href={`${seller ? '/creators/overlays' : '/studio/overlays'}?hire=${h.id}&format=${h.format}`}>
+            <Link className="btn" href={`/studio/overlays?hire=${h.id}&format=${h.format}`}>
               {t('ov.open')}
             </Link>
           ) : null}

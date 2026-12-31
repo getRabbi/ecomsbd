@@ -1,5 +1,6 @@
 'use client';
 
+import '@/lib/network-screen-register';
 import { useState, type FormEvent } from 'react';
 
 import { SidePanel } from '@/components/studio/SidePanel';

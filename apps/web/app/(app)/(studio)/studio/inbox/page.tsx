@@ -17,7 +17,7 @@ export default function StudioInboxPage() {
       <PageHeader title={t('nav.messages')} />
       <div className="content sf-page">
         <Suspense fallback={null}>
-          <DealInbox base="/studio/inbox" />
+          <DealInbox />
         </Suspense>
       </div>
     </>

@@ -28,7 +28,7 @@ export type SellerHire = WorkHire & {
 };
 
 export type JobLine =
-  | 'offer' | 'fund' | 'start' | 'advance' | 'advanceSent' | 'draft' | 'draftLate' | 'change' | 'review' | 'post' | 'postLate' | 'files' | 'filesIn'
+  | 'offer' | 'fund' | 'start' | 'advance' | 'advanceSent' | 'draft' | 'draftLate' | 'change' | 'review' | 'post' | 'postLate' | 'postSoon' | 'files' | 'filesIn'
   | 'fix' | 'check' | 'live' | 'count' | 'pay' | 'payLate' | 'paySent' | 'dispute' | 'done' | 'declined' | 'expired' | 'cancelled';
 export type JobDo = 'open' | 'fund' | 'message' | 'watch' | 'check' | 'pay';
 
@@ -71,7 +71,7 @@ export function jobNow(hire: Stand, now: number): JobNow {
     case 'DRAFT_APPROVED': {
       if (hire.deliverable_state === 'FILES_DELIVERED') return wait(3, 'filesIn', null, 'open');
       const due = hire.publish_due_at ?? hire.publish_by ?? null;
-      return wait(3, FILE_FORMATS.includes(hire.format) ? 'files' : late(due) ? 'postLate' : 'post', due);
+      return wait(3, FILE_FORMATS.includes(hire.format) ? 'files' : !due ? 'postSoon' : late(due) ? 'postLate' : 'post', due);
     }
     case 'PUBLISHED':
       if (hire.deliverable_state === 'FIX_NEEDED') return wait(3, 'fix');

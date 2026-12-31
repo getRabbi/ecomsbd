@@ -166,6 +166,10 @@ async def _as_lists_count(client: AsyncClient, shop: Any) -> dict[str, int]:
     orders = await items("/orders?via_creator=true&status=CONFIRMED&limit=50")
     contracts = await items("/market/contracts")
     chats = (await client.get("/v1/chat-orders/summary", headers=auth_header(shop))).json()
+    listings = await items("/market/listings")
+    samples = await items("/market/sample-requests?state=PENDING")
+    asked = len(await items("/market/applications?state=PENDING")) + len(samples)
+    claims = await items("/market/attribution-claims?state=PENDING")
     return {
         "to_ship": sum(o["fulfillment_state"] == "NOT_BOOKED" for o in orders),
         "to_check": chats["ready"] + chats["needs_info"],
@@ -175,10 +179,13 @@ async def _as_lists_count(client: AsyncClient, shop: Any) -> dict[str, int]:
         "contracts": len(contracts),
         "creators": len({c["counterpart"]["handle"] for c in contracts if c["status"] != "ENDED"}),
         "hires": 0,
-        "listings": len(await items("/market/listings")),
+        "listings": len(listings),
+        # Seller final: the tabs of Work.
+        "asked": asked + len(claims),
+        "live": sum(row["status"] == "ACTIVE" for row in listings),
+        "jobs": 0,
         "invites": sum(i["state"] == "PENDING" for i in await items("/market/invites")),
-        "work": len(await items("/market/applications?state=PENDING"))
-        + len(await items("/market/sample-requests?state=PENDING")),
+        "work": asked,
         "payments": len(await items("/market/statements?state=OPEN,OVERDUE")),
     }
 
@@ -288,6 +295,9 @@ async def test_home_counts_are_the_lists_counted_in_one_read(
         # Seller final: the menu's two numbers (one request on Work; nothing to pay yet).
         "work": 1,
         "payments": 0,
+        "asked": 1,
+        "live": counts["listings"],
+        "jobs": 0,
     }
     assert counts["listings"] >= 3
 

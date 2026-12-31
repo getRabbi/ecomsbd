@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { creditCopy, creditLimit } from '../lib/credit-limit.ts';
+import { sellerBn } from '../lib/seller-strings.ts';
 import {
   bannerOffer,
   codeStep,
@@ -89,7 +90,7 @@ test('the banner shows the first offer that still saves something on a deal', ()
   assert.equal(bannerOffer(mine([{ ...item, use_at: 'PACK' }, { ...item, id: 'b', left_paisa: null }])).id, 'b');
 });
 
-test('an SMS or call limit opens Top up on the Workstation page', () => {
+test('an SMS or call limit opens Top up on the plan page', () => {
   assert.equal(creditLimit({ entitlement: 'sms_segments_monthly' }), true);
   assert.equal(creditLimit({ entitlement: 'voice_calls_monthly' }), true);
   assert.equal(creditLimit({ entitlement: 'courier_accounts' }), false);
@@ -98,7 +99,7 @@ test('an SMS or call limit opens Top up on the Workstation page', () => {
   // Plans (Q3): every limit error carries `top_up: true`; its button goes to the packs.
   assert.equal(creditLimit({ top_up: true }), true);
   assert.match(read('components/ui.tsx'), /creditLimit\(error\.details\) \? \(\s*<Link href=\{CREDIT_HREF\}/);
-  assert.match(read('lib/credit-limit.ts'), /CREDIT_HREF = '\/workstation#top-up'/);
+  assert.match(read('lib/credit-limit.ts'), /CREDIT_HREF = '\/creators\/plan#top-up'/);
 });
 
 test('Bangla and English say the same things with the same placeholders', () => {
@@ -135,12 +136,12 @@ test('with a withdrawal fee the words name the rate, and without one they stay a
 test('every place that shows a deal price uses the one breakdown', () => {
   for (const [file, pattern] of [
     ['components/market/SponsoredCard.tsx', /<DealFee type="SPONSOR"[\s\S]*<MadeDealFee/],
-    ['components/hire/HireDetail.tsx', /<MadeDealFee/],
-    ['components/listings/ListingWizard.tsx', /<DealFee type="COMMISSION"/],
-    ['app/(app)/(seller)/creators/hire/page.tsx', /<HireFee/],
+    ['components/seller/work/JobPage.tsx', /<MadeDealFee/],
+    ['components/listings/OrderMoney.tsx', /<DealOffers locked=/],
+    ['components/seller/creators/HireOffer.tsx', /<DealOffers locked=/],
     ['app/(app)/(seller)/creators/campaigns/[id]/page.tsx', /<HireFee/],
     ['components/seller/home/NewShop.tsx', /\/fees\/quote\?amount=/],
-    ['app/(app)/(seller)/creators/explore/page.tsx', /<OfferBanner/],
+    ['components/seller/money/Bills.tsx', /<OfferBanner/],
   ]) {
     assert.match(read(file), pattern, file);
   }
@@ -164,7 +165,7 @@ function userText(source) {
 
 // Plans program (2026-12-22): plans are back, optional. Plan words live only where plans are
 // explained or sold; nowhere else is a shop asked to upgrade.
-const PLAN_FILES = new Set(['lib/plans.ts', 'components/fees/PlansCard.tsx', 'components/fees/PlanCalc.tsx', 'components/site/FeesPage.tsx']);
+const PLAN_FILES = new Set(['lib/plans.ts', 'components/fees/PlansCard.tsx', 'components/fees/PlanCalc.tsx', 'components/site/FeesPage.tsx', 'components/seller/money/Bills.tsx']);
 
 test('plan words only where plans are explained: no Starter, Pro or upgrade elsewhere', () => {
   const files = [];
@@ -184,6 +185,8 @@ test('plan words only where plans are explained: no Starter, Pro or upgrade else
     for (const text of userText(read(file))) {
       // The /fees page's plans block in the site copy names the plans by their fees.
       if (file === 'lib/site-copy.ts' && text.includes('{pro}')) continue;
+      // The plan page says which plan a shop has.
+      if (file === 'lib/seller-strings.ts' && text === sellerBn['s.plan.on']) continue;
       if (/\bStarter\b|\bPro plan\b|\bPro\b(?= |$)|\b[Uu]pgrade (?:your|to|now|the plan)\b|paid plan|your plan\b|প্ল্যানে আছে|প্ল্যান নিন|প্ল্যান কিন/.test(text)) {
         found.push(`${file}: ${text.trim().slice(0, 80)}`);
       }

@@ -289,9 +289,8 @@ test('a shop sees the block with Report, only when there is a video', () => {
     assert.ok(html.includes(locale === 'en' ? 'Meet Rima' : 'Rima-এর পরিচয়') && html.includes(`youtube-nocookie.com/embed/${VID}`));
     assert.match(html, /data-testid="intro-report"/);
   }
-  const profile = src('app/(app)/(seller)/creators/profile/page.tsx');
-  assert.match(profile, /creator\.intro\?\.youtube_id \? creator\.intro : null/);
-  assert.match(profile, /\['meet', 'mv\.intro\.nav', intro !== null\]/);
+  const profile = src('components/seller/creators/CreatorProfile.tsx');
+  assert.match(profile, /page\.intro\?\.youtube_id \? page\.intro : null/);
   assert.match(profile, /\{intro \? <MeetCreator/);
 });
 
@@ -316,7 +315,7 @@ test('staff watch it on their page, and read what Remove cannot do', () => {
 });
 
 test('every word of the intro is there in both languages, and none is left over', () => {
-  const used = ['app/(app)/(seller)/creators/profile/page.tsx', 'components/market-v2/IntroCard.tsx', 'components/market-v2/MeetCreator.tsx'].map(src).join('\n');
+  const used = ['components/seller/creators/CreatorProfile.tsx', 'components/market-v2/IntroCard.tsx', 'components/market-v2/MeetCreator.tsx'].map(src).join('\n');
   const keys = Object.keys(marketV2En).filter((key) => key.startsWith('mv.intro.'));
   assert.deepEqual(keys, Object.keys(marketV2Bn).filter((key) => key.startsWith('mv.intro.')));
   for (const key of keys) assert.ok(used.includes(`'${key}'`) || /\.(LIVE|HELD|REMOVED)$/.test(key), key);

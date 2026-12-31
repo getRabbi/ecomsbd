@@ -66,7 +66,7 @@ test('M1: a phone has five tabs at the bottom, no side menu, and messages with t
   assert.match(shell, /href="\/creators\/inbox" className="iconbtn"/);
   assert.doesNotMatch(shell, /bottom-more/);
   const css = src('app/globals.css');
-  assert.match(css, /\[data-app='studio'\], \[data-app='network'\]\):has\(input:focus/);
+  assert.match(css, /\[data-app='studio'\], \[data-persona='seller'\]\):has\(input:focus/);
 });
 
 test('the shop is orange with white text; the Studio keeps its own tokens', () => {
@@ -91,7 +91,11 @@ test('every new sentence is there in both languages', () => {
   assert.deepEqual(Object.keys(sellerBn).sort(), Object.keys(sellerEn).sort());
   for (const [key, text] of Object.entries(sellerBn)) {
     assert.ok(text.trim(), key);
-    const holes = (value) => [...value.matchAll(/\{(\w+)[}|]/g)].map((m) => m[1]).sort();
-    assert.deepEqual([...new Set(holes(text))], [...new Set(holes(sellerEn[key]))], key);
+    // `{n|one|many}` only picks the word (Bangla has one form), and a name may be left out of
+    // a short button. A sum, a day or a count never is, and nothing stands there unfilled.
+    const holes = (value) => new Set([...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]));
+    const [en, bn] = [holes(sellerEn[key]), holes(text)];
+    assert.deepEqual([...bn].filter((hole) => !en.has(hole)), [], key);
+    assert.deepEqual([...en].filter((hole) => !bn.has(hole) && hole !== 'name'), [], key);
   }
 });

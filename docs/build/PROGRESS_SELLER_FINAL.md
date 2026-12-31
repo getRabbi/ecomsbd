@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S7 is built. Now the test pass over S4 to S7 (L21), with all pictures; then S8. **From S4 on nothing is tested yet**: only the compile check, lint and the analyzer ran.
+S0 to S7 are built; the test pass over S4 to S7 is running (L21). **Done:** the backend files named below (SQLite), and the web tests near the changed files (each repaired file run on its own). **Next:** new web tests (Workstation, settings switches, phone tables, first reads), the backend files not run yet, the Flutter tests (old ones import deleted screens), all pictures in EN and BN; then S8.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -182,6 +182,7 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 8: test pass, first half. Real faults found and fixed: an order handed to a courier without being confirmed stayed in "call first"; the link to a free sample's order had no page; the plan page had no way back; a job without a posting day said "by" and nothing. The shop side left in the Studio's chat, job page and statements is gone, with the slider nobody used.
 - 2027-01-01, session 6 and 7: S7 built: Analytics, Settings, the Workstation, speed, the phone app, the phone pass (types, lint, analyzer clean; not tested, L21).
 - 2027-01-01, session 5: S6 built and compiled, not tested (L21).
 - 2027-01-01, session 4: S5 built and compiled, not tested (L21).

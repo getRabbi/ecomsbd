@@ -1528,7 +1528,7 @@ const sellerFinalBn = <String, String>{
   's.cp.backN': '{all}টি পার্সেলের {n}টি ফেরত এসেছে।',
   's.cp.job': '{name}-এর সাথে একটি কাজ চলছে',
   's.cp.say': 'দোকানগুলো যা বলে',
-  's.offer.what': 'কী বানাবে?',
+  's.offer.what': '{name} কী বানাবেন?',
   's.offer.ready': '{n} দিনে তৈরি',
   's.offer.rush': '{n} দিনে তৈরি, {sum} বেশি',
   's.offer.product': 'পণ্য',

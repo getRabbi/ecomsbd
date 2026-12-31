@@ -1556,7 +1556,7 @@ export const sellerBn: Record<SellerKey, string> = {
   's.cp.channel': 'চ্যানেল',
   's.cp.source': 'সংখ্যা কোথা থেকে',
   's.offer.title': '{name}-কে কাজ দিন',
-  's.offer.what': 'কী বানাবে?',
+  's.offer.what': '{name} কী বানাবেন?',
   's.offer.ready': '{n} দিনে তৈরি',
   's.offer.rush': '{n} দিনে তৈরি, {sum} বেশি',
   's.offer.product': 'পণ্য',

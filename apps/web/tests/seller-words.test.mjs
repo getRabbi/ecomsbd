@@ -90,7 +90,6 @@ export const FINISHED = [
   'app/(app)/(seller)/creators/work/page.tsx',
   'app/(app)/(seller)/home/page.tsx',
   'components/icons.tsx',
-  'components/market-v2/SellerHome.tsx',
   'components/market-v2/actions.tsx',
   'components/seller/ShopSetupLine.tsx',
   'components/seller/home/NewShop.tsx',

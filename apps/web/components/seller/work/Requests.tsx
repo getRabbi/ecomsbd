@@ -148,7 +148,7 @@ export function SentSamples() {
               <small>{[thing(item.listing), dayMonth(item.created_at)].filter(Boolean).join(', ')}</small>
             </span>
             {item.order_number ? (
-              <Link className="sf-link" href={`/orders/${item.order_id}`}>
+              <Link className="sf-link" href={`/orders?order=${item.order_id}`}>
                 {t('s.req.order', { number: item.order_number })}
               </Link>
             ) : (

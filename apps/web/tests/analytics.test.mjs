@@ -15,7 +15,7 @@ import {
 import { NAV, NETWORK_NAV } from '../lib/nav.ts';
 import { NETWORK_ACTIONS } from '../lib/palette.ts';
 import { cardsOf, heat, moved, others, pointsOf, share, stepsOf, weeks } from '../lib/seller-analytics.ts';
-import { creatorsTab, feedPath, kindLine, reasonText, sellerFeedBn, sellerFeedEn } from '../lib/seller-feed.ts';
+import { feedPath, kindLine, reasonText, sellerFeedBn, sellerFeedEn } from '../lib/seller-feed.ts';
 import { SHELL_ROUTES, shellRewrites } from '../shell-routes.mjs';
 import { workspaceRoutes } from '../workspace-routes.mjs';
 
@@ -114,11 +114,7 @@ test('A1: /analytics is a static (seller) page, under Home in the network nav on
   assert.match(read('components/listings/ListingSeller.tsx'), /\/analytics\?listing=/);
 });
 
-test('M1: Creators opens on the feed; Recommended folds into For you', () => {
-  assert.equal(creatorsTab(null), 'for_you');
-  assert.equal(creatorsTab('recommended'), 'for_you');
-  assert.equal(creatorsTab('new'), 'new');
-  assert.equal(creatorsTab('search'), 'search');
+test('M1: a shop\'s and a creator\'s feed each have their own read', () => {
   assert.equal(feedPath('for_you', 'abc'), '/discovery/seller/feed?surface=for_you&cursor=abc');
   assert.match(read('app/(app)/(studio)/studio/page.tsx'), /<AffiliateProducts feed=\{useApi<DealFeed>\('\/discovery\/feed', \{ surface: 'for_you', platform: 'web' \}\)\} contracts=\{contracts\}/);
 });

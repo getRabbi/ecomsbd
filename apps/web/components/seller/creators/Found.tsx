@@ -1,5 +1,6 @@
 'use client';
 
+import '@/lib/network-screen-register';
 import { useState } from 'react';
 
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';

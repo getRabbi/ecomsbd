@@ -63,12 +63,12 @@ test('Studio sub-pages light their sidebar entry', () => {
   assert.equal(navPath('/creators/hires/123'), '/creators/work');
   assert.equal(navPath('/creators/campaigns/123'), '/creators/work');
   assert.equal(navPath('/studio/reviews'), '/studio/profile');
-  assert.equal(navPath('/creators/settings'), '/creators/account');
+  assert.equal(navPath('/creators/plan'), '/creators/account');
   assert.equal(navPath('/creators/overlays'), '/creators/work');
 });
 
 test('E2: Analytics of an unverified shop says "Verify your account", never a role error', async () => {
   const page = await readFile(new URL('../app/(app)/(seller)/analytics/page.tsx', import.meta.url), 'utf8');
   // The gate calls the API only once the feature is open for the shop (as on Deals).
-  assert.match(page, /<NetworkGate feature="deals" screen="analytics">\s*<SellerAnalytics \/>/);
+  assert.match(page, /<NetworkGate feature="deals" screen="analytics">[\s\S]*<SellerAnalytics \/>/);
 });

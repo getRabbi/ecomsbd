@@ -121,7 +121,7 @@ test('stars are read out as words and big enough to tap; tags never show their c
   assert.ok(!source.includes('/5`'), 'no "4/5" labels');
   // Marketplace V2: both profiles have one block, with the same rules.
   assert.match(view('components/market-v2/ShopProfile.tsx'), /<ReviewBlock key=/);
-  assert.match(view('app/(app)/(seller)/creators/profile/page.tsx'), /<ReviewBlock key=/);
+  assert.match(view('components/seller/creators/CreatorProfile.tsx'), /<ReviewBlock key=/);
   const block = view('components/market-v2/ReviewBlock.tsx');
   assert.match(block, /role="img" aria-label=\{t\('mv\.stars'/);
   assert.ok(!block.includes('/5`') && !/>\{tag\}</.test(block));

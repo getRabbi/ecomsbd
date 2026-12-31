@@ -22,7 +22,7 @@ from tests.hire_support import (  # noqa: F401  (fixtures)
 from tests.test_auth_flow import auth_header
 from tests.test_manual_payments import payments_on  # noqa: F401  (fixture)
 from tests.test_market_attribution import _deal
-from tests.test_market_money import _issue, _released
+from tests.test_market_money import _issue, _released, disputes_on  # noqa: F401  (fixture)
 from tests.test_market_supply import _seller, market_flags  # noqa: F401  (fixture)
 from tests.test_seller_home import _read
 
@@ -107,6 +107,7 @@ async def test_a_payment_is_only_for_its_shop(client: AsyncClient, db, settings)
     assert nothing.status_code == 404
 
 
+@pytest.mark.usefixtures("disputes_on")
 async def test_not_received_is_a_problem_with_an_answer_date(
     client: AsyncClient, db, settings
 ) -> None:
@@ -156,6 +157,12 @@ async def test_everything_sent_comes_page_by_page(client: AsyncClient, db, setti
 async def test_the_work_with_a_creator_beside_the_chat(client: AsyncClient, db, settings) -> None:
     deal = await _deal(client)
     shop = deal["shop"]
+    opened = await client.post(
+        "/v1/market/threads",
+        json={"listing_id": deal["listing"]["id"]},
+        headers=auth_header(deal["creator"]),
+    )
+    assert opened.status_code in (200, 201), opened.text
     (thread,) = (await _read(client, shop, "/market/threads"))["items"]
     path = f"/market/threads/{thread['id']}/work"
     quiet = await _read(client, shop, path)

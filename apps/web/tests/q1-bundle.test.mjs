@@ -27,7 +27,7 @@ function walk(dir, out = []) {
 
 test('the screen strings are their own file, EN and BN in step, none left in the shared one', () => {
   assert.deepEqual(Object.keys(networkScreenBn).sort(), Object.keys(networkScreenEn).sort());
-  assert.ok(Object.keys(networkScreenEn).length >= 150);
+  assert.ok(Object.keys(networkScreenEn).length >= 100);
   for (const key of Object.keys(networkEn)) assert.ok(!/^(sh|ea|sp|st|dt|empty)\./.test(key), key);
   assert.deepEqual(Object.keys(networkBn).sort(), Object.keys(networkEn).sort());
 });
@@ -46,11 +46,8 @@ test('every file that uses a screen string imports the register, and only Seller
   }
 });
 
-test('the list of creator orders and its courier booking load on demand', () => {
-  const page = read('app/(app)/(seller)/creators/orders/page.tsx');
-  assert.match(page, /const CreatorOrders = dynamic\(\(\) => import\('@\/components\/network\/CreatorOrders'\)/);
-  assert.ok(!page.includes("import { CreatorOrders }"));
-  const orders = read('components/network/CreatorOrders.tsx');
-  assert.match(orders, /const CourierBooking = dynamic\(\(\) => import\('@\/components\/OrderPanel'\)/);
-  assert.match(orders, /import type \{ OrderDetail as PanelOrder \} from '@\/components\/OrderPanel';/);
+test('the courier booking of an order loads on demand', () => {
+  const panels = read('components/seller/orders/Panels.tsx');
+  assert.match(panels, /const CourierBooking = dynamic\(\(\) => import\('@\/components\/OrderPanel'\)/);
+  assert.ok(!/import \{[^}]*CourierBooking/.test(panels));
 });

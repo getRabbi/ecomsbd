@@ -2,20 +2,15 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { SlideToConfirm } from '@/components/glass/SlideToConfirm';
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock, Row } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
 import {
   canConfirm,
-  canMarkPaid,
   disputeOpen,
   feeChanged,
-  paidLine,
-  paidRef,
-  PAY_METHODS,
   needsAnswer,
-  payToLine,
+  paidLine,
   requestKey,
   statementTone,
   takaToPaisa,
@@ -24,12 +19,10 @@ import {
   type CreatorBalance,
   type DisputeKind,
   type DisputeView,
-  type PayMethod,
   type RailOperation,
   type ReceiveMethod,
   type SellerWallet,
   type StatementDetail,
-  type StatementState,
   type StatementView,
   type Withdrawal,
 } from '@/lib/market-money';
@@ -37,8 +30,6 @@ import { feesCopy, pct } from '@/lib/fees';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
-
-type Side = 'seller' | 'creator';
 
 function useMoney() {
   const { t, locale } = useSession();
@@ -55,38 +46,19 @@ const row = { borderTop: '1px solid var(--stroke)', padding: '8px 0' } as const;
 const line = { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } as const;
 
 /**
- * Weekly statements (DIRECT, §3.9). The seller sees where to pay (the creator's
- * receive number, on its own unpaid statements only) and taps Mark paid; the
- * creator taps Received or Not received (which opens a NON_PAYMENT dispute).
+ * A creator's weekly statements (DIRECT, §3.9): "Received" or "Not received" (which opens a
+ * NON_PAYMENT dispute). A shop pays them in `seller/money`.
  */
-export function StatementsCard({
-  side,
-  disputesEnabled,
-  states,
-  title,
-  empty,
-  expanded = false,
-}: {
-  side: Side;
-  disputesEnabled: boolean;
-  /** R2 F4: only these states (Payments' "Due now" and "History" tabs). */
-  states?: readonly StatementState[];
-  title?: StringKey;
-  empty?: StringKey;
-  /** Show each statement's lines (orders per creator) without a tap. */
-  expanded?: boolean;
-}) {
+export function StatementsCard({ disputesEnabled }: { disputesEnabled: boolean }) {
   const { t, money, date } = useMoney();
   const list = useApi<{ items: StatementView[] }>('/market/statements');
   const [open, setOpen] = useState<string | null>(null);
-  const items = (list.data?.items ?? []).filter((item) => !states || states.includes(item.state));
+  const items = list.data?.items ?? [];
   return (
-    <Card title={t(title ?? (side === 'seller' ? 'money.statements' : 'money.creator.statements'))}>
+    <Card title={t('money.creator.statements')}>
       {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : null}
       {!list.data && !list.error ? <LoadingBlock rows={2} columns={3} /> : null}
-      {list.data && items.length === 0 ? (
-        <EmptyState icon="money" title={t(empty ?? (side === 'seller' ? 'money.statementsEmpty' : 'money.creator.statementsEmpty'))} />
-      ) : null}
+      {list.data && items.length === 0 ? <EmptyState icon="money" title={t('money.creator.statementsEmpty')} /> : null}
       {items.map((item) => (
         <div key={item.id} style={row}>
           <div style={line}>
@@ -99,38 +71,22 @@ export function StatementsCard({
             {item.settled_reason === 'AUTO_CONFIRMED' || item.settled_reason === 'NOTHING_DUE' ? (
               <span className="card__hint">{t(`money.settled.${item.settled_reason}` as StringKey)}</span>
             ) : null}
-            {expanded || needsAnswer(side, item.state) ? null : (
+            {needsAnswer(item.state) ? null : (
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(open === item.id ? null : item.id)}>
                 {t('earn.why')}
               </button>
             )}
           </div>
-          {open === item.id || expanded || needsAnswer(side, item.state) ? (
-            <StatementDetailView id={item.id} side={side} disputesEnabled={disputesEnabled} onChanged={list.reload} />
-          ) : null}
+          {open === item.id || needsAnswer(item.state) ? <StatementDetailView id={item.id} disputesEnabled={disputesEnabled} onChanged={list.reload} /> : null}
         </div>
       ))}
     </Card>
   );
 }
 
-function StatementDetailView({
-  id,
-  side,
-  disputesEnabled,
-  onChanged,
-}: {
-  id: string;
-  side: Side;
-  disputesEnabled: boolean;
-  onChanged: () => void;
-}) {
+function StatementDetailView({ id, disputesEnabled, onChanged }: { id: string; disputesEnabled: boolean; onChanged: () => void }) {
   const { t, money } = useMoney();
   const detail = useApi<StatementDetail>(`/market/statements/${id}`);
-  const [trx, setTrx] = useState('');
-  // R2 F4: "Mark as paid" asks how and the reference; both go in the statement's TrxID
-  // (40 characters), which the creator sees.
-  const [method, setMethod] = useState<PayMethod | ''>('');
   const [why, setWhy] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -159,7 +115,6 @@ function StatementDetailView({
         {t('money.gross')}: {money(data.gross_paisa)}
         {data.credit_paisa ? ` · ${t('money.credit')}: ${money(data.credit_paisa)}` : ''}
         {data.clawback_paisa ? ` · ${t('money.clawback')}: −${money(data.clawback_paisa)}` : ''}
-        {side === 'seller' && data.fee_paisa ? ` · ${t('money.fee')}: ${money(data.fee_paisa)}` : ''}
       </span>
       {data.payout_note ? (
         <span data-testid="statement-shop-note" style={{ whiteSpace: 'pre-line' }}>
@@ -169,45 +124,7 @@ function StatementDetailView({
       <span>
         {t('money.orders')}: {data.commissions.map((c) => `${c.order_number ?? '—'} (${money(c.net_to_creator_paisa)})`).join(', ')}
       </span>
-      {side === 'seller' && canMarkPaid(data.state) ? (
-        <>
-          <span>
-            {t('money.payTo')}: <strong>{data.pay_to ? payToLine(data.pay_to) : t('money.payToMissing')}</strong>
-          </span>
-          <div style={line}>
-            <select className="input" value={method} aria-label={t('money.payMethod')} onChange={(event) => setMethod(event.target.value as PayMethod | '')} data-testid="statement-pay-method">
-              <option value="">{t('money.payMethod')}</option>
-              {PAY_METHODS.map((value) => (
-                <option key={value} value={value}>
-                  {t(`money.payMethod.${value}` as StringKey)}
-                </option>
-              ))}
-            </select>
-            <input className="input" maxLength={30} placeholder={t('money.trxRef')} aria-label={t('money.trxRef')} value={trx} onChange={(event) => setTrx(event.target.value)} />
-            {/* P6: money leaving the seller: slide (or press twice) to confirm. */}
-            <SlideToConfirm
-              label={t('money.markPaid')}
-              confirmLabel={t('money.markPaidConfirm')}
-              pendingLabel={t('money.markPaidPending')}
-              successLabel={t('money.markPaidDone')}
-              disabled={busy || !method}
-              testId="statement-mark-paid"
-              onConfirm={async () => {
-                setError(null);
-                try {
-                  await api.post(`/market/statements/${id}/mark-paid`, { trx_ref: paidRef(method, trx) });
-                  detail.reload();
-                  onChanged();
-                } catch (caught) {
-                  setError(caught);
-                  throw caught;
-                }
-              }}
-            />
-          </div>
-        </>
-      ) : null}
-      {side === 'creator' && canConfirm(data.state) ? (
+      {canConfirm(data.state) ? (
         <div style={{ display: 'grid', gap: 6, maxWidth: 480 }}>
           <div style={line}>
             <button type="button" className="btn btn--primary btn--sm" disabled={busy} onClick={() => void act(`/market/statements/${id}/received`)}>

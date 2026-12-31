@@ -64,7 +64,7 @@ test('the shop\'s turn comes first, then the nearest day; what is over stands ap
 });
 
 test('D13: the checklist is the shop\'s own brief and blocks nothing', () => {
-  const brief = { do: 'Show the border', dont: 'No other shop', instructions: 'Film near a window' };
+  const brief = { dos: ['Show the border'], donts: ['No other shop'], instructions: 'Film near a window' };
   const lines = askedFor(brief, { not: (what) => `Not in it: ${what}`, paid: 'Says it is paid' });
   assert.ok(lines.includes('Show the border') && lines.includes('Not in it: No other shop') && lines.at(-1) === 'Says it is paid');
   assert.deepEqual(askedFor(null, { not: (what) => what, paid: null }), []);

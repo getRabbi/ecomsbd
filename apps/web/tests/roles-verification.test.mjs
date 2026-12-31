@@ -69,7 +69,7 @@ test('R3: no "Request access" anywhere; the card sits on both Homes and Settings
   const card = await read('../components/network/Verification.tsx');
   assert.match(card, /api\.post\('\/network\/verification\/submit'\)/);
   assert.match(card, /id="verification"/);
-  assert.match(await read('../components/AppSettings.tsx'), /<VerificationCard/);
+  for (const page of ['../components/studio/GetVerified.tsx', '../components/seller/settings/panels.tsx']) assert.match(await read(page), /<VerificationCard|\/network\/verification\/submit/, page);
   // Seller final (D4): on Home and on the shop page the blue tick is one of the steps.
   for (const page of ['../components/seller/home/NewShop.tsx', '../components/seller/shop/ShopPage.tsx']) assert.match(await read(page), /tick\.ask\(\)/, page);
   assert.match(await read('../components/seller/useTick.ts'), /api\.post\('\/network\/verification\/submit'\)/);

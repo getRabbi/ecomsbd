@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  EXPLORE_REASONS, EXPLORE_SORTS, exploreBn, exploreEn, exploreQuery, leadStat, NO_FILTERS, toggleCompare,
+  EXPLORE_REASONS, EXPLORE_SORTS, exploreBn, exploreEn, exploreQuery, leadStat, MAX_COMPARE, NO_FILTERS,
 } from '../lib/hire-explore.ts';
 
 /** V6 WP-H1.4: the Explore query, comparison and card rules. */
@@ -39,12 +39,9 @@ test('the query leaves out blanks and junk, and sends the price in paisa', () =>
 });
 
 test('at most four creators are compared', () => {
-  const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map((handle) => ({ handle }));
-  const four = [a, b, c, d].reduce((all, one) => toggleCompare(all, one), []);
-  assert.deepEqual(toggleCompare(four, e), four);
-  assert.deepEqual(toggleCompare(four, b), [a, c, d]);
-  // A phone has room for three.
-  assert.deepEqual(toggleCompare([a, b, c], d, 3), [a, b, c]);
+  assert.equal(MAX_COMPARE, 4);
+  const page = readFileSync(new URL('../components/seller/creators/FindCreators.tsx', import.meta.url), 'utf8');
+  assert.match(page, /full: find\.compare\.length >= MAX_COMPARE/);
 });
 
 test('a card leads with a proven channel, not the biggest claim', () => {

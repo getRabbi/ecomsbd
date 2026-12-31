@@ -205,7 +205,6 @@ export const marketV2En = {
   'mv.p.private': 'This is a test profile. It has no public page, so its link cannot be shared.',
   'mv.p.also': 'People also look at',
   // The intro video
-  'mv.intro.nav': 'Intro video',
   'mv.intro.meet': 'Meet {name}',
   'mv.intro.label': '{name} says who they are',
   'mv.intro.report': 'Report this video',
@@ -546,7 +545,6 @@ export const marketV2Bn: Record<keyof typeof marketV2En, string> = {
   'mv.p.public': 'পাবলিক পেজ',
   'mv.p.private': 'এটি একটি টেস্ট প্রোফাইল। এর কোনো পাবলিক পেজ নেই, তাই লিংক শেয়ার করা যাবে না।',
   'mv.p.also': 'আরও যাঁদের দেখছেন',
-  'mv.intro.nav': 'পরিচয় ভিডিও',
   'mv.intro.meet': '{name}-এর পরিচয়',
   'mv.intro.label': '{name} নিজের পরিচয় দিচ্ছেন',
   'mv.intro.report': 'এই ভিডিও রিপোর্ট করুন',

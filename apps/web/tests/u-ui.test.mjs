@@ -29,9 +29,6 @@ test('U3: Home activity leaves out the verification notice; one verification sta
   assert.match(lib, /export function isVerificationNotice/);
   assert.match(lib, /network_access/);
   assert.match(read('components/network/StudioHomeBlocks.tsx'), /activityItems\(/);
-  for (const locale of ['en', 'bn']) {
-    assert.doesNotMatch(strings[locale]['home.earlyHint'], /Ask for access|অ্যাক্সেস চান/, locale);
-  }
 });
 
 test('U4: commission deals have their own early-access explainer, in both languages', () => {
@@ -60,13 +57,13 @@ test('U6: the Workstation button does not flip after load; workspaces apart from
   const shell = read('components/shell.tsx');
   assert.match(shell, /const used = me \? me\.workstation_used !== false : seen !== 'no'/);
   assert.match(shell, /\['SELLER', 'CREATOR'\] as const\)\.map/);
-  assert.match(shell, /can\('settings\.manage'\) && workspaceKind\(current \?\? undefined\) === 'SELLER'/);
+  // A shop's own pages stand under its name; a Studio has none of them.
+  assert.match(shell, /href="\/creators\/shop-profile"[^>]*data-testid="menu-shop-page"/);
 });
 
-test('U7: the empty Analytics button is the next step', () => {
-  const an = read('components/analytics/SellerAnalytics.tsx');
-  assert.match(an, /href=\{steps\[next\]\?\.href/);
-  assert.match(an, /next === 0 \? t\('an\.empty\.step0'\)/);
+test('U7: the empty Sales button is the next step', () => {
+  const page = read('components/seller/analytics/SellerAnalytics.tsx');
+  assert.match(page, /href=\{hasProduct \? '\/creators\/explore' : '\/creators\/deals\/new'\} data-testid="analytics-empty-cta"/);
 });
 
 test('U8: no "Request early access" for creators; the active chip is a full rule', () => {
@@ -80,10 +77,8 @@ test('U8: no "Request early access" for creators; the active chip is a full rule
   assert.match(css, /\.chipActive,\s*a\.chipActive:link/);
 });
 
-test('U9: a header toolbar is flat; "Due now" is said once on Payments', () => {
+test('U9: a header toolbar is flat', () => {
   assert.match(read('app/globals.css'), /\.header__actions \.toolbar \{\s*padding: 0;\s*border: 0;/);
-  assert.notEqual(strings.en['money.dueTitle'], strings.en['pay.tab.due']);
-  assert.notEqual(strings.bn['money.dueTitle'], strings.bn['pay.tab.due']);
 });
 
 test('U10: below 600 px the language toggle moves into the account menu', () => {

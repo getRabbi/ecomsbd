@@ -4,7 +4,6 @@ import { test } from 'node:test';
 
 import {
   canConfirm,
-  canMarkPaid,
   disputeOpen,
   feeChanged,
   moneyBn,
@@ -36,14 +35,12 @@ test('every money string has English and Bangla', () => {
   }
 });
 
-test('only an unpaid statement takes Mark paid; the creator answers until settled', () => {
-  assert.ok(canMarkPaid('OPEN') && canMarkPaid('OVERDUE'));
-  assert.ok(!canMarkPaid('PAID_MARKED') && !canMarkPaid('SETTLED') && !canMarkPaid('DISPUTED'));
+test('the creator answers until a statement is settled', () => {
   assert.ok(canConfirm('PAID_MARKED') && canConfirm('OPEN'));
   assert.ok(!canConfirm('SETTLED') && !canConfirm('DISPUTED'));
   // Q-3: once the seller says it paid, the creator's row opens by itself with Received on it.
-  assert.ok(needsAnswer('creator', 'PAID_MARKED'));
-  assert.ok(!needsAnswer('seller', 'PAID_MARKED') && !needsAnswer('creator', 'SETTLED'));
+  assert.ok(needsAnswer('PAID_MARKED'));
+  assert.ok(!needsAnswer('OPEN') && !needsAnswer('SETTLED'));
   assert.equal(statementTone('OVERDUE'), 'bad');
   assert.equal(statementTone('SETTLED'), 'good');
   assert.ok(disputeOpen('IN_MEDIATION') && !disputeOpen('RESOLVED') && !disputeOpen('WITHDRAWN'));
@@ -93,7 +90,7 @@ test('a withdrawal is sent as it was shown, and a changed fee is shown before it
 });
 
 test('money pages live in the workspace, never on the public network', () => {
-  for (const path of ['app/(app)/(seller)/creators/money/page.tsx', 'app/(app)/(studio)/studio/disputes/page.tsx']) {
+  for (const path of ['components/seller/money/SellerMoney.tsx', 'app/(app)/(studio)/studio/disputes/page.tsx']) {
     const source = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
     assert.ok(source.startsWith("'use client';"), path);
     assert.ok(!source.includes('network-api'), path);
