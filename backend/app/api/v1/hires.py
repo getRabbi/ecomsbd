@@ -28,7 +28,14 @@ from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
-from app.core.errors import AppError, ErrorCode, ForbiddenError, NotFoundError, ValidationError
+from app.core.errors import (
+    AppError,
+    ConflictError,
+    ErrorCode,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+)
 from app.creators.receive import read_receive_method
 from app.disputes.models import MarketDispute
 from app.hires.deliverables import MAX_IMAGES, MAX_UPLOAD_BYTES, DeliverableService
@@ -456,6 +463,8 @@ class DirectOffer(BaseModel):
     product_id: uuid.UUID | None = None
     accept_unprotected: bool = False
     advance_bps: int = Field(default=MAX_ADVANCE_BPS, ge=0, le=MAX_ADVANCE_BPS)
+    #: The sum the shop saw. When it is another one now, nothing is sent.
+    total_paisa: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _one_way(self) -> DirectOffer:
@@ -497,6 +506,14 @@ async def offer(
 ) -> dict[str, Any]:
     creator = await service.creator_for(body.creator_handle)
     package, terms, fmt, platform, days = await _priced(service, creator.tenant_id, body)
+    if body.total_paisa is not None:
+        now = await service.quote(principal.require_tenant(), creator.tenant_id, terms)
+        if now["total_paisa"] != body.total_paisa:
+            raise ConflictError(
+                "The price changed. Look at the new sum before you send",
+                details={"reason": "quote_changed", "total_paisa": now["total_paisa"]},
+                message_bn="দাম বদলেছে। পাঠানোর আগে নতুন অঙ্ক দেখুন",
+            )
     due = body.draft_due or business_date() + timedelta(days=days or 7)
     row = await service.offer(
         principal.require_tenant(),

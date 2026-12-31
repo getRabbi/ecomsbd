@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import utc_now
 from app.core.config import Settings
+from app.creator_profiles.proof import proof_view
 from app.creator_profiles.public import lowest_prices
 from app.creators.models import CreatorChannel, CreatorProfile
 from app.db.tenancy import allow_cross_tenant
@@ -89,7 +90,7 @@ async def creator_cards(
             "availability": public.availability if public else None,
             "hire_open": profile.tenant_id in hiring,
             "delivered_band": public.delivered_band if public else None,
-            "on_time_bps": ((public.hire_record if public else None) or {}).get("on_time_bps"),
+            **proof_view(public.proof if public else None, public.hire_record if public else None),
             "badges": list(public.badges or []) if public else [],
             "rating_avg": rating_avg,
             "reviews": reviews,

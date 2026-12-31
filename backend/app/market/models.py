@@ -267,6 +267,9 @@ class MarketPublicCreator(Base, TimestampMixin):
     badges: Mapped[list[str]] = mapped_column(JSONColumn, nullable=False, default=list)
     #: V6 H6: finished hires, on time and hire reviews, each only from k = 5.
     hire_record: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
+    #: Seller app, final (a93001): the share of orders that arrive and of jobs on time, for
+    #: signed-in shops (``creator_profiles.proof``). Never on a public page.
+    proof: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, nullable=True)
     #: The intro video on YouTube, only while it is LIVE (``creator_profiles.intro``).
     intro_youtube_id: Mapped[str | None] = mapped_column(sa.String(11), nullable=True)
     #: Not written any more: from the time of uploads.

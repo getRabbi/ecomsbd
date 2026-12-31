@@ -24,7 +24,7 @@ const REASONS = 3;
  * Today's matches, one at a time: Skip, Save or Invite. The dots are the real number of
  * them. At the end it says when new ones come; nothing counts down (D9).
  */
-export function MatchDeck({ matches, actions }: { matches: Matches; actions: CreatorActions }) {
+export function MatchDeck({ matches, actions, priced = true }: { matches: Matches; actions: CreatorActions; /** `false`: no price of a paid video (D9). */ priced?: boolean }) {
   const { t, locale } = useSession();
   const { items } = matches;
   // Opens at the first one the shop has not decided on; a reload does not start over.
@@ -53,12 +53,12 @@ export function MatchDeck({ matches, actions }: { matches: Matches; actions: Cre
       next={t(nextIsToday(matches.next_at) ? 'mv.m.later' : 'mv.m.tomorrow', { time: nextTime(matches.next_at, locale) })}
       onAgain={() => setAt(0)}
     >
-      {item ? <Match key={item.creator.handle} item={item} subject={subjectOf(item, at + 1)} actions={actions} onNext={() => setAt((n) => n + 1)} /> : null}
+      {item ? <Match key={item.creator.handle} item={item} subject={subjectOf(item, at + 1)} actions={actions} priced={priced} onNext={() => setAt((n) => n + 1)} /> : null}
     </Deck>
   );
 }
 
-function Match({ item, subject, actions, onNext }: { item: MatchItem; subject: Subject; actions: CreatorActions; onNext: () => void }) {
+function Match({ item, subject, actions, priced, onNext }: { item: MatchItem; subject: Subject; actions: CreatorActions; priced: boolean; onNext: () => void }) {
   const { t, locale } = useSession();
   const formatLabel = useFormatLabel();
   const where = useWhere();
@@ -72,7 +72,7 @@ function Match({ item, subject, actions, onNext }: { item: MatchItem; subject: S
   }
 
   const { creator } = subject;
-  const price = shownPrice(creator);
+  const price = priced ? shownPrice(creator) : null;
   const pct = matchPercent(item);
   const place = where(creator);
   const title = String(item.params.listing_title ?? '');

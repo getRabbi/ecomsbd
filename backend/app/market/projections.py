@@ -305,6 +305,16 @@ async def sync_creator(db: AsyncSession, tenant_id: uuid.UUID) -> bool:
     from app.creator_profiles.public import channel_projection
 
     values.update(await channel_projection(db, profile))
+    from app.creator_profiles.proof import measured
+    from app.hires.reviews import jobs_done
+
+    jobs, late = await jobs_done(db, tenant_id)
+    values["proof"] = measured(
+        delivered=int(trust.get("delivered_all") or 0),
+        failed=int(trust.get("failed_all") or 0),
+        jobs=jobs,
+        late=late,
+    )
     from app.creator_profiles.intro import intro_projection
 
     values.update(await intro_projection(db, tenant_id))

@@ -3,7 +3,7 @@
 import '@/lib/seller-register';
 import './seller.css';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Icon, type IconName } from '@/components/icons';
 import { Face, Photo } from '@/components/market-v2/Face';
@@ -85,21 +85,28 @@ export interface CreatorCardProps {
   tag?: string | null;
   save?: ReactNode;
   children?: ReactNode;
+  /** Under the buttons: "Why this creator?" and the like. */
+  footer?: ReactNode;
+  onOpen?: () => void;
+  cardRef?: Ref<HTMLElement>;
+  handle?: string;
 }
 
 /** A creator as a card: the photo on top, or beside the name on Home (`side`). */
-export function CreatorCard({ side = false, name, href, photo, niche, on, facts, why, tag, save, children }: CreatorCardProps & { side?: boolean }) {
+export function CreatorCard({ side = false, name, href, photo, niche, on, facts, why, tag, save, children, footer, onOpen, cardRef, handle }: CreatorCardProps & { side?: boolean }) {
   const words = (
     <div>
       <h3>
-        <Link href={href}>{name}</Link>
+        <Link href={href} onClick={onOpen} data-testid="creator-card-open">
+          {name}
+        </Link>
       </h3>
       <p className="sl-creator__on">{on}</p>
       {side && why ? <p className="sl-creator__proof">{why}</p> : null}
     </div>
   );
   return (
-    <article className={side ? 'sl-creator sl-creator--side' : 'sl-creator'} data-testid="creator-card">
+    <article className={side ? 'sl-creator sl-creator--side' : 'sl-creator'} ref={cardRef} data-testid="creator-card" data-handle={handle}>
       {side ? null : (
         <div className="sl-creator__photo">
           <Photo name={name} url={photo} niche={niche} />
@@ -128,6 +135,7 @@ export function CreatorCard({ side = false, name, href, photo, niche, on, facts,
         ) : null}
         {!side && why ? <p className="sl-creator__why">{why}</p> : null}
         {children ? <div className="sl-creator__end">{children}</div> : null}
+        {footer}
       </div>
     </article>
   );

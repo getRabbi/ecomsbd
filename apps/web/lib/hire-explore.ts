@@ -26,8 +26,28 @@ export interface ExploreCard {
   /** Where their audience lives. */
   districts?: string[];
   on_time_bps?: number | null;
+  /** Of how many jobs, as a band. */
+  on_time_of?: string | null;
+  /** The share of delivered orders, and of how many. `null`: too few to say (D10). */
+  arrive_bps?: number | null;
+  arrive_of?: string | null;
+  /** What the creator brought this shop in the last 30 days (`working=true` only). */
+  with_you?: WithYou | null;
+  /** On a creator saved from a match (`/shortlists` `saved`). */
+  creator_tenant_id?: string;
   /** The newest review with words, without its author's name. */
   review?: ReviewLine | null;
+}
+
+/** One creator and one shop, the last 30 days (`market/together.py`). */
+export interface WithYou {
+  days: number;
+  orders: number;
+  delivered: number;
+  returned: number;
+  finished: number;
+  sales_paisa: number;
+  commission_paisa: number;
 }
 
 export interface ExplorePage {
@@ -37,6 +57,11 @@ export interface ExplorePage {
   advanced_filters: boolean;
   /** The lowest flat price of each format over everyone found, not over this page. */
   format_prices?: Record<string, number>;
+  /** Over all creators, whatever is filtered: the prices of the goals and the niches of the chips. */
+  all_prices?: Record<string, number>;
+  all_niches?: string[];
+  /** How many creators work with this shop now. */
+  working?: number;
 }
 
 export interface CompareCard extends ExploreCard {

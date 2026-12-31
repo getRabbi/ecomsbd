@@ -35,7 +35,7 @@ function needs(pathname: string): { screen: Screen; hire: boolean } | null {
   // A product is drafted on this device before verification; only publishing needs it.
   if (path === '/creators/deals/new') return null;
   if (path.startsWith('/creators/work?tab=jobs&show=briefs')) return { screen: 'campaigns', hire: true };
-  if (path.startsWith('/creators/work?tab=jobs') || path.startsWith('/creators/hire')) return { screen: 'hires', hire: true };
+  if (path.startsWith('/creators/work?tab=jobs')) return { screen: 'hires', hire: true };
   if (path.startsWith('/creators/inbox')) return { screen: 'messages', hire: false };
   // R2 F4: Payments (and its problems) say what they are.
   if (path.startsWith('/creators/money')) return { screen: 'payments', hire: false };

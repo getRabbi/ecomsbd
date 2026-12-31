@@ -9,7 +9,7 @@ import type { ChannelProfile, ChannelStat, HireTerms, RatePackage } from './chan
 import { inDigits, toBnDigits } from './digits.ts';
 import type { DiscoveryItem, ReasonChip } from './discovery';
 import type { DealQuote } from './fees';
-import type { CompareCard, ExploreCard } from './hire-explore';
+import type { CompareCard, ExploreCard, WithYou } from './hire-explore';
 import type { Reason, SellerFeedItem } from './seller-feed';
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -80,6 +80,7 @@ export interface FeedCreator {
   availability?: { status: string; until: string | null } | null;
   hire_open?: boolean;
   delivered_band?: string | null;
+  arrive_bps?: number | null;
   on_time_bps?: number | null;
   badges?: string[];
   rating_avg?: string | null;
@@ -195,6 +196,8 @@ export interface CreatorModel {
   fromPaisa: number | null;
   hireOpen: boolean;
   band: string | null;
+  /** The share of orders that arrive. */
+  arriveBps: number | null;
   onTimeBps: number | null;
   rating: string | null;
   reviews: number;
@@ -235,6 +238,7 @@ export function fromFeed(c: FeedCreator): CreatorModel {
     fromPaisa: c.rate_from_paisa ?? null,
     hireOpen: Boolean(c.hire_open),
     band: c.delivered_band ?? null,
+    arriveBps: c.arrive_bps ?? null,
     onTimeBps: c.on_time_bps ?? null,
     rating: c.rating_avg ?? null,
     reviews: c.reviews ?? 0,
@@ -246,7 +250,7 @@ export function fromExplore(c: ExploreCard): CreatorModel {
   const stat = mainStat(c.stats);
   return {
     handle: c.handle,
-    tenantId: null,
+    tenantId: c.creator_tenant_id ?? null,
     name: c.display_name,
     photo: c.avatar_urls[0] ?? null,
     level: c.level,
@@ -261,6 +265,7 @@ export function fromExplore(c: ExploreCard): CreatorModel {
     fromPaisa: c.rate_from_paisa,
     hireOpen: Boolean(c.hire_open),
     band: c.delivered_band,
+    arriveBps: c.arrive_bps ?? null,
     onTimeBps: c.on_time_bps ?? null,
     rating: c.rating_avg ?? null,
     reviews: c.reviews ?? 0,
@@ -287,6 +292,7 @@ export function fromFace(face: Face): CreatorModel {
     fromPaisa: null,
     hireOpen: face.hire_open,
     band: null,
+    arriveBps: null,
     onTimeBps: null,
     rating: null,
     reviews: 0,
@@ -504,7 +510,7 @@ export function nichesOf(creators: { niches: string[] }[], limit = 6): string[] 
 
 // ----------------------------------------------------------------------- compare ---
 
-export type CompareKey = 'price' | 'followers' | 'views' | 'cpm' | 'delivered' | 'onTime' | 'rating' | 'engagement';
+export type CompareKey = 'price' | 'followers' | 'views' | 'cpm' | 'arrive' | 'delivered' | 'onTime' | 'rating' | 'engagement';
 
 export interface CompareRow {
   key: CompareKey;
@@ -526,6 +532,7 @@ export function compareRows(cards: CompareCard[], format: string): CompareRow[] 
     ['followers', 'high', (c) => mainStat(c.stats)?.followers],
     ['views', 'high', (c) => c.median_views ?? mainStat(c.stats)?.median_views],
     ['cpm', 'low', (c) => c.deals?.[format]?.per_1000_views_paisa],
+    ['arrive', 'high', (c) => c.arrive_bps],
     ['delivered', 'high', (c) => bandFloor(c.delivered_band)],
     ['onTime', 'high', (c) => c.on_time_bps],
     ['rating', 'high', (c) => (c.reviews && c.rating_avg ? Number(c.rating_avg) : null)],
@@ -603,6 +610,15 @@ export interface CreatorPage {
   public_page?: boolean;
   /** Their intro video, while there is one to show (absent from an older API). */
   intro?: { youtube_id: string } | null;
+  /** Measured only; `null` under ten finished orders or three jobs (D10). */
+  arrive_bps?: number | null;
+  arrive_of?: string | null;
+  on_time_bps?: number | null;
+  on_time_of?: string | null;
+  /** What they brought this shop in the last 30 days. */
+  with_you?: WithYou | null;
+  /** The job this shop has open with them. */
+  job?: { id: string; title: string; state: string; respond_by: string | null } | null;
 }
 
 /** Whether `ecomsbd.com/@handle` opens for people. Only the API's own word closes it (QA-11). */
@@ -635,7 +651,8 @@ export function fromPage(page: CreatorPage): CreatorModel {
     fromPaisa: channel?.rate_from_paisa ?? null,
     hireOpen: Boolean(page.hire_open ?? page.channel),
     band: page.delivered_band,
-    onTimeBps: channel?.hire_record?.on_time_bps ?? null,
+    arriveBps: page.arrive_bps ?? null,
+    onTimeBps: page.on_time_bps ?? channel?.hire_record?.on_time_bps ?? null,
     rating: page.rating_avg ?? null,
     reviews: page.reviews ?? 0,
     review: null,

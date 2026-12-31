@@ -29,7 +29,6 @@ const PARENTS: [string, Place][] = [
   ['/creators/campaigns/', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
   ['/creators/hires/', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
   ['/creators/overlays', { href: '/creators/work?tab=jobs', label: 'nav.work' }],
-  ['/creators/hire', { href: '/creators/explore', label: 'nav.findCreators' }],
   ['/creators/profile', { href: '/creators/explore', label: 'nav.findCreators' }],
   ['/creators/settings', { href: '/creators/account', label: 'nav.settings' }],
 ];

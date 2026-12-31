@@ -170,7 +170,6 @@ export const NAV_ALIASES: Record<string, string> = {
   '/studio/level': '/studio/profile',
   '/studio/reviews': '/studio/profile',
   '/studio/overlays': '/studio/work',
-  '/creators/hire': '/creators/explore',
   '/creators/profile': '/creators/explore',
   '/creators/deals': '/creators/work',
   '/creators/hires': '/creators/work',

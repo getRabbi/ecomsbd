@@ -193,14 +193,15 @@ async def _best(
                 return list(json.loads(kept))
         except Exception:
             log.warning("seller home: the kept creators cannot be read", exc_info=True)
-    rows = await engine.explore(
+    found = await engine.explore(
         db,
         tenant,
         engine.Filters(),
         "recommended",
         exclude_test=not await viewer_is_test(db, principal),
     )
-    cards = [await _card(r, settings) | {"tenant_id": str(r.tenant_id)} for r in rows[:_KEPT]]
+    first = found.rows[:_KEPT]
+    cards = [await _card(r, settings) | {"tenant_id": str(r.tenant_id)} for r in first]
     if keep:
         try:
             await get_cache(settings).set(

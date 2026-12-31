@@ -4,7 +4,7 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S4: Find creators, a creator's page, the hire panel.
+S5: Work, the review page, post a product. **From S4 on nothing is tested yet** (L21): only the compile check ran.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,13 +12,13 @@ S4: Find creators, a creator's page, the hire panel.
 | S1 | Tokens, menu, shared parts | done | "seller-final: S1 menu, tokens, shared parts" |
 | S2 | Data the screens need (backend) | done | "seller-final: S2 data for the screens" |
 | S3 | Home and shop page | done | "seller-final: S3 Home and the shop page" |
-| S4 | Find creators, creator page, hire | next | |
-| S5 | Work, review, post a product | | |
+| S4 | Find creators, creator page, hire | built, **not tested yet** | "seller-final: S4 Find creators and the offer" |
+| S5 | Work, review, post a product | next | |
 | S6 | Orders, Payments, plan, messages | | |
 | S7 | Analytics, Settings, Workstation, speed, Flutter | | |
 | S8 | Proof, then stop | | |
 
-**Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch: `a92001` on `a91001` (one empty column, one new table).
+**Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch: `a92001` on `a91001` (one empty column, one new table), `a93001` on it (one empty column).
 
 ## S0: what the code already has, checked
 
@@ -119,10 +119,21 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L18.** The shop page is one page with a panel per line (`?edit=<part>`); a save sends only the fields of that line. The full page as a creator sees it stays at `?preview=1`. It opens also while browsing creators is turned off: it is the shop's own page.
 - **L19.** Reviews live on the shop page (`/creators/reviews` redirects there): to write, received with one answer, written, badges. A shop that has no market yet sees no empty review block. On a phone they are under the links, so there is no extra link to them.
 - **L20.** Left Home, still to place: Today's cards, matches, budget, videos that sold, founding creators and "Know a good creator?" on Find creators (S4); the offer and fee notices on Payments and Plan (S6). The activity feed is the bell.
+- **L21.** The operator asked on 2027-01-01 to build every phase first and test afterwards. From S4 on a phase is committed when it compiles; its tests and pictures run once, after S7. The list of what is owed is under "Tests still to run".
+- **L22.** The goal is the API's format filter; "Working with you", "Saved" and "New here" (joined in the last 14 days) are lists of the same page. Without a filter the matching decides the order, with one it is the search.
+- **L23.** "Orders arrive" and "On time" come from the nightly read of finished work (`market_public_creators.proof`, `a93001`): a share, and a rounded count ("40+"), so no single shop's numbers can be worked out. Under 10 orders or 3 jobs: "New". Right after the release the column is empty until the first night, so everybody says "New" for a day.
+- **L24.** Saving puts a creator into a list. Taking them out of the last list also ends the save the matching knew, so they do not come back.
+- **L25.** Other ways to find somebody are closed rows under the list: today's cards, five matches, videos that sold, rising, first creators, boards; with a paid goal also budget, a brief to many, where an ad appears. The five matches and "People also look at" hide prices while jobs are off.
+- **L26.** The offer says what it costs before it is sent, and sends that sum along; if the price changed the API sends nothing and answers with the new one. `/creators/hire` opens the creator's page with the package chosen.
+- **L27.** Left out for want of data: "answers in about 40 minutes" and "Who watches" (women, age).
 
 ## Blockers
 
 None that stop the work. The release waits for #231.
+
+## Tests still to run
+
+- S4: `test_seller_find` (last change: leaving the last list), `test_hire_match`, `test_perf_home`, `test_market_today`, `test_reviews_counted`, `test_hire_bids`, `test_perf_r3`; ruff and mypy; `tests/seller-find.test.mjs` and the older web tests that read the replaced files; pictures at 1440, 820, 360 in both languages, jobs on and off.
 
 ## Operator actions
 
@@ -134,6 +145,7 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 3: S4 built and compiled, not tested (L21). The CI of S3 is green on both databases.
 - 2027-01-01, session 2: S3 Home, first steps, shop page with reviews; two CI failures of S2 fixed: one more read in the creator search (now one statement), and a Today test that had no room beside other tests' creators.
 - 2027-01-01, session 2: S2 backend: seller-home, seller-orders, usual-commission, money summary, proof and TrxID change, draft notes, one rule for shown creators (targeted tests, types and lint green).
 - 2027-01-01, session 1: S0 map; S1 menu of nine, phone frame, redirects, tokens, shared parts (762 web tests, types, lint).

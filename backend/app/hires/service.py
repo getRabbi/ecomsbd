@@ -273,6 +273,9 @@ class HireService:
             "max_advance_paisa": 0,
             "protection": None,
             "problem": None,
+            # How long the creator has to answer, and the shop to look at a draft.
+            "accept_hours": self.settings.hire_accept_hours,
+            "review_hours": self.settings.hire_review_hours,
         }
         try:
             protection = await protection_for(

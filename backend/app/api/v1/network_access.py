@@ -293,6 +293,16 @@ async def creator_profile(
     answer["videos"] = list(row.videos or [])
     # From the first review, for signed-in shops; the public page waits for 5.
     answer |= {"rating_avg": rating_avg, "reviews": reviews}
+    # Seller final: what their work measured, and what they and this shop did together.
+    from app.creator_profiles.proof import proof_view
+    from app.market.together import open_job, results
+
+    answer |= proof_view(row.proof, row.hire_record)
+    who = await _whose(db, row)
+    shop = principal.require_tenant()
+    mine = await results(db, shop, [who]) if who is not None else {}
+    answer["with_you"] = mine.get(who) if who is not None else None
+    answer["job"] = await open_job(db, shop, who) if who is not None else None
     # A test creator's page stays closed to the public site. Only a signed-in test shop gets
     # this far with one, and its screen must not offer a link that opens nothing (QA-11).
     answer["public_page"] = not (
@@ -363,21 +373,26 @@ async def _reviews_limit(principal: Principal) -> None:
         raise RateLimitedError(retry_after_seconds=limited.retry_after_seconds)
 
 
+async def _whose(db: DbSession, row: MarketPublicCreator) -> uuid.UUID | None:
+    from app.creators.models import CreatorProfile
+
+    with allow_cross_tenant("network: whose public creator row this is"):
+        found: uuid.UUID | None = await db.scalar(
+            sa.select(CreatorProfile.tenant_id).where(CreatorProfile.id == row.id)
+        )
+    return found
+
+
 @router.get("/creators/{handle}/reviews", summary="What shops say about a creator")
 async def creator_reviews(
     handle: str, principal: SellerBrowse, db: DbSession, cursor: Cursor = None
 ) -> dict[str, Any]:
-    from app.creators.models import CreatorProfile
-
     await _reviews_limit(principal)
     stmt = await _public_rows(db, principal)
     row = await db.scalar(stmt.where(MarketPublicCreator.handle == normalize_handle(handle)))
     if row is None:
         raise NotFoundError("Creator not found")
-    with allow_cross_tenant("network: whose public creator row this is"):
-        tenant_id = await db.scalar(
-            sa.select(CreatorProfile.tenant_id).where(CreatorProfile.id == row.id)
-        )
+    tenant_id = await _whose(db, row)
     if tenant_id is None:
         raise NotFoundError("Creator not found")
     return await _reviews_page(db, principal, Party.CREATOR, tenant_id, cursor)

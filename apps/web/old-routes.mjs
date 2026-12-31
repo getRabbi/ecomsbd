@@ -10,6 +10,7 @@
 export const OLD_SELLER_ROUTES = [
   { from: '/creators', to: '/creators/explore' },
   { from: '/creators/discover', to: '/creators/explore' },
+  { from: '/creators/hire', to: '/creators/profile' },
   { from: '/creators/deals', when: { tab: 'orders' }, to: '/creators/orders' },
   { from: '/creators/deals', to: '/creators/work?tab=products' },
   { from: '/creators/contracts', to: '/creators/work?tab=products&show=creators' },
