@@ -21,7 +21,7 @@ from app.auth.identities import AuthIdentity
 from app.common.feature_flags import FeatureFlag, FlagKey
 from app.common.outbox import OutboxTopic
 from app.creators.models import CreatorProfile
-from app.creators.receive import open_destination
+from app.creators.receive import open_destination, read_receive_method
 from app.db.session import system_session
 from app.market_ledger import escrow as escrow_module
 from app.market_ledger.models import MarketRailOperation
@@ -375,3 +375,22 @@ async def test_me_says_when_a_creator_has_a_balance_here(creator: Creator) -> No
             sa.delete(FeatureFlag).where(FeatureFlag.key == str(FlagKey.MARKET_ESCROW_ENABLED))
         )
     assert not (await creator.client.get("/v1/me", headers=creator.header)).json()["market_escrow"]
+
+
+async def test_the_name_on_the_account_is_kept_and_is_no_new_number(creator: Creator) -> None:
+    async def saved() -> dict[str, str] | None:
+        async with system_session("test: the saved method") as sdb:
+            return await read_receive_method(sdb, creator.settings, creator.id)
+
+    await creator.money(200_000)
+    assert await saved() == NAGAD
+    named = await creator.method({**NAGAD, "account_name": "  Sample   Creator "})
+    assert named["changed_at"] is None and named["masked"].startswith("Nagad")
+    assert await saved() == {**NAGAD, "account_name": "Sample Creator"}
+    # An older phone app saves the same number without a name: the name stays.
+    await creator.method(NAGAD)
+    assert await saved() == {**NAGAD, "account_name": "Sample Creator"}
+    assert (await creator.balance())["state"] == "READY"
+    # Another number is another place, whoever's name is on it.
+    moved = await creator.method({**BKASH, "account_name": "Sample Creator"})
+    assert moved["changed_at"] and (await creator.balance())["state"] == "METHOD_WAIT"

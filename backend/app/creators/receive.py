@@ -13,6 +13,9 @@ A method that replaces another one is told to the creator and cannot be withdraw
 some hours (``app.market_ledger.withdrawals``), so someone who took over the account cannot
 empty it at once. Each withdrawal keeps its own copy (:func:`seal_destination`): a later
 change never moves money that is already on its way.
+
+A name on a bKash or Nagad account is optional here (older phone apps do not send it).
+The name alone is no other place for the money: nothing waits and nobody is told.
 """
 
 from __future__ import annotations
@@ -87,6 +90,11 @@ def _clean(value: Any, limit: int) -> str:
     return " ".join(str(value or "").split())[:limit]
 
 
+def _place(method: dict[str, str]) -> dict[str, str]:
+    """Where the money goes, without the name on the account."""
+    return {k: v for k, v in method.items() if v and k != "account_name"}
+
+
 async def set_receive_method(
     db: AsyncSession, settings: Settings, creator_tenant_id: uuid.UUID, payload: dict[str, Any]
 ) -> CreatorProfile:
@@ -105,7 +113,11 @@ async def set_receive_method(
         number = try_normalize_bd_phone(str(payload.get("number") or ""))
         if number is None:
             raise _invalid("number", "Use a Bangladeshi mobile number", "বাংলাদেশি মোবাইল নম্বর দিন")
-        data = {"kind": kind, "number": number.national}
+        data = {
+            "kind": kind,
+            "number": number.national,
+            "account_name": _clean(payload.get("account_name"), 80),
+        }
         masked = f"{kind.title()} {number.masked}"
     else:
         account = re.sub(r"[\s\-]", "", str(payload.get("account_number") or ""))
@@ -126,6 +138,9 @@ async def set_receive_method(
         }
         masked = f"{bank[:24]} ••{account[-4:]}"
     before = await read_receive_method(db, settings, creator_tenant_id)
+    same_place = before is not None and _place(before) == _place(data)
+    if before is not None and same_place and not data["account_name"]:
+        data["account_name"] = before.get("account_name", "")
     if before == {k: v for k, v in data.items() if v}:
         return profile  # The same method again: nothing changed, nothing waits.
     profile.receive_method_enc = CredentialVault(settings).encrypt(
@@ -133,7 +148,7 @@ async def set_receive_method(
     )
     profile.receive_method_kind = kind
     profile.receive_method_masked = masked[:40]
-    if before is not None:
+    if before is not None and not same_place:
         from app.market_ledger.modes import money_event
 
         profile.receive_method_changed_at = utc_now()

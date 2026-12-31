@@ -48,7 +48,7 @@ test('each section saves through an API; none points to support any more (Q-1)',
     "api.patch('/account/notification-preferences', patch)",
     "api.patch('/market/settings', { default_terms: { basis: 'PERCENT', rate_bps: bps } })",
     "api.put('/network/public-stats'",
-    "useApi<ReceiveMethod>('/market/creator/receive-method')",
+    'return <PayoutMethod />;',
   ]) {
     assert.ok(page.includes(call), call);
   }

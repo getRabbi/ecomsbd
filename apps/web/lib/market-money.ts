@@ -68,6 +68,8 @@ export interface ReceiveMethod {
   set: boolean;
   kind: 'BKASH' | 'NAGAD' | 'BANK' | null;
   masked: string | null;
+  /** When it replaced another one (absent on an older API, `null` for the first). */
+  changed_at?: string | null;
 }
 
 export interface CreatorBalance {
@@ -360,18 +362,6 @@ export const moneyEn = {
   'money.op.REFUND': 'Refund',
   'money.op.PAYOUT': 'Withdrawal',
   'money.op.complete': 'Complete the payment',
-  'money.receive.title': 'Where you receive money',
-  'money.receive.hint': 'Sellers see this number only on their own statements, to pay you.',
-  'money.receive.kind': 'Method',
-  'money.receive.number': 'Mobile number',
-  'money.receive.bank': 'Bank',
-  'money.receive.accountName': 'Account name',
-  'money.receive.accountNumber': 'Account number',
-  'money.receive.branch': 'Branch',
-  'money.receive.save': 'Save',
-  'money.receive.change': 'Change',
-  'money.receive.missing': 'Add where you receive money so sellers can pay you.',
-  'money.receive.current': 'Current: {masked}',
   'money.creator.statements': 'Payments from sellers',
   'money.creator.statementsEmpty': 'No statements yet. Sellers pay each Friday once the return hold ends.',
   'dispute.title': 'Disputes',
@@ -490,18 +480,6 @@ export const moneyBn: Record<MoneyKey, string> = {
   'money.op.REFUND': 'ফেরত',
   'money.op.PAYOUT': 'উত্তোলন',
   'money.op.complete': 'পেমেন্ট শেষ করুন',
-  'money.receive.title': 'যেখানে টাকা নেবেন',
-  'money.receive.hint': 'সেলাররা শুধু নিজেদের স্টেটমেন্টে এই নম্বর দেখবেন, আপনাকে টাকা দিতে।',
-  'money.receive.kind': 'মাধ্যম',
-  'money.receive.number': 'মোবাইল নম্বর',
-  'money.receive.bank': 'ব্যাংক',
-  'money.receive.accountName': 'অ্যাকাউন্টের নাম',
-  'money.receive.accountNumber': 'অ্যাকাউন্ট নম্বর',
-  'money.receive.branch': 'শাখা',
-  'money.receive.save': 'সেভ করুন',
-  'money.receive.change': 'বদলান',
-  'money.receive.missing': 'সেলাররা যেন টাকা দিতে পারেন, টাকা নেওয়ার নম্বর দিন।',
-  'money.receive.current': 'বর্তমান: {masked}',
   'money.creator.statements': 'সেলারদের পেমেন্ট',
   'money.creator.statementsEmpty': 'এখনো স্টেটমেন্ট নেই। রিটার্ন হোল্ড শেষ হলে সেলাররা প্রতি শুক্রবার টাকা দেন।',
   'dispute.title': 'অভিযোগ',

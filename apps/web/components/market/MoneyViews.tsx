@@ -383,65 +383,6 @@ function Operations({ items }: { items: RailOperation[] | undefined }) {
   );
 }
 
-/** The creator's receive method (asked at the first earning, §5.3.1). */
-export function ReceiveMethodCard({ current, onSaved }: { current: ReceiveMethod | undefined; onSaved: () => void }) {
-  const { t } = useMoney();
-  const [form, setForm] = useState({ kind: 'BKASH', number: '', bank_name: '', account_name: '', account_number: '', branch: '' });
-  const [error, setError] = useState<unknown>(null);
-  const [editing, setEditing] = useState(false);
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      const body = form.kind === 'BANK'
-        ? { kind: 'BANK', bank_name: form.bank_name, account_name: form.account_name, account_number: form.account_number, branch: form.branch || null }
-        : { kind: form.kind, number: form.number };
-      await api.put('/market/creator/receive-method', body);
-      setEditing(false);
-      onSaved();
-    } catch (caught) {
-      setError(caught);
-    }
-  }
-
-  const show = editing || !current?.set;
-  return (
-    <Card title={t('money.receive.title')} hint={t('money.receive.hint')}>
-      {error ? <ErrorState error={error} /> : null}
-      {current?.set ? <p>{t('money.receive.current', { masked: current.masked ?? '' })}</p> : <p className="card__hint">{t('money.receive.missing')}</p>}
-      {show ? (
-        <form onSubmit={(event) => void save(event)} style={{ display: 'grid', gap: 6, maxWidth: 420 }}>
-          <select className="select" aria-label={t('money.receive.kind')} value={form.kind} onChange={(event) => setForm({ ...form, kind: event.target.value })}>
-            <option value="BKASH">bKash</option>
-            <option value="NAGAD">Nagad</option>
-            <option value="BANK">{t('money.receive.bank')}</option>
-          </select>
-          {form.kind === 'BANK' ? (
-            <>
-              <input className="input" required maxLength={80} placeholder={t('money.receive.bank')} aria-label={t('money.receive.bank')} value={form.bank_name} onChange={(event) => setForm({ ...form, bank_name: event.target.value })} />
-              <input className="input" required maxLength={80} placeholder={t('money.receive.accountName')} aria-label={t('money.receive.accountName')} value={form.account_name} onChange={(event) => setForm({ ...form, account_name: event.target.value })} />
-              <input className="input" required inputMode="numeric" maxLength={30} placeholder={t('money.receive.accountNumber')} aria-label={t('money.receive.accountNumber')} value={form.account_number} onChange={(event) => setForm({ ...form, account_number: event.target.value })} />
-              <input className="input" maxLength={80} placeholder={t('money.receive.branch')} aria-label={t('money.receive.branch')} value={form.branch} onChange={(event) => setForm({ ...form, branch: event.target.value })} />
-            </>
-          ) : (
-            <input className="input" required inputMode="tel" maxLength={20} placeholder={t('money.receive.number')} aria-label={t('money.receive.number')} value={form.number} onChange={(event) => setForm({ ...form, number: event.target.value })} />
-          )}
-          <div>
-            <button className="btn btn--primary btn--sm" type="submit">
-              {t('money.receive.save')}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <button type="button" className="btn btn--sm" onClick={() => setEditing(true)}>
-          {t('money.receive.change')}
-        </button>
-      )}
-    </Card>
-  );
-}
-
 /**
  * Disputes for either side (§3.11): the list, opening one (about a commission
  * or a contract), and each dispute's thread with answer / withdraw / escalate

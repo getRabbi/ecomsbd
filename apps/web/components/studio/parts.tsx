@@ -76,6 +76,19 @@ export function Holding({ height, label }: { height: number; label?: string }) {
   return <div className="sf-hold" style={{ minHeight: height }} aria-busy="true" aria-label={label} />;
 }
 
+/** A step's mark: ticked, or an empty ring. The words beside it say the same. */
+export function Done({ done }: { done: boolean }) {
+  return (
+    <span className="sf-done" data-done={done} aria-hidden="true">
+      {done ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+      ) : null}
+    </span>
+  );
+}
+
 /** One of a few choices (period, chart type): buttons in one track. */
 export function Switch<T extends string>({ label, options, value, onChange, testId }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; testId?: string }) {
   return (

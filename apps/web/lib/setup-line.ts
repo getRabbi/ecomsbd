@@ -70,3 +70,22 @@ export function showSetup(line: SetupLine, pref: string | null, needsChange: boo
   const until = Number(pref);
   return !(pref && Number.isFinite(until) && until > now);
 }
+
+/** One line of Profile's list. `about`: name, photo and bio together, once all three are there. */
+export interface ScoreRow extends Omit<SetupStep, 'key'> {
+  key: SetupKey | 'about';
+}
+const ABOUT: SetupKey[] = ['name', 'photo', 'bio'];
+
+/** Every step for the Profile page: what is left first, then what is done (D12). */
+export function scoreRows(setup: Setup, basics = false): ScoreRow[] {
+  const open = [...(basics ? [BASICS] : []), ...setup.steps.filter((step) => !step.done)];
+  const done = setup.steps.filter((step) => step.done);
+  const about = done.filter((step) => ABOUT.includes(step.key));
+  const together = about.length === ABOUT.length && about[0];
+  return [
+    ...open,
+    ...(together ? [{ ...together, key: 'about' as const, gain: about.reduce((sum, step) => sum + step.gain, 0) }] : about),
+    ...done.filter((step) => !about.includes(step)),
+  ];
+}

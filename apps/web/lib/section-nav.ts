@@ -46,11 +46,11 @@ export type SectionName = 'profile' | 'work';
 /** The screens of one Studio section, in the order people set them up. `PageHeader` shows them. */
 export const SECTION_TABS: Record<SectionName, Place[]> = {
   profile: [
-    { href: '/studio/profile', label: 'nav.profile' },
-    { href: '/studio/level', label: 'net.sect.level' },
-    { href: '/studio/reviews', label: 'nav.reviews' },
+    { href: '/studio/profile', label: 'net.sect.overview' },
     { href: '/studio/channels', label: 'net.sect.channels' },
     { href: '/studio/rate-card', label: 'net.sect.rateCard' },
+    { href: '/studio/level', label: 'net.sect.level' },
+    { href: '/studio/reviews', label: 'nav.reviews' },
   ],
   work: [
     { href: '/studio/work', label: 'net.sect.overview' },

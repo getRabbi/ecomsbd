@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-**S5: payout method, verification and profile.** S0 to S4 are done.
+S6: My work, Messages, Settings, the phone pass, then the Flutter studio.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -13,8 +13,8 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 | S2 | Dashboard, links and setup data | done | "studio-final: S2 dashboard data" |
 | S3 | Manual sending, staff side | done | "studio-final: S3 manual sending" |
 | S4 | Home line, Earnings, withdraw (web) | done | "studio-final: S4 home, earnings, withdraw" |
-| S5 | Payout method, verification, profile | next | |
-| S6 | My work, Messages, Settings, phone | | |
+| S5 | Payout method, verification, profile | done, e-mail code PARTIAL | "studio-final: S5 method, verification, profile" |
+| S6 | My work, Messages, Settings, phone | next | |
 | S7 | Proof, then stop | | |
 
 **Migrations:** the head on main is `a88001`. Two open PRs add one: #227 (`a87001`, its parent must move to the head before its merge) and #229 (`a89001` on `a88001`). This branch takes `a90001` and up, on `a88001`. Look again in S7.
@@ -116,9 +116,20 @@ The `manual` rail (`payment_rails/manual.py`, `manifests/manual.yaml`), the staf
 - **L31.** "Download statement" is not there: a statement has no file today. The withdrawals have a CSV and a receipt.
 - **L32.** The CI run of S3 was red on four tests, two of them checks of our own habits: the hourly watch had no runbook, and the migration named its table by a variable. One new test left a ledger account below zero, and one old test counted another test's rows. All four are fixed.
 
+## S5: what was built
+
+`/studio/settings?s=receive` and `?s=verification` are pages of their own now (`components/studio/PayoutMethod.tsx`, `GetVerified.tsx`), loaded only in the Studio. Profile opens with what a brand reads (`ProfileOverview.tsx`): the person, channels, rate card, intro video, and beside it the score with the open steps first. The form is `?edit=1`. Rules apart from React and tested: `lib/payout-form.ts`, `lib/profile-overview.ts`, `scoreRows` in `lib/setup-line.ts`; tests in `tests/studio-profile.test.mjs`. Backend: the name on a bKash or Nagad account is kept with the number.
+
+- **L33. PARTIAL: no code to the e-mail when the payout method changes.** The sign-in system's code for a signed-in user (`reauthenticate`) is checked only when a password changes, a one-time sign-in code would start a new session, and the phone apps in use could not send one. The 24 hours (D4) and the notice stay.
+- **L34.** The design says "Only you see the full number, brands never do". That is true only when ecomsbd sends the money. While shops pay straight, a shop that owes sees the number on its statement, so the page says that instead, and it speaks of "24 hours" only where the wait exists.
+- **L35.** The name on the account is asked for on the web. The API keeps it optional, because the phone apps in use do not send it. Adding or correcting only the name is no new number: no wait and no notice.
+- **L36.** Left out of the design: "On time 96%" and "9 withdrawals sent" (no source a creator may read), "Added on" (only a change has a date). "Brands who looked" is there when the API gives it, from five shops up.
+- **L37.** A channel says how it is known: connected, checked by a code, waiting for proof, or only a link. Links written by hand are still added and removed in Profile, in a fold under the channels.
+- **L38.** Which numbers the public page shows is set in Settings, "Profile visibility", only. It was in Profile too.
+
 ## Blockers
 
-None.
+None that stop the work. PARTIAL: the e-mail code for a new payout method (L33).
 
 ## Operator actions
 
@@ -131,4 +142,4 @@ None.
 
 ## Log
 
-- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending, S4 Home, Earnings and withdraw on the web.
+- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending, S4 Home, Earnings and withdraw on the web, S5 payout method, verification and profile.
