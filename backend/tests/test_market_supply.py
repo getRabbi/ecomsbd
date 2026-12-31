@@ -146,7 +146,18 @@ async def _project(listing_id: str) -> None:
         await sync_listing(db, uuid.UUID(listing_id))
 
 
+async def _photo(creator: dict[str, Any]) -> None:
+    """A shop meets no creator without a photo in a list (seller final, D7)."""
+    async with system_session("test: a creator's photo") as db:
+        await db.execute(
+            sa.update(CreatorProfile)
+            .where(CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"])))
+            .values(avatar_key="market/test/face.jpg")
+        )
+
+
 async def _onboard(client: AsyncClient, creator: dict[str, Any], handle: str) -> None:
+    await _photo(creator)
     headers = auth_header(creator)
     steps = [
         ("PATCH", "/v1/market/creator/profile", {"handle": handle}),

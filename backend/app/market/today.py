@@ -66,6 +66,7 @@ from app.market.today_models import (
     TodayState,
 )
 from app.market.video import delete_files
+from app.market.visibility import shown_to_shops
 from app.reviews.models import ReportReason
 from app.tenants.models import NetworkStatus, Tenant, TenantKind, TenantStatus
 
@@ -548,7 +549,7 @@ async def _about_creators(
                 )
                 .join(CreatorProfile, CreatorProfile.id == MarketPublicCreator.id)
                 .join(Tenant, Tenant.id == CreatorProfile.tenant_id)
-                .where(*_reachable(is_test))
+                .where(*_reachable(is_test), shown_to_shops())
                 .order_by(MarketPublicCreator.created_at.desc())
                 .limit(MAX_SCAN)
             )

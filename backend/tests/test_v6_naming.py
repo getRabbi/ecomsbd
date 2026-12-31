@@ -70,4 +70,5 @@ def test_packages_and_web_folders_keep_the_two_apart() -> None:
     # ``creators/campaigns`` (network-first P1 put each app in a route group).
     page = (WEB_APP / "(workstation)" / "campaigns" / "page.tsx").read_text(encoding="utf-8")
     assert "/hire/" not in page
-    assert (WEB_APP / "(seller)" / "creators" / "campaigns" / "page.tsx").is_file()
+    # Seller final (D1): their list is a part of Work; one job post keeps its own page.
+    assert (WEB_APP / "(seller)" / "creators" / "campaigns" / "[id]" / "page.tsx").is_file()

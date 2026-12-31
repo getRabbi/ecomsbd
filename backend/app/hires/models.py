@@ -409,6 +409,24 @@ class HireDeliverable(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     version: Mapped[int] = mapped_column(sa.Integer, nullable=False, default=1)
 
 
+class HireDraftNote(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
+    """A note on a draft, at a moment of the video or on all of it (a92001). Both sides
+    write and read them; a draft handed in again starts a new ``round``."""
+
+    __tablename__ = "hire_draft_notes"
+    __table_args__ = (sa.Index("ix_hire_draft_notes_deliverable", "deliverable_id", "created_at"),)
+
+    deliverable_id: Mapped[uuid.UUID] = mapped_column(
+        GUID, sa.ForeignKey("hire_deliverables.id", ondelete="CASCADE"), nullable=False
+    )
+    round: Mapped[int] = mapped_column(sa.Integer, nullable=False)
+    at_seconds: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
+    body: Mapped[str] = mapped_column(sa.String(500), nullable=False)
+    #: ``SELLER`` | ``CREATOR``.
+    author_side: Mapped[str] = mapped_column(sa.String(8), nullable=False)
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(GUID, nullable=True)
+
+
 class HireSettlement(Base, PartyOwned, PrimaryKeyMixin, TimestampMixin):
     """What ``settle()`` decided for a hire and what the recheck did with the holdback
     (spec §2.3, §2.7, H4; WP-H3.4). Written once per step, never edited: the amounts

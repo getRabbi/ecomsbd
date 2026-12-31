@@ -4,21 +4,21 @@ Brief: `docs/build/SELLER_FINAL_PROMPT.md`, design: `docs/design/seller-final/` 
 
 ## Now
 
-S2: data the screens need (backend).
+S3: Home and the shop page.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "seller-final: S0 map" |
 | S1 | Tokens, menu, shared parts | done | "seller-final: S1 menu, tokens, shared parts" |
-| S2 | Data the screens need (backend) | next | |
-| S3 | Home and shop page | | |
+| S2 | Data the screens need (backend) | done | "seller-final: S2 data for the screens" |
+| S3 | Home and shop page | next | |
 | S4 | Find creators, creator page, hire | | |
 | S5 | Work, review, post a product | | |
 | S6 | Orders, Payments, plan, messages | | |
 | S7 | Analytics, Settings, Workstation, speed, Flutter | | |
 | S8 | Proof, then stop | | |
 
-**Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch starts at `a92001` on `a91001`.
+**Migrations:** the head on this branch is `a91001` (Creator Studio). Open PRs with one of their own: #227 (`a87001`), #229 (`a89001`), #231 (`a90001`, `a91001`). This branch: `a92001` on `a91001` (one empty column, one new table).
 
 ## S0: what the code already has, checked
 
@@ -105,6 +105,15 @@ Paths are under `backend/app/` unless they start with `apps/`.
 - **L7.** The Studio's parts (`sf-*`) read colour tokens; inside the seller's frame those tokens are orange. One set of parts, two looks, no rule of the Studio changed.
 - **L8.** D2 (one word for each thing) is checked by `tests/seller-words.test.mjs`: it finds every string key a seller screen uses and reads the words in both languages. Its list of finished screens grows with each phase and is all of them at the end.
 
+- **L9.** D4: a shop that already has a contract, a job or an order with a creator sees the full Home, whatever first step it skipped. Else an old shop that never sent three invites would lose the list of what waits for it.
+- **L10.** The first call of Home (`GET /market/seller-home`) is the first screen: setup, first steps, "Needs you today", 30 days, three creators. What is lower down stays with the calls that exist: products creators sell (`/market/seller/analytics`), all orders today (`/analytics/today`). A second new call would only repeat them.
+- **L11.** The API sends facts, not sentences and not addresses: `kind`, `count`, `amount_paisa`, `due_at`, `days_late`, `name`. The web and the phone write the words in both languages.
+- **L12.** "Hide unfinished creators" is one rule in `market/visibility.py`: a photo, a channel and the blue tick. It holds for every list and search (Find creators, similar, budget, For you, matches, Today, boards, recommended, founding). A creator the shop already works with, and a page opened by its link, stay as they are.
+- **L13.** What a shop owes is read in one place (`market_ledger/owed.py`): weekly payments and the parts of paid jobs. Home, Payments and the number in the menu agree because they all ask there. A "return" part of a job is money the creator sends back and is not in it.
+- **L14.** The payment weeks of the chart start on Friday, Dhaka time: the day the payment lists close.
+- **L15.** The full payout number is written to the audit log each time it is opened (`market.payout_number_viewed`), for payments and for jobs. A page that only shows the orders of a payment asks with `number=false` and opens nothing. Installed apps go on getting it as before.
+- **L16.** The running bill of the month comes from the same sum as the real bill (`FeeInvoiceService.running`), so the two can never differ.
+
 ## Blockers
 
 None that stop the work. The release waits for #231.
@@ -119,4 +128,5 @@ None that stop the work. The release waits for #231.
 
 ## Log
 
+- 2027-01-01, session 2: S2 backend: seller-home, seller-orders, usual-commission, money summary, proof and TrxID change, draft notes, one rule for shown creators (targeted tests, types and lint green).
 - 2027-01-01, session 1: S0 map; S1 menu of nine, phone frame, redirects, tokens, shared parts (762 web tests, types, lint).

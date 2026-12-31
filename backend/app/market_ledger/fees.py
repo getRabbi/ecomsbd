@@ -28,7 +28,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.commissions.models import AdjustmentDirection, MarketCommission, MarketCommissionAdjustment
-from app.core.clock import utc_now
+from app.core.clock import business_date, utc_now
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
@@ -152,6 +152,34 @@ class FeeInvoiceService:
             or 0
         )
 
+    async def _due(self, seller: uuid.UUID, month: str, end: datetime) -> tuple[int, int, int]:
+        """F, C and what an invoice for ``month`` asks for (the module's formula)."""
+        fees_total = await self._fees_before(seller, end)
+        credits_total = await self._credits_before(seller, end)
+        invoiced = int(
+            await self._db.scalar(
+                sa.select(sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0)).where(
+                    MarketFeeInvoice.tenant_id == seller, MarketFeeInvoice.month < month
+                )
+            )
+            or 0
+        )
+        return fees_total, credits_total, max(0, fees_total - credits_total - invoiced)
+
+    async def running(self, seller: uuid.UUID, now: datetime | None = None) -> dict[str, Any]:
+        """The bill of this month as it stands today: the same sum :meth:`issue` will ask."""
+        now = now or utc_now()
+        month = business_date(at=now).strftime("%Y-%m")
+        _start, end = month_bounds(month)
+        with allow_cross_tenant("market fees: one seller's running month"):
+            _fees, _credits, amount = await self._due(seller, month, end)
+        return {
+            "month": month,
+            "amount_paisa": amount,
+            "comes_at": end,
+            "due_days": FEE_DUE_DAYS,
+        }
+
     async def issue(
         self, seller: uuid.UUID, month: str, now: datetime | None = None
     ) -> MarketFeeInvoice | None:
@@ -166,17 +194,7 @@ class FeeInvoiceService:
             if existing is not None:
                 return existing
             start, end = month_bounds(month)
-            fees_total = await self._fees_before(seller, end)
-            credits_total = await self._credits_before(seller, end)
-            invoiced = int(
-                await self._db.scalar(
-                    sa.select(
-                        sa.func.coalesce(sa.func.sum(MarketFeeInvoice.amount_paisa), 0)
-                    ).where(MarketFeeInvoice.tenant_id == seller, MarketFeeInvoice.month < month)
-                )
-                or 0
-            )
-            amount = max(0, fees_total - credits_total - invoiced)
+            fees_total, credits_total, amount = await self._due(seller, month, end)
             if amount == 0:
                 return None
             row = MarketFeeInvoice(

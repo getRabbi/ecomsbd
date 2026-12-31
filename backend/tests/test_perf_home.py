@@ -177,6 +177,9 @@ async def _as_lists_count(client: AsyncClient, shop: Any) -> dict[str, int]:
         "hires": 0,
         "listings": len(await items("/market/listings")),
         "invites": sum(i["state"] == "PENDING" for i in await items("/market/invites")),
+        "work": len(await items("/market/applications?state=PENDING"))
+        + len(await items("/market/sample-requests?state=PENDING")),
+        "payments": len(await items("/market/statements?state=OPEN,OVERDUE")),
     }
 
 
@@ -282,6 +285,9 @@ async def test_home_counts_are_the_lists_counted_in_one_read(
         "hires": 0,
         "listings": counts["listings"],
         "invites": 1,
+        # Seller final: the menu's two numbers (one request on Work; nothing to pay yet).
+        "work": 1,
+        "payments": 0,
     }
     assert counts["listings"] >= 3
 

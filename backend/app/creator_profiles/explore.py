@@ -30,7 +30,13 @@ from app.creator_profiles.public import lowest_prices
 from app.creators.handles import normalize_handle
 from app.discovery.vectors import fallback_sketch, mean, unit_cosine
 from app.hires.terms import parse_terms, pricing_models
-from app.market.models import ListingStatus, MarketListing, MarketPublicCreator
+from app.market.models import (
+    ListingStatus,
+    MarketListing,
+    MarketPublicCreator,
+    SellerMarketSettings,
+)
+from app.market.visibility import shown_to_shops
 from app.social.port import withheld_from_shops
 
 __all__ = [
@@ -44,6 +50,7 @@ __all__ = [
     "load",
     "matches",
     "similar",
+    "typical_views",
 ]
 
 MAX_SCAN = 2000
@@ -103,6 +110,16 @@ class Filters:
         return sorted(name for name in ADVANCED if getattr(self, name) is not None)
 
 
+def typical_views(stats: Sequence[dict[str, Any]]) -> int | None:
+    """The best typical views a shop may see: never a platform's numbers kept from shops."""
+    values = [
+        int(s["median_views"])
+        for s in stats
+        if s.get("median_views") and not withheld_from_shops(s.get("platform"))
+    ]
+    return max(values) if values else None
+
+
 @dataclass(slots=True)
 class Row:
     handle: str
@@ -143,12 +160,7 @@ class Row:
     def median_views(self, platform: str | None) -> int | None:
         """What a shop filters, sorts and compares by: never a platform's numbers that are
         kept from shops (``shop_sees_numbers`` in its manifest)."""
-        values = [
-            int(s["median_views"])
-            for s in self.on(platform)
-            if s.get("median_views") and not withheld_from_shops(s.get("platform"))
-        ]
-        return max(values) if values else None
+        return typical_views(self.on(platform))
 
     def proven(self, platform: str | None) -> bool:
         return any(s.get("source") in _VERIFIED for s in self.on(platform))
@@ -165,6 +177,7 @@ async def load(
     db: AsyncSession, *, handles: Sequence[str] | None = None, exclude_test: bool = False
 ) -> list[Row]:
     """Creators with a channel profile, whether or not they can be hired (``hire_open``).
+    ``handles``: exactly these, as asked; everybody else is a list (:func:`shown_to_shops`).
 
     ``exclude_test``: leave out test workspaces' creators (pilot prep ``is_test``),
     which only a test shop sees: no sample creator reaches a real seller."""
@@ -198,6 +211,8 @@ async def load(
     )
     if handles is not None:
         stmt = stmt.where(m.handle.in_([normalize_handle(h) for h in handles]))
+    else:
+        stmt = stmt.where(shown_to_shops())
     if exclude_test:
         from app.tenants.models import test_tenant_ids
 
@@ -335,7 +350,16 @@ async def shop_niches(db: AsyncSession, seller_tenant_id: uuid.UUID) -> set[str]
         .distinct()
         .limit(50)
     )
-    return {str(c) for c in rows.all() if c}
+    found = {str(c) for c in rows.all() if c}
+    if not found:
+        # Nothing posted yet: what the shop says it sells.
+        category = await db.scalar(
+            sa.select(SellerMarketSettings.shop_category).where(
+                SellerMarketSettings.tenant_id == seller_tenant_id
+            )
+        )
+        found = {str(category)} if category else set()
+    return found
 
 
 async def explore(

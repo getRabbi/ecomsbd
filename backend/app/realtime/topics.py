@@ -188,6 +188,7 @@ TABLE_TOPICS: dict[str, RealtimeTopic] = {
     "hire_orders": T.HIRE,
     # V6 H3: what the creator hands in (both parties).
     "hire_deliverables": T.HIRE,
+    "hire_draft_notes": T.HIRE,
     "overlay_assets": T.HIRE,
     "hire_settlements": T.HIRE,
     # V6 H4: a swarm's slots (both parties).

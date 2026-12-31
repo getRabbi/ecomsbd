@@ -138,6 +138,14 @@ async def test_a_creator_waits_for_support_and_then_is_public(
     client: AsyncClient, hire_fakes: Any
 ) -> None:
     creator, handle = await _hireable_requested(client, hire_fakes)
+    async with system_session("test: no photo yet") as db:
+        from app.creators.models import CreatorProfile
+
+        await db.execute(
+            sa.update(CreatorProfile)
+            .where(CreatorProfile.tenant_id == uuid.UUID(str(creator["tenant_id"])))
+            .values(avatar_key=None)
+        )
     headers = auth_header(creator)
     # R2 R3: a new Studio is not submitted; it submits once the checklist is done.
     assert await _status(creator["tenant_id"]) == NetworkStatus.NONE

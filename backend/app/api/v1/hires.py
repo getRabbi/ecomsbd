@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 from app.api.deps import DbSession, Principal, SettingsDep
 from app.api.v1.hire_access import hire_access, social_errors
 from app.api.v1.market_deals import _counterparts
+from app.common.audit import AuditAction, record_audit
 from app.common.feature_flags import FeatureFlagService, FlagKey
 from app.core.clock import business_date
 from app.core.config import Settings
@@ -36,6 +37,7 @@ from app.hires.models import (
     DeliverableState,
     Hire,
     HireDeliverable,
+    HireDraftNote,
     HireEvent,
     HireMilestone,
     HireState,
@@ -158,6 +160,17 @@ async def deliverable_view(
         "seller_confirmed_by": row.seller_confirmed_by,
         "evidence": await _image_urls(settings, row.evidence),
         "version": row.version,
+    }
+
+
+def _note_view(row: HireDraftNote) -> dict[str, Any]:
+    return {
+        "id": row.id,
+        "round": row.round,
+        "at_seconds": row.at_seconds,
+        "body": row.body,
+        "side": row.author_side,
+        "created_at": row.created_at,
     }
 
 
@@ -374,7 +387,19 @@ async def hire_view(
                 view["pay_to"] = await read_receive_method(
                     db, service.settings, row.creator_tenant_id
                 )
+                if view["pay_to"]:
+                    await record_audit(
+                        db,
+                        AuditAction.MARKET_PAYOUT_NUMBER_VIEWED,
+                        entity_type="hire",
+                        entity_id=row.id,
+                    )
             view["deliverable"] = await deliverable_view(service.settings, row, work)
+            if work is not None and view["deliverable"] is not None:
+                view["deliverable"]["notes"] = [
+                    _note_view(n)
+                    for n in await DeliverableService(db, service.settings, service).notes(work.id)
+                ]
             view["metrics"] = await metrics_view(db, work, mine)
             view["settlement"] = settlement_view(
                 await hire_settlement(db, row.id), seller=mine is Party.SELLER
@@ -395,9 +420,14 @@ async def _reviews_on(db: DbSession) -> bool:
 
 
 async def _one(
-    db: DbSession, service: HireService, principal: Principal, row: Hire
+    db: DbSession,
+    service: HireService,
+    principal: Principal,
+    row: Hire,
+    *,
+    number: bool = True,
 ) -> dict[str, Any]:
-    money = principal.can(Permission.HIRE_MONEY)
+    money = number and principal.can(Permission.HIRE_MONEY)
     tenant_id = principal.require_tenant()
     return (await hire_view(db, service, tenant_id, [row], detail=True, money=money))[0]
 
@@ -728,9 +758,42 @@ async def list_hires(
 
 @shared_router.get("/{hire_id}", summary="One hire with its timeline")
 async def detail(
-    hire_id: uuid.UUID, principal: Viewer, service: Service, db: DbSession
+    hire_id: uuid.UUID,
+    principal: Viewer,
+    service: Service,
+    db: DbSession,
+    number: Annotated[
+        bool, Query(description="Where to send the money, in full. Each look is logged.")
+    ] = True,
 ) -> dict[str, Any]:
-    return await _one(db, service, principal, await service.get(hire_id))
+    return await _one(db, service, principal, await service.get(hire_id), number=number)
+
+
+class NoteIn(BaseModel):
+    body: str = Field(min_length=1, max_length=500)
+    #: Where in the video; without it the note is about all of it.
+    at_seconds: int | None = Field(default=None, ge=0, le=21_600)
+
+
+@shared_router.post(
+    "/{hire_id}/drafts/{deliverable_id}/notes",
+    status_code=201,
+    summary="A note on the draft, at a moment of the video (both sides see it)",
+)
+async def add_draft_note(
+    hire_id: uuid.UUID,
+    deliverable_id: uuid.UUID,
+    body: NoteIn,
+    principal: Manager,
+    service: Service,
+    work: Deliverables,
+) -> dict[str, Any]:
+    hire = await service.get(hire_id, lock=True)
+    side = side_of(hire, principal.require_tenant())
+    note = await work.add_note(
+        hire, deliverable_id, side, principal.user_id, body.body, body.at_seconds
+    )
+    return _note_view(note)
 
 
 @shared_router.get("/{hire_id}/snapshots", summary="The post's API readings")

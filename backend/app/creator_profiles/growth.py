@@ -39,6 +39,7 @@ from app.creators.models import CreatorLevelHistory, CreatorProfile
 from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire, HireDeliverable, HireSettlement
 from app.market.models import MarketPublicCreator
+from app.market.visibility import profile_shown
 from app.reviews.counted import counted
 from app.reviews.nightly import hire_ratings
 from app.reviews.trust import PUBLIC_MIN_REVIEWS
@@ -286,6 +287,7 @@ async def niche_boards(db: AsyncSession, now: datetime | None = None) -> dict[st
                             CreatorProfile.tenant_id.in_(wanted),
                             CreatorProfile.leaderboard_opt_in.is_(True),
                             CreatorProfile.handle.is_not(None),
+                            profile_shown(),
                             # Pilot prep: test creators never rank.
                             CreatorProfile.tenant_id.not_in(test_tenant_ids()),
                         )

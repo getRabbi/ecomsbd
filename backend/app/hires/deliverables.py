@@ -37,6 +37,7 @@ from app.hires.models import (
     DeliverableState,
     Hire,
     HireDeliverable,
+    HireDraftNote,
     HireState,
     LiveCheck,
 )
@@ -88,6 +89,7 @@ MAX_IMAGES = 3
 MAX_UPLOAD_BYTES = 20_000_000
 #: Images one hire may store in all (drafts over every round + screenshots).
 MAX_UPLOADS = 20
+MAX_NOTES = 100
 _FIRST_DRAFT = (S.FUNDED, S.CONFIRMED, S.IN_PROGRESS)
 _TIMED_PROOFS = {"TIMESTAMPS", "SEGMENT_TIMESTAMPS"}
 #: Adapter failures that pass (retry later) rather than mean "no API here".
@@ -374,6 +376,58 @@ class DeliverableService:
             round=row.revision_count,
         )
         return row
+
+    # ------------------------------------------------------------------ notes ---
+
+    async def notes(self, deliverable_id: uuid.UUID) -> list[HireDraftNote]:
+        """The oldest first: a draft is read from its start."""
+        return list(
+            await self.db.scalars(
+                sa.select(HireDraftNote)
+                .where(HireDraftNote.deliverable_id == deliverable_id)
+                .order_by(HireDraftNote.created_at, HireDraftNote.id)
+                .limit(MAX_NOTES)
+            )
+        )
+
+    async def add_note(
+        self,
+        hire: Hire,
+        deliverable_id: uuid.UUID,
+        side: Party,
+        user_id: uuid.UUID | None,
+        body: str,
+        at_seconds: int | None,
+    ) -> HireDraftNote:
+        """A note on the draft the two are talking about, while it is not approved."""
+        row = await self._mine(hire, deliverable_id)
+        if row.state not in (D.IN_REVIEW, D.CHANGES_REQUESTED):
+            raise _state_error(hire.state)
+        text = mask_contacts(" ".join(body.split())).text[:500]
+        if not text:
+            raise ValidationError(
+                "Write a note",
+                details={"field": "body", "reason": "required"},
+                message_bn="একটি নোট লিখুন",
+            )
+        if len(await self.notes(row.id)) >= MAX_NOTES:
+            raise _problem(
+                "This draft has all the notes it can hold", "limit", "এই ড্রাফটে আর নোট রাখা যাবে না"
+            )
+        note = HireDraftNote(
+            seller_tenant_id=hire.seller_tenant_id,
+            creator_tenant_id=hire.creator_tenant_id,
+            deliverable_id=row.id,
+            # The draft it is about: asking for changes closes a round.
+            round=row.revision_count + (row.state == D.IN_REVIEW),
+            at_seconds=at_seconds,
+            body=text,
+            author_side=str(side),
+            author_user_id=user_id,
+        )
+        self.db.add(note)
+        await self.db.flush()
+        return note
 
     # --------------------------------------------------------- UGC hand-over ---
 

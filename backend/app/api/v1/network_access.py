@@ -53,7 +53,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.market.deal_models import Party
 from app.market.images import image_urls
 from app.market.models import MarketPublicCreator
-from app.market.visibility import test_creator_ids
+from app.market.visibility import shown_to_shops, test_creator_ids
 from app.network.service import (
     INVITE_PANEL_BELOW,
     browse_open,
@@ -377,7 +377,7 @@ async def creator_reviews(
 
 @router.get("/founding", summary="Founding creators and the approved count")
 async def founding(principal: SellerBrowse, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
-    stmt = with_numbers(await _public_rows(db, principal))
+    stmt = with_numbers((await _public_rows(db, principal)).where(shown_to_shops()))
     with allow_cross_tenant("network: public creator rows and their review numbers"):
         rows = (await db.execute(stmt.order_by(MarketPublicCreator.created_at).limit(200))).all()
     shown = [r for r in rows if r[0].availability]

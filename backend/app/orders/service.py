@@ -398,6 +398,23 @@ class OrderService:
             raise NotFoundError("Order not found")
         return order
 
+    def search_clause(self, search: str) -> sa.ColumnElement[bool]:
+        """Order number, phone or buyer's name, as the order lists search."""
+        term = normalize_digits(search.strip())
+        conditions: list[sa.ColumnElement[bool]] = [
+            Order.order_number.ilike(f"%{term}%"),
+            sa.func.lower(sa.func.coalesce(Order.customer_name, "")).like(f"%{term.lower()}%"),
+        ]
+        if parse_order_number(term) is not None:
+            conditions.append(Order.order_number == term.upper())
+
+        number = try_normalize_bd_phone(term)
+        if number is not None:
+            conditions.append(
+                Order.customer_phone_hmac == self._customers.phone_search_hash(number.e164)
+            )
+        return sa.or_(*conditions)
+
     async def list_orders(
         self,
         *,
@@ -428,20 +445,7 @@ class OrderService:
             stmt = stmt.where(sa.exists().where(MarketOrderAttribution.active_order_id == Order.id))
 
         if search:
-            term = normalize_digits(search.strip())
-            conditions: list[sa.ColumnElement[bool]] = [
-                Order.order_number.ilike(f"%{term}%"),
-                sa.func.lower(sa.func.coalesce(Order.customer_name, "")).like(f"%{term.lower()}%"),
-            ]
-            if parse_order_number(term) is not None:
-                conditions.append(Order.order_number == term.upper())
-
-            number = try_normalize_bd_phone(term)
-            if number is not None:
-                conditions.append(
-                    Order.customer_phone_hmac == self._customers.phone_search_hash(number.e164)
-                )
-            stmt = stmt.where(sa.or_(*conditions))
+            stmt = stmt.where(self.search_clause(search))
 
         stmt = apply_cursor(stmt, Order, cursor)
 

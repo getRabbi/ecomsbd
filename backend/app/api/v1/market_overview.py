@@ -35,7 +35,16 @@ from app.core.errors import ValidationError
 from app.couriers.models import CourierAccount
 from app.creators.models import CreatorProfile
 from app.db.tenancy import allow_cross_tenant
-from app.hires.models import Hire, HireMilestone, HireState, MilestoneKind, MilestoneState
+from app.hire_campaigns.models import BidState, HireCampaignBid
+from app.hires.models import (
+    DeliverableState,
+    Hire,
+    HireDeliverable,
+    HireMilestone,
+    HireState,
+    MilestoneKind,
+    MilestoneState,
+)
 from app.market import analytics as an
 from app.market.deal_models import (
     ApplicationState,
@@ -44,10 +53,13 @@ from app.market.deal_models import (
     MarketApplication,
     MarketContract,
     MarketInvite,
+    MarketSampleRequest,
     MarketThread,
+    SampleState,
 )
 from app.market.models import MarketListing, SellerMarketSettings
 from app.market_ledger.models import MarketStatement, StatementState
+from app.market_ledger.owed import unpaid_jobs, unpaid_weeks
 from app.orders.models import Order, OrderStatus
 from app.tenants.models import Tenant
 from app.tenants.roles import Permission
@@ -218,6 +230,10 @@ class Counts(BaseModel):
     listings: int
     #: Invites that wait for the creator's answer.
     invites: int
+    #: The two numbers of the menu (seller final, D3): what waits on Work (requests, samples,
+    #: bids, drafts to watch, posts to check) and payments to creators not marked as sent.
+    work: int
+    payments: int
 
 
 def _count(*where: sa.ColumnElement[bool]) -> sa.Select[tuple[int]]:
@@ -275,11 +291,65 @@ async def seller_counts(principal: Viewer, db: DbSession) -> Counts:
         numbers["couriers"] = _count(CourierAccount.tenant_id == tenant)
     if principal.can(Permission.HIRE_MANAGE) or principal.can(Permission.HIRE_MONEY):
         numbers["hires"] = _count(Hire.seller_tenant_id == tenant)
+    work = work_counts(tenant)
+    numbers |= work
+    if principal.can(Permission.MARKET_MONEY):
+        numbers["weeks_due"] = _count(*unpaid_weeks(tenant))
+        numbers["jobs_due"] = _count(*unpaid_jobs(tenant))
 
+    found = await read_numbers(db, numbers)
+    found["work"] = found["requests"] + sum(found[key] for key in work)
+    found["payments"] = found.get("weeks_due", 0) + found.get("jobs_due", 0)
+    return Counts(**{key: found.get(key, 0) for key in Counts.model_fields})
+
+
+async def read_numbers(db: DbSession, numbers: dict[str, sa.Select[tuple[int]]]) -> dict[str, int]:
+    """All of them in one statement."""
     row = (
         await db.execute(sa.select(*(q.scalar_subquery().label(key) for key, q in numbers.items())))
     ).one()
-    return Counts(**{key: int(row._mapping.get(key) or 0) for key in Counts.model_fields})
+    return {key: int(row._mapping[key] or 0) for key in numbers}
+
+
+def draft_waits(tenant: uuid.UUID) -> list[sa.ColumnElement[bool]]:
+    """A draft the shop has to answer, or a post it has to look at."""
+    d = HireDeliverable
+
+    def job(state: HireState) -> sa.ColumnElement[bool]:
+        # A job that ended or is in dispute asks nothing any more.
+        # ``correlate``: Home's list of these drafts reads ``hires`` itself as well.
+        return sa.exists().where(Hire.id == d.hire_id, Hire.state == str(state)).correlate(d)
+
+    return [
+        d.seller_tenant_id == tenant,
+        sa.or_(
+            sa.and_(
+                d.state == str(DeliverableState.IN_REVIEW),
+                job(HireState.DRAFT_SUBMITTED),
+            ),
+            sa.and_(
+                d.state == str(DeliverableState.PUBLISHED),
+                d.seller_confirm_due_at.is_not(None),
+                d.seller_confirmed_at.is_(None),
+                job(HireState.PUBLISHED),
+            ),
+        ),
+    ]
+
+
+def work_counts(tenant: uuid.UUID) -> dict[str, sa.Select[tuple[int]]]:
+    """What waits for the shop on Work next to the requests to sell."""
+    return {
+        "samples": _count(
+            MarketSampleRequest.seller_tenant_id == tenant,
+            MarketSampleRequest.state == str(SampleState.PENDING),
+        ),
+        "bids": _count(
+            HireCampaignBid.seller_tenant_id == tenant,
+            HireCampaignBid.state.in_([str(BidState.SUBMITTED), str(BidState.SHORTLISTED)]),
+        ),
+        "drafts": _count(*draft_waits(tenant)),
+    }
 
 
 #: The creator can hand in a draft now (or a changed one).

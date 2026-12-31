@@ -60,6 +60,9 @@ def storage(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
         async def get(self, key: str) -> bytes:
             return files[key]
 
+        async def presigned_get_url(self, key: str, **_: Any) -> str:
+            return f"https://r2.example.test/{key}"
+
     monkeypatch.setattr(object_storage, "ObjectStorage", FakeStorage)
     monkeypatch.setattr(Settings, "r2_configured", property(lambda _self: True))
     return files
