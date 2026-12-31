@@ -8,6 +8,7 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { useSession } from '@/lib/session';
 import { formatPaisa } from '@/lib/money';
 import { inDigits } from '@/lib/digits';
+import { nextTime } from '@/lib/market-v2';
 
 /** The Studio's small shared parts: sums and dates in the page's language, pills, tabs. */
 
@@ -19,6 +20,11 @@ export function useSums() {
   const say = (options: Intl.DateTimeFormatOptions) => (iso: string) =>
     // A plain day ("2026-12-31") is that day in Dhaka, whatever the reader's clock.
     new Intl.DateTimeFormat(lang, { timeZone: ZONE, ...options }).format(new Date(iso.length === 10 ? `${iso}T12:00:00+06:00` : iso));
+  // Bangla says the part of the day ("বিকাল ৪:২২"); the browser's own words mix in "PM".
+  const sayTime = (options: Intl.DateTimeFormatOptions) =>
+    locale === 'bn'
+      ? (iso: string) => `${say(options)(iso)}, ${nextTime(iso, locale)}`
+      : say({ ...options, hour: 'numeric', minute: '2-digit' });
   return {
     t,
     locale,
@@ -34,8 +40,8 @@ export function useSums() {
     fullDay: say({ weekday: 'long', day: 'numeric', month: 'long' }),
     month: say({ month: 'short' }),
     monthYear: say({ month: 'long', year: 'numeric' }),
-    when: say({ day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
-    whenDay: say({ weekday: 'short', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }),
+    when: sayTime({ day: 'numeric', month: 'short' }),
+    whenDay: sayTime({ weekday: 'short', day: 'numeric', month: 'long' }),
   };
 }
 

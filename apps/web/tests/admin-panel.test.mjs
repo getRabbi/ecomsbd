@@ -48,6 +48,8 @@ test('withdrawals sent by hand: what to check, and no number before somebody ask
   assert.match(page, /tick=\{`I sent exactly \$\{taka\(row\.send_paisa\)\}/);
   assert.match(page, /reference, sent_paisa: row\.send_paisa/);
   assert.match(page, /This look was logged/);
+  // The API says who may send: a shared key sees the list without the buttons.
+  assert.match(page, /const canSend = desk\.data\?\.can_send \?\? false;/);
 });
 
 test('the menu asks for permissions the API knows, and hides what a person may not open', () => {

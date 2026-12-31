@@ -26,7 +26,7 @@ export default function SellerHiresPage() {
         }
       />
       <div className="content">
-        <HireList base="/creators/hires" />
+        <HireList />
       </div>
     </>
   );

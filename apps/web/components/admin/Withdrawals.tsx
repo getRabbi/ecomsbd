@@ -23,7 +23,7 @@ export function Withdrawals() {
   const [failed, setFailed] = useState<string | null>(null);
   const desk = useAdminData<WithdrawalDesk>('/withdrawals/summary');
   const list = usePages<StaffWithdrawal>(`/withdrawals?done=${tab === 'done'}`);
-  const canSend = admin.can('admin.payout_send');
+  const canSend = desk.data?.can_send ?? false;
 
   const post = async (path: string, body: Record<string, unknown> = {}) => {
     await admin.call(`/withdrawals${path}`, { method: 'POST', body });
@@ -187,7 +187,7 @@ function Rows({ rows, tab, canSend, post }: { rows: StaffWithdrawal[]; tab: Tab;
                       />
                     </div>
                   ) : (
-                    <span className="card__hint">Only a super admin sends.</span>
+                    <span className="card__hint">A super admin sends, signed in with their own e-mail.</span>
                   ),
               },
             ]

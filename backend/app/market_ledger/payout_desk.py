@@ -25,7 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.auth import AdminPrincipal
-from app.admin.models import PlatformAdmin
+from app.admin.models import AdminPermission, PlatformAdmin
 from app.auth.identities import AuthIdentity
 from app.common.audit import AuditAction, record_audit
 from app.common.outbox import OutboxEvent, OutboxTopic, enqueue
@@ -75,6 +75,10 @@ _LIST = 200
 
 def _refused(message: str, code: str) -> ConflictError:
     return ConflictError(message, details={"code": code})
+
+
+def _names_somebody(row: PlatformAdmin | None) -> bool:
+    return row is not None and (row.email is not None or row.user_id is not None)
 
 
 async def _owed(db: AsyncSession) -> int:
@@ -137,6 +141,9 @@ class PayoutDesk:
         return {
             "open": rail is not None and rail.name == MANUAL,
             "paused": await is_paused(self._db),
+            #: Whether the person who asks may send: a shared key looks, and sends nothing.
+            "can_send": self._admin.can(AdminPermission.PAYOUT_SEND)
+            and _names_somebody(await self._row()),
             "waiting": int(count),
             "oldest_at": oldest,
             "to_send_paisa": int(to_send),
@@ -380,19 +387,20 @@ class PayoutDesk:
         if row.status in (RailOperationStatus.SUCCEEDED, RailOperationStatus.FAILED):
             raise _refused("This withdrawal is finished", "ALREADY_DONE")
 
+    async def _row(self) -> PlatformAdmin | None:
+        if self._admin.admin_id is None:
+            return None
+        return await self._db.get(PlatformAdmin, self._admin.admin_id)
+
     async def _known(self) -> PlatformAdmin:
         """The panel's row of this person. A shared key names nobody."""
-        row = (
-            await self._db.get(PlatformAdmin, self._admin.admin_id)
-            if self._admin.admin_id is not None
-            else None
+        row = await self._row()
+        if row is not None and _names_somebody(row):
+            return row
+        raise ForbiddenError(
+            "Sign in to the panel with your own e-mail to send withdrawals",
+            details={"code": "WHO_IS_SENDING"},
         )
-        if row is None or (row.email is None and row.user_id is None):
-            raise ForbiddenError(
-                "Sign in to the panel with your own e-mail to send withdrawals",
-                details={"code": "WHO_IS_SENDING"},
-            )
-        return row
 
     async def _own_row(self, operation_id: uuid.UUID) -> MarketRailOperation:
         """The operation, locked, for somebody who is not of the creator's workspace."""

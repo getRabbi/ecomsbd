@@ -9,8 +9,9 @@ import type { StringKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 
-/** V6 WP-H2.5: hires grouped by what happens next, with the countdown that matters. */
-export function HireList({ base }: { base: '/creators/hires' | '/studio/hires' }) {
+/** V6 WP-H2.5: a shop's hires grouped by what happens next, with the countdown that matters.
+ *  A creator's are in My work (`components/studio/WorkPage.tsx`). */
+export function HireList() {
   const { t, locale } = useSession();
   const hires = useApi<{ items: HireView[] }>('/hires');
   if (hires.error) return <ErrorState error={hires.error} onRetry={hires.reload} />;
@@ -21,22 +22,16 @@ export function HireList({ base }: { base: '/creators/hires' | '/studio/hires' }
         {/* R2 F4: say how a hire starts, and where. */}
         <EmptyState
           title={t('hire.w.noHires')}
-          hint={t(base === '/creators/hires' ? 'hires.emptySeller' : 'hires.emptyCreator')}
+          hint={t('hires.emptySeller')}
           action={
-            base === '/creators/hires' ? (
-              <div className="toolbar">
-                <Link className="btn btn--sm btn--primary" href="/creators/explore">
-                  {t('hires.findCreator')}
-                </Link>
-                <Link className="btn btn--sm" href="/creators/campaigns/new">
-                  {t('hire.w.newCampaign')}
-                </Link>
-              </div>
-            ) : (
-              <Link className="btn btn--sm btn--primary" href="/studio/rate-card">
-                {t('pal.st.rateCard')}
+            <div className="toolbar">
+              <Link className="btn btn--sm btn--primary" href="/creators/explore">
+                {t('hires.findCreator')}
               </Link>
-            )
+              <Link className="btn btn--sm" href="/creators/campaigns/new">
+                {t('hire.w.newCampaign')}
+              </Link>
+            </div>
           }
         />
       </Card>
@@ -56,7 +51,7 @@ export function HireList({ base }: { base: '/creators/hires' | '/studio/hires' }
               return (
                 <div key={h.id} className="stack">
                   <Row
-                    label={<Link href={`${base}/${h.id}`}>{h.title}</Link>}
+                    label={<Link href={`/creators/hires/${h.id}`}>{h.title}</Link>}
                     value={
                       <Chip
                         label={t(`hire.w.hireState.${h.state}` as StringKey)}

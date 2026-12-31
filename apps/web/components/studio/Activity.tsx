@@ -117,7 +117,8 @@ function Line({ row }: { row: ActivityRow }) {
         <Pill tone={tone}>{state}</Pill>
       </span>
       <b role="cell" className="sf-num">
-        {signed(row.amount_paisa)}
+        {/* A failed one took nothing: the money never left. */}
+        {signed(row.kind === 'WITHDRAWAL' && row.state === 'FAILED' ? 0 : row.amount_paisa)}
       </b>
     </div>
   );

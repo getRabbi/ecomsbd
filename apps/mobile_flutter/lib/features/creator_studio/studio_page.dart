@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../data/market/market_v2.dart' show inDhaka;
+import '../../data/market/market_v2.dart' show inDhaka, nextTime;
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
 import '../market_v2/mv_ui.dart';
@@ -350,13 +350,8 @@ extension StudioDays on BuildContext {
       digits(MaterialLocalizations.of(this).formatMediumDate(_there(at)));
 
   /// "Jan 6, 5:10 PM".
-  String moment(DateTime at) {
-    final there = _there(at);
-    final time = MaterialLocalizations.of(
-      this,
-    ).formatTimeOfDay(TimeOfDay(hour: there.hour, minute: there.minute));
-    return digits('${shortDate(at)}, $time');
-  }
+  String moment(DateTime at) =>
+      '${shortDate(at)}, ${nextTime(at, bangla: bangla)}';
 
   /// "tomorrow, Jan 7": the day of something to do.
   String dueDate(DateTime at, String kind) => switch (kind) {

@@ -28,6 +28,8 @@ export interface WithdrawalDesk {
   /** The rail that a person works is the one in use. */
   open: boolean;
   paused: boolean;
+  /** The person who asks may send. A shared key only looks. */
+  can_send: boolean;
   waiting: number;
   oldest_at: string | null;
   to_send_paisa: number;

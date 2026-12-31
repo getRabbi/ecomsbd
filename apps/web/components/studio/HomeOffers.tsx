@@ -13,7 +13,7 @@ import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { ErrorState } from '@/components/ui';
 import { formatName, platformName } from '@/lib/channel';
 import { dealHref, type DiscoveryItem, type FeedPosition } from '@/lib/discovery';
-import type { OpportunityView } from '@/lib/hire-work';
+import { firstAsked, type OpportunityView } from '@/lib/hire-work';
 import { shareLink, type ContractView } from '@/lib/market-deals';
 import { ratingText } from '@/lib/market-trust';
 import type { AsyncState } from '@/lib/useApi';
@@ -62,8 +62,8 @@ export function PaidCampaigns() {
 function Campaign({ item, num }: { item: OpportunityView; num: (value: string | number) => string }) {
   const { t, locale, money } = useSums();
   const [now] = useState(() => Date.now());
-  const first = item.items?.[0];
-  const platform = first?.platforms[0] ?? null;
+  const first = firstAsked(item);
+  const platform = first?.platform ?? null;
   const title = String(item.brief.title ?? '');
   const max = item.brief.per_creator_max_paisa;
   const until = item.brief.timeline?.apply_until;

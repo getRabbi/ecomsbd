@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-S7: main into the branch, every full suite once, the walk on a local stack, the release note, then stop and ask.
+S7 is built and proven. **Waits for the operator's yes for the release** (see "Release note"). Turning withdrawals on is a separate yes, after D10.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -15,9 +15,9 @@ S7: main into the branch, every full suite once, the walk on a local stack, the 
 | S4 | Home line, Earnings, withdraw (web) | done | "studio-final: S4 home, earnings, withdraw" |
 | S5 | Payout method, verification, profile | done, e-mail code PARTIAL | "studio-final: S5 method, verification, profile" |
 | S6 | My work, Messages, Settings, phone | done | "studio-final: S6 my work, messages, settings, phone" |
-| S7 | Proof, then stop | next | |
+| S7 | Proof, then stop | done, waits for the operator | "studio-final: S7 proof" |
 
-**Migrations:** the head on main is `a88001`. Two open PRs add one: #227 (`a87001`, its parent must move to the head before its merge) and #229 (`a89001` on `a88001`). This branch takes `a90001` and up, on `a88001`. Look again in S7.
+**Migrations:** the head on main is `a88001`. Two open PRs add one: #227 (`a87001`, its parent must move to the head before its merge) and #229 (`a89001` on `a88001`). This branch has `a90001` and `a91001`, on `a88001`. Looked at again in S7: main has nothing new, one head (`a91001`). Whichever of #227 and #229 is merged after this one moves its parent to the head at that time.
 
 ## S0: what the code already has, checked
 
@@ -149,6 +149,69 @@ The `manual` rail (`payment_rails/manual.py`, `manifests/manual.yaml`), the staf
 - **L48. Phone app.** The monthly bars and the line about the best month are gone: the running total took their place. Chats and the notices bell are in the top bar of a creator now, as in the design.
 - **L49. Phone app.** The Studio's purple is the web's now. A chat about a paid job has no box for a commission, as on the web.
 
+## S7: proof
+
+**Suites, each once.** Web 754 tests, types clean. Phone 1141 tests, analyzer and format clean. Backend on SQLite and on PostgreSQL in CI (4 shards each). The first full CI run found two things, both fixed: a link from a shop's page into the Studio (the old hires list was shared, it belongs to the shop alone now) and an import nobody used in a phone test.
+
+**The walk**, on a local stack with made-up people, EN and BN, at 1440, 820 and 360 wide. No error in the browser, nothing wider than the screen on 18 Studio pages.
+
+| What | Result |
+| --- | --- |
+| New creator, sign-up to 100% | 30, 50, 60, verification sent, sent back with a reason, sent again, 75, 90, 100. At 100 it is said once, then the line is gone. The intro and the three videos were put into the local database, YouTube is not reachable there |
+| Earn, wait, withdraw | ৳999 refused. ৳1,000: fee and what arrives are shown before the press and are the same in the books |
+| Day 6 and day 7 | Day 6: the button is shut and says when it opens, the server refuses too (409). Day 7: open, also with Bangla digits typed in |
+| Change of number | 24 hours' wait on the page and on the server, open after it |
+| Sent by hand | Staff see the full number once and it is logged; "Mark sent" needs the tick and a TrxID; the creator sees the TrxID |
+| A failed transfer | The whole amount is back, the reason is shown, the creator can ask again at once. The books balance |
+| DIRECT | "Due from sellers", no withdraw button, tab or page, the server refuses (503) |
+| The shop's app, before and after | Main and this branch on the same API and data: 16 pages at 1440 and 360, 4 more at 1440 and 820. Same words and not one pixel different, but for the list of signed-in devices, which had one sign-in more |
+
+Pictures of every designed screen lie next to the design (`built/`, local like the design, L1).
+
+- **L50.** A panel key that names nobody could see "Mark sent" and got a refusal (L18). The API now says `can_send`, and the page shows who can send instead of the buttons.
+- **L51.** Without a rail that pays out, the ready card says that withdrawals are paused. Before, the button was open and the press failed.
+- **L52.** While ecomsbd holds the money, the money card on Home shows the balance, the same sum as Earnings and the top bar. It showed "due to you" from the shops' statements.
+- **L53.** Small ones found by looking: Bangla times say "বিকাল" and not "PM"; a failed withdrawal counts as ৳0 in the activity list; a job named after its format does not say it twice; numbers in the tables stand on the right; "Facebook" with its capital; a paid campaign on Home says its platform and format, which the list keeps in the brief.
+
+### Where it differs from the design
+
+- **Menu and top bar:** no Saved and Today (L4), no numbers beside the items (L26), "Creator" under the logo, the picture or first letter without the name, a search box for deals and brands, "বাং" on the language button. On a phone the top bar is the app's own (menu, search, chats, bell) and the page name stands under it.
+- **Home:** more than the drawing: a greeting, the money card, "Waiting for you", the Today rail, sharing, the level. Campaign cards have no picture and no shop name (L25). No "Recommended" and "Filters" buttons; "View all" leads to the page that has them.
+- **My work:** a first letter in place of a picture for a paid job (L43); tabs with counts.
+- **Messages:** no faces in the list, a link "Open the job" in the head, the write box right under the last message.
+- **Links and orders:** filter chips and "Why" are extra, no dates in the page head.
+- **Withdrawals:** the payout method stands beside "Next withdrawal"; the withdraw button is on the overview's card; no year in the list, it is in the receipt and the CSV.
+- **Payout method:** no code to the e-mail (L33).
+- **Settings:** switches in place of tick boxes; Display, quiet hours and visibility are extra.
+- **Profile:** Level and Reviews are two tabs; "On time" is left out (L36).
+
+## Release note
+
+**What it is.** One merge of PR #231, two migrations that only add (`a90001`: four empty columns; `a91001`: one small table and one index), API, worker, web, public site not touched. The phone app gets its part with the next store release; the apps in use keep working, no field was removed or renamed.
+
+**Order** (`docs/runbooks/RELEASE_ORDER.md`)
+
+1. Pause the automatic build and deploy of the API. CI green on the branch, then merge.
+2. Backup of the public schema, with the revision and the time in its name.
+3. `alembic upgrade head`: `a88001` to `a91001`. The running build stays ready (`ahead`).
+4. API, then worker. `/health/ready` is 200 with `at_head`.
+5. Web, from the merged main.
+6. Two minutes later a light look: sign-in, `/studio`, `/studio/earnings`, `/studio/work`, `/studio/settings`, one shop page; ten minutes on the logs. Then the automatic build on again.
+
+**Settings to check before step 4.** `MARKET_MIN_PAYOUT_PAISA` (an old 50000 would win over the new 100000). `PAYMENT_RAIL` and `market_escrow_enabled` stay as they are: `none` and off. Nothing else is needed, every new setting has a default.
+
+**Rollback.** API and worker back to the build of `b796bae`, web back to its version from before. The database stays at `a91001`: the old build runs on it. Nothing in this release moves money while escrow is off.
+
+**What people see on the first day, escrow off**
+
+- *Creators:* one line on Home that says how far the setup is and the next step; products and paid campaigns as lists; Earnings with "Due from sellers", the four steps, the chart, where it came from and the activity list; Links and orders; one page My work; Settings and Payout method anew; a new menu order. No withdraw button, no word about a balance, no waiting time after a change of number.
+- *Shops:* nothing new.
+- *Staff:* a page "Withdrawals to send" under Money, empty.
+- *Notices:* a creator can switch six topics off. Nobody gets a new kind of notice on that day.
+- Old addresses (`/studio/deals`, `/studio/hires`, `/studio/disputes`) lead to the matching tab.
+
+**Withdrawals on, later, its own yes.** Only after D10: the lawyer's written answer, a permitted way for the shops' money to come in, the fee published, who sends and when. Then, in this order: the fee in the Pricing Book, `MARKET_PAYOUT_LEGAL_OK`, the rail, one test shop and one test creator, a first real withdrawal, then everyone.
+
 ## Blockers
 
 None that stop the work. PARTIAL: the e-mail code for a new payout method (L33).
@@ -161,8 +224,10 @@ None that stop the work. PARTIAL: the e-mail code for a new payout method (L33).
 - [ ] Publish the withdrawal fee (2.5%) only shortly before withdrawals open.
 - [ ] Who sends the money, on which days, by what hour. The screens promise no hour until this is decided.
 - [ ] Say whether the brief and the design folder may be committed (L1).
+- [ ] Say yes to the release ("Release note").
 
 ## Log
 
 - 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending, S4 Home, Earnings and withdraw on the web, S5 payout method, verification and profile.
 - 2026-12-31, session 2: S6 My work, Messages, Settings, notices, the phone pass on the web and the phone app's Studio.
+- 2026-12-31, session 3: S7 full suites, the walk, the shop's app before and after, small fixes, the release note. Stopped for the operator's yes.

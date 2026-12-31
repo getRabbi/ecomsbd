@@ -255,6 +255,22 @@ async def test_pause_stops_new_ones_and_leaves_the_running(creator: Creator) -> 
     assert (await creator.withdraw("desk-0003")).status_code == 201
 
 
+async def test_no_rail_shows_as_paused(creator: Creator, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Escrow on before a rail is set up: the money is seen, the button stays shut."""
+    await creator.money(200_000)
+    assert (await creator.balance())["paused"] is False
+    previous = set_rail_override(None)
+    _patch(monkeypatch, creator.settings, payment_rail="none")
+    try:
+        view = await creator.balance()
+        assert view["paused"] is True and view["available_paisa"] == 200_000
+        refused = await creator.withdraw("desk-0001")
+        assert refused.status_code == 503
+        assert refused.json()["code"] == ErrorCode.MARKET_RAIL_UNAVAILABLE
+    finally:
+        set_rail_override(previous)
+
+
 async def test_who_may_look_and_who_may_send(creator: Creator) -> None:
     operation = await asked(creator)
     send = (await own_row(creator))["send_paisa"]
@@ -345,6 +361,10 @@ async def test_the_sums_and_the_own_account(creator: Creator) -> None:
 
     before = await summary()
     assert before["open"] is True and before["paused"] is False and before["partner"] is None
+    assert before["can_send"] is True
+    # The panel offers its buttons only to a person who may send. A shared key looks.
+    looks = await creator.client.get(f"{DESK}/summary", headers=KEY_HEADER)
+    assert looks.status_code == 200 and looks.json()["can_send"] is False
     await asked(creator)
     after = await summary()
     assert after["waiting"] == before["waiting"] + 1 and after["oldest_at"]

@@ -100,7 +100,6 @@ export const paletteEn = {
   'inbox.openContext': 'Open',
   'hires.findCreator': 'Hire a creator',
   'hires.emptySeller': 'Find a creator, open their rate card and tap "Hire now", or post a brief and pick from the bids.',
-  'hires.emptyCreator': 'Shops hire you from your rate card or from a brief you bid on. Keep your rate card up to date.',
   'campaigns.emptyHint': 'A brief tells creators what you need; they apply or bid, and you choose who to hire.',
 } as const;
 
@@ -139,6 +138,5 @@ export const paletteBn: Record<PaletteKey, string> = {
   'inbox.openContext': 'খুলুন',
   'hires.findCreator': 'ক্রিয়েটর হায়ার করুন',
   'hires.emptySeller': 'ক্রিয়েটর খুঁজে তাঁর রেট কার্ড খুলে "এখনই হায়ার" চাপুন, অথবা একটি ব্রিফ পোস্ট করে বিড থেকে বেছে নিন।',
-  'hires.emptyCreator': 'শপগুলো আপনার রেট কার্ড থেকে বা আপনার বিড করা ব্রিফ থেকে আপনাকে হায়ার করে। রেট কার্ড হালনাগাদ রাখুন।',
   'campaigns.emptyHint': 'ব্রিফে ক্রিয়েটরদের জানান আপনার কী দরকার; তাঁরা আবেদন বা বিড করবেন, আপনি বেছে নেবেন কাকে হায়ার করবেন।',
 };

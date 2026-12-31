@@ -780,6 +780,14 @@
 .sf-list--orders .sf-row {
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, 1.8fr) 0.9fr 48px;
 }
+/* Counts and sums stand under each other, their heads with them. */
+@media (min-width: 768px) {
+  .sf-list--withdrawals .sf-row > :is(:nth-child(2), :nth-child(3), :nth-child(4)),
+  .sf-list--links .sf-row > :is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6), :nth-child(7)),
+  .sf-list--orders .sf-row > :nth-child(5) {
+    text-align: right;
+  }
+}
 .sf-list--products .sf-row {
   grid-template-columns: minmax(0, 4fr) 1.3fr minmax(0, 1.8fr) minmax(0, 1.4fr) minmax(124px, 1.3fr);
   padding: 11px 16px;

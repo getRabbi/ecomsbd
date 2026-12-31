@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
   addDays, bidActions, briefOf, briefText, commissionOnly, draftTooEarly, emptyWizard, fromTemplate, HIRE_GROUPS, HIRE_STATES, hireActions, hireGroup,
   milestoneActions, myBidActions, stepProblems, timeLeft, workBn, workEn,
+  firstAsked,
 } from '../lib/hire-work.ts';
 import { placementLine } from '../lib/placements.ts';
 
@@ -147,4 +148,12 @@ test('hire pages never live where the SMS campaigns do', () => {
   // The public "Hire now" button opens the direct offer page.
   const views = readFileSync(new URL('../app/(network)/channel-views.tsx', import.meta.url), 'utf8');
   assert.match(views, /\/creators\/hire\?/);
+});
+
+test('what a brief asks for is read from where the list of open campaigns has it', () => {
+  const asked = { format: 'SHORT_VIDEO', platforms: ['youtube'] };
+  const what = { format: 'SHORT_VIDEO', platform: 'youtube' };
+  assert.deepEqual(firstAsked({ brief: { items: [asked] } }), what);
+  assert.deepEqual(firstAsked({ brief: {}, items: [{ id: 'i', ...asked }] }), what);
+  assert.equal(firstAsked({ brief: {} }), null);
 });

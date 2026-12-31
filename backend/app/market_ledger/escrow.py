@@ -114,10 +114,13 @@ class EscrowService:
     def platform(self) -> uuid.UUID:
         return self._settings.market_platform_tenant_id
 
-    def rail(self) -> PaymentRail:
+    def _rail(self) -> PaymentRail | None:
         from app.payment_rails.registry import rail_for
 
-        rail = self._rail_override or rail_for(self._settings)
+        return self._rail_override or rail_for(self._settings)
+
+    def rail(self) -> PaymentRail:
+        rail = self._rail()
         if rail is None:
             raise _unavailable()
         return rail
@@ -204,9 +207,10 @@ class EscrowService:
             "last_payout_at": history["paid_at"],
             "first_payout_at": history["first_paid_at"],
             "paid_total_paisa": history["paid_paisa"],
+            # Nobody can ask now: staff stopped it, or no rail pays out yet. The state
+            # above stays true.
+            "paused": not self._pays_out() or await is_paused(self._db),
             # The withdrawal the state speaks of (on its way, or the one that failed).
-            # Staff stopped new withdrawals for now; the state above stays true.
-            "paused": await is_paused(self._db),
             "current": None
             if shown is None
             else {
@@ -219,6 +223,10 @@ class EscrowService:
                 "created_at": shown.created_at,
             },
         }
+
+    def _pays_out(self) -> bool:
+        rail = self._rail()
+        return rail is not None and rail.manifest.supports("payout")
 
     async def _payout_terms(self) -> tuple[int, PayoutRules]:
         """Today's withdrawal fee rate, and the rules of the minimum and the days."""

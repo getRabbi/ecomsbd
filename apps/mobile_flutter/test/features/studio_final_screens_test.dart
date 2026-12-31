@@ -285,10 +285,13 @@ void _serve(FakeApiAdapter api, {bool held = true, bool verified = false}) {
               'timeline': <String, dynamic>{
                 'apply_until': ahead(const Duration(days: 4)),
               },
+              'items': <J>[
+                <String, dynamic>{
+                  'format': 'SHORT_VIDEO',
+                  'platforms': <String>['youtube'],
+                },
+              ],
             },
-            'items': <J>[
-              <String, dynamic>{'format': 'SHORT_VIDEO'},
-            ],
           },
         ],
       },
@@ -414,11 +417,16 @@ Future<FakeApiAdapter> _open(
 }
 
 /// The whole page is drawn and every sentence has its words and its numbers.
-Future<void> _reads(WidgetTester tester, String name, List<String> keys) async {
+Future<Iterable<String>> _reads(
+  WidgetTester tester,
+  String name,
+  List<String> keys,
+) async {
   final texts = await walk(tester, keys);
   final bare = RegExp(r'^(wd|pm|gv|su|se|pf|wk|ms|sg|sh2)\.\w');
   expect(texts.where(bare.hasMatch), isEmpty, reason: name);
   expect(texts.where((text) => text.contains('{')), isEmpty, reason: name);
+  return texts;
 }
 
 Widget _page(Widget view) => SingleChildScrollView(child: view);
@@ -545,7 +553,12 @@ void main() {
           locale: locale,
           scale: scale,
         );
-        await _reads(tester, 'home', <String>['setup-line', 'home-campaigns']);
+        final texts = await _reads(tester, 'home', <String>[
+          'setup-line',
+          'home-campaigns',
+        ]);
+        // What is asked for comes from the brief itself, as the list sends it.
+        expect(texts, contains(locale == AppLocale.en ? 'Reel' : 'রিল'));
         await leave(tester);
       });
     }

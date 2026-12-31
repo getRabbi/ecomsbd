@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { profileCompleteness, PROFILE_ITEMS } from '../lib/shop-profile.ts';
-import { currentStep, pipeline } from '../lib/studio-home.ts';
+import { currentStep, hasMoney, homeSteps, pipeline } from '../lib/studio-home.ts';
 
 const src = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -38,6 +38,21 @@ test('money paid straight for hires is paid money too', () => {
   assert.deepEqual([both[3].amount_paisa, both[3].count, both[3].hires], [409_000, 3, 1]);
   const only = pipeline({ ...base, buckets: {}, hires_paid: { count: 1, amount_paisa: 400_000 } }, now);
   assert.equal(currentStep(only), 'paid');
+});
+
+test("with escrow Home shows the balance, not the orders' sums", () => {
+  const now = new Date('2026-12-24T00:00:00Z');
+  const base = { open_clawbacks_paisa: 0, months: [], next_releases: [], buckets: { due: { count: 3, amount_paisa: 9000 }, on_hold: { count: 1, amount_paisa: 700 } } };
+  const balance = { available_paisa: 376_420, paid_total_paisa: 550_100 };
+  const held = homeSteps({ ...base, settlement_mode: 'ESCROW', balance }, now);
+  assert.deepEqual(held.map((s) => [s.key, s.amount_paisa, s.held ?? false]), [['way', 0, false], ['hold', 700, false], ['due', 376_420, true], ['paid', 550_100, true]]);
+  assert.equal(currentStep(held), 'due');
+  // Nothing to withdraw: the money on hold leads, and an empty balance has no box.
+  const empty = homeSteps({ ...base, settlement_mode: 'ESCROW', balance: { available_paisa: 0 } }, now);
+  assert.equal(currentStep(empty), 'hold');
+  assert.deepEqual(empty.filter(hasMoney).map((s) => s.key), ['hold']);
+  // A shop that pays straight: the balance is not looked at.
+  assert.deepEqual(homeSteps({ ...base, settlement_mode: 'DIRECT', balance }, now), pipeline({ ...base, settlement_mode: 'DIRECT' }, now));
 });
 
 test('P5: shop profile completeness names what is missing', () => {

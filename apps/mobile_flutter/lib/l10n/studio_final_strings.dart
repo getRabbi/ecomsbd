@@ -43,6 +43,7 @@ const studioFinalEn = <String, String>{
   'se.wayCount': '{n} {n|parcel|parcels}. Estimate',
   'se.hold': 'On hold',
   'se.holdCount': '{n} {n|order|orders} in the return window',
+  'se.available': 'Available',
   'se.due': 'Due from sellers',
   'se.dueLine':
       '{n} {n|delivery|deliveries}. Shops pay you straight, not through ecomsbd.',
@@ -236,6 +237,7 @@ const studioFinalEn = <String, String>{
   'wd.received': 'You received {amount}',
   'wd.receives': 'You receive {amount}',
   'wd.trx': 'TrxID {ref}',
+  'wd.withdrawn': 'Withdrawn',
   'pm.title': 'Payout method',
   'pm.sub': 'Used for every withdrawal',
   'pm.subDue': 'Where shops send your money',
@@ -482,6 +484,7 @@ const studioFinalBn = <String, String>{
   'se.wayCount': '{n}টি পার্সেল। আনুমানিক',
   'se.hold': 'অপেক্ষায়',
   'se.holdCount': '{n}টি অর্ডার, রিটার্নের সময় চলছে',
+  'se.available': 'তোলা যাবে',
   'se.due': 'দোকানের কাছে পাওনা',
   'se.dueLine':
       '{n}টি ডেলিভারি। দোকান সরাসরি আপনাকে টাকা দেয়, ecomsbd-এর মাধ্যমে নয়।',
@@ -675,6 +678,7 @@ const studioFinalBn = <String, String>{
   'wd.received': 'পেয়েছেন {amount}',
   'wd.receives': 'পাবেন {amount}',
   'wd.trx': 'TrxID {ref}',
+  'wd.withdrawn': 'তোলা হয়েছে',
   'pm.title': 'টাকা নেওয়ার মাধ্যম',
   'pm.sub': 'প্রতিবার টাকা তোলার সময় এখানেই যাবে',
   'pm.subDue': 'দোকান এখানেই আপনার টাকা পাঠায়',

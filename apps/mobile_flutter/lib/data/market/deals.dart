@@ -850,6 +850,7 @@ class EarningsSummary {
     this.openClawbacksPaisa = 0,
     this.hiresPaid = const EarningsBucket(count: 0, amountPaisa: 0),
     this.escrow = false,
+    this.held,
   });
 
   factory EarningsSummary.fromJson(Map<String, dynamic> json) {
@@ -884,6 +885,15 @@ class EarningsSummary {
         json['hires_paid'] as Map<String, dynamic>?,
       ),
       escrow: json['settlement_mode'] == 'ESCROW',
+      held: switch (json['balance']) {
+        final Map<String, dynamic> balance
+            when json['settlement_mode'] == 'ESCROW' =>
+          (
+            available: (balance['available_paisa'] as num?)?.toInt() ?? 0,
+            withdrawn: (balance['paid_total_paisa'] as num?)?.toInt() ?? 0,
+          ),
+        _ => null,
+      },
     );
   }
 
@@ -897,6 +907,9 @@ class EarningsSummary {
 
   /// A licensed partner holds and pays the money (`settlement_mode`); else the shop does.
   final bool escrow;
+
+  /// Escrow only: what the creator can withdraw, and what they have.
+  final ({int available, int withdrawn})? held;
 
   EarningsBucket bucket(String name) =>
       buckets[name] ?? const EarningsBucket(count: 0, amountPaisa: 0);

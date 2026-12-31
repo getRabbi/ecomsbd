@@ -169,9 +169,12 @@ String workLine(BuildContext context, HireRow hire, DateTime now) {
   ].join(' ');
 }
 
+/// Who and what. A direct hire without a name of its own is already named by its format.
 String _format(BuildContext context, HireRow hire) => <String>[
   hire.counterpart,
-  if (hire.format.isNotEmpty) context.format(hire.format),
+  if (hire.format.isNotEmpty &&
+      !hire.title.startsWith(context.format(hire.format)))
+    context.format(hire.format),
 ].where((part) => part.isNotEmpty).join(', ');
 
 /// A running job: what it is, its five steps, what is due, and the one thing to do.

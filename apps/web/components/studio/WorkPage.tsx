@@ -216,6 +216,12 @@ export function useDue() {
   };
 }
 
+/** What is made, unless the job is already named by it (a direct hire without its own name). */
+const formatOf = (job: { title: string; format: string }, locale: Parameters<typeof formatName>[1]) => {
+  const name = formatName(job.format, locale);
+  return name === job.title ? null : name;
+};
+
 export function HireCard({ hire, now }: { hire: WorkHire; now: number }) {
   const { t, locale, money, num } = useSums();
   const due = useDue();
@@ -224,7 +230,7 @@ export function HireCard({ hire, now }: { hire: WorkHire; now: number }) {
   const who = hire.counterpart.name ?? '';
   const hint = payHint(hire);
   const files = hire.format === 'UGC_ASSET';
-  const what = [formatName(hire.format, locale), hire.platform ? platformName(hire.platform) : null].filter(Boolean).join(' · ');
+  const what = [formatOf(hire, locale), hire.platform ? platformName(hire.platform) : null].filter(Boolean).join(' · ');
   const after =
     next.line === 'draft' && hire.review_hours ? t('wk.l.answer', { n: hire.review_hours })
       : next.line === 'watching' && next.due ? t('wk.l.expected', { date: due(next.due, now) })
@@ -282,7 +288,7 @@ function Offers({ hires, invites, bids, few, onChanged }: { hires: WorkHire[]; i
         key={hire.id}
         title={hire.title}
         name={hire.counterpart.name ?? hire.title}
-        about={[hire.counterpart.name, formatName(hire.format, locale)].filter(Boolean).join(', ')}
+        about={[hire.counterpart.name, formatOf(hire, locale)].filter(Boolean).join(', ')}
         note={hire.respond_by ? t('wk.until', { date: due(hire.respond_by, now) }) : ''}
         pay={hire.protection === 'COMMISSION_ONLY' ? termsLine(hire.terms, locale) : money(hire.net_max_paisa ?? hire.funding_paisa)}
         decline={() => api.post(`/hires/${hire.id}/decline`, { reason: null })}
@@ -508,7 +514,7 @@ function EndedHire({ hire }: { hire: WorkHire }) {
         <b>
           <Link href={`/studio/hires/${hire.id}`}>{hire.title}</Link>
         </b>
-        <span className="sf-soft">{[hire.counterpart.name, formatName(hire.format, locale)].filter(Boolean).join(', ')}</span>
+        <span className="sf-soft">{[hire.counterpart.name, formatOf(hire, locale)].filter(Boolean).join(', ')}</span>
       </span>
       {paid && payHint(hire) === 'live' ? <b className="sf-job__pay">{money(hire.net_max_paisa ?? hire.funding_paisa)}</b> : null}
       <Pill tone={state === 'SETTLED' ? 'good' : 'plain'}>{t(`wk.ended.${state}`)}</Pill>

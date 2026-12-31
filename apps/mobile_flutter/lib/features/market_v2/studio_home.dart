@@ -98,12 +98,23 @@ class MoneyPanel extends ConsumerWidget {
 
   final ValueChanged<String> onNavigate;
 
-  static String _about(BuildContext context, MoneyStep step, bool escrow) =>
-      context.mv(
-        step == MoneyStep.due && escrow
-            ? 'st.about.dueEscrow'
-            : 'st.about.${step.name}',
-      );
+  static String? _about(BuildContext context, PipelineStep step) =>
+      switch (step) {
+        PipelineStep(held: true, step: MoneyStep.due) => context.mv(
+          'st.about.dueEscrow',
+        ),
+        PipelineStep(held: true) => null,
+        _ => context.mv('st.about.${step.step.name}'),
+      };
+
+  static String _name(BuildContext context, PipelineStep step) =>
+      switch (step) {
+        PipelineStep(held: true, step: MoneyStep.due) => context.mv(
+          'se.available',
+        ),
+        PipelineStep(held: true) => context.mv('wd.withdrawn'),
+        _ => context.mv('mv.st.${step.step.name}'),
+      };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -122,8 +133,9 @@ class MoneyPanel extends ConsumerWidget {
           : const MvWait(height: 300);
     }
     const soft = Color(0xFFC7D3E0);
-    final steps = moneyPipeline(data, DateTime.now());
+    final steps = homeSteps(data, DateTime.now());
     final main = currentStep(steps);
+    final about = main == null ? null : _about(context, main);
     final boxes = steps.where((step) => step.hasMoney).toList();
     final note = mvSoft.copyWith(color: soft);
     return MvPanel(
@@ -143,7 +155,7 @@ class MoneyPanel extends ConsumerWidget {
             children: <Widget>[
               Semantics(
                 header: true,
-                child: Text(context.mv('mv.st.${main.step.name}'), style: note),
+                child: Text(_name(context, main), style: note),
               ),
               Text(
                 context.taka(main.paisa),
@@ -163,7 +175,7 @@ class MoneyPanel extends ConsumerWidget {
                   if (i + 1 == boxes.length) const SizedBox.shrink(),
                 ],
               ),
-          Text(_about(context, main.step, data.escrow), style: note),
+          if (about != null) Text(about, style: note),
           MvButton(
             context.mv('mv.st.allOrders'),
             key: const ValueKey<String>('studio-all-orders'),
@@ -183,7 +195,7 @@ class MoneyPanel extends ConsumerWidget {
     return MvBox(
       key: ValueKey<String>('money-${step.step.name}'),
       value: context.taka(step.paisa),
-      label: context.mv('mv.st.${step.step.name}'),
+      label: _name(context, step),
       note: <String>[
         if (step.step == MoneyStep.hold && step.safeInDays != null)
           context.mv('mv.st.safeIn', <String, Object?>{'n': step.safeInDays}),

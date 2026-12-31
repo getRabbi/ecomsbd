@@ -73,7 +73,9 @@ class _Campaign extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brief = jsonMap(item['brief']);
-    final first = (item['items'] as List<dynamic>?)?.firstOrNull;
+    // The list has what is asked for in the brief, one campaign's page also beside it.
+    final first =
+        ((brief['items'] ?? item['items']) as List<dynamic>?)?.firstOrNull;
     final max = (brief['per_creator_max_paisa'] as num?)?.toInt();
     final until = jsonMap(brief['timeline'])['apply_until'] as String?;
     // A plain day is open until it ends in Dhaka.

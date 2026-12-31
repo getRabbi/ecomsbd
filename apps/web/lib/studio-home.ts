@@ -17,7 +17,11 @@ export interface PipelineStep {
   hires: number;
   /** For "on hold": days until the next amount is safe from returns. */
   safeInDays: number | null;
+  /** A sum of the creator's balance (escrow), not of single orders. */
+  held?: true;
 }
+
+export const hasMoney = (step: PipelineStep): boolean => (step.held ? step.amount_paisa > 0 : step.count + step.hires > 0);
 
 /** The step a commission stands at (``_BUCKET`` in the API); null when it earns nothing. */
 const STEP_OF: Record<string, PipelineKey> = {
@@ -43,7 +47,19 @@ export function stepParam(raw: string | null): PipelineKey | null {
 /** The step to open first: the money nearest to the creator; null while there is none. */
 export function currentStep(steps: PipelineStep[]): PipelineKey | null {
   const order: PipelineKey[] = ['due', 'hold', 'way', 'paid'];
-  return order.find((key) => steps.some((step) => step.key === key && step.count + step.hires > 0)) ?? null;
+  return order.find((key) => steps.some((step) => step.key === key && hasMoney(step))) ?? null;
+}
+
+/**
+ * Home's steps. With escrow the last two are the balance: what can be withdrawn and what
+ * was, the same sums as on the Earnings page and in the top bar.
+ */
+export function homeSteps(earnings: EarningsSummary | null, now: Date): PipelineStep[] {
+  const steps = pipeline(earnings, now);
+  const balance = earnings?.settlement_mode === 'ESCROW' ? earnings.balance : undefined;
+  if (!balance) return steps;
+  const sums: Partial<Record<PipelineKey, number>> = { due: balance.available_paisa, paid: balance.paid_total_paisa ?? 0 };
+  return steps.map((step) => (sums[step.key] === undefined ? step : { ...step, amount_paisa: sums[step.key]!, count: 0, hires: 0, held: true }));
 }
 
 export function pipeline(earnings: EarningsSummary | null, now: Date): PipelineStep[] {

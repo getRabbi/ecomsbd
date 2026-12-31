@@ -401,6 +401,8 @@ export interface EarningsSummary {
   /** Received straight from shops for hires, less what was given back. */
   hires_paid?: { count: number; amount_paisa: number };
   settlement_mode: string;
+  /** ESCROW only: what ecomsbd holds for the creator. */
+  balance?: { available_paisa: number; paid_total_paisa?: number };
 }
 
 export interface CommissionLine {
