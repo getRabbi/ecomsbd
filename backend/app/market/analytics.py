@@ -221,7 +221,8 @@ class Totals:
 
 def epoch_seconds(column: Any, dialect: str) -> Any:
     if dialect == "postgresql":
-        return sa.cast(sa.extract("epoch", column), sa.BigInteger)
+        # Floor first: a cast rounds, and 23:59:59.6 would become the next day.
+        return sa.cast(sa.func.floor(sa.extract("epoch", column)), sa.BigInteger)
     return sa.cast(sa.func.strftime("%s", column), sa.Integer)
 
 

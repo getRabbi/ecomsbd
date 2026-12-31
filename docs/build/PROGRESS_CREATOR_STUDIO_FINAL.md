@@ -4,14 +4,14 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-**S2: dashboard, links and setup data.** S0 and S1 are done.
+**S3: manual sending, staff side.** S0 to S2 are done.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "studio-final: S0 map" |
 | S1 | Withdrawal rules, backend | done | "studio-final: S1 withdrawal rules" |
-| S2 | Dashboard, links and setup data | next | |
-| S3 | Manual sending, staff side | | |
+| S2 | Dashboard, links and setup data | done | "studio-final: S2 dashboard data" |
+| S3 | Manual sending, staff side | next | |
 | S4 | Home line, Earnings, withdraw (web) | | |
 | S5 | Payout method, verification, profile | | |
 | S6 | My work, Messages, Settings, phone | | |
@@ -77,6 +77,19 @@ Paths are under `backend/app/` unless they start with `apps/`.
 
 `market_ledger/withdrawals.py` (rules and state, pure), migration `a90001` (number, masked label and note on a withdrawal; when the method was changed), settings `MARKET_MIN_PAYOUT_PAISA` 100000, `MARKET_PAYOUT_COOLDOWN_DAYS` 7, `MARKET_PAYOUT_METHOD_WAIT_HOURS` 24, codes `MARKET_PAYOUT_COOLDOWN` and `MARKET_PAYOUT_METHOD_WAIT`, a notice in the app and an e-mail to the owner after a change of number. Tests: `backend/tests/test_payout_rules.py` (10; the one with two requests at the same moment needs row locks, so it is skipped on SQLite and runs in CI on PostgreSQL), and the neighbours.
 
+## S2: what was built
+
+`commissions/dashboard.py` with `GET /market/earnings/series`, `/links` and `/activity`, and `setup` in `GET /network/access`. Tests: `test_earnings_dashboard.py` (10), read budgets in `test_perf_r3.py` (series 3, links 8, activity 3, network access 3), a network access and an analytics run. No migration, no new index: every query starts from an index on the creator that exists.
+
+- **L9.** What is taken back later (a return after release, a dispute) leaves the day the commission was earned, as a void one already does. So a day never goes below zero because of a return, and "less clawbacks" holds for every period. The activity list shows the same thing on the day it happened.
+- **L10.** Campaign money has two sources and a hire is in only one: the creator's side of the ledger entry when ecomsbd held the money (hires and sponsored posts), or the payment the creator confirmed when the shop paid straight. Nothing is added up from the settlement rows.
+- **L11.** The period before is compared only when the creator had money on its first day or earlier. "Since the first money" is the only honest sign of "that whole period has data".
+- **L12.** The links table follows orders by the order's date (clicks, orders, delivered, earned are one group of orders), the chart and "links that earned most" by the day the money was earned. For "All" both give the same sum.
+- **L13.** 90 days in weeks are 12 full weeks that end today and one first week of 6 days, so the sum stays 90 days.
+- **L14.** A hire's own link is not in the links table when the hire pays no commission: its orders are in the campaign's results.
+- **L15.** In the setup score a channel counts as in the verification list, linked or connected. Otherwise a creator whose platform cannot be connected yet could never reach 100. While staff look at an account the blue tick step is locked and marked `waiting`.
+- **L16.** `analytics.epoch_seconds` now takes the floor on PostgreSQL. A cast rounds, so the last half second before midnight went to the next day.
+
 ## Blockers
 
 None.
@@ -92,4 +105,4 @@ None.
 
 ## Log
 
-- 2026-12-31, session 1: S0 map, S1 withdrawal rules.
+- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data.

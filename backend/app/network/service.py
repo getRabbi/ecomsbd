@@ -228,10 +228,19 @@ class CreatorFacts:
     packages: int
     videos: int
     kit: bool
+    #: An intro video that staff did not take off.
+    intro: bool = False
 
 
 async def creator_facts(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorFacts:
-    from app.creator_profiles.models import MediaKit, PortfolioItem, RateCard, RateCardPackage
+    from app.creator_profiles.models import (
+        CreatorIntroVideo,
+        IntroState,
+        MediaKit,
+        PortfolioItem,
+        RateCard,
+        RateCardPackage,
+    )
     from app.creators.models import CreatorChannel, CreatorProfile
     from app.social.models import SocialChannel
 
@@ -262,11 +271,17 @@ async def creator_facts(db: AsyncSession, tenant_id: uuid.UUID) -> CreatorFacts:
                         PortfolioItem.hidden.is_(False),
                     ),
                     count(MediaKit, MediaKit.tenant_id == tenant_id, MediaKit.published),
+                    count(
+                        CreatorIntroVideo,
+                        CreatorIntroVideo.tenant_id == tenant_id,
+                        CreatorIntroVideo.youtube_id.is_not(None),
+                        CreatorIntroVideo.state != IntroState.REMOVED.value,
+                    ),
                 )
             )
         ).one()
-    links, connected, packages, videos, kits = (int(v or 0) for v in row)
-    return CreatorFacts(profile, links, connected, packages, videos, kits > 0)
+    links, connected, packages, videos, kits, intros = (int(v or 0) for v in row)
+    return CreatorFacts(profile, links, connected, packages, videos, kits > 0, intros > 0)
 
 
 async def creator_checklist(
@@ -412,6 +427,58 @@ async def profile_strength(
     }
 
 
+#: The setup line on Home, in the order it asks: what it adds to the 100, and where it is done.
+SETUP_STEPS: tuple[tuple[str, int, str], ...] = (
+    ("channel", 20, "/studio/channels"),
+    ("payout_method", 10, "/studio/settings?s=receive"),
+    ("blue_tick", 15, "/studio/settings?s=verification"),
+    ("photo", 10, "/studio/profile"),
+    ("name", 10, "/studio/profile"),
+    ("bio", 10, "/studio/profile"),
+    ("rate_card", 10, "/studio/rate-card"),
+    ("intro_video", 5, "/studio/profile"),
+    ("videos", 5, "/studio/channels"),
+    ("media_kit", 5, "/studio/rate-card"),
+)
+
+
+async def setup_view(
+    db: AsyncSession, tenant: Tenant, facts: CreatorFacts, missing: list[str]
+) -> dict[str, Any]:
+    """How ready the creator's own account is, 0-100, with every step.
+
+    Next to ``strength``, which is what a shop looks at and keeps its meaning. A channel
+    counts as in the verification list (linked or connected). The blue tick cannot be asked
+    for before that list (``missing``) is empty, nor while staff look at it: ``locked``, and
+    ``waiting`` in the second case. With the intro switch off that step counts as done.
+    """
+    from app.creator_profiles import intro
+
+    profile = facts.profile
+    status = tenant.network_status
+    done = {
+        "channel": facts.links + facts.connected > 0,
+        "payout_method": bool(profile and profile.receive_method_kind),
+        "blue_tick": status == NetworkStatus.APPROVED,
+        "photo": bool(profile and profile.avatar_key),
+        "name": bool(profile and (profile.display_name or "").strip()),
+        "bio": bool(profile and (profile.bio_en or profile.bio_bn)),
+        "rate_card": facts.packages > 0,
+        "intro_video": facts.intro or not await intro.enabled(db, tenant.id),
+        "videos": facts.videos >= 3,
+        "media_kit": facts.kit,
+    }
+    waiting = status == NetworkStatus.REQUESTED
+    steps = []
+    for key, gain, href in SETUP_STEPS:
+        step: dict[str, Any] = {"key": key, "gain": gain, "done": done[key], "href": href}
+        tick = key == "blue_tick" and not done[key]
+        step["locked"] = tick and (waiting or bool(missing))
+        step["waiting"] = tick and waiting
+        steps.append(step)
+    return {"score": sum(s["gain"] for s in steps if s["done"]), "steps": steps}
+
+
 # -------------------------------------------------------------- invites ---
 
 
@@ -475,6 +542,7 @@ async def network_view(db: AsyncSession, tenant: Tenant) -> dict[str, Any]:
     if facts is not None:
         view["checklist"] = await creator_checklist(db, tenant.id, facts)
         view["strength"] = await profile_strength(db, tenant.id, facts)
+        view["setup"] = await setup_view(db, tenant, facts, view["verification"]["missing"])
         chosen = dict((tenant.settings or {}).get("public_stats") or {})
         view["public_stats"] = {
             "followers": chosen.get("followers") is not False,
