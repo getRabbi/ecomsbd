@@ -225,13 +225,14 @@ test('a shop page and a creator home say no sums or names of others (D2, D7)', (
   assert.match(home, /data\.leaderboard\?\.month === month/);
 });
 
-test('Creator Home reads four things before the first scroll (D13)', () => {
+test('Creator Home reads few things before the first scroll (D13), links only when there are any', () => {
   const page = read('app/(app)/(studio)/studio/page.tsx');
   const home = page.slice(page.indexOf('function CreatorHome()'), page.indexOf('/** A block on its way'));
   const paths = [...home.matchAll(/useApi<[^(]+\('([^']+)'/g)].map((m) => m[1]);
   assert.deepEqual(paths, ['/market/creator/profile', '/market/today', '/market/creator/counts']);
+  assert.match(home, /counts\.data\?\.contracts \? '\/market\/contracts' : null/);
   assert.match(home, /useNetworkAccess\(\)/);
-  for (const block of ['MoneyPanel', 'Deals', 'ShareAndEarn', 'LevelPanel', 'ProfileViews']) assert.match(home, new RegExp(`near\\(<${block} />\\)`), block);
+  for (const block of ['MoneyPanel', 'ShareAndEarn', 'LevelPanel', 'ProfileViews']) assert.match(home, new RegExp(`near\\(<${block} />\\)`), block);
 });
 
 test('staff decide a Today card on the moderation page', () => {

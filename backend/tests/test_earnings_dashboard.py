@@ -22,8 +22,8 @@ from app.core.clock import DHAKA, business_date, utc_now
 from app.db.session import system_session
 from app.hires.models import Hire, HireMilestone
 from app.market.deal_models import MarketLinkClick, MarketTrackingLink
-from app.market_ledger.book import release_lines
-from app.market_ledger.models import EntryKind
+from app.market_ledger.book import Line, release_lines
+from app.market_ledger.models import AccountKind, Direction, EntryKind
 from app.market_ledger.service import LedgerService
 from tests.test_auth_flow import auth_header
 from tests.test_market_attribution import _commissions, _deal, _order, _ship_and_finish
@@ -93,10 +93,22 @@ async def _campaigns(deal: dict[str, Any], held: datetime, direct: datetime) -> 
         ]
         sdb.add_all(hires)
         await sdb.flush()
+        platform = await _platform(sdb)
+        # The shop's money that is released, and what the creator owed before: no account may
+        # be left below zero, other tests check the whole ledger.
+        await LedgerService(sdb).post(
+            EntryKind.DEPOSIT,
+            f"test-fund:{hires[0].id}",
+            [
+                Line(platform, AccountKind.PLATFORM_CLEARING, Direction.DEBIT, 400_000),
+                Line(creator, AccountKind.CREATOR_RECEIVABLE, Direction.DEBIT, 100_000),
+                Line(seller, AccountKind.SELLER_WALLET, Direction.CREDIT, 500_000),
+            ],
+        )
         lines = release_lines(
             seller,
             creator,
-            (await _platform(sdb)),
+            platform,
             reserved=0,
             net=500_000,
             tds=0,

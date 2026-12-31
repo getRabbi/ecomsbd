@@ -58,7 +58,7 @@ test('P5: Shop profile has its own page; deal defaults moved to Settings', () =>
 
 test('D11/M1: Opportunities is the feed; briefs only while open, else early access in Paid work', () => {
   const page = src('app/(app)/(studio)/studio/opportunities/page.tsx');
-  assert.match(page, /<StudioFeed paidWork=\{briefs \? <Briefs \/> : <PaidWorkCard state="EARLY_ACCESS"/);
+  assert.match(page, /<Feed paidWork=\{briefs \? <Briefs \/> : <PaidWorkCard state="EARLY_ACCESS"/);
   const feed = src('components/market/StudioFeed.tsx');
   assert.match(feed, /\['for_you', 'following', 'new', 'paid_work', 'saved'\]/);
   assert.match(feed, /\/market\/paid-work\/interest/);

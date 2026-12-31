@@ -402,6 +402,7 @@ async def test_seller_samples_label_invites(client: AsyncClient) -> None:
     )
     assert declined.status_code in (200, 204), declined.text
     async with system_session("test: seller samples") as db:
+        # The job reads every shop's invites: another test's may be waiting as well.
         report = await seller_samples(db, utc_now())
         again = await seller_samples(db, utc_now())
         rows = (
@@ -411,7 +412,7 @@ async def test_seller_samples_label_invites(client: AsyncClient) -> None:
                 )
             )
         ).all()
-    assert report["invite"] == 1 and again["invite"] == 0
+    assert report["invite"] >= 1 and again["invite"] == 0
     assert [tuple(r) for r in rows] == [("invite", 0)]
 
 

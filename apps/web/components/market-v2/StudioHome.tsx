@@ -11,7 +11,7 @@ import { toast } from '@/components/glass/toast';
 import { Icon, type IconName } from '@/components/icons';
 import { DealShare } from '@/components/market/DealShare';
 import { ErrorState, LoadingBlock } from '@/components/ui';
-import { api, upload } from '@/lib/api';
+import { api } from '@/lib/api';
 import { dateLine } from '@/lib/channel';
 import { inDigits } from '@/lib/digits';
 import type { StringKey } from '@/lib/i18n';
@@ -19,7 +19,6 @@ import { offAir, shareCaption, type ContractView, type EarningsSummary } from '@
 import type { CreatorTrust } from '@/lib/market-trust';
 import { formatPaisa } from '@/lib/money';
 import type { NetLocale } from '@/lib/network';
-import { photoForm } from '@/lib/photo';
 import { useSession } from '@/lib/session';
 import { currentStep, draftDue, openJobs, pipeline, type CreatorCounts, type JobKey, type PipelineStep } from '@/lib/studio-home';
 import { useApi, type AsyncState } from '@/lib/useApi';
@@ -28,42 +27,6 @@ import { shopHref, useShopKind } from './DealCards';
 import { Photo } from './Face';
 
 /** Creator Home of Marketplace V2: each block from real data only (D1, D13). */
-
-/** An approved creator without a photo: one card that asks for it and takes it here (D11). */
-export function PhotoCard({ onSaved }: { onSaved: () => void }) {
-  const { t } = useSession();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function send(file: File | undefined) {
-    if (!file) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await upload('/market/creator/profile/photo', await photoForm(file, t('mkt.photoBad')));
-      toast(t('mv.st.photoSaved'));
-      onSaved();
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="mv-band" data-testid="studio-photo">
-      <div className="mv-grow">
-        <h2>{t('mv.st.photo')}</h2>
-        <p className="mv-soft">{t('mv.st.photoBody')}</p>
-        {error ? <ErrorState error={error} /> : null}
-      </div>
-      <label className="mv-btn mv-btn--main mv-file" aria-disabled={busy || undefined}>
-        {t(busy ? 'mv.c.posting' : 'mv.c.photo')}
-        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => void send(event.target.files?.[0])} />
-      </label>
-    </section>
-  );
-}
 
 const has = (step: PipelineStep) => step.count + step.hires > 0;
 

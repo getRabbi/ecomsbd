@@ -4,7 +4,7 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 
 ## Now
 
-**S4: Home line, Earnings and the withdraw panel on the web.** S0 to S3 are done.
+**S5: payout method, verification and profile.** S0 to S4 are done.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -12,8 +12,8 @@ Brief: `docs/build/CREATOR_STUDIO_FINAL_PROMPT.md`, design: `docs/design/creator
 | S1 | Withdrawal rules, backend | done | "studio-final: S1 withdrawal rules" |
 | S2 | Dashboard, links and setup data | done | "studio-final: S2 dashboard data" |
 | S3 | Manual sending, staff side | done | "studio-final: S3 manual sending" |
-| S4 | Home line, Earnings, withdraw (web) | next | |
-| S5 | Payout method, verification, profile | | |
+| S4 | Home line, Earnings, withdraw (web) | done | "studio-final: S4 home, earnings, withdraw" |
+| S5 | Payout method, verification, profile | next | |
 | S6 | My work, Messages, Settings, phone | | |
 | S7 | Proof, then stop | | |
 
@@ -101,6 +101,21 @@ The `manual` rail (`payment_rails/manual.py`, `manifests/manual.yaml`), the staf
 - **L21.** A pause answers the code an old app already knows, `MARKET_RAIL_UNAVAILABLE`, with `reason: paused` and its own words. The same request again still answers with the withdrawal it made.
 - **L22.** The first CI run was red on `test_product_events`: an old test in `test_marketplace_v2_reads.py` left a switch on, and a new test file moved both into one shard. The old test now cleans up.
 
+## S4: what was built (web)
+
+`components/studio/`: the setup line, the money card with its states, the four steps, the chart (own SVG, running total, daily bars, table), the split, the activity list, the withdraw panel, the withdrawals tab (tracker, 7 days, list, receipt, CSV), links and orders, claims, Home's paid campaigns and products, the balance chip. The arithmetic is apart from React in `lib/withdraw.ts`, `lib/earnings-chart.ts` and `lib/setup-line.ts`. Words in `lib/withdraw-strings.ts` and `lib/studio-final-strings.ts`. Gone: `MonthlyBars`, `BalanceCard`, `PhotoCard`, `StrengthMeter`, `DealsForYou` and their words. Tests: `apps/web/tests/studio-final.test.mjs` (25). Looked at in a browser with sample answers at 360, 390, 800, 1280 and 1440 px, EN and BN: nothing is wider than the screen.
+
+- **L23.** "Checked" in the tracker is done as soon as the request is processing (the rules are checked at the request). It shows no time: the API has none.
+- **L24.** Handle, topics, areas and terms of a new Studio are no part of the score, but nothing works without them. They are the line's first step ("basics"), and their form moved from Home to the top of Profile.
+- **L25.** A paid campaign on Home has no shop name and no picture: the API keeps the shop's name from creators until they are hired, and there is no picture. It shows the platform, the format and the days left. The price is "Up to", what the brief says.
+- **L26.** No numbers beside "My work" in the menu: they would cost one more read on every page.
+- **L27.** `/me` has a new field `market_escrow`. The balance in the top bar is asked for only when it is true, so no page reads it today. It is not on phones: the design has none there.
+- **L28.** A failed withdrawal offers "Check the number" first and "Withdraw again" beside it. While staff has paused withdrawals the ready card says so and its button is shut.
+- **L29.** `/studio/disputes` answers with the tab "Claims and disputes" now. The app is a static export, so the redirect runs in the browser.
+- **L30.** The Studio alone folds at 1024 and 768 px; the shop side keeps 1200 and 900. In the phone's bar "Profile" took the place of "More", the menu button in the top bar opens the rest, and Messages has its own button up there.
+- **L31.** "Download statement" is not there: a statement has no file today. The withdrawals have a CSV and a receipt.
+- **L32.** The CI run of S3 was red on four tests, two of them checks of our own habits: the hourly watch had no runbook, and the migration named its table by a variable. One new test left a ledger account below zero, and one old test counted another test's rows. All four are fixed.
+
 ## Blockers
 
 None.
@@ -116,4 +131,4 @@ None.
 
 ## Log
 
-- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending.
+- 2026-12-31, session 1: S0 map, S1 withdrawal rules, S2 dashboard data, S3 manual sending, S4 Home, Earnings and withdraw on the web.

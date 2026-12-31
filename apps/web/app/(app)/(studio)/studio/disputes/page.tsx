@@ -1,42 +1,27 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect } from 'react';
 
-import { DisputesView } from '@/components/market/MoneyViews';
-import { PageHeader } from '@/components/shell';
-import type { ContractView } from '@/lib/market-deals';
-import type { MoneySummary } from '@/lib/market-money';
-import { useSession } from '@/lib/session';
-import { useApi } from '@/lib/useApi';
+import { PageSkeleton } from '@/components/ui';
 
-/** Creator disputes (V5 §3.11, WP-M4.5); `?commission=` opens one about that commission. */
+/**
+ * Disputes are a tab of Earnings now. Messages, notifications and the phone app still send
+ * people here, with `?commission=` for a dispute about one commission.
+ */
 export default function StudioDisputesPage() {
   return (
-    <Suspense fallback={null}>
-      <CreatorDisputes />
+    <Suspense fallback={<PageSkeleton />}>
+      <ToClaims />
     </Suspense>
   );
 }
 
-function CreatorDisputes() {
-  const { t } = useSession();
-  const commissionId = useSearchParams().get('commission');
-  const summary = useApi<MoneySummary>('/market/money/summary');
-  const contracts = useApi<{ items: ContractView[] }>('/market/contracts');
-  return (
-    <>
-      <PageHeader title={t('dispute.title')} subtitle={t('dispute.subtitle')} />
-      <div className="content">
-        <DisputesView
-          enabled={summary.data?.disputes_enabled}
-          commissionId={commissionId}
-          contracts={(contracts.data?.items ?? []).map((c) => ({
-            id: c.id,
-            label: `${c.listing.title_en ?? c.id} · ${c.counterpart.name ?? ''}`,
-          }))}
-        />
-      </div>
-    </>
-  );
+function ToClaims() {
+  const router = useRouter();
+  const commission = useSearchParams().get('commission');
+  useEffect(() => {
+    router.replace(`/studio/earnings?tab=claims${commission ? `&commission=${encodeURIComponent(commission)}` : ''}`);
+  }, [router, commission]);
+  return <PageSkeleton />;
 }

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 
 import { ChipPicker } from '@/components/market/ChipPicker';
+import { StudioOnboarding } from '@/components/market/StudioOnboarding';
 import { IntroCard } from '@/components/market-v2/IntroCard';
 import { useNetworkAccess } from '@/components/network/Access';
 import { NetAvatar } from '@/components/network/CreatorCards';
@@ -81,6 +82,12 @@ export default function StudioProfilePage() {
         {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
         {error ? <ErrorState error={error} /> : null}
         {saved === 'top' ? <div className="notice notice--good">{t('mkt.saved')}</div> : null}
+        {/* The first questions of a new Studio; Home's setup line leads here. */}
+        {profile.data && profile.data.next_step !== 'DONE' ? (
+          <div id="start">
+            <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} />
+          </div>
+        ) : null}
         <ProfileHub handle={profile.data?.handle ?? null} open={hasPublicPage(profile.data)} />
         {profile.data ? <IntroCard profile={profile.data} onChange={profile.reload} /> : null}
         <div className="grid2">

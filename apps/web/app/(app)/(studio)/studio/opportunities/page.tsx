@@ -3,6 +3,8 @@
 // Q-1 item 4: this screen's strings load with it.
 import '@/lib/network-screen-register';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, type ReactNode } from 'react';
 
 import { useDiscoveryEvents } from '@/components/market/useDiscoveryEvents';
 import { PaidWorkCard, StudioFeed } from '@/components/market/StudioFeed';
@@ -32,11 +34,19 @@ export default function OpportunitiesPage() {
       <PageHeader title={t('nav.opportunities')} subtitle={t('st.dealsHint')} />
       <div className="content stack">
         <section className="stack" data-testid="opportunities-deals">
-          <StudioFeed paidWork={briefs ? <Briefs /> : <PaidWorkCard state="EARLY_ACCESS" briefs={[]} where={null} />} />
+          <Suspense fallback={<LoadingBlock rows={4} columns={2} />}>
+            <Feed paidWork={briefs ? <Briefs /> : <PaidWorkCard state="EARLY_ACCESS" briefs={[]} where={null} />} />
+          </Suspense>
         </section>
       </div>
     </>
   );
+}
+
+/** Home's "View all" opens the tab it is about (`?tab=paid_work`). */
+function Feed({ paidWork }: { paidWork: ReactNode }) {
+  const tab = useSearchParams().get('tab');
+  return <StudioFeed key={tab} paidWork={paidWork} tab={tab} />;
 }
 
 function Briefs() {

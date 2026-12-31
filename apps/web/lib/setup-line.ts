@@ -1,0 +1,72 @@
+/**
+ * Home's one line about the creator's own account (D13, D14): how far it is, the next thing
+ * to do, up to three small ones after it. The API counts the points and knows each step.
+ */
+export type SetupKey =
+  | 'basics'
+  | 'channel'
+  | 'payout_method'
+  | 'blue_tick'
+  | 'photo'
+  | 'name'
+  | 'bio'
+  | 'rate_card'
+  | 'intro_video'
+  | 'videos'
+  | 'media_kit';
+
+export interface SetupStep {
+  key: SetupKey;
+  gain: number;
+  done: boolean;
+  href: string;
+  /** Cannot be done yet: the blue tick before its list is complete, or while staff look. */
+  locked: boolean;
+  waiting: boolean;
+}
+
+export interface Setup {
+  score: number;
+  steps: SetupStep[];
+}
+
+export interface SetupLine {
+  kind: 'todo' | 'waiting' | 'complete';
+  score: number;
+  left: number;
+  main: SetupStep | null;
+  small: SetupStep[];
+}
+
+export const HIDE_DAYS = 7;
+const SMALL = 3;
+
+/** The questions of a new Studio (handle, topics, areas, terms): asked on Profile, no points. */
+const BASICS: SetupStep = { key: 'basics', gain: 0, done: false, href: '/studio/profile#start', locked: false, waiting: false };
+
+/** `basics`: some of those are still open. Without them no product is suggested, so they lead. */
+export function setupLine(setup: Setup, basics = false): SetupLine {
+  const open = [...(basics ? [BASICS] : []), ...setup.steps.filter((step) => !step.done)];
+  const doable = open.filter((step) => !step.locked);
+  const [main = null, ...rest] = doable;
+  // The blue tick is named among the next ones even while it is locked: it says what for.
+  const next = open.filter((step) => step !== main && !step.waiting && (rest.includes(step) || step.locked));
+  const kind = open.length === 0 ? 'complete' : main ? 'todo' : 'waiting';
+  return { kind, score: Math.min(100, Math.max(0, setup.score)), left: open.length, main, small: next.slice(0, SMALL) };
+}
+
+/** What is kept on this device: until when the line stays away, or that "complete" was said. */
+export const setupPref = (tenantId: string): string => `ecomsbd.setup.${tenantId}`;
+export const hideUntil = (now: number): string => String(now + HIDE_DAYS * 86_400_000);
+export const SAID = 'said';
+
+/**
+ * Whether to show it. Hidden for 7 days by its ×, back at once when the account needs a
+ * change; "complete" is said once and then never again.
+ */
+export function showSetup(line: SetupLine, pref: string | null, needsChange: boolean, now: number): boolean {
+  if (needsChange) return true;
+  if (line.kind === 'complete') return pref !== SAID;
+  const until = Number(pref);
+  return !(pref && Number.isFinite(until) && until > now);
+}

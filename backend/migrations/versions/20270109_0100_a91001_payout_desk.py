@@ -18,7 +18,7 @@ REF = "uq_market_rail_operations_manual_ref"
 
 def upgrade() -> None:
     op.create_table(
-        DESK,
+        "market_payout_desk",
         sa.Column("id", GUID, primary_key=True),
         sa.Column("kind", sa.String(12), nullable=False),
         sa.Column("amount_paisa", Paisa, nullable=True),

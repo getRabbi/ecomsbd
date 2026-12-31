@@ -99,7 +99,7 @@ export function openJobs(counts: CreatorCounts | null, toReview: number | undefi
     { key: 'draft', count: counts?.drafts ?? 0, href: '/studio/hires' },
     { key: 'offer', count: counts?.offers ?? 0, href: '/studio/hires' },
     { key: 'message', count: counts?.unread ?? 0, href: '/studio/inbox' },
-    { key: 'statement', count: counts?.statements ?? 0, href: '/studio/earnings' },
+    { key: 'statement', count: counts?.statements ?? 0, href: '/studio/earnings?tab=statements' },
     { key: 'milestone', count: counts?.milestones ?? 0, href: '/studio/hires' },
     { key: 'invite', count: counts?.invites ?? 0, href: '/studio/deals' },
     { key: 'review', count: toReview ?? 0, href: '/studio/reviews' },
@@ -115,4 +115,43 @@ export function draftDue(dueAt: string | null, now: Date): 'late' | 'today' | 't
   const day = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(date);
   if (day(due) === day(now)) return 'today';
   return day(due) === day(new Date(now.getTime() + 86_400_000)) ? 'tomorrow' : 'on';
+}
+
+export type Parcel = 'delivered' | 'courier' | 'returned' | 'cancelled' | 'lost' | 'waiting';
+
+/** Where an order's parcel is, in the groups of the API's own numbers (`market/analytics.py`). */
+export function parcelOf(status: string | null): Parcel {
+  switch (status) {
+    case null:
+    case 'BOOKING':
+    case 'BOOKING_UNKNOWN':
+    case 'BOOKED':
+      return 'waiting';
+    case 'DELIVERED':
+    case 'PARTIAL_DELIVERED':
+      return 'delivered';
+    case 'RETURN_REQUESTED':
+    case 'RETURNING':
+    case 'RETURNED':
+      return 'returned';
+    case 'CANCELLED':
+      return 'cancelled';
+    case 'LOST':
+    case 'DAMAGED':
+    case 'FAILED':
+      return 'lost';
+    default:
+      return 'courier';
+  }
+}
+
+export type EarnTab = 'overview' | 'withdrawals' | 'links' | 'statements' | 'claims';
+const EARN_TABS: EarnTab[] = ['overview', 'withdrawals', 'links', 'statements', 'claims'];
+
+/** The Earnings tab an address asks for. Old links with only `?step=` mean the orders. */
+export function earnTab(params: { get(name: string): string | null }): EarnTab {
+  const raw = params.get('tab') as EarnTab | null;
+  if (raw && EARN_TABS.includes(raw)) return raw;
+  if (stepParam(params.get('step'))) return 'links';
+  return params.get('commission') ? 'claims' : 'overview';
 }

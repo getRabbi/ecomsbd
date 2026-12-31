@@ -1,5 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+
 import Link from './HoverLink';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -52,6 +54,9 @@ import { useApi } from '@/lib/useApi';
  * switcher is an empty placeholder, and a route group's layout shows
  * `ShellSkeleton` when it does not know the workspace's kind yet.
  */
+
+/** The Studio's balance; a shop's pages never load it. */
+const BalanceChip = dynamic(() => import('@/components/studio/BalanceChip'), { ssr: false });
 
 /** Session storage: which app the member came from, for the shared pages (team, plans …). */
 export const APP_KEY = 'ecomsbd.app';
@@ -745,6 +750,10 @@ function Topbar({
   onOpenPalette: () => void;
 }) {
   const { t } = useSession();
+  const { me } = useShop();
+  const studio = app === 'studio';
+  // One workspace has nothing to switch: the Studio's bar starts with the search box then.
+  const alone = studio && me !== null && me.tenants.length < 2;
   return (
     <header className="topbar">
       {narrow ? (
@@ -764,7 +773,7 @@ function Topbar({
           {t('shell.backToNetwork')}
         </Link>
       ) : null}
-      <ShopSwitcher />
+      {alone ? null : <ShopSwitcher />}
       <button
         type="button"
         className="searchtrigger"
@@ -777,6 +786,13 @@ function Topbar({
         <kbd>/</kbd>
       </button>
       <div className="topbar__tools">
+        {studio && !narrow && me?.market_escrow ? <BalanceChip /> : null}
+        {/* The bottom bar has no Messages, so on a phone they are up here. */}
+        {studio && narrow ? (
+          <Link href="/studio/inbox" className="iconbtn" aria-label={t('nav.messages')} data-testid="top-messages">
+            <Icon name="messaging" />
+          </Link>
+        ) : null}
         <BellMenu app={app} unread={unread} />
         {app === 'network' ? <AppMenu /> : null}
         <span className="topbar__locale">
@@ -823,8 +839,9 @@ export function PageHeader({
 }
 
 /**
- * S2: below 900 px the Seller and the Creator apps get five bottom tabs; "More" opens
- * the full drawer. The Workstation keeps its drawer only.
+ * S2: below 900 px the Seller app gets five bottom tabs; "More" opens the full drawer.
+ * The Studio has its own five below 768 px (Profile instead of "More"; ☰ in the top bar
+ * opens the drawer). The Workstation keeps its drawer only.
  */
 const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: StringKey; icon: IconName }[]> = {
   network: [
@@ -834,10 +851,11 @@ const BOTTOM_TABS: Record<'network' | 'studio', { href: string; labelKey: String
     { href: '/creators/inbox', labelKey: 'nav.messages', icon: 'inbox' },
   ],
   studio: [
-    { href: '/studio', labelKey: 'nav.home', icon: 'dashboard' },
-    { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'campaigns' },
-    { href: '/studio/work', labelKey: 'nav.myWork', icon: 'document' },
-    { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'money' },
+    { href: '/studio', labelKey: 'nav.home', icon: 'home' },
+    { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'compass' },
+    { href: '/studio/work', labelKey: 'nav.myWork', icon: 'briefcase' },
+    { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'wallet' },
+    { href: '/studio/profile', labelKey: 'nav.profile', icon: 'user' },
   ],
 };
 
@@ -861,10 +879,12 @@ function BottomTabs({ app, onMore }: { app: 'network' | 'studio'; onMore: () => 
           <span>{t(tab.labelKey)}</span>
         </Link>
       ))}
-      <button type="button" className="bottomtabs__tab" onClick={onMore} aria-controls="app-drawer" data-testid="bottom-more">
-        <Icon name="menu" size={20} />
-        <span>{t('nav.more')}</span>
-      </button>
+      {app === 'network' ? (
+        <button type="button" className="bottomtabs__tab" onClick={onMore} aria-controls="app-drawer" data-testid="bottom-more">
+          <Icon name="menu" size={20} />
+          <span>{t('nav.more')}</span>
+        </button>
+      ) : null}
     </nav>
   );
 }
@@ -908,8 +928,10 @@ export function AppShell({ app, remember = true, children }: { app: AppName; rem
   // Counted once here and shown in both the sidebar and the top bar.
   const unread = useUnreadCount(pathname, app);
   const [collapsedPref, setCollapsedPref] = usePersistedFlag(COLLAPSED_KEY);
-  const medium = useMediaQuery('(max-width: 1199px)');
-  const narrow = useMediaQuery('(max-width: 899px)');
+  // The Studio folds to its icons under 1024 px and is a phone under 768 px; the other apps
+  // keep 1200 and 900 (globals.css has the same numbers).
+  const medium = useMediaQuery(app === 'studio' ? '(max-width: 1023px)' : '(max-width: 1199px)');
+  const narrow = useMediaQuery(app === 'studio' ? '(max-width: 767px)' : '(max-width: 899px)');
   // S2: the drawer remembers the page it was opened on, so a route change closes it.
   const [navOpenAt, setNavOpenAt] = useState<string | null>(null);
   const navOpen = navOpenAt !== null && navOpenAt === pathname;

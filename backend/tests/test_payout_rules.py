@@ -18,7 +18,7 @@ from httpx import AsyncClient
 
 import app.market.jobs  # noqa: F401  (handlers)
 from app.auth.identities import AuthIdentity
-from app.common.feature_flags import FlagKey
+from app.common.feature_flags import FeatureFlag, FlagKey
 from app.common.outbox import OutboxTopic
 from app.creators.models import CreatorProfile
 from app.creators.receive import open_destination
@@ -363,3 +363,15 @@ async def test_nothing_is_ready_without_a_payout_method(creator: Creator) -> Non
     assert (await creator.balance())["state"] == "NO_METHOD"
     refused = await creator.withdraw(f"none-{uuid.uuid4().hex[:8]}")
     assert refused.json()["code"] == "MARKET_RECEIVE_METHOD_REQUIRED"
+
+
+async def test_me_says_when_a_creator_has_a_balance_here(creator: Creator) -> None:
+    """The Studio's top bar asks for a balance only then; a shop never does."""
+    shop = auth_header(creator.deal["shop"])
+    assert (await creator.client.get("/v1/me", headers=creator.header)).json()["market_escrow"]
+    assert not (await creator.client.get("/v1/me", headers=shop)).json()["market_escrow"]
+    async with system_session("test: shops pay straight") as sdb:
+        await sdb.execute(
+            sa.delete(FeatureFlag).where(FeatureFlag.key == str(FlagKey.MARKET_ESCROW_ENABLED))
+        )
+    assert not (await creator.client.get("/v1/me", headers=creator.header)).json()["market_escrow"]

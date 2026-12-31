@@ -60,9 +60,9 @@ type FeedPage = Omit<DiscoveryPage, 'items'> & { items: FeedEntry[]; followers?:
  * or hidden with a reason, and counts an impression once it has been at least
  * half visible for a second.
  */
-export function StudioFeed({ paidWork }: { paidWork?: ReactNode } = {}) {
+export function StudioFeed({ paidWork, tab }: { paidWork?: ReactNode; /** From the address (`?tab=`). */ tab?: string | null } = {}) {
   const { t } = useSession();
-  const [view, setView] = useState<View>('for_you');
+  const [view, setView] = useState<View>(CREATOR_TABS.find((key) => key === tab) ?? 'for_you');
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
   const events = useDiscoveryEvents();

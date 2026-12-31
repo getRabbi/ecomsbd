@@ -121,14 +121,24 @@ export const NETWORK_NAV: NavGroup[] = [
  */
 export const STUDIO_NAV: NavGroup[] = [
   {
-    labelKey: 'nav.creatorStudio',
+    labelKey: 'nav.g.discover',
     items: [
-      { href: '/studio', labelKey: 'nav.home', icon: 'dashboard' },
-      { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'campaigns' },
+      { href: '/studio', labelKey: 'nav.home', icon: 'home' },
+      { href: '/studio/opportunities', labelKey: 'nav.opportunities', icon: 'compass' },
       { href: '/studio/brands', labelKey: 'nav.brands', icon: 'store' },
-      { href: '/studio/work', labelKey: 'nav.myWork', icon: 'document' },
-      { href: '/studio/inbox', labelKey: 'nav.messages', icon: 'inbox' },
-      { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'money' },
+    ],
+  },
+  {
+    labelKey: 'nav.g.workspace',
+    items: [
+      { href: '/studio/work', labelKey: 'nav.myWork', icon: 'briefcase' },
+      { href: '/studio/inbox', labelKey: 'nav.messages', icon: 'messaging' },
+      { href: '/studio/earnings', labelKey: 'nav.earnings', icon: 'wallet' },
+    ],
+  },
+  {
+    labelKey: 'nav.g.account',
+    items: [
       { href: '/studio/profile', labelKey: 'nav.profile', icon: 'user' },
       { href: '/studio/settings', labelKey: 'nav.settings', icon: 'settings' },
     ],
