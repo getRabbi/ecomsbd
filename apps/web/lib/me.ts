@@ -15,6 +15,8 @@ export interface ShopSummary {
   workspace_mode?: string;
   /** WP "Two personas": where the workspace is in support's network review. */
   network_status?: NetworkStatus;
+  /** A test workspace: no real shop or creator sees it (absent from an older API). */
+  is_test?: boolean;
 }
 
 /** WP "Two personas": per-workspace network access (browse first, act once APPROVED). */

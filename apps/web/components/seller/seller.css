@@ -883,6 +883,10 @@
 .sf-card.sl-compare {
   border-color: #f6cdb9;
 }
+.sl-compare .sl-checked {
+  display: block;
+  color: #0a6b4b;
+}
 .sl-compare [data-best] {
   color: #0a6b4b;
   font-weight: 700;

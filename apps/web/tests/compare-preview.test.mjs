@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { listingPreviews, listingsBn, listingsEn } from '../lib/listings.ts';
-import { compareRows, hasPublicPage } from '../lib/market-v2.ts';
+import { compareFacts, compareRows, hasPublicPage, RECORD } from '../lib/market-v2.ts';
 import { isBuyerPreview } from '../lib/order-form.ts';
 import { sellerEn } from '../lib/seller-strings.ts';
 
@@ -26,6 +26,19 @@ const both = (handle, taka) => card(handle, [flat(`${handle}-reel`, 'SHORT_VIDEO
 test('QA-09: a format nobody offers keeps its name and its price row, with no best', () => {
   const cards = [reel('a', 2000), reel('b', 3000)];
   assert.deepEqual(price(cards, 'DEDICATED_VIDEO'), { key: 'price', values: [null, null], best: [false, false] });
+});
+
+test('creators without finished work are compared by what they show, and nothing is made up', () => {
+  const stat = { platform: 'tiktok', title: null, handle: 'a', url: '', followers: 12_000, source: 'L2', median_views: null, engagement_bps: null, read_at: null };
+  const fresh = { ...card('a', []), niches: ['fashion', 'beauty', 'food'], stats: [stat], videos: 4, hire_open: false, rate_from_paisa: 90_000, availability: { status: 'OPEN', until: null }, rating_avg: null, reviews: 0 };
+  assert.deepEqual(compareFacts(fresh), { platform: 'TikTok', followers: 12_000, checked: true, topics: ['fashion', 'beauty'], videos: 4, from: null, availability: { status: 'OPEN', until: null } });
+  // A price only of somebody who can be hired; a number they typed is not "checked".
+  const typed = compareFacts({ ...fresh, hire_open: true, stats: [{ ...stat, source: 'L0' }] });
+  assert.deepEqual([typed.from, typed.checked], [90_000, false]);
+  // An older API, a creator without a channel: unknown stays unknown.
+  assert.deepEqual(compareFacts({ ...card('b', []), rate_from_paisa: null }), { platform: '', followers: null, checked: false, topics: [], videos: null, from: null, availability: null });
+  const rows = compareRows([fresh, { ...fresh, handle: 'c' }], 'sell').map((row) => row.key);
+  assert.ok(!RECORD.some((key) => rows.includes(key)));
 });
 
 test('QA-09: one who offers it is not "best"; two are compared by the price with the fee', () => {

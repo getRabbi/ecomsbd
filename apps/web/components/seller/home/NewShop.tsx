@@ -13,7 +13,7 @@ import { pct, type DealQuote } from '@/lib/fees';
 import { featureOpen } from '@/lib/features';
 import { fromExplore, platformLabel, shortCount } from '@/lib/market-v2';
 import { PLANS_HREF } from '@/lib/plans';
-import { EXAMPLE, EXAMPLE_EARNS, mainStep, pageOf, type FirstStep, type SellerHomeAnswer } from '@/lib/seller-home';
+import { EXAMPLE, EXAMPLE_EARNS, mainStep, pageOf, SELLING_GO, sellingNow, type FirstStep, type SellerHomeAnswer } from '@/lib/seller-home';
 import { SHOP_PAGE } from '@/lib/shop-setup';
 import { useShop } from '@/lib/shop';
 import { useApi } from '@/lib/useApi';
@@ -28,7 +28,11 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
   const main = mainStep(home);
   const page = pageOf(home);
   const done = home.start.steps.filter((step) => (step.key === 'shop_page' ? page === 'done' : step.done)).length;
-  const percent = Math.round((done / home.start.steps.length) * 100);
+  const all = home.start.steps.length;
+  const percent = Math.round((done / all) * 100);
+  const posted = home.start.steps.find((step) => step.key === 'product')?.done ?? false;
+  const selling = sellingNow(home);
+  const sell = selling === 'live' ? null : SELLING_GO[selling];
   const phone = home.setup.steps.find((step) => step.key === 'phone')?.done;
   const what = soldWhat(home, locale);
 
@@ -37,7 +41,8 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
       {label}
     </Link>
   );
-  const rows: Record<FirstStep, { hint: string; done: boolean; action: ReactNode }> = {
+  // `again`: the step was done before, and its button is needed once more.
+  const rows: Record<FirstStep, { hint: string; done: boolean; again?: boolean; action: ReactNode }> = {
     account: { hint: t(phone ? 's.new.accountHint' : 's.new.accountName'), done: true, action: null },
     shop_page: {
       done: page === 'done',
@@ -48,7 +53,7 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
             ? t('s.new.waiting')
             : page === 'ask'
               ? t('s.new.ask')
-              : home.setup.reason || t('s.new.shop_pageHint'),
+              : home.setup.reason || `${t('s.set.done', { n: home.setup.score })} ${t('s.new.shop_pageHint')}`,
       action:
         page === 'ask' && tick.may ? (
           <button type="button" className="sf-btn sf-btn--main" disabled={tick.busy} onClick={() => void tick.ask()} data-testid="first-ask">
@@ -58,9 +63,18 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
           button('shop_page', SHOP_PAGE, t('s.new.shop_pageGo'))
         ) : null,
     },
-    product: { hint: t('s.new.productHint'), done: false, action: button('product', '/creators/deals/new', t('s.home.post')) },
+    product: {
+      hint: posted && sell ? `${t('s.ready.none')}${locale === 'bn' ? '।' : '.'} ${t(`s.ready.${selling}`)}` : home.selling?.live ? t('s.ready.live', { n: home.selling.live }) : t('s.new.productHint'),
+      done: false,
+      again: posted && sell !== null,
+      action: button('product', sell?.href ?? '/creators/deals/new', t((sell?.label ?? 's.home.post') as 's.home.post')),
+    },
     invites: {
-      hint: home.start.invited ? t('s.new.invitesN', { n: home.start.invited, total: home.start.invites_wanted }) : t('s.new.invitesHint'),
+      hint: sell
+        ? t('s.ready.first')
+        : home.start.invited
+          ? t('s.new.invitesN', { n: home.start.invited, total: home.start.invites_wanted })
+          : t('s.new.invitesHint'),
       done: false,
       action: button('invites', '/creators/explore', t('s.new.invitesGo')),
     },
@@ -79,8 +93,11 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
         <div className="sl-two">
           <section className="sf-card sl-start">
             <div className="sl-start__head">
-              <span className="sf-ring sl-ring" style={{ '--score': percent } as React.CSSProperties} role="img" aria-label={`${num(percent)}%`}>
-                <span className="sf-wide">{num(percent)}%</span>
+              <span className="sf-ring sl-ring" style={{ '--score': percent } as React.CSSProperties} role="img" aria-label={t('s.new.sub', { n: done })}>
+                {/* Steps, not a percentage: the shop page has the only one. */}
+                <span className="sf-wide">
+                  {num(done)}/{num(all)}
+                </span>
               </span>
               <div>
                 <h2>
@@ -96,7 +113,7 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
                 const row = rows[key];
                 const over = key === 'shop_page' ? row.done : finished;
                 return (
-                  <li key={key} className="sl-step" data-testid={`step-${key}`} data-done={over}>
+                  <li key={key} className="sl-step" data-testid={`step-${key}`} data-done={over} data-again={row.again || undefined}>
                     {over ? (
                       <Done done />
                     ) : (
@@ -108,7 +125,7 @@ export function NewShop({ home, onChanged }: { home: SellerHomeAnswer; onChanged
                       <b>{t(`s.new.${key}`)}</b>
                       <span className="sl-soft">{row.hint}</span>
                     </span>
-                    {over ? null : row.action}
+                    {over && !row.again ? null : row.action}
                   </li>
                 );
               })}

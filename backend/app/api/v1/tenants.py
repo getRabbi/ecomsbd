@@ -96,6 +96,7 @@ async def get_me(
                 kind=m.kind,
                 workspace_mode=m.workspace_mode,
                 network_status=m.network_status,
+                is_test=m.is_test,
             )
             for m in memberships
         ],

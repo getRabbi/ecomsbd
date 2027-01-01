@@ -335,6 +335,7 @@ function ShopPicker() {
                   <strong>{shop.name}</strong>
                   <span className="table__sub">
                     {roleLabel(shop.role, t)}
+                    {shop.is_test ? ` · ${t('shop.test')}` : ''}
                     {shop.onboarding_complete ? '' : ` · ${t('shop.setupIncomplete')}`}
                   </span>
                 </span>

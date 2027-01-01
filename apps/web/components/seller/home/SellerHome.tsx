@@ -29,7 +29,7 @@ import { fromExplore, platformLabel, shortCount, type CreatorModel } from '@/lib
 import { shownShop } from '@/lib/me';
 import type { NetLocale } from '@/lib/network';
 import { useMediaQuery } from '@/lib/prefs';
-import { needHref, needWords, NEEDS_SHOWN, running, sparkPath, type NeedKind, type SellerHomeAnswer, type SellerNeed } from '@/lib/seller-home';
+import { needHref, needWords, NEEDS_SHOWN, running, SELLING_GO, sellingNow, sparkPath, type NeedKind, type SellerHomeAnswer, type SellerNeed, type SellingState } from '@/lib/seller-home';
 import { greetingKey } from '@/lib/seller-overview';
 import { nextStep, stepHref, type ShopSetup } from '@/lib/shop-setup';
 import { useShop } from '@/lib/shop';
@@ -56,6 +56,7 @@ export function SellerHome() {
   const data = home.data ?? (home.error ? null : last.data);
   if (data?.start.new_shop) return <NewShop home={data} onChanged={home.reload} />;
 
+  const postFirst = data !== null && data !== undefined && sellingNow(data) === 'post';
   const name = data?.shop_name ?? shownShop(me)?.name ?? '';
   return (
     <>
@@ -65,10 +66,10 @@ export function SellerHome() {
           short={t('nav.home')}
           actions={
             <>
-              <Link href="/creators/deals/new" className="btn">
+              <Link href="/creators/deals/new" className={`btn${postFirst ? ' btn--primary' : ''}`}>
                 {t('s.home.post')}
               </Link>
-              <Link href="/creators/explore" className="btn btn--primary">
+              <Link href="/creators/explore" className={`btn${postFirst ? '' : ' btn--primary'}`}>
                 {t('s.home.find')}
               </Link>
             </>
@@ -91,7 +92,7 @@ export function SellerHome() {
         {data ? (
           <>
             <div className="sl-two">
-              <Needs needs={data.needs} setup={data.setup} />
+              <Needs needs={data.needs} setup={data.setup} selling={sellingNow(data)} />
               <Sales totals={data.totals} />
             </div>
             <Creators home={data} actions={actions} />
@@ -126,13 +127,14 @@ const ICONS: Record<NeedKind, IconName> = {
 };
 
 /** "Needs you today" (D5): one list, the first thing has the strong button. */
-function Needs({ needs, setup }: { needs: SellerNeed[]; setup: ShopSetup }) {
+function Needs({ needs, setup, selling }: { needs: SellerNeed[]; setup: ShopSetup; selling: SellingState }) {
   const { t, locale, money, dayMonth, fullDay, when } = useSums();
   const [all, setAll] = useState(false);
   const say = { t: t as never, locale, money, day: dayMonth, weekday: fullDay, time: when, short: (n: number) => shortCount(n, locale) };
   const more = needs.length > NEEDS_SHOWN;
   // "Nothing waits for you" is true only when the shop page is done too.
-  const step = needs.length ? null : nextStep(setup);
+  const sell = selling === 'live' ? null : SELLING_GO[selling];
+  const step = needs.length || sell ? null : nextStep(setup);
   return (
     <Panel
       title={t('s.home.needs')}
@@ -145,7 +147,7 @@ function Needs({ needs, setup }: { needs: SellerNeed[]; setup: ShopSetup }) {
         ) : undefined
       }
     >
-      {needs.length ? (
+      {needs.length || sell ? (
         <ul className="sl-needs">
           {(all ? needs : needs.slice(0, NEEDS_SHOWN)).map((need, i) => {
             const words = needWords(need, say);
@@ -165,6 +167,10 @@ function Needs({ needs, setup }: { needs: SellerNeed[]; setup: ShopSetup }) {
               />
             );
           })}
+          {sell ? (
+            // Never behind "See all": without a live product no creator can be invited.
+            <NeedRow testId="need-selling" icon="products" name="" title={t('s.ready.none')} detail={t(`s.ready.${selling}` as 's.ready.post')} href={sell.href} action={t(sell.label as 's.home.post')} main={!needs.length} />
+          ) : null}
         </ul>
       ) : step ? (
         <ul className="sl-needs">

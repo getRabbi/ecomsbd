@@ -216,6 +216,28 @@ async def test_a_new_shop_sees_its_first_steps_and_real_creators(client: AsyncCl
     assert refused.status_code == 403
 
 
+async def test_an_ended_product_keeps_its_step_but_is_nothing_to_sell(client: AsyncClient) -> None:
+    shop = await _seller(client)
+    none = {"live": 0, "paused": 0, "review": 0, "drafts": 0}
+    assert (await _read(client, shop, HOME))["selling"] == none
+    listing = (await _live(client, shop))["id"]
+
+    async def after(action: str | None) -> tuple[bool, dict[str, int]]:
+        if action:
+            done = await client.post(
+                f"/v1/market/listings/{listing}/{action}", json={}, headers=auth_header(shop)
+            )
+            assert done.status_code == 200, done.text
+        home = await _read(client, shop, HOME)
+        return {s["key"]: s["done"] for s in home["start"]["steps"]}["product"], home["selling"]
+
+    assert await after(None) == (True, none | {"live": 1})
+    assert await after("pause") == (True, none | {"paused": 1})
+    assert await after("resume") == (True, none | {"live": 1})
+    # It was posted once: that stays true. Creators cannot be invited to it any more.
+    assert await after("end") == (True, none)
+
+
 async def test_home_counts_what_the_lists_show_and_another_shop_sees_nothing(
     client: AsyncClient,
     reads: list[str],  # noqa: F811
@@ -343,6 +365,18 @@ async def test_unfinished_and_test_creators_are_in_no_list(client: AsyncClient) 
     listed = await _read(client, shop, "/discovery/creators/recommended?limit=50")
     handles = {c["handle"] for c in listed["items"]}
     assert not {no_photo["handle"], sample["handle"]} & handles
+    # A test creator is nowhere for a real shop, its own page and the comparison included.
+    found = await _read(client, shop, "/creators/explore?limit=48")
+    assert sample["handle"] not in {c["handle"] for c in found["items"]}
+    both = await _read(client, shop, f"/creators/compare?ids={seen['handle']},{sample['handle']}")
+    assert [c["handle"] for c in both["items"]] == [seen["handle"]]
+    assert both["items"][0]["videos"] == 0
+    page = await client.get(f"/v1/network/creators/{sample['handle']}", headers=auth_header(shop))
+    assert page.status_code == 404, page.text
+    # The app says which workspace is the test one.
+    told = {who["handle"]: (await _read(client, who, "/me"))["tenants"] for who in (seen, sample)}
+    assert [t["is_test"] for t in told[seen["handle"]]] == [False]
+    assert [t["is_test"] for t in told[sample["handle"]]] == [True]
 
 
 async def test_the_usual_commission_needs_twenty_products(client: AsyncClient) -> None:

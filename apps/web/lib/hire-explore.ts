@@ -67,6 +67,8 @@ export interface ExplorePage {
 export interface CompareCard extends ExploreCard {
   packages: RatePackage[];
   median_views?: number | null;
+  /** Videos a shop can watch on their page (absent from an older API). */
+  videos?: number;
   /** By format: the price, what this shop pays with its fee, and that per 1,000 usual views. */
   deals?: Record<string, { price_paisa: number; total_paisa: number; per_1000_views_paisa: number | null }>;
 }

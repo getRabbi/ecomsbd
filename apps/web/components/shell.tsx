@@ -301,6 +301,7 @@ function ShopList({ close }: { close: () => void }) {
                     <span className="menuitem__title">{shop.name}</span>
                     <span className="menuitem__sub">
                       {roleLabel(shop.role, t)}
+                      {shop.is_test ? ` · ${t('shop.test')}` : ''}
                       {shop.onboarding_complete ? '' : ` · ${t('shop.setupIncomplete')}`}
                     </span>
                   </span>
@@ -345,7 +346,9 @@ function ShopSwitcher() {
           {current ? (
             <>
               <span className="shopswitch__name">{current.name}</span>
-              <span className="shopswitch__role">{roleLabel(current.role, t)}</span>
+              <span className="shopswitch__role" data-testid={current.is_test ? 'test-workspace' : undefined}>
+                {current.is_test ? t('shop.test') : roleLabel(current.role, t)}
+              </span>
             </>
           ) : (
             <span className="skeleton skeleton--line" aria-hidden="true" data-testid="shop-pending" />
@@ -430,6 +433,7 @@ function AccountMenu({ app, narrow }: { app: AppName; narrow: boolean }) {
                   {current.name} · {roleLabel(current.role, t)}
                 </span>
               ) : null}
+              {current?.is_test ? <span className="menu__caption">{t('shop.testHint')}</span> : null}
             </span>
           </div>
           {/* U10: on a phone the language toggle lives here, not in the top bar. */}

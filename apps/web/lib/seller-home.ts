@@ -64,6 +64,8 @@ export interface SellerHomeAnswer {
   in_market: boolean;
   setup: ShopSetup;
   start: { new_shop: boolean; steps: { key: FirstStep; done: boolean }[]; invited: number; invites_wanted: number };
+  /** What creators can sell today, counted by state (absent from an older API). */
+  selling?: { live: number; paused: number; review: number; drafts: number };
   needs: SellerNeed[];
   /** `null` before the first order through a creator. */
   totals: HomeTotals | null;
@@ -165,8 +167,36 @@ export function sparkPath(values: number[], width: number, height: number, pad =
     .join(' ');
 }
 
+export const PRODUCTS = '/creators/work?tab=products';
+
+/** What to do so that a creator can be invited; `live`: nothing, a product is on. */
+export type SellingState = 'live' | 'resume' | 'review' | 'draft' | 'post';
+
+/**
+ * Whether the shop has a product to invite creators to now. A step that was done once stays
+ * done; a product that ended or is paused cannot be sold. An older API does not say: `live`.
+ */
+export function sellingNow({ selling }: Pick<SellerHomeAnswer, 'selling'>): SellingState {
+  if (!selling || selling.live) return 'live';
+  return selling.paused ? 'resume' : selling.review ? 'review' : selling.drafts ? 'draft' : 'post';
+}
+
+export const SELLING_GO: Record<Exclude<SellingState, 'live'>, { href: string; label: string }> = {
+  resume: { href: PRODUCTS, label: 's.prod.resume' },
+  review: { href: PRODUCTS, label: 's.ready.see' },
+  draft: { href: PRODUCTS, label: 's.ready.draftGo' },
+  post: { href: '/creators/deals/new', label: 's.home.post' },
+};
+
 /** D4: which of the four steps has the one strong button: the first the shop can do now. */
-export function mainStep(home: Pick<SellerHomeAnswer, 'start' | 'setup'>): FirstStep | null {
+export function mainStep(home: Pick<SellerHomeAnswer, 'start' | 'setup' | 'selling'>): FirstStep | null {
+  const step = firstOpen(home);
+  const now = sellingNow(home);
+  // Nobody can be invited while no product is live, whatever was posted before.
+  return step !== 'invites' || now === 'live' ? step : now === 'review' ? null : 'product';
+}
+
+function firstOpen(home: Pick<SellerHomeAnswer, 'start' | 'setup'>): FirstStep | null {
   const tick = home.setup.steps.find((step) => step.key === 'blue_tick');
   const pageWaits = Boolean(tick && !tick.done && tick.waiting);
   const pageDone = pageOf(home) === 'done';
