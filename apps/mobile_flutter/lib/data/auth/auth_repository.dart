@@ -13,6 +13,7 @@ import '../../core/env.dart';
 import '../../core/storage/token_store.dart';
 import 'auth_models.dart';
 import 'email_code.dart';
+import 'login_rules.dart';
 import 'provider_sign_in.dart';
 import 'supabase_bootstrap.dart';
 import '../notifications/push_registration.dart';
@@ -66,7 +67,7 @@ class AuthRepository implements SessionProvider {
         const ApiError(
           code: 'INVALID_TOKEN',
           messageBn: '',
-          messageEn: 'Open a new sign-in link.',
+          messageEn: 'Open a new login link.',
           retryable: false,
         ),
       );
@@ -122,14 +123,18 @@ class AuthRepository implements SessionProvider {
           'invalid_credentials' => 'INVALID_CREDENTIALS',
           'over_email_send_rate_limit' ||
           'over_request_rate_limit' => 'RATE_LIMITED',
+          'weak_password' => 'WEAK_PASSWORD',
           _ => 'AUTH_FAILED',
         },
         messageBn: '',
         messageEn: 'Authentication could not be completed. Please try again.',
         retryable: true,
-        details: diagnostic == null
-            ? null
-            : <String, dynamic>{'diagnostic': diagnostic},
+        details: switch ((diagnostic, error.code)) {
+          (final String said, _) => <String, dynamic>{'diagnostic': said},
+          (_, 'over_email_send_rate_limit' || 'over_request_rate_limit') =>
+            <String, dynamic>{'seconds': waitSeconds(error.message)},
+          _ => null,
+        },
       );
     }
   }
@@ -150,12 +155,16 @@ class AuthRepository implements SessionProvider {
   Future<({SessionEnvelope? session, bool verificationSent})> register({
     required String email,
     required String password,
+    SignupRole? role,
   }) async {
     final response = await _authCall(
       () => _auth.signUp(
         email: email.trim(),
         password: password,
         emailRedirectTo: Env.authRedirectUrl,
+        data: role == null
+            ? null
+            : <String, dynamic>{'signup_intent': role.name},
       ),
     );
     return (
@@ -234,6 +243,21 @@ class AuthRepository implements SessionProvider {
     );
   });
 
+  /// E-mails a code to log in with. An address nobody has gets the same answer
+  /// as one somebody has, so the screen says "if there is an account".
+  Future<void> requestLoginCode(String email) => _authCall(() async {
+    try {
+      await _auth.signInWithOtp(email: email.trim(), shouldCreateUser: false);
+    } on AuthException catch (error) {
+      const nobody = <String>{
+        'otp_disabled',
+        'signup_disabled',
+        'user_not_found',
+      };
+      if (!nobody.contains(error.code)) rethrow;
+    }
+  });
+
   /// Confirms a new account with the code from its confirmation email, and
   /// signs in with the session Supabase returns for it.
   ///
@@ -263,7 +287,12 @@ class AuthRepository implements SessionProvider {
   // The SDK validates/exchanges the PKCE callback; URL claims never grant access.
   void beginRecovery() => _recovering = true;
 
-  Future<void> resetPassword(String token, String password) async {
+  /// Keeps this phone logged in; [logOutOthers] ends every other session.
+  Future<SessionEnvelope> resetPassword(
+    String token,
+    String password, {
+    bool logOutOthers = true,
+  }) async {
     if (!_recovering || _auth.currentSession == null) {
       throw const ApiError(
         code: 'INVALID_TOKEN',
@@ -272,8 +301,19 @@ class AuthRepository implements SessionProvider {
         retryable: false,
       );
     }
-    await _authCall(() => _auth.updateUser(UserAttributes(password: password)));
-    await signOut(allDevices: true);
+    await _authCall(() async {
+      try {
+        await _auth.updateUser(UserAttributes(password: password));
+      } on AuthException catch (error) {
+        // The password this account already has is as good as a new one.
+        if (error.code != 'same_password') rethrow;
+      }
+      if (logOutOthers) await _auth.signOut(scope: SignOutScope.others);
+    });
+    // Only now: a profile that could not be read leaves the page to try again.
+    final envelope = await _envelope();
+    _recovering = false;
+    return envelope;
   }
 
   Future<void> verifyEmail(String token) async {
@@ -377,8 +417,32 @@ class AuthRepository implements SessionProvider {
     }
   }
 
+  /// The role a provider sign-up chose on this phone; an e-mail sign-up carries
+  /// it in the account itself.
+  SignupRole? chosenRole;
+
+  Future<void> saveRole(SignupRole role) async {
+    await api.put(
+      '/me/signup-intent',
+      body: <String, dynamic>{'role': role.name},
+    );
+    chosenRole = null;
+  }
+
   Future<SessionEnvelope> _envelope() async {
     final profile = await fetchProfile();
+    if (profile.signupIntent == null && profile.tenants.isEmpty) {
+      final role =
+          chosenRole ??
+          SignupRole.parse(_auth.currentUser?.userMetadata?['signup_intent']);
+      if (role != null) {
+        try {
+          await saveRole(role);
+        } on ApiError {
+          // The first screen after login asks instead.
+        }
+      }
+    }
     return SessionEnvelope(
       accessToken: '',
       refreshToken: '',

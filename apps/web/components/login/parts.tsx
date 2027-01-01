@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { inAppBrowser, chromeIntent, carryAddress, meantEmail, passwordLeft, type InApp } from '@/lib/login';
 import { loginWords } from '@/lib/login-words';
@@ -46,6 +46,37 @@ export function Wait({ left }: { left: number }) {
   );
 }
 
+/**
+ * `post`: sent before the page's script runs, a form must not put a password into the address.
+ * `tall`: on a phone it fills the page, so its buttons stand at the bottom.
+ */
+export function Form({ onSend, tall, children, ...rest }: { onSend: () => Promise<void>; tall?: boolean; children: ReactNode; ref?: Ref<HTMLFormElement>; 'data-testid'?: string }) {
+  return (
+    <form
+      {...rest}
+      method="post"
+      className={s.form}
+      data-tall={tall}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSend();
+      }}
+    >
+      {children}
+    </form>
+  );
+}
+
+/** What a phone filled in, or quick fingers typed, before the page's script ran. */
+function useEarlyText(id: string, onChange: (next: string) => void): void {
+  const tell = useRef(onChange);
+  useEffect(() => {
+    const box = document.getElementById(id);
+    if (box instanceof HTMLInputElement && box.value) tell.current(box.value);
+  }, [id]);
+}
+
 /** What is missing stands under its box, and the box names it (D16). */
 function Missing({ id, children }: { id: string; children: string | null }) {
   return children ? (
@@ -58,6 +89,7 @@ function Missing({ id, children }: { id: string; children: string | null }) {
 export function EmailField({ value, onChange, problem, ref }: { value: string; onChange: (next: string) => void; problem: string | null; ref?: Ref<HTMLInputElement> }) {
   const { t } = useWords();
   const id = useId();
+  useEarlyText(id, onChange);
   const meant = meantEmail(value);
   return (
     <div>
@@ -109,6 +141,7 @@ export function PasswordField({
 }) {
   const { t, digits } = useWords();
   const id = useId();
+  useEarlyText(id, onChange);
   const [shown, setShown] = useState(false);
   const left = passwordLeft(value);
   const described = [problem ? `${id}-problem` : null, fresh ? `${id}-left` : null].filter(Boolean).join(' ');

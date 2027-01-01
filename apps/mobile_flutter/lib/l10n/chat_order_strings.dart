@@ -136,9 +136,9 @@ const chatOrderEn = <String, String>{
       'Connect with your store address — approve in WooCommerce or paste API keys.',
   'conn.connectNote.CUSTOM_WEBSITE':
       'Get an API key for your website to send orders to ecomsbd.',
-  'conn.connectNote.SHOPIFY': 'Sign in to your Shopify store to connect.',
+  'conn.connectNote.SHOPIFY': 'Log in to your Shopify store to connect.',
   'conn.connectNote.MESSENGER':
-      'Sign in with Facebook and choose your Page. Orders from its messages arrive in the Inbox.',
+      'Log in with Facebook and choose your Page. Orders from its messages arrive in the Inbox.',
   'conn.connectNote.WHATSAPP':
       'Add your WhatsApp Business number. Orders from its messages arrive in the Inbox.',
   'conn.reconnectNote': 'Open it and reconnect to keep orders coming in.',
@@ -161,7 +161,7 @@ const chatOrderEn = <String, String>{
   'ics.shopDomainNote': 'Your store’s myshopify.com address.',
   'ics.continue': 'Continue',
   'ics.manualInstead': 'Enter API keys instead',
-  'ics.signInTitle': 'Sign in to {provider}',
+  'ics.signInTitle': 'Log in to {provider}',
   'ics.signInBody.MESSENGER':
       'Facebook opens in your browser. Allow ecomsbd for the Page you sell from, then come back here.',
   'ics.signInBody.WOOCOMMERCE':
@@ -179,7 +179,7 @@ const chatOrderEn = <String, String>{
   'ics.notYet':
       'Not connected yet. Finish the approval in the browser, then check again.',
   'ics.declined': 'The approval was declined. Try again when you are ready.',
-  'ics.noSignIn': 'This connection has no sign-in step.',
+  'ics.noSignIn': 'This connection has no login step.',
   'ics.browserError': 'Could not open a browser on this phone.',
   'ics.keysTitle': 'WooCommerce API keys',
   'ics.keysHelp':
@@ -252,8 +252,8 @@ const chatOrderEn = <String, String>{
       'The current key stops working now. Update your website with the new one.',
   'ics.goLive': 'Go live',
   'int.code.NO_PAGES': 'No Facebook Page was shared with ecomsbd',
-  'int.code.ACCESS_DENIED': 'The sign-in was cancelled or declined',
-  'int.code.STATE_INVALID': 'The sign-in link expired — start again',
+  'int.code.ACCESS_DENIED': 'The login was cancelled or declined',
+  'int.code.STATE_INVALID': 'The login link expired — start again',
   'int.code.ACCOUNT_MISMATCH': 'A different store or Page than this connection',
   'int.code.ALREADY_LINKED': 'Already connected to another ecomsbd shop',
   'int.code.PAGE_UNKNOWN': 'Choose one of the Pages you allowed',
@@ -362,9 +362,9 @@ const chatOrderBn = <String, String>{
       'স্টোরের ঠিকানা দিয়ে যুক্ত করুন — WooCommerce-এ অনুমোদন দিন বা API কী দিন।',
   'conn.connectNote.CUSTOM_WEBSITE':
       'ওয়েবসাইট থেকে ecomsbd-তে অর্ডার পাঠাতে একটি API কী নিন।',
-  'conn.connectNote.SHOPIFY': 'যুক্ত করতে আপনার Shopify স্টোরে সাইন ইন করুন।',
+  'conn.connectNote.SHOPIFY': 'যুক্ত করতে আপনার Shopify স্টোরে লগ ইন করুন।',
   'conn.connectNote.MESSENGER':
-      'Facebook দিয়ে সাইন ইন করে পেজ বেছে নিন। পেজের মেসেজ থেকে অর্ডার ইনবক্সে আসবে।',
+      'Facebook দিয়ে লগ ইন করে পেজ বেছে নিন। পেজের মেসেজ থেকে অর্ডার ইনবক্সে আসবে।',
   'conn.connectNote.WHATSAPP':
       'আপনার WhatsApp Business নম্বর যোগ করুন। মেসেজ থেকে অর্ডার ইনবক্সে আসবে।',
   'conn.reconnectNote': 'অর্ডার আসা চালু রাখতে খুলে আবার যুক্ত করুন।',
@@ -387,7 +387,7 @@ const chatOrderBn = <String, String>{
   'ics.shopDomainNote': 'আপনার স্টোরের myshopify.com ঠিকানা।',
   'ics.continue': 'এগিয়ে যান',
   'ics.manualInstead': 'বরং API কী দিন',
-  'ics.signInTitle': '{provider}-এ সাইন ইন করুন',
+  'ics.signInTitle': '{provider}-এ লগ ইন করুন',
   'ics.signInBody.MESSENGER':
       'ব্রাউজারে Facebook খুলবে। যে পেজ থেকে বিক্রি করেন সেটির জন্য ecomsbd-কে অনুমতি দিয়ে এখানে ফিরে আসুন।',
   'ics.signInBody.WOOCOMMERCE':
@@ -404,7 +404,7 @@ const chatOrderBn = <String, String>{
   'ics.openAgain': 'পেজটি আবার খুলুন',
   'ics.notYet': 'এখনো যুক্ত হয়নি। ব্রাউজারে অনুমোদন শেষ করে আবার দেখুন।',
   'ics.declined': 'অনুমোদন দেওয়া হয়নি। প্রস্তুত হলে আবার চেষ্টা করুন।',
-  'ics.noSignIn': 'এই সংযোগে সাইন ইন ধাপ নেই।',
+  'ics.noSignIn': 'এই সংযোগে লগ ইন ধাপ নেই।',
   'ics.browserError': 'এই ফোনে ব্রাউজার খোলা যায়নি।',
   'ics.keysTitle': 'WooCommerce API কী',
   'ics.keysHelp':
@@ -477,8 +477,8 @@ const chatOrderBn = <String, String>{
       'বর্তমান কী এখনই বন্ধ হবে। নতুন কী দিয়ে ওয়েবসাইট আপডেট করুন।',
   'ics.goLive': 'লাইভ করুন',
   'int.code.NO_PAGES': 'ecomsbd-কে কোনো Facebook Page দেওয়া হয়নি',
-  'int.code.ACCESS_DENIED': 'সাইন ইন বাতিল বা প্রত্যাখ্যান করা হয়েছে',
-  'int.code.STATE_INVALID': 'সাইন ইনের লিংকের মেয়াদ শেষ — আবার শুরু করুন',
+  'int.code.ACCESS_DENIED': 'লগ ইন বাতিল বা প্রত্যাখ্যান করা হয়েছে',
+  'int.code.STATE_INVALID': 'লগ ইনের লিংকের মেয়াদ শেষ — আবার শুরু করুন',
   'int.code.ACCOUNT_MISMATCH': 'এই সংযোগের চেয়ে আলাদা স্টোর বা পেজ',
   'int.code.ALREADY_LINKED': 'অন্য একটি ecomsbd শপের সাথে আগেই যুক্ত',
   'int.code.PAGE_UNKNOWN': 'আপনি অনুমতি দেওয়া পেজগুলোর একটি বেছে নিন',

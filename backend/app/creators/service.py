@@ -434,7 +434,16 @@ class CreatorService:
         if old is not None:
             row.handle_changed_at = now
 
-    async def _handle_taken(self, handle: str, tenant_id: uuid.UUID) -> bool:
+    async def handle_state(self, raw: str, tenant_id: uuid.UUID | None) -> str:
+        """``free``, ``format``, ``reserved`` or ``taken``, asked while somebody types.
+        Nothing is held for them: saving checks again."""
+        handle = normalize_handle(raw)
+        problem = handle_problem(handle)
+        if problem is not None:
+            return problem
+        return "taken" if await self._handle_taken(handle, tenant_id) else "free"
+
+    async def _handle_taken(self, handle: str, tenant_id: uuid.UUID | None) -> bool:
         with allow_cross_tenant("creator handle: unique across creators"):
             owner = await self._db.scalar(
                 sa.select(CreatorProfile.tenant_id).where(CreatorProfile.handle == handle)

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/api_error.dart';
 import 'commission.dart';
 
 /// V5 Creator Marketplace, Phase M1: the seller's deals and the creator's
@@ -450,6 +451,20 @@ class MarketRepository {
 
   Future<CreatorProfile> profile() async =>
       CreatorProfile.fromJson(await _api.get('/market/creator/profile'));
+
+  /// Whether a name can be had: `free`, `taken`, `reserved` or `format`;
+  /// `unknown` when it could not be asked. Saving asks again.
+  Future<String> handleState(String handle) async {
+    try {
+      final json = await _api.get(
+        '/creators/handle',
+        query: <String, dynamic>{'name': handle},
+      );
+      return json['state'] as String? ?? 'unknown';
+    } on ApiError {
+      return 'unknown';
+    }
+  }
 
   Future<List<MarketCategory>> niches() async {
     final json = await _api.get('/market/creator/onboarding');

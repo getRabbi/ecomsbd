@@ -38,7 +38,13 @@ export function Picture({ name, width, height, className }: { name: string; widt
   );
 }
 
-export function Frame({ aside, children }: { aside: Aside; children: ReactNode }) {
+/** A card of one's own beside the page: what others will see. */
+export interface Preview {
+  label: string;
+  card: ReactNode;
+}
+
+export function Frame({ aside, foot, children }: { aside: Aside | Preview; foot?: ReactNode; children: ReactNode }) {
   const { locale, setLocale } = useSession();
   const t = loginWords[locale];
   const help = LEGAL.support[locale];
@@ -64,29 +70,45 @@ export function Frame({ aside, children }: { aside: Aside; children: ReactNode }
           <Link href={help}>{t.foot.help}</Link>
           <Link href={LEGAL.terms[locale]}>{t.foot.terms}</Link>
           <Link href={LEGAL.privacy[locale]}>{t.foot.privacy}</Link>
-          <Link href={LEGAL.deletion[locale]}>{t.foot.deletion}</Link>
+          {foot ?? <Link href={LEGAL.deletion[locale]}>{t.foot.deletion}</Link>}
         </footer>
       </div>
-      <aside className={s.aside} aria-label={aside.title}>
-        <div>
-          <Picture name={aside.picture} width={300} height={320} className={s.portrait} />
-          <div className={s.card}>
-            <h2>{aside.title}</h2>
-            <ul>
-              {aside.items.map((item, index) => (
-                <li key={item}>
-                  <span className={s.mark} data-tick={aside.numbered ? undefined : ''}>
-                    {aside.numbered ? new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en').format(index + 1) : <Glyph name="check" size={16} />}
-                  </span>
-                  {item}
-                </li>
-              ))}
-            </ul>
+      {'card' in aside ? (
+        <aside className={s.aside} aria-label={aside.label}>
+          <div>
+            <p className={s.label}>{aside.label}</p>
+            {aside.card}
           </div>
-          <p>{aside.help ? <Link href={help}>{aside.foot}</Link> : aside.foot}</p>
-        </div>
-      </aside>
+        </aside>
+      ) : (
+        <Expect aside={aside} help={help} locale={locale} />
+      )}
     </div>
+  );
+}
+
+/** One picture and what to expect. */
+function Expect({ aside, help, locale }: { aside: Aside; help: string; locale: 'en' | 'bn' }) {
+  return (
+    <aside className={s.aside} aria-label={aside.title}>
+      <div>
+        <Picture name={aside.picture} width={300} height={320} className={s.portrait} />
+        <div className={s.card}>
+          <h2>{aside.title}</h2>
+          <ul>
+            {aside.items.map((item, index) => (
+              <li key={item}>
+                <span className={s.mark} data-tick={aside.numbered ? undefined : ''}>
+                  {aside.numbered ? new Intl.NumberFormat(locale === 'bn' ? 'bn-BD' : 'en').format(index + 1) : <Glyph name="check" size={16} />}
+                </span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p>{aside.help ? <Link href={help}>{aside.foot}</Link> : aside.foot}</p>
+      </div>
+    </aside>
   );
 }
 

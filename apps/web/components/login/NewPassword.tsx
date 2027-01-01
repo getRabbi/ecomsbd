@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 
 import { Glyph } from '@/components/site/glyphs';
 import { api } from '@/lib/api';
@@ -14,7 +14,7 @@ import { getSupabase } from '@/lib/supabase';
 
 import { Title } from './Frame';
 import { Forgot } from './Forgot';
-import { Go, Note, PasswordField, useWords } from './parts';
+import { Form, Go, Note, PasswordField, useWords } from './parts';
 import { useRequest, useWhenOnline } from './use-request';
 import s from './login.module.css';
 
@@ -134,14 +134,7 @@ export function NewPassword() {
       >
         {t.fresh.title}
       </Title>
-      <form
-        className={s.form}
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
+      <Form onSend={save}>
         {/* Password managers save the new password under this address. */}
         <input type="email" name="email" autoComplete="username" value={address} readOnly hidden />
         <PasswordField ref={box} fresh label={t.fresh.label} value={password} onChange={setPassword} problem={problem} />
@@ -151,7 +144,7 @@ export function NewPassword() {
         </label>
         {failure ? <Note tone={failure === 'offline' ? 'warn' : 'bad'}>{failure === 'other' ? t.broken : navigator.onLine ? t.noAnswer : t.offline}</Note> : null}
         <Go>{t.fresh.go}</Go>
-      </form>
+      </Form>
       <p className={s.small}>
         {t.fresh.old}{' '}
         <button type="button" className={s.link} onClick={() => setWantsLink(true)}>

@@ -1965,6 +1965,21 @@ fieldset.formgrid {
   font-size: 13px;
 }
 
+/* Where the courier picks up, asked at the first parcel. */
+.pickupask {
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.pickupask legend {
+  padding: 0 4px;
+  font-weight: 650;
+}
+
 /* WP-S4: the header's persona switch (Seller | Creator). */
 .persona {
   display: inline-flex;

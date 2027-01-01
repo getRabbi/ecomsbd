@@ -176,9 +176,9 @@ def _approval_email(to: str, request_id: uuid.UUID, settings: Settings) -> Email
         subject="You're in: create your ecomsbd creator Studio",
         text_body=(
             "Your request to join ecomsbd as a creator was approved.\n\n"
-            f"Sign in to create your Studio: {link}\n\n"
+            f"Log in to create your Studio: {link}\n\n"
             "ক্রিয়েটর হিসেবে ecomsbd-এ যোগ দেওয়ার অনুরোধ অনুমোদিত হয়েছে। "
-            f"সাইন ইন করে আপনার স্টুডিও খুলুন: {link}\n\n"
+            f"লগ ইন করে আপনার স্টুডিও খুলুন: {link}\n\n"
             "If you did not ask to join, ignore this message."
         ),
         reply_to=settings.support_email,

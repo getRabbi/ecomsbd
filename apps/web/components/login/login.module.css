@@ -119,6 +119,9 @@
 .foot a {
   display: inline-flex;
   align-items: center;
+  /* Wide enough for a thumb, without moving the words. */
+  margin: 0 -7px;
+  padding: 0 7px;
   min-height: 44px;
   color: var(--muted);
   text-decoration: underline;
@@ -382,8 +385,9 @@
 }
 
 .link {
-  margin: -10px 0;
-  padding: 10px 0;
+  margin: -11px 0;
+  padding: 11px 0;
+  min-width: 44px;
   border: 0;
   background: transparent;
   color: var(--link);
@@ -685,12 +689,17 @@
   color: #0a6b4b;
 }
 
-.aside p {
+.card + p {
   margin: 22px 0 0 74px;
   color: #dfe6ee;
 }
 
-.aside p a {
+.aside .label {
+  margin: 0 0 14px;
+  color: #b9c6d4;
+}
+
+.card + p a {
   color: inherit;
   text-decoration: underline;
 }
@@ -738,6 +747,12 @@
     gap: 16px;
   }
 
+  .form[data-tall] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
   .box {
     height: 54px;
   }
@@ -763,5 +778,11 @@
   .google,
   .apple {
     transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+}
+
+@media (pointer: coarse) {
+  .lang button {
+    min-height: 44px;
   }
 }

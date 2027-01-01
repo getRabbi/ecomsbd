@@ -2,16 +2,20 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
+import { Frame, Title } from '@/components/login/Frame';
+import { Note, useWords } from '@/components/login/parts';
+import { useRequest } from '@/components/login/use-request';
+import { CreatorSetup } from '@/components/setup/CreatorSetup';
+import { LogOut, saveProblem, useSetupWords } from '@/components/setup/parts';
+import setup from '@/components/setup/setup.module.css';
+import { ShopSetupPage } from '@/components/setup/ShopSetupPage';
 import { BrandMark, Card, ErrorState, LoadingNote, LocaleToggle } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import type { StringKey } from '@/lib/i18n';
-import { forgetRef, rememberRef } from '@/lib/market-growth';
-import { forgetInvite, rememberInvite } from '@/lib/personas';
 import { useSession } from '@/lib/session';
 import { rememberedShop, useShop, workspaceReady } from '@/lib/shop';
 import {
   BUSINESS_CATEGORIES,
-  createPayload,
   initialShopValues,
   updatePayload,
   validateShop,
@@ -20,30 +24,11 @@ import {
 } from '@/lib/shop-form';
 import { useApi } from '@/lib/useApi';
 
-type Mode = 'create' | 'finish' | 'edit';
-
 /**
- * The shop-details form, used three ways: creating the first shop, finishing
- * one whose setup was never completed, and editing from Settings.
- *
- * Same fields and same order as the mobile onboarding screen, against the same
- * endpoints, so a shop set up on either client reads identically on the other.
+ * The shop's details in Settings: the same fields and order as the mobile screen, against the
+ * same endpoints. Opening a shop asks two of them on a page of its own (`ShopSetupPage`).
  */
-export function ShopForm({
-  mode,
-  shop,
-  readOnly = false,
-  trimmed = false,
-  onDone,
-}: {
-  mode: Mode;
-  shop: ShopDetails | null;
-  readOnly?: boolean;
-  /** WP-S4: a seller from the public site gives the name and type only; pickup comes later. */
-  trimmed?: boolean;
-  /** `tenantId`: the shop a "create" just made (null for the other modes). */
-  onDone: (tenantId: string | null) => void;
-}) {
+export function ShopForm({ shop, readOnly = false, onDone }: { shop: ShopDetails; readOnly?: boolean; onDone: () => void }) {
   const { t } = useSession();
   const initial = useMemo(() => initialShopValues(shop), [shop]);
   const [values, setValues] = useState<ShopFormValues>(initial);
@@ -51,8 +36,6 @@ export function ShopForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [notice, setNotice] = useState<'saved' | 'unchanged' | null>(null);
-  // A retry after the completion step failed must not create a second shop.
-  const [created, setCreated] = useState<string | null>(null);
 
   const problems = attempted ? validateShop(values) : [];
 
@@ -71,45 +54,21 @@ export function ShopForm({
     setFailure(null);
     setNotice(null);
     try {
-      if (mode === 'create') {
-        let made = created;
-        if (!made) {
-          made = (await api.post<{ tenant_id: string }>('/tenants', createPayload(values))).tenant_id;
-          setCreated(made);
-        }
-        await api.patch('/tenant', { onboarding_step: 'COMPLETE' });
-        onDone(made);
+      const changes = updatePayload(initial, values);
+      if (Object.keys(changes).length === 0) {
+        setNotice('unchanged');
         return;
-      } else if (mode === 'finish') {
-        await api.patch('/tenant', { ...updatePayload(initial, values), onboarding_step: 'COMPLETE' });
-      } else {
-        const changes = updatePayload(initial, values);
-        if (Object.keys(changes).length === 0) {
-          setNotice('unchanged');
-          return;
-        }
-        await api.patch('/tenant', changes);
-        setValues((current) => ({ ...current, pickup_phone: '' }));
-        setNotice('saved');
       }
-      onDone(null);
+      await api.patch('/tenant', changes);
+      setValues((current) => ({ ...current, pickup_phone: '' }));
+      setNotice('saved');
+      onDone();
     } catch (caught) {
       setFailure(caught);
     } finally {
       setBusy(false);
     }
   }
-
-  const submitLabel =
-    mode === 'create'
-      ? busy
-        ? t('onb.creating')
-        : t('onb.create')
-      : mode === 'finish'
-        ? t('onb.finish')
-        : busy
-          ? t('set.saving')
-          : t('set.save');
 
   return (
     <form className="shopform" onSubmit={submit} noValidate>
@@ -126,7 +85,6 @@ export function ShopForm({
               aria-invalid={problems.includes('name')}
               aria-describedby={describedBy}
               autoComplete="organization"
-              autoFocus={mode !== 'edit'}
               onChange={(event) => set('name', event.target.value)}
             />
           )}
@@ -150,98 +108,85 @@ export function ShopForm({
         </Field>
       </div>
 
-      {trimmed ? null : (
-        <>
-          <div className="formsection">
-            <h3 className="formsection__title">{t('onb.pickupSection')}</h3>
-            <p className="card__hint">{t('onb.pickupHint')}</p>
-          </div>
-          <div className="formgrid">
-            <Field label={t('onb.pickupContact')}>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  value={values.pickup_contact_name}
-                  maxLength={160}
-                  readOnly={readOnly}
-                  autoComplete="name"
-                  onChange={(event) => set('pickup_contact_name', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field
-              label={t('onb.pickupPhone')}
-              hint={mode === 'create' ? undefined : t('onb.pickupPhoneKept')}
-              error={problems.includes('phone') ? t('onb.pickupPhoneInvalid') : null}
-            >
-              {(id, describedBy) => (
-                <input
-                  id={id}
-                  className="input"
-                  type="tel"
-                  inputMode="tel"
-                  value={values.pickup_phone}
-                  maxLength={24}
-                  readOnly={readOnly}
-                  placeholder="01XXXXXXXXX"
-                  aria-invalid={problems.includes('phone')}
-                  aria-describedby={describedBy}
-                  autoComplete="tel"
-                  onChange={(event) => set('pickup_phone', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={t('onb.pickupAddress')} full>
-              {(id) => (
-                <textarea
-                  id={id}
-                  className="input textarea"
-                  value={values.pickup_address}
-                  maxLength={1000}
-                  rows={2}
-                  readOnly={readOnly}
-                  autoComplete="street-address"
-                  onChange={(event) => set('pickup_address', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={t('onb.district')}>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  value={values.pickup_district}
-                  maxLength={80}
-                  readOnly={readOnly}
-                  onChange={(event) => set('pickup_district', event.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={t('onb.area')}>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input"
-                  value={values.pickup_area}
-                  maxLength={120}
-                  readOnly={readOnly}
-                  onChange={(event) => set('pickup_area', event.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-        </>
-      )}
-
-      {mode === 'create' && !trimmed ? (
-        <div className="notice">
-          <div>
-            <strong>{t('onb.manualTitle')}</strong>
-            <p className="card__hint">{t('onb.manualBody')}</p>
-          </div>
-        </div>
-      ) : null}
+      <div className="formsection">
+        <h3 className="formsection__title">{t('onb.pickupSection')}</h3>
+        <p className="card__hint">{t('onb.pickupHint')}</p>
+      </div>
+      <div className="formgrid">
+        <Field label={t('onb.pickupContact')}>
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              value={values.pickup_contact_name}
+              maxLength={160}
+              readOnly={readOnly}
+              autoComplete="name"
+              onChange={(event) => set('pickup_contact_name', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field
+          label={t('onb.pickupPhone')}
+          hint={t('onb.pickupPhoneKept')}
+          error={problems.includes('phone') ? t('onb.pickupPhoneInvalid') : null}
+        >
+          {(id, describedBy) => (
+            <input
+              id={id}
+              className="input"
+              type="tel"
+              inputMode="tel"
+              value={values.pickup_phone}
+              maxLength={24}
+              readOnly={readOnly}
+              placeholder="01XXXXXXXXX"
+              aria-invalid={problems.includes('phone')}
+              aria-describedby={describedBy}
+              autoComplete="tel"
+              onChange={(event) => set('pickup_phone', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('onb.pickupAddress')} full>
+          {(id) => (
+            <textarea
+              id={id}
+              className="input textarea"
+              value={values.pickup_address}
+              maxLength={1000}
+              rows={2}
+              readOnly={readOnly}
+              autoComplete="street-address"
+              onChange={(event) => set('pickup_address', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('onb.district')}>
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              value={values.pickup_district}
+              maxLength={80}
+              readOnly={readOnly}
+              onChange={(event) => set('pickup_district', event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t('onb.area')}>
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              value={values.pickup_area}
+              maxLength={120}
+              readOnly={readOnly}
+              onChange={(event) => set('pickup_area', event.target.value)}
+            />
+          )}
+        </Field>
+      </div>
 
       {failure ? <p className="formerror" role="alert">{failureText(failure, t)}</p> : null}
 
@@ -251,7 +196,7 @@ export function ShopForm({
             {notice === 'saved' ? t('set.saved') : notice === 'unchanged' ? t('set.noChanges') : ''}
           </span>
           <button type="submit" className="btn btn--primary" disabled={busy}>
-            {submitLabel}
+            {busy ? t('set.saving') : t('set.save')}
           </button>
         </div>
       )}
@@ -326,23 +271,12 @@ function SetupFrame({ title, subtitle, children }: { title: string; subtitle?: s
   );
 }
 
+/** A shop whose setup was never finished, on either client: the same two questions (D25). */
 function FinishSetup() {
-  const { t } = useSession();
   const shop = useShop();
   const tenant = useApi<ShopDetails>('/tenant');
-  return (
-    <SetupFrame title={t('onb.finishTitle')} subtitle={t('onb.finishSubtitle')}>
-      <Card>
-        {tenant.error ? (
-          <ErrorState error={tenant.error} onRetry={tenant.reload} />
-        ) : tenant.data ? (
-          <ShopForm mode="finish" shop={tenant.data} onDone={shop.reload} />
-        ) : (
-          <LoadingNote />
-        )}
-      </Card>
-    </SetupFrame>
-  );
+  if (tenant.data) return <ShopSetupPage shop={tenant.data} onDone={shop.reload} />;
+  return <div className="authpage">{tenant.error ? <ErrorState error={tenant.error} onRetry={tenant.reload} /> : <LoadingNote screen />}</div>;
 }
 
 /**
@@ -418,119 +352,44 @@ function ShopPicker() {
 }
 
 /**
- * WP-S4: someone who signed up as a creator and has no workspace yet.
- * WP "Two personas": sign-up always makes the Creator Studio (no waitlist
- * screen); support reviews it there while the creator builds the profile. A
- * shop's invite link (`?invite=`) and a creator's referral (`?ref=`) are kept
- * across sign-in and sent with it. They can set up a shop instead.
+ * Somebody without a workspace. The role from sign-up decides (R2 R1); with none known they are
+ * asked, never given the shop form by default. The other role is one tap away on both pages.
  */
-function CreatorStart() {
-  const { t } = useSession();
+function FirstWorkspace({ role }: { role: string | null | undefined }) {
   const shop = useShop();
-  const me = shop.me;
-  const [name, setName] = useState(me?.display_name ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [ref] = useState(() => (typeof window === 'undefined' ? null : rememberRef(window.location.search, window.localStorage)));
-  const [invite] = useState(() => (typeof window === 'undefined' ? null : rememberInvite(window.location.search, window.localStorage)));
+  const { t } = useSetupWords();
+  const { t: login } = useWords();
+  const { run } = useRequest();
+  const [failure, setFailure] = useState<string | null>(null);
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const created = await api.post<{ tenant_id: string }>('/creators', { display_name: name, referrer_handle: ref, invite });
-      forgetRef(window.localStorage);
-      forgetInvite(window.localStorage);
-      await shop.switchShop(created.tenant_id, '/studio');
-    } catch (caught) {
-      setError(caught);
-      setBusy(false);
-    }
-  }
+  const choose = (next: 'seller' | 'creator') =>
+    void run(async () => {
+      setFailure(null);
+      try {
+        await api.put('/me/signup-intent', { role: next });
+        shop.reload();
+      } catch (caught) {
+        setFailure(saveProblem(caught, t));
+      }
+    });
 
-  async function sellerInstead() {
-    setBusy(true);
-    try {
-      await api.put('/me/signup-intent', { role: 'seller' });
-      shop.reload();
-    } catch (caught) {
-      setError(caught);
-      setBusy(false);
-    }
-  }
-
+  if (role === 'CREATOR') return <CreatorSetup profile={null} onSeller={() => choose('seller')} />;
+  if (role === 'SELLER') return <ShopSetupPage shop={null} onDone={shop.reload} onCreator={() => choose('creator')} />;
   return (
-    <SetupFrame title={t('onb.creatorTitle')} subtitle={t('onb.creatorSubtitle')}>
-      <Card>
-        {error ? <ErrorState error={error} /> : null}
-        <form onSubmit={(event) => void create(event)} className="form" data-testid="creator-start">
-          <label className="field">
-            <span className="field__label">{t('onb.creatorName')}</span>
-            <input
-              className="input"
-              value={name}
-              minLength={2}
-              maxLength={80}
-              required
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <button className="btn btn--primary" type="submit" disabled={busy}>
-            {t('onb.creatorCreate')}
-          </button>
-        </form>
-      </Card>
-      <p className="card__hint">
-        <button type="button" className="linkbtn" disabled={busy} onClick={() => void sellerInstead()}>
-          {t('onb.sellerInstead')}
-        </button>
-      </p>
-    </SetupFrame>
-  );
-}
-
-/**
- * R2 R1: an account with no workspace and no known role picks one: "I sell
- * products" (the shop form next) or "I create content" (the Studio next).
- */
-function RoleChooser() {
-  const { t } = useSession();
-  const shop = useShop();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function choose(role: 'seller' | 'creator') {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.put('/me/signup-intent', { role });
-      shop.reload();
-    } catch (caught) {
-      setError(caught);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <SetupFrame title={t('onb.chooseTitle')} subtitle={t('onb.chooseHint')}>
-      {error ? <ErrorState error={error} /> : null}
-      <div className="form" data-testid="role-chooser">
-        {(['seller', 'creator'] as const).map((role) => (
-          <button
-            key={role}
-            type="button"
-            className="choicecard"
-            disabled={busy}
-            onClick={() => void choose(role)}
-            data-testid={`role-${role}`}
-          >
-            <strong>{t(role === 'seller' ? 'onb.chooseSeller' : 'onb.chooseCreator')}</strong>
-            <span className="card__hint">{t(role === 'seller' ? 'auth.roleSellerHint' : 'auth.roleCreatorHint')}</span>
+    <Frame foot={<LogOut />} aside={{ picture: 'maya', title: login.aside.next, items: login.aside.nextNone, foot: login.aside.nextFootCode, numbered: true }}>
+      <Title moved line={t.role.line}>
+        {t.role.title}
+      </Title>
+      <div className={setup.choices} data-testid="role-chooser">
+        {(['seller', 'creator'] as const).map((value) => (
+          <button key={value} type="button" onClick={() => choose(value)} data-testid={`role-${value}`}>
+            <strong>{t.role[value]}</strong>
+            <span>{t.role[`${value}Line`]}</span>
           </button>
         ))}
       </div>
-    </SetupFrame>
+      {failure ? <Note tone="bad">{failure}</Note> : null}
+    </Frame>
   );
 }
 
@@ -595,20 +454,7 @@ export function ShopGate({ children }: { children: ReactNode }) {
 
   if (me.tenant_id === null) {
     if (me.tenants.length === 0) {
-      // R2 R1: the role decides; with none known, ask. Never the shop form by default.
-      if (me.signup_intent === 'CREATOR') {
-        return <CreatorStart />;
-      }
-      if (me.signup_intent !== 'SELLER') {
-        return <RoleChooser />;
-      }
-      return (
-        <SetupFrame title={t('onb.title')} subtitle={t('onb.subtitle')}>
-          <Card>
-            <ShopForm mode="create" shop={null} trimmed onDone={shop.reload} />
-          </Card>
-        </SetupFrame>
-      );
+      return <FirstWorkspace role={me.signup_intent} />;
     }
     return <ShopPicker />;
   }

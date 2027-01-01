@@ -13,6 +13,7 @@ import 'package:ecomsbd/features/menu/more_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
 import 'package:ecomsbd/l10n/listings_strings.dart';
+import 'package:ecomsbd/l10n/login_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,6 +144,8 @@ const _niches = <String, dynamic>{
   ],
 };
 
+const _free = <String, dynamic>{'handle': 'rima', 'state': 'free'};
+
 void main() {
   group('advisor math (Appendix A)', () {
     const inputs = AdviceInputs(
@@ -197,11 +200,9 @@ void main() {
               ),
             ),
             locale: locale,
-            routes: (auth) => auth.adapter.onJson(
-              'GET',
-              '/market/creator/onboarding',
-              _niches,
-            ),
+            routes: (auth) => auth.adapter
+              ..onJson('GET', '/market/creator/onboarding', _niches)
+              ..onJson('GET', '/creators/handle', _free),
           );
           expect(tester.takeException(), isNull);
           expect(find.byType(FilledButton), findsOneWidget);
@@ -306,24 +307,115 @@ void main() {
             ],
           ),
         ),
-        routes: (auth) => auth.adapter.onJson(
-          'PATCH',
-          '/market/creator/profile',
-          <String, dynamic>{
-            'handle': 'rima',
+        routes: (auth) => auth.adapter
+          ..on(
+            'GET',
+            '/creators/handle',
+            (request) => FakeReply(<String, dynamic>{
+              'handle': request.query['name'],
+              'state': request.query['name'] == 'rima' ? 'taken' : 'free',
+            }),
+          )
+          ..onJson('GET', '/market/creator/onboarding', _niches)
+          ..onJson('PATCH', '/market/creator/profile', <String, dynamic>{
+            'handle': 'rima.styles',
             'display_name': 'Rima',
             'next_step': 'NICHES',
-          },
-        ),
+          }),
       );
-      await tester.enterText(find.byType(TextFormField), 'rima');
-      await tester.pump();
-      await tester.tap(find.byType(FilledButton));
+      await settle(tester, frames: 12, step: const Duration(milliseconds: 50));
+      String state() =>
+          tester.widget<Text>(find.byKey(const Key('handle-state'))).data!;
+
+      // The name offered from "Rima" belongs to somebody else.
+      expect(state(), loginEn['setup.handle.taken']);
+      await tester.tap(find.byKey(const Key('setup-next')));
+      await settle(tester, frames: 3);
+      expect(auth.adapter.to('PATCH', '/market/creator/profile'), isEmpty);
+
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'ecomsbd.com/@Rima Styles',
+      );
+      await settle(tester, frames: 12, step: const Duration(milliseconds: 50));
+      expect(state(), loginEn['setup.handle.free']);
+      await tester.tap(find.byKey(const Key('setup-next')));
       await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
       final sent = auth.adapter.to('PATCH', '/market/creator/profile');
-      expect(sent, hasLength(1));
-      expect((sent.single.body! as Map<String, dynamic>)['handle'], 'rima');
+      expect(sent.single.jsonBody, <String, dynamic>{'handle': 'rima.styles'});
       expect(changed, 1);
+      expect(find.text(loginEn['setup.topics']!), findsOneWidget);
+    });
+
+    testWidgets('the button says what is missing, step by step', (
+      tester,
+    ) async {
+      final auth = await _pump(
+        tester,
+        Scaffold(
+          body: ListView(
+            children: <Widget>[
+              CreatorOnboarding(
+                profile: _creator(CreatorStep.niches),
+                onChanged: () {},
+              ),
+            ],
+          ),
+        ),
+        routes: (auth) => auth.adapter
+          ..onJson('GET', '/market/creator/onboarding', _niches)
+          ..onJson('PATCH', '/market/creator/profile', const {})
+          ..onJson('POST', '/market/creator/channels', const {})
+          ..onJson('POST', '/market/creator/terms', const {}),
+      );
+      Future<void> next() async {
+        final button = find.byKey(const Key('setup-next'));
+        await tester.ensureVisible(button);
+        await tester.pump();
+        await tester.tap(button);
+        await settle(tester, frames: 6, step: const Duration(milliseconds: 50));
+      }
+
+      Finder said(String key) => find.text(loginEn[key]!);
+      await next();
+      expect(said('setup.noTopics'), findsOneWidget);
+      for (final topic in <String>[
+        "Men's fashion",
+        'Kids & baby',
+        'Beauty & skincare',
+      ]) {
+        await tester.tap(find.text(topic));
+        await tester.pump();
+      }
+      expect(said('setup.noTopics'), findsNothing);
+      await next();
+
+      await next();
+      expect(said('setup.noLink'), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'https://facebook.com/rima',
+      );
+      await tester.enterText(find.byType(TextFormField).last, '১২,০০০');
+      await next();
+      final posts = auth.adapter.requests.where((r) => r.method == 'POST');
+      expect(posts.last.jsonBody.values, contains(12000));
+
+      await next();
+      expect(said('setup.noViewers'), findsOneWidget);
+      await tester.tap(said('setup.all'));
+      await next();
+      expect(said('setup.noAgree'), findsOneWidget);
+      await tester.tap(find.byType(Checkbox));
+      await next();
+      final districts =
+          auth.adapter
+                  .to('PATCH', '/market/creator/profile')
+                  .last
+                  .jsonBody['audience_districts']
+              as List<dynamic>;
+      expect(districts, hasLength(64));
+      expect(tester.takeException(), isNull);
     });
   });
 

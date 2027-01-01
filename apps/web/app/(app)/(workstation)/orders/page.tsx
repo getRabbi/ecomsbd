@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { BookingOutcome, OrderPanel } from '@/components/OrderPanel';
 import { OrderComposer } from '@/components/OrderComposer';
 import { PasteDetect } from '@/components/PasteDetect';
+import { usePickup } from '@/components/setup/pickup';
 import { PageHeader } from '@/components/shell';
 import { Card, Chip, Drawer, EmptyState, ErrorState, LoadingRows } from '@/components/ui';
 import { ApiError, api, type Page } from '@/lib/api';
@@ -94,6 +95,7 @@ export default function OrdersPage() {
   const couriers = useApi<BookableCourier[]>(selected.size > 0 && can('order.book') ? '/couriers/bookable' : null);
   const bookableCouriers = (couriers.data ?? []).filter((row) => row.bookable);
   const provider = bulkCourier || bookableCouriers[0]?.provider || '';
+  const pickup = usePickup(bookableCouriers.length > 0);
 
   const rows = data?.items ?? [];
 
@@ -124,6 +126,7 @@ export default function OrdersPage() {
     setNotice(null);
     setReport(null);
     try {
+      if (!(await pickup.ready())) return;
       const result = await api.post<BookingReport>(
         '/couriers/orders/book-bulk',
         { order_ids: bookableSelected.map((row) => row.id) },
@@ -327,6 +330,7 @@ export default function OrdersPage() {
               </button>
             </div>
           ) : null}
+          {selected.size > 0 ? pickup.question : null}
 
           {error && rows.length === 0 ? (
             <ErrorState error={error} onRetry={reload} />

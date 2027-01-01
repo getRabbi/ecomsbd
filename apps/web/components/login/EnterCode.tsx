@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { botCheck } from '@/lib/bot-check';
 import { CODE_LENGTH, codeFailure, isCodeComplete, MAX_CODE_LENGTH, normalizeCode, RESEND_COOLDOWN_SECONDS } from '@/lib/email-code';
@@ -10,7 +10,7 @@ import { getSupabase } from '@/lib/supabase';
 
 import { goTo } from './arrival';
 import { Title } from './Frame';
-import { fill, Go, Note, Plain, useWords, Wait } from './parts';
+import { fill, Form, Go, Note, Plain, useWords, Wait } from './parts';
 import { Steps } from './SignUp';
 import { useCountdown, useRequest, useWhenOnline } from './use-request';
 import s from './login.module.css';
@@ -106,14 +106,7 @@ export function EnterCode({ pending, role }: { pending: Pending; role: SignupRol
         {t.code.title}
       </Title>
       {known ? <Note tone="info">{t.code.oneLeft}</Note> : null}
-      <form
-        className={s.form}
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void confirm();
-        }}
-      >
+      <Form onSend={confirm}>
         <div>
           <label htmlFor={id}>{t.code.label}</label>
           <input
@@ -146,7 +139,7 @@ export function EnterCode({ pending, role }: { pending: Pending; role: SignupRol
           {purpose === 'login' ? t.code.login : t.code.confirm}
           {wait > 0 ? ` · ${digits(clock(wait))}` : null}
         </Go>
-      </form>
+      </Form>
       <div className={s.pair}>
         {isGmail(address) ? (
           <a className={s.plain} href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">

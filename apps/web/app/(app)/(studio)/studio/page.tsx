@@ -7,7 +7,7 @@ import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 
 import { StrengthMeter, useNetworkAccess } from '@/components/network/Access';
 import { VerificationCard } from '@/components/network/Verification';
-import { StudioOnboarding } from '@/components/market/StudioOnboarding';
+import { SetupCard } from '@/components/setup/SetupCard';
 import { DealsForYou, type DealFeed } from '@/components/market-v2/DealCards';
 import { DealDeck } from '@/components/market-v2/DealDeck';
 import { LevelPanel, MoneyPanel, PhotoCard, ProfileViews, ShareAndEarn, WaitingForYou } from '@/components/market-v2/StudioHome';
@@ -37,8 +37,8 @@ import { SHOWN, useApi } from '@/lib/useApi';
  *
  * * From a shop (or no workspace): open the creator workspace this person
  *   already owns, or create one while sign-up is open (`POST /v1/creators`).
- * * In a creator workspace: onboarding until the profile is complete, then
- *   the discovery feed (For you, Trending, New, Following, search; M5.8).
+ * * In a creator workspace: a card back into the first steps (`/studio/setup`) until the
+ *   profile is complete; the discovery feed (For you, Trending, New, Following, search; M5.8).
  *
  * WP "Two personas" (B3): this is the Creator Studio's Home. While support reviews the
  * Studio, the approval checklist. Sign-up always makes a Studio (status REQUESTED until
@@ -61,7 +61,7 @@ export default function StudioPage() {
     <>
       <PageHeader title={t('mkt.studioTitle')} subtitle={t('mkt.studioSubtitle')} />
       <div className="content">
-        <BecomeCreator me={me} onSwitch={(id) => switchShop(id, '/studio')} />
+        <BecomeCreator me={me} onSwitch={switchShop} />
       </div>
     </>
   );
@@ -115,7 +115,7 @@ function CreatorHome() {
         <div className="mv-page">
           <VerificationCard hideWhenVerified />
           {profile.error ? <ErrorState error={profile.error} onRetry={profile.reload} /> : null}
-          {profile.data && !ready ? <StudioOnboarding key={profile.data.next_step} profile={profile.data} onChanged={profile.reload} /> : null}
+          {profile.data && !ready ? <SetupCard next={profile.data.next_step} /> : null}
           {approved && access.data?.strength?.missing.includes('photo') ? <PhotoCard onSaved={access.reload} /> : null}
           <StudioToday today={today} />
           {phone ? (
@@ -201,7 +201,7 @@ function BecomeCreator({
   onSwitch,
 }: {
   me: NonNullable<ReturnType<typeof useShop>['me']>;
-  onSwitch: (tenantId: string) => Promise<void>;
+  onSwitch: (tenantId: string, landOn: string) => Promise<void>;
 }) {
   const { t } = useSession();
   const [name, setName] = useState(me.display_name ?? '');
@@ -224,7 +224,7 @@ function BecomeCreator({
       });
       forgetRef(window.localStorage);
       forgetInvite(window.localStorage);
-      await onSwitch(created.tenant_id);
+      await onSwitch(created.tenant_id, '/studio/setup');
     } catch (caught) {
       setError(caught);
     } finally {
@@ -235,7 +235,7 @@ function BecomeCreator({
   if (owned) {
     return (
       <Card title={t('mkt.studio.createTitle')}>
-        <button type="button" className="btn btn--primary" onClick={() => void onSwitch(owned.id)}>
+        <button type="button" className="btn btn--primary" onClick={() => void onSwitch(owned.id, '/studio')}>
           {t('mkt.studio.switch')}
         </button>
       </Card>

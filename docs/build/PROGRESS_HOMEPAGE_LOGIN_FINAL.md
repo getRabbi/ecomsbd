@@ -4,7 +4,7 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 to S5 are done. Next: S6, first steps and the phone app.
+S0 to S6 are done. Next: S7, proof, then stop.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -14,8 +14,8 @@ S0 to S5 are done. Next: S6, first steps and the phone app.
 | S3 | Homepage | done | "site-final: S3 homepage" |
 | S4 | Fees page | done | "site-final: S4 fees page" |
 | S5 | Login, sign-up, code, reset | done | "site-final: S5 login, sign-up, code, reset" |
-| S6 | First steps and the phone app | next | |
-| S7 | Proof, then stop | | |
+| S6 | First steps and the phone app | done | "site-final: S6 first steps and the phone app" |
+| S7 | Proof, then stop | next | |
 
 **Migrations:** none planned. **Flags:** none planned; code login has a build switch (L8).
 
@@ -79,7 +79,7 @@ Numbers that are not prices: sample orders and bids in `Specimens` (labelled sam
 - **L5.** The API withholds both counts below five, so the live strip (D11) does not show after the release. "Open deals" (D5) needs only one deal, so the API now says `market.open_deals` (additive, test workspaces left out); each deal is public on `/deals` anyway. An older API answers through the count.
 - **L6.** The API's `next` price version carries the seller fee, the withdrawal fee and the plans, but not the creator fee, the free credit, the bonus and the packs. S1 adds them to the answer (fields are only added).
 - **L7.** Page descriptions for search engines keep the numbers of the build. Everything a visitor can read on the page follows D1.
-- **L8.** Code login is behind `NEXT_PUBLIC_EMAIL_CODE_LOGIN` (web) and a `--dart-define` of the same name (phone), both off.
+- **L8.** Code login is behind `NEXT_PUBLIC_EMAIL_CODE_LOGIN` (web) and `--dart-define=EMAIL_CODE_LOGIN=true` (phone), both off.
 - **L9.** The booking panel asks once for the pickup address and phone when the shop has none, on the web and on the phone. The API does not start to refuse: phones with an older app would meet an error they cannot solve.
 
 ## S1: how prices work now
@@ -129,6 +129,32 @@ The HTML file itself keeps the numbers of its build until a script runs. After a
 - Tested against a made-up Supabase and API in a real browser, all states in both languages: a triple click sent one request; `next=//evil.example` ended on the own first page; the role came through e-mail, Google and a failed save with its retry.
 - **Turnstile, found while building.** Supabase's CAPTCHA switch asks for a token on every password login too. The phone apps people already have cannot send one and would be locked out. The web is ready for a key, but the switch in Supabase must stay off until a phone app that sends the token has reached everybody. Written down in `docs/email-templates/README.md`.
 
+## S6: first steps and the phone app
+
+**A shop (D25).** Two questions, name and what it sells most; the pickup address and phone are asked once, in the booking panel, of somebody who may change the shop (L9). Nothing is preselected as category: a shop listed under a wrong one is not found.
+
+**A creator (D26).** Four steps in `components/setup/CreatorSetup.tsx`: name and link, topics (3 to 8), channel, viewers and rules. Each is saved at once; the Studio home shows "go on" at the step where somebody stopped. New read `GET /v1/creators/handle?name=` answers `free`, `taken`, `reserved` or `format`, for logged-in people, 60 a minute each. It tells nothing new, every name is public at `ecomsbd.com/@name`. Saving checks again.
+
+**No role yet** (Google on the login page): the two role cards come first.
+
+**An invite.** The code of `/signup?as=seller&ref=` is used when the shop is opened, the creator's when the workspace is made. The phone app has no invite link, so a new creator there can write who invited them.
+
+**Phone app.** The same words (`lib/l10n/login_strings.dart`, made from the web's files), order, sentences and steps. New: role first, "Did you mean", the countdown, one password box with Show, the last way used, three wrong tries, 8-number codes with Bangla digits, "Log out everywhere else". After a new password the phone stays logged in. Google and Apple stay native. About 70 old texts are gone.
+
+**D15 in the API.** E-mails and error messages say "Log in" and "লগ ইন" too.
+
+**Found on the way, fixed**
+- Pressing the button before the page's script had loaded sent the form as an address: e-mail and password would have stood in the browser's history. Every form is `method="post"` now, and text typed or filled in early is taken over.
+- The two language buttons and some text links were 38 to 43 px high on phones; all are 44 now.
+- On the phone app the top line of the login page ran out of the screen at 360 wide with large text.
+
+**Differences from the design, on purpose**
+- The last button says "Open my Studio", not "Send for checking": the check also needs a photo and a way to be paid. The Studio's own card sends it.
+- The preview shows a letter until there is a photo. The topics are the real twelve, the channels the six the API knows.
+- "Log out" stands at the foot: somebody in the wrong account gets out.
+
+**Checked.** Login, sign-up, code, forgotten, new password, shop and all four creator steps at 360, 390 and 412 wide, in both languages, and at 360 with 130% text: nothing moves sideways, no target under 44 px, no box under 16 px. The phone app's pages at 360 wide with 130% text.
+
 ## Blockers
 
 None.
@@ -149,6 +175,7 @@ None.
 
 ## Log
 
+- 2027-01-01: S6 done. Two questions open a shop, four steps a Studio, the pickup address at the first parcel; the phone app follows.
 - 2027-01-01: S5 done. New login, sign-up, code and reset pages; one word for logging in everywhere on the web.
 - 2027-01-01: S4 done. The fees page with the slider and the cheapest plan.
 - 2027-01-01: S3 done. The new homepage in both languages, for both readers.

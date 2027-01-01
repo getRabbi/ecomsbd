@@ -1,3 +1,6 @@
+import 'package:ecomsbd/app/providers.dart';
+import 'package:ecomsbd/data/auth/auth_controller.dart';
+import 'package:ecomsbd/data/auth/auth_models.dart';
 import 'package:ecomsbd/data/commerce/models.dart';
 import 'package:ecomsbd/data/couriers/models.dart';
 import 'package:ecomsbd/features/money/payouts_screen.dart';
@@ -6,9 +9,12 @@ import 'package:ecomsbd/features/orders/courier_booking_sheet.dart';
 import 'package:ecomsbd/features/orders/courier_status_card.dart';
 import 'package:ecomsbd/features/settings/courier_accounts_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
+import 'package:ecomsbd/l10n/login_strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../data/auth_harness.dart';
 import 'commerce_harness.dart';
 
 /// Courier screens.
@@ -178,6 +184,21 @@ void _stubCourierLists(CommerceHarness harness) {
     _steadfastProvider,
   ]);
   harness.adapter.onJson('GET', '/couriers/bookable', _bookableSteadfast);
+}
+
+class _Owner extends AuthController {
+  _Owner(super.repository) : super(providerSignIn: FakeProviderSignIn()) {
+    state = AuthState(
+      stage: AuthStage.ready,
+      profile: AccountProfile.fromJson(const <String, dynamic>{
+        'user_id': 'user-1',
+        'session_id': 'session-1',
+        'tenant_id': 'shop-1',
+        'role': 'OWNER',
+        'permissions': <String>['settings.manage'],
+      }),
+    );
+  }
 }
 
 void main() {
@@ -371,6 +392,92 @@ void main() {
       expect(find.text('01712****78'), findsOneWidget);
       expect(find.text('৳1,250'), findsOneWidget);
     });
+
+    for (final address in <String?>[null, 'House 12, Road 3, Dhaka']) {
+      testWidgets('the first parcel asks for a pickup address: $address', (
+        tester,
+      ) async {
+        final auth = AuthHarness();
+        addTearDown(auth.dispose);
+        final harness = CommerceHarness(
+          extraOverrides: <Override>[
+            authControllerProvider.overrideWith(
+              (ref) => _Owner(auth.repository),
+            ),
+            authRepositoryProvider.overrideWithValue(auth.repository),
+          ],
+        );
+        _stubCourierLists(harness);
+        auth.adapter
+          ..onJson('GET', '/tenant', <String, dynamic>{
+            'pickup_address_raw': address,
+          })
+          ..onJson('PATCH', '/tenant', const <String, dynamic>{});
+        harness.adapter
+            .onJson('POST', '/couriers/orders/order-1/book', <String, dynamic>{
+              'provider': 'steadfast',
+              'batch_id': null,
+              'booked': 1,
+              'ambiguous': 0,
+              'failed': 0,
+              'items': const <dynamic>[],
+            });
+        await pumpCommerceScreen(
+          tester,
+          Consumer(
+            // In the app the session is there before any sheet.
+            builder: (context, ref, _) {
+              ref.watch(authControllerProvider);
+              return _SheetHost(child: CourierBookingSheet(order: _order()));
+            },
+          ),
+          harness: harness,
+        );
+        List<RecordedRequest> booked() =>
+            harness.adapter.to('POST', '/couriers/orders/order-1/book');
+        Future<void> confirm() async {
+          await tester.ensureVisible(find.text('Confirm booking'));
+          await tester.pump();
+          await tester.tap(find.text('Confirm booking'));
+          await settle(
+            tester,
+            frames: 6,
+            step: const Duration(milliseconds: 50),
+          );
+        }
+
+        final question = find.byKey(const Key('pickup-question'));
+        if (address != null) {
+          expect(question, findsNothing);
+          await confirm();
+          expect(booked(), hasLength(1));
+          expect(auth.adapter.to('PATCH', '/tenant'), isEmpty);
+          return;
+        }
+        expect(question, findsOneWidget);
+        await confirm();
+        expect(booked(), isEmpty);
+        expect(find.text(loginEn['pickup.noAddress']!), findsOneWidget);
+        expect(find.text(loginEn['pickup.noPhone']!), findsOneWidget);
+
+        final boxes = find.descendant(
+          of: find.byType(CourierBookingSheet),
+          matching: find.byType(TextFormField),
+        );
+        final count = boxes.evaluate().length;
+        await tester.enterText(boxes.at(count - 2), 'House 12, Road 3, Dhaka');
+        await tester.enterText(boxes.at(count - 1), '০১৭১২৩৪৫৬৭৮');
+        await confirm();
+        expect(
+          auth.adapter.to('PATCH', '/tenant').single.jsonBody,
+          <String, dynamic>{
+            'pickup_address': 'House 12, Road 3, Dhaka',
+            'pickup_phone': '০১৭১২৩৪৫৬৭৮',
+          },
+        );
+        expect(booked(), hasLength(1));
+      });
+    }
 
     testWidgets('an unconfirmed booking shows the warning and no retry', (
       tester,

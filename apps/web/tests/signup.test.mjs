@@ -65,8 +65,9 @@ test('the role survives the email round trip and is stored on the user', async (
 
 test('a creator without a workspace gets the Studio start, not the shop form (WP "Two personas": no waitlist screen)', async () => {
   const gate = await read('../components/ShopSetup.tsx');
-  assert.match(gate, /if \(me\.signup_intent === 'CREATOR'\) \{\s*return <CreatorStart \/>;/);
-  assert.match(gate, /api\.post<\{ tenant_id: string \}>\('\/creators', \{ display_name: name, referrer_handle: ref, invite \}\)/);
+  assert.match(gate, /if \(role === 'CREATOR'\) return <CreatorSetup profile=\{null\}/);
+  const steps = await read('../components/setup/CreatorSetup.tsx');
+  assert.match(steps, /api\.post<\{ tenant_id: string \}>\('\/creators', \{ display_name: name\.trim\(\), referrer_handle: ref, invite \}\)/);
   assert.doesNotMatch(gate, /feature: 'creator', channel_links/);
   assert.doesNotMatch(gate, /creator-waitlist/);
 });

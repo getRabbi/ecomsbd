@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { botCheck } from '@/lib/bot-check';
 import { config } from '@/lib/config';
@@ -8,7 +8,7 @@ import { aboutAddress, clock, emailOk, isGmail, type Refusal } from '@/lib/login
 import { getSupabase } from '@/lib/supabase';
 
 import { Title } from './Frame';
-import { EmailField, Go, Note, Plain, useWords, Wait } from './parts';
+import { EmailField, Form, Go, Note, Plain, useWords, Wait } from './parts';
 import { useCountdown, useRequest, useWhenOnline } from './use-request';
 import s from './login.module.css';
 
@@ -100,19 +100,12 @@ export function Forgot({
         {title ?? t.reset.title}
       </Title>
       {note}
-      <form
-        className={s.form}
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void send();
-        }}
-      >
+      <Form onSend={send}>
         <EmailField ref={box} value={email} onChange={setEmail} problem={problem} />
         {wait > 0 ? <Wait left={wait} /> : null}
         {failure === 'offline' ? <Note tone="warn">{navigator.onLine ? t.noAnswer : t.offline}</Note> : null}
         <Go held={wait > 0}>{wait > 0 ? `${t.reset.go} · ${digits(clock(wait))}` : t.reset.go}</Go>
-      </form>
+      </Form>
       {config.emailCodeLogin && onCode ? (
         <div className={s.help}>
           <strong>{t.reset.hurry}</strong> {t.reset.hurryLine}

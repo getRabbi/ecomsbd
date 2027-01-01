@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { botCheck } from '@/lib/bot-check';
 import { LEGAL } from '@/lib/legal-paths';
@@ -12,7 +12,7 @@ import { getSupabase } from '@/lib/supabase';
 import { beaconSignupStarted, goTo, keepShopCode, lastWay, queryShopCode, stashRole, tryWay, useAddress } from './arrival';
 import { Picture, Title } from './Frame';
 import type { Shared } from './LogIn';
-import { EmailField, Go, Note, Or, PasswordField, Providers, useWords, Wait } from './parts';
+import { EmailField, Form, Go, Note, Or, PasswordField, Providers, useWords, Wait } from './parts';
 import { leaveFor } from './use-provider';
 import { useCountdown, useRequest, useWhenOnline } from './use-request';
 import s from './login.module.css';
@@ -156,14 +156,7 @@ export function SignUp({
       {failure === 'stopped' ? <Note tone="warn">{t.login.googleStopped}</Note> : null}
       <Providers onPick={(name) => void provider(name)} last={last} role={role} />
       <Or />
-      <form
-        className={s.form}
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void create();
-        }}
-      >
+      <Form onSend={create}>
         <EmailField ref={emailBox} value={email} onChange={setEmail} problem={problem?.box === 'email' ? problem.text : null} />
         <PasswordField ref={passwordBox} fresh label={t.signup.password} value={password} onChange={setPassword} problem={problem?.box === 'password' ? problem.text : null} />
         {wait > 0 ? <Wait left={wait} /> : null}
@@ -177,7 +170,7 @@ export function SignUp({
           <Link href={LEGAL.privacy[locale]}>{t.signup.privacy}</Link>
           {t.signup.agree[2]}
         </p>
-      </form>
+      </Form>
       <p className={s.center}>
         {t.signup.have}{' '}
         <button type="button" className={s.link} onClick={() => goTo('login')}>

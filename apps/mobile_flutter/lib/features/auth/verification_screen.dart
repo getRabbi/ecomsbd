@@ -8,12 +8,24 @@ import '../../app/providers.dart';
 import '../../data/auth/email_code.dart';
 import '../../design/tokens.dart';
 import '../../l10n/app_strings.dart';
+import '../../widgets/brand/ecoms_logo_loader.dart';
 import 'auth_error.dart';
 import 'email_auth_screen.dart';
+import 'login_parts.dart';
 
+/// The code from the e-mail: it confirms a new account, or logs in (D17, D24).
 class VerificationScreen extends ConsumerStatefulWidget {
-  const VerificationScreen({required this.onContinue, this.token, super.key});
+  const VerificationScreen({
+    required this.onContinue,
+    this.onRegister,
+    this.token,
+    super.key,
+  });
+
   final VoidCallback onContinue;
+
+  /// "Change" under a new account's address goes back to sign-up.
+  final VoidCallback? onRegister;
   final String? token;
 
   @override
@@ -23,45 +35,63 @@ class VerificationScreen extends ConsumerStatefulWidget {
 class _VerificationScreenState extends ConsumerState<VerificationScreen> {
   bool _verified = false;
   bool _resent = false;
-  int _remaining = 0;
+  String? _problem;
+  int _remaining = EmailCode.resendCooldownSeconds;
   Timer? _timer;
 
   /// The emailed code. Lives in this field only: never stored or logged.
   final _code = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // The first code left a moment ago; the next may after a minute.
+    if (widget.token == null) _countDown();
+  }
 
   @override
   void dispose() {
     _timer?.cancel();
     _code.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
+  void _countDown() {
+    _remaining = EmailCode.resendCooldownSeconds;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() => _remaining--);
+      if (_remaining <= 0) timer.cancel();
+    });
+  }
+
   Future<void> _verifyCode() async {
-    if (!EmailCode.isComplete(_code.text)) return;
+    final typed = EmailCode.normalize(_code.text).length;
+    if (typed != EmailCode.length) {
+      setState(
+        () => _problem = context.tr('code.short', {'n': inWords(typed)}),
+      );
+      _focus.requestFocus();
+      return;
+    }
     final ok = await ref
         .read(authControllerProvider.notifier)
         .verifyEmailCode(_code.text);
-    // On success the router moves on by itself, as after any sign-in.
-    if (mounted && !ok) _code.clear();
+    // On success the router moves on by itself, as after any login.
+    if (mounted && !ok) _focus.requestFocus();
   }
 
   Future<void> _resend(String email) async {
-    final ok = await ref
-        .read(authControllerProvider.notifier)
-        .resendVerification(email);
+    final controller = ref.read(authControllerProvider.notifier);
+    final ok = await (ref.read(authControllerProvider).codeLogin
+        ? controller.requestLoginCode(email)
+        : controller.resendVerification(email));
     if (!mounted || !ok) return;
     setState(() {
       _resent = true;
-      _remaining = EmailCode.resendCooldownSeconds;
-    });
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() => _remaining--);
-      if (_remaining <= 0) timer.cancel();
+      _countDown();
     });
   }
 
@@ -72,14 +102,110 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
     if (mounted && ok) setState(() => _verified = true);
   }
 
+  void _leave({bool change = false}) {
+    final logsIn = ref.read(authControllerProvider).codeLogin;
+    ref.read(authControllerProvider.notifier).continueAfterVerification();
+    (change && !logsIn
+        ? widget.onRegister ?? widget.onContinue
+        : widget.onContinue)();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(authControllerProvider);
     final email = state.verificationEmail;
+    final logsIn = state.codeLogin;
+    if (widget.token != null || email == null) return _link(context);
     return AuthPage(
-      title: _verified
-          ? context.tr('auth.verifiedTitle')
-          : context.tr('auth.verifyTitle'),
+      title: context.tr('code.title'),
+      line: context.tr(logsIn ? 'code.sentIf' : 'code.sent', {'email': email}),
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const Key('code-change'),
+            onPressed: state.isBusy ? null : () => _leave(change: true),
+            child: Text(context.tr('code.change')),
+          ),
+        ),
+        AutofillGroup(
+          child: TextField(
+            key: const Key('code-box'),
+            controller: _code,
+            focusNode: _focus,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            autofillHints: const <String>[AutofillHints.oneTimeCode],
+            inputFormatters: const <TextInputFormatter>[EmailCodeFormatter()],
+            maxLength: EmailCode.maxLength,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 26, letterSpacing: 6),
+            enabled: !state.isBusy,
+            decoration: InputDecoration(
+              labelText: context.tr('code.label'),
+              errorText:
+                  _problem ??
+                  switch (state.error) {
+                    final error? when error.details?['seconds'] == null =>
+                      authErrorMessage(context, error),
+                    _ => null,
+                  },
+              errorMaxLines: 3,
+              counterText: '',
+            ),
+            onChanged: (_) {
+              if (_problem != null) setState(() => _problem = null);
+              ref.read(authControllerProvider.notifier).clearError();
+            },
+            onSubmitted: (_) => _verifyCode(),
+          ),
+        ),
+        if (state.error?.details?['seconds'] case final int seconds)
+          WaitLine(seconds, key: ObjectKey(state.error)),
+        const SizedBox(height: EcomsbdSpacing.md),
+        FilledButton(
+          key: const Key('code-submit'),
+          onPressed: state.isBusy ? null : _verifyCode,
+          child: state.isBusy
+              ? const EcomsLogoLoader(size: 28)
+              : Text(context.tr(logsIn ? 'login.go' : 'code.confirm')),
+        ),
+        const SizedBox(height: EcomsbdSpacing.sm),
+        OutlinedButton(
+          key: const Key('code-again'),
+          onPressed: state.isBusy || _remaining > 0
+              ? null
+              : () => _resend(email),
+          child: Text(
+            _remaining > 0
+                ? context.tr('code.againIn', {'n': inWords(_remaining)})
+                : context.tr('code.again'),
+          ),
+        ),
+        if (_resent)
+          Semantics(
+            liveRegion: true,
+            child: Text(context.tr('code.againDone')),
+          ),
+        const SizedBox(height: EcomsbdSpacing.md),
+        Text(
+          '${context.tr('code.nothing')} ${context.tr('code.spam')}'
+          '${logsIn ? '' : ' ${context.tr('code.exists')}'}',
+          style: EcomsbdType.caption.copyWith(color: EcomsbdColors.muted),
+        ),
+        TextButton(
+          onPressed: state.isBusy ? null : _leave,
+          child: Text(context.tr(logsIn ? 'code.usePassword' : 'reset.back')),
+        ),
+      ],
+    );
+  }
+
+  /// A confirmation link of an older e-mail, or this page with nothing pending.
+  Widget _link(BuildContext context) {
+    final state = ref.watch(authControllerProvider);
+    return AuthPage(
+      title: context.tr(_verified ? 'auth.verifiedTitle' : 'auth.verifyTitle'),
       children: [
         if (_verified)
           Text(context.tr('auth.verifiedBody'))
@@ -87,85 +213,13 @@ class _VerificationScreenState extends ConsumerState<VerificationScreen> {
           FilledButton(
             onPressed: state.isBusy ? null : _verify,
             child: Text(context.tr('auth.verifyButton')),
-          )
-        else ...[
-          Text(
-            context.tr('auth.verifyCheckBody', <String, Object?>{
-              'email': email ?? context.tr('auth.yourEmailAddress'),
-            }),
           ),
-          if (email != null) ...[
-            const SizedBox(height: EcomsbdSpacing.md),
-            AutofillGroup(
-              child: TextField(
-                controller: _code,
-                keyboardType: TextInputType.number,
-                autofillHints: const <String>[AutofillHints.oneTimeCode],
-                inputFormatters: const <TextInputFormatter>[
-                  EmailCodeFormatter(),
-                ],
-                maxLength: EmailCode.maxLength,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 22, letterSpacing: 6),
-                enabled: !state.isBusy,
-                decoration: InputDecoration(
-                  labelText: context.tr('auth.codeLabel'),
-                  helperText: context.tr('auth.codeHelp'),
-                  helperMaxLines: 3,
-                  counterText: '',
-                ),
-                onChanged: (_) => setState(() {}),
-                onSubmitted: (_) => _verifyCode(),
-              ),
-            ),
-            const SizedBox(height: EcomsbdSpacing.md),
-            FilledButton(
-              onPressed: state.isBusy || !EmailCode.isComplete(_code.text)
-                  ? null
-                  : _verifyCode,
-              child: Text(context.tr('auth.verifyCodeButton')),
-            ),
-            const SizedBox(height: EcomsbdSpacing.md),
-            OutlinedButton(
-              onPressed: state.isBusy || _remaining > 0
-                  ? null
-                  : () => _resend(email),
-              child: Text(
-                _remaining > 0
-                    ? context.tr('auth.resendIn', <String, Object?>{
-                        'count': _remaining,
-                      })
-                    : context.tr('auth.resendVerification'),
-              ),
-            ),
-          ],
-          if (_resent) Text(context.tr('auth.resentNote')),
-          if (state.isSignedIn) Text(context.tr('auth.continueSetupNote')),
-        ],
-        if (state.error != null) ...[
-          const SizedBox(height: EcomsbdSpacing.md),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              authErrorMessage(context, state.error!),
-              style: const TextStyle(color: EcomsbdColors.red),
-            ),
-          ),
-        ],
+        if (state.error != null) AuthProblem(error: state.error!),
         const SizedBox(height: EcomsbdSpacing.lg),
         TextButton(
-          onPressed: state.isBusy
-              ? null
-              : () {
-                  ref
-                      .read(authControllerProvider.notifier)
-                      .continueAfterVerification();
-                  widget.onContinue();
-                },
+          onPressed: state.isBusy ? null : _leave,
           child: Text(
-            state.isSignedIn
-                ? context.tr('auth.continueToShop')
-                : context.tr('auth.backToSignIn'),
+            context.tr(state.isSignedIn ? 'auth.continueToShop' : 'reset.back'),
           ),
         ),
       ],

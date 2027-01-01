@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 
 import { botCheck } from '@/lib/bot-check';
 import { config } from '@/lib/config';
@@ -11,7 +11,7 @@ import { getSupabase } from '@/lib/supabase';
 
 import { cameExpired, cameWithError, goTo, lastWay, queryNext, queryRole, stashRole, triedWay, tryWay, useAddress } from './arrival';
 import { Title } from './Frame';
-import { EmailField, fill, Go, Note, Or, PasswordField, Plain, Providers, useWords, Wait } from './parts';
+import { EmailField, fill, Form, Go, Note, Or, PasswordField, Plain, Providers, useWords, Wait } from './parts';
 import { leaveFor } from './use-provider';
 import { useCountdown, useRequest, useWhenOnline } from './use-request';
 import s from './login.module.css';
@@ -147,14 +147,7 @@ export function LogIn({
       <Providers onPick={(name) => void provider(name)} last={last} role={role} />
       {helpFirst && codes ? <Plain onClick={() => void emailCode()}>{t.emailMe}</Plain> : null}
       <Or />
-      <form
-        className={s.form}
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void logIn();
-        }}
-      >
+      <Form onSend={logIn}>
         <EmailField ref={emailBox} value={email} onChange={setEmail} problem={problem?.box === 'email' ? problem.text : null} />
         <PasswordField
           ref={passwordBox}
@@ -181,7 +174,7 @@ export function LogIn({
             </div>
           </div>
         ) : null}
-      </form>
+      </Form>
       <p className={s.center}>
         {t.login.isNew}{' '}
         <button type="button" className={s.link} onClick={() => goTo('signup')}>

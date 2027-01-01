@@ -71,7 +71,6 @@ export default function SettingsPage() {
               ) : tenant.data ? (
                 <ShopForm
                   key={tenant.data.id}
-                  mode="edit"
                   shop={tenant.data}
                   readOnly={!canEdit}
                   onDone={() => {

@@ -37,7 +37,7 @@ form.addEventListener('submit', async (event) => {
         if (response.ok) {
             form.hidden = true;
             status.textContent = password
-                ? 'Password reset. Return to ecomsbd and sign in with your new password.'
+                ? 'Password reset. Return to ecomsbd and log in with your new password.'
                 : 'Email verified. You can return to ecomsbd.';
         } else {
             status.textContent = response.status === 422

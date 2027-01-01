@@ -118,9 +118,9 @@ async def update_profile(
         )
         if other_sign_in is None:
             raise ForbiddenError(
-                "This account signs in with its phone number; ask support to change it",
+                "This account logs in with its phone number; ask support to change it",
                 details={"field": "phone", "reason": "sign_in_phone"},
-                message_bn="এই অ্যাকাউন্টে ফোন নম্বর দিয়ে সাইন ইন হয়; বদলাতে সাপোর্টে জানান",
+                message_bn="এই অ্যাকাউন্টে ফোন নম্বর দিয়ে লগ ইন হয়; বদলাতে সাপোর্টে জানান",
             )
         if not raw:
             if user.phone_search_hmac is not None:
@@ -316,7 +316,7 @@ async def revoke_device(
 @account_router.post(
     "/logout-others",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Sign out every other device",
+    summary="Log out every other device",
 )
 async def logout_others(principal: CurrentPrincipal, db: DbSession) -> None:
     """Revoke every session except this one.

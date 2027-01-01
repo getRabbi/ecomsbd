@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import '../../core/api/api_error.dart';
 import 'auth_models.dart';
 import 'auth_repository.dart';
+import 'login_rules.dart';
 import 'provider_sign_in.dart';
 
 /// Where the app is in the sign-in lifecycle.
@@ -41,6 +42,7 @@ class AuthState {
     this.isBusy = false,
     this.verificationEmail,
     this.verificationSent,
+    this.codeLogin = false,
   });
 
   const AuthState.restoring() : this(stage: AuthStage.restoring);
@@ -54,6 +56,10 @@ class AuthState {
   final bool isBusy;
   final String? verificationEmail;
   final bool? verificationSent;
+
+  /// The code on its way to [verificationEmail] logs in; it does not confirm a
+  /// new account.
+  final bool codeLogin;
 
   bool get isSignedIn =>
       stage == AuthStage.ready ||
@@ -70,6 +76,7 @@ class AuthState {
     bool? isBusy,
     String? verificationEmail,
     bool? verificationSent,
+    bool? codeLogin,
     bool clearVerification = false,
   }) => AuthState(
     stage: stage ?? this.stage,
@@ -82,6 +89,7 @@ class AuthState {
     verificationSent: clearVerification
         ? null
         : (verificationSent ?? this.verificationSent),
+    codeLogin: !clearVerification && (codeLogin ?? this.codeLogin),
   );
 }
 
@@ -123,7 +131,7 @@ class AuthController extends StateNotifier<AuthState> {
           error: ApiError(
             code: 'INVALID_TOKEN',
             messageBn: '',
-            messageEn: 'Open a new sign-in link.',
+            messageEn: 'Open a new login link.',
             retryable: false,
           ),
         );
@@ -403,22 +411,30 @@ class AuthController extends StateNotifier<AuthState> {
     }
   });
 
-  Future<bool> register(String email, String password) => _authAction(() async {
-    final result = await _repository.register(email: email, password: password);
-    final session = result.session;
-    if (session == null) {
-      state = AuthState(
-        stage: AuthStage.signedOut,
-        verificationEmail: email.trim(),
-      );
-    } else {
-      await _adoptSession(session);
-    }
-  });
+  Future<bool> register(String email, String password, {SignupRole? role}) =>
+      _authAction(() async {
+        final result = await _repository.register(
+          email: email,
+          password: password,
+          role: role,
+        );
+        final session = result.session;
+        if (session == null) {
+          state = AuthState(
+            stage: AuthStage.signedOut,
+            verificationEmail: email.trim(),
+          );
+        } else {
+          await _adoptSession(session);
+        }
+      });
 
+  /// [role]: chosen on the sign-up page; kept until the account exists.
   Future<bool> signInWithProvider(
-    SignInProvider provider,
-  ) => _authAction(() async {
+    SignInProvider provider, {
+    SignupRole? role,
+  }) => _authAction(() async {
+    _repository.chosenRole = role;
     if (provider == SignInProvider.apple &&
         _providerSignIn.usesHostedAppleSignIn) {
       await _repository.startAppleOAuth();
@@ -446,6 +462,18 @@ class AuthController extends StateNotifier<AuthState> {
   Future<bool> resendVerification(String email) =>
       _authAction(() => _repository.resendVerification(email));
 
+  /// E-mails a code to log in with; the code screen follows.
+  Future<bool> requestLoginCode(String email) => _authAction(() async {
+    await _repository.requestLoginCode(email);
+    state = state.copyWith(verificationEmail: email.trim(), codeLogin: true);
+  });
+
+  /// "I sell" or "I create", for an account that has neither yet.
+  Future<bool> chooseRole(SignupRole role) => _authAction(() async {
+    await _repository.saveRole(role);
+    state = state.copyWith(profile: await _repository.fetchProfile());
+  });
+
   /// Confirms the pending sign-up with the emailed code. On success the
   /// seller is signed in and moves on, as after any sign-in.
   Future<bool> verifyEmailCode(String code) {
@@ -463,12 +491,20 @@ class AuthController extends StateNotifier<AuthState> {
     state = state.copyWith(clearVerification: true);
   });
 
-  Future<bool> resetPassword(String token, String password) =>
-      _authAction(() async {
-        await _repository.resetPassword(token, password);
-        await _clearProviderSession();
-        state = const AuthState(stage: AuthStage.signedOut);
-      });
+  /// The new password is saved and this phone stays logged in.
+  Future<bool> resetPassword(
+    String token,
+    String password, {
+    bool logOutOthers = true,
+  }) => _authAction(() async {
+    await _adoptSession(
+      await _repository.resetPassword(
+        token,
+        password,
+        logOutOthers: logOutOthers,
+      ),
+    );
+  });
 
   Future<bool> selectShop(String tenantId) => _authAction(() async {
     await _adoptSession(await _repository.selectTenant(tenantId));

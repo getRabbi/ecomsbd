@@ -7,6 +7,7 @@ import 'package:ecomsbd/core/api/api_client.dart';
 import 'package:ecomsbd/core/api/api_error.dart';
 import 'package:ecomsbd/data/auth/auth_controller.dart';
 import 'package:ecomsbd/data/auth/auth_repository.dart';
+import 'package:ecomsbd/data/auth/login_rules.dart';
 import 'package:ecomsbd/data/auth/provider_sign_in.dart';
 import 'package:ecomsbd/data/auth/supabase_bootstrap.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -280,7 +281,10 @@ void main() {
         ),
         isTrue,
       );
-      expect(auth.currentSession, isNull);
+      // This phone stays logged in, every other one is logged out (D27).
+      expect(auth.currentSession, isNotNull);
+      expect(controller.state.stage, AuthStage.ready);
+      expect(transport.requests.last.url.queryParameters['scope'], 'others');
       await expectLater(
         repository.resetPassword('forged-token', 'password'),
         throwsA(isA<ApiError>()),
@@ -310,17 +314,17 @@ void main() {
       );
       expect(controller.state.verificationEmail, 'seller@example.com');
 
-      expect(await controller.verifyEmailCode('১২৩ ৪৫৬'), isTrue);
+      expect(await controller.verifyEmailCode('১২৩৪ ৫৬৭৮'), isTrue);
 
       final verify = transport.requests.lastWhere(
         (r) => r.url.path == '/auth/v1/verify',
       );
       final body = jsonDecode(verify.body) as Map<String, dynamic>;
       expect(body['email'], 'seller@example.com');
-      expect(body['token'], '123456');
+      expect(body['token'], '12345678');
       expect(body['type'], 'email');
       // The code travels in the body only, never in an address.
-      expect(verify.url.toString(), isNot(contains('123456')));
+      expect(verify.url.toString(), isNot(contains('12345678')));
       expect(controller.state.verificationEmail, isNull);
       expect(controller.state.stage, AuthStage.ready);
       expect(auth.currentSession, isNotNull);
@@ -331,7 +335,7 @@ void main() {
     await controller.register('seller@example.com', 'strong password');
     transport.failCode = 'otp_expired';
 
-    expect(await controller.verifyEmailCode('000000'), isFalse);
+    expect(await controller.verifyEmailCode('00000000'), isFalse);
 
     expect(controller.state.error!.code, 'CODE_INVALID');
     expect(controller.state.error!.messageEn, isNot(contains('private')));
@@ -339,9 +343,35 @@ void main() {
     expect(auth.currentSession, isNull);
   });
 
+  test('the role goes with the sign-up', () async {
+    await controller.register(
+      'seller@example.com',
+      'strong password',
+      role: SignupRole.creator,
+    );
+    final body = jsonDecode(transport.requests.last.body) as Map;
+    expect((body['data'] as Map)['signup_intent'], 'creator');
+  });
+
+  test('a code to log in with never makes an account', () async {
+    expect(await controller.requestLoginCode('seller@example.com'), isTrue);
+    final body = jsonDecode(transport.requests.last.body) as Map;
+    expect(transport.requests.last.url.path, '/auth/v1/otp');
+    expect(body['create_user'], isFalse);
+    expect(controller.state.codeLogin, isTrue);
+    expect(controller.state.verificationEmail, 'seller@example.com');
+  });
+
+  test('an address nobody has gets the same answer', () async {
+    transport.failCode = 'otp_disabled';
+    expect(await controller.requestLoginCode('nobody@example.com'), isTrue);
+    expect(controller.state.error, isNull);
+    expect(controller.state.verificationEmail, 'nobody@example.com');
+  });
+
   test('no pending sign-up means no code is sent anywhere', () async {
     final before = transport.requests.length;
-    expect(await controller.verifyEmailCode('123456'), isFalse);
+    expect(await controller.verifyEmailCode('12345678'), isFalse);
     expect(transport.requests.length, before);
   });
 

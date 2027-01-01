@@ -289,25 +289,25 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
     ),
     ErrorCode.UNAUTHENTICATED: (
         401,
-        "আবার লগইন করুন।",
+        "আবার লগ ইন করুন।",
         "Authentication is required.",
         False,
     ),
     ErrorCode.INVALID_TOKEN: (
         401,
-        "সেশনটি আর ব্যবহারযোগ্য নয়। আবার লগইন করুন।",
+        "সেশনটি আর ব্যবহারযোগ্য নয়। আবার লগ ইন করুন।",
         "The provided token is not valid.",
         False,
     ),
     ErrorCode.TOKEN_EXPIRED: (
         401,
-        "সেশনের সময় শেষ হয়েছে। আবার লগইন করুন।",
+        "সেশনের সময় শেষ হয়েছে। আবার লগ ইন করুন।",
         "The token has expired.",
         False,
     ),
     ErrorCode.SESSION_REVOKED: (
         401,
-        "এই ডিভাইসের সেশন বাতিল করা হয়েছে। আবার লগইন করুন।",
+        "এই ডিভাইসের সেশন বাতিল করা হয়েছে। আবার লগ ইন করুন।",
         "This session has been revoked.",
         False,
     ),
@@ -332,7 +332,7 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
     ErrorCode.EMAIL_ALREADY_REGISTERED: (
         409,
         "এই ইমেইলে ইতিমধ্যে একটি অ্যাকাউন্ট আছে।",
-        "An account already exists for this email. Sign in instead.",
+        "An account already exists for this email. Log in instead.",
         False,
     ),
     ErrorCode.EMAIL_NOT_VERIFIED: (
@@ -343,8 +343,8 @@ _CATALOG: dict[ErrorCode, tuple[int, str, str, bool]] = {
     ),
     ErrorCode.IDENTITY_LINK_REFUSED: (
         409,
-        "এই সাইন-ইন পদ্ধতি অন্য অ্যাকাউন্টের সাথে যুক্ত।",
-        "That sign-in method belongs to a different account.",
+        "এই লগ ইন পদ্ধতি অন্য অ্যাকাউন্টের সাথে যুক্ত।",
+        "That login method belongs to a different account.",
         False,
     ),
     ErrorCode.OTP_EXPIRED: (
