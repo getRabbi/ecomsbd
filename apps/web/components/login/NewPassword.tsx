@@ -137,7 +137,10 @@ export function NewPassword() {
       <Form onSend={save}>
         {/* Password managers save the new password under this address. */}
         <input type="email" name="email" autoComplete="username" value={address} readOnly hidden />
-        <PasswordField ref={box} fresh label={t.fresh.label} value={password} onChange={setPassword} problem={problem} />
+        <PasswordField ref={box} fresh label={t.fresh.label} value={password} onChange={(next) => {
+            setPassword(next);
+            setProblem(null);
+          }} problem={problem} />
         <label className={s.check}>
           <input type="checkbox" checked={others} onChange={(event) => setOthers(event.target.checked)} />
           {t.fresh.others}

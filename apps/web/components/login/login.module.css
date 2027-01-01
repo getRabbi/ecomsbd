@@ -26,6 +26,7 @@
 }
 
 .page[lang='bn'] {
+  font-family: 'Reddit Sans BN', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Nirmala UI', sans-serif;
   font-size: 16.5px;
   line-height: 1.55;
 }
@@ -101,6 +102,11 @@
   background: transparent;
   color: var(--soft);
   font-size: 15px;
+}
+
+/* One word is not worth 40 KB: an English page writes it in the phone's own Bangla. */
+.page:not([lang='bn']) .lang [lang='bn'] {
+  font-family: system-ui, sans-serif;
 }
 
 .lang [aria-pressed='true'] {

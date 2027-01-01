@@ -14,7 +14,7 @@ import {
 import { preconnect } from 'react-dom';
 
 import { config } from './config';
-import { type Locale, translate, type StringKey } from './i18n';
+import type { Locale, StringKey, translate } from './i18n';
 import { rememberKindForSite } from './kind-cookie';
 import { takeLang } from './lang-param';
 import { answersBelongTo } from './last-answers';
@@ -107,7 +107,14 @@ function subscribeToLocale(onChange: () => void): () => void {
   };
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
+/** Pages that bring their own words ask `t` for nothing. */
+const wordless: typeof translate = (_locale, key) => key;
+
+/**
+ * `say` is the app's dictionary (`translate`). The layout of the workspace hands it in;
+ * the login pages do not, so nobody loads 200 KB of the app's words to log in.
+ */
+export function SessionProvider({ children, say = wordless }: { children: ReactNode; say?: typeof translate }) {
   // Sent with the page itself: both connections (~0.6 s to the API) open while the scripts load.
   preconnect(new URL(config.supabaseUrl).origin, { crossOrigin: 'anonymous' });
   preconnect(new URL(config.apiBaseUrl).origin, { crossOrigin: 'anonymous' });
@@ -199,13 +206,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       loading,
       locale,
       setLocale,
-      t: (key, vars) => translate(locale, key, vars),
+      t: (key, vars) => say(locale, key, vars),
       signOut,
       recovery,
       endRecovery,
       endedByUser,
     }),
-    [session, loading, locale, setLocale, signOut, recovery, endRecovery, endedByUser],
+    [session, loading, locale, setLocale, say, signOut, recovery, endRecovery, endedByUser],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

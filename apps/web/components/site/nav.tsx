@@ -31,7 +31,7 @@ export function Brand({ locale, size = 36 }: { locale: SiteLocale; size?: number
     <Link prefetch={false} href={sitePath('/', locale)} className={f.brand}>
       {/* No image optimiser on this plan: a 96 px PNG. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-mark.png" alt="" width={size} height={size} />
+      <img src="/brand/logo-mark.v2.webp" alt="" width={size} height={size} />
       ecomsbd
     </Link>
   );

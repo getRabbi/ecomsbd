@@ -122,6 +122,12 @@ export function SignUp({
     if (problem?.box === 'role') setProblem(null);
   }
 
+  // The sentence under a box is about what stood there.
+  const typed = (set: (next: string) => void) => (next: string) => {
+    set(next);
+    setProblem(null);
+  };
+
   return (
     <>
       <Steps at={0} role={role} />
@@ -157,17 +163,17 @@ export function SignUp({
       <Providers onPick={(name) => void provider(name)} last={last} role={role} />
       <Or />
       <Form onSend={create}>
-        <EmailField ref={emailBox} value={email} onChange={setEmail} problem={problem?.box === 'email' ? problem.text : null} />
-        <PasswordField ref={passwordBox} fresh label={t.signup.password} value={password} onChange={setPassword} problem={problem?.box === 'password' ? problem.text : null} />
+        <EmailField ref={emailBox} value={email} onChange={typed(setEmail)} problem={problem?.box === 'email' ? problem.text : null} />
+        <PasswordField ref={passwordBox} fresh label={t.signup.password} value={password} onChange={typed(setPassword)} problem={problem?.box === 'password' ? problem.text : null} />
         {wait > 0 ? <Wait left={wait} /> : null}
         {failure === 'offline' ? <Note tone="warn">{navigator.onLine ? t.noAnswer : t.offline}</Note> : null}
         {failure === 'other' || failure === 'mismatch' ? <Note tone="bad">{t.broken}</Note> : null}
         <Go held={wait > 0}>{wait > 0 ? `${t.signup.go} · ${digits(clock(wait))}` : t.signup.go}</Go>
         <p className={s.small} data-testid="signup-terms">
           {t.signup.agree[0]}
-          <Link href={LEGAL.terms[locale]}>{t.signup.terms}</Link>
+          <Link prefetch={false} href={LEGAL.terms[locale]}>{t.signup.terms}</Link>
           {t.signup.agree[1]}
-          <Link href={LEGAL.privacy[locale]}>{t.signup.privacy}</Link>
+          <Link prefetch={false} href={LEGAL.privacy[locale]}>{t.signup.privacy}</Link>
           {t.signup.agree[2]}
         </p>
       </Form>

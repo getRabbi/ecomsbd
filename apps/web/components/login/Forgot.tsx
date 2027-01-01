@@ -101,7 +101,10 @@ export function Forgot({
       </Title>
       {note}
       <Form onSend={send}>
-        <EmailField ref={box} value={email} onChange={setEmail} problem={problem} />
+        <EmailField ref={box} value={email} onChange={(next) => {
+            setEmail(next);
+            setProblem(null);
+          }} problem={problem} />
         {wait > 0 ? <Wait left={wait} /> : null}
         {failure === 'offline' ? <Note tone="warn">{navigator.onLine ? t.noAnswer : t.offline}</Note> : null}
         <Go held={wait > 0}>{wait > 0 ? `${t.reset.go} · ${digits(clock(wait))}` : t.reset.go}</Go>

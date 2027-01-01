@@ -4,7 +4,7 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 to S6 are done. Next: S7, proof, then stop.
+S0 to S7 are built and proven. **Waiting for the operator's yes for the release.** Nothing is merged or deployed.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ S0 to S6 are done. Next: S7, proof, then stop.
 | S4 | Fees page | done | "site-final: S4 fees page" |
 | S5 | Login, sign-up, code, reset | done | "site-final: S5 login, sign-up, code, reset" |
 | S6 | First steps and the phone app | done | "site-final: S6 first steps and the phone app" |
-| S7 | Proof, then stop | next | |
+| S7 | Proof, then stop | done, stopped | "site-final: S7 proof" |
 
 **Migrations:** none planned. **Flags:** none planned; code login has a build switch (L8).
 
@@ -155,6 +155,48 @@ The HTML file itself keeps the numbers of its build until a script runs. After a
 
 **Checked.** Login, sign-up, code, forgotten, new password, shop and all four creator steps at 360, 390 and 412 wide, in both languages, and at 360 with 130% text: nothing moves sideways, no target under 44 px, no box under 16 px. The phone app's pages at 360 wide with 130% text.
 
+## S7: proof
+
+**Suites.** Main had nothing new to merge. Web 752 of 752, types and lint clean. Backend and phone app: one full run each in CI, see the log below. Five billing tests failed on main since 1 January 2027, because their made-up subscription ended that day; the fix is the one from the seller branch.
+
+**Phone Lighthouse** (simulated slow 4G; before = live on 1 January 2027, after = production build on the operator's machine, middle of three)
+
+| Page | Performance | Accessibility | Largest paint | Blocking | Weight |
+| --- | --- | --- | --- | --- | --- |
+| `/bn` before | 84 | 100 | 3.8 s | 120 ms | 376 KB |
+| `/bn` after | 91 | 100 | 3.3 s | 120 ms | 337 KB |
+| `/sign-in` before | 77 | 100 | 4.2 s | 370 ms | 537 KB |
+| `/sign-in` after | 92 | 100 | 2.7 s | 210 ms | 337 KB |
+
+`/` is at 95 with 272 KB. Single runs move by two or three points either way.
+
+**What made the difference**
+- The login pages loaded every text of the whole app, 200 KB. `SessionProvider` now takes the dictionary from the layout that needs it (`say`); a test walks the login pages' imports and fails if it comes back.
+- A Bangla page used three Latin font files, now two. An English login page loaded 39 KB for the word "বাংলা" on its button.
+- The logo in the bars is 4 KB instead of 14. Legal links on the login pages load when they are pressed.
+
+**Walked on the local stack with the real API**, English and Bangla, 1440, 820 and 360: seller by e-mail to the open shop; a new person through Google, the role question, four creator steps, the Studio; code login with a wrong code first; three wrong passwords; forgotten password to the first page; the Facebook browser; a logged-in visit to the homepage; an old reset link; a creator who opens a shop. All public pages at 360: one `h1`, nothing wider than the screen. Pictures are beside the design in `built/` (local).
+
+**Found in the walk, fixed**
+- At 360 wide the button "Open my studio" pushed the menu button out of the bar.
+- An error stayed under a box after the right thing had been typed.
+
+**Differences from the design.** They stand under S2, S3, S4 and S6. In addition: the Apple button shows in the Facebook browser (it works there, Google's does not); "Email me a code" shows only after the switch is on.
+
+## Release note (after the operator's yes)
+
+1. Merge PR #233. The API deploys by itself from main. No migration. New: `GET /v1/creators/handle`, `market.open_deals`, four fields in the price answer. An older web or phone app does not notice.
+2. Web app: build and deploy (`npm run cf:deploy` in `apps/web`). Check `/sign-in` in both languages, log in, open `/home` and `/studio`.
+3. Public site: `npm run site:build`, `npm run site:deploy`. Check `/`, `/bn`, `/fees`. The app goes first: the site's buttons carry `lang` and the role, which the old app ignores.
+4. Supabase: paste the Magic link template. Code login stays off until `NEXT_PUBLIC_EMAIL_CODE_LOGIN=true` is set and the app is built again. Code length 8 was set and read back on 22 December 2026; look once more before step 2, the screen accepts only 8.
+5. Phone app: with the next store build. The web and the API do not wait for it.
+
+**Back:** `wrangler rollback` of the two workers to the versions noted before the release; the API can stay, its changes only add. Nothing to undo in the database.
+
+**What visitors see:** a new homepage with a switch for sellers and creators, a fees page that says which plan is cheapest, a new bar, phone menu and footer, new pages to log in and sign up, two questions to open a shop, four steps to a Studio. Nobody is logged out.
+
+Open pull requests #231 and #232 also change the Studio home and shared files: whoever is merged later merges main first.
+
 ## Blockers
 
 None.
@@ -175,6 +217,7 @@ None.
 
 ## Log
 
+- 2027-01-01: S7 done and stopped. Suites, walk, Lighthouse, release note.
 - 2027-01-01: S6 done. Two questions open a shop, four steps a Studio, the pickup address at the first parcel; the phone app follows.
 - 2027-01-01: S5 done. New login, sign-up, code and reset pages; one word for logging in everywhere on the web.
 - 2027-01-01: S4 done. The fees page with the slider and the cheapest plan.

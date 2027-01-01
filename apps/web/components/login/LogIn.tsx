@@ -1,10 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { botCheck } from '@/lib/bot-check';
 import { config } from '@/lib/config';
-import { translate } from '@/lib/i18n';
 import { aboutAddress, clock, emailOk, refusal, TRIES_BEFORE_HELP, type Refusal } from '@/lib/login';
 import { pageName } from '@/lib/nav';
 import { getSupabase } from '@/lib/supabase';
@@ -122,7 +121,17 @@ export function LogIn({
     await run(async () => setFailure(await leaveFor(name)));
   }
 
-  const page = next ? pageName(next) : null;
+  const ended = expired && next ? pageName(next) : null;
+  const [page, setPage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ended) return;
+    let here = true;
+    // The page's name is one of the app's words: fetched only for somebody who was logged out there.
+    void import('@/lib/i18n').then(({ translate }) => here && setPage(translate(locale, ended))).catch(() => undefined);
+    return () => {
+      here = false;
+    };
+  }, [ended, locale]);
   const words: Partial<Record<NonNullable<typeof failure>, string>> = {
     mismatch: t.login.mismatch,
     badEmail: t.login.mismatch,
@@ -132,11 +141,17 @@ export function LogIn({
   };
   const providerStopped = failure === 'stopped' || (stopped && failure === null);
 
+  // The sentence under a box is about what stood there.
+  const typed = (set: (next: string) => void) => (next: string) => {
+    set(next);
+    setProblem(null);
+  };
+
   return (
     <>
       <Title moved={moved}>{t.login.title}</Title>
       {expired ? (
-        <Note tone="info">{page ? fill(t.login.endedAt, { page: translate(locale, page) }) : t.login.ended}</Note>
+        <Note tone="info">{page ? fill(t.login.endedAt, { page }) : t.login.ended}</Note>
       ) : null}
       {providerStopped ? <Note tone="warn">{tried === 'apple' ? t.login.appleStopped : t.login.googleStopped}</Note> : null}
       {helpFirst && failure === 'mismatch' ? (
@@ -148,12 +163,12 @@ export function LogIn({
       {helpFirst && codes ? <Plain onClick={() => void emailCode()}>{t.emailMe}</Plain> : null}
       <Or />
       <Form onSend={logIn}>
-        <EmailField ref={emailBox} value={email} onChange={setEmail} problem={problem?.box === 'email' ? problem.text : null} />
+        <EmailField ref={emailBox} value={email} onChange={typed(setEmail)} problem={problem?.box === 'email' ? problem.text : null} />
         <PasswordField
           ref={passwordBox}
           label={t.login.password}
           value={password}
-          onChange={setPassword}
+          onChange={typed(setPassword)}
           problem={problem?.box === 'password' ? problem.text : null}
           beside={
             <button type="button" className={s.link} onClick={() => goTo('reset')}>

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   aboutAddress,
@@ -200,4 +203,28 @@ test('nothing secret is kept, logged or put into an address', async () => {
     assert.doesNotMatch(text, /console\.(log|info|debug)\(/, file);
     assert.doesNotMatch(text, /(setItem|writePref|searchParams\.set)\([^)]*(password|token)/i, file);
   }
+});
+
+test('the login pages and the index never load the app\'s dictionary', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const file = (path) => ['', '.ts', '.tsx', '/index.ts', '/index.tsx'].map((end) => path + end).find((p) => existsSync(p) && statSync(p).isFile());
+  const seen = new Set();
+  const walk = (path) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    // `import type` is gone before the browser; `import()` is fetched on demand.
+    for (const [, spec] of readFileSync(path, 'utf8').matchAll(/^(?:import|export)\s+(?!type\b)(?:[^'";]*?\sfrom\s+)?'([@.][^']+)'/gm)) {
+      const next = file(spec.startsWith('@/') ? join(root, spec.slice(2)) : resolve(dirname(path), spec));
+      if (next && /\.tsx?$/.test(next)) walk(next);
+    }
+  };
+  for (const entry of ['app/sign-in/page.tsx', 'app/sign-in/layout.tsx', 'app/reset-password/page.tsx', 'app/reset-password/layout.tsx', 'app/page.tsx']) walk(join(root, entry));
+  const reached = [...seen].map((path) => relative(root, path).split(sep).join('/'));
+  assert.ok(reached.includes('lib/session.tsx') && reached.length > 20, reached.join(', '));
+  // Their `t` answers with the key, so nothing that asks it may be drawn here.
+  for (const path of reached) {
+    assert.ok(!['lib/i18n.ts', 'components/ui.tsx'].includes(path), path);
+    assert.doesNotMatch(readFileSync(join(root, path), 'utf8'), /\{[^}]*\bt\b[^}]*\} = useSession\(\)/, path);
+  }
+  assert.match(readFileSync(join(root, 'app/(app)/layout.tsx'), 'utf8'), /<SessionProvider say=\{translate\}>/);
 });

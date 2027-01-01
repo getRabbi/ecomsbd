@@ -53,6 +53,10 @@
   color-scheme: light;
 }
 
+.site[lang='bn'] {
+  --font: 'Reddit Sans BN', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+}
+
 .site {
   min-height: 100vh;
   background: var(--paper);

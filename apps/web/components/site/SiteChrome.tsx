@@ -34,7 +34,7 @@ function preloadFonts(locale: SiteLocale) {
           '/fonts/noto-sans-bengali-700.v1.woff2',
           '/fonts/noto-sans-bengali-400.v1.woff2',
           '/fonts/reddit-sans-400.v1.woff2',
-          // S4: the Bangla headline's spaces and punctuation are Reddit Sans 800;
+          // S4: the Bangla headline's spaces and punctuation are Reddit Sans too;
           // without it the h1 painted again at ~1.5 s (LCP 3.2 s on mobile).
           '/fonts/reddit-sans-800.v1.woff2',
         ]

@@ -54,7 +54,7 @@ export function Frame({ aside, foot, children }: { aside: Aside | Preview; foot?
         <header className={s.top}>
           <a href={locale === 'bn' ? 'https://ecomsbd.com/bn' : 'https://ecomsbd.com/'} aria-label={t.home} className={s.brand}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-mark.png" alt="" width={36} height={36} />
+            <img src="/brand/logo-mark.v2.webp" alt="" width={36} height={36} />
             ecomsbd
           </a>
           <div role="group" aria-label={t.language} className={s.lang}>
@@ -67,10 +67,10 @@ export function Frame({ aside, foot, children }: { aside: Aside | Preview; foot?
         </header>
         <main className={s.main}>{children}</main>
         <footer className={s.foot}>
-          <Link href={help}>{t.foot.help}</Link>
-          <Link href={LEGAL.terms[locale]}>{t.foot.terms}</Link>
-          <Link href={LEGAL.privacy[locale]}>{t.foot.privacy}</Link>
-          {foot ?? <Link href={LEGAL.deletion[locale]}>{t.foot.deletion}</Link>}
+          <Link prefetch={false} href={help}>{t.foot.help}</Link>
+          <Link prefetch={false} href={LEGAL.terms[locale]}>{t.foot.terms}</Link>
+          <Link prefetch={false} href={LEGAL.privacy[locale]}>{t.foot.privacy}</Link>
+          {foot ?? <Link prefetch={false} href={LEGAL.deletion[locale]}>{t.foot.deletion}</Link>}
         </footer>
       </div>
       {'card' in aside ? (
@@ -106,7 +106,7 @@ function Expect({ aside, help, locale }: { aside: Aside; help: string; locale: '
             ))}
           </ul>
         </div>
-        <p>{aside.help ? <Link href={help}>{aside.foot}</Link> : aside.foot}</p>
+        <p>{aside.help ? <Link prefetch={false} href={help}>{aside.foot}</Link> : aside.foot}</p>
       </div>
     </aside>
   );
