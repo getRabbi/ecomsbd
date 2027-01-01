@@ -13,6 +13,7 @@ where a ranker decided the order.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import sqlalchemy as sa
@@ -158,6 +159,25 @@ async def _page_view(
     }
 
 
+async def _with_deals(
+    db: DbSession,
+    settings: Settings,
+    viewer: uuid.UUID | None,
+    load: Callable[[str | None], Awaitable[FeedPage]],
+    cursor: str | None,
+) -> dict[str, Any]:
+    """A page with at least one deal, or the last one. What went offline, and what this
+    viewer must not see, is taken out after the cut, so a page could be empty while there is
+    a next one: "Load more" would then show nothing."""
+    view = await _page_view(db, settings, await load(cursor), viewer)
+    while view["next_cursor"] and not any("id" in item for item in view["items"]):
+        more = await _page_view(db, settings, await load(view["next_cursor"]), viewer)
+        if more["request_id"] == view["request_id"]:
+            more["items"] = view["items"] + more["items"]
+        view = more
+    return view
+
+
 async def _shop_views(
     db: DbSession,
     settings: Settings,
@@ -289,9 +309,19 @@ async def feed(
     platform: str | None = Query(default=None, max_length=8),
 ) -> dict[str, Any]:
     tenant = principal.require_tenant()
-    page = await FeedService(db, settings).feed(tenant, surface, cursor=cursor, platform=platform)
-    view = await _page_view(db, settings, page, principal.tenant_id)
+    service = FeedService(db, settings)
+    view = await _with_deals(
+        db,
+        settings,
+        tenant,
+        lambda at: service.feed(tenant, surface, cursor=at, platform=platform),
+        cursor,
+    )
     if cursor is None:
+        if not any("id" in item for item in view["items"]):
+            view["empty_reason"] = await service.why_empty(
+                tenant, surface, unseen=await hidden_listing_ids(db, tenant)
+            )
         # Analytics M7/M8: "N follow you" and "Matches get better when…".
         from app.discovery.completeness import creator_completeness
 
@@ -307,8 +337,10 @@ async def search(
     q: str = Query(min_length=1, max_length=120),
     cursor: str | None = Query(default=None, max_length=24),
 ) -> dict[str, Any]:
-    page = await FeedService(db, settings).search(principal.require_tenant(), q, cursor=cursor)
-    return await _page_view(db, settings, page, principal.tenant_id)
+    tenant, service = principal.require_tenant(), FeedService(db, settings)
+    return await _with_deals(
+        db, settings, tenant, lambda at: service.search(tenant, q, cursor=at), cursor
+    )
 
 
 @creator_router.get("/similar/{listing_id}", summary="Deals like this one")

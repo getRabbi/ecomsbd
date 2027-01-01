@@ -16,6 +16,7 @@ import { NetAvatar } from '@/components/network/CreatorCards';
 import { PageHeader } from '@/components/shell';
 import { Holding, useAddress } from '@/components/studio/parts';
 import { ProfileCard, ProfileChannels, ProfileRates, ProfileScore } from '@/components/studio/ProfileOverview';
+import { Standing } from '@/components/studio/Standing';
 import { Card, ErrorState } from '@/components/ui';
 import { api, upload } from '@/lib/api';
 import { platformName } from '@/lib/channel';
@@ -143,6 +144,7 @@ function Profile() {
               </div>
             </div>
             <div className="sf-block sf-first">
+              {access.data ? <Standing access={access.data} next={data.next_step} /> : null}
               {access.data?.setup ? <ProfileScore setup={access.data.setup} basics={basics} /> : null}
               {/* The phone's bar has no Settings. */}
               <Link className="sf-card sf-go sf-narrow" href="/studio/settings">

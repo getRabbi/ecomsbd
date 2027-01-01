@@ -105,7 +105,16 @@ function BrandList() {
   if (!brands.data.items.length) {
     return (
       <Card>
-        <EmptyState title={t('net.brands.empty')} hint={t('net.brands.emptyHint')} />
+        <EmptyState
+          icon="store"
+          title={t('net.brands.empty')}
+          hint={t('net.brands.emptyHint')}
+          action={
+            <Link className="btn btn--sm" href="/studio/opportunities">
+              {t('pal.st.findDeals')}
+            </Link>
+          }
+        />
       </Card>
     );
   }

@@ -123,7 +123,6 @@ export function kindLine(item: SellerFeedItem, t: T, locale = 'en'): string {
 
 /** M8: where each missing field is filled in. */
 export const SHOP_FIELD_HREF = '/creators/shop-profile';
-export const CREATOR_FIELD_HREF = '/studio/profile';
 
 export const sellerFeedEn = {
   'sf.tab.new': 'New creators',

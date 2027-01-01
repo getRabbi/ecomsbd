@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { PendingReviews, ReviewList } from '@/components/market/TrustViews';
@@ -16,7 +17,16 @@ export default function StudioReviewsPage() {
       <div className="content">
         <PendingReviews side="CREATOR" onWritten={() => setWritten((n) => n + 1)} />
         <div className="grid2">
-          <ReviewList key={`received-${written}`} scope="received" />
+          <ReviewList
+            key={`received-${written}`}
+            scope="received"
+            emptyHint={t('trust.reviews.receivedHint')}
+            emptyAction={
+              <Link className="btn btn--sm" href="/studio/work">
+                {t('nav.myWork')}
+              </Link>
+            }
+          />
           <ReviewList key={`given-${written}`} scope="given" />
         </div>
       </div>

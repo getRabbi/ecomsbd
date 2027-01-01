@@ -29,7 +29,8 @@ import random
 import re
 import time
 import uuid
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import timedelta
 from functools import lru_cache
@@ -335,25 +336,59 @@ class FeedService:
 
     # -------------------------------------------------------------- filters ---
 
-    def _eligible(self, context: ViewerContext, item: Item) -> bool:
+    @staticmethod
+    def _blocked(context: ViewerContext, item: Item) -> str | None:
+        """The rule that keeps this deal from this creator; None = they can take it."""
         if item.demotion <= 0:
-            return False
-        if item.id in context.contracted or item.id in context.hidden:
-            return False
+            return "UNAVAILABLE"
+        if item.id in context.contracted:
+            return "TAKEN"
+        if item.id in context.hidden:
+            return "HIDDEN"
         if item.seller_id in context.self_sellers:
-            return False
+            return "OWN"
         if context.viewer.level < item.min_level:
-            return False
+            return "LEVEL"
         if item.districts and not set(item.districts) & set(context.viewer.districts):
-            return False
-        return not (item.capacity and item.active_contracts >= item.capacity)
+            return "AREA"
+        return "FULL" if item.capacity and item.active_contracts >= item.capacity else None
+
+    async def why_empty(
+        self, tenant_id: uuid.UUID, surface: str, *, unseen: Collection[uuid.UUID]
+    ) -> str:
+        """Why this feed has no deal, as one code the apps have words for.
+
+        ``NOT_FOLLOWING``, ``NO_DEALS`` (none is live here; ``unseen`` are the ones this
+        viewer must not know of), the rule that keeps most of them away (:meth:`_blocked`),
+        ``SETUP`` (they have not said their topics or places) or ``NO_MATCH``."""
+        context = await viewer_context(self._db, tenant_id)
+        following = surface == "following"
+        if following and not context.following:
+            return "NOT_FOLLOWING"
+        live = await self._public_ids(
+            sellers=sorted(context.following) if following else None,
+            since_days=7 if surface == "new" else None,
+            limit=300,
+        )
+        ids = [i for i in map(uuid.UUID, live) if i not in unseen]
+        records = await listing_records(self._db, self._settings, ids)
+        now = utc_now()
+        why = Counter(
+            self._blocked(context, item_from_record(r, now=now)) for r in records.values()
+        )
+        if not why:
+            return "NO_DEALS"
+        if why[None]:
+            return "NO_MATCH" if context.viewer.niches else "SETUP"
+        code = why.most_common(1)[0][0] or "NO_DEALS"
+        return "SETUP" if code == "AREA" and not context.viewer.districts else code
 
     async def items(self, context: ViewerContext, listing_ids: Sequence[str]) -> list[Item]:
         ids = [uuid.UUID(i) for i in dict.fromkeys(listing_ids)]
         records = await listing_records(self._db, self._settings, ids)
         now = utc_now()
         items = [item_from_record(records[str(i)], now=now) for i in ids if str(i) in records]
-        return [item for item in items if self._eligible(context, item)]
+        return [item for item in items if self._blocked(context, item) is None]
 
     # -------------------------------------------------------------- ranking ---
 

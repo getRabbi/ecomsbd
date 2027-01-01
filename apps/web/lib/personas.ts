@@ -28,6 +28,10 @@ export interface NetworkAccess {
   public_stats?: { followers: boolean; median_views: boolean };
   /** The creator's own account, 0-100, with every step (`lib/setup-line.ts`). */
   setup?: Setup;
+  /** Whether shops find this creator in search and lists, and what is missing for it. */
+  visibility?: { shown: boolean; missing: string[] };
+  /** What the product suggestions know of them. */
+  matching?: { done: number; total: number; missing: string[] };
 }
 
 export type VerificationState = 'NOT_SUBMITTED' | 'IN_REVIEW' | 'VERIFIED' | 'NEEDS_CHANGES';
@@ -298,7 +302,7 @@ export const personasEn = {
   'np.tab.results': 'Results',
   'net.brands.subtitle': 'Shops on ecomsbd that work with creators.',
   'net.brands.empty': 'No brands yet',
-  'net.brands.emptyHint': 'Shops show here once support approves them for the network.',
+  'net.brands.emptyHint': 'Shops come here after our team checks them. Until then, look at the open deals.',
   'net.brands.deals': '{n} active {n|deal|deals}',
   'net.brands.campaigns': '{n} active {n|campaign|campaigns}',
   'net.brands.delivered': 'Delivered: {band}',
@@ -448,7 +452,7 @@ export const personasBn: Record<PersonasKey, string> = {
   'np.tab.results': 'ফলাফল',
   'net.brands.subtitle': 'ecomsbd-এর যেসব শপ ক্রিয়েটরদের সাথে কাজ করে।',
   'net.brands.empty': 'এখনো কোনো ব্র্যান্ড নেই',
-  'net.brands.emptyHint': 'সাপোর্ট নেটওয়ার্কে অনুমোদন দিলে শপগুলো এখানে দেখা যাবে।',
+  'net.brands.emptyHint': 'আমাদের টিম যাচাই করলে দোকানগুলো এখানে আসে। ততক্ষণ খোলা ডিলগুলো দেখুন।',
   'net.brands.deals': '{n}টি চালু ডিল',
   'net.brands.campaigns': '{n}টি চালু ক্যাম্পেইন',
   'net.brands.delivered': 'ডেলিভারি: {band}',

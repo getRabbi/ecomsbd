@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 import { Card, Chip, EmptyState, ErrorState, LoadingBlock } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -376,7 +376,7 @@ export function ReviewItem({ review, onChanged }: { review: ReviewView; onChange
 }
 
 /** Remount (a new `key`) to read it again after a review was written. */
-export function ReviewList({ scope }: { scope: 'given' | 'received' }) {
+export function ReviewList({ scope, emptyHint, emptyAction }: { scope: 'given' | 'received'; /** When the first review can come, and what to do until then. */ emptyHint?: string; emptyAction?: ReactNode }) {
   const { t } = useSession();
   const reviews = useApi<{ items: ReviewView[] }>('/market/reviews', { scope });
   const title = scope === 'given' ? t('trust.reviews.given') : t('trust.reviews.received');
@@ -384,7 +384,7 @@ export function ReviewList({ scope }: { scope: 'given' | 'received' }) {
   return (
     <Card title={title}>
       {reviews.error ? <ErrorState error={reviews.error} onRetry={reviews.reload} /> : null}
-      {reviews.data && reviews.data.items.length === 0 ? <EmptyState title={empty} /> : null}
+      {reviews.data && reviews.data.items.length === 0 ? <EmptyState icon="star" title={empty} hint={scope === 'received' ? emptyHint : undefined} action={scope === 'received' ? emptyAction : undefined} /> : null}
       {reviews.data?.items.length ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 12 }}>
           {reviews.data.items.map((review) => (

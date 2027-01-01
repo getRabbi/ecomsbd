@@ -15,6 +15,7 @@ import { LinksOrders } from '@/components/studio/LinksOrders';
 import { MoneyCard } from '@/components/studio/MoneyCard';
 import { MoneySteps } from '@/components/studio/MoneySteps';
 import { Holding, useAddress } from '@/components/studio/parts';
+import { PaymentHelp } from '@/components/studio/PaymentHelp';
 import { Performance } from '@/components/studio/Performance';
 import { WithdrawPanel } from '@/components/studio/WithdrawPanel';
 import { Withdrawals } from '@/components/studio/Withdrawals';
@@ -92,7 +93,13 @@ function Earnings() {
         {tab === 'links' ? (
           <LinksOrders step={step} jump={arrived} onStep={(next) => go({ step: next }, 'replace')} disputes={money.data?.disputes_enabled ?? false} onClaim={() => show('claims')} />
         ) : null}
-        {tab === 'statements' ? <StatementsCard disputesEnabled={money.data?.disputes_enabled ?? false} /> : null}
+        {tab === 'statements' ? (
+          <>
+            {/* While ecomsbd holds the money no shop can forget to send it. */}
+            {money.data && !escrow ? <PaymentHelp onClaims={() => show('claims')} /> : null}
+            <StatementsCard disputesEnabled={money.data?.disputes_enabled ?? false} />
+          </>
+        ) : null}
         {tab === 'claims' ? <Claims disputes={money.data?.disputes_enabled} commissionId={params.get('commission')} /> : null}
       </div>
       {params.get('withdraw') && escrow ? (

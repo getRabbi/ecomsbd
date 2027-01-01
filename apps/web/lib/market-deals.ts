@@ -434,6 +434,10 @@ export interface EarningsSummary {
   /** Received straight from shops for hires, less what was given back. */
   hires_paid?: { count: number; amount_paisa: number };
   settlement_mode: string;
+  /** Part of `due`: the return time is over, no weekly list has it yet (absent from an older API). */
+  eligible?: { count: number; amount_paisa: number };
+  /** DIRECT only: when the shops get their next weekly list. */
+  next_statement_at?: string;
   /** ESCROW only: what ecomsbd holds for the creator. */
   balance?: { available_paisa: number; paid_total_paisa?: number };
 }

@@ -23,6 +23,20 @@ Tests added: `backend/tests/test_pack_use.py`, `test_paste_payments.py`, and cas
 
 **For the owner to read (legal):** Terms section 3, paragraphs 2 and 4 (marked `LEGAL REVIEW REQUIRED`; move `termsUpdated` to the release day). The Privacy Policy does not say that pasted order text can go to an outside AI service when a shop has AI reading on; it needs a sentence from the owner or a lawyer.
 
+## Phase 3 (2 January 2027): done in code
+
+| Item | What it does now | Main files |
+| --- | --- | --- |
+| 1 What can be sold now | A product that was posted keeps its step. Apart from that the Home answer has `selling` (live, paused, in review, drafts). With nothing live the first thing to do is to start, finish or post a product, and inviting creators comes after it | `backend/app/market/seller_home.py`, `api/v1/seller_home.py`, web `lib/seller-home.ts`, `components/seller/home/` |
+| 2 Comparing creators | Platform, topics, checked followers, work samples, prices and "free for work" stand in every column. A measured row (delivery, rating) shows only when a creator has one, and a note says there is no record yet | `backend/app/creator_profiles/explore.py`, web `CompareBox.tsx`, `lib/market-v2.ts` |
+| 3 Shop page percentage | One percentage, the shop page's. The ring on Home counts steps (n of 4) | web `NewShop.tsx`, `ShopSetup.tsx` |
+| 4 Test workspaces | `/me` sends `is_test`; the menu shows "Test". A test creator is in no list, search, comparison or public page (tests) | `backend/app/api/v1/tenants.py`, web `shell.tsx` |
+| 5 Four counters | One card on the Profile page, four answers: first questions (step of 4), profile (percent), shops can find you (yes or no), product suggestions (n of 6). One strong button, the next thing to do. `GET /v1/network/access` sends `visibility` and `matching` | `backend/app/network/service.py`, web `lib/standing.ts`, `components/studio/Standing.tsx` |
+| 6 Empty Opportunities | The API reads on until a page has a deal; an empty feed has `empty_reason` (11 codes) and the page says it in words with one thing to do. "Load more" reads on until a filter keeps something, and is not there under an empty feed. Filters can be cleared in place | `backend/app/discovery/feed.py`, `api/v1/discovery.py`, web `lib/feed-empty.ts`, `StudioFeed.tsx` |
+| 7 Earnings | While shops pay straight there are five steps: estimate, return time, ready for the next list, due from sellers, paid; and the day of the next list. Payments has help for a missing payment. With protected payment the view is as before. Withdrawals, their minimum, wait and fee were not touched | `backend/app/api/v1/market_earnings.py`, web `MoneySteps.tsx`, `MoneyCard.tsx`, `PaymentHelp.tsx` |
+| 8 Blue tick and being found | A creator with the tick but without a photo or channel is told so on Home, Profile, Settings, Messages and Work, with the link | web `Standing.tsx` (`NotShown`), `GetVerified.tsx`, `SetupLine.tsx` |
+| 9 Empty pages | Brands, Work (finished, invites), Messages, Reviews and Saved say when something comes and where to go | web, the same pages |
+
 ## Remaining
 
 1. **Pending payments (read-only look, not run on production).** After the release, a payment that is past 7 days with no answer stays pending until the creator answers or support looks at it. To see them first:

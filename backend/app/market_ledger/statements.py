@@ -72,6 +72,7 @@ __all__ = [
     "held_clause",
     "market_statements_daily",
     "market_statements_weekly",
+    "next_period_end",
     "overdue_clause",
     "paid_ref",
     "period_end_for",
@@ -103,6 +104,11 @@ def period_end_for(now: datetime) -> datetime:
     if friday > local:
         friday -= WEEK
     return friday - _BDT
+
+
+def next_period_end(now: datetime) -> datetime:
+    """When the next weekly lists close (UTC)."""
+    return period_end_for(now) + WEEK
 
 
 def paid_ref(raw: str | None) -> str | None:

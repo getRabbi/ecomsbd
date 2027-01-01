@@ -47,9 +47,14 @@ const SMALL = 3;
 /** The questions of a new Studio (handle, topics, areas, terms): asked on Profile, no points. */
 const BASICS: SetupStep = { key: 'basics', gain: 0, done: false, href: '/studio/setup', locked: false, waiting: false };
 
-/** `basics`: some of those are still open. Without them no product is suggested, so they lead. */
-export function setupLine(setup: Setup, basics = false): SetupLine {
-  return lineOf(setup.score, [...(basics ? [BASICS] : []), ...setup.steps.filter((step) => !step.done)]);
+/**
+ * `basics`: some of those are still open. Without them no product is suggested, so they lead.
+ * `first`: the steps shops cannot find the creator without (`lib/standing.ts`); they come next.
+ */
+export function setupLine(setup: Setup, basics = false, first: readonly SetupKey[] = []): SetupLine {
+  const rank = (step: SetupStep) => (first.includes(step.key) ? first.indexOf(step.key) : first.length);
+  const open = setup.steps.filter((step) => !step.done).sort((a, b) => rank(a) - rank(b));
+  return lineOf(setup.score, [...(basics ? [BASICS] : []), ...open]);
 }
 
 /** `open`: the steps that are not done, in the order they are asked for. */

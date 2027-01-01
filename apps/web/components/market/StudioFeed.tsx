@@ -27,10 +27,11 @@ import type { Terms } from '@/lib/market';
 import { formatPaisa } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
-import { CREATOR_FIELD_HREF, type Completeness } from '@/lib/seller-feed';
+import type { Completeness } from '@/lib/seller-feed';
+import { emptyAction, emptyWords, type EmptyGo } from '@/lib/feed-empty';
+import { MATCH_HREF, type MatchKey } from '@/lib/standing';
 import { codeText } from '@/lib/words';
 
-import { CompletenessCard } from './SellerFeed';
 import { useDiscoveryEvents } from './useDiscoveryEvents';
 
 type View = FeedSurface | 'search' | 'saved' | 'paid_work';
@@ -53,7 +54,13 @@ type FeedEntry = DiscoveryItem & {
   state?: 'OPEN' | 'EARLY_ACCESS';
   briefs?: { campaign_id: string; title: string }[];
 };
-type FeedPage = Omit<DiscoveryPage, 'items'> & { items: FeedEntry[]; followers?: number; completeness?: Completeness };
+type FeedPage = Omit<DiscoveryPage, 'items'> & {
+  items: FeedEntry[];
+  followers?: number;
+  completeness?: Completeness;
+  /** Why the first page has no deal (absent from an older API). */
+  empty_reason?: string;
+};
 
 /**
  * The Studio feed (V5 §4.9, WP-M5.8): For you, Trending, New and Following,
@@ -123,13 +130,17 @@ export function StudioFeed({ paidWork, tab }: { paidWork?: ReactNode; /** From t
       {view === 'paid_work' ? (
         <div data-testid="paid-work-tab">{paidWork ?? <PaidWorkCard state="EARLY_ACCESS" briefs={[]} where={null} />}</div>
       ) : view === 'saved' ? (
-        <SavedDeals />
+        <SavedDeals onView={setView} />
       ) : (
         <RankedFeed
           key={view === 'search' ? `search:${submitted}` : view}
           view={view}
           query={submitted}
           events={events}
+          onView={(next) => {
+            setQuery('');
+            setView(next);
+          }}
         />
       )}
       <FeedSettings />
@@ -141,10 +152,12 @@ function RankedFeed({
   view,
   query,
   events,
+  onView,
 }: {
   view: FeedSurface | 'search';
   query: string;
   events: ReturnType<typeof useDiscoveryEvents>;
+  onView: (view: View) => void;
 }) {
   const { t, locale } = useSession();
   const path = view === 'search' ? '/discovery/search' : '/discovery/feed';
@@ -168,15 +181,22 @@ function RankedFeed({
   const niches = [...new Set(all.map(({ item }) => item.category))].sort();
   const next = pages.at(-1)?.next_cursor ?? null;
 
+  /** Reads on until a page has a deal the filters keep, or the feed ends: a press always does something. */
   async function loadMore() {
-    if (!next) return;
     setError(null);
+    const found: FeedPage[] = [];
+    let cursor = next;
     try {
-      const page = await withLoader(api.get<FeedPage>(path, { ...params, cursor: next }));
-      setMore((current) => [...current, page]);
+      while (cursor) {
+        const page: FeedPage = await withLoader(api.get<FeedPage>(path, { ...params, cursor }));
+        found.push(page);
+        cursor = page.next_cursor;
+        if (filterDeals(page.items.filter(isDeal) as (FeedEntry & { commission?: Terms })[], filters).length) break;
+      }
     } catch (caught) {
       setError(caught);
     }
+    if (found.length) setMore((current) => [...current, ...found]);
   }
 
   const fields = (
@@ -246,11 +266,22 @@ function RankedFeed({
         </Card>
       ) : null}
       {first.data && all.length === 0 ? (
+        <FeedEmpty view={view} reason={first.data.empty_reason} onView={onView} />
+      ) : null}
+      {filtering && all.length > 0 && items.length === 0 ? (
         <Card>
-          <EmptyState icon="search" title={t(`disc.empty.${view}`)} />
+          <EmptyState
+            icon="search"
+            title={t('ld.filterNone')}
+            hint={next ? t('fe.filterMore') : undefined}
+            action={
+              <button type="button" className="btn btn--sm" onClick={() => setFilters(NO_DEAL_FILTERS)} data-testid="filters-clear">
+                {t('fe.filterClear')}
+              </button>
+            }
+          />
         </Card>
       ) : null}
-      {filtering && all.length > 0 && items.length === 0 ? <p className="card__hint">{t('ld.filterNone')}</p> : null}
       <div className="grid2">
         {items.map(({ item, page }) => {
           const where: FeedPosition = { surface: page.surface, request_id: page.request_id, position: item.position };
@@ -280,9 +311,9 @@ function RankedFeed({
           );
         })}
       </div>
-      {next ? (
-        <button type="button" className="btn" onClick={() => void loadMore()}>
-          {t('deal.feed.more')}
+      {next && all.length ? (
+        <button type="button" className="btn" onClick={() => void loadMore()} data-testid="feed-more">
+          {t(filtering && !items.length ? 'fe.more' : 'deal.feed.more')}
         </button>
       ) : null}
       </div>
@@ -292,9 +323,64 @@ function RankedFeed({
             <p style={{ margin: 0 }}>{first.data.followers === 1 ? t('cf.followersOne') : t('cf.followers', { n: first.data.followers })}</p>
           </Card>
         ) : null}
-        {first.data?.completeness ? <CompletenessCard meter={first.data.completeness} href={CREATOR_FIELD_HREF} /> : null}
+        {first.data?.completeness ? <MatchCard meter={first.data.completeness} /> : null}
       </aside>
     </div>
+  );
+}
+
+/** What the suggestions still need, each with its own link; not the percentage of the profile. */
+function MatchCard({ meter }: { meter: Completeness }) {
+  const { t } = useSession();
+  if (meter.done >= meter.total) return null;
+  const at = t('sd.match.at', { n: meter.done, of: meter.total });
+  return (
+    <Card title={t('sd.match')}>
+      <p className="card__hint">{at}</p>
+      <progress max={meter.total} value={meter.done} style={{ width: '100%' }} aria-label={at} />
+      <ul style={{ margin: '8px 0', paddingLeft: 18 }} data-testid="match-missing">
+        {meter.missing
+          .filter((key): key is MatchKey => key in MATCH_HREF)
+          .map((key) => (
+            <li key={key}>
+              <Link href={MATCH_HREF[key]}>{t(`sd.match.${key}`)}</Link>
+            </li>
+          ))}
+      </ul>
+      <p className="card__hint">
+        {t('sd.match.only')}{' '}
+        <Link href="/studio/profile">{t('nav.profile')}</Link>
+      </p>
+    </Card>
+  );
+}
+
+/** Why there is no deal here, and what to do about it (`lib/feed-empty.ts`). */
+function FeedEmpty({ view, reason, onView }: { view: FeedSurface | 'search'; reason: string | undefined; onView: (view: View) => void }) {
+  const { t } = useSession();
+  const words = emptyWords(view, reason);
+  const go: EmptyGo = emptyAction(view, reason);
+  return (
+    <Card>
+      <div data-testid="feed-empty" data-reason={reason}>
+        <EmptyState
+          icon="search"
+          title={t(words.title as StringKey)}
+          hint={words.hint ? t(words.hint as StringKey) : undefined}
+          action={
+            go.view ? (
+              <button type="button" className="btn btn--sm" onClick={() => onView(go.view ?? 'for_you')}>
+                {t(go.label as StringKey)}
+              </button>
+            ) : (
+              <Link className="btn btn--sm" href={go.href ?? '/studio/brands'}>
+                {t(go.label as StringKey)}
+              </Link>
+            )
+          }
+        />
+      </div>
+    </Card>
   );
 }
 
@@ -544,7 +630,7 @@ export function DealCard({
   );
 }
 
-function SavedDeals() {
+function SavedDeals({ onView }: { onView: (view: View) => void }) {
   const { t } = useSession();
   const saved = useApi<{ items: DiscoveryItem[] }>('/market/saved');
   return (
@@ -552,7 +638,15 @@ function SavedDeals() {
       {saved.error ? <ErrorState error={saved.error} onRetry={saved.reload} /> : null}
       {saved.data && saved.data.items.length === 0 ? (
         <Card>
-          <EmptyState title={t('disc.savedTitle')} />
+          <EmptyState
+            title={t('fe.saved')}
+            hint={t('fe.savedHint')}
+            action={
+              <button type="button" className="btn btn--sm" onClick={() => onView('for_you')}>
+                {t('fe.go.forYou')}
+              </button>
+            }
+          />
         </Card>
       ) : null}
       <div className="grid2">
