@@ -11,7 +11,8 @@ import { Glyph } from './glyphs';
 import { HeroStack } from './HeroStack';
 import { HomeRail, LiveStrip, RoleSwitch, ROLE_BOOT, TakaCalc } from './HomeLive';
 import { CREATOR_SIGNUP, SELLER_SIGNUP } from './links';
-import { courierList, payoutAnswer, SectionHead, type FaqItem } from './parts';
+import { courierList, SectionHead } from './parts';
+import type { FaqItem } from './prices';
 import { SiteShell } from './SiteChrome';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
@@ -276,7 +277,7 @@ export function homeFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const t = siteCopy[locale].faq;
   return [
     t.start,
-    config.money.escrow_live ? payoutAnswer(t.pay.q, t.pay.escrow, siteCopy[locale].payout.payEscrow, config, locale) : { q: t.pay.q, a: t.pay.direct },
+    config.money.escrow_live ? { q: t.pay.q, a: t.pay.escrow, payout: siteCopy[locale].payout.payEscrow } : { q: t.pay.q, a: t.pay.direct },
     t.returns,
     t.customers,
     { q: t.join.q, a: t.join.a },
@@ -288,9 +289,18 @@ export async function SiteHome({ locale }: { locale: SiteLocale }) {
   // Rendered per request (and cached at the edge), never baked in at build time.
   await perRequest();
   const config = await getSiteConfig();
-  const h = siteCopy[locale].home2;
   return (
     <SiteShell locale={locale} config={config} path="/">
+      <HomeBody locale={locale} config={config} />
+    </SiteShell>
+  );
+}
+
+/** Everything between the header and the footer; the clock test draws it at any moment. */
+export function HomeBody({ locale, config }: { locale: SiteLocale; config: SiteConfig }) {
+  const h = siteCopy[locale].home2;
+  return (
+    <>
       <div className={s.home2} data-site-role="seller" suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: ROLE_BOOT }} />
         <Hero locale={locale} />
@@ -338,6 +348,6 @@ export async function SiteHome({ locale }: { locale: SiteLocale }) {
           }),
         }}
       />
-    </SiteShell>
+    </>
   );
 }

@@ -3,11 +3,14 @@ import { preload } from 'react-dom';
 
 import { sitePageCode, type SiteConfig } from '@/lib/site-config';
 import { siteCopy, type SiteLocale } from '@/lib/site-copy';
+import { priceFacts } from '@/lib/site-price';
+import { renderedAt } from '@/lib/site-static';
 
 import { SiteBeacon } from './beacon';
 import { Footer } from './Footer';
 import { Header } from './Header';
 import { Motion } from './Motion';
+import { PriceProvider } from './prices';
 import s from './site.module.css';
 import './fonts.css';
 
@@ -59,7 +62,11 @@ export function SiteShell({
         {siteCopy[locale].common.skip}
       </a>
       <Header locale={locale} config={config} path={path} />
-      <main id="main">{children}</main>
+      <main id="main">
+        <PriceProvider locale={locale} facts={priceFacts(config)} at={renderedAt()}>
+          {children}
+        </PriceProvider>
+      </main>
       <Footer locale={locale} config={config} path={path} />
       <SiteBeacon page={sitePageCode(path)} locale={locale} />
       <Motion />

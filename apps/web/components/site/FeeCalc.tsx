@@ -5,21 +5,14 @@ import { useState } from 'react';
 import { feeSum, taka } from '@/lib/fees';
 import { percentText } from '@/lib/site-live';
 
-import { useLiveConfig } from './live';
+import { usePrices } from './prices';
 import s from './site.module.css';
 
 /** Fees program P6: what a deal costs, with the fee of the Pricing Book. */
-export function FeeCalc({
-  locale,
-  initialBps,
-  t,
-}: {
-  locale: 'en' | 'bn';
-  initialBps: number;
-  t: { label: string; creatorGets: string; fee: string; youPay: string };
-}) {
+export function FeeCalc({ t }: { t: { label: string; creatorGets: string; fee: string; youPay: string } }) {
   const [amount, setAmount] = useState('2000');
-  const bps = useLiveConfig()?.pricing?.seller_fee_bps ?? initialBps;
+  const { locale, book } = usePrices();
+  const bps = book.pricing?.seller_fee_bps ?? 0;
   const digits = amount.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/[^0-9]/g, '');
   const sum = feeSum(Math.min(Number(digits) || 0, 10_000_000) * 100, bps);
   return (

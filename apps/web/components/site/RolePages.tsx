@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { courierName } from '@/lib/couriers';
-import { percent } from '@/lib/network';
 import { getSiteConfig, perRequest } from '@/lib/site-api';
 import { creatorSignupHref, siteCouriers, type SiteConfig } from '@/lib/site-config';
 import { fillCopy, listWords, siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
@@ -18,8 +17,9 @@ import { Glyph } from './glyphs';
 import { HeroObject } from './HeroObject';
 import { LaptopFrame } from './LaptopFrame';
 import { EarnRef } from './live';
-import { PageHead, payoutAnswer, type FaqItem } from './parts';
+import { PageHead } from './parts';
 import { PlacementStage } from './PlacementStage';
+import type { FaqItem } from './prices';
 import { SiteShell } from './SiteChrome';
 import { SplitToggle } from './SplitToggle';
 import s from './site.module.css';
@@ -75,11 +75,11 @@ function sellFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const known = siteCouriers(config);
   const couriers = listWords(known.map((c) => courierName(c)), locale);
   return [
-    config.money.escrow_live ? payoutAnswer(t.pay.q, t.pay.escrow, siteCopy[locale].payout.payEscrow, config, locale) : { q: t.pay.q, a: t.pay.direct },
+    config.money.escrow_live ? { q: t.pay.q, a: t.pay.escrow, payout: siteCopy[locale].payout.payEscrow } : { q: t.pay.q, a: t.pay.direct },
     t.returns,
     ...(known.length ? [{ q: t.couriers.q, a: fillCopy(t.couriers.a, { couriers }) }] : []),
     t.customers,
-    ...(config.pricing ? [{ q: t.fee.q, a: fillCopy(t.fee.a, { fee: percent(config.pricing.seller_fee_bps, locale) }) }] : []),
+    { q: t.fee.q, a: t.fee.a, only: 'priced' },
   ];
 }
 
@@ -118,7 +118,7 @@ function earnFaq(locale: SiteLocale, config: SiteConfig): FaqItem[] {
   const t = siteCopy[locale].earnPage.faq;
   const home = siteCopy[locale].faq;
   return [
-    ...(config.pricing?.creator_fee_bps === 0 ? [payoutAnswer(t.fee.q, t.fee.a, siteCopy[locale].payout.earnFaq, config, locale)] : []),
+    { q: t.fee.q, a: t.fee.a, payout: siteCopy[locale].payout.earnFaq, only: 'creatorFree' },
     { q: t.paid.q, a: config.money.escrow_live ? t.paid.escrow : t.paid.direct },
     t.returns,
     t.customers,

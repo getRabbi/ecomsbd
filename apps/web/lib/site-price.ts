@@ -1,0 +1,71 @@
+import { payoutText, percentText } from './site-live.ts';
+import type { SiteConfig, SiteOffer, SitePrices, SitePricing } from './site-config.ts';
+
+/**
+ * One source for every price on a public page (D1, D2).
+ *
+ * A page carries the prices its build read (`PriceFacts`) and, with them, the version that waits
+ * for its day. `bookAt` says which numbers count at a moment: the live answer's when there is
+ * one, else the build's, and in both the waiting version from its day on. So a visitor without
+ * the API also reads the right fee after the change, and no two parts of a page can disagree:
+ * nothing formats a price from anything else (`components/site/prices.tsx`).
+ */
+
+export type PriceLocale = 'en' | 'bn';
+
+export interface PriceFacts {
+  pricing: SitePricing | null;
+  offers: SiteOffer[];
+}
+
+/** The prices that count at one moment. `null` prices: none is known, so none is shown. */
+export interface PriceBook extends PriceFacts {
+  /** Only while its day is still to come. */
+  next: SitePricing['next'];
+}
+
+export function priceFacts(config: Pick<SiteConfig, 'pricing' | 'offers'>): PriceFacts {
+  return { pricing: config.pricing, offers: config.offers };
+}
+
+/** The fee of Free is the fee the page calls "the fee": taken from the plan, when there are plans. */
+function oneFee<P extends SitePrices>(prices: P): P {
+  const free = prices.plans.find((plan) => plan.code === 'free');
+  return free ? { ...prices, seller_fee_bps: free.seller_fee_bps } : prices;
+}
+
+export function bookAt(facts: PriceFacts, now: number): PriceBook {
+  const offers = facts.offers.filter((offer) => !(Date.parse(offer.ends_at) <= now));
+  const pricing = facts.pricing;
+  if (!pricing) return { pricing: null, offers, next: null };
+  const { next, ...today } = pricing;
+  if (next && Date.parse(next.effective_from) <= now) {
+    const { effective_from: _day, ...prices } = next;
+    return { pricing: oneFee({ ...today, ...prices, next: null }), offers, next: null };
+  }
+  return { pricing: oneFee(pricing), offers, next };
+}
+
+/** The live answer when it has whole prices, else the build's. Never some of each. */
+export function factsNow(build: PriceFacts, live: SiteConfig | null): PriceFacts {
+  return live?.pricing ? priceFacts(live) : { ...build, offers: live ? live.offers : build.offers };
+}
+
+export type PriceValues = Record<string, string>;
+
+/** `{fee}`, `{creator}` and `{payout}` in a sentence, as the book says now. */
+export function priceValues(prices: SitePrices, locale: PriceLocale): PriceValues {
+  return {
+    fee: percentText(prices.seller_fee_bps, locale),
+    creator: percentText(prices.creator_fee_bps, locale),
+  };
+}
+
+/**
+ * One sentence with prices in it. `payout` is what it says instead while creators pay a fee when
+ * they withdraw. Without a book the sentence stands only if it names no price.
+ */
+export function priceText(text: string, payout: string | undefined, prices: SitePrices | null, locale: PriceLocale, values: PriceValues = {}): string {
+  const all = prices ? { ...priceValues(prices, locale), ...values } : values;
+  return payoutText({ free: text, fee: payout ?? text, bps: prices?.payout_fee_bps ?? 0, locale, values: all });
+}

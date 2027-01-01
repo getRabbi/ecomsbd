@@ -143,6 +143,7 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
     body = version.body.dump()
     later = None
     if upcoming is not None:
+        coming = upcoming.body.dump()
         later = {
             "version": upcoming.number,
             "effective_from": upcoming.effective_from.isoformat(),
@@ -150,6 +151,12 @@ def _pricing(version: Version, upcoming: Version | None = None) -> dict[str, Any
             "payout_fee_bps": upcoming.body.payout_fee_bps,
             "metered": upcoming.body.benefits.metered,
             "plans": [plan.model_dump(mode="json") for plan in upcoming.body.all_plans()],
+            # The static site shows this version by itself once its day has come, so the
+            # answer holds every number of it the site prints.
+            "creator_fee_bps": coming["creator_fee_bps"],
+            "benefits": coming["benefits"],
+            "ad_bonus": coming["ad_bonus"],
+            "packs": coming["packs"],
         }
     return {
         "plans": [plan.model_dump(mode="json") for plan in version.body.all_plans()],

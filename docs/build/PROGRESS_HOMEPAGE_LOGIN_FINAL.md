@@ -4,13 +4,13 @@ Brief: `docs/build/HOMEPAGE_LOGIN_FINAL_PROMPT.md`, design: `docs/design/homepag
 
 ## Now
 
-S0 is done. Next: S1, prices from one source.
+S0 and S1 are done. Next: S2, menu, footer, language, logged-in button.
 
 | Phase | What | State | Commit |
 | --- | --- | --- | --- |
 | S0 | Map, no code | done | "site-final: S0 map" |
-| S1 | Prices from one source | next | |
-| S2 | Menu, footer, language, logged-in button | | |
+| S1 | Prices from one source | done | "site-final: S1 prices from one source" |
+| S2 | Menu, footer, language, logged-in button | next | |
 | S3 | Homepage | | |
 | S4 | Fees page | | |
 | S5 | Login, sign-up, code, reset | | |
@@ -82,6 +82,12 @@ Numbers that are not prices: sample orders and bids in `Specimens` (labelled sam
 - **L8.** Code login is behind `NEXT_PUBLIC_EMAIL_CODE_LOGIN` (web) and a `--dart-define` of the same name (phone), both off.
 - **L9.** The booking panel asks once for the pickup address and phone when the shop has none, on the web and on the phone. The API does not start to refuse: phones with an older app would meet an error they cannot solve.
 
+## S1: how prices work now
+
+`lib/site-price.ts` `bookAt(facts, now)` is the one place that says which numbers count: the live answer's when it has whole prices, else the build's, and in both the waiting version from its day on. `components/site/prices.tsx` puts it into a context in the page frame; every component reads `usePrices()` or `<PriceText>`. The clock is looked at once a minute, so a page that stays open over midnight changes too. Free's own fee is the headline fee, so the two cannot disagree. `tests/site-clock.test.mjs` draws `/`, `/bn`, `/fees` and `/bn/fees` from the real components one minute before and after a change, with two books that share no number.
+
+The HTML file itself keeps the numbers of its build until a script runs. After a price change, build and deploy the site once, as the operator action below says.
+
 ## Blockers
 
 None.
@@ -101,4 +107,5 @@ None.
 
 ## Log
 
+- 2027-01-01: S1 done. One source for prices, the clock test, four more fields in the API's `next` version.
 - 2027-01-01: S0 done. Code, design, open pull requests, `RELEASE_ORDER.md` and the live price book read.

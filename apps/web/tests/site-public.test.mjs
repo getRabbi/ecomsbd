@@ -199,9 +199,9 @@ test('the fees page takes every number from the site config', async () => {
   const page = await readFile(new URL('../components/site/FeesPage.tsx', import.meta.url), 'utf8');
   const table = await readFile(new URL('../components/site/FeeTable.tsx', import.meta.url), 'utf8');
   const calc = await readFile(new URL('../components/site/FeeCalc.tsx', import.meta.url), 'utf8');
-  assert.match(table, /const pricing = config\.pricing;\n  if \(!pricing\) return null;/);
-  assert.match(page, /initialBps=\{config\.pricing\.seller_fee_bps\}/);
-  assert.match(calc, /useLiveConfig\(\)\?\.pricing\?\.seller_fee_bps \?\? initialBps/);
+  assert.match(table, /if \(!config\.pricing\) return null;/);
+  assert.match(page, /<FeeCalc t=\{t\.calc\} \/>/);
+  assert.match(calc, /const \{ locale, book \} = usePrices\(\);/);
   // No fee, price or free amount is typed into the words.
   const words = strings([siteCopy.en.fees, siteCopy.en.feesPage, siteCopy.bn.fees, siteCopy.bn.feesPage, siteCopy.en.faq.fee, siteCopy.bn.faq.fee, siteCopy.en.payout, siteCopy.bn.payout]).join('\n');
   assert.doesNotMatch(words, /[0-9০-৯]+\s?%|৳\s?[0-9০-৯]/);

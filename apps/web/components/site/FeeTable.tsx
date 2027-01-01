@@ -1,13 +1,12 @@
 import Link from 'next/link';
 
-import { percent } from '@/lib/network';
 import { paidWorkLive, workModes, type SiteConfig } from '@/lib/site-config';
 import { siteCopy, sitePath, type SiteLocale } from '@/lib/site-copy';
-import { STATIC_SITE } from '@/lib/site-static';
 
 import { Glyph } from './glyphs';
-import { LiveEarly, LiveFee, LiveOffers } from './live';
-import { Payout, SectionHead } from './parts';
+import { LiveEarly } from './live';
+import { SectionHead } from './parts';
+import { Offers, PriceText } from './prices';
 import { StatusBadge } from './StatusBadge';
 import s from './site.module.css';
 
@@ -26,8 +25,7 @@ export function FeeTable({
   /** `home` (S4): no notes; on phones the whole table folds to one line. */
   variant?: 'short' | 'full' | 'home';
 }) {
-  const pricing = config.pricing;
-  if (!pricing) return null;
+  if (!config.pricing) return null;
   const t = siteCopy[locale].fees;
   const payout = siteCopy[locale].payout;
   const full = variant === 'full';
@@ -35,12 +33,9 @@ export function FeeTable({
   const dealsEarly = workModes(config).commission !== 'LIVE';
   const hiresEarly = !paidWorkLive(config);
   const earlyNote = dealsEarly && hiresEarly ? t.earlyBoth : dealsEarly ? t.earlyDeals : hiresEarly ? t.earlyHires : null;
-  // The static site: the build's fee until the live config answers.
-  const fee = (who: 'seller_fee_bps' | 'creator_fee_bps') =>
-    STATIC_SITE ? <LiveFee who={who} initial={percent(pricing[who], locale)} locale={locale} /> : percent(pricing[who], locale);
   const rows = [
-    { key: 'seller', name: t.seller, price: fee('seller_fee_bps'), note: t.sellerNote },
-    { key: 'creator', name: t.creator, price: fee('creator_fee_bps'), note: <Payout free={t.creatorNote} fee={payout.creatorNote} config={config} locale={locale} /> },
+    { key: 'seller', name: t.seller, price: <PriceText text="{fee}" />, note: t.sellerNote },
+    { key: 'creator', name: t.creator, price: <PriceText text="{creator}" />, note: <PriceText text={t.creatorNote} payout={payout.creatorNote} /> },
     { key: 'workstation', name: t.workstation, price: t.free, note: t.workstationNote },
   ];
   return (
@@ -56,13 +51,7 @@ export function FeeTable({
             <span>
               <strong>{t.eyebrow}</strong>
               <span>
-                <Payout
-                  free={t.oneLine}
-                  fee={payout.oneLine}
-                  config={config}
-                  locale={locale}
-                  values={{ fee: percent(pricing.seller_fee_bps, locale), creator: percent(pricing.creator_fee_bps, locale) }}
-                />
+                <PriceText text={t.oneLine} payout={payout.oneLine} />
               </span>
             </span>
             <Glyph name="arrow" size={18} />
@@ -90,7 +79,7 @@ export function FeeTable({
             </article>
           ))}
         </div>
-        <LiveOffers locale={locale} initial={config.offers} title={t.offers} until={t.until} />
+        <Offers title={t.offers} until={t.until} />
         {full ? null : (
           <p className={s.centerLink}>
             <Link prefetch={false} className={s.textLink} href={sitePath('/fees', locale)}>

@@ -100,8 +100,7 @@ test('the words about creators follow the withdrawal fee, in the build and in th
     for (const [key, text] of Object.entries(payout)) assert.ok(text.includes('{payout}'), `${locale} ${key}`);
   }
   // The live config decides in the browser, as for the fee numbers.
-  assert.match(read('components/site/live.tsx'), /payoutText\(\{ \.\.\.words, bps: pricing \? pricing\.payout_fee_bps : words\.bps \}\)/);
-  assert.match(read('components/site/FAQ.tsx'), /item\.live \?\? item\.a/);
+  // (tests/site-clock.test.mjs draws the pages with it).
 });
 
 test('the live update stays out of the network copy tables and keeps space for every variant', () => {
@@ -113,7 +112,7 @@ test('the live update stays out of the network copy tables and keeps space for e
   assert.match(css, /\.swap > \[data-off\] \{\s*visibility: hidden;/);
   for (const [file, pattern] of [
     ['components/site/StatusBadge.tsx', /if \(STATIC_SITE\)/],
-    ['components/site/FeeTable.tsx', /STATIC_SITE \? <LiveFee/],
+    ['components/site/FeeTable.tsx', /<PriceText text="\{fee\}" \/>/],
     ['components/site/RolePages.tsx', /\{STATIC_SITE \? <EarnRef \/> : null\}/],
   ]) {
     assert.match(read(file), pattern, file);
@@ -376,5 +375,5 @@ test('G3-G5: descriptions fit a search result, one heading on the home page, no 
   assert.equal(read('components/site/SiteHome.tsx').match(/<h1/g).length, 1);
   assert.equal(read('components/listings/ListingWizard.tsx').match(/<h1/g), null);
   // The public fees page has no shop to speak of.
-  assert.match(read('components/site/FeesPage.tsx'), /note=\{plansCopy\[locale\]\.calcSample\}/);
+  assert.match(read('components/site/FeeNumbers.tsx'), /note=\{plansCopy\[locale\]\.calcSample\}/);
 });

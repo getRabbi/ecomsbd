@@ -13,21 +13,28 @@ import type { Plan, PlanNext } from './plans.ts';
 
 export type SignupState = 'OPEN' | 'ALLOWLIST' | 'CLOSED';
 export type VerifiedPlatform = 'youtube' | 'facebook' | 'instagram' | 'tiktok';
-/** The Pricing Book's public part (`pricing`): the only numbers the site may show. */
-export interface SitePricing {
+/** The numbers of one version of the Pricing Book that the site prints. */
+export interface SitePrices {
   seller_fee_bps: number;
   creator_fee_bps: number;
   /** Kept from what a creator withdraws from the ecomsbd balance; 0 from an older API. */
   payout_fee_bps: number;
-  vat_bps: number;
   benefits: { metered: boolean; sms_segments: number; auto_calls: number };
   ad_bonus: { sms_per_1000: number; calls_per_1000: number; sms_cap: number; calls_cap: number };
   /** Plans (PLANS_PROMPT.md): Free and the plans on sale, cheapest first; [] from an older API. */
   plans: Plan[];
   /** SMS and call packs on sale: code, kind, units, price. */
   packs: { code: string; kind: 'SMS' | 'CALLS'; name_en: string; name_bn: string; units: number; price_paisa: number }[];
-  /** The version that waits for its day, for the "From {date}" banner. */
-  next: PlanNext | null;
+}
+
+/** The Pricing Book's public part (`pricing`): the only numbers the site may show. */
+export interface SitePricing extends SitePrices {
+  vat_bps: number;
+  /**
+   * The version that waits for its day: the "From {date}" line before it, and the prices of the
+   * page from that moment on (`lib/site-price.ts`), even when the API does not answer.
+   */
+  next: (SitePrices & PlanNext) | null;
 }
 
 /** An offer that runs now and is advertised (`offers`). */
@@ -245,15 +252,17 @@ function numbers<K extends string>(value: unknown, keys: readonly K[]): Record<K
   return out;
 }
 
+const BENEFITS = ['sms_segments', 'auto_calls'] as const;
+const BONUS = ['sms_per_1000', 'calls_per_1000', 'sms_cap', 'calls_cap'] as const;
+
 function parsePricing(value: unknown): SitePricing | null {
   const rates = numbers(value, ['seller_fee_bps', 'creator_fee_bps', 'vat_bps'] as const);
   const given = (value ?? {}) as Record<string, Record<string, unknown> | undefined>;
-  const benefits = numbers(given.benefits, ['sms_segments', 'auto_calls'] as const);
-  const bonus = numbers(given.ad_bonus, ['sms_per_1000', 'calls_per_1000', 'sms_cap', 'calls_cap'] as const);
+  const benefits = numbers(given.benefits, BENEFITS);
+  const bonus = numbers(given.ad_bonus, BONUS);
   if (!rates || !benefits || !bonus || Math.max(rates.seller_fee_bps, rates.creator_fee_bps) > 10_000) return null;
   const raw = (value ?? {}) as Record<string, unknown>;
-  const next = raw.next as Record<string, unknown> | null | undefined;
-  return {
+  const now: Omit<SitePricing, 'next'> = {
     ...rates,
     // On its own: an API without it still has a whole price.
     payout_fee_bps: whole(raw.payout_fee_bps) ?? 0,
@@ -261,10 +270,27 @@ function parsePricing(value: unknown): SitePricing | null {
     ad_bonus: bonus,
     plans: parsePlans(raw.plans),
     packs: Array.isArray(raw.packs) ? raw.packs.filter(isPack) : [],
-    next:
-      next && typeof next.effective_from === 'string' && whole(next.seller_fee_bps) !== null
-        ? { effective_from: next.effective_from, seller_fee_bps: next.seller_fee_bps as number, plans: parsePlans(next.plans) }
-        : null,
+  };
+  return { ...now, next: parseNext(raw.next, now) };
+}
+
+/** The version that waits. What an older API does not say about it stays as it is today. */
+function parseNext(value: unknown, now: SitePrices): SitePricing['next'] {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  const fee = whole(raw.seller_fee_bps);
+  if (typeof raw.effective_from !== 'string' || Number.isNaN(Date.parse(raw.effective_from)) || fee === null || fee > 10_000) return null;
+  const benefits = numbers(raw.benefits, BENEFITS) ?? now.benefits;
+  const metered = (raw.benefits as Record<string, unknown> | undefined)?.metered ?? raw.metered ?? now.benefits.metered;
+  return {
+    effective_from: raw.effective_from,
+    seller_fee_bps: fee,
+    creator_fee_bps: whole(raw.creator_fee_bps) ?? now.creator_fee_bps,
+    payout_fee_bps: whole(raw.payout_fee_bps) ?? now.payout_fee_bps,
+    benefits: { sms_segments: benefits.sms_segments, auto_calls: benefits.auto_calls, metered: metered === true },
+    ad_bonus: numbers(raw.ad_bonus, BONUS) ?? now.ad_bonus,
+    plans: parsePlans(raw.plans),
+    packs: Array.isArray(raw.packs) ? raw.packs.filter(isPack) : now.packs,
   };
 }
 
