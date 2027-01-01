@@ -26,6 +26,7 @@ from httpx import AsyncClient
 
 from app.common.cache import get_cache
 from app.core.clock import business_date, utc_now
+from app.creator_profiles.models import PortfolioItem
 from app.db.session import system_session
 from app.discovery import embeddings
 from app.discovery.events import BUFFER_KEY, Event
@@ -257,6 +258,35 @@ async def test_embeddings_fake_provider_unchanged_and_degraded(
             db, settings, [(str(EmbeddingEntity.CATEGORY), "kids")], client=spare
         )
     assert counts["fallback"] == 1 and spare.calls == []
+
+
+async def test_a_creators_text_leaves_out_tiktok_and_youtube_titles(
+    client: AsyncClient, settings
+) -> None:
+    tenant = uuid.UUID(str((await _ready(client))["tenant_id"]))
+    titles = {"instagram": "Jamdani haul", "tiktok": "Secret tik", "youtube": "Secret tube"}
+    fake = embeddings.FakeEmbeddingClient()
+    async with system_session("test: titles to embed") as db:
+        for platform, title in titles.items():
+            db.add(
+                PortfolioItem(
+                    tenant_id=tenant,
+                    platform=platform,
+                    content_id=f"{platform}-{tenant.hex[:8]}",
+                    kind="VIDEO",
+                    url=f"https://example.test/{platform}/{tenant.hex[:8]}",
+                    title=title,
+                    views=9_000,
+                    source_level="L1",
+                    source="SYNC",
+                )
+            )
+        await db.flush()
+        await embeddings.embed_entities(
+            db, settings, [(str(EmbeddingEntity.CREATOR_PROFILE), str(tenant))], client=fake
+        )
+    ((text,),) = fake.calls
+    assert "Jamdani haul" in text and "Secret" not in text
 
 
 async def test_listing_change_queues_embedding_and_new_match(client: AsyncClient) -> None:

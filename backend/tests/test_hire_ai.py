@@ -173,7 +173,7 @@ async def test_a_pitch_is_masked_and_uses_only_the_creators_own_videos(
         )
     pitch = {
         "pitch": "Ami protidin panjabi review kori. Call me on 01711-223344 for a better deal.",
-        "sample_urls": [own, excluded, "https://youtu.be/someoneelse", own],
+        "sample_urls": [own, excluded, "https://youtu.be/someoneelse"],
     }
     fake = FakeMarketAiClient(pitch)
     restore = set_market_ai_client(fake)
