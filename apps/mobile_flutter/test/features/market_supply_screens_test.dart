@@ -10,7 +10,6 @@ import 'package:ecomsbd/features/creator_studio/profile_card.dart';
 import 'package:ecomsbd/features/menu/more_screen.dart';
 import 'package:ecomsbd/l10n/app_locale.dart';
 import 'package:ecomsbd/l10n/app_strings.dart';
-import 'package:ecomsbd/l10n/listings_strings.dart';
 import 'package:ecomsbd/l10n/login_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
