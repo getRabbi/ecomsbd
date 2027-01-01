@@ -15,7 +15,7 @@ Brief: `docs/build/EPS_PAYMENTS_PROMPT.md` (sanitized copy; the operator keeps t
 | E4 | Terms and privacy drafts, runbook, test matrix | done; the text is on the pages by the operator's decision, no lawyer has read it |
 | E5 | Full suites, sandbox walk, **stop for the release decision** | in progress |
 
-**Next action:** the release, then the operator's own live payments.
+**Next action:** the operator's own live payment and its refund (step 8). Until then no live payment has been proven to the end.
 
 ## Blockers
 
@@ -106,7 +106,8 @@ build is back.
 | Sandbox address, 2026-12-31 | Reached from this computer over a checked certificate, without credentials and without a payment call | reachable; this proves nothing about payments |
 | **EPS sandbox, real calls**, 2026-12-31, this branch's API, worker loop and web on a local computer | **Paid:** a pack (EN, 1440 px), a month of Growth, a fee invoice (Bangla, 360 px): each delivered once, one notice each. **Cancelled** and **failed:** nothing delivered, stays "Checking". **Tab lost after paying** (the way back stopped in the browser): the worker asked at 2 minutes and delivered. **Double click:** one payment at EPS. **Two tries of one purchase, both paid:** one delivered, the other `PAID_TWICE`, one staff alert, the buyer is told of the full refund | pass |
 | Refund records on those payments (the record only; no refund was asked of EPS) | A smaller amount refused; pressing twice changes nothing; a pack with 40 of 100 used gave back 60; the plan ended; the invoice stayed paid; day totals right: 6 paid, 4 refunded, 2 open | pass |
-| Live | none, and none planned before the release decision | |
+| **Live**, 2026-12-31 (30 December 20:16 to 20:28 UTC) | Backup read back whole; migration `a88001`; PR #228 merged as `b796bae`; API and worker rolled out without a failed readiness check; web `943dd6dc`, site `30418c23`; smoke 14 of 14 and 24 of 24; the test shop opened one real payment page (`pg.eps.com.bd`, right name, BDT 100.00) and left it unpaid; the worker's own check of it was answered by the live system | pass |
+| Live payment and refund | not done yet: only the operator pays | open |
 
 ## Tests
 
@@ -153,3 +154,4 @@ Files under `backend/tests/` unless said.
 - 2026-12-30: E5, renewal (D13): the button, one sentence on the paid time before every plan payment, a test of a renewal in the days of grace. "Does not renew by itself" was also shown to shops on a Google Play plan; now only for a plan paid here. Charging by itself (auto renew) is open: the EPS documents have no such call, so it is the last question for EPS.
 - 2026-12-31: E5, second look. PR and CI as written (16 of 16 on `29a926f`), nothing new on main, production ready at `a86001`. `EPS_SANDBOX` is still open: five values are empty. Checked on a local build of this branch: the panel page, the switch and the five pictures. `eps_smoke` now shows what each answer looks like and why EPS refused, in plain words without values, so the first real call can be read. The release plan above.
 - 2026-12-31: E5, the real sandbox. The operator filled in the values; the first call worked as built. The only change to the code is the sandbox page's host. All rows of the walk above were made against EPS itself, none with a pretend one.
+- 2026-12-31: released, and the switch is on for every shop since 20:27 UTC of 30 December (D14). Rollback: API and worker build of `82a2477`, web `da145185`, site `5a40cffd`; the seven values stay while a payment is open.
