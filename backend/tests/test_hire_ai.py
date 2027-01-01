@@ -142,12 +142,13 @@ async def test_a_pitch_is_masked_and_uses_only_the_creators_own_videos(
     shop = await _seller(client)
     campaign = await open_campaign(client, shop)
     creator = await ready_creator(client)
-    own = "https://youtu.be/own12345678"
+    own = "https://www.instagram.com/reel/own12345678/"
+    excluded = "https://youtu.be/skip1234567"
     async with system_session("test fixture: portfolio") as db:
         db.add(
             PortfolioItem(
                 tenant_id=uuid.UUID(str(creator["tenant_id"])),
-                platform="youtube",
+                platform="instagram",
                 content_id="own12345678",
                 kind="VIDEO",
                 url=own,
@@ -157,9 +158,22 @@ async def test_a_pitch_is_masked_and_uses_only_the_creators_own_videos(
                 source="SYNC",
             )
         )
+        db.add(
+            PortfolioItem(
+                tenant_id=uuid.UUID(str(creator["tenant_id"])),
+                platform="youtube",
+                content_id="skip1234567",
+                kind="VIDEO",
+                url=excluded,
+                title="Excluded YouTube title",
+                views=50_000,
+                source_level="L1",
+                source="SYNC",
+            )
+        )
     pitch = {
         "pitch": "Ami protidin panjabi review kori. Call me on 01711-223344 for a better deal.",
-        "sample_urls": [own, "https://youtu.be/someoneelse", own],
+        "sample_urls": [own, excluded, "https://youtu.be/someoneelse", own],
     }
     fake = FakeMarketAiClient(pitch)
     restore = set_market_ai_client(fake)
@@ -170,6 +184,7 @@ async def test_a_pitch_is_masked_and_uses_only_the_creators_own_videos(
         draft = answer.json()["draft"]
         assert "223344" not in draft["pitch"] and draft["sample_urls"] == [own]
         user = fake.calls[0][1]
+        assert excluded not in user and "Excluded YouTube title" not in user
         assert "Eid panjabi haul" in user and "budget_paisa" not in user
 
         hidden = await open_campaign(client, shop, visibility="INVITE_ONLY")
