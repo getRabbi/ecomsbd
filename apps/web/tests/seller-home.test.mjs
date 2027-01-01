@@ -174,7 +174,8 @@ test('Seller Home and the Workstation home are wired to the API, with no mode re
 test('the first screen is one read; the lower cards wait and a phone never asks for them', async () => {
   const page = await read('../components/seller/home/SellerHome.tsx');
   const top = page.slice(page.indexOf('export function SellerHome'), page.indexOf('const ICONS'));
-  assert.deepEqual(top.match(/useApi</g), ['useApi<']);
+  // One read, and its last answer until that one is here.
+  assert.deepEqual(top.match(/useApi<[^>]*>/g), ['useApi<SellerHomeAnswer>', 'useApi<SellerHomeAnswer | null>']);
   assert.match(page, /if \(phone\) return null;/);
   assert.equal((page.match(/<WhenNear /g) ?? []).length, 2);
   // D9: no price of a paid video while the shop cannot order one.

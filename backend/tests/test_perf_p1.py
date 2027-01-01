@@ -172,6 +172,57 @@ async def test_session_touch_is_throttled(settings, supabase, statements, monkey
             await db.close()
 
 
+async def test_a_new_login_is_read_once_and_written_once_for_the_whole_first_page(
+    settings,
+    supabase,  # noqa: F811
+    caches_on,
+    statements,
+    monkeypatch,
+):
+    """The first page after a login asks five things together. Each of them made the session
+    again, or waited for the first one to end: Home came after 7 s."""
+    _verifier, token = supabase
+    async with await _client(settings) as client:
+        old = {"Authorization": f"Bearer {token()}"}
+        shop = await client.post("/v1/tenants", headers=old, json=SHOP)
+        tenant_id, login = shop.json()["tenant_id"], uuid.uuid4()
+        headers = {"Authorization": f"Bearer {token(session_id=str(login))}"}
+        statements.clear()
+        page = await asyncio.gather(*(client.get("/v1/me", headers=headers) for _ in range(5)))
+        assert {(r.status_code, r.json()["tenant_id"]) for r in page} == {(200, tenant_id)}
+        about = [" ".join(s.split()).upper() for s in statements if "auth_sessions" in s]
+        assert [s.split()[0] for s in about] == ["SELECT", "INSERT"], about
+        assert not [s for s in statements if "tenant_users" in s and "auth_sessions" not in s]
+
+        # The login itself changed nothing in the shop: what Home showed last stays kept.
+        dropped: list[uuid.UUID] = []
+
+        async def forget(_settings: object, tenant: uuid.UUID) -> None:
+            dropped.append(tenant)
+
+        monkeypatch.setattr(deps.last_home, "forget", forget)
+        role = {"role": "seller"}
+        for _first_then_again in range(2):
+            fresh = {"Authorization": f"Bearer {token(session_id=str(uuid.uuid4()))}"}
+            done = await client.put("/v1/me/signup-intent", headers=fresh, json=role)
+            assert done.status_code == 200
+        assert len(dropped) == 1, "only the call that saved the role"
+
+        # It is there for everyone at once, and a sign-out of it counts from the next request.
+        db = await _system(settings)
+        try:
+            row = await db.get(AuthSession, login)
+            assert str(row.tenant_id) == tenant_id
+            row.revoked_at = utc_now()
+            await db.commit()
+        finally:
+            await db.close()
+        assert (await client.get("/v1/me", headers=headers)).status_code == 401
+        principal_cache.clear()
+        assert (await client.get("/v1/me", headers=headers)).status_code == 401
+        assert (await client.get("/v1/me", headers=old)).status_code == 200
+
+
 async def test_a_page_load_after_a_pause_writes_the_session_once(
     settings,
     supabase,  # noqa: F811

@@ -12,10 +12,12 @@ import { Note, Plain, useWords } from '@/components/login/parts';
 import { SignUp } from '@/components/login/SignUp';
 import { useRequest } from '@/components/login/use-request';
 import { api } from '@/lib/api';
+import { startWorkspace } from '@/lib/boot';
 import type { Step } from '@/lib/login';
 import type { LoginWords } from '@/lib/login-words';
-import { rememberedKind } from '@/lib/me';
+import { readyKey, rememberedKind } from '@/lib/me';
 import { homeHref } from '@/lib/nav';
+import { readPref } from '@/lib/prefs';
 import { useSession } from '@/lib/session';
 import { landingFor, signupRole, type SignupRole } from '@/lib/signup';
 
@@ -68,19 +70,25 @@ export default function SignInPage() {
     // The role picked in this tab decides; a confirmation in another browser still has it in
     // Supabase `user_metadata`.
     const picked = readRole();
-    const intent = picked ?? signupRole(session.user?.user_metadata?.signup_intent);
+    const told = picked ?? signupRole(session.user?.user_metadata?.signup_intent);
+    // Supabase keeps that role for good. Who has a finished shop or Studio here does not need it
+    // saved again, and would wait for it at every login.
+    const intent = picked || !readPref(readyKey(session.user.id)) ? told : null;
     clearNext();
     stashRole(null);
     keepWay();
     // D1: a safe `next` wins; else the Studio for a creator, the Network for a seller.
     const remembered = rememberedKind();
-    const land = next ?? (picked ? landingFor(picked) : remembered ? homeHref(remembered) : landingFor(intent));
+    const land = next ?? (picked ? landingFor(picked) : remembered ? homeHref(remembered) : landingFor(told));
     let cancelled = false;
     void (async () => {
       const saved = intent ? await saveIntent(intent) : true;
       if (cancelled) return;
       setLanding({ land, unsaved: saved ? null : intent });
-      if (saved) router.replace(land);
+      if (!saved) return;
+      const [path = '/', search] = land.split('?');
+      startWorkspace(session.user.id, path, search ? `?${search}` : '');
+      router.replace(land);
     })();
     return () => {
       cancelled = true;

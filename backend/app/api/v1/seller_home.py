@@ -35,6 +35,7 @@ from app.db.tenancy import allow_cross_tenant
 from app.hires.models import Hire
 from app.hires.reviews import pending_hires
 from app.market import analytics as an
+from app.market import last_home
 from app.market import seller_home as home
 from app.market.deal_models import (
     ApplicationState,
@@ -284,6 +285,14 @@ async def usual_commission(
     }
 
 
+@router.get("/seller-home/last", summary="Seller Home as it was last read, or null")
+async def seller_home_last(
+    principal: ProfileViewer, settings: SettingsDep
+) -> dict[str, Any] | None:
+    """Shown until ``/seller-home`` answers; costs no read of the database of its own."""
+    return await last_home.read(settings, principal.require_tenant(), str(principal.role))
+
+
 @router.get("/seller-home", summary="Seller Home's first screen in one call")
 async def seller_home(
     principal: ProfileViewer, db: DbSession, settings: SettingsDep
@@ -301,7 +310,7 @@ async def seller_home(
     ready = home.setup(account, shop)
     works = bool(n["contracts"] or n["hires"] or n["orders"])
     needs = await _needs(db, settings, tenant, now, n) if in_market else []
-    return {
+    answer = {
         "shop_name": (shop.public_name if shop else None) or account.name,
         "category": (shop.shop_category if shop else None) or account.business_category,
         "in_market": in_market,
@@ -313,3 +322,7 @@ async def seller_home(
             db, settings, principal, tenant, bool(n["invited"] or n["contracts"])
         ),
     }
+    # The first steps of a new shop change with everything it does: always read fresh.
+    if not answer["start"]["new_shop"]:
+        await last_home.keep(settings, tenant, str(principal.role), answer)
+    return answer

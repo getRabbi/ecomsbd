@@ -176,7 +176,9 @@ test('a first load picks the bootstrap of the app it lands in', () => {
 
 test('wiring: the shell starts the bootstrap in render, every GET goes through the hub, writes forget', () => {
   const shop = read('lib/shop.tsx');
-  assert.match(shop, /useState\(\(\) => startShellBootstrap\(userId\)\)/);
+  assert.match(shop, /useState\(\(\) => startWorkspace\(userId, window\.location\.pathname, window\.location\.search\)\)/);
+  // The login page starts the same one before it moves on; the shell then finds it started.
+  assert.match(read('app/sign-in/page.tsx'), /startWorkspace\(session\.user\.id, path, [^\n]*\n\s*router\.replace\(land\)/);
   assert.match(shop, /forgetBootstrap\(\);\s*reload\(\);/);
   const api = read('lib/api.ts');
   assert.match(api, /get: <T>\(path: string, query\?: Query, signal\?: AbortSignal\) => hub\.get<T>/);

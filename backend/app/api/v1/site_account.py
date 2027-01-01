@@ -98,9 +98,11 @@ async def put_signup_intent(
     db: DbSession,
     settings: SettingsDep,
 ) -> SignupIntentResponse:
-    user = principal.user
+    user, role = principal.user, payload.role.upper()
     first = user.signup_intent is None
-    user.signup_intent = payload.role.upper()
+    if user.signup_intent == role:  # a login tells it again; nothing to save
+        return SignupIntentResponse(signup_intent=role)
+    user.signup_intent = role
     await db.flush()
     if first:
         await _count(

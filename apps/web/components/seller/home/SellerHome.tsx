@@ -49,9 +49,11 @@ export function SellerHome() {
   // A shop builds its page before it is verified, when `/me` still hides `market.view`.
   const asks = can('market.view') || mayEditShopProfile(me, can);
   const home = useApi<SellerHomeAnswer>(asks ? '/market/seller-home' : null);
+  // What Home showed last, kept by the API for a short time: on screen until the new answer is here.
+  const last = useApi<SellerHomeAnswer | null>(asks && !home.data ? '/market/seller-home/last' : null);
   const actions = useCreatorActions();
   const gate = gateOfState(featureState(me, 'deals'));
-  const data = home.data;
+  const data = home.data ?? (home.error ? null : last.data);
   if (data?.start.new_shop) return <NewShop home={data} onChanged={home.reload} />;
 
   const name = data?.shop_name ?? shownShop(me)?.name ?? '';

@@ -12,6 +12,7 @@ from typing import Any
 import httpx
 import jwt
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
@@ -19,11 +20,15 @@ from sqlalchemy.orm.attributes import set_committed_value
 from app.auth import link_signals
 from app.auth.identities import AuthIdentity, AuthProvider, normalize_email
 from app.auth.models import AuthSession
+from app.auth.service import OPEN_MEMBERSHIP, TenantSummary, summary_of
 from app.core.clock import utc_now
 from app.core.config import Settings, get_settings
 from app.core.context import current_context
 from app.core.errors import AuthenticationError, ConflictError, ErrorCode
 from app.core.logging import get_logger
+from app.core.perf import QUIET
+from app.db.tenancy import allow_cross_tenant
+from app.tenants.models import Tenant, TenantUser
 from app.users.models import User
 
 log = get_logger(__name__)
@@ -320,38 +325,61 @@ def note_legacy_sign_in(claims: SupabaseClaims, *, accepted: bool) -> None:
 
 async def known_caller(
     db: AsyncSession, claims: SupabaseClaims
-) -> tuple[User, AuthSession | None] | None:
-    """A returning person's user and session rows in one read; ``None`` = first sign-in,
-    or an account that may not sign in (``resolve_user`` says why)."""
-    found = (
-        await db.execute(
-            sa.select(User, AuthSession)
-            .join(AuthIdentity, AuthIdentity.user_id == User.id)
-            .outerjoin(AuthSession, AuthSession.id == claims.session_id)
-            .where(
-                AuthIdentity.provider == AuthProvider.SUPABASE,
-                AuthIdentity.provider_subject == str(claims.subject),
+) -> tuple[User, AuthSession | None, list[TenantSummary]] | None:
+    """A returning person's user, session and workspaces in one read; ``None`` = first
+    sign-in, or an account that may not sign in (``resolve_user`` says why)."""
+    with allow_cross_tenant("login: resolve tenant memberships for authenticated user"):
+        found = (
+            await db.execute(
+                sa.select(User, AuthSession, TenantUser, Tenant)
+                .join(AuthIdentity, AuthIdentity.user_id == User.id)
+                .outerjoin(AuthSession, AuthSession.id == claims.session_id)
+                .outerjoin(TenantUser, TenantUser.user_id == User.id)
+                .outerjoin(Tenant, sa.and_(Tenant.id == TenantUser.tenant_id, *OPEN_MEMBERSHIP))
+                .where(
+                    AuthIdentity.provider == AuthProvider.SUPABASE,
+                    AuthIdentity.provider_subject == str(claims.subject),
+                )
+                .order_by(Tenant.created_at)
             )
-        )
-    ).first()
-    return (found[0], found[1]) if found is not None and found[0].is_active else None
+        ).all()
+    if not found or not found[0][0].is_active:
+        return None
+    workspaces = [summary_of(member, tenant) for _, _, member, tenant in found if tenant]
+    return found[0][0], found[0][1], workspaces
 
 
 async def resolve_session(
-    db: AsyncSession, claims: SupabaseClaims, user: User, row: AuthSession | None = None
+    db: AsyncSession,
+    claims: SupabaseClaims,
+    user: User,
+    row: AuthSession | None = None,
+    *,
+    tenant_id: uuid.UUID | None = None,
 ) -> AuthSession:
-    """Only routing/revocation metadata; this row never issues or stores a credential."""
-    row = row or await db.get(AuthSession, claims.session_id)
+    """Only routing/revocation metadata; this row never issues or stores a credential.
+
+    ``row`` is the session when it was read already; without one it is made here, open in
+    ``tenant_id``, in one statement: each one more is a long round trip the person waits for.
+    """
     if row is None:
-        try:
-            async with db.begin_nested():
-                row = AuthSession(
-                    id=claims.session_id, user_id=user.id, expires_at=claims.expires_at
-                )
-                db.add(row)
-                await db.flush()
+        dialect: Any = postgresql if db.get_bind().dialect.name == "postgresql" else sqlite
+        row = await db.scalar(
+            dialect.insert(AuthSession)
+            .values(
+                id=claims.session_id,
+                user_id=user.id,
+                tenant_id=tenant_id,
+                expires_at=claims.expires_at,
+            )
+            .on_conflict_do_nothing(index_elements=["id"])
+            .returning(AuthSession),
+            # Nothing kept can be about a session that did not exist.
+            execution_options={QUIET: True},
+        )
+        if row is not None:
             await link_signals.record(db, user.id, link_signals.SIGN_IN)
-        except IntegrityError:
+        else:
             row = await db.get(AuthSession, claims.session_id)
     if row is None or row.user_id != user.id or row.is_revoked:
         raise AuthenticationError("Session revoked", code=ErrorCode.SESSION_REVOKED)
@@ -401,7 +429,6 @@ def touch_session(row: AuthSession, claims: SupabaseClaims) -> None:
 
 
 async def _write_touch(session_id: uuid.UUID, values: dict[str, datetime]) -> None:
-    from app.core.perf import QUIET
     from app.db.session import system_session
 
     await asyncio.sleep(TOUCH_DELAY_SECONDS)
