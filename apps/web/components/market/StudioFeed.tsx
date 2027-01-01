@@ -343,13 +343,17 @@ function MatchCard({ meter }: { meter: Completeness }) {
           .filter((key): key is MatchKey => key in MATCH_HREF)
           .map((key) => (
             <li key={key}>
-              <Link href={MATCH_HREF[key]}>{t(`sd.match.${key}`)}</Link>
+              <Link className="sf-link" href={MATCH_HREF[key]}>
+                {t(`sd.match.${key}`)}
+              </Link>
             </li>
           ))}
       </ul>
       <p className="card__hint">
         {t('sd.match.only')}{' '}
-        <Link href="/studio/profile">{t('nav.profile')}</Link>
+        <Link className="sf-link" href="/studio/profile">
+          {t('nav.profile')}
+        </Link>
       </p>
     </Card>
   );

@@ -238,6 +238,9 @@ export default function ProductsPage() {
 
   const tiles = summary.data;
 
+  /** With no stock counted at all, a 0 here would say "none left". */
+  const inStock = (n: number) => (tiles?.tracked_products ? String(n) : t('pe.notTracked'));
+
   return (
     <>
       <PageHeader
@@ -255,9 +258,9 @@ export default function ProductsPage() {
         {tiles ? (
           <div className="tiles">
             <Tile label={t('inv.trackedProducts')} value={String(tiles.tracked_products)} />
-            <Tile label={t('inv.unitsInStock')} value={String(tiles.total_units)} />
-            <Tile label={t('prod.lowStock')} value={String(tiles.low_stock_items)} />
-            <Tile label={t('inv.outOfStock')} value={String(tiles.out_of_stock_items)} />
+            <Tile label={t('inv.unitsInStock')} value={inStock(tiles.total_units)} />
+            <Tile label={t('prod.lowStock')} value={inStock(tiles.low_stock_items)} />
+            <Tile label={t('inv.outOfStock')} value={inStock(tiles.out_of_stock_items)} />
           </div>
         ) : null}
         <Card padded={false}>

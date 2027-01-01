@@ -78,6 +78,7 @@ test('a connection that is not well has a next thing to do, a good one has none'
 test('stock that is not counted is never a number', () => {
   const list = src('app/(app)/(workstation)/products/page.tsx');
   assert.match(list, /row\.stock_tracking_enabled \? stockTone\(variant/);
+  assert.match(list, /tiles\?\.tracked_products \? String\(n\) : t\('pe\.notTracked'\)/);
   assert.match(list, /data\.stock_tracking_enabled \? variant\.stock_on_hand : t\('pe\.notTracked'\)/);
   const form = src('components/OrderComposer.tsx');
   assert.match(form, /variant && line\.counted \? variant\.stock_on_hand : null/);

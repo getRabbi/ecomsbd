@@ -47,6 +47,20 @@ Tests added: `backend/tests/test_pack_use.py`, `test_paste_payments.py`, and cas
 | 3 Payment test | `unique_phone` counts up from a random start; `other_phones` gives two more numbers that can never be equal to it, and asserts so. No production check changed | `backend/tests/conftest.py`, `test_online_payments*.py` |
 | Phone | Seller Home follows the same rule about a live product; weekly payment words are exact. The creator part of phase 3 is on the web only | `apps/mobile_flutter/lib/data/seller/home.dart`, `features/seller/home_tab.dart` |
 
+### One QA pass (2 January 2027, on this machine, local data only)
+
+| Check | Result |
+| --- | --- |
+| Web: whole test suite, type check, production build, static site build | 894 of 894 passed; clean; both built. After three small display fixes only the affected tests, types and the app build ran again |
+| Backend on SQLite: parser and paste, COD and commission, market money, payouts, packs, reconciliation, returns, orders, promotions, disputes, seller Home, network, TikTok, online payments, public site | All passed after the two fixes below |
+| Backend on PostgreSQL 16 (a local copy): discovery, network, seller Home, online payments and their races, TikTok (5 tests), market money, payouts, packs, paste payments, hire deliverables, public site | All passed |
+| Phone app: money, market, Studio money, seller and language tests | 309 passed |
+| Browser at 1440, 768 (English), 390 and 360 (Bangla): public site, seller Home, search, shop page, products, orders, messages, connections, creator pages | No page wider than the screen, no missing words, no errors. `/devices/extensions` answers 403 while the Chrome extension is off for the shop, and the page says so |
+
+Found by this pass and fixed: the new product counts on seller Home used the name `drafts`, which already meant "drafts that wait for the shop", so that work would have left the list (`test_hire_deliverables.py` holds it now); a test in `test_seller_home.py` left creator browsing off for the next one. Small: "Not counted" instead of 0 on the stock tiles, Bangla numerals in the payment steps, links that look like links.
+
+Not run: the complete backend and phone suites, and CI.
+
 ## Remaining
 
 1. **Pending payments (read-only look, not run on production).** After the release, a payment that is past 7 days with no answer stays pending until the creator answers or support looks at it. To see them first:
@@ -61,4 +75,7 @@ Tests added: `backend/tests/test_pack_use.py`, `test_paste_payments.py`, and cas
 2. **The operator decides** about `market_disputes_enabled`. Off: nothing settles by silence. On: it starts again 7 days after the flag was turned on.
 3. **Installed phone apps.** Not received, the pack texts and the COD tick box reach phones with the next store build. Until then the API protects them: no settling by silence, no pack that cannot be used in the list.
 4. **Google Play.** Play takes the money before our API hears of it, so the block there is the pack list. A receipt that arrives anyway is still credited.
-5. CI and the full suites have not run on this branch.
+5. CI and the complete backend and phone suites have not run on this branch: the pull request runs them.
+6. **TikTok numbers for shops** stay hidden until TikTok agrees in writing (`shop_sees_numbers`). Facebook, Instagram and YouTube wait for the platforms' reviews.
+7. **Phone app:** the creator part of phase 3 and the two TikTok times are on the web only.
+8. **Terms and Privacy:** the wording from phase 2 waits for the owner and a lawyer.

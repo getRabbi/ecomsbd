@@ -411,6 +411,10 @@
   padding-left: 1.3em;
 }
 
+.days:lang(bn) ol {
+  list-style-type: bengali;
+}
+
 .days li strong,
 .days li span {
   display: block;
